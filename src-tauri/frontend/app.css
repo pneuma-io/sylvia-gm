@@ -2115,6 +2115,27 @@ html[data-host-platform='linux']
 .level-up-card .lu-footer .btn {
   flex: none;
 }
+.level-up-card .lu-gives dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px 14px;
+  margin: 0 0 6px;
+  font-size: 12.5px;
+}
+.level-up-card .lu-gives dt {
+  color: var(--text-dim);
+}
+.level-up-card .lu-gives dd {
+  margin: 0;
+  color: var(--text-bright);
+  font-variant-numeric: tabular-nums;
+}
+.level-up-card .lu-error {
+  margin: 6px 0;
+  color: var(--hostile);
+  font-size: 12.5px;
+  white-space: pre-line;
+}
 .level-up-marker {
   display: flex;
   align-items: center;

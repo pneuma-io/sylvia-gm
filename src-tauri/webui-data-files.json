@@ -216,6 +216,7 @@
     "dom.js",
     "game-panels.js",
     "host-commands.js",
+    "level-up-card.js",
     "loading-messages.js",
     "loading-screen.js",
     "local-diagnostics.js",

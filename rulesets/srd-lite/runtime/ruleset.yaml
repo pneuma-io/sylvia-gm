@@ -40108,9 +40108,12 @@ character_building:
       label: Class
       label_from: definitions.srd_advancement_card_labels.class
       pick: one
+      default: lookup(facts.classes, 'multiclass', false, 'id', null)
       options:
         from: facts.classes
-        label: option.name
+        label: if(option.eligible, option.name + ' ' + text(option.class_level), option.name)
+        detail: option.card_note
+        aside: if(option.eligible, 'd' + text(option.hit_die), null)
         requires:
         - condition: option.eligible
           reason: '{option.reason}'
@@ -40119,9 +40122,15 @@ character_building:
         label: Hit Points
         label_from: definitions.srd_advancement_card_labels.hit_points
         pick: one
+        default: '''fixed'''
         options:
           from: definitions.srd_advancement_hit_point_methods
           label: definitions.srd_advancement_card_labels[option.id]
+          detail: if(option.id == 'fixed', text(chosen.class.hp_fixed) + if(character.data.abilities.constitution < 10, ' − ', ' + ')
+            + definitions.srd_advancement_card_labels.bonus + ' ' + text(abs((character.data.abilities.constitution - 10) // 2)),
+            definitions.srd_advancement_card_labels.roll_note)
+          aside: if(option.id == 'fixed', '+' + text(max(1, chosen.class.hp_fixed + (character.data.abilities.constitution - 10) // 2)),
+            '1d' + text(chosen.class.hit_die) + if(character.data.abilities.constitution < 10, ' − ', ' + ') + text(abs((character.data.abilities.constitution - 10) // 2)))
       - id: subclass
         label: Subclass
         label_from: definitions.srd_advancement_card_labels.subclass
@@ -40172,6 +40181,7 @@ character_building:
           options:
             from: chosen.feat.increase.abilities
             label: definitions.srd_advancement_ability_names[option.id]
+            aside: text(character.data.abilities[option.id])
             max: max(0, min(chosen.feat.increase.amount, chosen.feat.increase.maximum - character.data.abilities[option.id]))
         - id: feat_choice
           label: Feat choice
@@ -40313,6 +40323,7 @@ character_building:
           label: definitions.srd_advancement_ability_names[option.id]
     apply: advance_srd_character
     action: level_up_character
+    awarded_by: [award_srd_advancement, award_srd_party_advancement]
 state_kinds:
   anchor:
     type: object
@@ -47938,39 +47949,52 @@ tools:
                                   store_as: _ao_cantrip_options
                                 on_false: []
                           on_false: []
-                        - condition: _ao_spell_gain > 0 or _ao_spell_swaps > 0 or _ao_book_gain > 0
-                          on_true:
+                    - condition: _ao_spell_gain > 0 or _ao_spell_swaps > 0 or _ao_book_gain > 0
+                      on_true:
+                      - set:
+                          field: _ao_spell_levels
+                          value: indices(_ao_max + 1)
+                      - for_each:
+                          collection: _ao_spell_levels
+                          as: _ao_spell_level
+                          do:
                           - set:
-                              field: _ao_spell_levels
-                              value: indices(_ao_max + 1)
+                              field: _ao_level_spells
+                              value: []
                           - for_each:
-                              collection: _ao_spell_levels
-                              as: _ao_spell_level
+                              collection: _ao_lists
+                              as: _ao_list
                               do:
                               - set:
+                                  field: _ao_by_level
+                                  value: definitions.srd_advancement_spell_lists[_ao_list]
+                              - set:
                                   field: _ao_level_spells
-                                  value: _ao_by_level[_ao_spell_level]
-                              - for_each:
-                                  collection: _ao_level_spells
-                                  as: _ao_spell
-                                  do:
-                                  - condition: _ao_spell_level >= _ao_min and not (_ao_spell in _ao_known) and not (_ao_spell
-                                        in _ao_spell_ids) and (_ao_grant.book != true or not (_ao_spell in _ao_book))
-                                    on_true:
-                                    - list_push:
-                                        list: _ao_spell_ids
-                                        value: _ao_spell
-                                      store_as: _ao_spell_ids
-                                    - list_push:
-                                        list: _ao_spell_options
-                                        value:
-                                          id: _ao_spell
-                                          name: definitions.srd_lite_spell_display_names[_ao_spell]
-                                          level: _ao_spell_level
-                                          school: definitions.spell_casting[_ao_spell].school
-                                      store_as: _ao_spell_options
-                                    on_false: []
-                          on_false: []
+                                  value: joined(_ao_level_spells, _ao_by_level[_ao_spell_level])
+                          - set:
+                              field: _ao_level_spells
+                              value: ordered(_ao_level_spells)
+                          - for_each:
+                              collection: _ao_level_spells
+                              as: _ao_spell
+                              do:
+                              - condition: _ao_spell_level >= _ao_min and not (_ao_spell in _ao_known) and not (_ao_spell
+                                    in _ao_spell_ids) and (_ao_grant.book != true or not (_ao_spell in _ao_book))
+                                on_true:
+                                - list_push:
+                                    list: _ao_spell_ids
+                                    value: _ao_spell
+                                  store_as: _ao_spell_ids
+                                - list_push:
+                                    list: _ao_spell_options
+                                    value:
+                                      id: _ao_spell
+                                      name: definitions.srd_lite_spell_display_names[_ao_spell]
+                                      level: _ao_spell_level
+                                      school: definitions.spell_casting[_ao_spell].school
+                                  store_as: _ao_spell_options
+                                on_false: []
+                      on_false: []
                     - for_each:
                         collection: _ao_book
                         as: _ao_spell
@@ -52160,12 +52184,30 @@ tools:
                 value: merge(_survey_style, _survey_style_change)
             on_false: []
           - set:
+              field: _survey_note
+              value: ''''''
+          - set:
+              field: _survey_features
+              value: _survey_class.features
+          - for_each:
+              collection: _survey_features
+              as: _survey_feature
+              do:
+              - set:
+                  field: _survey_note
+                  value: if(_survey_note == '', _survey_feature, _survey_note + ' · ' + _survey_feature)
+          - set:
+              field: _survey_note
+              value: definitions.srd_advancement_card_labels.multiclass
+            condition: _survey_class.multiclass == true
+          - set:
               field: _survey_change
               value:
                 fighting_style: _survey_style
                 spell_replacements: _survey_choices.replacements
                 spell_learning: _survey_choices.learning
                 spellbook: _survey_choices.spellbook
+                card_note: _survey_note
           - list_push:
               list: _survey_rows
               value: merge(_survey_class, _survey_change)

@@ -8,6 +8,10 @@
 //! [`resolve_level_up`] turns it into the Ruleset's action with the character and the picks, and the
 //! level is taken in that one action, with nothing sent to the Game Master.
 //!
+//! Once the answers are complete the card also says what the level gives. The Ruleset's action runs
+//! on a copy, and the card shows the summary its result card would, with a number that depends on a
+//! roll as its range. An action that would refuse says so on the card, before the player presses.
+//!
 //! A campaign on rules from before that declaration has no card. When one of its characters has a
 //! level due, its offer says only that (`old_rules`), so the page can point to the rules update; the
 //! Game Master takes the level from what the player says, as those rules have it.
@@ -19,6 +23,7 @@ use crate::character_building::action::campaign_of;
 use crate::character_building::card::Card;
 use crate::character_building::{Rules, Stage};
 use crate::common::rejected;
+use crate::package_mechanic::{MechanicFailure, Rolls};
 use serde_json::json;
 use std::collections::BTreeSet;
 use sylvia_base::{Json, JsonMap};
@@ -183,6 +188,17 @@ fn shown(tool: &CatalogTool, state: &CampaignState, character: &str, card: &Card
     offer.insert("character".into(), character.into());
     offer.insert("name".into(), name_of(state, character).into());
     offer.insert("campaign_revision".into(), state.revision.into());
+    if card.ready {
+        match gives(tool, state, character, &card.picks) {
+            Ok(gives) => {
+                offer.insert("gives".into(), Json::Array(gives));
+            }
+            Err(reason) => {
+                offer.insert("ready".into(), false.into());
+                offer.insert("refused".into(), reason.into());
+            }
+        }
+    }
     let awarded_by = tool
         .execute
         .level_rules()
@@ -190,6 +206,63 @@ fn shown(tool: &CatalogTool, state: &CampaignState, character: &str, card: &Card
         .map_or(Json::Null, |advancement| json!(advancement.awarded_by));
     offer.insert("awarded_by".into(), awarded_by);
     offer
+}
+
+/// What the level gives: the rows of the action's result card, from a run on a copy. `Err` is why
+/// the action would refuse.
+fn gives(
+    tool: &CatalogTool,
+    state: &CampaignState,
+    character: &str,
+    picks: &Json,
+) -> Result<Vec<Json>, String> {
+    let [id, state_id, given] = ACTION_PARAMETERS;
+    let mut parameters = JsonMap::new();
+    parameters.insert(id.into(), character.into());
+    parameters.insert(state_id.into(), character.into());
+    parameters.insert(given.into(), picks.clone());
+    let context = read_context(state, parameters, true);
+    let rows = |rolls| match tool.execute.run(&tool.name, &context, Some("level_up_card"), rolls) {
+        Ok(outcome) => {
+            let card = outcome.result.get("result_card");
+            let rows = card.and_then(|card| card.get("summary")).and_then(Json::as_array);
+            Ok(rows.cloned().unwrap_or_default())
+        }
+        Err(MechanicFailure::Rejected(error)) => Err(error.message().to_owned()),
+        Err(MechanicFailure::Failed { .. }) => {
+            Err("These rules have a mistake, so this level can't be taken.".to_owned())
+        }
+    };
+    let (low, high) = (rows(Rolls::Lowest)?, rows(Rolls::Highest)?);
+    Ok(low.iter().filter_map(|row| either_roll(row, &high)).collect())
+}
+
+/// A row of the lowest rolls as the player reads it before rolling: itself when `high` has it too,
+/// a range when both are numbers, and nothing otherwise.
+fn either_roll(low: &Json, high: &[Json]) -> Option<Json> {
+    let label = low.get("label")?;
+    let high = high.iter().find(|row| row.get("label") == Some(label))?;
+    let (least, most) = (low.get("value")?, high.get("value")?);
+    let value = if least == most {
+        least.clone()
+    } else {
+        Json::String(format!("{} to {}", least.as_i64()?, most.as_i64()?))
+    };
+    Some(json!({"label": label, "value": value}))
+}
+
+/// The campaign as a read of the rules sees it: a run on a copy, outside any turn or action.
+fn read_context(state: &CampaignState, parameters: JsonMap, by_player: bool) -> MechanicContext {
+    MechanicContext {
+        campaign_id: state.campaign_id.clone(),
+        turn_id: String::new(),
+        action_id: String::new(),
+        state: state.state.clone(),
+        parameters,
+        participants: participants(state),
+        choice_resolution: None,
+        by_player,
+    }
 }
 
 fn name_of(state: &CampaignState, character: &str) -> String {
@@ -229,18 +302,10 @@ fn old_rules_offers(
         let mut parameters = JsonMap::new();
         parameters.insert(actor.into(), id.into());
         parameters.insert(actor_state.into(), id.into());
-        let context = MechanicContext {
-            campaign_id: state.campaign_id.clone(),
-            turn_id: String::new(),
-            action_id: String::new(),
-            state: state.state.clone(),
-            parameters,
-            participants: participants(state),
-            choice_resolution: None,
-            by_player: false,
-        };
+        let context = read_context(state, parameters, false);
         // A read that fails says nothing for this character; the story is unchanged.
-        let Ok(outcome) = tool.execute.run(options, &context, Some("level_up_offers"), true) else {
+        let Ok(outcome) = tool.execute.run(options, &context, Some("level_up_offers"), Rolls::Isolated)
+        else {
             complete = false;
             continue;
         };
