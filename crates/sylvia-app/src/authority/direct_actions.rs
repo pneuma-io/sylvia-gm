@@ -793,16 +793,19 @@ pub(super) fn not_callable_reason(
     if !feature_on {
         return Ok(refuse("This Ruleset feature is off in this campaign"));
     }
-    // Measured as a callable action's check is, so the check meets the inputs execution would use.
+    // Measured as a callable action's check is, so the check meets the inputs execution would use;
+    // while a pick is open, what can't be measured yet is open too.
+    let mut open = open.clone();
     let measured = if open.is_empty() {
         match measured_parameters(tool, parameters, campaign) {
             Ok(measured) => measured,
             Err(reason) => return Ok(reason),
         }
     } else {
+        open.extend(open_facts(control));
         parameters.clone()
     };
-    match decide_player_action(tool, &measured, &seen_of(campaign, true)?, open) {
+    match decide_player_action(tool, &measured, &seen_of(campaign, true)?, &open) {
         Err(reason) => Ok(reason),
         Ok(_) => Ok(refuse("This action isn't available right now")),
     }

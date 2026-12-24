@@ -11782,6 +11782,11 @@ dialog.app-dialog .tutorial-entry {
   cursor: not-allowed;
   opacity: 0.45;
 }
+/* Off by the rules now, and still open to pick and read about beside Queue. */
+.ruleset-map-panel .map-action-choice.is-off {
+  border-style: dashed;
+  opacity: 0.55;
+}
 .ruleset-map-panel .map-action-group[data-action-group='area'] .map-action-choice,
 .ruleset-map-panel .map-action-group[data-action-group='devices'] .map-action-choice {
   min-width: 50px;

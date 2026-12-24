@@ -272,6 +272,15 @@ fn declare_copy(record: &mut JsonMap, tool: &str, input: &str, source: &str) {
         json!({"kind": "copy", "source": source});
 }
 
+/// Declare `raise_signal`'s `reach`, when the rules have it, as a distance Sylvia measures.
+fn declare_measured_reach(record: &mut JsonMap) {
+    let tools = record.get_mut("tools").and_then(J::as_array_mut).expect("the record lists its tools");
+    let signal = tools.iter_mut().find(|listed| listed["name"] == "raise_signal").expect("listed");
+    if let Some(reach) = signal["input_schema"]["properties"].get_mut("reach") {
+        reach["x-sylvia-gm-fact"] = json!({"fact": "distance", "from": "rower", "to": "rower"});
+    }
+}
+
 /// The crew's campaign: Ann, a mate (rank 2, steady), and Bo, a hand (rank 1, shaken).
 async fn crew(directory: &Path) -> (StoreHandle, StoreThread) {
     crew_on(directory, SOURCE).await
@@ -281,6 +290,7 @@ fn archive(source: &str) -> Vec<u8> {
     let mut compiled = compile_ruleset_source(source.as_bytes()).expect("the crew's ruleset compiles");
     declare_copy(&mut compiled.draft.record, "hail_the_shore", "voice", "rower");
     declare_copy(&mut compiled.draft.record, "pass_the_word", "echo", "word");
+    declare_measured_reach(&mut compiled.draft.record);
     materialize_package_archive(&[compiled.draft]).expect("the crew's ruleset archives").archive
 }
 
@@ -429,6 +439,31 @@ fn an_option_says_whether_it_can_be_done_now_why_not_and_what_it_costs() {
             (shaken["available"].clone(), shaken["reason"].clone()),
             (json!(false), json!("Too shaken to signal."))
         );
+        close(store, thread).await;
+    });
+}
+
+/// An action its rules withdraw for now (its state conditions don't hold) still says why in the
+/// Ruleset's words while the player's pick, and a distance measured from it, are open.
+#[test]
+fn a_withdrawn_action_with_a_measured_input_keeps_the_rulesets_reason() {
+    runtime().block_on(async {
+        let directory = scratch("options-withdrawn");
+        let flag = "    - {name: flag, type: string, source: choice}\n";
+        let action =
+            "Raise a signal flag., configure: {},\n   capability: example.rowing.crew, state_predicates: [";
+        assert!(SOURCE.contains(flag) && SOURCE.contains(action));
+        let source = SOURCE
+            .replace(flag, &format!("{flag}    - {{name: reach, type: number, source: choice}}\n"))
+            .replace(
+                action,
+                &format!("{action}{{namespace: example.rowing, key: combat.flags_out, equals: true}}"),
+            );
+        let (store, thread) = crew_on(directory.path(), &source).await;
+        let options = json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &json!([])).await.unwrap());
+        let reason = |who: &str| option(character(&options, who), "raise-signal").unwrap()["reason"].clone();
+        assert_eq!(reason("bo"), "Too shaken to signal.");
+        assert_eq!(reason("ann"), "This action isn't available right now");
         close(store, thread).await;
     });
 }
