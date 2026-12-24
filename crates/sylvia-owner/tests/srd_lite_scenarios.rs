@@ -10991,3 +10991,224 @@ fn movement(directory: &Path) -> (f64, f64) {
     let feet = |name: &str| context[name].as_f64().unwrap_or_else(|| panic!("no {name} in {context}"));
     (feet("_scene_movement_distance"), feet("_scene_movement_cost"))
 }
+
+/// "wolf-0", with `speed` feet of movement, and the wolves standing in its way.
+struct Crowd {
+    from: [f64; 2],
+    speed: i64,
+    others: Vec<[f64; 2]>,
+    walls: Vec<[f64; 4]>,
+    /// The mover is Invisible, and each of the others is hostile to it.
+    unseen: bool,
+    /// How far east and west the map goes.
+    reach: f64,
+}
+
+impl Crowd {
+    fn new(others: &[[f64; 2]]) -> Self {
+        let others = others.to_vec();
+        Self { from: [-40.0, 0.0], speed: 750, others, walls: vec![], unseen: false, reach: 60.0 }
+    }
+
+    /// Its turn comes, and it goes to `to`: the scenario's result, and what `saved` read in the
+    /// campaign.
+    fn goes_to(&self, id: &str, to: [f64; 2], expect: J, saved: impl FnOnce(&Path)) {
+        let (bard, bard_state) = rift_member(0, "neri", None);
+        let mut names = Vec::new();
+        let (mut gather, mut foes, mut bodies) = (Vec::new(), Vec::new(), Vec::new());
+        for (index, at) in std::iter::once(&self.from).chain(&self.others).enumerate() {
+            let name = format!("wolf-{index}");
+            let mut prepared = wolf();
+            prepared["arguments"]["creature_id"] = json!(name);
+            let mut stands = body(&name, [at[0], at[1], 0.0], "beast");
+            if index == 0 {
+                prepared["arguments"]["speed"] = json!(self.speed);
+                stands["metadata"]["invisible"] = json!(self.unseen);
+            } else {
+                foes.push(hostile(&name, "wolf-0"));
+            }
+            gather.push(prepared);
+            bodies.push(stands);
+            names.push(name);
+        }
+        let mut scene = field(bodies);
+        scene["map"]["bounds"]["min"][0] = json!(-self.reach);
+        scene["map"]["bounds"]["max"][0] = json!(self.reach);
+        scene["map"]["grid"]["origin"][0] = json!(-self.reach);
+        scene["geometry"] = J::Array(
+            (0..)
+                .zip(&self.walls)
+                .map(|(index, [left, near, right, far])| {
+                    yard_wall(&format!("wall-{index}"), [*left, *near, 0.0], [*right, *far, 10.0])
+                })
+                .collect(),
+        );
+        let mut initiative = vec![20];
+        initiative.resize(names.len(), 2);
+        let mut steps = vec![step("They gather.", gather, json!([]))];
+        if self.unseen {
+            steps.push(step("They mean it harm.", foes, json!([])));
+        }
+        steps.push(step(
+            "It weaves through them.",
+            vec![
+                tool("start_group_combat_encounter", json!({"combatants": names, "combat_scenes": [scene]})),
+                tool(
+                    "move_srd_scene_creature",
+                    json!({"actor_state": "wolf-0", "destination": [to[0], to[1], 0]}),
+                ),
+            ],
+            expect,
+        ));
+        let result = play_then(
+            json!({"id": id, "description": "A creature crosses a crowd.", "covers": [],
+                   "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+                   "participants": [bard], "rolls": rolled(20, &initiative), "steps": steps}),
+            saved,
+        );
+        assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    }
+
+    /// It gets there on a route of `legs` legs, none of them free and none paid for twice: the feet
+    /// moved, the movement spent and the movement gone from its turn are all the route's length.
+    fn crosses_to(&self, id: &str, to: [f64; 2], legs: usize, shown: impl FnOnce(f64, f64)) {
+        self.goes_to(id, to, json!([committed(1)]), |directory| {
+            passes_startup_check(directory);
+            let (moved, spent) = movement(directory);
+            let left = stored(directory, "entities")["wolf-0"]["movement_remaining"].as_f64().unwrap();
+            let route = walked(directory);
+            let mut at = self.from;
+            let feet: Vec<f64> = route
+                .iter()
+                .map(|next| {
+                    let leg = (next[0] - at[0]).hypot(next[1] - at[1]);
+                    at = *next;
+                    leg
+                })
+                .collect();
+            let length: f64 = feet.iter().sum();
+            println!(
+                "ROUTE {id}: {} legs, {length} ft, shortest {:?}",
+                feet.len(),
+                feet.iter().copied().reduce(f64::min)
+            );
+            assert_eq!((at, feet.len()), (to, legs), "{route:?}");
+            for (what, paid) in [("moved", moved), ("spent", spent), ("gone", self.speed as f64 - left)] {
+                assert!((paid - length).abs() < 1e-6, "{what} {paid} ft on a route of {length} ft");
+            }
+            shown(moved, left);
+        });
+    }
+}
+
+/// One of the campaign's saved states.
+fn stored(directory: &Path, key: &str) -> J {
+    let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+    let value: String = connection
+        .query_row("SELECT value_json FROM campaign_state WHERE state_key = ?1", [key], |row| row.get(0))
+        .unwrap();
+    serde_json::from_str(&value).unwrap()
+}
+
+/// Every place the one creature that moved went through, in order.
+fn walked(directory: &Path) -> Vec<[f64; 2]> {
+    let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+    let result: String = connection
+        .query_row("SELECT result_json FROM actions WHERE tool_name = 'move_srd_scene_creature'", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    let result: J = serde_json::from_str(&result).unwrap();
+    let steps = result["spatial_evidence"].as_array().unwrap().iter();
+    steps
+        .filter_map(|step| step["query"]["patch"]["position"].as_array())
+        .map(|at| [at[0].as_f64().unwrap(), at[1].as_f64().unwrap()])
+        .collect()
+}
+
+/// The way past three wolves has a leg of 0.18 ft. A leg under half a foot costs its own length like
+/// any other: of a Speed of 40 ft the wolf moves 32 and has 8 left, as the player is shown it. The
+/// whole move was refused: "Parameter 'distance' must be at least 0.5".
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_route_with_a_very_short_leg_is_walked_and_paid_for() {
+    let three = [[5.0, 5.0], [0.0, -10.0], [0.0, 0.0]];
+    let crowd = Crowd { from: [-15.0, 0.0], speed: 40, ..Crowd::new(&three) };
+    crowd.crosses_to("crowd-short-leg", [15.0, 0.0], 4, |moved, left| {
+        assert_eq!((moved.round(), left.floor()), (32.0, 8.0));
+    });
+}
+
+/// Fifteen wolves on open ground, placed so that the way past them has 33 legs: the most found.
+const OPEN_GROUND: [[f64; 2]; 15] = [
+    [-18.75, -25.0],
+    [6.25, -8.75],
+    [16.25, 0.0],
+    [13.75, -25.0],
+    [-7.5, -25.0],
+    [33.75, -2.5],
+    [-10.0, -22.5],
+    [-3.75, -26.25],
+    [-3.75, -31.25],
+    [-10.0, -7.5],
+    [10.0, 32.5],
+    [15.0, 8.75],
+    [-18.75, -5.0],
+    [7.5, -5.0],
+    [-5.0, 1.25],
+];
+/// The same among four walls: 41 legs.
+const AMONG_WALLS: [[f64; 2]; 15] = [
+    [11.25, 27.5],
+    [8.75, 27.5],
+    [27.5, -40.0],
+    [35.0, -16.25],
+    [-20.0, -37.5],
+    [3.75, -23.75],
+    [-2.5, -2.5],
+    [22.5, -3.75],
+    [-12.5, 27.5],
+    [-17.5, 15.0],
+    [1.25, -16.25],
+    [12.5, 2.5],
+    [25.0, -37.5],
+    [-12.5, 32.5],
+    [-5.0, 20.0],
+];
+const WALLS: [[f64; 4]; 4] = [
+    [-20.0, -60.0, -19.0, 10.0],
+    [-7.0, -2.5, -6.0, 60.0],
+    [6.0, -60.0, 7.0, -2.5],
+    [19.0, 17.5, 20.0, 60.0],
+];
+
+/// The way with the most bends found past fifteen creatures. It was refused: too much work for one
+/// action, and a leg under half a foot couldn't be paid for.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_creature_crosses_the_worst_crowd_on_open_ground() {
+    Crowd::new(&OPEN_GROUND).crosses_to("crowd-open-ground", [40.0, 0.0], 33, |_, _| ());
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_creature_crosses_the_worst_crowd_among_walls() {
+    let crowd = Crowd { walls: WALLS.to_vec(), ..Crowd::new(&AMONG_WALLS) };
+    crowd.crosses_to("crowd-among-walls", [40.0, 0.0], 41, |_, _| ());
+}
+
+/// Each of them could react if it saw the mover, so every leg asks each of them.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_unseen_creature_crosses_the_worst_crowd_among_its_enemies() {
+    let crowd = Crowd { walls: WALLS.to_vec(), unseen: true, ..Crowd::new(&AMONG_WALLS) };
+    crowd.crosses_to("crowd-unseen", [40.0, 0.0], 41, |_, _| ());
+}
+
+/// 750 ft is the furthest a turn goes: a Monk with Haste and Longstrider and every Dash there is.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_furthest_move_of_a_turn_crosses_a_crowd() {
+    let crowd = Crowd { from: [-370.0, 0.0], reach: 400.0, ..Crowd::new(&OPEN_GROUND) };
+    crowd.crosses_to("crowd-furthest", [375.0, 0.0], 33, |_, _| ());
+}
