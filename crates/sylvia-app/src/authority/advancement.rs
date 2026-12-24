@@ -222,15 +222,17 @@ fn gives(
     parameters.insert(state_id.into(), character.into());
     parameters.insert(given.into(), picks.clone());
     let context = read_context(state, parameters, true);
-    let rows = |rolls| match tool.execute.run(&tool.name, &context, Some("level_up_card"), rolls) {
-        Ok(outcome) => {
-            let card = outcome.result.get("result_card");
-            let rows = |part| card.and_then(|card| card.get(part)).and_then(Json::as_array);
-            Ok([rows("summary"), rows("details")].into_iter().flatten().flatten().cloned().collect())
-        }
-        Err(MechanicFailure::Rejected(error)) => Err(error.message().to_owned()),
-        Err(MechanicFailure::Failed { .. }) => {
-            Err("These rules have a mistake, so this level can't be taken.".to_owned())
+    let rows = |rolls| -> Result<Vec<Json>, String> {
+        match tool.execute.run(&tool.name, &context, Some("level_up_card"), rolls) {
+            Ok(outcome) => {
+                let card = outcome.result.get("result_card");
+                let part = |part| card.and_then(|card| card.get(part)).and_then(Json::as_array);
+                Ok([part("summary"), part("details")].into_iter().flatten().flatten().cloned().collect())
+            }
+            Err(MechanicFailure::Rejected(error)) => Err(error.message().to_owned()),
+            Err(MechanicFailure::Failed { .. }) => {
+                Err("These rules have a mistake, so this level can't be taken.".to_owned())
+            }
         }
     };
     let (low, high) = (rows(Rolls::Lowest)?, rows(Rolls::Highest)?);

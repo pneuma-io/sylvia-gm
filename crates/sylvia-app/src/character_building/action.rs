@@ -41,7 +41,7 @@ impl Rules {
     }
 
     /// The character `id` as the campaign holds them, or why these rules can't level them.
-    pub(super) fn character_of(
+    pub(crate) fn character_of(
         &self,
         id: &str,
         state: &JsonMap,
