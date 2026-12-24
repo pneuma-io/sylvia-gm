@@ -10,7 +10,7 @@
   const { chooseChatStart, newChatModelChoice, selectedModelChoice } = window.SylviaSettingsModels;
   const { rulesetPackageName } = window.SylviaRulesetBrowser;
   const { openBuilderChat, refreshBuilderChats, refreshCampaignIndex, showHome } = window.SylviaCampaignIndex;
-  const { askInApp, characterFace, characterSummary } = window.SylviaGamePanels;
+  const { askInApp, characterFace, characterSummary, offerFinder } = window.SylviaGamePanels;
   const { openCampaign } = window.SylviaSessionView;
   // Defined in scripts that load after this one: looked up when called.
   const { selectedIndexEntry, startBuilderChat } = lateBound('SylviaCampaignActions', [
@@ -1708,6 +1708,7 @@
       .forEach((/** @type {HTMLInputElement} */ input) => {
         input.checked = companionIds.has(input.value) && input.dataset.profileRequired !== 'true';
       });
+    offerFinder($('rift-companions'));
     const chosen = applyPendingPartyChoice(template);
     applyStartingPartyPolicy();
     updateReusableLibraryDeleteControls();
@@ -1939,6 +1940,7 @@
           '</label>',
       )
       .join('');
+    offerFinder($('no-ruleset-companions'));
     updateNoRulesetParty();
   }
   /** Show the No Ruleset party block or the ruleset one, whichever the selected Ruleset uses. */

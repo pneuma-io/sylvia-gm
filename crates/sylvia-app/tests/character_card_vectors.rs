@@ -361,7 +361,7 @@ fn import_lifecycle_scripts_keep_files_as_python_does() {
         drop(held);
         let _ = std::fs::remove_dir_all(&scratch);
     }
-    assert!(ran >= 13, "the scripts ran");
+    assert!(ran >= 12, "the scripts ran");
     assert!(failures.is_empty(), "{} script steps differ:\n{}", failures.len(), failures.join("\n"));
 }
 

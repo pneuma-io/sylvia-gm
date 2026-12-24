@@ -23,6 +23,8 @@ use sylvia_domain::error::{DomainError, DomainResult, RulesetDiagnostic};
 use sylvia_domain::package_library::canonical_json_bytes;
 
 pub const MAX_PROFILE_BYTES: usize = 256 * 1024;
+/// The most characters the library saves. Reading it has no limit: whatever is there is listed.
+pub const MAX_SAVED_CHARACTERS: usize = 2_000;
 const LIBRARY: &str = "character-profiles";
 const FILES: [&str; 2] = ["profile.json", "record.json"];
 const RECORD_FORMAT_ID: &str = "sylvia-gm-character-profile-record";
@@ -615,9 +617,10 @@ pub fn save_character_profile(
         return load_character_profile(storage_root, &artifact_id, Some(&digest));
     }
     std::fs::create_dir_all(&root).map_err(|error| os_error(&error, &root))?;
-    let entries = std::fs::read_dir(&root).map_err(|error| os_error(&error, &root))?.count();
-    if entries >= 256 {
-        return Err(DomainError::value("Character profile library has reached its 256-entry limit"));
+    if library_names(&root)?.iter().filter(|name| is_profile_id(name)).count() >= MAX_SAVED_CHARACTERS {
+        return Err(DomainError::value(
+            "Your character library is full. It holds 2,000 characters, the most Sylvia can save.",
+        ));
     }
     let record = canonical_json_bytes(&serde_json::json!({
         "format_id": RECORD_FORMAT_ID,
@@ -646,6 +649,19 @@ fn reported_in_catalog(error: &DomainError) -> bool {
         )
 }
 
+/// The names in the library folder, in order: saved characters, and anything else put there.
+fn library_names(root: &Path) -> DomainResult<Vec<String>> {
+    let mut names = std::fs::read_dir(root)
+        .and_then(|entries| {
+            entries
+                .map(|entry| Ok(entry?.file_name().to_string_lossy().into_owned()))
+                .collect::<std::io::Result<Vec<_>>>()
+        })
+        .map_err(|error| os_error(&error, root))?;
+    names.sort();
+    Ok(names)
+}
+
 /// Keep good entries discoverable while reporting unsafe or malformed sources.
 pub fn character_profile_catalog(
     storage_root: &Path,
@@ -655,17 +671,8 @@ pub fn character_profile_catalog(
     if !root.exists() {
         return Ok(Vec::new());
     }
-    let mut names = Vec::new();
-    for entry in std::fs::read_dir(&root).map_err(|error| os_error(&error, &root))? {
-        let entry = entry.map_err(|error| os_error(&error, &root))?;
-        names.push(entry.file_name().to_string_lossy().into_owned());
-    }
-    names.sort();
-    if names.len() > 256 {
-        return Err(DomainError::value("Character profile library exceeds its 256-entry limit"));
-    }
     let mut result = Vec::new();
-    for name in names {
+    for name in library_names(&root)? {
         match load_character_profile(storage_root, &name, None) {
             Ok(profile) => result.push(profile),
             Err(error) if reported_in_catalog(&error) => {

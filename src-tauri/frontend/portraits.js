@@ -15,7 +15,7 @@
 
    Outside a campaign, a saved character's own answer names its art: markup with
    data-portrait-art="<art id>" (characterFace in game-panels.js) shows it in the character lists, the import
-   preview and Character chat.
+   preview and Character chat. A list can hold thousands of them, so each is asked for once it is in view.
    ============================================================ */
 
 (() => {
@@ -186,12 +186,25 @@
     }
   }
 
+  const inView =
+    typeof IntersectionObserver === 'function'
+      ? new IntersectionObserver((entries, self) => {
+          for (const { isIntersecting, target } of entries) {
+            if (!isIntersecting) continue;
+            self.unobserve(target);
+            const art = slotArt(/** @type {HTMLElement} */ (target));
+            if (art) void load(art);
+          }
+        })
+      : null;
+
   function fillSlot(/** @type {HTMLElement} */ slot) {
     const art = slotArt(slot);
     if (!art) return clear(slot);
     const image = images.get(art);
     if (image === undefined) {
-      void load(art);
+      if (inView && slot.dataset.portraitArt !== undefined) inView.observe(slot);
+      else void load(art);
       return clear(slot);
     }
     if (image === null) return clear(slot);
