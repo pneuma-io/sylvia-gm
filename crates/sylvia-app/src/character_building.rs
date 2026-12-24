@@ -35,7 +35,11 @@ use sylvia_domain::package_library::{canonical_json_bytes, ParticipantArtifactDe
 use sylvia_engine::dice::Dice;
 use sylvia_engine::exec::bridge::{json_safe, nested_get, nested_set};
 use sylvia_engine::exec::context::{NestedMode, ProcedureExecutor};
-use sylvia_engine::exec::{execute_tool, Combat, MemoryStateBridge, StateBridge, ToolHost};
+use sylvia_engine::exec::procedures::ExecProcedure;
+use sylvia_engine::exec::spending::Ledger;
+use sylvia_engine::exec::{
+    execute_tool, Combat, ExecError, ExecTool, ExpressionFailure, MemoryStateBridge, StateBridge, ToolHost,
+};
 use sylvia_engine::expr::{evaluate_expression, Dict, EvalContext, Value};
 use sylvia_engine::ruleset::character_building::{
     self as format, Calculation, CharacterBuilding, Choice, Flow, Pick, Requirement,
@@ -133,6 +137,40 @@ impl Finding {
     /// never refuse: the player can do nothing about either.
     pub fn refuses(&self) -> bool {
         !TEXT_DEFECTS.contains(&self.code) && self.code != UNANSWERABLE
+    }
+}
+
+/// The package's tools as a character is built with them. An expression that fails stops the call
+/// and names itself, where play keeps the expression's own text as the value: on a sheet that text
+/// would be saved.
+struct SheetHost(Arc<PackageHost>);
+
+impl ToolHost for SheetHost {
+    fn tool(&self, name: &str) -> Option<&ExecTool> {
+        self.0.tool(name)
+    }
+    fn ruleset_config(&self) -> &Value {
+        self.0.ruleset_config()
+    }
+    fn definitions(&self) -> &Value {
+        self.0.definitions()
+    }
+    fn procedures(&self) -> &[ExecProcedure] {
+        self.0.procedures()
+    }
+    fn nested_parameters(
+        &self,
+        tool: &str,
+        params: Dict,
+        bridge: Option<&dyn StateBridge>,
+    ) -> Result<Dict, ExecError> {
+        self.0.nested_parameters(tool, params, bridge)
+    }
+    fn ledger(&self) -> Option<&Ledger> {
+        self.0.ledger()
+    }
+    fn expression_failure(&self) -> ExpressionFailure {
+        ExpressionFailure::Refuse
     }
 }
 
@@ -1292,13 +1330,13 @@ impl Rules {
         }
         let parameters = runtime_parameters(tool, &given, &bridge, false).map_err(|error| error.message())?;
         let mut dice = Dice::new();
-        let host = self.host.clone();
+        let host = SheetHost(self.host.clone());
         let executed = dice
             .use_roll_source(Box::new(sylvia_engine::dice_stream::DiceStream::from_u64(seed)), |dice| {
                 execute_tool(
                     tool_name,
                     &parameters,
-                    &*host,
+                    &host,
                     Some(&mut bridge),
                     Combat::Bridge,
                     None,
