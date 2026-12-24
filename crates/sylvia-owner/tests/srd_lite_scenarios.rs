@@ -11040,7 +11040,7 @@ fn a_042_warlock_puts_the_invocation_from_their_notes_on_the_sheet() {
             "participants": [warlock], "rolls": [],
             "steps": [
                 step("I write the night's questions in the margin.", vec![], json!([])),
-                takes_the_update(),
+                updates_the_rules(),
                 resumes(),
                 step("Two at once? (OOC: Eldritch Mind and Pact of the Blade.)",
                     vec![levels(json!(["eldritch_mind", "pact_of_the_blade"]))],
