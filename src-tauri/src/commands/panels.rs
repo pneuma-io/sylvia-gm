@@ -179,6 +179,21 @@ pub async fn preview_panel_action(
 }
 
 #[tauri::command]
+pub async fn character_offer(
+    window: WebviewWindow,
+    campaign_id: String,
+    character: String,
+    picks: Value,
+) -> Result<Value, String> {
+    owner_call_async(
+        window,
+        "character_offer",
+        json!({"campaign_id": campaign_id, "character": character, "picks": picks}),
+    )
+    .await
+}
+
+#[tauri::command]
 #[expect(
     clippy::too_many_arguments,
     reason = "each parameter is one named argument the page sends; a struct would change that"

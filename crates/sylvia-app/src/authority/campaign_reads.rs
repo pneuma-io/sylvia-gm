@@ -88,7 +88,7 @@ impl CampaignReads {
         .await
     }
 
-    /// Only the display may reuse offers. A submitted choice always goes through a fresh read.
+    /// Only the display may reuse offers. Taking a level always goes through a fresh read.
     pub async fn level_up_offers(
         &self,
         campaign_id: &str,

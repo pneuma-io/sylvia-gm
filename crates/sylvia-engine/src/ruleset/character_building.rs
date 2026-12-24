@@ -19,10 +19,11 @@
 //!     choices: [...]
 //!     apply: <tool>
 //!     action: <public tool>          # optional: what the card and the Game Master call
+//!     awarded_by: [<public tool>]    # optional: the tools that award a level
 //!   derive: [{set: {field, value}, condition}]   # computed state, after every apply
 //! ```
 //!
-//! A choice is `{id, label, label_from, pick, when, options, then, ...}`; `pick` is one of
+//! A choice is `{id, label, label_from, pick, when, default, options, then, ...}`; `pick` is one of
 //! [`Pick`]. A flow's `facts` tool runs before its choices are offered, on a copy of the character
 //! that is thrown away; what it publishes is read as `facts` (a loop over the character's lists,
 //! which an expression can't write, belongs there). This
@@ -103,6 +104,8 @@ pub struct Options {
     /// The option's player label, an expression over `option`.
     pub label: String,
     pub detail: Option<String>,
+    /// A few characters the card sets at the option's edge, such as a price or a die.
+    pub aside: Option<String>,
     /// Each unmet requirement makes the option unavailable, with its reason.
     pub requires: Vec<Requirement>,
     /// `allocate`: the most points this option may take.
@@ -128,6 +131,9 @@ pub struct Choice {
     pub pick: Pick,
     /// The choice exists only when this holds.
     pub when: Option<String>,
+    /// The answer the player's card starts with, for them to keep or change. A caller that leaves
+    /// the choice out is still told to answer it.
+    pub default: Option<String>,
     pub options: Option<Options>,
     /// `many` only.
     pub count: Option<Count>,
@@ -183,6 +189,8 @@ pub struct Advancement {
     /// Master alike. Its inputs are [`ACTION_PARAMETERS`]; the engine checks `picks` before it
     /// runs, and it calls the flow's apply tool. `None` when a level can't be taken in play.
     pub action: Option<String>,
+    /// The public tools that award a level, so that the card can stand where the story told it.
+    pub awarded_by: Vec<String>,
 }
 
 /// One computed state field.
@@ -459,11 +467,12 @@ impl Reader {
 
     fn options(&mut self, value: &Json, path: &str, pick: Pick) -> Option<Options> {
         let map = self.object(value, path, "'options'")?;
-        self.known_keys(map, path, &["from", "id", "label", "detail", "requires", "max", "cost"]);
+        self.known_keys(map, path, &["from", "id", "label", "detail", "aside", "requires", "max", "cost"]);
         let from = self.expression(map, "from", path, true);
         let id = self.expression(map, "id", path, false).unwrap_or_else(|| "option.id".into());
         let label = self.expression(map, "label", path, true);
         let detail = self.expression(map, "detail", path, false);
+        let aside = self.expression(map, "aside", path, false);
         let requires = self.requirements(map, "requires", path);
         let max = self.expression(map, "max", path, false);
         let cost = self.expression(map, "cost", path, false);
@@ -479,7 +488,7 @@ impl Reader {
                 }
             }
         }
-        Some(Options { from: from?, id, label: label?, detail, requires, max, cost })
+        Some(Options { from: from?, id, label: label?, detail, aside, requires, max, cost })
     }
 
     fn choices(&mut self, value: Option<&Json>, path: &str, seen: &mut Vec<String>) -> Vec<Choice> {
@@ -514,6 +523,7 @@ impl Reader {
                 "label_from",
                 "pick",
                 "when",
+                "default",
                 "options",
                 "count",
                 "points",
@@ -566,6 +576,7 @@ impl Reader {
             }
         };
         let when = self.expression(map, "when", path, false);
+        let default = self.expression(map, "default", path, false);
         let pick = pick?;
         let expects = |key: &str| match key {
             "options" => pick != Pick::Text,
@@ -689,6 +700,7 @@ impl Reader {
             label_from,
             pick,
             when,
+            default,
             options,
             count,
             points,
@@ -708,22 +720,31 @@ impl Reader {
         Some(Flow { facts, choices, apply: apply? })
     }
 
+    /// The names listed under `key`.
+    fn names(&mut self, map: &Json, key: &str, path: &str) -> Vec<String> {
+        match map.get(key) {
+            None | Some(Json::Null) => Vec::new(),
+            Some(Json::Array(items)) if items.iter().all(Json::is_string) => {
+                items.iter().filter_map(Json::as_str).map(str::to_owned).collect()
+            }
+            Some(_) => {
+                self.report(
+                    "character_building_shape",
+                    &format!("{path}.{key}"),
+                    format!("'{key}' must be a list of names."),
+                    format!("Write '{key}' as a list, such as [award_level]."),
+                );
+                Vec::new()
+            }
+        }
+    }
+
     /// Whether `requires` reads each state field that `earned` sets. An award nothing reads could
     /// never open a level.
     fn award_is_read(&mut self, earned: &[Calculation], requires: &[Requirement]) {
-        let mut read = Vec::new();
-        for requirement in requires {
-            if let Ok(node) = parse_expression(&requirement.condition) {
-                state_fields(&node, &mut read);
-            }
-        }
         for (index, award) in earned.iter().enumerate() {
             let field = &award.field;
-            let within = |outer: &str, inner: &str| {
-                outer.is_empty()
-                    || inner.strip_prefix(outer).is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
-            };
-            if !read.iter().any(|name| within(name, field) || within(field, name)) {
+            if !requires.iter().any(|requirement| reads_state_field(&requirement.condition, field)) {
                 self.report(
                     "award_unread",
                     &format!(".advancement.earned[{index}].set.field"),
@@ -777,6 +798,19 @@ impl Reader {
         }
         out
     }
+}
+
+/// Whether `expression` reads the state field at `field`, whole, in part or within a larger read.
+pub fn reads_state_field(expression: &str, field: &str) -> bool {
+    let mut read = Vec::new();
+    if let Ok(node) = parse_expression(expression) {
+        state_fields(&node, &mut read);
+    }
+    let within = |outer: &str, inner: &str| {
+        outer.is_empty()
+            || inner.strip_prefix(outer).is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+    };
+    read.iter().any(|name| within(name, field) || within(field, name))
 }
 
 /// The path under `state` of every state field read, such as `marks` or `resources.marks`; empty
@@ -910,7 +944,17 @@ pub fn parse(section: &Json, tools: &[String]) -> Result<CharacterBuilding, Vec<
             reader.known_keys(
                 advancement,
                 ".advancement",
-                &["level", "maximum_level", "requires", "earned", "facts", "choices", "apply", "action"],
+                &[
+                    "level",
+                    "maximum_level",
+                    "requires",
+                    "earned",
+                    "facts",
+                    "choices",
+                    "apply",
+                    "action",
+                    "awarded_by",
+                ],
             );
             let level = reader.expression(advancement, "level", ".advancement", true);
             let maximum_level = reader.expression(advancement, "maximum_level", ".advancement", true);
@@ -919,6 +963,7 @@ pub fn parse(section: &Json, tools: &[String]) -> Result<CharacterBuilding, Vec<
             reader.award_is_read(&earned, &requires);
             let flow = reader.flow(advancement, ".advancement");
             let action = reader.text(advancement, "action", ".advancement", false);
+            let awarded_by = reader.names(advancement, "awarded_by", ".advancement");
             Some(Advancement {
                 flow: flow?,
                 level: level?,
@@ -926,6 +971,7 @@ pub fn parse(section: &Json, tools: &[String]) -> Result<CharacterBuilding, Vec<
                 requires,
                 earned,
                 action,
+                awarded_by,
             })
         }),
     };
@@ -970,6 +1016,15 @@ pub fn parse(section: &Json, tools: &[String]) -> Result<CharacterBuilding, Vec<
                 "Name a public tool of this Ruleset that takes character, character_state and picks, and calls the apply tool.",
             );
         }
+    }
+    let awards = building.advancement.iter().flat_map(|advancement| &advancement.awarded_by);
+    for (index, award) in awards.enumerate().filter(|(_, award)| !tools.contains(award)) {
+        reader.report(
+            "character_building_award_tool",
+            &format!(".advancement.awarded_by[{index}]"),
+            format!("No tool '{award}' is declared."),
+            "Name the public tools of this Ruleset that award a level.",
+        );
     }
     if reader.findings.is_empty() {
         Ok(building)

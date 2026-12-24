@@ -3,7 +3,8 @@
 //!
 //! The action runs under the direct-action work (refused while GM work runs), is identified by
 //! its control (`player_control_origin`), previews or confirms the same visible intent, and
-//! executes as a GM action does, with its origin. A control is a saved result card's button or a
+//! executes as a GM action does, with its origin. A control is a saved result card's button, the
+//! level-up card ([`super::advancement`]) or a
 //! panel's action: an inventory, piece table, party or unit list, tactical grid, coordinate map or
 //! network graph surface. A panel's preview carries its segment preview, and a confirmation is
 //! checked again against the player-known map.
@@ -221,9 +222,13 @@ fn prepare(
     if pending.is_some() {
         return Err(rejected("Resolve the pending mechanics choice first"));
     }
-    let panel = control_kind(&request.source) == Some(ControlKind::Panel);
+    let kind = control_kind(&request.source);
+    let panel = kind == Some(ControlKind::Panel);
+    let level_up = kind == Some(ControlKind::LevelUp);
     let control = if panel {
         resolve_panel_control(store, &snapshot, &request.source, &request.selection, request.preview_only)?
+    } else if level_up {
+        super::advancement::resolve_level_up(store, &snapshot.state, &request.selection)?
     } else {
         resolve_card_control(store, &snapshot, &request.source, &request.selection)?
     };
@@ -251,11 +256,15 @@ fn prepare(
         &participant_ids,
     )?;
     let control_scope = player_control_scope(store, &snapshot.state)?;
-    crate::player_actions::validate_player_control(
-        control_scope.as_ref(),
-        &control.parameters,
-        control.actor_parameter.as_deref(),
-    )?;
+    // A level is the player's to take outside their turns too, and before the adventure starts, when
+    // no other control is open. Its own rules say when it isn't.
+    if !level_up {
+        crate::player_actions::validate_player_control(
+            control_scope.as_ref(),
+            &control.parameters,
+            control.actor_parameter.as_deref(),
+        )?;
+    }
     check_player_action(&control.tool, &control.parameters, &snapshot.state, request.preview_only)?;
     // Confirm the same visible intent; execution keeps the independently bound full-scene route.
     // The confirmed identity is the player's own selection, never the measured facts: the preview
@@ -339,6 +348,9 @@ pub(super) fn resolve_card_control(
         return Err(rejected("Result-card actions do not accept replacement parameters"));
     }
     let unavailable = || rejected("The saved card action is unavailable");
+    if control_kind(source) == Some(ControlKind::LevelUp) {
+        return Err(unavailable());
+    }
     let source_action = source.get("action_id").cloned().unwrap_or(Json::Null);
     let original = snapshot
         .actions

@@ -17,9 +17,10 @@
 //! In a campaign the Ruleset's own action (`advancement.action`) takes the level, so that the
 //! change, its record and its undo are one ordinary action: [`action`] checks the picks before it
 //! runs and finishes the character after it, and [`guide`] writes the refusal a Game Master can
-//! answer in one more call.
+//! answer in one more call. [`card`] is the same choices as the player's card shows them.
 
 pub(crate) mod action;
+pub(crate) mod card;
 mod guide;
 
 use crate::package_mechanic::{runtime_parameters, PackageHost};
@@ -137,7 +138,7 @@ impl Finding {
 }
 
 /// Defects that leave a sentence short but what is allowed known.
-pub const TEXT_DEFECTS: [&str; 2] = ["ruleset_reason_placeholder", "ruleset_label"];
+pub const TEXT_DEFECTS: [&str; 3] = ["ruleset_reason_placeholder", "ruleset_label", "ruleset_default"];
 
 /// A choice none of its options could answer (every one taken already, say). It isn't offered,
 /// and the level goes ahead without a pick for it; an apply tool that can't do without the pick
@@ -150,6 +151,8 @@ pub struct OfferedOption {
     pub id: String,
     pub label: String,
     pub detail: Option<String>,
+    /// A few characters for the option's edge, such as a price.
+    pub aside: Option<String>,
     pub available: bool,
     /// Why it is unavailable, in player words.
     pub reason: Option<String>,
@@ -176,6 +179,8 @@ pub struct OfferedChoice {
     pub values: Option<Vec<Json>>,
     /// `text`: the longest answer.
     pub max_length: Option<usize>,
+    /// The answer the player's card starts with.
+    pub default: Option<Json>,
 }
 
 impl OfferedChoice {
@@ -209,6 +214,8 @@ pub struct Offer {
     pub stage: Stage,
     pub open: bool,
     pub reason: Option<String>,
+    /// Advancement: the next level is earned, and something else, such as a fight, keeps it closed.
+    pub waiting: bool,
     /// Advancement: the character's level now, and the level the answers make.
     pub level: Option<i64>,
     pub next_level: Option<i64>,
@@ -450,66 +457,7 @@ impl Rules {
             return Err(findings);
         };
         findings.append(&mut walk.findings);
-        for choice in &walk.offered {
-            if choice.answer(picks).is_none() && !choice.optional() {
-                findings.push(Finding::player(
-                    "choice_missing",
-                    &choice.key(),
-                    Json::Null,
-                    allowed_of(choice),
-                    format!("Choose {}.", choice.label),
-                ));
-            }
-        }
-        if !picks.is_object() && !picks.is_null() {
-            findings.push(Finding {
-                code: "answer_type",
-                choice: None,
-                given: picks.clone(),
-                allowed: Json::Null,
-                reason: "Give the answers as a mapping from each choice to its answer.".into(),
-            });
-        }
-        let offered_keys =
-            || Json::Array(walk.offered.iter().map(|choice| Json::from(choice.key())).collect());
-        for (id, given) in picks.as_object().into_iter().flatten() {
-            let rows: Vec<&OfferedChoice> = walk.offered.iter().filter(|choice| &choice.id == id).collect();
-            if rows.is_empty() {
-                findings.push(Finding::player(
-                    "choice_unknown",
-                    id,
-                    given.clone(),
-                    offered_keys(),
-                    "This isn't one of the choices on offer now.",
-                ));
-            } else if rows.iter().any(|choice| choice.row.is_some()) {
-                // A repeated choice: a mapping from each row to its answer, and only those rows.
-                let Some(answers) = given.as_object() else {
-                    findings.push(Finding::player(
-                        "answer_type",
-                        id,
-                        given.clone(),
-                        Json::Array(rows.iter().map(|choice| Json::from(choice.key())).collect()),
-                        format!(
-                            "Answer {} with a mapping from each of its rows to that row's answer.",
-                            rows[0].label
-                        ),
-                    ));
-                    continue;
-                };
-                for (row, answer) in answers {
-                    if !rows.iter().any(|choice| choice.row.as_ref() == Some(row)) {
-                        findings.push(Finding::player(
-                            "choice_unknown",
-                            &format!("{id}.{row}"),
-                            answer.clone(),
-                            offered_keys(),
-                            "This isn't one of the choices on offer now.",
-                        ));
-                    }
-                }
-            }
-        }
+        findings.extend(misplaced(&walk, picks));
         if findings.is_empty() {
             Ok(Checked { walk, offer })
         } else {
@@ -674,6 +622,7 @@ impl Rules {
             stage,
             open: false,
             reason: None,
+            waiting: false,
             level: None,
             next_level: None,
             maximum_level: None,
@@ -736,6 +685,7 @@ impl Rules {
             {
                 Ok(Some(reason)) => {
                     offer.reason = Some(reason);
+                    offer.waiting = self.is_earned(advancement, &scope);
                     return (None, offer);
                 }
                 Ok(None) => {}
@@ -763,6 +713,23 @@ impl Rules {
         }
         offer.open = true;
         (Some(scope), offer)
+    }
+
+    /// Whether the next level is earned: every condition that reads what an award sets holds.
+    fn is_earned(&self, advancement: &format::Advancement, scope: &Dict) -> bool {
+        let mut read = advancement
+            .requires
+            .iter()
+            .filter(|requirement| {
+                advancement
+                    .earned
+                    .iter()
+                    .any(|award| format::reads_state_field(&requirement.condition, &award.field))
+            })
+            .peekable();
+        read.peek().is_some()
+            && read
+                .all(|requirement| self.eval(&requirement.condition, scope).is_ok_and(|value| value.truthy()))
     }
 
     /// An open flow's choices walked through `picks`. The Ruleset's own defects go to `defects`;
@@ -1010,7 +977,20 @@ impl Rules {
             points: None,
             values: None,
             max_length: (choice.pick == Pick::Text).then_some(choice.max_length),
+            default: None,
         };
+        // Only the card reads it: one that can't be worked out leaves the choice for the player.
+        if let Some(default) = &choice.default {
+            match self.eval(default, scope).and_then(|value| json_safe(&value).map_err(|e| e.message())) {
+                Ok(Json::Null) => {}
+                Ok(default) => offered.default = Some(default),
+                Err(error) => defects.push(Finding::ruleset(
+                    "ruleset_default",
+                    Some(&choice.id),
+                    format!("{at}.default: {error}"),
+                )),
+            }
+        }
         if let Some(count) = &choice.count {
             offered.count = Some((int("count.min", &count.min)?, int("count.max", &count.max)?));
         }
@@ -1046,14 +1026,15 @@ impl Rules {
                     Ok(label) => render(&label),
                     Err(error) => return Err(defect("options.label", error)),
                 };
-                let detail = match &options.detail {
-                    None => None,
-                    Some(detail) => match self.eval(detail, &option_scope) {
-                        Ok(Value::None) => None,
-                        Ok(detail) => Some(render(&detail)),
-                        Err(error) => return Err(defect("options.detail", error)),
+                let words = |field: &str, expression: &Option<String>| match expression {
+                    None => Ok(None),
+                    Some(expression) => match self.eval(expression, &option_scope) {
+                        Ok(value) => Ok(Some(render(&value)).filter(|text| !text.is_empty())),
+                        Err(error) => Err(defect(field, error)),
                     },
                 };
+                let detail = words("options.detail", &options.detail)?;
+                let aside = words("options.aside", &options.aside)?;
                 let reason =
                     self.unmet(&options.requires, &option_scope, &format!("{at}.options.requires"), defects)?;
                 let max = match &options.max {
@@ -1074,6 +1055,7 @@ impl Rules {
                     id: id.clone(),
                     label,
                     detail,
+                    aside,
                     available: reason.is_none(),
                     reason,
                     max,
@@ -1418,6 +1400,72 @@ impl Rules {
         }
         Err(refuse(format!("The state the rules made doesn't fit kind '{kind}': {}", wrong.join("; "))))
     }
+}
+
+/// What is wrong with `picks` as a whole: a choice on offer without an answer, and answers to
+/// choices that aren't on offer. What is wrong with one answer is the walk's own finding.
+fn misplaced(walk: &Walk, picks: &Json) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    for choice in &walk.offered {
+        if choice.answer(picks).is_none() && !choice.optional() {
+            findings.push(Finding::player(
+                "choice_missing",
+                &choice.key(),
+                Json::Null,
+                allowed_of(choice),
+                format!("Choose {}.", choice.label),
+            ));
+        }
+    }
+    if !picks.is_object() && !picks.is_null() {
+        findings.push(Finding {
+            code: "answer_type",
+            choice: None,
+            given: picks.clone(),
+            allowed: Json::Null,
+            reason: "Give the answers as a mapping from each choice to its answer.".into(),
+        });
+    }
+    let offered_keys = || Json::Array(walk.offered.iter().map(|choice| Json::from(choice.key())).collect());
+    for (id, given) in picks.as_object().into_iter().flatten() {
+        let rows: Vec<&OfferedChoice> = walk.offered.iter().filter(|choice| &choice.id == id).collect();
+        if rows.is_empty() {
+            findings.push(Finding::player(
+                "choice_unknown",
+                id,
+                given.clone(),
+                offered_keys(),
+                "This isn't one of the choices on offer now.",
+            ));
+        } else if rows.iter().any(|choice| choice.row.is_some()) {
+            // A repeated choice: a mapping from each row to its answer, and only those rows.
+            let Some(answers) = given.as_object() else {
+                findings.push(Finding::player(
+                    "answer_type",
+                    id,
+                    given.clone(),
+                    Json::Array(rows.iter().map(|choice| Json::from(choice.key())).collect()),
+                    format!(
+                        "Answer {} with a mapping from each of its rows to that row's answer.",
+                        rows[0].label
+                    ),
+                ));
+                continue;
+            };
+            for (row, answer) in answers {
+                if !rows.iter().any(|choice| choice.row.as_ref() == Some(row)) {
+                    findings.push(Finding::player(
+                        "choice_unknown",
+                        &format!("{id}.{row}"),
+                        answer.clone(),
+                        offered_keys(),
+                        "This isn't one of the choices on offer now.",
+                    ));
+                }
+            }
+        }
+    }
+    findings
 }
 
 /// The top-level fields that differ between two states: added, changed or removed.
