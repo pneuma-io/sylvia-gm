@@ -320,6 +320,8 @@ fn a_level_keeps_spent_slots_and_adds_up_two_spellcasting_classes() {
     // The rules' own example: a level 4 Ranger and level 3 Sorcerer has the slots of level 5.
     let both = of("ranger", &[("ranger", 3), ("sorcerer", 3)]);
     assert_eq!(slots(&both), [[4, 3, 2, 0, 0, 0, 0, 0, 0]; 2]);
+    // Two full casters count every level: Bard 1 and Cleric 2 have the slots of level 3.
+    assert_eq!(slots(&of("bard", &[("cleric", 2)]))[1], [4, 2, 0, 0, 0, 0, 0, 0, 0]);
     // Half of both classes' levels together, rounded up.
     assert_eq!(slots(&of("ranger", &[("paladin", 1)]))[1], [2, 0, 0, 0, 0, 0, 0, 0, 0]);
     // Pact Magic's slots come on top, at their own level.
