@@ -3516,16 +3516,17 @@ fn map_hunters_mark_marks_the_chosen_creature() {
         .passes("map-cast-hunters-mark", json!([marks_the_wolf("srd_cast:1")]));
 }
 
-/// Neri stabs the wolf: 1 + 2 Dexterity, and 1 more from the spell on it.
-fn stabs_the_marked_wolf(message: &str, mut turn: Vec<J>, hp: i64) -> J {
+/// Neri stabs the wolf for the `nth` time: 1 + 2 Dexterity, and 1 more from the spell on it.
+fn stabs_the_marked_wolf(message: &str, mut turn: Vec<J>, nth: usize, hp: i64) -> J {
     let attack = turn.len();
-    turn.push(bard_dagger_attack("resolve_combat_attack", "melee", false));
-    step(message, turn, json!([committed(attack), wolf_hp_is(hp)]))
+    turn.push(bard_dagger_attack("begin_srd_character_attack", "melee", false));
+    turn.push(tool("complete_srd_pending_action", json!({"pending_action_id": format!("action-{nth}")})));
+    step(message, turn, json!([committed(attack), committed(attack + 1), wolf_hp_is(hp)]))
 }
 
-/// The dice of two dagger hits on a marked creature: to hit, the dagger, the mark.
+/// The dice of two dagger hits on a marked creature: to hit, the mark, the dagger.
 fn two_stabs() -> Vec<J> {
-    let stab = [rolled(20, &[15]), rolled(4, &[1]), rolled(6, &[1])].concat();
+    let stab = [rolled(20, &[15]), rolled(6, &[1]), rolled(4, &[1])].concat();
     [stab.clone(), stab].concat()
 }
 
@@ -3544,10 +3545,11 @@ fn a_first_mark_lasts_its_hour(spell: &'static str) {
         &format!("first-mark-{spell}"),
         vec![
             mark.commits(json!([marks_the_wolf("srd_cast:1"), up(json!(spell))])),
-            stabs_the_marked_wolf("I stab it.", vec![], 7),
+            stabs_the_marked_wolf("I stab it.", vec![], 1, 7),
             stabs_the_marked_wolf(
                 "I stab it again.",
                 vec![ends_the_turn(), tool("take_dodge_action", json!({"actor":"wolf-1"})), ends_the_turn()],
+                2,
                 3,
             ),
             step("I let it limp away.", vec![ends_the_fight()], json!([committed(0), up(json!(spell))])),
@@ -3609,11 +3611,11 @@ fn a_first_hex_saved_by_0_4_2_ends_with_its_turn_and_the_next_one_lasts() {
             ], json!([committed(2), ends("srd_cast:1", json!("lasting_state.lasting_tick + 2 * _rider_duration"))])),
             update,
             resume,
-            stabs_the_marked_wolf("I stab it.", vec![], 7),
+            stabs_the_marked_wolf("I stab it.", vec![], 1, 7),
             step("I wait.", vec![
                 ends_the_turn(), tool("take_dodge_action", json!({"actor":"wolf-1"})), ends_the_turn(),
             ], json!([committed(0), up(J::Null)])),
-            stabs_the_marked_wolf("I curse it again and stab it.", vec![hex()], 3),
+            stabs_the_marked_wolf("I curse it again and stab it.", vec![hex()], 2, 3),
             step("I wait again.", vec![
                 ends_the_turn(), tool("take_dodge_action", json!({"actor":"wolf-1"})), ends_the_turn(),
             ], json!([committed(0), up(json!("hex")), marks_the_wolf("srd_cast:2")]))
