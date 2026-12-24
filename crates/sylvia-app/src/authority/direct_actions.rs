@@ -413,8 +413,8 @@ fn participants(state: &sylvia_domain::authority::CampaignState) -> JsonMap {
 /// The facts the Ruleset measures, filled into a player control's inputs before they are checked,
 /// as execution fills them. A panel action can then leave a measured input out, such as the
 /// Combat map attacks' distance and sight, and the player's checks and preview see the value the
-/// action will use. A required fact Sylvia can't measure is refused by name; any other failed
-/// measuring run leaves the inputs as they are, and execution measures again.
+/// action will use. A required fact Sylvia can't measure is refused in the player's words; any
+/// other failed measuring run leaves the inputs as they are, and execution measures again.
 pub(super) fn with_measured_facts(
     mut control: crate::action_sequences::ResolvedControl,
     campaign: &sylvia_domain::authority::CampaignState,
@@ -447,7 +447,13 @@ pub(super) fn measured_parameters(
     };
     match crate::action_guarantees::measure_facts(&tool.execute, &tool.input_schema, &context) {
         Ok((measured, _)) => Ok(measured),
-        Err(crate::package_mechanic::MechanicFailure::Rejected(error)) => Err(error.into()),
+        // The measuring tool's words ask the Game Master to give the value, which a player can't. The
+        // Ruleset's own reason comes first, when its rules refuse without that fact.
+        Err(crate::package_mechanic::MechanicFailure::Rejected(_)) => {
+            let open = fact_inputs(tool).filter(|name| !parameters.contains_key(name)).collect();
+            decide_player_action(tool, parameters, &seen_of(campaign, true)?, &open)?;
+            Err(rejected_with("Sylvia can't measure this on the map", "panel_action_unavailable"))
+        }
         Err(_) => Ok(parameters.clone()),
     }
 }

@@ -459,30 +459,62 @@ const MEASURING_TOOL: &str = "private_mechanics:
 - {name: measure_the_reach, family: measure, description: Measure the reach., configure: {}}
 ";
 
+/// The crew's rules with a measured `reach` in `raise_signal`, whose measuring tool answers nothing.
+/// `states` are the state conditions the action needs to be offered at all.
+fn signals_with_reach(states: &str) -> String {
+    let flag = "    - {name: flag, type: string, source: choice}\n";
+    let action =
+        "Raise a signal flag., configure: {},\n   capability: example.rowing.crew, state_predicates: [";
+    assert!(SOURCE.contains(flag) && SOURCE.contains(action));
+    SOURCE
+        .replace("action_guarantees:\n  format: 1\n", MEASURED_GUARANTEES)
+        .replace("mechanic_families:\n", MEASURING_FAMILY)
+        .replace("private_mechanics: []\n", MEASURING_TOOL)
+        .replace(flag, &format!("{flag}    - {{name: reach, type: number, source: choice}}\n"))
+        .replace(action, &format!("{action}{states}"))
+}
+
+/// Each flag Ann can raise, with why it can't be picked.
+fn flags(options: &J) -> Vec<(J, J)> {
+    let signal = option(character(options, "ann"), "raise-signal").unwrap();
+    let values = signal["choices"]["flag"]["values"].as_array().unwrap();
+    values.iter().map(|value| (value["label"].clone(), value["reason"].clone())).collect()
+}
+
 /// An action its rules withdraw for now (its state conditions don't hold) still says why in the
 /// Ruleset's words while the player's pick, and a distance measured from it, are open.
 #[test]
 fn a_withdrawn_action_with_a_measured_input_keeps_the_rulesets_reason() {
     runtime().block_on(async {
         let directory = scratch("options-withdrawn");
-        let flag = "    - {name: flag, type: string, source: choice}\n";
-        let action =
-            "Raise a signal flag., configure: {},\n   capability: example.rowing.crew, state_predicates: [";
-        assert!(SOURCE.contains(flag) && SOURCE.contains(action));
-        let source = SOURCE
-            .replace("action_guarantees:\n  format: 1\n", MEASURED_GUARANTEES)
-            .replace("mechanic_families:\n", MEASURING_FAMILY)
-            .replace("private_mechanics: []\n", MEASURING_TOOL)
-            .replace(flag, &format!("{flag}    - {{name: reach, type: number, source: choice}}\n"))
-            .replace(
-                action,
-                &format!("{action}{{namespace: example.rowing, key: combat.flags_out, equals: true}}"),
-            );
+        let source = signals_with_reach("{namespace: example.rowing, key: combat.flags_out, equals: true}");
         let (store, thread) = crew_on(directory.path(), &source).await;
         let options = json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &json!([])).await.unwrap());
         let reason = |who: &str| option(character(&options, who), "raise-signal").unwrap()["reason"].clone();
         assert_eq!(reason("bo"), "Too shaken to signal.");
         assert_eq!(reason("ann"), "This action isn't available right now");
+        assert_eq!(flags(&options)[1], (json!("black"), json!("Nobody raises the black flag.")));
+        close(store, thread).await;
+    });
+}
+
+/// A pick whose distance can't be measured is off alone, in the Ruleset's words when its rules
+/// refuse the pick anyway. The character's other controls keep their answers.
+#[test]
+fn a_pick_that_cannot_be_measured_is_off_alone() {
+    runtime().block_on(async {
+        let directory = scratch("options-unmeasured");
+        let (store, thread) = crew_on(directory.path(), &signals_with_reach("")).await;
+        let options = json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &json!([])).await.unwrap());
+        assert_eq!(
+            flags(&options),
+            vec![
+                (json!("blue"), json!("Sylvia can't measure this on the map")),
+                (json!("black"), json!("Nobody raises the black flag.")),
+            ]
+        );
+        let call = option(character(&options, "ann"), "call-the-stroke").unwrap();
+        assert_eq!(call["available"], true, "{call:#}");
         close(store, thread).await;
     });
 }
