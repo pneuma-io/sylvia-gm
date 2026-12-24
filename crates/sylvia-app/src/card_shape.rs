@@ -86,7 +86,7 @@ impl Card {
     }
 
     /// Add `note`, the character's note as the player left it, to the end of the description, where
-    /// it is description like the rest. The file's own note is no longer kept as a setting.
+    /// it is description like the rest. The file's own text of it is not kept beside the settings.
     pub(crate) fn describe(&mut self, note: &str) -> DomainResult<()> {
         if let Some(settings) = note_settings(&mut self.data) {
             settings.shift_remove("prompt");
