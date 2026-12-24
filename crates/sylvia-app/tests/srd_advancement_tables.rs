@@ -12,7 +12,8 @@
 //! - every class has a hit die and a multiclass requirement;
 //! - each class spell list holds exactly that class's spells from `spell_casting`, at their levels;
 //! - the two lists that repeat `spell_grants` (the rules can't walk a table by its keys) match it:
-//!   the spells each source always gives, and the lineages of each species.
+//!   the spells each source always gives, and the lineages of each species;
+//! - the list of beasts a Wild Shape form is chosen from names every beast in `beast_forms`.
 
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
@@ -181,4 +182,13 @@ fn the_lists_that_repeat_the_spell_grants_match_them() {
             r#"srd_species_lineages.gnome: spell_grants also has ["gnome_forest"], and not []"#,
         ]
     );
+}
+
+#[test]
+fn the_list_of_beast_forms_names_every_beast() {
+    let definitions = definitions();
+    let beasts: BTreeSet<String> = definitions["beast_forms"].as_object().unwrap().keys().cloned().collect();
+    let listed = definitions["srd_beast_form_ids"].as_array().unwrap();
+    assert_eq!(strings(&definitions["srd_beast_form_ids"]), beasts);
+    assert_eq!(listed.len(), beasts.len(), "each beast once");
 }
