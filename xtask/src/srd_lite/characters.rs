@@ -1,7 +1,9 @@
 //! The shipped characters name the character schema they were made for by its hash, and a campaign
-//! refuses a character file that names another. When SRD Lite's schema hash moves, the ready
-//! campaigns' characters and the Plans' own (`setting-files/characters/`) move with it, and so does
-//! the hash the ready campaigns record of each character. Nothing else in a file changes.
+//! refuses a character file that names another. A campaign runs on the ruleset its Plan is bound to,
+//! so its characters move when the Plans do: `rebind` makes the ready campaigns' characters and the
+//! Plans' own (`setting-files/characters/`) name SRD Lite's current schema, and moves the hash the
+//! ready campaigns record of each character. Nothing else in a file changes. Moved any earlier, by
+//! hand or by `record`, they stop every ready campaign from starting.
 
 use super::{pin, PRIMARY_RECORD};
 use crate::util::{error, posix, read, read_json, sha256, write, Result};
@@ -99,6 +101,7 @@ pub(super) fn follow_record(root: &Path, check: bool) -> Result<Vec<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::srd_lite::plans::member;
     use serde_json::json;
 
     fn character(id: &str, schema: &str, hash: &str) -> Value {
@@ -134,11 +137,46 @@ mod tests {
         assert_eq!(follow(&other.to_string(), "ours", &new).unwrap(), None);
     }
 
-    /// The shipped characters name the shipped schema.
+    /// Every shipped character names the character schema of the ruleset its campaign is bound to,
+    /// which may be older than the ruleset beside it until the Plans are rebound.
     #[test]
-    fn the_shipped_characters_follow_the_record() {
+    fn the_shipped_characters_fit_the_ruleset_their_campaign_is_bound_to() {
         let root = crate::util::root();
-        assert!(files(&root).unwrap().len() > 1);
-        assert_eq!(follow_record(&root, true).unwrap(), Vec::<String>::new());
+        let schema = |plan: &str| -> Value {
+            let snapshot = root.join("campaign-plans").join(plan).join("setting.sylvia-gm-package");
+            let manifest = member(&read(&snapshot).unwrap(), "manifest.json").unwrap();
+            let manifest: Value = serde_json::from_slice(&manifest).unwrap();
+            let packages = manifest["packages"].as_array().unwrap();
+            let ruleset = packages.iter().find(|package| package["content_kind"] == "ruleset").unwrap();
+            let declared = &ruleset["participant_artifacts"][0];
+            json!({"id": declared["schema_id"], "content_sha256": declared["schema_sha256"]})
+        };
+        let mut wrong = Vec::new();
+        let mut checked = 0;
+        for path in files(&root).unwrap() {
+            let file = read_json(&path).unwrap();
+            let held: Vec<(String, Value)> = match file["campaigns"].as_array() {
+                Some(campaigns) => campaigns
+                    .iter()
+                    .map(|campaign| {
+                        (campaign["id"].as_str().unwrap().to_owned(), json!({"campaigns": [campaign]}))
+                    })
+                    .collect(),
+                None => {
+                    let plan = path.strip_prefix(root.join("campaign-plans")).unwrap().iter().next().unwrap();
+                    vec![(plan.to_string_lossy().into_owned(), file)]
+                }
+            };
+            for (plan, held) in held {
+                for character in characters(&held) {
+                    checked += 1;
+                    if character["schema"] != schema(&plan) {
+                        wrong.push(format!("{plan}: {}", character["id"]));
+                    }
+                }
+            }
+        }
+        assert!(checked > 9, "the shipped characters were found");
+        assert_eq!(wrong, Vec::<String>::new());
     }
 }
