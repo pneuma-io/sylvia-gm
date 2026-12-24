@@ -218,8 +218,9 @@ or whose id, document id, media type or licence changes, stops the update.
 A character contract keeps its schema, its saved state fields and its `initial_state_calculations`.
 The saved state may gain optional fields. `initial_state_validation` may change in any way, or come or
 go: it checks a character being made, loaded from a file or placed in a new campaign, and never one
-already in a campaign. A stricter one can refuse an older character file when it is loaded for a new
-campaign.
+already in a campaign. So the new version's actions must still work for a saved character the new
+check would refuse, such as one without a choice it now asks for. A stricter check can refuse an older
+character file when it is loaded for a new campaign.
 
 Two rows are exceptions to the question. A dropped optional input is ignored if a saved call still
 passes it; a dropped field isn't, because a saved object is passed on whole. A value typed for the first time can be refused later, if a campaign saved one that the
@@ -298,6 +299,10 @@ things a player reads as a sum. An item the character's record gives no number f
 `{count}` is the only placeholder a name has, and it is written once. The ruleset check reports
 a name with any other, or with `{count}` twice, with its line: the panel would show it to the
 player as written.
+
+The characters Sylvia ships are held to the same list: each item in a shipped character's
+`inventory` has a name there and a number in `inventory_quantities`, and an amount is a counted
+item ("bead", 9), not an item of its own ("9 glass beads"). A player's own character isn't.
 
 ## What a tool costs: resources and spends
 
