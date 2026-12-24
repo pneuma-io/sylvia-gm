@@ -148,7 +148,8 @@ campaigns stay behind, give the source a new `version` and follow these rules:
   its fields, every procedure and resource, and every panel with its controls in their order.
 - Keep `participant_artifacts` as they are, with two exceptions: a character's state may gain optional
   fields, and `initial_state_validation` may change in any way, because it checks characters being made
-  and never those already in a campaign.
+  and never those already in a campaign. The new version's actions must still work for a saved
+  character the new check would refuse, such as one without a choice it now asks for.
 - Keep every required input; an action's own optional one may go. Add an input only as optional.
   Add a field inside an input only as optional, and only to an object that sets
   `additionalProperties: false`. Never remove a field inside an input.
@@ -158,6 +159,13 @@ campaigns stay behind, give the source a new `version` and follow these rules:
   the control's `choices`, and refuse it with a `reason` in the action's `pre_conditions`.
 - A source record in the content declarations may be added, and may carry a new `version` and hash. One
   that goes, or whose id, `document_id`, `media_type` or `license_id` changes, stops the update.
+
+When a new version changes something the player will notice, add an entry for it at the top of
+`player_changes` (`version` and `lines`): one to five plain lines, each saying what the player can now
+do or will see, in the game's own words. Sylvia shows them before the player takes the update. Leave
+out internal names, file names and anything the player won't meet. Keep the earlier entries, since a
+campaign may skip a version: when you revise from an installed package, carry them forward from its
+`ui/player-changes.json`. If nothing changes for the player, add no entry.
 
 For a deliberately small Ruleset or advanced low-level control, the guarded direct-runtime layout
 (`package.json` plus `files/runtime/ruleset.yaml`) remains available. Treat it as the explicit
