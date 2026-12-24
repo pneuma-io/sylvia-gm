@@ -2661,6 +2661,77 @@ fn a_041_campaign_takes_a_new_optional_character_field() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// SRD Lite as it ships, copied into `folder`, with `changes` as what each version changes for the
+/// player.
+fn srd_lite_with_player_changes(folder: &Path, changes: &J) -> BundledSources {
+    use sylvia_domain::player_changes::PLAYER_CHANGES_PATH;
+    let root = folder.join("srd-lite");
+    copy_tree(&repository().join("rulesets").join("srd-lite"), &root);
+    let bytes = serde_json::to_vec(changes).unwrap();
+    std::fs::create_dir_all(root.join("ui")).unwrap();
+    std::fs::write(root.join(PLAYER_CHANGES_PATH), &bytes).unwrap();
+    let declarations = "content/content-declarations.json";
+    let mut value: J = serde_json::from_slice(&std::fs::read(root.join(declarations)).unwrap()).unwrap();
+    let linked = value["inclusions"][0]["links"]["artifacts"].as_array_mut().unwrap();
+    linked.push(PLAYER_CHANGES_PATH.into());
+    linked.sort_by_key(|item| item.as_str().unwrap().to_owned());
+    let declared = sylvia_domain::package_library::canonical_json_bytes(&value);
+    std::fs::write(root.join(declarations), &declared).unwrap();
+    let record_path = root.join("package-record.json");
+    let mut record: J = serde_json::from_slice(&std::fs::read(&record_path).unwrap()).unwrap();
+    let files = record["files"].as_array_mut().unwrap();
+    files.retain(|file| file["path"] != declarations);
+    for (path, bytes) in [(PLAYER_CHANGES_PATH, &bytes), (declarations, &declared)] {
+        let sha256 = sylvia_base::hash::sha256_hex(bytes);
+        files.push(json!({"bytes": bytes.len(), "path": path, "sha256": sha256}));
+    }
+    files.sort_by_key(|file| file["path"].as_str().unwrap().to_owned());
+    let claim = sylvia_domain::package_library::content_root_for_record(record.as_object().unwrap());
+    record["content_sha256"] = json!(claim);
+    std::fs::write(&record_path, serde_json::to_vec_pretty(&record).unwrap()).unwrap();
+    BundledSources { srd_root: root, ..BundledSources::from_repository_root(&repository()) }
+}
+
+/// A campaign on 0.4.1's SRD Lite updates past a version it never had. The preview tells the player
+/// what both versions change, newest first, and nothing they already have. The adoption commits, and
+/// the next turn's request to the model holds none of the lines.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_update_says_what_changes_for_the_player_in_every_version_they_skipped() {
+    let record = std::fs::read(repository().join("rulesets/srd-lite/package-record.json")).unwrap();
+    let live = serde_json::from_slice::<J>(&record).unwrap()["version"].clone();
+    let (newest, skipped, had) =
+        ("Wading through deep mud is slower.", "You can tie a rope to a post.", "Torches burn for an hour.");
+    let told = json!([{"version": live, "lines": [newest]}, {"version": "between", "lines": [skipped]}]);
+    let mut changes = told.clone();
+    changes.as_array_mut().unwrap().push(json!({"version": "0.3.29", "lines": [had]}));
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let result = play_from_041_with(
+        json!({
+            "id": "update-says-what-changes", "description": "A player reads what an update changes.",
+            "covers": [],
+            "initial_state": [{"key": "entities", "value": {"neri": bard_state}},
+                              {"key": "state", "value": rift_041_state()}],
+            "participants": [bard], "rolls": [],
+            "steps": [
+                {"kind": "rules_update", "expect": [
+                    {"subject": "receipt", "path": ["preview", "conflicts"], "equals": []},
+                    {"subject": "receipt", "path": ["preview", "player_changes"], "equals": told},
+                    {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"},
+                    {"subject": "receipt", "path": ["state_kept"], "equals": true}]},
+                {"kind": "resume", "expect": []},
+                {"kind": "gm_turn", "message": "I look around the camp.", "replies": [
+                    {"kind": "narration", "text": "The fire has burned low.",
+                     "expect_request": {"contains": ["I look around the camp."],
+                                        "omits": [newest, skipped, had]}}], "expect": []}
+            ]
+        }),
+        |folder| srd_lite_with_player_changes(folder, &changes),
+        passes_startup_check,
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// After the update the campaign's current lock holds the bundled 5.2.1 reference, and the owner
 /// reads its files: the shipped 0.4.1 reference and the bundled one share an id and version but
 /// not their bytes. Memberships keep every lock's rows, so the latest load order is the current one.
@@ -6477,24 +6548,23 @@ fn a_character_gains_a_level_after_an_update_that_names_their_entity_kind() {
     });
 }
 
-/// Neri is a saved elf whose sheet names no lineage, and an update's rules for making a character refuse
-/// that very sheet. The preview has no conflict and says what changes, Neri is kept as she was, and on
-/// the new rules she casts a spell and gains a level, which records the lineage she names.
+/// Neri is a saved human, and an update's rules for making a character refuse humans. The preview has no
+/// conflict and says what changes, Neri is kept as she was, and on the new rules she casts a spell and
+/// gains a level.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_saved_character_the_new_creation_rules_refuse_plays_on_after_the_update() {
-    let (bard, with_lineage) = neri_high_elf_2();
+    let bard = [NERI_BARD.as_slice(), &["bane"]].concat();
     let mut scenario = levelling(
         "changed-character-creation",
         "A saved character the new creation rules refuse plays on.",
         vec![
             the_level_is_proposed(json!({"kind": "gm_turn", "message": "",
                 "level_up_choice": neri_card(json!([{"source": "bard", "spells": ["bane"]}])),
-                "replies": [with_lineage]})),
-            the_high_elf_level_applies(&bard),
+                "replies": [neri_bard_2(&bard)]})),
+            the_level_applies(&bard),
         ],
     );
-    scenario["participants"][0]["data"]["species"] = json!("Elf");
     scenario["rolls"] = json!([{"sides": 8, "value": 4}, {"sides": 8, "value": 3}]);
     let sheet = scenario["participants"][0]["data"].clone();
     let saved = scenario["initial_state"][0]["value"]["neri"].clone();
@@ -6533,8 +6603,8 @@ fn a_saved_character_the_new_creation_rules_refuse_plays_on_after_the_update() {
             let mut declared = J::Null;
             let sources = srd_lite_with_character(folder, |declaration| {
                 let checks = declaration["initial_state_validation"]["effects"].as_array_mut().unwrap();
-                checks.push(json!({"require": {"condition": "participant.species != 'Elf'",
-                                               "error": "Choose the elf's lineage."}}));
+                checks.push(json!({"require": {"condition": "participant.species != 'Human'",
+                                               "error": "Humans don't live here."}}));
                 declared = declaration.clone();
             });
             let refused = verify_initial_character_state(
@@ -6546,7 +6616,7 @@ fn a_saved_character_the_new_creation_rules_refuse_plays_on_after_the_update() {
                 None,
             );
             let refusal = format!("{:?}", refused.expect_err("the new rules refuse to make this Neri"));
-            assert!(refusal.contains("Choose the elf's lineage."), "{refusal}");
+            assert!(refusal.contains("Humans don't live here."), "{refusal}");
             sources
         },
         passes_startup_check,
@@ -10956,6 +11026,73 @@ fn a_042_elf_without_a_lineage_is_asked_for_it_at_their_next_level() {
         ],
     );
     scenario["rolls"] = json!(rolled(8, &[4, 3]));
+    let result = play_updating(
+        "shipped-0.4.2",
+        scenario,
+        |_| BundledSources::from_repository_root(&repository()),
+        passes_startup_check,
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// An Elf saved by 0.4.2 with no lineage, whom these rules would refuse to make. Her campaign takes
+/// the update without a conflict, and she fights a turn and gains a level on the new rules.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_042_elf_these_rules_would_not_make_fights_and_gains_a_level() {
+    let (bard, with_lineage) = neri_high_elf_2();
+    let mut scenario = saved_by_042(
+        "creation-042-elf",
+        "An elf the new creation rules refuse fights and levels up after the update.",
+        "Elf",
+        false,
+        vec![
+            step(
+                "I go for the wolf with my dagger.",
+                vec![
+                    wolf(),
+                    tool(
+                        "start_combat_encounter_entities",
+                        json!({
+                        "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                        "second_surprised": false, "tie_winner": "first",
+                        "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                                     body("wolf-1", [5.0, 0.0, 0.0], "beast")])]}),
+                    ),
+                    tool(
+                        "resolve_combat_attack",
+                        json!({
+                        "actor": "neri", "target": "wolf-1", "attack_sequence": "primary",
+                        "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "dexterity",
+                        "mounted": false, "circumstantial_modifier": 0, "advantage": false,
+                        "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false}),
+                    ),
+                    ends_the_fight(),
+                ],
+                json!([committed(2), committed(3)]),
+            ),
+            the_road_refuge_award(),
+            the_level_is_proposed(json!({"kind": "gm_turn", "message": "",
+                "level_up_choice": neri_card(json!([{"source": "bard", "spells": ["bane"]}])),
+                "replies": [with_lineage]})),
+            the_high_elf_level_applies(&bard),
+        ],
+    );
+    let mut dice = rolled(20, &[15, 5, 15]);
+    dice.extend(rolled(4, &[3]));
+    scenario["rolls"] = json!(dice);
+    let record = read_json("rulesets/srd-lite/package-record.json");
+    let declaration = &record["participant_artifacts"][0];
+    let refused = verify_initial_character_state(
+        &scenario["participants"][0]["data"],
+        scenario["initial_state"][0]["value"]["neri"].as_object().unwrap(),
+        declaration["entity_state_schema"].as_object().unwrap(),
+        declaration["initial_state_calculations"].as_array().unwrap(),
+        declaration.get("initial_state_validation"),
+        None,
+    );
+    let refusal = format!("{:?}", refused.expect_err("these rules refuse to make this Neri"));
+    assert!(refusal.contains("Choose and complete the species' spellcasting lineage."), "{refusal}");
     let result = play_updating(
         "shipped-0.4.2",
         scenario,

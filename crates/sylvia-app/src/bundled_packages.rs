@@ -35,7 +35,7 @@ const SRD_SHARED_NOTICE_FILES: [&str; 6] = [
     "MIT-PREVIOUS-GRANT.txt",
 ];
 const TEXT_PACKAGE_SUFFIXES: [&str; 4] = [".json", ".md", ".yaml", ".yml"];
-const SOURCE_NAMES: [&str; 13] = [
+const SOURCE_NAMES: [&str; 14] = [
     "campaigns",
     "characters",
     "companions",
@@ -49,6 +49,7 @@ const SOURCE_NAMES: [&str; 13] = [
     "runtime",
     "support",
     "provenance",
+    "ui",
 ];
 const PARTY_TEMPLATE_PATH: &str = "campaigns/the-rift-awakening/party-template.json";
 
@@ -130,8 +131,9 @@ fn relative_posix(root: &Path, path: &Path) -> String {
         .join("/")
 }
 
-/// One checked-in package with checkout-independent text bytes.
-fn package_payload(root: &Path) -> DomainResult<Vec<(String, Vec<u8>)>> {
+/// The files of one checked-in package, without its record, as `(relative posix path, absolute
+/// path)`, by path.
+pub fn package_files(root: &Path) -> DomainResult<Vec<(String, PathBuf)>> {
     let mut paths = Vec::new();
     for source_name in SOURCE_NAMES {
         let source_root = root.join(source_name);
@@ -148,6 +150,12 @@ fn package_payload(root: &Path) -> DomainResult<Vec<(String, Vec<u8>)>> {
         }
     }
     paths.sort_by(|a, b| a.0.cmp(&b.0));
+    Ok(paths)
+}
+
+/// One checked-in package with checkout-independent text bytes.
+fn package_payload(root: &Path) -> DomainResult<Vec<(String, Vec<u8>)>> {
+    let paths = package_files(root)?;
     let mut payload = Vec::with_capacity(paths.len());
     for (relative, path) in paths {
         let mut value = read(&path)?;

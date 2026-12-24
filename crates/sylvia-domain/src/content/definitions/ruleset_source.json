@@ -204,6 +204,9 @@
     "type": "object",
     "description": "The Ruleset's ui/effects.json: palettes, sounds, recipes and lasting looks (docs/design/effects-system.md, section 8). Checked in full when the source is compiled."
    },
+   "player_changes": {
+    "$ref": "#/$defs/player_changes"
+   },
    "state_kinds": {
     "type": "object",
     "description": "The kinds of state the tools read and write: each a JSON Schema subset (type, properties, items, additionalProperties, required) with the value limits enum, minimum, maximum, minLength, maxLength, minItems, maxItems and uniqueItems. The Ruleset check validates its contents.",
@@ -233,6 +236,37 @@
    }
   },
   "$defs": {
+   "player_changes": {
+    "type": "array",
+    "maxItems": 20,
+    "description": "What each version changes for the player, newest version first, this version's own entry at the top. Sylvia shows the player the entries their campaign has not had, before they take the update. Keep the earlier versions' entries: a campaign may skip a version. Optional, and a version with nothing the player would notice needs no entry.",
+    "items": {
+     "type": "object",
+     "properties": {
+      "version": {
+       "type": "string",
+       "maxLength": 128,
+       "pattern": "^(?=[\\s\\S]*\\S)[^\\x00-\\x1f\\x7f-\\x9f\\u2028\\u2029]+$(?![\\s\\S])"
+      },
+      "lines": {
+       "type": "array",
+       "minItems": 1,
+       "maxItems": 5,
+       "items": {
+        "type": "string",
+         "maxLength": 200,
+        "pattern": "^(?=[\\s\\S]*\\S)[^\\x00-\\x1f\\x7f-\\x9f\\u2028\\u2029]+$(?![\\s\\S])",
+        "description": "One plain line: what the player can now do or will see, in the game's own words. No internal names, no line breaks."
+       }
+      }
+     },
+     "required": [
+      "version",
+      "lines"
+     ],
+     "additionalProperties": false
+    }
+   },
    "template": {
     "type": "string",
     "pattern": "^\\{[^{}]+\\}$(?![\\s\\S])"

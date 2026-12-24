@@ -60,6 +60,8 @@
 # Every part's failure fails the script, a session that differs from its recording included.
 # A failing test file never stops the ones after it: every test run goes on to its end, and the
 # files that failed are listed at the end of the script, with the part each belongs to.
+# A part that fails keeps its work folder (logs, screenshots, databases) and prints where it is:
+# delete it once you have read it. A part that passes leaves nothing behind.
 # The last line is "PASS" or "FAIL: <parts>".
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -146,8 +148,8 @@ case "${1:-}" in
   *) echo "usage: docs/rust-port/check.sh [--share I/N | --part NAME... | --list [N]]" >&2; exit 2 ;;
 esac
 
-work="$(mktemp -d)"
-trap 'rm -rf "${work:?}"' EXIT
+failed_tests="$(mktemp)"
+trap 'rm -f "$failed_tests"' EXIT
 compare="target/debug/sylvia-compare$exe"
 owner="target/debug/sylvia-gm-owner$exe"
 # WebUI host sessions ("webui": true) run the host instead of the owner.
@@ -209,7 +211,7 @@ cargo_test() {
   if [ "$status" != 0 ]; then
     names="$(sed -n 's/^    `\(.*\)`\r\{0,1\}$/\1/p' "$log")"
     [ -n "$names" ] || names="did not build or start: cargo test $*"
-    sed "s/^/$part: /" <<<"$names" >>"$work/failed-tests"
+    sed "s/^/$part: /" <<<"$names" >>"$failed_tests"
   fi
   return "$status"
 }
@@ -315,7 +317,12 @@ part_sessions() {
     result=0
     "$compare" check --session "$session" --reference "$reference" --owner "$program" \
       --work "$work/rust-$name" --limit 20 || result=$?
-    if [ "$result" = 0 ]; then same=$((same + 1)); else different+=("$name"); fi
+    if [ "$result" = 0 ]; then
+      same=$((same + 1))
+      rm -rf "$work/rust-$name" || true
+    else
+      different+=("$name")
+    fi
   done
   echo "sessions: $same same, ${#different[@]} different or not run, $skipped slow ones skipped"
   if [ "${#different[@]}" -ne 0 ]; then
@@ -344,7 +351,11 @@ part_browser() {
     name="$(basename "$session" .session.json)"
     program="$host"
     case " $hooked " in *" $name "*) program="target/browser/debug/sylvia-gm$exe" ;; esac
-    "$compare" browse --session "$session" --owner "$program" --work "$work/browse-$name" || status=1
+    if "$compare" browse --session "$session" --owner "$program" --work "$work/browse-$name"; then
+      rm -rf "$work/browse-$name" || true
+    else
+      status=1
+    fi
   done
   return "$status"
 }
@@ -377,9 +388,11 @@ part_lab() {
   node tests/lab_play.cjs "$page" "$plays" || return 1
   cargo build -p sylvia-owner || return 1
   cargo_test -p sylvia-lab --test sameness --no-run || return 1
-  # Three comparisons that share nothing but the fights, at the same time.
+  # Three comparisons that share nothing but the fights, and what the page says to a visitor the
+  # fight can't be played for, at the same time.
   local status=0 test job jobs=()
   node tests/lab_page.cjs "$page" "$plays" "$target/debug/sylvia-gm$exe" & jobs+=($!)
+  node tests/lab_visit.cjs "$page" & jobs+=($!)
   for test in the_page_answers the_desktop_app; do
     LAB_PAGE="$page" LAB_PLAYS="$plays" cargo_test -p sylvia-lab --test sameness -- --ignored "$test" & jobs+=($!)
   done
@@ -389,12 +402,14 @@ part_lab() {
 }
 
 run_part() {
-  local part=$1 started=$SECONDS status=0
+  local part=$1 started=$SECONDS status=0 work
+  work="$(mktemp -d)"
   echo
   echo "== $part"
   case "$part" in
     lint) part_lint || status=$? ;;
     release-inputs) part_release_inputs || status=$? ;;
+    tests) cargo_test --workspace || status=$? ;;
     tests-*) part_tests "${part#tests-}" || status=$? ;;
     srd-scenarios-*) part_srd_scenarios "${part#srd-scenarios-}" || status=$? ;;
     action-guarantee-*) part_action_guarantee "${part#action-guarantee-}" || status=$? ;;
@@ -406,24 +421,18 @@ run_part() {
     frontend) part_frontend || status=$? ;;
     lab) part_lab || status=$? ;;
   esac
+  if [ "$status" = 0 ]; then
+    rm -rf "${work:?}" || true
+  else
+    failed+=("$part")
+    # Nothing in it, nothing to keep.
+    rmdir "$work" 2>/dev/null || echo "$part: its work folder is kept in $work"
+  fi
   echo "== $part: $([ "$status" = 0 ] && echo passed || echo FAILED) in $((SECONDS - started)) s"
-  [ "$status" = 0 ] || failed+=("$part")
 }
 
 if [ "$whole" = 1 ]; then
-  run_part lint
-  run_part release-inputs
-  echo
-  echo "== tests (the whole workspace)"
-  started=$SECONDS
-  part=tests
-  if cargo_test --workspace; then
-    echo "== tests: passed in $((SECONDS - started)) s"
-  else
-    echo "== tests: FAILED in $((SECONDS - started)) s"
-    failed+=(tests)
-  fi
-  for part in srd-scenarios-1 srd-scenarios-2 srd-scenarios-3 action-guarantee-1 action-guarantee-2 \
+  for part in lint release-inputs tests srd-scenarios-1 srd-scenarios-2 srd-scenarios-3 action-guarantee-1 action-guarantee-2 \
     action-guarantee-3 try-everything-sample try-everything-complete update-vectors desktop sessions browser \
     frontend lab; do
     run_part "$part"
@@ -434,9 +443,9 @@ else
 fi
 
 echo
-if [ -s "$work/failed-tests" ]; then
+if [ -s "$failed_tests" ]; then
   echo "test files that failed:"
-  sed 's/^/  /' "$work/failed-tests"
+  sed 's/^/  /' "$failed_tests"
 fi
 if [ "${#failed[@]}" -eq 0 ]; then
   echo "PASS"

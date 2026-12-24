@@ -128,9 +128,8 @@ mod tests {
         let vectors = json::loads(include_str!("../tests/vectors/srd_lite_compat_vectors.json")).unwrap();
         let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
         let bundled = BundledPackages::new(BundledSources::from_repository_root(&root));
-        let target = vectors["target"].as_str().unwrap();
-        let mut declaration = bundled.bundled_rift_participant_declaration().unwrap();
-        declaration.schema_sha256 = target.to_owned();
+        let declaration = bundled.bundled_rift_participant_declaration().unwrap();
+        let target = declaration.schema_sha256.as_str();
         assert_eq!(legacy_character_contract()["schema_sha256"], SOURCE_SCHEMA);
         for case in vectors["cases"].as_array().unwrap() {
             let mut inputs = vectors["base"].clone();
