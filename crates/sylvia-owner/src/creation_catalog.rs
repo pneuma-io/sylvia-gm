@@ -396,22 +396,21 @@ pub(crate) fn player_creation_catalog(
     bundled: &BundledPackages,
     include_participants: bool,
 ) -> StoreResult<Json> {
-    let mut rows = Vec::new();
-    for mut row in catalog(storage_root, store_owner, bundled, include_participants, true)? {
-        let names = declared_item_names(&row, store_owner, bundled)?;
+    let mut rows = Json::from(catalog(storage_root, store_owner, bundled, include_participants, true)?);
+    for row in rows.as_array_mut().into_iter().flatten() {
+        let names = declared_item_names(row, store_owner, bundled)?;
         if !names.is_empty() {
-            row.insert("item_names".into(), serde_json::json!(names));
+            row["item_names"] = serde_json::json!(names);
         }
-        rows.push(Json::Object(row));
     }
-    Ok(Json::Array(rows))
+    Ok(rows)
 }
 
 /// The names a Ruleset row's package declares for carried items, so New Campaign can name a
 /// character's pack before any campaign exists. A Ruleset that declares none, or whose package
 /// can't be read, has none; the page then shows the ids tidied.
 pub fn declared_item_names(
-    row: &JsonMap,
+    row: &Json,
     store_owner: &AuthorityStore,
     bundled: &BundledPackages,
 ) -> StoreResult<BTreeMap<String, String>> {
