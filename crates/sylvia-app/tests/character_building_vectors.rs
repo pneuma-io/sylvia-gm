@@ -372,6 +372,9 @@ fn a_level_brings_the_scores_and_saves_its_class_gives() {
     assert_eq!(saves(&rogue), "dexterity intelligence");
     rogue = raised(&table, rogue, "rogue");
     assert_eq!(saves(&rogue), "charisma dexterity intelligence wisdom");
+    // The next level names no save twice.
+    let next = raised(&table, &rogue, "rogue");
+    assert_eq!(next.data["saving_throw_proficiencies"].as_array().map(Vec::len), Some(4));
     rogue.data["saving_throw_proficiencies"] = json!(["dexterity", "intelligence"]);
     assert_eq!(saves(&raised(&table, rogue, "rogue")), "charisma dexterity intelligence wisdom");
 }

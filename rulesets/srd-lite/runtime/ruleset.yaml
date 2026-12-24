@@ -51930,10 +51930,21 @@ tools:
         collection: _save_rows
         as: _save_row
         do:
-        - set:
-            field: _saves
-            value: joined(_saves, _save_row.saves)
-          condition: _class_level >= _save_row.level
+        - condition: _class_level >= _save_row.level
+          on_true:
+          - set:
+              field: _gained_saves
+              value: _save_row.saves
+          - for_each:
+              collection: _gained_saves
+              as: _gained_save
+              do:
+              - list_push:
+                  list: _saves
+                  value: _gained_save
+                store_as: _saves
+                condition: not (_gained_save in _saves)
+          on_false: []
     - set:
         field: _expertise
         value: []
