@@ -3512,6 +3512,7 @@ fn a_first_hex_saved_by_0_4_2_ends_with_its_turn_and_the_next_one_lasts() {
     let up = |spell: J| holds("neri", "concentration_spell_id", spell);
     let ends = |source: &str, equals: J| json!({"subject":"state","path":[LASTING,"attack_rider_sources",source,"expires_tick"],"equals":equals});
     let stab = [rolled(20, &[15]), rolled(4, &[1]), rolled(6, &[1])].concat();
+    let rolls = [rolled(20, &[15, 5]), stab.repeat(2)].concat();
     let [update, resume] = takes_the_update();
     let scenario = json!({
         "id": "first-hex-saved-by-0-4-2", "covers": [],
@@ -3519,7 +3520,7 @@ fn a_first_hex_saved_by_0_4_2_ends_with_its_turn_and_the_next_one_lasts() {
         "initial_state": [{"key": "entities", "value": {"neri": bard_state}},
                           {"key": "state", "value": rift_state("shipped-0.4.2")}],
         "participants": [bard],
-        "rolls": [rolled(20, &[15, 5]), stab.repeat(2)].concat(),
+        "rolls": rolls,
         "steps": [
             step("I curse the wolf.", vec![
                 wolf(),

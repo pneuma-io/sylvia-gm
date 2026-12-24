@@ -183,18 +183,51 @@ impl Game {
         facts
     }
 
-    /// Cast `spell` first thing, at whoever it takes: what the campaign holds then, or every refusal.
-    fn cast(&mut self, spell: &str, duration: &J, opening: &Saved) -> Result<Saved, String> {
-        let steps = self.table["casts"][text(&duration["casting_time"])].clone();
-        let steps = if steps.is_null() { self.table["casts"]["any"].clone() } else { steps };
+    /// Cast `spell` first thing, in the first opening that allows it: what the campaign holds
+    /// then, or every refusal.
+    fn cast(&mut self, spell: &str, duration: &J, start: &Saved) -> Result<Saved, String> {
         let (data, state, slot) = self.caster_of(spell);
         let caster = text(&self.table["caster"]).to_owned();
-        let mut saved = opening.clone();
-        saved.get_mut("entities").expect("creatures")[&caster] = state;
+        let mut start = start.clone();
+        start.get_mut("entities").expect("creatures")[&caster] = state;
+        let mut refusals = Vec::new();
+        for opening in rows(&self.table["openings"].clone()) {
+            let mut saved = start.clone();
+            for step in rows(&opening["steps"]) {
+                let action = text(&step["action"]);
+                saved = self
+                    .run(action, &saved, Some(&data), &step["inputs"])
+                    .unwrap_or_else(|refusal| panic!("{spell}, {action}: {refusal}"));
+            }
+            self.clock_has_not_started(&saved);
+            let casts = &opening["casts"];
+            let steps = casts.get(text(&duration["casting_time"])).unwrap_or(&casts["any"]);
+            match self.cast_at_anyone(spell, (&data, &slot), &saved, steps) {
+                Ok(after) => return Ok(after),
+                Err(refused) => refusals.extend(refused),
+            }
+        }
+        Err(refusals.join("\n"))
+    }
+
+    fn clock_has_not_started(&self, saved: &Saved) {
+        let clock = text(&self.table["clock_field"]);
+        assert!(saved["state"].get(clock).is_none_or(J::is_null), "the clock runs: {}", saved["state"]);
+    }
+
+    /// Take `steps` to cast `spell` from `saved`, at each aim until one lasts.
+    fn cast_at_anyone(
+        &mut self,
+        spell: &str,
+        (data, slot): (&J, &str),
+        saved: &Saved,
+        steps: &J,
+    ) -> Result<Saved, Vec<String>> {
+        let caster = text(&self.table["caster"]).to_owned();
         let mut refusals = Vec::new();
         for aim in rows(&self.table["aims"].clone()) {
             let mut held = Ok(saved.clone());
-            for step in rows(&steps) {
+            for step in rows(steps) {
                 let action = text(&step["action"]);
                 let mut inputs = json!({"caster_state": caster});
                 if step["names_spell"] == true {
@@ -207,7 +240,7 @@ impl Game {
                 } else {
                     extend(&mut inputs, &step["inputs"]);
                 }
-                held = held.and_then(|held| self.run(action, &held, Some(&data), &inputs));
+                held = held.and_then(|held| self.run(action, &held, Some(data), &inputs));
             }
             match held {
                 Ok(after) if !ends(&after, text(&self.table["end_field"])).is_empty() => return Ok(after),
@@ -218,7 +251,7 @@ impl Game {
         refusals.dedup_by(|a, b| {
             a.split_once(": ").map(|row| row.1.to_owned()) == b.split_once(": ").map(|row| row.1.to_owned())
         });
-        Err(refusals.join("\n"))
+        Err(refusals)
     }
 
     fn only_declared(&self, action: &str, inputs: &mut J) {
@@ -308,13 +341,6 @@ fn a_campaigns_first_spell_has_an_end_time() {
             .run(text(&step["action"]), &opening, None, &step["inputs"])
             .unwrap_or_else(|refusal| panic!("setup {}: {refusal}", step["action"]));
     }
-    let clock = text(&game.table["clock_field"]).to_owned();
-    assert!(
-        opening["state"].get(&clock).is_none_or(J::is_null),
-        "the clock hasn't started: {}",
-        opening["state"]
-    );
-
     let suffix = text(&game.table["end_field"]).to_owned();
     let left_out = game.table["left_out"].clone();
     let spells = game.lasting_spells();
