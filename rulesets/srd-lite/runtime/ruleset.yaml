@@ -368651,12 +368651,14 @@ tools:
       resolve: entity
     - param_reactor_state_e1837e15d3b8f483
     - param_destination_897e99fd4c074a9d
-    - name: mover_body
-      type: object
+    - name: bodies
+      description: The mover's and the reactor's scene bodies.
+      type: array
       required: true
-    - name: reactor_body
-      type: object
-      required: true
+      items:
+        type: object
+      min_items: 2
+      max_items: 2
     - name: ignored
       type: array
       required: false
@@ -368670,18 +368672,18 @@ tools:
         value: null
     - set:
         field: _coordinate_reactor_reach
-        value: reactor_state.melee_reach + if(mover_body.footprint.kind == 'circle', mover_body.footprint.radius,
-          mover_body.footprint.half_extents[0] + mover_body.footprint.half_extents[1]) + if(reactor_body.footprint.kind
-          == 'circle', reactor_body.footprint.radius, reactor_body.footprint.half_extents[0] + reactor_body.footprint.half_extents[1])
+        value: reactor_state.melee_reach + if(bodies[0].footprint.kind == 'circle', bodies[0].footprint.radius,
+          bodies[0].footprint.half_extents[0] + bodies[0].footprint.half_extents[1]) + if(bodies[1].footprint.kind
+          == 'circle', bodies[1].footprint.radius, bodies[1].footprint.half_extents[0] + bodies[1].footprint.half_extents[1])
       condition: reactor_state.melee_reach != null
     - set:
         field: _coordinate_reactor_near
-        value: reactor_state.melee_reach != null and min(destination[0], mover_body.position[0]) <= reactor_body.position[0]
-          + _coordinate_reactor_reach and max(destination[0], mover_body.position[0]) >= reactor_body.position[0]
-          - _coordinate_reactor_reach and min(destination[1], mover_body.position[1]) <= reactor_body.position[1]
-          + _coordinate_reactor_reach and max(destination[1], mover_body.position[1]) >= reactor_body.position[1]
-          - _coordinate_reactor_reach and (destination[2] != reactor_body.position[2] or (destination[0] - reactor_body.position[0])
-          ** 2 + (destination[1] - reactor_body.position[1]) ** 2 >= reactor_state.melee_reach ** 2)
+        value: reactor_state.melee_reach != null and min(destination[0], bodies[0].position[0]) <= bodies[1].position[0]
+          + _coordinate_reactor_reach and max(destination[0], bodies[0].position[0]) >= bodies[1].position[0]
+          - _coordinate_reactor_reach and min(destination[1], bodies[0].position[1]) <= bodies[1].position[1]
+          + _coordinate_reactor_reach and max(destination[1], bodies[0].position[1]) >= bodies[1].position[1]
+          - _coordinate_reactor_reach and (destination[2] != bodies[1].position[2] or (destination[0] - bodies[1].position[0])
+          ** 2 + (destination[1] - bodies[1].position[1]) ** 2 >= reactor_state.melee_reach ** 2)
     - condition: _coordinate_reactor_near == true
       on_true:
       - set:
@@ -368703,15 +368705,21 @@ tools:
             or (reactor_state.fighting_actor_ids != null and _mover_state_id in reactor_state.fighting_actor_ids))
       - condition: _coordinate_reactor_ready and _coordinate_reactor_capable and _coordinate_reactor_hostile
         on_true:
-        - condition: mover_body.metadata.plane == reactor_body.metadata.plane
+        - condition: bodies[0].metadata.plane == bodies[1].metadata.plane
           on_true:
+          - set:
+              field: _coordinate_mover_entity
+              value: bodies[0].id
+          - set:
+              field: _coordinate_reactor_entity
+              value: bodies[1].id
           - spatial_query:
               scene: state.spatial_scene
               operation: body_proximity
               query:
                 map_id: '{lasting_state.spatial_scene.map.id}'
-                moving_entity_id: '{mover_body.id}'
-                fixed_entity_id: '{reactor_body.id}'
+                moving_entity_id: '{_coordinate_mover_entity}'
+                fixed_entity_id: '{_coordinate_reactor_entity}'
                 destination: '{destination}'
                 radius: '{reactor_state.melee_reach}'
                 points: true
@@ -368801,8 +368809,9 @@ tools:
               mover_state: '{_actor_state_id}'
               reactor_state: '{_coordinate_frame.metadata.participant_ref}'
               destination: '{destination}'
-              mover_body: '{_coordinate_mover_body}'
-              reactor_body: '{_coordinate_frame}'
+              bodies:
+              - '{_coordinate_mover_body}'
+              - '{_coordinate_frame}'
               ignored: '{_coordinate_ignored}'
             export_context:
               _coordinate_reactor: _coordinate_reactor
