@@ -1,0 +1,5 @@
+# Issue #1251: scenarios on SRD Lite with the player's own character moved, attacked and settled in
+# one message, after a fight starts and after an Action Surge.
+ruleset-names crates/sylvia-owner +28
+# The recorded round's own tool, checked not to be offered.
+ruleset-names crates/sylvia-agent +1
