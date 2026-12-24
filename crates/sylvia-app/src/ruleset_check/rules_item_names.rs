@@ -12,7 +12,7 @@ const PLACEHOLDER: &str = "item_name_placeholder";
 /// The field of a panel's data that holds its item names, by item id.
 const ITEM_NAMES: &str = "item_names";
 /// The place in an item's name the panel fills.
-const COUNT: &str = "{count}";
+pub(super) const COUNT: &str = "{count}";
 
 /// The findings about every item name the package's panels declare.
 pub(super) fn placeholders(id: &str, manifest: &PackageManifest) -> Vec<RulesetDiagnostic> {
@@ -44,7 +44,7 @@ pub(super) fn placeholders(id: &str, manifest: &PackageManifest) -> Vec<RulesetD
 
 /// Every item name written in a panel's source, with its path and item id: in a literal's value,
 /// or as the literal an object source gives for the field.
-fn declared(source: &Json, at: &str, names: &mut Vec<(String, String, String)>) {
+pub(super) fn declared(source: &Json, at: &str, names: &mut Vec<(String, String, String)>) {
     match source["kind"].as_str() {
         Some("literal") => collect(&source["value"][ITEM_NAMES], &format!("{at}.value.{ITEM_NAMES}"), names),
         Some("object") => {
