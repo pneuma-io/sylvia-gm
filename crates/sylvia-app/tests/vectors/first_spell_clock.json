@@ -61,7 +61,35 @@
  "end_field": "expires_tick",
  "openings": [
   {
-   "steps": [],
+   "steps": [
+    {
+     "action": "record_srd_lite_exploration_object",
+     "inputs": {
+      "object_id": "staff",
+      "fiction": "A plain walking staff.",
+      "extent": [
+       0.5,
+       0.5,
+       6
+      ],
+      "size_rank": 1
+     }
+    },
+    {
+     "action": "record_srd_hand_sized_form",
+     "inputs": {
+      "caster_state": "caster",
+      "form_id": "hand",
+      "fiction": "A pale hand.",
+      "kind": "image",
+      "extent": [
+       0.5,
+       0.5,
+       0.5
+      ]
+     }
+    }
+   ],
    "casts": {
     "any": [
      {
@@ -107,12 +135,12 @@
           "min": [
            -60,
            -60,
-           0
+           -10
           ],
           "max": [
            60,
            60,
-           20
+           60
           ]
          },
          "grid": {
@@ -126,8 +154,8 @@
          "layers": [
           {
            "id": "ground",
-           "min_elevation": 0,
-           "max_elevation": 20
+           "min_elevation": -10,
+           "max_elevation": 60
           }
          ]
         },
@@ -235,11 +263,71 @@
           }
          }
         ],
-        "geometry": [],
-        "zones": [],
+        "geometry": [
+         {
+          "id": "floor",
+          "map_id": "field",
+          "volume": {
+           "kind": "box",
+           "min": [
+            -60,
+            -60,
+            -1
+           ],
+           "max": [
+            60,
+            60,
+            0
+           ]
+          },
+          "active": true,
+          "movement": "blocking",
+          "visibility": "opaque",
+          "occupies_cells": true,
+          "destroyed": {
+           "active": false,
+           "movement": "passable",
+           "visibility": "clear"
+          },
+          "metadata": {
+           "material": "stone",
+           "plane": "material",
+           "ground": true
+          }
+         }
+        ],
+        "zones": [
+         {
+          "id": "daylight",
+          "map_id": "field",
+          "shape": {
+           "kind": "box",
+           "min": [
+            -60,
+            -60,
+            -10
+           ],
+           "max": [
+            60,
+            60,
+            60
+           ]
+          },
+          "metadata": {
+           "plane": "material",
+           "lighting": "bright"
+          }
+         }
+        ],
         "terrain": []
        }
       ]
+     }
+    },
+    {
+     "action": "begin_combat_turn",
+     "inputs": {
+      "actor": "caster"
      }
     }
    ],
@@ -348,15 +436,18 @@
    "transformation_option": "aquatic"
   },
   "polymorph": {
-   "transformation_form": "wolf"
+   "transformation_form": "giant_rat"
   },
   "guardian_of_faith": {
    "force_id": "guardian",
+   "summon_id": "guardian",
    "created_actor_position": [
     0,
     20,
     0
-   ]
+   ],
+   "created_actor_height": 10,
+   "created_actor_lighting": "bright"
   },
   "summon_dragon": {
    "created_actor_placement": "beside the caster",
@@ -377,7 +468,8 @@
     0,
     20,
     5
-   ]
+   ],
+   "information_lighting": "bright"
   },
   "cloud_of_daggers": {
    "environment_origin": [
@@ -403,7 +495,7 @@
   "insect_plague": {
    "environment_origin": [
     0,
-    20,
+    40,
     0
    ]
   },
@@ -436,7 +528,7 @@
    "solid_wall_origin": [
     0,
     20,
-    0
+    5
    ],
    "solid_wall_axis": "east_west"
   },

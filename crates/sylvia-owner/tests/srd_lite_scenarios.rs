@@ -3452,13 +3452,19 @@ fn stabs_the_marked_wolf(message: &str, mut turn: Vec<J>, hp: i64) -> J {
     step(message, turn, json!([committed(attack), wolf_hp_is(hp)]))
 }
 
+/// The dice of two dagger hits on a marked creature: to hit, the dagger, the mark.
+fn two_stabs() -> Vec<J> {
+    let stab = [rolled(20, &[15]), rolled(4, &[1]), rolled(6, &[1])].concat();
+    [stab.clone(), stab].concat()
+}
+
 /// A mark cast as a new campaign's first action lasts its printed hour. It adds its die on the turn
 /// it is cast and on the caster's next one, is up 599 rounds after the cast, and gone at 600.
 fn a_first_mark_lasts_its_hour(spell: &'static str) {
     let up = |spell: J| holds("neri", "concentration_spell_id", spell);
     let mark = NeriCast::new(spell, "cast-spell", "spell_slot_1", json!({"target":"wolf-1"}))
         .wolf_at(5.0)
-        .dice([rolled(20, &[15]), rolled(4, &[1]), rolled(6, &[1])].concat().repeat(2));
+        .dice(two_stabs());
     let waits = |message: &str, rounds: i64, spell: J| {
         let time = tool("advance_srd_lasting_time", json!({"elapsed_rounds": rounds}));
         step(message, vec![time], json!([committed(0), up(spell)]))
@@ -3511,8 +3517,7 @@ fn a_first_hex_saved_by_0_4_2_ends_with_its_turn_and_the_next_one_lasts() {
     };
     let up = |spell: J| holds("neri", "concentration_spell_id", spell);
     let ends = |source: &str, equals: J| json!({"subject":"state","path":[LASTING,"attack_rider_sources",source,"expires_tick"],"equals":equals});
-    let stab = [rolled(20, &[15]), rolled(4, &[1]), rolled(6, &[1])].concat();
-    let rolls = [rolled(20, &[15, 5]), stab.repeat(2)].concat();
+    let rolls = [rolled(20, &[15, 5]), two_stabs()].concat();
     let [update, resume] = takes_the_update();
     let scenario = json!({
         "id": "first-hex-saved-by-0-4-2", "covers": [],
