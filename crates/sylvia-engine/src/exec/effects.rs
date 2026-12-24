@@ -609,7 +609,7 @@ fn private_store_as(effect: &Dict, handler: &str) -> Result<String, ExecError> {
 /// A failure in a spatial handler becomes its effect's error; its own refusals pass.
 fn in_spatial_handler(error: ExecError, handler: &str) -> ExecError {
     match error {
-        ExecError::Effect { .. } => error,
+        ExecError::Effect { .. } | ExecError::PreCondition { .. } => error,
         error if error.passes_through() => error,
         other => ExecError::effect(handler, other.message()),
     }

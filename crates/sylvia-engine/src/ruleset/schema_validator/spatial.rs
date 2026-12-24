@@ -73,7 +73,7 @@ fn spatial_query_fields(operation: &str) -> Option<&'static [&'static str]> {
             "metadata_filter",
             "max_tests",
             "edge_costs",
-            "tangents",
+            "thorough",
         ],
         "circle_overlap" => &[
             "map_id",
@@ -227,7 +227,7 @@ pub(super) fn validate_spatial_query_effect(
         drop(&mut expected, "points");
     }
     if operation == "circle_route" {
-        for name in ["edge_costs", "tangents"] {
+        for name in ["edge_costs", "thorough"] {
             if !contains(query_pairs, name) {
                 drop(&mut expected, name);
             }
@@ -334,11 +334,8 @@ pub(super) fn validate_spatial_query_effect(
                 errors.push(format!("{label} edge_costs must be a bounded list or a template"));
             }
             spatial_limit(&mut errors, &label, q("max_tests"), "max_tests", 1, 16384);
-            let tangents = q("tangents");
-            if tangents.is_some()
-                && !matches!(tangents, Some(Data::Str(name)) if matches!(name.as_str(), "every_pair" | "tight_pairs"))
-            {
-                errors.push(format!("{label} tangents must be every_pair or tight_pairs"));
+            if contains(query_pairs, "thorough") && !matches!(q("thorough"), Some(Data::Bool(_))) {
+                errors.push(format!("{label} thorough must be true or false"));
             }
         }
         "body_proximity" | "circle_overlap" => {

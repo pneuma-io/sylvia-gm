@@ -218,47 +218,88 @@ fn shut_in(all_around: &[u32], lying_about: &[u64]) {
 }
 
 #[test]
-fn tangents_only_at_tight_gaps_lose_no_way() {
-    tight_pairs(60);
+fn a_thorough_search_answers_the_same_and_does_not_run_out() {
+    thorough(60, 25);
 }
 
 #[test]
-#[ignore = "the same for 1,500 crowds, a minute"]
-fn tangents_only_at_tight_gaps_lose_no_way_in_thousands_of_crowds() {
-    tight_pairs(1500);
+#[ignore = "the same for 1,500 crowds and 300 round the goal, some minutes"]
+fn a_thorough_search_answers_the_same_for_thousands_of_crowds() {
+    thorough(1500, 300);
 }
 
-/// Creatures standing anywhere, not in rows, so that gaps between them are of every width.
-fn tight_pairs(count: usize) {
-    let mut next = dice(20_261_225);
-    let (mut every, mut tight) = (Searches::default(), Searches::default());
-    let (mut legs, mut legs_tight, mut most_added) = (0, 0, 0.0_f64);
-    for _ in 0..count {
-        let wanted = 4 + next(12) as usize;
-        let mut blocking: Vec<[f64; 2]> = Vec::new();
-        while blocking.len() < wanted {
-            let at = [next(500) as f64 / 10.0 - 25.0, next(500) as f64 / 10.0 - 25.0];
-            if blocking.iter().chain(&[START, END]).all(|b| (at[0] - b[0]).hypot(at[1] - b[1]) > 5.0) {
-                blocking.push(at);
-            }
+/// `count` creatures standing anywhere, not in rows, so that the gaps between them are of every
+/// width.
+fn anywhere(next: &mut impl FnMut(u64) -> u64, count: usize) -> Vec<[f64; 2]> {
+    let mut standing: Vec<[f64; 2]> = Vec::new();
+    while standing.len() < count {
+        let at = [next(500) as f64 / 10.0 - 25.0, next(500) as f64 / 10.0 - 25.0];
+        if standing.iter().chain(&[START, END]).all(|b| (at[0] - b[0]).hypot(at[1] - b[1]) > 5.0) {
+            standing.push(at);
         }
-        let first = asked(START, END, &blocking, &[], json!({"tangents": "every_pair"}));
-        let second = asked(START, END, &blocking, &[], json!({"tangents": "tight_pairs"}));
-        assert_eq!(first, route(START, END, &blocking, &[]), "every pair unless the query says so");
-        assert!(second["found"] == true || first["found"] != true, "{blocking:?}: {first}, {second}");
-        if let (Some(before), Some(after)) = (first["distance"].as_f64(), second["distance"].as_f64()) {
-            if after - before > most_added {
-                most_added = after - before;
-                println!("ADDED {most_added:.4} ft to {before:.4}: {blocking:?}");
-            }
-            legs += first["points"].as_array().unwrap().len() - 1;
-            legs_tight += second["points"].as_array().unwrap().len() - 1;
-        }
-        every.count(&first);
-        tight.count(&second);
     }
-    println!("CROWDS every pair {every:?}, {legs} legs; tight pairs {tight:?}, {legs_tight} legs");
-    assert_eq!(tight.cut_off, 0, "{tight:?}");
-    assert!(legs_tight < legs, "{legs_tight} legs against {legs}");
-    assert!(most_added < 0.15, "{most_added} ft");
+    standing
+}
+
+fn thorough(spread_out: usize, round_the_goal: i64) {
+    let mut next = dice(20_261_225);
+    let (mut plain, mut full) = (Searches::default(), Searches::default());
+    let mut ask = |goal: [f64; 2], blocking: &[[f64; 2]]| {
+        let first = route(START, goal, blocking, &[]);
+        let second = asked(START, goal, blocking, &[], json!({"thorough": true}));
+        if first["truncated"] == false {
+            for part in ["found", "points", "distance"] {
+                assert_eq!(first[part], second[part], "{part} for {blocking:?}");
+            }
+        }
+        plain.count(&first);
+        full.count(&second);
+        second["found"] == false && second["tests"] == 1
+    };
+    for _ in 0..spread_out {
+        let count = 4 + next(12) as usize;
+        let blocking = anywhere(&mut next, count);
+        assert!(!ask(END, &blocking), "someone can always go round: {blocking:?}");
+    }
+    let (goal, mut shut_in) = ([20.0, 0.0], 0_i64);
+    for _ in 0..round_the_goal {
+        // A ring round the goal, uneven enough that one in a few has a gap to step through.
+        let count = 7 + next(5);
+        let blocking: Vec<[f64; 2]> = (0..count)
+            .map(|index| {
+                let angle = (index as f64 + next(30) as f64 / 100.0) * std::f64::consts::TAU / count as f64;
+                let reach = 7.0 + next(50) as f64 / 10.0;
+                [goal[0] + reach * angle.cos(), goal[1] + reach * angle.sin()]
+            })
+            .collect();
+        shut_in += i64::from(ask(goal, &blocking));
+    }
+    println!(
+        "CROWDS plain {plain:?}, thorough {full:?}, {shut_in} of {round_the_goal} goals shut in at once"
+    );
+    assert_eq!(full.cut_off, 0, "{full:?}");
+    assert_eq!(full.no_way, shut_in, "each goal nobody can reach is known at once: {full:?}");
+    assert!((round_the_goal / 5..round_the_goal).contains(&shut_in), "{shut_in}");
+}
+
+#[test]
+fn a_ring_is_closed_only_while_nobody_can_step_between() {
+    // Eight round the goal, the last of them standing further off, step by step.
+    let ring = |last: f64| -> Vec<[f64; 2]> {
+        (0..8)
+            .map(|index| {
+                let angle = f64::from(index) * std::f64::consts::TAU / 8.0;
+                let reach = if index == 7 { last } else { 10.0 };
+                [20.0 + reach * angle.cos(), reach * angle.sin()]
+            })
+            .collect()
+    };
+    for last in [10.0, 12.0, 13.0, 14.0, 15.0, 17.0, 20.0] {
+        let first = route(START, [20.0, 0.0], &ring(last), &[]);
+        let second = asked(START, [20.0, 0.0], &ring(last), &[], json!({"thorough": true}));
+        assert_eq!(first["found"], second["found"], "{last}: {first}, {second}");
+        assert_eq!(second["found"] == false, second["tests"] == 1, "{last}: {second}");
+    }
+    assert_eq!(route(START, [20.0, 0.0], &ring(10.0), &[])["found"], false);
+    assert_eq!(route(START, [20.0, 0.0], &ring(20.0), &[])["found"], true);
 }

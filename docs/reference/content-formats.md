@@ -46,15 +46,17 @@ moving entity and radius, destination, metadata selector, and up to 64 active en
 circles with explicit radii and passage-blocking flags. The engine selects a deterministic
 polyline around blocking circles using circumscribed polygons. Their base 16
 support lines gain facing tangents for disjoint circle pairs, preserving narrow passages
-between their declared circles. Optional `tangents: tight_pairs` adds those tangents only for
-pairs so close that the 16 lines alone would close the gap, which gives routes with fewer legs
-from a smaller search; `every_pair` is the default. Lazy A* tests candidate edges in Euclidean lower-bound
+between their declared circles. Lazy A* tests candidate edges in Euclidean lower-bound
 order rather than checking every outgoing edge before advancing. Every selected leg checks
 continuous circle overlap, physical footprint clearance and map bounds. Intermediate
 endpoints also avoid passable creatures: a corner inside one moves straight out from the
 creature it goes round until it is clear. A goal where the body cannot stand is no way at
 once, without a search. Search is bounded to 16 blocking circles and
 16,384 edge tests; exhaustion is reported, and no continuous-space shortest-path claim is made.
+With `thorough: true` a search that runs out is tried once more, with as many tests again and
+tangents only for pairs so close that the 16 lines alone would close their gap; `tests` is then
+the second try's. It also answers at once when the blocking circles alone part the goal from the
+mover. Every other answer is the same with and without it.
 For elevation changes, polygon supports use both endpoint elevations and include blockers
 whose body heights overlap the intervening elevation range. Every sloped leg uses the
 same continuous three-dimensional clearance checks and Euclidean distance as direct moves.

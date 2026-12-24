@@ -46147,7 +46147,7 @@ tools:
     - set:
         field: lasting_state.coordinate_fractional_prefix_actor
         value: null
-    - condition: (len(_coordinate_candidates) > 0 or _coordinate_split_resume) and _coordinate_first_exit
+    - condition: (len(_coordinate_candidates) > 0 or _coordinate_split_resume or route_leg == true) and _coordinate_first_exit
         > 0 and _coordinate_requested_distance * _coordinate_first_exit < 0.5
       on_true:
       - set:
@@ -46338,6 +46338,11 @@ tools:
       type: boolean
       required: false
       default: false
+    - name: route_leg
+      type: boolean
+      required: false
+      default: false
+      model_hidden: true
   qualify_srd_creature_space_route:
     description: Select an affordable route using actual movement prices without spending or revealing hidden
       facts.
@@ -46569,7 +46574,7 @@ tools:
                       value: '{_detour_plane}'
                       missing_matches: '{_detour_missing_plane}'
                     max_tests: '{_detour_tests_left}'
-                    tangents: tight_pairs
+                    thorough: true
                     edge_costs: '{_detour_edge_costs}'
                 store_as: _detour_route
               - set:
@@ -46667,7 +46672,7 @@ tools:
             value: '{_detour_plane}'
             missing_matches: '{_detour_missing_plane}'
           max_tests: 16384
-          tangents: tight_pairs
+          thorough: true
       store_as: _detour_route
       condition: _space_route_blocked == true
     - require:
@@ -130711,6 +130716,9 @@ tools:
         field: _detour_walk_points
         value: _detour_route.points
     - set:
+        field: _detour_has_legs
+        value: len(_detour_walk_points) > 2
+    - set:
         field: _detour_final_destination
         value: destination
     - set:
@@ -130744,6 +130752,7 @@ tools:
               time_stop_state: '{_time_stop_state_id}'
               celestial_entry_choices: '{celestial_entry_choices}'
               known_spell_effect: '{known_spell_effect}'
+              route_leg: '{_detour_has_legs}'
             export_context: '*'
           - set:
               field: _detour_spent
@@ -368658,12 +368667,19 @@ tools:
         field: _coordinate_reactor
         value: null
     - set:
+        field: _coordinate_reactor_reach
+        value: reactor_state.melee_reach + if(mover_body.footprint.kind == 'circle', mover_body.footprint.radius,
+          mover_body.footprint.half_extents[0] + mover_body.footprint.half_extents[1]) + if(reactor_body.footprint.kind
+          == 'circle', reactor_body.footprint.radius, reactor_body.footprint.half_extents[0] + reactor_body.footprint.half_extents[1])
+      condition: reactor_state.melee_reach != null
+    - set:
         field: _coordinate_reactor_near
         value: reactor_state.melee_reach != null and min(destination[0], mover_body.position[0]) <= reactor_body.position[0]
-          + reactor_state.melee_reach + 20 and max(destination[0], mover_body.position[0]) >= reactor_body.position[0]
-          - reactor_state.melee_reach - 20 and min(destination[1], mover_body.position[1]) <= reactor_body.position[1]
-          + reactor_state.melee_reach + 20 and max(destination[1], mover_body.position[1]) >= reactor_body.position[1]
-          - reactor_state.melee_reach - 20
+          + _coordinate_reactor_reach and max(destination[0], mover_body.position[0]) >= reactor_body.position[0]
+          - _coordinate_reactor_reach and min(destination[1], mover_body.position[1]) <= reactor_body.position[1]
+          + _coordinate_reactor_reach and max(destination[1], mover_body.position[1]) >= reactor_body.position[1]
+          - _coordinate_reactor_reach and (destination[2] != reactor_body.position[2] or (destination[0] - reactor_body.position[0])
+          ** 2 + (destination[1] - reactor_body.position[1]) ** 2 >= reactor_state.melee_reach ** 2)
     - condition: _coordinate_reactor_near == true
       on_true:
       - set:
