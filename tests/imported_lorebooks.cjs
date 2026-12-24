@@ -171,12 +171,16 @@ test('lorebooks from other apps are brought in, read, chosen with a party and pl
     await page.locator('#campaign-lorebooks').scrollIntoViewIfNeeded();
     await shot(page, '5-ruleset-party');
 
-    // Back to No Ruleset, with her as a companion: hers is ticked, the one she uses comes next.
-    while (!(await ruleset.isVisible())) await page.locator('#construction-back-btn').click();
+    // A No Ruleset one, with her as a companion: hers is ticked, the one she uses comes next.
+    await page.locator('#cancel-construction-btn').click();
+    await page.locator('#home-new-campaign-btn').click();
+    await ruleset.waitFor({ state: 'visible' });
     await ruleset.selectOption('');
     await next(page);
     await page.locator('#construction-template').selectOption('open-story');
     await toParty(page);
+    await page.locator('#no-ruleset-player').selectOption('typed');
+    await page.locator('#no-ruleset-player-name').fill('Wren');
     await page.locator('#no-ruleset-companions .companion-choice', { hasText: 'Tamsin Rook' }).locator('input').check();
     assert.deepEqual(await choices.locator('strong').allInnerTexts(), ['Tamsin Rook’s lorebook', 'Saltmarsh Ferry']);
     assert.match(await choices.nth(1).innerText(), /Tamsin Rook uses this lorebook/);
@@ -198,20 +202,19 @@ test('lorebooks from other apps are brought in, read, chosen with a party and pl
     await page.locator('#begin-construction-btn').click();
     await page.locator('#chat-start-confirm').click();
     const input = page.locator('#player-input');
-    const ready = () =>
+    const answered = (/** @type {string} */ text) =>
       page.waitForFunction(
-        () =>
+        (answer) =>
           !document.getElementById('player-input').disabled &&
           document.getElementById('construction-panel').hidden !== false &&
-          document.body.innerText.includes('The Game Master answers'),
-        null,
+          document.body.innerText.includes(answer),
+        text,
         { timeout: 120000 },
       );
-    await ready();
+    await answered('The Game Master answers');
     await input.fill('I listen for the bell and count my coins for the toll.');
     await page.locator('#send-btn').click();
-    await page.getByText('I listen for the bell').first().waitFor();
-    await ready();
+    await answered('The Game Master answers: I listen for the bell');
     // What the lorebook says is the Game Master's: no part of the page shows it to the player.
     const shown = await page.content();
     for (const secret of [BELL, TOLL, 'The spare rope is rotten.']) assert.equal(shown.includes(secret), false);
