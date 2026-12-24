@@ -241,9 +241,38 @@ fn anywhere(next: &mut impl FnMut(u64) -> u64, count: usize) -> Vec<[f64; 2]> {
     standing
 }
 
+/// The legs of a route found, after checking that none passes through anybody and that together
+/// they are as long as the route says.
+fn legs(result: &Json, blocking: &[[f64; 2]]) -> Vec<f64> {
+    let points: Vec<[f64; 2]> = result["points"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|at| [at[0].as_f64().unwrap(), at[1].as_f64().unwrap()])
+        .collect();
+    let legs: Vec<f64> = points
+        .windows(2)
+        .map(|leg| {
+            let (from, to) = (leg[0], leg[1]);
+            let (dx, dy) = (to[0] - from[0], to[1] - from[1]);
+            for body in blocking {
+                let along = ((body[0] - from[0]) * dx + (body[1] - from[1]) * dy) / (dx * dx + dy * dy);
+                let along = along.clamp(0.0, 1.0);
+                let near = (from[0] + along * dx - body[0]).hypot(from[1] + along * dy - body[1]);
+                assert!(near > 5.0 - 1e-6, "{near} ft from {body:?}: {result}");
+            }
+            dx.hypot(dy)
+        })
+        .collect();
+    let length: f64 = legs.iter().sum();
+    assert!((length - result["distance"].as_f64().unwrap()).abs() < 1e-6, "{length}: {result}");
+    legs
+}
+
 fn thorough(spread_out: usize, round_the_goal: i64) {
     let mut next = dice(20_261_225);
     let (mut plain, mut full) = (Searches::default(), Searches::default());
+    let (mut routes, mut with_a_short_leg, mut most) = (0, 0, 0);
     let mut ask = |goal: [f64; 2], blocking: &[[f64; 2]]| {
         let first = route(START, goal, blocking, &[]);
         let second = asked(START, goal, blocking, &[], json!({"thorough": true}));
@@ -254,6 +283,12 @@ fn thorough(spread_out: usize, round_the_goal: i64) {
         }
         plain.count(&first);
         full.count(&second);
+        if second["found"] == true {
+            let legs = legs(&second, blocking);
+            routes += 1;
+            with_a_short_leg += i32::from(legs.iter().any(|leg| *leg < 0.5));
+            most = most.max(legs.len());
+        }
         second["found"] == false && second["tests"] == 1
     };
     for _ in 0..spread_out {
@@ -276,6 +311,9 @@ fn thorough(spread_out: usize, round_the_goal: i64) {
     }
     println!(
         "CROWDS plain {plain:?}, thorough {full:?}, {shut_in} of {round_the_goal} goals shut in at once"
+    );
+    println!(
+        "CROWDS {with_a_short_leg} of {routes} routes have a leg under half a foot; at most {most} legs"
     );
     assert_eq!(full.cut_off, 0, "{full:?}");
     assert_eq!(full.no_way, shut_in, "each goal nobody can reach is known at once: {full:?}");
