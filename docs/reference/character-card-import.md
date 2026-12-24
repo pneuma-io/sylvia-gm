@@ -24,6 +24,10 @@ Nothing else is saved. The art id is `imported-` and the kept original's SHA-256
 
 `portrait` and `persona` are added only to the answers the page reads: the preview, the New Campaign list and Character chat. The Builder's catalogue and every request to a model are the same with a picture as without.
 
+## The character's note
+
+SillyTavern and Marinara Engine can keep a note with a character (`extensions.depth_prompt.prompt`), which they repeat to the model beside the chat. Here it is description. The preview answers with it as `character_note`, apart from the description, and the page lets the player change it or clear it. `confirm_card_preview` takes the note as the player left it and adds it to the end of `biography.description`, so it goes wherever the description goes and nowhere else. It has a text's usual limit, together with the description, and `import_secrets` searches it again. The note's own text is then no longer among the kept settings; its depth and role are. When no player has seen it (a Builder import), it stays a kept setting.
+
 Specifications: [V1](https://github.com/malfoyslastname/character-card-spec-v2/blob/main/spec_v1.md), [V2](https://github.com/malfoyslastname/character-card-spec-v2/blob/main/spec_v2.md), [V3](https://github.com/kwaroran/character-card-spec-v3/blob/main/SPEC_V3.md).
 
 Description/personality map to biography; scenario to portrayal; first_mes and ordered alternatives to greetings; mes_example to one addressable dialogue example retaining its exact text; character_book entries to addressable lore retaining supplied IDs, order, enabled flags, keys and metadata; creator/notes/tags/revisions/languages/source links to metadata. Empty optional areas are retained when supplied. Name padding is explicitly transformed, with the original retained. Unknown fields, prompt overrides, settings, extension data and full asset descriptors are bounded typed JSON marked preserved_only. The preview lists imported, transformed, preserved-only, unsupported and omitted content before saving. The original bytes and their SHA-256 are stored immutably and revalidated on reads.

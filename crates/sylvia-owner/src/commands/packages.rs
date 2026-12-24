@@ -366,7 +366,7 @@ params! {
 }
 
 params! {
-    pub(crate) struct ConfirmCharacterCardImport { source_sha256: Later<String>, item: Option<i64> }
+    pub(crate) struct ConfirmCharacterCardImport { source_sha256: Later<String>, item: Option<i64>, character_note: Option<String> }
 }
 
 /// Which card command: staging a desktop-selected card as a pending preview, or importing that
@@ -383,9 +383,9 @@ pub(crate) async fn handle_character_card_import(
     command: CardImport,
 ) -> CodedResult<Json> {
     let invalid = |message: String| refused("character_card_invalid", message);
-    let (previewing, argument, item) = match command {
-        CardImport::Preview(p) => (true, p.source_path.get(), None),
-        CardImport::Confirm(p) => (false, p.source_sha256.get(), p.item),
+    let (previewing, argument, item, note) = match command {
+        CardImport::Preview(p) => (true, p.source_path.get(), None, None),
+        CardImport::Confirm(p) => (false, p.source_sha256.get(), p.item, p.character_note),
     };
     let argument = argument.map_err(|error| invalid(error.message))?;
     let item = item
@@ -399,7 +399,7 @@ pub(crate) async fn handle_character_card_import(
             // The path as given.
             stage_card_preview(&storage_root, std::path::Path::new(&argument))
         } else {
-            confirm_card_preview(&storage_root, &argument, item)
+            confirm_card_preview(&storage_root, &argument, item, note.as_deref())
         }
     })
     .await
