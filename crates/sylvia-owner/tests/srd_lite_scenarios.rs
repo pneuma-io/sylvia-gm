@@ -8956,6 +8956,7 @@ fn a_level_with_nothing_left_to_choose_applies() {
                 "saving_throw_proficiencies": data["saving_throw_proficiencies"],
                 "armor_class": 14, "speed": 30, "feature_hp_gain": 0,
                 "mechanical_sources": "SRD 5.2.1 Barbarian class table, level 3.",
+                "subclasses": {"barbarian": "berserker"},
                 "spellcasting": [], "prepared_spells": [],
                 "resources": [{"id": "rage", "maximum": 3, "source": "barbarian"}],
                 "features": [{"id": "subclass", "source": "barbarian", "choice": "berserker"},
