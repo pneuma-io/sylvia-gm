@@ -303,7 +303,7 @@ for (const refused of [true, false]) test(`every control ${refused ? 'the rules 
   try {
     const { page, errors } = await open(browser, { projection, options, unavailable, note: refused ? 'No Game Master here.' : null });
     const drawn = () => page.evaluate((panels) => [...document.querySelectorAll(panels.map((id) => `[data-panel-id="${id}"] button`).join())]
-      .map((button) => ({ button, id: ['tacticalAction', 'panelActionId', 'sayAction', 'readyMapAction', 'castSpell'].map((key) => button.dataset[key]).find(Boolean) }))
+      .map((button) => ({ button, id: ['castSpell', 'grimoireSpell', 'tacticalAction', 'panelActionId', 'sayAction', 'readyMapAction'].map((key) => button.dataset[key]).find(Boolean) }))
       .filter(({ id }) => id)
       .map(({ button, id }) => {
         const style = getComputedStyle(button);
