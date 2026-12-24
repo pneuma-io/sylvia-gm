@@ -252,7 +252,16 @@ hire_crew:
 ```
 
 The Game Master isn't offered it, a call to it changes nothing, and every saved campaign can still take
-the update. Such an action may be dropped altogether in a later version.
+the update.
+
+Move what the action did to an internal tool the new action calls, and point everything that named it at
+the new one: `model_decision_boundary` (`preparation` as well as `advancement`), other tools, and your
+prompts. A name saved in a campaign's state is different. Keep that field's schema as it is, and have the
+new action accept the old name.
+
+**Removing it later** is safe only for a campaign whose own version already refuses it. One that goes
+straight from a version where the action worked to one without it is stopped. Keep it for as long as
+campaigns on such a version should be able to update.
 
 ## Who has a control, and where its choices come from
 
