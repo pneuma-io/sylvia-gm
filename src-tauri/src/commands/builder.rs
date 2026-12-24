@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use tauri::WebviewWindow;
 
 /// What the file dialog calls the files an import reads.
-const CHARACTER_FILES: &str = "Characters and lorebooks (JSON, PNG)";
+const CHARACTER_FILES: &str = "Characters and lorebooks (JSON, PNG, ZIP)";
 
 #[tauri::command]
 pub async fn builder_chat_index(window: WebviewWindow) -> Result<Value, String> {
@@ -86,7 +86,7 @@ pub async fn open_import_review(window: WebviewWindow, folder: bool) -> Result<V
     let chosen = if folder {
         dialog.pick_folder().await.map(|folder| vec![folder])
     } else {
-        dialog.add_filter(CHARACTER_FILES, &["json", "png"]).pick_files().await
+        dialog.add_filter(CHARACTER_FILES, &["json", "png", "zip"]).pick_files().await
     };
     let Some(chosen) = chosen else {
         return Ok(json!({"status":"cancelled"}));

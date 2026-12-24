@@ -168,7 +168,7 @@
           'Persona Management in SillyTavern, choose Backup, then choose that file here.'
         : '',
       counts.archives
-        ? `${counted(counts.archives, 'ZIP file was', 'ZIP files were')} not opened. Unpack what you need, then choose the folder.`
+        ? `${counted(counts.archives, 'ZIP inside another was', 'ZIPs inside another were')} not opened. Unpack that ZIP, then choose the folder.`
         : '',
       counts.pictures ? `${counted(counts.pictures, 'picture has', 'pictures have')} no character inside.` : '',
       counts.copies ? `${counted(counts.copies, 'file is a copy', 'files are copies')} of one in the list.` : '',

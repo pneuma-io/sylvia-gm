@@ -1,7 +1,8 @@
 //! Many files at once, from a folder or the player's choice: read into a list the player reviews,
 //! held as read until they decide, then saved one by one.
 //!
-//! - [`ImportReviews::open`]: the files listed and counted against the limits. None is opened yet.
+//! - [`ImportReviews::open`]: the files listed, those in a ZIP too, and counted against the limits. None
+//!   is read yet.
 //! - [`ImportReviews::read_on`]: the next few read, by the reader a single file goes through.
 //! - [`ImportReviews::save`]: one item saved from the held copy, so what the player reviewed is what
 //!   comes in, whatever has happened to their file since.
@@ -19,6 +20,7 @@ use crate::character_card_import::{
     save_decided, save_named_lorebook, write_synced, CardPreview, Decided,
 };
 use crate::character_profiles::is_saved_by;
+use crate::import_zip::{places, Place, Zip};
 use crate::lorebook_library::{is_saved_from, preview_lorebook};
 use crate::plan_bundle::TemporaryDirectory;
 use crate::reusable_library_deletion::is_link_or_reparse;
@@ -65,8 +67,13 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 
 /// One file to read.
 struct Found {
+    /// Its path, or its name inside `zip`.
     path: PathBuf,
     size: u64,
+    /// The ZIP it is in, and its number there.
+    zip: Option<(Arc<Zip>, usize)>,
+    /// Whether the player chose this very file: it then always gets an answer of its own.
+    chosen: bool,
     /// Whether it is in SillyTavern's own data folder.
     sillytavern: bool,
 }
@@ -78,6 +85,7 @@ struct Counts {
     left_alone: usize,
     /// Pictures with no character in them.
     pictures: usize,
+    /// ZIPs inside another ZIP, which aren't opened.
     archives: usize,
     /// Files with the same content as one already in the list.
     copies: usize,
@@ -105,6 +113,11 @@ fn key_file(name: &str) -> Option<&'static str> {
     KEY_FILES.iter().find(|(key_file, _)| name.eq_ignore_ascii_case(key_file)).map(|(_, why)| *why)
 }
 
+/// Whether a file is of a kind a review reads, by its name. A file of keys isn't.
+fn readable(path: &Path) -> bool {
+    matches!(extension(path).as_str(), "json" | "png") && key_file(&file_name(path)).is_none()
+}
+
 fn unread(path: &Path, reason: &str) -> Json {
     serde_json::json!({"file": file_name(path), "reason": reason})
 }
@@ -121,14 +134,52 @@ impl Listing {
             "This is a link, or it is no longer there. Choose the file itself."
         } else if let Some(reason) = key_file(&file_name(&path)) {
             reason
+        } else if extension(&path) == "zip" {
+            return self.add_zip(&path, true);
         } else if !matches!(extension(&path).as_str(), "json" | "png") {
-            "Sylvia reads .json and .png files. Export it again from its app as one of those."
+            "Sylvia reads .json, .png and .zip files. Export it again from its app as one of those."
         } else {
             let size = std::fs::metadata(&path).map_or(0, |found| found.len());
-            self.files.push(Found { path, size, sillytavern: false });
+            self.files.push(Found { path, size, zip: None, chosen: true, sillytavern: false });
             return;
         };
         self.unread.push(unread(&path, reason));
+    }
+
+    /// What a ZIP holds, by the rules a folder goes through. One that can't be read says why.
+    fn add_zip(&mut self, path: &Path, chosen: bool) {
+        let zip = match Zip::open(path, MAX_LISTED) {
+            Ok(zip) => Arc::new(zip),
+            Err(error) => return self.unread.push(unread(path, error.message())),
+        };
+        let before = self.files.len();
+        for (index, (file, place)) in zip.files().iter().zip(places(zip.files())).enumerate() {
+            let inside = PathBuf::from(&file.filename);
+            let sillytavern = place == Place::SillyTavern;
+            self.counts.sillytavern |= sillytavern;
+            if file.is_dir() {
+                continue;
+            }
+            if place == Place::Aside {
+                self.counts.left_alone += 1;
+            } else if extension(&inside) == "zip" {
+                self.counts.archives += 1;
+            } else if readable(&inside) {
+                let zip = Some((Arc::clone(&zip), index));
+                self.files.push(Found {
+                    path: inside,
+                    size: file.file_size,
+                    zip,
+                    chosen: false,
+                    sillytavern,
+                });
+            } else {
+                self.counts.left_alone += 1;
+            }
+        }
+        if chosen && self.files.len() == before {
+            self.unread.push(unread(path, "There is no character, persona or lorebook in this ZIP."));
+        }
     }
 
     /// Everything in `folder` and the folders in it. No link is followed.
@@ -180,9 +231,9 @@ impl Listing {
                     folders.push(path);
                 }
             } else if extension(&path) == "zip" {
-                self.counts.archives += 1;
-            } else if matches!(extension(&path).as_str(), "json" | "png") && key_file(&name).is_none() {
-                self.files.push(Found { path, size: found.len(), sillytavern });
+                self.add_zip(&path, false);
+            } else if readable(&path) {
+                self.files.push(Found { path, size: found.len(), zip: None, chosen: false, sillytavern });
             } else {
                 self.counts.left_alone += 1;
             }
@@ -232,8 +283,6 @@ struct Review {
     /// The held copies, each under its checksum. Removed with the review.
     folder: TemporaryDirectory,
     files: usize,
-    /// Whether the player chose the files one by one: each then gets an answer of its own.
-    chosen: bool,
     work: Mutex<Work>,
 }
 
@@ -246,10 +295,11 @@ impl Review {
     fn read(&self, storage_root: &Path, found: &Found, work: &mut Work) -> DomainResult<Vec<Json>> {
         let gone =
             || refused("Sylvia couldn't open this file. Check that it is still there, then choose it again.");
-        if is_link_or_reparse(&found.path).unwrap_or(true) {
-            return Err(gone());
-        }
-        let source = read_capped(&found.path).map_err(|_| gone())?;
+        let source = match &found.zip {
+            Some((zip, index)) => zip.read(*index)?,
+            None if is_link_or_reparse(&found.path).unwrap_or(true) => return Err(gone()),
+            None => read_capped(&found.path).map_err(|_| gone())?,
+        };
         let stem = found.path.file_stem().map(|stem| stem.to_string_lossy().into_owned()).unwrap_or_default();
         let lorebook =
             if extension(&found.path) == "json" { preview_lorebook(&source, &stem)? } else { None };
@@ -381,7 +431,6 @@ impl ImportReviews {
         let review = Review {
             folder: TemporaryDirectory::new(&held, "review-")?,
             files: listing.files.len(),
-            chosen: !folder,
             work: Mutex::new(Work {
                 waiting: listing.files.into(),
                 unread: listing.unread,
@@ -410,10 +459,10 @@ impl ImportReviews {
             bytes += usize::try_from(found.size).unwrap_or(BATCH_BYTES);
             match review.read(storage_root, &found, &mut work) {
                 Ok(rows) => items.extend(rows),
-                Err(error) if !review.chosen && error.message() == NOT_A_CHARACTER => {
+                Err(error) if !found.chosen && error.message() == NOT_A_CHARACTER => {
                     work.counts.left_alone += 1;
                 }
-                Err(error) if !review.chosen && error.message() == PICTURE_ONLY => work.counts.pictures += 1,
+                Err(error) if !found.chosen && error.message() == PICTURE_ONLY => work.counts.pictures += 1,
                 Err(error) => work.unread.push(unread(&found.path, error.message())),
             }
         }

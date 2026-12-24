@@ -10,6 +10,8 @@ use sylvia_app::character_profiles::load_character_profile;
 use sylvia_app::import_review::{ImportReviews, MAX_FILES};
 use sylvia_app::lorebook_library::load_lorebook;
 use sylvia_base::{b64, Json};
+use sylvia_domain::package_archive::zipfile::ZIP_DEFLATED;
+use sylvia_domain::package_archive::zipfile_write::{ZipMember, ZipWriter};
 
 const ROOM: u64 = u64::MAX;
 /// Keys no known shape gives away, in a file of a shape Sylvia doesn't know.
@@ -46,6 +48,34 @@ fn card(name: &str) -> Json {
 
 fn lorebook() -> Json {
     json!({"entries": {"0": {"uid": 0, "key": ["bell"], "comment": "The drowned bell", "content": "It rings before a flood."}}})
+}
+
+/// A ZIP of files by their names in it.
+fn zip(files: &[(&str, Vec<u8>)]) -> Vec<u8> {
+    let mut writer = ZipWriter::new();
+    for (name, bytes) in files {
+        let member = ZipMember {
+            filename: (*name).to_owned(),
+            date_time: (2026, 12, 25, 8, 0, 0),
+            compress_type: ZIP_DEFLATED,
+            create_system: 0,
+            external_attr: 0,
+        };
+        writer.writestr(member, bytes).unwrap();
+    }
+    writer.finish()
+}
+
+/// `archive` with the directory's fields of every file changed: from `at`, counted from the start of
+/// each one's record.
+fn with_directory(mut archive: Vec<u8>, at: usize, field: &[u8]) -> Vec<u8> {
+    let records: Vec<usize> =
+        archive.windows(4).enumerate().filter(|(_, four)| *four == b"PK\x01\x02").map(|(at, _)| at).collect();
+    assert!(!records.is_empty());
+    for record in records {
+        archive[record + at..record + at + field.len()].copy_from_slice(field);
+    }
+    archive
 }
 
 /// The player's files and Sylvia's storage, removed at the end.
@@ -170,7 +200,8 @@ fn a_folder_of_everything_becomes_one_list_and_changes_nothing() {
     folders.put("cut.json", r#"{"spec": "chara_card_v2", "data": {"#);
     folders.put_json("preset.json", &json!({"temperature": 1, "top_p": 0.9}));
     folders.put("notes.txt", "Nothing.");
-    folders.put("export.zip", "PK");
+    folders.put("export.zip", zip(&[("Saltmarsh.json", lorebook().to_string().into_bytes())]));
+    folders.put("cut.zip", "PK");
     folders.put_json("app/secrets.json", &json!({"api_key_somewhere": PLANTED[0]}));
     folders.put_json("app/Settings.JSON", &json!({"unknown": {"shape": PLANTED[1]}}));
     folders.put_json("app/keyring.json", &json!({"vault": [PLANTED[1], PLANTED[2]]}));
@@ -190,9 +221,9 @@ fn a_folder_of_everything_becomes_one_list_and_changes_nothing() {
     assert!(done.rows.iter().all(|row| row["in_library"] != true), "{:?}", done.rows);
     let mut unread: Vec<&str> = done.unread.iter().map(|file| file["file"].as_str().unwrap()).collect();
     unread.sort_unstable();
-    assert_eq!(unread, ["cut.json", "cut.png"]);
+    assert_eq!(unread, ["cut.json", "cut.png", "cut.zip"]);
     // The preset, the text, the ring of keys and the two files of keys.
-    let counts = json!({"left_alone": 5, "pictures": 1, "archives": 1, "copies": 1, "sillytavern": false});
+    let counts = json!({"left_alone": 5, "pictures": 1, "archives": 0, "copies": 2, "sillytavern": false});
     assert_eq!(done.counts, counts);
 
     // No key is told or kept, and nothing is saved.
@@ -337,7 +368,7 @@ fn a_file_the_player_chose_always_gets_an_answer() {
     assert!(told["preset.json"].starts_with("This file isn't a character card."));
     assert!(told["settings.json"].contains("choose Backup"));
     assert!(told["SECRETS.json"].starts_with("Sylvia never opens this file"));
-    assert!(told["notes.txt"].contains(".json and .png"));
+    assert!(told["notes.txt"].contains(".json, .png and .zip"));
     assert!(told["gone.json"].contains("no longer there"));
 }
 
@@ -406,4 +437,127 @@ fn a_choice_over_a_limit_is_refused_before_anything_is_read() {
     }
     let many = open(ROOM).unwrap_err();
     assert!(many.message().starts_with("That is 2001 JSON and PNG files"), "{}", many.message());
+}
+
+#[test]
+fn a_zip_is_reviewed_like_a_folder_and_writes_nothing_outside() {
+    let folders = Folders::new("zip");
+    let bytes = |value: &Json| value.to_string().into_bytes();
+    let climbing = "deep/../../../climb.json";
+    let archive = folders.put(
+        "characters.zip",
+        zip(&[
+            ("Tamsin Rook.marinara.json", bytes(&card("Tamsin Rook"))),
+            ("deep/corin.png", png(Some(&card("Corin Ashwell")))),
+            ("Saltmarsh.json", bytes(&lorebook())),
+            (climbing, bytes(&card("Climber"))),
+            ("photo.png", png(None)),
+            ("app/secrets.json", bytes(&json!({"api_key_somewhere": PLANTED[0]}))),
+            ("app/SETTINGS.json", bytes(&json!({"unknown": PLANTED[1]}))),
+            (".cache/old.json", bytes(&card("Hidden"))),
+            ("more.zip", zip(&[("inner.json", bytes(&card("Inner")))])),
+            ("notes.txt", b"Nothing.".to_vec()),
+        ]),
+    );
+    let (before, everything) = (tree(&folders.files()), tree(&folders.0).len());
+    let reviews = ImportReviews::default();
+    let done = review(&reviews, &folders, &[archive], false);
+    let mut names = done.names();
+    names.sort_unstable();
+    // A path that climbs is a label like any other: its file is read and goes nowhere.
+    assert_eq!(names, ["Climber", "Corin Ashwell", "Saltmarsh", "Tamsin Rook"]);
+    assert_eq!(done.named("Climber")["file"], "climb.json");
+    assert_eq!(done.unread, Vec::<Json>::new());
+    let counts = json!({"left_alone": 4, "pictures": 1, "archives": 1, "copies": 0, "sillytavern": false});
+    assert_eq!(done.counts, counts);
+    for (path, (bytes, _)) in tree(&folders.0) {
+        let folder = path.parent().unwrap();
+        assert!(folder == folders.files() || folder.starts_with(folders.storage()), "{path:?}");
+        if folder != folders.files() {
+            let held = String::from_utf8_lossy(&bytes);
+            assert!(PLANTED.iter().all(|key| !held.contains(key)), "{path:?}");
+        }
+    }
+
+    let tamsin = Decided { name: Some("Tamsin Rook"), ..Decided::default() };
+    let digest = digest(done.named("Tamsin Rook"));
+    let saved = reviews.save(&folders.storage(), &done.id, digest, false, tamsin).unwrap();
+    assert_eq!(saved["profile"]["name"], "Tamsin Rook");
+    reviews.close(&done.id);
+    assert_eq!(tree(&folders.files()), before);
+    assert!(tree(&folders.0).len() > everything, "what was saved stays");
+}
+
+#[test]
+fn only_characters_and_worlds_are_read_in_a_zip_of_sillytaverns_folder() {
+    let folders = Folders::new("zip-tavern");
+    let bytes = |value: &Json| value.to_string().into_bytes();
+    let archive = folders.put(
+        "backup.zip",
+        zip(&[
+            ("me/characters/Tamsin.png", png(Some(&card("Tamsin Rook")))),
+            ("me/characters/Tamsin/joy.png", png(None)),
+            ("me/worlds/Saltmarsh.json", bytes(&lorebook())),
+            ("me/chats/Tamsin/today.json", bytes(&card("A chat"))),
+            ("me/backups/keys.json", bytes(&json!({"vault": PLANTED[0]}))),
+            ("me/settings.json", bytes(&json!({"unknown": PLANTED[1]}))),
+        ]),
+    );
+    let done = review(&ImportReviews::default(), &folders, &[archive], false);
+    let mut names = done.names();
+    names.sort_unstable();
+    assert_eq!(names, ["Saltmarsh", "Tamsin Rook"]);
+    assert!(done.rows.iter().all(|row| row["app"] == "SillyTavern"), "{:?}", done.rows);
+    let counts = json!({"left_alone": 4, "pictures": 0, "archives": 0, "copies": 0, "sillytavern": true});
+    assert_eq!(done.counts, counts);
+}
+
+#[test]
+fn a_zip_that_is_not_plain_is_refused_whole() {
+    let folders = Folders::new("zip-odd");
+    let plain = || zip(&[("tamsin.json", card("Tamsin Rook").to_string().into_bytes())]);
+    let cut = plain()[..40].to_vec();
+    let mut damaged = plain();
+    damaged[50] ^= 0x55;
+    let unpack = "Unpack it and choose the folder.";
+    let cases = [
+        ("locked.zip", with_directory(plain(), 8, &[1, 0]), "This ZIP is locked with a password."),
+        ("patched.zip", with_directory(plain(), 8, &[0x20, 0]), "Sylvia couldn't read this ZIP."),
+        ("method.zip", with_directory(plain(), 10, &[14, 0]), "Sylvia couldn't read this ZIP."),
+        ("cut.zip", cut, "Sylvia couldn't read this ZIP."),
+        ("text.zip", b"Not a ZIP.".to_vec(), "Sylvia couldn't read this ZIP."),
+        // Directories that lie about a file: smaller than what comes out, and larger.
+        ("small.zip", with_directory(plain(), 24, &[9, 0, 0, 0]), "Sylvia couldn't read this ZIP."),
+        ("large.zip", with_directory(plain(), 24, &[0, 0, 9, 0]), "Sylvia couldn't read this ZIP."),
+        ("damaged.zip", damaged, "Sylvia couldn't read this ZIP."),
+    ];
+    for (name, archive, why) in cases {
+        let path = folders.put(name, archive);
+        let done = review(&ImportReviews::default(), &folders, &[path], false);
+        assert_eq!(done.rows, Vec::<Json>::new(), "{name}");
+        let reason = done.unread[0]["reason"].as_str().unwrap();
+        assert_eq!((reason, done.unread.len()), (format!("{why} {unpack}").as_str(), 1), "{name}");
+    }
+    let empty = folders.put("empty.zip", zip(&[("notes.txt", b"Nothing.".to_vec())]));
+    let done = review(&ImportReviews::default(), &folders, &[empty], false);
+    assert_eq!(done.unread[0]["reason"], "There is no character, persona or lorebook in this ZIP.");
+}
+
+/// A ZIP says how much it unpacks to, and no file gives more than it said: both are held to the limits.
+#[test]
+fn a_zip_that_expands_hugely_stops_at_the_limit() {
+    let folders = Folders::new("zip-huge");
+    let names: Vec<String> = (0..30).map(|number| format!("{number}.json")).collect();
+    let files: Vec<(&str, Vec<u8>)> = names.iter().map(|name| (name.as_str(), b"{}".to_vec())).collect();
+    let forty_mb = (40_u32 * 1024 * 1024).to_le_bytes();
+    let archive = folders.put("huge.zip", with_directory(zip(&files), 24, &forty_mb));
+    let refused = ImportReviews::default().open(&folders.storage(), &[archive], false, ROOM).unwrap_err();
+    assert!(refused.message().contains("up to 1 GB at a time"), "{}", refused.message());
+
+    // One file over the limit for a file, squeezed to almost nothing, is refused in its own words.
+    let spaces = vec![b' '; 49 * 1024 * 1024];
+    let archive = folders.put("spaces.zip", zip(&[("spaces.json", spaces)]));
+    assert!(std::fs::metadata(&archive).unwrap().len() < 100_000);
+    let done = review(&ImportReviews::default(), &folders, &[archive], false);
+    assert!(done.unread[0]["reason"].as_str().unwrap().starts_with("This file is larger than 48 MB"));
 }

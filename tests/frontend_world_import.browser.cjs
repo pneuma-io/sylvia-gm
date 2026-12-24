@@ -116,7 +116,7 @@ test('a folder becomes one list, by kind, with what was left alone below it', as
   const left = await page.locator('#world-import-left li').allInnerTexts();
   assert.match(left[0], /open Persona Management in SillyTavern, choose Backup/);
   assert.deepEqual(left.slice(1), [
-    '1 ZIP file was not opened. Unpack what you need, then choose the folder.',
+    '1 ZIP inside another was not opened. Unpack that ZIP, then choose the folder.',
     '3 pictures have no character inside.',
     '2 files are copies of one in the list.',
     '14 other files left alone.',

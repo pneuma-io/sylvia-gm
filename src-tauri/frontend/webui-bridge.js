@@ -99,7 +99,7 @@
   const uploads = {
     install_package_file: ['package', '.sylvia-gm-package,.sylvia-gm-plan'],
     recover_campaign_file: ['recovery', '.sylvia-gm-campaign'],
-    open_import_review: ['import', '.json,.png'],
+    open_import_review: ['import', '.json,.png,.zip'],
     ingest_builder_sources: ['builder', '.md,.txt,.json,.yaml,.yml,.pdf,.csv,.tsv,.html,.docx'],
   };
   const exports = new Set([

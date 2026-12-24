@@ -40,6 +40,7 @@ pub mod decision_scope;
 pub mod import_repair;
 pub mod import_repair_sessions;
 pub mod import_review;
+mod import_zip;
 mod import_secrets;
 pub mod initial_character_state;
 pub mod interview_content;
