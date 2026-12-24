@@ -10417,3 +10417,372 @@ fn a_move_that_can_go_on_waits_for_the_gm() {
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
+
+/// Tavin Bell of "A Debt in Iron" as the Plan ships him, and his entity state.
+fn tavin() -> (J, J) {
+    let file = read_json("campaign-plans/a-debt-in-iron/setting-files/characters/tavin-bell.json");
+    let record = read_json("rulesets/srd-lite/package-record.json");
+    let declaration = &record["participant_artifacts"][0];
+    let data = file["participant"]["data"].as_object().or_else(|| file["participant"].as_object()).unwrap();
+    let state = verify_initial_character_state(
+        &J::Object(data.clone()),
+        file["entity_state"].as_object().unwrap(),
+        declaration["entity_state_schema"].as_object().unwrap(),
+        declaration["initial_state_calculations"].as_array().unwrap(),
+        declaration.get("initial_state_validation"),
+        file.get("setting_data"),
+    )
+    .unwrap();
+    let participant = json!({"id": "tavin", "kind": declaration["kind"],
+                             "schema_id": declaration["schema_id"], "data": data});
+    (participant, J::Object(state))
+}
+
+/// The GM saves pack changes, one entry a character: `[("tavin", {"gave": …})]`. Saved, it ends the turn.
+fn save_packs(revision: u64, changes: &[(&str, J)]) -> J {
+    let updates: Vec<J> = changes
+        .iter()
+        .map(|(id, fields)| json!({"participant_id": id, "expected_revision": revision, "fields": fields}))
+        .collect();
+    tool(
+        "update_campaign_file",
+        json!({"state_change": "changed", "state_change_summary": "Goods and coins changed hands.",
+               "character_updates": updates,
+               "revised_player_facing_response": [{"kind": "narration", "text": "The trade is settled."}]}),
+    )
+}
+
+/// A step's expected pack: each item and its count, in order.
+fn expect_pack<N: AsRef<str>>(id: &str, pack: &[(N, u64)]) -> [J; 2] {
+    let items: Vec<&str> = pack.iter().map(|(item, _)| item.as_ref()).collect();
+    let counts: JsonMap = pack.iter().map(|(item, count)| (item.as_ref().to_owned(), json!(count))).collect();
+    [
+        json!({"subject": "state", "path": [ENTITIES, id, "inventory"], "equals": items}),
+        json!({"subject": "state", "path": [ENTITIES, id, "inventory_quantities"], "equals": counts}),
+    ]
+}
+
+/// Tavin's pack as the Plan ships it, with `gold` for its gold, then `more`.
+fn tavin_pack(gold: u64, more: &[(&str, u64)]) -> Vec<(String, u64)> {
+    let (_, state) = tavin();
+    let counts = &state["inventory_quantities"];
+    let shipped = state["inventory"].as_array().unwrap().iter().map(|name| name.as_str().unwrap());
+    let mut pack: Vec<(String, u64)> = shipped
+        .map(|name| (name.to_owned(), if name == "gp" { gold } else { counts[name].as_u64().unwrap() }))
+        .collect();
+    pack.extend(more.iter().map(|(name, count)| ((*name).to_owned(), *count)));
+    pack.retain(|(_, count)| *count > 0);
+    pack
+}
+
+fn item(name: &str, quantity: u64) -> J {
+    json!({"inventory_item": name, "quantity": quantity})
+}
+
+/// One GM turn: the player's words, the GM's replies, and what must hold after them.
+fn pack_turn(message: &str, replies: Vec<J>, expect: Vec<J>) -> J {
+    json!({"kind": "gm_turn", "message": message, "replies": replies, "expect": expect})
+}
+
+fn play_packs(id: &str, description: &str, cast: Vec<(J, J)>, rolls: J, steps: Vec<J>) {
+    let entities: JsonMap =
+        cast.iter().map(|(who, state)| (who["id"].as_str().unwrap().to_owned(), state.clone())).collect();
+    let participants: Vec<&J> = cast.iter().map(|(who, _)| who).collect();
+    let result = play(json!({
+        "id": id, "description": description, "covers": [],
+        "initial_state": [{"key": "entities", "value": entities}],
+        "participants": participants, "rolls": rolls, "steps": steps
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Tavin starts with a count for everything he carries, and his Healer's Kit works.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn tavin_starts_counted_and_his_healers_kit_works() {
+    let (who, state) = tavin();
+    let (patient, patient_state) = (dying_creatures(1), "dying-1");
+    let (items, counts) = (state["inventory"].as_array().unwrap(), &state["inventory_quantities"]);
+    assert_eq!(items.len(), counts.as_object().unwrap().len());
+    assert!(items.iter().all(|name| counts[name.as_str().unwrap()].as_u64() >= Some(1)));
+    assert_eq!((&counts["gp"], &counts["javelin"]), (&json!(18), &json!(8)));
+    let mut entities = patient;
+    entities.insert("tavin".into(), state);
+    let kit = tool(
+        "use_srd_healers_kit",
+        json!({"actor": "tavin", "actor_state": "tavin", "target_state": patient_state}),
+    );
+    let mut expect = vec![
+        json!({"subject": "tool_results", "path": [0, "result", "status"], "equals": "action_committed"}),
+        json!({"subject": "state", "path": [ENTITIES, patient_state, "stable"], "equals": true}),
+        json!({"subject": "state", "path": [ENTITIES, "tavin", "healers_kit_uses"], "equals": 9}),
+    ];
+    expect.extend(expect_pack("tavin", &tavin_pack(18, &[])));
+    let result = play(json!({
+        "id": "tavin-healers-kit", "description": "Tavin stabilizes a dying creature.", "covers": [],
+        "initial_state": [{"key": "entities", "value": entities}],
+        "participants": [who], "rolls": [{"sides": 4, "value": 2}],
+        "steps": [pack_turn("I use my kit on them.", vec![kit, json!({"kind": "narration", "text": "They breathe again."})], expect)]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A Healer's Kit in a pack saved without any counts is one kit: it can be used down to its last
+/// use, the pack records the kit while it holds it, and the used-up kit then leaves the pack.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_healers_kit_nobody_counted_is_used_and_then_counted() {
+    let (who, mut state) = tavin();
+    state.as_object_mut().unwrap().remove("inventory_quantities");
+    state["healers_kit_uses"] = json!(2);
+    let mut without_it = state["inventory"].as_array().unwrap().clone();
+    without_it.retain(|name| name != "healers_kit");
+    let mut entities = dying_creatures(3);
+    entities.insert("tavin".into(), state);
+    let kit = |n: usize| {
+        tool(
+            "use_srd_healers_kit",
+            json!({"actor": "tavin", "actor_state": "tavin", "target_state": format!("dying-{n}")}),
+        )
+    };
+    let tavin_has = |field: &str, value: J| json!({"subject": "state", "path": [ENTITIES, "tavin", field], "equals": value});
+    let narration = |text: &str| json!({"kind": "narration", "text": text});
+    let result = play(json!({
+        "id": "uncounted-healers-kit", "description": "Tavin uses up a kit his saved pack never counted.",
+        "covers": [], "initial_state": [{"key": "entities", "value": entities}],
+        "participants": [who], "rolls": [{"sides": 4, "value": 2}, {"sides": 4, "value": 2}],
+        "steps": [
+            pack_turn(
+                "I use my kit on the first of them.",
+                vec![kit(1), narration("They breathe again.")],
+                vec![
+                    json!({"subject": "state", "path": [ENTITIES, "dying-1", "stable"], "equals": true}),
+                    tavin_has("healers_kit_uses", json!(1)),
+                    tavin_has("inventory_quantities", json!({"healers_kit": 1})),
+                ],
+            ),
+            pack_turn(
+                "Now the other two.",
+                vec![kit(2), kit(3), narration("The kit is empty.")],
+                vec![
+                    json!({"subject": "state", "path": [ENTITIES, "dying-2", "stable"], "equals": true}),
+                    json!({"subject": "state", "path": [ENTITIES, "dying-3", "stable"], "equals": false}),
+                    json!({"subject": "tool_results", "path": [1, "result", "reason"], "equals": "No Healer's Kit carried."}),
+                    tavin_has("inventory", J::Array(without_it)),
+                    tavin_has("inventory_quantities", json!({"healers_kit": 0})),
+                    tavin_has("healers_kit_uses", J::Null),
+                ],
+            ),
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A purchase changes what was bought and what was paid, for the player's character and for a
+/// companion; a handover changes both packs in one save. Paying more than is carried is refused
+/// with the input to correct and both amounts, and changes nothing, the other character included;
+/// what he can afford is then bought in the same turn.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_purchase_changes_only_what_was_bought_and_paid() {
+    let (bram, mut bram_state) = rift_member(1, "bram", Some("companion"));
+    let bram_gold = |state: &J| state["inventory_quantities"]["gp"].as_u64().unwrap();
+    bram_state["inventory_quantities"]["gp"] = json!(15);
+    let bram_after = |state: &J, gold: u64, more: &[(&'static str, u64)]| {
+        let mut state = state.clone();
+        state["inventory_quantities"]["gp"] = json!(gold);
+        for (name, count) in more {
+            state["inventory"].as_array_mut().unwrap().push(json!(name));
+            state["inventory_quantities"][*name] = json!(count);
+        }
+        ["inventory", "inventory_quantities"]
+            .map(|key| json!({"subject": "state", "path": [ENTITIES, "bram", key], "equals": state[key]}))
+    };
+    assert_eq!(bram_gold(&bram_state), 15);
+    let mut bought = expect_pack("tavin", &tavin_pack(15, &[("rope", 1)])).to_vec();
+    bought.extend(bram_after(&bram_state, 12, &[("lantern", 2)]));
+    let mut kept = expect_pack("tavin", &tavin_pack(13, &[("rope", 1), ("club", 1)])).to_vec();
+    kept.extend(bram_after(&bram_state, 12, &[("lantern", 2)]));
+    kept.push(json!({"subject": "tool_results", "path": [0, "result", "reason"],
+                     "equals": "Correct gave: 20 gp is more than Tavin Bell carries in coins (15 gp)."}));
+    kept.push(json!({"subject": "tool_results", "path": [1, "result", "reason"],
+                     "equals": "Correct gave: 9 javelin is more than Tavin Bell carries (8)."}));
+    let mut handed = expect_pack("tavin", &{
+        let mut pack = tavin_pack(13, &[("rope", 1), ("club", 1)]);
+        pack.iter_mut().filter(|(name, _)| name == "javelin").for_each(|entry| entry.1 = 5);
+        pack
+    })
+    .to_vec();
+    handed.push(json!({"subject": "state", "path": [ENTITIES, "bram", "inventory_quantities", "javelin"],
+                       "equals": bram_state["inventory_quantities"]["javelin"].as_u64().unwrap() + 3}));
+    play_packs(
+        "pack-purchases",
+        "Tavin and a companion buy, one overspends, and javelins change hands.",
+        vec![tavin(), (bram, bram_state)],
+        json!([]),
+        vec![
+            pack_turn(
+                "We buy what we need.",
+                vec![save_packs(
+                    0,
+                    &[
+                        ("tavin", json!({"gave": [item("gp", 3)], "received": [item("rope", 1)]})),
+                        ("bram", json!({"gave": [item("gp", 3)], "received": [item("lantern", 2)]})),
+                    ],
+                )],
+                bought,
+            ),
+            pack_turn(
+                "I buy the fine sword.",
+                vec![
+                    save_packs(
+                        1,
+                        &[
+                            ("bram", json!({"received": [item("rope", 1)]})),
+                            ("tavin", json!({"gave": [item("gp", 20)], "received": [item("longsword", 1)]})),
+                        ],
+                    ),
+                    save_packs(1, &[("tavin", json!({"gave": [item("javelin", 9)]}))]),
+                    save_packs(
+                        1,
+                        &[("tavin", json!({"gave": [item("gp", 2)], "received": [item("club", 1)]}))],
+                    ),
+                ],
+                kept,
+            ),
+            pack_turn(
+                "I hand over three javelins.",
+                vec![save_packs(
+                    2,
+                    &[
+                        ("tavin", json!({"gave": [item("javelin", 3)]})),
+                        ("bram", json!({"received": [item("javelin", 3)]})),
+                    ],
+                )],
+                handed,
+            ),
+        ],
+    );
+}
+
+/// A purchase the rules refuse may simply not happen: the GM tells the scene again without it, and
+/// the player reads that scene, not the one that sold the sword. The coins stay and the turn is saved.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_purchase_he_cannot_pay_for_ends_in_a_scene_without_it() {
+    let narration = |text: &str| json!({"kind": "narration", "text": text});
+    let unsold = "The smith shakes her head at eighteen coins and hangs the sword back up.";
+    let unchanged = || expect_pack("tavin", &tavin_pack(18, &[])).to_vec();
+    let mut refused = unchanged();
+    refused.push(json!({"subject": "tool_results", "path": [0, "result", "reason"],
+                        "equals": "Correct gave: 20 gp is more than Tavin Bell carries in coins (18 gp)."}));
+    play_packs(
+        "pack-purchase-falls-through",
+        "Tavin cannot pay for a sword, and the story says so.",
+        vec![tavin()],
+        json!([]),
+        vec![
+            pack_turn(
+                "I buy the fine sword.",
+                vec![
+                    save_packs(
+                        0,
+                        &[("tavin", json!({"gave": [item("gp", 20)], "received": [item("longsword", 1)]}))],
+                    ),
+                    narration(unsold),
+                ],
+                refused,
+            ),
+            pack_turn(
+                "I thank her and leave.",
+                vec![when_shown(narration("The bell over the door rings behind you."), json!([unsold]))],
+                unchanged(),
+            ),
+        ],
+    );
+}
+
+/// A pack saved before gold was a count ("15_gp", no counts) can be spent from: the coins become
+/// a count and everything else gets one.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_pack_saved_with_its_gold_in_a_name_can_be_spent_from() {
+    let (who, mut state) = tavin();
+    let old = state["inventory"].as_array().unwrap().iter().map(|name| match name.as_str().unwrap() {
+        "gp" => json!("15_gp"),
+        other => json!(other),
+    });
+    state["inventory"] = old.collect();
+    state.as_object_mut().unwrap().remove("inventory_quantities");
+    let one_javelin = |mut pack: Vec<(String, u64)>| {
+        pack.iter_mut().filter(|(name, _)| name == "javelin").for_each(|entry| entry.1 = 1);
+        pack
+    };
+    play_packs(
+        "pack-saved-old",
+        "Gold saved as 15_gp is paid from.",
+        vec![(who, state)],
+        json!([]),
+        vec![pack_turn(
+            "I pay three gold.",
+            vec![save_packs(0, &[("tavin", json!({"gave": [item("gp", 3)]}))])],
+            expect_pack("tavin", &one_javelin(tavin_pack(12, &[]))).to_vec(),
+        )],
+    );
+}
+
+/// Someone who carries nothing, and whose pack was never counted, can be paid.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_empty_pack_takes_its_first_coins() {
+    let (who, mut state) = tavin();
+    let fields = state.as_object_mut().unwrap();
+    fields.remove("inventory_quantities");
+    fields.insert("inventory".into(), json!([]));
+    fields.insert("worn_armor".into(), J::Null);
+    fields.remove("weapon_sets");
+    play_packs(
+        "pack-empty-then-paid",
+        "Tavin, robbed of everything, is given five gold.",
+        vec![(who, state)],
+        json!([]),
+        vec![pack_turn(
+            "I take her coins.",
+            vec![save_packs(0, &[("tavin", json!({"received": [item("gp", 5)]}))])],
+            expect_pack("tavin", &[("gp", 5)]).to_vec(),
+        )],
+    );
+}
+
+/// Coins that are not carried are made up from the others, largest first; when that can't be exact,
+/// the smallest coin that covers the rest is broken and the change comes back in gold, silver and
+/// copper. Coins received stay as they came.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn change_is_made_by_one_rule() {
+    let pay = |revision, coins: J, pack: &[(&'static str, u64)]| {
+        pack_turn(
+            "I pay.",
+            vec![save_packs(revision, &[("tavin", coins)])],
+            expect_pack("tavin", &tavin_pack(pack[0].1, &pack[1..])).to_vec(),
+        )
+    };
+    play_packs(
+        "pack-change",
+        "Tavin pays in coins he does not carry.",
+        vec![tavin()],
+        json!([]),
+        vec![
+            // 5 sp from 18 gp: one gold piece is broken, and no electrum comes back.
+            pay(0, json!({"gave": [item("sp", 5)]}), &[("gp", 17), ("sp", 5)]),
+            // 7 sp: the 5 carried, then a gold piece for the other two.
+            pay(1, json!({"gave": [item("sp", 7)]}), &[("gp", 16), ("sp", 8)]),
+            // 80 cp is exactly the silver.
+            pay(2, json!({"gave": [item("cp", 80)]}), &[("gp", 16)]),
+            // Thirty silver pieces come in and stay silver.
+            pay(3, json!({"received": [item("sp", 30)]}), &[("gp", 16), ("sp", 30)]),
+            // 18 gp: the 16 carried, and 20 sp for the other two.
+            pay(4, json!({"gave": [item("gp", 18)]}), &[("gp", 0), ("sp", 10)]),
+        ],
+    );
+}

@@ -55792,6 +55792,28 @@
                 "fields": {
                   "additionalProperties": false,
                   "properties": {
+                    "gave": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "inventory_item": {
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "quantity": {
+                            "maximum": 10000,
+                            "minimum": 1,
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "inventory_item",
+                          "quantity"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
                     "inventory": {
                       "items": {
                         "minLength": 1,
@@ -55820,6 +55842,28 @@
                             },
                             "type": "array",
                             "uniqueItems": true
+                          }
+                        },
+                        "required": [
+                          "inventory_item",
+                          "quantity"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "received": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "inventory_item": {
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "quantity": {
+                            "maximum": 10000,
+                            "minimum": 1,
+                            "type": "integer"
                           }
                         },
                         "required": [
@@ -55888,9 +55932,6 @@
                       "type": "array"
                     }
                   },
-                  "required": [
-                    "inventory"
-                  ],
                   "type": "object"
                 },
                 "participant_id": {
@@ -59230,7 +59271,7 @@
           "item_names": {
             "kind": "literal",
             "value": {
-              "18_gp": "18 GP",
+              "18_gp": "18 gp",
               "arcane_focus": "Arcane Focus",
               "arrow": "Arrow",
               "battleaxe": "Battleaxe",
@@ -59244,18 +59285,20 @@
               "chain_mail": "Chain Mail",
               "chain_shirt": "Chain Shirt",
               "club": "Club",
+              "cp": "{count} cp",
               "crowbar": "Crowbar",
               "dagger": "Dagger",
               "dart": "Dart",
               "druidic_focus": "Druidic Focus",
               "dungeoneers_pack": "Dungeoneer's Pack",
               "entertainers_pack": "Entertainer's Pack",
+              "ep": "{count} ep",
               "explorers_pack": "Explorer's Pack",
               "flail": "Flail",
               "flute": "Flute",
               "gaming_set_dice": "Dice",
               "glaive": "Glaive",
-              "gp": "Gold Piece",
+              "gp": "{count} gp",
               "greataxe": "Greataxe",
               "greatclub": "Greatclub",
               "greatsword": "Greatsword",
@@ -59290,6 +59333,7 @@
               "pistol": "Pistol",
               "plate_armor": "Plate Armor",
               "pouch": "Pouch",
+              "pp": "{count} pp",
               "priests_pack": "Priest's Pack",
               "quarterstaff": "Quarterstaff",
               "quiver": "Quiver",
@@ -59304,6 +59348,7 @@
               "shortsword": "Shortsword",
               "sickle": "Sickle",
               "sling": "Sling",
+              "sp": "{count} sp",
               "spear": "Spear",
               "spellbook": "Spellbook",
               "splint_armor": "Splint Armor",
