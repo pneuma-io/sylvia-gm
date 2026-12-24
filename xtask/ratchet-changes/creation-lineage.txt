@@ -1,0 +1,2 @@
+# A played scenario: a saved elf the new creation rules refuse fights a wolf and gains a level.
+ruleset-names crates/sylvia-owner +10

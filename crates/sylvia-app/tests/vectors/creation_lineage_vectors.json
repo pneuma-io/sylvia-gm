@@ -1,0 +1,248 @@
+{
+ "package": "rulesets/srd-lite/package-record.json",
+ "starters": "app-data/campaign/srd-starters.json",
+ "cases": [
+  {
+   "name": "'Elf' with no lineage",
+   "starter": "bard",
+   "set": {
+    "party_role": "player_character",
+    "species": "Elf"
+   },
+   "append": {},
+   "refused": "Choose and complete the species' spellcasting lineage."
+  },
+  {
+   "name": "'Elf' with an elf's lineage",
+   "starter": "bard",
+   "set": {
+    "party_role": "player_character",
+    "species": "Elf"
+   },
+   "append": {
+    "participant": {
+     "spellcasting_grants": [
+      {
+       "source": "elf_high",
+       "ability": "charisma",
+       "spells": [
+        "mending"
+       ]
+      }
+     ]
+    },
+    "entity_state": {
+     "prepared_spells": [
+      "mending"
+     ]
+    }
+   },
+   "refused": null
+  },
+  {
+   "name": "'elf' with no lineage",
+   "starter": "bard",
+   "set": {
+    "party_role": "player_character",
+    "species": "elf"
+   },
+   "append": {},
+   "refused": "Choose and complete the species' spellcasting lineage."
+  },
+  {
+   "name": "'elf' with an elf's lineage",
+   "starter": "bard",
+   "set": {
+    "party_role": "player_character",
+    "species": "elf"
+   },
+   "append": {
+    "participant": {
+     "spellcasting_grants": [
+      {
+       "source": "elf_high",
+       "ability": "charisma",
+       "spells": [
+        "mending"
+       ]
+      }
+     ]
+    },
+    "entity_state": {
+     "prepared_spells": [
+      "mending"
+     ]
+    }
+   },
+   "refused": null
+  },
+  {
+   "name": "'High Elf' with no lineage",
+   "starter": "bard",
+   "set": {
+    "party_role": "player_character",
+    "species": "High Elf"
+   },
+   "append": {},
+   "refused": "Choose and complete the species' spellcasting lineage."
+  },
+  {
+   "name": "'High Elf' with an elf's lineage",
+   "starter": "bard",
+   "set": {
+    "party_role": "player_character",
+    "species": "High Elf"
+   },
+   "append": {
+    "participant": {
+     "spellcasting_grants": [
+      {
+       "source": "elf_high",
+       "ability": "charisma",
+       "spells": [
+        "mending"
+       ]
+      }
+     ]
+    },
+    "entity_state": {
+     "prepared_spells": [
+      "mending"
+     ]
+    }
+   },
+   "refused": null
+  },
+  {
+   "name": "'Rock Gnome' with no lineage",
+   "starter": "bard",
+   "set": {
+    "party_role": "player_character",
+    "species": "Rock Gnome"
+   },
+   "append": {},
+   "refused": "Choose and complete the species' spellcasting lineage."
+  },
+  {
+   "name": "'Tiefling' with no lineage",
+   "starter": "bard",
+   "set": {
+    "party_role": "player_character",
+    "species": "Tiefling"
+   },
+   "append": {},
+   "refused": "Choose and complete the species' spellcasting lineage."
+  },
+  {
+   "name": "'Elf' who casts nothing else, with no lineage",
+   "starter": "fighter",
+   "set": {
+    "party_role": "player_character",
+    "species": "Elf"
+   },
+   "append": {},
+   "refused": "Choose and complete the species' spellcasting lineage."
+  },
+  {
+   "name": "'Elf' who casts nothing else, with a lineage",
+   "starter": "fighter",
+   "set": {
+    "party_role": "player_character",
+    "species": "Elf"
+   },
+   "append": {
+    "participant": {
+     "spellcasting_grants": [
+      {
+       "source": "elf_high",
+       "ability": "charisma",
+       "spells": [
+        "mending"
+       ]
+      }
+     ]
+    },
+    "entity_state": {
+     "prepared_spells": [
+      "mending"
+     ]
+    }
+   },
+   "refused": null
+  },
+  {
+   "name": "'Gnome' with an elf's lineage",
+   "starter": "bard",
+   "set": {
+    "party_role": "player_character",
+    "species": "Gnome"
+   },
+   "append": {
+    "participant": {
+     "spellcasting_grants": [
+      {
+       "source": "elf_high",
+       "ability": "charisma",
+       "spells": [
+        "mending"
+       ]
+      }
+     ]
+    },
+    "entity_state": {
+     "prepared_spells": [
+      "mending"
+     ]
+    }
+   },
+   "refused": "This spell lineage must match the character's species."
+  },
+  {
+   "name": "a species the rules don't know, with an elf's lineage",
+   "starter": "bard",
+   "set": {
+    "party_role": "player_character",
+    "species": "Moonkin"
+   },
+   "append": {
+    "participant": {
+     "spellcasting_grants": [
+      {
+       "source": "elf_high",
+       "ability": "charisma",
+       "spells": [
+        "mending"
+       ]
+      }
+     ]
+    },
+    "entity_state": {
+     "prepared_spells": [
+      "mending"
+     ]
+    }
+   },
+   "refused": "This spell lineage must match the character's species."
+  },
+  {
+   "name": "a species the rules don't know, with no lineage",
+   "starter": "bard",
+   "set": {
+    "party_role": "player_character",
+    "species": "Moonkin"
+   },
+   "append": {},
+   "refused": null
+  },
+  {
+   "name": "'Human' with no lineage",
+   "starter": "bard",
+   "set": {
+    "party_role": "player_character",
+    "species": "Human"
+   },
+   "append": {},
+   "refused": null
+  }
+ ]
+}

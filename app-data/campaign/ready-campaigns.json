@@ -41,7 +41,7 @@
             "id": "ready-cleric-1",
             "schema": {
               "id": "sylvia.srd-lite.bg3.player-character",
-              "content_sha256": "5a841bc1a87e4504a875e186a003a58d9bf772dbeaab74841cf9a5b464f5c78a"
+              "content_sha256": "ab53ccc8801f39ee1ec00bb440bf30f94d906c3895903369360f0950d042d746"
             },
             "summary": "Cleric · Level 1. Protect the party with Bless and a shield. Sacred Flame attacks at range; Cure Wounds and Healing Word restore allies.",
             "authored_profile": "# Oren Reed\n\nHuman Cleric, level 1. Pronouns: they/them.\n\nPatient and practical; asks what would help before offering advice. No fixed home, allegiance, or campaign history is assigned.\n\n## Playing Oren\n\nProtect the party with Bless and a shield. Sacred Flame attacks at range; Cure Wounds and Healing Word restore allies. Divine Order: Protector.\n\n## Creation choices\n\nStandard array, then the Acolyte background increases, is reflected in the final ability scores. Acolyte supplies its listed skills, tool, and origin feat. Human Versatile supplies Skilled; Skillful supplies perception. Skilled choices: history survival athletics. Class skill choices: medicine persuasion. Starting equipment uses class option A and background option A, with 15 GP retained. Also carried, at no cost: two lodestones for Mending. Languages: Common, Dwarvish, and Elvish. Human Resourceful grants Heroic Inspiration after a Long Rest.\n\nAll identity, personality, background, ability, equipment, skill, and spell choices can be changed on an independent copy. Keep the declared creation rules when changing mechanical choices.",
@@ -252,7 +252,7 @@
             },
             "setting_data": {}
           },
-          "content_sha256": "f0d362738fcf9244ed452631c818965d1064f614af4050147dd999074f62b54f"
+          "content_sha256": "1fa3e81b605516afb25ef0a8d5e1a53a24ea19ff4c0a0dc79ccae3fdd3138764"
         }
       ]
     },
@@ -281,7 +281,7 @@
             "id": "ready-fighter-2",
             "schema": {
               "id": "sylvia.srd-lite.bg3.player-character",
-              "content_sha256": "5a841bc1a87e4504a875e186a003a58d9bf772dbeaab74841cf9a5b464f5c78a"
+              "content_sha256": "ab53ccc8801f39ee1ec00bb440bf30f94d906c3895903369360f0950d042d746"
             },
             "summary": "Fighter · Level 2. A direct greatsword fighter in chain mail. Attack on your turn and use Second Wind when hurt; you begin with two uses.",
             "authored_profile": "# Bram Alder\n\nHuman Fighter, level 2. Pronouns: they/them.\n\nSteady and dry-witted; likes a clear plan and a hot meal. No fixed home, allegiance, or campaign history is assigned.\n\n## Playing Bram\n\nA direct greatsword fighter in chain mail. Attack on your turn and use Second Wind when hurt; you begin with two uses.\n\n## Creation choices\n\nStandard array, then the Soldier background increases, is reflected in the final ability scores. Soldier supplies its listed skills, tool, and origin feat. Human Versatile supplies Skilled; Skillful supplies nature. Skilled choices: survival acrobatics stealth. Class skill choices: perception insight. Starting equipment uses class option A and background option A, with 18 GP retained. Languages: Common, Dwarvish, and Elvish. Human Resourceful grants Heroic Inspiration after a Long Rest.\n\nAll identity, personality, background, ability, equipment, skill, and spell choices can be changed on an independent copy. Keep the declared creation rules when changing mechanical choices.\n\n## Prepared level-two choices\n\nAction Surge, one use per Short or Long Rest. Tactical Mind uses Second Wind; retain Defense. Fixed HP increase, including Constitution: 8.",
@@ -473,7 +473,7 @@
             },
             "setting_data": {}
           },
-          "content_sha256": "24b4059cc57a85d50c4012a3ef91a2b3606ff5931b3f9645a4b00e0cd35f8f21"
+          "content_sha256": "94aefef7531c109c8cbafe84b2bdfd4c9488f38dc3893e2f0997e84040600456"
         },
         {
           "role": "companion",
@@ -483,7 +483,7 @@
             "id": "ready-cleric-2",
             "schema": {
               "id": "sylvia.srd-lite.bg3.player-character",
-              "content_sha256": "5a841bc1a87e4504a875e186a003a58d9bf772dbeaab74841cf9a5b464f5c78a"
+              "content_sha256": "ab53ccc8801f39ee1ec00bb440bf30f94d906c3895903369360f0950d042d746"
             },
             "summary": "Cleric · Level 2. Protect the party with Bless and a shield. Sacred Flame attacks at range; Cure Wounds and Healing Word restore allies.",
             "authored_profile": "# Oren Reed\n\nHuman Cleric, level 2. Pronouns: they/them.\n\nPatient and practical; asks what would help before offering advice. No fixed home, allegiance, or campaign history is assigned.\n\n## Playing Oren\n\nProtect the party with Bless and a shield. Sacred Flame attacks at range; Cure Wounds and Healing Word restore allies. Divine Order: Protector.\n\n## Creation choices\n\nStandard array, then the Acolyte background increases, is reflected in the final ability scores. Acolyte supplies its listed skills, tool, and origin feat. Human Versatile supplies Skilled; Skillful supplies perception. Skilled choices: history survival athletics. Class skill choices: medicine persuasion. Starting equipment uses class option A and background option A, with 15 GP retained. Also carried, at no cost: two lodestones for Mending. Languages: Common, Dwarvish, and Elvish. Human Resourceful grants Heroic Inspiration after a Long Rest.\n\nAll identity, personality, background, ability, equipment, skill, and spell choices can be changed on an independent copy. Keep the declared creation rules when changing mechanical choices.\n\n## Prepared level-two choices\n\nTwo uses; Divine Spark and Turn Undead. Five Cleric spells prepared; add Shield of Faith. Fixed HP increase, including Constitution: 6.",
@@ -717,7 +717,7 @@
             },
             "setting_data": {}
           },
-          "content_sha256": "ae958ad5a50367d6cfcd1b4c6a8884c4a74f61162464df0747627f6d2844b85b"
+          "content_sha256": "fef17c325c66ab94b8fb314016dc00678ae37ce083fb04867fc9f9f396019210"
         }
       ]
     },
@@ -746,7 +746,7 @@
             "id": "ready-rogue-2",
             "schema": {
               "id": "sylvia.srd-lite.bg3.player-character",
-              "content_sha256": "5a841bc1a87e4504a875e186a003a58d9bf772dbeaab74841cf9a5b464f5c78a"
+              "content_sha256": "ab53ccc8801f39ee1ec00bb440bf30f94d906c3895903369360f0950d042d746"
             },
             "summary": "Rogue · Level 2. Use a shortsword or shortbow and seek a Sneak Attack opening. You have two Expertise choices; Cunning Action arrives at level two.",
             "authored_profile": "# Pip Venn\n\nHuman Rogue, level 2. Pronouns: they/them.\n\nQuick with a grin; checks that everyone has an exit. No fixed home, allegiance, or campaign history is assigned.\n\n## Playing Pip\n\nUse a shortsword or shortbow and seek a Sneak Attack opening. You have two Expertise choices; Cunning Action arrives at level two. Expertise: Stealth and Perception. Thieves' Cant is known.\n\n## Creation choices\n\nStandard array, then the Criminal background increases, is reflected in the final ability scores. Criminal supplies its listed skills, tool, and origin feat. Human Versatile supplies Skilled; Skillful supplies history. Skilled choices: insight survival deception. Class skill choices: acrobatics investigation perception persuasion. Starting equipment uses class option A and background option A, with 24 GP retained. Languages: Common, Dwarvish, and Elvish. Human Resourceful grants Heroic Inspiration after a Long Rest.\n\nAll identity, personality, background, ability, equipment, skill, and spell choices can be changed on an independent copy. Keep the declared creation rules when changing mechanical choices.\n\n## Prepared level-two choices\n\nDash, Disengage or Hide as a Bonus Action. Fixed HP increase, including Constitution: 7.",
@@ -932,7 +932,7 @@
             },
             "setting_data": {}
           },
-          "content_sha256": "62add380660fd8c07998c7936985332e99dd8b6d5ed5bbb7fb07be571be8d9fe"
+          "content_sha256": "e544e98d02e276aa91a2383e3ac2461390062e9317c8d89d4aec9d9bfe97af43"
         },
         {
           "role": "companion",
@@ -942,7 +942,7 @@
             "id": "ready-fighter-2",
             "schema": {
               "id": "sylvia.srd-lite.bg3.player-character",
-              "content_sha256": "5a841bc1a87e4504a875e186a003a58d9bf772dbeaab74841cf9a5b464f5c78a"
+              "content_sha256": "ab53ccc8801f39ee1ec00bb440bf30f94d906c3895903369360f0950d042d746"
             },
             "summary": "Fighter · Level 2. A direct greatsword fighter in chain mail. Attack on your turn and use Second Wind when hurt; you begin with two uses.",
             "authored_profile": "# Bram Alder\n\nHuman Fighter, level 2. Pronouns: they/them.\n\nSteady and dry-witted; likes a clear plan and a hot meal. No fixed home, allegiance, or campaign history is assigned.\n\n## Playing Bram\n\nA direct greatsword fighter in chain mail. Attack on your turn and use Second Wind when hurt; you begin with two uses.\n\n## Creation choices\n\nStandard array, then the Soldier background increases, is reflected in the final ability scores. Soldier supplies its listed skills, tool, and origin feat. Human Versatile supplies Skilled; Skillful supplies nature. Skilled choices: survival acrobatics stealth. Class skill choices: perception insight. Starting equipment uses class option A and background option A, with 18 GP retained. Languages: Common, Dwarvish, and Elvish. Human Resourceful grants Heroic Inspiration after a Long Rest.\n\nAll identity, personality, background, ability, equipment, skill, and spell choices can be changed on an independent copy. Keep the declared creation rules when changing mechanical choices.\n\n## Prepared level-two choices\n\nAction Surge, one use per Short or Long Rest. Tactical Mind uses Second Wind; retain Defense. Fixed HP increase, including Constitution: 8.",
@@ -1134,7 +1134,7 @@
             },
             "setting_data": {}
           },
-          "content_sha256": "d3be1d7988a8f345befcd684c18d7be080ecbc0a95bdd2c84055b2edf3f14d16"
+          "content_sha256": "2de302a2b49f355542e16e1ed2f7ecddc4686a0847e2cd996e0664d8c34d10a8"
         },
         {
           "role": "companion",
@@ -1144,7 +1144,7 @@
             "id": "ready-cleric-2",
             "schema": {
               "id": "sylvia.srd-lite.bg3.player-character",
-              "content_sha256": "5a841bc1a87e4504a875e186a003a58d9bf772dbeaab74841cf9a5b464f5c78a"
+              "content_sha256": "ab53ccc8801f39ee1ec00bb440bf30f94d906c3895903369360f0950d042d746"
             },
             "summary": "Cleric · Level 2. Protect the party with Bless and a shield. Sacred Flame attacks at range; Cure Wounds and Healing Word restore allies.",
             "authored_profile": "# Oren Reed\n\nHuman Cleric, level 2. Pronouns: they/them.\n\nPatient and practical; asks what would help before offering advice. No fixed home, allegiance, or campaign history is assigned.\n\n## Playing Oren\n\nProtect the party with Bless and a shield. Sacred Flame attacks at range; Cure Wounds and Healing Word restore allies. Divine Order: Protector.\n\n## Creation choices\n\nStandard array, then the Acolyte background increases, is reflected in the final ability scores. Acolyte supplies its listed skills, tool, and origin feat. Human Versatile supplies Skilled; Skillful supplies perception. Skilled choices: history survival athletics. Class skill choices: medicine persuasion. Starting equipment uses class option A and background option A, with 15 GP retained. Also carried, at no cost: two lodestones for Mending. Languages: Common, Dwarvish, and Elvish. Human Resourceful grants Heroic Inspiration after a Long Rest.\n\nAll identity, personality, background, ability, equipment, skill, and spell choices can be changed on an independent copy. Keep the declared creation rules when changing mechanical choices.\n\n## Prepared level-two choices\n\nTwo uses; Divine Spark and Turn Undead. Five Cleric spells prepared; add Shield of Faith. Fixed HP increase, including Constitution: 6.",
@@ -1378,7 +1378,7 @@
             },
             "setting_data": {}
           },
-          "content_sha256": "ae958ad5a50367d6cfcd1b4c6a8884c4a74f61162464df0747627f6d2844b85b"
+          "content_sha256": "fef17c325c66ab94b8fb314016dc00678ae37ce083fb04867fc9f9f396019210"
         }
       ]
     },
@@ -1407,7 +1407,7 @@
             "id": "ready-bard-1",
             "schema": {
               "id": "sylvia.srd-lite.bg3.player-character",
-              "content_sha256": "5a841bc1a87e4504a875e186a003a58d9bf772dbeaab74841cf9a5b464f5c78a"
+              "content_sha256": "ab53ccc8801f39ee1ec00bb440bf30f94d906c3895903369360f0950d042d746"
             },
             "summary": "Bard · Level 1. Help allies and talk your way through trouble. Vicious Mockery is your repeatable attack; save Healing Word for an ally who needs help.",
             "authored_profile": "# Neri Vale\n\nHuman Bard, level 1. Pronouns: they/them.\n\nCurious and playful; collects odd turns of phrase. No fixed home, allegiance, or campaign history is assigned.\n\n## Playing Neri\n\nHelp allies and talk your way through trouble. Vicious Mockery is your repeatable attack; save Healing Word for an ally who needs help.\n\n## Creation choices\n\nStandard array, then the Acolyte background increases, is reflected in the final ability scores. Acolyte supplies its listed skills, tool, and origin feat. Human Versatile supplies Skilled; Skillful supplies perception. Skilled choices: acrobatics investigation stealth. Class skill choices: persuasion deception performance. Starting equipment uses class option A and background option A, with 27 GP retained. Also carried, at no cost: phosphorescent moss for Light. Languages: Common, Dwarvish, and Elvish. Human Resourceful grants Heroic Inspiration after a Long Rest.\n\nAll identity, personality, background, ability, equipment, skill, and spell choices can be changed on an independent copy. Keep the declared creation rules when changing mechanical choices.",
@@ -1614,7 +1614,7 @@
             },
             "setting_data": {}
           },
-          "content_sha256": "a08c84925b3009acc57a992205c7aaa4d66b4842ac65a525232b89e7d15a7e49"
+          "content_sha256": "7a6f1e2d006d8cc5c3e0e90d7a4b803e779d045fead108ed5b86779a980a96a1"
         },
         {
           "role": "companion",
@@ -1624,7 +1624,7 @@
             "id": "ready-fighter-1",
             "schema": {
               "id": "sylvia.srd-lite.bg3.player-character",
-              "content_sha256": "5a841bc1a87e4504a875e186a003a58d9bf772dbeaab74841cf9a5b464f5c78a"
+              "content_sha256": "ab53ccc8801f39ee1ec00bb440bf30f94d906c3895903369360f0950d042d746"
             },
             "summary": "Fighter · Level 1. A direct greatsword fighter in chain mail. Attack on your turn and use Second Wind when hurt; you begin with two uses.",
             "authored_profile": "# Bram Alder\n\nHuman Fighter, level 1. Pronouns: they/them.\n\nSteady and dry-witted; likes a clear plan and a hot meal. No fixed home, allegiance, or campaign history is assigned.\n\n## Playing Bram\n\nA direct greatsword fighter in chain mail. Attack on your turn and use Second Wind when hurt; you begin with two uses.\n\n## Creation choices\n\nStandard array, then the Soldier background increases, is reflected in the final ability scores. Soldier supplies its listed skills, tool, and origin feat. Human Versatile supplies Skilled; Skillful supplies nature. Skilled choices: survival acrobatics stealth. Class skill choices: perception insight. Starting equipment uses class option A and background option A, with 18 GP retained. Languages: Common, Dwarvish, and Elvish. Human Resourceful grants Heroic Inspiration after a Long Rest.\n\nAll identity, personality, background, ability, equipment, skill, and spell choices can be changed on an independent copy. Keep the declared creation rules when changing mechanical choices.",
@@ -1795,7 +1795,7 @@
             },
             "setting_data": {}
           },
-          "content_sha256": "80954a34e5560353853fdcb3f40d95cf00fc07f7a4577027279558983aad5780"
+          "content_sha256": "e9e671ef01106fbb36ca13fcb69cb58cbe0b49b27a901c47cd03d2cc9a22b709"
         },
         {
           "role": "companion",
@@ -1805,7 +1805,7 @@
             "id": "ready-cleric-1",
             "schema": {
               "id": "sylvia.srd-lite.bg3.player-character",
-              "content_sha256": "5a841bc1a87e4504a875e186a003a58d9bf772dbeaab74841cf9a5b464f5c78a"
+              "content_sha256": "ab53ccc8801f39ee1ec00bb440bf30f94d906c3895903369360f0950d042d746"
             },
             "summary": "Cleric · Level 1. Protect the party with Bless and a shield. Sacred Flame attacks at range; Cure Wounds and Healing Word restore allies.",
             "authored_profile": "# Oren Reed\n\nHuman Cleric, level 1. Pronouns: they/them.\n\nPatient and practical; asks what would help before offering advice. No fixed home, allegiance, or campaign history is assigned.\n\n## Playing Oren\n\nProtect the party with Bless and a shield. Sacred Flame attacks at range; Cure Wounds and Healing Word restore allies. Divine Order: Protector.\n\n## Creation choices\n\nStandard array, then the Acolyte background increases, is reflected in the final ability scores. Acolyte supplies its listed skills, tool, and origin feat. Human Versatile supplies Skilled; Skillful supplies perception. Skilled choices: history survival athletics. Class skill choices: medicine persuasion. Starting equipment uses class option A and background option A, with 15 GP retained. Also carried, at no cost: two lodestones for Mending. Languages: Common, Dwarvish, and Elvish. Human Resourceful grants Heroic Inspiration after a Long Rest.\n\nAll identity, personality, background, ability, equipment, skill, and spell choices can be changed on an independent copy. Keep the declared creation rules when changing mechanical choices.",
@@ -2016,7 +2016,7 @@
             },
             "setting_data": {}
           },
-          "content_sha256": "f0d362738fcf9244ed452631c818965d1064f614af4050147dd999074f62b54f"
+          "content_sha256": "1fa3e81b605516afb25ef0a8d5e1a53a24ea19ff4c0a0dc79ccae3fdd3138764"
         }
       ]
     }
