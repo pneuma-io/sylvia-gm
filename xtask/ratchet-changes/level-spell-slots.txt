@@ -1,0 +1,3 @@
+# The spell-slot tests name the classes, spells and saved slots they check against the printed tables and play.
+ruleset-names crates/sylvia-app +9
+ruleset-names crates/sylvia-owner +28

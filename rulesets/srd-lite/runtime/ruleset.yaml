@@ -52444,12 +52444,12 @@ tools:
       params:
         classes: '{_held}'
       export_context:
-        _spell_slots: _slots_before
+        _slots_before: _spell_slots
     - call: derive_srd_spell_slots
       params:
         classes: '{_classes}'
       export_context:
-        _spell_slots: _slots_after
+        _slots_after: _spell_slots
     - set:
         field: _slot_maxima
         value: []
