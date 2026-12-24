@@ -51584,7 +51584,11 @@ tools:
                   value: character_state.resources[_resource.id]
               - set:
                   field: _old_maximum
+                  value: null
+              - set:
+                  field: _old_maximum
                   value: character_state.resource_maxima[_resource.id]
+                condition: _resource.id in character_state.resource_maxima
               on_false: []
             - set:
                 field: '{_character_state_id}.resource_maxima.{_resource.id}'
@@ -53570,7 +53574,11 @@ tools:
         value: subclasses[0]
     - set:
         field: _groups
+        value: null
+    - set:
+        field: _groups
         value: definitions.srd_advancement_spell_replacements[_offered.id]
+      condition: _offered.id in definitions.srd_advancement_spell_replacements
     - set:
         field: _replacements
         value: []
@@ -53841,7 +53849,11 @@ tools:
           on_true:
           - set:
               field: _bonus
+              value: null
+          - set:
+              field: _bonus
               value: definitions.srd_advancement_spellbook_bonus[_offered.id]
+            condition: _offered.id in definitions.srd_advancement_spellbook_bonus
           - set:
               field: _bonus_options
               value: []
@@ -54017,7 +54029,11 @@ tools:
           do:
           - set:
               field: _group_rows
+              value: null
+          - set:
+              field: _group_rows
               value: _rows.spell_replacement[_group.id]
+            condition: _group.id in _rows.spell_replacement
           - for_each:
               collection: _group_rows
               as: _row
@@ -54174,7 +54190,11 @@ tools:
             do:
             - set:
                 field: _row_spells
+                value: null
+            - set:
+                field: _row_spells
                 value: _learned[_row.id]
+              condition: _row.id in _learned
             - for_each:
                 collection: _row_spells
                 as: _spell
@@ -54223,7 +54243,11 @@ tools:
           condition: _policy.class_id == _offered.id
         - set:
             field: _fixed_spells
+            value: null
+        - set:
+            field: _fixed_spells
             value: definitions.srd_advancement_fixed_spells[_source]
+          condition: _source in definitions.srd_advancement_fixed_spells
         - for_each:
             collection: _fixed_spells
             as: _spell
@@ -54515,14 +54539,22 @@ tools:
         do:
         - set:
             field: _slot_ids
+            value: null
+        - set:
+            field: _slot_ids
             value: _choice_ids[_descriptor.id]
+          condition: _descriptor.id in _choice_ids
         - set:
             field: _slot_ids
             value: []
           condition: _slot_ids == null
         - set:
             field: _slot_rows
+            value: null
+        - set:
+            field: _slot_rows
             value: _choice_rows[_descriptor.id]
+          condition: _descriptor.id in _choice_rows
         - set:
             field: _slot_rows
             value: []
@@ -54861,7 +54893,11 @@ tools:
             do:
             - set:
                 field: _subclass_rows
+                value: null
+            - set:
+                field: _subclass_rows
                 value: chosen.subclass_choice[_subclass_descriptor.id]
+              condition: _subclass_descriptor.id in chosen.subclass_choice
             - condition: _subclass_descriptor.kind == 'skill' and _subclass_rows != null
               on_true:
               - set:
@@ -55005,14 +55041,22 @@ tools:
           do:
           - set:
               field: _feat_ids
+              value: null
+          - set:
+              field: _feat_ids
               value: _feat_choice_ids[_feat_descriptor.id]
+            condition: _feat_descriptor.id in _feat_choice_ids
           - set:
               field: _feat_ids
               value: []
             condition: _feat_ids == null
           - set:
               field: _feat_rows
+              value: null
+          - set:
+              field: _feat_rows
               value: _feat_choice_rows[_feat_descriptor.id]
+            condition: _feat_descriptor.id in _feat_choice_rows
           - set:
               field: _feat_rows
               value: []
