@@ -1194,7 +1194,10 @@
          "agonizing_blast_poison_spray"
         ]
        }
-      }
+      },
+      "forget": [
+       "class_options"
+      ]
      }
     ],
     "refused": {
@@ -1214,7 +1217,10 @@
          "lessons_of_the_first_ones_alert"
         ]
        }
-      }
+      },
+      "forget": [
+       "class_options"
+      ]
      }
     ],
     "refused": {
