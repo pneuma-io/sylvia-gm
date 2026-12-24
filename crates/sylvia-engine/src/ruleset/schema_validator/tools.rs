@@ -414,8 +414,8 @@ pub fn validate_parameter_declarations(data: &[(Data, Data)]) -> EngineResult<Er
     Ok(errors)
 }
 
-/// `checked_input` names the one input whose fields the engine checks itself, so its object needs no
-/// `from_state`.
+/// `checked_input` names the one input whose fields the engine checks itself, so its object may
+/// leave `from_state` out.
 fn validate_tool_params(
     tool_name: &str,
     params: &[Data],
