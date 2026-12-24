@@ -895,9 +895,7 @@ fn preview_reply(preview: &CardPreview) -> Json {
     if let Some(note) = &preview.note {
         reply["character_note"] = note.as_str().into();
     }
-    // The report beside it says what came with the lorebook.
-    let looks = PlayerLooks::of(|key| preview.profile.get(key));
-    PlayerLooks { linked_lorebook: None, lorebook_entries: 0, ..looks }.add_to(&mut reply);
+    PlayerLooks::of(|key| preview.profile.get(key)).add_to(&mut reply);
     reply
 }
 

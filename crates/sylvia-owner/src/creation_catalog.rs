@@ -449,6 +449,7 @@ fn catalog(
                 let mut item = profile.catalog_payload();
                 if with_looks {
                     profile.looks().add_to(&mut item);
+                    profile.add_lorebooks_to(&mut item);
                 }
                 items.push(object(&item)?);
             }

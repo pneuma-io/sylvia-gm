@@ -351,6 +351,20 @@ impl CharacterProfile {
         PlayerLooks::of(|key| self.profile.get(key))
     }
 
+    /// What New Campaign offers with this character: the name of the lorebook its app linked to it,
+    /// and how many entries came inside it. Each only when there is something to say.
+    pub fn add_lorebooks_to(&self, item: &mut Json) {
+        let source = &self.profile["import_source"];
+        if let Some(name) = source[LINKED_LOREBOOK].as_str() {
+            item[LINKED_LOREBOOK] = name.into();
+        }
+        let saved = || self.profile["lore"]["entries"].as_array().map_or(0, |entries| entries.len() as u64);
+        let entries = source[LOREBOOK_ENTRIES].as_u64().unwrap_or_else(saved);
+        if source.is_object() && entries > 0 {
+            item[LOREBOOK_ENTRIES] = entries.into();
+        }
+    }
+
     pub fn catalog_payload(&self) -> Json {
         serde_json::json!({
             "kind": "character_profile",
@@ -385,10 +399,6 @@ pub struct PlayerLooks {
     pub portrait: Option<String>,
     /// Whether it came in as the player's own persona.
     pub persona: bool,
-    /// The lorebook its app linked to it, by name.
-    pub linked_lorebook: Option<String>,
-    /// The entries of the lorebook that came inside it.
-    pub lorebook_entries: u64,
 }
 
 impl PlayerLooks {
@@ -404,11 +414,6 @@ impl PlayerLooks {
                 .filter(|_| pictured)
                 .map(|digest| format!("{IMPORTED_ART}{digest}")),
             persona: matches!(source["format"].as_str(), Some(MARINARA_PERSONA | SILLYTAVERN_PERSONA)),
-            linked_lorebook: source[LINKED_LOREBOOK].as_str().map(str::to_owned),
-            lorebook_entries: source[LOREBOOK_ENTRIES].as_u64().unwrap_or_else(|| {
-                let entries = field("lore").and_then(|lore| lore["entries"].as_array());
-                entries.map_or(0, |entries| entries.len() as u64)
-            }),
         }
     }
 
@@ -419,12 +424,6 @@ impl PlayerLooks {
         }
         if self.persona {
             item["persona"] = true.into();
-        }
-        if let Some(name) = self.linked_lorebook {
-            item[LINKED_LOREBOOK] = name.into();
-        }
-        if self.lorebook_entries > 0 {
-            item[LOREBOOK_ENTRIES] = self.lorebook_entries.into();
         }
     }
 }
