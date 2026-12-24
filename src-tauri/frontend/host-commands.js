@@ -231,7 +231,7 @@
     install_package: ['installId', 'archiveBase64'],
     install_package_file: ['installId'],
     preview_character_card_file: [],
-    confirm_character_card_import: ['sourceSha256', 'item?', 'lorebookName?'],
+    confirm_character_card_import: ['sourceSha256', 'item?', 'characterNote?', 'lorebookName?'],
     start_import_repair: ['repairId', 'operationId', 'providerId?', 'modelId?', 'reasoningEffort?', 'speed?'],
     ingest_builder_sources: ['sessionId', 'ingestionId'],
     campaign_party_options: ['rulesetSelection', 'settingId', 'planId'],
@@ -1489,10 +1489,11 @@
       /**
        * @param {string} digest
        * @param {number | null} [item] which of a file's several characters
-       * @param {string | null} [lorebookName] the lorebook's name, when the file is one
+       * @param {string} [characterNote] the character's note as the player left it, when the file has one
+       * @param {string} [lorebookName] the lorebook's name, when the file is one
        */
-      confirm_character_card_import: (digest, item = null, lorebookName = null) =>
-        invoke('confirm_character_card_import', { sourceSha256: digest, item, lorebookName }),
+      confirm_character_card_import: (digest, item = null, characterNote = undefined, lorebookName = undefined) =>
+        invoke('confirm_character_card_import', { sourceSha256: digest, item, characterNote, lorebookName }),
       /**
        * @param {StartImportRepairCommand} command
        */

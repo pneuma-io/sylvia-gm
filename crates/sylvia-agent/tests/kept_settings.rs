@@ -7,7 +7,9 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 use sylvia_agent::builder::character_profile_tools::character_profile_tools;
-use sylvia_app::character_card_import::save_character_card_import;
+use sylvia_app::character_card_import::{
+    confirm_card_preview, save_character_card_import, stage_card_preview,
+};
 use sylvia_app::character_chat::persona_prompt;
 use sylvia_app::character_profiles::{load_character_profile, CharacterProfile};
 use sylvia_app::no_ruleset_party::{resolve_party, saved_card, PlayerChoice, PARTY_INPUT_KEY};
@@ -164,6 +166,67 @@ fn a_campaign_and_its_game_master_get_the_character_without_the_settings() {
     let canonical_input = JsonMap::from_iter([(PARTY_INPUT_KEY.to_owned(), json!([member]))]);
     let card = saved_card(&canonical_input, member["record_id"].as_str().unwrap()).unwrap();
     tells_only_the_story(&card.to_string(), "the Game Master's look-up");
+}
+
+/// The character the player's import saves, with this answer to its note.
+fn imported(name: &str, card: &Json, note: &str) -> (Folder, CharacterProfile) {
+    let folder = Folder::new(name);
+    let file = folder.0.join("workspace").join("card.json");
+    std::fs::write(&file, card.to_string()).unwrap();
+    let staged = stage_card_preview(&folder.0, &file).unwrap();
+    let digest = staged["source_sha256"].as_str().unwrap();
+    let reply = confirm_card_preview(&folder.0, digest, None, Some(note)).unwrap();
+    let saved = load_character_profile(&folder.0, reply["profile"]["id"].as_str().unwrap(), None).unwrap();
+    (folder, saved)
+}
+
+/// The character's note comes in only as the player leaves it, as the end of the description: the
+/// saved character is the one a file with that description and no note gives, so nothing that
+/// reads it can tell the two apart. Taken out, no word of it is saved with the character.
+#[test]
+fn the_characters_note_is_only_ever_description() {
+    let with_note: Json = serde_json::from_slice(&card()).unwrap();
+    let described = |description: &str| {
+        let mut card = with_note.clone();
+        card["data"]["description"] = description.into();
+        card["data"]["extensions"]["depth_prompt"].as_object_mut().unwrap().shift_remove("prompt");
+        card
+    };
+    for (name, note, description) in [
+        ("note-kept", " Tamsin never swims. ", "Keeps the Saltmarsh ferry.\n\nTamsin never swims."),
+        ("note-removed", "  ", "Keeps the Saltmarsh ferry."),
+    ] {
+        let (folder, saved) = imported(name, &with_note, note);
+        let (_other, plain) = imported(&format!("{name}-plain"), &described(description), "");
+        let without_source = |profile: &CharacterProfile| {
+            let mut profile = profile.profile.clone();
+            profile.as_object_mut().unwrap().shift_remove("import_source");
+            profile
+        };
+        assert_eq!(without_source(&saved), without_source(&plain), "{name}");
+        assert_eq!(saved.profile["biography"]["description"], description);
+        assert!(!saved.profile.to_string().contains(&format!("{SETTING}: character's note")), "{name}");
+        assert_eq!(
+            saved.profile["foreign_configuration"]["settings"]["extensions"]["depth_prompt"],
+            json!({"depth": 4})
+        );
+
+        // Where a model reads the character: Character chat, and a campaign's party.
+        let told = |text: String, place: &str| {
+            assert_eq!(
+                text.matches("Tamsin never swims.").count(),
+                usize::from(name == "note-kept"),
+                "{place}: {text}"
+            );
+            tells_only_the_story(&text, place);
+        };
+        let chat = persona_prompt(&saved.profile, "Wren");
+        assert_eq!(chat, persona_prompt(&plain.profile, "Wren"));
+        told(chat, "Character chat");
+        let player = PlayerChoice::Card(saved.artifact_id.clone());
+        let party = resolve_party(&folder.0, &player, &[], 5, &BTreeSet::new()).unwrap();
+        told(party[0]["card"].to_string(), "the campaign's saved party");
+    }
 }
 
 #[test]

@@ -7147,11 +7147,13 @@ html[data-host-platform='linux']
   gap: 12px;
   min-width: 0;
 }
-.character-card-preview-choice {
+.character-card-preview-choice,
+.character-card-preview-note {
   display: grid;
   gap: 4px;
 }
-.character-card-preview-choice[hidden] {
+.character-card-preview-choice[hidden],
+.character-card-preview-note[hidden] {
   display: none;
 }
 .character-card-preview-who {
@@ -7186,6 +7188,7 @@ html[data-host-platform='linux']
   color: var(--text-bright);
   font-weight: 600;
 }
+.character-card-preview-note p,
 .character-card-preview-notices {
   color: var(--text-dim);
   font-size: 0.85rem;

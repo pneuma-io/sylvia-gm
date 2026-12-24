@@ -96,6 +96,7 @@ const SylviaGMFrontend = (() => {
     installSelectedPackage,
     previewRulesetFile,
     previewSelectedCharacterCard,
+    editCharacterNote,
     renderCharacterCardPreview,
     refreshRulesetBrowser,
     selectRulesetPackage,
@@ -470,6 +471,7 @@ const SylviaGMFrontend = (() => {
       void previewSelectedCharacterCard();
     });
     $('character-card-preview-item').addEventListener('change', renderCharacterCardPreview);
+    $('character-card-preview-note-text').addEventListener('input', editCharacterNote);
     $('confirm-character-card-btn').addEventListener('click', () => {
       void confirmSelectedCharacterCard();
     });

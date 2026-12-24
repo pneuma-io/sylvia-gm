@@ -86,7 +86,7 @@
     }
     setCharacterCardBusy(true);
     try {
-      const result = await state.bridge.confirm_character_card_import(preview.source_sha256, null, name);
+      const result = await state.bridge.confirm_character_card_import(preview.source_sha256, null, undefined, name);
       if (result.status !== 'imported' || !result.lorebook?.id) throw new Error('The lorebook was not saved');
       state.pendingLorebook = null;
       $('lorebook-preview').hidden = true;

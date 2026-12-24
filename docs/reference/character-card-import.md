@@ -24,6 +24,10 @@ Nothing else is saved. The art id is `imported-` and the kept original's SHA-256
 
 `portrait` and `persona` are added only to the answers the page reads: the preview, the New Campaign list and Character chat. The Builder's catalogue and every request to a model are the same with a picture as without.
 
+## The character's note
+
+SillyTavern and Marinara Engine can keep a note with a character (`extensions.depth_prompt.prompt`), which they repeat to the model beside the chat. Here it is description. The preview answers with it as `character_note`, apart from the description, and the page lets the player change it or clear it. `confirm_card_preview` takes the note as the player left it and adds it to the end of `biography.description`, so it goes wherever the description goes and nowhere else. It has a text's usual limit, together with the description, and `import_secrets` searches it again. The note's own text is then no longer among the kept settings; its depth and role are. When no player has seen it (a Builder import), it stays a kept setting.
+
 ## Lorebooks
 
 The same button reads a lorebook file: SillyTavern's (`entries`), Marinara Engine's own (`marinara_lorebook`) and its compatible one. `lorebook.rs` brings each to one shape: a title, a text, keywords, whether the entry is on, and whether it is always on. An entry it can't use is named under `left_out` and the others come over. A keyword written as a pattern is shown and never run. How the other app chose entries (timing, chance, order, position, budget) isn't used, and the preview says so. The player can change the name before saving; the lorebook is kept whole under `lorebooks` in the data folder, and the file itself with the other originals. `saved_lorebook` opens one to read, and the library list deletes one.

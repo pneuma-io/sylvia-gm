@@ -367,7 +367,8 @@ params! {
 
 params! {
     pub(crate) struct ConfirmCharacterCardImport {
-        source_sha256: Later<String>, item: Option<i64>, lorebook_name: Option<String>,
+        source_sha256: Later<String>, item: Option<i64>, character_note: Option<String>,
+        lorebook_name: Option<String>,
     }
 }
 
@@ -385,9 +386,9 @@ pub(crate) async fn handle_character_card_import(
     command: CardImport,
 ) -> CodedResult<Json> {
     let invalid = |message: String| refused("character_card_invalid", message);
-    let (previewing, argument, item, lorebook_name) = match command {
-        CardImport::Preview(p) => (true, p.source_path.get(), None, None),
-        CardImport::Confirm(p) => (false, p.source_sha256.get(), p.item, p.lorebook_name),
+    let (previewing, argument, item, note, lorebook_name) = match command {
+        CardImport::Preview(p) => (true, p.source_path.get(), None, None, None),
+        CardImport::Confirm(p) => (false, p.source_sha256.get(), p.item, p.character_note, p.lorebook_name),
     };
     let argument = argument.map_err(|error| invalid(error.message))?;
     let item = item
@@ -405,7 +406,7 @@ pub(crate) async fn handle_character_card_import(
         } else if let Some(name) = lorebook_name {
             confirm_lorebook_preview(&storage_root, &argument, &name)
         } else {
-            confirm_card_preview(&storage_root, &argument, item)
+            confirm_card_preview(&storage_root, &argument, item, note.as_deref())
         }
     })
     .await

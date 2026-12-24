@@ -664,6 +664,23 @@ pub fn save_character_profile(
     load_character_profile(storage_root, &artifact_id, Some(&digest))
 }
 
+/// Whether a character that `operation_id` saved is still in the library, whole.
+pub(crate) fn is_saved_by(storage_root: &Path, operation_id: &str) -> DomainResult<bool> {
+    let root = library_root(storage_root)?;
+    if !root.exists() {
+        return Ok(false);
+    }
+    let start = format!("character-profile-{}-", &sha256_hex(operation_id.as_bytes())[..24]);
+    for entry in std::fs::read_dir(&root).map_err(|error| os_error(&error, &root))? {
+        let name = entry.map_err(|error| os_error(&error, &root))?.file_name();
+        let name = name.to_string_lossy();
+        if name.starts_with(&start) && load_character_profile(storage_root, &name, None).is_ok() {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 /// The classes `character_profile_catalog` reports and skips: `OSError` (and its subclasses),
 /// `UnicodeError`, `ValueError` (and its subclasses) and `CommandRejected`.
 pub(crate) fn reported_in_catalog(error: &DomainError) -> bool {

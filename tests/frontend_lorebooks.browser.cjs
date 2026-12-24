@@ -72,7 +72,7 @@ async function withPage(run) {
         }),
         confirm_character_card_import: async (...chosen) => {
           window.calls.push(chosen);
-          return { status: 'imported', lorebook: { id: 'lorebook-new', name: chosen[2] } };
+          return { status: 'imported', lorebook: { id: 'lorebook-new', name: chosen[3] } };
         },
       };
     }, SHA);
@@ -108,7 +108,7 @@ test('a lorebook file is previewed as text, named by the player and saved under 
     await page.locator('#lorebook-preview-name').fill('Marsh Lore');
     await page.locator('#confirm-lorebook-btn').click();
     await page.locator('#lorebook-preview').waitFor({ state: 'hidden' });
-    assert.deepEqual(await page.evaluate(() => window.calls), [[SHA, null, 'Marsh Lore']]);
+    assert.deepEqual(await page.evaluate(() => window.calls), [[SHA, null, undefined, 'Marsh Lore']]);
     assert.match(await page.locator('#character-card-outcome').innerText(), /^Saved Marsh Lore\./);
   });
 });
