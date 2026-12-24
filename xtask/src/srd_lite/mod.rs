@@ -182,8 +182,8 @@ fn fill_from_content(draft: &mut NormalizedPackageDraft) -> Result<()> {
     Ok(())
 }
 
-/// The parts of a record that differ, as paths no deeper than one declaration's member:
-/// `participant_artifacts[0].entity_state_schema`.
+/// The parts of a record that differ, as paths such as `participant_artifacts[0].entity_state_schema`:
+/// no deeper than one declaration's member.
 fn differing(on_disk: &Value, expected: &Value) -> Vec<String> {
     fn walk(path: &str, depth: usize, on_disk: &Value, expected: &Value, out: &mut Vec<String>) {
         match (on_disk, expected) {
