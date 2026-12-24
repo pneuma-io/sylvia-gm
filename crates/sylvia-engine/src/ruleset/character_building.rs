@@ -18,6 +18,7 @@
 //!     facts: <tool>                  # optional: read-only, publishes what the choices read
 //!     choices: [...]
 //!     apply: <tool>
+//!     action: <public tool>          # optional: what the card and the Game Master call
 //!   derive: [{set: {field, value}, condition}]   # computed state, after every apply
 //! ```
 //!
@@ -178,6 +179,10 @@ pub struct Advancement {
     /// What earning `next_level` writes on the character's state, for `requires` to read. Empty
     /// when a level needs no award.
     pub earned: Vec<Calculation>,
+    /// The public tool that takes a level in play, from the level-up card and from the Game
+    /// Master alike. Its inputs are [`ACTION_PARAMETERS`]; the engine checks `picks` before it
+    /// runs, and it calls the flow's apply tool. `None` when a level can't be taken in play.
+    pub action: Option<String>,
 }
 
 /// One computed state field.
@@ -905,7 +910,7 @@ pub fn parse(section: &Json, tools: &[String]) -> Result<CharacterBuilding, Vec<
             reader.known_keys(
                 advancement,
                 ".advancement",
-                &["level", "maximum_level", "requires", "earned", "facts", "choices", "apply"],
+                &["level", "maximum_level", "requires", "earned", "facts", "choices", "apply", "action"],
             );
             let level = reader.expression(advancement, "level", ".advancement", true);
             let maximum_level = reader.expression(advancement, "maximum_level", ".advancement", true);
@@ -913,7 +918,15 @@ pub fn parse(section: &Json, tools: &[String]) -> Result<CharacterBuilding, Vec<
             let earned = reader.calculations(advancement, "earned", ".advancement");
             reader.award_is_read(&earned, &requires);
             let flow = reader.flow(advancement, ".advancement");
-            Some(Advancement { flow: flow?, level: level?, maximum_level: maximum_level?, requires, earned })
+            let action = reader.text(advancement, "action", ".advancement", false);
+            Some(Advancement {
+                flow: flow?,
+                level: level?,
+                maximum_level: maximum_level?,
+                requires,
+                earned,
+                action,
+            })
         }),
     };
     if map.get("creation").is_none() && map.get("advancement").is_none() {
@@ -946,6 +959,16 @@ pub fn parse(section: &Json, tools: &[String]) -> Result<CharacterBuilding, Vec<
                 ),
                 _ => {}
             }
+        }
+    }
+    if let Some(action) = building.advancement.as_ref().and_then(|advancement| advancement.action.as_ref()) {
+        if !tools.contains(action) {
+            reader.report(
+                "character_building_action",
+                ".advancement.action",
+                format!("No tool '{action}' is declared."),
+                "Name a public tool of this Ruleset that takes character, character_state and picks, and calls the apply tool.",
+            );
         }
     }
     if reader.findings.is_empty() {
@@ -1086,6 +1109,27 @@ pub const APPLY_PARAMETERS: [&str; 2] = ["character", "character_state"];
 /// choice id, and the option rows they picked.
 pub const APPLY_INPUTS: [&str; 2] = ["picks", "chosen"];
 
+/// The inputs `advancement.action` takes, all required and no others: the character, its state,
+/// and the player's answers by choice id.
+pub const ACTION_PARAMETERS: [&str; 3] = ["character", "character_state", PICKS];
+
+/// The action's answers: the one object input a caller supplies whose fields no schema names,
+/// since the engine checks them against the choices on offer.
+pub const PICKS: &str = "picks";
+
+/// What the engine gives the action besides its parameters: `chosen`, the option rows the picks
+/// chose, and `confirm`, true when the Game Master asks for a level of a character the player
+/// plays, so that the tool asks the player first.
+pub const ACTION_INPUTS: [&str; 2] = ["chosen", "confirm"];
+
+/// The tool a Ruleset's `character_building.advancement` names as its `action`, as written.
+pub fn action_tool(ruleset: &sylvia_base::yaml::Data) -> Option<String> {
+    match ruleset.get_str(SECTION)?.get_str("advancement")?.get_str("action") {
+        Some(sylvia_base::yaml::Data::Str(name)) => Some(name.clone()),
+        _ => None,
+    }
+}
+
 /// The tools a Ruleset's `character_building` flows name as their `apply` tool, as written.
 pub fn apply_tools(ruleset: &sylvia_base::yaml::Data) -> Vec<String> {
     use sylvia_base::yaml::Data;
@@ -1147,11 +1191,124 @@ pub fn check(ruleset: &sylvia_base::yaml::Data) -> Vec<Finding> {
         // Only the apply tool reads the picks; the facts tool runs before there are any.
         findings.extend(apply_tool_literal_ids(ruleset, &flow.apply));
     }
+    if let Some((advancement, action)) = building
+        .advancement
+        .as_ref()
+        .and_then(|advancement| Some((advancement, advancement.action.as_ref()?)))
+    {
+        findings.extend(action_shape(ruleset, tools, action, &advancement.flow));
+    }
     findings
 }
 
-/// The findings for a flow tool missing one of [`APPLY_PARAMETERS`]. A parameter is written in
-/// the tool, or named by its id in the Ruleset's `parameter_declarations`.
+/// The findings for an `advancement.action` that isn't one: inputs other than
+/// [`ACTION_PARAMETERS`], or a level that never reaches the apply tool with the checked answers.
+fn action_shape(
+    ruleset: &sylvia_base::yaml::Data,
+    tools: &[(sylvia_base::yaml::Data, sylvia_base::yaml::Data)],
+    name: &str,
+    flow: &Flow,
+) -> Vec<Finding> {
+    use sylvia_base::yaml::Data;
+    let path = ".advancement.action";
+    let report = |message: String, guidance: String| {
+        Finding::new("character_building_action", path, message, guidance)
+    };
+    if *name == flow.apply || flow.facts.as_deref() == Some(name) {
+        return vec![report(
+            format!("The tool '{name}' is also this flow's apply or facts tool."),
+            "Give the action a public tool of its own, which calls the apply tool.".into(),
+        )];
+    }
+    let mut findings = Vec::new();
+    let text = |item: &Data, key: &str| match item.get_str(key) {
+        Some(Data::Str(text)) => Some(text.clone()),
+        _ => None,
+    };
+    let parameters = parameters_of(ruleset, tools, name);
+    let names: Vec<String> = parameters.iter().filter_map(|item| text(item, "name")).collect();
+    let mut sorted: Vec<&str> = names.iter().map(String::as_str).collect();
+    sorted.sort_unstable();
+    let wanted = [("resolve", "participant"), ("resolve", "entity"), ("type", "object")];
+    let declared_as = |parameter: &str, key: &str, value: &str| {
+        parameters.iter().any(|item| {
+            text(item, "name").as_deref() == Some(parameter)
+                && text(item, key).as_deref() == Some(value)
+                && !matches!(item.get_str("required"), Some(Data::Bool(false)))
+        })
+    };
+    if sorted != ACTION_PARAMETERS
+        || !ACTION_PARAMETERS.iter().zip(wanted).all(|(name, (key, value))| declared_as(name, key, value))
+    {
+        findings.push(report(
+            format!(
+                "The tool '{name}' takes {}. A level is taken from the character and the player's answers, and nothing else.",
+                if names.is_empty() { "no inputs".into() } else { names.join(", ") }
+            ),
+            "Give it exactly these parameters, all required: character (resolve: participant), character_state (resolve: entity) and picks (type: object).".into(),
+        ));
+    }
+    let body = tools
+        .iter()
+        .find(|(key, _)| matches!(key, Data::Str(key) if key == name))
+        .and_then(|(_, tool)| tool.get_str("effects"));
+    if !body.is_some_and(|effects| calls_with(effects, &flow.apply, &APPLY_INPUTS)) {
+        findings.push(report(
+            format!("The tool '{name}' never calls '{}' with the checked answers, so no level would be taken.", flow.apply),
+            format!(
+                "Call it from the action's effects: call: {}, params: {{character: '{{_character_id}}', character_state: '{{_character_state_id}}', picks: '{{picks}}', chosen: '{{chosen}}'}}.",
+                flow.apply
+            ),
+        ));
+    }
+    findings
+}
+
+/// Whether an effect under `node` calls `tool` and passes it every one of `inputs`.
+fn calls_with(node: &sylvia_base::yaml::Data, tool: &str, inputs: &[&str]) -> bool {
+    use sylvia_base::yaml::Data;
+    match node {
+        Data::Dict(pairs) => {
+            matches!(node.get_str("call"), Some(Data::Str(name)) if name == tool)
+                && inputs
+                    .iter()
+                    .all(|input| node.get_str("params").and_then(|params| params.get_str(input)).is_some())
+                || pairs.iter().any(|(_, value)| calls_with(value, tool, inputs))
+        }
+        Data::List(items) | Data::Tuple(items) => items.iter().any(|item| calls_with(item, tool, inputs)),
+        _ => false,
+    }
+}
+
+/// A tool's parameters, each written in the tool or named by its id in the Ruleset's
+/// `parameter_declarations`.
+fn parameters_of(
+    ruleset: &sylvia_base::yaml::Data,
+    tools: &[(sylvia_base::yaml::Data, sylvia_base::yaml::Data)],
+    name: &str,
+) -> Vec<sylvia_base::yaml::Data> {
+    use sylvia_base::yaml::Data;
+    let declared = |id: &str| match ruleset.get_str("parameter_declarations") {
+        Some(Data::Dict(pairs)) => pairs
+            .iter()
+            .find(|(key, _)| matches!(key, Data::Str(key) if key == id))
+            .map(|(_, declaration)| declaration.clone()),
+        _ => None,
+    };
+    let tool = tools.iter().find(|(key, _)| matches!(key, Data::Str(key) if key == name));
+    match tool.and_then(|(_, tool)| tool.get_str("parameters")) {
+        Some(Data::List(items)) => items
+            .iter()
+            .filter_map(|item| match item {
+                Data::Str(id) => declared(id),
+                _ => Some(item.clone()),
+            })
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// The findings for a flow tool missing one of [`APPLY_PARAMETERS`].
 fn tool_parameters(
     ruleset: &sylvia_base::yaml::Data,
     tools: &[(sylvia_base::yaml::Data, sylvia_base::yaml::Data)],
@@ -1159,43 +1316,27 @@ fn tool_parameters(
     path: &str,
 ) -> Vec<Finding> {
     use sylvia_base::yaml::Data;
-    let declared = |id: &str| match ruleset.get_str("parameter_declarations") {
-        Some(Data::Dict(pairs)) => pairs
-            .iter()
-            .find(|(key, _)| matches!(key, Data::Str(key) if key == id))
-            .and_then(|(_, declaration)| match declaration.get_str("name") {
-                Some(Data::Str(name)) => Some(name.clone()),
-                _ => None,
-            }),
-        _ => None,
-    };
-    let mut findings = Vec::new();
-    if let Some((_, tool)) = tools.iter().find(|(key, _)| matches!(key, Data::Str(key) if key == name)) {
-        let parameters: Vec<String> = match tool.get_str("parameters") {
-            Some(Data::List(items)) => items
-                .iter()
-                .filter_map(|item| match item {
-                    Data::Str(id) => declared(id),
-                    _ => match item.get_str("name") {
-                        Some(Data::Str(name)) => Some(name.clone()),
-                        _ => None,
-                    },
-                })
-                .collect(),
-            _ => Vec::new(),
-        };
-        for expected in APPLY_PARAMETERS {
-            if !parameters.iter().any(|parameter| parameter == expected) {
-                findings.push(Finding::new(
-                    "character_building_apply_tool",
-                    path,
-                    format!("The tool '{name}' has no parameter '{expected}'."),
-                    "Give it the parameters character (resolve: participant) and character_state (resolve: entity).",
-                ));
-            }
-        }
+    if !tools.iter().any(|(key, _)| matches!(key, Data::Str(key) if key == name)) {
+        return Vec::new();
     }
-    findings
+    let parameters = parameters_of(ruleset, tools, name);
+    let has = |expected: &str| {
+        parameters
+            .iter()
+            .any(|item| matches!(item.get_str("name"), Some(Data::Str(name)) if name == expected))
+    };
+    APPLY_PARAMETERS
+        .iter()
+        .filter(|expected| !has(expected))
+        .map(|expected| {
+            Finding::new(
+                "character_building_apply_tool",
+                path,
+                format!("The tool '{name}' has no parameter '{expected}'."),
+                "Give it the parameters character (resolve: participant) and character_state (resolve: entity).",
+            )
+        })
+        .collect()
 }
 
 #[cfg(test)]

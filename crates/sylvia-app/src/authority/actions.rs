@@ -473,6 +473,7 @@ fn measured_inputs(
         parameters: parameters.clone(),
         participants,
         choice_resolution: None,
+        by_player: false,
     };
     match crate::action_guarantees::measure_facts(&tool.execute, &tool.input_schema, &measuring) {
         Ok(measured) => Ok(measured),
@@ -525,6 +526,7 @@ fn execute_on(
         parameters: parameters.clone(),
         participants,
         choice_resolution: None,
+        by_player: player_action_origin.is_some(),
     };
     let key = (command.campaign_id.clone(), command.action_id.clone());
     let mut pending_payload = JsonMap::new();
@@ -917,6 +919,7 @@ fn resolve_on(
             })
             .collect(),
         choice_resolution: Some(resolution.clone()),
+        by_player: pending.player_action_origin.is_some(),
     };
     use crate::package_mechanic::MechanicFailure;
     let refused_as =

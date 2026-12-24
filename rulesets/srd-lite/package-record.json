@@ -46134,6 +46134,44 @@
       "input_schema": {
         "additionalProperties": false,
         "properties": {
+          "character": {
+            "type": "string",
+            "x-sylvia-gm-reference": "participant",
+            "x-sylvia-gm-role": "choice"
+          },
+          "character_state": {
+            "description": "The same character ID, selecting its live mechanical state.",
+            "type": "string",
+            "x-sylvia-gm-reference": "entity",
+            "x-sylvia-gm-role": "choice"
+          },
+          "picks": {
+            "description": "The answer to each choice, by choice id: an option id, a list of option ids, or a mapping where the refusal says so. Leave it empty ({}) to be told every choice and what it allows.",
+            "type": "object",
+            "x-sylvia-gm-role": "choice"
+          }
+        },
+        "required": [
+          "character",
+          "character_state",
+          "picks"
+        ],
+        "type": "object"
+      },
+      "name": "level_up_character",
+      "state_predicates": [],
+      "turn_statuses": [
+        "open"
+      ],
+      "writers": [
+        "dm"
+      ]
+    },
+    {
+      "capability": "dnd.srd.5.2.1.advancement",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
           "build": {
             "description": "Complete resulting build. Resulting walking Speed after the new class features and worn equipment. The engine derives it from the retained base species Speed; do not change that base.",
             "items": {

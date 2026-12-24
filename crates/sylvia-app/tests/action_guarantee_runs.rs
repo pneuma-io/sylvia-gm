@@ -166,6 +166,7 @@ fn mechanic(name: &str) -> PackageMechanic {
         &"a".repeat(64),
         &declaration(name, inputs),
         RUNTIME.as_bytes(),
+        &[],
     )
     .unwrap_or_else(|error| panic!("{name} materializes: {error:?}"))
 }
@@ -181,6 +182,7 @@ fn context(state: &Json, parameters: Json) -> MechanicContext {
         parameters: parameters.as_object().unwrap().clone(),
         participants: JsonMap::new(),
         choice_resolution: None,
+        by_player: false,
     }
 }
 
@@ -351,7 +353,7 @@ fn a_runtime_without_the_section_is_unchanged() {
     let declaration =
         declaration("begin_cast", &[("pending_id", "string", true), ("valid", "boolean", false)]);
     let mechanic =
-        materialize_package_mechanic(NAMESPACE, "1.0.0", &"b".repeat(64), &declaration, bare.as_bytes())
+        materialize_package_mechanic(NAMESPACE, "1.0.0", &"b".repeat(64), &declaration, bare.as_bytes(), &[])
             .unwrap();
     let outcome = mechanic.execute(&context(&json!({}), json!({"pending_id": "a", "valid": false}))).unwrap();
     assert_eq!(state_after(&json!({}), &outcome)["pending"]["a"]["valid"], false);
@@ -426,6 +428,7 @@ fn measured(state: &Json, parameters: Json) -> Result<(JsonMap, Vec<Json>), Mech
         &"c".repeat(64),
         &declaration("throw", &inputs),
         FACTS_RUNTIME.as_bytes(),
+        &[],
     )
     .unwrap();
     sylvia_app::action_guarantees::measure_facts(&mechanic, &throw_schema(), &context(state, parameters))
@@ -490,6 +493,7 @@ fn measured_listed(state: &Json, parameters: Json) -> Result<(JsonMap, Vec<Json>
         &"c".repeat(64),
         &declaration("throw_either", &inputs),
         FACTS_RUNTIME.as_bytes(),
+        &[],
     )
     .unwrap();
     sylvia_app::action_guarantees::measure_facts(&mechanic, &listed_schema(), &context(state, parameters))
@@ -563,6 +567,7 @@ fn a_failed_measurement_keeps_the_gm_values_and_says_so() {
         &"c".repeat(64),
         &declaration("throw", &inputs),
         broken.as_bytes(),
+        &[],
     )
     .unwrap();
     let mapped = json!({"spots": {"bard": 0, "wolf": 25}});

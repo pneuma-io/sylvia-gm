@@ -112,7 +112,8 @@ pub fn validate_ruleset_problems(data: &Data) -> EngineResult<Vec<RulesetProblem
     match tools {
         Data::Dict(tool_pairs) => {
             all_tool_names = keys(tool_pairs);
-            problems.extend(validate_tools(tool_pairs)?);
+            let level_action = super::character_building::action_tool(&data);
+            problems.extend(validate_tools(tool_pairs, level_action.as_deref())?);
         }
         _ => problems.extend(at(section("tools"), vec!["'tools' section must be a mapping".into()])),
     }

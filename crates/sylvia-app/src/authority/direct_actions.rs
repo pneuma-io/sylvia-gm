@@ -443,6 +443,7 @@ pub(super) fn measured_parameters(
         parameters: parameters.clone(),
         participants,
         choice_resolution: None,
+        by_player: true,
     };
     match crate::action_guarantees::measure_facts(&tool.execute, &tool.input_schema, &context) {
         Ok((measured, _)) => Ok(measured),

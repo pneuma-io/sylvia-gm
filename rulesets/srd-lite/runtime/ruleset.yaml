@@ -24,13 +24,13 @@ model_decision_boundary:
   default_owner: gm
   preparation:
     queue_field: initial_advancement_queue
-    intent: level_up_srd_character
+    intent: level_up_character
     actor_parameter: character
     prompt: Resolve the queued starting levels before beginning the adventure. Ask for unresolved choices
       and obtain normal confirmation for each level. Original character cards remain unchanged.
   advancement:
     options: read_srd_advancement_options
-    intent: level_up_srd_character
+    intent: level_up_character
     actor_parameter: character
     actor_state_parameter: character_state
 procedures: {}
@@ -13745,7 +13745,22 @@ definitions:
       fighting_style: ''
       fighting_style_subclass: ''
       fighting_style_alternative: ''
-      choices: []
+      choices:
+      - id: blessed_strikes
+        label: Blessed Strikes
+        kind: option
+        choose: 1
+        option_set: ''
+        options:
+        - id: divine_strike
+          name: Divine Strike
+          min_level: 0
+          note: ''
+        - id: potent_spellcasting
+          name: Potent Spellcasting
+          min_level: 0
+          note: ''
+        within: []
     - level: 8
       attacks_per_action: 1
       features:
@@ -14057,7 +14072,22 @@ definitions:
       fighting_style: ''
       fighting_style_subclass: ''
       fighting_style_alternative: ''
-      choices: []
+      choices:
+      - id: elemental_fury
+        label: Elemental Fury
+        kind: option
+        choose: 1
+        option_set: ''
+        options:
+        - id: potent_spellcasting
+          name: Potent Spellcasting
+          min_level: 0
+          note: ''
+        - id: primal_strike
+          name: Primal Strike
+          min_level: 0
+          note: ''
+        within: []
     - level: 8
       attacks_per_action: 1
       features:
@@ -15351,7 +15381,23 @@ definitions:
       fighting_style: ''
       fighting_style_subclass: ''
       fighting_style_alternative: ''
-      choices: []
+      choices:
+      - id: defensive_tactics
+        label: Defensive Tactics
+        kind: option
+        choose: 1
+        option_set: ''
+        options:
+        - id: escape_the_horde
+          name: Escape the Horde
+          min_level: 0
+          note: ''
+        - id: multiattack_defense
+          name: Multiattack Defense
+          min_level: 0
+          note: ''
+        within: []
+        subclass: hunter
     - level: 8
       attacks_per_action: 2
       features:
@@ -15996,7 +16042,35 @@ definitions:
       fighting_style: ''
       fighting_style_subclass: ''
       fighting_style_alternative: ''
-      choices: []
+      choices:
+      - id: elemental_affinity
+        label: Elemental Affinity
+        kind: option
+        choose: 1
+        option_set: ''
+        options:
+        - id: acid
+          name: Acid
+          min_level: 0
+          note: ''
+        - id: cold
+          name: Cold
+          min_level: 0
+          note: ''
+        - id: fire
+          name: Fire
+          min_level: 0
+          note: ''
+        - id: lightning
+          name: Lightning
+          min_level: 0
+          note: ''
+        - id: poison
+          name: Poison
+          min_level: 0
+          note: ''
+        within: []
+        subclass: draconic_sorcery
     - level: 7
       attacks_per_action: 1
       features:
@@ -17037,7 +17111,14 @@ definitions:
       record:
         bard: college_of_lore
       name: College of Lore
-      choices: []
+      choices:
+      - id: bonus_proficiencies
+        label: Bonus Proficiencies
+        kind: skill
+        choose: 3
+        option_set: skills
+        options: []
+        within: []
     cleric:
     - id: life_domain
       record:
@@ -40231,6 +40312,7 @@ character_building:
           from: definitions.srd_lineage_abilities
           label: definitions.srd_advancement_ability_names[option.id]
     apply: advance_srd_character
+    action: level_up_character
 state_kinds:
   anchor:
     type: object
@@ -47246,7 +47328,7 @@ tools:
       description: Played event satisfying the policy, including allocation.
   read_srd_advancement_options:
     description: The choices of a Player Character's next earned level, for the level-up card, from the
-      class-level, feat and spell tables level_up_srd_character applies. It changes nothing. Exports _advancement_options;
+      class-level, feat and spell tables apply_srd_level_build applies. It changes nothing. Exports _advancement_options;
       its blocked is empty when the level can be chosen, combat while a fight runs, and otherwise not_earned,
       queued, maximum or policy, when the card has nothing to offer.
     pre_conditions:
@@ -47504,66 +47586,58 @@ tools:
                 value: joined(_ao_row.choices, definitions.srd_advancement_multiclass_entry[_ao_class])
               condition: _ao_new == true
             - set:
-                field: _ao_choices
-                value: []
-            - for_each:
-                collection: _ao_descriptors
-                as: _ao_choice
-                do:
-                - set:
-                    field: _ao_options
-                    value: []
-                - condition: _ao_choice.kind == 'expertise'
-                  on_true:
-                  - for_each:
-                      collection: _ao_skills
-                      as: _ao_skill
-                      do:
-                      - list_push:
-                          list: _ao_options
-                          value:
-                            id: _ao_skill
-                            name: definitions.srd_advancement_skill_names[_ao_skill]
-                            min_level: 0
-                            note: ''''''
-                        store_as: _ao_options
-                        condition: (len(_ao_choice.within) == 0 or _ao_skill in _ao_choice.within) and not (_ao_skill
-                          in _ao_expertise)
-                  on_false:
-                  - set:
-                      field: _ao_static
-                      value: _ao_choice.options
-                  - set:
-                      field: _ao_static
-                      value: definitions.srd_advancement_option_sets[_ao_choice.option_set]
-                    condition: _ao_choice.option_set != ''
-                  - for_each:
-                      collection: _ao_static
-                      as: _ao_option
-                      do:
-                      - list_push:
-                          list: _ao_options
-                          value: _ao_option
-                        store_as: _ao_options
-                        condition: _ao_option.min_level <= _ao_level and not (_ao_choice.kind == 'skill' and
-                          _ao_option.id in _ao_skills) and not (_ao_choice.kind == 'tool' and _ao_option.id in
-                          _ao_tools) and not (_ao_choice.kind == 'weapon_mastery' and _ao_option.id in _ao_masteries)
-                - list_push:
-                    list: _ao_choices
-                    value:
-                      id: _ao_choice.id
-                      label: _ao_choice.label
-                      kind: _ao_choice.kind
-                      choose: _ao_choice.choose
-                      options: _ao_options
-                  store_as: _ao_choices
+                field: _ao_subclass
+                value: ''''''
+            - set:
+                field: _ao_subclass
+                value: _ao_subclasses[_ao_class]
+              condition: _ao_class in _ao_subclasses
+            - call: offer_srd_level_choices
+              params:
+                rows: '{_ao_descriptors}'
+                class_level: '{_ao_level}'
+                subclass: '{_ao_subclass}'
+                skills: '{_ao_skills}'
+                tools: '{_ao_tools}'
+                masteries: '{_ao_masteries}'
+                expertise: '{_ao_expertise}'
+              export_context:
+                _ao_choices: _offered_choices
             - set:
                 field: _ao_subclass_options
                 value: []
-            - set:
-                field: _ao_subclass_options
-                value: definitions.srd_advancement_subclasses[_ao_class]
-              condition: _ao_row.subclass == true
+            - condition: _ao_row.subclass == true
+              on_true:
+              - set:
+                  field: _ao_subclass_rows
+                  value: definitions.srd_advancement_subclasses[_ao_class]
+              - for_each:
+                  collection: _ao_subclass_rows
+                  as: _ao_subclass_row
+                  do:
+                  - set:
+                      field: _ao_descriptors
+                      value: _ao_subclass_row.choices
+                  - call: offer_srd_level_choices
+                    params:
+                      rows: '{_ao_descriptors}'
+                      class_level: '{_ao_level}'
+                      subclass: '{_ao_subclass_row.id}'
+                      skills: '{_ao_skills}'
+                      tools: '{_ao_tools}'
+                      masteries: '{_ao_masteries}'
+                      expertise: '{_ao_expertise}'
+                    export_context:
+                      _ao_subclass_choices: _offered_choices
+                  - set:
+                      field: _ao_subclass_choices
+                      value:
+                        choices: _ao_subclass_choices
+                  - list_push:
+                      list: _ao_subclass_options
+                      value: merge(_ao_subclass_row, _ao_subclass_choices)
+                    store_as: _ao_subclass_options
+              on_false: []
             - set:
                 field: _ao_style
                 value: null
@@ -47984,6 +48058,95 @@ tools:
     - param_character_46d8a27d7576c33c
     - param_character_state_809d60742dbb9d5c
     - param_policy_ba7ffd01a64e74dc
+  offer_srd_level_choices:
+    description: The choices of one level's rows, each with the options still open to the character - what they
+      have already is left out, as is a row for another subclass. It changes nothing. Exports _offered_choices.
+    effects:
+    - set:
+        field: _offered_choices
+        value: []
+    - for_each:
+        collection: rows
+        as: _row
+        do:
+        - condition: _row.subclass == null or _row.subclass == subclass
+          on_true:
+          - set:
+              field: _options
+              value: []
+          - condition: _row.kind == 'expertise'
+            on_true:
+            - for_each:
+                collection: skills
+                as: _skill
+                do:
+                - list_push:
+                    list: _options
+                    value:
+                      id: _skill
+                      name: definitions.srd_advancement_skill_names[_skill]
+                      min_level: 0
+                      note: ''''''
+                  store_as: _options
+                  condition: (len(_row.within) == 0 or _skill in _row.within) and not (_skill in expertise)
+            on_false:
+            - set:
+                field: _listed
+                value: _row.options
+            - set:
+                field: _listed
+                value: definitions.srd_advancement_option_sets[_row.option_set]
+              condition: _row.option_set != ''
+            - for_each:
+                collection: _listed
+                as: _option
+                do:
+                - list_push:
+                    list: _options
+                    value: _option
+                  store_as: _options
+                  condition: _option.min_level <= class_level and not (_row.kind == 'skill' and _option.id in skills)
+                    and not (_row.kind == 'tool' and _option.id in tools) and not (_row.kind == 'weapon_mastery'
+                    and _option.id in masteries)
+          - list_push:
+              list: _offered_choices
+              value:
+                id: _row.id
+                label: _row.label
+                kind: _row.kind
+                choose: _row.choose
+                options: _options
+            store_as: _offered_choices
+          on_false: []
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: rows
+      type: array
+      items:
+        type: object
+      max_items: 8
+    - name: class_level
+      type: integer
+    - name: subclass
+      type: string
+    - name: skills
+      type: array
+      items:
+        type: string
+    - name: tools
+      type: array
+      items:
+        type: string
+    - name: masteries
+      type: array
+      items:
+        type: string
+    - name: expertise
+      type: array
+      items:
+        type: string
   qualify_srd_party_award_member:
     effects:
     - set:
@@ -48308,6 +48471,120 @@ tools:
           - sleight_of_hand
           - stealth
           - survival
+  level_up_character:
+    description: 'Take one earned or queued starting level for a character. Give the choices as picks: each choice''s
+      id with its answer. Call it with the picks the player has made. If one is missing or not allowed, nothing
+      changes, and the refusal lists every choice still open and what each allows. The engine works out the rest:
+      proficiencies, spell slots, Hit Points, Armor Class and Speed. The player confirms a level for a character
+      they play.'
+    effects:
+    - call: advance_srd_character
+      params:
+        character: '{_character_id}'
+        character_state: '{_character_state_id}'
+        picks: '{picks}'
+        chosen: '{chosen}'
+        confirm: '{confirm}'
+      export_context:
+        _level_up_outcome: _level_up_outcome
+        _applied_hp_gain: _applied_hp_gain
+        _applied_hp_roll: _applied_hp_roll
+        _applied_hp_modifier: _applied_hp_modifier
+        _level_up_new_row: _level_up_new_row
+        _xp_names: _xp_names
+        _summary: _summary
+    - log:
+        message: 'Level-up applied: {character.data.name}, level {character.data.level}. {_summary}'
+      condition: _level_up_outcome != 'cancel'
+    - log:
+        message: Level-up cancelled; pending starting levels or earned advancement remain available.
+      condition: _level_up_outcome == 'cancel'
+    - publish:
+        fields:
+          outcome: _level_up_outcome
+          name: character.data.name
+          level: character.data.level
+          classes: character.data.classes
+          maximum_hit_points: character_state.max_hp
+          hit_points_gained: _applied_hp_gain
+          hit_points_roll: _applied_hp_roll
+          hit_points_modifier: _applied_hp_modifier
+          new: _level_up_new_row
+          expertise: _xp_names
+    metadata:
+      category: advancement
+      model_behavior: optional
+      result_card:
+        version: 1
+        footprint: compact
+        title:
+          path: context.outcome
+          labels:
+            cancel: Level-up cancelled
+            '2': Level 2 reached
+            '3': Level 3 reached
+            '4': Level 4 reached
+            '5': Level 5 reached
+            '6': Level 6 reached
+            '7': Level 7 reached
+            '8': Level 8 reached
+            '9': Level 9 reached
+            '10': Level 10 reached
+            '11': Level 11 reached
+            '12': Level 12 reached
+            '13': Level 13 reached
+            '14': Level 14 reached
+            '15': Level 15 reached
+            '16': Level 16 reached
+            '17': Level 17 reached
+            '18': Level 18 reached
+            '19': Level 19 reached
+            '20': Level 20 reached
+        equation:
+          die_sides:
+            path: context.hit_points_roll.sides
+          roll:
+            path: context.hit_points_roll.total
+          modifier:
+            path: context.hit_points_modifier
+          total:
+            path: context.hit_points_gained
+          optional: true
+        summary:
+        - label: Character
+          value:
+            path: context.name
+        - label: Level
+          value:
+            path: context.level
+          emphasis: true
+        - label: Maximum HP
+          value:
+            path: context.maximum_hit_points
+        - label: Maximum HP gained
+          value:
+            path: context.hit_points_gained
+          optional: true
+        - label: New
+          value:
+            path: context.new
+          optional: true
+        - label: Expertise
+          value:
+            path: context.expertise
+          optional: true
+        details: []
+    parameters:
+    - name: character
+      resolve: participant
+    - name: character_state
+      kind: creature
+      resolve: entity
+      description: The same character ID, selecting its live mechanical state.
+    - name: picks
+      type: object
+      description: 'The answer to each choice, by choice id: an option id, a list of option ids, or a mapping where
+        the refusal says so. Leave it empty ({}) to be told every choice and what it allows.'
   level_up_srd_character:
     description: 'Apply one earned or queued starting SRD level. Read the retained class level, subclass,
       feat and spell rules; resolve every player choice before proposing the build. Provide complete proficiency
@@ -48320,6 +48597,950 @@ tools:
       Supply resulting AC and walking Speed; the engine validates both against new class features and
       worn equipment while retaining base species Speed. When the level grants Expertise, give its skills
       as expertise.'
+    effects:
+    - require:
+        condition: 'false'
+        error: Take the level with level_up_character. Give it the character and the player's picks.
+    metadata:
+      category: advancement
+      model_behavior: optional
+    parameters:
+    - name: character
+      resolve: participant
+    - name: character_state
+      kind: creature
+      resolve: entity
+      description: The same character ID, selecting its live mechanical state.
+    - name: class_id
+      type: enum
+      enum_values:
+      - barbarian
+      - bard
+      - cleric
+      - druid
+      - fighter
+      - monk
+      - paladin
+      - ranger
+      - rogue
+      - sorcerer
+      - warlock
+      - wizard
+    - name: hp_method
+      type: enum
+      enum_values:
+      - fixed
+      - roll
+    - name: choices_summary
+      description: Explain all gains and choices to the player; at most 1000 characters.
+    - name: expertise
+      type: array
+      required: false
+      default: []
+      max_items: 2
+      unique_items: true
+      description: The skills this level gives Expertise in, exactly as many as it grants, as listed under
+        Expertise in the level-up choices. Leave it out when the level grants no Expertise.
+      items:
+        type: string
+        enum:
+          - acrobatics
+          - animal_handling
+          - arcana
+          - athletics
+          - deception
+          - history
+          - insight
+          - intimidation
+          - investigation
+          - medicine
+          - nature
+          - perception
+          - performance
+          - persuasion
+          - religion
+          - sleight_of_hand
+          - stealth
+          - survival
+    - name: build
+      type: array
+      min_items: 1
+      max_items: 1
+      items:
+        type: object
+        properties:
+          abilities:
+            additionalProperties: false
+            properties:
+              charisma:
+                minimum: 3
+                type: integer
+              constitution:
+                minimum: 3
+                type: integer
+              dexterity:
+                minimum: 3
+                type: integer
+              intelligence:
+                minimum: 3
+                type: integer
+              strength:
+                minimum: 3
+                type: integer
+              wisdom:
+                minimum: 3
+                type: integer
+            required:
+            - strength
+            - dexterity
+            - constitution
+            - intelligence
+            - wisdom
+            - charisma
+            type: object
+          skill_proficiencies:
+            items:
+              enum:
+              - acrobatics
+              - animal_handling
+              - arcana
+              - athletics
+              - deception
+              - history
+              - insight
+              - intimidation
+              - investigation
+              - medicine
+              - nature
+              - perception
+              - performance
+              - persuasion
+              - religion
+              - sleight_of_hand
+              - stealth
+              - survival
+              type: string
+            type: array
+            uniqueItems: true
+          tool_proficiencies:
+            items:
+              enum:
+              - alchemists_supplies
+              - brewers_supplies
+              - calligraphers_supplies
+              - carpenters_tools
+              - cartographers_tools
+              - cobblers_tools
+              - cooks_utensils
+              - disguise_kit
+              - forgery_kit
+              - gaming_set_dice
+              - gaming_set_dragonchess
+              - gaming_set_playing_cards
+              - gaming_set_three_dragon_ante
+              - glassblowers_tools
+              - herbalism_kit
+              - jewelers_tools
+              - leatherworkers_tools
+              - masons_tools
+              - musical_instrument_bagpipes
+              - musical_instrument_drum
+              - musical_instrument_dulcimer
+              - musical_instrument_flute
+              - musical_instrument_horn
+              - musical_instrument_lute
+              - musical_instrument_lyre
+              - musical_instrument_pan_flute
+              - musical_instrument_shawm
+              - musical_instrument_viol
+              - navigators_tools
+              - painters_supplies
+              - poisoners_kit
+              - potters_tools
+              - smiths_tools
+              - thieves_tools
+              - tinkers_tools
+              - weavers_tools
+              - woodcarvers_tools
+              type: string
+            type: array
+            uniqueItems: true
+          weapon_proficiencies:
+            items:
+              enum:
+              - simple_weapons
+              - martial_weapons
+              - battleaxe
+              - blowgun
+              - club
+              - dagger
+              - dart
+              - flail
+              - glaive
+              - greataxe
+              - greatclub
+              - greatsword
+              - halberd
+              - hand_crossbow
+              - handaxe
+              - heavy_crossbow
+              - javelin
+              - lance
+              - light_crossbow
+              - light_hammer
+              - longbow
+              - longsword
+              - mace
+              - maul
+              - morningstar
+              - musket
+              - pike
+              - pistol
+              - quarterstaff
+              - rapier
+              - scimitar
+              - shortbow
+              - shortsword
+              - sickle
+              - sling
+              - spear
+              - trident
+              - war_pick
+              - warhammer
+              - whip
+              type: string
+            type: array
+            uniqueItems: true
+          weapon_masteries:
+            items:
+              enum:
+              - battleaxe
+              - blowgun
+              - club
+              - dagger
+              - dart
+              - flail
+              - glaive
+              - greataxe
+              - greatclub
+              - greatsword
+              - halberd
+              - hand_crossbow
+              - handaxe
+              - heavy_crossbow
+              - javelin
+              - lance
+              - light_crossbow
+              - light_hammer
+              - longbow
+              - longsword
+              - mace
+              - maul
+              - morningstar
+              - musket
+              - pike
+              - pistol
+              - quarterstaff
+              - rapier
+              - scimitar
+              - shortbow
+              - shortsword
+              - sickle
+              - sling
+              - spear
+              - trident
+              - war_pick
+              - warhammer
+              - whip
+              type: string
+            type: array
+            uniqueItems: true
+          saving_throw_proficiencies:
+            items:
+              enum:
+              - strength
+              - dexterity
+              - constitution
+              - intelligence
+              - wisdom
+              - charisma
+              type: string
+            type: array
+            uniqueItems: true
+          armor_class:
+            type: integer
+            minimum: 0
+          speed:
+            type: integer
+            minimum: 0
+          feature_hp_gain:
+            type: integer
+            minimum: 0
+            maximum: 100
+          mechanical_sources:
+            type: string
+            minLength: 1
+          spellcasting:
+            items:
+              additionalProperties: false
+              properties:
+                ability:
+                  enum:
+                  - intelligence
+                  - wisdom
+                  - charisma
+                  type: string
+                source:
+                  enum:
+                  - bard
+                  - blessed_warrior
+                  - cleric
+                  - contact_patron
+                  - devotion_spells
+                  - draconic_spells
+                  - druid
+                  - druidic
+                  - druidic_warrior
+                  - elf_drow
+                  - elf_high
+                  - elf_wood
+                  - faithful_steed
+                  - favored_enemy
+                  - fiend_spells
+                  - gnome_forest
+                  - gnome_rock
+                  - land_arid
+                  - land_polar
+                  - land_temperate
+                  - land_tropical
+                  - life_domain
+                  - magic_initiate_cleric
+                  - magic_initiate_druid
+                  - magic_initiate_wizard
+                  - magical_discoveries
+                  - magician
+                  - mystic_arcanum_6
+                  - mystic_arcanum_7
+                  - mystic_arcanum_8
+                  - mystic_arcanum_9
+                  - paladin
+                  - paladins_smite
+                  - ranger
+                  - sorcerer
+                  - thaumaturge
+                  - tiefling_abyssal
+                  - tiefling_chthonic
+                  - tiefling_infernal
+                  - warlock
+                  - wizard
+                  - words_of_creation
+                  type: string
+                spells:
+                  items:
+                    minLength: 1
+                    type: string
+                    enum:
+                    - acid_arrow
+                    - acid_splash
+                    - aid
+                    - alter_self
+                    - arcane_eye
+                    - aura_of_life
+                    - bane
+                    - beacon_of_hope
+                    - befuddlement
+                    - bless
+                    - blight
+                    - blindness_deafness
+                    - blur
+                    - burning_hands
+                    - chain_lightning
+                    - charm_monster
+                    - chill_touch
+                    - chromatic_orb
+                    - circle_of_death
+                    - cloud_of_daggers
+                    - command
+                    - commune
+                    - cone_of_cold
+                    - contact_other_plane
+                    - counterspell
+                    - cure_wounds
+                    - darkvision
+                    - daylight
+                    - death_ward
+                    - disintegrate
+                    - dispel_magic
+                    - dissonant_whispers
+                    - divine_smite
+                    - dragons_breath
+                    - eldritch_blast
+                    - enhance_ability
+                    - etherealness
+                    - false_life
+                    - fear
+                    - find_steed
+                    - finger_of_death
+                    - fire_bolt
+                    - fire_shield
+                    - fire_storm
+                    - fireball
+                    - flame_strike
+                    - fly
+                    - fog_cloud
+                    - foresight
+                    - freedom_of_movement
+                    - freezing_sphere
+                    - geas
+                    - greater_restoration
+                    - guardian_of_faith
+                    - guidance
+                    - guiding_bolt
+                    - harm
+                    - heal
+                    - healing_word
+                    - hex
+                    - hold_monster
+                    - hold_person
+                    - hunters_mark
+                    - ice_knife
+                    - ice_storm
+                    - inflict_wounds
+                    - insect_plague
+                    - legend_lore
+                    - lesser_restoration
+                    - light
+                    - lightning_bolt
+                    - longstrider
+                    - mage_armor
+                    - mage_hand
+                    - magic_missile
+                    - mass_cure_wounds
+                    - mass_healing_word
+                    - mending
+                    - meteor_swarm
+                    - misty_step
+                    - poison_spray
+                    - polymorph
+                    - power_word_heal
+                    - power_word_kill
+                    - power_word_stun
+                    - protection_from_energy
+                    - protection_from_evil_and_good
+                    - ray_of_frost
+                    - ray_of_sickness
+                    - revivify
+                    - sacred_flame
+                    - scorching_ray
+                    - shatter
+                    - shield
+                    - shield_of_faith
+                    - shillelagh
+                    - shocking_grasp
+                    - sleep
+                    - sleet_storm
+                    - spare_the_dying
+                    - speak_with_animals
+                    - starry_wisp
+                    - stinking_cloud
+                    - stoneskin
+                    - suggestion
+                    - summon_dragon
+                    - sunburst
+                    - thaumaturgy
+                    - thunderwave
+                    - tree_stride
+                    - true_strike
+                    - vicious_mockery
+                    - vitriolic_sphere
+                    - wall_of_fire
+                    - wall_of_stone
+                    - web
+                    - zone_of_truth
+                  type: array
+                  uniqueItems: true
+              required:
+              - source
+              - ability
+              - spells
+              type: object
+            type: array
+          resources:
+            type: array
+            items:
+              type: object
+              properties:
+                id:
+                  type: string
+                  enum:
+                  - action_surge
+                  - arcane_recovery
+                  - bardic_inspiration
+                  - channel_divinity
+                  - focus_point
+                  - wholeness_of_body
+                  - indomitable
+                  - rage
+                  - sorcery_point
+                  - wild_shape
+                  - spell_slot_1
+                  - spell_slot_2
+                  - spell_slot_3
+                  - spell_slot_4
+                  - spell_slot_5
+                  - spell_slot_6
+                  - spell_slot_7
+                  - spell_slot_8
+                  - spell_slot_9
+                maximum:
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+                source:
+                  type: string
+                  minLength: 1
+              required:
+              - id
+              - maximum
+              - source
+              additionalProperties: false
+          prepared_spells:
+            type: array
+            items:
+              type: string
+              minLength: 1
+              enum:
+              - acid_arrow
+              - acid_splash
+              - aid
+              - alter_self
+              - arcane_eye
+              - aura_of_life
+              - bane
+              - beacon_of_hope
+              - befuddlement
+              - bless
+              - blight
+              - blindness_deafness
+              - blur
+              - burning_hands
+              - chain_lightning
+              - charm_monster
+              - chill_touch
+              - chromatic_orb
+              - circle_of_death
+              - cloud_of_daggers
+              - command
+              - commune
+              - cone_of_cold
+              - contact_other_plane
+              - counterspell
+              - cure_wounds
+              - darkvision
+              - daylight
+              - death_ward
+              - disintegrate
+              - dispel_magic
+              - dissonant_whispers
+              - divine_smite
+              - dragons_breath
+              - eldritch_blast
+              - enhance_ability
+              - etherealness
+              - false_life
+              - fear
+              - find_steed
+              - finger_of_death
+              - fire_bolt
+              - fire_shield
+              - fire_storm
+              - fireball
+              - flame_strike
+              - fly
+              - fog_cloud
+              - foresight
+              - freedom_of_movement
+              - freezing_sphere
+              - geas
+              - greater_restoration
+              - guardian_of_faith
+              - guidance
+              - guiding_bolt
+              - harm
+              - heal
+              - healing_word
+              - hex
+              - hold_monster
+              - hold_person
+              - hunters_mark
+              - ice_knife
+              - ice_storm
+              - inflict_wounds
+              - insect_plague
+              - legend_lore
+              - lesser_restoration
+              - light
+              - lightning_bolt
+              - longstrider
+              - mage_armor
+              - mage_hand
+              - magic_missile
+              - mass_cure_wounds
+              - mass_healing_word
+              - mending
+              - meteor_swarm
+              - misty_step
+              - poison_spray
+              - polymorph
+              - power_word_heal
+              - power_word_kill
+              - power_word_stun
+              - protection_from_energy
+              - protection_from_evil_and_good
+              - ray_of_frost
+              - ray_of_sickness
+              - revivify
+              - sacred_flame
+              - scorching_ray
+              - shatter
+              - shield
+              - shield_of_faith
+              - shillelagh
+              - shocking_grasp
+              - sleep
+              - sleet_storm
+              - spare_the_dying
+              - speak_with_animals
+              - starry_wisp
+              - stinking_cloud
+              - stoneskin
+              - suggestion
+              - summon_dragon
+              - sunburst
+              - thaumaturgy
+              - thunderwave
+              - tree_stride
+              - true_strike
+              - vicious_mockery
+              - vitriolic_sphere
+              - wall_of_fire
+              - wall_of_stone
+              - web
+              - zone_of_truth
+            uniqueItems: true
+          features:
+            type: array
+            items:
+              type: object
+              properties:
+                id:
+                  type: string
+                  minLength: 1
+                source:
+                  type: string
+                  minLength: 1
+                choice:
+                  type: string
+                  minLength: 1
+              required:
+              - id
+              - source
+              - choice
+              additionalProperties: false
+          wizard_spellbook:
+            items:
+              minLength: 1
+              type: string
+              enum:
+              - acid_arrow
+              - acid_splash
+              - aid
+              - alter_self
+              - arcane_eye
+              - aura_of_life
+              - bane
+              - beacon_of_hope
+              - befuddlement
+              - bless
+              - blight
+              - blindness_deafness
+              - blur
+              - burning_hands
+              - chain_lightning
+              - charm_monster
+              - chill_touch
+              - chromatic_orb
+              - circle_of_death
+              - cloud_of_daggers
+              - command
+              - commune
+              - cone_of_cold
+              - contact_other_plane
+              - counterspell
+              - cure_wounds
+              - darkvision
+              - daylight
+              - death_ward
+              - disintegrate
+              - dispel_magic
+              - dissonant_whispers
+              - divine_smite
+              - dragons_breath
+              - eldritch_blast
+              - enhance_ability
+              - etherealness
+              - false_life
+              - fear
+              - find_steed
+              - finger_of_death
+              - fire_bolt
+              - fire_shield
+              - fire_storm
+              - fireball
+              - flame_strike
+              - fly
+              - fog_cloud
+              - foresight
+              - freedom_of_movement
+              - freezing_sphere
+              - geas
+              - greater_restoration
+              - guardian_of_faith
+              - guidance
+              - guiding_bolt
+              - harm
+              - heal
+              - healing_word
+              - hex
+              - hold_monster
+              - hold_person
+              - hunters_mark
+              - ice_knife
+              - ice_storm
+              - inflict_wounds
+              - insect_plague
+              - legend_lore
+              - lesser_restoration
+              - light
+              - lightning_bolt
+              - longstrider
+              - mage_armor
+              - mage_hand
+              - magic_missile
+              - mass_cure_wounds
+              - mass_healing_word
+              - mending
+              - meteor_swarm
+              - misty_step
+              - poison_spray
+              - polymorph
+              - power_word_heal
+              - power_word_kill
+              - power_word_stun
+              - protection_from_energy
+              - protection_from_evil_and_good
+              - ray_of_frost
+              - ray_of_sickness
+              - revivify
+              - sacred_flame
+              - scorching_ray
+              - shatter
+              - shield
+              - shield_of_faith
+              - shillelagh
+              - shocking_grasp
+              - sleep
+              - sleet_storm
+              - spare_the_dying
+              - speak_with_animals
+              - starry_wisp
+              - stinking_cloud
+              - stoneskin
+              - suggestion
+              - summon_dragon
+              - sunburst
+              - thaumaturgy
+              - thunderwave
+              - tree_stride
+              - true_strike
+              - vicious_mockery
+              - vitriolic_sphere
+              - wall_of_fire
+              - wall_of_stone
+              - web
+              - zone_of_truth
+            type: array
+            uniqueItems: true
+          subclasses:
+            additionalProperties: false
+            properties:
+              barbarian:
+                enum:
+                - berserker
+                type: string
+              bard:
+                enum:
+                - college_of_lore
+                type: string
+              cleric:
+                enum:
+                - life_domain
+                type: string
+              druid:
+                enum:
+                - circle_of_land
+                type: string
+              fighter:
+                enum:
+                - champion
+                type: string
+              monk:
+                enum:
+                - warrior_of_the_open_hand
+                type: string
+              paladin:
+                enum:
+                - oath_of_devotion
+                type: string
+              ranger:
+                enum:
+                - hunter
+                type: string
+              rogue:
+                enum:
+                - thief
+                type: string
+              sorcerer:
+                enum:
+                - draconic_sorcery
+                type: string
+              warlock:
+                enum:
+                - fiend_patron
+                type: string
+              wizard:
+                enum:
+                - evoker
+                type: string
+            type: object
+          fighting_styles:
+            type: array
+            items:
+              type: object
+              additionalProperties: false
+              properties:
+                source:
+                  type: string
+                  enum:
+                  - fighter
+                  - paladin
+                  - ranger
+                  - champion
+                  - barbarian_feat_4
+                  - barbarian_feat_8
+                  - barbarian_feat_12
+                  - barbarian_feat_16
+                  - barbarian_feat_19
+                  - bard_feat_4
+                  - bard_feat_8
+                  - bard_feat_12
+                  - bard_feat_16
+                  - bard_feat_19
+                  - cleric_feat_4
+                  - cleric_feat_8
+                  - cleric_feat_12
+                  - cleric_feat_16
+                  - cleric_feat_19
+                  - druid_feat_4
+                  - druid_feat_8
+                  - druid_feat_12
+                  - druid_feat_16
+                  - druid_feat_19
+                  - fighter_feat_4
+                  - fighter_feat_8
+                  - fighter_feat_12
+                  - fighter_feat_16
+                  - fighter_feat_19
+                  - fighter_feat_6
+                  - fighter_feat_14
+                  - monk_feat_4
+                  - monk_feat_8
+                  - monk_feat_12
+                  - monk_feat_16
+                  - monk_feat_19
+                  - paladin_feat_4
+                  - paladin_feat_8
+                  - paladin_feat_12
+                  - paladin_feat_16
+                  - paladin_feat_19
+                  - ranger_feat_4
+                  - ranger_feat_8
+                  - ranger_feat_12
+                  - ranger_feat_16
+                  - ranger_feat_19
+                  - rogue_feat_4
+                  - rogue_feat_8
+                  - rogue_feat_12
+                  - rogue_feat_16
+                  - rogue_feat_19
+                  - rogue_feat_10
+                  - sorcerer_feat_4
+                  - sorcerer_feat_8
+                  - sorcerer_feat_12
+                  - sorcerer_feat_16
+                  - sorcerer_feat_19
+                  - warlock_feat_4
+                  - warlock_feat_8
+                  - warlock_feat_12
+                  - warlock_feat_16
+                  - warlock_feat_19
+                  - wizard_feat_4
+                  - wizard_feat_8
+                  - wizard_feat_12
+                  - wizard_feat_16
+                  - wizard_feat_19
+                style:
+                  type: string
+                  enum:
+                  - archery
+                  - defense
+                  - great_weapon_fighting
+                  - two_weapon_fighting
+              required:
+              - source
+              - style
+          cleric_order:
+            type: string
+            enum:
+            - protector
+            - thaumaturge
+          druid_order:
+            type: string
+            enum:
+            - warden
+            - magician
+        required:
+        - abilities
+        - skill_proficiencies
+        - tool_proficiencies
+        - weapon_proficiencies
+        - weapon_masteries
+        - saving_throw_proficiencies
+        - armor_class
+        - speed
+        - feature_hp_gain
+        - mechanical_sources
+        - spellcasting
+        - resources
+        - prepared_spells
+        - features
+        additionalProperties: false
+      description: Complete resulting build. Resulting walking Speed after the new class features and
+        worn equipment. The engine derives it from the retained base species Speed; do not change that
+        base.
+  apply_srd_level_build:
+    description: Internal. Applies one level's finished build to a character's profile and state, after advance_srd_character
+      has made the build from the checked choices. With confirm it asks the player first.
     pre_conditions:
     - condition: _character_id == _character_state_id
       error: Character profile and mechanical state must identify the same character.
@@ -49371,9 +50592,18 @@ tools:
         field: _level_up_outcome
         value: '''cancel'''
     - set:
+        field: _applied_hp_gain
+        value: null
+    - set:
+        field: _applied_hp_roll
+        value: null
+    - set:
+        field: _applied_hp_modifier
+        value: null
+    - set:
         field: _decision
         value: '''apply'''
-      condition: confirmed_by_rules == true
+      condition: confirm != true
     - request_choice:
         choice_id: srd-level-up
         prompt: '{_prior_character.name} reaches level {_new_level} ({_level_up_class_name} {_class_level}):
@@ -49384,7 +50614,7 @@ tools:
         - id: cancel
           label: Keep current level
       store_as: _decision
-      condition: confirmed_by_rules != true
+      condition: confirm == true
     - condition: _decision == 'apply'
       on_true:
       - set:
@@ -49815,69 +51045,8 @@ tools:
       - log:
           message: Level-up cancelled; pending starting levels or earned advancement remain available.
     metadata:
-      category: advancement
-      model_behavior: optional
-      result_card:
-        version: 1
-        footprint: compact
-        title:
-          path: context._level_up_outcome
-          labels:
-            apply: Level gained
-            cancel: Level-up cancelled
-            '2': Level 2 reached
-            '3': Level 3 reached
-            '4': Level 4 reached
-            '5': Level 5 reached
-            '6': Level 6 reached
-            '7': Level 7 reached
-            '8': Level 8 reached
-            '9': Level 9 reached
-            '10': Level 10 reached
-            '11': Level 11 reached
-            '12': Level 12 reached
-            '13': Level 13 reached
-            '14': Level 14 reached
-            '15': Level 15 reached
-            '16': Level 16 reached
-            '17': Level 17 reached
-            '18': Level 18 reached
-            '19': Level 19 reached
-            '20': Level 20 reached
-        equation:
-          die_sides:
-            path: context._applied_hp_roll.sides
-          roll:
-            path: context._applied_hp_roll.total
-          modifier:
-            path: context._applied_hp_modifier
-          total:
-            path: context._applied_hp_gain
-          optional: true
-        summary:
-        - label: Character
-          value:
-            path: context.character.data.name
-        - label: Level
-          value:
-            path: context.character.data.level
-          emphasis: true
-        - label: Maximum HP
-          value:
-            path: context.character_state.max_hp
-        - label: Maximum HP gained
-          value:
-            path: context._applied_hp_gain
-          optional: true
-        - label: New
-          value:
-            path: context._level_up_new_row
-          optional: true
-        - label: Expertise
-          value:
-            path: context._xp_names
-          optional: true
-        details: []
+      category: internal
+      visible_to_player: false
     parameters:
     - name: character
       resolve: participant
@@ -50815,6 +51984,11 @@ tools:
       description: Complete resulting build. Resulting walking Speed after the new class features and
         worn equipment. The engine derives it from the retained base species Speed; do not change that
         base.
+    - name: confirm
+      type: boolean
+      required: false
+      default: false
+      description: Whether to ask the player before applying the level.
   survey_srd_advancement:
     description: What character_building's advancement choices read (its facts) - the classes the next
       level may take, as read_srd_advancement_options offers them to the level-up card. It changes nothing.
@@ -51722,7 +52896,7 @@ tools:
       type: integer
   advance_srd_character:
     description: Apply one level from the player's checked choices (character_building's advancement). It
-      builds the level from SRD Lite's class tables and the picks, and level_up_srd_character applies it.
+      builds the level from SRD Lite's class tables and the picks, and apply_srd_level_build applies it.
     effects:
     - set:
         field: _prior
@@ -52060,6 +53234,12 @@ tools:
             - set:
                 field: _subclass_rows
                 value: chosen.subclass_choice[_subclass_descriptor.id]
+            - condition: _subclass_descriptor.kind == 'skill' and _subclass_rows != null
+              on_true:
+              - set:
+                  field: _skills
+                  value: joined(_skills, picks.subclass_choice[_subclass_descriptor.id])
+              on_false: []
             - condition: _subclass_rows != null
               on_true:
               - set:
@@ -52428,7 +53608,7 @@ tools:
         field: _builds
         value:
         - _build
-    - call: level_up_srd_character
+    - call: apply_srd_level_build
       params:
         character: '{_character_id}'
         character_state: '{_character_state_id}'
@@ -52437,10 +53617,14 @@ tools:
         choices_summary: '{_summary}'
         expertise: '{_expertise}'
         build: '{_builds}'
-        confirmed_by_rules: true
+        confirm: '{confirm}'
       export_context:
         _level_up_outcome: _level_up_outcome
         _applied_hp_gain: _applied_hp_gain
+        _applied_hp_roll: _applied_hp_roll
+        _applied_hp_modifier: _applied_hp_modifier
+        _level_up_new_row: _level_up_new_row
+        _xp_names: _xp_names
     - set:
         field: _new_level
         value: _prior.level + 1
@@ -52459,6 +53643,11 @@ tools:
     - name: character_state
       kind: creature
       resolve: entity
+    - name: confirm
+      type: boolean
+      required: false
+      default: false
+      description: Whether to ask the player before applying the level.
   resolve_srd_profile_equipment:
     description: Internal shared Armor Class and Speed for a character profile (its classes, abilities,
       subclasses, Fighting Styles and orders) in its worn equipment; reads the state, changes nothing.

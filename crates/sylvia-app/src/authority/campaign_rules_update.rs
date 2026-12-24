@@ -1421,7 +1421,10 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
             .report("session", "Use Stop Session to reach a completed TURN checkpoint, then preview again.");
     }
     if store.pending_mechanics_action(campaign_id)?.is_some() {
-        report.report("session", "Resolve the pending rules decision before updating.");
+        report.report(
+            "session",
+            "A choice is still waiting for your answer in the story. Answer it, then update.",
+        );
     }
     for context in store.campaign_session_contexts(campaign_id, &[])? {
         let queue = context.messages.iter().rev().find(|message| {

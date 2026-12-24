@@ -96,19 +96,16 @@ fn climb(roles: &Roles, archive: &[u8], seed: u64, source: &mut CharacterSource)
             Ok(None) => return note(source, "the package's runtime isn't in its archive".into()),
             Err(error) => return note(source, format!("the archive doesn't read: {error}")),
         };
-    let kind = match Rules::load(&roles.package, runtime.as_slice(), None) {
-        Ok(rules) => rules.declaration().participant_kind.clone(),
+    let rules = match Rules::of_package(&roles.package, runtime.as_slice(), &declarations) {
+        Ok(rules) => rules,
         // Without character rules the package allows no level above a starting one.
         Err(Unavailable::NoCharacterBuilding) => return,
         Err(Unavailable::Invalid(errors)) => {
             return note(source, format!("its character rules don't load: {}", errors.join("; ")))
         }
     };
-    let declaration = declarations.iter().find(|declaration| declaration.kind == kind);
-    let rules = match Rules::load(&roles.package, runtime.as_slice(), declaration) {
-        Ok(rules) => rules,
-        Err(unavailable) => return note(source, format!("its character rules don't load: {unavailable:?}")),
-    };
+    let kind = &rules.declaration().participant_kind;
+    let declaration = declarations.iter().find(|declaration| declaration.kind == *kind);
     let levelling = Levelling { package: roles.package.clone(), rules, campaign };
     let mut defects: BTreeMap<String, usize> = BTreeMap::new();
     for start in source.characters.clone() {

@@ -10,8 +10,17 @@
 //! one walk of the choices ([`Rules::offer`], [`Rules::check`]); [`Rules::apply`] refuses before
 //! anything changes, runs the apply tool against an in-memory copy, copies text answers, computes
 //! the derived fields and returns the next character. [`Rules::build`] repeats that per level.
-//! There is no store and no campaign: the campaign's settings, when there are any, are the
-//! package state the apply tool reads (`state.<field>`) and the `campaign` root of expressions.
+//! There is no store and no campaign: `campaign` is the package's `state` as the caller holds it,
+//! with the fight as its `combat` field when there is one. Expressions read it as the `campaign`
+//! root; the tools read the same two as `state` and `combat`.
+//!
+//! In a campaign the Ruleset's own action (`advancement.action`) takes the level, so that the
+//! change, its record and its undo are one ordinary action: [`action`] checks the picks before it
+//! runs and finishes the character after it, and [`guide`] writes the refusal a Game Master can
+//! answer in one more call.
+
+pub(crate) mod action;
+mod guide;
 
 use crate::package_mechanic::{runtime_parameters, PackageHost};
 use crate::package_runtime::{parse_runtime, PackageRuntimeFailure, RuntimeBytes};
@@ -35,6 +44,9 @@ use sylvia_engine::ruleset::state_kinds::{Declarations, STATE_KINDS};
 
 /// The id the character has inside an apply run. Nothing outside the run sees it.
 const CHARACTER_ID: &str = "character";
+
+/// The fight's place in the `campaign` root, and the package state it is.
+const FIGHT: &str = "combat";
 
 /// Which flow of the section.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -183,6 +195,11 @@ impl OfferedChoice {
             None => Some(given),
             Some(row) => given.get(row),
         }
+    }
+
+    /// Whether it may be left out: choosing nothing is allowed, and is what no answer means.
+    fn optional(&self) -> bool {
+        self.pick == "many" && self.count.is_some_and(|(min, _)| min <= 0)
     }
 }
 
@@ -336,6 +353,20 @@ impl Rules {
         })
     }
 
+    /// [`Rules::load`] with the declaration, among a package's `participants`, of the kind the
+    /// section builds.
+    pub fn of_package(
+        package_id: &str,
+        runtime_bytes: &(impl RuntimeBytes + ?Sized),
+        participants: &[ParticipantArtifactDeclaration],
+    ) -> Result<Self, Unavailable> {
+        let rules = Self::load(package_id, runtime_bytes, None)?;
+        match participants.iter().find(|item| item.kind == rules.building.participant_kind) {
+            Some(participant) => Self::load(package_id, runtime_bytes, Some(participant)),
+            None => Ok(rules),
+        }
+    }
+
     pub fn declaration(&self) -> &CharacterBuilding {
         &self.building
     }
@@ -396,19 +427,31 @@ impl Rules {
     /// answer allowed. Empty means `apply` takes them. Defects in the wording alone are on the
     /// offer, not here.
     pub fn check(&self, stage: Stage, character: &Character, picks: &Json, campaign: &Json) -> Vec<Finding> {
+        self.checked(stage, character, picks, campaign).err().unwrap_or_default()
+    }
+
+    /// The walk through `picks` when `apply` takes them, or [`Rules::check`]'s findings.
+    fn checked(
+        &self,
+        stage: Stage,
+        character: &Character,
+        picks: &Json,
+        campaign: &Json,
+    ) -> Result<Checked, Vec<Finding>> {
         let (walk, offer) = self.walk(stage, character, picks, campaign);
-        let mut findings: Vec<Finding> = offer.findings.into_iter().filter(Finding::refuses).collect();
-        let Some(walk) = walk else {
+        let mut findings: Vec<Finding> =
+            offer.findings.iter().filter(|finding| finding.refuses()).cloned().collect();
+        let Some(mut walk) = walk else {
             if findings.is_empty() {
                 findings.push(Finding::ruleset("closed", None, offer.reason.unwrap_or_default()));
                 findings[0].code =
                     if stage == Stage::Advancement { "advancement_closed" } else { "creation_closed" };
             }
-            return findings;
+            return Err(findings);
         };
-        findings.extend(walk.findings);
+        findings.append(&mut walk.findings);
         for choice in &walk.offered {
-            if choice.answer(picks).is_none() {
+            if choice.answer(picks).is_none() && !choice.optional() {
                 findings.push(Finding::player(
                     "choice_missing",
                     &choice.key(),
@@ -467,7 +510,11 @@ impl Rules {
                 }
             }
         }
-        findings
+        if findings.is_empty() {
+            Ok(Checked { walk, offer })
+        } else {
+            Err(findings)
+        }
     }
 
     /// The character `picks` make, or why nothing changed. `seed` makes any dice the apply tool
@@ -480,15 +527,32 @@ impl Rules {
         campaign: &Json,
         seed: &str,
     ) -> Result<Applied, Refusal> {
-        let findings = self.check(stage, character, picks, campaign);
-        if !findings.is_empty() {
-            return Err(Refusal { findings });
-        }
-        let (walk, offer) = self.walk(stage, character, picks, campaign);
-        let walk = walk.expect("checked: the flow is open");
+        let checked =
+            self.checked(stage, character, picks, campaign).map_err(|findings| Refusal { findings })?;
         let flow = self.flow(stage).expect("checked: the flow is declared");
+        let (next, context) = self.run_apply(flow, character, &checked.walk, campaign, seed, stage)?;
+        let (next, disagreements) = self.finish(stage, character, next, &checked.walk, campaign)?;
+        Ok(Applied {
+            character: next,
+            level: checked.offer.next_level,
+            picks: checked.walk.pick_json().map_err(unwritable("answers"))?,
+            disagreements,
+            context,
+            defects: checked.offer.findings.into_iter().filter(|finding| !finding.refuses()).collect(),
+        })
+    }
+
+    /// `next`, the character the apply tool made of `character`, with what the engine adds: the
+    /// text answers, the derived fields, and the check that it fits the package's schemas.
+    fn finish(
+        &self,
+        stage: Stage,
+        character: &Character,
+        mut next: Character,
+        walk: &Walk,
+        campaign: &Json,
+    ) -> Result<(Character, Vec<Disagreement>), Refusal> {
         let prior = self.derive(character, campaign);
-        let (mut next, context) = self.run_apply(flow, character, &walk, campaign, seed, stage)?;
         // Text answers are copied, never read by a rule.
         let mut data = to_dict(&next.data);
         for (path, text) in &walk.texts {
@@ -550,14 +614,7 @@ impl Rules {
             next.state = to_json(&state).map_err(unwritable("state"))?;
         }
         self.check_result(character, &next)?;
-        Ok(Applied {
-            character: next,
-            level: offer.next_level,
-            picks: walk.pick_json().map_err(unwritable("answers"))?,
-            disagreements,
-            context,
-            defects: offer.findings.into_iter().filter(|finding| !finding.refuses()).collect(),
-        })
+        Ok((next, disagreements))
     }
 
     /// One character per step: creation first when `creation` is given (from a blank character
@@ -604,6 +661,15 @@ impl Rules {
         picks: &Json,
         campaign: &Json,
     ) -> (Option<Walk>, Offer) {
+        let (scope, mut offer) = self.open(stage, character, campaign);
+        let Some(scope) = scope else { return (None, offer) };
+        let walk = self.walk_open(stage, scope, picks, &mut offer.findings);
+        (Some(walk), offer)
+    }
+
+    /// Whether the flow is open to `character`, and what its choices read before any answer, the
+    /// facts included. A closed offer says why.
+    fn open(&self, stage: Stage, character: &Character, campaign: &Json) -> (Option<Dict>, Offer) {
         let mut offer = Offer {
             stage,
             open: false,
@@ -696,24 +762,27 @@ impl Rules {
             }
         }
         offer.open = true;
+        (Some(scope), offer)
+    }
+
+    /// An open flow's choices walked through `picks`. The Ruleset's own defects go to `defects`;
+    /// the answers' problems stay on the walk.
+    fn walk_open(&self, stage: Stage, scope: Dict, picks: &Json, defects: &mut Vec<Finding>) -> Walk {
         let mut walk = Walk {
             scope,
             offered: Vec::new(),
             findings: Vec::new(),
+            answered: BTreeSet::new(),
             pick: Dict::new(),
             chosen: Dict::new(),
             texts: Vec::new(),
         };
-        self.walk_choices(
-            &flow.choices,
-            None,
-            picks,
-            &mut walk,
-            &format!("{}.{}.choices", format::SECTION, stage.name()),
-        );
-        offer.findings.extend(walk.findings.iter().filter(|finding| finding.is_ruleset_defect()).cloned());
+        let choices = self.flow(stage).map_or(&[][..], |flow| &flow.choices);
+        let path = format!("{}.{}.choices", format::SECTION, stage.name());
+        self.walk_choices(choices, None, picks, &mut walk, &path);
+        defects.extend(walk.findings.iter().filter(|finding| finding.is_ruleset_defect()).cloned());
         walk.findings.retain(|finding| !finding.is_ruleset_defect());
-        (Some(walk), offer)
+        walk
     }
 
     fn walk_choices(
@@ -851,11 +920,16 @@ impl Rules {
                 return None;
             }
             walk.offered.push(offered_choice.clone());
-            let answer = offered_choice.answer(picks)?;
+            let given = offered_choice.answer(picks);
+            let nothing = Json::Array(Vec::new());
+            let answer = given.or_else(|| offered_choice.optional().then_some(&nothing))?;
             match judge(choice, &offered_choice, answer, |option, amount| {
                 self.cost(choice, option, amount, &scope, at)
             }) {
                 Ok(Judged::Pick(value, ids)) => {
+                    if given.is_some() {
+                        walk.answered.insert(key.clone());
+                    }
                     let chosen: Vec<Value> = ids
                         .iter()
                         .filter_map(|id| {
@@ -874,6 +948,7 @@ impl Rules {
                     walk.chosen.insert(choice.id.clone(), chosen);
                 }
                 Ok(Judged::Text(text)) => {
+                    walk.answered.insert(key.clone());
                     if let Some(into) = &choice.into {
                         walk.texts.push((into.clone(), text));
                     }
@@ -1202,7 +1277,11 @@ impl Rules {
         let mut entities = Dict::new();
         entities.insert(CHARACTER_ID.into(), Value::from_json(&mapping(&character.state)));
         let mut roots = Dict::new();
-        roots.insert(format!("{}.state", self.package_id), Value::from_json(&mapping(campaign)));
+        let mut state = mapping(campaign);
+        if let Some(combat) = state.as_object_mut().and_then(|state| state.remove(FIGHT)) {
+            roots.insert(format!("{}.{FIGHT}", self.package_id), Value::from_json(&mapping(&combat)));
+        }
+        roots.insert(format!("{}.state", self.package_id), Value::from_json(&state));
         roots.insert(format!("{}.entities", self.package_id), Value::dict(entities));
         let mut bridge = MemoryStateBridge::new(&self.package_id, &roots, Some(&participants))
             .map_err(|error| error.message())?;
@@ -1352,11 +1431,19 @@ fn written_fields<'a>(before: &'a Json, after: &'a Json) -> BTreeSet<&'a str> {
         .collect()
 }
 
+/// Answers that all pass, with the offer they answer.
+struct Checked {
+    walk: Walk,
+    offer: Offer,
+}
+
 /// The walk's running answers.
 struct Walk {
     scope: Dict,
     offered: Vec<OfferedChoice>,
     findings: Vec<Finding>,
+    /// The keys of the choices whose answer is allowed.
+    answered: BTreeSet<String>,
     pick: Dict,
     chosen: Dict,
     /// `(into, answer)` for each answered text choice.

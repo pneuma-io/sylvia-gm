@@ -99,6 +99,10 @@ pub const RULES: &[Rule] = &[
         requires: "each apply tool declares the two parameters the engine passes it the character by",
     },
     Rule {
+        code: "character_building_action",
+        requires: "the action that takes a level is a public tool whose inputs are the character, its state and the picks, and it calls the apply tool with the checked answers",
+    },
+    Rule {
         code: "award_unread",
         requires: "each field character_building.advancement.earned sets is read by a condition of its requires",
     },

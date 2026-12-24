@@ -96,6 +96,9 @@ impl Package<'_> {
         found.extend(resolved.as_ref().map(|resolved| export_names(id, resolved)).unwrap_or_default());
         found.extend(resolved.as_ref().map(|resolved| call_inputs(id, resolved)).unwrap_or_default());
         found.extend(resolved.as_ref().map(|resolved| character_building(id, resolved)).unwrap_or_default());
+        found.extend(
+            resolved.as_ref().and_then(|resolved| private_action(id, &self.manifest.tools, resolved)),
+        );
         found.extend(guarantees_missing(id, &raw));
         found.extend(package_problems_at(id, &self.manifest.tools, bytes).into_iter().map(|problem| {
             finding(
@@ -270,6 +273,23 @@ fn character_building(id: &str, resolved: &Data) -> Vec<RulesetDiagnostic> {
             )
         })
         .collect()
+}
+
+/// An `advancement.action` the package doesn't declare as a public tool: the card and the Game
+/// Master run only public tools, so neither could take a level.
+fn private_action(id: &str, tools: &[ToolDeclaration], resolved: &Data) -> Option<RulesetDiagnostic> {
+    let action = sylvia_engine::ruleset::character_building::action_tool(resolved)?;
+    if tools.iter().any(|tool| tool.name == action) {
+        return None;
+    }
+    Some(finding(
+        "character_building_action",
+        id,
+        PACKAGE_RUNTIME_PATH,
+        Some("$.character_building.advancement.action".into()),
+        format!("The tool '{action}' isn't one of the package's public tools, so neither the player nor the Game Master could take a level with it."),
+        "Declare it among the package record's tools, or name a tool that is.",
+    ))
 }
 
 fn effect_fields(id: &str, raw: &Data) -> Vec<RulesetDiagnostic> {

@@ -79,6 +79,7 @@ pub(crate) fn offers_on(store: &AuthorityStore, campaign_id: &str) -> StoreResul
             parameters,
             participants: participants.clone(),
             choice_resolution: None,
+            by_player: false,
         };
         // A read that fails offers nothing for this character; levelling through chat remains.
         let Ok(outcome) = tool.execute.run(&options, &context, Some("level_up_offers"), true) else {

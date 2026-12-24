@@ -184,6 +184,7 @@ fn mechanic(name: &str) -> PackageMechanic {
         &"a".repeat(64),
         &declaration(name, properties, required),
         RUNTIME.as_bytes(),
+        &[],
     )
     .unwrap_or_else(|error| panic!("{name} materializes: {error:?}"))
 }
@@ -259,6 +260,7 @@ impl Watch {
             parameters: parameters.as_object().unwrap().clone(),
             participants: JsonMap::new(),
             choice_resolution: None,
+            by_player: false,
         }
     }
 

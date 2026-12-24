@@ -227,24 +227,19 @@ for the same award. Combat does not grant levelling XP in a milestone or fixed-l
 
 An earned award is not an applied level. When it fits, let the growth show in the fiction;
 the player makes the level's choices in the level-up card or tells you them. Don't list the
-options or ask for them out of character. When the player gives their choices, read the
-retained class, subclass, feat and spell references for the next class level and apply
-exactly those choices with `level_up_srd_character`. If a choice the level needs is still
-missing, ask for only that choice, in one line. Include every new feature, its source and its resolved choice; at
-class level 3 include the selected subclass with feature ID `subclass`. Supply complete
-proficiency lists, saving throw proficiencies, spellcasting abilities and prepared spells,
-preserving existing grants. Supply the resulting AC and speed, plus any feature HP gain (zero
-when none), with `mechanical_sources` explaining the retained rules used. Include retroactive
-feature grants where applicable. The engine calculates class Hit Points and Constitution changes. The saved participant Speed is its base species Speed; class and equipment movement modifiers are derived once. Do not replace that base with the resulting Speed. The confirmation reports the computed AC and walking Speed.
-List changed class resource maxima with their source; existing resources require their previous
-maxima so spent uses can be preserved. Summarize all gains and choices within 1,000 characters
-for the player's confirmation. Apply one level at a time until the earned target is reached.
-When the level grants Expertise, give its skills as `expertise`. A character whose class levels
-grant Expertise but who has none recorded gets it recorded once with `record_srd_expertise`, from
-their notes or the player.
+options or ask for them out of character. When the player gives their choices, call
+`level_up_character` with exactly those as `picks`. The engine works out what the level brings:
+features, proficiencies, spell slots and uses, Hit Points, Armor Class and Speed. If a choice is
+missing or not allowed, nothing changes and the refusal lists every choice still open, its options
+and the names `picks` takes: use what the player already said, and ask for only what is left, in one
+line. Choose for a companion yourself, in character for them; call with empty `picks` to see their
+choices. The player confirms a level for a character they play. Apply one level at a time until the
+earned target is reached.
+A character whose class levels grant Expertise but who has none recorded gets it recorded once with
+`record_srd_expertise`, from their notes or the player.
 
 The engine commits the level, class, ability/proficiency choices, HP maximum and resource
-changes together after confirmation. It does not heal the character or restore spent uses;
+changes together. It does not heal the character or restore spent uses;
 newly gained resource capacity becomes available.
 Feature records preserve the chosen grants; use the existing declared mechanics for their effects
 and adjudicate unsupported features from the retained rules. Do not claim a stored feature record

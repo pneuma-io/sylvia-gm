@@ -71,6 +71,7 @@ pub fn context(value: &Json, states: &Json) -> MechanicContext {
         state: state(&value["state"], states).as_object().unwrap().clone(),
         parameters: value["parameters"].as_object().unwrap().clone(),
         participants: value["participants"].as_object().unwrap().clone(),
+        by_player: false,
         choice_resolution: (!resolution.is_null()).then(|| MechanicsChoiceResolution {
             choice_id: resolution["choice_id"].as_str().unwrap().into(),
             option_id: resolution["option_id"].as_str().unwrap().into(),
@@ -145,6 +146,7 @@ pub fn record(case: &Json, runtimes: &Runtimes<'_>) -> Json {
         case["package_sha256"].as_str().unwrap(),
         &declaration(&case["declaration"]),
         &data,
+        &[],
     ) {
         Ok(mechanic) => mechanic,
         Err(PackageRuntimeFailure::Rejected(error)) => {

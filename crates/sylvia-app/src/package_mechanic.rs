@@ -4,6 +4,8 @@
 //! [`materialize_player_action_previewer`] check and preview a player's direct action on copied
 //! state, the previewer through the player-known scene boundary.
 
+use crate::character_building::action::{self, NotTaken};
+use crate::character_building::{Rules, Unavailable};
 use crate::package_runtime::{parse_runtime, validate_runtime_declaration, PackageRuntimeFailure};
 use crate::player_actions::{PlayerControls, SpatialOperation};
 use crate::result_cards::{project_activity_label, project_result_card};
@@ -14,7 +16,7 @@ use sylvia_base::yaml::Data;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{MechanicContext, MechanicOutcome};
 use sylvia_domain::error::DomainError;
-use sylvia_domain::package_library::{canonical_json_bytes, ToolDeclaration};
+use sylvia_domain::package_library::{canonical_json_bytes, ParticipantArtifactDeclaration, ToolDeclaration};
 use sylvia_engine::dice::Dice;
 use sylvia_engine::exec::bridge::{json_safe, mutable_json, nested_get};
 use sylvia_engine::exec::context::{deep_copy, ChoiceControl, NestedMode, ProcedureExecutor};
@@ -28,6 +30,7 @@ use sylvia_engine::exec::{
 use sylvia_engine::expr::value::{Dict, Value};
 use sylvia_engine::expr::ExecutionBudget;
 use sylvia_engine::ruleset::action_guarantees::ActionGuarantees;
+use sylvia_engine::ruleset::character_building::ACTION_PARAMETERS;
 use sylvia_engine::ruleset::runtime_tables::RuntimeTables;
 
 /// Why one mechanic execution produced no outcome.
@@ -306,6 +309,8 @@ struct Inner {
     host: OnceLock<Arc<PackageHost>>,
     /// The runtime's `action_guarantees`, read on first use.
     guarantees: OnceLock<Option<Arc<ActionGuarantees>>>,
+    /// The character rules, when this tool is the one that takes a level by them.
+    level_rules: Option<Arc<Rules>>,
 }
 
 /// One exact package declaration compiled into a data-only closure. Cloning shares it; two
@@ -330,12 +335,15 @@ impl PartialEq for PackageMechanic {
     }
 }
 
+/// `participants` are the package's character declarations: a level is held to the schema and the
+/// state kind of the one it builds.
 pub fn materialize_package_mechanic(
     package_id: &str,
     package_version: &str,
     package_sha256: &str,
     declaration: &ToolDeclaration,
     runtime_bytes: &(impl crate::package_runtime::RuntimeBytes + ?Sized),
+    participants: &[ParticipantArtifactDeclaration],
 ) -> Result<PackageMechanic, PackageRuntimeFailure> {
     if package_id == "wotc.srd.5.2.1" {
         return Err(crate::package_runtime::rejection(
@@ -344,6 +352,17 @@ pub fn materialize_package_mechanic(
     }
     let runtime = parse_runtime(package_id, runtime_bytes)?;
     validate_runtime_declaration(&runtime, declaration)?;
+    let level_rules = if takes_levels(&runtime, &declaration.name) {
+        match Rules::of_package(package_id, runtime_bytes, participants) {
+            Ok(rules) => Some(Arc::new(rules)),
+            Err(Unavailable::NoCharacterBuilding) => None,
+            Err(Unavailable::Invalid(errors)) => {
+                return Err(crate::package_runtime::rejection(&errors.join("; ")))
+            }
+        }
+    } else {
+        None
+    };
     Ok(PackageMechanic(Arc::new(Inner {
         package_id: package_id.to_owned(),
         package_version: package_version.to_owned(),
@@ -353,7 +372,38 @@ pub fn materialize_package_mechanic(
         runtime,
         host: OnceLock::new(),
         guarantees: OnceLock::new(),
+        level_rules,
     })))
+}
+
+impl Inner {
+    /// Whether the player must agree to what is done to `character`: they play it, and didn't ask
+    /// for this themselves. A Ruleset that doesn't say whose characters are whose asks for all.
+    fn asks_player(&self, context: &MechanicContext, character: &str) -> bool {
+        let control = self
+            .runtime
+            .section("model_decision_boundary")
+            .and_then(|boundary| boundary.get_str("participant_control"))
+            .and_then(|control| control.to_loaded().to_json().ok());
+        let data = context.participants.get(character).and_then(|participant| participant.get("data"));
+        !context.by_player
+            && match (&control, data) {
+                (Some(Json::Object(control)), Some(Json::Object(data))) => {
+                    crate::decision_scope::player_controls(data, control)
+                }
+                _ => true,
+            }
+    }
+}
+
+/// Whether `tool` is the runtime's `character_building.advancement.action`.
+fn takes_levels(runtime: &RuntimeTables, tool: &str) -> bool {
+    use sylvia_engine::ruleset::character_building::SECTION;
+    let action = runtime
+        .section(SECTION)
+        .and_then(|section| section.get_str("advancement"))
+        .and_then(|advancement| advancement.get_str("action"));
+    matches!(action, Some(Data::Str(name)) if name == tool)
 }
 
 /// A runtime's `action_guarantees`, if it declares any. Package admission validated the section,
@@ -376,6 +426,11 @@ impl PackageMechanic {
 
     pub(crate) fn namespace(&self) -> &str {
         &self.0.package_id
+    }
+
+    /// The package's character rules, when this tool is the action that takes a level by them.
+    pub(crate) fn level_rules(&self) -> Option<&Rules> {
+        self.0.level_rules.as_deref()
     }
 
     /// The runtime's `action_guarantees`, if it declares any. Package admission validated the
@@ -438,6 +493,30 @@ impl PackageMechanic {
         basis.insert("parameters".into(), parameters_json.clone());
         let digest = sylvia_base::hash::sha256(canonical_json_bytes(&Json::Object(basis)));
         let seed = u64::from_be_bytes(digest[..8].try_into().expect("eight bytes"));
+        // A level's picks are checked before its action runs, and the character is finished after.
+        let level = match self.level_rules().filter(|_| name == inner.tool_name) {
+            None => None,
+            Some(rules) => {
+                let given = object(parameters_json.clone());
+                match rules.begin_level(&given, &context.state, &context.participants) {
+                    Ok(level) => Some(level),
+                    Err(NotTaken::Refused(lines)) => {
+                        let first = lines.first().map_or("", String::as_str);
+                        return Err(rejected(first, &lines));
+                    }
+                    Err(NotTaken::Defect(defect)) => {
+                        return Err(MechanicFailure::package_runtime(
+                            "Package mechanic execution failed",
+                            Some(defect),
+                        ))
+                    }
+                }
+            }
+        };
+        let parameters = match &level {
+            Some(level) => level.inputs(&parameters, inner.asks_player(context, level.character())),
+            None => parameters,
+        };
         let mut dice = Dice::new();
         let mut execute = |dice: &mut Dice| {
             dice.seeded_rolls(Some(i128::from(seed)), |dice| {
@@ -537,6 +616,23 @@ impl PackageMechanic {
                 })
             }
         };
+        let mut published = published;
+        let mut disagreements = Vec::new();
+        if let Some(level) = &level {
+            disagreements = level.finish(&mut bridge).map_err(|defect| {
+                MechanicFailure::package_runtime("Package mechanic execution failed", Some(defect))
+            })?;
+            // The result shows the finished character.
+            let [character, character_state, _] = ACTION_PARAMETERS;
+            if let Some(Value::Str(id)) = parameters.get(character) {
+                if published.contains_key(character) {
+                    published.insert(character.into(), bridge.get_participant(id)?);
+                }
+                if published.contains_key(character_state) {
+                    published.insert(character_state.into(), bridge.get_entity(id)?);
+                }
+            }
+        }
         // Spatial results, and what was copied from them, stay private.
         let private = bridge.spatial().private_variables();
         let visible_context: Dict = published.into_iter().filter(|(key, _)| !private.contains(key)).collect();
@@ -634,6 +730,8 @@ impl PackageMechanic {
             consequence.insert("evidence".into(), Json::Object(item));
             consequences.push(consequence);
         }
+        let character = parameters_json.get(ACTION_PARAMETERS[0]).cloned().unwrap_or(Json::Null);
+        consequences.extend(disagreements.iter().map(|found| action::consequence(&character, found)));
         Ok(MechanicOutcome {
             result: safe_result,
             mutations: bridge.mutations()?,
