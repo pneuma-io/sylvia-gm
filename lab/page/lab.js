@@ -65,6 +65,14 @@
   /** @type {Promise<{ campaignId: string }>} */
   const ready = new Promise((resolve) => (isReady = resolve));
 
+  // What the app keeps in the tab is for a host that goes on without the page: a reply still being made, to
+  // pick up again. The Lab's ends with the page, so a page loaded during a reply would wait for it for good.
+  try {
+    sessionStorage.clear();
+  } catch {
+    // A browser that keeps nothing for the page has nothing to forget.
+  }
+
   const page = /** @type {any} */ (window);
   /** @param {string} id */
   const element = (id) => /** @type {HTMLElement} */ (document.getElementById(id));

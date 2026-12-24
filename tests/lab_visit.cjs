@@ -96,6 +96,27 @@ const VISITORS = {
       assert.equal(await page.getByText('An earlier action is still being confirmed').count(), 0);
     },
   },
+  'a page loaded again during the enemies’ turn': {
+    // What the app keeps in the tab, to pick up a reply still being made. That reply ended with its page.
+    before: (page) =>
+      page.addInitScript(
+        ([campaign, session]) =>
+          sessionStorage.setItem(
+            'sylvia-gm-disconnected-stream',
+            JSON.stringify({
+              version: 2,
+              streams: [
+                { campaign_id: campaign, session_id: session, session_role: 'dm', attempt_id: 'an-earlier-reply' },
+              ],
+            }),
+          ),
+        ['combat-lab-fight', 'combat-lab-session'],
+      ),
+    then: async (page) => {
+      await plays(page);
+      await page.locator('.map-end-turn:enabled').first().waitFor();
+    },
+  },
   'no WebAssembly': {
     before: (page) => page.addInitScript(() => delete (/** @type {any} */ (window).WebAssembly)),
     then: (page) => told(page, 'browser'),
