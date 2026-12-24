@@ -671,9 +671,6 @@ async fn play_turn(
         if responding { SessionInputKind::PlayerActionResponse } else { SessionInputKind::User };
     request.player_action_id = player_action_id;
     request.automatic_response = automatic;
-    // `level_up_choice` (Sylvia's own scenarios): the player sends the story's level-up card, whose
-    // choices the owner writes as the player's OOC request.
-    request.level_up_choice = step.get("level_up_choice").and_then(Json::as_object).cloned();
     // `redirect` (Sylvia's own scenarios): the player's message continues the game from the latest
     // interrupted turn instead of retrying it; with `discard`, as "Discard and send" leaves a failed
     // turn (what it saved stays saved).
