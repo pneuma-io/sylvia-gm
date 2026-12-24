@@ -354,13 +354,13 @@ impl CharacterProfile {
     /// What New Campaign offers with this character: the name of the lorebook its app linked to it,
     /// and how many entries came inside it. Each only when there is something to say.
     pub fn add_lorebooks_to(&self, item: &mut Json) {
-        let source = &self.profile["import_source"];
+        let Some(source) = self.profile.get("import_source") else { return };
         if let Some(name) = source[LINKED_LOREBOOK].as_str() {
             item[LINKED_LOREBOOK] = name.into();
         }
         let saved = || self.profile["lore"]["entries"].as_array().map_or(0, |entries| entries.len() as u64);
         let entries = source[LOREBOOK_ENTRIES].as_u64().unwrap_or_else(saved);
-        if source.is_object() && entries > 0 {
+        if entries > 0 {
             item[LOREBOOK_ENTRIES] = entries.into();
         }
     }
