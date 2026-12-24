@@ -250,7 +250,7 @@ pub(crate) async fn handle_delete_reusable_library_entry(
         _ => {
             return Err(refused(
                 "reusable_library_kind_unsupported",
-                "Only saved local Characters, Companions, Campaign Plans and lorebooks can be deleted here",
+                "Only saved local Characters, Companions, and Campaign Plans can be deleted here",
             ))
         }
     }
