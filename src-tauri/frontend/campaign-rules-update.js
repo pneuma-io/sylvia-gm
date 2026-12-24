@@ -287,7 +287,9 @@
      */
     function offer(id, version) {
       if (!line) return;
-      line.hidden = !version || campaign() !== id || dismissed[id] === version;
+      // A host that can't update a campaign, such as the Combat Lab, has nothing to lead to.
+      const updates = !!bridge()?.campaign_rules_update_options;
+      line.hidden = !version || !updates || campaign() !== id || dismissed[id] === version;
       if (line.hidden) {
         line.replaceChildren();
         return;

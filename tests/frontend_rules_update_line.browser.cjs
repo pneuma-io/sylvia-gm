@@ -143,6 +143,12 @@ test('newer rules are said once, in one line that opens the update card', { time
     assert.equal(await line.isVisible(), false);
     await open(page, '2.1.0');
     assert.equal(await line.isVisible(), true);
+    // A host that can't update a campaign, such as the Combat Lab, never shows it.
+    await page.evaluate(() => {
+      delete window.lineTest.state.bridge.campaign_rules_update_options;
+    });
+    await refresh(page);
+    assert.equal(await line.isVisible(), false);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
