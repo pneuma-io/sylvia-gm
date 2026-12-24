@@ -61,7 +61,7 @@ pub(crate) struct Card {
     pub(crate) version: u8,
     /// The format's name in the saved character's provenance.
     pub(crate) format: String,
-    /// The character's fields. `name` is always there.
+    /// The character's fields. `name` is there unless the file has none ([`Card::is_named`]).
     pub(crate) data: JsonMap,
     /// The file's fields beside the character, as they were.
     pub(crate) outer: JsonMap,
@@ -78,6 +78,14 @@ pub(crate) struct Card {
 }
 
 impl Card {
+    /// Whether the file, or the player, gives the character a name.
+    pub(crate) fn is_named(&self) -> bool {
+        self.data.get("name").and_then(Json::as_str).is_some_and(|name| {
+            let name = text::strip(name);
+            !name.is_empty() && !name.contains('\0')
+        })
+    }
+
     /// The character's note, if it has one: a text its app repeats to the model beside the chat.
     /// Sylvia saves it only as the player leaves it in the preview.
     pub(crate) fn note(&self) -> Option<&str> {
@@ -120,13 +128,17 @@ fn refused(message: &str) -> DomainError {
     DomainError::value(message)
 }
 
-const NOT_A_CHARACTER: &str =
+/// What a player is told about a JSON file that is something else.
+pub(crate) const NOT_A_CHARACTER: &str =
     "This file isn't a character card. Export the character from its app as a PNG or JSON character card.";
 const LOREBOOK: &str =
     "This is a lorebook, not a character. Sylvia can't bring in a lorebook on its own yet.";
+/// What a player is told about a character without a name.
+pub(crate) const NO_NAME: &str = "This character has no name. Give it one in its app, then export it again.";
 const NO_PERSONA: &str = "This file has no persona with a name. Name one in its app, then export it again.";
 
 /// The characters in a file's JSON, at least one: several only when a file holds several personas.
+/// A file's only one may have no name.
 pub(crate) fn read_cards(mut value: Json) -> DomainResult<Vec<Card>> {
     if value.get("persona_descriptions").and_then(Json::as_object).is_some() {
         return read_persona_backup(&mut value);
@@ -281,8 +293,8 @@ fn read_persona_backup(value: &mut Json) -> DomainResult<Vec<Card>> {
         };
         fields["name"] = name.clone();
         match persona(SILLYTAVERN_PERSONA, fields) {
-            Ok(card) => cards.push(card),
-            Err(_) => unnamed += 1,
+            Ok(card) if card.is_named() => cards.push(card),
+            _ => unnamed += 1,
         }
     }
     if cards.is_empty() {
@@ -353,13 +365,6 @@ fn shaped(version: u8, format: String, data: JsonMap) -> DomainResult<Card> {
         avatar: None,
     };
     let Card { data, missing, left_out, .. } = &mut card;
-    if data.get("name").and_then(Json::as_str).is_none_or(|name| {
-        let name = text::strip(name);
-        name.is_empty() || name.contains('\0')
-    }) {
-        return Err(refused("This character has no name. Give it one in its app, then export it again."));
-    }
-
     let texts = if version == 1 { &TEXTS[..V1_TEXTS] } else { &TEXTS[..] };
     for (key, name, longest) in texts {
         if data.get(*key).is_none_or(Json::is_null) {

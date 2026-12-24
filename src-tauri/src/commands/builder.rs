@@ -7,6 +7,9 @@ use serde_json::{json, Value};
 use std::path::PathBuf;
 use tauri::WebviewWindow;
 
+/// What the file dialog calls the files an import reads.
+const CHARACTER_FILES: &str = "Characters and lorebooks (JSON, PNG)";
+
 #[tauri::command]
 pub async fn builder_chat_index(window: WebviewWindow) -> Result<Value, String> {
     owner_call_async(window.clone(), "builder_chat_index", json!({})).await
@@ -78,12 +81,59 @@ pub async fn delete_builder_chat(
 #[tauri::command]
 pub async fn preview_character_card_file(window: WebviewWindow) -> Result<Value, String> {
     trusted_caller(&window)?;
-    let Some(source) =
-        file_dialog(&window).add_filter("Character Card JSON / PNG", &["json", "png"]).pick_file().await
+    let Some(source) = file_dialog(&window).add_filter(CHARACTER_FILES, &["json", "png"]).pick_file().await
     else {
         return Ok(json!({"status":"cancelled"}));
     };
     owner_call_async(window, "preview_character_card_file", json!({"source_path":source.path()})).await
+}
+
+/// The files the player chooses, or every file in the folder they choose, listed for a review.
+#[tauri::command]
+pub async fn open_import_review(window: WebviewWindow, folder: bool) -> Result<Value, String> {
+    trusted_caller(&window)?;
+    let dialog = file_dialog(&window);
+    let chosen = if folder {
+        dialog.pick_folder().await.map(|folder| vec![folder])
+    } else {
+        dialog.add_filter(CHARACTER_FILES, &["json", "png"]).pick_files().await
+    };
+    let Some(chosen) = chosen else {
+        return Ok(json!({"status":"cancelled"}));
+    };
+    let paths: Vec<PathBuf> = chosen.iter().map(|file| file.path().to_path_buf()).collect();
+    owner_call_async(window, "open_import_review", json!({"source_paths": paths, "folder": folder})).await
+}
+
+#[tauri::command]
+pub async fn read_import_review(window: WebviewWindow, review_id: String) -> Result<Value, String> {
+    owner_call_async(window, "read_import_review", json!({"review_id": review_id})).await
+}
+
+#[tauri::command]
+pub async fn save_import_review_item(
+    window: WebviewWindow,
+    review_id: String,
+    source_sha256: String,
+    item: Option<i64>,
+    name: Option<String>,
+    character_note: Option<String>,
+    lorebook: Option<bool>,
+) -> Result<Value, String> {
+    owner_call_async(
+        window,
+        "save_import_review_item",
+        json!({
+            "review_id": review_id, "source_sha256": source_sha256, "item": item, "name": name,
+            "character_note": character_note, "lorebook": lorebook,
+        }),
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn close_import_review(window: WebviewWindow, review_id: String) -> Result<Value, String> {
+    owner_call_async(window, "close_import_review", json!({"review_id": review_id})).await
 }
 
 #[tauri::command]

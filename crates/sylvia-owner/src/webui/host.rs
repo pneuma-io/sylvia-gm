@@ -919,7 +919,7 @@ impl LocalWebUI {
 
     /// `upload`: selected files into a temporary folder, then the owner's file command.
     async fn upload(self: &Arc<Self>, request: Request<Incoming>, kind: &str) -> Handled {
-        if !matches!(kind, "package" | "recovery" | "builder" | "character") {
+        if !matches!(kind, "package" | "recovery" | "builder" | "character" | "import") {
             return Err(HttpError::plain(StatusCode::NOT_FOUND).into());
         }
         let boundary = request
@@ -937,7 +937,11 @@ impl LocalWebUI {
         let mut received_params = false;
         let mut total = 0usize;
         let mut paths: Vec<PathBuf> = Vec::new();
-        let limit = if kind == "builder" { 8 } else { 1 };
+        let limit = match kind {
+            "builder" => 8,
+            "import" => sylvia_app::import_review::MAX_FILES,
+            _ => 1,
+        };
         while let Some(mut part) =
             multipart.next_field().await.map_err(|_| invalid("Unsupported upload field."))?
         {
@@ -1019,6 +1023,13 @@ impl LocalWebUI {
                 .insert("ingestion_id".into(), params.get("ingestionId").cloned().unwrap_or(Json::Null));
             owner_params.insert("source_paths".into(), Json::Array(paths.iter().map(path_text).collect()));
             self.file_command("ingest_builder_sources", owner_params).await?
+        } else if kind == "import" {
+            let mut owner_params = JsonMap::new();
+            owner_params.insert("source_paths".into(), Json::Array(paths.iter().map(path_text).collect()));
+            owner_params.insert("folder".into(), false.into());
+            // The uploaded copies are gone once this request is answered.
+            owner_params.insert("read_now".into(), true.into());
+            self.file_command("open_import_review", owner_params).await?
         } else {
             let method = match kind {
                 "package" => "install_package_file",
