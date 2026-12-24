@@ -6084,6 +6084,7 @@ fn neri_bard_2(bard: &[&str]) -> J {
 
 /// Neri's bard level 2 on 0.4.2's rules, whose tool takes the finished build: Expertise and Jack of
 /// All Trades, her bard spells `bard`, a third level 1 slot, fixed Hit Points.
+fn neri_bard_2_by_042(bard: &[&str]) -> J {
     let prepared: Vec<&str> = bard.iter().chain(NERI_CLERIC.iter()).copied().collect();
     tool(
         "level_up_srd_character",
@@ -10909,9 +10910,7 @@ fn a_companion_levels_from_the_refusal_alone() {
         &bard,
         &[],
     );
-    let told = |line: usize, text: &str| {
-        json!({"subject": "tool_results", "path": [0, "result", "reasons", line], "equals": text})
-    };
+    let told = |line: usize, text: &str| json!({"subject": "tool_results", "path": [0, "result", "reasons", line], "equals": text});
     levelled["expect"].as_array_mut().unwrap().extend([
         json!({"subject": "tool_results", "path": [0, "result", "code"], "equals": "ruleset_precondition_failed"}),
         json!({"subject": "tool_results", "path": [0, "result", "reason"], "equals": "Still to choose: Class."}),
@@ -11021,7 +11020,8 @@ fn a_character_levelled_on_042_rules_takes_the_next_level_on_these() {
     let bard = [NERI_BARD.as_slice(), &["bane"]].concat();
     let mut second_award = neri_earns_level_2();
     second_award["arguments"]["award_id"] = json!("ra-02-underroot-evidence");
-    second_award["arguments"]["evidence"] = json!("The Underroot expedition ended with the theft established.");
+    second_award["arguments"]["evidence"] =
+        json!("The Underroot expedition ended with the theft established.");
     let learned: Vec<&str> =
         bard.iter().chain(&["invisibility"]).chain(NERI_CLERIC.iter()).copied().collect();
     let result = play_updating(

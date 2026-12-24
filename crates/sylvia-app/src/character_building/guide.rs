@@ -25,6 +25,15 @@ struct Open {
 }
 
 impl Rules {
+    /// What a caller whose `picks` are refused is told: the problem, then every choice still open
+    /// and what each allows, one line at a time. Empty when `apply` takes them.
+    pub fn refusal(&self, stage: Stage, character: &Character, picks: &Json, campaign: &Json) -> Vec<String> {
+        match self.checked(stage, character, picks, campaign) {
+            Ok(_) => Vec::new(),
+            Err(findings) => self.guide(stage, character, picks, campaign, &findings),
+        }
+    }
+
     /// The lines of a refusal for `findings`. The first is a whole sentence a player can read.
     pub(super) fn guide(
         &self,
@@ -61,7 +70,7 @@ impl Rules {
             let choice = finding.choice.as_deref().unwrap_or(PICKS);
             lines.push(line(&format!("{choice}, given {}: {}", finding.given, finding.reason)));
         }
-        let (open, all) = self.still_open(stage, &scope, &picks, &base);
+        let (open, all) = self.still_open(stage, character, &scope, &picks, &base);
         lines.push(line(&format!(
             "Give every answer together in input '{PICKS}', keyed by choice id. The open choices are:"
         )));
@@ -90,8 +99,16 @@ impl Rules {
 
     /// The choices with no allowed answer yet, each followed by the ones its options open, and
     /// whether that is all of them.
-    fn still_open(&self, stage: Stage, scope: &Dict, picks: &Json, base: &Walk) -> (Vec<Open>, bool) {
-        let mut search = Search { rules: self, stage, scope, leads: self.leading_choices(stage), found: 0 };
+    fn still_open(
+        &self,
+        stage: Stage,
+        character: &Character,
+        scope: &Dict,
+        picks: &Json,
+        base: &Walk,
+    ) -> (Vec<Open>, bool) {
+        let mut search =
+            Search { rules: self, stage, character, scope, leads: self.leading_choices(stage), found: 0 };
         let open = search.under(picks, base);
         (open, search.found <= MOST_LINES)
     }
@@ -140,6 +157,7 @@ impl Rules {
 struct Search<'a> {
     rules: &'a Rules,
     stage: Stage,
+    character: &'a Character,
     scope: &'a Dict,
     leads: Vec<String>,
     /// How many choices were found; past [`MOST_LINES`] no further option is tried.
@@ -164,7 +182,14 @@ impl Search<'_> {
             }
             // What each option opens, options that open the same things together.
             let mut followers: Vec<Open> = Vec::new();
-            for option in choice.options.iter().filter(|option| option.available) {
+            // First the ones the character has already, so that their lines are never the ones
+            // left out.
+            let (held, new): (Vec<&OfferedOption>, Vec<&OfferedOption>) = choice
+                .options
+                .iter()
+                .filter(|option| option.available)
+                .partition(|option| self.character.holds(&option.id));
+            for option in held.into_iter().chain(new) {
                 if self.found > MOST_LINES {
                     break;
                 }
@@ -287,4 +312,19 @@ fn line(text: &str) -> String {
     }
     let cut: String = flat.chars().take(499).collect();
     format!("{}…", cut.trim_end())
+}
+
+impl Character {
+    /// Whether the sheet or the state names `id` anywhere.
+    fn holds(&self, id: &str) -> bool {
+        fn within(value: &Json, id: &str) -> bool {
+            match value {
+                Json::String(text) => text == id,
+                Json::Array(items) => items.iter().any(|item| within(item, id)),
+                Json::Object(fields) => fields.iter().any(|(key, value)| key == id || within(value, id)),
+                _ => false,
+            }
+        }
+        within(&self.data, id) || within(&self.state, id)
+    }
 }

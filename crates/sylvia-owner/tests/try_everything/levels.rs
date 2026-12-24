@@ -18,6 +18,9 @@
 //! - Every level's picks, and the level each climb reached, are printed with the seed, so a
 //!   failure is rebuilt from the log alone.
 //!
+//! - Each level is answered once more by a reader who calls with no picks and knows only what the
+//!   refusal says ([`crate::refusals`]). Answers the rules don't take are `offered_refused`.
+//!
 //! Each level is earned first, by the award the rules declare (`advancement.earned`), in the
 //! campaign the package's own `state` example describes.
 
@@ -224,6 +227,12 @@ impl Levelling {
             ));
             return Step::Failed;
         }
+        if let Some(text) = crate::refusals::unanswerable(&self.rules, character, campaign) {
+            findings.push((
+                place.clone(),
+                finding(&self.package, &place, Kind::OfferedRefused, &text, &json!({}), tag),
+            ));
+        }
         match self.rules.apply(Stage::Advancement, character, &picks, campaign, tag) {
             Ok(applied) => Step::Applied {
                 level: applied.level.unwrap_or(place.level),
@@ -408,7 +417,7 @@ fn set(picks: &mut J, choice: &OfferedChoice, given: J) {
 }
 
 /// Whether the character already has `id`, on the sheet or in its live state.
-fn on_sheet(Sheet { data, state, .. }: &Sheet, id: &str) -> bool {
+pub fn on_sheet(Sheet { data, state, .. }: &Sheet, id: &str) -> bool {
     holds(data, id) || holds(state, id)
 }
 

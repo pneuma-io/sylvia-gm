@@ -1415,6 +1415,78 @@ tools:
         );
     }
 
+    /// `advancement.action` takes the character and the picks and nothing else, and reaches the apply
+    /// tool with the checked answers.
+    #[test]
+    fn the_level_action_is_held_to_its_shape() {
+        let yaml = r"
+sylvia_gm_runtime: {format: 1, state_namespace: practice.admission}
+character_building:
+  participant_kind: wanderer
+  advancement:
+    level: state.rank
+    maximum_level: '3'
+    choices:
+    - {id: path, label: Path, pick: one, options: {from: definitions.paths, label: option.name}}
+    apply: advance
+    action: take_rank
+tools:
+  advance:
+    parameters: [{name: character, resolve: participant}, {name: character_state, resolve: entity}]
+    effects: []
+  take_rank:
+    parameters:
+    - {name: character, resolve: participant}
+    - {name: character_state, resolve: entity}
+    - {name: picks, type: object}
+    effects:
+    - condition: confirm
+      on_true: []
+      on_false:
+      - call: advance
+        params: {character: '{_character_id}', character_state: '{_character_state_id}', picks: '{picks}', chosen: '{chosen}'}
+";
+        let findings = |text: &str| {
+            let data = sylvia_base::yaml::safe_load(text).unwrap().to_data().unwrap().unwrap();
+            check(&data).into_iter().map(|found| (found.code, found.path, found.message)).collect::<Vec<_>>()
+        };
+        assert_eq!(findings(yaml), []);
+        let with = |from: &str, to: &str| {
+            let changed = yaml.replace(from, to);
+            assert_ne!(changed, yaml, "{from}");
+            findings(&changed)
+        };
+        for (from, to, said) in [
+            ("action: take_rank", "action: take_rnk", "No tool 'take_rnk' is declared."),
+            ("action: take_rank", "action: advance", "is also this flow's apply or facts tool"),
+            (
+                "{name: picks, type: object}",
+                "{name: picks, type: string}",
+                "takes character, character_state, picks",
+            ),
+            (
+                "{name: picks, type: object}",
+                "{name: build, type: object}",
+                "takes character, character_state, build",
+            ),
+            (
+                "{name: picks, type: object}",
+                "{name: picks, type: object}\n    - {name: note, type: string}",
+                "takes character, character_state, picks, note",
+            ),
+            (", chosen: '{chosen}'", "", "never calls 'advance' with the checked answers"),
+            ("call: advance", "call: survey", "never calls 'advance' with the checked answers"),
+        ] {
+            let found = with(from, to);
+            assert!(
+                found.iter().any(|(code, path, message)| *code == "character_building_action"
+                    && path == "character_building.advancement.action"
+                    && message.contains(said)),
+                "{to}: {found:?}"
+            );
+        }
+    }
+
     #[test]
     fn a_flow_reads_facts_from_a_declared_tool_and_labels_from_data() {
         let mut section = minimal();

@@ -42,6 +42,7 @@ mod common;
 mod levels;
 mod offers;
 mod ratchet;
+mod refusals;
 mod report;
 mod roles;
 mod run;

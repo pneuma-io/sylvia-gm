@@ -6,6 +6,9 @@
 use super::*;
 use serde_json::json;
 
+#[path = "character_building_action_tests.rs"]
+mod action;
+
 const NAMESPACE: &str = "practice.wanderers";
 
 const RUNTIME: &str = r"
