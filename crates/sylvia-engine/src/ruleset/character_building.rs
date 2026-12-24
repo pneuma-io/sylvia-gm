@@ -1542,6 +1542,36 @@ tools:
         }
     }
 
+    /// What only the player's card reads: where a choice starts, an option's edge, and the tools whose
+    /// result the card follows.
+    #[test]
+    fn the_card_keys_are_read() {
+        let section = |default: &str, aside: &str, award: &str| {
+            let mut section = minimal();
+            section["advancement"]["choices"][1]["default"] = json!(default);
+            section["advancement"]["choices"][1]["options"]["aside"] = json!(aside);
+            section["advancement"]["awarded_by"] = json!([award]);
+            section
+        };
+        let building = parse(&section("facts", "text(option.id)", "apply_creation"), &tools()).unwrap();
+        let advancement = building.advancement.unwrap();
+        assert_eq!(advancement.awarded_by, ["apply_creation"]);
+        assert_eq!(advancement.flow.choices[1].default.as_deref(), Some("facts"));
+        let at = |key: &str| format!("character_building.advancement.{key}");
+        assert_eq!(
+            codes(&section("pick.path ==", "text(option.id)", "apply_creation")),
+            [("character_building_expression_invalid", at("choices[1].default"))]
+        );
+        assert_eq!(
+            codes(&section("facts", "text(item.id)", "apply_creation")),
+            [("character_building_expression_root", at("choices[1].options.aside"))]
+        );
+        assert_eq!(
+            codes(&section("facts", "text(option.id)", "award_ranks")),
+            [("character_building_award_tool", at("awarded_by[0]"))]
+        );
+    }
+
     #[test]
     fn a_flow_reads_facts_from_a_declared_tool_and_labels_from_data() {
         let mut section = minimal();

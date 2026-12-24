@@ -8,6 +8,8 @@ use serde_json::json;
 
 #[path = "character_building_action_tests.rs"]
 mod action;
+#[path = "character_building_card_tests.rs"]
+mod card;
 
 const NAMESPACE: &str = "practice.wanderers";
 
