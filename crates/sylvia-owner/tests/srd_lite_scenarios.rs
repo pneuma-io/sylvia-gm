@@ -10952,3 +10952,82 @@ fn a_042_bard_with_a_fighter_level_uses_second_wind_after_the_update() {
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
+
+/// Rage for a character who takes Barbarian second: Bram, a Fighter out of his armor, gains it with
+/// the level and rages in his next fight, for one use and his Bonus Action.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_fighter_with_a_barbarian_level_rages_in_a_fight() {
+    let (bram, bram_state) = starter_with("fighter", "bram", |_, state| {
+        state.insert("worn_armor".into(), J::Null);
+    });
+    let has = |field: &[&str], value: J| {
+        let path: Vec<&str> = [ENTITIES, "bram"].iter().chain(field).copied().collect();
+        json!({"subject": "state", "path": path, "equals": value})
+    };
+    let award = tool(
+        "award_srd_advancement",
+        json!({"character": "bram", "character_state": "bram", "award_id": "ra-01-road-refuge", "xp": 0,
+               "evidence": "Bram drove off the wolves and reached the Road Refuge."}),
+    );
+    let level = tool(
+        "level_up_srd_character",
+        json!({
+            "character": "bram", "character_state": "bram", "class_id": "barbarian", "hp_method": "fixed",
+            "choices_summary": "Barbarian 1: Rage, Unarmored Defense, and Weapon Mastery with the greataxe and handaxe.",
+            "build": [{
+                "abilities": bram["data"]["abilities"],
+                "skill_proficiencies": bram["data"]["skill_proficiencies"],
+                "tool_proficiencies": bram["data"]["tool_proficiencies"],
+                "weapon_proficiencies": ["simple_weapons", "martial_weapons"],
+                "weapon_masteries": ["greatsword", "flail", "spear", "greataxe", "handaxe"],
+                "saving_throw_proficiencies": ["strength", "constitution"],
+                "fighting_styles": bram["data"]["fighting_styles"],
+                "armor_class": 14, "speed": 30, "feature_hp_gain": 0,
+                "mechanical_sources": "SRD 5.2.1 Barbarian class table, level 1, and Multiclassing.",
+                "spellcasting": [], "prepared_spells": [],
+                "resources": [{"id": "rage", "maximum": 2, "source": "barbarian"}],
+                "features": [{"id": "rage", "source": "barbarian", "choice": "none"},
+                             {"id": "unarmored_defense", "source": "barbarian", "choice": "none"},
+                             {"id": "weapon_mastery", "source": "barbarian", "choice": "greataxe, handaxe"}]
+            }]
+        }),
+    );
+    let fight = tool(
+        "start_combat_encounter_entities",
+        json!({
+            "first_actor": "bram", "second_actor": "wolf-1", "first_surprised": false,
+            "second_surprised": false, "tie_winner": "first",
+            "combat_scenes": [field(vec![body("bram", [0.0, 0.0, 0.0], "humanoid"),
+                                         body("wolf-1", [5.0, 0.0, 0.0], "beast")])]}),
+    );
+    let result = play(json!({
+        "id": "rage-second-class", "description": "A fighter with a Barbarian level rages in a fight.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": bram_state}},
+                          {"key": "state", "value": rift_state("shipped-0.4.2")}],
+        "participants": [bram],
+        "rolls": [d20(15), d20(5)],
+        "steps": [
+            step("We reach the Road Refuge and bar the door.", vec![award], json!([committed(0)])),
+            {"kind": "gm_turn", "message": "(OOC: I'll take a level of Barbarian.)", "replies": [level],
+             "expect": [{"subject": "receipt", "path": ["choice", "choice_id"], "equals": "srd-level-up"}]},
+            {"kind": "resolve_choice", "option": "apply", "expect": [
+                {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                has(&["max_hp"], json!(21)), has(&["resources", "rage"], json!(2))]},
+            step(
+                "A wolf slips past the door. I rage.",
+                vec![wolf(), fight, tool("use_srd_rage", json!({"actor": "bram"}))],
+                json!([
+                    committed(1),
+                    committed(2),
+                    has(&["rage_active"], json!(true)),
+                    has(&["resources", "rage"], json!(1)),
+                    has(&["bonus_action"], json!(0)),
+                    has(&["damage_resistances"], json!(["bludgeoning", "piercing", "slashing"]))
+                ]),
+            ),
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
