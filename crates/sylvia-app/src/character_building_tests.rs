@@ -114,7 +114,7 @@ tools:
         do:
         - set: {field: _taken, value: '_taken + 1'}
     - set: {field: character_state.rank, value: '99'}
-    - publish: {fields: {oaths_taken: _taken, oath_label: Oath sworn at this rank}}
+    - publish: {fields: {oaths_taken: _taken, oath_label: '''Oath sworn at this rank'''}}
   advance_wanderer:
     parameters:
     - {name: character, resolve: participant}

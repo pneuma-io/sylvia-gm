@@ -201,30 +201,31 @@ pub(super) fn package_tool(
         return Ok(Some(existing));
     }
     // Read before the lock below, which the manifest's own reader takes.
+    let runtime = match store.tool_cache().with(|cache| cache.runtime_payload(&package)) {
+        Some(runtime) => runtime,
+        None => {
+            let Some(runtime) = store.package_file_bytes(
+                entry.package_id(),
+                entry.version(),
+                entry.sha256(),
+                crate::package_runtime::PACKAGE_RUNTIME_PATH,
+                crate::package_runtime::PACKAGE_RUNTIME_BYTE_LIMIT as i64,
+            )?
+            else {
+                return Ok(None);
+            };
+            // Package identities are immutable: sibling tools reuse the verified bytes.
+            std::sync::Arc::new(runtime)
+        }
+    };
     let manifest = store.exact_package_manifest_shared(&package.0, &package.1, &package.2)?;
     store.tool_cache().with(|cache| {
         if let Some(existing) = kept(cache) {
             return Ok(Some(existing));
         }
-        let runtime = match cache.runtime_payload(&package) {
-            Some(runtime) => runtime,
-            None => {
-                let Some(runtime) = store.package_file_bytes(
-                    entry.package_id(),
-                    entry.version(),
-                    entry.sha256(),
-                    crate::package_runtime::PACKAGE_RUNTIME_PATH,
-                    crate::package_runtime::PACKAGE_RUNTIME_BYTE_LIMIT as i64,
-                )?
-                else {
-                    return Ok(None);
-                };
-                // Package identities are immutable: sibling tools reuse the verified bytes.
-                let runtime = std::sync::Arc::new(runtime);
-                cache.keep_runtime_payload(package, std::sync::Arc::clone(&runtime));
-                runtime
-            }
-        };
+        if cache.runtime_payload(&package).is_none() {
+            cache.keep_runtime_payload(package, std::sync::Arc::clone(&runtime));
+        }
         let Some(tool) = materialize_tool(entry, declaration, &runtime, &manifest.participant_artifacts)?
         else {
             return Ok(None);
