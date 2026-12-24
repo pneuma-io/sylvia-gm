@@ -131,8 +131,9 @@ fn relative_posix(root: &Path, path: &Path) -> String {
         .join("/")
 }
 
-/// One checked-in package with checkout-independent text bytes.
-fn package_payload(root: &Path) -> DomainResult<Vec<(String, Vec<u8>)>> {
+/// The files of one checked-in package, without its record, as `(relative posix path, absolute
+/// path)`, by path.
+pub fn package_files(root: &Path) -> DomainResult<Vec<(String, PathBuf)>> {
     let mut paths = Vec::new();
     for source_name in SOURCE_NAMES {
         let source_root = root.join(source_name);
@@ -149,6 +150,12 @@ fn package_payload(root: &Path) -> DomainResult<Vec<(String, Vec<u8>)>> {
         }
     }
     paths.sort_by(|a, b| a.0.cmp(&b.0));
+    Ok(paths)
+}
+
+/// One checked-in package with checkout-independent text bytes.
+fn package_payload(root: &Path) -> DomainResult<Vec<(String, Vec<u8>)>> {
+    let paths = package_files(root)?;
     let mut payload = Vec::with_capacity(paths.len());
     for (relative, path) in paths {
         let mut value = read(&path)?;
