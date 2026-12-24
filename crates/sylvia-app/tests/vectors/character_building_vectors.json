@@ -1495,10 +1495,10 @@
        },
        "option_feat_cantrips": [
         "starry_wisp",
-        "produce_flame"
+        "shillelagh"
        ],
        "option_feat_spells": [
-        "goodberry"
+        "cure_wounds"
        ],
        "option_feat_ability": "wisdom"
       }
@@ -1518,8 +1518,8 @@
        "ability": "wisdom",
        "spells": [
         "starry_wisp",
-        "produce_flame",
-        "goodberry"
+        "shillelagh",
+        "cure_wounds"
        ]
       }
      }
