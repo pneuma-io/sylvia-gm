@@ -1,2 +1,4 @@
 # A played scenario: a saved elf the new creation rules refuse fights a wolf and gains a level.
 ruleset-names crates/sylvia-owner +10
+# The test that the lists repeating the spell grants match them reads and names those tables.
+ruleset-names crates/sylvia-app +8
