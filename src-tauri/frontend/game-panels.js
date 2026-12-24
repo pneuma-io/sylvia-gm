@@ -1040,6 +1040,12 @@
   function ownerReason(answer) {
     return answer.available === false ? panelPlayerReason(answer.reason) || 'Not available right now.' : '';
   }
+  // Why no control can be used at this moment: another creature's turn, or the owner's own reason.
+  function momentReason() {
+    const options = state.panelOptions;
+    const closed = options?.campaign_id === state.panelProjection?.campaign_id ? options?.closed : '';
+    return otherTurnReason() || panelPlayerReason(closed);
+  }
   // Why words for the Game Master can't be used here: the host has none, and says so itself.
   function noGameMasterReason() {
     const note = state.applicationInfo?.no_game_master_note;
@@ -1200,7 +1206,7 @@
       if (check?.available === false && !check.pending && check.reason) {
         return panelPlayerReason(check.reason) || 'Not available right now.';
       }
-      return costReason() || 'Not available right now.';
+      return costReason() || momentReason() || 'Not available right now.';
     }
     const bindings = action.bindings || {};
     if (
@@ -1616,8 +1622,8 @@
     if (gate) return gate;
     const actorRef = bodyId ? tacticalActorId(map, bodyId) : null;
     const answer = ownerOption(map, action, actorRef);
-    if (answer.granted === false || (action.available === false && answer.available == null))
-      return 'Not available right now.';
+    if (answer.granted === false) return 'Not available right now.';
+    if (action.available === false && answer.available == null) return momentReason() || 'Not available right now.';
     if (!bodyId) return 'This character isn’t on the map.';
     if (!tacticalControlsActor(map, bodyId)) return 'You don’t control this character.';
     const hint = hintsRefuse(answer) ? spellHintReason(map, action, bodyId, choice) : '';
@@ -2142,9 +2148,9 @@
       // A choice the acting creature has no means for is off, and says why.
       const answer = ownerOption(surface, action, actor ? tacticalActorId(surface, actor) : null);
       const means = actor && hintsRefuse(answer) ? mapActionMeansReason(action, entity, switchQueued) : '';
-      // One the owner refuses now looks off and says why, and can still be picked to look at; a
-      // moment that closes every control says so once, beside Queue.
-      const off = means || state.panelOptions?.closed ? '' : ownerReason(answer);
+      // One that can't be used now looks off and says why, and can still be picked to look at.
+      const mine = !actionBindsActor(action) || !actor || tacticalControlsActor(surface, actor);
+      const off = means ? '' : (mine ? '' : otherTurnReason()) || ownerReason(answer) || momentReason();
       const label = mapActionLabel(surface, action);
       return (
         `<button type="button" class="map-action-choice${action.id === selected.action?.id ? ' active' : ''}${off ? ' is-off' : ''}" ` +
@@ -2363,12 +2369,18 @@
     if (activity.retryBasis.needs_player) return `${lead} Use Keep trying or Stop here in the Story.`;
     return `${lead} Use Manual Retry in the Story.`;
   }
+  // What the player reads while a creature they don't control has its turn in a fight, or ''.
+  function otherTurnReason() {
+    const holder = mapTurnHolder();
+    return holder && !playerControlsActor(holder.id)
+      ? `It’s ${holder.name || 'another creature'}’s turn. Your actions return on your turn.`
+      : '';
+  }
   // Why the player has no acting character: another creature's turn, or no choice made yet.
   /** @param {boolean} mapActor */
   function noActorReason(mapActor) {
-    const holder = mapTurnHolder();
-    if (holder && !playerControlsActor(holder.id))
-      return `It’s ${holder.name || 'another creature'}’s turn. Your actions return on your turn.`;
+    const waiting = otherTurnReason();
+    if (waiting) return waiting;
     return mapActor ? 'Choose an acting character on the map.' : 'Choose a character first.';
   }
   // Whose turn, read from projected status/encounter values only.

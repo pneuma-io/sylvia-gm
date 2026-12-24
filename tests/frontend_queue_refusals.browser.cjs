@@ -14,8 +14,9 @@ const MAP = 'srd-coordinate-map';
 const SHEET = 'dnd-character';
 
 // refuse: { [action_id]: reason } for the owner's run; unavailable: { [action_id]: reason } for its checks;
-// options: its answers for the hero's controls, the map's unless they name a surface; note: why this host has no Game Master.
-async function open(browser, { queued = [], refuse = {}, unavailable = {}, options = null, projection = fixture, note = null } = {}) {
+// options: its answers for the hero's controls, the map's unless they name a surface; note: why this host has no Game Master;
+// closed: why its answers say no control can be used at this moment; actor: who the map acts for.
+async function open(browser, { queued = [], refuse = {}, unavailable = {}, options = null, projection = fixture, note = null, closed = null, actor = 'hero' } = {}) {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   loadTolerant(page);
   const errors = [];
@@ -31,7 +32,7 @@ async function open(browser, { queued = [], refuse = {}, unavailable = {}, optio
       : name.endsWith('.png') ? 'image/png' : name.endsWith('.svg') ? 'image/svg+xml' : 'text/html' });
   });
   await page.goto('https://sylvia-refusals.test/app.html');
-  await page.evaluate(({ projection, queued, refuse, unavailable, options, note, MAP }) => {
+  await page.evaluate(({ projection, queued, refuse, unavailable, options, note, closed, actor, MAP }) => {
     const api = window.refusalQA;
     const plain = (value) => JSON.parse(JSON.stringify(value));
     const calls = window.refusalCalls = { compose: [], execute: [], submitted: [] };
@@ -77,16 +78,16 @@ async function open(browser, { queued = [], refuse = {}, unavailable = {}, optio
             ? { available: false, reason: unavailable[request.source.action_id] } : { available: true }) }),
       } });
     if (note) api.state.applicationInfo = { ...api.state.applicationInfo, no_game_master_note: note };
-    if (options) api.state.panelOptions = { campaign_id: projection.campaign_id, revision: projection.revision, closed: null, shared: [],
+    if (options) api.state.panelOptions = { campaign_id: projection.campaign_id, revision: projection.revision, closed, shared: [],
       characters: [{ id: 'hero', turn: [], options: options.map((item) => ({ surface: MAP, granted: true, asks_gm: false, cost_declared: true, available: true, ...item })) }] };
     api.ensureSessionActivity({ sessionId: 'refusal-gm', sessionRole: 'dm', campaignId: projection.campaign_id });
-    api.state.tacticalSelections[MAP] = { actor: 'hero' };
+    api.state.tacticalSelections[MAP] = { actor };
     api.wireControls(); api.initSidebarResize(); api.showSessionView();
     api.renderRulesetPanelProjection(projection);
-    api.updateTacticalSelection(api.state.panelProjection.surfaces.find((item) => item.id === MAP), { actor: 'hero' });
+    api.updateTacticalSelection(api.state.panelProjection.surfaces.find((item) => item.id === MAP), { actor });
     api.renderRulesetPanelProjection(api.state.panelProjection);
     api.renderSidebarState();
-  }, { projection, queued, refuse, unavailable, options, note, MAP });
+  }, { projection, queued, refuse, unavailable, options, note, closed, actor, MAP });
   return { page, errors };
 }
 const launch = () => chromium.launch({ headless: true, args: ['--disable-gpu'],
@@ -280,7 +281,12 @@ for (const [whose, options, words] of [
 
 // Every control SRD Lite declares, drawn for one character that has a use of each: refused, it looks off to the eye
 // (faded, or a dashed edge) and says why; allowed, it looks lit. The look is read from the drawn page, not its markup.
-for (const refused of [true, false]) test(`every control ${refused ? 'the rules refuse looks off and says why' : 'that can be used looks lit'}`, { timeout: TEST_TIMEOUT_MS }, async () => {
+for (const [name, refused, turn] of [
+  ['the rules refuse looks off and says why', true, null],
+  ['that can be used looks lit', false, null],
+  ['looks off and says why while the Game Master works', true, 'hero'],
+  ['looks off and says why on another creature’s turn', true, 'guard'],
+]) test(`every control ${name}`, { timeout: TEST_TIMEOUT_MS }, async () => {
   const projection = structuredClone(fixture);
   const record = JSON.parse(fs.readFileSync(path.join(__dirname, '../rulesets/srd-lite/package-record.json'), 'utf8'));
   const declared = [MAP, SHEET].flatMap((id) => {
@@ -295,24 +301,32 @@ for (const refused of [true, false]) test(`every control ${refused ? 'the rules 
     data.entities.hero[key] = { ...data.entities.hero[key], ...uses };
   const spell = { spell: 'pep_talk', label: 'Pep Talk', slots: ['one'], targeting: { action: 'cast-self' } };
   projection.surfaces.find((item) => item.id === MAP).data.entities.find((body) => body.id === 'hero').castable_spells = [spell];
-  const answer = (label) => ({ available: !refused, reason: refused ? `${label} is refused.` : null });
+  const closed = turn ? 'Waiting for the Game Master' : null;
+  const answer = (label) => ({ available: !refused, reason: refused ? closed || `${label} is refused.` : null });
   const options = declared.map(({ surface, action }) => ({ surface, action: action.id, asks_gm: !action.intent, ...answer(action.label),
     casts: action.id === 'cast-self' ? [{ spell: spell.spell, slot: 'one', ...answer(spell.label) }] : [] }));
+  if (turn) {
+    for (const { action } of declared) if (action.intent) action.available = false;
+    projection.surfaces.find((item) => item.renderer === 'encounter').data.combat.active_actor = turn;
+    delete projection.surfaces.find((item) => item.renderer === 'encounter').data.combat.current_actor;
+    if (turn !== 'hero') projection.player_control = { available: false, focused_actor_id: null, actors: [] };
+  }
   const unavailable = refused ? Object.fromEntries(declared.map(({ action }) => [action.id, `${action.label} is refused.`])) : {};
   const browser = await launch();
   try {
-    const { page, errors } = await open(browser, { projection, options, unavailable, note: refused ? 'No Game Master here.' : null });
+    const { page, errors } = await open(browser, { projection, options, unavailable, note: refused ? 'No Game Master here.' : null, closed, actor: turn || 'hero' });
     const drawn = () => page.evaluate((panels) => [...document.querySelectorAll(panels.map((id) => `[data-panel-id="${id}"] button`).join())]
       .map((button) => ({ button, id: ['castSpell', 'grimoireSpell', 'tacticalAction', 'panelActionId', 'sayAction', 'readyMapAction'].map((key) => button.dataset[key]).find(Boolean) }))
       .filter(({ id }) => id)
       .map(({ button, id }) => {
         const style = getComputedStyle(button);
-        return { id, queue: Boolean(button.closest('.map-commit-strip')), looksOff: Number(style.opacity) < 1 || style.borderTopStyle === 'dashed',
+        return { id, panel: button.closest('[data-panel-id]').dataset.panelId, queue: Boolean(button.closest('.map-commit-strip')), looksOff: Number(style.opacity) < 1 || style.borderTopStyle === 'dashed',
           why: button.getAttribute('aria-description') || '' };
       }), [MAP, SHEET]);
     await page.getByRole('tab', { name: /^\W*Character/ }).first().click();
     const casts = declared.filter(({ action }) => action.bindings?.spell).map(({ action }) => action.id);
     const wanted = [...new Set(declared.map(({ action }) => action.id).filter((id) => !casts.includes(id)).concat(spell.spell))];
+    const says = turn ? /^Waiting for the Game Master$|’s turn\. Your actions return on your turn\.$|^No Game Master here\.$/ : / is refused\.$|^No Game Master here\.$/;
     // The checks of the sheet's own buttons arrive after the first draw.
     let controls = [];
     for (let left = 40; left > 0; left -= 1) {
@@ -321,10 +335,11 @@ for (const refused of [true, false]) test(`every control ${refused ? 'the rules 
       await page.waitForTimeout(250);
     }
     if (process.env.SYLVIA_WEBUI_QA_OUTPUT)
-      await page.screenshot({ path: path.join(process.env.SYLVIA_WEBUI_QA_OUTPUT, `controls-${refused ? 'refused' : 'allowed'}.png`) });
+      await page.screenshot({ path: path.join(process.env.SYLVIA_WEBUI_QA_OUTPUT, `controls-${turn ? `${turn}-turn` : refused ? 'refused' : 'allowed'}.png`) });
     assert.deepEqual(wanted.filter((id) => !controls.some((control) => control.id === id)), [], 'every declared control is drawn');
     assert.deepEqual(controls.filter((control) => control.looksOff !== refused), [], refused ? 'each looks off' : 'each looks lit');
-    if (refused) assert.deepEqual(controls.filter((control) => !/ is refused\.$|^No Game Master here\.$/.test(control.why)), [], 'each says why');
+    if (refused) assert.deepEqual(controls.filter((control) => !says.test(control.why)), [], 'each says why');
+    if (turn === 'guard') assert.deepEqual(controls.filter((control) => control.panel === MAP && !/’s turn\. Your actions return/.test(control.why) && control.id !== 'hide'), [], 'the map says whose turn it is');
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
