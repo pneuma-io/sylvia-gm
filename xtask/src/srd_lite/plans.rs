@@ -69,7 +69,7 @@ fn domain_error(what: &str) -> impl Fn(sylvia_domain::DomainError) -> crate::uti
 }
 
 /// One archive member's bytes.
-fn member(archive: &[u8], name: &str) -> Result<Vec<u8>> {
+pub(super) fn member(archive: &[u8], name: &str) -> Result<Vec<u8>> {
     let zip = ZipArchive::open(archive).map_err(|e| error(format!("snapshot: {}", e.message())))?;
     let info = zip
         .infos()
