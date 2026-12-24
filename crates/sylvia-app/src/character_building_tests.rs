@@ -400,6 +400,22 @@ fn a_refusal_by_the_apply_tool_after_the_check_is_the_rulesets() {
     assert!(refusal.findings[0].is_ruleset_defect());
 }
 
+/// In play an expression that fails gives its own text; on a sheet that text would be saved.
+#[test]
+fn an_expression_that_fails_stops_the_level_and_is_named() {
+    let runtime = RUNTIME.replace(
+        "value: 'character_state.marks - definitions.ranks[_next].price'",
+        "value: 'definitions.oaths[character_state.rank]'",
+    );
+    assert_ne!(runtime, RUNTIME);
+    let rules = Rules::load(NAMESPACE, runtime.as_bytes(), None).unwrap();
+    let refusal = rules
+        .apply(Stage::Advancement, &created(), &json!({"oath": "ward"}), &campaign(), "seed")
+        .unwrap_err();
+    assert_eq!(codes(&refusal.findings), ["checked_then_refused"]);
+    assert!(refusal.findings[0].reason.contains("definitions.oaths["), "{refusal:?}");
+}
+
 #[test]
 fn a_saved_value_the_rules_disagree_with_keeps_its_difference_and_is_reported() {
     let rules = rules();

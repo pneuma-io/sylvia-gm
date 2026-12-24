@@ -65,7 +65,7 @@
    */
   /**
    * @param {{ campaign_id: string, availability?: string, ruleset_label?: string,
-   *   campaign_setting_label?: string }} campaign
+   *   campaign_setting_id?: string | null, campaign_setting_label?: string }} campaign
    */
   function campaignSubtitle(campaign) {
     const answers = state.constructionDraftId === campaign.campaign_id ? state.constructionAnswers || {} : null;
@@ -77,9 +77,12 @@
       }
     }
     const noRuleset = campaign.availability === 'draft' && Boolean(ruleset) && ruleset.candidate_id === null;
-    // A campaign in play names its world; the rules configuration is setup detail, kept for drafts.
-    if (campaign.availability !== 'draft' && campaign.campaign_setting_label)
-      return concisePackageLabel(campaign.campaign_setting_label, 'setting');
+    // A campaign in play names its world, and one without a world says nothing here; the rules
+    // configuration is setup detail, kept for drafts.
+    if (campaign.availability !== 'draft') {
+      const world = campaign.campaign_setting_id === null ? '' : campaign.campaign_setting_label;
+      return world ? concisePackageLabel(world, 'setting') : '';
+    }
     return [
       concisePackageLabel(noRuleset ? '' : campaign.ruleset_label, 'ruleset'),
       concisePackageLabel(noRuleset ? '' : campaign.campaign_setting_label, 'setting'),
