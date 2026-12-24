@@ -10870,8 +10870,8 @@ fn levelled((mut participant, state): (J, J), picks: &[J]) -> (J, J) {
     let runtime = std::fs::read(repository().join("rulesets/srd-lite/runtime/ruleset.yaml")).unwrap();
     let rules = Rules::load("sylvia.srd-lite.bg3", &runtime, Some(declaration))
         .unwrap_or_else(|unavailable| panic!("{unavailable:#?}"));
-    let example = manifest.state_schemas.iter().find(|item| item.key == "state");
-    let campaign = J::Object(example.and_then(|item| item.example.clone()).unwrap());
+    let campaign = json!({"advancement": {"method": "milestone", "starting_level": 1, "maximum_level": 20,
+                                          "recipients": "per_character"}});
     let mut character = Character { data: participant["data"].take(), state, ..rules.blank_character() };
     for picks in picks {
         character.state["advancement_target"] = json!(character.data["level"].as_i64().unwrap() + 1);

@@ -364,7 +364,7 @@ fn a_level_brings_the_scores_and_saves_its_class_gives() {
     assert_eq!(master.data["abilities"]["strength"], monk.data["abilities"]["strength"]);
     // Slippery Mind: Wisdom and Charisma saves, for a Rogue who took the level before too.
     let saves = |character: &Character| {
-        let held: BTreeSet<String> =
+        let held: std::collections::BTreeSet<String> =
             serde_json::from_value(character.data["saving_throw_proficiencies"].clone()).unwrap();
         held.into_iter().collect::<Vec<_>>().join(" ")
     };
