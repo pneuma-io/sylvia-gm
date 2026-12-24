@@ -10230,11 +10230,12 @@ fn wolf_walks_out_between_them(id: &str, wolf: J, replies: Vec<J>, rolls: Vec<J>
         wolf_moves_to(40.0),
     ];
     all.extend(replies);
+    let all_rolls = [rolled(20, &[20, 10, 1]), rolls].concat();
     play(json!({
         "id": id, "description": "The wolf walks away from Neri and Bram.", "covers": [],
         "initial_state": [{"key": "entities", "value": {"neri": bard_state, "bram": fighter_state}}],
         "participants": [bard, fighter],
-        "rolls": [rolled(20, &[20, 10, 1]), rolls].concat(),
+        "rolls": all_rolls,
         "steps": [step("I let the wolf come to me.", all, expect)]
     }))
 }
@@ -10311,11 +10312,12 @@ fn a_creature_grappled_on_its_way_ends_its_move_and_can_still_act() {
 fn a_character_dropped_on_her_way_ends_her_turn() {
     let (bard, mut bard_state) = rift_member(0, "neri", None);
     bard_state["hp"] = json!(1);
+    let rolls = [rolled(20, &[15, 5, 18]), rolled(4, &[1, 1])].concat();
     let result = play(json!({
         "id": "move-dropped", "description": "The wolf's bite drops Neri as she walks away.", "covers": [],
         "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
         "participants": [bard],
-        "rolls": [rolled(20, &[15, 5, 18]), rolled(4, &[1, 1])].concat(),
+        "rolls": rolls,
         "steps": [step("I back away from the wolf.", vec![
             wolf(),
             tool("start_combat_encounter_entities", json!({
