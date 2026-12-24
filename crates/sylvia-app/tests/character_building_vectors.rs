@@ -507,14 +507,13 @@ fn a_level_keeps_spent_slots_and_adds_up_two_spellcasting_classes() {
 
 #[test]
 fn a_level_brings_the_scores_and_saves_its_class_gives() {
-    let vectors = read_json("crates/sylvia-app/tests/vectors/character_building_vectors.json");
-    let table = Table::new(&vectors[0]);
+    let table = srd_lite();
     let at = |class: &str, level: usize| {
-        (1..level).fold(table.starter(class, &json!({})), |held, _| raised(&table, held, class))
+        (1..level).fold(starting(&table, class, &json!({})), |held, _| raised(&table, &held, class))
     };
     // Body and Mind: Dexterity and Wisdom go up by 4, to 25 at most.
     let monk = at("monk", 19);
-    let master = raised(&table, monk.clone(), "monk");
+    let master = raised(&table, &monk, "monk");
     for ability in ["dexterity", "wisdom"] {
         let score = |character: &Character| character.data["abilities"][ability].as_i64().unwrap();
         assert_eq!(score(&master), (score(&monk) + 4).min(25), "{ability}");
@@ -528,8 +527,8 @@ fn a_level_brings_the_scores_and_saves_its_class_gives() {
     };
     let mut rogue = at("rogue", 14);
     assert_eq!(saves(&rogue), "dexterity intelligence");
-    rogue = raised(&table, rogue, "rogue");
+    rogue = raised(&table, &rogue, "rogue");
     assert_eq!(saves(&rogue), "charisma dexterity intelligence wisdom");
     rogue.data["saving_throw_proficiencies"] = json!(["dexterity", "intelligence"]);
-    assert_eq!(saves(&raised(&table, rogue, "rogue")), "charisma dexterity intelligence wisdom");
+    assert_eq!(saves(&raised(&table, &rogue, "rogue")), "charisma dexterity intelligence wisdom");
 }
