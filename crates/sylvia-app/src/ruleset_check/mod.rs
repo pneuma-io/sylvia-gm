@@ -99,6 +99,10 @@ pub const RULES: &[Rule] = &[
         requires: "each apply tool declares the two parameters the engine passes it the character by",
     },
     Rule {
+        code: "award_unread",
+        requires: "each field character_building.advancement.earned sets is read by a condition of its requires",
+    },
+    Rule {
         code: "character_building_literal_id",
         requires: "no expression compares a choice or an option to a literal id",
     },
