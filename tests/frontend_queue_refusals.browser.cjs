@@ -78,8 +78,11 @@ async function open(browser, { queued = [], refuse = {}, unavailable = {}, optio
             ? { available: false, reason: unavailable[request.source.action_id] } : { available: true }) }),
       } });
     if (note) api.state.applicationInfo = { ...api.state.applicationInfo, no_game_master_note: note };
-    if (options) api.state.panelOptions = { campaign_id: projection.campaign_id, revision: projection.revision, closed, shared: [],
-      characters: [{ id: 'hero', turn: [], options: options.map((item) => ({ surface: MAP, granted: true, asks_gm: false, cost_declared: true, available: true, ...item })) }] };
+    const answers = (options || []).map((item) => ({ surface: MAP, granted: true, asks_gm: false, cost_declared: true, available: true, ...item }));
+    // The owner answers a control no character is bound to, like End turn, once for all of them.
+    const shared = answers.filter((item) => item.action === 'end-turn');
+    if (options) api.state.panelOptions = { campaign_id: projection.campaign_id, revision: projection.revision, closed, shared,
+      characters: [{ id: 'hero', turn: [], options: answers.filter((item) => !shared.includes(item)) }] };
     api.ensureSessionActivity({ sessionId: 'refusal-gm', sessionRole: 'dm', campaignId: projection.campaign_id });
     api.state.tacticalSelections[MAP] = { actor };
     api.wireControls(); api.initSidebarResize(); api.showSessionView();

@@ -1046,6 +1046,16 @@
     const closed = options?.campaign_id === state.panelProjection?.campaign_id ? options?.closed : '';
     return otherTurnReason() || panelPlayerReason(closed);
   }
+  /**
+   * Why a character the player doesn't control takes nothing from them. While the player controls
+   * no one, as on another creature's turn, it says what they wait for.
+   * @param {JsonRecord} answer
+   */
+  function uncontrolledReason(answer) {
+    const nobody = state.panelProjection?.player_control?.available === false;
+    const waiting = nobody && (otherTurnReason() || ownerReason(answer) || momentReason());
+    return waiting || 'You don’t control this character.';
+  }
   // Why words for the Game Master can't be used here: the host has none, and says so itself.
   function noGameMasterReason() {
     const note = state.applicationInfo?.no_game_master_note;
@@ -1234,7 +1244,7 @@
         mapActor && bindings[actorParameter] === 'actor'
           ? tacticalControlsActor(surface, actorId)
           : playerControlsActor(actorId);
-      if (!controls) return 'You don’t control this character.';
+      if (!controls) return uncontrolledReason(answer);
     }
     if (panelStepQueued(surface, action, partyActorId, pieceId))
       return 'Already in the queue. It runs when you press Execute.';
@@ -1369,8 +1379,8 @@
   function panelFeatureReason(surface, action, actorId) {
     const gate = panelGateReason();
     if (gate) return gate;
-    if (!playerControlsActor(actorId)) return 'You don’t control this character.';
     const answer = ownerOption(surface, action, actorId);
+    if (!playerControlsActor(actorId)) return uncontrolledReason(answer);
     if (answer.granted === false) return 'Not available right now.';
     if (messageAction(action)) return wordsReason(surface, action, actorId);
     const cost = hintsRefuse(answer) ? panelActionCostReason(action, actorId) : '';
@@ -1386,8 +1396,8 @@
   function wordsReason(surface, action, actorId) {
     const gate = panelGateReason();
     if (gate) return gate;
-    if (!playerControlsActor(actorId)) return 'You don’t control this character.';
     const answer = ownerOption(surface, action, actorId);
+    if (!playerControlsActor(actorId)) return uncontrolledReason(answer);
     if (answer.granted === false) return 'Not available right now.';
     return noGameMasterReason() || (hintsRefuse(answer) ? panelActionCostReason(action, actorId) : '');
   }
@@ -1625,7 +1635,7 @@
     if (answer.granted === false) return 'Not available right now.';
     if (action.available === false && answer.available == null) return momentReason() || 'Not available right now.';
     if (!bodyId) return 'This character isn’t on the map.';
-    if (!tacticalControlsActor(map, bodyId)) return 'You don’t control this character.';
+    if (!tacticalControlsActor(map, bodyId)) return uncontrolledReason(answer);
     const hint = hintsRefuse(answer) ? spellHintReason(map, action, bodyId, choice) : '';
     const refused = hint || ownerReason(spellCast(answer, choice) || answer);
     if (refused) return refused;
