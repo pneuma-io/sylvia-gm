@@ -1,0 +1,7 @@
+# The card's offers and the engine's checks read package data whose fields each Ruleset names.
+json-maps crates/sylvia-app +12
+json-maps crates/sylvia-domain +2
+# The scenarios and page tests level named classes and check what the printed rules give them.
+ruleset-names crates/sylvia-app +7
+ruleset-names crates/sylvia-owner +16
+ruleset-names tests +13
