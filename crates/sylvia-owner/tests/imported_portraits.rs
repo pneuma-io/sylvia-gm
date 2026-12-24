@@ -127,7 +127,7 @@ async fn an_imported_party_shows_its_pictures_in_a_no_ruleset_campaign() {
     call(&context, "start_guided_campaign", with(start)).await;
     // The handoff itself: the command around it also needs a connected model.
     let plan = folder.join("campaigns").join(&draft.campaign_id).join("campaign-plan.md");
-    finalize_campaign_construction(
+    let (_, _, handoff) = finalize_campaign_construction(
         &store,
         &FinalizeConstruction {
             campaign_id: &draft.campaign_id,
@@ -168,7 +168,7 @@ async fn an_imported_party_shows_its_pictures_in_a_no_ruleset_campaign() {
 
     let revision = snapshot(&store, &draft.campaign_id).await.unwrap().state.revision;
     let trash = json!({"operation_id": "lantern-trash", "campaign_id": draft.campaign_id,
-        "expected_revision": revision, "designated_session_id": null});
+        "expected_revision": revision, "designated_session_id": handoff.dm_session_id});
     let trashed = call(&context, "trash_campaign", trash).await;
     assert_eq!(originals(), 1, "a campaign in the trash can come back");
     let purge = json!({"operation_id": "lantern-purge", "campaign_id": draft.campaign_id,

@@ -1,7 +1,8 @@
 // Bringing characters in from other apps, in the real app: a character file with its picture, a
 // persona, a name-only file, a file holding a key and files Sylvia refuses; then a No Ruleset
 // campaign played as the persona, where the imported companion speaks with her own picture; then she
-// is deleted from the library and the campaign played on. Real rendered UI, the Rust host and owner, and a stand-in model whose call marker writes her line.
+// is deleted from the library and the campaign played on. Real rendered UI, the Rust host and owner,
+// and a stand-in model whose call marker writes her line.
 //
 // Every file is made here: the pictures are drawn in the page and the words are this test's own.
 const { test } = require('node:test');
@@ -201,7 +202,8 @@ test('characters and a persona from other apps are brought in and played with th
     assert.doesNotMatch(await chat.innerText(), /adaptation required/, "the importer's own note is not for a player");
     await shot(page, '6-character-chat');
     await page.locator('#character-chat-start').click();
-    await page.getByText('You are the last one tonight, Wren.').waitFor();
+    await page.locator('#character-chat-log').getByText('You are the last one tonight, Wren.').waitFor();
+    assert.doesNotMatch(await chat.innerText(), /adaptation required/, 'nor once the chat has started');
     await page.locator('#character-chat-close').click();
 
     // A No Ruleset campaign, played as the persona with her as a companion.
@@ -284,7 +286,11 @@ test('characters and a persona from other apps are brought in and played with th
     const question = page.getByRole('dialog').filter({ hasText: 'Campaigns with this character keep their own copy.' });
     await page.locator('#rail-library-btn').click();
     await page.locator('#saved-characters').scrollIntoViewIfNeeded();
-    assert.deepEqual((await characters.locator('strong').allInnerTexts()).sort(), ['Old Bram', 'Tamsin Rook', 'Wren (you)']);
+    assert.deepEqual((await characters.locator('strong').allInnerTexts()).sort(), [
+      'Old Bram',
+      'Tamsin Rook',
+      'Wren (you)',
+    ]);
     await shot(page, '11-your-characters');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.locator('#saved-characters').scrollIntoViewIfNeeded();
@@ -332,7 +338,7 @@ test('characters and a persona from other apps are brought in and played with th
     await page.locator('#home-character-chat-btn').click();
     await page.locator('#character-chat-saved button').first().click();
     await page.getByText('This character card is no longer in your library.').waitFor();
-    await page.getByText('You are the last one tonight, Wren.').waitFor();
+    await page.locator('#character-chat-log').getByText('You are the last one tonight, Wren.').waitFor();
     assert.equal(await page.locator('#character-chat-input').isDisabled(), true);
     await shot(page, '16-chat-to-read');
     assert.deepEqual(errors, []);
