@@ -227,13 +227,7 @@ pub(crate) async fn handle_submit_session_input(
         Some(_) => return Err(protocol("ooc_text must be text").into()),
     };
     let blank = sylvia_base::text::strip(&user_text).is_empty();
-    if blank
-        && ooc_text.is_none()
-        && !builder_start
-        && player_action_id.is_none()
-        && ending.is_none()
-        && level_up.is_none()
-    {
+    if blank && ooc_text.is_none() && !builder_start && player_action_id.is_none() && ending.is_none() {
         return Err(protocol("user_text or ooc_text must be nonempty").into());
     }
     if player_action_id.is_some() && (!user_text.is_empty() || ooc_text.is_some()) {
@@ -256,7 +250,6 @@ pub(crate) async fn handle_submit_session_input(
         if builder_start
             || player_action_id.is_some()
             || ending.is_some()
-            || level_up.is_some()
             || ooc_text.is_some()
             || redirect_given
         {
@@ -302,17 +295,6 @@ pub(crate) async fn handle_submit_session_input(
             || redirect_given)
     {
         return Err(protocol("Ending choices require an idle GM ending without other input").into());
-    }
-    if level_up.is_some()
-        && (role != WriterRole::Dm
-            || ending.is_some()
-            || builder_start
-            || player_action_id.is_some()
-            || !user_text.is_empty()
-            || ooc_text.is_some()
-            || redirect_given)
-    {
-        return Err(protocol("Level-up choices require an idle GM session without other input").into());
     }
     if builder_start && role != WriterRole::Builder {
         return Err(protocol("builder_start is available only to Builder sessions").into());
