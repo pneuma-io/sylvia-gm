@@ -19,16 +19,27 @@ fight. The saved fight is an ordinary campaign database. Nothing the visitor doe
 
 A control that needs a Game Master's decision is off, with one reason the Lab gives.
 
+## A visitor it can't be played for
+
+`lab/page/can-run.js` loads first, in a script old browsers can read. It looks for what the page
+needs (a pointer other than a finger, a window as wide as the desktop app's smallest, WebAssembly and
+the newest browser features the app's page uses) before anything is downloaded. When something is
+missing, or the engine can't get its memory, the download fails or the setting up takes longer than
+45 seconds, the page says which in plain words, with the fight's picture, what does play it and the
+download link. `tests/lab_visit.cjs` is one visitor for each.
+
 ## A fight is data
 
-A fight is a folder with a `fight.json` (`lab/fights/wolf`): the characters, the starting state, the
-calls that set it up, the enemy's rules and the endings. `crates/sylvia-lab/src/fight.rs` is the
+A fight is a folder with a `fight.json` (`lab/fights/wolves`): the characters, the starting state, the
+calls that set it up, the enemy's rules, the endings and a picture of it. `crates/sylvia-lab/src/fight.rs` is the
 format. The Lab's code names no Ruleset, creature, spell or tool, so another fight, or another
 Ruleset's, needs no code.
 
 `turns` is an ordered list of rules. When the page asks for the response to a saved player action,
 the Lab takes the first rule whose `when` holds and whose call the Ruleset accepts, saves it as the
-Game Master's action, reads the state again, and goes on until no rule applies. The calls go through
+Game Master's action, reads the state again, and goes on until no rule applies. A rule `each` of the
+`cast` is for is tried for every one of them, the `nearest` first, so one rule plays any number of
+enemies against any number of heroes. The calls go through
 the same admission as a Game Master's, so a rule can't do what the Ruleset refuses. The response is
 saved the way the desktop saves one, and the worker pauses between calls so each is seen.
 
@@ -62,6 +73,7 @@ blocks in the page stay refused. `tests/lab_server.cjs` has the whole policy, an
 - `check.sh --part lab`: builds the page, plays whole fights on it in a browser using only the
   controls it offers (`tests/lab_play.cjs`), which must reach a win and a loss with nothing refused
   but for the causes the try-everything record already holds.
+  `tests/lab_visit.cjs` then checks what the page says to a visitor it can't be played for.
   `tests/lab_page.cjs` opens the same saved moments in the page and in the app itself, and compares
   the map, the panels and the story element by element.
   `crates/sylvia-lab/tests/sameness.rs` then gives every call the page made to the desktop owner's own

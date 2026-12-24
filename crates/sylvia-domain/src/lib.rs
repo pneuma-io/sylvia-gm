@@ -48,6 +48,7 @@ pub mod package_archive;
 pub mod package_library;
 pub mod panel_layout;
 pub mod player_actions;
+pub mod player_changes;
 pub mod provider_records;
 pub mod ruleset_tests;
 pub mod schema_admission;

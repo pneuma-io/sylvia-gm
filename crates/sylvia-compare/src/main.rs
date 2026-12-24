@@ -171,16 +171,13 @@ fn run(arguments: &[String]) -> Result<ExitCode, String> {
                 }
                 let Some(argv) = step.get("run") else { continue };
                 let exit = &step["exit"];
-                let log = step["log"].as_str().unwrap_or_default();
                 if exit == &Json::from(0) {
                     println!("{}: {argv} passed", session.name);
                 } else {
                     failed = true;
                     println!("{}: {argv} FAILED (exit {exit})", session.name);
-                    if let Ok(text) = std::fs::read_to_string(log) {
-                        for line in text.lines().rev().take(60).collect::<Vec<_>>().into_iter().rev() {
-                            println!("    {line}");
-                        }
+                    for line in session::run_output(&work, step, 60).lines() {
+                        println!("    {line}");
                     }
                 }
             }

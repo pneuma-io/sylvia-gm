@@ -1,0 +1,2 @@
+# One more long SRD Lite scenario: a campaign that skipped a version is told what both changed.
+ruleset-names crates/sylvia-owner +1
