@@ -11057,6 +11057,7 @@ fn veya_is_bitten(
                 ends_the_turn(),
                 wolf_bites(json!({"target": "veya"})),
                 tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+                ends_the_fight(),
                 {"kind": "narration", "text": "Teeth close on their arm."}
              ], "expect": expect}
         ]
