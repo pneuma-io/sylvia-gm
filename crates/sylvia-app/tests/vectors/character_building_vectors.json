@@ -1198,9 +1198,8 @@
      }
     ],
     "refused": {
-     "code": "option_unavailable",
-     "choice": "option_recorded.eldritch_invocations",
-     "reason": "Veya Quill doesn't know Poison Spray."
+     "code": "option_unknown",
+     "choice": "option_recorded.eldritch_invocations"
     }
    },
    {
@@ -1219,9 +1218,8 @@
      }
     ],
     "refused": {
-     "code": "option_unavailable",
-     "choice": "option_recorded.eldritch_invocations",
-     "reason": "Alert isn't on the sheet."
+     "code": "option_unknown",
+     "choice": "option_recorded.eldritch_invocations"
     }
    },
    {
