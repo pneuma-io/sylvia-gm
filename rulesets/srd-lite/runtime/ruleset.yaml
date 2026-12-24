@@ -53543,7 +53543,7 @@ tools:
                       condition: _needed.id == _need
                 - set:
                     field: _unmet
-                    value: _unmet + '. ' + _option.name + ' needs ' + _need_name + ', which isn''t on the sheet'
+                    value: _unmet + '. ' + _option.name + ' needs ' + _need_name + ", which isn't on the sheet"
                   condition: _need != null and _option.id in _held_ids and not (_need in _held_ids)
                 - set:
                     field: _needed_by

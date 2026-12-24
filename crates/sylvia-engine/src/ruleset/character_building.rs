@@ -1355,8 +1355,8 @@ fn calls_with(node: &sylvia_base::yaml::Data, tool: &str, inputs: &[&str]) -> bo
     }
 }
 
-/// A tool's parameters, each written in the tool or named by its id in the Ruleset's
-/// `parameter_declarations`.
+/// A tool's parameters, each written in the tool or named by its id in the
+/// `parameter_declarations` of the Ruleset.
 fn parameters_of(
     ruleset: &sylvia_base::yaml::Data,
     tools: &[(sylvia_base::yaml::Data, sylvia_base::yaml::Data)],
