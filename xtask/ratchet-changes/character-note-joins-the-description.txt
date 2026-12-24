@@ -1,0 +1,2 @@
+# The character's note is taken out of the card's own settings, which are a JSON map, and the import saves with it.
+json-maps crates/sylvia-app +3

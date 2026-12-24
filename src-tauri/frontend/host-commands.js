@@ -230,7 +230,7 @@
     install_package: ['installId', 'archiveBase64'],
     install_package_file: ['installId'],
     preview_character_card_file: [],
-    confirm_character_card_import: ['sourceSha256', 'item?'],
+    confirm_character_card_import: ['sourceSha256', 'item?', 'characterNote?'],
     start_import_repair: ['repairId', 'operationId', 'providerId?', 'modelId?', 'reasoningEffort?', 'speed?'],
     ingest_builder_sources: ['sessionId', 'ingestionId'],
     campaign_party_options: ['rulesetSelection', 'settingId', 'planId'],
@@ -1480,9 +1480,10 @@
       /**
        * @param {string} digest
        * @param {number | null} [item] which of a file's several characters
+       * @param {string} [characterNote] the character's note as the player left it, when the file has one
        */
-      confirm_character_card_import: (digest, item = null) =>
-        invoke('confirm_character_card_import', { sourceSha256: digest, item }),
+      confirm_character_card_import: (digest, item = null, characterNote = undefined) =>
+        invoke('confirm_character_card_import', { sourceSha256: digest, item, characterNote }),
       /**
        * @param {StartImportRepairCommand} command
        */
