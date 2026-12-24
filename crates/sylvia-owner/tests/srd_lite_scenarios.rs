@@ -11135,8 +11135,8 @@ fn a_042_warlocks_invocation_is_recorded_once_and_works() {
                     records(json!(["Pact of the Blade"])),
                 ],
                 json!([
-                    refused(0, "Eldritch Invocations missing from this sheet: 1. Give no more than that."),
-                    {"subject": "tool_results", "path": [1, "result", "status"], "equals": "rejected"},
+                    refused(0, "Eldritch Invocations missing from this sheet: 1. Give no more than that, from: Armor of Shadows, Eldritch Mind, Pact of the Blade, Pact of the Chain, Pact of the Tome."),
+                    refused(1, "Give the options by name, from: Armor of Shadows, Eldritch Mind, Pact of the Blade, Pact of the Chain, Pact of the Tome."),
                     committed(2),
                     refused(3, "Every option this character's class levels give is already on the sheet. A level-up adds the ones it brings."),
                     holds(

@@ -49140,9 +49140,6 @@ tools:
         field: _co_missing
         value: 0
     - set:
-        field: _co_feats
-        value: character.data.origin_feats
-    - set:
         field: _co_classes
         value: character.data.classes
     - for_each:
@@ -49179,42 +49176,39 @@ tools:
                   value: 0
               - set:
                   field: _co_options
-                  value: _co_set.options
+                  value: _co_set.recordable
               - for_each:
                   collection: _co_options
                   as: _co_option
                   do:
-                  - condition: _co_option.min_level <= _co_class.level and (_co_option.cantrip == null or _co_option.cantrip_known
-                      == true) and (_co_option.feat == null or (_co_feats != null and _co_option.feat in _co_feats))
+                  - set:
+                      field: _co_open
+                      value: if(_co_open == null, _co_option.name, _co_open + ', ' + _co_option.name)
+                  - condition: _co_option.name in _co_picks
                     on_true:
+                    - require:
+                        condition: _co_option.need == null or _co_option.need_held == true or _co_option.need_name
+                          in _co_picks
+                        error: '{_co_option.name} needs {_co_option.need_name}, which isn''t on the sheet.'
                     - set:
-                        field: _co_open
-                        value: if(_co_open == null, _co_option.name, _co_open + ', ' + _co_option.name)
-                    - condition: _co_option.name in _co_picks
-                      on_true:
-                      - require:
-                          condition: _co_option.need == null or _co_option.need_held == true or _co_option.need_name
-                            in _co_picks
-                          error: '{_co_option.name} needs {_co_option.need_name}, which isn''t on the sheet.'
-                      - set:
-                          field: _co_count
-                          value: _co_count + 1
-                      - set:
-                          field: _co_names
-                          value: if(_co_names == null, _co_option.name, _co_names + ', ' + _co_option.name)
-                      - list_push:
-                          list: _co_added
-                          value:
-                            class_id: _co_class.id
-                            set: _co_set.id
-                            id: _co_option.id
-                            name: _co_option.name
-                        store_as: _co_added
-                      on_false: []
+                        field: _co_count
+                        value: _co_count + 1
+                    - set:
+                        field: _co_names
+                        value: if(_co_names == null, _co_option.name, _co_names + ', ' + _co_option.name)
+                    - list_push:
+                        list: _co_added
+                        value:
+                          class_id: _co_class.id
+                          set: _co_set.id
+                          id: _co_option.id
+                          name: _co_option.name
+                      store_as: _co_added
                     on_false: []
               - require:
                   condition: _co_count <= _co_set.missing
-                  error: '{_co_set.label} missing from this sheet: {_co_set.missing}. Give no more than that.'
+                  error: '{_co_set.label} missing from this sheet: {_co_set.missing}. Give no more than that, from:
+                    {_co_open}.'
               on_false: []
     - require:
         condition: _co_missing > 0
