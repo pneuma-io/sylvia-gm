@@ -32,7 +32,9 @@ pub use shipped_characters::{check_shipped_pack, is_character_of};
 use crate::package_runtime::PACKAGE_RUNTIME_PATH;
 use locate::LineIndex;
 use sylvia_domain::error::RulesetDiagnostic;
-use sylvia_domain::package_archive::AdmittedPackageArchive;
+use sylvia_domain::package_archive::{AdmittedPackageArchive, ArchiveFile};
+use sylvia_domain::package_library::PackageManifest;
+use sylvia_domain::player_changes::{parse_player_changes, PLAYER_CHANGES_PATH};
 
 /// The record file of a package's source (`package-record.json`), which record findings name.
 /// In an installed archive the record is the package's entry in `manifest.json`.
@@ -222,6 +224,10 @@ pub const RULES: &[Rule] = &[
         requires: "a resource refreshed at turn start holds a field no other kind uses for something else",
     },
     Rule {
+        code: "player_changes_invalid",
+        requires: "ui/player-changes.json lists at most 20 versions, newest first, each with one to five plain lines",
+    },
+    Rule {
         code: "state_kind_schema_outside_kind",
         requires: "a participant artifact's entity_state_schema fits within the kind its entity_kind names",
     },
@@ -244,8 +250,28 @@ pub fn check_package(admitted: &AdmittedPackageArchive) -> Vec<RulesetDiagnostic
             locate_lines(&mut found, PACKAGE_RUNTIME_PATH, text);
         }
         findings.extend(found);
+        findings.extend(player_changes_findings(admitted, index, manifest));
     }
     order(dedupe(findings))
+}
+
+/// What is wrong with a package's lines about what each version changes for the player.
+fn player_changes_findings(
+    admitted: &AdmittedPackageArchive,
+    index: usize,
+    manifest: &PackageManifest,
+) -> Vec<RulesetDiagnostic> {
+    let file = |file: &&ArchiveFile| file.manifest == index && file.file.path() == PLAYER_CHANGES_PATH;
+    let Some(bytes) = admitted.files.iter().find(file).and_then(|file| admitted.read_file(file).ok()) else {
+        return Vec::new();
+    };
+    let faults = parse_player_changes(&bytes, &manifest.version).err().unwrap_or_default();
+    let finding = |fault| RulesetDiagnostic {
+        code: "player_changes_invalid".into(),
+        package_id: Some(manifest.package_id.clone()),
+        ..fault
+    };
+    faults.into_iter().map(finding).collect()
 }
 
 /// How many calls of each package ask the called tool for a name `runtime_export_name_unknown` can't
