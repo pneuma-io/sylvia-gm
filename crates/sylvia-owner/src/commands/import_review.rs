@@ -1,6 +1,6 @@
 //! The commands behind "Bring your world into Sylvia": many files reviewed, then saved one by one.
 
-use crate::commands::params::{params, refused, store_error};
+use crate::commands::params::{params, refused, store_error, Text};
 use crate::dispatch_types::DispatchContext;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -28,7 +28,7 @@ async fn step(
 
 params! {
     /// `read_now` reads every file before the answer, for files that are gone after it.
-    pub(crate) struct OpenImportReview { source_paths: Vec<String>, folder: bool, read_now: Option<bool> }
+    pub(crate) struct OpenImportReview { source_paths: Vec<String>, folder: bool, read_now: bool }
 }
 
 /// The files or folders the player chose, listed for a review.
@@ -41,7 +41,7 @@ pub(crate) async fn handle_open_import_review(
         // A disk that won't say how full it is fails at the write instead.
         let free = crate::desktop_update::storage::disk_free(storage_root).unwrap_or(u64::MAX);
         let mut reply = reviews.open(storage_root, &paths, p.folder, free)?;
-        while p.read_now == Some(true) && reply["status"] == "reading" {
+        while p.read_now && reply["status"] == "reading" {
             let id = reply["review_id"].as_str().unwrap_or_default().to_owned();
             let mut next = reviews.read_on(storage_root, &id)?;
             for list in ["items", "unread"] {
@@ -73,7 +73,7 @@ pub(crate) async fn handle_read_import_review(
 params! {
     pub(crate) struct SaveImportReviewItem {
         review_id: String, source_sha256: String, item: Option<i64>, name: Option<String>,
-        character_note: Option<String>, lorebook: Option<bool>,
+        character_note: Option<Text>, lorebook: bool,
     }
 }
 
@@ -87,10 +87,9 @@ pub(crate) async fn handle_save_import_review_item(
             // One the file doesn't have is refused like any other.
             item: p.item.map(|item| usize::try_from(item).unwrap_or(usize::MAX)),
             name: p.name.as_deref(),
-            note: p.character_note.as_deref(),
+            note: p.character_note.as_ref().map(|note| note.0.as_str()),
         };
-        let lorebook = p.lorebook == Some(true);
-        reviews.save(storage_root, &p.review_id, &p.source_sha256, lorebook, decided).map(Json::Object)
+        reviews.save(storage_root, &p.review_id, &p.source_sha256, p.lorebook, decided).map(Json::Object)
     })
     .await
 }

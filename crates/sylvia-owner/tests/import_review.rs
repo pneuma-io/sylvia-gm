@@ -5,6 +5,7 @@ use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
+use sylvia_app::character_profiles::load_character_profile;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_owner::dispatch::{dispatch, DispatchContext};
 use sylvia_owner::method::Method;
@@ -57,7 +58,8 @@ async fn a_page_that_sends_everything_brings_in_no_keys() {
     let bundled = Arc::new(BundledPackages::new(BundledSources::from_repository_root(&root)));
     let context = DispatchContext::new("owner-import".into(), storage.clone(), store.clone(), bundled);
 
-    let bram = json!({"spec": "chara_card_v2", "data": {"name": "Old Bram", "description": "Mends nets."}});
+    let bram = json!({"spec": "chara_card_v2", "data": {"name": "Old Bram", "description": "Mends nets.",
+        "extensions": {"depth_prompt": {"prompt": "Bram never sings.", "depth": 4}}}});
     let marsh =
         json!({"name": "Saltmarsh", "entries": {"0": {"uid": 0, "content": "It rings at low tide."}}});
     let secrets = json!({"api_key_openai": [{"id": "one", "value": SECRET, "label": SECRET}]});
@@ -95,8 +97,13 @@ async fn a_page_that_sends_everything_brings_in_no_keys() {
         json!({"review_id": id, "source_sha256": item["source_sha256"], "name": "As I named it",
             "lorebook": item["kind"] == "lorebook"})
     };
-    let saved = call(&context, "save_import_review_item", item(0)).await;
+    // The player emptied his note.
+    let mut bram = item(0);
+    bram["character_note"] = "".into();
+    let saved = call(&context, "save_import_review_item", bram).await;
     assert_eq!(saved["profile"]["name"], "As I named it");
+    let saved = load_character_profile(&storage, saved["profile"]["id"].as_str().unwrap(), None).unwrap();
+    assert_eq!(saved.profile["description"], "Mends nets.");
     let saved = call(&context, "save_import_review_item", item(1)).await;
     assert_eq!(saved["lorebook"]["name"], "As I named it");
 
