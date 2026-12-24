@@ -521,6 +521,7 @@ async fn a_revised_setting_updates_its_campaign() {
 const BELL_STATE: &str = "state_schemas:
 - key: tower
   example: {bell: iron}
+  references: []
   schema:
     type: object
     properties:
