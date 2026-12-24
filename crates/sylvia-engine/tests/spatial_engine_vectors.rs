@@ -45,6 +45,38 @@ const TOUCHING: [(usize, &str); 4] = [
     (8906, "c3fb4ef9c7622063b912152511a8fd851cebc2fbd3100a77ea633df346c5ba17"),
 ];
 
+/// 0.4.1 searched for a way to a goal nothing can stand on; the engine now says "no way" after the
+/// direct leg alone (difference `a-fallen-creature-is-walked-round`). Whether 0.4.1's search ran
+/// out, where `wanted`'s `key` is that same answer after one: the same in all but how many legs
+/// it tried and whether it ran out.
+fn searched_for_the_same(actual: &Json, wanted: &Json, key: &str, maximum: i64) -> Option<bool> {
+    let result = &actual[key];
+    if result["found"] != json!(false) || result["tests"] != json!(1) {
+        return None;
+    }
+    [false, true].into_iter().find(|ran_out| {
+        (1..=maximum).any(|tests| {
+            let mut searched = actual.clone();
+            searched[key]["tests"] = json!(tests);
+            searched[key]["truncated"] = json!(ran_out);
+            same(&hashed_like(searched, wanted, key), wanted)
+        })
+    })
+}
+
+/// How many recorded searches for such a goal ended with "no way", and how many ran out.
+#[derive(Debug, Default, PartialEq)]
+struct NotSearched {
+    no_way: usize,
+    ran_out: usize,
+}
+
+impl NotSearched {
+    fn count(&mut self, ran_out: bool) {
+        *(if ran_out { &mut self.ran_out } else { &mut self.no_way }) += 1;
+    }
+}
+
 #[test]
 fn engine_resolves_as_python() {
     let vectors: Json = serde_json::from_str(VECTORS).expect("valid JSON");
@@ -56,7 +88,7 @@ fn engine_resolves_as_python() {
         .collect();
     let cases = vectors["cases"].as_array().unwrap();
     assert!(cases.len() >= 7000);
-    let mut failures = Vec::new();
+    let (mut failures, mut not_searched) = (Vec::new(), NotSearched::default());
     for (index, case) in cases.iter().enumerate() {
         let scene = &scenes[case["scene"].as_u64().unwrap() as usize];
         let query = admit_spatial_query(scene, &case["query"]).expect("an admissible query");
@@ -77,9 +109,16 @@ fn engine_resolves_as_python() {
             assert_eq!(actual, json!({"result_sha256": hash}), "case {index}");
             continue;
         }
-        let actual = hashed_like(actual, &wanted, "result");
+        let hashed = hashed_like(actual.clone(), &wanted, "result");
+        if case["query"]["kind"] == json!("circle_route") && !same(&hashed, &wanted) {
+            let maximum = case["query"]["max_tests"].as_i64().unwrap();
+            if let Some(ran_out) = searched_for_the_same(&actual, &wanted, "result", maximum) {
+                not_searched.count(ran_out);
+                continue;
+            }
+        }
         let (actual, wanted) =
-            (serde_json::to_string(&actual).unwrap(), serde_json::to_string(&wanted).unwrap());
+            (serde_json::to_string(&hashed).unwrap(), serde_json::to_string(&wanted).unwrap());
         if actual != wanted {
             failures.push(format!(
                 "case {index} ({}): {}\n  python {}\n  rust   {}",
@@ -97,6 +136,7 @@ fn engine_resolves_as_python() {
         cases.len(),
         &failures[..failures.len().min(4)]
     );
+    assert_eq!(not_searched, NotSearched { no_way: 299, ran_out: 214 });
 }
 
 fn error_record(error: &sylvia_engine::spatial::SpatialError) -> Json {
@@ -165,7 +205,7 @@ fn results_admit_as_python() {
 fn engine_sessions_run_as_python() {
     use sylvia_engine::spatial::SpatialEngine;
     let vectors: Json = serde_json::from_str(VECTORS).expect("valid JSON");
-    let mut failures = Vec::new();
+    let (mut failures, mut not_searched) = (Vec::new(), NotSearched::default());
     for (number, session) in vectors["sessions"].as_array().unwrap().iter().enumerate() {
         let base = &vectors["scenes"][session["scene"].as_u64().unwrap() as usize];
         let mut engine = SpatialEngine::new(base).expect("an admissible scene");
@@ -192,7 +232,15 @@ fn engine_sessions_run_as_python() {
             for key in ["replace", "query", "snapshot"] {
                 fields.shift_remove(key);
             }
-            let actual = hashed_like(actual, &wanted, "payload");
+            let hashed = hashed_like(actual.clone(), &wanted, "payload");
+            if step["query"]["kind"] == json!("circle_route") && !same(&hashed, &wanted) {
+                let maximum = step["query"]["max_tests"].as_i64().unwrap();
+                if let Some(ran_out) = searched_for_the_same(&actual, &wanted, "payload", maximum) {
+                    not_searched.count(ran_out);
+                    continue;
+                }
+            }
+            let actual = hashed;
             if !same(&actual, &wanted) {
                 failures.push(format!("session {number} step {index}\n  python {wanted}\n  rust   {actual}"));
             }
@@ -204,4 +252,5 @@ fn engine_sessions_run_as_python() {
         failures.len(),
         &failures[..failures.len().min(4)]
     );
+    assert_eq!(not_searched, NotSearched { no_way: 0, ran_out: 5 });
 }
