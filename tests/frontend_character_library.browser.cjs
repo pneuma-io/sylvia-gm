@@ -47,6 +47,9 @@ test('a long character list has a box to find one, and reads the pictures in vie
       window.asked = [];
       const canvas = document.createElement('canvas');
       canvas.width = canvas.height = 40;
+      const pen = canvas.getContext('2d');
+      pen.fillStyle = '#3f7d6e';
+      pen.fillRect(0, 0, 40, 40);
       const image = canvas.toDataURL('image/png');
       state.bridge = {
         portrait_image: async (art) => {
@@ -81,6 +84,7 @@ test('a long character list has a box to find one, and reads the pictures in vie
     assert.deepEqual(await shown.allInnerTexts(), ['Traveller 0', 'Tamsin Rook'], 'the ticked one stays in sight');
     await page.waitForFunction(() => window.asked.includes('imported-1500'));
     await choices.filter({ hasText: 'Tamsin Rook' }).locator('input').check();
+    await choices.filter({ hasText: 'Tamsin Rook' }).locator('.actor-portrait').waitFor();
     if (process.env.SYLVIA_QA_SCREENSHOTS) {
       fs.mkdirSync(process.env.SYLVIA_QA_SCREENSHOTS, { recursive: true });
       await page
