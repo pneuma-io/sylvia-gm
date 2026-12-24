@@ -117,7 +117,7 @@ test('the player chooses the level on the card and takes it with one press', { t
     const { page: desktop, errors } = await page(browser, 760);
     await desktop.evaluate(() => window.render());
     const card = desktop.locator('[data-level-up-card="neri"]');
-    const take = card.getByRole('button', { name: 'Level up' });
+    const take = card.getByRole('button', { name: 'Level up to 2', exact: true });
     const pressedNow = (name) =>
       card.locator(`button[aria-pressed="true"]`, { hasText: name }).waitFor({ state: 'visible' });
     assert.equal(await take.isDisabled(), true);
@@ -162,9 +162,11 @@ test('the player chooses the level on the card and takes it with one press', { t
       window.refusal = null;
       window.calls.length = 0;
     });
-    await take.click();
+    await take.dblclick();
     await card.waitFor({ state: 'detached' });
-    const [{ operation_id: operation, ...command }] = await desktop.evaluate(() => window.calls);
+    const calls = await desktop.evaluate(() => window.calls);
+    assert.equal(calls.length, 1, 'a double click takes the level once');
+    const [{ operation_id: operation, ...command }] = calls;
     assert.match(operation, /^level-up-/);
     assert.deepEqual(command, {
       campaign_id: 'campaign-1',

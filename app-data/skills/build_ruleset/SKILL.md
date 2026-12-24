@@ -163,6 +163,12 @@ campaigns stay behind, give the source a new `version` and follow these rules:
 - A source record in the content declarations may be added, and may carry a new `version` and hash. One
   that goes, or whose id, `document_id`, `media_type` or `license_id` changes, stops the update.
 
+When characters gain levels, declare `character_building.advancement`: its choices, the internal tool
+that applies them and the public `action` that takes a level. The player's level card is drawn from it.
+List the actions that award a level in `awarded_by`. Give an option `needs` when it can only be picked
+with another, and `aside` for a few characters at its edge. Give a choice a `default` only where one
+answer is usual and loses nothing, never where the character keeps the pick.
+
 For a deliberately small Ruleset or advanced low-level control, the guarded direct-runtime layout
 (`package.json` plus `files/runtime/ruleset.yaml`) remains available. Treat it as the explicit
 advanced path, not the entry requirement for ordinary creation.

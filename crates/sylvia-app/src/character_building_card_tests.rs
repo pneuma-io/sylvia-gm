@@ -107,3 +107,17 @@ fn an_earned_level_waits_while_something_else_closes_it() {
         assert_eq!((open, waiting, ready), (false, false, false));
     }
 }
+
+/// A character with more than one level earned is told how far they go, as far as the rules allow.
+#[test]
+fn a_card_says_the_highest_level_already_earned() {
+    let rules = declared_rules(&with_award(MARKS_AWARD));
+    let mut ash = created();
+    let mut earned = |marks: i64| {
+        ash.state["marks"] = json!(marks);
+        rules.card(Stage::Advancement, &ash, &json!({}), &campaign()).offer.earned_level
+    };
+    assert_eq!(earned(0), None);
+    // Rank 3 takes 5 marks and rank 4, the last, 8.
+    assert_eq!([5, 7, 8, 100].map(earned), [Some(3), Some(3), Some(4), Some(4)]);
+}

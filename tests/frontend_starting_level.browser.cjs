@@ -63,6 +63,7 @@ class StartingLevelOwner extends ScriptedOwner {
       name: { neri: 'Neri Vale', wren: 'Wren' }[character],
       level: next - 1,
       next_level: next,
+      earned_level: this.levels[character].at(-1),
       campaign_revision: this.campaigns.find((c) => c.campaign_id === 'campaign-ashfall').revision,
     });
   }
@@ -227,7 +228,7 @@ async function startReadyCampaign(page) {
 }
 
 const card = (page, character = 'neri') => page.locator(`[data-level-up-card="${character}"]`);
-const take = (locator) => locator.getByRole('button', { name: 'Level up' });
+const take = (locator) => locator.getByRole('button', { name: /^Level up to \d+$/ });
 const presses = (owner) => owner.calls.filter((call) => call.command === 'execute_player_action');
 const starts = (owner) => owner.calls.filter((call) => call.command === 'start_dm_session');
 const ashfall = (owner) => owner.campaigns.find((c) => c.campaign_id === 'campaign-ashfall');
@@ -326,25 +327,29 @@ test(
 );
 
 test('every starting level is taken before the opening, one card at a time', { timeout: TEST_TIMEOUT_MS }, async () => {
-  const owner = new StartingLevelOwner({ levels: { neri: [2, 3], wren: [2] } });
+  const owner = new StartingLevelOwner({ levels: { neri: [2, 3, 4, 5], wren: [2] } });
   await journey(owner, { width: 1920, height: 1032 }, async (page, ui) => {
     await startReadyCampaign(page);
-    for (const [character, level] of [
-      ['neri', 2],
-      ['neri', 3],
-      ['wren', 2],
+    for (const [character, level, last] of [
+      ['neri', 2, ' of 5'],
+      ['neri', 3, ' of 5'],
+      ['neri', 4, ' of 5'],
+      ['neri', 5, ''],
+      ['wren', 2, ''],
     ]) {
       const setup = card(page, character);
-      await setup.getByText(`Starting level ${level}`).waitFor();
+      await setup.locator('.level-up-kicker', { hasText: `Starting level ${level}` }).waitFor();
+      assert.equal(await setup.locator('.level-up-kicker').textContent(), `✦ Starting level ${level}${last}`);
       assert.equal(await page.locator('[data-level-up-card]').count(), 1, 'one card at a time');
       assert.equal(starts(owner).length, 0, 'the opening waits for every level');
       await pickAll(setup);
+      await shot(page, `starting-${character}-${level}`);
       await take(setup).click();
     }
     await ui.story.getByText(OPENING).waitFor();
     assert.deepEqual(
       presses(owner).map((call) => call.args.selection.character),
-      ['neri', 'neri', 'wren'],
+      ['neri', 'neri', 'neri', 'neri', 'wren'],
     );
     assert.equal(starts(owner).length, 1);
     assert.equal(await page.locator('[data-level-up-card]').count(), 0);

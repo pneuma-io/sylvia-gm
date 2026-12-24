@@ -92,6 +92,10 @@
     if (typeof answer === 'string') return [answer];
     return Array.isArray(answer) ? answer.map(String) : [];
   }
+  /** @param {JsonRecord} answer @param {string} id @returns {JsonRecord} */
+  function without(answer, id) {
+    return Object.fromEntries(Object.entries(answer).filter(([key]) => key !== id));
+  }
   /** @param {JsonRecord} choice @returns {[number, number]} the fewest and the most to take */
   function countOf(choice) {
     return Array.isArray(choice.count) ? [Number(choice.count[0]) || 0, Number(choice.count[1]) || 0] : [1, 1];
@@ -114,11 +118,10 @@
       const held = Number(points[id] || 0);
       const option = records(choice.options).find((item) => item.id === id);
       const placed = Object.values(points).reduce((sum, value) => sum + Number(value || 0), 0);
-      const { [id]: _, ...others } = points;
       if (placed < Number(choice.points) && held < Number(option?.max ?? choice.points))
         return { ...points, [id]: held + 1 };
       // Every point is placed: pressing a raised option clears it, another starts over there.
-      return held ? others : { [id]: 1 };
+      return held ? without(points, id) : { [id]: 1 };
     }
     return id;
   }
@@ -295,7 +298,8 @@
   function levelUpCardMarkup(sessionId, offer, { busy = false, choicePending = false } = {}) {
     if (offer.old_rules) return oldRulesMarkup(sessionId, offer);
     const starting = Boolean(pendingCampaignStart(sessionId));
-    const kicker = starting ? `Starting level ${offer.next_level}` : `Level ${offer.next_level} earned`;
+    const last = Number(offer.earned_level) > Number(offer.next_level) ? ` of ${offer.earned_level}` : '';
+    const kicker = starting ? `Starting level ${offer.next_level}${last}` : `Level ${offer.next_level}${last} earned`;
     if (!offer.open)
       return shell(sessionId, offer, kicker, '', `<p class="lu-note" role="status">${escapeHtml(offer.reason)}</p>`);
     const draft = draftOf(sessionId, offer);
@@ -329,7 +333,7 @@
         (draft.error ? `<p class="lu-error" role="alert">${escapeHtml(draft.error)}</p>` : '') +
         `<div class="lu-footer"><p>${escapeHtml(reason)}</p>` +
         `<button type="button" class="btn btn-primary" data-level-up-take data-busy="${busy}" ` +
-        `data-choice-pending="${choicePending}"${closed ? ' disabled' : ''}>Level up</button></div>`,
+        `data-choice-pending="${choicePending}"${closed ? ' disabled' : ''}>Level up to ${escapeHtml(offer.next_level)}</button></div>`,
     );
   }
 
@@ -527,6 +531,8 @@
         }
         if (!draft || draft.taking) return;
         if (target.matches('[data-level-up-take]')) {
+          // The second click of a double click can land on the next level's card.
+          if (event.detail > 1) return;
           void take(container, key, draft);
           return;
         }
@@ -542,7 +548,7 @@
         const field = /** @type {HTMLSelectElement} */ (event.target);
         const choice = field.dataset.luSlot ? answered(field.dataset.luSlot) : undefined;
         if (!draft || draft.taking || !choice) return;
-        const { [String(field.dataset.luValue)]: _, ...slots } = record(answerOf(draft.picks, choice));
+        const slots = without(record(answerOf(draft.picks, choice)), String(field.dataset.luValue));
         const value = field.value === '' ? undefined : choice.values[Number(field.value)];
         draft.picks = withAnswer(
           draft.picks,

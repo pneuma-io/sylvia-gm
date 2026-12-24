@@ -40529,7 +40529,7 @@ character_building:
       label: Class
       label_from: definitions.srd_advancement_card_labels.class
       pick: one
-      default: lookup(facts.classes, 'multiclass', false, 'id', null)
+      default: if(len(character.data.classes) == 1, character.data.classes[0].id, null)
       options:
         from: facts.classes
         label: if(option.eligible, option.name + ' ' + text(option.class_level), option.name)

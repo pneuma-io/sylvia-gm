@@ -116,6 +116,7 @@ function cardFor(picks = {}, extra = {}) {
     waiting: false,
     level: 1,
     next_level: 2,
+    earned_level: 2,
     maximum_level: 20,
     character: 'neri',
     name: 'Neri Vale',

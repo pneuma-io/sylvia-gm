@@ -221,6 +221,9 @@ pub struct Offer {
     /// Advancement: the character's level now, and the level the answers make.
     pub level: Option<i64>,
     pub next_level: Option<i64>,
+    /// Advancement: the highest level earned already, such as the one a campaign starts at; `None`
+    /// when the next one isn't earned, or these rules need no award.
+    pub earned_level: Option<i64>,
     /// Advancement: the highest level these rules allow this character, when it can be read.
     pub maximum_level: Option<i64>,
     /// The choices the answers so far reach, in order; a `then` choice appears once its parent
@@ -627,6 +630,7 @@ impl Rules {
             waiting: false,
             level: None,
             next_level: None,
+            earned_level: None,
             maximum_level: None,
             choices: Vec::new(),
             findings: Vec::new(),
@@ -683,11 +687,18 @@ impl Rules {
             }
             scope.insert("next_level".into(), Value::Int(level + 1));
             offer.next_level = Some(level + 1);
+            offer.earned_level = (level + 1..=maximum)
+                .take_while(|next| {
+                    let mut scope = scope.clone();
+                    scope.insert("next_level".into(), Value::Int(*next));
+                    self.is_earned(advancement, &scope)
+                })
+                .last();
             match self.unmet(&advancement.requires, &scope, &format!("{path}.requires"), &mut offer.findings)
             {
                 Ok(Some(reason)) => {
                     offer.reason = Some(reason);
-                    offer.waiting = self.is_earned(advancement, &scope);
+                    offer.waiting = offer.earned_level.is_some();
                     return (None, offer);
                 }
                 Ok(None) => {}
@@ -717,7 +728,7 @@ impl Rules {
         (Some(scope), offer)
     }
 
-    /// Whether the next level is earned: every condition that reads what an award sets holds.
+    /// Whether `next_level` is earned: every condition that reads what an award sets holds.
     fn is_earned(&self, advancement: &format::Advancement, scope: &Dict) -> bool {
         let mut read = advancement
             .requires

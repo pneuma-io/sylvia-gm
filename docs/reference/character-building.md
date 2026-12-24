@@ -103,6 +103,11 @@ then `choices`, then `apply`.
 given is missing. A default the choice can't take, such as an unavailable option, is left out, and
 `null` means there is none.
 
+Give a `default` only where one answer is the usual one and taking it loses nothing, such as Hit
+Points by the fixed value. Never give one to a pick the character keeps, such as a feat, a skill, a
+spell, a subclass or an ability: the button applies the level at once, so a pick that was already
+made for the player is one they didn't make.
+
 A `text` answer is copied into the sheet and is never read by a rule.
 
 **An option that builds on another in the same choice** names it in `needs`, which gives a list
@@ -246,7 +251,9 @@ due. You write no card: it is drawn from the choices.
   reads `pick` takes effect at once. An answer whose choice or option is gone is dropped.
 - **Where it shows** is under the last result of a tool in `awarded_by` for that character, or at the
   end of the story when there is none.
-- **Its button** runs the `action` with the character and the picks, with `confirm` false. Nothing is
+- **How far it goes** is in its heading when more than one level is earned, such as "Starting level 3 of
+  5": the highest level for which the conditions that read what `earned` sets all hold.
+- **Its button** names the level, applies it once and runs the `action` with the character and the picks, with `confirm` false. Nothing is
   sent to the Game Master.
 - **What the level gives** shows once every answer is in: the `summary` rows of the action's own result
   card, from a run on a copy. A number that depends on a roll shows as its range. When the action

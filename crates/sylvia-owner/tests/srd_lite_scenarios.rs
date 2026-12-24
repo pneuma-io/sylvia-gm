@@ -6383,6 +6383,11 @@ fn saved_sheet(directory: &Path, who: &str) -> J {
 
 /// The result card titles the session's story holds, in order.
 fn story_results(directory: &Path) -> Vec<String> {
+    story_cards(directory).iter().filter_map(|card| card["title"].as_str().map(str::to_owned)).collect()
+}
+
+/// The result cards the story saved, in order.
+fn story_cards(directory: &Path) -> Vec<J> {
     let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
     let mut messages = connection
         .prepare(
@@ -6390,14 +6395,14 @@ fn story_results(directory: &Path) -> Vec<String> {
              ORDER BY session_id, sequence",
         )
         .unwrap();
-    let mut titles = Vec::new();
+    let mut cards = Vec::new();
     for content in messages.query_map([], |row| row.get::<_, String>(0)).unwrap() {
         let content: J = serde_json::from_str(&content.unwrap()).unwrap();
-        if let Some(title) = content.pointer("/safe_payload/result/result_card/title").and_then(J::as_str) {
-            titles.push(title.to_owned());
+        if let Some(card) = content.pointer("/safe_payload/result/result_card") {
+            cards.push(card.clone());
         }
     }
-    titles
+    cards
 }
 
 /// A campaign on the rules at `start` takes each of the updates `sources` gives, and then Neri earns level
@@ -6639,7 +6644,7 @@ fn a_level_chosen_on_the_card_applies_with_one_press() {
     other_class["class"] = json!("rogue");
     // Empty when another `SYLVIA_SRD_SCENARIO_SHARD` plays the scenario.
     let mut told = None;
-    let mut reached = Vec::new();
+    let mut cards = Vec::new();
     let mut scenario = levelling(
         "level-up-card",
         "The level-up card's choices apply with one press.",
@@ -6683,12 +6688,20 @@ fn a_level_chosen_on_the_card_applies_with_one_press() {
     let result = play_then(scenario, |directory| {
         passes_startup_check(directory);
         told = Some(last_player_ooc(directory));
-        reached = story_results(directory);
+        cards = story_cards(directory);
     });
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
     let Some(told) = told else { return };
     assert_eq!(told, "", "the card sends no message");
-    assert_eq!(reached.iter().filter(|title| *title == "Level 2 reached").count(), 1, "{reached:?}");
+    let levels: Vec<&J> = cards.iter().filter(|card| card["title"] == "Level 2 reached").collect();
+    assert_eq!(levels.len(), 1, "{cards:?}");
+    let applied: Vec<J> = levels[0]["summary"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| json!({"label": row["label"], "value": row["value"]}))
+        .collect();
+    assert_eq!(json!(applied), gives(json!(15), json!(6)), "the press applies what the card listed");
 }
 
 /// A level earned in a fight waits for its end: the story's card says why, a press changes nothing
