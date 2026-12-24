@@ -19739,6 +19739,11 @@ definitions:
     warlock:
     - light
     wizard: []
+  srd_class_option_weapon_training:
+    protector:
+    - martial_weapons
+    warden:
+    - martial_weapons
   srd_multiclass_proficiency_grants:
     barbarian:
       weapon_proficiencies: [martial_weapons]
@@ -54965,6 +54970,21 @@ tools:
                 value: _slot_id
               store_as: _expertise
               condition: _descriptor.kind == 'expertise'
+            - condition: _slot_id in definitions.srd_class_option_weapon_training
+              on_true:
+              - set:
+                  field: _slot_weapons
+                  value: definitions.srd_class_option_weapon_training[_slot_id]
+              - for_each:
+                  collection: _slot_weapons
+                  as: _slot_weapon
+                  do:
+                  - list_push:
+                      list: _weapons
+                      value: _slot_weapon
+                    store_as: _weapons
+                    condition: not (_slot_weapon in _weapons)
+              on_false: []
         - list_push:
             list: _answered
             value:

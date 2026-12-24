@@ -5,7 +5,8 @@
 - Test: `character_building_vectors` `every_level_of_a_class_asks_the_lasting_choices_the_printed_rules_give`, `entering_a_class_asks_the_lasting_choices_the_printed_rules_give`, `hand_checked_levels_give_the_printed_rules_character`; `srd_lite_scenarios` `a_character_levelled_on_042_rules_takes_the_next_level_on_these`, `a_warlock_companion_chooses_a_cantrip_for_agonizing_blast_then_replaces_an_invocation`, `a_042_warlock_puts_the_invocation_from_their_notes_on_the_sheet`
 
 Each is now asked at its level, on the card and by Sylvia, and written on the character sheet. The
-Skilled feat takes tools as well as skills. What each level asks is listed in
+Skilled feat takes tools as well as skills, and a level that chooses Protector or Warden brings its
+training with martial weapons. What each level asks is listed in
 [srd-lite-level-choices.md](../../reference/srd-lite-level-choices.md).
 
 One limit against the printed rules: Lessons of the First Ones can be taken but not replaced later,
