@@ -104,7 +104,8 @@ impl Folders {
     fn import(&self, name: &str, bytes: &[u8]) -> Json {
         let staged = self.stage(name, bytes);
         let saved =
-            confirm_card_preview(&self.storage(), staged["source_sha256"].as_str().unwrap(), None).unwrap();
+            confirm_card_preview(&self.storage(), staged["source_sha256"].as_str().unwrap(), None, None)
+                .unwrap();
         let id = saved["profile"]["id"].as_str().unwrap();
         load_character_profile(&self.storage(), id, None).unwrap().profile
     }
@@ -153,7 +154,7 @@ fn a_picture_shows_before_the_character_is_saved_and_after_without_its_hidden_te
         let expected = Some((format!("data:{kind}"), shown));
         assert_eq!(folders.picture(staged.get("portrait")), expected, "{name}: in the preview");
         let digest = staged["source_sha256"].as_str().unwrap();
-        confirm_card_preview(&folders.storage(), digest, None).unwrap();
+        confirm_card_preview(&folders.storage(), digest, None, None).unwrap();
         assert_eq!(folders.picture(staged.get("portrait")), expected, "{name}: once saved");
         assert_eq!(
             load_import_original(&folders.storage(), digest).unwrap(),
@@ -185,7 +186,7 @@ fn a_picture_that_cannot_be_shown_is_named_and_the_character_comes_in() {
         assert!(!staged.contains_key("portrait"), "{name}");
         let digest = staged["source_sha256"].as_str().unwrap();
         assert_eq!(imported_portrait(&folders.storage(), &format!("imported-{digest}")), None, "{name}");
-        let saved = confirm_card_preview(&folders.storage(), digest, None).unwrap();
+        let saved = confirm_card_preview(&folders.storage(), digest, None, None).unwrap();
         assert_eq!(saved["profile"]["name"], "Corin Ashwell", "{name}");
     }
     let none = folders.stage("none.json", marinara_character(None).to_string().as_bytes());
@@ -211,7 +212,7 @@ fn a_key_hidden_in_a_picture_is_not_kept() {
         let staged = folders.stage(&format!("{name}.json"), file.to_string().as_bytes());
         assert!(staged["conversion_preview"]["warnings"].to_string().contains("key or password"), "{name}");
         let digest = staged["source_sha256"].as_str().unwrap();
-        confirm_card_preview(&folders.storage(), digest, None).unwrap();
+        confirm_card_preview(&folders.storage(), digest, None, None).unwrap();
         let kept: Json =
             serde_json::from_slice(&load_import_original(&folders.storage(), digest).unwrap()).unwrap();
         let data = &kept["data"];
@@ -284,17 +285,17 @@ fn a_persona_backup_offers_each_persona_and_saves_the_chosen_ones() {
 
     let digest = staged["source_sha256"].as_str().unwrap();
     let storage = folders.storage();
-    assert!(confirm_card_preview(&storage, digest, None).is_err(), "one of several must be chosen");
-    let first = confirm_card_preview(&storage, digest, Some(1)).unwrap();
+    assert!(confirm_card_preview(&storage, digest, None, None).is_err(), "one of several must be chosen");
+    let first = confirm_card_preview(&storage, digest, Some(1), None).unwrap();
     assert_eq!(first["profile"]["name"], "Captain Hale");
     assert_eq!(
-        confirm_card_preview(&storage, digest, Some(1)).unwrap(),
+        confirm_card_preview(&storage, digest, Some(1), None).unwrap(),
         first,
         "asked again, answered again"
     );
-    let second = confirm_card_preview(&storage, digest, Some(0)).unwrap();
+    let second = confirm_card_preview(&storage, digest, Some(0), None).unwrap();
     assert_eq!(second["profile"]["name"], "Wren");
-    assert!(confirm_card_preview(&storage, digest, Some(2)).is_err());
+    assert!(confirm_card_preview(&storage, digest, Some(2), None).is_err());
     assert_eq!(chat_catalog(&storage).unwrap()["cards"].as_array().unwrap().len(), 2);
 
     // Where no one can choose, the file is refused with what to do.
@@ -316,7 +317,8 @@ fn a_party_member_made_from_an_import_shows_its_picture() {
     let folders = Folders::new("party");
     let staged = folders.stage("card.png", &png(400, &[&embedded(&tavern_card())]));
     let saved =
-        confirm_card_preview(&folders.storage(), staged["source_sha256"].as_str().unwrap(), None).unwrap();
+        confirm_card_preview(&folders.storage(), staged["source_sha256"].as_str().unwrap(), None, None)
+            .unwrap();
     let saved = &saved["profile"];
     let made = format!("participant-{}-{}", "a".repeat(24), "b".repeat(16));
     let record = folders.storage().join("participants").join(&made);
