@@ -855,6 +855,7 @@ fn no_ruleset_party_card(
     campaign_id: &str,
     head: &sylvia_domain::authority::CampaignHead,
     record_id: &str,
+    maximum: i64,
 ) -> Answer<Json> {
     let card_path = format!("{record_id}/card");
     let record = |id: &str| {
@@ -871,7 +872,7 @@ fn no_ruleset_party_card(
     let basis = store.campaign_construction_basis(campaign_id)?;
     let card = crate::no_ruleset_party::saved_card(&basis.canonical_input, record_id)
         .ok_or_else(|| rejected::<DomainError>("This party member has no character card"))?;
-    Ok(Json::Object(object(vec![
+    let mut reply = Json::Object(object(vec![
         ("record_id", record_id.into()),
         ("card", card),
         (
@@ -880,7 +881,9 @@ fn no_ruleset_party_card(
              truth and overrides the card."
                 .into(),
         ),
-    ])))
+    ]));
+    crate::no_ruleset_party::fit_card_lore(&mut reply, maximum);
+    Ok(reply)
 }
 
 fn too_large(content: &str, maximum: i64) -> bool {
@@ -1008,7 +1011,7 @@ fn read_on(
                 Json::Object(projected)
             }
             Some(card_path) if card_path.ends_with("/card") => {
-                no_ruleset_party_card(store, campaign_id, &head, &card_path[..card_path.len() - 5])?
+                no_ruleset_party_card(store, campaign_id, &head, &card_path[..card_path.len() - 5], maximum)?
             }
             _ => head
                 .continuity

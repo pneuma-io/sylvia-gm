@@ -259,8 +259,12 @@
     $('campaign-lorebooks-missing').hidden = !missing.length;
   }
   /** The ticked lorebooks, as the Start and the saved party answer name them. */
-  function campaignLorebooks() {
+  function tickedLorebooks() {
     return offered.filter(isTicked).map((book) => book.chosen);
+  }
+  /** The choice for the Start: none ticked is a choice too. Null when there was nothing to offer. */
+  function campaignLorebooks() {
+    return offered.length ? tickedLorebooks() : null;
   }
   function campaignLorebookNames() {
     return offered.filter(isTicked).map((book) => book.name);
@@ -270,7 +274,7 @@
    * @returns {{ lorebooks?: ChosenLorebook[], unticked_lorebooks?: string[] }}
    */
   function campaignLorebookAnswer() {
-    const chosen = campaignLorebooks();
+    const chosen = tickedLorebooks();
     const unticked = offered.filter((book) => book.chosen.character_id && !isTicked(book)).map((book) => book.key);
     return {
       ...(chosen.length ? { lorebooks: chosen } : {}),

@@ -672,6 +672,10 @@ fn guided_start_selection_input(payload: &JsonMap) -> Json {
             .collect();
         selection.insert("selected_party".into(), Json::Array(party));
     }
+    // A start interrupted before there was a choice of lorebooks resumes with none ticked.
+    if selection.get(LOREBOOKS_INPUT_KEY) == Some(&Json::Array(Vec::new())) {
+        selection.shift_remove(LOREBOOKS_INPUT_KEY);
+    }
     // A start interrupted in 0.4.2 saved the cards' kept settings too.
     sylvia_app::character_profiles::without_kept_settings(&Json::Object(selection))
 }
@@ -1115,7 +1119,8 @@ fn party_choice(params: &JsonMap) -> CodedResult<Option<PartyChoice>> {
 }
 
 /// The lorebooks a Start names, each read once so a missing one is refused before the campaign
-/// begins. `None` when it names none.
+/// begins. An empty list says the player was offered some and chose none; `None`, that there were none
+/// to offer.
 async fn lorebook_choice(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Option<Json>> {
     let chosen = match params.get(LOREBOOKS_INPUT_KEY) {
         None | Some(Json::Null) => return Ok(None),
@@ -1123,9 +1128,6 @@ async fn lorebook_choice(ctx: &DispatchContext, params: &JsonMap) -> CodedResult
     };
     let lorebooks: Vec<ChosenLorebook> = serde_json::from_value(chosen.clone())
         .map_err(|_| protocol("lorebooks must be a list of saved lorebooks or characters"))?;
-    if lorebooks.is_empty() {
-        return Ok(None);
-    }
     read_lore(ctx, move |root| campaign_lore(root, &lorebooks, None)).await?;
     Ok(Some(chosen))
 }
@@ -1778,5 +1780,22 @@ mod no_ruleset_plan_tests {
         std::fs::write(root.join("campaign-plan.md"), "# Plan\n").unwrap();
         refused("No Ruleset Campaign Plan is invalid");
         let _ = std::fs::remove_dir_all(&root);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn a_start_interrupted_before_the_choice_of_lorebooks_resumes_with_none_ticked() {
+        let input = |value: Json| value.as_object().unwrap().clone();
+        let before = guided_start_selection_input(&input(json!({"premise": "A bell"})));
+        let none = guided_start_selection_input(&input(json!({"premise": "A bell", "lorebooks": []})));
+        let one =
+            json!({"premise": "A bell", "lorebooks": [{"character_id": "wren", "content_sha256": "a"}]});
+        assert_eq!(before, none);
+        assert_ne!(before, guided_start_selection_input(&input(one)));
     }
 }

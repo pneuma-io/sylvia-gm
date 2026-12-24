@@ -8,6 +8,7 @@
 
 use crate::character_card_import::IMPORTED_SUMMARY;
 use crate::character_profiles::{load_character_profile, without_kept_settings, CharacterProfile};
+use crate::lorebook_library::LOREBOOKS_INPUT_KEY;
 use serde_json::json;
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -15,6 +16,7 @@ use sylvia_base::text;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::validate_authority_identity;
 use sylvia_domain::error::{DomainError, DomainResult};
+use sylvia_domain::package_library::canonical_json_bytes;
 
 /// The construction basis key that holds the party members.
 pub const PARTY_INPUT_KEY: &str = "no_ruleset_party";
@@ -316,8 +318,9 @@ pub fn check_party_against_plan(records: &[PartyRecord], plan: &JsonMap) -> Doma
 /// `saved_card`: the character card profile the Start saved for party member `record_id` in a
 /// construction basis's `canonical_input`, or `None` (no such member, or a typed one). A campaign
 /// started by 0.4.2 also saved the card's kept settings, which stay out of the answer. So does the
-/// lorebook inside the card: the campaign has its own copy of one the player chose, and a large
-/// one would leave the character unreadable.
+/// lorebook inside the card when the Start says which lorebooks the player chose, none included:
+/// the campaign then has its own copy of what they chose. A campaign started before there was a
+/// choice has the lorebook here and nowhere else.
 pub fn saved_card(canonical_input: &JsonMap, record_id: &str) -> Option<Json> {
     canonical_input
         .get(PARTY_INPUT_KEY)?
@@ -328,11 +331,48 @@ pub fn saved_card(canonical_input: &JsonMap, record_id: &str) -> Option<Json> {
         .filter(|card| card.is_object())
         .map(|card| {
             let mut profile = without_kept_settings(&card["profile"]);
-            if let Some(profile) = profile.as_object_mut() {
-                profile.shift_remove("lore");
+            if canonical_input.contains_key(LOREBOOKS_INPUT_KEY) {
+                if let Some(profile) = profile.as_object_mut() {
+                    profile.shift_remove("lore");
+                }
             }
             profile
         })
+}
+
+/// Keep the entries of the lorebook inside `reply`'s card that fit a reply of `maximum` bytes, in
+/// their order, and say how many don't, so a large lorebook never leaves the character unreadable.
+pub fn fit_card_lore(reply: &mut Json, maximum: i64) {
+    let size = |value: &Json| canonical_json_bytes(value).len() as i64;
+    if size(reply) <= maximum {
+        return;
+    }
+    let Some(entries) = reply.pointer_mut("/card/lore/entries").and_then(Json::as_array_mut) else { return };
+    let entries = std::mem::take(entries);
+    let total = entries.len();
+    let left_out = |count: usize| {
+        Json::from(format!(
+            "{count} of the {total} entries in this card's lorebook don't fit in this answer."
+        ))
+    };
+    reply["lore_left_out"] = left_out(total);
+    let mut room = maximum - size(reply);
+    if room < 0 {
+        // The lorebook's own description is what doesn't fit.
+        if let Some(card) = reply["card"].as_object_mut() {
+            card.shift_remove("lore");
+        }
+        return;
+    }
+    let fits = |entry: &Json| {
+        let with_comma = size(entry) + 1;
+        let fits = with_comma <= room;
+        room -= if fits { with_comma } else { 0 };
+        fits
+    };
+    let kept: Vec<Json> = entries.into_iter().filter(fits).collect();
+    reply["lore_left_out"] = left_out(total - kept.len());
+    reply["card"]["lore"]["entries"] = Json::Array(kept);
 }
 
 #[cfg(test)]
@@ -498,6 +538,55 @@ mod tests {
         assert_eq!(saved_card(input, "pc-mara"), None);
         assert_eq!(saved_card(input, "nobody"), None);
         assert_eq!(saved_card(&JsonMap::new(), "companion-vela"), None);
+    }
+
+    /// A campaign started before there was a choice has the card's lorebook here and nowhere else.
+    #[test]
+    fn a_saved_cards_lorebook_is_left_out_once_the_start_has_a_choice() {
+        let profile = json!({"name": "Vela", "lore": {"entries": [{"id": "bell", "content": "It rings."}]}});
+        let member = json!({"record_id": "companion-vela", "card": {"profile": profile}});
+        let mut input = JsonMap::from_iter([(PARTY_INPUT_KEY.to_owned(), json!([member]))]);
+        assert_eq!(saved_card(&input, "companion-vela"), Some(profile));
+        for chosen in [json!([]), json!([{"character_id": "vela", "content_sha256": "b"}])] {
+            input.insert(LOREBOOKS_INPUT_KEY.into(), chosen);
+            assert_eq!(saved_card(&input, "companion-vela"), Some(json!({"name": "Vela"})));
+        }
+    }
+
+    #[test]
+    fn a_large_lorebook_leaves_the_character_readable() {
+        let entry =
+            |id: usize, size: usize| json!({"id": format!("entry-{id}"), "content": "é".repeat(size)});
+        let reply =
+            |lore: Json| json!({"record_id": "companion-vela", "card": {"name": "Vela", "lore": lore}});
+        let ids = |reply: &Json| -> Vec<Json> {
+            let entries = reply["card"]["lore"]["entries"].as_array().unwrap();
+            entries.iter().map(|entry| entry["id"].clone()).collect()
+        };
+        let size = |reply: &Json| canonical_json_bytes(reply).len() as i64;
+
+        let whole = reply(json!({"entries": [entry(0, 100), entry(1, 100)]}));
+        let mut same = whole.clone();
+        fit_card_lore(&mut same, size(&whole));
+        assert_eq!(same, whole);
+
+        let mut most = reply(json!({"entries": [entry(0, 100), entry(1, 9_000), entry(2, 100)]}));
+        fit_card_lore(&mut most, 2_000);
+        assert_eq!(ids(&most), ["entry-0", "entry-2"]);
+        assert_eq!(
+            most["lore_left_out"],
+            "1 of the 3 entries in this card's lorebook don't fit in this answer."
+        );
+        assert!(size(&most) <= 2_000);
+
+        // With no room for the lorebook's own description, none of it is there.
+        let mut none = reply(json!({"description": "x".repeat(5_000), "entries": [entry(0, 10)]}));
+        fit_card_lore(&mut none, 2_000);
+        assert_eq!(none["card"], json!({"name": "Vela"}));
+        assert_eq!(
+            none["lore_left_out"],
+            "1 of the 1 entries in this card's lorebook don't fit in this answer."
+        );
     }
 
     #[test]
