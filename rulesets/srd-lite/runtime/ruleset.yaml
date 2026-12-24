@@ -55973,14 +55973,22 @@ tools:
         do:
         - set:
             field: _lc_before
+            value: null
+        - set:
+            field: _lc_before
             value: _lc_was[_lc_number.id]
+          condition: _lc_number.id in _lc_was
         - set:
             field: _lc_before
             value: '0'
           condition: _lc_before == null
         - set:
             field: _lc_now
+            value: null
+        - set:
+            field: _lc_now
             value: character_state[_lc_number.id]
+          condition: _lc_number.id in character_state
         - set:
             field: _lc_now
             value: '0'
@@ -56034,14 +56042,22 @@ tools:
             value: ''''''
         - set:
             field: _lc_before
+            value: null
+        - set:
+            field: _lc_before
             value: _lc_old[_lc_list.id]
+          condition: _lc_list.id in _lc_old
         - set:
             field: _lc_before
             value: []
           condition: _lc_before == null
         - set:
             field: _lc_now
+            value: null
+        - set:
+            field: _lc_now
             value: _lc_new[_lc_list.id]
+          condition: _lc_list.id in _lc_new
         - set:
             field: _lc_now
             value: []
