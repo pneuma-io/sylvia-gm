@@ -308,6 +308,8 @@
     const choices = records(card.choices);
     const lead = choices.find((choice) => choice.pick === 'one' && choice.row == null);
     const led = records(lead?.options).find((option) => option.id === answerOf(draft.picks, lead || {}));
+    // The button names what was picked when it isn't what the card starts with, such as a second class.
+    const target = led?.label && led.id !== lead?.default ? led.label : offer.next_level;
     const ready = card.ready === true && !draft.waiting;
     const reason = choicePending
       ? 'Answer the question that is waiting first.'
@@ -333,7 +335,7 @@
         (draft.error ? `<p class="lu-error" role="alert">${escapeHtml(draft.error)}</p>` : '') +
         `<div class="lu-footer"><p>${escapeHtml(reason)}</p>` +
         `<button type="button" class="btn btn-primary" data-level-up-take data-busy="${busy}" ` +
-        `data-choice-pending="${choicePending}"${closed ? ' disabled' : ''}>Level up to ${escapeHtml(offer.next_level)}</button></div>`,
+        `data-choice-pending="${choicePending}"${closed ? ' disabled' : ''}>Level up to ${escapeHtml(target)}</button></div>`,
     );
   }
 

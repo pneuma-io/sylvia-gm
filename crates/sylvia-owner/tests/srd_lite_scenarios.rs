@@ -6636,7 +6636,10 @@ fn a_level_chosen_on_the_card_applies_with_one_press() {
         json!([{"label": "Character", "value": "Neri Vale"}, {"label": "Level", "value": 2},
                {"label": "Maximum HP", "value": maximum}, {"label": "Maximum HP gained", "value": gained},
                {"label": "New", "value": "Expertise, Jack of All Trades"},
-               {"label": "Expertise", "value": "Performance, Persuasion"}])
+               {"label": "New spells", "value": "Bane"},
+               {"label": "Expertise", "value": "Performance, Persuasion"},
+               {"label": "Class", "value": "Bard 2"}, {"label": "Hit Dice", "value": "2 (was 1)"},
+               {"label": "Level 1 spell slots", "value": "3 (was 2)"}])
     };
     let mut rolling = neri_bard_2_picks(&bard);
     rolling["hit_points"] = json!("roll");
@@ -6695,10 +6698,9 @@ fn a_level_chosen_on_the_card_applies_with_one_press() {
     assert_eq!(told, "", "the card sends no message");
     let levels: Vec<&J> = cards.iter().filter(|card| card["title"] == "Level 2 reached").collect();
     assert_eq!(levels.len(), 1, "{cards:?}");
-    let applied: Vec<J> = levels[0]["summary"]
-        .as_array()
-        .unwrap()
+    let applied: Vec<J> = ["summary", "details"]
         .iter()
+        .flat_map(|part| levels[0][part].as_array().unwrap())
         .map(|row| json!({"label": row["label"], "value": row["value"]}))
         .collect();
     assert_eq!(json!(applied), gives(json!(15), json!(6)), "the press applies what the card listed");

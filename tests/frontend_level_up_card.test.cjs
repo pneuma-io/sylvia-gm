@@ -60,6 +60,15 @@ test('a complete card says what the level gives and opens its button', () => {
   assert.match(asked, /data-level-up-take[^>]*disabled/);
 });
 
+test('the button names a class the character is new to', () => {
+  fresh();
+  assert.match(levelUpCardMarkup('session-1', cardFor({})), />Level up to 2<\/button>/);
+  fresh();
+  const html = levelUpCardMarkup('session-1', cardFor({ class: 'rogue' }));
+  assert.match(html, />Level up to Rogue 1<\/button>/);
+  assert.match(html, /<dt>Tools<\/dt><dd>Thieves(?:'|&#39;) Tools<\/dd>/);
+});
+
 test('an action that would refuse says so on the card before the press', () => {
   fresh();
   const html = levelUpCardMarkup(

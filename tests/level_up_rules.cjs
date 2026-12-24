@@ -133,6 +133,19 @@ function cardFor(picks = {}, extra = {}) {
             { label: 'Character', value: 'Neri Vale' },
             { label: 'Level', value: 2 },
             { label: 'Maximum HP', value: rolled ? '11 to 18' : 15 },
+            { label: 'Maximum HP gained', value: rolled ? '2 to 9' : 6 },
+            ...(kept.class === 'bard'
+              ? [
+                  { label: 'New', value: 'Expertise, Jack of All Trades' },
+                  { label: 'Class', value: 'Bard 2' },
+                  { label: 'Hit Dice', value: '2 (was 1)' },
+                  { label: 'Level 1 spell slots', value: '3 (was 2)' },
+                ]
+              : [
+                  { label: 'New', value: 'Expertise, Sneak Attack' },
+                  { label: 'Class', value: 'Rogue 1' },
+                  { label: 'Tools', value: "Thieves' Tools" },
+                ]),
           ],
         }),
     ...extra,

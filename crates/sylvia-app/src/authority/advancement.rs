@@ -208,7 +208,7 @@ fn shown(tool: &CatalogTool, state: &CampaignState, character: &str, card: &Card
     offer
 }
 
-/// What the level gives: the rows of the action's result card, from a run on a copy. `Err` is why
+/// What the level gives: every row of the action's result card, from a run on a copy. `Err` is why
 /// the action would refuse.
 fn gives(
     tool: &CatalogTool,
@@ -225,8 +225,8 @@ fn gives(
     let rows = |rolls| match tool.execute.run(&tool.name, &context, Some("level_up_card"), rolls) {
         Ok(outcome) => {
             let card = outcome.result.get("result_card");
-            let rows = card.and_then(|card| card.get("summary")).and_then(Json::as_array);
-            Ok(rows.cloned().unwrap_or_default())
+            let rows = |part| card.and_then(|card| card.get(part)).and_then(Json::as_array);
+            Ok([rows("summary"), rows("details")].into_iter().flatten().flatten().cloned().collect())
         }
         Err(MechanicFailure::Rejected(error)) => Err(error.message().to_owned()),
         Err(MechanicFailure::Failed { .. }) => {
@@ -241,8 +241,11 @@ fn gives(
 /// a range when both are numbers, and nothing otherwise.
 fn either_roll(low: &Json, high: &[Json]) -> Option<Json> {
     let label = low.get("label")?;
-    let high = high.iter().find(|row| row.get("label") == Some(label))?;
-    let (least, most) = (low.get("value")?, high.get("value")?);
+    let least = low.get("value")?;
+    // Rows may share a label, so the same value is looked for first.
+    let mut named = high.iter().filter(|row| row.get("label") == Some(label));
+    let same = named.clone().find(|row| row.get("value") == Some(least));
+    let most = same.or_else(|| named.next())?.get("value")?;
     let value = if least == most {
         least.clone()
     } else {

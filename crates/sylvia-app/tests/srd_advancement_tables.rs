@@ -13,7 +13,8 @@
 //! - each class spell list holds exactly that class's spells from `spell_casting`, at their levels;
 //! - the two lists that repeat `spell_grants` (the rules can't walk a table by its keys) match it:
 //!   the spells each source always gives, and the lineages of each species;
-//! - the list of beasts a Wild Shape form is chosen from names every beast in `beast_forms`.
+//! - the list of beasts a Wild Shape form is chosen from names every beast in `beast_forms`;
+//! - the class and subclass features are the ones the SRD's class chapter prints, at their levels.
 
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
@@ -191,4 +192,59 @@ fn the_list_of_beast_forms_names_every_beast() {
     let listed = definitions["srd_beast_form_ids"].as_array().unwrap();
     assert_eq!(strings(&definitions["srd_beast_form_ids"]), beasts);
     assert_eq!(listed.len(), beasts.len(), "each beast once");
+}
+
+#[test]
+fn the_class_and_subclass_features_are_the_printed_ones() {
+    let definitions = definitions();
+    let path = "../../rulesets/srd-lite/content/corpus/classes.json";
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(path);
+    let chapter: Json = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    let pages = chapter["page_records"].as_array().unwrap().iter();
+    let text: Vec<&str> = pages.map(|page| page["text"].as_str().unwrap()).collect();
+    let printed: BTreeSet<(i64, String)> = text
+        .join("\n")
+        .lines()
+        .filter_map(|line| line.strip_prefix("Level ")?.split_once(": "))
+        .filter_map(|(level, name)| Some((level.parse().ok()?, name.trim().replace('’', "'"))))
+        .collect();
+    let features = |rows: &Json| -> BTreeSet<(i64, String)> {
+        let rows = rows.as_array().unwrap().iter();
+        rows.flat_map(|row| {
+            let level = row["level"].as_i64().unwrap();
+            strings(&row["features"]).into_iter().map(move |name| (level, name))
+        })
+        .collect()
+    };
+    let mut listed = BTreeSet::new();
+    let mut described = BTreeSet::new();
+    for class in strings(&definitions["srd_advancement_classes"]) {
+        let of_class = features(&definitions["srd_advancement_class_levels"][&class]);
+        let named =
+            format!("{} Subclass", definitions["srd_advancement_class_names"][&class].as_str().unwrap());
+        let is_subclass = |name: &str| name == "Subclass feature" || name == named;
+        let levels: BTreeSet<i64> =
+            of_class.iter().filter(|(_, name)| is_subclass(name)).map(|(level, _)| *level).collect();
+        for subclass in definitions["srd_advancement_subclasses"][&class].as_array().unwrap() {
+            let id = subclass["id"].as_str().unwrap();
+            let of_subclass = features(&definitions["srd_advancement_subclass_features"][id]);
+            let given: BTreeSet<i64> = of_subclass.iter().map(|(level, _)| *level).collect();
+            assert_eq!(given, levels, "{id} has features at {class}'s subclass levels");
+            let unprinted: Vec<_> = of_subclass.difference(&printed).collect();
+            assert!(unprinted.is_empty(), "{id}: not printed: {unprinted:?}");
+            described.insert(id.to_owned());
+            listed.extend(of_subclass);
+        }
+        // The class tables add how often or which ("Action Surge (one use)").
+        listed.extend(
+            of_class
+                .into_iter()
+                .map(|(level, name)| (level, name.split(" (").next().unwrap_or_default().to_owned())),
+        );
+    }
+    let left_out: Vec<_> = printed.difference(&listed).collect();
+    assert!(left_out.is_empty(), "printed features no level names: {left_out:?}");
+    let named: BTreeSet<String> =
+        definitions["srd_advancement_subclass_features"].as_object().unwrap().keys().cloned().collect();
+    assert_eq!(named, described, "every subclass on offer has its features");
 }

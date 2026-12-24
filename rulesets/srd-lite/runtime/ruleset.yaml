@@ -12313,6 +12313,316 @@ definition_row_schemas:
     - creature_type
     additionalProperties: false
 definitions:
+  srd_advancement_subclass_features:
+    berserker:
+    - level: 3
+      features:
+      - Frenzy
+    - level: 6
+      features:
+      - Mindless Rage
+    - level: 10
+      features:
+      - Retaliation
+    - level: 14
+      features:
+      - Intimidating Presence
+    college_of_lore:
+    - level: 3
+      features:
+      - Bonus Proficiencies
+      - Cutting Words
+    - level: 6
+      features:
+      - Magical Discoveries
+    - level: 14
+      features:
+      - Peerless Skill
+    life_domain:
+    - level: 3
+      features:
+      - Disciple of Life
+      - Life Domain Spells
+      - Preserve Life
+    - level: 6
+      features:
+      - Blessed Healer
+    - level: 17
+      features:
+      - Supreme Healing
+    circle_of_land:
+    - level: 3
+      features:
+      - Circle of the Land Spells
+      - Land's Aid
+    - level: 6
+      features:
+      - Natural Recovery
+    - level: 10
+      features:
+      - Nature's Ward
+    - level: 14
+      features:
+      - Nature's Sanctuary
+    champion:
+    - level: 3
+      features:
+      - Improved Critical
+      - Remarkable Athlete
+    - level: 7
+      features:
+      - Additional Fighting Style
+    - level: 10
+      features:
+      - Heroic Warrior
+    - level: 15
+      features:
+      - Superior Critical
+    - level: 18
+      features:
+      - Survivor
+    warrior_of_the_open_hand:
+    - level: 3
+      features:
+      - Open Hand Technique
+    - level: 6
+      features:
+      - Wholeness of Body
+    - level: 11
+      features:
+      - Fleet Step
+    - level: 17
+      features:
+      - Quivering Palm
+    oath_of_devotion:
+    - level: 3
+      features:
+      - Oath of Devotion Spells
+      - Sacred Weapon
+    - level: 7
+      features:
+      - Aura of Devotion
+    - level: 15
+      features:
+      - Smite of Protection
+    - level: 20
+      features:
+      - Holy Nimbus
+    hunter:
+    - level: 3
+      features:
+      - Hunter's Lore
+      - Hunter's Prey
+    - level: 7
+      features:
+      - Defensive Tactics
+    - level: 11
+      features:
+      - Superior Hunter's Prey
+    - level: 15
+      features:
+      - Superior Hunter's Defense
+    thief:
+    - level: 3
+      features:
+      - Fast Hands
+      - Second-Story Work
+    - level: 9
+      features:
+      - Supreme Sneak
+    - level: 13
+      features:
+      - Use Magic Device
+    - level: 17
+      features:
+      - Thief's Reflexes
+    draconic_sorcery:
+    - level: 3
+      features:
+      - Draconic Resilience
+      - Draconic Spells
+    - level: 6
+      features:
+      - Elemental Affinity
+    - level: 14
+      features:
+      - Dragon Wings
+    - level: 18
+      features:
+      - Dragon Companion
+    fiend_patron:
+    - level: 3
+      features:
+      - Dark One's Blessing
+      - Fiend Spells
+    - level: 6
+      features:
+      - Dark One's Own Luck
+    - level: 10
+      features:
+      - Fiendish Resilience
+    - level: 14
+      features:
+      - Hurl Through Hell
+    evoker:
+    - level: 3
+      features:
+      - Evocation Savant
+      - Potent Cantrip
+    - level: 6
+      features:
+      - Sculpt Spells
+    - level: 10
+      features:
+      - Empowered Evocation
+    - level: 14
+      features:
+      - Overchannel
+  srd_level_change_labels:
+    numbers:
+    - id: armor_class
+      label: Armor Class
+      unit: ''
+      signed: false
+    - id: speed
+      label: Speed
+      unit: ' feet'
+      signed: false
+    - id: climb_speed
+      label: Climb Speed
+      unit: ' feet'
+      signed: false
+    - id: swim_speed
+      label: Swim Speed
+      unit: ' feet'
+      signed: false
+    - id: initiative_modifier
+      label: Initiative
+      unit: ''
+      signed: true
+    lists:
+    - id: skill_proficiencies
+      label: Skills
+    - id: tool_proficiencies
+      label: Tools
+    - id: weapon_proficiencies
+      label: Weapons
+    - id: saving_throw_proficiencies
+      label: Saving throw proficiency
+    names:
+      acrobatics: Acrobatics
+      animal_handling: Animal Handling
+      arcana: Arcana
+      athletics: Athletics
+      deception: Deception
+      history: History
+      insight: Insight
+      intimidation: Intimidation
+      investigation: Investigation
+      medicine: Medicine
+      nature: Nature
+      perception: Perception
+      performance: Performance
+      persuasion: Persuasion
+      religion: Religion
+      sleight_of_hand: Sleight of Hand
+      stealth: Stealth
+      survival: Survival
+      alchemists_supplies: Alchemist's Supplies
+      brewers_supplies: Brewer's Supplies
+      calligraphers_supplies: Calligrapher's Supplies
+      carpenters_tools: Carpenter's Tools
+      cartographers_tools: Cartographer's Tools
+      cobblers_tools: Cobbler's Tools
+      cooks_utensils: Cook's Utensils
+      disguise_kit: Disguise Kit
+      forgery_kit: Forgery Kit
+      gaming_set_dice: Gaming Set (Dice)
+      gaming_set_dragonchess: Gaming Set (Dragonchess)
+      gaming_set_playing_cards: Gaming Set (Playing Cards)
+      gaming_set_three_dragon_ante: Gaming Set (Three Dragon Ante)
+      glassblowers_tools: Glassblower's Tools
+      herbalism_kit: Herbalism Kit
+      jewelers_tools: Jeweler's Tools
+      leatherworkers_tools: Leatherworker's Tools
+      masons_tools: Mason's Tools
+      musical_instrument_bagpipes: Bagpipes
+      musical_instrument_drum: Drum
+      musical_instrument_dulcimer: Dulcimer
+      musical_instrument_flute: Flute
+      musical_instrument_horn: Horn
+      musical_instrument_lute: Lute
+      musical_instrument_lyre: Lyre
+      musical_instrument_pan_flute: Pan Flute
+      musical_instrument_shawm: Shawm
+      musical_instrument_viol: Viol
+      navigators_tools: Navigator's Tools
+      painters_supplies: Painter's Supplies
+      poisoners_kit: Poisoners Kit
+      potters_tools: Potter's Tools
+      smiths_tools: Smith's Tools
+      thieves_tools: Thieves' Tools
+      tinkers_tools: Tinker's Tools
+      weavers_tools: Weaver's Tools
+      woodcarvers_tools: Woodcarver's Tools
+      simple_weapons: Simple weapons
+      martial_weapons: Martial weapons
+      strength: Strength
+      dexterity: Dexterity
+      constitution: Constitution
+      intelligence: Intelligence
+      wisdom: Wisdom
+      charisma: Charisma
+    armor:
+      light: Light armor
+      medium: Medium armor
+      heavy: Heavy armor
+      shield: Shields
+    resources:
+    - id: action_surge
+      label: Action Surge
+    - id: arcane_recovery
+      label: Arcane Recovery
+    - id: bardic_inspiration
+      label: Bardic Inspiration
+    - id: channel_divinity
+      label: Channel Divinity
+    - id: focus_point
+      label: Focus Points
+    - id: indomitable
+      label: Indomitable
+    - id: lay_on_hands
+      label: Lay on Hands
+    - id: rage
+      label: Rage
+    - id: second_wind
+      label: Second Wind
+    - id: sorcery_point
+      label: Sorcery Points
+    - id: wholeness_of_body
+      label: Wholeness of Body
+    - id: wild_shape
+      label: Wild Shape
+    - id: hit_die
+      label: Hit Dice
+    - id: spell_slot_1
+      label: Level 1 spell slots
+    - id: spell_slot_2
+      label: Level 2 spell slots
+    - id: spell_slot_3
+      label: Level 3 spell slots
+    - id: spell_slot_4
+      label: Level 4 spell slots
+    - id: spell_slot_5
+      label: Level 5 spell slots
+    - id: spell_slot_6
+      label: Level 6 spell slots
+    - id: spell_slot_7
+      label: Level 7 spell slots
+    - id: spell_slot_8
+      label: Level 8 spell slots
+    - id: spell_slot_9
+      label: Level 9 spell slots
   srd_spell_slots:
     whole_level_classes:
     - bard
@@ -49148,6 +49458,8 @@ tools:
         _applied_hp_roll: _applied_hp_roll
         _applied_hp_modifier: _applied_hp_modifier
         _level_up_new_row: _level_up_new_row
+        _level_up_spells_row: _level_up_spells_row
+        _level_changes: _level_changes
         _xp_names: _xp_names
         _summary: _summary
     - log:
@@ -49167,6 +49479,8 @@ tools:
           hit_points_roll: _applied_hp_roll
           hit_points_modifier: _applied_hp_modifier
           new: _level_up_new_row
+          new_spells: _level_up_spells_row
+          changes: _level_changes
           expertise: _xp_names
     metadata:
       category: advancement
@@ -49226,11 +49540,17 @@ tools:
           value:
             path: context.new
           optional: true
+        - label: New spells
+          value:
+            path: context.new_spells
+          optional: true
         - label: Expertise
           value:
             path: context.expertise
           optional: true
-        details: []
+        details_label: What changed
+        details:
+          path: context.changes
     parameters:
     - name: character
       resolve: participant
@@ -51175,19 +51495,57 @@ tools:
         value: ''''''
     - set:
         field: _level_up_features
+        value: []
+    - set:
+        field: _level_up_printed
         value: _level_row.features
+    - for_each:
+        collection: _level_up_printed
+        as: _level_up_feature
+        do:
+        - list_push:
+            list: _level_up_features
+            value: _level_up_feature
+          store_as: _level_up_features
+          condition: _level_up_feature != 'Subclass feature' and _level_up_feature != _level_up_class_name + ' Subclass'
+    - set:
+        field: _level_up_subclasses
+        value: {}
+    - set:
+        field: _level_up_subclasses
+        value: _prior_character.subclasses
+      condition: _prior_character.subclasses != null
+    - set:
+        field: _level_up_subclasses
+        value: _build.subclasses
+      condition: _build.subclasses != null
+    - condition: class_id in _level_up_subclasses
+      on_true:
+      - set:
+          field: _level_up_subclass
+          value: _level_up_subclasses[class_id]
+      - set:
+          field: _level_up_subclass_rows
+          value: definitions.srd_advancement_subclass_features[_level_up_subclass]
+      - for_each:
+          collection: _level_up_subclass_rows
+          as: _level_up_subclass_row
+          do:
+          - set:
+              field: _level_up_features
+              value: joined(_level_up_features, _level_up_subclass_row.features)
+            condition: _level_up_subclass_row.level == _class_level
+      on_false: []
     - for_each:
         collection: _level_up_features
         as: _level_up_feature
         do:
         - set:
             field: _level_up_new
-            value: _level_up_new + ', ' + _level_up_feature
-          condition: _level_up_new != ''
-        - set:
-            field: _level_up_new
-            value: _level_up_feature
-          condition: _level_up_new == ''
+            value: if(_level_up_new == '', _level_up_feature, _level_up_new + ', ' + _level_up_feature)
+    - set:
+        field: _level_up_new_row
+        value: if(_level_up_new == '', null, _level_up_new)
     - set:
         field: _level_up_prior_spells
         value: []
@@ -51246,12 +51604,8 @@ tools:
         value: _level_up_summary + '; ' + _level_up_new
       condition: _level_up_new != ''
     - set:
-        field: _level_up_new_row
-        value: null
-    - set:
-        field: _level_up_new_row
-        value: _level_up_new
-      condition: _level_up_new != ''
+        field: _level_up_spells_row
+        value: if(_level_up_spells == '', null, _level_up_spells)
     - set:
         field: _level_up_outcome
         value: '''cancel'''
@@ -54273,6 +54627,15 @@ tools:
         field: _prior
         value: character.data
     - set:
+        field: _prior_state
+        value: character_state
+    - set:
+        field: _choice_rows
+        value: []
+    - set:
+        field: _level_changes
+        value: []
+    - set:
         field: _offer
         value: chosen.class
     - set:
@@ -54523,6 +54886,7 @@ tools:
             value:
               id: _descriptor.id
               names: _slot_names
+              label: if(_descriptor.kind == 'skill' or _descriptor.kind == 'tool' or _descriptor.kind == 'expertise', '', _descriptor.label)
           store_as: _answered
           condition: _slot_names != ''
     - set:
@@ -54562,6 +54926,7 @@ tools:
                 value:
                   id: _option_swap.id + '_replaced'
                   names: _slot_row.name
+                  label: '''Replaced'''
               store_as: _answered
           condition: _slot_rows != null
     - set:
@@ -54645,6 +55010,7 @@ tools:
               value:
                 id: _option_set.id
                 names: _slot_names
+                label: _option_set.label
             store_as: _answered
             condition: _slot_names != ''
           on_false: []
@@ -54709,6 +55075,23 @@ tools:
               source: _class_id
               choice: if(_slot_names == '', 'none', _slot_names)
           store_as: _features
+    - list_push:
+        list: _choice_rows
+        value:
+          label: '''Class'''
+          value: _class_name + ' ' + text(_class_level)
+      store_as: _choice_rows
+    - for_each:
+        collection: _answered
+        as: _answer
+        do:
+        - list_push:
+            list: _choice_rows
+            value:
+              label: _answer.label
+              value: _answer.names
+          store_as: _choice_rows
+          condition: _answer.label != ''
     - set:
         field: _feature_ids
         value: _row.feature_ids
@@ -54781,6 +55164,12 @@ tools:
           field: _build_subclasses
           value: _subclasses
       - list_push:
+          list: _choice_rows
+          value:
+            label: '''Subclass'''
+            value: chosen.subclass.name
+        store_as: _choice_rows
+      - list_push:
           list: _features
           value:
             id: '''subclass'''
@@ -54830,6 +55219,13 @@ tools:
                     choice: _subclass_names
                 store_as: _features
                 condition: _subclass_names != ''
+              - list_push:
+                  list: _choice_rows
+                  value:
+                    label: _subclass_descriptor.label
+                    value: _subclass_names
+                store_as: _choice_rows
+                condition: _subclass_names != '' and _subclass_descriptor.kind != 'skill'
               on_false: []
         on_false: []
       on_false: []
@@ -54840,6 +55236,13 @@ tools:
           source: _prior.species
           choice: chosen.lineage.name
       store_as: _features
+      condition: picks.lineage != null
+    - list_push:
+        list: _choice_rows
+        value:
+          label: '''Lineage'''
+          value: chosen.lineage.name
+      store_as: _choice_rows
       condition: picks.lineage != null
     - set:
         field: _styles
@@ -54879,6 +55282,12 @@ tools:
             source: _class_id
             choice: chosen.style_replacement[0].name + ' instead of ' + _offer.style_swap.held_name
         store_as: _features
+      - list_push:
+          list: _choice_rows
+          value:
+            label: '''Fighting Style'''
+            value: chosen.style_replacement[0].name + ' instead of ' + _offer.style_swap.held_name
+        store_as: _choice_rows
       on_false: []
     - condition: picks.fighting_style != null and picks.fighting_style != _offer.fighting_style.alternative
       on_true:
@@ -54898,6 +55307,12 @@ tools:
             source: _offer.fighting_style.source
             choice: chosen.fighting_style.name
         store_as: _features
+      - list_push:
+          list: _choice_rows
+          value:
+            label: '''Fighting Style'''
+            value: chosen.fighting_style.name
+        store_as: _choice_rows
       on_false: []
     - condition: picks.feat != null
       on_true:
@@ -54982,6 +55397,12 @@ tools:
                 store_as: _tools
                 condition: _feat_descriptor.kind == 'skill_or_tool' and not (_feat_id in definitions.srd_advancement_skill_names)
                   and not (_feat_id in _tools)
+      - list_push:
+          list: _choice_rows
+          value:
+            label: '''Feat'''
+            value: chosen.feat.name + if(_feat_text == '', '', ' (' + _feat_text + ')')
+        store_as: _choice_rows
       - set:
           field: _feat_text
           value: '''none'''
@@ -55266,7 +55687,28 @@ tools:
         _applied_hp_roll: _applied_hp_roll
         _applied_hp_modifier: _applied_hp_modifier
         _level_up_new_row: _level_up_new_row
+        _level_up_spells_row: _level_up_spells_row
         _xp_names: _xp_names
+    - condition: _level_up_outcome != 'cancel'
+      on_true:
+      - set:
+          field: _sheet_list
+          value:
+          - _prior
+      - set:
+          field: _state_list
+          value:
+          - _prior_state
+      - call: list_srd_level_changes
+        params:
+          character: '{_character_id}'
+          character_state: '{_character_state_id}'
+          sheet_before: '{_sheet_list}'
+          state_before: '{_state_list}'
+          choices: '{_choice_rows}'
+        export_context:
+          _level_changes: _level_changes
+      on_false: []
     - set:
         field: _new_level
         value: _prior.level + 1
@@ -55276,6 +55718,10 @@ tools:
           class: _class_id
           class_level: _class_level
           hit_points_gained: _applied_hp_gain
+          new: _level_up_new_row
+          new_spells: _level_up_spells_row
+          expertise: _xp_names
+          changes: _level_changes
     metadata:
       category: internal
       visible_to_player: false
@@ -55290,6 +55736,341 @@ tools:
       required: false
       default: false
       description: Whether to ask the player before applying the level.
+  list_srd_level_changes:
+    description: 'Internal. What a level changed, as rows a player reads: the choices made, then every difference
+      between the sheet and state before (sheet_before, state_before) and now. Exports _level_changes. Changes nothing.'
+    effects:
+    - set:
+        field: _level_changes
+        value: choices
+    - set:
+        field: _lc_labels
+        value: definitions.srd_level_change_labels
+    - set:
+        field: _lc_old
+        value: sheet_before[0]
+    - set:
+        field: _lc_new
+        value: character.data
+    - set:
+        field: _lc_was
+        value: state_before[0]
+    - set:
+        field: _lc_abilities
+        value: definitions.srd_advancement_abilities
+    - set:
+        field: _lc_ability_names
+        value: definitions.srd_advancement_ability_names
+    - set:
+        field: _lc_text
+        value: ''''''
+    - for_each:
+        collection: _lc_abilities
+        as: _lc_ability
+        do:
+        - set:
+            field: _lc_before
+            value: _lc_old.abilities[_lc_ability]
+        - set:
+            field: _lc_now
+            value: _lc_new.abilities[_lc_ability]
+        - set:
+            field: _lc_text
+            value: if(_lc_text == '', _lc_ability_names[_lc_ability] + ' ' + text(_lc_now) + ' (was ' + text(_lc_before)
+              + ')', _lc_text + ', ' + _lc_ability_names[_lc_ability] + ' ' + text(_lc_now) + ' (was ' + text(_lc_before)
+              + ')')
+          condition: _lc_now != _lc_before
+    - list_push:
+        list: _level_changes
+        value:
+          label: '''Abilities'''
+          value: _lc_text
+      store_as: _level_changes
+      condition: _lc_text != ''
+    - set:
+        field: _lc_before
+        value: 2 + (_lc_old.level - 1) // 4
+    - set:
+        field: _lc_now
+        value: 2 + (_lc_new.level - 1) // 4
+    - list_push:
+        list: _level_changes
+        value:
+          label: '''Proficiency Bonus'''
+          value: '''+'' + text(_lc_now) + '' (was +'' + text(_lc_before) + '')'''
+      store_as: _level_changes
+      condition: _lc_now != _lc_before
+    - set:
+        field: _lc_numbers
+        value: _lc_labels.numbers
+    - for_each:
+        collection: _lc_numbers
+        as: _lc_number
+        do:
+        - set:
+            field: _lc_before
+            value: _lc_was[_lc_number.id]
+        - set:
+            field: _lc_before
+            value: '0'
+          condition: _lc_before == null
+        - set:
+            field: _lc_now
+            value: character_state[_lc_number.id]
+        - set:
+            field: _lc_now
+            value: '0'
+          condition: _lc_now == null
+        - list_push:
+            list: _level_changes
+            value:
+              label: _lc_number.label
+              value: if(_lc_number.signed, if(_lc_now < 0, '−', '+') + text(abs(_lc_now)), text(_lc_now)) + _lc_number.unit
+                + ' (was ' + if(_lc_number.signed, if(_lc_before < 0, '−', '+') + text(abs(_lc_before)), text(_lc_before))
+                + ')'
+          store_as: _level_changes
+          condition: _lc_now != _lc_before
+    - set:
+        field: _lc_text
+        value: ''''''
+    - condition: _lc_was.saving_throw_modifiers != null and character_state.saving_throw_modifiers != null
+      on_true:
+      - for_each:
+          collection: _lc_abilities
+          as: _lc_ability
+          do:
+          - set:
+              field: _lc_before
+              value: _lc_was.saving_throw_modifiers[_lc_ability]
+          - set:
+              field: _lc_now
+              value: character_state.saving_throw_modifiers[_lc_ability]
+          - set:
+              field: _lc_text
+              value: if(_lc_text == '', _lc_ability_names[_lc_ability] + ' ' + if(_lc_now < 0, '−', '+') + text(abs(_lc_now)),
+                _lc_text + ', ' + _lc_ability_names[_lc_ability] + ' ' + if(_lc_now < 0, '−', '+') + text(abs(_lc_now)))
+            condition: _lc_now != null and _lc_now != _lc_before
+      on_false: []
+    - list_push:
+        list: _level_changes
+        value:
+          label: '''Saving throws'''
+          value: _lc_text
+      store_as: _level_changes
+      condition: _lc_text != ''
+    - set:
+        field: _lc_lists
+        value: _lc_labels.lists
+    - for_each:
+        collection: _lc_lists
+        as: _lc_list
+        do:
+        - set:
+            field: _lc_text
+            value: ''''''
+        - set:
+            field: _lc_before
+            value: _lc_old[_lc_list.id]
+        - set:
+            field: _lc_before
+            value: []
+          condition: _lc_before == null
+        - set:
+            field: _lc_now
+            value: _lc_new[_lc_list.id]
+        - set:
+            field: _lc_now
+            value: []
+          condition: _lc_now == null
+        - for_each:
+            collection: _lc_now
+            as: _lc_item
+            do:
+            - set:
+                field: _lc_text
+                value: if(_lc_text == '', if(_lc_item in _lc_labels.names, _lc_labels.names[_lc_item], _lc_item),
+                  _lc_text + ', ' + if(_lc_item in _lc_labels.names, _lc_labels.names[_lc_item], _lc_item))
+              condition: not (_lc_item in _lc_before)
+        - list_push:
+            list: _level_changes
+            value:
+              label: _lc_list.label
+              value: _lc_text
+          store_as: _level_changes
+          condition: _lc_text != ''
+    - condition: len(_lc_new.classes) > len(_lc_old.classes)
+      on_true:
+      - set:
+          field: _lc_held
+          value: []
+      - set:
+          field: _lc_position
+          value: '0'
+      - set:
+          field: _lc_classes
+          value: _lc_old.classes
+      - for_each:
+          collection: _lc_classes
+          as: _lc_class
+          do:
+          - set:
+              field: _lc_armor
+              value: if(_lc_position == 0, definitions.srd_starting_armor_training[_lc_class.id], definitions.srd_multiclass_armor_training[_lc_class.id])
+          - set:
+              field: _lc_held
+              value: joined(_lc_held, _lc_armor)
+          - set:
+              field: _lc_position
+              value: _lc_position + 1
+      - set:
+          field: _lc_entered
+          value: _lc_new.classes[len(_lc_new.classes) - 1]
+      - set:
+          field: _lc_armor
+          value: definitions.srd_multiclass_armor_training[_lc_entered.id]
+      - set:
+          field: _lc_text
+          value: ''''''
+      - for_each:
+          collection: _lc_armor
+          as: _lc_item
+          do:
+          - set:
+              field: _lc_text
+              value: if(_lc_text == '', _lc_labels.armor[_lc_item], _lc_text + ', ' + _lc_labels.armor[_lc_item])
+            condition: not (_lc_item in _lc_held)
+      - list_push:
+          list: _level_changes
+          value:
+            label: '''Armor training'''
+            value: _lc_text
+        store_as: _level_changes
+        condition: _lc_text != ''
+      on_false: []
+    - set:
+        field: _lc_text
+        value: ''''''
+    - set:
+        field: _lc_before
+        value: _lc_was.prepared_spells
+    - set:
+        field: _lc_before
+        value: []
+      condition: _lc_before == null
+    - set:
+        field: _lc_now
+        value: character_state.prepared_spells
+    - set:
+        field: _lc_now
+        value: []
+      condition: _lc_now == null
+    - set:
+        field: _lc_spell_names
+        value: definitions.srd_lite_spell_display_names
+    - for_each:
+        collection: _lc_before
+        as: _lc_item
+        do:
+        - set:
+            field: _lc_text
+            value: if(_lc_text == '', if(_lc_item in _lc_spell_names, _lc_spell_names[_lc_item], _lc_item), _lc_text
+              + ', ' + if(_lc_item in _lc_spell_names, _lc_spell_names[_lc_item], _lc_item))
+          condition: not (_lc_item in _lc_now)
+    - list_push:
+        list: _level_changes
+        value:
+          label: '''Spells given up'''
+          value: _lc_text
+      store_as: _level_changes
+      condition: _lc_text != ''
+    - set:
+        field: _lc_text
+        value: ''''''
+    - set:
+        field: _lc_before
+        value: _lc_old.wizard_spellbook
+    - set:
+        field: _lc_before
+        value: []
+      condition: _lc_before == null
+    - set:
+        field: _lc_now
+        value: _lc_new.wizard_spellbook
+    - set:
+        field: _lc_now
+        value: []
+      condition: _lc_now == null
+    - for_each:
+        collection: _lc_now
+        as: _lc_item
+        do:
+        - set:
+            field: _lc_text
+            value: if(_lc_text == '', if(_lc_item in _lc_spell_names, _lc_spell_names[_lc_item], _lc_item), _lc_text
+              + ', ' + if(_lc_item in _lc_spell_names, _lc_spell_names[_lc_item], _lc_item))
+          condition: not (_lc_item in _lc_before)
+    - list_push:
+        list: _level_changes
+        value:
+          label: '''Added to the spellbook'''
+          value: _lc_text
+      store_as: _level_changes
+      condition: _lc_text != ''
+    - set:
+        field: _lc_resources
+        value: _lc_labels.resources
+    - for_each:
+        collection: _lc_resources
+        as: _lc_resource
+        do:
+        - set:
+            field: _lc_before
+            value: '0'
+        - set:
+            field: _lc_before
+            value: _lc_was.resource_maxima[_lc_resource.id]
+          condition: _lc_was.resource_maxima != null and _lc_resource.id in _lc_was.resource_maxima
+        - set:
+            field: _lc_now
+            value: '0'
+        - set:
+            field: _lc_now
+            value: character_state.resource_maxima[_lc_resource.id]
+          condition: character_state.resource_maxima != null and _lc_resource.id in character_state.resource_maxima
+        - list_push:
+            list: _level_changes
+            value:
+              label: _lc_resource.label
+              value: if(_lc_now == 0, 'None', text(_lc_now)) + if(_lc_before == 0, '', ' (was ' + text(_lc_before)
+                + ')')
+          store_as: _level_changes
+          condition: _lc_now != _lc_before
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: character
+      resolve: participant
+    - name: character_state
+      kind: creature
+      resolve: entity
+    - name: sheet_before
+      type: array
+      items:
+        type: object
+      min_items: 1
+      max_items: 1
+    - name: state_before
+      type: array
+      items:
+        type: object
+      min_items: 1
+      max_items: 1
+    - name: choices
+      type: array
+      items:
+        type: object
+      max_items: 40
   resolve_srd_profile_equipment:
     description: Internal shared Armor Class and Speed for a character profile (its classes, abilities,
       subclasses, Fighting Styles and orders) in its worn equipment; reads the state, changes nothing.

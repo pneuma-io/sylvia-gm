@@ -255,9 +255,13 @@ due. You write no card: it is drawn from the choices.
   5": the highest level for which the conditions that read what `earned` sets all hold.
 - **Its button** names the level, applies it once and runs the `action` with the character and the picks, with `confirm` false. Nothing is
   sent to the Game Master.
-- **What the level gives** shows once every answer is in: the `summary` rows of the action's own result
-  card, from a run on a copy. A number that depends on a roll shows as its range. When the action
-  would refuse, the card says its reason instead and the button stays off.
+- **What the level gives** shows once every answer is in: the `summary` and `details` rows of the
+  action's own result card, from a run on a copy. A number that depends on a roll shows as its range.
+  When the action would refuse, the card says its reason instead and the button stays off.
+- **List everything the level changes in those rows.** The player presses one button and is not asked
+  again. Comparing the sheet before and after is safer than writing each change down.
+- **The button** says `Level up to 5`. When the first choice has an answer other than its `default`, it
+  names that answer instead, such as `Level up to Navigator 1`.
 - **When something other than the award closes the level,** such as a fight, the card shows that
   condition's `reason` and no choices. The path knows the award from the conditions of `requires` that
   read a field `earned` sets. While one of those fails there is no card.
