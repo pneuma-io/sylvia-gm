@@ -3524,10 +3524,10 @@ fn stabs_the_marked_wolf(message: &str, mut turn: Vec<J>, nth: usize, hp: i64) -
     step(message, turn, json!([committed(attack), committed(attack + 1), wolf_hp_is(hp)]))
 }
 
-/// The dice of two dagger hits on a marked creature: to hit, the mark, the dagger.
-fn two_stabs() -> Vec<J> {
-    let stab = [rolled(20, &[15]), rolled(6, &[1]), rolled(4, &[1])].concat();
-    [stab.clone(), stab].concat()
+/// The dice of a dagger hit on a marked creature that dodges: to hit, twice, then the mark and the
+/// dagger.
+fn stab_of_a_dodger() -> Vec<J> {
+    [rolled(20, &[15, 15]), rolled(6, &[1]), rolled(4, &[1])].concat()
 }
 
 /// A mark cast as a new campaign's first action lasts its printed hour. It adds its die on the turn
@@ -3536,7 +3536,7 @@ fn a_first_mark_lasts_its_hour(spell: &'static str) {
     let up = |spell: J| holds("neri", "concentration_spell_id", spell);
     let mark = NeriCast::new(spell, "cast-spell", "spell_slot_1", json!({"target":"wolf-1"}))
         .wolf_at(5.0)
-        .dice(two_stabs());
+        .dice([rolled(20, &[15]), rolled(6, &[1]), rolled(4, &[1]), stab_of_a_dodger()].concat());
     let waits = |message: &str, rounds: i64, spell: J| {
         let time = tool("advance_srd_lasting_time", json!({"elapsed_rounds": rounds}));
         step(message, vec![time], json!([committed(0), up(spell)]))
@@ -3573,8 +3573,8 @@ fn a_first_hunters_mark_lasts_its_hour() {
 }
 
 /// A campaign saved by 0.4.2 in the turn its first action cast Hex. The end time it saved is text.
-/// The campaign loads on these rules and plays on. That one Hex still adds its die this turn and ends
-/// with it, as it does on 0.4.2; the next one lasts.
+/// The campaign loads on these rules and plays on. That one Hex adds no die and ends with the turn, as
+/// it does on 0.4.2; the next one adds its die and lasts.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_first_hex_saved_by_0_4_2_ends_with_its_turn_and_the_next_one_lasts() {
@@ -3590,7 +3590,7 @@ fn a_first_hex_saved_by_0_4_2_ends_with_its_turn_and_the_next_one_lasts() {
     };
     let up = |spell: J| holds("neri", "concentration_spell_id", spell);
     let ends = |source: &str, equals: J| json!({"subject":"state","path":[LASTING,"attack_rider_sources",source,"expires_tick"],"equals":equals});
-    let rolls = [rolled(20, &[15, 5]), two_stabs()].concat();
+    let rolls = [rolled(20, &[15, 5, 15]), rolled(4, &[1]), stab_of_a_dodger()].concat();
     let [update, resume] = takes_the_update();
     let scenario = json!({
         "id": "first-hex-saved-by-0-4-2", "covers": [],
@@ -3611,11 +3611,11 @@ fn a_first_hex_saved_by_0_4_2_ends_with_its_turn_and_the_next_one_lasts() {
             ], json!([committed(2), ends("srd_cast:1", json!("lasting_state.lasting_tick + 2 * _rider_duration"))])),
             update,
             resume,
-            stabs_the_marked_wolf("I stab it.", vec![], 1, 7),
+            stabs_the_marked_wolf("I stab it.", vec![], 1, 8),
             step("I wait.", vec![
                 ends_the_turn(), tool("take_dodge_action", json!({"actor":"wolf-1"})), ends_the_turn(),
             ], json!([committed(0), up(J::Null)])),
-            stabs_the_marked_wolf("I curse it again and stab it.", vec![hex()], 2, 3),
+            stabs_the_marked_wolf("I curse it again and stab it.", vec![hex()], 2, 4),
             step("I wait again.", vec![
                 ends_the_turn(), tool("take_dodge_action", json!({"actor":"wolf-1"})), ends_the_turn(),
             ], json!([committed(0), up(json!("hex")), marks_the_wolf("srd_cast:2")]))
