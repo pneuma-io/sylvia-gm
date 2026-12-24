@@ -74,6 +74,11 @@
   function open() {
     if (!node('dialog').open) node('dialog').showModal();
     if (work || reviewId) return;
+    const browser = document.body.classList.contains('webui');
+    node('folder').hidden = browser;
+    node('where').textContent = browser
+      ? 'Your files are read on the computer running Sylvia and never changed. You can choose several at once.'
+      : 'Your files are read on this computer and never changed.';
     showPage('choose');
     setStatus('');
     node('files').focus();
@@ -451,11 +456,6 @@
   /** @param {typeof next} actions what the last page's buttons do */
   function initWorldImport(actions) {
     next = actions;
-    const browser = document.body.classList.contains('webui');
-    node('folder').hidden = browser;
-    node('where').textContent = browser
-      ? 'Your files are read on the computer running Sylvia and never changed. You can choose several at once.'
-      : 'Your files are read on this computer and never changed.';
     for (const id of ['home-world-import-btn', 'import-character-card-btn']) $(id).addEventListener('click', open);
     node('files').addEventListener('click', () => void choose(false));
     node('folder').addEventListener('click', () => void choose(true));

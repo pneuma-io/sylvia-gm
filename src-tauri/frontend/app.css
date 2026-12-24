@@ -7148,7 +7148,7 @@ html[data-host-platform='linux']
 }
 
 /* Bring your world into Sylvia: what was found, one row each. */
-dialog.world-import {
+#world-import-dialog {
   width: min(760px, 94vw);
 }
 .world-import section[hidden],
