@@ -2,9 +2,10 @@
 
 A Ruleset says, as data, which choices a new character or a new level asks for, and which of its
 own tools turns the answers into the character. One path reads that declaration
-(`sylvia_app::character_building::Rules`). The try-everything check builds characters through it
-today. The level-up card, New Campaign's starting levels, the Game Master's level-up for a
-companion and Builder are to move onto it; until each does, it still works its own way.
+(`sylvia_app::character_building::Rules`). The try-everything check builds characters through it,
+and so does the action the Game Master takes a level with. The level-up card's own offer, New
+Campaign's starting levels and Builder are to move onto it; until each does, it still works its own
+way.
 
 The choices are offered from the declaration and the answers are checked against it. The
 Ruleset's own tool applies them. No model assembles a character, and nothing in the path knows
@@ -35,6 +36,7 @@ character_building:
     facts: survey_wanderer            # optional
     choices: [...]
     apply: advance_wanderer
+    action: take_rank                 # optional: the public tool that takes a level in play
   derive:                             # optional: state computed after every apply
   - set: {field: max_vigor, value: '4 + character.data.attributes.grit * 2 + state.rank'}
 ```
@@ -86,7 +88,7 @@ then `choices`, then `apply`.
 | `pick` | The answer | Extra keys |
 |---|---|---|
 | `one` | one option id | |
-| `many` | a list of distinct option ids | `count: {min, max}` |
+| `many` | a list of distinct option ids; with a `min` of 0 it may be left out | `count: {min, max}` |
 | `allocate` | `{option id: points}` | `points` (the exact total cost); per option `max`, and `cost` over `amount` (default: `amount`) |
 | `assign` | `{option id: value}`, each value used once | `values` (the list to place) |
 | `text` | the player's own words | `max_length` (at most 200), `into` (the sheet field it is copied to) |
@@ -125,7 +127,7 @@ Conditions and values are expressions in the runtime's language. They may read:
 |---|---|
 | `character` | the participant: `{kind, schema_id, data}` |
 | `state` | the character's live mechanical state |
-| `campaign` | the campaign's state in the Ruleset's namespace, by key |
+| `campaign` | the campaign's `state` in the Ruleset's namespace; while a fight is on, `campaign.combat` is the fight |
 | `facts` | what the flow's `facts` tool published |
 | `next_level` | advancement: the level being taken |
 | `pick`, `chosen` | earlier answers by choice id, and the option rows they picked |
@@ -169,6 +171,56 @@ After the tool runs, the path checks the result:
 
 A result that fails either check is refused, and the character is unchanged.
 
+## The action that takes a level
+
+`advancement.action` names the public tool that takes a level in play. The Game Master calls it for a
+companion, or with the choices a player gives in the story, and there is no other way in: a level is
+always built from the choices. It has exactly these parameters, all required:
+
+```yaml
+take_rank:
+  parameters:
+  - {name: character, resolve: participant}
+  - {name: character_state, resolve: entity}
+  - {name: picks, type: object, description: 'The answer to each choice, by choice id.'}
+  effects:
+  - set: {field: _answer, value: "'take'"}
+  - condition: confirm
+    on_true:
+    - request_choice:
+        choice_id: take-rank
+        prompt: '{character.data.name} earns a rank.'
+        options:
+        - {id: take, label: Take it}
+        - {id: keep, label: Not yet}
+      store_as: _answer
+    on_false: []
+  - condition: _answer == 'take'
+    on_true:
+    - call: advance_wanderer
+      params: {character: '{_character_id}', character_state: '{_character_state_id}', picks: '{picks}', chosen: '{chosen}'}
+    on_false: []
+  - publish: {fields: {rank: character_state.rank}}
+```
+
+`picks` is the one input that may be a bare `type: object`: the engine checks what is in it against
+the choices on offer.
+
+- **Before the tool runs,** the engine checks the picks. Wrong or missing ones change nothing. The
+  refusal says what is wrong, then lists every choice still open: its id, how many it takes, its
+  options, and which answer opens it. A caller that sends `{}` can answer everything in its next call.
+- **While it runs,** the tool has the checked `picks` and two more inputs the engine gives it, which you
+  don't declare: `chosen`, and `confirm`. `confirm` is true when the Game Master takes a level for a
+  character the player plays, by the `participant_control` of your `model_decision_boundary`. Ask the
+  player then. Without that declaration it is true for every level the player didn't take themselves.
+- **After it,** the engine finishes the character as it does after every `apply`: text answers, `derive`,
+  and the checks below. A saved value the rules compute differently is kept and told with the result,
+  as the consequence `character_disagreement`. A tool that leaves the character as it was, because the
+  player said not yet, finishes nothing.
+
+The tool may do what any action does, such as a result card or a `log`. It must reach the apply tool
+with `picks` and `chosen`.
+
 ## What refuses, and whose fault it is
 
 `check` returns every problem that stops `apply`, and `apply` checks first. Nothing changes
@@ -203,6 +255,7 @@ and what to change:
 | `character_building_expression_invalid` | an expression that doesn't parse |
 | `character_building_expression_root` | an expression reading a root not listed above, or `option`/`item` where there is none |
 | `character_building_apply_tool` | an `apply` or `facts` tool that is missing, isn't internal, or has the wrong parameters |
+| `character_building_action` | an `action` that is missing, isn't public, takes other inputs than the character and the picks, or never calls the apply tool with the checked answers |
 | `character_building_literal_id` | the apply tool or the declaration compares an answer or a row with a written-in id, such as `picks.path == 'warrior'`, instead of reading the option's data |
 | `award_unread` | `earned` sets a field that no condition of `requires` reads |
 | `character_building_empty` | a flow with nothing to do |

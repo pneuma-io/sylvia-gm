@@ -157,6 +157,9 @@ campaigns stay behind, give the source a new `version` and follow these rules:
   field may stop being required.
 - A text may gain choices but never lose one. To retire a choice, keep it in its list, leave it out of
   the control's `choices`, and refuse it with a `reason` in the action's `pre_conditions`.
+- To retire an action, keep its name and inputs, drop its `pre_conditions`, and make its first effect a
+  `require` with `condition: 'false'` whose `error` names the action to use instead. The Game Master
+  isn't offered it.
 - A source record in the content declarations may be added, and may carry a new `version` and hash. One
   that goes, or whose id, `document_id`, `media_type` or `license_id` changes, stops the update.
 

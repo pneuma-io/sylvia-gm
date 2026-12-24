@@ -233,6 +233,27 @@ To retire a choice, don't remove it from its list:
 - **Any other choice** can't be hidden. Keep it in the list, leave it out of the control's `choices`,
   and refuse it with a `reason` in the tool's `pre_conditions`.
 
+### An action kept but not offered
+
+A public action can't go, but it can stop working. Keep its name, its inputs, its `capability`,
+`writers` and `turn_statuses`; drop its `pre_conditions`; and make its first effect one that always
+refuses, with an `error` that names the action to use instead:
+
+```yaml
+hire_crew:
+  description: Take on crew at a port.
+  parameters:
+  - {name: ship, resolve: entity}
+  - {name: hands, type: integer, minimum: 1, maximum: 20}
+  effects:
+  - require:
+      condition: 'false'
+      error: Take crew on with sign_articles. Name the ship and each sailor.
+```
+
+The Game Master isn't offered it, a call to it changes nothing, and every saved campaign can still take
+the update. Such an action may be dropped altogether in a later version.
+
 ## Who has a control, and where its choices come from
 
 A panel action (a control) says who has it with `granted_when`: an expression over the
@@ -360,6 +381,30 @@ such an award could never open a level.
 Let the example allow every level your rules have: a level it closes is one the checks can't
 play. A Ruleset whose levels need no award leaves `earned` out, and one whose character rules read
 nothing of the campaign needs no `example`.
+
+## The action that takes a level
+
+`action`, in the same `advancement`, names the public tool that takes a level in play. For the sailor
+above it takes the character, its state and the player's answers, and calls the tool that applies them:
+
+```yaml
+character_building:
+  advancement:
+    apply: promote_sailor
+    action: take_promotion
+tools:
+  take_promotion:
+    parameters:
+    - {name: character, resolve: participant}
+    - {name: character_state, resolve: entity}
+    - {name: picks, type: object}
+    effects:
+    - call: promote_sailor
+      params: {character: '{_character_id}', character_state: '{_character_state_id}', picks: '{picks}', chosen: '{chosen}'}
+```
+
+[Character building](character-building.md#the-action-that-takes-a-level) says what the engine checks
+before it, what it gives the tool, and how to ask the player first.
 
 ## What a tool costs: resources and spends
 
