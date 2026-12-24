@@ -11264,3 +11264,57 @@ fn the_player_walks_round_a_crowd_or_is_told_it_is_too_far() {
         neri_walks_round(&format!("round-the-crowd-{place}-dash"), to, true, walks.clone());
     }
 }
+
+/// Forty patches of mud lie on each other, and working out every leg through them is more than one
+/// action may do. The player and the Game Master are told so in plain words, the turn goes on, and a
+/// nearer place is reached.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_move_that_cannot_be_worked_out_is_refused_in_plain_words() {
+    let told = "There is no way there that Sylvia can work out. Choose a nearer place.";
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let mut scene = field(vec![
+        body("neri", [-15.0, 0.0, 0.0], "humanoid"),
+        body("wolf-1", [0.0, 0.0, 0.0], "beast"),
+        body("wolf-2", [20.0, 0.0, 0.0], "beast"),
+    ]);
+    let mud = |index| {
+        json!({"id": format!("mud-{index}"), "map_id": "field",
+               "shape": {"kind": "box", "min": [3, -60, 0], "max": [60, 60, 1]},
+               "metadata": {"plane": "material", "difficult": true, "player": {"label": "Mud", "kind": "terrain"}}})
+    };
+    scene["zones"] = (0..40).map(mud).collect();
+    let mut wolves = vec![wolf(), wolf()];
+    for (index, prepared) in (1..).zip(&mut wolves) {
+        prepared["arguments"]["creature_id"] = json!(format!("wolf-{index}"));
+        prepared["arguments"]["speed"] = json!(200);
+    }
+    wolves.push(tool(
+        "start_group_combat_encounter",
+        json!({"combatants": ["neri", "wolf-1", "wolf-2"], "combat_scenes": [scene]}),
+    ));
+    wolves.push(tool("dash_combat_action", json!({"actor": "neri"})));
+    let walks = |id: &str, revision: i64, to: [i64; 3], field: &str, answer: &str| {
+        json!({"kind": "action_sequence",
+               "steps": [{"step_id": id,
+                          "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "move-walk"},
+                          "selection": {"map_revision": revision, "actor": "neri", "aim_point": to}}],
+               "expect": [{"subject": "receipt", "path": ["steps", 0, field], "equals": answer}]})
+    };
+    let goes =
+        |to: [i64; 3]| tool("move_srd_scene_creature", json!({"actor_state": "wolf-1", "destination": to}));
+    let result = play(json!({
+        "id": "beyond-working-out", "description": "A move that can't be worked out.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard], "rolls": rolled(20, &[20, 10, 2]),
+        "steps": [
+            step("I look at the mud.", wolves, json!([])),
+            walks("through", 1, [15, 0, 0], "error", told),
+            walks("nearer", 1, [-15, 10, 0], "status", "committed"),
+            step("The wolf tries it too.",
+                 vec![tool("end_combat_turn", json!({})), goes([40, 0, 0]), goes([0, 10, 0])],
+                 json!([refused(1, told), committed(2)])),
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
