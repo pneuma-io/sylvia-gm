@@ -582,6 +582,22 @@ test('a Draft header names the chosen Ruleset and Setting, and nothing before th
     'the answers of another Draft do not count');
 });
 
+test('a campaign in play names its Setting under the title, and shows no line there without one', () => {
+  const h = harness(['ruleset', 'review']);
+  h.state.view = 'session';
+  h.state.activeCampaignId = 'campaign-a';
+  const shown = (setting) => {
+    h.state.campaigns = [{ campaign_id: 'campaign-a', availability: 'ready', display_name: 'Harbour Lights',
+      ruleset_label: 'Harbour Rules', sessions: [], ...setting }];
+    h.renderSidebarState();
+    const line = h.node('session-subtitle');
+    assert.equal(line.hidden, !line.textContent);
+    return line.textContent;
+  };
+  assert.equal(shown({ campaign_setting_id: 'old-coast', campaign_setting_label: 'The Old Coast' }), 'The Old Coast');
+  assert.equal(shown({ campaign_setting_id: null, campaign_setting_label: 'No campaign setting' }), '');
+});
+
 test('the No Ruleset Plan step always offers the Plan made in Builder; the owner checks it (#571)', () => {
   const h = harness(['ruleset', 'plan', 'name', 'participants', 'boundaries_preferences', 'specific_requests', 'review']);
   h.node('construction-package').value = '';
