@@ -55342,6 +55342,22 @@ tools:
         - set:
             field: _trade_item
             value: _trade_entry.inventory_item
+        - for_each:
+            collection: definitions.srd_coins
+            as: _trade_coin
+            do:
+            - condition: _trade_entry.quantity > 1 and ('_' + _trade_coin.id) in _trade_item
+              on_true:
+              - call: read_srd_coin_amount
+                params:
+                  item: '{_trade_item}'
+                  coin: '{_trade_coin.id}'
+                export_context:
+                  _trade_amount: _coin_amount
+              - require:
+                  condition: _trade_amount == null
+                  error: 'Correct received: {_trade_item} names an amount already. Write {_trade_coin.id} with
+                    the number of coins as its quantity.'
         - set:
             field: _trade_have
             value: 0
