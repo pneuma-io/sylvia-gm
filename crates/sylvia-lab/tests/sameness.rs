@@ -17,6 +17,7 @@ use std::io::Read as _;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use sylvia_agent::session_loop::campaign::CampaignSessionLoop;
 use sylvia_app::authority::snapshots::campaign_head;
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_base::hash::sha256_hex;
@@ -30,8 +31,9 @@ use sylvia_engine::dice_stream::DiceStream;
 use sylvia_lab::fight::Fight;
 use sylvia_lab::{Lab, OWNER};
 use sylvia_owner::dispatch::{dispatch, DispatchContext, Failure};
-use sylvia_owner::leases::DEFAULT_DISCONNECT_GRACE_SECONDS;
+use sylvia_owner::leases::{monotonic, Leases, DEFAULT_DISCONNECT_GRACE_SECONDS};
 use sylvia_owner::method::Method;
+use sylvia_owner::owner_reads::OwnerReads;
 use sylvia_owner::services::ProviderResolver;
 use sylvia_provider::provider::Provider;
 use sylvia_provider::types::{ModelInfo, ProviderResponse, ProviderStreamChunk};
@@ -482,6 +484,13 @@ async fn on_the_desktop(play: &Play) -> Vec<String> {
     store.narration().set_disconnect_grace(DEFAULT_DISCONNECT_GRACE_SECONDS).unwrap();
     let bundled = Arc::new(BundledPackages::new(BundledSources::from_repository_root(&repository())));
     let mut context = DispatchContext::new(OWNER.into(), scratch.0.clone(), store.clone(), bundled);
+    // A page says every two seconds that it still reads the reply, and one nobody reads is stopped.
+    // Here the test reads it to its end, however busy the computer is.
+    let a_day = 86_400.0;
+    let leases = Leases::new(store.clone(), DEFAULT_DISCONNECT_GRACE_SECONDS, a_day, a_day, monotonic());
+    let owner = Arc::new(OwnerReads::for_owner(store.clone(), OWNER));
+    context.campaign_loop = Arc::new(CampaignSessionLoop::new(owner, leases.loop_hooks()));
+    context.leases = leases;
     let (asked, mut asks) = mpsc::unbounded_channel();
     let go = Arc::new(Semaphore::new(0));
     context.providers = Arc::new(Resolver(Arc::new(FightModel {
@@ -555,9 +564,10 @@ async fn on_the_desktop(play: &Play) -> Vec<String> {
                 let params = sylvia_commands::page_params::page_params(name, raw).unwrap();
                 let mut found = desktop_reply(&context, method, &params).await;
                 // Between turns the app sees to its model's history, and nothing is offered while it
-                // does. The page reads the panels again after; so does this.
+                // does. The page reads what it offers again after; so does this.
+                let settles = !ended && ["campaign_panels", "player_action_availability"].contains(&name);
                 for _ in 0..40 {
-                    if ended || name != "campaign_panels" || comparable(expected) == comparable(&found) {
+                    if !settles || comparable(expected) == comparable(&found) {
                         break;
                     }
                     tokio::time::sleep(std::time::Duration::from_millis(50)).await;
