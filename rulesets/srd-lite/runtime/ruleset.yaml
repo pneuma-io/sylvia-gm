@@ -47972,7 +47972,11 @@ tools:
                         value: _ao_grant.lists
                     - set:
                         field: _ao_extra
+                        value: null
+                    - set:
+                        field: _ao_extra
                         value: definitions.srd_advancement_extra_spell_lists[_ao_source.source]
+                      condition: _ao_source.source in definitions.srd_advancement_extra_spell_lists
                     - set:
                         field: _ao_lists
                         value: _ao_extra.lists
@@ -84899,7 +84903,11 @@ tools:
                   value: _grant_policy.lists
               - set:
                   field: _extra_lists
+                  value: null
+              - set:
+                  field: _extra_lists
                   value: definitions.srd_advancement_extra_spell_lists[_grant.source]
+                condition: _grant.source in definitions.srd_advancement_extra_spell_lists
               - set:
                   field: _allowed_lists
                   value: _extra_lists.lists
