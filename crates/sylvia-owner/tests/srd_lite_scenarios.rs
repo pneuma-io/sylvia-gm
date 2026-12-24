@@ -11080,7 +11080,7 @@ fn levelling_from_042(id: &str, description: &str, steps: Vec<J>) -> J {
     })
 }
 
-fn takes_the_update() -> J {
+fn updates_the_rules() -> J {
     json!({"kind": "rules_update", "expect": [
         {"subject": "receipt", "path": ["preview", "conflicts"], "equals": []},
         {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"},
@@ -11107,7 +11107,7 @@ fn a_042_character_with_a_level_due_takes_the_update_then_the_level() {
                     vec![neri_earns_level_2()],
                     json!([committed(0), {"subject": "level_up_offers", "path": [0, "next_level"], "equals": 2}]),
                 ),
-                takes_the_update(),
+                updates_the_rules(),
                 resumes(),
                 the_level_is_proposed(json!({"kind": "gm_turn", "message": "",
                     "level_up_choice": neri_card(json!([{"source": "bard", "spells": ["bane"]}])),
@@ -11148,7 +11148,7 @@ fn a_character_levelled_on_042_rules_takes_the_next_level_on_these() {
                     "level_up_choice": neri_card(json!([{"source": "bard", "spells": ["bane"]}])),
                     "replies": [neri_bard_2_by_042(&bard)]})),
                 the_level_applies(&bard),
-                takes_the_update(),
+                updates_the_rules(),
                 resumes(),
                 step("We lay out what we found below.", vec![second_award], json!([committed(0)])),
                 json!({"kind": "gm_turn",
@@ -11207,7 +11207,7 @@ fn a_level_up_waiting_for_its_answer_holds_the_update_until_it_is_given() {
                     {"subject": "receipt", "path": ["state_kept"], "equals": true}]}),
                 resumes(),
                 the_level_applies(&bard),
-                takes_the_update(),
+                updates_the_rules(),
             ],
         ),
         |_| {
