@@ -6,7 +6,8 @@
 //! choice takes the first options on offer. What it expects is fields of the finished character,
 //! choices a level must not ask, or the finding that refuses the last level. `participant` changes the
 //! character before creation checks it; a level's `saved` changes the sheet the campaign holds by then,
-//! and its `forget` takes out of the state what an older campaign never wrote there.
+//! its `forget` takes out of the state what an older campaign never wrote there, and its `labels` are
+//! what the card calls a choice.
 //!
 //! What each SRD Lite level asks is held to `docs/reference/srd-lite-level-choices.md`, whose tables
 //! name every lasting choice of the printed rules and the choice that asks it.
@@ -227,6 +228,14 @@ fn hand_checked_levels_give_the_printed_rules_character() {
                         let pointer = format!("/{}", key.as_str().expect("a choice's key").replace('.', "/"));
                         if let Some(given) = picks.pointer(&pointer) {
                             wrong.push(format!("{name}: asked for {key}, answered {given}"));
+                        }
+                    }
+                    let offer = table.rules.offer(Stage::Advancement, &character, &picks, &table.campaign);
+                    for (key, wanted) in level["labels"].as_object().into_iter().flatten() {
+                        let label = offer.choices.iter().find(|choice| choice.key() == *key);
+                        let label = label.map(|choice| choice.label.as_str());
+                        if label != wanted.as_str() {
+                            wrong.push(format!("{name}: {key} reads {label:?}"));
                         }
                     }
                     match table.rules.apply(Stage::Advancement, &character, &picks, &table.campaign, name) {

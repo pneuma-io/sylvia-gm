@@ -1591,6 +1591,59 @@
     ]
    },
    {
+    "name": "An invocation saved without the one it needs is named on the card and stays",
+    "starter": "warlock",
+    "levels": [
+     {
+      "times": 4,
+      "picks": {
+       "class": "warlock"
+      }
+     },
+     {
+      "saved": {
+       "advancements": [
+        {
+         "level": 5,
+         "class_id": "warlock",
+         "features": [
+          {
+           "id": "eldritch_invocations",
+           "source": "warlock",
+           "choice": "Thirsting Blade"
+          }
+         ],
+         "summary": "Warlock 5."
+        }
+       ]
+      },
+      "forget": [
+       "class_options"
+      ],
+      "picks": {
+       "class": "warlock"
+      },
+      "labels": {
+       "option_replacement.eldritch_invocations": "Replace an Eldritch Invocation. Thirsting Blade needs Pact of the Blade, which isn't on the sheet"
+      }
+     }
+    ],
+    "expect": [
+     {
+      "at": [
+       "state",
+       "class_options"
+      ],
+      "has": {
+       "class_id": "warlock",
+       "set": "eldritch_invocations",
+       "id": "thirsting_blade",
+       "name": "Thirsting Blade"
+      }
+     }
+    ]
+   },
+   {
     "name": "A Sorcerer replaces a Metamagic option",
     "starter": "sorcerer",
     "levels": [

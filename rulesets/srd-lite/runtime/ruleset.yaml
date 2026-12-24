@@ -53027,6 +53027,9 @@ tools:
                 store_as: _held_ids
               on_false: []
         - set:
+            field: _unmet
+            value: ''''''
+        - set:
             field: _known_before
             value: if(_class_level > 1, _set.known[_class_level - 2], 0)
         - set:
@@ -53072,6 +53075,10 @@ tools:
                         field: _need_name
                         value: _needed.name
                       condition: _needed.id == _need
+                - set:
+                    field: _unmet
+                    value: _unmet + '. ' + _option.name + ' needs ' + _need_name + ', which isn''t on the sheet'
+                  condition: _need != null and _option.id in _held_ids and not (_need in _held_ids)
                 - set:
                     field: _needed_by
                     value: ''''''
@@ -53263,7 +53270,7 @@ tools:
             list: _swaps
             value:
               id: _set.id
-              label: _set.swap_label
+              label: _set.swap_label + _unmet
               options: _swap_options
           store_as: _swaps
           condition: _swappable == true and (len(_swap_options) > 0 or _missing > 0)
