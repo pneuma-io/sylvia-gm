@@ -344,3 +344,32 @@ fn a_level_keeps_spent_slots_and_adds_up_two_spellcasting_classes() {
     let short = raised(&table, short, "cleric");
     assert_eq!(slots(&short)[1], printed(WHOLE_CASTER, 5));
 }
+
+#[test]
+fn a_level_brings_the_scores_and_saves_its_class_gives() {
+    let vectors = read_json("crates/sylvia-app/tests/vectors/character_building_vectors.json");
+    let table = Table::new(&vectors[0]);
+    let at = |class: &str, level: usize| {
+        (1..level).fold(table.starter(class, &json!({})), |held, _| raised(&table, held, class))
+    };
+    // Body and Mind: Dexterity and Wisdom go up by 4, to 25 at most.
+    let monk = at("monk", 19);
+    let master = raised(&table, monk.clone(), "monk");
+    for ability in ["dexterity", "wisdom"] {
+        let score = |character: &Character| character.data["abilities"][ability].as_i64().unwrap();
+        assert_eq!(score(&master), (score(&monk) + 4).min(25), "{ability}");
+    }
+    assert_eq!(master.data["abilities"]["strength"], monk.data["abilities"]["strength"]);
+    // Slippery Mind: Wisdom and Charisma saves, for a Rogue who took the level before too.
+    let saves = |character: &Character| {
+        let held: BTreeSet<String> =
+            serde_json::from_value(character.data["saving_throw_proficiencies"].clone()).unwrap();
+        held.into_iter().collect::<Vec<_>>().join(" ")
+    };
+    let mut rogue = at("rogue", 14);
+    assert_eq!(saves(&rogue), "dexterity intelligence");
+    rogue = raised(&table, rogue, "rogue");
+    assert_eq!(saves(&rogue), "charisma dexterity intelligence wisdom");
+    rogue.data["saving_throw_proficiencies"] = json!(["dexterity", "intelligence"]);
+    assert_eq!(saves(&raised(&table, rogue, "rogue")), "charisma dexterity intelligence wisdom");
+}

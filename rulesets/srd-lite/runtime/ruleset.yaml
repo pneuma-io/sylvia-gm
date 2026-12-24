@@ -12312,6 +12312,12 @@ definition_row_schemas:
     - creature_type
     additionalProperties: false
 definitions:
+  srd_level_save_proficiencies:
+    rogue:
+    - level: 15
+      saves:
+      - wisdom
+      - charisma
   srd_spell_slots:
     whole_level_classes:
     - bard
@@ -14959,9 +14965,11 @@ definitions:
       - Body and Mind
       feature_ids:
       - body_and_mind
-      ability_budget: 0
-      ability_grants: {}
-      ability_grant_maximum: 20
+      ability_budget: 8
+      ability_grants:
+        dexterity: 4
+        wisdom: 4
+      ability_grant_maximum: 25
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -51911,6 +51919,21 @@ tools:
         field: _saves
         value: _prior.saving_throw_proficiencies
       condition: _prior.saving_throw_proficiencies != null
+    - set:
+        field: _save_rows
+        value: []
+    - set:
+        field: _save_rows
+        value: definitions.srd_level_save_proficiencies[_class_id]
+      condition: _class_id in definitions.srd_level_save_proficiencies
+    - for_each:
+        collection: _save_rows
+        as: _save_row
+        do:
+        - set:
+            field: _saves
+            value: joined(_saves, _save_row.saves)
+          condition: _class_level >= _save_row.level
     - set:
         field: _expertise
         value: []
