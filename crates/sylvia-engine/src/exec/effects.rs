@@ -160,8 +160,9 @@ pub(crate) fn execute_effect(
 
 /// Mappings and lists recursively, `"true"`/`"false"`/`"null"`, other text evaluated, and typed
 /// YAML literals as they are. Text that doesn't parse, or whose value is `None` without its
-/// first name being a parameter, a variable, an entity or a scoped path, is a failure: the text
-/// itself under [`ExpressionFailure::KeepText`], an error under [`ExpressionFailure::Refuse`].
+/// first name being a function, a parameter, a variable, an entity or a scoped path, is a
+/// failure: the text itself under [`ExpressionFailure::KeepText`], an error under
+/// [`ExpressionFailure::Refuse`].
 pub fn resolve_value(expr: &Value, ctx: &ExecutionContext<'_>) -> Result<Value, ExecError> {
     match expr {
         Value::Dict(map) => {
@@ -205,7 +206,9 @@ pub fn resolve_value(expr: &Value, ctx: &ExecutionContext<'_>) -> Result<Value, 
                             || ctx.entities.contains_key(&root));
                     let scoped = matches!(root.as_str(), "state" | "combat" | "ruleset" | "definitions")
                         && (text.contains('.') || text.contains('['));
-                    if declared || scoped {
+                    // A function that comes to nothing, like `if(_text == '', null, _text)`.
+                    let called = !root.is_empty() && text[root.len()..].trim_start().starts_with('(');
+                    if declared || scoped || called {
                         Ok(Value::None)
                     } else if refuse {
                         Err(ExecError::ruleset_expression(format!(

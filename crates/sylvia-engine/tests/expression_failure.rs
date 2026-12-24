@@ -107,6 +107,14 @@ fn quoted_text_parameters_and_variables_resolve_in_both_modes() {
 }
 
 #[test]
+fn a_function_that_comes_to_nothing_gives_nothing_in_both_modes() {
+    for failure in [ExpressionFailure::KeepText, ExpressionFailure::Refuse] {
+        assert_eq!(out(&run(failure, set("if(mood == 'calm', null, mood)"))), Value::None);
+        assert_eq!(out(&run(failure, set("if(mood == 'angry', null, mood)"))), Value::str("calm"));
+    }
+}
+
+#[test]
 fn a_placeholder_with_no_value_stays_in_the_text_in_compatibility_mode_and_is_refused_in_strict_mode() {
     let effects = json!([{"log": {"message": "The {mood} guard sees {nobody}."}}]);
     assert!(run(ExpressionFailure::KeepText, effects.clone()).success);
