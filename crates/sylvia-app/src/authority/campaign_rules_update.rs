@@ -1308,10 +1308,17 @@ fn compare(
     }
     for prior in &old.participant_artifacts {
         let other = new.participant_artifacts.iter().rev().find(|item| item.kind == prior.kind);
-        match other.and_then(|other| prior.fields_added_by(other)) {
-            Some(added) if added.is_empty() => {}
-            Some(_) => reviewed.push("added_character_fields"),
-            None => report.report(&format!("{path}.participant_artifacts.{}", prior.kind), contract_changed),
+        let Some((other, added)) = other.and_then(|other| Some((other, prior.fields_added_by(other)?)))
+        else {
+            report.report(&format!("{path}.participant_artifacts.{}", prior.kind), contract_changed);
+            continue;
+        };
+        if !added.is_empty() {
+            reviewed.push("added_character_fields");
+        }
+        let checks = (&prior.initial_state_validation, &other.initial_state_validation);
+        if !same_optional_object(checks.0.as_ref(), checks.1.as_ref()) {
+            reviewed.push("changed_character_creation");
         }
     }
     let subset = |a: Vec<&str>, b: Vec<&str>| a.iter().all(|item| b.contains(item));
@@ -1723,6 +1730,11 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
         notice.push_str("Panels offer more actions. ");
     }
     notice.push_str(&added_fields_notice(&added_fields));
+    if flag("changed_character_creation") {
+        notice.push_str(
+            "The rules for making a character change. Characters already in this campaign stay as they are. ",
+        );
+    }
     let compatible = report.0.is_empty();
     let mut result = JsonMap::new();
     result.insert("campaign_id".into(), campaign_id.into());
