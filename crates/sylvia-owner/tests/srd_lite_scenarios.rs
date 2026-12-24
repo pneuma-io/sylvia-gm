@@ -10956,6 +10956,7 @@ fn the_old_level_up_tool_called_from_memory_changes_nothing() {
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_warlock_companion_chooses_a_cantrip_for_agonizing_blast_then_replaces_an_invocation() {
     let (warlock, warlock_state) = starter_with("warlock", "veya", |data, state| {
+        state.remove("class_options");
         data.insert("party_role".into(), json!("companion"));
         state.insert("advancement_target".into(), json!(3));
     });
@@ -11006,6 +11007,124 @@ fn a_warlock_companion_chooses_a_cantrip_for_agonizing_blast_then_replaces_an_in
             )
         ]
     }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Veya keeps Hex up with a dagger's reach between them and a wolf, whose bite hits for 6: the save
+/// to keep Concentration (Difficulty Class 10) is Constitution +1. `before` changes Veya's saved state
+/// and `replies` open the fight's first turn.
+fn veya_is_bitten(
+    id: &str,
+    before: impl FnOnce(&mut JsonMap),
+    saves: &[i64],
+    replies: Vec<J>,
+    expect: J,
+) -> JsonMap {
+    let (warlock, state) = starter_with("warlock", "veya", |_, state| before(state));
+    let mut opening = replies;
+    opening.extend([
+        wolf(),
+        tool(
+            "start_combat_encounter_entities",
+            json!({"first_actor": "veya", "second_actor": "wolf-1",
+            "first_surprised": false, "second_surprised": false, "tie_winner": "first",
+            "combat_scenes": [field(vec![body("veya", [0.0, 0.0, 0.0], "humanoid"),
+                                         body("wolf-1", [5.0, 0.0, 0.0], "beast")])]}),
+        ),
+        json!({"kind": "narration", "text": "The wolf bares its teeth."}),
+    ]);
+    // Initiative, the Bite, its damage, then the save.
+    let rolls = [rolled(20, &[15, 5, 15]), rolled(4, &[2, 2]), rolled(20, saves)].concat();
+    play(json!({
+        "id": id, "description": "A wolf bites the ready-made Warlock while they concentrate on Hex.",
+        "covers": [], "initial_state": [{"key": "entities", "value": {"veya": state}}],
+        "participants": [warlock], "rolls": rolls,
+        "steps": [
+            {"kind": "gm_turn", "message": "I face the wolf.", "replies": opening,
+             "expect": [{"subject": "receipt", "path": ["status"], "equals": "committed"}]},
+            {"kind": "player_action", "confirm": true,
+             "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "cast-spell"},
+             "selection": {"map_revision": 1, "actor": "veya", "spell": "hex", "slot": "spell_slot_1",
+                           "target": "wolf-1"},
+             "expect": [{"subject": "receipt", "path": ["status"], "equals": "committed"},
+                        {"subject": "state", "path": [ENTITIES, "veya", "concentration_spell_id"], "equals": "hex"}]},
+            {"kind": "gm_turn", "message": "I hold my ground.", "replies": [
+                ends_the_turn(),
+                wolf_bites(json!({"target": "veya"})),
+                tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+                {"kind": "narration", "text": "Teeth close on their arm."}
+             ], "expect": expect}
+        ]
+    }))
+}
+
+fn veya_concentrates_on(spell: J) -> J {
+    json!({"subject": "state", "path": [ENTITIES, "veya", "concentration_spell_id"], "equals": spell})
+}
+
+fn veya_has_3_hit_points() -> J {
+    json!({"subject": "state", "path": [ENTITIES, "veya", "hp"], "equals": 3})
+}
+
+/// The ready-made Warlock's Eldritch Mind: Advantage on the save, so 3 and 18 keep Hex up.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_ready_made_warlock_keeps_hex_with_eldritch_mind() {
+    let result = veya_is_bitten(
+        "warlock-eldritch-mind",
+        |_| {},
+        &[3, 18],
+        vec![],
+        json!([veya_has_3_hit_points(), veya_concentrates_on(json!("hex"))]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A Warlock without it rolls once, and a 3 ends Hex.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_warlock_without_eldritch_mind_loses_hex() {
+    let result = veya_is_bitten(
+        "warlock-no-eldritch-mind",
+        |state| {
+            state.remove("class_options");
+        },
+        &[3],
+        vec![],
+        json!([veya_has_3_hit_points(), veya_concentrates_on(J::Null)]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A Warlock saved before Sylvia kept invocations has theirs recorded from their notes, once: a second
+/// one is refused, and the recorded one keeps Hex up.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_older_warlocks_invocation_is_recorded_and_works() {
+    let records = |options: J| {
+        tool(
+            "record_srd_class_options",
+            json!({"character": "veya", "character_state": "veya", "options": options}),
+        )
+    };
+    let result = veya_is_bitten(
+        "warlock-invocation-recorded",
+        |state| {
+            state.remove("class_options");
+        },
+        &[3, 18],
+        vec![
+            records(json!(["Eldritch Mind", "Pact of the Blade"])),
+            records(json!(["Eldritch Mind"])),
+            records(json!(["Pact of the Blade"])),
+        ],
+        json!([
+            {"subject": "state", "path": [ENTITIES, "veya", "class_options"], "equals": [
+                {"class_id": "warlock", "set": "eldritch_invocations", "id": "eldritch_mind", "name": "Eldritch Mind"}]},
+            veya_has_3_hit_points(),
+            veya_concentrates_on(json!("hex"))
+        ]),
+    );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 

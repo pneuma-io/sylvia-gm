@@ -1072,7 +1072,10 @@
          "eldritch_mind"
         ]
        }
-      }
+      },
+      "forget": [
+       "class_options"
+      ]
      }
     ],
     "expect": [
@@ -1123,6 +1126,41 @@
     ]
    },
    {
+    "name": "The ready-made Warlock's Eldritch Mind is on the sheet from the start",
+    "starter": "warlock",
+    "levels": [
+     {
+      "picks": {
+       "class": "warlock"
+      },
+      "unasked": [
+       "option_recorded.eldritch_invocations"
+      ]
+     }
+    ],
+    "expect": [
+     {
+      "at": [
+       "state",
+       "class_options"
+      ],
+      "has": {
+       "class_id": "warlock",
+       "set": "eldritch_invocations",
+       "id": "eldritch_mind",
+       "name": "Eldritch Mind"
+      }
+     },
+     {
+      "at": [
+       "state",
+       "class_options"
+      ],
+      "length": 3
+     }
+    ]
+   },
+   {
     "name": "Agonizing Blast needs a cantrip the Warlock knows",
     "starter": "warlock",
     "levels": [
@@ -1162,7 +1200,10 @@
          "eldritch_mind"
         ]
        }
-      }
+      },
+      "forget": [
+       "class_options"
+      ]
      },
      {
       "picks": {

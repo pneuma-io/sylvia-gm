@@ -49040,6 +49040,150 @@ tools:
           - sleight_of_hand
           - stealth
           - survival
+  record_srd_class_options:
+    description: Record class options a character already has from earlier levels when the sheet doesn't list them,
+      such as an Eldritch Invocation or a Metamagic option written only in the character's notes. Take them from
+      the notes, or ask the player. It adds no more than the character's class levels give. A level-up records
+      the options it brings by itself.
+    pre_conditions:
+    - condition: _character_id == _character_state_id
+      error: Character profile and mechanical state must identify the same character.
+    effects:
+    - call: read_srd_class_options
+      params:
+        character: '{_character_id}'
+        character_state: '{_character_state_id}'
+      export_context:
+        _held_options: _held_options
+    - set:
+        field: _co_picks
+        value: options
+    - set:
+        field: _co_added
+        value: []
+    - set:
+        field: _co_names
+        value: null
+    - set:
+        field: _co_open
+        value: null
+    - set:
+        field: _co_missing
+        value: 0
+    - set:
+        field: _co_classes
+        value: character.data.classes
+    - for_each:
+        collection: _co_classes
+        as: _co_class
+        do:
+        - set:
+            field: _co_offered
+            value:
+            - id: _co_class.id
+              class_level: _co_class.level + 1
+              choices: []
+        - call: survey_srd_class_options
+          params:
+            character: '{_character_id}'
+            offered: '{_co_offered}'
+            held: '{_held_options}'
+          export_context:
+            _co_survey: _class_options
+        - set:
+            field: _co_sets
+            value: _co_survey.option_learning
+        - for_each:
+            collection: _co_sets
+            as: _co_set
+            do:
+            - condition: _co_set.missing > 0
+              on_true:
+              - set:
+                  field: _co_missing
+                  value: _co_missing + _co_set.missing
+              - set:
+                  field: _co_count
+                  value: 0
+              - set:
+                  field: _co_options
+                  value: _co_set.options
+              - for_each:
+                  collection: _co_options
+                  as: _co_option
+                  do:
+                  - condition: _co_option.min_level <= _co_class.level
+                    on_true:
+                    - set:
+                        field: _co_open
+                        value: if(_co_open == null, _co_option.name, _co_open + ', ' + _co_option.name)
+                    - condition: _co_option.name in _co_picks
+                      on_true:
+                      - set:
+                          field: _co_count
+                          value: _co_count + 1
+                      - set:
+                          field: _co_names
+                          value: if(_co_names == null, _co_option.name, _co_names + ', ' + _co_option.name)
+                      - list_push:
+                          list: _co_added
+                          value:
+                            class_id: _co_class.id
+                            set: _co_set.id
+                            id: _co_option.id
+                            name: _co_option.name
+                        store_as: _co_added
+                      on_false: []
+                    on_false: []
+              - require:
+                  condition: _co_count <= _co_set.missing
+                  error: '{_co_set.label} missing from this sheet: {_co_set.missing}. Give no more than that.'
+              on_false: []
+    - require:
+        condition: _co_missing > 0
+        error: Every option this character's class levels give is already on the sheet. A level-up adds the ones
+          it brings.
+    - require:
+        condition: len(_co_added) == len(_co_picks)
+        error: 'Give the options by name, from: {_co_open}.'
+    - set:
+        field: '{_character_state_id}.class_options'
+        value: joined(_held_options, _co_added)
+    narrative:
+      on_success: The options are recorded.
+      on_failure: The options cannot be recorded.
+    metadata:
+      category: advancement
+      model_behavior: optional
+      result_card:
+        version: 1
+        footprint: compact
+        title: Class options recorded
+        summary:
+        - label: Character
+          value:
+            path: context.character.data.name
+        - label: Options
+          value:
+            path: context._co_names
+        details: []
+    parameters:
+    - name: character
+      resolve: participant
+    - name: character_state
+      kind: creature
+      resolve: entity
+      description: The same character ID, selecting its live mechanical state.
+    - name: options
+      type: array
+      min_items: 1
+      max_items: 10
+      unique_items: true
+      description: The options the character already has, by name, such as Eldritch Mind or Agonizing Blast (Eldritch
+        Blast).
+      items:
+        type: string
+        max_length: 80
   level_up_character:
     description: 'Take one earned or queued starting level for a character. Give the choices as picks: each choice''s
       id with its answer. Call it with the picks the player has made. If one is missing or not allowed, nothing
@@ -53034,7 +53178,7 @@ tools:
             value: if(_class_level > 1, _set.known[_class_level - 2], 0)
         - set:
             field: _known_now
-            value: _set.known[_class_level - 1]
+            value: _set.known[min(_class_level, len(_set.known)) - 1]
         - set:
             field: _missing
             value: if(_set.asked_before == true, max(0, _known_before - len(_held_rows)), 0)
@@ -53231,7 +53375,7 @@ tools:
                     id: _form_id
                     name: _form.name
                 store_as: _options
-                condition: _form.challenge_rating_eighths <= _set.challenge_rating_eighths[_class_level - 1] and (_form.other_speeds.fly
+                condition: _form.challenge_rating_eighths <= _set.challenge_rating_eighths[min(_class_level, len(_set.known)) - 1] and (_form.other_speeds.fly
                   == null or _class_level >= _set.fly_level) and not (_form_id in _held_ids)
           on_false: []
         - condition: _set.kind == 'spellbook' and _gain > 0
@@ -82058,6 +82202,21 @@ tools:
       - set:
           field: _concentration_save_dc
           value: min(30, max(10, damage_taken // 2))
+      - set:
+          field: _concentration_save_advantage
+          value: false
+      - set:
+          field: _concentration_options
+          value: caster_state.class_options
+      - for_each:
+          collection: _concentration_options
+          as: _concentration_option
+          do:
+          - set:
+              field: _concentration_save_advantage
+              value: true
+            condition: _concentration_option.id == 'eldritch_mind'
+        condition: _concentration_options != null
       - call: d20_test
         params:
           actor_state: '{_caster_state_id}'
@@ -82068,7 +82227,7 @@ tools:
           proficiency_factor: none
           circumstantial_modifier: 0
           target_number: '{_concentration_save_dc}'
-          advantage: false
+          advantage: '{_concentration_save_advantage}'
           disadvantage: false
           forego_save: false
         export_context:
