@@ -48,12 +48,11 @@ impl Rules {
         };
         let picks = if picks.is_object() { picks.clone() } else { json!({}) };
         let base = self.walk_open(stage, scope.clone(), &picks, &mut Vec::new());
-        let label = |key: &str| {
-            base.offered.iter().find(|choice| choice.key() == key).map_or(key, |choice| choice.label.as_str())
-        };
+        let named = |key: &str| base.offered.iter().find(|choice| choice.key() == key);
+        let label = |key: &str| named(key).map_or_else(|| key.to_owned(), |choice| choice.label.clone());
         let wrong: Vec<&Finding> =
             findings.iter().filter(|finding| finding.code != "choice_missing").collect();
-        let missing: Vec<&str> = findings
+        let missing: Vec<String> = findings
             .iter()
             .filter(|finding| finding.code == "choice_missing")
             .filter_map(|finding| finding.choice.as_deref().map(label))
