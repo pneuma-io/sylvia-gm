@@ -3256,6 +3256,11 @@ impl NeriCast {
 
     /// Play `id`: the fight starts, then `cast`.
     fn play(&self, id: &str, cast: J) -> JsonMap {
+        self.play_steps(id, vec![cast])
+    }
+
+    /// Play `id`: the fight starts, then `steps`.
+    fn play_steps(&self, id: &str, steps: Vec<J>) -> JsonMap {
         let (bard, bard_state) = self.caster(None);
         let mut entities = json!({"neri": bard_state});
         let mut bodies =
@@ -3271,14 +3276,16 @@ impl NeriCast {
         (self.stage)(&mut scene);
         let mut participants = vec![bard];
         participants.extend(self.members.iter().cloned());
-        play(json!({"id":id,"description":"A bard casts from a Combat map spell card.","covers":[],
-            "initial_state":[{"key":"entities","value":entities}],"participants":participants,"rolls":rolls,
-            "steps":[{"kind":"gm_turn","message":"I face the wolf.","replies":[wolf(),
+        let mut played = vec![json!({"kind":"gm_turn","message":"I face the wolf.","replies":[wolf(),
                 tool("start_combat_encounter_entities",json!({"first_actor":"neri","second_actor":"wolf-1",
                     "first_surprised":false,"second_surprised":false,"tie_winner":"first",
                     "combat_scenes":[scene]})),
                 {"kind":"narration","text":"The wolf snarls."}],
-                "expect":[{"subject":"receipt","path":["status"],"equals":"committed"}]}, cast]}))
+                "expect":[{"subject":"receipt","path":["status"],"equals":"committed"}]})];
+        played.extend(steps);
+        play(json!({"id":id,"description":"A bard casts from a Combat map spell card.","covers":[],
+            "initial_state":[{"key":"entities","value":entities}],"participants":participants,"rolls":rolls,
+            "steps":played}))
     }
 
     /// Play `id` and require the cast to commit with `expect`.
@@ -3436,6 +3443,108 @@ fn map_hex_curses_the_chosen_creature() {
 fn map_hunters_mark_marks_the_chosen_creature() {
     NeriCast::new("hunters_mark", "cast-spell", "spell_slot_1", json!({"target":"wolf-1"}))
         .passes("map-cast-hunters-mark", json!([marks_the_wolf("srd_cast:1")]));
+}
+
+/// Neri stabs the wolf: 1 + 2 Dexterity, and 1 more from the spell on it.
+fn stabs_the_marked_wolf(message: &str, mut turn: Vec<J>, hp: i64) -> J {
+    let attack = turn.len();
+    turn.push(bard_dagger_attack("resolve_combat_attack", "melee", false));
+    step(message, turn, json!([committed(attack), wolf_hp_is(hp)]))
+}
+
+/// A mark cast as a new campaign's first action lasts its printed hour. It adds its die on the turn
+/// it is cast and on the caster's next one, is up 599 rounds after the cast, and gone at 600.
+fn a_first_mark_lasts_its_hour(spell: &'static str) {
+    let up = |spell: J| holds("neri", "concentration_spell_id", spell);
+    let mark = NeriCast::new(spell, "cast-spell", "spell_slot_1", json!({"target":"wolf-1"}))
+        .wolf_at(5.0)
+        .dice([rolled(20, &[15]), rolled(4, &[1]), rolled(6, &[1])].concat().repeat(2));
+    let waits = |message: &str, rounds: i64, spell: J| {
+        let time = tool("advance_srd_lasting_time", json!({"elapsed_rounds": rounds}));
+        step(message, vec![time], json!([committed(0), up(spell)]))
+    };
+    let result = mark.play_steps(
+        &format!("first-mark-{spell}"),
+        vec![
+            mark.commits(json!([marks_the_wolf("srd_cast:1"), up(json!(spell))])),
+            stabs_the_marked_wolf("I stab it.", vec![], 7),
+            stabs_the_marked_wolf(
+                "I stab it again.",
+                vec![ends_the_turn(), tool("take_dodge_action", json!({"actor":"wolf-1"})), ends_the_turn()],
+                3,
+            ),
+            step("I let it limp away.", vec![ends_the_fight()], json!([committed(0), up(json!(spell))])),
+            waits("I follow its trail.", 598, json!(spell)),
+            waits("I sit down.", 1, J::Null),
+        ],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_first_hex_lasts_its_hour() {
+    a_first_mark_lasts_its_hour("hex");
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_first_hunters_mark_lasts_its_hour() {
+    a_first_mark_lasts_its_hour("hunters_mark");
+}
+
+/// A campaign saved by 0.4.2 in the turn its first action cast Hex. The end time it saved is text.
+/// The campaign loads on these rules and plays on. That one Hex still adds its die this turn and ends
+/// with it, as it does on 0.4.2; the next one lasts.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_first_hex_saved_by_0_4_2_ends_with_its_turn_and_the_next_one_lasts() {
+    let neri = NeriCast::new("hex", "cast-spell", "spell_slot_1", json!({"target":"wolf-1"}));
+    let (bard, bard_state) = neri.caster(None);
+    let hex = || {
+        tool(
+            "cast_spell",
+            json!({"spell": "hex", "caster": "neri", "caster_state": "neri", "slot_resource": "spell_slot_1",
+                   "target": "wolf-1", "rider_ability": "strength", "verbal_component_available": true,
+                   "somatic_component_available": true, "material_component_available": true}),
+        )
+    };
+    let up = |spell: J| holds("neri", "concentration_spell_id", spell);
+    let ends = |source: &str, equals: J| json!({"subject":"state","path":[LASTING,"attack_rider_sources",source,"expires_tick"],"equals":equals});
+    let stab = [rolled(20, &[15]), rolled(4, &[1]), rolled(6, &[1])].concat();
+    let [update, resume] = takes_the_update();
+    let scenario = json!({
+        "id": "first-hex-saved-by-0-4-2", "covers": [],
+        "description": "A 0.4.2 campaign takes the rules update in the turn its first action cast Hex.",
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}},
+                          {"key": "state", "value": rift_state("shipped-0.4.2")}],
+        "participants": [bard],
+        "rolls": [rolled(20, &[15, 5]), stab.repeat(2)].concat(),
+        "steps": [
+            step("I curse the wolf.", vec![
+                wolf(),
+                tool("start_combat_encounter_entities", json!({
+                    "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                    "second_surprised": false, "tie_winner": "first",
+                    "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                                 body("wolf-1", [5.0, 0.0, 0.0], "beast")])]})),
+                hex(),
+            ], json!([committed(2), ends("srd_cast:1", json!("lasting_state.lasting_tick + 2 * _rider_duration"))])),
+            update,
+            resume,
+            stabs_the_marked_wolf("I stab it.", vec![], 7),
+            step("I wait.", vec![
+                ends_the_turn(), tool("take_dodge_action", json!({"actor":"wolf-1"})), ends_the_turn(),
+            ], json!([committed(0), up(J::Null)])),
+            stabs_the_marked_wolf("I curse it again and stab it.", vec![hex()], 3),
+            step("I wait again.", vec![
+                ends_the_turn(), tool("take_dodge_action", json!({"actor":"wolf-1"})), ends_the_turn(),
+            ], json!([committed(0), up(json!("hex")), marks_the_wolf("srd_cast:2")]))
+        ]
+    });
+    let live = |_: &Path| BundledSources::from_repository_root(&repository());
+    let result = play_updating("shipped-0.4.2", scenario, live, passes_startup_check);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
 /// With nothing recorded about her hands or materials, True Strike swings the dagger in her

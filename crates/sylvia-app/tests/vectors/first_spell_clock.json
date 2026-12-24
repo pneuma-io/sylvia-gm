@@ -1,0 +1,186 @@
+{
+ "about": "What a table knows when a character casts a spell as a campaign's first action. The spells come from the package; only a spell that needs a choice of its own is named here.",
+ "record": "rulesets/srd-lite/package-record.json",
+ "runtime": "rulesets/srd-lite/runtime/ruleset.yaml",
+ "starters": "app-data/campaign/srd-starters.json",
+ "starter": "wizard",
+ "kind": "player_character",
+ "campaign": {
+  "advancement": {
+   "method": "milestone",
+   "starting_level": 1,
+   "maximum_level": 20,
+   "recipients": "per_character"
+  }
+ },
+ "caster": "caster",
+ "companions": [
+  "friend"
+ ],
+ "setup": [
+  {
+   "action": "prepare_srd_creature",
+   "inputs": {
+    "creature_id": "bandit",
+    "name": "Bandit",
+    "source": "SRD 5.2.1 Bandit stat block.",
+    "armor_class": 12,
+    "hit_points": 11,
+    "speed": 30,
+    "size_rank": 2,
+    "initiative_modifier": 1,
+    "creature_type": "humanoid",
+    "strength_score": 11,
+    "dexterity_score": 12,
+    "constitution_score": 12,
+    "intelligence_score": 10,
+    "wisdom_score": 10,
+    "charisma_score": 10,
+    "strength_save": 0,
+    "dexterity_save": 1,
+    "constitution_save": 1,
+    "intelligence_save": 0,
+    "wisdom_save": 0,
+    "charisma_save": 0
+   }
+  }
+ ],
+ "spells": {
+  "definitions": "spells",
+  "casting": "spell_casting",
+  "sources": "spell_grants",
+  "playable": "srd_lite_implemented",
+  "lasts": [
+   "duration_rounds",
+   "effect_rounds",
+   "concentration"
+  ]
+ },
+ "clock_field": "lasting_tick",
+ "end_field": "expires_tick",
+ "casts": {
+  "any": [
+   {
+    "action": "cast_spell_outside_combat",
+    "names_spell": true
+   }
+  ],
+  "1_minute": [
+   {
+    "action": "begin_srd_spell_cast",
+    "names_spell": true
+   },
+   {
+    "action": "continue_srd_spell_cast",
+    "inputs": {
+     "elapsed_rounds": 10,
+     "uninterrupted": true,
+     "verbal_component_available": true,
+     "somatic_component_available": true,
+     "material_component_available": true
+    }
+   }
+  ]
+ },
+ "given": {
+  "verbal_component_available": true,
+  "somatic_component_available": true,
+  "material_component_available": true,
+  "all_targets_willing": true,
+  "target_willing": true,
+  "cover": "none",
+  "origin_distance": 5,
+  "origin_has_clear_path": true,
+  "caster_can_see_origin": true,
+  "all_targets_in_area": true,
+  "known_area": true,
+  "known_spell_effect": true
+ },
+ "aims": [
+  {},
+  {
+   "target": "caster"
+  },
+  {
+   "targets": [
+    "caster"
+   ]
+  },
+  {
+   "target": "friend"
+  },
+  {
+   "targets": [
+    "friend"
+   ]
+  },
+  {
+   "target": "bandit"
+  },
+  {
+   "targets": [
+    "bandit"
+   ]
+  }
+ ],
+ "choices": {
+  "blindness_deafness": {
+   "blinded_targets": [
+    "bandit"
+   ]
+  },
+  "enhance_ability": {
+   "strength_targets": [
+    "friend"
+   ]
+  },
+  "fire_shield": {
+   "actor_spell_choice": "warm"
+  },
+  "geas": {
+   "geas_command": "Guard the bridge.",
+   "geas_suicidal": false
+  },
+  "suggestion": {
+   "activity_words": [
+    "guard",
+    "the",
+    "bridge"
+   ],
+   "activity_achievable": true,
+   "activity_harmful": false
+  },
+  "guidance": {
+   "selected_skill": "arcana"
+  },
+  "protection_from_energy": {
+   "selected_damage_type": "fire"
+  },
+  "dragons_breath": {
+   "selected_damage_type": "fire"
+  },
+  "mage_hand": {
+   "mage_hand_placement": "beside the lamp",
+   "mage_hand_caster_distance": 5,
+   "mage_hand_clear_path": true,
+   "minor_same_plane": true
+  },
+  "alter_self": {
+   "transformation_option": "aquatic_adaptation"
+  },
+  "polymorph": {
+   "transformation_form": "wolf"
+  },
+  "summon_dragon": {
+   "created_actor_placement": "beside the caster",
+   "created_actor_distance": 5,
+   "created_actor_space_unoccupied": true,
+   "created_actor_clear_path": true,
+   "created_actor_space_visible": true,
+   "summon_id": "dragon"
+  }
+ },
+ "left_out": {
+  "shield": "Its one round runs from a reaction, which only a fight offers, and a fight's own turns start the clock."
+ }
+}
