@@ -10211,7 +10211,8 @@ fn the_waiting_move(go_on: bool) -> J {
 }
 
 /// The wolf's turn, standing between Neri and Bram, each 2.5 ft off its line, so that walking away
-/// along it leaves both their reaches at once. Neri has already ended her turn.
+/// along it leaves both their reaches at once. Neri and Bram have already had their turns, so each
+/// has a Reaction. The fight ends once `replies` are done.
 fn wolf_walks_out_between_them(id: &str, wolf: J, replies: Vec<J>, rolls: Vec<J>, expect: J) -> JsonMap {
     let (bard, bard_state) = rift_member(0, "neri", None);
     let (fighter, fighter_state) = rift_member(1, "bram", None);
@@ -10227,10 +10228,12 @@ fn wolf_walks_out_between_them(id: &str, wolf: J, replies: Vec<J>, rolls: Vec<J>
                                                 body("bram", [0.0, -2.5, 0.0], "humanoid")])]}),
         ),
         ends_the_turn(),
+        ends_the_turn(),
         wolf_moves_to(40.0),
     ];
     all.extend(replies);
-    let all_rolls = [rolled(20, &[20, 10, 1]), rolls].concat();
+    all.push(ends_the_fight());
+    let all_rolls = [rolled(20, &[20, 1, 10]), rolls].concat();
     play(json!({
         "id": id, "description": "The wolf walks away from Neri and Bram.", "covers": [],
         "initial_state": [{"key": "entities", "value": {"neri": bard_state, "bram": fighter_state}}],
@@ -10245,7 +10248,7 @@ const HALTED: &str = "Ends here: the creature can no longer move";
 
 /// The wolf walks away, and Neri's Opportunity Attack kills it. Its move ends there by itself:
 /// Bram, whose reach it was leaving at the same step, is not asked, nobody has to cancel the rest
-/// of the move, its turn ends, and Bram acts.
+/// of the move, its turn ends, and Neri acts.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_creature_killed_on_its_way_ends_its_move_and_its_turn() {
@@ -10258,15 +10261,15 @@ fn a_creature_killed_on_its_way_ends_its_move_and_its_turn() {
             reactor_strikes("neri", "dagger"),
             the_opportunity_attack_resolves(),
             ends_the_turn(),
-            tool("take_dodge_action", json!({"actor": "bram"})),
+            tool("take_dodge_action", json!({"actor": "neri"})),
         ],
         vec![d20(18), json!({"sides": 4, "value": 3})],
         json!([
-            committed(7),
-            {"subject": "tool_results", "path": [7, "result", "result", "result_card", "summary", 5],
-             "equals": {"label": "Movement", "value": HALTED, "emphasis": false}},
             committed(8),
+            {"subject": "tool_results", "path": [8, "result", "result", "result_card", "summary", 5],
+             "equals": {"label": "Movement", "value": HALTED, "emphasis": false}},
             committed(9),
+            committed(10),
             wolf_hp(0),
             {"subject": "state", "path": NO_SAVED_MOVE, "equals": null},
             {"subject": "state", "path": [ENTITIES, "bram", "reaction_available"], "equals": true}
@@ -10295,9 +10298,9 @@ fn a_creature_grappled_on_its_way_ends_its_move_and_can_still_act() {
         ],
         vec![d20(1)],
         json!([
-            committed(7),
             committed(8),
             committed(9),
+            committed(10),
             {"subject": "state", "path": [ENTITIES, "wolf-1", "conditions"], "equals": ["grappled"]},
             {"subject": "state", "path": NO_SAVED_MOVE, "equals": null}
         ]),
@@ -10320,12 +10323,12 @@ fn a_character_dropped_on_her_way_ends_her_turn() {
         "rolls": rolls,
         "steps": [step("I back away from the wolf.", vec![
             wolf(),
+            hostile("wolf-1", "neri"),
             tool("start_combat_encounter_entities", json!({
                 "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
                 "second_surprised": false, "tie_winner": "first",
                 "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
                                              body("wolf-1", [5.0, 0.0, 0.0], "beast")])]})),
-            hostile("wolf-1", "neri"),
             tool("move_srd_scene_creature", json!({"actor_state": "neri", "destination": [-20, 0, 0]})),
             tool("prepare_srd_coordinate_opportunity", json!({
                 "reactor_state": "wolf-1", "actor_can_see_target": true, "target_can_see_actor": true,
@@ -10335,6 +10338,7 @@ fn a_character_dropped_on_her_way_ends_her_turn() {
             the_opportunity_attack_resolves(),
             ends_the_turn(),
             wolf_takes("take_dodge_action", json!({})),
+            ends_the_fight(),
         ], json!([
             committed(5),
             committed(6),
@@ -10352,20 +10356,20 @@ fn halted_while_waiting(id: &str, by_turn: bool) {
     let mut replies = vec![
         reactor_strikes("neri", "dagger"),
         the_opportunity_attack_resolves(),
-        saves("wolf-1", "wisdom", "paralyzed"),
+        tool("apply_srd_condition", json!({"target": "wolf-1", "condition": "paralyzed"})),
     ];
     if !by_turn {
         replies.push(the_waiting_move(true));
     }
     replies.push(ends_the_turn());
-    let last = 5 + replies.len();
+    let last = 6 + replies.len();
     let result = wolf_walks_out_between_them(
         id,
         wolf(),
         replies,
-        rolled(20, &[1, 2]),
+        rolled(20, &[1]),
         json!([
-            committed(8),
+            committed(9),
             committed(last),
             {"subject": "state", "path": NO_SAVED_MOVE, "equals": null}
         ]),
@@ -10402,11 +10406,11 @@ fn a_move_that_can_go_on_waits_for_the_gm() {
         ],
         rolled(20, &[1]),
         json!([
-            committed(7),
-            {"subject": "tool_results", "path": [8, "result", "reason"],
+            committed(8),
+            {"subject": "tool_results", "path": [9, "result", "reason"],
              "equals": "A move is waiting: the GM settles its Opportunity Attack, then finishes or cancels it."},
-            committed(9),
             committed(10),
+            committed(11),
             {"subject": "state", "path": NO_SAVED_MOVE, "equals": null}
         ]),
     );
