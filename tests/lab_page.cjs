@@ -40,9 +40,9 @@ async function app(saved) {
     });
   });
   const stop = async (page) => {
-    const gone = new Promise((resolve) => child.on('exit', resolve));
+    const gone = child.exitCode === null ? new Promise((resolve) => child.on('exit', resolve)) : null;
     await page
-      .evaluate(() => fetch('/api/stop', { method: 'POST', headers: { 'X-Sylvia-WebUI': '1' } }))
+      ?.evaluate(() => fetch('/api/stop', { method: 'POST', headers: { 'X-Sylvia-WebUI': '1' } }))
       .catch(() => {});
     const slow = setTimeout(() => child.kill(), 20000);
     await gone;
@@ -100,17 +100,26 @@ async function room(page) {
   return { width: Math.round(width), height: Math.round(height) };
 }
 
-/** The story from its first message: the page loads the older ones as it is scrolled. */
+/** The story from its first message: the page loads the older ones a few at a time. A long story takes a
+ * while on a busy computer, so the limit is on each step. */
 async function wholeStory(page) {
-  await page.waitForFunction(
-    () => {
-      const older = document.querySelector('#chronology [data-chronology-key="older-history"]');
-      /** @type {HTMLButtonElement | null | undefined} */ (older?.querySelector('[data-load-older]'))?.click();
-      return !older;
-    },
-    null,
-    { timeout: 60000, polling: 200 },
-  );
+  for (let step = 'older'; step !== 'all';) {
+    const next = await page.waitForFunction(
+      () => {
+        const older = document.querySelector('#chronology [data-chronology-key="older-history"]');
+        if (!older) return 'all';
+        const button = /** @type {HTMLButtonElement | null} */ (older.querySelector('[data-load-older]'));
+        if (!button) return false;
+        if (/Could not/.test(button.innerText)) return 'refused';
+        button.click();
+        return 'older';
+      },
+      null,
+      { timeout: 60000, polling: 100 },
+    );
+    step = await next.jsonValue();
+    assert.notEqual(step, 'refused', 'the page loads its older messages');
+  }
 }
 
 async function steady(page) {
@@ -149,47 +158,52 @@ async function main() {
       await steady(inLab);
 
       const host = await app(saved);
-      const open = async (viewport) => {
-        const page = await browser.newPage({ viewport });
-        await page.goto(`${host.origin}/app.html`);
-        await page.locator('[data-home-campaign-id]').last().click();
-        await page.locator('.ruleset-map-panel [data-tactical-entity]').first().waitFor({ timeout: 60000 });
-        return page;
-      };
-      // The app has a side rail and a bar of its own. Its window is that much larger, so the play
-      // area is the same size in both. The first page only measures that: the app fits the map once
-      // and remembers it, so the second is a new visitor's.
-      const measured = await open(SIZE);
-      const [want, has] = [await room(inLab), await room(measured)];
-      await measured.close();
-      const inApp = await open({
-        width: SIZE.width + want.width - has.width,
-        height: SIZE.height + want.height - has.height,
-      });
-      await steady(inApp);
-      assert.deepEqual(await room(inApp), want, 'the play area is the same size in both');
+      let inApp;
+      // A page that fails must still stop its app: the check waits for as long as the app runs.
+      try {
+        const open = async (viewport) => {
+          const page = await browser.newPage({ viewport });
+          await page.goto(`${host.origin}/app.html`);
+          await page.locator('[data-home-campaign-id]').last().click();
+          await page.locator('.ruleset-map-panel [data-tactical-entity]').first().waitFor({ timeout: 60000 });
+          return page;
+        };
+        // The app has a side rail and a bar of its own. Its window is that much larger, so the play
+        // area is the same size in both. The first page only measures that: the app fits the map once
+        // and remembers it, so the second is a new visitor's.
+        const measured = await open(SIZE);
+        const [want, has] = [await room(inLab), await room(measured)];
+        await measured.close();
+        inApp = await open({
+          width: SIZE.width + want.width - has.width,
+          height: SIZE.height + want.height - has.height,
+        });
+        await steady(inApp);
+        assert.deepEqual(await room(inApp), want, 'the play area is the same size in both');
 
-      await Promise.all([inLab, inApp].map(wholeStory));
-      assert.ok(await gameMastersButtons(inLab, manifest.note), 'the Lab draws a button the Game Master decides');
-      for (const part of ['.ruleset-map-panel', '#ruleset-panel-host', '#chronology']) {
-        const [one, two] = [await drawn(inLab, part), await drawn(inApp, part)];
-        const at = one.findIndex((line, index) => line !== two[index]);
-        if (!one.length || at >= 0 || one.length !== two.length) {
-          different += 1;
-          const from = at < 0 ? Math.min(one.length, two.length) : at;
-          console.log(
-            `${moment} ${part}: ${one.length} lines in the Lab, ${two.length} in the app; first different, line ${from}:`,
-          );
-          console.log(
-            `  Lab: ${one.slice(from, from + 3).join('\n       ')}\n  app: ${two.slice(from, from + 3).join('\n       ')}`,
-          );
-        } else console.log(`${moment} ${part}: the same, ${one.length} lines`);
+        await Promise.all([inLab, inApp].map(wholeStory));
+        assert.ok(await gameMastersButtons(inLab, manifest.note), 'the Lab draws a button the Game Master decides');
+        for (const part of ['.ruleset-map-panel', '#ruleset-panel-host', '#chronology']) {
+          const [one, two] = [await drawn(inLab, part), await drawn(inApp, part)];
+          const at = one.findIndex((line, index) => line !== two[index]);
+          if (!one.length || at >= 0 || one.length !== two.length) {
+            different += 1;
+            const from = at < 0 ? Math.min(one.length, two.length) : at;
+            console.log(
+              `${moment} ${part}: ${one.length} lines in the Lab, ${two.length} in the app; first different, line ${from}:`,
+            );
+            console.log(
+              `  Lab: ${one.slice(from, from + 3).join('\n       ')}\n  app: ${two.slice(from, from + 3).join('\n       ')}`,
+            );
+          } else console.log(`${moment} ${part}: the same, ${one.length} lines`);
+        }
+        if (shots) {
+          await inLab.screenshot({ path: path.join(shots, `${moment}-lab.png`) });
+          await inApp.screenshot({ path: path.join(shots, `${moment}-app.png`) });
+        }
+      } finally {
+        await host.stop(inApp);
       }
-      if (shots) {
-        await inLab.screenshot({ path: path.join(shots, `${moment}-lab.png`) });
-        await inApp.screenshot({ path: path.join(shots, `${moment}-app.png`) });
-      }
-      await host.stop(inApp);
       await inApp.close();
       await inLab.close();
     }
