@@ -192,7 +192,7 @@ test('the player chooses the level on the card and takes it with one press', { t
     await card.getByRole('button', { name: 'Performance' }).click();
     await card.getByRole('button', { name: /^Rogue 1/ }).click();
     await card.locator('.lu-section-head b', { hasText: 'Expertise' }).waitFor({ state: 'detached' });
-    assert.equal(await take.isEnabled(), true);
+    assert.equal(await card.getByRole('button', { name: 'Level up to Rogue 1', exact: true }).isEnabled(), true);
     await card.getByRole('button', { name: /^Bard 2/ }).click();
     await card.locator('.lu-section-head b', { hasText: 'Expertise' }).waitFor();
     assert.equal(await card.getByRole('button', { name: 'Performance' }).getAttribute('aria-pressed'), 'false');
