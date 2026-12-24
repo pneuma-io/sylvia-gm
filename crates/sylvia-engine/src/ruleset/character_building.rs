@@ -1135,8 +1135,13 @@ pub const ACTION_INPUTS: [&str; 2] = ["chosen", "confirm"];
 
 /// The tool a Ruleset's `character_building.advancement` names as its `action`, as written.
 pub fn action_tool(ruleset: &sylvia_base::yaml::Data) -> Option<String> {
-    match ruleset.get_str(SECTION)?.get_str("advancement")?.get_str("action") {
-        Some(sylvia_base::yaml::Data::Str(name)) => Some(name.clone()),
+    level_action(ruleset.get_str(SECTION)?).map(str::to_owned)
+}
+
+/// [`action_tool`], from the `character_building` section itself.
+pub fn level_action(section: &sylvia_base::yaml::Data) -> Option<&str> {
+    match section.get_str("advancement")?.get_str("action") {
+        Some(sylvia_base::yaml::Data::Str(name)) => Some(name),
         _ => None,
     }
 }
