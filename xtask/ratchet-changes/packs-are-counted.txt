@@ -1,0 +1,3 @@
+# This branch's data counts every item Tavin Bell and The Rift Awakening's Adventurer carry, so
+# the 23 that `main` allows for them stay at none here.
+ruleset-check sylvia.srd-lite.bg3:shipped_item_uncounted -23

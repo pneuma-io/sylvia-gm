@@ -102,3 +102,50 @@ test('campaign picker and rendered Ready summary use the package-friendly Lite n
   assert.doesNotMatch(await page.locator('#construction-review').innerText(),/D&D 5e SRD/);
  }finally{await browser.close();}
 });
+
+test("the character's note is shown apart, and is sent as the player leaves it",async()=>{
+ const browser=await chromium.launch({headless:true,channel:process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined),args:['--disable-gpu']});
+ try{
+  const page=await browser.newPage({viewport:{width:1280,height:900}});
+  await page.route('https://sylvia-note.test/**',async route=>{
+   const name=new URL(route.request().url()).pathname.slice(1)||'app.html';
+   if(!['app.html',...APP_PARTS,'app.css','panel-workspace.js','shot-playback.js','panel-host.js','assets/sylvia-portrait.png'].includes(name))return route.abort();
+   const body=frontendFile(name,{init:false,expose:{noteTest:['state','wireControls','openSettings']}});
+   await route.fulfill({body,contentType:name.endsWith('.js')?'text/javascript':name.endsWith('.css')?'text/css':name.endsWith('.png')?'image/png':'text/html'});
+  });
+  await page.goto('https://sylvia-note.test/');
+  await page.evaluate(()=>{
+   const {state,wireControls,openSettings}=window.noteTest;wireControls();
+   document.getElementById('connecting-overlay').style.display='none';
+   window.sent=[];window.note='<b>Never</b> swims.';
+   state.bridge={
+    preview_character_card_file:async()=>({status:'preview',source_sha256:'a'.repeat(64),name:'Tamsin',summary:'Keeps the ferry.',conversion_preview:{},...(window.note===null?{}:{character_note:window.note})}),
+    confirm_character_card_import:async(...chosen)=>{window.sent.push(chosen);return {status:'imported',profile:{id:'tamsin',name:'Tamsin'}}},
+    campaign_creation_catalog:async()=>[],
+   };
+   openSettings('packages');
+  });
+  const text=page.locator('#character-card-preview-note-text');
+  const bringIn=async(change)=>{
+   await page.locator('#import-character-card-btn').click();
+   await page.locator('#character-card-preview').waitFor();
+   if(change)await change();
+   await page.locator('#confirm-character-card-btn').click();
+   await page.locator('#character-card-preview').waitFor({state:'hidden'});
+  };
+  await bringIn(async()=>{
+   assert.equal(await text.inputValue(),'<b>Never</b> swims.');
+   assert.equal(await page.locator('#character-card-preview-text').innerText(),'Keeps the ferry.');
+   for(const width of [1280,390]){
+    await page.setViewportSize({width,height:900});
+    const size=await page.locator('#character-card-preview').evaluate(el=>[el.scrollWidth,el.clientWidth]);
+    assert(size[0]<=size[1]+1,`the preview overflows at ${width}`);
+   }
+  });
+  await bringIn(()=>text.fill('Fears deep water.'));
+  await bringIn(()=>text.fill(''));
+  await page.evaluate(()=>{window.note=null;});
+  await bringIn(async()=>assert.equal(await text.isVisible(),false));
+  assert.deepEqual(await page.evaluate(()=>window.sent.map(chosen=>chosen[2]??null)),['<b>Never</b> swims.','Fears deep water.','',null]);
+ }finally{await browser.close();}
+});

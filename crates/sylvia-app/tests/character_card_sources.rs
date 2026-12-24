@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use sylvia_app::character_card_import::{
     confirm_card_preview, preview_character_card, stage_card_preview, CardPreview, MAX_CARD_BYTES,
 };
+use sylvia_app::character_profiles::load_character_profile;
 use sylvia_base::{b64, Json, JsonMap};
 
 fn chunk(kind: &[u8], data: &[u8]) -> Vec<u8> {
@@ -252,7 +253,7 @@ fn a_card_with_only_a_name_is_previewed_and_saved() {
     let staged = stage_card_preview(&folders.storage(), &path).unwrap();
     assert_eq!((&staged["name"], &staged["summary"]), (&json!("Bram"), &json!("")));
     let digest = staged["source_sha256"].as_str().unwrap();
-    let saved = confirm_card_preview(&folders.storage(), digest, None).unwrap();
+    let saved = confirm_card_preview(&folders.storage(), digest, None, None).unwrap();
     assert_eq!(saved["profile"]["name"], "Bram");
 }
 
@@ -427,7 +428,7 @@ fn a_source_file_is_never_changed() {
         std::fs::File::options().write(true).open(&path).unwrap().set_modified(past).unwrap();
         let before = std::fs::metadata(&path).unwrap().modified().unwrap();
         if let Ok(staged) = stage_card_preview(&folders.storage(), &path) {
-            confirm_card_preview(&folders.storage(), staged["source_sha256"].as_str().unwrap(), None)
+            confirm_card_preview(&folders.storage(), staged["source_sha256"].as_str().unwrap(), None, None)
                 .unwrap();
         }
         assert_eq!(&std::fs::read(&path).unwrap(), bytes, "{name}");
@@ -487,7 +488,7 @@ fn a_key_in_a_file_is_never_kept() {
         let mut kept = everything(&folders.storage());
         kept.extend(Json::Object(staged.clone()).to_string().bytes());
         let saved: JsonMap =
-            confirm_card_preview(&folders.storage(), staged["source_sha256"].as_str().unwrap(), None)
+            confirm_card_preview(&folders.storage(), staged["source_sha256"].as_str().unwrap(), None, None)
                 .unwrap();
         kept.extend(everything(&folders.storage()));
         kept.extend(Json::Object(saved).to_string().bytes());
@@ -496,6 +497,47 @@ fn a_key_in_a_file_is_never_kept() {
         }
         assert!(holds(&source, &key) || name == "squeezed.png", "{name}: the check itself finds keys");
     }
+}
+
+/// The character's note is shown before anything is saved, joins the description as the player leaves
+/// it, and has the limits and the key search of any other text.
+#[test]
+fn the_characters_note_is_read_and_changed_before_it_is_saved() {
+    let key = planted();
+    let noted = |note: Json| {
+        let mut card = sillytavern(None);
+        card["data"]["extensions"]["depth_prompt"]["prompt"] = note;
+        card.to_string().into_bytes()
+    };
+    let folders = Folders::new("note");
+    let stage = |name: &str, bytes: &[u8]| {
+        stage_card_preview(&folders.storage(), &folders.file(name, bytes)).unwrap()
+    };
+    let staged = stage("note.json", &noted("{{char}} never swims.".into()));
+    assert_eq!(staged["character_note"], "{{char}} never swims.");
+    assert!(!staged["summary"].to_string().contains("never swims"), "the preview shows the note apart");
+    let digest = staged["source_sha256"].as_str().unwrap();
+    let confirm = |note: Option<&str>| confirm_card_preview(&folders.storage(), digest, None, note);
+    let description = |reply: &JsonMap| {
+        let id = reply["profile"]["id"].as_str().unwrap();
+        let saved = load_character_profile(&folders.storage(), id, None).unwrap();
+        saved.profile["biography"]["description"].as_str().unwrap().to_owned()
+    };
+
+    // Together with the description it has to fit one text. The preview stays, to change it.
+    let refused = confirm(Some(&"a".repeat(65_536))).unwrap_err().message().to_owned();
+    assert!(refused.contains("longer than 65536 characters"), "{refused}");
+    let saved = confirm(Some(&format!("Keeps a spare: {key}"))).unwrap();
+    assert!(description(&saved).ends_with("\n\nKeeps a spare: [key removed]"), "{}", description(&saved));
+    // The preview is done with, and the same answer again gives the same character.
+    assert_eq!(std::fs::read_dir(folders.storage().join("character-card-previews")).unwrap().count(), 0);
+    assert_eq!(confirm(Some(&format!("Keeps a spare: {key}"))).unwrap(), saved);
+
+    // One nobody could use is named, and one that is blank isn't offered.
+    let staged = stage("long.json", &noted("a".repeat(65_537).into()));
+    assert!(staged["conversion_preview"]["left_out"].to_string().contains("Character's note (longer than"));
+    assert!(!staged.contains_key("character_note"));
+    assert!(!stage("blank.json", &noted(" ".into())).contains_key("character_note"));
 }
 
 /// An app's file of keys, in a shape we know or not, is refused: nothing of it is saved or repeated.
