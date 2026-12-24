@@ -617,6 +617,24 @@ fn the_package_check_names_each_problem() {
             "throw.gear is a bare object; give its shape",
         ]
     );
+    // The answers to a level's choices are checked against what is on offer, so the action that takes
+    // the level may leave their shape open. No other input or tool may.
+    let answers = json!({"type": "object", "x-sylvia-gm-role": "choice"});
+    let with_answers = |name: &str| {
+        let mut tool = declaration(name, &[]);
+        tool.input_schema["properties"] = json!({"picks": answers, "gear": answers});
+        tool
+    };
+    let level = [with_answers("take_rank"), with_answers("throw")];
+    let declared = format!("{FACTS_RUNTIME}character_building: {{advancement: {{action: take_rank}}}}\n");
+    assert_eq!(
+        sylvia_app::action_guarantees::package_problems(NAMESPACE, &level, declared.as_bytes()),
+        [
+            "take_rank.gear is a bare object; give its shape",
+            "throw.picks is a bare object; give its shape",
+            "throw.gear is a bare object; give its shape",
+        ]
+    );
     // An exit or boundary tool that isn't public.
     let (state_tools, _) = (tools(throw_schema()), ());
     assert!(sylvia_app::action_guarantees::package_problems(
