@@ -4,7 +4,7 @@ use crate::owner::{Attachment, Launch, Owner, OwnerCommand};
 use crate::standin::{self, Standin};
 use serde::Deserialize;
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use sylvia_base::{Json, JsonMap};
 use sylvia_compare::diff::Rules;
@@ -351,11 +351,11 @@ pub(crate) fn record(session: &Session, command: &OwnerCommand, work: &Path) -> 
             .map_err(|error| format!("could not create {}: {error}", folder.display()))?;
     }
     // Without the `\\?\` prefix: the owner should see the path the desktop would give it.
-    let work = std::path::PathBuf::from(plain_path(&work.canonicalize().map_err(|error| error.to_string())?));
+    let work = PathBuf::from(plain_path(&work.canonicalize().map_err(|error| error.to_string())?));
     let (data_root, home) = (work.join("data"), work.join("home"));
     let database = data_root.join("authority.sqlite3");
     let mut command = command.clone();
-    let profile = |path: std::path::PathBuf| plain_path(&path);
+    let profile = |path: PathBuf| plain_path(&path);
     for (key, value) in [
         ("USERPROFILE", profile(home.clone())),
         ("HOME", profile(home.clone())),
@@ -737,8 +737,25 @@ fn launch_fields(extra: &JsonMap, variables: &HashMap<String, Json>) -> Result<J
     }
 }
 
-/// Run a WebUI session: start the host, send each request, then wait for the host to exit
-/// (a session ends with a request to `/api/stop`).
+/// Where the `run` step `id` of a session recorded in `work` leaves its output.
+fn run_log(work: &Path, id: &str) -> PathBuf {
+    work.join(format!("run-{id}.log"))
+}
+
+/// The end of a recorded `run` step's output, or why it can't be read. The recording's own `log`
+/// names no real folder: `<work>` stands for it there.
+pub(crate) fn run_output(work: &Path, step: &Json, lines: usize) -> String {
+    let log = run_log(work, step["id"].as_str().unwrap_or_default());
+    match std::fs::read(&log) {
+        Ok(bytes) => {
+            let text = String::from_utf8_lossy(&bytes);
+            let all: Vec<_> = text.lines().collect();
+            all[all.len().saturating_sub(lines)..].join("\n")
+        }
+        Err(error) => format!("its output can't be read: {}: {error}", log.display()),
+    }
+}
+
 /// Run `run` while the host is up and record its exit code (or `null` when it was stopped at
 /// the step's timeout).
 fn run_program(
@@ -757,7 +774,7 @@ fn run_program(
     let argv = run.argv.iter().map(|value| text(value)).collect::<Result<Vec<_>, _>>()?;
     let (program, arguments) = argv.split_first().ok_or("a run step needs a program")?;
     let work = data_root.parent().unwrap_or(data_root);
-    let log_path = work.join(format!("run-{id}.log"));
+    let log_path = run_log(work, id);
     let log = std::fs::File::create(&log_path)
         .map_err(|error| format!("could not create {}: {error}", log_path.display()))?;
     let mut command = std::process::Command::new(program);
@@ -790,6 +807,8 @@ fn run_program(
     Ok(Json::Object(entry))
 }
 
+/// Run a WebUI session: start the host, send each request, then wait for the host to exit
+/// (a session ends with a request to `/api/stop`).
 fn run_webui_steps(
     session: &Session,
     command: &OwnerCommand,
@@ -1211,6 +1230,27 @@ mod tests {
             serde_json::from_value(json!({"method": "m", "retry_while": ["campaign_work_in_progress"]}))
                 .unwrap();
         assert_eq!(step.retry_while, codes);
+    }
+
+    #[test]
+    fn a_failed_run_step_shows_what_it_printed() {
+        let work = std::env::temp_dir().join(format!("sylvia-compare-run-{}", std::process::id()));
+        std::fs::create_dir_all(&work).unwrap();
+        // This test program, given an option it doesn't have.
+        let program = std::env::current_exe().unwrap();
+        let run: RunStep =
+            serde_json::from_value(json!({"argv": [plain_path(&program), "--not-an-option"]})).unwrap();
+        let step = run_program(&run, "browser", &work.join("data"), &HashMap::new(), Duration::from_secs(60))
+            .unwrap();
+        // As the recording keeps it, with the work folder's name replaced.
+        let mut recorded = step.clone();
+        recorded["log"] = json!("<work>/run-browser.log");
+        let shown = run_output(&work, &recorded, 60);
+        let missing = run_output(&work, &json!({"id": "another"}), 60);
+        std::fs::remove_dir_all(&work).unwrap();
+        assert_ne!(step["exit"], json!(0));
+        assert!(shown.contains("not-an-option"), "{shown}");
+        assert!(missing.contains("can't be read"), "{missing}");
     }
 
     #[test]
