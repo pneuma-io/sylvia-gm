@@ -485,8 +485,8 @@ impl Reader {
             self.report(
                 "character_building_field",
                 &format!("{path}.needs"),
-                "'needs' applies only to a many choice.".into(),
-                "Remove 'needs', or make the choice 'pick: many'.".into(),
+                "'needs' applies only to a many choice.",
+                "Remove 'needs', or make the choice 'pick: many'.",
             );
         }
         let max = self.expression(map, "max", path, false);
