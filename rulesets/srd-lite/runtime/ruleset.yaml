@@ -19092,6 +19092,475 @@ definitions:
     wizard:
       weapon_proficiencies: []
       tool_proficiencies: []
+  srd_advancement_fixed_spells:
+    contact_patron:
+    - contact_other_plane
+    devotion_spells:
+    - protection_from_evil_and_good
+    - shield_of_faith
+    - aid
+    - zone_of_truth
+    - beacon_of_hope
+    - dispel_magic
+    - freedom_of_movement
+    - guardian_of_faith
+    - commune
+    - flame_strike
+    draconic_spells:
+    - alter_self
+    - chromatic_orb
+    - command
+    - dragons_breath
+    - fear
+    - fly
+    - arcane_eye
+    - charm_monster
+    - legend_lore
+    - summon_dragon
+    druidic:
+    - speak_with_animals
+    elf_drow:
+    - light
+    - bane
+    - blur
+    elf_high:
+    - longstrider
+    - misty_step
+    elf_wood:
+    - guidance
+    - longstrider
+    - enhance_ability
+    faithful_steed:
+    - find_steed
+    favored_enemy:
+    - hunters_mark
+    fiend_spells:
+    - burning_hands
+    - command
+    - scorching_ray
+    - suggestion
+    - fireball
+    - stinking_cloud
+    - fire_shield
+    - wall_of_fire
+    - geas
+    - insect_plague
+    gnome_forest:
+    - mage_hand
+    - speak_with_animals
+    gnome_rock:
+    - light
+    - mending
+    land_arid:
+    - blur
+    - burning_hands
+    - fire_bolt
+    - fireball
+    - blight
+    - wall_of_stone
+    land_polar:
+    - fog_cloud
+    - hold_person
+    - ray_of_frost
+    - sleet_storm
+    - ice_storm
+    - cone_of_cold
+    land_temperate:
+    - misty_step
+    - shocking_grasp
+    - sleep
+    - lightning_bolt
+    - freedom_of_movement
+    - tree_stride
+    land_tropical:
+    - acid_splash
+    - ray_of_sickness
+    - web
+    - stinking_cloud
+    - polymorph
+    - insect_plague
+    life_domain:
+    - aid
+    - bless
+    - cure_wounds
+    - lesser_restoration
+    - mass_healing_word
+    - revivify
+    - aura_of_life
+    - death_ward
+    - greater_restoration
+    - mass_cure_wounds
+    paladins_smite:
+    - divine_smite
+    tiefling_abyssal:
+    - poison_spray
+    - thaumaturgy
+    - ray_of_sickness
+    - hold_person
+    tiefling_chthonic:
+    - chill_touch
+    - thaumaturgy
+    - false_life
+    - blindness_deafness
+    tiefling_infernal:
+    - fire_bolt
+    - thaumaturgy
+    - burning_hands
+    - blindness_deafness
+    words_of_creation:
+    - power_word_heal
+    - power_word_kill
+  srd_advancement_spell_replacements:
+    barbarian:
+    - id: magic_initiate_cleric
+      label: Replace a Magic Initiate (Cleric) spell
+      sources:
+      - magic_initiate_cleric
+      cantrips: true
+      spells: true
+    - id: magic_initiate_druid
+      label: Replace a Magic Initiate (Druid) spell
+      sources:
+      - magic_initiate_druid
+      cantrips: true
+      spells: true
+    - id: magic_initiate_wizard
+      label: Replace a Magic Initiate (Wizard) spell
+      sources:
+      - magic_initiate_wizard
+      cantrips: true
+      spells: true
+    bard:
+    - id: bard_cantrip
+      label: Replace a Bard cantrip
+      sources:
+      - bard
+      cantrips: true
+      spells: false
+    - id: bard_spell
+      label: Replace a Bard spell
+      sources:
+      - bard
+      cantrips: false
+      spells: true
+    - id: magical_discoveries
+      label: Replace a Magical Discoveries spell
+      sources:
+      - magical_discoveries
+      cantrips: true
+      spells: true
+    - id: magic_initiate_cleric
+      label: Replace a Magic Initiate (Cleric) spell
+      sources:
+      - magic_initiate_cleric
+      cantrips: true
+      spells: true
+    - id: magic_initiate_druid
+      label: Replace a Magic Initiate (Druid) spell
+      sources:
+      - magic_initiate_druid
+      cantrips: true
+      spells: true
+    - id: magic_initiate_wizard
+      label: Replace a Magic Initiate (Wizard) spell
+      sources:
+      - magic_initiate_wizard
+      cantrips: true
+      spells: true
+    cleric:
+    - id: cleric_cantrip
+      label: Replace a Cleric cantrip
+      sources:
+      - cleric
+      - thaumaturge
+      cantrips: true
+      spells: false
+    - id: magic_initiate_cleric
+      label: Replace a Magic Initiate (Cleric) spell
+      sources:
+      - magic_initiate_cleric
+      cantrips: true
+      spells: true
+    - id: magic_initiate_druid
+      label: Replace a Magic Initiate (Druid) spell
+      sources:
+      - magic_initiate_druid
+      cantrips: true
+      spells: true
+    - id: magic_initiate_wizard
+      label: Replace a Magic Initiate (Wizard) spell
+      sources:
+      - magic_initiate_wizard
+      cantrips: true
+      spells: true
+    druid:
+    - id: druid_cantrip
+      label: Replace a Druid cantrip
+      sources:
+      - druid
+      - magician
+      cantrips: true
+      spells: false
+    - id: magic_initiate_cleric
+      label: Replace a Magic Initiate (Cleric) spell
+      sources:
+      - magic_initiate_cleric
+      cantrips: true
+      spells: true
+    - id: magic_initiate_druid
+      label: Replace a Magic Initiate (Druid) spell
+      sources:
+      - magic_initiate_druid
+      cantrips: true
+      spells: true
+    - id: magic_initiate_wizard
+      label: Replace a Magic Initiate (Wizard) spell
+      sources:
+      - magic_initiate_wizard
+      cantrips: true
+      spells: true
+    fighter:
+    - id: magic_initiate_cleric
+      label: Replace a Magic Initiate (Cleric) spell
+      sources:
+      - magic_initiate_cleric
+      cantrips: true
+      spells: true
+    - id: magic_initiate_druid
+      label: Replace a Magic Initiate (Druid) spell
+      sources:
+      - magic_initiate_druid
+      cantrips: true
+      spells: true
+    - id: magic_initiate_wizard
+      label: Replace a Magic Initiate (Wizard) spell
+      sources:
+      - magic_initiate_wizard
+      cantrips: true
+      spells: true
+    monk:
+    - id: magic_initiate_cleric
+      label: Replace a Magic Initiate (Cleric) spell
+      sources:
+      - magic_initiate_cleric
+      cantrips: true
+      spells: true
+    - id: magic_initiate_druid
+      label: Replace a Magic Initiate (Druid) spell
+      sources:
+      - magic_initiate_druid
+      cantrips: true
+      spells: true
+    - id: magic_initiate_wizard
+      label: Replace a Magic Initiate (Wizard) spell
+      sources:
+      - magic_initiate_wizard
+      cantrips: true
+      spells: true
+    paladin:
+    - id: blessed_warrior
+      label: Replace a Blessed Warrior cantrip
+      sources:
+      - blessed_warrior
+      cantrips: true
+      spells: false
+    - id: magic_initiate_cleric
+      label: Replace a Magic Initiate (Cleric) spell
+      sources:
+      - magic_initiate_cleric
+      cantrips: true
+      spells: true
+    - id: magic_initiate_druid
+      label: Replace a Magic Initiate (Druid) spell
+      sources:
+      - magic_initiate_druid
+      cantrips: true
+      spells: true
+    - id: magic_initiate_wizard
+      label: Replace a Magic Initiate (Wizard) spell
+      sources:
+      - magic_initiate_wizard
+      cantrips: true
+      spells: true
+    ranger:
+    - id: druidic_warrior
+      label: Replace a Druidic Warrior cantrip
+      sources:
+      - druidic_warrior
+      cantrips: true
+      spells: false
+    - id: magic_initiate_cleric
+      label: Replace a Magic Initiate (Cleric) spell
+      sources:
+      - magic_initiate_cleric
+      cantrips: true
+      spells: true
+    - id: magic_initiate_druid
+      label: Replace a Magic Initiate (Druid) spell
+      sources:
+      - magic_initiate_druid
+      cantrips: true
+      spells: true
+    - id: magic_initiate_wizard
+      label: Replace a Magic Initiate (Wizard) spell
+      sources:
+      - magic_initiate_wizard
+      cantrips: true
+      spells: true
+    rogue:
+    - id: magic_initiate_cleric
+      label: Replace a Magic Initiate (Cleric) spell
+      sources:
+      - magic_initiate_cleric
+      cantrips: true
+      spells: true
+    - id: magic_initiate_druid
+      label: Replace a Magic Initiate (Druid) spell
+      sources:
+      - magic_initiate_druid
+      cantrips: true
+      spells: true
+    - id: magic_initiate_wizard
+      label: Replace a Magic Initiate (Wizard) spell
+      sources:
+      - magic_initiate_wizard
+      cantrips: true
+      spells: true
+    sorcerer:
+    - id: sorcerer_cantrip
+      label: Replace a Sorcerer cantrip
+      sources:
+      - sorcerer
+      cantrips: true
+      spells: false
+    - id: sorcerer_spell
+      label: Replace a Sorcerer spell
+      sources:
+      - sorcerer
+      cantrips: false
+      spells: true
+    - id: magic_initiate_cleric
+      label: Replace a Magic Initiate (Cleric) spell
+      sources:
+      - magic_initiate_cleric
+      cantrips: true
+      spells: true
+    - id: magic_initiate_druid
+      label: Replace a Magic Initiate (Druid) spell
+      sources:
+      - magic_initiate_druid
+      cantrips: true
+      spells: true
+    - id: magic_initiate_wizard
+      label: Replace a Magic Initiate (Wizard) spell
+      sources:
+      - magic_initiate_wizard
+      cantrips: true
+      spells: true
+    warlock:
+    - id: warlock_cantrip
+      label: Replace a Warlock cantrip
+      sources:
+      - warlock
+      cantrips: true
+      spells: false
+    - id: warlock_spell
+      label: Replace a Warlock spell
+      sources:
+      - warlock
+      cantrips: false
+      spells: true
+    - id: mystic_arcanum
+      label: Replace a Mystic Arcanum spell
+      sources:
+      - mystic_arcanum_6
+      - mystic_arcanum_7
+      - mystic_arcanum_8
+      - mystic_arcanum_9
+      cantrips: false
+      spells: true
+    - id: magic_initiate_cleric
+      label: Replace a Magic Initiate (Cleric) spell
+      sources:
+      - magic_initiate_cleric
+      cantrips: true
+      spells: true
+    - id: magic_initiate_druid
+      label: Replace a Magic Initiate (Druid) spell
+      sources:
+      - magic_initiate_druid
+      cantrips: true
+      spells: true
+    - id: magic_initiate_wizard
+      label: Replace a Magic Initiate (Wizard) spell
+      sources:
+      - magic_initiate_wizard
+      cantrips: true
+      spells: true
+    wizard:
+    - id: magic_initiate_cleric
+      label: Replace a Magic Initiate (Cleric) spell
+      sources:
+      - magic_initiate_cleric
+      cantrips: true
+      spells: true
+    - id: magic_initiate_druid
+      label: Replace a Magic Initiate (Druid) spell
+      sources:
+      - magic_initiate_druid
+      cantrips: true
+      spells: true
+    - id: magic_initiate_wizard
+      label: Replace a Magic Initiate (Wizard) spell
+      sources:
+      - magic_initiate_wizard
+      cantrips: true
+      spells: true
+  srd_advancement_extra_spell_lists:
+    bard:
+      level: 10
+      lists:
+      - bard
+      - cleric
+      - druid
+      - wizard
+  srd_advancement_spellbook_bonus:
+    wizard:
+      subclass: evoker
+      school: evocation
+      label: Evocation Savant spells
+  srd_advancement_feat_spells:
+    magic_initiate:
+      answered_as_spells: spells
+      sources:
+        cleric: magic_initiate_cleric
+        druid: magic_initiate_druid
+        wizard: magic_initiate_wizard
+      abilities:
+      - intelligence
+      - wisdom
+      - charisma
+  srd_advancement_land_sources:
+    arid: land_arid
+    polar: land_polar
+    temperate: land_temperate
+    tropical: land_tropical
+  srd_species_lineages:
+    elf:
+    - elf_drow
+    - elf_high
+    - elf_wood
+    gnome:
+    - gnome_forest
+    - gnome_rock
+    tiefling:
+    - tiefling_abyssal
+    - tiefling_chthonic
+    - tiefling_infernal
+  srd_lineage_abilities:
+  - intelligence
+  - wisdom
+  - charisma
   srd_advancement_ability_names:
     strength: Strength
     dexterity: Dexterity
@@ -39608,6 +40077,9 @@ character_building:
         options:
           from: chosen.class.feats
           label: option.name
+          requires:
+          - condition: not (option.id in facts.full_feats)
+            reason: You already have {option.name} from every spell list.
         then:
         - id: increase
           label: Ability increase
@@ -39631,6 +40103,38 @@ character_building:
           options:
             from: item.options
             label: option.name
+            requires:
+            - condition: not (pick.feat in definitions.srd_advancement_feat_spells) or not (definitions.srd_advancement_feat_spells[pick.feat].sources[option.id]
+                in facts.held_spell_sources)
+              reason: You already have this feat's spells from the {option.name} list.
+          when: not (pick.feat in definitions.srd_advancement_feat_spells) or item.id != definitions.srd_advancement_feat_spells[pick.feat].answered_as_spells
+        - id: feat_cantrips
+          label: Feat cantrips
+          pick: many
+          when: pick.feat in definitions.srd_advancement_feat_spells and pick.feat_choice != null
+          count:
+            min: definitions.spell_grants[definitions.srd_advancement_feat_spells[pick.feat].sources[pick.feat_choice.spell_list[0]]].complete_cantrips[0]
+            max: definitions.spell_grants[definitions.srd_advancement_feat_spells[pick.feat].sources[pick.feat_choice.spell_list[0]]].complete_cantrips[0]
+          options:
+            from: facts.feat_spells[pick.feat_choice.spell_list[0]].cantrips
+            label: option.name
+        - id: feat_spells
+          label: Feat spell
+          pick: many
+          when: pick.feat in definitions.srd_advancement_feat_spells and pick.feat_choice != null
+          count:
+            min: definitions.spell_grants[definitions.srd_advancement_feat_spells[pick.feat].sources[pick.feat_choice.spell_list[0]]].complete_spells[0]
+            max: definitions.spell_grants[definitions.srd_advancement_feat_spells[pick.feat].sources[pick.feat_choice.spell_list[0]]].complete_spells[0]
+          options:
+            from: facts.feat_spells[pick.feat_choice.spell_list[0]].spells
+            label: option.name
+        - id: feat_ability
+          label: Spellcasting ability
+          pick: one
+          when: pick.feat in definitions.srd_advancement_feat_spells
+          options:
+            from: definitions.srd_advancement_feat_spells[pick.feat].abilities
+            label: definitions.srd_advancement_ability_names[option.id]
       - id: choice
         label: Choice
         label_from: item.label
@@ -39644,6 +40148,86 @@ character_building:
         options:
           from: item.options
           label: option.name
+      - id: spell_replacement
+        label: Replace a spell
+        label_from: item.label
+        pick: many
+        each:
+          from: chosen.class.spell_replacements
+          id: item.id
+        count:
+          min: '0'
+          max: '1'
+        options:
+          from: item.options
+          label: option.name
+      - id: spellbook
+        label: Spellbook entries
+        pick: many
+        when: chosen.class.spellbook != null
+        count:
+          min: chosen.class.spellbook.entries
+          max: chosen.class.spellbook.entries
+        options:
+          from: chosen.class.spellbook.options
+          label: option.name
+      - id: spellbook_bonus
+        label: Extra spellbook entries
+        label_from: chosen.class.spellbook.bonus_label
+        pick: many
+        when: chosen.class.spellbook != null and chosen.class.spellbook.bonus > 0 and (chosen.class.spellbook.bonus_held
+          == true or pick.subclass == chosen.class.spellbook.bonus_subclass)
+        count:
+          min: chosen.class.spellbook.bonus
+          max: chosen.class.spellbook.bonus
+        options:
+          from: chosen.class.spellbook.bonus_options
+          label: option.name
+          requires:
+          - condition: pick.spellbook == null or not (option.id in pick.spellbook)
+            reason: '{option.name} is already going into the spellbook.'
+      - id: spell_learning
+        label: New spells
+        label_from: item.label
+        pick: many
+        each:
+          from: chosen.class.spell_learning
+          id: item.id
+        when: (item.choice == '' or pick.fighting_style == item.source or (pick.choice
+          != null and item.choice in pick.choice and item.source in pick.choice[item.choice])) and (item.gain > 0 or
+          (pick.spell_replacement != null and item.group in pick.spell_replacement and pick.spell_replacement[item.group]
+          in item.replaced_by))
+        count:
+          min: item.gain + if(pick.spell_replacement != null and item.group in pick.spell_replacement and pick.spell_replacement[item.group] in item.replaced_by, 1, 0)
+          max: item.gain + if(pick.spell_replacement != null and item.group in pick.spell_replacement and pick.spell_replacement[item.group] in item.replaced_by, 1, 0)
+        options:
+          from: if(item.book != true, item.options, if(chosen.spellbook == null, item.options, if(chosen.spellbook_bonus
+            == null, joined(item.options, chosen.spellbook), joined(joined(item.options, chosen.spellbook), chosen.spellbook_bonus))))
+          label: option.name
+      - id: lineage
+        label: Spellcasting lineage
+        pick: one
+        when: len(facts.lineages) > 0
+        options:
+          from: facts.lineages
+          label: option.name
+      - id: lineage_cantrips
+        label: Lineage cantrips
+        pick: many
+        when: chosen.lineage != null and chosen.lineage.cantrips > 0
+        count:
+          min: chosen.lineage.cantrips
+          max: chosen.lineage.cantrips
+        options:
+          from: chosen.lineage.cantrip_options
+          label: option.name
+      - id: lineage_ability
+        label: Lineage spellcasting ability
+        pick: one
+        when: pick.lineage != null
+        options:
+          from: definitions.srd_lineage_abilities
+          label: definitions.srd_advancement_ability_names[option.id]
     apply: advance_srd_character
 state_kinds:
   anchor:
@@ -47239,6 +47823,13 @@ tools:
                     - set:
                         field: _ao_lists
                         value: _ao_grant.lists
+                    - set:
+                        field: _ao_extra
+                        value: definitions.srd_advancement_extra_spell_lists[_ao_source.source]
+                    - set:
+                        field: _ao_lists
+                        value: _ao_extra.lists
+                      condition: _ao_extra != null and _ao_level >= _ao_extra.level
                     - for_each:
                         collection: _ao_lists
                         as: _ao_list
@@ -47246,7 +47837,7 @@ tools:
                         - set:
                             field: _ao_by_level
                             value: definitions.srd_advancement_spell_lists[_ao_list]
-                        - condition: _ao_cantrip_gain > 0 or _ao_cantrip_swaps > 0
+                        - condition: (_ao_cantrip_gain > 0 or _ao_cantrip_swaps > 0) and _ao_list in _ao_grant.lists
                           on_true:
                           - set:
                               field: _ao_level_spells
@@ -47288,7 +47879,7 @@ tools:
                                   as: _ao_spell
                                   do:
                                   - condition: _ao_spell_level >= _ao_min and not (_ao_spell in _ao_known) and not (_ao_spell
-                                      in _ao_book) and not (_ao_spell in _ao_spell_ids)
+                                        in _ao_spell_ids) and (_ao_grant.book != true or not (_ao_spell in _ao_book))
                                     on_true:
                                     - list_push:
                                         list: _ao_spell_ids
@@ -50235,9 +50826,186 @@ tools:
     - set:
         field: _survey_classes
         value: _survey_options.classes
+    - set:
+        field: _survey_held
+        value: []
+    - set:
+        field: _survey_held
+        value: character.data.spellcasting_grants
+      condition: character.data.spellcasting_grants != null
+    - set:
+        field: _survey_none
+        value: []
+    - call: read_srd_source_spells
+      params:
+        source: magic_initiate_cleric
+        known: '{_survey_none}'
+        source_level: 1
+      export_context:
+        _survey_cleric: _source_spells
+    - call: read_srd_source_spells
+      params:
+        source: magic_initiate_druid
+        known: '{_survey_none}'
+        source_level: 1
+      export_context:
+        _survey_druid: _source_spells
+    - call: read_srd_source_spells
+      params:
+        source: magic_initiate_wizard
+        known: '{_survey_none}'
+        source_level: 1
+      export_context:
+        _survey_wizard: _source_spells
+    - set:
+        field: _survey_feat_spells
+        value:
+          cleric: _survey_cleric
+          druid: _survey_druid
+          wizard: _survey_wizard
+    - set:
+        field: _survey_sources
+        value: []
+    - for_each:
+        collection: _survey_held
+        as: _survey_grant
+        do:
+        - list_push:
+            list: _survey_sources
+            value: _survey_grant.source
+          store_as: _survey_sources
+    - set:
+        field: _survey_lineages
+        value: []
+    - set:
+        field: _survey_species
+        value: ''''''
+    - set:
+        field: _survey_species
+        value: definitions.srd_species_ids[character.data.species]
+      condition: character.data.species in definitions.srd_species_ids
+    - condition: _survey_species in definitions.srd_species_lineages
+      on_true:
+      - set:
+          field: _survey_lineage_ids
+          value: definitions.srd_species_lineages[_survey_species]
+      - set:
+          field: _survey_lineage_held
+          value: false
+      - for_each:
+          collection: _survey_lineage_ids
+          as: _survey_lineage
+          do:
+          - set:
+              field: _survey_lineage_held
+              value: true
+            condition: _survey_lineage in _survey_sources
+          - set:
+              field: _survey_lineage_policy
+              value: definitions.spell_grants[_survey_lineage]
+          - call: read_srd_source_spells
+            params:
+              source: '{_survey_lineage}'
+              known: '{_survey_none}'
+              source_level: '{character.data.level}'
+            export_context:
+              _survey_lineage_spells: _source_spells
+          - list_push:
+              list: _survey_lineages
+              value:
+                id: _survey_lineage
+                name: _survey_lineage_policy.free_label
+                cantrips: if(len(_survey_lineage_policy.lists) > 0, _survey_lineage_policy.complete_cantrips[0],
+                  0)
+                cantrip_options: _survey_lineage_spells.cantrips
+            store_as: _survey_lineages
+      - set:
+          field: _survey_lineages
+          value: []
+        condition: _survey_lineage_held == true
+      on_false: []
+    - set:
+        field: _survey_full_feats
+        value: []
+    - list_push:
+        list: _survey_full_feats
+        value: '''magic_initiate'''
+      store_as: _survey_full_feats
+      condition: len(_survey_sources) > 2 and 'magic_initiate_cleric' in _survey_sources and 'magic_initiate_druid' in _survey_sources
+        and 'magic_initiate_wizard' in _survey_sources
+    - set:
+        field: _survey_subclasses
+        value: {}
+    - set:
+        field: _survey_subclasses
+        value: character.data.subclasses
+      condition: character.data.subclasses != null
+    - set:
+        field: _survey_rows
+        value: []
+    - for_each:
+        collection: _survey_classes
+        as: _survey_class
+        do:
+        - condition: _survey_class.eligible == true
+          on_true:
+          - set:
+              field: _survey_offer
+              value:
+              - _survey_class
+          - set:
+              field: _survey_subclass_list
+              value:
+              - _survey_subclasses
+          - call: survey_srd_spell_choices
+            params:
+              offered: '{_survey_offer}'
+              held: '{_survey_held}'
+              subclasses: '{_survey_subclass_list}'
+              character_level: '{character.data.level}'
+            export_context:
+              _survey_choices: _spell_choices
+          - set:
+              field: _survey_style
+              value: _survey_class.fighting_style
+          - condition: _survey_style != null and _survey_style.alternative != ''
+            on_true:
+            - set:
+                field: _survey_alternative
+                value:
+                - id: _survey_style.alternative
+                  name: definitions.spell_grants[_survey_style.alternative].free_label
+            - set:
+                field: _survey_style_change
+                value:
+                  options: joined(_survey_style.options, _survey_alternative)
+            - set:
+                field: _survey_style
+                value: merge(_survey_style, _survey_style_change)
+            on_false: []
+          - set:
+              field: _survey_change
+              value:
+                fighting_style: _survey_style
+                spell_replacements: _survey_choices.replacements
+                spell_learning: _survey_choices.learning
+                spellbook: _survey_choices.spellbook
+          - list_push:
+              list: _survey_rows
+              value: merge(_survey_class, _survey_change)
+            store_as: _survey_rows
+          on_false:
+          - list_push:
+              list: _survey_rows
+              value: _survey_class
+            store_as: _survey_rows
     - publish:
         fields:
-          classes: _survey_classes
+          classes: _survey_rows
+          lineages: _survey_lineages
+          held_spell_sources: _survey_sources
+          feat_spells: _survey_feat_spells
+          full_feats: _survey_full_feats
     metadata:
       category: internal
       visible_to_player: false
@@ -50247,6 +51015,709 @@ tools:
     - name: character_state
       kind: creature
       resolve: entity
+  survey_srd_spell_choices:
+    description: The spell questions one class's next level asks, one row each - spells that may be replaced,
+      spells to learn or prepare, and new spellbook entries. It changes nothing. Exports _spell_choices.
+    effects:
+    - set:
+        field: _offered
+        value: offered[0]
+    - set:
+        field: _subclasses
+        value: subclasses[0]
+    - set:
+        field: _groups
+        value: definitions.srd_advancement_spell_replacements[_offered.id]
+    - set:
+        field: _replacements
+        value: []
+    - for_each:
+        collection: _groups
+        as: _group
+        do:
+        - set:
+            field: _group_options
+            value: []
+        - set:
+            field: _group_sources
+            value: _group.sources
+        - for_each:
+            collection: held
+            as: _grant
+            do:
+            - condition: _grant.source in _group_sources
+              on_true:
+              - set:
+                  field: _policy
+                  value: definitions.spell_grants[_grant.source]
+              - set:
+                  field: _source_level
+                  value: if(_policy.class_id == '', character_level, _offered.class_level - 1)
+              - set:
+                  field: _grant_spells
+                  value: _grant.spells
+              - condition: _source_level >= _policy.minimum
+                on_true:
+                - for_each:
+                    collection: _grant_spells
+                    as: _spell
+                    do:
+                    - set:
+                        field: _spell_level
+                        value: definitions.spell_casting[_spell].level
+                    - list_push:
+                        list: _group_options
+                        value:
+                          id: _grant.source + '_' + _spell
+                          name: definitions.srd_lite_spell_display_names[_spell]
+                          source: _grant.source
+                          spell: _spell
+                          level: _spell_level
+                      store_as: _group_options
+                      condition: (_spell_level == 0 and _group.cantrips == true) or (_spell_level > 0 and _group.spells
+                        == true)
+                on_false: []
+              on_false: []
+        - list_push:
+            list: _replacements
+            value:
+              id: _group.id
+              label: _group.label
+              options: _group_options
+          store_as: _replacements
+          condition: len(_group_options) > 0
+    - set:
+        field: _learning
+        value: []
+    - set:
+        field: _covered
+        value: []
+    - set:
+        field: _offered_sources
+        value: _offered.spells
+    - set:
+        field: _sources
+        value: []
+    - for_each:
+        collection: _offered_sources
+        as: _row
+        do:
+        - list_push:
+            list: _covered
+            value: _row.source
+          store_as: _covered
+        - list_push:
+            list: _sources
+            value: _row
+          store_as: _sources
+    - for_each:
+        collection: held
+        as: _grant
+        do:
+        - set:
+            field: _policy
+            value: definitions.spell_grants[_grant.source]
+        - set:
+            field: _source_level
+            value: if(_policy.class_id == '', character_level + 1, _offered.class_level)
+        - condition: (_policy.class_id == '' or _policy.class_id == _offered.id) and len(_policy.lists) > 0 and not
+            (_grant.source in _covered)
+          on_true:
+          - call: read_srd_source_spells
+            params:
+              source: '{_grant.source}'
+              known: '{_grant.spells}'
+              source_level: '{_source_level}'
+            export_context:
+              _held_spells: _source_spells
+          - list_push:
+              list: _sources
+              value:
+                source: _grant.source
+                name: _policy.free_label
+                choice: ''''''
+                book: false
+                cantrips: 0
+                spells: 0
+                spellbook: 0
+                savant: 0
+                cantrip_options: _held_spells.cantrips
+                spell_options: _held_spells.spells
+                prepare_options: []
+            store_as: _sources
+          on_false: []
+    - for_each:
+        collection: _sources
+        as: _row
+        do:
+        - set:
+            field: _policy
+            value: definitions.spell_grants[_row.source]
+        - set:
+            field: _cantrip_group
+            value: ''''''
+        - set:
+            field: _spell_group
+            value: ''''''
+        - set:
+            field: _cantrips_out
+            value: []
+        - set:
+            field: _spells_out
+            value: []
+        - for_each:
+            collection: _replacements
+            as: _replacement
+            do:
+            - set:
+                field: _replacement_options
+                value: _replacement.options
+            - for_each:
+                collection: _replacement_options
+                as: _option
+                do:
+                - set:
+                    field: _cantrip_group
+                    value: _replacement.id
+                  condition: _option.source == _row.source and (_option.level == 0 or _policy.level_flexible_spells
+                    == true)
+                - set:
+                    field: _spell_group
+                    value: _replacement.id
+                  condition: _option.source == _row.source and _option.level > 0
+                - list_push:
+                    list: _cantrips_out
+                    value: one(_option.id)
+                  store_as: _cantrips_out
+                  condition: _option.source == _row.source and _option.level == 0
+                - list_push:
+                    list: _spells_out
+                    value: one(_option.id)
+                  store_as: _spells_out
+                  condition: _option.source == _row.source and _option.level > 0
+        - condition: _policy.level_flexible_spells == true
+          on_true:
+          - set:
+              field: _flexible_group
+              value: if(_cantrip_group != '', _cantrip_group, _spell_group)
+          - list_push:
+              list: _learning
+              value:
+                id: _row.source
+                source: _row.source
+                choice: _row.choice
+                label: "'New ' + _row.name + ' spells'"
+                gain: _row.spells
+                group: _flexible_group
+                replaced_by: joined(_cantrips_out, _spells_out)
+                book: false
+                options: joined(_row.cantrip_options, _row.spell_options)
+            store_as: _learning
+            condition: _row.spells > 0 or _flexible_group != ''
+          on_false:
+          - list_push:
+              list: _learning
+              value:
+                id: _row.source + '_cantrips'
+                source: _row.source
+                choice: _row.choice
+                label: "'New ' + _row.name + ' cantrips'"
+                gain: _row.cantrips
+                group: _cantrip_group
+                replaced_by: _cantrips_out
+                book: false
+                options: _row.cantrip_options
+            store_as: _learning
+            condition: _row.cantrips > 0 or _cantrip_group != ''
+          - list_push:
+              list: _learning
+              value:
+                id: _row.source + '_spells'
+                source: _row.source
+                choice: _row.choice
+                label: "'New ' + _row.name + ' spells'"
+                gain: _row.spells
+                group: _spell_group
+                replaced_by: _spells_out
+                book: _row.book
+                options: if(_row.book == true, _row.prepare_options, _row.spell_options)
+            store_as: _learning
+            condition: _row.spells > 0 or _spell_group != ''
+    - set:
+        field: _replaceable
+        value: []
+    - for_each:
+        collection: _learning
+        as: _row
+        do:
+        - set:
+            field: _replaceable
+            value: joined(_replaceable, _row.replaced_by)
+          condition: len(_row.options) > _row.gain
+    - set:
+        field: _groups
+        value: _replacements
+    - set:
+        field: _replacements
+        value: []
+    - for_each:
+        collection: _groups
+        as: _group
+        do:
+        - set:
+            field: _held_options
+            value: _group.options
+        - set:
+            field: _group_options
+            value: []
+        - for_each:
+            collection: _held_options
+            as: _option
+            do:
+            - list_push:
+                list: _group_options
+                value: _option
+              store_as: _group_options
+              condition: one(_option.id) in _replaceable
+        - list_push:
+            list: _replacements
+            value:
+              id: _group.id
+              label: _group.label
+              options: _group_options
+          store_as: _replacements
+          condition: len(_group_options) > 0
+    - set:
+        field: _spellbook
+        value: null
+    - for_each:
+        collection: _offered_sources
+        as: _row
+        do:
+        - condition: _row.spellbook > 0
+          on_true:
+          - set:
+              field: _bonus
+              value: definitions.srd_advancement_spellbook_bonus[_offered.id]
+          - set:
+              field: _bonus_options
+              value: []
+          - set:
+              field: _book_options
+              value: _row.spell_options
+          - for_each:
+              collection: _book_options
+              as: _option
+              do:
+              - list_push:
+                  list: _bonus_options
+                  value: _option
+                store_as: _bonus_options
+                condition: _option.school == _bonus.school
+          - set:
+              field: _spellbook
+              value:
+                entries: _row.spellbook
+                options: _book_options
+                bonus: _row.savant
+                bonus_label: _bonus.label
+                bonus_subclass: _bonus.subclass
+                bonus_held: _offered.id in _subclasses and _subclasses[_offered.id] == _bonus.subclass
+                bonus_options: _bonus_options
+          on_false: []
+    - set:
+        field: _spell_choices
+        value:
+          replacements: _replacements
+          learning: _learning
+          spellbook: _spellbook
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: offered
+      type: array
+      items:
+        type: object
+      max_items: 1
+    - name: held
+      type: array
+      items:
+        type: object
+      max_items: 32
+    - name: subclasses
+      type: array
+      items:
+        type: object
+      max_items: 1
+    - name: character_level
+      type: integer
+  read_srd_source_spells:
+    description: The spells a source's lists offer at its level that it doesn't hold yet, cantrips and leveled
+      spells apart. It changes nothing. Exports _source_spells.
+    effects:
+    - set:
+        field: _policy
+        value: definitions.spell_grants[source]
+    - set:
+        field: _lists
+        value: _policy.lists
+    - set:
+        field: _cantrips
+        value: []
+    - set:
+        field: _spells
+        value: []
+    - set:
+        field: _seen
+        value: []
+    - set:
+        field: _levels
+        value: indices(_policy.max_level[source_level - 1] + 1)
+    - for_each:
+        collection: _lists
+        as: _list
+        do:
+        - for_each:
+            collection: _levels
+            as: _level
+            do:
+            - set:
+                field: _by_level
+                value: definitions.srd_advancement_spell_lists[_list]
+            - set:
+                field: _level_spells
+                value: _by_level[_level]
+            - for_each:
+                collection: _level_spells
+                as: _spell
+                do:
+                - condition: not (_spell in known) and not (_spell in _seen)
+                  on_true:
+                  - list_push:
+                      list: _seen
+                      value: _spell
+                    store_as: _seen
+                  - set:
+                      field: _option
+                      value:
+                        id: _spell
+                        name: definitions.srd_lite_spell_display_names[_spell]
+                        level: _level
+                        school: definitions.spell_casting[_spell].school
+                  - list_push:
+                      list: _cantrips
+                      value: _option
+                    store_as: _cantrips
+                    condition: _level == 0
+                  - list_push:
+                      list: _spells
+                      value: _option
+                    store_as: _spells
+                    condition: _level > 0 and _level >= _policy.min_spell_level
+                  on_false: []
+    - set:
+        field: _source_spells
+        value:
+          cantrips: _cantrips
+          spells: _spells
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: source
+    - name: known
+      type: array
+      items:
+        type: string
+      max_items: 339
+    - name: source_level
+      type: integer
+  build_srd_level_spells:
+    description: Every spell source a character has after one level - what it held, less what was replaced, plus
+      what was learned, the fixed spells the level grants, and the sources the class, subclass or feat adds. It
+      changes nothing. Exports _built_spells.
+    effects:
+    - set:
+        field: _offered
+        value: offered[0]
+    - set:
+        field: _answers
+        value: answers[0]
+    - set:
+        field: _rows
+        value: rows[0]
+    - set:
+        field: _subclasses
+        value: subclasses[0]
+    - set:
+        field: _learning
+        value: _offered.spell_learning
+    - set:
+        field: _learned
+        value: {}
+    - set:
+        field: _learned
+        value: _answers.spell_learning
+      condition: _answers.spell_learning != null
+    - set:
+        field: _replaced
+        value: []
+    - set:
+        field: _groups
+        value: _offered.spell_replacements
+    - condition: _rows.spell_replacement != null
+      on_true:
+      - for_each:
+          collection: _groups
+          as: _group
+          do:
+          - set:
+              field: _group_rows
+              value: _rows.spell_replacement[_group.id]
+          - for_each:
+              collection: _group_rows
+              as: _row
+              do:
+              - list_push:
+                  list: _replaced
+                  value: _row.id
+                store_as: _replaced
+            condition: _group_rows != null
+      on_false: []
+    - set:
+        field: _sources
+        value: []
+    - set:
+        field: _held_sources
+        value: []
+    - for_each:
+        collection: held
+        as: _grant
+        do:
+        - list_push:
+            list: _sources
+            value: _grant.source
+          store_as: _sources
+        - list_push:
+            list: _held_sources
+            value: _grant.source
+          store_as: _held_sources
+    - for_each:
+        collection: _learning
+        as: _row
+        do:
+        - list_push:
+            list: _sources
+            value: _row.source
+          store_as: _sources
+          condition: _row.id in _learned and not (_row.source in _sources)
+    - condition: _offered.id in definitions.spell_grants
+      on_true:
+      - set:
+          field: _class_policy
+          value: definitions.spell_grants[_offered.id]
+      - set:
+          field: _automatic
+          value: _class_policy.automatic_sources
+      - for_each:
+          collection: _automatic
+          as: _source
+          do:
+          - set:
+              field: _policy
+              value: definitions.spell_grants[_source]
+          - list_push:
+              list: _sources
+              value: _source
+            store_as: _sources
+            condition: _offered.class_level >= _policy.minimum and not (_source in _sources) and (_policy.subclass
+              == '' or (_offered.id in _subclasses and _subclasses[_offered.id] == _policy.subclass))
+      on_false: []
+    - condition: _answers.subclass_choice != null and _answers.subclass_choice.land != null
+      on_true:
+      - list_push:
+          list: _sources
+          value: definitions.srd_advancement_land_sources[_answers.subclass_choice.land[0]]
+        store_as: _sources
+      on_false: []
+    - set:
+        field: _feat_source
+        value: ''''''
+    - condition: _answers.feat_ability != null
+      on_true:
+      - set:
+          field: _feat_policy
+          value: definitions.srd_advancement_feat_spells[_answers.feat]
+      - set:
+          field: _feat_source
+          value: _feat_policy.sources[_answers.feat_choice.spell_list[0]]
+      - list_push:
+          list: _sources
+          value: _feat_source
+        store_as: _sources
+      on_false: []
+    - condition: _answers.lineage != null
+      on_true:
+      - list_push:
+          list: _sources
+          value: _answers.lineage
+        store_as: _sources
+      on_false: []
+    - set:
+        field: _grants
+        value: []
+    - set:
+        field: _prepared
+        value: []
+    - for_each:
+        collection: _sources
+        as: _source
+        do:
+        - set:
+            field: _policy
+            value: definitions.spell_grants[_source]
+        - set:
+            field: _ability
+            value: _policy.ability
+        - set:
+            field: _spells
+            value: []
+        - set:
+            field: _new_source
+            value: not (_source in _held_sources)
+        - for_each:
+            collection: held
+            as: _grant
+            do:
+            - condition: _grant.source == _source
+              on_true:
+              - set:
+                  field: _ability
+                  value: _grant.ability
+              - set:
+                  field: _grant_spells
+                  value: _grant.spells
+              - for_each:
+                  collection: _grant_spells
+                  as: _spell
+                  do:
+                  - list_push:
+                      list: _spells
+                      value: _spell
+                    store_as: _spells
+                    condition: not ((_source + '_' + _spell) in _replaced)
+              on_false: []
+        - for_each:
+            collection: _learning
+            as: _row
+            do:
+            - set:
+                field: _row_spells
+                value: _learned[_row.id]
+            - for_each:
+                collection: _row_spells
+                as: _spell
+                do:
+                - list_push:
+                    list: _spells
+                    value: _spell
+                  store_as: _spells
+              condition: _row.source == _source and _row_spells != null
+        - set:
+            field: _ability
+            value: _answers.lineage_ability
+          condition: _answers.lineage != null and _source == _answers.lineage
+        - set:
+            field: _spells
+            value: _answers.lineage_cantrips
+          condition: _answers.lineage_cantrips != null and _source == _answers.lineage
+        - condition: _source == _feat_source
+          on_true:
+          - set:
+              field: _ability
+              value: _answers.feat_ability
+          - set:
+              field: _spells
+              value: joined(_answers.feat_cantrips, _answers.feat_spells)
+          on_false: []
+        - set:
+            field: _new_level
+            value: 0
+        - set:
+            field: _new_level
+            value: character_level + 1
+          condition: _policy.class_id == ''
+        - set:
+            field: _new_level
+            value: _offered.class_level
+          condition: _policy.class_id == _offered.id
+        - set:
+            field: _fixed_spells
+            value: definitions.srd_advancement_fixed_spells[_source]
+        - for_each:
+            collection: _fixed_spells
+            as: _spell
+            do:
+            - list_push:
+                list: _spells
+                value: _spell
+              store_as: _spells
+              condition: (_policy.fixed[_spell] == _new_level or (_new_source == true and _policy.fixed[_spell]
+                <= _new_level)) and not (_spell in _spells)
+          condition: _fixed_spells != null
+        - list_push:
+            list: _grants
+            value:
+              source: _source
+              ability: _ability
+              spells: _spells
+          store_as: _grants
+        - for_each:
+            collection: _spells
+            as: _spell
+            do:
+            - list_push:
+                list: _prepared
+                value: _spell
+              store_as: _prepared
+              condition: not (_spell in _prepared)
+    - set:
+        field: _built_spells
+        value:
+          grants: _grants
+          prepared: _prepared
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: offered
+      type: array
+      items:
+        type: object
+      max_items: 1
+    - name: answers
+      type: array
+      items:
+        type: object
+      max_items: 1
+    - name: rows
+      type: array
+      items:
+        type: object
+      max_items: 1
+    - name: held
+      type: array
+      items:
+        type: object
+      max_items: 32
+    - name: subclasses
+      type: array
+      items:
+        type: object
+      max_items: 1
+    - name: character_level
+      type: integer
   advance_srd_character:
     description: Apply one level from the player's checked choices (character_building's advancement). It
       builds the level from SRD Lite's class tables and the picks, and level_up_srd_character applies it.
@@ -50503,6 +51974,13 @@ tools:
     - set:
         field: _feature_names
         value: []
+    - list_push:
+        list: _features
+        value:
+          id: '''hit_points'''
+          source: _class_id
+          choice: definitions.srd_advancement_card_labels[picks.hit_points]
+      store_as: _features
     - for_each:
         collection: _feature_ids
         as: _feature_id
@@ -50608,6 +52086,14 @@ tools:
               on_false: []
         on_false: []
       on_false: []
+    - list_push:
+        list: _features
+        value:
+          id: '''lineage'''
+          source: _prior.species
+          choice: chosen.lineage.name
+      store_as: _features
+      condition: picks.lineage != null
     - set:
         field: _styles
         value: null
@@ -50618,7 +52104,7 @@ tools:
         field: _style_records
         value: _prior.fighting_styles
       condition: _prior.fighting_styles != null
-    - condition: picks.fighting_style != null
+    - condition: picks.fighting_style != null and picks.fighting_style != _offer.fighting_style.alternative
       on_true:
       - list_push:
           list: _style_records
@@ -50761,12 +52247,72 @@ tools:
         value: _prior.spellcasting_grants
       condition: _prior.spellcasting_grants != null
     - set:
-        field: _prepared
-        value: []
+        field: _offer_list
+        value:
+        - _offer
+    - set:
+        field: _answer_list
+        value:
+        - picks
+    - set:
+        field: _row_list
+        value:
+        - chosen
+    - set:
+        field: _subclass_list
+        value:
+        - _subclasses
+    - call: build_srd_level_spells
+      params:
+        offered: '{_offer_list}'
+        answers: '{_answer_list}'
+        rows: '{_row_list}'
+        held: '{_grants}'
+        subclasses: '{_subclass_list}'
+        character_level: '{_prior.level}'
+      export_context:
+        _built_spells: _built_spells
+    - set:
+        field: _grants
+        value: _built_spells.grants
     - set:
         field: _prepared
-        value: character_state.prepared_spells
-      condition: character_state.prepared_spells != null
+        value: _built_spells.prepared
+    - set:
+        field: _book
+        value: null
+    - condition: picks.spellbook != null
+      on_true:
+      - set:
+          field: _book
+          value: picks.spellbook
+      - set:
+          field: _book
+          value: joined(_prior.wizard_spellbook, picks.spellbook)
+        condition: _prior.wizard_spellbook != null
+      - set:
+          field: _book
+          value: joined(_book, picks.spellbook_bonus)
+        condition: picks.spellbook_bonus != null
+      on_false: []
+    - condition: picks.feat != null and chosen.feat.category == 'origin'
+      on_true:
+      - set:
+          field: _origin_feats
+          value: []
+      - set:
+          field: _origin_feats
+          value: _prior.origin_feats
+        condition: _prior.origin_feats != null
+      - list_push:
+          list: _origin_feats
+          value: chosen.feat.id
+        store_as: _origin_feats
+      - set_participant:
+          participant: _character_id
+          field: origin_feats
+          value: _origin_feats
+      on_false: []
     - set:
         field: _profile_changes
         value:
@@ -50833,6 +52379,41 @@ tools:
         field: _build
         value: merge(_build, _build_subclasses_entry)
       condition: _build_subclasses != null
+    - set:
+        field: _book_entry
+        value:
+          wizard_spellbook: _book
+    - set:
+        field: _build
+        value: merge(_build, _book_entry)
+      condition: _book != null
+    - condition: picks.choice != null
+      on_true:
+      - set:
+          field: _cleric_order
+          value: picks.choice.divine_order
+      - set:
+          field: _order_entry
+          value:
+            cleric_order: _cleric_order[0]
+        condition: _cleric_order != null
+      - set:
+          field: _build
+          value: merge(_build, _order_entry)
+        condition: _cleric_order != null
+      - set:
+          field: _druid_order
+          value: picks.choice.primal_order
+      - set:
+          field: _order_entry
+          value:
+            druid_order: _druid_order[0]
+        condition: _druid_order != null
+      - set:
+          field: _build
+          value: merge(_build, _order_entry)
+        condition: _druid_order != null
+      on_false: []
     - set:
         field: _build_styles_entry
         value:
@@ -81854,6 +83435,13 @@ tools:
     - set:
         field: _grant_records
         value: _grant_profile.spellcasting_grants
+    - set:
+        field: _grant_species
+        value: ''''''
+    - set:
+        field: _grant_species
+        value: definitions.srd_species_ids[_grant_profile.species]
+      condition: _grant_profile.species in definitions.srd_species_ids
     - call: initialize_srd_lite_constants_19b9dd498324
       export_context: '*'
     - set:
@@ -81940,7 +83528,7 @@ tools:
         - condition: _grant_policy.species != ''
           on_true:
           - require:
-              condition: _grant_profile.species == _grant_policy.species
+              condition: _grant_species == _grant_policy.species
               error: This spell lineage must match the character's species.
           - set:
               field: _lineage_count
@@ -81997,14 +83585,13 @@ tools:
                   field: _allowed_lists
                   value: _grant_policy.lists
               - set:
+                  field: _extra_lists
+                  value: definitions.srd_advancement_extra_spell_lists[_grant.source]
+              - set:
                   field: _allowed_lists
-                  value:
-                  - bard
-                  - cleric
-                  - druid
-                  - wizard
-                condition: _grant.source == 'bard' and _grant_level >= 10 and _granted_header.level >
-                  0
+                  value: _extra_lists.lists
+                condition: _extra_lists != null and _grant_level >= _extra_lists.level and _granted_header.level
+                  > 0
               - for_each:
                   collection: _allowed_lists
                   as: _list
@@ -82130,8 +83717,7 @@ tools:
       - require:
           condition: _lineage_count == 1
           error: Choose and complete the species' spellcasting lineage.
-        condition: _grant_profile.species == 'elf' or _grant_profile.species == 'gnome' or _grant_profile.species
-          == 'tiefling'
+        condition: _grant_species in definitions.srd_species_lineages
       - for_each:
           collection: _class_records
           as: _complete_class
