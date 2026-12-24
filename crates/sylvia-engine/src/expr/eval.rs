@@ -65,6 +65,62 @@ fn expression_error(message: impl Into<String>) -> EvalError {
     EvalError::Expression(ExpressionError::new(message))
 }
 
+/// The most legs of a route that bring operations of their own.
+pub const MAX_ROUTE_LEGS: u64 = 48;
+/// What each of them brings: MEASURED SIZE TO COME.
+pub const OPERATIONS_PER_LEG: u64 = 1_000;
+
+/// Operations for the legs of a route a spatial search of this action found, on top of the
+/// action's own. Only a loop over that route's points spends them, so the most an action can run
+/// is `max_operations + MAX_ROUTE_LEGS * OPERATIONS_PER_LEG`. No ruleset sets them.
+#[derive(Debug, Clone, Default)]
+pub struct RouteAllowance {
+    /// The points of the latest route found.
+    points: std::cell::RefCell<Option<Value>>,
+    /// The legs already counted: the longest route's.
+    legs: Cell<u64>,
+    left: Cell<u64>,
+    walking: Cell<bool>,
+}
+
+impl RouteAllowance {
+    /// A search found the route through `points`.
+    pub fn found(&self, points: &Value) {
+        let Value::List(items) = points else { return };
+        let legs = (items.len() as u64).saturating_sub(1).min(MAX_ROUTE_LEGS);
+        let more = legs.saturating_sub(self.legs.get());
+        self.legs.set(self.legs.get() + more);
+        self.left.set(self.left.get() + more * OPERATIONS_PER_LEG);
+        *self.points.borrow_mut() = Some(points.clone());
+    }
+
+    /// Whether this action has a route to walk.
+    pub fn has_route(&self) -> bool {
+        self.points.borrow().is_some()
+    }
+
+    /// Starts on `list` if it is the route found, and says whether it did: then `arrive` ends it.
+    pub fn set_out(&self, list: &Value) -> bool {
+        let starts = !self.walking.get() && self.points.borrow().as_ref() == Some(list);
+        if starts {
+            self.walking.set(true);
+        }
+        starts
+    }
+
+    pub fn arrive(&self) {
+        self.walking.set(false);
+    }
+
+    fn spend(&self) -> bool {
+        let spends = self.walking.get() && self.left.get() > 0;
+        if spends {
+            self.left.set(self.left.get() - 1);
+        }
+        spends
+    }
+}
+
 /// One operation and call-depth bound for a whole package action. Counters are cells so the
 /// evaluator can consume through a shared reference.
 #[derive(Debug, Clone)]
@@ -79,6 +135,7 @@ pub struct ExecutionBudget {
     /// missing one isn't refused, and a precondition or cost that reads one is left to the
     /// check on the pick. Empty for every run that does something.
     pub open_inputs: std::collections::BTreeSet<String>,
+    pub route: RouteAllowance,
 }
 
 impl Default for ExecutionBudget {
@@ -91,12 +148,16 @@ impl Default for ExecutionBudget {
             private_random_sampled: Cell::new(false),
             preflight_only: false,
             open_inputs: std::collections::BTreeSet::new(),
+            route: RouteAllowance::default(),
         }
     }
 }
 
 impl ExecutionBudget {
     pub fn consume_operation(&self) -> Result<(), EngineError> {
+        if self.route.spend() {
+            return Ok(());
+        }
         self.operations.set(self.operations.get() + 1);
         if self.operations.get() > self.max_operations {
             return Err(EngineError::of(

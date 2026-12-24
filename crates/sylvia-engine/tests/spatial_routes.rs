@@ -6,6 +6,11 @@ use sylvia_engine::spatial::{admit_spatial_query, admit_spatial_scene, resolve_s
 /// The route from `start` to `end` for a 5 ft creature among others of its size: `blocking` ones
 /// it may not pass, `passable` ones it may walk through but not stop in.
 fn route(start: [f64; 2], end: [f64; 2], blocking: &[[f64; 2]], passable: &[[f64; 2]]) -> Json {
+    asked(start, end, blocking, passable, json!({}))
+}
+
+/// The same, asked for with `more` in the query.
+fn asked(start: [f64; 2], end: [f64; 2], blocking: &[[f64; 2]], passable: &[[f64; 2]], more: Json) -> Json {
     let body = |id: &str, at: [f64; 2]| {
         json!({"id": id, "map_id": "field", "position": [at[0], at[1], 0],
                "footprint": {"kind": "circle", "radius": 0.5}, "height": 5.5, "facing": [1, 0],
@@ -28,14 +33,12 @@ fn route(start: [f64; 2], end: [f64; 2], blocking: &[[f64; 2]], passable: &[[f64
         "geometry": [], "entities": entities, "zones": [], "terrain": []
     }))
     .expect("an admissible scene");
-    let query = admit_spatial_query(
-        &scene,
-        &json!({"kind": "circle_route", "map_id": "field", "moving_entity_id": "mover",
-                "destination": [end[0], end[1], 0], "moving_radius": 2.5, "circles": circles,
-                "metadata_filter": {"key": "plane", "value": "material", "missing_matches": true},
-                "max_tests": 16384}),
-    )
-    .expect("an admissible query");
+    let mut query = json!({"kind": "circle_route", "map_id": "field", "moving_entity_id": "mover",
+        "destination": [end[0], end[1], 0], "moving_radius": 2.5, "circles": circles,
+        "metadata_filter": {"key": "plane", "value": "material", "missing_matches": true},
+        "max_tests": 16384});
+    query.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+    let query = admit_spatial_query(&scene, &query).expect("an admissible query");
     Json::Object(resolve_spatial_query(&scene, &query).expect("a resolved query"))
 }
 
@@ -212,4 +215,50 @@ fn shut_in(all_around: &[u32], lying_about: &[u64]) {
             assert_eq!(result["found"], false, "{result}");
         }
     }
+}
+
+#[test]
+fn tangents_only_at_tight_gaps_lose_no_way() {
+    tight_pairs(60);
+}
+
+#[test]
+#[ignore = "the same for 1,500 crowds, a minute"]
+fn tangents_only_at_tight_gaps_lose_no_way_in_thousands_of_crowds() {
+    tight_pairs(1500);
+}
+
+/// Creatures standing anywhere, not in rows, so that gaps between them are of every width.
+fn tight_pairs(count: usize) {
+    let mut next = dice(20_261_225);
+    let (mut every, mut tight) = (Searches::default(), Searches::default());
+    let (mut legs, mut legs_tight, mut most_added) = (0, 0, 0.0_f64);
+    for _ in 0..count {
+        let wanted = 4 + next(12) as usize;
+        let mut blocking: Vec<[f64; 2]> = Vec::new();
+        while blocking.len() < wanted {
+            let at = [next(500) as f64 / 10.0 - 25.0, next(500) as f64 / 10.0 - 25.0];
+            if blocking.iter().chain(&[START, END]).all(|b| (at[0] - b[0]).hypot(at[1] - b[1]) > 5.0) {
+                blocking.push(at);
+            }
+        }
+        let first = asked(START, END, &blocking, &[], json!({"tangents": "every_pair"}));
+        let second = asked(START, END, &blocking, &[], json!({"tangents": "tight_pairs"}));
+        assert_eq!(first, route(START, END, &blocking, &[]), "every pair unless the query says so");
+        assert!(second["found"] == true || first["found"] != true, "{blocking:?}: {first}, {second}");
+        if let (Some(before), Some(after)) = (first["distance"].as_f64(), second["distance"].as_f64()) {
+            if after - before > most_added {
+                most_added = after - before;
+                println!("ADDED {most_added:.4} ft to {before:.4}: {blocking:?}");
+            }
+            legs += first["points"].as_array().unwrap().len() - 1;
+            legs_tight += second["points"].as_array().unwrap().len() - 1;
+        }
+        every.count(&first);
+        tight.count(&second);
+    }
+    println!("CROWDS every pair {every:?}, {legs} legs; tight pairs {tight:?}, {legs_tight} legs");
+    assert_eq!(tight.cut_off, 0, "{tight:?}");
+    assert!(legs_tight < legs, "{legs_tight} legs against {legs}");
+    assert!(most_added < 0.15, "{most_added} ft");
 }

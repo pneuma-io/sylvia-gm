@@ -61,7 +61,13 @@ pub(crate) fn execute_effect(
     ctx: &mut ExecutionContext<'_>,
     host: &dyn ToolHost,
 ) -> Result<(), ExecError> {
-    ctx.budget.consume_operation().map_err(|error| ExecError::effect("budget", error.message))?;
+    ctx.budget.consume_operation().map_err(|error| {
+        if ctx.budget.route.has_route() {
+            ExecError::no_way()
+        } else {
+            ExecError::effect("budget", error.message)
+        }
+    })?;
     let Value::Dict(effect_map) = effect else {
         return Err(ExecError::Python {
             class: "AttributeError",
@@ -645,6 +651,15 @@ fn handle_spatial_query(
             .spatial_query(scene, operation, &query, &snapshot)
     }
     .map_err(|error| in_spatial_handler(error, "spatial_query"))?;
+    if &**operation == "circle_route" {
+        if let Value::Dict(route) = &result {
+            if let Some(points) =
+                route.get("points").filter(|_| route.get("found") == Some(&Value::Bool(true)))
+            {
+                ctx.budget.route.found(points);
+            }
+        }
+    }
     ctx.vars.insert(store_as.clone(), result);
     ctx.state_bridge.as_deref_mut().expect("checked above").register_spatial_private_variable(&store_as);
     Ok(())

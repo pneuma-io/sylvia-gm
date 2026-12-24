@@ -1649,6 +1649,13 @@ fn resolve_circle_route(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
     }
     let tau = std::f64::consts::TAU;
     let pi = std::f64::consts::PI;
+    // The corners round two creatures stand clear of the gap between them unless they are nearer
+    // than this many times their reach; only then does the gap need a support line of its own.
+    let tight = if query.get("tangents") == Some(&json!("tight_pairs")) {
+        1.0 / cos(pi / 16.0)
+    } else {
+        f64::INFINITY
+    };
     // No leg may stop inside a passable creature, so a corner that lies in one leads nowhere. It
     // moves straight out from the creature it goes round until it is clear of them: the way round
     // stays open, with no more corners to try than if nobody lay there.
@@ -1687,7 +1694,8 @@ fn resolve_circle_route(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
         for other in &blocking {
             let other_center = vec3(&entity_row(scene, other["entity_id"].as_str().unwrap())["position"]);
             let (dx, dy) = (other_center[0] - center[0], other_center[1] - center[1]);
-            if hypot(&[dx, dy]) < occupied_radius + moving_radius + num(&other["radius"]) - EPSILON {
+            let (apart, reach) = (hypot(&[dx, dy]), occupied_radius + moving_radius + num(&other["radius"]));
+            if apart < reach - EPSILON || apart > reach * tight + EPSILON {
                 continue;
             }
             let angle = float_mod(atan2(dy, dx), tau);
