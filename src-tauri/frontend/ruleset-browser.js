@@ -138,14 +138,16 @@
     $('character-card-preview-status').textContent = persona ? 'The character you play' : 'Needs ruleset adaptations';
     $('character-card-preview-text').textContent =
       result.summary || (persona ? 'This persona has no description.' : 'This character has no description.');
-    const lore = result.lorebook_entry_count || 0;
+    const lore =
+      (report.imported || []).some((/** @type {string} */ part) => part.startsWith('character_book:')) ||
+      (report.left_out || []).some(
+        (/** @type {string} */ part) => part.startsWith('Lorebook (') && part.includes('too large'),
+      );
     $('character-card-preview-next').textContent = [
       persona
         ? 'Sylvia offers this character first when you choose who to play. Adapt it before play in a campaign with a ruleset.'
         : 'Sylvia keeps a copy of your card. Adapt this character to your chosen ruleset before play.',
-      lore
-        ? `A lorebook comes with it (${lore === 1 ? '1 entry' : `${lore} entries`}). New Campaign offers it with your party.`
-        : '',
+      lore ? 'Its lorebook comes too: New Campaign offers it with your party.' : '',
     ]
       .filter(Boolean)
       .join(' ');

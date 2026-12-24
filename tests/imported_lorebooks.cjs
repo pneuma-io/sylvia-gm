@@ -56,7 +56,7 @@ async function toParty(page) {
     if (await page.locator('[data-step-id="participants"]').isVisible()) return;
     const name = page.locator('#construction-name');
     if ((await name.isVisible()) && !(await name.inputValue())) await name.fill('The Last Ferry');
-    const plan = page.locator('[data-plan-choice="the-rift-awakening"]');
+    const plan = page.locator('[data-plan-choice]').first();
     if (await plan.isVisible()) await plan.click();
     await next(page);
   }
@@ -151,7 +151,7 @@ test('lorebooks from other apps are brought in, read, chosen with a party and pl
       }),
     );
     await page.locator('#character-card-preview').waitFor({ state: 'visible' });
-    await page.getByText('A lorebook comes with it (1 entry).').waitFor();
+    await page.getByText('Its lorebook comes too').waitFor();
     await page.locator('#character-card-preview').scrollIntoViewIfNeeded();
     await shot(page, '4-character-with-lorebook');
     await page.locator('#confirm-character-card-btn').click();
