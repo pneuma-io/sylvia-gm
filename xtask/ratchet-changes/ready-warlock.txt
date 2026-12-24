@@ -1,0 +1,2 @@
+# The scenario plays the ready-made Warlock and names its invocation.
+ruleset-names crates/sylvia-owner +17
