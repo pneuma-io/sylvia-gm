@@ -24,10 +24,12 @@ pub const RULES: &str = "rules.bin";
 
 /// Make `fight` from its `folder` and its package's `archive`, into `output`.
 pub fn make(fight: &Fight, folder: &Path, archive: &[u8], output: &Path) -> Result<(), String> {
-    let saved = output.join(SAVED);
-    for name in [SAVED, "fight.sqlite3-wal", "fight.sqlite3-shm"] {
-        let _ = std::fs::remove_file(output.join(name));
-    }
+    // The store keeps other files beside a campaign, a copy from before each migration among them. Only
+    // the two a page needs leave this folder.
+    let making = output.join("making");
+    let _ = std::fs::remove_dir_all(&making);
+    std::fs::create_dir_all(&making).map_err(|error| format!("{}: {error}", making.display()))?;
+    let saved = making.join(SAVED);
     let scenario = scenario(fight, folder, archive)?;
     let mut lab = Lab::open(&saved, fight.clone(), folder, Some(i128::from(fight.dice)))?;
     let host = lab.host.clone();
@@ -56,10 +58,13 @@ pub fn make(fight: &Fight, folder: &Path, archive: &[u8], output: &Path) -> Resu
         return Err(format!("the fight is for {}, and the archive holds {}", fight.package, package.0));
     }
     let rules = lab.rules_file(package)?;
-    std::fs::write(output.join(RULES), rules).map_err(|error| error.to_string())?;
     drop(host);
     drop(lab);
-    in_one_file(&saved)
+    in_one_file(&saved)?;
+    std::fs::write(output.join(RULES), rules)
+        .and_then(|()| std::fs::rename(&saved, output.join(SAVED)))
+        .and_then(|()| std::fs::remove_dir_all(&making))
+        .map_err(|error| format!("{}: {error}", output.display()))
 }
 
 /// A page has no shared memory, so the saved fight can't be in SQLite's WAL mode.

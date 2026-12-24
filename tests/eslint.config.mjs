@@ -13,6 +13,13 @@ export default [
     rules: { 'no-undef': 'off' },
   },
   {
+    // Read by browsers too old for the rest.
+    files: ['lab/page/can-run.js'],
+    languageOptions: { ecmaVersion: 5, sourceType: 'script' },
+    linterOptions: { reportUnusedDisableDirectives: 'error' },
+    rules: { 'no-undef': 'off' },
+  },
+  {
     files: ['lab/page/lab.js'],
     languageOptions: { ecmaVersion: 2022, sourceType: 'script' },
     linterOptions: { reportUnusedDisableDirectives: 'error' },
