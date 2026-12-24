@@ -11107,6 +11107,56 @@ fn a_warlock_companion_chooses_a_cantrip_for_agonizing_blast_then_replaces_an_in
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// A Warlock saved on 0.4.2, whose level 1 invocation is only in their notes: after the rules update
+/// the level puts it on the sheet beside the two it brings, and one more than the class gives is
+/// refused with nothing changed.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_042_warlock_puts_the_invocation_from_their_notes_on_the_sheet() {
+    let (warlock, state) = starter_with("warlock", "veya", |_, state| {
+        state.remove("class_options");
+        state.insert("advancement_target".into(), json!(2));
+    });
+    let levels = |recorded: J| {
+        let picks = json!({
+            "class": "warlock", "hit_points": "fixed",
+            "option_recorded": {"eldritch_invocations": recorded},
+            "option_learning": {"eldritch_invocations": ["armor_of_shadows", "devils_sight"]},
+            "spell_learning": {"warlock_spells": ["bane"]}
+        });
+        tool("level_up_character", json!({"character": "veya", "character_state": "veya", "picks": picks}))
+    };
+    let held = |options: J| json!({"subject": "state", "path": [ENTITIES, "veya", "class_options"], "equals": options});
+    let option = |id: &str, name: &str| json!({"class_id": "warlock", "set": "eldritch_invocations", "id": id, "name": name});
+    let result = play_updating(
+        "shipped-0.4.2",
+        json!({
+            "id": "warlock-042-invocation", "description": "A 0.4.2 Warlock's invocation goes on the sheet at level 2.",
+            "covers": [],
+            "initial_state": [{"key": "entities", "value": {"veya": state}},
+                              {"key": "state", "value": rift_state("shipped-0.4.2")}],
+            "participants": [warlock], "rolls": [],
+            "steps": [
+                step("I write the night's questions in the margin.", vec![], json!([])),
+                takes_the_update(),
+                resumes(),
+                step("Two at once? (OOC: Eldritch Mind and Pact of the Blade.)",
+                    vec![levels(json!(["eldritch_mind", "pact_of_the_blade"]))],
+                    json!([{"subject": "tool_results", "path": [0, "result", "status"], "equals": "rejected"}])),
+                step("(OOC: Eldritch Mind.)", vec![levels(json!(["eldritch_mind"]))],
+                    json!([{"subject": "receipt", "path": ["choice", "choice_id"], "equals": "srd-level-up"}])),
+                {"kind": "resolve_choice", "option": "apply", "expect": [held(json!([
+                    option("eldritch_mind", "Eldritch Mind"),
+                    option("armor_of_shadows", "Armor of Shadows"),
+                    option("devils_sight", "Devil's Sight")]))]}
+            ]
+        }),
+        |_| BundledSources::from_repository_root(&repository()),
+        passes_startup_check,
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// Neri's choices for bard level 3, after [`neri_bard_2_picks`]: the College of Lore, three skills
 /// and one more spell.
 fn neri_bard_3_picks() -> J {
