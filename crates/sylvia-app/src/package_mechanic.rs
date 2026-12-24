@@ -28,6 +28,7 @@ use sylvia_engine::exec::{
 use sylvia_engine::expr::value::{Dict, Value};
 use sylvia_engine::expr::ExecutionBudget;
 use sylvia_engine::ruleset::action_guarantees::ActionGuarantees;
+use sylvia_engine::ruleset::expression_names::roots_read;
 use sylvia_engine::ruleset::runtime_tables::RuntimeTables;
 
 /// Why one mechanic execution produced no outcome.
@@ -1160,9 +1161,48 @@ impl PlayerActionChecker {
             Ok(reason) => reason,
             Err(ControlError::Rejected(reason)) => Some(reason),
             // An invalid expression or missing state cannot enable a control or expose its inputs.
-            Err(ControlError::Other) => Some("This action's availability could not be determined".into()),
+            Err(ControlError::Other) => Some(UNDETERMINED.into()),
+        };
+        let reason = match reason {
+            Some(general) if [GENERAL, UNDETERMINED].contains(&general.as_str()) => {
+                Some(self.refused_by_the_fight(seen).unwrap_or(general))
+            }
+            reason => reason,
         };
         PlayerDecision { reason, unpaid, cost }
+    }
+
+    /// The Ruleset's words for the first condition it declares that the fight alone already fails.
+    /// They stand in for general words where a tool couldn't be read far enough to say why: one that
+    /// takes its creature from the turn has none to take while nobody has one.
+    fn refused_by_the_fight(&self, seen: &Seen) -> Option<String> {
+        let host = self.0.host();
+        let tool = host.tool(&self.0.tool_name)?;
+        let combat = Value::dict(seen.bridge(&self.0.package_id).ok()?.combat().clone());
+        let names = ControlNames::from([("combat", json_safe(&combat).ok()?)]);
+        let fails = |condition: &str| {
+            roots_read(condition).is_some_and(|roots| roots.iter().all(|root| root == "combat"))
+                && self.evaluate(condition, &names) == Some(Json::Bool(false))
+        };
+        let declared = match &tool.pre_conditions {
+            Value::List(items) | Value::Tuple(items) => items.as_slice(),
+            _ => &[],
+        };
+        let of_tool = declared.iter().find_map(|condition| {
+            let Value::Dict(map) = condition else { return None };
+            let text = |key: &str| map.get(key).map(Value::to_str);
+            if !fails(&text("condition")?) {
+                return None;
+            }
+            let words = text("reason").or_else(|| text("error"))?;
+            let words = without_input_hint(&words);
+            let fixed = !words.is_empty() && !words.contains(['{', '}']) && !names_an_internal_id(words);
+            fixed.then(|| words.to_owned())
+        });
+        of_tool.or_else(|| {
+            let failed = self.0.policy.checks.iter().find(|check| fails(&check.condition));
+            failed.map(|check| check.reason.clone())
+        })
     }
 
     /// Whether the Ruleset says what this tool costs; an empty `spends` says it costs nothing.
@@ -1269,6 +1309,10 @@ impl PlayerActionChecker {
     }
 }
 
+/// What the player reads when neither the Ruleset's words nor a cost say why.
+const GENERAL: &str = "This action's prerequisites are not currently met";
+const UNDETERMINED: &str = "This action's availability could not be determined";
+
 /// Why a control is off when its tool refuses before running: the first failed pre-condition's
 /// `reason`, the words its author wrote for the player, when it declares one; a cost that can't be
 /// paid in the engine's words; otherwise its `error` without the hint that names the GM's input.
@@ -1276,7 +1320,6 @@ impl PlayerActionChecker {
 /// naming an id, and any other failure (an input the player didn't choose, an unavailable tool)
 /// give general words instead, since those can carry what the player isn't meant to see.
 fn unmet_reason(result: &ToolResult, conditions: &Value) -> String {
-    const GENERAL: &str = "This action's prerequisites are not currently met";
     let reason = match (result.failure_kind.as_deref(), result.error.as_deref()) {
         // A cost the holder can't pay: the engine's own words, made from the cost's labels.
         (Some("precondition"), Some(reason)) if !result.cost.is_empty() => return reason.into(),
@@ -1467,8 +1510,6 @@ pub fn take_player_facing_lines(result: &mut Json) -> Vec<String> {
 mod tests {
     use super::*;
     use std::sync::Arc;
-
-    const GENERAL: &str = "This action's prerequisites are not currently met";
 
     fn rules(errors: &[&str]) -> Value {
         Value::List(Arc::new(

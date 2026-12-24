@@ -468,6 +468,36 @@ fn a_withdrawn_action_with_a_measured_input_keeps_the_rulesets_reason() {
     });
 }
 
+/// A tool that takes its creature from the turn has none to take before anyone has a turn. What the
+/// Ruleset says about the fight itself is still the reason.
+#[test]
+fn an_action_of_the_turn_says_the_rulesets_reason_when_nobody_has_a_turn() {
+    runtime().block_on(async {
+        let directory = scratch("options-no-turn");
+        let flag = "    - {name: flag, type: string, source: choice}\n    pre_conditions:\n";
+        assert!(SOURCE.contains(flag));
+        let source = SOURCE.replace(
+            flag,
+            "    - {name: flag, type: string, source: choice}
+    - {name: caller, type: entity_id, from_state: combat.rowing_now, resolve: entity, kind: rower}
+    pre_conditions:
+    - condition: caller.nerve >= 1
+      error: The caller is too shaken.
+    - condition: combat.under_way == true
+      error: Signals wait for the race. Check input 'caller'.
+",
+        );
+        let (store, thread) = crew_on(directory.path(), &source).await;
+        let options = json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &json!([])).await.unwrap());
+        let signal = option(character(&options, "ann"), "raise-signal").unwrap();
+        assert_eq!(
+            (&signal["available"], &signal["reason"]),
+            (&json!(false), &json!("Signals wait for the race."))
+        );
+        close(store, thread).await;
+    });
+}
+
 #[test]
 fn each_value_of_a_choice_is_decided_on_its_own() {
     runtime().block_on(async {
