@@ -588,13 +588,13 @@ test('a campaign in play names its Setting under the title, and shows no line th
   h.state.activeCampaignId = 'campaign-a';
   const shown = (setting) => {
     h.state.campaigns = [{ campaign_id: 'campaign-a', availability: 'ready', display_name: 'Harbour Lights',
-      ruleset_label: 'SRD Lite', sessions: [], ...setting }];
+      ruleset_label: 'Harbour Rules', sessions: [], ...setting }];
     h.renderSidebarState();
     const line = h.node('session-subtitle');
     assert.equal(line.hidden, !line.textContent);
     return line.textContent;
   };
-  assert.equal(shown({ campaign_setting_id: 'severed', campaign_setting_label: 'Severed Lands' }), 'Severed Lands');
+  assert.equal(shown({ campaign_setting_id: 'old-coast', campaign_setting_label: 'The Old Coast' }), 'The Old Coast');
   assert.equal(shown({ campaign_setting_id: null, campaign_setting_label: 'No campaign setting' }), '');
 });
 
