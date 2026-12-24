@@ -10950,6 +10950,65 @@ fn the_old_level_up_tool_called_from_memory_changes_nothing() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// A Warlock's invocations are the sheet's: the cantrip Agonizing Blast applies to is chosen with it,
+/// and a later level replaces another one.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_warlock_companion_chooses_a_cantrip_for_agonizing_blast_then_replaces_an_invocation() {
+    let (warlock, warlock_state) = starter_with("warlock", "veya", |data, state| {
+        data.insert("party_role".into(), json!("companion"));
+        state.insert("advancement_target".into(), json!(3));
+    });
+    let (fighter, fighter_state) = rift_member(1, "bram", Some("player_character"));
+    let levels = |picks: J| {
+        tool("level_up_character", json!({"character": "veya", "character_state": "veya", "picks": picks}))
+    };
+    let options = |held: &[(&str, &str)]| {
+        let rows: Vec<J> = held
+            .iter()
+            .map(|(id, name)| {
+                json!({"class_id": "warlock", "set": "eldritch_invocations", "id": id, "name": name})
+            })
+            .collect();
+        json!({"subject": "state", "path": [ENTITIES, "veya", "class_options"], "equals": rows})
+    };
+    let reached = |title: &str| json!({"subject": "tool_results", "path": [0, "result", "result", "result_card", "title"], "equals": title});
+    let mind = ("eldritch_mind", "Eldritch Mind");
+    let blast = ("agonizing_blast_eldritch_blast", "Agonizing Blast (Eldritch Blast)");
+    let result = play(json!({
+        "id": "level-up-invocations", "description": "A Warlock learns two invocations, then replaces one.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"veya": warlock_state, "bram": fighter_state}},
+                          {"key": "state", "value": rift_041_state()}],
+        "participants": [warlock, fighter], "rolls": [],
+        "steps": [
+            step(
+                "Veya's patron answers her at last.",
+                vec![levels(json!({
+                    "class": "warlock", "hit_points": "fixed",
+                    "option_recorded": {"eldritch_invocations": ["eldritch_mind"]},
+                    "option_learning": {"eldritch_invocations": [blast.0, "armor_of_shadows"]},
+                    "spell_learning": {"warlock_spells": ["bane"]}
+                }))],
+                json!([committed(0), reached("Level 2 reached"),
+                       options(&[mind, blast, ("armor_of_shadows", "Armor of Shadows")])]),
+            ),
+            step(
+                "She bargains away her shadows for vigour.",
+                vec![levels(json!({
+                    "class": "warlock", "hit_points": "fixed", "subclass": "fiend_patron",
+                    "option_replacement": {"eldritch_invocations": ["armor_of_shadows"]},
+                    "option_learning": {"eldritch_invocations": ["fiendish_vigor"]},
+                    "spell_learning": {"warlock_spells": ["misty_step"]}
+                }))],
+                json!([committed(0), reached("Level 3 reached"),
+                       options(&[mind, blast, ("fiendish_vigor", "Fiendish Vigor")])]),
+            )
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// Neri's choices for bard level 3, after [`neri_bard_2_picks`]: the College of Lore, three skills
 /// and one more spell.
 fn neri_bard_3() -> J {
