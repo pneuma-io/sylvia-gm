@@ -58,6 +58,8 @@
 #                        (`cargo xtask lab`)
 #
 # Every part's failure fails the script, a session that differs from its recording included.
+# A failing test file never stops the ones after it: every test run goes on to its end, and the
+# files that failed are listed at the end of the script, with the part each belongs to.
 # The last line is "PASS" or "FAIL: <parts>".
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -192,16 +194,36 @@ part_release_inputs() {
   cargo xtask check-release source
 }
 
+# Every `cargo test` of a check run. A failing test file doesn't stop the ones after it, and the
+# failed ones are noted for the list at the end. Cargo names them on stderr, after the last one:
+#   error: 1 target failed:
+#       `-p sylvia-owner --test runtime_warmup`
+# A run that fails without that list didn't get as far as its tests.
+cargo_test() {
+  local log status names
+  log="$(mktemp "$work/cargo-test.XXXXXX")"
+  {
+    cargo test --no-fail-fast "$@" 2>&1 >&3 3>&- | tee "$log" >&2 3>&-
+    status=${PIPESTATUS[0]}
+  } 3>&1
+  if [ "$status" != 0 ]; then
+    names="$(sed -n 's/^    `\(.*\)`\r\{0,1\}$/\1/p' "$log")"
+    [ -n "$names" ] || names="did not build or start: cargo test $*"
+    sed "s/^/$part: /" <<<"$names" >>"$work/failed-tests"
+  fi
+  return "$status"
+}
+
 part_tests() {
-  cargo test -p "$1"
+  cargo_test -p "$1"
 }
 
 part_srd_scenarios() {
-  SYLVIA_SRD_SCENARIO_SHARD="$1/3" cargo test -p sylvia-owner --test srd_lite_scenarios -- --ignored
+  SYLVIA_SRD_SCENARIO_SHARD="$1/3" cargo_test -p sylvia-owner --test srd_lite_scenarios -- --ignored
 }
 
 part_action_guarantee() {
-  SYLVIA_ACTION_GUARANTEE_SHARD="$1/3" cargo test -p sylvia-owner --test action_guarantee -- --ignored
+  SYLVIA_ACTION_GUARANTEE_SHARD="$1/3" cargo_test -p sylvia-owner --test action_guarantee -- --ignored
 }
 
 part_try_everything() {
@@ -215,9 +237,9 @@ part_try_everything() {
   fi
   if [ -n "$seed" ]; then
     echo "try-everything $1: seed $seed (TRY_EVERYTHING_SEED=$seed runs it again)"
-    TRY_EVERYTHING_SEED="$seed" cargo test -p sylvia-owner --test try_everything -- --ignored --exact "try_everything_$1" --nocapture
+    TRY_EVERYTHING_SEED="$seed" cargo_test -p sylvia-owner --test try_everything -- --ignored --exact "try_everything_$1" --nocapture
   else
-    cargo test -p sylvia-owner --test try_everything -- --ignored --exact "try_everything_$1" --nocapture
+    cargo_test -p sylvia-owner --test try_everything -- --ignored --exact "try_everything_$1" --nocapture
   fi
 }
 
@@ -225,7 +247,7 @@ part_try_everything() {
 # target/faults, which also pins the update's running version to the reference's for the vectors
 # recorded from it.
 part_update_vectors() {
-  cargo test -p sylvia-owner --features fault-plan,reference-version --target-dir target/faults \
+  cargo_test -p sylvia-owner --features fault-plan,reference-version --target-dir target/faults \
     --test preparation_vectors --test helper_vectors --test small_vectors \
     --test update_vectors --test controller_vectors --test diagnostics_vectors
 }
@@ -247,12 +269,14 @@ host_placeholders() {
 # workspace's debug owner.
 part_desktop() {
   cargo build -p sylvia-owner || return 1
-  local root
+  local root status=0
   root="$(pwd -W 2>/dev/null || pwd)"
   host_placeholders
-  cargo test --manifest-path src-tauri/Cargo.toml || return 1
-  cargo test --manifest-path src-tauri/Cargo.toml --lib a_development_build_starts_the_rust_owner     -- --ignored || return 1
-  SYLVIA_GM_TEST_OWNER_EXECUTABLE="$root/target/debug/sylvia-gm-owner$exe"     cargo test --manifest-path src-tauri/Cargo.toml --test release_sidecar -- --ignored
+  cargo_test --manifest-path src-tauri/Cargo.toml || status=1
+  cargo_test --manifest-path src-tauri/Cargo.toml --lib a_development_build_starts_the_rust_owner -- --ignored || status=1
+  SYLVIA_GM_TEST_OWNER_EXECUTABLE="$root/target/debug/sylvia-gm-owner$exe" \
+    cargo_test --manifest-path src-tauri/Cargo.toml --test release_sidecar -- --ignored || status=1
+  return "$status"
 }
 
 # The Rust owner against every session recorded for this platform (comparison-tool.md). Sessions
@@ -352,12 +376,12 @@ part_lab() {
   cargo xtask lab --output "$page" || return 1
   node tests/lab_play.cjs "$page" "$plays" || return 1
   cargo build -p sylvia-owner || return 1
-  cargo test -p sylvia-lab --test sameness --no-run || return 1
+  cargo_test -p sylvia-lab --test sameness --no-run || return 1
   # Three comparisons that share nothing but the fights, at the same time.
   local status=0 test job jobs=()
   node tests/lab_page.cjs "$page" "$plays" "$target/debug/sylvia-gm$exe" & jobs+=($!)
   for test in the_page_answers the_desktop_app; do
-    LAB_PAGE="$page" LAB_PLAYS="$plays" cargo test -p sylvia-lab --test sameness -- --ignored "$test" & jobs+=($!)
+    LAB_PAGE="$page" LAB_PLAYS="$plays" cargo_test -p sylvia-lab --test sameness -- --ignored "$test" & jobs+=($!)
   done
   for job in "${jobs[@]}"; do wait "$job" || status=1; done
   [ "$status" -eq 0 ] || return 1
@@ -392,7 +416,8 @@ if [ "$whole" = 1 ]; then
   echo
   echo "== tests (the whole workspace)"
   started=$SECONDS
-  if cargo test --workspace; then
+  part=tests
+  if cargo_test --workspace; then
     echo "== tests: passed in $((SECONDS - started)) s"
   else
     echo "== tests: FAILED in $((SECONDS - started)) s"
@@ -409,6 +434,10 @@ else
 fi
 
 echo
+if [ -s "$work/failed-tests" ]; then
+  echo "test files that failed:"
+  sed 's/^/  /' "$work/failed-tests"
+fi
 if [ "${#failed[@]}" -eq 0 ]; then
   echo "PASS"
 else
