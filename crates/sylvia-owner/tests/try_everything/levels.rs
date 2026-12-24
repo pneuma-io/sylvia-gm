@@ -296,7 +296,7 @@ impl Levelling {
                 }
                 let size = min
                     + i64::try_from(seeded.below(usize::try_from(max - min + 1).unwrap_or(1))).unwrap_or(0);
-                Some(json!(take(seeded, &available, usize::try_from(size).unwrap_or(0))))
+                Some(json!(together(seeded, choice, usize::try_from(size).unwrap_or(0))))
             }
             "allocate" => {
                 // A point may cost more than one: a spread is kept when the rules find nothing
@@ -431,12 +431,27 @@ fn holds(value: &J, id: &str) -> bool {
     }
 }
 
-/// `count` items of `items`, drawn without repeats.
-fn take<'a>(seeded: &mut Seeded, items: &[&'a str], count: usize) -> Vec<&'a str> {
-    let mut pool = items.to_vec();
-    let mut out = Vec::new();
+/// `count` of `choice`'s options, drawn without repeats, each with the ones it needs. One that has
+/// no room for what it needs is left out.
+fn together<'a>(seeded: &mut Seeded, choice: &'a OfferedChoice, count: usize) -> Vec<&'a str> {
+    let mut pool: Vec<_> = choice.options.iter().filter(|option| option.available).collect();
+    let mut out: Vec<&str> = Vec::new();
     while out.len() < count && !pool.is_empty() {
-        out.push(pool.remove(seeded.below(pool.len())));
+        let mut group = vec![pool.remove(seeded.below(pool.len()))];
+        let mut next = 0;
+        while let Some(option) = group.get(next).copied() {
+            for need in &option.needs {
+                let had = out.contains(&need.as_str()) || group.iter().any(|known| known.id == *need);
+                if let Some(needed) = choice.options.iter().find(|other| other.id == *need && !had) {
+                    group.push(needed);
+                }
+            }
+            next += 1;
+        }
+        if out.len() + group.len() <= count {
+            pool.retain(|option| !group.iter().any(|taken| taken.id == option.id));
+            out.extend(group.iter().map(|option| option.id.as_str()));
+        }
     }
     out
 }

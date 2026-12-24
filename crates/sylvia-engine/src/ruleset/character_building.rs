@@ -105,6 +105,8 @@ pub struct Options {
     pub detail: Option<String>,
     /// Each unmet requirement makes the option unavailable, with its reason.
     pub requires: Vec<Requirement>,
+    /// `many`: the ids of the options that have to be picked with this one.
+    pub needs: Option<String>,
     /// `allocate`: the most points this option may take.
     pub max: Option<String>,
     /// `allocate`: what giving `amount` points to this option costs (default: `amount`).
@@ -459,12 +461,21 @@ impl Reader {
 
     fn options(&mut self, value: &Json, path: &str, pick: Pick) -> Option<Options> {
         let map = self.object(value, path, "'options'")?;
-        self.known_keys(map, path, &["from", "id", "label", "detail", "requires", "max", "cost"]);
+        self.known_keys(map, path, &["from", "id", "label", "detail", "requires", "needs", "max", "cost"]);
         let from = self.expression(map, "from", path, true);
         let id = self.expression(map, "id", path, false).unwrap_or_else(|| "option.id".into());
         let label = self.expression(map, "label", path, true);
         let detail = self.expression(map, "detail", path, false);
         let requires = self.requirements(map, "requires", path);
+        let needs = self.expression(map, "needs", path, false);
+        if pick != Pick::Many && needs.is_some() {
+            self.report(
+                "character_building_field",
+                &format!("{path}.needs"),
+                "'needs' applies only to a many choice.".into(),
+                "Remove 'needs', or make the choice 'pick: many'.".into(),
+            );
+        }
         let max = self.expression(map, "max", path, false);
         let cost = self.expression(map, "cost", path, false);
         if pick != Pick::Allocate {
@@ -479,7 +490,7 @@ impl Reader {
                 }
             }
         }
-        Some(Options { from: from?, id, label: label?, detail, requires, max, cost })
+        Some(Options { from: from?, id, label: label?, detail, requires, needs, max, cost })
     }
 
     fn choices(&mut self, value: Option<&Json>, path: &str, seen: &mut Vec<String>) -> Vec<Choice> {
@@ -1622,6 +1633,28 @@ tools:
             "character_building_field",
             "character_building.advancement.choices[1].each.id".into()
         )));
+    }
+
+    #[test]
+    fn only_a_choice_of_several_can_have_options_that_need_others() {
+        let mut section = minimal();
+        section["advancement"]["choices"][1] = json!({
+            "id": "gift", "label": "Gift", "pick": "many", "count": {"min": "1", "max": "2"},
+            "options": {"from": "definitions.gifts", "label": "option.name", "needs": "option.builds_on"}
+        });
+        let building = parse(&section, &tools()).unwrap();
+        let gift = &building.advancement.unwrap().flow.choices[1];
+        assert_eq!(gift.options.as_ref().unwrap().needs.as_deref(), Some("option.builds_on"));
+        let gift = &mut section["advancement"]["choices"][1];
+        gift["pick"] = json!("one");
+        gift.as_object_mut().unwrap().remove("count");
+        assert_eq!(
+            codes(&section),
+            [(
+                "character_building_field",
+                "character_building.advancement.choices[1].options.needs".to_owned()
+            )]
+        );
     }
 
     #[test]

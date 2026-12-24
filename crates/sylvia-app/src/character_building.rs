@@ -153,6 +153,8 @@ pub struct OfferedOption {
     pub available: bool,
     /// Why it is unavailable, in player words.
     pub reason: Option<String>,
+    /// `many`: the options that have to be picked with it, by id.
+    pub needs: Vec<String>,
     /// `allocate`: the most points it takes.
     pub max: Option<i64>,
 }
@@ -1056,6 +1058,21 @@ impl Rules {
                 };
                 let reason =
                     self.unmet(&options.requires, &option_scope, &format!("{at}.options.requires"), defects)?;
+                let needs = match &options.needs {
+                    None => Vec::new(),
+                    Some(expression) => {
+                        let value = self
+                            .eval(expression, &option_scope)
+                            .map_err(|error| defect("options.needs", error))?;
+                        match json_safe(&value) {
+                            Ok(Json::Null) => Vec::new(),
+                            Ok(Json::Array(ids)) if ids.iter().all(Json::is_string) => {
+                                ids.iter().filter_map(Json::as_str).map(str::to_owned).collect()
+                            }
+                            _ => return Err(defect("options.needs", "gives no list of option ids".into())),
+                        }
+                    }
+                };
                 let max = match &options.max {
                     None => None,
                     Some(expression) => {
@@ -1076,11 +1093,13 @@ impl Rules {
                     detail,
                     available: reason.is_none(),
                     reason,
+                    needs,
                     max,
                 });
                 rows.push((id, row));
             }
         }
+        close_unmet_needs(&mut offered);
         Ok((offered, rows))
     }
 
@@ -1482,6 +1501,50 @@ fn answerable(choice: &OfferedChoice) -> bool {
     }
 }
 
+/// Makes each option unavailable that can't be picked with everything it needs: something it needs
+/// isn't on offer, or there is no room for all of them.
+fn close_unmet_needs(choice: &mut OfferedChoice) {
+    let room = choice.count.map_or(i64::MAX, |(_, max)| max);
+    loop {
+        let closed = choice.options.iter().position(|option| {
+            option.available
+                && !option.needs.is_empty()
+                && picked_with(&choice.options, &option.id)
+                    .is_none_or(|all| i64::try_from(all.len()).is_ok_and(|size| size > room))
+        });
+        let Some(index) = closed else { return };
+        let needs = named_options(&choice.options, &choice.options[index].needs);
+        let option = &mut choice.options[index];
+        option.available = false;
+        option.reason = Some(format!("Needs {needs}."));
+    }
+}
+
+/// `id` and every option that has to be picked with it, or `None` when one isn't on offer.
+fn picked_with(options: &[OfferedOption], id: &str) -> Option<Vec<String>> {
+    let mut all = vec![id.to_owned()];
+    let mut next = 0;
+    while let Some(id) = all.get(next).cloned() {
+        let option = options.iter().find(|option| option.id == id && option.available)?;
+        for need in &option.needs {
+            if !all.contains(need) {
+                all.push(need.clone());
+            }
+        }
+        next += 1;
+    }
+    Some(all)
+}
+
+/// The options `ids` in player words.
+fn named_options(options: &[OfferedOption], ids: &[String]) -> String {
+    let names: Vec<&str> = ids
+        .iter()
+        .map(|id| options.iter().find(|option| option.id == *id).map_or(id.as_str(), |option| &option.label))
+        .collect();
+    names.join(" and ")
+}
+
 fn allowed_of(choice: &OfferedChoice) -> Json {
     Json::Array(
         choice
@@ -1556,6 +1619,20 @@ fn judge(
                     findings.push(finding);
                 }
                 ids.push(given.to_owned());
+            }
+            for option in offered.options.iter().filter(|option| option.available) {
+                let without: Vec<String> =
+                    option.needs.iter().filter(|need| !ids.contains(need)).cloned().collect();
+                if ids.contains(&option.id) && !without.is_empty() {
+                    let needs = named_options(&offered.options, &without);
+                    findings.push(Finding::player(
+                        "option_needs",
+                        id,
+                        Json::from(option.id.as_str()),
+                        Json::from(without),
+                        format!("{} needs {needs} too.", option.label),
+                    ));
+                }
             }
             let (min, max) = offered.count.unwrap_or((0, i64::MAX));
             let count = ids.len() as i64;

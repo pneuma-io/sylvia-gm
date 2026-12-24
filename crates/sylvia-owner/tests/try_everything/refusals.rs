@@ -56,11 +56,13 @@ fn told(line: &str) -> Option<Told<'_>> {
     named.then_some(Told { under, key, how, more })
 }
 
-/// The option ids in `list`, each with the most points it takes.
+/// The option ids in `list`, each with the most points it takes. One that needs another picked with
+/// it is left out: the reader takes the plain ones.
 fn options(list: &str) -> Vec<(&str, i64)> {
     let id = |text: &str| text.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
     list.trim_end_matches(['.', ','])
         .split(", ")
+        .filter(|option| !option.rsplit(')').next().is_some_and(|after| after.contains(" with ")))
         .filter_map(|option| {
             let name = option.split(' ').next().filter(|name| !name.is_empty() && id(name))?;
             let most = option.rsplit_once(" at most ").and_then(|(_, most)| most.parse().ok());
@@ -139,7 +141,7 @@ fn a_reader_answers_from_the_lines_alone() {
         "If class is bard or fighter, hit_points: one of fixed (the fixed 5), roll.",
         "If class is fighter, swap.one: optional, a list of at most 1 of shield, spear.",
         "If class is fighter, mastery.first: a list of 2 of club,",
-        "If class is fighter, mastery.first, more: dagger, sling.",
+        "If class is fighter, mastery.first, more: flail with club, dagger, sling.",
         "If class is fighter and hit_points is fixed, increase: a mapping from option to points that spends exactly 2, over strength at most 1, wisdom at most 2.",
     ]
     .map(str::to_owned);
