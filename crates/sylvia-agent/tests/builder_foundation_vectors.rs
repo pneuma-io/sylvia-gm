@@ -120,9 +120,9 @@ fn list(items: Vec<JsonMap>) -> Json {
 /// The loader's room rule and departure D43: the Ruleset skill's scenario paragraph gained one
 /// sentence (178 characters): scenarios run without the tool loader, each request listing the tools
 /// offered so far and which can be called. It also has a section (2,413 characters) on
-/// what a revision must keep for saved campaigns to update and what it tells the player. 0.4.1 recorded only the hashes and
-/// lengths of that skill and of the Ruleset Builder prompt that includes it, so their new values are
-/// named here, replacing only Python's old ones.
+/// what a revision must keep for saved campaigns to update and what it tells the player. 0.4.1
+/// recorded only the hashes and lengths of that skill and of the Ruleset Builder prompt that includes
+/// it, so their new values are named here, replacing only Python's old ones.
 fn row_74(python: &Json) -> Json {
     const SKILL: (&str, &str) = (
         "4efb46ab4919d3942b63c91ab8d5a940b5eb38afc4ead2e01e091e187665c5c2",
