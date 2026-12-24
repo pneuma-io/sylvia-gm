@@ -1583,7 +1583,7 @@ tools:
             [("character_building_expression_invalid", at("choices[1].default"))]
         );
         assert_eq!(
-            codes(&section("facts", "text(item.id)", "apply_creation")),
+            codes(&section("facts", "text(sheet.id)", "apply_creation")),
             [("character_building_expression_root", at("choices[1].options.aside"))]
         );
         assert_eq!(
