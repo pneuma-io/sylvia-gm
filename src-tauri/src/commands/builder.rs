@@ -79,7 +79,7 @@ pub async fn delete_builder_chat(
 pub async fn preview_character_card_file(window: WebviewWindow) -> Result<Value, String> {
     trusted_caller(&window)?;
     let Some(source) =
-        file_dialog(&window).add_filter("Character Card JSON / PNG", &["json", "png"]).pick_file().await
+        file_dialog(&window).add_filter("Characters and lorebooks (JSON, PNG)", &["json", "png"]).pick_file().await
     else {
         return Ok(json!({"status":"cancelled"}));
     };
