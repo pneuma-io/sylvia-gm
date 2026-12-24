@@ -229,7 +229,7 @@ pub(super) fn package_tool(
         else {
             return Ok(None);
         };
-        cache.tools.insert(identity, std::sync::Arc::new(tool.clone()));
+        cache.tools.insert(identity.clone(), std::sync::Arc::new(tool.clone()));
         Ok(Some(tool))
     })
 }
