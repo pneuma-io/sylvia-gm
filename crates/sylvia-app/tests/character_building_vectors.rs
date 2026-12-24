@@ -5,9 +5,14 @@
 //! A case names a starting character and, level by level, the picks that matter to it; every other
 //! choice takes the first options on offer. What it expects is fields of the finished character,
 //! choices a level must not ask, or the finding that refuses the last level. `participant` changes the
-//! character before creation checks it; a level's `saved` changes the sheet the campaign holds by then.
+//! character before creation checks it; a level's `saved` changes the sheet the campaign holds by then,
+//! and its `forget` takes out of the state what an older campaign never wrote there.
+//!
+//! What each SRD Lite level asks is held to `docs/reference/srd-lite-level-choices.md`, whose tables
+//! name every lasting choice of the printed rules and the choice that asks it.
 
 use serde_json::{json, Value as J};
+use std::collections::BTreeSet;
 use sylvia_app::character_building::{Character, OfferedChoice, Rules, Stage};
 use sylvia_app::initial_character_state::{
     initialize_campaign_character_state, materialize_initial_character_state,
@@ -95,18 +100,26 @@ impl Table {
         loop {
             let offer = self.rules.offer(Stage::Advancement, character, &picks, &self.campaign);
             assert!(offer.open, "closed: {:?} {:#?}", offer.reason, offer.findings);
-            let Some(choice) = offer.choices.iter().find(|choice| answer(&picks, choice).is_none()) else {
-                break;
-            };
-            let next = answer(given, choice).cloned().unwrap_or_else(|| first(choice));
-            match &choice.row {
-                None => picks[&choice.id] = next,
-                Some(row) => {
-                    if picks.get(&choice.id).is_none() {
-                        picks[&choice.id] = json!({});
+            let mut open = false;
+            // One answer at a time, as a later choice may depend on it, but every one left empty.
+            for choice in offer.choices.iter().filter(|choice| answer(&picks, choice).is_none()) {
+                let next = answer(given, choice).cloned().unwrap_or_else(|| first(choice));
+                open = next != json!([]);
+                match &choice.row {
+                    None => picks[&choice.id] = next,
+                    Some(row) => {
+                        if picks.get(&choice.id).is_none() {
+                            picks[&choice.id] = json!({});
+                        }
+                        picks[&choice.id][row] = next;
                     }
-                    picks[&choice.id][row] = next;
                 }
+                if open {
+                    break;
+                }
+            }
+            if !open {
+                break;
             }
         }
         for (id, wanted) in given.as_object().expect("picks are an object") {
@@ -126,9 +139,10 @@ fn answer<'a>(picks: &'a J, choice: &OfferedChoice) -> Option<&'a J> {
     choice.row.as_ref().map_or(Some(given), |row| given.get(row))
 }
 
-/// The first answer a choice offers.
+/// The first answer a choice offers, of the options that need no other.
 fn first(choice: &OfferedChoice) -> J {
-    let open: Vec<_> = choice.options.iter().filter(|option| option.available).collect();
+    let open: Vec<_> =
+        choice.options.iter().filter(|option| option.available && option.needs.is_empty()).collect();
     match choice.pick {
         "one" => json!(open.first().unwrap_or_else(|| panic!("{} offers nothing", choice.id)).id),
         "many" => {
@@ -197,9 +211,13 @@ fn hand_checked_levels_give_the_printed_rules_character() {
                 table.starter(case["starter"].as_str().expect("a case has a starter"), &case["participant"]);
             let mut refused = J::Null;
             for level in case["levels"].as_array().expect("a case has levels") {
-                let Character { data: sheet, .. } = &mut character;
+                let Character { data: sheet, state, .. } = &mut character;
                 for (field, value) in level["saved"].as_object().into_iter().flatten() {
                     sheet[field] = value.clone();
+                }
+                for field in level["forget"].as_array().into_iter().flatten() {
+                    let state = state.as_object_mut().expect("the state is an object");
+                    state.remove(field.as_str().expect("a state field"));
                 }
                 for _ in 0..level["times"].as_u64().unwrap_or(1) {
                     assert!(refused.is_null(), "{name}: refused before its last level: {refused}");
@@ -235,6 +253,146 @@ fn hand_checked_levels_give_the_printed_rules_character() {
             for expected in case["expect"].as_array().into_iter().flatten() {
                 wrong.extend(mismatch(&sheet, expected).map(|text| format!("{name}: {text}")));
             }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// The rows of the table under `heading` in the list of what each level asks, by cell.
+fn listed(heading: &str) -> Vec<Vec<String>> {
+    let path = "docs/reference/srd-lite-level-choices.md";
+    let text = std::fs::read_to_string(repository(path)).unwrap_or_else(|error| panic!("{path}: {error}"));
+    let section = text.split("\n## ").find(|section| section.starts_with(heading));
+    let rows: Vec<Vec<String>> = section
+        .unwrap_or_else(|| panic!("no section {heading}"))
+        .lines()
+        .filter(|line| line.starts_with('|'))
+        .skip(2)
+        .map(|line| {
+            line.trim_matches('|').split('|').map(|cell| cell.trim().trim_matches('`').to_owned()).collect()
+        })
+        .collect();
+    assert!(!rows.is_empty(), "{heading} lists nothing");
+    rows
+}
+
+/// Whether `level` is among `levels`, such as `2-5, 7`.
+fn covers(levels: &str, level: i64) -> bool {
+    let number =
+        |text: &str| text.trim().parse::<i64>().unwrap_or_else(|_| panic!("'{levels}' isn't levels"));
+    levels.split(',').any(|part| {
+        let (from, to) = part.split_once('-').unwrap_or((part, part));
+        (number(from)..=number(to)).contains(&level)
+    })
+}
+
+/// The lasting choices a level asks with these picks: not the class, how Hit Points are gained or a
+/// feat's own spells, which every class asks alike, or the abilities a feat raises.
+fn lasting(table: &Table, character: &Character, picks: &J) -> BTreeSet<String> {
+    let offer = table.rules.offer(Stage::Advancement, character, picks, &table.campaign);
+    let keys = offer.choices.iter().map(OfferedChoice::key);
+    keys.filter(|key| {
+        !["class", "hit_points", "increase"].contains(&key.as_str())
+            && !key.starts_with("spell_replacement.magic_initiate_")
+    })
+    .collect()
+}
+
+/// `character` one level higher, with `given` and otherwise the first options on offer; and the picks.
+fn next_level(table: &Table, character: &Character, given: &J) -> (Character, Character, J) {
+    let earned = table.rules.earn(character, &table.campaign).expect("the level is earned");
+    let picks = table.complete(&earned, given);
+    let applied = table
+        .rules
+        .apply(Stage::Advancement, &earned, &picks, &table.campaign, "levels")
+        .unwrap_or_else(|refusal| panic!("{picks}: {:#?}", refusal.findings));
+    (earned, applied.character, picks)
+}
+
+/// A starting character of `class` whose sheet lists the options it has.
+fn starting(table: &Table, class: &str, changed: &J) -> Character {
+    let mut character = table.starter(class, changed);
+    let held = json!([{"class_id": "warlock", "set": "eldritch_invocations", "id": "eldritch_mind",
+                       "name": "Eldritch Mind"}]);
+    character.state["class_options"] = if class == "warlock" { held } else { json!([]) };
+    character
+}
+
+fn srd_lite() -> Table {
+    let vectors = read_json("crates/sylvia-app/tests/vectors/character_building_vectors.json");
+    Table::new(&vectors[0])
+}
+
+#[test]
+fn every_level_of_a_class_asks_the_lasting_choices_the_printed_rules_give() {
+    let table = srd_lite();
+    let rows = listed("In a class the character has");
+    let classes: BTreeSet<&str> = rows.iter().map(|row| row[0].as_str()).collect();
+    assert_eq!(classes.len(), 12);
+    let mut wrong = Vec::new();
+    for class in classes {
+        let mut character = starting(&table, class, &json!({}));
+        for level in 2..=20 {
+            let (earned, next, picks) = next_level(&table, &character, &json!({"class": class}));
+            let asked = lasting(&table, &earned, &picks);
+            let expected: BTreeSet<String> = rows
+                .iter()
+                .filter(|row| row[0] == class && covers(&row[1], level))
+                .map(|row| row[3].clone())
+                .collect();
+            let left_out: Vec<_> = expected.difference(&asked).collect();
+            let unlisted: Vec<_> = asked.difference(&expected).collect();
+            if !left_out.is_empty() || !unlisted.is_empty() {
+                wrong.push(format!("{class} {level}: doesn't ask {left_out:?}; asks {unlisted:?} unlisted"));
+            }
+            character = next;
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn entering_a_class_asks_the_lasting_choices_the_printed_rules_give() {
+    let table = srd_lite();
+    let rows = listed("In a class new to the character");
+    let able = json!({"abilities": {"strength": 15, "dexterity": 15, "constitution": 15, "intelligence": 15,
+                                    "wisdom": 15, "charisma": 15}});
+    let entered: BTreeSet<&str> = rows.iter().map(|row| row[0].as_str()).chain(["monk"]).collect();
+    assert_eq!(entered.len(), 12);
+    let mut wrong = Vec::new();
+    for class in entered {
+        let from = if class == "monk" { "fighter" } else { "monk" };
+        let mut given = json!({"class": class});
+        if class == "druid" {
+            given["choice"] = json!({"primal_order": ["warden"]});
+        }
+        let (earned, _, picks) = next_level(&table, &starting(&table, from, &able), &given);
+        let asked = lasting(&table, &earned, &picks);
+        let expected: BTreeSet<String> =
+            rows.iter().filter(|row| row[0] == class).map(|row| row[2].clone()).collect();
+        if asked != expected {
+            wrong.push(format!("{class}: asks {asked:?}, listed {expected:?}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn a_choice_that_brings_another_asks_it() {
+    let table = srd_lite();
+    let mut wrong = Vec::new();
+    for row in listed("Brought by another choice") {
+        let [class, level, with, _, key] = &row[..] else { panic!("{row:?}") };
+        let mut character = starting(&table, class, &json!({}));
+        for _ in 2..level.parse::<i64>().expect("a level") {
+            character = next_level(&table, &character, &json!({"class": class})).1;
+        }
+        let mut given: J = serde_json::from_str(with).unwrap_or_else(|error| panic!("{with}: {error}"));
+        given["class"] = json!(class);
+        let (earned, _, picks) = next_level(&table, &character, &given);
+        let offer = table.rules.offer(Stage::Advancement, &earned, &picks, &table.campaign);
+        if !offer.choices.iter().any(|choice| choice.key() == *key) {
+            wrong.push(format!("{class} {level} with {with}: doesn't ask {key}"));
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));

@@ -138,6 +138,7 @@ impl Rules {
                 || choice.count.iter().any(|count| mentions(&count.min) || mentions(&count.max))
                 || choice.options.iter().any(|options| {
                     mentions(&options.from)
+                        || options.needs.iter().any(mentions)
                         || options.requires.iter().any(|requirement| mentions(&requirement.condition))
                 })
         };
@@ -299,6 +300,9 @@ fn named(option: &OfferedOption) -> String {
     }
     if let Some(max) = option.max {
         out.push_str(&format!(" at most {max}"));
+    }
+    if !option.needs.is_empty() {
+        out.push_str(&format!(" with {}", option.needs.join(" and ")));
     }
     out
 }

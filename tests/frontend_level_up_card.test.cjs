@@ -102,6 +102,11 @@ test('each kind of choice is drawn by how it is answered', () => {
   );
   assert.match(points, /Points to place: 2\./);
   assert.match(points, /Strength 15 \+2/);
+  const linked = [option('parry', 'Parry', { needs: ['stance'] }), option('stance', 'Stance')];
+  assert.match(
+    drawn(choice('technique', 'Techniques', 'many', linked, { count: [2, 2] }), {}),
+    />Parry<small>With Stance<\/small>/,
+  );
   const name = drawn(choice('motto', 'Motto', 'text', [], { max_length: 40 }), { motto: 'Hold "fast"' });
   assert.match(name, /<input type="text"[^>]*maxlength="40"[^>]*value="Hold &quot;fast&quot;"/);
   const scores = drawn(choice('scores', 'Scores', 'assign', [option('might', 'Might')], { values: [15, 12] }), {

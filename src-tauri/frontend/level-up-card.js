@@ -171,7 +171,13 @@
   function chipsMarkup(choice, options, answer) {
     // A spell's one line, as the character panel gives it, when the Ruleset says nothing here.
     const spells = record(projectedSpellSummaries(null));
-    const line = (/** @type {JsonRecord} */ option) => String(option.detail || spells[option.id] || '').trim();
+    /** The options this one is picked with, by name. @param {JsonRecord} option */
+    const pickedWith = (option) =>
+      (Array.isArray(option.needs) ? option.needs : [])
+        .map((id) => options.find((other) => other.id === id)?.label || id)
+        .join(' and ');
+    const line = (/** @type {JsonRecord} */ option) =>
+      String(option.detail || (pickedWith(option) && `With ${pickedWith(option)}`) || spells[option.id] || '').trim();
     const points = choice.pick === 'allocate' ? record(answer) : {};
     return (
       `<div class="lu-chips${options.some(line) ? ' lu-described' : ''}">` +

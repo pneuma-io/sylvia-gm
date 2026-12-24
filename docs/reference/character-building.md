@@ -85,6 +85,7 @@ then `choices`, then `apply`.
     aside: text(option.price)  # optional: a few characters at the option's edge
     requires:                  # optional: an unmet one makes the option unavailable
     - {condition: 'option.oath == pick.oath', reason: '{option.name} belongs to another oath.'}
+    needs: option.builds_on    # optional, `many` only: the ids of the options it is picked with
   then:                        # optional: asked once this choice is answered
   - id: boon
     ...
@@ -103,6 +104,12 @@ given is missing. A default the choice can't take, such as an unavailable option
 `null` means there is none.
 
 A `text` answer is copied into the sheet and is never read by a rule.
+
+**An option that builds on another in the same choice** names it in `needs`, which gives a list
+of option ids or null. The two are then picked together: Riposte alone is refused with "Riposte
+needs Parry too.", and when there is no room for both, or Parry isn't on offer, Riposte is
+unavailable. Give null once the character has Parry already. `requires` can't say this, because an
+option doesn't see the answer it is part of.
 
 **A choice repeated over a list** is declared once and offered once per row, with
 `each: {from, id}`:
@@ -257,7 +264,7 @@ points to the rules update.
 unless every answer passes.
 
 - **The player's answer is wrong:** `choice_missing`, `choice_unknown`, `answer_type`,
-  `option_unknown`, `option_unavailable`, `count_wrong`, `duplicate`, `allocation_total`,
+  `option_unknown`, `option_unavailable`, `option_needs`, `count_wrong`, `duplicate`, `allocation_total`,
   `allocation_over_max`, `assign_mismatch`, `text_invalid`. Each names the choice (and row),
   what was given and what is allowed, and its reason is in player words.
 - **The Ruleset is at fault:** `checked_then_refused` (the apply tool refused answers that passed

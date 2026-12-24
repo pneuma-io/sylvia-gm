@@ -10,6 +10,7 @@ const option = (id, label, extra = {}) => ({
   aside: null,
   available: true,
   reason: null,
+  needs: [],
   max: null,
   ...extra,
 });

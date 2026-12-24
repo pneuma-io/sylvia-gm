@@ -757,6 +757,61 @@ fn a_choice_repeated_over_a_table_is_offered_once_per_row_and_answered_by_row() 
     assert!(codes(&findings).contains(&"answer_type"), "{findings:?}");
 }
 
+/// The practice Ruleset where rank 2 also teaches `count` techniques, some of which build on
+/// others.
+fn techniques_offer(count: usize, picks: &Json) -> (Offer, Vec<Finding>) {
+    let runtime = RUNTIME
+        .replace(
+            "  boons:\n",
+            "  techniques:\n    stance: {name: Stance}\n    parry: {name: Parry, builds_on: [stance]}\n    riposte: {name: Riposte, builds_on: [parry]}\n    feint: {name: Feint, builds_on: [mask]}\n  boons:\n",
+        )
+        .replace(
+            "    - id: drop\n",
+            &format!("    - id: technique\n      label: Techniques\n      pick: many\n      count: {{min: '{count}', max: '{count}'}}\n      options: {{from: definitions.techniques, label: option.name, needs: option.builds_on}}\n    - id: drop\n"),
+        );
+    let rules = Rules::load(NAMESPACE, runtime.as_bytes(), None).unwrap();
+    let character = created();
+    let offer = rules.offer(Stage::Advancement, &character, picks, &campaign());
+    let findings = rules.check(Stage::Advancement, &character, picks, &campaign());
+    (offer, findings)
+}
+
+#[test]
+fn an_option_that_builds_on_another_is_picked_with_it() {
+    let reasons = |count: usize| {
+        let (offer, _) = techniques_offer(count, &json!({"oath": "ward"}));
+        let choice = offer.choices.into_iter().find(|choice| choice.id == "technique").unwrap();
+        choice
+            .options
+            .into_iter()
+            .map(|option| format!("{}: {}", option.id, option.reason.unwrap_or_else(|| "open".into())))
+            .collect::<Vec<_>>()
+    };
+    // Something it builds on isn't on offer, or there is no room for everything it builds on.
+    assert_eq!(
+        reasons(1),
+        ["stance: open", "parry: Needs Stance.", "riposte: Needs Parry.", "feint: Needs mask."]
+    );
+    assert_eq!(reasons(2), ["stance: open", "parry: open", "riposte: Needs Parry.", "feint: Needs mask."]);
+    assert_eq!(reasons(3), ["stance: open", "parry: open", "riposte: open", "feint: Needs mask."]);
+
+    let judged =
+        |count: usize, picked: Json| techniques_offer(count, &json!({"oath": "ward", "technique": picked})).1;
+    assert_eq!(judged(2, json!(["parry", "stance"])), []);
+    assert_eq!(judged(3, json!(["riposte", "parry", "stance"])), []);
+    let alone = judged(1, json!(["parry"]));
+    assert_eq!(codes(&alone), ["option_unavailable"], "{alone:?}");
+    let without = judged(2, json!(["riposte", "stance"]));
+    assert_eq!(codes(&without), ["option_unavailable"], "{without:?}");
+    let without = judged(3, json!(["riposte", "stance", "parry", "stance"]));
+    assert!(codes(&without).contains(&"duplicate"), "{without:?}");
+    // The finding names what is missing, by the ids to answer with.
+    let without = judged(3, json!(["riposte", "stance"]));
+    assert_eq!(codes(&without), ["option_needs", "count_wrong"], "{without:?}");
+    assert_eq!(without[0].reason, "Riposte needs Parry too.");
+    assert_eq!(without[0].allowed, json!(["parry"]));
+}
+
 /// The practice Ruleset whose Game Master awards the marks a rank costs.
 fn with_award(earned: &str) -> String {
     let runtime = RUNTIME.replace(
