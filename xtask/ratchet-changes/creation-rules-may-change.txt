@@ -1,0 +1,2 @@
+# A new scenario updates a campaign whose elf the new creation rules refuse, then casts Cure Wounds.
+ruleset-names crates/sylvia-owner +8

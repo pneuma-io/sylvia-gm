@@ -146,7 +146,9 @@ campaigns stay behind, give the source a new `version` and follow these rules:
   actions, definitions, procedures and panels.
 - Keep every public action with its `capability`, `writers` and `turn_statuses`, every definition and
   its fields, every procedure and resource, and every panel with its controls in their order.
-- Keep `participant_artifacts` as they are; a character's state may only gain optional fields.
+- Keep `participant_artifacts` as they are, with two exceptions: a character's state may gain optional
+  fields, and `initial_state_validation` may change in any way, because it checks characters being made
+  and never those already in a campaign.
 - Keep every required input; an action's own optional one may go. Add an input only as optional.
   Add a field inside an input only as optional, and only to an object that sets
   `additionalProperties: false`. Never remove a field inside an input.
