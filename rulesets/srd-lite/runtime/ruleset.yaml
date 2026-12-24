@@ -17355,10 +17355,10 @@ definitions:
     increase: *id001
     choices:
     - id: skilled
-      label: Skills
-      kind: skill
+      label: Skills or tools
+      kind: skill_or_tool
       choose: 3
-      option_set: skills
+      option_set: skills_and_tools
       options: []
       within: []
   - id: archery
@@ -18110,6 +18110,227 @@ definitions:
       note: ''
     - id: survival
       name: Survival
+      min_level: 0
+      note: ''
+    skills_and_tools:
+    - id: acrobatics
+      name: Acrobatics
+      min_level: 0
+      note: ''
+    - id: animal_handling
+      name: Animal Handling
+      min_level: 0
+      note: ''
+    - id: arcana
+      name: Arcana
+      min_level: 0
+      note: ''
+    - id: athletics
+      name: Athletics
+      min_level: 0
+      note: ''
+    - id: deception
+      name: Deception
+      min_level: 0
+      note: ''
+    - id: history
+      name: History
+      min_level: 0
+      note: ''
+    - id: insight
+      name: Insight
+      min_level: 0
+      note: ''
+    - id: intimidation
+      name: Intimidation
+      min_level: 0
+      note: ''
+    - id: investigation
+      name: Investigation
+      min_level: 0
+      note: ''
+    - id: medicine
+      name: Medicine
+      min_level: 0
+      note: ''
+    - id: nature
+      name: Nature
+      min_level: 0
+      note: ''
+    - id: perception
+      name: Perception
+      min_level: 0
+      note: ''
+    - id: performance
+      name: Performance
+      min_level: 0
+      note: ''
+    - id: persuasion
+      name: Persuasion
+      min_level: 0
+      note: ''
+    - id: religion
+      name: Religion
+      min_level: 0
+      note: ''
+    - id: sleight_of_hand
+      name: Sleight of Hand
+      min_level: 0
+      note: ''
+    - id: stealth
+      name: Stealth
+      min_level: 0
+      note: ''
+    - id: survival
+      name: Survival
+      min_level: 0
+      note: ''
+    - id: alchemists_supplies
+      name: Alchemist's Supplies
+      min_level: 0
+      note: ''
+    - id: brewers_supplies
+      name: Brewer's Supplies
+      min_level: 0
+      note: ''
+    - id: calligraphers_supplies
+      name: Calligrapher's Supplies
+      min_level: 0
+      note: ''
+    - id: carpenters_tools
+      name: Carpenter's Tools
+      min_level: 0
+      note: ''
+    - id: cartographers_tools
+      name: Cartographer's Tools
+      min_level: 0
+      note: ''
+    - id: cobblers_tools
+      name: Cobbler's Tools
+      min_level: 0
+      note: ''
+    - id: cooks_utensils
+      name: Cook's Utensils
+      min_level: 0
+      note: ''
+    - id: disguise_kit
+      name: Disguise Kit
+      min_level: 0
+      note: ''
+    - id: forgery_kit
+      name: Forgery Kit
+      min_level: 0
+      note: ''
+    - id: gaming_set_dice
+      name: Gaming Set (Dice)
+      min_level: 0
+      note: ''
+    - id: gaming_set_dragonchess
+      name: Gaming Set (Dragonchess)
+      min_level: 0
+      note: ''
+    - id: gaming_set_playing_cards
+      name: Gaming Set (Playing Cards)
+      min_level: 0
+      note: ''
+    - id: gaming_set_three_dragon_ante
+      name: Gaming Set (Three Dragon Ante)
+      min_level: 0
+      note: ''
+    - id: glassblowers_tools
+      name: Glassblower's Tools
+      min_level: 0
+      note: ''
+    - id: herbalism_kit
+      name: Herbalism Kit
+      min_level: 0
+      note: ''
+    - id: jewelers_tools
+      name: Jeweler's Tools
+      min_level: 0
+      note: ''
+    - id: leatherworkers_tools
+      name: Leatherworker's Tools
+      min_level: 0
+      note: ''
+    - id: masons_tools
+      name: Mason's Tools
+      min_level: 0
+      note: ''
+    - id: musical_instrument_bagpipes
+      name: Bagpipes
+      min_level: 0
+      note: ''
+    - id: musical_instrument_drum
+      name: Drum
+      min_level: 0
+      note: ''
+    - id: musical_instrument_dulcimer
+      name: Dulcimer
+      min_level: 0
+      note: ''
+    - id: musical_instrument_flute
+      name: Flute
+      min_level: 0
+      note: ''
+    - id: musical_instrument_horn
+      name: Horn
+      min_level: 0
+      note: ''
+    - id: musical_instrument_lute
+      name: Lute
+      min_level: 0
+      note: ''
+    - id: musical_instrument_lyre
+      name: Lyre
+      min_level: 0
+      note: ''
+    - id: musical_instrument_pan_flute
+      name: Pan_Flute
+      min_level: 0
+      note: ''
+    - id: musical_instrument_shawm
+      name: Shawm
+      min_level: 0
+      note: ''
+    - id: musical_instrument_viol
+      name: Viol
+      min_level: 0
+      note: ''
+    - id: navigators_tools
+      name: Navigator's Tools
+      min_level: 0
+      note: ''
+    - id: painters_supplies
+      name: Painter's Supplies
+      min_level: 0
+      note: ''
+    - id: poisoners_kit
+      name: Poisoners Kit
+      min_level: 0
+      note: ''
+    - id: potters_tools
+      name: Potter's Tools
+      min_level: 0
+      note: ''
+    - id: smiths_tools
+      name: Smith's Tools
+      min_level: 0
+      note: ''
+    - id: thieves_tools
+      name: Thieves' Tools
+      min_level: 0
+      note: ''
+    - id: tinkers_tools
+      name: Tinker's Tools
+      min_level: 0
+      note: ''
+    - id: weavers_tools
+      name: Weaver's Tools
+      min_level: 0
+      note: ''
+    - id: woodcarvers_tools
+      name: Woodcarver's Tools
       min_level: 0
       note: ''
     languages:
@@ -19659,6 +19880,205 @@ definitions:
   srd_advancement_hit_point_methods:
   - id: fixed
   - id: roll
+  srd_class_option_sets:
+    druid:
+    - id: wild_shape_forms
+      label: Wild Shape forms
+      kind: forms
+      option_set: ''
+      known: [0, 4, 4, 6, 6, 6, 6, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8]
+      asked_before: false
+      swap_label: ''
+      recorded_label: ''
+      challenge_rating_eighths: [0, 2, 2, 4, 4, 4, 4, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8]
+      fly_level: 8
+      spell_level: 0
+      casting_time: ''
+    sorcerer:
+    - id: metamagic
+      label: Metamagic
+      kind: options
+      option_set: metamagic
+      known: [0, 2, 2, 2, 2, 2, 2, 2, 2, 4, 4, 4, 4, 4, 4, 4, 6, 6, 6, 6]
+      asked_before: true
+      swap_label: Replace a Metamagic option
+      recorded_label: Metamagic options known already but missing from the sheet
+      challenge_rating_eighths: []
+      fly_level: 0
+      spell_level: 0
+      casting_time: ''
+    warlock:
+    - id: eldritch_invocations
+      label: Eldritch Invocations
+      kind: options
+      option_set: eldritch_invocations
+      known: [1, 3, 3, 3, 5, 5, 6, 6, 7, 7, 7, 8, 8, 8, 9, 9, 9, 10, 10, 10]
+      asked_before: true
+      swap_label: Replace an Eldritch Invocation
+      recorded_label: Eldritch Invocations known already but missing from the sheet
+      challenge_rating_eighths: []
+      fly_level: 0
+      spell_level: 0
+      casting_time: ''
+    wizard:
+    - id: spell_mastery_level_1
+      label: Spell Mastery, a level 1 spell
+      kind: spellbook
+      option_set: ''
+      known: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1]
+      asked_before: false
+      swap_label: ''
+      recorded_label: ''
+      challenge_rating_eighths: []
+      fly_level: 0
+      spell_level: 1
+      casting_time: Action
+    - id: spell_mastery_level_2
+      label: Spell Mastery, a level 2 spell
+      kind: spellbook
+      option_set: ''
+      known: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1]
+      asked_before: false
+      swap_label: ''
+      recorded_label: ''
+      challenge_rating_eighths: []
+      fly_level: 0
+      spell_level: 2
+      casting_time: Action
+    - id: signature_spells
+      label: Signature Spells
+      kind: spellbook
+      option_set: ''
+      known: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]
+      asked_before: false
+      swap_label: ''
+      recorded_label: ''
+      challenge_rating_eighths: []
+      fly_level: 0
+      spell_level: 3
+      casting_time: ''
+  srd_class_option_cantrips:
+    agonizing_blast:
+    - chill_touch
+    - eldritch_blast
+    - poison_spray
+    - true_strike
+    eldritch_spear:
+    - eldritch_blast
+    - poison_spray
+    repelling_blast:
+    - chill_touch
+    - eldritch_blast
+    - poison_spray
+    - true_strike
+  srd_class_option_needs:
+    devouring_blade: thirsting_blade
+    eldritch_smite: pact_of_the_blade
+    gift_of_the_protectors: pact_of_the_tome
+    investment_of_the_chain_master: pact_of_the_chain
+    lifedrinker: pact_of_the_blade
+    thirsting_blade: pact_of_the_blade
+  srd_class_option_feats:
+    lessons_of_the_first_ones: origin
+  srd_class_weapon_masteries:
+    barbarian: melee_weapons
+    fighter: weapons
+    paladin: weapons
+    ranger: weapons
+    rogue: rogue_weapons
+  srd_class_style_swaps:
+  - fighter
+  srd_beast_form_ids:
+  - allosaurus
+  - ankylosaurus
+  - ape
+  - archelon
+  - baboon
+  - badger
+  - bat
+  - black_bear
+  - blood_hawk
+  - boar
+  - brown_bear
+  - camel
+  - cat
+  - constrictor_snake
+  - crab
+  - crocodile
+  - deer
+  - dire_wolf
+  - draft_horse
+  - eagle
+  - elephant
+  - elk
+  - frog
+  - giant_ape
+  - giant_badger
+  - giant_bat
+  - giant_boar
+  - giant_centipede
+  - giant_constrictor_snake
+  - giant_crab
+  - giant_crocodile
+  - giant_fire_beetle
+  - giant_frog
+  - giant_goat
+  - giant_hyena
+  - giant_lizard
+  - giant_octopus
+  - giant_rat
+  - giant_scorpion
+  - giant_seahorse
+  - giant_shark
+  - giant_spider
+  - giant_toad
+  - giant_venomous_snake
+  - giant_wasp
+  - giant_weasel
+  - giant_wolf_spider
+  - goat
+  - hawk
+  - hippopotamus
+  - hunter_shark
+  - hyena
+  - jackal
+  - killer_whale
+  - lion
+  - lizard
+  - mammoth
+  - mastiff
+  - mule
+  - octopus
+  - owl
+  - panther
+  - piranha
+  - plesiosaurus
+  - polar_bear
+  - pony
+  - pteranodon
+  - rat
+  - raven
+  - reef_shark
+  - rhinoceros
+  - riding_horse
+  - saber_toothed_tiger
+  - scorpion
+  - seahorse
+  - spider
+  - swarm_of_bats
+  - swarm_of_insects
+  - swarm_of_piranhas
+  - swarm_of_rats
+  - swarm_of_ravens
+  - swarm_of_venomous_snakes
+  - tiger
+  - triceratops
+  - tyrannosaurus_rex
+  - venomous_snake
+  - vulture
+  - warhorse
+  - weasel
+  - wolf
   non_beast_forms:
     grimlock:
       name: Grimlock
@@ -40190,7 +40610,7 @@ character_building:
             - condition: not (pick.feat in definitions.srd_advancement_feat_spells) or not (definitions.srd_advancement_feat_spells[pick.feat].sources[option.id]
                 in facts.held_spell_sources)
               reason: You already have this feat's spells from the {option.name} list.
-          when: not (pick.feat in definitions.srd_advancement_feat_spells) or item.id != definitions.srd_advancement_feat_spells[pick.feat].answered_as_spells
+          when: item.choose > 0 and (not (pick.feat in definitions.srd_advancement_feat_spells) or item.id != definitions.srd_advancement_feat_spells[pick.feat].answered_as_spells)
         - id: feat_cantrips
           label: Feat cantrips
           pick: many
@@ -40218,6 +40638,58 @@ character_building:
           options:
             from: definitions.srd_advancement_feat_spells[pick.feat].abilities
             label: definitions.srd_advancement_ability_names[option.id]
+      - id: style_replacement
+        label: Replace a Fighting Style
+        label_from: chosen.class.style_swap.label
+        pick: many
+        when: chosen.class.style_swap != null
+        count:
+          min: '0'
+          max: '1'
+        options:
+          from: chosen.class.style_swap.options
+          label: option.name
+          requires:
+          - condition: (pick.fighting_style == null or pick.fighting_style != option.id) and (pick.feat == null or
+              chosen.feat.style != option.id)
+            reason: You're already taking {option.name} at this level.
+      - id: option_recorded
+        label: Options missing from the sheet
+        label_from: item.recorded_label
+        pick: many
+        each:
+          from: chosen.class.option_learning
+          id: item.id
+        when: item.missing > 0
+        count:
+          min: '0'
+          max: item.missing
+        options:
+          from: item.options
+          label: option.name
+          requires:
+          - condition: option.min_level < item.class_level
+            reason: '{option.name} needs a higher class level than {character.data.name} had.'
+      - id: option_replacement
+        label: Replace an option
+        label_from: item.label
+        pick: many
+        each:
+          from: chosen.class.option_swaps
+          id: item.id
+        when: len(item.options) > 0 or (chosen.option_recorded != null and item.id in chosen.option_recorded)
+        count:
+          min: '0'
+          max: '1'
+        options:
+          from: if(chosen.option_recorded != null and item.id in chosen.option_recorded, joined(item.options, chosen.option_recorded[item.id]),
+            item.options)
+          label: option.name
+          requires:
+          - condition: option.needed_by == null or option.needed_by == ''
+            reason: '{option.needed_by} needs it.'
+          - condition: option.feat == null
+            reason: What {option.name} taught can't be taken back.
       - id: choice
         label: Choice
         label_from: item.label
@@ -40225,9 +40697,13 @@ character_building:
         each:
           from: chosen.class.choices
           id: item.id
+        when: item.choose > 0 or (pick.option_replacement != null and item.id in pick.option_replacement and len(pick.option_replacement[item.id])
+          > 0)
         count:
-          min: item.choose
-          max: item.choose
+          min: item.choose + if(pick.option_replacement != null and item.id in pick.option_replacement, len(pick.option_replacement[item.id]),
+            0)
+          max: item.choose + if(pick.option_replacement != null and item.id in pick.option_replacement, len(pick.option_replacement[item.id]),
+            0)
         options:
           from: item.options
           label: option.name
@@ -40287,6 +40763,97 @@ character_building:
           from: if(item.book != true, item.options, if(chosen.spellbook == null, item.options, if(chosen.spellbook_bonus
             == null, joined(item.options, chosen.spellbook), joined(joined(item.options, chosen.spellbook), chosen.spellbook_bonus))))
           label: option.name
+      - id: option_learning
+        label: New options
+        label_from: item.label
+        pick: many
+        each:
+          from: chosen.class.option_learning
+          id: item.id
+        when: item.gain > 0 or (pick.option_replacement != null and item.id in pick.option_replacement and len(pick.option_replacement[item.id])
+          > 0)
+        count:
+          min: item.gain + if(pick.option_replacement != null and item.id in pick.option_replacement, len(pick.option_replacement[item.id]),
+            0)
+          max: item.gain + if(pick.option_replacement != null and item.id in pick.option_replacement, len(pick.option_replacement[item.id]),
+            0)
+        options:
+          from: if(item.book != true, item.options, if(chosen.spellbook == null, item.options, if(chosen.spellbook_bonus
+            == null, joined(item.options, chosen.spellbook), joined(joined(item.options, chosen.spellbook), chosen.spellbook_bonus))))
+          label: option.name
+          requires:
+          - condition: item.book != true or option.level == item.spell_level
+            reason: '{option.name} isn''t a level {item.spell_level} spell.'
+          - condition: item.casting_time == '' or definitions.spell_casting[option.id].casting_time == item.casting_time
+            reason: '{option.name} doesn''t have a casting time of an action.'
+          - condition: option.cantrip == null or (option.cantrip_known == true and not (pick.spell_replacement != null
+              and option.cantrip_group in pick.spell_replacement and option.cantrip_out in pick.spell_replacement[option.cantrip_group]))
+              or (pick.spell_learning != null and option.cantrip_learning in pick.spell_learning and option.cantrip
+              in pick.spell_learning[option.cantrip_learning])
+            reason: '{character.data.name} doesn''t know {option.cantrip_name}.'
+          - condition: option.feat == null or option.feat_held != true
+            reason: '{character.data.name} already has {option.feat_name}.'
+          - condition: option.feat == null or pick.feat == null or option.feat != pick.feat or option.feat_repeatable
+              == true
+            reason: You're already taking {option.feat_name} at this level.
+          - condition: option.feat == null or not (option.feat in facts.full_feats)
+            reason: '{character.data.name} already has {option.feat_name} from every spell list.'
+          - condition: pick.option_recorded == null or not (item.id in pick.option_recorded) or not (option.id in
+              pick.option_recorded[item.id])
+            reason: '{character.data.name} already has {option.name}.'
+          - condition: option.need == null or pick.option_replacement == null or not (item.id in pick.option_replacement)
+              or not (option.need in pick.option_replacement[item.id])
+            reason: Needs {option.need_name}, which you're replacing.
+          needs: if(option.need == null or option.need_held == true or (pick.option_recorded != null and item.id
+            in pick.option_recorded and option.need in pick.option_recorded[item.id]), null, one(option.need))
+      - id: option_feat_choice
+        label: Feat choice
+        label_from: item.label
+        pick: many
+        each:
+          from: chosen.class.option_feat_choices
+          id: item.id
+        when: item.choose > 0 and pick.option_learning != null and item.set in pick.option_learning and item.option
+          in pick.option_learning[item.set]
+        count:
+          min: item.choose
+          max: item.choose
+        options:
+          from: item.options
+          label: option.name
+          requires:
+          - condition: pick.feat_choice == null or not (item.id in pick.feat_choice) or not (option.id in pick.feat_choice[item.id])
+            reason: You're already taking {option.name} at this level.
+          - condition: not (item.feat in definitions.srd_advancement_feat_spells) or not (definitions.srd_advancement_feat_spells[item.feat].sources[option.id]
+              in facts.held_spell_sources)
+            reason: You already have this feat's spells from the {option.name} list.
+      - id: option_feat_cantrips
+        label: Feat cantrips
+        pick: many
+        when: pick.option_feat_choice != null and pick.option_feat_choice.spell_list != null
+        count:
+          min: definitions.spell_grants[definitions.srd_advancement_feat_spells.magic_initiate.sources[pick.option_feat_choice.spell_list[0]]].complete_cantrips[0]
+          max: definitions.spell_grants[definitions.srd_advancement_feat_spells.magic_initiate.sources[pick.option_feat_choice.spell_list[0]]].complete_cantrips[0]
+        options:
+          from: facts.feat_spells[pick.option_feat_choice.spell_list[0]].cantrips
+          label: option.name
+      - id: option_feat_spells
+        label: Feat spell
+        pick: many
+        when: pick.option_feat_choice != null and pick.option_feat_choice.spell_list != null
+        count:
+          min: definitions.spell_grants[definitions.srd_advancement_feat_spells.magic_initiate.sources[pick.option_feat_choice.spell_list[0]]].complete_spells[0]
+          max: definitions.spell_grants[definitions.srd_advancement_feat_spells.magic_initiate.sources[pick.option_feat_choice.spell_list[0]]].complete_spells[0]
+        options:
+          from: facts.feat_spells[pick.option_feat_choice.spell_list[0]].spells
+          label: option.name
+      - id: option_feat_ability
+        label: Spellcasting ability
+        pick: one
+        when: pick.option_feat_choice != null and pick.option_feat_choice.spell_list != null
+        options:
+          from: definitions.srd_advancement_feat_spells.magic_initiate.abilities
+          label: definitions.srd_advancement_ability_names[option.id]
       - id: lineage
         label: Spellcasting lineage
         pick: one
@@ -43867,6 +44434,16 @@ state_kinds:
         type: object
         properties:
           interrupted: {type: boolean}
+      class_options:
+        type: array
+        items:
+          type: object
+          properties:
+            class_id: {type: string}
+            set: {type: string}
+            id: {type: string}
+            name: {type: string}
+          required: [class_id, set, id, name]
       climb_speed: {type: [integer, 'null'], minimum: 0}
       clone_body_vessels: {type: array}
       clone_serial: {}
@@ -47733,26 +48310,17 @@ tools:
                   - set:
                       field: _ao_feat_descriptors
                       value: _ao_feat.choices
-                  - for_each:
-                      collection: _ao_feat_descriptors
-                      as: _ao_feat_choice
-                      do:
-                      - set:
-                          field: _ao_feat_options
-                          value: _ao_feat_choice.options
-                      - set:
-                          field: _ao_feat_options
-                          value: definitions.srd_advancement_option_sets[_ao_feat_choice.option_set]
-                        condition: _ao_feat_choice.option_set != ''
-                      - list_push:
-                          list: _ao_feat_choices
-                          value:
-                            id: _ao_feat_choice.id
-                            label: _ao_feat_choice.label
-                            kind: _ao_feat_choice.kind
-                            choose: _ao_feat_choice.choose
-                            options: _ao_feat_options
-                        store_as: _ao_feat_choices
+                  - call: offer_srd_level_choices
+                    params:
+                      rows: '{_ao_feat_descriptors}'
+                      class_level: '{_ao_level}'
+                      subclass: ''
+                      skills: '{_ao_skills}'
+                      tools: '{_ao_tools}'
+                      masteries: '{_ao_masteries}'
+                      expertise: '{_ao_expertise}'
+                    export_context:
+                      _ao_feat_choices: _offered_choices
                     condition: _ao_feat_open == true
                   - list_push:
                       list: _ao_feats
@@ -48107,14 +48675,15 @@ tools:
                   store_as: _options
                   condition: _option.min_level <= class_level and not (_row.kind == 'skill' and _option.id in skills)
                     and not (_row.kind == 'tool' and _option.id in tools) and not (_row.kind == 'weapon_mastery'
-                    and _option.id in masteries)
+                    and _option.id in masteries) and not (_row.kind == 'skill_or_tool' and (_option.id in skills
+                    or _option.id in tools))
           - list_push:
               list: _offered_choices
               value:
                 id: _row.id
                 label: _row.label
                 kind: _row.kind
-                choose: _row.choose
+                choose: min(_row.choose, len(_options))
                 options: _options
             store_as: _offered_choices
           on_false: []
@@ -50077,13 +50646,20 @@ tools:
         class_level: '{_class_level}'
         wizard_subclass: '{_next_wizard_subclass}'
     - set:
+        field: _next_origin_feats
+        value: _prior_character.origin_feats
+    - set:
+        field: _next_origin_feats
+        value: _build.origin_feats
+      condition: _build.origin_feats != null
+    - set:
         field: _prospective_casting
         value:
         - level: _new_level
           classes: _classes
           abilities: _build.abilities
           species: _prior_character.species
-          origin_feats: _prior_character.origin_feats
+          origin_feats: _next_origin_feats
           subclasses: _next_subclasses
           wizard_spellbook: _next_spellbook
           spellcasting_grants: _build.spellcasting
@@ -50693,6 +51269,16 @@ tools:
           field: druid_order
           value: _build.druid_order
         condition: _build.druid_order != null
+      - set_participant:
+          participant: _character_id
+          field: origin_feats
+          value: _build.origin_feats
+        condition: _build.origin_feats != null
+      - set:
+          field: '{_character_state_id}.class_options'
+          value: _build.class_options
+        condition: _build.class_options != null and (len(_build.class_options) > 0 or character_state.class_options
+          != null)
       - set:
           field: _advancements
           value: []
@@ -50869,6 +51455,11 @@ tools:
             - 1) // 4
         condition: '''alert'' in _prior_character.origin_feats and character_state.initiative_modifier
           != null'
+      - set:
+          field: '{_character_state_id}.initiative_modifier'
+          value: character_state.initiative_modifier + 2 + (_new_level - 1) // 4
+        condition: _build.origin_feats != null and 'alert' in _build.origin_feats and not (_prior_character.origin_feats
+          != null and 'alert' in _prior_character.origin_feats) and character_state.initiative_modifier != null
       - call: derive_srd_class_resource_maxima
         params:
           character: '{_character_id}'
@@ -51965,6 +52556,14 @@ tools:
             enum:
             - warden
             - magician
+          origin_feats:
+            type: array
+            items:
+              type: string
+          class_options:
+            type: array
+            items:
+              type: object
         required:
         - abilities
         - skill_proficiencies
@@ -52119,6 +52718,12 @@ tools:
     - set:
         field: _survey_rows
         value: []
+    - call: read_srd_class_options
+      params:
+        character: '{_character_id}'
+        character_state: '{_character_state_id}'
+      export_context:
+        _survey_options_held: _held_options
     - for_each:
         collection: _survey_classes
         as: _survey_class
@@ -52141,6 +52746,13 @@ tools:
               character_level: '{character.data.level}'
             export_context:
               _survey_choices: _spell_choices
+          - call: survey_srd_class_options
+            params:
+              character: '{_character_id}'
+              offered: '{_survey_offer}'
+              held: '{_survey_options_held}'
+            export_context:
+              _survey_class_options: _class_options
           - set:
               field: _survey_style
               value: _survey_class.fighting_style
@@ -52168,7 +52780,7 @@ tools:
                 spellbook: _survey_choices.spellbook
           - list_push:
               list: _survey_rows
-              value: merge(_survey_class, _survey_change)
+              value: merge(merge(_survey_class, _survey_change), _survey_class_options)
             store_as: _survey_rows
           on_false:
           - list_push:
@@ -52191,6 +52803,633 @@ tools:
     - name: character_state
       kind: creature
       resolve: entity
+  read_srd_class_options:
+    description: The class options a character has - Eldritch Invocations, Metamagic, Wild Shape forms and the
+      like - from its sheet, or from its recorded levels when the sheet doesn't list them yet. It changes
+      nothing. Exports _held_options.
+    effects:
+    - set:
+        field: _held_options
+        value: []
+    - condition: character_state.class_options != null
+      on_true:
+      - set:
+          field: _held_options
+          value: character_state.class_options
+      on_false:
+      - set:
+          field: _recorded
+          value: []
+      - condition: character.data.advancements != null
+        on_true:
+        - set:
+            field: _levels
+            value: character.data.advancements
+        - for_each:
+            collection: _levels
+            as: _level
+            do:
+            - set:
+                field: _recorded
+                value: joined(_recorded, _level.features)
+        on_false: []
+      - set:
+          field: _classes
+          value: character.data.classes
+      - for_each:
+          collection: _classes
+          as: _class
+          do:
+          - set:
+              field: _sets
+              value: definitions.srd_class_option_sets[_class.id]
+          - for_each:
+              collection: _sets
+              as: _set
+              do:
+              - set:
+                  field: _options
+                  value: definitions.srd_advancement_option_sets[_set.option_set]
+              - for_each:
+                  collection: _options
+                  as: _option
+                  do:
+                  - set:
+                      field: _named
+                      value: ''''''
+                  - for_each:
+                      collection: _recorded
+                      as: _feature
+                      do:
+                      - set:
+                          field: _named
+                          value: _named + _feature.choice + ' '
+                        condition: _feature.id == _option.id or (_feature.id == _set.id and _option.name in _feature.choice)
+                  - condition: _named != ''
+                    on_true:
+                    - set:
+                        field: _found
+                        value: false
+                    - set:
+                        field: _cantrips
+                        value: definitions.srd_class_option_cantrips[_option.id]
+                    - for_each:
+                        collection: _cantrips
+                        as: _cantrip
+                        do:
+                        - condition: definitions.srd_lite_spell_display_names[_cantrip] in _named or _cantrip in
+                            _named
+                          on_true:
+                          - set:
+                              field: _found
+                              value: true
+                          - list_push:
+                              list: _held_options
+                              value:
+                                class_id: _class.id
+                                set: _set.id
+                                id: _option.id + '_' + _cantrip
+                                name: _option.name + ' (' + definitions.srd_lite_spell_display_names[_cantrip]
+                                  + ')'
+                            store_as: _held_options
+                          on_false: []
+                      condition: _cantrips != null
+                    - list_push:
+                        list: _held_options
+                        value:
+                          class_id: _class.id
+                          set: _set.id
+                          id: _option.id
+                          name: _option.name
+                      store_as: _held_options
+                      condition: _found == false
+                    on_false: []
+                condition: _set.option_set != ''
+            condition: _sets != null
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: character
+      resolve: participant
+    - name: character_state
+      kind: creature
+      resolve: entity
+  survey_srd_class_options:
+    description: What one class's next level asks about its class options (Eldritch Invocations, Metamagic, Wild
+      Shape forms and the like) and its weapon masteries - which are already the character's, which may be
+      replaced and which may be learned. It changes nothing. Exports _class_options.
+    effects:
+    - set:
+        field: _offered
+        value: offered[0]
+    - set:
+        field: _class
+        value: _offered.id
+    - set:
+        field: _class_level
+        value: _offered.class_level
+    - set:
+        field: _none
+        value: []
+    - set:
+        field: _skills
+        value: []
+    - set:
+        field: _skills
+        value: character.data.skill_proficiencies
+      condition: character.data.skill_proficiencies != null
+    - set:
+        field: _tools
+        value: []
+    - set:
+        field: _tools
+        value: character.data.tool_proficiencies
+      condition: character.data.tool_proficiencies != null
+    - set:
+        field: _masteries
+        value: []
+    - set:
+        field: _masteries
+        value: character.data.weapon_masteries
+      condition: character.data.weapon_masteries != null
+    - set:
+        field: _feats_held
+        value: []
+    - set:
+        field: _feats_held
+        value: character.data.origin_feats
+      condition: character.data.origin_feats != null
+    - set:
+        field: _book
+        value: []
+    - set:
+        field: _book
+        value: character.data.wizard_spellbook
+      condition: character.data.wizard_spellbook != null
+    - set:
+        field: _class_cantrips
+        value: []
+    - set:
+        field: _grants
+        value: character.data.spellcasting_grants
+    - for_each:
+        collection: _grants
+        as: _grant
+        do:
+        - set:
+            field: _class_cantrips
+            value: _grant.spells
+          condition: _grant.source == _class
+      condition: _grants != null
+    - set:
+        field: _asked
+        value: []
+    - set:
+        field: _learning
+        value: []
+    - set:
+        field: _swaps
+        value: []
+    - set:
+        field: _feat_choices
+        value: []
+    - set:
+        field: _sets
+        value: definitions.srd_class_option_sets[_class]
+    - for_each:
+        collection: _sets
+        as: _set
+        do:
+        - list_push:
+            list: _asked
+            value: _set.id
+          store_as: _asked
+        - set:
+            field: _held_rows
+            value: []
+        - set:
+            field: _held_ids
+            value: []
+        - for_each:
+            collection: held
+            as: _row
+            do:
+            - condition: _row.set == _set.id
+              on_true:
+              - list_push:
+                  list: _held_rows
+                  value: _row
+                store_as: _held_rows
+              - list_push:
+                  list: _held_ids
+                  value: _row.id
+                store_as: _held_ids
+              on_false: []
+        - set:
+            field: _known_before
+            value: if(_class_level > 1, _set.known[_class_level - 2], 0)
+        - set:
+            field: _known_now
+            value: _set.known[_class_level - 1]
+        - set:
+            field: _missing
+            value: if(_set.asked_before == true, max(0, _known_before - len(_held_rows)), 0)
+        - set:
+            field: _gain
+            value: if(_set.asked_before == true, _known_now - _known_before, max(0, _known_now - len(_held_rows)))
+        - set:
+            field: _swappable
+            value: _set.swap_label != '' and _known_before > 0
+        - set:
+            field: _options
+            value: []
+        - set:
+            field: _swap_options
+            value: []
+        - condition: _set.kind == 'options' and (_gain > 0 or _swappable == true)
+          on_true:
+          - set:
+              field: _listed
+              value: definitions.srd_advancement_option_sets[_set.option_set]
+          - for_each:
+              collection: _listed
+              as: _option
+              do:
+              - condition: _option.min_level <= _class_level
+                on_true:
+                - set:
+                    field: _need
+                    value: definitions.srd_class_option_needs[_option.id]
+                - set:
+                    field: _need_name
+                    value: ''''''
+                - for_each:
+                    collection: _listed
+                    as: _needed
+                    do:
+                    - set:
+                        field: _need_name
+                        value: _needed.name
+                      condition: _needed.id == _need
+                - set:
+                    field: _needed_by
+                    value: ''''''
+                - for_each:
+                    collection: _held_rows
+                    as: _row
+                    do:
+                    - set:
+                        field: _needed_by
+                        value: _row.name
+                      condition: definitions.srd_class_option_needs[_row.id] == _option.id
+                - set:
+                    field: _base
+                    value:
+                      id: _option.id
+                      name: _option.name
+                      min_level: _option.min_level
+                      need: _need
+                      need_name: _need_name
+                      need_held: _need != null and _need in _held_ids
+                      needed_by: _needed_by
+                      cantrip: null
+                      feat: null
+                - set:
+                    field: _variants
+                    value: []
+                - set:
+                    field: _cantrips
+                    value: definitions.srd_class_option_cantrips[_option.id]
+                - for_each:
+                    collection: _cantrips
+                    as: _cantrip
+                    do:
+                    - set:
+                        field: _variant
+                        value:
+                          id: _option.id + '_' + _cantrip
+                          name: _option.name + ' (' + definitions.srd_lite_spell_display_names[_cantrip] + ')'
+                          cantrip: _cantrip
+                          cantrip_name: definitions.srd_lite_spell_display_names[_cantrip]
+                          cantrip_known: _cantrip in _class_cantrips
+                          cantrip_out: _class + '_' + _cantrip
+                          cantrip_group: _class + '_cantrip'
+                          cantrip_learning: _class + '_cantrips'
+                    - list_push:
+                        list: _variants
+                        value: merge(_base, _variant)
+                      store_as: _variants
+                  condition: _cantrips != null
+                - set:
+                    field: _feat_category
+                    value: definitions.srd_class_option_feats[_option.id]
+                - condition: _feat_category != null
+                  on_true:
+                  - set:
+                      field: _feats
+                      value: definitions.srd_advancement_feats
+                  - for_each:
+                      collection: _feats
+                      as: _feat
+                      do:
+                      - condition: _feat.category == _feat_category
+                        on_true:
+                        - set:
+                            field: _variant
+                            value:
+                              id: _option.id + '_' + _feat.id
+                              name: _option.name + ' (' + _feat.name + ')'
+                              feat: _feat.id
+                              feat_name: _feat.name
+                              feat_repeatable: _feat.repeatable
+                              feat_held: _feat.repeatable != true and _feat.id in _feats_held
+                        - list_push:
+                            list: _variants
+                            value: merge(_base, _variant)
+                          store_as: _variants
+                        - call: offer_srd_level_choices
+                          params:
+                            rows: '{_feat.choices}'
+                            class_level: '{_class_level}'
+                            subclass: ''
+                            skills: '{_skills}'
+                            tools: '{_tools}'
+                            masteries: '{_none}'
+                            expertise: '{_none}'
+                          export_context:
+                            _feat_rows: _offered_choices
+                        - set:
+                            field: _feat_spells
+                            value: definitions.srd_advancement_feat_spells[_feat.id]
+                        - for_each:
+                            collection: _feat_rows
+                            as: _feat_row
+                            do:
+                            - set:
+                                field: _feat_choice
+                                value:
+                                  feat: _feat.id
+                                  set: _set.id
+                                  option: _option.id + '_' + _feat.id
+                            - list_push:
+                                list: _feat_choices
+                                value: merge(_feat_row, _feat_choice)
+                              store_as: _feat_choices
+                              condition: _feat_spells == null or _feat_spells.answered_as_spells != _feat_row.id
+                        on_false: []
+                  on_false: []
+                - list_push:
+                    list: _variants
+                    value: _base
+                  store_as: _variants
+                  condition: _cantrips == null and _feat_category == null
+                - for_each:
+                    collection: _variants
+                    as: _variant
+                    do:
+                    - list_push:
+                        list: _options
+                        value: _variant
+                      store_as: _options
+                      condition: not (_variant.id in _held_ids)
+                    - list_push:
+                        list: _swap_options
+                        value: _variant
+                      store_as: _swap_options
+                      condition: _swappable == true and _variant.id in _held_ids
+                - list_push:
+                    list: _swap_options
+                    value: _base
+                  store_as: _swap_options
+                  condition: _swappable == true and _option.id in _held_ids and (_cantrips != null or _feat_category
+                    != null)
+                on_false: []
+          on_false: []
+        - condition: _set.kind == 'forms' and _gain > 0
+          on_true:
+          - set:
+              field: _form_ids
+              value: definitions.srd_beast_form_ids
+          - for_each:
+              collection: _form_ids
+              as: _form_id
+              do:
+              - set:
+                  field: _form
+                  value: definitions.beast_forms[_form_id]
+              - list_push:
+                  list: _options
+                  value:
+                    id: _form_id
+                    name: _form.name
+                store_as: _options
+                condition: _form.challenge_rating_eighths <= _set.challenge_rating_eighths[_class_level - 1] and (_form.other_speeds.fly
+                  == null or _class_level >= _set.fly_level) and not (_form_id in _held_ids)
+          on_false: []
+        - condition: _set.kind == 'spellbook' and _gain > 0
+          on_true:
+          - for_each:
+              collection: _book
+              as: _spell
+              do:
+              - list_push:
+                  list: _options
+                  value:
+                    id: _spell
+                    name: definitions.srd_lite_spell_display_names[_spell]
+                    level: _set.spell_level
+                store_as: _options
+                condition: definitions.spell_casting[_spell].level == _set.spell_level and (_set.casting_time == ''
+                  or definitions.spell_casting[_spell].casting_time == _set.casting_time) and not (_spell in _held_ids)
+          on_false: []
+        - list_push:
+            list: _learning
+            value:
+              id: _set.id
+              label: _set.label
+              kind: _set.kind
+              gain: _gain
+              missing: _missing
+              recorded_label: _set.recorded_label
+              book: _set.kind == 'spellbook'
+              spell_level: _set.spell_level
+              casting_time: _set.casting_time
+              class_level: _class_level
+              options: _options
+          store_as: _learning
+          condition: len(_options) > 0 or (_set.kind == 'spellbook' and _gain > 0)
+        - list_push:
+            list: _swaps
+            value:
+              id: _set.id
+              label: _set.swap_label
+              options: _swap_options
+          store_as: _swaps
+          condition: _swappable == true and (len(_swap_options) > 0 or _missing > 0)
+      condition: _sets != null
+    - set:
+        field: _choices
+        value: []
+    - set:
+        field: _rows
+        value: _offered.choices
+    - for_each:
+        collection: _rows
+        as: _row
+        do:
+        - list_push:
+            list: _choices
+            value: _row
+          store_as: _choices
+          condition: not (_row.id in _asked)
+    - set:
+        field: _mastery_set
+        value: definitions.srd_class_weapon_masteries[_class]
+    - condition: _mastery_set != null and _class_level > 1
+      on_true:
+      - set:
+          field: _mastery_row
+          value:
+          - id: '''weapon_mastery'''
+            label: '''Weapon Mastery'''
+            kind: '''weapon_mastery'''
+            choose: 0
+            option_set: _mastery_set
+            options: []
+            within: []
+      - set:
+          field: _mastery_weapons
+          value: definitions.srd_advancement_option_sets[_mastery_set]
+      - set:
+          field: _swap_options
+          value: []
+      - for_each:
+          collection: _mastery_weapons
+          as: _weapon
+          do:
+          - list_push:
+              list: _swap_options
+              value: _weapon
+            store_as: _swap_options
+            condition: _weapon.id in _masteries
+      - condition: len(_swap_options) > 0
+        on_true:
+        - set:
+            field: _asks_mastery
+            value: false
+        - for_each:
+            collection: _choices
+            as: _row
+            do:
+            - set:
+                field: _asks_mastery
+                value: true
+              condition: _row.kind == 'weapon_mastery'
+        - condition: _asks_mastery == false
+          on_true:
+          - call: offer_srd_level_choices
+            params:
+              rows: '{_mastery_row}'
+              class_level: '{_class_level}'
+              subclass: ''
+              skills: '{_none}'
+              tools: '{_none}'
+              masteries: '{_masteries}'
+              expertise: '{_none}'
+            export_context:
+              _mastery_choices: _offered_choices
+          - set:
+              field: _choices
+              value: joined(_choices, _mastery_choices)
+          on_false: []
+        - list_push:
+            list: _swaps
+            value:
+              id: '''weapon_mastery'''
+              label: '''Swap a weapon mastery'''
+              options: _swap_options
+          store_as: _swaps
+        on_false: []
+      on_false: []
+    - set:
+        field: _style_swap
+        value: null
+    - condition: _class in definitions.srd_class_style_swaps and _class_level > 1 and character.data.fighting_styles
+        != null
+      on_true:
+      - set:
+          field: _styles
+          value: character.data.fighting_styles
+      - set:
+          field: _style_ids
+          value: []
+      - set:
+          field: _style_held
+          value: ''''''
+      - for_each:
+          collection: _styles
+          as: _style
+          do:
+          - list_push:
+              list: _style_ids
+              value: _style.style
+            store_as: _style_ids
+          - set:
+              field: _style_held
+              value: _style.style
+            condition: _style.source == _class
+      - set:
+          field: _style_options
+          value: []
+      - set:
+          field: _all_styles
+          value: definitions.srd_fighting_styles
+      - for_each:
+          collection: _all_styles
+          as: _style_id
+          do:
+          - list_push:
+              list: _style_options
+              value:
+                id: _style_id
+                name: definitions.srd_advancement_style_names[_style_id]
+            store_as: _style_options
+            condition: not (_style_id in _style_ids)
+      - set:
+          field: _style_swap
+          value:
+            held: _style_held
+            held_name: definitions.srd_advancement_style_names[_style_held]
+            label: '''Replace the '' + definitions.srd_advancement_style_names[_style_held] + '' Fighting Style'''
+            options: _style_options
+        condition: _style_held != '' and len(_style_options) > 0
+      on_false: []
+    - set:
+        field: _class_options
+        value:
+          choices: _choices
+          option_learning: _learning
+          option_swaps: _swaps
+          option_feat_choices: _feat_choices
+          style_swap: _style_swap
+          held_options: held
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: character
+      resolve: participant
+    - name: offered
+      type: array
+      items:
+        type: object
+      max_items: 1
+    - name: held
+      type: array
+      items:
+        type: object
+      max_items: 200
   survey_srd_spell_choices:
     description: The spell questions one class's next level asks, one row each - spells that may be replaced,
       spells to learn or prepare, and new spellbook entries. It changes nothing. Exports _spell_choices.
@@ -52733,6 +53972,19 @@ tools:
           value: _feat_source
         store_as: _sources
       on_false: []
+    - set:
+        field: _option_source
+        value: ''''''
+    - condition: _answers.option_feat_ability != null
+      on_true:
+      - set:
+          field: _option_source
+          value: definitions.srd_advancement_feat_spells.magic_initiate.sources[_answers.option_feat_choice.spell_list[0]]
+      - list_push:
+          list: _sources
+          value: _option_source
+        store_as: _sources
+      on_false: []
     - condition: _answers.lineage != null
       on_true:
       - list_push:
@@ -52816,6 +54068,15 @@ tools:
           - set:
               field: _spells
               value: joined(_answers.feat_cantrips, _answers.feat_spells)
+          on_false: []
+        - condition: _source == _option_source
+          on_true:
+          - set:
+              field: _ability
+              value: _answers.option_feat_ability
+          - set:
+              field: _spells
+              value: joined(_answers.option_feat_cantrips, _answers.option_feat_spells)
           on_false: []
         - set:
             field: _new_level
@@ -53077,6 +54338,19 @@ tools:
         field: _choice_rows
         value: chosen.choice
       condition: chosen.choice != null
+    - set:
+        field: _replaced
+        value: {}
+    - set:
+        field: _replaced
+        value: chosen.option_replacement
+      condition: chosen.option_replacement != null
+    - condition: picks.option_replacement != null and picks.option_replacement.weapon_mastery != null
+      on_true:
+      - set:
+          field: _masteries
+          value: without(_masteries, picks.option_replacement.weapon_mastery)
+      on_false: []
     - for_each:
         collection: _descriptors
         as: _descriptor
@@ -53142,8 +54416,189 @@ tools:
           store_as: _answered
           condition: _slot_names != ''
     - set:
+        field: _options
+        value: _offer.held_options
+    - set:
+        field: _option_swaps
+        value: _offer.option_swaps
+    - for_each:
+        collection: _option_swaps
+        as: _option_swap
+        do:
+        - set:
+            field: _slot_rows
+            value: _replaced[_option_swap.id]
+        - for_each:
+            collection: _slot_rows
+            as: _slot_row
+            do:
+            - set:
+                field: _kept
+                value: []
+            - for_each:
+                collection: _options
+                as: _option
+                do:
+                - list_push:
+                    list: _kept
+                    value: _option
+                  store_as: _kept
+                  condition: not (_option.set == _option_swap.id and _option.id == _slot_row.id)
+            - set:
+                field: _options
+                value: _kept
+            - list_push:
+                list: _answered
+                value:
+                  id: _option_swap.id + '_replaced'
+                  names: _slot_row.name
+              store_as: _answered
+          condition: _slot_rows != null
+    - set:
+        field: _recorded_rows
+        value: {}
+    - set:
+        field: _recorded_rows
+        value: chosen.option_recorded
+      condition: chosen.option_recorded != null
+    - set:
+        field: _learned_rows
+        value: {}
+    - set:
+        field: _learned_rows
+        value: chosen.option_learning
+      condition: chosen.option_learning != null
+    - set:
+        field: _option_feats
+        value: []
+    - set:
+        field: _option_sets
+        value: _offer.option_learning
+    - for_each:
+        collection: _option_sets
+        as: _option_set
+        do:
+        - set:
+            field: _out_ids
+            value: []
+        - set:
+            field: _out_ids
+            value: picks.option_replacement[_option_set.id]
+          condition: picks.option_replacement != null and _option_set.id in picks.option_replacement
+        - set:
+            field: _slot_rows
+            value: _recorded_rows[_option_set.id]
+        - for_each:
+            collection: _slot_rows
+            as: _slot_row
+            do:
+            - list_push:
+                list: _options
+                value:
+                  class_id: _class_id
+                  set: _option_set.id
+                  id: _slot_row.id
+                  name: _slot_row.name
+              store_as: _options
+              condition: not (_slot_row.id in _out_ids)
+          condition: _slot_rows != null
+        - set:
+            field: _slot_rows
+            value: _learned_rows[_option_set.id]
+        - condition: _slot_rows != null
+          on_true:
+          - set:
+              field: _slot_names
+              value: ''''''
+          - for_each:
+              collection: _slot_rows
+              as: _slot_row
+              do:
+              - set:
+                  field: _slot_names
+                  value: if(_slot_names == '', _slot_row.name, _slot_names + ', ' + _slot_row.name)
+              - list_push:
+                  list: _options
+                  value:
+                    class_id: _class_id
+                    set: _option_set.id
+                    id: _slot_row.id
+                    name: _slot_row.name
+                store_as: _options
+              - list_push:
+                  list: _option_feats
+                  value: _slot_row
+                store_as: _option_feats
+                condition: _slot_row.feat != null
+          - list_push:
+              list: _answered
+              value:
+                id: _option_set.id
+                names: _slot_names
+            store_as: _answered
+            condition: _slot_names != ''
+          on_false: []
+    - set:
         field: _features
         value: []
+    - set:
+        field: _origin_feats
+        value: []
+    - set:
+        field: _origin_feats
+        value: _prior.origin_feats
+      condition: _prior.origin_feats != null
+    - set:
+        field: _option_feat_rows
+        value: _offer.option_feat_choices
+    - for_each:
+        collection: _option_feats
+        as: _option_feat
+        do:
+        - set:
+            field: _slot_names
+            value: ''''''
+        - for_each:
+            collection: _option_feat_rows
+            as: _option_feat_row
+            do:
+            - condition: _option_feat_row.feat == _option_feat.feat and chosen.option_feat_choice != null and _option_feat_row.id
+                in chosen.option_feat_choice
+              on_true:
+              - set:
+                  field: _slot_rows
+                  value: chosen.option_feat_choice[_option_feat_row.id]
+              - for_each:
+                  collection: _slot_rows
+                  as: _slot_row
+                  do:
+                  - set:
+                      field: _slot_names
+                      value: if(_slot_names == '', _slot_row.name, _slot_names + ', ' + _slot_row.name)
+                  - list_push:
+                      list: _skills
+                      value: _slot_row.id
+                    store_as: _skills
+                    condition: _option_feat_row.kind == 'skill_or_tool' and _slot_row.id in definitions.srd_advancement_skill_names
+                      and not (_slot_row.id in _skills)
+                  - list_push:
+                      list: _tools
+                      value: _slot_row.id
+                    store_as: _tools
+                    condition: _option_feat_row.kind == 'skill_or_tool' and not (_slot_row.id in definitions.srd_advancement_skill_names)
+                      and not (_slot_row.id in _tools)
+              on_false: []
+        - list_push:
+            list: _origin_feats
+            value: _option_feat.feat
+          store_as: _origin_feats
+        - list_push:
+            list: _features
+            value:
+              id: _option_feat.feat
+              source: _class_id
+              choice: if(_slot_names == '', 'none', _slot_names)
+          store_as: _features
     - set:
         field: _feature_ids
         value: _row.feature_ids
@@ -53286,6 +54741,35 @@ tools:
         field: _style_records
         value: _prior.fighting_styles
       condition: _prior.fighting_styles != null
+    - condition: picks.style_replacement != null and len(picks.style_replacement) > 0
+      on_true:
+      - set:
+          field: _held_styles
+          value: _style_records
+      - set:
+          field: _style_records
+          value: []
+      - for_each:
+          collection: _held_styles
+          as: _held_style
+          do:
+          - list_push:
+              list: _style_records
+              value:
+                source: _held_style.source
+                style: if(_held_style.source == _class_id, picks.style_replacement[0], _held_style.style)
+            store_as: _style_records
+      - set:
+          field: _styles
+          value: _style_records
+      - list_push:
+          list: _features
+          value:
+            id: '''fighting_style'''
+            source: _class_id
+            choice: chosen.style_replacement[0].name + ' instead of ' + _offer.style_swap.held_name
+        store_as: _features
+      on_false: []
     - condition: picks.fighting_style != null and picks.fighting_style != _offer.fighting_style.alternative
       on_true:
       - list_push:
@@ -53380,12 +54864,14 @@ tools:
                   list: _skills
                   value: _feat_id
                 store_as: _skills
-                condition: _feat_descriptor.kind == 'skill' and not (_feat_id in _skills)
+                condition: _feat_descriptor.kind == 'skill_or_tool' and _feat_id in definitions.srd_advancement_skill_names
+                  and not (_feat_id in _skills)
               - list_push:
                   list: _tools
                   value: _feat_id
                 store_as: _tools
-                condition: _feat_descriptor.kind == 'tool' and not (_feat_id in _tools)
+                condition: _feat_descriptor.kind == 'skill_or_tool' and not (_feat_id in definitions.srd_advancement_skill_names)
+                  and not (_feat_id in _tools)
       - set:
           field: _feat_text
           value: '''none'''
@@ -53479,21 +54965,10 @@ tools:
       on_false: []
     - condition: picks.feat != null and chosen.feat.category == 'origin'
       on_true:
-      - set:
-          field: _origin_feats
-          value: []
-      - set:
-          field: _origin_feats
-          value: _prior.origin_feats
-        condition: _prior.origin_feats != null
       - list_push:
           list: _origin_feats
           value: chosen.feat.id
         store_as: _origin_feats
-      - set_participant:
-          participant: _character_id
-          field: origin_feats
-          value: _origin_feats
       on_false: []
     - set:
         field: _profile_changes
@@ -53553,6 +55028,7 @@ tools:
           resources: []
           prepared_spells: _prepared
           features: _features
+          class_options: _options
     - set:
         field: _build_subclasses_entry
         value:
@@ -53561,6 +55037,14 @@ tools:
         field: _build
         value: merge(_build, _build_subclasses_entry)
       condition: _build_subclasses != null
+    - set:
+        field: _origin_entry
+        value:
+          origin_feats: _origin_feats
+    - set:
+        field: _build
+        value: merge(_build, _origin_entry)
+      condition: len(_origin_feats) > 0
     - set:
         field: _book_entry
         value:
