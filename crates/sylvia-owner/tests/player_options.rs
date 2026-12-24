@@ -443,6 +443,22 @@ fn an_option_says_whether_it_can_be_done_now_why_not_and_what_it_costs() {
     });
 }
 
+const MEASURED_GUARANTEES: &str = "action_guarantees:
+  format: 1
+  facts: {tool: measure_the_reach, supports: [distance]}
+";
+const MEASURING_FAMILY: &str = "mechanic_families:
+  measure:
+    parameters: []
+    pre_conditions: []
+    effects:
+    - log: {message: The reach is measured.}
+    narrative: {}
+";
+const MEASURING_TOOL: &str = "private_mechanics:
+- {name: measure_the_reach, family: measure, description: Measure the reach., configure: {}}
+";
+
 /// An action its rules withdraw for now (its state conditions don't hold) still says why in the
 /// Ruleset's words while the player's pick, and a distance measured from it, are open.
 #[test]
@@ -454,6 +470,9 @@ fn a_withdrawn_action_with_a_measured_input_keeps_the_rulesets_reason() {
             "Raise a signal flag., configure: {},\n   capability: example.rowing.crew, state_predicates: [";
         assert!(SOURCE.contains(flag) && SOURCE.contains(action));
         let source = SOURCE
+            .replace("action_guarantees:\n  format: 1\n", MEASURED_GUARANTEES)
+            .replace("mechanic_families:\n", MEASURING_FAMILY)
+            .replace("private_mechanics: []\n", MEASURING_TOOL)
             .replace(flag, &format!("{flag}    - {{name: reach, type: number, source: choice}}\n"))
             .replace(
                 action,
@@ -479,7 +498,8 @@ fn an_action_of_the_turn_says_the_rulesets_reason_when_nobody_has_a_turn() {
         let source = SOURCE.replace(
             flag,
             "    - {name: flag, type: string, source: choice}
-    - {name: caller, type: entity_id, from_state: combat.rowing_now, resolve: entity, kind: rower}
+    - {name: caller, type: entity_id, source: state, from_state: combat.rowing_now, resolve: entity,
+       kind: rower}
     pre_conditions:
     - condition: caller.nerve >= 1
       error: The caller is too shaken.
