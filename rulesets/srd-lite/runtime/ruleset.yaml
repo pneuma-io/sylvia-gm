@@ -50978,9 +50978,6 @@ tools:
                   field: _old_maximum
                   value: character_state.resource_maxima[_resource.id]
               on_false: []
-            - require:
-                condition: _resource.maximum >= _old_maximum or confirmed_by_rules == true
-                error: A level-up cannot reduce an existing resource maximum.
             - set:
                 field: '{_character_state_id}.resource_maxima.{_resource.id}'
                 value: _resource.maximum
