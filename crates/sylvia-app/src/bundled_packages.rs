@@ -35,7 +35,7 @@ const SRD_SHARED_NOTICE_FILES: [&str; 6] = [
     "MIT-PREVIOUS-GRANT.txt",
 ];
 const TEXT_PACKAGE_SUFFIXES: [&str; 4] = [".json", ".md", ".yaml", ".yml"];
-const SOURCE_NAMES: [&str; 13] = [
+const SOURCE_NAMES: [&str; 14] = [
     "campaigns",
     "characters",
     "companions",
@@ -49,6 +49,7 @@ const SOURCE_NAMES: [&str; 13] = [
     "runtime",
     "support",
     "provenance",
+    "ui",
 ];
 const PARTY_TEMPLATE_PATH: &str = "campaigns/the-rift-awakening/party-template.json";
 

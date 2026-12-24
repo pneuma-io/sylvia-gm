@@ -130,7 +130,7 @@ fn row_74(python: &Json) -> Json {
     );
     const PROMPT: (&str, &str) = (
         "8a1ebb75c80d936009abde42e32711ba367be71f652be60851e11116f3209b72",
-        "02c948d17ef6f8f13bf6c1c65377654c2b96168f25e6661c1792ead70cf82633",
+        "a21dea9a34adb5a912bc18d4097d232385c6f2803698817ba6714629a15e938d",
     );
     let mut value = python.clone();
     if value == json!(["ok", SKILL.0]) {

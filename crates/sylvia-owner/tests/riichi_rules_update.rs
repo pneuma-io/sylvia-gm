@@ -10,6 +10,9 @@ use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_base::JsonMap;
 use sylvia_owner::ruleset_test_worker::scenario_owner;
 
+/// A scenario's dice are the process's, so the matches are played one after the other.
+static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn repository() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
@@ -172,6 +175,7 @@ fn updates_mid_hand(name: &str, lines: Option<&J>, preview: Vec<J>, after: Vec<J
 /// its end on the new rules.
 #[test]
 fn a_mahjong_match_takes_the_rules_update_mid_hand() {
+    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     finishes_the_hand(&updates_mid_hand("riichi-rules-update", None, Vec::new(), Vec::new()));
 }
 
@@ -180,6 +184,7 @@ fn a_mahjong_match_takes_the_rules_update_mid_hand() {
 /// next turn's request to the model holds none of it.
 #[test]
 fn the_player_reads_what_changes_and_the_model_does_not() {
+    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let (new, old) = ("You can see how many tiles are left.", "The table shows the round.");
     let entry = |version: &str, line: &str| json!({"version": version, "lines": [line]});
     let lines = json!([entry("0.1.2", new), entry("0.1.1", old)]);
