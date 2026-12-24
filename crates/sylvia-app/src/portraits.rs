@@ -22,7 +22,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::sync::Arc;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::{Json, JsonMap};
+use sylvia_base::Json;
 use sylvia_store::snapshots::DisplayQuery;
 use sylvia_store::{AuthorityStore, StoreHandle, StoreResult};
 
@@ -470,12 +470,12 @@ pub async fn party_pictures(store: &StoreHandle, campaign_id: &str) -> Vec<Strin
     let campaign = campaign_id.to_owned();
     let basis = store.call(move |store| store.campaign_construction_basis(&campaign)).await;
     let input = basis.map(|basis| basis.canonical_input).unwrap_or_default();
-    party_looks(&input).filter_map(|(_, looks)| looks.portrait).collect()
+    party_looks(input.get(PARTY_INPUT_KEY)).filter_map(|(_, looks)| looks.portrait).collect()
 }
 
 /// Each member of a No Ruleset party that came from a character card, and how that one looks.
-fn party_looks(input: &JsonMap) -> impl Iterator<Item = (Option<&str>, PlayerLooks)> {
-    input.get(PARTY_INPUT_KEY).and_then(Json::as_array).into_iter().flatten().filter_map(|member| {
+fn party_looks(party: Option<&Json>) -> impl Iterator<Item = (Option<&str>, PlayerLooks)> {
+    party.and_then(Json::as_array).into_iter().flatten().filter_map(|member| {
         let card = member.pointer("/card/profile")?;
         Some((member.get("record_id").and_then(Json::as_str), PlayerLooks::of(|key| card.get(key))))
     })
@@ -541,7 +541,7 @@ fn cast_on(store: &AuthorityStore, campaign_id: &str) -> StoreResult<Cast> {
                 }
             }
         }
-        for (id, looks) in party_looks(input) {
+        for (id, looks) in party_looks(input.get(PARTY_INPUT_KEY)) {
             if let (Some(id), Some(art)) = (id, looks.portrait) {
                 imported.insert(id.to_owned(), art);
             }

@@ -1951,7 +1951,7 @@
     if (isNoRuleset() && !$('no-ruleset-player').options.length) renderNoRulesetPartyOptions();
   }
   /**
-   * Go back to the party step when a character chosen in the saved answers is no longer in the library.
+   * Go back to the party step when the library lacks a character chosen in the saved answers.
    * Those answers name it, so the campaign couldn't start until the party is chosen again.
    */
   async function checkPartyIsSaved() {
