@@ -10279,7 +10279,7 @@ fn a_creature_killed_on_its_way_ends_its_move_and_its_turn() {
 }
 
 /// Bram grabs the wolf as it walks away. Its Speed is 0, so the move ends there; the wolf still
-/// has its action, and its turn ends when it is done.
+/// has its action, tries to break free with it, and its turn ends.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_creature_grappled_on_its_way_ends_its_move_and_can_still_act() {
@@ -10293,10 +10293,10 @@ fn a_creature_grappled_on_its_way_ends_its_move_and_can_still_act() {
                 json!({"effect": "grapple", "target_save_ability": "strength", "hand_free": true,
                        "target_is_charmer": false, "fear_source_in_sight": false}),
             ),
-            wolf_takes("take_dodge_action", json!({})),
+            wolf_takes("escape_srd_grapple_action", json!({"ability": "strength"})),
             ends_the_turn(),
         ],
-        vec![d20(1)],
+        rolled(20, &[1, 1]),
         json!([
             committed(8),
             committed(9),
@@ -10313,7 +10313,7 @@ fn a_creature_grappled_on_its_way_ends_its_move_and_can_still_act() {
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_character_dropped_on_her_way_ends_her_turn() {
-    let (bard, mut bard_state) = rift_member(0, "neri", None);
+    let (bard, mut bard_state) = rift_member(0, "neri", Some("companion"));
     bard_state["hp"] = json!(1);
     let rolls = [rolled(20, &[15, 5, 18]), rolled(4, &[1, 1])].concat();
     let result = play(json!({
@@ -10350,13 +10350,13 @@ fn a_character_dropped_on_her_way_ends_her_turn() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// The wolf's move waits after a miss, and only then is it paralyzed. Finishing the move ends it
+/// The wolf's move waits after a miss, and only then does a fall kill it. Finishing the move ends it
 /// where the wolf stands; so does ending the turn (`by_turn`).
 fn halted_while_waiting(id: &str, by_turn: bool) {
     let mut replies = vec![
         reactor_strikes("neri", "dagger"),
         the_opportunity_attack_resolves(),
-        tool("apply_srd_condition", json!({"target": "wolf-1", "condition": "paralyzed"})),
+        tool("resolve_srd_fall", json!({"target_state": "wolf-1", "distance": 20})),
     ];
     if !by_turn {
         replies.push(the_waiting_move(true));
@@ -10367,9 +10367,10 @@ fn halted_while_waiting(id: &str, by_turn: bool) {
         id,
         wolf(),
         replies,
-        rolled(20, &[1]),
+        [rolled(20, &[1]), rolled(6, &[6, 6])].concat(),
         json!([
             committed(9),
+            wolf_hp(0),
             committed(last),
             {"subject": "state", "path": NO_SAVED_MOVE, "equals": null}
         ]),
@@ -10379,14 +10380,14 @@ fn halted_while_waiting(id: &str, by_turn: bool) {
 
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn a_creature_paralyzed_while_its_move_waits_ends_its_turn() {
-    halted_while_waiting("move-paralyzed-turn", true);
+fn a_creature_killed_while_its_move_waits_ends_its_turn() {
+    halted_while_waiting("move-killed-waiting-turn", true);
 }
 
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn a_creature_paralyzed_while_its_move_waits_does_not_go_on() {
-    halted_while_waiting("move-paralyzed-finish", false);
+fn a_creature_killed_while_its_move_waits_does_not_go_on() {
+    halted_while_waiting("move-killed-waiting-finish", false);
 }
 
 /// A move that can still go on is the GM's to finish or cancel. Until then the turn does not end,
