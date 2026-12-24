@@ -25,6 +25,7 @@ use sylvia_domain::package_library::{
     ENGINE_FEATURE_SPATIAL_PATH_MOVING_ENTITY, ENGINE_FEATURE_TACTICAL_GRID,
 };
 use sylvia_domain::panel_layout::PANEL_LAYOUT_PATH;
+use sylvia_domain::player_changes::{check_player_changes, PLAYER_CHANGES_PATH};
 use sylvia_domain::ruleset_tests::validate_ruleset_tests;
 use sylvia_domain::starting_state::{
     PRIVATE_STATE_FEATURE, REQUIRED_STARTING_STATE_FEATURE, STARTING_STATE_FEATURE,
@@ -790,6 +791,28 @@ fn check_effect_recipes(effects: Option<&[u8]>, runtime: &Py, package: &str) -> 
     }
 }
 
+/// `player_changes` as the package file, when it lists any version. The definition has already
+/// held its shape; what the definition can't say is checked here.
+fn compiled_player_changes(source: &Json, package: &str) -> DomainResult<Option<Vec<u8>>> {
+    let Some(changes) = source.get("player_changes") else { return Ok(None) };
+    let version = source["version"].as_str().unwrap_or_default();
+    let versions = check_player_changes(changes, version).map_err(|faults| {
+        let faults = faults.into_iter().map(|fault| RulesetDiagnostic {
+            code: "ruleset_source_player_changes_invalid".into(),
+            phase: "source".into(),
+            file: Some(COMPACT_RULESET_SOURCE.into()),
+            path: fault.path.map(|path| path.replacen('$', "$.player_changes", 1)),
+            package_id: Some(package.into()),
+            ..fault
+        });
+        DomainError::command_rejected_with(INVALID, INVALID_CODE, faults.collect())
+    })?;
+    if versions.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(canonical_json_bytes(changes)))
+}
+
 /// The state collected across operations.
 #[derive(Default)]
 struct Operations {
@@ -981,6 +1004,7 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
         "ui_surfaces",
         "panel_layout",
         "effects",
+        "player_changes",
         "tests",
         "state_schemas",
         "model_decision_boundary",
@@ -1196,6 +1220,9 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
     check_effect_recipes(effects.as_deref(), &runtime, package)?;
     if let Some(effects) = effects {
         payloads.push((EFFECTS_PATH.into(), effects));
+    }
+    if let Some(changes) = compiled_player_changes(&source_json, package)? {
+        payloads.push((PLAYER_CHANGES_PATH.into(), changes));
     }
     let mut prompt_fragments = Vec::new();
     let guide = source.item("operating_guide");
