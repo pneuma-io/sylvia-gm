@@ -39018,6 +39018,12 @@ definitions:
     war_pick: War Pick
     warhammer: Warhammer
     whip: Whip
+  srd_coins:
+  - {id: pp, value_cp: 1000, given_as_change: true}
+  - {id: gp, value_cp: 100, given_as_change: true}
+  - {id: ep, value_cp: 50, given_as_change: false}
+  - {id: sp, value_cp: 10, given_as_change: true}
+  - {id: cp, value_cp: 1, given_as_change: true}
   srd_weapon_cost_cp:
     battleaxe: 1000
     blowgun: 1000
@@ -54848,60 +54854,14 @@ tools:
         collection: updates
         as: _update
         do:
-        - call: set_srd_carried_inventory
+        - call: change_srd_carried_pack
           params:
             actor_state: '{_update.participant_id}'
             inventory: '{_update.fields.inventory}'
+            gave: '{_update.fields.gave}'
+            received: '{_update.fields.received}'
+            inventory_quantities: '{_update.fields.inventory_quantities}'
             spell_materials: '{_update.fields.spell_materials}'
-        - condition: _update.fields.inventory_quantities != null
-          on_true:
-          - set:
-              field: _quantity_entries
-              value: _update.fields.inventory_quantities
-          - require:
-              condition: len(_quantity_entries) <= 1000
-              error: Use at most 1000 actual carried quantity records.
-          - set:
-              field: _quantity_seen
-              value: []
-          - set:
-              field: '{_update.participant_id}.inventory_quantities'
-              value: {}
-          - for_each:
-              collection: _quantity_entries
-              as: _quantity_entry
-              do:
-              - require:
-                  condition: _quantity_entry.inventory_item in _update.fields.inventory
-                  error: A quantity must name an actual carried inventory entry.
-              - require:
-                  condition: _quantity_entry.inventory_item not in _quantity_seen
-                  error: Declare each carried quantity once.
-              - list_push:
-                  list: _quantity_seen
-                  value: _quantity_entry.inventory_item
-              - set:
-                  field: '{_update.participant_id}.inventory_quantities.{_quantity_entry.inventory_item}'
-                  value: _quantity_entry.quantity
-              - condition: _quantity_entry.inventory_item in definitions.weapons
-                on_true:
-                - set:
-                    field: _quantity_removed_copies
-                    value: null
-                - condition: '''removed_copies'' in _quantity_entry'
-                  on_true:
-                  - set:
-                      field: _quantity_removed_copies
-                      value: _quantity_entry.removed_copies
-                - call: ensure_srd_weapon_copies
-                  params:
-                    actor_state: '{_update.participant_id}'
-                    weapon: '{_quantity_entry.inventory_item}'
-                    desired_quantity: '{_quantity_entry.quantity}'
-                    removed_copies: '{_quantity_removed_copies}'
-          - call: reconcile_srd_saved_weapon_inventory
-            params:
-              actor_state: '{_update.participant_id}'
     narrative:
       on_success: Carried inventory and coin bookkeeping committed.
     metadata:
@@ -54971,6 +54931,38 @@ tools:
                   - quantity
                   - value_cp
                   additionalProperties: false
+              gave:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required:
+                  - inventory_item
+                  - quantity
+                  properties:
+                    inventory_item:
+                      type: string
+                      minLength: 1
+                    quantity:
+                      type: integer
+                      minimum: 1
+                      maximum: 10000
+              received:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required:
+                  - inventory_item
+                  - quantity
+                  properties:
+                    inventory_item:
+                      type: string
+                      minLength: 1
+                    quantity:
+                      type: integer
+                      minimum: 1
+                      maximum: 10000
               inventory_quantities:
                 type: array
                 items:
@@ -54993,13 +54985,617 @@ tools:
                         type: integer
                         minimum: 1
                       uniqueItems: true
-            required:
-            - inventory
             additionalProperties: false
         required:
         - participant_id
         - fields
         additionalProperties: false
+  change_srd_carried_pack:
+    description: One character's pack after a trade, a new pack list or a corrected count.
+    effects:
+    - require:
+        condition: inventory != null or gave != null or received != null or inventory_quantities != null
+          or spell_materials != null
+        error: Send gave and received, inventory, inventory_quantities or spell_materials.
+    - require:
+        condition: inventory == null or (gave == null and received == null)
+        error: Send either inventory or gave and received, not both. gave and received change the pack themselves.
+    - condition: gave != null or received != null
+      on_true:
+      - call: exchange_srd_carried_items
+        params:
+          actor_state: '{_actor_state_id}'
+          gave: '{gave}'
+          received: '{received}'
+          spell_materials: '{spell_materials}'
+      on_false:
+      - set:
+          field: _pack_list
+          value: if(inventory != null, inventory, actor_state.inventory)
+      - condition: _pack_list == null
+        on_true:
+        - set:
+            field: _pack_list
+            value: []
+      - call: set_srd_carried_inventory
+        params:
+          actor_state: '{_actor_state_id}'
+          inventory: '{_pack_list}'
+          spell_materials: '{spell_materials}'
+    - condition: inventory_quantities != null
+      on_true:
+      - require:
+          condition: len(inventory_quantities) <= 1000
+          error: Use at most 1000 actual carried quantity records.
+      - set:
+          field: _quantity_seen
+          value: []
+      - for_each:
+          collection: inventory_quantities
+          as: _quantity_entry
+          do:
+          - set:
+              field: _quantity_item
+              value: _quantity_entry.inventory_item
+          - require:
+              condition: _quantity_item in actor_state.inventory
+              error: 'Correct inventory_quantities: {_quantity_item} is not in the pack.'
+          - require:
+              condition: _quantity_item not in _quantity_seen
+              error: Declare each carried quantity once.
+          - list_push:
+              list: _quantity_seen
+              value: _quantity_item
+          - set:
+              field: actor_state.inventory_quantities.{_quantity_item}
+              value: _quantity_entry.quantity
+          - condition: _quantity_item in definitions.weapons
+            on_true:
+            - set:
+                field: _quantity_removed_copies
+                value: null
+            - condition: '''removed_copies'' in _quantity_entry'
+              on_true:
+              - set:
+                  field: _quantity_removed_copies
+                  value: _quantity_entry.removed_copies
+            - call: ensure_srd_weapon_copies
+              params:
+                actor_state: '{_actor_state_id}'
+                weapon: '{_quantity_item}'
+                desired_quantity: '{_quantity_entry.quantity}'
+                removed_copies: '{_quantity_removed_copies}'
+      - call: reconcile_srd_saved_weapon_inventory
+        params:
+          actor_state: '{_actor_state_id}'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: inventory
+      type: array
+      required: false
+      items:
+        type: string
+        minLength: 1
+      unique_items: true
+    - name: gave
+      type: array
+      required: false
+      items:
+        type: object
+        additionalProperties: false
+        required:
+        - inventory_item
+        - quantity
+        properties:
+          inventory_item:
+            type: string
+            minLength: 1
+          quantity:
+            type: integer
+    - name: received
+      type: array
+      required: false
+      items:
+        type: object
+        additionalProperties: false
+        required:
+        - inventory_item
+        - quantity
+        properties:
+          inventory_item:
+            type: string
+            minLength: 1
+          quantity:
+            type: integer
+    - name: inventory_quantities
+      type: array
+      required: false
+      items:
+        type: object
+    - name: spell_materials
+      type: array
+      required: false
+      items:
+        type: object
+  exchange_srd_carried_items:
+    description: What one character gave and received. Coins that are not carried are made up from the
+      others, largest first; when that cannot be exact, the smallest coin that covers the rest is broken
+      and its change comes back in the largest coins given as change that fit.
+    effects:
+    - set:
+        field: _trade_gave
+        value: []
+    - condition: gave != null
+      on_true:
+      - set:
+          field: _trade_gave
+          value: gave
+    - set:
+        field: _trade_received
+        value: []
+    - condition: received != null
+      on_true:
+      - set:
+          field: _trade_received
+          value: received
+    - require:
+        condition: len(_trade_gave) <= 100 and len(_trade_received) <= 100
+        error: 'Correct gave and received: list at most 100 items in each.'
+    - set:
+        field: _trade_who
+        value: if(actor_state.name != null, actor_state.name, 'This character')
+    - set:
+        field: _trade_pack
+        value: []
+    - condition: actor_state.inventory != null
+      on_true:
+      - set:
+          field: _trade_pack
+          value: actor_state.inventory
+    - call: set_srd_carried_inventory
+      params:
+        actor_state: '{_actor_state_id}'
+        inventory: '{_trade_pack}'
+    - condition: actor_state.inventory_quantities == null
+      on_true:
+      - set:
+          field: actor_state.inventory_quantities
+          value: {}
+    - set:
+        field: _trade_pack
+        value: actor_state.inventory
+    - set:
+        field: _trade_weapons
+        value: []
+    - set:
+        field: _trade_coins
+        value: []
+    - set:
+        field: _trade_purse
+        value: []
+    - set:
+        field: _trade_purse_cp
+        value: 0
+    - for_each:
+        collection: definitions.srd_coins
+        as: _trade_coin
+        do:
+        - list_push:
+            list: _trade_coins
+            value: _trade_coin.id
+        - condition: _trade_coin.id in _trade_pack
+          on_true:
+          - set:
+              field: _trade_have
+              value: actor_state.inventory_quantities[_trade_coin.id]
+          - set:
+              field: _trade_purse_cp
+              value: _trade_purse_cp + _trade_have * _trade_coin.value_cp
+          - list_push:
+              list: _trade_purse
+              value: text(_trade_have) + ' ' + _trade_coin.id
+    - set:
+        field: _trade_asked
+        value: []
+    - set:
+        field: _trade_asked_cp
+        value: 0
+    - set:
+        field: _trade_owed_cp
+        value: 0
+    - for_each:
+        collection: _trade_gave
+        as: _trade_entry
+        do:
+        - set:
+            field: _trade_item
+            value: _trade_entry.inventory_item
+        - set:
+            field: _trade_quantity
+            value: _trade_entry.quantity
+        - set:
+            field: _trade_have
+            value: 0
+        - condition: _trade_item in _trade_pack
+          on_true:
+          - set:
+              field: _trade_have
+              value: if(_trade_item in actor_state.inventory_quantities, actor_state.inventory_quantities[_trade_item],
+                1)
+        - condition: _trade_item in _trade_coins
+          on_true:
+          - list_push:
+              list: _trade_asked
+              value: text(_trade_quantity) + ' ' + _trade_item
+          - for_each:
+              collection: definitions.srd_coins
+              as: _trade_coin
+              do:
+              - condition: _trade_coin.id == _trade_item
+                on_true:
+                - set:
+                    field: _trade_asked_cp
+                    value: _trade_asked_cp + _trade_quantity * _trade_coin.value_cp
+                - set:
+                    field: _trade_owed_cp
+                    value: _trade_owed_cp + max(0, _trade_quantity - _trade_have) * _trade_coin.value_cp
+          - condition: _trade_have > 0
+            on_true:
+            - set:
+                field: actor_state.inventory_quantities.{_trade_item}
+                value: max(0, _trade_have - _trade_quantity)
+          on_false:
+          - require:
+              condition: _trade_have > 0
+              error: 'Correct gave: {_trade_who} carries no {_trade_item}. The pack holds {_trade_pack}.'
+          - require:
+              condition: _trade_quantity <= _trade_have
+              error: 'Correct gave: {_trade_quantity} {_trade_item} is more than {_trade_who} carries ({_trade_have}).'
+          - condition: _trade_quantity == _trade_have
+            on_true:
+            - set:
+                field: _trade_pack
+                value: without(_trade_pack, one(_trade_item))
+          - condition: _trade_item in actor_state.inventory_quantities
+            on_true:
+            - set:
+                field: actor_state.inventory_quantities.{_trade_item}
+                value: _trade_have - _trade_quantity
+          - condition: _trade_item in definitions.weapons and _trade_item not in _trade_weapons
+            on_true:
+            - list_push:
+                list: _trade_weapons
+                value: _trade_item
+    - require:
+        condition: _trade_asked_cp <= _trade_purse_cp
+        error: 'Correct gave: {_trade_asked} is more than {_trade_who} carries in coins ({_trade_purse}).'
+    - condition: _trade_owed_cp > 0
+      on_true:
+      - set:
+          field: _trade_broken
+          value: null
+      - for_each:
+          collection: definitions.srd_coins
+          as: _trade_coin
+          do:
+          - condition: _trade_coin.id in _trade_pack
+            on_true:
+            - set:
+                field: _trade_have
+                value: actor_state.inventory_quantities[_trade_coin.id]
+            - set:
+                field: _trade_used
+                value: min(_trade_have, _trade_owed_cp // _trade_coin.value_cp)
+            - set:
+                field: _trade_owed_cp
+                value: _trade_owed_cp - _trade_used * _trade_coin.value_cp
+            - set:
+                field: actor_state.inventory_quantities.{_trade_coin.id}
+                value: _trade_have - _trade_used
+            - condition: _trade_have > _trade_used
+              on_true:
+              - set:
+                  field: _trade_broken
+                  value: _trade_coin
+      - condition: _trade_owed_cp > 0
+        on_true:
+        - set:
+            field: actor_state.inventory_quantities.{_trade_broken.id}
+            value: actor_state.inventory_quantities[_trade_broken.id] - 1
+        - set:
+            field: _trade_change_cp
+            value: _trade_broken.value_cp - _trade_owed_cp
+        - for_each:
+            collection: definitions.srd_coins
+            as: _trade_coin
+            do:
+            - set:
+                field: _trade_used
+                value: if(_trade_coin.given_as_change, _trade_change_cp // _trade_coin.value_cp, 0)
+            - condition: _trade_used > 0
+              on_true:
+              - set:
+                  field: _trade_change_cp
+                  value: _trade_change_cp - _trade_used * _trade_coin.value_cp
+              - set:
+                  field: _trade_have
+                  value: 0
+              - condition: _trade_coin.id in _trade_pack
+                on_true:
+                - set:
+                    field: _trade_have
+                    value: actor_state.inventory_quantities[_trade_coin.id]
+                on_false:
+                - list_push:
+                    list: _trade_pack
+                    value: _trade_coin.id
+              - set:
+                  field: actor_state.inventory_quantities.{_trade_coin.id}
+                  value: _trade_have + _trade_used
+    - for_each:
+        collection: _trade_received
+        as: _trade_entry
+        do:
+        - set:
+            field: _trade_item
+            value: _trade_entry.inventory_item
+        - set:
+            field: _trade_have
+            value: 0
+        - condition: _trade_item in _trade_pack
+          on_true:
+          - set:
+              field: _trade_have
+              value: if(_trade_item in actor_state.inventory_quantities, actor_state.inventory_quantities[_trade_item],
+                1)
+          on_false:
+          - list_push:
+              list: _trade_pack
+              value: _trade_item
+        - set:
+            field: _trade_quantity
+            value: _trade_have + _trade_entry.quantity
+        - require:
+            condition: _trade_quantity <= 10000
+            error: 'Correct received: a pack counts at most 10000 {_trade_item}.'
+        - condition: '''.'' in _trade_item'
+          on_true:
+          - require:
+              condition: _trade_quantity == 1
+              error: 'Correct received: an item with a full stop in its name cannot be counted. Write {_trade_item}
+                without it.'
+          on_false:
+          - set:
+              field: actor_state.inventory_quantities.{_trade_item}
+              value: _trade_quantity
+        - condition: _trade_item in definitions.weapons and _trade_item not in _trade_weapons
+          on_true:
+          - list_push:
+              list: _trade_weapons
+              value: _trade_item
+    - set:
+        field: _trade_kept
+        value: []
+    - for_each:
+        collection: _trade_pack
+        as: _trade_item
+        do:
+        - condition: _trade_item not in _trade_coins or actor_state.inventory_quantities[_trade_item] >
+            0
+          on_true:
+          - list_push:
+              list: _trade_kept
+              value: _trade_item
+    - call: set_srd_carried_inventory
+      params:
+        actor_state: '{_actor_state_id}'
+        inventory: '{_trade_kept}'
+        spell_materials: '{spell_materials}'
+    - for_each:
+        collection: _trade_weapons
+        as: _trade_item
+        do:
+        - condition: _trade_item in _trade_kept
+          on_true:
+          - call: recount_srd_weapon_copies
+            params:
+              actor_state: '{_actor_state_id}'
+              weapon: '{_trade_item}'
+    - call: reconcile_srd_saved_weapon_inventory
+      params:
+        actor_state: '{_actor_state_id}'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: gave
+      type: array
+      required: false
+      items:
+        type: object
+        additionalProperties: false
+        required:
+        - inventory_item
+        - quantity
+        properties:
+          inventory_item:
+            type: string
+            minLength: 1
+          quantity:
+            type: integer
+    - name: received
+      type: array
+      required: false
+      items:
+        type: object
+        additionalProperties: false
+        required:
+        - inventory_item
+        - quantity
+        properties:
+          inventory_item:
+            type: string
+            minLength: 1
+          quantity:
+            type: integer
+    - name: spell_materials
+      type: array
+      required: false
+      items:
+        type: object
+  recount_srd_weapon_copies:
+    description: Match a weapon's copies to its count after a trade. The newest copies that no weapon set
+      holds leave first.
+    effects:
+    - set:
+        field: _recount_lost
+        value: []
+    - condition: actor_state.inventory_weapon_copies != null and weapon in actor_state.inventory_weapon_copies
+      on_true:
+      - set:
+          field: _recount_ledger
+          value: actor_state.inventory_weapon_copies[weapon]
+      - set:
+          field: _recount_held
+          value: []
+      - condition: actor_state.weapon_copy_refs != null and actor_state.weapon_sets != null
+        on_true:
+        - set:
+            field: _recount_sets
+            value:
+            - '''melee'''
+            - '''ranged'''
+        - set:
+            field: _recount_hands
+            value:
+            - '''main_hand'''
+            - '''off_hand'''
+        - for_each:
+            collection: _recount_sets
+            as: _recount_set
+            do:
+            - for_each:
+                collection: _recount_hands
+                as: _recount_hand
+                do:
+                - condition: _recount_set in actor_state.weapon_sets and _recount_set in actor_state.weapon_copy_refs
+                  on_true:
+                  - set:
+                      field: _recount_pair
+                      value: actor_state.weapon_sets[_recount_set]
+                  - set:
+                      field: _recount_refs
+                      value: actor_state.weapon_copy_refs[_recount_set]
+                  - condition: _recount_pair != null and _recount_refs != null and _recount_pair[_recount_hand]
+                      == weapon and _recount_refs[_recount_hand] != null
+                    on_true:
+                    - list_push:
+                        list: _recount_held
+                        value: _recount_refs[_recount_hand]
+      - set:
+          field: _recount_span
+          value: max(0, _recount_ledger.maximum - _recount_ledger.minimum + 1)
+      - set:
+          field: _recount_excess
+          value: _recount_span - len(_recount_ledger.removed) - actor_state.inventory_quantities[weapon]
+      - condition: _recount_excess > 0
+        on_true:
+        - set:
+            field: _recount_passes
+            value:
+            - false
+            - true
+        - set:
+            field: _recount_steps
+            value: indices(min(1024, _recount_span))
+        - for_each:
+            collection: _recount_passes
+            as: _recount_from_hand
+            do:
+            - for_each:
+                collection: _recount_steps
+                as: _recount_step
+                do:
+                - set:
+                    field: _recount_serial
+                    value: _recount_ledger.maximum - _recount_step
+                - condition: len(_recount_lost) < _recount_excess and _recount_serial not in _recount_ledger.removed
+                    and (_recount_serial in _recount_held) == _recount_from_hand
+                  on_true:
+                  - list_push:
+                      list: _recount_lost
+                      value: _recount_serial
+    - call: ensure_srd_weapon_copies
+      params:
+        actor_state: '{_actor_state_id}'
+        weapon: '{weapon}'
+        removed_copies: '{_recount_lost}'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_weapon_73979bc6ddb1ae68
+  read_srd_coin_amount:
+    description: The number in a coin entry that carries its amount in its name, as "15" followed by an
+      underscore and the coin; null for any other name.
+    effects:
+    - set:
+        field: _coin_amount
+        value: 0
+    - set:
+        field: _coin_read
+        value: '''_'' + coin'
+    - set:
+        field: _coin_place
+        value: 1
+    - set:
+        field: _coin_digits
+        value: indices(10)
+    - for_each:
+        collection: _coin_digits
+        as: _coin_position
+        do:
+        - set:
+            field: _coin_found
+            value: null
+        - for_each:
+            collection: _coin_digits
+            as: _coin_digit
+            do:
+            - condition: _coin_found == null and (text(_coin_digit) + _coin_read) in item
+              on_true:
+              - set:
+                  field: _coin_found
+                  value: _coin_digit
+        - condition: _coin_found != null
+          on_true:
+          - set:
+              field: _coin_read
+              value: text(_coin_found) + _coin_read
+          - set:
+              field: _coin_amount
+              value: _coin_amount + _coin_found * _coin_place
+          - set:
+              field: _coin_place
+              value: _coin_place * 10
+    - condition: _coin_read != item or _coin_place == 1
+      on_true:
+      - set:
+          field: _coin_amount
+          value: null
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: item
+      type: string
+    - name: coin
+      type: string
   set_srd_carried_inventory:
     effects:
     - require:
@@ -55014,23 +55610,89 @@ tools:
         error: Remove worn armor or a shield through the equipment action before removing its carried
           item.
       condition: actor_state.worn_shield != null
+    - set:
+        field: _carried_prior
+        value: {}
     - condition: actor_state.inventory_quantities != null
       on_true:
       - set:
-          field: _carried_prior_quantities
+          field: _carried_prior
           value: actor_state.inventory_quantities
+    - condition: actor_state.inventory_quantities != null or len(inventory) > 0
+      on_true:
       - set:
           field: actor_state.inventory_quantities
           value: {}
-      - for_each:
-          collection: inventory
-          as: _carried_quantity_item
-          do:
-          - condition: _carried_quantity_item in _carried_prior_quantities
+    - set:
+        field: _carried_items
+        value: []
+    - set:
+        field: _carried_amounts
+        value: []
+    - for_each:
+        collection: inventory
+        as: _carried_item
+        do:
+        - set:
+            field: _carried_amount
+            value: null
+        - for_each:
+            collection: definitions.srd_coins
+            as: _carried_coin
+            do:
+            - condition: ('_' + _carried_coin.id) in _carried_item and _carried_amount == null
+              on_true:
+              - call: read_srd_coin_amount
+                params:
+                  item: '{_carried_item}'
+                  coin: '{_carried_coin.id}'
+                export_context:
+                  _carried_amount: _coin_amount
+              - condition: _carried_amount != null
+                on_true:
+                - list_push:
+                    list: _carried_amounts
+                    value:
+                      item: _carried_item
+                      coin: _carried_coin.id
+                      amount: _carried_amount
+        - condition: _carried_amount == null
+          on_true:
+          - list_push:
+              list: _carried_items
+              value: _carried_item
+          - condition: '''.'' not in _carried_item'
             on_true:
             - set:
-                field: actor_state.inventory_quantities.{_carried_quantity_item}
-                value: _carried_prior_quantities[_carried_quantity_item]
+                field: actor_state.inventory_quantities.{_carried_item}
+                value: if(_carried_item in _carried_prior, _carried_prior[_carried_item], 1)
+    - for_each:
+        collection: _carried_amounts
+        as: _carried_entry
+        do:
+        - set:
+            field: _carried_name
+            value: _carried_entry.coin
+        - set:
+            field: _carried_count
+            value: _carried_entry.amount + if(_carried_name in _carried_items, actor_state.inventory_quantities[_carried_name],
+              0)
+        - condition: _carried_count > 10000
+          on_true:
+          - set:
+              field: _carried_name
+              value: _carried_entry.item
+          - set:
+              field: _carried_count
+              value: 1
+        - condition: _carried_name not in _carried_items
+          on_true:
+          - list_push:
+              list: _carried_items
+              value: _carried_name
+        - set:
+            field: actor_state.inventory_quantities.{_carried_name}
+            value: _carried_count
     - condition: actor_state.inventory != null and actor_state.inventory_weapon_copies != null
       on_true:
       - set:
@@ -55049,7 +55711,7 @@ tools:
                 desired_quantity: 0
     - set:
         field: actor_state.inventory
-        value: inventory
+        value: _carried_items
     - call: check_srd_contingency_source
       params:
         target_state: '{_actor_state_id}'
@@ -365798,8 +366460,9 @@ tools:
         or 'petrified' in actor_state.conditions or 'stunned' in actor_state.conditions or 'unconscious'
         in actor_state.conditions)
       error: A creature unable to take actions cannot use a Healer's Kit.
-    - condition: actor_state.inventory_quantities != null and actor_state.inventory_quantities.healers_kit
-        != null and actor_state.inventory_quantities.healers_kit >= 1
+    - condition: if(actor_state.inventory != null and 'healers_kit' in actor_state.inventory, if(actor_state.inventory_quantities
+        != null and 'healers_kit' in actor_state.inventory_quantities, actor_state.inventory_quantities.healers_kit,
+        1), 0) >= 1
       error: No Healer's Kit carried.
     - condition: combat.encounter_active != true or (combat.turn_active == true and combat.active_actor
         == _actor_state_id)
@@ -365849,15 +366512,27 @@ tools:
     - set:
         field: _healers_kit_uses_left
         value: actor_state.healers_kit_uses
+    - set:
+        field: _healers_kits_left
+        value: if(actor_state.inventory_quantities != null and 'healers_kit' in actor_state.inventory_quantities,
+          actor_state.inventory_quantities.healers_kit, 1)
+    - set:
+        field: _healers_kits_left
+        value: _healers_kits_left - 1
+      condition: actor_state.healers_kit_uses < 1
+    - set:
+        field: actor_state.inventory_quantities
+        value: {}
+      condition: actor_state.inventory_quantities == null
+    - set:
+        field: actor_state.inventory_quantities.healers_kit
+        value: _healers_kits_left
     - condition: actor_state.healers_kit_uses < 1
       on_true:
       - set:
-          field: actor_state.inventory_quantities.healers_kit
-          value: actor_state.inventory_quantities.healers_kit - 1
-      - set:
           field: actor_state.healers_kit_uses
           value: null
-      - condition: actor_state.inventory_quantities.healers_kit < 1
+      - condition: _healers_kits_left < 1
         on_true:
         - set:
             field: _healers_kit_pack
@@ -365876,9 +366551,6 @@ tools:
         - set:
             field: actor_state.inventory
             value: _healers_kit_kept_pack
-    - set:
-        field: _healers_kits_left
-        value: actor_state.inventory_quantities.healers_kit
     - log:
         message: One Healer's Kit use was spent and the creature is Stable.
     narrative:
