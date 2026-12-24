@@ -116,6 +116,19 @@
      {
       "at": [
        "data",
+       "weapon_proficiencies"
+      ],
+      "items": [
+       "simple_weapons",
+       "hand_crossbow",
+       "scimitar",
+       "shortsword",
+       "martial_weapons"
+      ]
+     },
+     {
+      "at": [
+       "data",
        "spellcasting_grants",
        {
         "source": "druidic"
