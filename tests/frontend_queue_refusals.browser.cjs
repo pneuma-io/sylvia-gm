@@ -79,8 +79,8 @@ async function open(browser, { queued = [], refuse = {}, unavailable = {}, optio
       } });
     if (note) api.state.applicationInfo = { ...api.state.applicationInfo, no_game_master_note: note };
     const answers = (options || []).map((item) => ({ surface: MAP, granted: true, asks_gm: false, cost_declared: true, available: true, ...item }));
-    // The owner answers a control no character is bound to, like End turn, once for all of them.
-    const shared = answers.filter((item) => item.action === 'end-turn');
+    // The owner answers a control no character is bound to once, for all of them.
+    const shared = answers.filter((item) => item.shared);
     if (options) api.state.panelOptions = { campaign_id: projection.campaign_id, revision: projection.revision, closed, shared,
       characters: [{ id: 'hero', turn: [], options: answers.filter((item) => !shared.includes(item)) }] };
     api.ensureSessionActivity({ sessionId: 'refusal-gm', sessionRole: 'dm', campaignId: projection.campaign_id });
@@ -306,7 +306,8 @@ for (const [name, refused, turn] of [
   projection.surfaces.find((item) => item.id === MAP).data.entities.find((body) => body.id === 'hero').castable_spells = [spell];
   const closed = turn ? 'Waiting for the Game Master' : null;
   const answer = (label) => ({ available: !refused, reason: refused ? closed || `${label} is refused.` : null });
-  const options = declared.map(({ surface, action }) => ({ surface, action: action.id, asks_gm: !action.intent, ...answer(action.label),
+  const options = declared.map(({ surface, action }) => ({ surface, action: action.id, asks_gm: !action.intent,
+    shared: Boolean(action.intent) && !action.actor_parameter, ...answer(action.label),
     casts: action.id === 'cast-self' ? [{ spell: spell.spell, slot: 'one', ...answer(spell.label) }] : [] }));
   if (turn) {
     for (const { action } of declared) if (action.intent) action.available = false;
@@ -342,7 +343,8 @@ for (const [name, refused, turn] of [
     assert.deepEqual(wanted.filter((id) => !controls.some((control) => control.id === id)), [], 'every declared control is drawn');
     assert.deepEqual(controls.filter((control) => control.looksOff !== refused), [], refused ? 'each looks off' : 'each looks lit');
     if (refused) assert.deepEqual(controls.filter((control) => !says.test(control.why)), [], 'each says why');
-    if (turn === 'guard') assert.deepEqual(controls.filter((control) => control.panel === MAP && !/’s turn\. Your actions return/.test(control.why) && !['hide', 'end-turn'].includes(control.id)), [], 'the map says whose turn it is');
+    const turned = new Set(declared.filter(({ action }) => action.intent && action.actor_parameter).map(({ action }) => action.id));
+    if (turn === 'guard') assert.deepEqual(controls.filter((control) => control.panel === MAP && !/’s turn\. Your actions return/.test(control.why) && turned.has(control.id)), [], 'the map says whose turn it is');
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
