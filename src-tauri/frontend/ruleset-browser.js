@@ -138,9 +138,17 @@
     $('character-card-preview-status').textContent = persona ? 'The character you play' : 'Needs ruleset adaptations';
     $('character-card-preview-text').textContent =
       result.summary || (persona ? 'This persona has no description.' : 'This character has no description.');
-    $('character-card-preview-next').textContent = persona
-      ? 'Sylvia offers this character first when you choose who to play. Adapt it before play in a campaign with a ruleset.'
-      : 'Sylvia keeps a copy of your card. Adapt this character to your chosen ruleset before play.';
+    const lore = result.lorebook_entry_count || 0;
+    $('character-card-preview-next').textContent = [
+      persona
+        ? 'Sylvia offers this character first when you choose who to play. Adapt it before play in a campaign with a ruleset.'
+        : 'Sylvia keeps a copy of your card. Adapt this character to your chosen ruleset before play.',
+      lore
+        ? `A lorebook comes with it (${lore === 1 ? '1 entry' : `${lore} entries`}). New Campaign offers it with your party.`
+        : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
     $('confirm-character-card-btn').textContent = persona ? 'Save persona' : 'Save Universal character card';
     const details = [];
     for (const key of ['imported', 'transformed', 'preserved_only', 'unsupported', 'omitted']) {
@@ -163,7 +171,7 @@
     $('character-card-preview-notices').textContent = notices
       .map((notice) =>
         notice === 'foreign prompt precedence, macros, scripts, automatic lore activation, external asset loading'
-          ? 'Imported instructions, scripts and lore stay inactive. External assets are not loaded.'
+          ? 'Imported instructions and scripts stay inactive. External assets are not loaded.'
           : notice,
       )
       .join('; ');

@@ -350,7 +350,7 @@
     "turn_id": "${turn_id}",
     "attempt_id": "attempt-lore-3",
     "message_id": "message-lore-3",
-    "user_text": "I ask who holds the ferry licence. [call:update_campaign_file {\"state_change\": \"changed\", \"state_change_summary\": \"The licence was renewed.\", \"facts\": [{\"fact_id\": \"lore-000000000000-3\", \"category\": \"continuity\", \"text\": \"The ferry at Quillmere runs on a licence renewed this winter.\", \"visibility\": \"player_known\", \"known_by\": [\"player\"]}]}]",
+    "user_text": "I ask who holds the ferry licence. [call:update_campaign_file {\"state_change\": \"changed\", \"state_change_summary\": \"The licence was renewed.\", \"facts\": [{\"fact_id\": \"lore-5a8db4fc6a81-3\", \"category\": \"continuity\", \"text\": \"The ferry at Quillmere runs on a licence renewed this winter.\", \"visibility\": \"player_known\", \"known_by\": [\"player\"]}], \"revised_player_facing_response\": [{\"kind\": \"narration\", \"text\": \"The keeper points at a fresh stamp on the wall.\"}]}]",
     "ooc_text": null,
     "allow_public_web": false,
     "builder_start": false,
