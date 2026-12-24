@@ -1,7 +1,8 @@
 //! Compare sylvia_app::character_rules with 0.4.1's character rules validation and campaign
 //! character state.
 //!
-//! The shipped program and Plans are read from the repository.
+//! The program the cases edit is the one 0.4.2 shipped, so the recorded outcomes hold whatever SRD
+//! Lite's creation check becomes. The Plans are read from the repository.
 
 mod intended;
 

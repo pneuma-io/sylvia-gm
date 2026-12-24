@@ -1,6 +1,5 @@
 {
  "python": "3.12.11",
- "target": "5a841bc1a87e4504a875e186a003a58d9bf772dbeaab74841cf9a5b464f5c78a",
  "base": {
   "package": {
    "id": "sylvia.srd-lite.bg3",

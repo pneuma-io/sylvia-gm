@@ -6478,24 +6478,23 @@ fn a_character_gains_a_level_after_an_update_that_names_their_entity_kind() {
     });
 }
 
-/// Neri is a saved elf whose sheet names no lineage, and an update's rules for making a character refuse
-/// that very sheet. The preview has no conflict and says what changes, Neri is kept as she was, and on
-/// the new rules she casts a spell and gains a level, which records the lineage she names.
+/// Neri is a saved human, and an update's rules for making a character refuse humans. The preview has no
+/// conflict and says what changes, Neri is kept as she was, and on the new rules she casts a spell and
+/// gains a level.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_saved_character_the_new_creation_rules_refuse_plays_on_after_the_update() {
-    let (bard, with_lineage) = neri_high_elf_2();
+    let bard = [NERI_BARD.as_slice(), &["bane"]].concat();
     let mut scenario = levelling(
         "changed-character-creation",
         "A saved character the new creation rules refuse plays on.",
         vec![
             the_level_is_proposed(json!({"kind": "gm_turn", "message": "",
                 "level_up_choice": neri_card(json!([{"source": "bard", "spells": ["bane"]}])),
-                "replies": [with_lineage]})),
-            the_high_elf_level_applies(&bard),
+                "replies": [neri_bard_2(&bard)]})),
+            the_level_applies(&bard),
         ],
     );
-    scenario["participants"][0]["data"]["species"] = json!("Elf");
     scenario["rolls"] = json!([{"sides": 8, "value": 4}, {"sides": 8, "value": 3}]);
     let sheet = scenario["participants"][0]["data"].clone();
     let saved = scenario["initial_state"][0]["value"]["neri"].clone();
@@ -6534,8 +6533,8 @@ fn a_saved_character_the_new_creation_rules_refuse_plays_on_after_the_update() {
             let mut declared = J::Null;
             let sources = srd_lite_with_character(folder, |declaration| {
                 let checks = declaration["initial_state_validation"]["effects"].as_array_mut().unwrap();
-                checks.push(json!({"require": {"condition": "participant.species != 'Elf'",
-                                               "error": "Choose the elf's lineage."}}));
+                checks.push(json!({"require": {"condition": "participant.species != 'Human'",
+                                               "error": "Humans don't live here."}}));
                 declared = declaration.clone();
             });
             let refused = verify_initial_character_state(
@@ -6547,7 +6546,7 @@ fn a_saved_character_the_new_creation_rules_refuse_plays_on_after_the_update() {
                 None,
             );
             let refusal = format!("{:?}", refused.expect_err("the new rules refuse to make this Neri"));
-            assert!(refusal.contains("Choose the elf's lineage."), "{refusal}");
+            assert!(refusal.contains("Humans don't live here."), "{refusal}");
             sources
         },
         passes_startup_check,
@@ -10790,6 +10789,73 @@ fn a_042_elf_without_a_lineage_is_asked_for_it_at_their_next_level() {
         ],
     );
     scenario["rolls"] = json!(rolled(8, &[4, 3]));
+    let result = play_updating(
+        "shipped-0.4.2",
+        scenario,
+        |_| BundledSources::from_repository_root(&repository()),
+        passes_startup_check,
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// An Elf saved by 0.4.2 with no lineage, whom these rules would refuse to make. Her campaign takes
+/// the update without a conflict, and she fights a turn and gains a level on the new rules.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_042_elf_these_rules_would_not_make_fights_and_gains_a_level() {
+    let (bard, with_lineage) = neri_high_elf_2();
+    let mut scenario = saved_by_042(
+        "creation-042-elf",
+        "An elf the new creation rules refuse fights and levels up after the update.",
+        "Elf",
+        false,
+        vec![
+            step(
+                "I go for the wolf with my dagger.",
+                vec![
+                    wolf(),
+                    tool(
+                        "start_combat_encounter_entities",
+                        json!({
+                        "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                        "second_surprised": false, "tie_winner": "first",
+                        "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                                     body("wolf-1", [5.0, 0.0, 0.0], "beast")])]}),
+                    ),
+                    tool(
+                        "resolve_combat_attack",
+                        json!({
+                        "actor": "neri", "target": "wolf-1", "attack_sequence": "primary",
+                        "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "dexterity",
+                        "mounted": false, "circumstantial_modifier": 0, "advantage": false,
+                        "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false}),
+                    ),
+                    ends_the_fight(),
+                ],
+                json!([committed(2), committed(3)]),
+            ),
+            the_road_refuge_award(),
+            the_level_is_proposed(json!({"kind": "gm_turn", "message": "",
+                "level_up_choice": neri_card(json!([{"source": "bard", "spells": ["bane"]}])),
+                "replies": [with_lineage]})),
+            the_high_elf_level_applies(&bard),
+        ],
+    );
+    let mut dice = rolled(20, &[15, 5, 15]);
+    dice.extend(rolled(4, &[3]));
+    scenario["rolls"] = json!(dice);
+    let record = read_json("rulesets/srd-lite/package-record.json");
+    let declaration = &record["participant_artifacts"][0];
+    let refused = verify_initial_character_state(
+        &scenario["participants"][0]["data"],
+        scenario["initial_state"][0]["value"]["neri"].as_object().unwrap(),
+        declaration["entity_state_schema"].as_object().unwrap(),
+        declaration["initial_state_calculations"].as_array().unwrap(),
+        declaration.get("initial_state_validation"),
+        None,
+    );
+    let refusal = format!("{:?}", refused.expect_err("these rules refuse to make this Neri"));
+    assert!(refusal.contains("Choose and complete the species' spellcasting lineage."), "{refusal}");
     let result = play_updating(
         "shipped-0.4.2",
         scenario,

@@ -10,9 +10,12 @@
 //! - each row's attacks per action go up where a feature that gives more attacks is granted;
 //! - the Fighting Style levels match `srd_fighting_style_grants`;
 //! - every class has a hit die and a multiclass requirement;
-//! - each class spell list holds exactly that class's spells from `spell_casting`, at their levels.
+//! - each class spell list holds exactly that class's spells from `spell_casting`, at their levels;
+//! - the two lists that repeat `spell_grants` (the rules can't walk a table by its keys) match it:
+//!   the spells each source always gives, and the lineages of each species.
 
-use std::collections::BTreeSet;
+use serde_json::json;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use sylvia_base::yaml::safe_load;
 use sylvia_base::Json;
@@ -118,4 +121,64 @@ fn each_class_spell_list_holds_exactly_its_spells() {
             .collect();
         assert_eq!(listed, expected, "{list} holds every spell of its class");
     }
+}
+
+/// What `lists` holds for each key, against what `spell_grants` says it should: one line per key
+/// that differs.
+fn list_differences(table: &str, lists: &Json, expected: &BTreeMap<String, BTreeSet<String>>) -> Vec<String> {
+    let mut listed = BTreeMap::new();
+    let mut differences = Vec::new();
+    for (key, items) in lists.as_object().unwrap() {
+        let names = strings(items);
+        if names.len() != items.as_array().unwrap().len() {
+            differences.push(format!("{table}.{key} lists something twice"));
+        }
+        listed.insert(key.clone(), names);
+    }
+    let none = BTreeSet::new();
+    let keys: BTreeSet<&String> = listed.keys().chain(expected.keys()).collect();
+    for key in keys {
+        let (has, wants) = (listed.get(key).unwrap_or(&none), expected.get(key).unwrap_or(&none));
+        if has != wants {
+            let missing: Vec<_> = wants.difference(has).collect();
+            let extra: Vec<_> = has.difference(wants).collect();
+            differences.push(format!("{table}.{key}: spell_grants also has {missing:?}, and not {extra:?}"));
+        }
+    }
+    differences
+}
+
+fn spell_grant_differences(definitions: &Json) -> Vec<String> {
+    let mut fixed: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut lineages: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for (source, grant) in definitions["spell_grants"].as_object().unwrap() {
+        if let Some(spells) = grant["fixed"].as_object().filter(|spells| !spells.is_empty()) {
+            fixed.insert(source.clone(), spells.keys().cloned().collect());
+        }
+        if let Some(species) = grant["species"].as_str().filter(|species| !species.is_empty()) {
+            lineages.entry(species.to_owned()).or_default().insert(source.clone());
+        }
+    }
+    let spells = "srd_advancement_fixed_spells";
+    let species = "srd_species_lineages";
+    let mut differences = list_differences(spells, &definitions[spells], &fixed);
+    differences.extend(list_differences(species, &definitions[species], &lineages));
+    differences
+}
+
+#[test]
+fn the_lists_that_repeat_the_spell_grants_match_them() {
+    let definitions = definitions();
+    assert_eq!(spell_grant_differences(&definitions), Vec::<String>::new());
+    // A spell or a lineage changed on one side only is named, with its source.
+    let mut changed = definitions.clone();
+    changed["spell_grants"]["druidic"]["fixed"]["light"] = json!(1);
+    changed["srd_species_lineages"]["gnome"].as_array_mut().unwrap().remove(0);
+    assert_eq!(
+        spell_grant_differences(&changed),
+        [
+            r#"srd_advancement_fixed_spells.druidic: spell_grants also has ["light"], and not []"#,
+            r#"srd_species_lineages.gnome: spell_grants also has ["gnome_forest"], and not []"#,
+        ]
+    );
 }
