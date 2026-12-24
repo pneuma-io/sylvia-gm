@@ -18,9 +18,11 @@
 //! (`BundledPackages::srd_source_drafts`, the authored record with every payload file) through the
 //! package materializer, and keeps each package's entry of the archive's `manifest.json`. The
 //! materializer recomputes the `files` list and `content_sha256`; everything else in a record
-//! (tools, surfaces, capabilities) is carried from the authored record. The files are sorted JSON
-//! indented by two, with a final newline. `--check` writes nothing and
-//! fails when either file would change.
+//! (tools, surfaces, capabilities) is carried from the authored record, apart from the parts two
+//! content files hold ([`CHARACTER_STATE`], [`CAMPAIGN_STATE`]): those are filled from the file,
+//! and the character's `schema_sha256` is recomputed over them. The files are sorted JSON
+//! indented by two, with a final newline. `--check` writes nothing and fails when either file
+//! would change, naming the parts of the record that would.
 //!
 //! `record` also writes the owner's pin of the bundled SRD archive
 //! (`crates/sylvia-owner/bundled-srd-validated.json`, `sylvia_owner::preinstall::SrdPin`): after
@@ -38,9 +40,10 @@
 //! `version` sets SRD Lite's version in `package-identity.json`, the record and the spell
 //! catalogue's `variant_version`, then runs `record`.
 //!
-//! `rebind` rebinds the bundled Lite Plans to the current SRD Lite ([`plans`]) and re-pins what
-//! quotes them ([`pin`]). `--check` writes nothing and fails when a Plan or a Builder reference
-//! is stale.
+//! `rebind` makes the shipped characters name the record's character schema ([`characters`]), then
+//! rebinds the bundled Lite Plans to the current SRD Lite ([`plans`]) and re-pins what quotes them
+//! ([`pin`]). `--check` writes nothing and fails when a character, a Plan or a Builder reference is
+//! stale.
 //!
 //! `check` runs `record --check` and `rebind --check`, and fails when the ruleset check
 //! (`sylvia_app::ruleset_check`) finds anything in SRD Lite under the rules this command held it to
@@ -56,17 +59,18 @@
 //! hand-kept casting contracts ([`DERIVED_CONTRACTS`]), then runs `record`; `--check` (also part
 //! of `check`) fails when one would change.
 
+mod characters;
 mod inventory;
 mod pin;
 mod plans;
 
 use crate::fail;
-use crate::util::{error, read, read_json, read_text, write, Result};
+use crate::util::{error, parse_json, read, read_json, read_text, write, Result};
 use serde_json::Value;
 use std::path::Path;
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_app::package_library::validate_admitted_package_runtimes;
-use sylvia_app::package_materialization::materialize_package_archive;
+use sylvia_app::package_materialization::{materialize_package_archive, NormalizedPackageDraft};
 use sylvia_app::ruleset_check::{check_package, input_schema, resolved_runtime_tools};
 use sylvia_base::json::{dumps, Dump};
 use sylvia_base::yaml::Data;
@@ -81,6 +85,13 @@ const PRIMARY_RECORD: &str = "rulesets/srd-lite/package-record.json";
 const REFERENCE_RECORD: &str = "rulesets/srd-lite/reference-package-record.json";
 const RUNTIME: &str = "rulesets/srd-lite/runtime/ruleset.yaml";
 const SPELL_CATALOGUE: &str = "rulesets/srd-lite/content/spell-catalogue.json";
+
+/// The package file a character's state is written in: each of its members fills the member of the
+/// same name in the record's one participant declaration.
+const CHARACTER_STATE: &str = "content/character-creation-state.json";
+/// The package file the campaign's own state is written in, whole: the `state_schemas` entry of
+/// the same `key`.
+const CAMPAIGN_STATE: &str = "content/advancement-policy.schema.json";
 
 /// Tools whose checked-in schema already differs from their runtime parameters in SRD Lite
 /// 0.3.29: the record still shows the model `lasting_state` (the runtime hides it), and one
@@ -139,11 +150,77 @@ fn manifest_packages(archive: &[u8]) -> Result<Vec<Value>> {
     }
 }
 
+/// Write what [`CHARACTER_STATE`] and [`CAMPAIGN_STATE`] hold into the draft's record, and leave
+/// the character's schema hash to the materializer, which computes a missing one.
+fn fill_from_content(draft: &mut NormalizedPackageDraft) -> Result<()> {
+    let content = |path: &str| -> Result<Value> {
+        let (_, raw) = draft
+            .payloads
+            .iter()
+            .find(|(name, _)| name == path)
+            .ok_or_else(|| error(format!("SRD Lite has no {path}")))?;
+        parse_json(raw, path)
+    };
+    let (character, campaign) = (content(CHARACTER_STATE)?, content(CAMPAIGN_STATE)?);
+    let Some([Value::Object(participant)]) =
+        draft.record.get_mut("participant_artifacts").and_then(Value::as_array_mut).map(Vec::as_mut_slice)
+    else {
+        fail!("SRD Lite's record doesn't declare exactly one participant for {CHARACTER_STATE} to describe");
+    };
+    let blocks = character.as_object().ok_or_else(|| error(format!("{CHARACTER_STATE} isn't an object")))?;
+    participant.extend(blocks.clone());
+    participant.remove("schema_sha256");
+    let entry = draft
+        .record
+        .get_mut("state_schemas")
+        .and_then(Value::as_array_mut)
+        .into_iter()
+        .flatten()
+        .find(|entry| entry["key"] == campaign["key"])
+        .ok_or_else(|| error(format!("SRD Lite's record has no state schema for {CAMPAIGN_STATE}'s key")))?;
+    *entry = campaign;
+    Ok(())
+}
+
+/// The parts of a record that differ, as paths no deeper than one declaration's member:
+/// `participant_artifacts[0].entity_state_schema`.
+fn differing(on_disk: &Value, expected: &Value) -> Vec<String> {
+    fn walk(path: &str, depth: usize, on_disk: &Value, expected: &Value, out: &mut Vec<String>) {
+        match (on_disk, expected) {
+            _ if on_disk == expected => {}
+            (Value::Object(old), Value::Object(new)) if depth < 3 => {
+                let keys: std::collections::BTreeSet<&String> = old.keys().chain(new.keys()).collect();
+                for key in keys {
+                    let path = if path.is_empty() { key.clone() } else { format!("{path}.{key}") };
+                    walk(&path, depth + 1, &on_disk[key], &expected[key], out);
+                }
+            }
+            (Value::Array(old), Value::Array(new)) if depth < 3 && old.len() == new.len() => {
+                for (index, (old, new)) in old.iter().zip(new).enumerate() {
+                    walk(&format!("{path}[{index}]"), depth + 1, old, new, out);
+                }
+            }
+            _ => out.push(path.to_owned()),
+        }
+    }
+    let mut out = Vec::new();
+    walk("", 0, on_disk, expected, &mut out);
+    out
+}
+
 /// Both SRD records as the materializer completes them from the current sources.
 pub(crate) fn regenerate(root: &Path) -> Result<Vec<Regenerated>> {
     let bundled = BundledPackages::new(BundledSources::from_repository_root(root));
     let (primary, reference) =
         bundled.srd_source_drafts().map_err(|e| error(format!("SRD drafts: {}", e.message())))?;
+    regenerate_from(primary, reference)
+}
+
+fn regenerate_from(
+    mut primary: NormalizedPackageDraft,
+    reference: NormalizedPackageDraft,
+) -> Result<Vec<Regenerated>> {
+    fill_from_content(&mut primary)?;
     let archive = materialize_package_archive(&[primary, reference])
         .map_err(|e| error(format!("materializing SRD Lite: {}", e.message())))?;
     let packages = manifest_packages(&archive.archive)?;
@@ -160,12 +237,17 @@ pub(crate) fn regenerate(root: &Path) -> Result<Vec<Regenerated>> {
     ])
 }
 
-/// The records that differ from what is on disk.
-pub(crate) fn stale(root: &Path) -> Result<Vec<&'static str>> {
+/// The records that differ from what is on disk, each with the parts of it that do.
+pub(crate) fn stale(root: &Path) -> Result<Vec<String>> {
     let mut differ = Vec::new();
     for record in regenerate(root)? {
-        if read(&root.join(record.path))? != record.bytes {
-            differ.push(record.path);
+        let on_disk = read(&root.join(record.path))?;
+        if on_disk != record.bytes {
+            let parts =
+                differing(&parse_json(&on_disk, record.path)?, &parse_json(&record.bytes, record.path)?);
+            // The same values written another way differ in no part.
+            let parts = if parts.is_empty() { "its formatting".to_owned() } else { parts.join(", ") };
+            differ.push(format!("{} ({parts})", record.path));
         }
     }
     // The pin follows the records, so it can only be judged once they are current.
@@ -178,7 +260,7 @@ pub(crate) fn stale(root: &Path) -> Result<Vec<&'static str>> {
             fail!("{problem} (run `cargo xtask srd-lite record`)");
         }
         if on_disk != expected.to_json().into_bytes() {
-            differ.push(SRD_PIN_PATH);
+            differ.push(SRD_PIN_PATH.to_owned());
         }
     }
     Ok(differ)
@@ -330,7 +412,15 @@ fn set_version(root: &Path, version: &str) -> Result<()> {
 /// Rebind the Lite Plans and re-pin what quotes them; `check` only reports staleness.
 fn rebind(root: &Path, check: bool) -> Result<()> {
     let version = pin::srd_version(root)?;
+    // Before the Plans: a Plan's own character is part of its Setting.
+    let characters = characters::follow_record(root, check)?;
     if check {
+        if !characters.is_empty() {
+            fail!(
+                "shipped characters that name another character schema than SRD Lite's (run `cargo xtask srd-lite rebind`): {}",
+                characters.join(", ")
+            );
+        }
         let stale = plans::refresh(root, true)?;
         if !stale.is_empty() {
             let ids: Vec<&str> = stale.iter().map(|plan| plan.id.as_str()).collect();
@@ -343,6 +433,9 @@ fn rebind(root: &Path, check: bool) -> Result<()> {
         }
         println!("the bundled Plans and the Builder references follow SRD Lite {version}");
         return Ok(());
+    }
+    for name in &characters {
+        println!("moved the character schema hash in {name}");
     }
     let rebound = plans::refresh(root, false)?;
     let changed = pin::pin(root, &rebound, &version)?;
@@ -561,6 +654,8 @@ pub(crate) fn main(root: &Path, arguments: &[String]) -> i32 {
 
 #[cfg(test)]
 mod tests {
+    use super::{BundledPackages, BundledSources, NormalizedPackageDraft, Value};
+
     /// A runtime that is not YAML is named with its line before any command runs: a plain
     /// scalar with ": " inside it, as a hand-written expression can have.
     #[test]
@@ -601,7 +696,62 @@ mod tests {
     #[test]
     fn the_checked_in_srd_records_match_their_sources() {
         let root = crate::util::root();
-        assert_eq!(super::stale(&root).unwrap(), Vec::<&str>::new());
+        assert_eq!(super::stale(&root).unwrap(), Vec::<String>::new());
+    }
+
+    /// A part of the record that a content file holds comes from that file, whichever of the two
+    /// was edited by hand, and the difference names the part.
+    #[test]
+    fn a_hand_edit_to_a_part_the_content_holds_is_named_and_put_right() {
+        let sources = BundledSources::from_repository_root(crate::util::root());
+        let (primary, reference) = BundledPackages::new(sources).srd_source_drafts().unwrap();
+        let record = |primary: &NormalizedPackageDraft| {
+            let records = super::regenerate_from(primary.clone(), reference.clone()).unwrap();
+            serde_json::from_slice::<Value>(&records[0].bytes).unwrap()
+        };
+        let current = record(&primary);
+        let parts = [
+            (super::CHARACTER_STATE, "participant_artifacts", "entity_state_schema"),
+            (super::CHARACTER_STATE, "participant_artifacts", "initial_state_calculations"),
+            (super::CHARACTER_STATE, "participant_artifacts", "initial_state_validation"),
+            (super::CAMPAIGN_STATE, "state_schemas", "schema"),
+        ];
+        for (file, list, part) in parts {
+            let named = format!("{list}[0].{part}");
+
+            // The record edited by hand.
+            let mut edited = primary.clone();
+            edited.record[list][0][part] = Value::Null;
+            assert_eq!(record(&edited), current, "{named}");
+            let on_disk = Value::Object(edited.record);
+            assert!(super::differing(&on_disk, &current).contains(&named), "{named}");
+
+            // The content file edited, and the record not regenerated.
+            let mut edited = primary.clone();
+            let (_, raw) = edited.payloads.iter_mut().find(|(path, _)| path == file).unwrap();
+            let mut content: Value = serde_json::from_slice(raw).unwrap();
+            match &mut content[part] {
+                Value::Array(calculations) => drop(calculations.pop().unwrap()),
+                block => block["description"] = "Edited by hand.".into(),
+            }
+            *raw = serde_json::to_vec(&content).unwrap();
+            let expected = record(&edited);
+            assert_eq!(expected[list][0][part], content[part]);
+            let mut differing = super::differing(&current, &expected);
+            assert!(differing.contains(&named), "{differing:?}");
+            // Besides the part: its hash, and the file's own entry and the package's.
+            differing.retain(|path| *path != named && !path.starts_with("files["));
+            let hash = "participant_artifacts[0].schema_sha256";
+            let others = if list == "participant_artifacts" {
+                vec!["content_sha256", hash]
+            } else {
+                vec!["content_sha256"]
+            };
+            assert_eq!(differing, others, "{named}");
+        }
+        let mut edited = primary.clone();
+        edited.record["participant_artifacts"][0]["schema_sha256"] = "0".repeat(64).into();
+        assert_eq!(record(&edited), current);
     }
 
     /// The checked-in input inventory is what the record's annotations generate.
