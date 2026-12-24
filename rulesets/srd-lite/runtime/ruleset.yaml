@@ -40741,6 +40741,11 @@ character_building:
           requires:
           - condition: option.min_level < item.class_level
             reason: '{option.name} needs a higher class level than {character.data.name} had.'
+          - condition: option.cantrip == null or option.cantrip_known == true
+            reason: '{character.data.name} doesn''t know {option.cantrip_name}.'
+          - condition: option.feat == null or (character.data.origin_feats != null and option.feat in character.data.origin_feats)
+            reason: '{option.feat_name} isn''t on the sheet.'
+          needs: if(option.need == null or option.need_held == true, null, one(option.need))
       - id: option_replacement
         label: Replace an option
         label_from: item.label

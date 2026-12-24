@@ -1183,6 +1183,48 @@
     }
    },
    {
+    "name": "An invocation can't be put on the sheet for a cantrip the Warlock doesn't know",
+    "starter": "warlock",
+    "levels": [
+     {
+      "picks": {
+       "class": "warlock",
+       "option_recorded": {
+        "eldritch_invocations": [
+         "agonizing_blast_poison_spray"
+        ]
+       }
+      }
+     }
+    ],
+    "refused": {
+     "code": "option_unavailable",
+     "choice": "option_recorded.eldritch_invocations",
+     "reason": "Veya Quill doesn't know Poison Spray."
+    }
+   },
+   {
+    "name": "Lessons of the First Ones can't be put on the sheet for a feat that isn't there",
+    "starter": "warlock",
+    "levels": [
+     {
+      "picks": {
+       "class": "warlock",
+       "option_recorded": {
+        "eldritch_invocations": [
+         "lessons_of_the_first_ones_alert"
+        ]
+       }
+      }
+     }
+    ],
+    "refused": {
+     "code": "option_unavailable",
+     "choice": "option_recorded.eldritch_invocations",
+     "reason": "Alert isn't on the sheet."
+    }
+   },
+   {
     "name": "A Warlock replaces one invocation with another",
     "starter": "warlock",
     "levels": [
