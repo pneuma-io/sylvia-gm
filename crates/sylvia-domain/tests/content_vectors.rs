@@ -161,7 +161,7 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "ruleset_source",
-            "6caeeec59d4672c54bf7b1fa1a3e1b1f2e766cc31c53c7a345488218fb4c4841",
+            "351b02c9d20c66c7e03da7bc0099f6266ab91a16e9c3495f3403bf89884cc30b",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
              VD16: the play_effect step (#917); VD17: the effects section (#917); VD19: state kinds and a parameter's kind (#1152); \
              VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
@@ -169,7 +169,8 @@ fn catalogue_matches_python_bytes() {
              VD23: a source may declare the action guarantees, among them the turn starts (#1152); \
              VD24: a tool may say it costs nothing (#1152); \
              what a version changes for the player (docs/rust-port/differences/update-says-what-changes.md); \
-             ruleset-says-what-an-award-leaves: a starting state may carry an example (#1158)",
+             ruleset-says-what-an-award-leaves: a starting state may carry an example (#1158); \
+             ruleset-source-makes-characters: the section on how characters are made (#1158)",
         ),
     ];
     for (name, expected) in hashes {
