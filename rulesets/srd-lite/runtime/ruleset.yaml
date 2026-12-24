@@ -368652,8 +368652,10 @@ tools:
     - param_reactor_state_e1837e15d3b8f483
     - param_destination_897e99fd4c074a9d
     - name: mover_body
+      type: object
       required: true
     - name: reactor_body
+      type: object
       required: true
     - name: ignored
       type: array
