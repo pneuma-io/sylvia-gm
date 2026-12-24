@@ -199,7 +199,7 @@ async fn chosen_lorebooks_start_either_kind_of_campaign_as_the_game_masters_own(
     let emptied = json!({"source_sha256": preview["source_sha256"], "character_note": ""});
     let saved = call(&context, "confirm_character_card_import", emptied).await;
     let saved = load_character_profile(&folder, saved["profile"]["id"].as_str().unwrap(), None).unwrap();
-    assert_eq!(saved.profile["description"], "Keeps the ferry.");
+    assert_eq!(saved.profile["biography"]["description"], "Keeps the ferry.");
 
     // The library lists the lorebook, and the character with what the page needs to offer hers.
     let listed = call(&context, "campaign_creation_catalog", json!({"include_participants": false})).await;
