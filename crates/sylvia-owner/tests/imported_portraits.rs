@@ -168,7 +168,7 @@ async fn an_imported_party_shows_its_pictures_in_a_no_ruleset_campaign() {
 
     let revision = snapshot(&store, &draft.campaign_id).await.unwrap().state.revision;
     let trash = json!({"operation_id": "lantern-trash", "campaign_id": draft.campaign_id,
-        "expected_revision": revision, "designated_session_id": handoff.dm_session_id});
+        "expected_revision": revision, "designated_session_id": handoff.fields().dm_session_id});
     let trashed = call(&context, "trash_campaign", trash).await;
     assert_eq!(originals(), 1, "a campaign in the trash can come back");
     let purge = json!({"operation_id": "lantern-purge", "campaign_id": draft.campaign_id,
