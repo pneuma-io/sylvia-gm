@@ -544,7 +544,8 @@ fn untold(before: &Character, after: &Character, context: &J) -> Vec<String> {
             // The card's own Level and Maximum HP rows, uses left, how each spell is cast, and the
             // record of levels taken.
             "level" | "max_hp" | "hp" | "resources" | "spellcasting_grants" | "advancements" => {}
-            "classes" => need(labelled("class"), "Class"),
+            "classes" | "fighter_level" => need(labelled("class"), "Class"),
+            "hit_dice_pools" => need(labelled("hit dice"), "Hit Dice"),
             "abilities" | "constitution_modifier" => need(labelled("abilities"), "Abilities"),
             "subclasses" => need(labelled("subclass"), "Subclass"),
             "saving_throw_modifiers" => need(labelled("saving throws"), "Saving throws"),
@@ -563,7 +564,7 @@ fn untold(before: &Character, after: &Character, context: &J) -> Vec<String> {
                         ("hit_die", _) => "hit dice".to_owned(),
                         _ => id.replace('_', " "),
                     };
-                    let number = count.to_string();
+                    let number = if count == 0 { "None".to_owned() } else { count.to_string() };
                     let shown = |value: &str| value.split(' ').next() == Some(number.as_str());
                     let named = labels.iter().any(|(held, value)| held.starts_with(&label) && shown(value));
                     // A maximum of none that was never written isn't a change.

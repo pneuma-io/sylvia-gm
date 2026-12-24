@@ -54786,35 +54786,35 @@ tools:
         value: []
     - set:
         field: _skills
-        value: _prior.skill_proficiencies
+        value: joined(_skills, _prior.skill_proficiencies)
       condition: _prior.skill_proficiencies != null
     - set:
         field: _tools
         value: []
     - set:
         field: _tools
-        value: _prior.tool_proficiencies
+        value: joined(_tools, _prior.tool_proficiencies)
       condition: _prior.tool_proficiencies != null
     - set:
         field: _weapons
         value: []
     - set:
         field: _weapons
-        value: _prior.weapon_proficiencies
+        value: joined(_weapons, _prior.weapon_proficiencies)
       condition: _prior.weapon_proficiencies != null
     - set:
         field: _masteries
         value: []
     - set:
         field: _masteries
-        value: _prior.weapon_masteries
+        value: joined(_masteries, _prior.weapon_masteries)
       condition: _prior.weapon_masteries != null
     - set:
         field: _saves
         value: []
     - set:
         field: _saves
-        value: _prior.saving_throw_proficiencies
+        value: joined(_saves, _prior.saving_throw_proficiencies)
       condition: _prior.saving_throw_proficiencies != null
     - set:
         field: _save_rows
@@ -55106,7 +55106,7 @@ tools:
         value: []
     - set:
         field: _origin_feats
-        value: _prior.origin_feats
+        value: joined(_origin_feats, _prior.origin_feats)
       condition: _prior.origin_feats != null
     - set:
         field: _option_feat_rows
@@ -55336,7 +55336,7 @@ tools:
         value: []
     - set:
         field: _style_records
-        value: _prior.fighting_styles
+        value: joined(_style_records, _prior.fighting_styles)
       condition: _prior.fighting_styles != null
     - condition: picks.style_replacement != null and len(picks.style_replacement) > 0
       on_true:
