@@ -11,6 +11,7 @@ use sylvia_app::authority::guided::{
 };
 use sylvia_app::authority::knowledge::{read_campaign_reference, search_campaign_knowledge, KnowledgeSearch};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
+use sylvia_app::character_profiles::load_character_profile;
 use sylvia_app::lorebook::is_imported_lore;
 use sylvia_app::lorebook_library::started_with_lore;
 use sylvia_base::{CodedResult, Json, JsonMap};
@@ -187,6 +188,18 @@ async fn chosen_lorebooks_start_either_kind_of_campaign_as_the_game_masters_own(
         "character_book": {"entries": [{"keys": ["licence"], "name": "D licence", "enabled": true,
             "content": "{{char}}'s Quillmere licence ran out.", "insertion_order": 1}]}}});
     let wren = import(&context, "wren.json", wren, None).await;
+
+    // A character's note the player emptied before saving is left out, and the character still saved.
+    let tamsin = json!({"spec": "chara_card_v2", "data": {"name": "Tamsin", "description": "Keeps the ferry.",
+        "extensions": {"depth_prompt": {"prompt": "Tamsin never sings.", "depth": 4}}}});
+    let path = folder.join("tamsin.json");
+    std::fs::write(&path, tamsin.to_string()).unwrap();
+    let preview = call(&context, "preview_character_card_file", json!({"source_path": path})).await;
+    assert_eq!(preview["character_note"], "Tamsin never sings.");
+    let emptied = json!({"source_sha256": preview["source_sha256"], "character_note": ""});
+    let saved = call(&context, "confirm_character_card_import", emptied).await;
+    let saved = load_character_profile(&folder, saved["profile"]["id"].as_str().unwrap(), None).unwrap();
+    assert_eq!(saved.profile["description"], "Keeps the ferry.");
 
     // The library lists the lorebook, and the character with what the page needs to offer hers.
     let listed = call(&context, "campaign_creation_catalog", json!({"include_participants": false})).await;

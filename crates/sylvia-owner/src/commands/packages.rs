@@ -1,7 +1,7 @@
 //! The package commands.
 
 use crate::commands::params::{
-    params, protocol, refused, resolve_strict, store_error, ArtifactId, Later, Param,
+    params, protocol, refused, resolve_strict, store_error, ArtifactId, Later, Param, Text,
 };
 use crate::dispatch_types::DispatchContext;
 use sylvia_app::import_repair_sessions::{caught_as, domain_caught_as, CaughtAs};
@@ -367,7 +367,7 @@ params! {
 
 params! {
     pub(crate) struct ConfirmCharacterCardImport {
-        source_sha256: Later<String>, item: Option<i64>, character_note: Option<String>,
+        source_sha256: Later<String>, item: Option<i64>, character_note: Option<Text>,
         lorebook_name: Option<String>,
     }
 }
@@ -406,7 +406,7 @@ pub(crate) async fn handle_character_card_import(
         } else if let Some(name) = lorebook_name {
             confirm_lorebook_preview(&storage_root, &argument, &name)
         } else {
-            confirm_card_preview(&storage_root, &argument, item, note.as_deref())
+            confirm_card_preview(&storage_root, &argument, item, note.as_ref().map(|note| note.0.as_str()))
         }
     })
     .await
