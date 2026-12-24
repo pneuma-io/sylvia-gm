@@ -342,7 +342,7 @@ for (const [name, refused, turn] of [
     assert.deepEqual(wanted.filter((id) => !controls.some((control) => control.id === id)), [], 'every declared control is drawn');
     assert.deepEqual(controls.filter((control) => control.looksOff !== refused), [], refused ? 'each looks off' : 'each looks lit');
     if (refused) assert.deepEqual(controls.filter((control) => !says.test(control.why)), [], 'each says why');
-    if (turn === 'guard') assert.deepEqual(controls.filter((control) => control.panel === MAP && !/’s turn\. Your actions return/.test(control.why) && control.id !== 'hide'), [], 'the map says whose turn it is');
+    if (turn === 'guard') assert.deepEqual(controls.filter((control) => control.panel === MAP && !/’s turn\. Your actions return/.test(control.why) && !['hide', 'end-turn'].includes(control.id)), [], 'the map says whose turn it is');
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });

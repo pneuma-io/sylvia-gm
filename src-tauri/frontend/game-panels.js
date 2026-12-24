@@ -1048,12 +1048,12 @@
   }
   /**
    * Why a character the player doesn't control takes nothing from them. While the player controls
-   * no one, as on another creature's turn, it says what they wait for.
+   * no one, as on another creature's turn, the rules' own reason comes first.
    * @param {JsonRecord} answer
    */
   function uncontrolledReason(answer) {
     const nobody = state.panelProjection?.player_control?.available === false;
-    const waiting = nobody && (otherTurnReason() || ownerReason(answer) || momentReason());
+    const waiting = nobody && (ownerReason(answer) || momentReason());
     return waiting || 'You don’t control this character.';
   }
   // Why words for the Game Master can't be used here: the host has none, and says so itself.
