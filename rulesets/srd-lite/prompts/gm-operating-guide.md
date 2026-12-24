@@ -27,23 +27,17 @@ Character casting uses saved `spellcasting_grants`. Each record names one `sourc
 uses source `wizard` and Intelligence; Magic Initiate uses `magic_initiate_cleric`,
 `magic_initiate_druid` or `magic_initiate_wizard` and the ability chosen for that feat. Keep
 the current `prepared_spells` in mutable character state consistent with these grants.
-Record Wizard leveled spells in `wizard_spellbook`, and a subclass in `subclasses` when its
-grant requires one. Level-up accepts the same grant records and validates their prerequisites.
-Complete every cantrip and leveled-spell choice for each source, including automatically granted
-class/subclass spells, the selected lineage and every Magic Initiate feat. New caster classes
-also require their full starting repertoire. Record the selected subclass in `subclasses` for
-every class of level 3 or higher; feature prose alone does not save that selection. Existing
-subclasses remain fixed during level-up.
-Supply the full resulting list for every retained source and the matching union in
-`prepared_spells`. The engine checks the proposed casting profile before asking the player to
-confirm: replacements must be permitted by the class or feature that grants them, and added
-spells must be earned by that source's level increase. A level in another class does not refresh
-class replacement choices. Magic Initiate permits one same-level replacement on any level-up;
-Mystic Arcanum shares one replacement across its ranks. Saved casting ability choices remain
-fixed. Retain the existing Wizard spellbook; a new Wizard level grants six entries when first
-acquiring the class and two on later Wizard levels. Evocation Savant adds two Evocation spells
-when acquiring the Evoker subclass, then one when reaching a new spell-slot level. These extra
-entries must be eligible Evocation spells. Additional copying needs its own rules.
+Record Wizard leveled spells in `wizard_spellbook`, and the selected subclass in `subclasses` for
+every class of level 3 or higher; feature prose alone does not save that selection. Complete every
+cantrip and leveled-spell choice for each source, including automatically granted class/subclass
+spells, the selected lineage and every Magic Initiate feat, with the matching union in
+`prepared_spells`.
+
+A level-up writes these records itself from the choices it asks for: new and replaced spells, a new
+Wizard's or a later level's spellbook entries, and the subclass. Replacements the rules allow are
+offered with the level, and a level in another class does not refresh them. Existing subclasses and
+saved casting ability choices remain fixed. Copying further spells into a spellbook needs its own
+rules.
 
 The engine checks the granting class's own level, spell list, ability, cantrip and preparation
 limits; total multiclass level does not unlock higher-level spells for a low-level class.
