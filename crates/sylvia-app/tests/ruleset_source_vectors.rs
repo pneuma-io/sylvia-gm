@@ -71,6 +71,22 @@ fn error_outcome(error: &DomainError) -> Json {
     json!([error.python_class(), error.message(), diagnostics, error.code()])
 }
 
+/// How a Ruleset makes and levels characters is written in its source as in its runtime.
+#[test]
+fn character_building_reaches_the_runtime_as_written() {
+    let mut source = json::loads(VECTORS).unwrap()["small"].clone();
+    let building = serde_json::json!({
+        "participant_kind": "sailor",
+        "creation": {"choices": [{"id": "name", "label": "Name", "pick": "text", "into": "name"}], "apply": "sign_on"},
+    });
+    source["character_building"] = building.clone();
+    let compiled = compile_ruleset_source(json::dumps(&source, Dump::DEFAULT).as_bytes()).unwrap();
+    let mut payloads = compiled.draft.payloads.iter();
+    let (_, runtime) = payloads.find(|(path, _)| path == "runtime/ruleset.yaml").unwrap();
+    let runtime = yaml::safe_load(std::str::from_utf8(runtime).unwrap()).unwrap().to_json().unwrap();
+    assert_eq!(runtime["character_building"], building);
+}
+
 #[test]
 fn ruleset_source_matches_python() {
     let vectors = json::loads(VECTORS).unwrap();
