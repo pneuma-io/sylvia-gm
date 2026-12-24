@@ -127,6 +127,8 @@
     $('character-card-preview-status').textContent = persona ? 'The character you play' : 'Needs ruleset adaptations';
     $('character-card-preview-text').textContent =
       result.summary || (persona ? 'This persona has no description.' : 'This character has no description.');
+    $('character-card-preview-note').hidden = result.character_note === undefined;
+    $('character-card-preview-note-text').value = result.character_note || '';
     $('character-card-preview-next').textContent = persona
       ? 'Sylvia offers this character first when you choose who to play. Adapt it before play in a campaign with a ruleset.'
       : 'Sylvia keeps a copy of your card. Adapt this character to your chosen ruleset before play.';
@@ -159,6 +161,10 @@
     $('character-card-preview-notices').hidden = !notices.length;
     $('character-card-preview').hidden = false;
   }
+  /** Keep what the player makes of the character's note, which is saved as it stands. */
+  function editCharacterNote() {
+    previewedCharacter().character_note = $('character-card-preview-note-text').value;
+  }
   async function previewSelectedCharacterCard() {
     if (state.characterCardBusy || !state.bridge?.preview_character_card_file) return;
     state.pendingCharacterCard = null;
@@ -186,7 +192,11 @@
     try {
       const several = preview.items ? Number($('character-card-preview-item').value) : null;
       const chosen = previewedCharacter();
-      const result = await state.bridge.confirm_character_card_import(preview.source_sha256, several);
+      const result = await state.bridge.confirm_character_card_import(
+        preview.source_sha256,
+        several,
+        chosen.character_note,
+      );
       if (result.status !== 'imported' || !result.profile?.id)
         throw new Error('Character-card import was not confirmed');
       chosen.saved = true;
@@ -567,6 +577,7 @@
     installSelectedPackage,
     previewRulesetFile,
     previewSelectedCharacterCard,
+    editCharacterNote,
     renderCharacterCardPreview,
     refreshRulesetBrowser,
     rulesetPackageName,
