@@ -11011,18 +11011,17 @@ fn a_warlock_companion_chooses_a_cantrip_for_agonizing_blast_then_replaces_an_in
 }
 
 /// Veya keeps Hex up with a dagger's reach between them and a wolf, whose bite hits for 6: the save
-/// to keep Concentration (Difficulty Class 10) is Constitution +1. `before` changes Veya's saved state
-/// and `replies` open the fight's first turn.
+/// to keep Concentration (Difficulty Class 10) is Constitution +1. `before` changes Veya's saved state.
+/// `updated` starts the campaign on 0.4.2's rules, with the steps up to the fight on these.
 fn veya_is_bitten(
     id: &str,
     before: impl FnOnce(&mut JsonMap),
     saves: &[i64],
-    replies: Vec<J>,
+    updated: Option<Vec<J>>,
     expect: J,
 ) -> JsonMap {
     let (warlock, state) = starter_with("warlock", "veya", |_, state| before(state));
-    let mut opening = replies;
-    opening.extend([
+    let opening = [
         wolf(),
         tool(
             "start_combat_encounter_entities",
@@ -11032,12 +11031,16 @@ fn veya_is_bitten(
                                          body("wolf-1", [5.0, 0.0, 0.0], "beast")])]}),
         ),
         json!({"kind": "narration", "text": "The wolf bares its teeth."}),
-    ]);
+    ];
     // Initiative, the Bite, its damage, then the save.
     let rolls = [rolled(20, &[15, 5, 15]), rolled(4, &[2, 2]), rolled(20, saves)].concat();
-    play(json!({
+    let mut entries = vec![json!({"key": "entities", "value": {"veya": state}})];
+    if updated.is_some() {
+        entries.push(json!({"key": "state", "value": rift_state("shipped-0.4.2")}));
+    }
+    let mut scenario = json!({
         "id": id, "description": "A wolf bites the ready-made Warlock while they concentrate on Hex.",
-        "covers": [], "initial_state": [{"key": "entities", "value": {"veya": state}}],
+        "covers": [], "initial_state": entries,
         "participants": [warlock], "rolls": rolls,
         "steps": [
             {"kind": "gm_turn", "message": "I face the wolf.", "replies": opening,
@@ -11055,7 +11058,12 @@ fn veya_is_bitten(
                 {"kind": "narration", "text": "Teeth close on their arm."}
              ], "expect": expect}
         ]
-    }))
+    });
+    let Some(mut steps) = updated else { return play(scenario) };
+    steps.append(scenario["steps"].as_array_mut().unwrap());
+    scenario["steps"] = json!(steps);
+    let sources = |_: &Path| BundledSources::from_repository_root(&repository());
+    play_updating("shipped-0.4.2", scenario, sources, passes_startup_check)
 }
 
 fn veya_concentrates_on(spell: J) -> J {
@@ -11074,7 +11082,7 @@ fn the_ready_made_warlock_keeps_hex_with_eldritch_mind() {
         "warlock-eldritch-mind",
         |_| {},
         &[3, 18],
-        vec![],
+        None,
         json!([veya_has_3_hit_points(), veya_concentrates_on(json!("hex"))]),
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
@@ -11090,17 +11098,18 @@ fn a_warlock_without_eldritch_mind_loses_hex() {
             state.remove("class_options");
         },
         &[3],
-        vec![],
+        None,
         json!([veya_has_3_hit_points(), veya_concentrates_on(J::Null)]),
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// A Warlock saved before Sylvia kept invocations has theirs recorded from their notes, once: a second
-/// one is refused, and the recorded one keeps Hex up.
+/// A 0.4.2 campaign with the ready-made Warlock takes these rules, and the player tells Sylvia about the
+/// invocation. It is recorded once: two at a time, a second one and one that isn't an invocation are
+/// refused, saying what is allowed. The next Concentration save has Advantage.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn an_older_warlocks_invocation_is_recorded_and_works() {
+fn a_042_warlocks_invocation_is_recorded_once_and_works() {
     let records = |options: J| {
         tool(
             "record_srd_class_options",
@@ -11108,22 +11117,38 @@ fn an_older_warlocks_invocation_is_recorded_and_works() {
         )
     };
     let result = veya_is_bitten(
-        "warlock-invocation-recorded",
+        "warlock-042-invocation-recorded",
         |state| {
             state.remove("class_options");
         },
         &[3, 18],
-        vec![
-            records(json!(["Eldritch Mind", "Pact of the Blade"])),
-            records(json!(["Eldritch Mind"])),
-            records(json!(["Pact of the Blade"])),
-        ],
-        json!([
-            {"subject": "state", "path": [ENTITIES, "veya", "class_options"], "equals": [
-                {"class_id": "warlock", "set": "eldritch_invocations", "id": "eldritch_mind", "name": "Eldritch Mind"}]},
-            veya_has_3_hit_points(),
-            veya_concentrates_on(json!("hex"))
+        Some(vec![
+            step("I count the candles in the hall.", vec![], json!([])),
+            updates_the_rules(),
+            resumes(),
+            step(
+                "(OOC: I have Eldritch Mind. It isn't on my sheet.)",
+                vec![
+                    records(json!(["Eldritch Mind", "Pact of the Blade"])),
+                    records(json!(["Iron Mind"])),
+                    records(json!(["Eldritch Mind"])),
+                    records(json!(["Pact of the Blade"])),
+                ],
+                json!([
+                    refused(0, "Eldritch Invocations missing from this sheet: 1. Give no more than that."),
+                    {"subject": "tool_results", "path": [1, "result", "status"], "equals": "rejected"},
+                    committed(2),
+                    refused(3, "Every option this character's class levels give is already on the sheet. A level-up adds the ones it brings."),
+                    holds(
+                        "veya",
+                        "class_options",
+                        json!([{"class_id": "warlock", "set": "eldritch_invocations",
+                          "id": "eldritch_mind", "name": "Eldritch Mind"}])
+                    )
+                ]),
+            ),
         ]),
+        json!([veya_has_3_hit_points(), veya_concentrates_on(json!("hex"))]),
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }

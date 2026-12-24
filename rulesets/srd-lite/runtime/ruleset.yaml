@@ -49147,6 +49147,9 @@ tools:
         field: _co_missing
         value: 0
     - set:
+        field: _co_feats
+        value: character.data.origin_feats
+    - set:
         field: _co_classes
         value: character.data.classes
     - for_each:
@@ -49188,13 +49191,18 @@ tools:
                   collection: _co_options
                   as: _co_option
                   do:
-                  - condition: _co_option.min_level <= _co_class.level
+                  - condition: _co_option.min_level <= _co_class.level and (_co_option.cantrip == null or _co_option.cantrip_known
+                      == true) and (_co_option.feat == null or (_co_feats != null and _co_option.feat in _co_feats))
                     on_true:
                     - set:
                         field: _co_open
                         value: if(_co_open == null, _co_option.name, _co_open + ', ' + _co_option.name)
                     - condition: _co_option.name in _co_picks
                       on_true:
+                      - require:
+                          condition: _co_option.need == null or _co_option.need_held == true or _co_option.need_name
+                            in _co_picks
+                          error: '{_co_option.name} needs {_co_option.need_name}, which isn''t on the sheet.'
                       - set:
                           field: _co_count
                           value: _co_count + 1
