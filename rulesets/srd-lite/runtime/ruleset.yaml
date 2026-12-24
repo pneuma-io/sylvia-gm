@@ -26,8 +26,9 @@ model_decision_boundary:
     queue_field: initial_advancement_queue
     intent: level_up_character
     actor_parameter: character
-    prompt: Resolve the queued starting levels before beginning the adventure. Ask for unresolved choices
-      and obtain normal confirmation for each level. Original character cards remain unchanged.
+    prompt: Take each queued starting level with level_up_character before beginning the adventure, one at a
+      time. Choose for a companion yourself, in character for them. For a character the player plays, use the
+      choices they gave and ask only for what is left. Original character cards remain unchanged.
   advancement:
     options: read_srd_advancement_options
     intent: level_up_character
