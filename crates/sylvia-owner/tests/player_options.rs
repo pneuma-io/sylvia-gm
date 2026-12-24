@@ -417,6 +417,9 @@ fn an_option_says_whether_it_can_be_done_now_why_not_and_what_it_costs() {
             |left: i64| json!([{"resource": "strokes", "label": "Oar stroke", "left": left, "full": 2}]);
         assert_eq!(turn, vec![&strokes(2), &strokes(0)]);
         assert_eq!(ann["cost"]["text"], "1 Oar stroke");
+        // Its rules say what a stroke costs, and say nothing of the signal's cost.
+        assert_eq!(ann["cost_declared"], true);
+        assert_eq!(option(character(&options, "bo"), "raise-signal").unwrap()["cost_declared"], false);
         assert_eq!(ann["cost"]["spends"][0]["alternatives"][0]["resource"], "strokes");
         let bo = option(character(&options, "bo"), "pull-oar").unwrap();
         assert_eq!(bo["available"], false, "{bo:#}");
@@ -662,6 +665,9 @@ fn older_rules_learn_who_has_a_control_from_a_newer_version_and_never_guess() {
         assert_eq!(granted("ann", "pass-the-word").await, not_known);
         // The campaign's own word wins.
         assert_eq!(granted("ann", "pull-oar").await, yes);
+        // A newer version never says what a control costs here, so the panel's hint still counts.
+        let options = json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &json!([])).await.unwrap());
+        assert_eq!(option(character(&options, "ann"), "call-the-stroke").unwrap()["cost_declared"], false);
         close(store, thread).await;
     });
 }

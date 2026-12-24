@@ -1,0 +1,2 @@
+# The page is tested both ways: by the owner's answer, and by the old hints a campaign on rules without declared costs still needs.
+ruleset-names tests +21

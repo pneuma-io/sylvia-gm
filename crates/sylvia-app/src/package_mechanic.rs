@@ -1165,6 +1165,11 @@ impl PlayerActionChecker {
         PlayerDecision { reason, unpaid, cost }
     }
 
+    /// Whether the Ruleset says what this tool costs; an empty `spends` says it costs nothing.
+    pub fn declares_cost(&self) -> bool {
+        self.0.host().tool(&self.0.tool_name).is_some_and(|tool| tool.spends.is_some())
+    }
+
     /// What the Ruleset's turn gives `entity`, and what is left of it.
     pub fn turn_counts(&self, entity: &str, seen: &Seen) -> Vec<TurnCount> {
         let host = self.0.host();

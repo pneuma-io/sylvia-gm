@@ -86,6 +86,7 @@ function setup(extra = {}) {
       surface: MAP.some((action) => action.id === item.action) ? map.id : sheet.id,
       granted: true,
       asks_gm: false,
+      cost_declared: item.granted !== null && !item.asks_gm,
       available: true,
       ...item,
     });
@@ -155,11 +156,31 @@ test('what no rules place keeps the panel’s own hints', () => {
   assert.equal(api.panelActionBlockedReason(sheet, action('dive'), 'hero'), '');
 });
 
-test('answers for another revision still place a control and say nothing about using it now', () => {
+test('where the ruleset declares no cost, a hint still refuses, and never opens or places a control', () => {
+  const { api, sheet, answer, action, projection } = setup();
+  const hero = projection.surfaces.find((/** @type {any} */ item) => item.renderer === 'party').data.entities.hero;
+  hero.resources = { ...hero.resources, steam: 0 };
+  answer([{ action: 'vent', cost_declared: false }]);
+  assert.equal(api.panelFeatureReason(sheet, action('vent'), 'hero'), 'No uses left.');
+  answer([{ action: 'vent' }]);
+  assert.equal(api.panelFeatureReason(sheet, action('vent'), 'hero'), '');
+  hero.resources.steam = 2;
+  const reason = 'The boiler is cold.';
+  answer([{ action: 'vent', cost_declared: false, available: false, reason }]);
+  assert.equal(api.panelFeatureReason(sheet, action('vent'), 'hero'), reason);
+  answer([{ action: 'sing', asks_gm: true }]);
+  assert.equal(has(api.panelMarkup(sheet), 'vent'), false, 'the owner says the character has no such control');
+  // Words run no rules, so nothing declares what they cost: the hint does.
+  action('sing').cost = { resource: 'breath' };
+  hero.resources.breath = 0;
+  assert.equal(api.wordsReason(sheet, action('sing'), 'hero'), 'No uses left.');
+});
+
+test('answers for another revision still place a control, and it stays off until the next read', () => {
   const { api, sheet, answer, action } = setup();
   answer([{ action: 'vent', available: false, reason: 'The boiler is cold.' }]);
   api.state.panelOptions.revision += 1;
-  assert.equal(api.panelActionBlockedReason(sheet, action('vent'), 'hero'), '');
+  assert.equal(api.panelActionBlockedReason(sheet, action('vent'), 'hero'), 'Checking whether this action is available…');
   assert.ok(has(api.panelMarkup(sheet), 'vent'));
   assert.equal(has(api.panelMarkup(sheet), 'dive'), false);
 });
@@ -242,10 +263,20 @@ test('the options are read with the panels, after the queue’s waiting steps, a
   assert.equal(api.state.panelOptions, options);
   // Another answer at the same revision draws again.
   const draws = context.drawn.length;
-  api.state.bridge.player_options = async () => ({ ...options, closed: 'The tide is out.' });
-  await api.renderRulesetPanels(projection.campaign_id);
+  let give = (/** @type {any} */ _answer) => {};
+  api.state.bridge.player_options = () => new Promise((resolve) => (give = resolve));
+  const drawing = api.renderRulesetPanels(projection.campaign_id);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(context.drawn.length, draws, 'nothing new is drawn before the owner has answered');
+  give({ ...options, closed: 'The tide is out.' });
+  await drawing;
   assert.equal(context.drawn.length, draws + 1);
+  // An answer that never arrives is counted, and the panels are drawn by their hints.
+  /** @type {string[]} */
+  const faults = [];
+  context.window.SylviaLocalDiagnostics = { record: (/** @type {string} */ category) => faults.push(category) };
   api.state.bridge.player_options = async () => Promise.reject(new Error('no such command'));
   assert.equal(await api.renderRulesetPanels(projection.campaign_id), true);
   assert.equal(api.state.panelOptions, null);
+  assert.deepEqual(faults, ['panel_options_unread']);
 });

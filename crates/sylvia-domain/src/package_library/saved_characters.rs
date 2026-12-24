@@ -10,9 +10,12 @@ impl ParticipantArtifactDeclaration {
     /// name; none when it changes nothing a saved character depends on, and `None` when it changes
     /// anything else. Every saved field keeps its exact shape, the rest of the state schema
     /// (`required`, `additionalProperties` and any other key) is the same, no added field is
-    /// required, and the sheet schema, calculations and validation are unchanged; only the schema
-    /// hash, which is taken over them, differs. So a saved character still validates, and may
-    /// record the added fields from now on.
+    /// required, and the sheet schema and calculations are unchanged. So a saved character still
+    /// validates, and may record the added fields from now on.
+    ///
+    /// `initial_state_validation` may differ in any way: it runs when a character is made, loaded
+    /// from a file or placed in a new campaign, never on one already in a campaign. The schema hash
+    /// is taken over all of these, so it says nothing more.
     ///
     /// A character's sheet may change for as long as every version its campaign has moved through
     /// passes.
@@ -23,16 +26,10 @@ impl ParticipantArtifactDeclaration {
             || !same_object(&self.schema, &later.schema)
             || calculations.0.len() != calculations.1.len()
             || !calculations.0.iter().zip(calculations.1).all(|(a, b)| same_object(a, b))
-            || !same_optional_object(
-                self.initial_state_validation.as_ref(),
-                later.initial_state_validation.as_ref(),
-            )
         {
             return None;
         }
-        if self.schema_sha256 == later.schema_sha256
-            && same_optional_object(self.entity_state_schema.as_ref(), later.entity_state_schema.as_ref())
-        {
+        if same_optional_object(self.entity_state_schema.as_ref(), later.entity_state_schema.as_ref()) {
             return Some(Vec::new());
         }
         let (before, after) = (self.entity_state_schema.as_ref()?, later.entity_state_schema.as_ref()?);
@@ -118,9 +115,35 @@ mod tests {
         assert_eq!(before.fields_added_by(&retyped), None);
     }
 
+    /// The check a character meets when it is made may change in any way, come or go, on its own or
+    /// with a new state field. It covers no other change: a calculation or a saved field that differs
+    /// too is still a conflict.
+    #[test]
+    fn the_rules_for_making_a_character_may_change() {
+        let checked = |properties: Json, check: Option<&str>| {
+            let mut declaration = character(state(properties, &["hp"]));
+            declaration.initial_state_validation =
+                check.and_then(|text| json!({"effects": [{"require": text}]}).as_object().cloned());
+            declaration.schema_sha256 = check.map_or("a", |text| &text[..1]).repeat(64);
+            declaration
+        };
+        let motto = || with("motto", json!({"type": "string"}));
+        let before = checked(saved(), Some("b"));
+        for check in [Some("c"), None] {
+            assert_eq!(before.fields_added_by(&checked(saved(), check)), Some(vec![]));
+            assert_eq!(before.fields_added_by(&checked(motto(), check)), Some(vec!["motto"]));
+        }
+        assert_eq!(checked(saved(), None).fields_added_by(&before), Some(vec![]), "a new check");
+        let mut calculation = checked(saved(), Some("c"));
+        calculation.initial_state_calculations.clear();
+        assert_eq!(before.fields_added_by(&calculation), None, "the calculations changed too");
+        let retyped = checked(with("hp", json!({"type": "number"})), Some("c"));
+        assert_eq!(before.fields_added_by(&retyped), None, "a saved field changed too");
+    }
+
     /// Anything else stays a conflict: a new field that is required, a changed saved field (nested
-    /// included), a changed `required` or `additionalProperties`, a changed character schema,
-    /// calculations or validation, another schema id, or a declaration without a state schema.
+    /// included), a changed `required` or `additionalProperties`, a changed character schema or
+    /// calculations, another schema id, or a declaration without a state schema.
     #[test]
     fn other_character_contract_changes_are_not_reviewed() {
         let before = character(state(saved(), &["hp"]));
@@ -149,9 +172,6 @@ mod tests {
         let mut calculations = widened.clone();
         calculations.initial_state_calculations.clear();
         refused(calculations, "the calculations changed");
-        let mut validation = widened.clone();
-        validation.initial_state_validation = json!({"rules": []}).as_object().cloned();
-        refused(validation, "the validation changed");
         let mut renamed = widened.clone();
         renamed.schema_id = "test.other".into();
         refused(renamed, "the schema id changed");

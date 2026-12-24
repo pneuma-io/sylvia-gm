@@ -15,7 +15,7 @@ use super::content_reads::CatalogTool;
 use crate::common::rejected;
 use crate::package_mechanic::Seen;
 use std::collections::{BTreeMap, BTreeSet};
-use sylvia_base::{Json, JsonMap};
+use sylvia_base::Json;
 use sylvia_domain::json_read::python_text;
 use sylvia_domain::DomainError;
 use sylvia_engine::exec::spending::Cost;
@@ -33,7 +33,7 @@ pub(super) struct Queued {
 /// A step or an option, resolved: its tool, what it is called with, and who acts.
 pub(super) struct Resolved<'a> {
     pub(super) tool: &'a CatalogTool,
-    pub(super) parameters: &'a JsonMap,
+    pub(super) parameters: &'a sylvia_base::JsonMap,
     pub(super) actor_parameter: Option<&'a str>,
     pub(super) label: &'a str,
 }
