@@ -240,3 +240,107 @@ fn hand_checked_levels_give_the_printed_rules_character() {
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
+
+/// `character` one level higher in `class`, every other choice answered by its first options.
+fn raised(table: &Table, mut character: Character, class: &str) -> Character {
+    let offer = table.rules.offer(Stage::Advancement, &character, &json!({}), &table.campaign);
+    character.state[&table.level_due] = json!(offer.next_level);
+    let picks = table.complete(&character, &json!({"class": class}));
+    let applied = table.rules.apply(Stage::Advancement, &character, &picks, &table.campaign, "slots");
+    applied.unwrap_or_else(|refusal| panic!("{class}: {:#?}", refusal.findings)).character
+}
+
+/// The spell slots on a sheet, left and in all, for slot levels 1 to 9.
+fn slots(character: &Character) -> [[i64; 9]; 2] {
+    ["resources", "resource_maxima"].map(|field| {
+        std::array::from_fn(|index| {
+            character.state[field][format!("spell_slot_{}", index + 1)].as_i64().unwrap_or(0)
+        })
+    })
+}
+
+/// The slot columns of the printed class tables (SRD 5.2.1), one row per class level.
+const WHOLE_CASTER: &str = "2|3|42|43|432|433|4331|4332|43331|43332|433321|433321|4333211|4333211|43332111|\
+                            43332111|433321111|433331111|433332111|433332211";
+const HALF_CASTER: &str = "2|2|3|3|42|42|43|43|432|432|433|433|4331|4331|4332|4332|43331|43331|43332|43332";
+const PACT_MAGIC: &str = "1|2|02|02|002|002|0002|0002|00002|00002|00003|00003|00003|00003|00003|00003|00004|\
+                          00004|00004|00004";
+
+fn printed(table: &str, level: usize) -> [i64; 9] {
+    let row = table.split('|').nth(level - 1).expect("a row per level");
+    let mut counts = [0; 9];
+    for (count, digit) in counts.iter_mut().zip(row.chars()) {
+        *count = i64::from(digit.to_digit(10).expect("a digit"));
+    }
+    counts
+}
+
+#[test]
+fn every_level_gives_the_printed_spell_slots() {
+    let vectors = read_json("crates/sylvia-app/tests/vectors/character_building_vectors.json");
+    let table = Table::new(&vectors[0]);
+    let mut wrong = Vec::new();
+    for (classes, slots_by_level) in [
+        (["bard", "cleric", "druid", "sorcerer", "wizard"].as_slice(), WHOLE_CASTER),
+        (["paladin", "ranger"].as_slice(), HALF_CASTER),
+        (["warlock"].as_slice(), PACT_MAGIC),
+        (["fighter"].as_slice(), "0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0"),
+    ] {
+        for class in classes {
+            let mut character = table.starter(class, &json!({}));
+            for level in 1..=20 {
+                if level > 1 {
+                    character = raised(&table, character, class);
+                }
+                let expected = printed(slots_by_level, level);
+                if slots(&character) != [expected; 2] {
+                    wrong.push(format!("{class} {level}: {:?}, printed {expected:?}", slots(&character)));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn a_level_keeps_spent_slots_and_adds_up_two_spellcasting_classes() {
+    let vectors = read_json("crates/sylvia-app/tests/vectors/character_building_vectors.json");
+    let table = Table::new(&vectors[0]);
+    let able = json!({"abilities": {"strength": 15, "dexterity": 15, "constitution": 15, "intelligence": 15,
+                                    "wisdom": 15, "charisma": 15}});
+    let of = |start: &str, then: &[(&str, usize)]| {
+        let mut character = table.starter(start, &able);
+        for (class, times) in then {
+            for _ in 0..*times {
+                character = raised(&table, character, class);
+            }
+        }
+        character
+    };
+    // The rules' own example: a level 4 Ranger and level 3 Sorcerer has the slots of level 5.
+    let both = of("ranger", &[("ranger", 3), ("sorcerer", 3)]);
+    assert_eq!(slots(&both), [[4, 3, 2, 0, 0, 0, 0, 0, 0]; 2]);
+    // Half of both classes' levels together, rounded up.
+    assert_eq!(slots(&of("ranger", &[("paladin", 1)]))[1], [2, 0, 0, 0, 0, 0, 0, 0, 0]);
+    // Pact Magic's slots come on top, at their own level.
+    assert_eq!(slots(&of("wizard", &[("warlock", 3)]))[1], [2, 2, 0, 0, 0, 0, 0, 0, 0]);
+    // A level in a class without spells changes nothing.
+    assert_eq!(slots(&of("wizard", &[("fighter", 1)]))[1], [2, 0, 0, 0, 0, 0, 0, 0, 0]);
+
+    let mut wizard = table.starter("wizard", &json!({}));
+    wizard.state["resources"]["spell_slot_1"] = json!(0);
+    let wizard = raised(&table, wizard, "wizard");
+    assert_eq!(slots(&wizard), [[1, 0, 0, 0, 0, 0, 0, 0, 0], [3, 0, 0, 0, 0, 0, 0, 0, 0]]);
+
+    // Slots a saved character has beyond the rules' count stay; ones that are missing come back.
+    let mut saved = of("warlock", &[("warlock", 2)]);
+    saved.state["resource_maxima"]["spell_slot_1"] = json!(2);
+    saved.state["resources"]["spell_slot_1"] = json!(1);
+    let saved = raised(&table, saved, "warlock");
+    assert_eq!(slots(&saved), [[1, 2, 0, 0, 0, 0, 0, 0, 0], [2, 2, 0, 0, 0, 0, 0, 0, 0]]);
+    let mut short = of("cleric", &[("cleric", 3)]);
+    short.state["resource_maxima"]["spell_slot_2"] = json!(0);
+    short.state["resources"]["spell_slot_2"] = json!(0);
+    let short = raised(&table, short, "cleric");
+    assert_eq!(slots(&short)[1], printed(WHOLE_CASTER, 5));
+}
