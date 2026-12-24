@@ -88,11 +88,16 @@ fn answers(lines: &[String], holds: impl Fn(&str) -> bool) -> J {
         // The options may run over several lines.
         let mut offered = Vec::new();
         for more in lines.iter().filter(|more| more.key == line.key && more.under == line.under) {
-            let from = if line.how.starts_with("a mapping ") { ", over " } else { " of " };
-            let list = match more.how.split_once(from) {
-                Some((_, list)) if !more.more => list,
-                _ => more.how,
+            let list = if more.more {
+                Some(more.how)
+            } else if let Some(count) = more.how.strip_prefix("a list of ") {
+                count.split_once(" of ").map(|(_, list)| list)
+            } else if let Some(points) = more.how.strip_prefix("a mapping ") {
+                points.split_once(", over ").map(|(_, list)| list)
+            } else {
+                more.how.strip_prefix("one of ")
             };
+            let list = list.unwrap_or(more.how);
             offered.extend(options(list));
         }
         let answer = if line.how.starts_with("one of ") {
