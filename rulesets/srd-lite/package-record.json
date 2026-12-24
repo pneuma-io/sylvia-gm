@@ -10981,6 +10981,47 @@
             ],
             "wizard": []
           },
+          "srd_species_ids": {
+            "dragonborn": "dragonborn",
+            "Dragonborn": "dragonborn",
+            "dwarf": "dwarf",
+            "Dwarf": "dwarf",
+            "elf": "elf",
+            "Elf": "elf",
+            "gnome": "gnome",
+            "Gnome": "gnome",
+            "goliath": "goliath",
+            "Goliath": "goliath",
+            "halfling": "halfling",
+            "Halfling": "halfling",
+            "human": "human",
+            "Human": "human",
+            "orc": "orc",
+            "Orc": "orc",
+            "tiefling": "tiefling",
+            "Tiefling": "tiefling",
+            "Drow": "elf",
+            "High Elf": "elf",
+            "Wood Elf": "elf",
+            "Forest Gnome": "gnome",
+            "Rock Gnome": "gnome"
+          },
+          "srd_species_lineages": {
+            "elf": [
+              "elf_drow",
+              "elf_high",
+              "elf_wood"
+            ],
+            "gnome": [
+              "gnome_forest",
+              "gnome_rock"
+            ],
+            "tiefling": [
+              "tiefling_abyssal",
+              "tiefling_chthonic",
+              "tiefling_infernal"
+            ]
+          },
           "srd_starting_armor_training": {
             "barbarian": [
               "light",
@@ -11144,6 +11185,19 @@
             "set": {
               "field": "_grant_records",
               "value": "_grant_profile.spellcasting_grants"
+            }
+          },
+          {
+            "set": {
+              "field": "_grant_species",
+              "value": "''"
+            }
+          },
+          {
+            "condition": "_grant_profile.species in definitions.srd_species_ids",
+            "set": {
+              "field": "_grant_species",
+              "value": "definitions.srd_species_ids[_grant_profile.species]"
             }
           },
           {
@@ -11375,7 +11429,7 @@
                   "on_true": [
                     {
                       "require": {
-                        "condition": "_grant_profile.species == _grant_policy.species",
+                        "condition": "_grant_species == _grant_policy.species",
                         "error": "This spell lineage must match the character's species."
                       }
                     },
@@ -11690,7 +11744,7 @@
                 }
               },
               {
-                "condition": "_grant_profile.species == 'elf' or _grant_profile.species == 'gnome' or _grant_profile.species == 'tiefling'",
+                "condition": "_grant_species in definitions.srd_species_lineages",
                 "require": {
                   "condition": "_lineage_count == 1",
                   "error": "Choose and complete the species' spellcasting lineage."
@@ -14291,7 +14345,7 @@
         "type": "object"
       },
       "schema_id": "sylvia.srd-lite.bg3.player-character",
-      "schema_sha256": "5a841bc1a87e4504a875e186a003a58d9bf772dbeaab74841cf9a5b464f5c78a"
+      "schema_sha256": "ab53ccc8801f39ee1ec00bb440bf30f94d906c3895903369360f0950d042d746"
     }
   ],
   "prompt_fragments": [
