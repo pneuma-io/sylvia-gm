@@ -143,6 +143,7 @@ async function visit(browser, origin, name) {
   const context = await browser.newContext({ viewport: WIDE, ...options });
   const page = await context.newPage();
   page.setDefaultTimeout(30000);
+  page.setDefaultNavigationTimeout(60000);
   const asked = [];
   page.on('request', (request) => asked.push(path.basename(new URL(request.url()).pathname)));
   const errors = [];

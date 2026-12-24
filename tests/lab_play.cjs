@@ -37,6 +37,18 @@ function recordedRefusals() {
 const refusal = ({ method, reply }) =>
   reply.ok ? (method === 'execute_action_sequence' && reply.result?.error) || '' : reply.error.message;
 
+/**
+ * A check of the buttons sent just as the enemy's turn ended, which the page then made again on the new
+ * state and had answered. One that was never made again is a refusal like any other.
+ */
+const askedAgain = (call, later) =>
+  call.method === 'player_action_availability' &&
+  call.reply.error?.code === 'stale_revision' &&
+  later.some(
+    ({ method, params, reply }) =>
+      method === call.method && reply.ok && params.expectedRevision > call.params.expectedRevision,
+  );
+
 /** A small seeded draw, so a failing fight plays again. @param {number} seed */
 function draw(seed) {
   let state = seed >>> 0;
@@ -89,7 +101,11 @@ async function settled(page) {
   await page.waitForFunction(
     () => {
       const w = /** @type {any} */ (window);
-      if (document.body.classList.contains('lab-cannot-run')) return true;
+      // Six fights start at once here. On a busy machine that takes longer than the page thinks it
+      // should, so do what it offers a visitor.
+      const wait = document.getElementById('lab-wait');
+      if (wait?.offsetParent) wait.click();
+      else if (document.body.classList.contains('lab-cannot-run')) return true;
       const busy =
         w.labWaiting > 0 ||
         w.SylviaState.state.sequencePending ||
@@ -228,6 +244,7 @@ async function play(browser, origin, dice, recorded) {
   // What has hurt an enemy, whoever did it.
   const worked = new Set();
   page.setDefaultTimeout(20000);
+  page.setDefaultNavigationTimeout(60000);
   page.on('pageerror', (error) => errors.push(`page error: ${error.message}`));
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(`console: ${message.text()}`);
@@ -293,12 +310,13 @@ async function play(browser, origin, dice, recorded) {
     }
     assert.ok(await ended(page), 'the fight ended');
     const calls = await answers(page);
-    const parsed = calls.map(({ method, reply }) => ({ method, reply: JSON.parse(reply) }));
+    const parsed = calls.map(({ method, params, reply }) => ({ method, params, reply: JSON.parse(reply) }));
     const ending = parsed.filter((call) => call.method === 'fight_ending').pop().reply.result;
     await keep(page, `${ending}.sqlite3`);
     const refused = [];
     const known = new Set();
-    for (const call of parsed.filter(refusal)) {
+    for (const [index, call] of parsed.entries()) {
+      if (!refusal(call) || askedAgain(call, parsed.slice(index + 1))) continue;
       // The record writes every number as # and keeps the first 300 characters.
       const said = refusal(call).replace(/\d[\d.]*/g, '#');
       const cause = said.length > 300 ? `${said.slice(0, 300)}…` : said;
