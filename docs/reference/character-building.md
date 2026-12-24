@@ -11,7 +11,9 @@ The choices are offered from the declaration and the answers are checked against
 Ruleset's own tool applies them. No model assembles a character, and nothing in the path knows
 your game's classes, features or tables.
 
-This page covers the section `character_building` in the Ruleset's runtime. The parser and its
+This page covers the section `character_building` in the Ruleset's runtime. A `ruleset-source.yaml`
+has the same section at its top level, copied to the runtime as it is; there the `apply` and `facts`
+tools are `private_mechanics`, and the action that takes a level is a public one. The parser and its
 findings are in `crates/sylvia-engine/src/ruleset/character_building.rs`. The path that offers,
 checks and applies is `crates/sylvia-app/src/character_building.rs`. A made-up Ruleset that uses
 every part is in `crates/sylvia-app/src/character_building_tests.rs`.
