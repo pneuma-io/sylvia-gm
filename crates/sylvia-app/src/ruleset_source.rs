@@ -1012,6 +1012,7 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
         "state_kinds",
         "resources",
         "action_guarantees",
+        "character_building",
     ];
     require_fields(&source, &SOURCE_KEYS, &optional, "$", package)?;
     if !matches!(source.get("format"), Some(Py::Int(1))) {
@@ -1197,6 +1198,9 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
     }
     if let Some(guarantees) = source.get("action_guarantees") {
         runtime.set("action_guarantees", guarantees);
+    }
+    if let Some(building) = source.get("character_building") {
+        runtime.set("character_building", building);
     }
     let mut support_records = state.support_records.clone();
     support_records.sort_by_key(|record| record.item("id").as_str().unwrap_or_default().to_owned());
