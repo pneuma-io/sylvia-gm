@@ -103,7 +103,7 @@ async fn a_page_that_sends_everything_brings_in_no_keys() {
     let saved = call(&context, "save_import_review_item", bram).await;
     assert_eq!(saved["profile"]["name"], "As I named it");
     let saved = load_character_profile(&storage, saved["profile"]["id"].as_str().unwrap(), None).unwrap();
-    assert_eq!(saved.profile["description"], "Mends nets.");
+    assert_eq!(saved.profile["biography"]["description"], "Mends nets.");
     let saved = call(&context, "save_import_review_item", item(1)).await;
     assert_eq!(saved["lorebook"]["name"], "As I named it");
 
