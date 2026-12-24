@@ -227,8 +227,8 @@ now.
 
 One read is added. `read_campaign_reference` with `source: campaign_state` and a party record's
 id returns the record as now; with `path: <record id>/card` it returns the source card (the
-saved copy from the Start's construction basis), without its lorebook and the settings of another
-app an imported card keeps. It is the same tool and the same `source` enum,
+saved copy from the Start's construction basis), without the settings of another app an
+imported card keeps, and without its lorebook where the Start says which lorebooks the player chose. It is the same tool and the same `source` enum,
 so the tool list is unchanged; guide paragraph 1 tells the GM the path exists. (If the reviewer
 prefers, this can wait: section 4's copied fields already carry what the GM needs to play the
 character.)

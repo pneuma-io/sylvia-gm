@@ -302,7 +302,7 @@ function constructionContext(answer) {
     state: { constructionAnswers: {}, constructionDraftId: 'draft', activeSessionId: 'interview', bridge: {
       start_guided_campaign: async (command) => { calls.push(command); return { campaign_id: 'campaign', builder_session_id: 'interview' }; } } },
     $: id => nodes[id], selectedModelChoice: () => fastModel, setInlineStatus: text => status.push(text),
-    campaignPartySelectionProblem: () => null, campaignLorebooks: () => [], usesBundledCampaignSetup: () => false,
+    campaignPartySelectionProblem: () => null, campaignLorebooks: () => null, usesBundledCampaignSetup: () => false,
     selectedCampaignPlan: () => ({ id: 'plan' }), hideConstructionPanel() {}, refreshCampaignIndex: async () => {},
     openCampaign: async () => {}, updateCampaignPartyActionAvailability() {},
     finalizeSelectedConstruction: async (...args) => calls.push({ finalize: args }),
