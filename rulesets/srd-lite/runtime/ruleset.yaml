@@ -52910,7 +52910,11 @@ tools:
           do:
           - set:
               field: _sets
+              value: null
+          - set:
+              field: _sets
               value: definitions.srd_class_option_sets[_class.id]
+            condition: _class.id in definitions.srd_class_option_sets
           - for_each:
               collection: _sets
               as: _set
@@ -52940,7 +52944,11 @@ tools:
                         value: false
                     - set:
                         field: _cantrips
+                        value: null
+                    - set:
+                        field: _cantrips
                         value: definitions.srd_class_option_cantrips[_option.id]
+                      condition: _option.id in definitions.srd_class_option_cantrips
                     - for_each:
                         collection: _cantrips
                         as: _cantrip
@@ -53064,7 +53072,11 @@ tools:
         value: []
     - set:
         field: _sets
+        value: null
+    - set:
+        field: _sets
         value: definitions.srd_class_option_sets[_class]
+      condition: _class in definitions.srd_class_option_sets
     - for_each:
         collection: _sets
         as: _set
@@ -53134,7 +53146,11 @@ tools:
                 on_true:
                 - set:
                     field: _need
+                    value: null
+                - set:
+                    field: _need
                     value: definitions.srd_class_option_needs[_option.id]
+                  condition: _option.id in definitions.srd_class_option_needs
                 - set:
                     field: _need_name
                     value: ''''''
@@ -53160,7 +53176,8 @@ tools:
                     - set:
                         field: _needed_by
                         value: _row.name
-                      condition: definitions.srd_class_option_needs[_row.id] == _option.id
+                      condition: _row.id in definitions.srd_class_option_needs and definitions.srd_class_option_needs[_row.id]
+                        == _option.id
                 - set:
                     field: _base
                     value:
@@ -53178,7 +53195,11 @@ tools:
                     value: []
                 - set:
                     field: _cantrips
+                    value: null
+                - set:
+                    field: _cantrips
                     value: definitions.srd_class_option_cantrips[_option.id]
+                  condition: _option.id in definitions.srd_class_option_cantrips
                 - for_each:
                     collection: _cantrips
                     as: _cantrip
@@ -53201,7 +53222,11 @@ tools:
                   condition: _cantrips != null
                 - set:
                     field: _feat_category
+                    value: null
+                - set:
+                    field: _feat_category
                     value: definitions.srd_class_option_feats[_option.id]
+                  condition: _option.id in definitions.srd_class_option_feats
                 - condition: _feat_category != null
                   on_true:
                   - set:
@@ -53239,7 +53264,11 @@ tools:
                             _feat_rows: _offered_choices
                         - set:
                             field: _feat_spells
+                            value: null
+                        - set:
+                            field: _feat_spells
                             value: definitions.srd_advancement_feat_spells[_feat.id]
+                          condition: _feat.id in definitions.srd_advancement_feat_spells
                         - for_each:
                             collection: _feat_rows
                             as: _feat_row
@@ -53371,7 +53400,11 @@ tools:
           condition: not (_row.id in _asked)
     - set:
         field: _mastery_set
+        value: null
+    - set:
+        field: _mastery_set
         value: definitions.srd_class_weapon_masteries[_class]
+      condition: _class in definitions.srd_class_weapon_masteries
     - condition: _mastery_set != null and _class_level > 1
       on_true:
       - set:
@@ -54049,7 +54082,11 @@ tools:
       on_true:
       - set:
           field: _feat_policy
+          value: null
+      - set:
+          field: _feat_policy
           value: definitions.srd_advancement_feat_spells[_answers.feat]
+        condition: _answers.feat in definitions.srd_advancement_feat_spells
       - set:
           field: _feat_source
           value: _feat_policy.sources[_answers.feat_choice.spell_list[0]]
