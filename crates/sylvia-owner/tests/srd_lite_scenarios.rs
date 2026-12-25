@@ -4313,10 +4313,11 @@ fn magic_weapon_strikes_a_creature_that_leaves(
         vec![ends_the_turn(), ends_the_fight()],
     ]
     .concat();
+    let rolls = [rolled(20, &[5, 15]), dice].concat();
     let result = play(json!({
         "id": id, "description": "A weapon under Magic Weapon strikes a wolf that leaves.", "covers": [],
         "initial_state": [{"key": "entities", "value": {"neri": neri_state, "bram": bram_state}}],
-        "participants": [neri, bram], "rolls": [rolled(20, &[5, 15]), dice].concat(),
+        "participants": [neri, bram], "rolls": rolls,
         "steps": [step("I bless the blade with my magic.", replies, json!([
             committed(at), committed(at + 5), committed(at + 6), committed(at + 7), committed(at + 8),
             wolf_hp(hp)]))]
