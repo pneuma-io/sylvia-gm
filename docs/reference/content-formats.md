@@ -306,6 +306,18 @@ and its tool's character input must have that kind.
              "height": {"range": {"min": "1", "max": "actor_state.rank"}}}}
 ```
 
+The panels draw these answers and hold no rules of their own: a character is shown the controls
+it has, each open or off with the reason the tool gives. The steps waiting in the player's
+queue count first, each at its tool's declared cost, so what they will spend is spent for the
+next button.
+
+A campaign whose own version says nothing about who has a control takes the answer from the
+newest later version of the same ruleset this copy of the app has, installed or shipped with
+it, for the same panel and control, worked out on the campaign's own character. A shipped
+version is only read; nothing is installed. It answers only who has the control; what it costs and whether
+it can be used stay with the campaign's version. When no version answers, or the expression can't
+be worked out for that character, who has it isn't known, and the control stays on show.
+
 The ruleset check reports a missing or malformed `granted_when`, a required input no
 params, binding or choice fills, a malformed choice, a missing `reason`, and a character
 input of the wrong kind, each with its file, line and what to change. A package without
@@ -452,7 +464,8 @@ combines what they do; a tool never lists them, and a new feature needs no chang
   reaches the moment tells them: a list of the texts a value can be, or `text`, `number`, `boolean`,
   `list` or `object`. `changes` says what they may change and how several answers become one: `any`,
   `sum`, `highest`, `lowest` or `list`.
-- `features` names each feature. `held_by` says who has it, `{<source>: <id>}` with the least
+- `features` names each feature: its `label`, and `text`, a sentence that tells the player what it
+  does (the ruleset check reports one without it). `held_by` says who has it, `{<source>: <id>}` with the least
   `level` where one is needed; of a list, the first the holder meets counts, so a feature never
   speaks twice. `answers` says what it does `at` a moment, `when` a condition holds. A list of
   answers speaks to several moments, or differently at one.
@@ -475,10 +488,12 @@ character_features:
   features:
     night_eyes:
       label: Night Eyes
+      text: You see in the dark, and errands after dark go better.
       held_by: {trade: lampwright, level: 3}
       answers: {at: errand_roll, when: after_dark, changes: {bonus: level // 3}}
     light_feet:
       label: Light Feet
+      text: You sneak well.
       held_by: [{trade: runner, level: 2}, {knack: light_feet}]
       answers: {at: errand_roll, when: errand == 'sneak', changes: {reroll_ones: true}}
 tools:
@@ -508,6 +523,116 @@ a moment or with a change that doesn't exist, a comparison with a text the momen
 read of a field no kind declares, a step whose holder can't hold features or that gives more or less
 than the moment says, a moment no tool reaches, and a tool that reads something from the result that
 the moment doesn't give back.
+
+### Features that are used
+
+A feature the player or the Game Master uses has a `use`. One tool uses them all, so a new one adds
+no tool. The section names that tool and says how the ruleset tells time:
+
+- `uses` names the `tool`, its input for the `holder` who uses the feature, and its input for which
+  `feature`: an enum of exactly the ids that have a `use`.
+- `clock` is for uses that last. `now` reads the time, a whole number that only grows, over `state`
+  and `combat`; `minute` is how much of it a minute is; `turns` is the holder's field that counts
+  the turns they have started; `turn_of` reads whose turn it is, an entity's id or null.
+- `periods` names the stretches of play a use can be limited to (a rest, a night, a turn). `back` is
+  when a use returns, in the player's words.
+
+A `use` holds any of these:
+
+- `needs`: what must be true, each a `condition` over the tool's inputs with the player's `reason`,
+  and the Game Master's `error` where that differs.
+- `spends`: what it costs, written as a tool's `spends`. The one who uses it pays.
+- `limit`: how many `times` `per` period. `times` is a number, or an expression over `actor`,
+  `actor_state`, `level` and `definitions`.
+- `lasts`: `{minutes: 10}` on the clock; `{turns: 1}`, to the start of the holder's turn that many
+  turns on; `{turn_ends: 1}`, to that turn's end; or `{this_turn: true}`, to the end of the turn it is
+  used in, whoever's that is. What lasts turns ends when turns stop. A number may be an expression as
+  for `times`.
+- `steps`: what it does, written as a tool's `effects`. They read the used feature as `_feature`, its
+  `id` and `level`, and run once it is paid for, counted and in effect.
+
+`held_by` may add `while`, a feature that must be in effect on the holder: `{while: hooded_lamp}`, or
+`{trade: runner, level: 3, while: quick_step}`.
+
+```yaml
+character_features:
+  uses: {tool: use_knack, holder: courier, feature: feature}
+  clock: {now: state.ticks, minute: 2, turns: turns}
+  periods:
+    night: {back: when the next night falls}
+  features:
+    flare:
+      label: Flare
+      text: Burn a measure of oil to light up the dark street.
+      held_by: {trade: lampwright, level: 2}
+      use:
+        needs: {condition: state.dark, reason: It isn't dark yet.}
+        spends: [{resource: oil, amount: 1}]
+        steps:
+        - set: {field: state.lit_by, value: _courier_id}
+    hooded_lamp:
+      label: Hooded Lamp
+      text: Light a lamp only you see by.
+      held_by: {trade: lampwright}
+      use:
+        limit: {times: 1 + level // 3, per: night}
+        lasts: {minutes: 10 * level}
+    lamplight:
+      label: Lamplight
+      text: A steady light while your hooded lamp burns.
+      held_by: {while: hooded_lamp}
+      answers: {at: errand_roll, changes: {bonus: 1}}
+```
+
+The engine checks that the holder has the feature and a use of it left, before anything `needs`
+names, and says so when they don't. Two steps move what it keeps:
+
+- `period: {name, holder}` begins a period for a holder: their uses limited to it come back. Every
+  period has a step that begins it.
+- `feature: {action, holder, feature}` does one of three things. `start` puts a feature in effect on
+  the holder without using it, `end` ends it, and `give_back` returns `uses` of it, 1 unless it says
+  another number and never more than were spent. `from` names whose feature it is, when that isn't
+  the holder: a creature is under one use of a feature by each creature at a time.
+
+What was used and what is in effect are saved on the holder, in two fields its kind declares when a
+feature needs them. Only the engine writes them.
+
+```yaml
+state_kinds:
+  courier:
+    properties:
+      feature_uses: {type: object, additionalProperties: {type: integer}}
+      features_in_effect:
+        type: array
+        items:
+          type: object
+          properties:
+            feature: {type: string}
+            from: {type: string}
+            until: {type: integer}
+            turn_of: {type: string}
+            until_turn: {type: integer}
+            through: {type: boolean}
+```
+
+One control on a panel gives every one of these features its button. It says `per_feature: true` in
+place of `granted_when`, runs the tool in `uses` and binds that tool's `holder` to the character:
+
+```json
+{"id": "use", "label": "Use a feature", "intent": "use_knack", "params": {},
+ "bindings": {"courier": "actor"}, "per_feature": true}
+```
+
+The panel then has a control for each feature with a `use`, in their order: `use.flare` with the
+label "Flare". A character is shown the ones it has, each open or off with the reason, and a use
+already in the player's queue counts as made. A feature added later has its button without a
+change to the panel. Such controls don't count towards the most a panel may declare.
+
+The ruleset check reads a use as part of the tool that runs it, and reports a mistake at the
+feature. It also reports a feature the tool's input leaves out, a limit whose period doesn't exist
+or never begins, a length of time the clock can't tell, a `while` that names a feature that never
+lasts, a feature that does nothing, a missing saved field, and a `per_feature` control that runs
+another tool or fills in what each feature fills itself.
 
 ## Rich unbound profiles
 

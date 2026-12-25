@@ -688,6 +688,12 @@
              }
             }
            },
+           "per_feature": {
+            "enum": [
+             true
+            ],
+            "description": "One control for each feature the ruleset lets a character use (character_features), named by the feature and shown to who has it. Its tool is the one that uses features."
+           },
            "granted_when": {
             "type": "string",
             "minLength": 1,

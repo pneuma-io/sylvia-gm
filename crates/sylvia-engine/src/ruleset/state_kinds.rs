@@ -781,7 +781,8 @@ pub fn check_with_writes(
         }
     }
     // A resource's field is the engine's to write: spending, refilling and refreshing it.
-    let engine_written = super::resources::engine_written(raw);
+    let mut engine_written = super::resources::engine_written(raw);
+    engine_written.extend(super::character_features::engine_written(raw));
     for (name, shape) in &kinds {
         let mut fields = Vec::new();
         shape.named(Vec::new(), &format!("$.{STATE_KINDS}.{name}"), &mut fields);

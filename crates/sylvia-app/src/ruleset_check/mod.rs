@@ -21,6 +21,7 @@ mod finding;
 pub mod locate;
 mod rules;
 pub mod rules_controls;
+mod rules_feature_uses;
 mod rules_features;
 mod rules_item_names;
 mod rules_resources;
@@ -166,6 +167,11 @@ pub const RULES: &[Rule] = &[
         requires: "each choice names an input of the tool filled no other way, and gives a list (from) or a range",
     },
     Rule {
+        code: "control_per_feature_invalid",
+        requires: "a control for every feature runs the tool that uses features, binds its holder to the \
+                   character, and leaves which feature and who has it to the features",
+    },
+    Rule {
         code: "precondition_reason_missing",
         requires: "every precondition of a tool a control runs has a reason in the player's words",
     },
@@ -239,6 +245,12 @@ pub const RULES: &[Rule] = &[
         requires: "a moment step raises a declared moment, for an input that can hold features, and gives it exactly \
                    what it declares",
     },
+    Rule {
+        code: "feature_use_invalid",
+        requires: "a feature that can be used names its use tool's input, a period some step begins and a time the \
+                   clock tells, does something, and is counted in fields its holder's kind declares",
+    },
+    Rule { code: "feature_text_missing", requires: "every feature says what it does, in the player's words" },
     Rule { code: "moment_never_raised", requires: "a tool raises every declared moment" },
     Rule {
         code: "player_changes_invalid",

@@ -83,6 +83,7 @@
     panelProjectionKey: null,
     panelProjectionRequestId: 0,
     panelProjection: null,
+    panelOptions: null, // the owner's answer for every control the panels offer, read with them
     panelActionChecks: new Map(),
     panelCommitPending: false,
     panelIntentPending: null,

@@ -95,7 +95,9 @@ fn validate_single_effect(tool_name: &str, effect: &Data, path: &str) -> EngineR
         }
     }
     let body = body.expect("one handler");
-    if matches!(handler, "shot_effect" | "play_effect" | "moment") && !matches!(body, Data::Dict(_)) {
+    if matches!(handler, "shot_effect" | "play_effect" | "moment" | "feature" | "period")
+        && !matches!(body, Data::Dict(_))
+    {
         errors.push(format!("Tool '{tool_name}': {path} {handler} must be an object"));
     }
     if let Data::Dict(body_pairs) = &body {
@@ -143,6 +145,17 @@ fn validate_single_effect(tool_name: &str, effect: &Data, path: &str) -> EngineR
                 errors.push(format!(
                     "Tool '{tool_name}': {path} invalid moment declaration: it takes name (the moment), holder (an \
                      input of the tool), gives (a mapping) and a private store_as"
+                ));
+            }
+            "feature" if !valid_feature_step(&body) => {
+                errors.push(format!(
+                    "Tool '{tool_name}': {path} invalid feature step: it takes action (start, end or give_back), \
+                     holder and feature, with from for start and end or uses for give_back"
+                ));
+            }
+            "period" if !named_only(&body, &["name", "holder"], &[]) => {
+                errors.push(format!(
+                    "Tool '{tool_name}': {path} invalid period step: it takes name and holder"
                 ));
             }
             _ => {}
@@ -267,9 +280,17 @@ fn validate_procedure(proc_name: &Data, proc_def: &Data, all_tool_names: &[Data]
                 let mut found = Vec::new();
                 iter_effects(&Data::List(vec![step.clone()]), &mut found);
                 let spatial = found.iter().any(|effect| {
-                    ["spatial_query", "spatial_mutation", "shot_effect", "play_effect", "moment"]
-                        .iter()
-                        .any(|key| effect.get_str(key).is_some())
+                    [
+                        "spatial_query",
+                        "spatial_mutation",
+                        "shot_effect",
+                        "play_effect",
+                        "moment",
+                        "feature",
+                        "period",
+                    ]
+                    .iter()
+                    .any(|key| effect.get_str(key).is_some())
                 });
                 if spatial {
                     errors.extend(validate_single_effect(
@@ -303,6 +324,23 @@ fn valid_moment(body: &Data) -> bool {
         && named("name")
         && named("holder")
         && matches!(body.get_str("gives"), None | Some(Data::Dict(_)))
+}
+
+/// Whether a body holds text at each of `needed` and no key besides those and `optional`.
+fn named_only(body: &Data, needed: &[&str], optional: &[&str]) -> bool {
+    let Data::Dict(pairs) = body else { return false };
+    needed.iter().all(|key| text(body.get_str(key)).is_some_and(|name| !name.is_empty()))
+        && keys_except(pairs, &[needed, optional].concat()).is_empty()
+}
+
+/// A `feature` body. Whether the feature exists is the Ruleset check's.
+fn valid_feature_step(body: &Data) -> bool {
+    let needed = ["action", "holder", "feature"];
+    match text(body.get_str("action")) {
+        Some("start" | "end") => named_only(body, &needed, &["from"]),
+        Some("give_back") => named_only(body, &needed, &["uses"]),
+        _ => false,
+    }
 }
 
 /// A `play_effect` body: its scene and snapshot, a recipe, optional anchors, and at most eight
@@ -358,12 +396,30 @@ mod tests {
     }
 
     #[test]
-    fn a_moment_step_names_a_moment_and_a_holder_and_keeps_its_result_private() {
+    fn a_step_about_features_names_what_it_needs() {
         assert_eq!(errors("{moment: {name: rung, holder: ringer}, store_as: _heard}"), Vec::<String>::new());
         assert_eq!(
             errors("{moment: {name: rung, holder: ringer, gives: {loud: 'true'}}, store_as: _heard, condition: loud}"),
             Vec::<String>::new()
         );
+        for right in [
+            "{feature: {action: start, holder: ringer, feature: peal, from: helper}}",
+            "{feature: {action: end, holder: ringer, feature: peal}}",
+            "{feature: {action: give_back, holder: ringer, feature: peal, uses: 2}}",
+            "{period: {name: night, holder: ringer}}",
+        ] {
+            assert_eq!(errors(right), Vec::<String>::new(), "{right}");
+        }
+        for wrong in [
+            "{feature: {action: stop, holder: ringer, feature: peal}}",
+            "{feature: {action: end, feature: peal}}",
+            "{feature: {action: end, holder: ringer, feature: peal, uses: 2}}",
+            "{feature: peal}",
+            "{period: {name: night}}",
+            "{period: night}",
+        ] {
+            assert!(!errors(wrong).is_empty(), "{wrong}");
+        }
         for wrong in [
             "{moment: {name: rung, holder: ringer}}",
             "{moment: {name: rung, holder: ringer}, store_as: heard}",

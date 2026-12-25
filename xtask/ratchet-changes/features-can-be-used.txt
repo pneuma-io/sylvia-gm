@@ -1,0 +1,3 @@
+# The word is the ruleset format's own: a feature's source reads the holder as `actor_state`, in the
+# test of the section's shape. Nothing names a shipped ruleset.
+ruleset-names crates/sylvia-domain +1

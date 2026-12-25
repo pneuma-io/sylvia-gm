@@ -10,6 +10,7 @@
 
 use crate::player_actions::{parse_player_controls, PlayerControls};
 use crate::result_card_admission::{validate_activity_label, validate_result_card_declaration};
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::sync::{Mutex, OnceLock, PoisonError};
 use sylvia_base::yaml::{self, Data, Keys, Options};
@@ -22,7 +23,9 @@ use sylvia_domain::yaml_bounds::{validate_yaml_graph, YamlGraphLimits};
 use sylvia_engine::ruleset::authoring_shape::{
     runtime_authoring_shape_errors, runtime_dot_less_writes, runtime_unparsed_expressions,
 };
+use sylvia_engine::ruleset::character_features::SECTION;
 use sylvia_engine::ruleset::data_ops::{declared, str_is_alnum};
+use sylvia_engine::ruleset::feature_uses::{self, Origins};
 use sylvia_engine::ruleset::model::{check_ruleset_file, ModelRefusal};
 use sylvia_engine::ruleset::parameter_declarations::{resolve_parameter_declarations_with, ResolveError};
 use sylvia_engine::ruleset::runtime_tables::{load_runtime_tables, RuntimeTables, ToolDef};
@@ -104,6 +107,17 @@ pub fn load_bounded_runtime_yaml(runtime_bytes: &[u8]) -> Result<Data, PackageRu
 /// first), or `None` when admission would refuse it as unreadable.
 pub(crate) fn load_authored_runtime_yaml(runtime_bytes: &[u8]) -> Option<Data> {
     load_yaml(runtime_bytes, true).ok()
+}
+
+/// A runtime as its author wrote it, with its features' uses written into the tool that uses them
+/// (`feature_uses`), so a rule about tools sees them; and where each came from.
+pub(crate) fn with_feature_uses(raw: &Data) -> (Cow<'_, Data>, Origins) {
+    if raw.get_str(SECTION).and_then(|section| section.get_str("uses")).is_none() {
+        return (Cow::Borrowed(raw), Origins::default());
+    }
+    let mut expanded = raw.clone();
+    let origins = feature_uses::expand(&mut expanded);
+    (Cow::Owned(expanded), origins)
 }
 
 /// Read a runtime's YAML: its node graph is checked against [`GRAPH_LIMITS`] before any alias
@@ -615,7 +629,8 @@ fn load_runtime_with(
     if authoring {
         validate_content_shape("package_runtime", &json_of(&raw), Some(PACKAGE_RUNTIME_PATH))
             .map_err(|error| shape_error("Package runtime fields are invalid", error))?;
-        let executable_errors = runtime_authoring_shape_errors(&raw)?;
+        let (expanded, origins) = with_feature_uses(&raw);
+        let executable_errors = runtime_authoring_shape_errors(&expanded)?;
         if !executable_errors.is_empty() {
             let diagnostics = executable_errors
                 .into_iter()
@@ -624,7 +639,7 @@ fn load_runtime_with(
                     phase: "runtime".into(),
                     message,
                     file: Some(PACKAGE_RUNTIME_PATH.into()),
-                    path: Some(path),
+                    path: Some(origins.restored(&path)),
                     line: None,
                     package_id: None,
                     item_id: None,
@@ -647,7 +662,8 @@ fn load_runtime_with(
             Err(ResolveError::Declaration(error)) => return reject(error.message),
             Err(ResolveError::Shape(error)) => return Err(error.into()),
         };
-    let resolved_data = Data::Dict(resolved.clone());
+    let mut resolved_data = Data::Dict(resolved);
+    feature_uses::expand(&mut resolved_data);
     let descriptor_ok = matches!(resolved_data.get_str("sylvia_gm_runtime"), Some(Data::Dict(pairs))
         if pairs.len() == 2
         && resolved_data.get_str("sylvia_gm_runtime").and_then(|d| d.get_str("format")).is_some()
@@ -676,6 +692,7 @@ fn load_runtime_with(
             return reject("Package runtime executable layer is invalid");
         }
     }
+    let Data::Dict(resolved) = resolved_data else { unreachable!("built as a mapping above") };
     let runtime = match load_runtime_tables(&resolved) {
         Ok(runtime) => runtime,
         Err(error)
@@ -697,6 +714,7 @@ fn load_runtime_with(
 /// reports why.
 pub fn runtime_dot_less_write_diagnostics(package_id: &str, runtime_bytes: &[u8]) -> Vec<RulesetDiagnostic> {
     let Ok(raw) = load_yaml(runtime_bytes, true) else { return Vec::new() };
+    let (raw, origins) = with_feature_uses(&raw);
     let Ok(writes) = runtime_dot_less_writes(&raw) else { return Vec::new() };
     writes
         .into_iter()
@@ -705,7 +723,7 @@ pub fn runtime_dot_less_write_diagnostics(package_id: &str, runtime_bytes: &[u8]
             phase: "runtime".into(),
             message,
             file: Some(PACKAGE_RUNTIME_PATH.into()),
-            path: Some(path),
+            path: Some(origins.restored(&path)),
             package_id: Some(package_id.to_owned()),
             guidance: Some(
                 "Store a working value in a '_' variable, or write a field of an entity or of combat.".into(),
@@ -723,6 +741,7 @@ pub fn runtime_unparsed_expression_diagnostics(
     runtime_bytes: &[u8],
 ) -> Vec<RulesetDiagnostic> {
     let Ok(raw) = load_yaml(runtime_bytes, true) else { return Vec::new() };
+    let (raw, origins) = with_feature_uses(&raw);
     let Ok(values) = runtime_unparsed_expressions(&raw) else { return Vec::new() };
     values
         .into_iter()
@@ -731,7 +750,7 @@ pub fn runtime_unparsed_expression_diagnostics(
             phase: "runtime".into(),
             message,
             file: Some(PACKAGE_RUNTIME_PATH.into()),
-            path: Some(path),
+            path: Some(origins.restored(&path)),
             package_id: Some(package_id.to_owned()),
             guidance: Some(
                 "Correct the expression, or write literal text as a quoted string ('text').".into(),

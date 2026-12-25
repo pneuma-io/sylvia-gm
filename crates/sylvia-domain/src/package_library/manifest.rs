@@ -120,7 +120,7 @@ const ACTION_COST_KEYS: &[&str] = &["economy", "resource", "item", "when", "clas
 const ACTION_ECONOMIES: &[&str] = &["action", "bonus_action", "reaction", "movement", "none"];
 const ACTION_WHEN: &[&str] = &["own_turn", "in_combat", "outside_combat", "any"];
 /// What a rules action may declare about who has it and where its choices come from.
-const CONTROL_DECLARATION_KEYS: &[&str] = &["granted_when", "choices"];
+const CONTROL_DECLARATION_KEYS: &[&str] = &["granted_when", "choices", "per_feature"];
 
 fn validate_action_cost(cost: &Json) -> DomainResult<()> {
     let cost = object(cost, "UI surface action cost")?;
@@ -1449,6 +1449,21 @@ mod tests {
             json!({"choices": {"flag": {"from": "state.flags", "pick": "one"}}})
         )));
         assert!(!crew_admitted(control(json!({"choices": {"height": {"range": {"min": "1"}}}}))));
+    }
+
+    /// A control may stand for every feature a character can use; who has each is the feature's.
+    #[test]
+    fn a_control_may_stand_for_every_feature() {
+        let control = |per_feature: Json| {
+            crew_admitted(json!({"id": "use", "label": "Use a feature", "intent": "raise_flag", "params": {},
+                                 "bindings": {"sailor": "actor"}, "per_feature": per_feature}))
+        };
+        assert!(control(json!(true)));
+        assert!(!control(json!(false)));
+        assert!(!control(json!("true")));
+        assert!(!crew_admitted(
+            json!({"id": "hail", "label": "Hail", "say": "I hail.", "per_feature": true})
+        ));
     }
 
     /// A surface may declare up to 24 actions.

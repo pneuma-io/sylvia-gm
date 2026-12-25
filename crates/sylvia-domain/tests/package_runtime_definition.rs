@@ -115,6 +115,61 @@ fn a_runtime_may_say_when_a_payment_applies_and_list_its_refills() {
     assert!(!admits(wax, json!(true)));
 }
 
+/// A feature may be used: what using it needs, costs, is limited to and lasts, with the tool that
+/// uses it, the clock and the periods.
+#[test]
+fn a_runtime_may_declare_features_that_are_used() {
+    let runtime = json!({
+        "sylvia_gm_runtime": {"format": 1, "state_namespace": "test.ns"},
+        "tools": {},
+        "character_features": {
+            "kind": "token",
+            "sources": {"trick": {"from": "actor_state.tricks", "id": "row"}},
+            "moments": {"polish_roll": {"changes": {"bonus": "sum"}}},
+            "uses": {"tool": "use_trick", "holder": "token", "feature": "trick"},
+            "clock": {"now": "state.ticks", "minute": 2, "turns": "turns", "turn_of": "combat.mover"},
+            "periods": {"rest": {"back": "after a rest"}},
+            "features": {
+                "gleam": {"label": "Gleam", "held_by": {"trick": "gleam"}, "use": {
+                    "needs": {"condition": "state.lit", "reason": "It's too dark."},
+                    "spends": [{"resource": "wax", "amount": 1}],
+                    "limit": {"times": "1 + level", "per": "rest"},
+                    "lasts": {"minutes": 10},
+                    "steps": [{"log": {"message": "It gleams."}}]
+                }},
+                "bright": {"label": "Bright", "held_by": {"trick": "bright", "while": "gleam"},
+                           "answers": {"at": "polish_roll", "changes": {"bonus": 1}}},
+                "warm": {"label": "Warm", "held_by": {"while": "gleam"},
+                         "answers": {"at": "polish_roll", "changes": {"bonus": 1}}}
+            }
+        }
+    });
+    let admits = |edit: &dyn Fn(&mut serde_json::Value)| {
+        let mut changed = runtime.clone();
+        edit(&mut changed["character_features"]);
+        validate_content_shape("package_runtime", &changed, None).is_ok()
+    };
+    assert!(admits(&|_| ()));
+    let gleam = |key: &'static str, value: serde_json::Value| {
+        admits(&move |section| section["features"]["gleam"]["use"][key] = value.clone())
+    };
+    for lasts in [json!({"turns": 1}), json!({"turn_ends": "level"}), json!({"this_turn": true})] {
+        assert!(gleam("lasts", lasts.clone()), "{lasts}");
+    }
+    for lasts in
+        [json!({}), json!({"minutes": 0}), json!({"this_turn": false}), json!({"minutes": 1, "turns": 1})]
+    {
+        assert!(!gleam("lasts", lasts.clone()), "{lasts}");
+    }
+    assert!(!gleam("limit", json!({"times": 1})));
+    assert!(!gleam("needs", json!({"condition": "state.lit"})), "the player is told why not");
+    assert!(!gleam("steps", json!([])));
+    assert!(!admits(&|section| {
+        section["features"]["warm"].as_object_mut().unwrap().remove("answers");
+    }));
+    assert!(!admits(&|section| section["periods"]["rest"] = json!({})));
+}
+
 /// It admits the `character_features` section, each part written on its own or as a list where the
 /// format takes either; the Ruleset check validates the names in it.
 #[test]
