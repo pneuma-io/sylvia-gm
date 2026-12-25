@@ -482,14 +482,14 @@ pub fn draft_to_save(
                 draft.insert("import_source".into(), origin.clone());
             }
             let portrait = whole["assets"].as_array().into_iter().flatten();
-            let portrait = portrait.filter(|asset| asset["uri"] == PORTRAIT_URI).cloned();
-            let mut assets: Vec<Json> =
-                draft.get("assets").and_then(Json::as_array).cloned().unwrap_or_default();
-            if !assets.iter().any(|asset| asset["uri"] == PORTRAIT_URI) {
-                assets.extend(portrait);
-            }
-            if !assets.is_empty() {
-                draft.insert("assets".into(), Json::Array(assets));
+            let mut portrait = portrait.filter(|asset| asset["uri"] == PORTRAIT_URI).peekable();
+            if portrait.peek().is_some() {
+                // Assets that aren't a list stay as they are, for the check to refuse.
+                let assets = draft.entry("assets").or_insert_with(|| Json::Array(Vec::new()));
+                if let Some(assets) = assets.as_array_mut() {
+                    assets.retain(|asset| asset["uri"] != PORTRAIT_URI);
+                    assets.extend(portrait.cloned());
+                }
             }
         }
         Err(error) if error.python_class() == "CommandRejected" => {}
