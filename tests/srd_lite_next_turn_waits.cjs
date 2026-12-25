@@ -105,6 +105,8 @@ const bite = (hero) => [
   },
 ];
 
+/** @type {Call} */ const endTurn = ['end_combat_turn', {}];
+
 /** A player whose character fights a wolf alone. */
 class Fallen {
   constructor(page, gm, tag) {
@@ -163,12 +165,19 @@ class Fallen {
   /** `act`, then the whole reply to it, in which the wolf's turn is `turn`. */
   async reply(turn, act) {
     let calls = null;
+    // The player's own turn ends once a reply, on what they said.
+    let ended = false;
     this.gm.plays(async () => {
-      const { combat } = await this.state();
+      const { combat, entities } = await this.state();
       if (!calls) calls = combat?.encounter_active ? [] : opening(this.hero, this.name);
       if (calls.length) return calls.shift();
       if (!combat?.encounter_active) return null;
-      if ((combat.current_actor || combat.active_actor) === WOLF) calls = [...turn];
+      const actor = combat.current_actor || combat.active_actor;
+      if (actor === WOLF) calls = [...turn];
+      else if (entities[this.hero].hp > 0 && !ended) {
+        ended = true;
+        calls = [endTurn];
+      }
       return calls.length ? calls.shift() : null;
     });
     const done = this.page.waitForResponse(
@@ -219,7 +228,6 @@ class Fallen {
 
 /** Falls, then goes on round after round. How it ended: `stable`, `died`, or `up` again. */
 async function falls(play) {
-  /** @type {Call} */ const endTurn = ['end_combat_turn', {}];
   await play.start();
   const strike = [bite(play.hero), endTurn];
   const hp = async () => (await play.state()).entities[play.hero].hp;
