@@ -68,9 +68,8 @@ fn expression_error(message: impl Into<String>) -> EvalError {
 /// The most legs of a route that bring operations of their own. The most found past fifteen
 /// creatures is 41.
 pub const MAX_ROUTE_LEGS: u64 = 48;
-/// What each of them brings: the dearest leg measured, 2,312 operations (SRD Lite, fifteen hostile
-/// creatures that can't see the mover, among four walls, on four patches of Difficult Terrain), and
-/// 30% more.
+/// What each of them brings: nearly twice the dearest leg measured on bare ground, 1,566 operations
+/// (SRD Lite, fifteen hostile creatures that can't see the mover, among four walls).
 pub const OPERATIONS_PER_LEG: u64 = 3_000;
 /// What each leg brings besides for each zone on the map: the dearest measured, 198 operations (a
 /// patch of Difficult Terrain with edges of its own, priced once and walked once), and 30% more.
