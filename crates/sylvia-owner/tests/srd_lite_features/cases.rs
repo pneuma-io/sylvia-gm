@@ -27,7 +27,8 @@
 //! book counts: as many places must say it as the book says.
 //!
 //! A step may be `{"answer": "use", "shows": [...]}`, the player's answer to the question the
-//! step before ended on (`"asks": true`).
+//! step before ended on (`"asks": true`), or `{"press": "tireless", "shows": [...]}`, the player's
+//! own button on the character panel.
 
 use super::*;
 
@@ -206,6 +207,9 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
             steps.push(json!({"kind": "resume", "expect": []}));
         }
         let mut replies = std::mem::take(&mut before);
+        if one["press"].is_string() && !replies.is_empty() {
+            steps.push(step("I'm ready.", std::mem::take(&mut replies), json!([])));
+        }
         let mut ends = Vec::new();
         for done in one["do"].as_array().into_iter().flatten() {
             replies.extend(calls(done));
@@ -231,6 +235,12 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
             json!({"subject": subject, "path": path, "equals": value})
         });
         let expect: Vec<J> = expect.collect();
+        if let Some(feature) = one["press"].as_str() {
+            steps.push(json!({"kind": "player_action", "confirm": true, "expect": expect,
+                "source": {"kind": "panel", "surface_id": "dnd-character", "action_id": format!("feature.{feature}")},
+                "selection": {"actor": HERO}}));
+            continue;
+        }
         steps.push(match one["answer"].as_str() {
             Some(option) => json!({"kind": "resolve_choice", "option": option, "expect": expect}),
             // Nothing is told after a question: the turn waits for the answer.
@@ -265,6 +275,7 @@ pub(super) fn features_played() -> std::collections::BTreeSet<String> {
         for step in plays.values().flat_map(|play| play["steps"].as_array().unwrap()) {
             let done = step["do"].as_array().into_iter().flatten();
             found.extend(done.filter_map(|done| done["use"].as_str().map(str::to_owned)));
+            found.extend(step["press"].as_str().map(str::to_owned));
         }
         let book = read_json(&format!("crates/sylvia-owner/tests/book_numbers/{class}.json"));
         for feature in book["features"].as_array().unwrap() {

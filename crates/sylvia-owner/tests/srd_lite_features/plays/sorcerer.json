@@ -62,9 +62,9 @@
         "shows": [{"at": "did.0.status", "equals": "action_committed"}, {"at": "did.1.status", "equals": "rejected"}]
       },
       {
-        "do": [{"use": "restore_dragon_wings"}],
+        "press": "restore_dragon_wings",
         "shows": [
-          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "answered.status", "equals": "committed"},
           {"at": "hero.resources.sorcery_point", "book": "points"}
         ]
       },
@@ -93,9 +93,9 @@
     "fight": true,
     "steps": [
       {
-        "do": [{"use": "dragon_wings"}],
+        "press": "dragon_wings",
         "shows": [
-          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "answered.status", "equals": "committed"},
           {"at": "hero.action", "equals": 1, "book": "action_used"},
           {"at": "hero.bonus_action", "equals": 0, "book": "bonus_action_used"},
           {"at": "hero.reaction_available", "equals": true, "book": "reaction_used"}
@@ -118,9 +118,9 @@
         ]
       },
       {
-        "do": [{"use": "dismiss_dragon_wings"}],
+        "press": "dismiss_dragon_wings",
         "shows": [
-          {"at": "did.0.status", "equals": "action_committed", "book": "allowed"},
+          {"at": "answered.status", "equals": "committed", "book": "allowed"},
           {"at": "hero.spell_flying_speed", "equals": 0}
         ]
       }

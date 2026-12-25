@@ -3,9 +3,9 @@
     "hero": {"level": 5, "pools": {"spell_slot_3": [0, 2]}},
     "steps": [
       {
-        "do": [{"use": "magical_cunning"}],
+        "press": "magical_cunning",
         "shows": [
-          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "answered.status", "equals": "committed"},
           {"at": "hero.resources.spell_slot_3", "above": 0, "book": "regained"}
         ]
       }

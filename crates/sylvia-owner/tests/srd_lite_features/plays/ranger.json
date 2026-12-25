@@ -68,9 +68,9 @@
     "rolls": [[8, 4]],
     "steps": [
       {
-        "do": [{"use": "tireless"}],
+        "press": "tireless",
         "shows": [
-          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "answered.status", "equals": "committed"},
           {"at": "hero.action", "equals": 0, "book": "action_used"},
           {"at": "hero.bonus_action", "equals": 1, "book": "bonus_action_used"},
           {"at": "hero.reaction_available", "equals": true, "book": "reaction_used"},
@@ -169,9 +169,9 @@
     "fight": true,
     "steps": [
       {
-        "do": [{"use": "natures_veil"}],
+        "press": "natures_veil",
         "shows": [
-          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "answered.status", "equals": "committed"},
           {"at": "hero.action", "equals": 1, "book": "action_used"},
           {"at": "hero.bonus_action", "equals": 0, "book": "bonus_action_used"},
           {"at": "hero.reaction_available", "equals": true, "book": "reaction_used"},
