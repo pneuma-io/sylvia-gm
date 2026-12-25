@@ -8,9 +8,9 @@
 //! version answers is not known, which is never taken as a no; nor is an answer that reads a field
 //! the campaign's own rules don't declare and its character doesn't record.
 
+use super::actions::character_names;
 use super::content_reads::{package_tool, CatalogTool};
-use super::direct_actions::Failure;
-use super::options::character_names;
+use super::failure::Failure;
 use crate::bundled_packages::BundledPackages;
 use crate::bundled_rules::version_order;
 use crate::initial_character_state::expression_nodes;

@@ -11,12 +11,15 @@
 //! [`ActionError::Store`], whose coded refusals carry their class.
 
 use crate::common::rejected_with;
+use crate::package_mechanic::ControlNames;
+use crate::ruleset_check::panel_characters::{CHARACTER_ROOTS, CHOICE_ROOTS};
 use sylvia_base::{CodedError, Json, JsonMap};
 use sylvia_domain::authority::{
     canonical_payload_is_safe, mechanic_outcome_is_safe, validate_authority_identity, ActionCommand,
-    ActionReceipt, ActionStatus, AwaitingChoiceReceipt, CampaignRecord, LifecycleState, MechanicContext,
-    MechanicOutcome, MechanicsChoiceAnswer, MechanicsChoiceResolution, PackageLock, PackageLockEntry,
-    Participant, PlayerProjection, PlayerProjectionKind, ResolveMechanicsChoiceCommand, TurnStatus,
+    ActionReceipt, ActionStatus, AwaitingChoiceReceipt, CampaignRecord, CampaignState, LifecycleState,
+    MechanicContext, MechanicOutcome, MechanicsChoiceAnswer, MechanicsChoiceResolution, PackageLock,
+    PackageLockEntry, Participant, PlayerProjection, PlayerProjectionKind, ResolveMechanicsChoiceCommand,
+    TurnStatus,
 };
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::DomainError;
@@ -134,6 +137,26 @@ pub(super) fn participant_context(participant: &Participant) -> Json {
     payload.insert("adaptation_id".into(), text(&fields.adaptation_id));
     payload.insert("data".into(), Json::Object(fields.data.clone()));
     Json::Object(payload)
+}
+
+/// The names a control's own declarations read for a character, as the ruleset check reads them
+/// (`rules_controls`): its participant record and its entity, and for a choice the campaign's
+/// state and fight. `definitions` comes from the Ruleset itself, and `value` is a listed value.
+pub(super) fn character_names(
+    campaign: &CampaignState,
+    package_id: &str,
+    character: Option<&str>,
+) -> ControlNames {
+    let root = |key: &str| campaign.state.get(&format!("{package_id}.{key}")).cloned().unwrap_or(Json::Null);
+    let [record, entity] = CHARACTER_ROOTS;
+    let [state, combat, _, _] = CHOICE_ROOTS;
+    let mut names = ControlNames::from([state, combat].map(|key| (key.to_owned(), root(key))));
+    if let Some(character) = character {
+        let participant = campaign.participants.iter().find(|item| item.participant_id() == character);
+        names.insert(record.to_owned(), participant.map_or(Json::Null, participant_context));
+        names.insert(entity.to_owned(), root("entities").get(character).cloned().unwrap_or(Json::Null));
+    }
+    names
 }
 
 /// The checks on a typed outcome: identities of the state mutations, participant mutations and
