@@ -10,11 +10,14 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Arc;
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
-use sylvia_base::Json;
+use sylvia_base::{b64, Json};
 use sylvia_owner::damaged_campaigns::CAMPAIGN_DAMAGED;
 use sylvia_owner::dispatch::{dispatch, DispatchContext, DispatchResult, Failure};
 use sylvia_owner::method::Method;
 use sylvia_store::{AuthorityStore, StoreHandle, StoreThread};
+
+#[path = "support/picture.rs"]
+mod picture;
 
 const STORY: &str = "campaign-story";
 const CARD: &str =
@@ -197,6 +200,32 @@ fn launched(database: &Path) -> String {
     drop(stdin);
     child.wait().unwrap();
     first
+}
+
+/// A damaged campaign may show a picture its damaged records no longer name, so deleting the saved
+/// character it came from keeps the picture; without one, the picture goes with the character.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_picture_a_damaged_campaign_may_show_is_kept() {
+    for (name, sql, kept) in [("picture-kept", DAMAGE, 1), ("picture-gone", "", 0)] {
+        let owner = Owner::new(name, sql);
+        let avatar = format!("data:image/png;base64,{}", b64::b64encode(&picture::png()));
+        let persona = json!({"type": "marinara_persona", "version": 1, "data": {
+            "name": "Wren", "personaVersion": "1.0", "description": "A courier.", "avatar": avatar}});
+        let source = owner.root.join("wren.json");
+        std::fs::write(&source, persona.to_string()).unwrap();
+        let preview = json!({"source_path": source});
+        let preview = owner.ask(Method::PreviewCharacterCardFile, preview).await.unwrap();
+        let confirm = json!({"source_sha256": preview["source_sha256"]});
+        let wren = owner.ask(Method::ConfirmCharacterCardImport, confirm).await.unwrap()["profile"].clone();
+        let pictures = || std::fs::read_dir(owner.root.join("character-card-imports")).unwrap().count();
+        assert_eq!(pictures(), 1);
+        let id = wren["id"].as_str().unwrap();
+        let delete = json!({"kind": "character_profile", "artifact_id": id,
+            "expected_content_sha256": wren["content_sha256"],
+            "confirmation": format!("permanently delete {id}")});
+        owner.ask(Method::DeleteReusableLibraryEntry, delete).await.unwrap();
+        assert_eq!(pictures(), kept, "{name}");
+    }
 }
 
 /// Damaged or missing files of every package Sylvia ships are written back by the start itself, and

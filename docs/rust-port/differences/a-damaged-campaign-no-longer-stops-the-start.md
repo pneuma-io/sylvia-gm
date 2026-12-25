@@ -19,4 +19,7 @@ that package again brings them back.
 
 "Back up all data" includes a damaged campaign as it is, and says which one it is. Before, it failed.
 
+While a campaign is damaged, deleting a character or another campaign keeps the imported pictures they
+came with, since the damaged campaign may show one and its records may not say so until it is repaired.
+
 Damage that belongs to no campaign or package still stops the start, with the same message as before.

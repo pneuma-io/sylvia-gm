@@ -225,12 +225,15 @@ params! {
     }
 }
 
-/// Whether a campaign was started with the picture `art_id` names.
+/// Whether a campaign was started with the picture `art_id` names. A damaged campaign may have lost
+/// that record and get it back in its repair, so while there is one, every picture counts as shown.
 async fn in_a_campaign(ctx: &DispatchContext, art_id: &str) -> CodedResult<bool> {
     match picture_original(art_id) {
         Some(digest) => {
             let digest = digest.to_owned();
-            ctx.store.call(move |store| store.started_with(&digest)).await.map_err(store_error)
+            let shown =
+                ctx.store.call(move |store| store.started_with(&digest)).await.map_err(store_error)?;
+            Ok(shown || !ctx.store.damage().set_aside().campaigns().is_empty())
         }
         None => Ok(false),
     }

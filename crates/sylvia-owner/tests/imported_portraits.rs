@@ -20,20 +20,10 @@ use sylvia_owner::method::Method;
 use sylvia_owner::preinstall::preinstall_bundled;
 use sylvia_store::{AuthorityStore, StoreHandle, StoreThread};
 
+#[path = "support/picture.rs"]
+mod picture;
 #[path = "support/rift.rs"]
 mod rift;
-
-fn png() -> Vec<u8> {
-    let chunk = |kind: &[u8], data: &[u8]| {
-        let mut crc = flate2::Crc::new();
-        crc.update(kind);
-        crc.update(data);
-        [&(data.len() as u32).to_be_bytes(), kind, data, &crc.sum().to_be_bytes()].concat()
-    };
-    let header = [&400u32.to_be_bytes()[..], &600u32.to_be_bytes(), &[8, 6, 0, 0, 0]].concat();
-    [b"\x89PNG\r\n\x1a\n".to_vec(), chunk(b"IHDR", &header), chunk(b"IDAT", b"picture"), chunk(b"IEND", b"")]
-        .concat()
-}
 
 async fn call(context: &DispatchContext, method: &str, params: Json) -> Json {
     let params: JsonMap = params.as_object().unwrap().clone();
@@ -111,7 +101,7 @@ async fn gm_reads(store: &StoreHandle, campaign: &str, source: &str, path: &str,
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_imported_party_shows_its_pictures_in_a_no_ruleset_campaign() {
     let Opened { folder, store, thread, bundled, context } = open("imported-portraits");
-    let avatar = format!("data:image/png;base64,{}", b64::b64encode(&png()));
+    let avatar = format!("data:image/png;base64,{}", b64::b64encode(&picture::png()));
     let companion =
         json!({"spec": "chara_card_v2", "data": {"name": "Old Bram", "description": "Mends nets."}});
     let wren = import(&context, &folder, "wren.json", persona(&avatar)).await;
@@ -235,7 +225,7 @@ async fn a_campaign_with_a_ruleset_keeps_its_picture_whatever_leaves_the_library
     let Opened { folder, store, thread, bundled, context } = open("imported-portraits-ruleset");
     let installing = Arc::clone(&bundled);
     store.call(move |store| preinstall_bundled(store, &installing)).await.unwrap();
-    let avatar = format!("data:image/png;base64,{}", b64::b64encode(&png()));
+    let avatar = format!("data:image/png;base64,{}", b64::b64encode(&picture::png()));
     let wren = import(&context, &folder, "wren.json", persona(&avatar)).await;
 
     // Her Character File for the ruleset, from a shipped starter's numbers.
