@@ -40,6 +40,11 @@
     'renderObjectivesPanel',
     'renderPartyPanel',
   ]);
+  const { controlPicks, keepPick, pickRowsMarkup } = lateBound('SylviaControlPicks', [
+    'controlPicks',
+    'keepPick',
+    'pickRowsMarkup',
+  ]);
   const {
     captureTacticalPreviewHeights,
     castTemplate,
@@ -239,6 +244,7 @@
       'data-character-actor',
       'data-inventory-character',
       'data-tactical-cell',
+      'data-control-pick',
     ].find((name) => active.hasAttribute(name));
     if (attribute)
       return {
@@ -485,10 +491,12 @@
       throw new Error('Finish the pending panel action before starting another.');
     }
     if (method === 'queue_panel_action') {
-      const action = state.panelProjection?.surfaces
-        .find((/** @type {JsonRecord} */ surface) => surface.id === args.surface_id)
-        ?.actions?.find((/** @type {JsonRecord} */ action) => action.id === args.panel_action_id);
-      if (!action || action.available === false) throw new Error('This declared panel action is unavailable.');
+      const surface = state.panelProjection?.surfaces.find(
+        (/** @type {JsonRecord} */ surface) => surface.id === args.surface_id,
+      );
+      const action = surface?.actions?.find((/** @type {JsonRecord} */ action) => action.id === args.panel_action_id);
+      if (!action || notOffered(surface, action, args.selection?.actor || null))
+        throw new Error('This declared panel action is unavailable.');
       return appendQueuedAction(
         {
           operation_id: args.operation_id,
@@ -1003,11 +1011,15 @@
       )
       .map((/** @type {JsonRecord} */ step) => ({ source: step.source, selection: step.selection ?? null }));
   }
+  // The queue the owner's answers are asked about, to tell whether they answer for the one now waiting.
+  function queueAsked() {
+    return JSON.stringify(sortedKeys(queuedAhead()));
+  }
   /**
    * The owner's answer for one control of a character, or of no one. `granted` is true when the
    * character has it, false when it doesn't and null when no rules say. Answers read at another
-   * revision than the panels still say who has a control; using it waits for the next panel read,
-   * which is on its way.
+   * revision than the panels, or asked about another queue than the one now waiting, still say who
+   * has a control; using it waits for the next panel read, which is on its way.
    * @param {JsonRecord} surface @param {JsonRecord} action @param {string | null} actorId
    * @returns {JsonRecord}
    */
@@ -1019,9 +1031,10 @@
       (/** @type {JsonRecord} */ item) => item.surface === surface.id && item.action === action.id,
     );
     if (!found) return { granted: own || !(actionBindsActor(action) || messageAction(action)) ? false : null };
-    if (options.revision === state.panelProjection.revision) return found;
-    const { granted, asks_gm, cost_declared } = found;
-    return { granted, asks_gm, cost_declared, available: false, reason: 'Checking whether this action is available…' };
+    if (options.revision === state.panelProjection.revision && options.queue_asked === queueAsked()) return found;
+    const { granted, asks_gm, cost_declared, choices } = found;
+    const reason = 'Checking whether this action is available…';
+    return { granted, asks_gm, cost_declared, choices, available: false, reason };
   }
   // The character a control's answer is read for: the map's or network's acting creature, or the
   // panel's character.
@@ -1034,6 +1047,11 @@
   /** @param {JsonRecord} surface @param {JsonRecord} action @param {string | null} [partyActorId] */
   function controlOffered(surface, action, partyActorId = null) {
     return ownerOption(surface, action, optionActorId(surface, partyActorId)).granted !== false;
+  }
+  // Whether a control's tool is off offer: not when the owner says the steps already queued bring it back.
+  /** @param {JsonRecord} surface @param {JsonRecord} action @param {string | null} actorId */
+  function notOffered(surface, action, actorId) {
+    return action.available === false && ownerOption(surface, action, actorId).available !== true;
   }
   // The owner's reason a control can't be used now, or ''.
   /** @param {JsonRecord} answer */
@@ -1067,6 +1085,12 @@
   /** @param {JsonRecord} answer */
   function hintsRefuse(answer) {
     return answer.cost_declared !== true;
+  }
+  // Whether the owner opened this behind the queue having run every queued step, what each spends and
+  // gives: then there is nothing left for the page to add up.
+  /** @param {JsonRecord} answer */
+  function queueAnswered(answer) {
+    return answer.available === true && state.panelOptions?.queue_counted === true && queuedAhead().length > 0;
   }
   /**
    * What an action spends on its creature's turn: the economy it declares in `cost`, or the one its
@@ -1113,6 +1137,15 @@
     bonus_action: 'bonus action',
     reaction: 'reaction',
   });
+  /**
+   * The movement left to the creature whose turn it is. Rules that charge a turn's costs keep it on
+   * the creature; older ones kept it on the fight.
+   * @param {JsonRecord | null | undefined} combat @returns {number | undefined}
+   */
+  function movementLeft(combat) {
+    const own = combat?.active_actor ? projectedActorEntity(combat.active_actor)?.movement_remaining : undefined;
+    return [own, combat?.movement_remaining].find((left) => Number.isFinite(left));
+  }
   // The movement a queued move will spend, from its preview.
   /** @param {JsonRecord} step */
   function queuedMovement(step) {
@@ -1177,8 +1210,8 @@
     if (cost.slot && Number.isInteger(left) && left - slots <= 0)
       return `No ${panelIdentifierLabel(cost.slot).toLowerCase()} left after the spells already queued.`;
     if (cost.economy === 'movement' && movement > 0 && !dash) {
-      const remaining = combat?.movement_remaining;
-      if (Number.isFinite(remaining) && movement >= remaining) return 'Your movement is already queued.';
+      const remaining = movementLeft(combat);
+      if (remaining !== undefined && movement >= remaining) return 'Your movement is already queued.';
     }
     return '';
   }
@@ -1204,7 +1237,7 @@
     const gate = panelGateReason();
     if (gate) return gate;
     const answer = ownerOption(surface, action, optionActorId(surface, partyActorId));
-    const hinted = hintsRefuse(answer);
+    const hinted = hintsRefuse(answer) && !queueAnswered(answer);
     const costReason = () => (hinted ? panelActionCostReason(action, panelCostActorId(surface, partyActorId)) : '');
     if (answer.granted === false) return 'Not available right now.';
     // A message action runs no rules, so nothing refuses it.
@@ -1278,6 +1311,9 @@
       const needed = mapSelectionNeeded(surface, action);
       if (needed) return needed;
     }
+    const selection = panelSelection(surface, action, partyActorId, pieceId);
+    const unpicked = controlPicks(surface, action, partyActorId, selection)?.reason;
+    if (unpicked) return unpicked;
     if (action.checks_required) {
       const check = state.panelActionChecks.get(panelActionCheckKey(surface, action, partyActorId, pieceId));
       const queueing = sequenceModeActive() && surface.renderer !== 'piece_table';
@@ -1365,8 +1401,7 @@
       if (!(combat.turn_active && combat.active_actor === actorId)) return 'Not your turn.';
       if (economy === 'action' && combat.action_available === false) return 'Action used.';
       if (economy === 'bonus_action' && entity.bonus_action_available === false) return 'Bonus action used.';
-      if (economy === 'movement' && Number.isFinite(combat.movement_remaining) && combat.movement_remaining <= 0)
-        return 'No movement left.';
+      if (economy === 'movement' && (movementLeft(combat) ?? 1) <= 0) return 'No movement left.';
     }
     if (fighting && actorId && economy === 'reaction' && entity.reaction_available === false) return 'Reaction used.';
     return '';
@@ -1529,6 +1564,17 @@
    * @param {string | null} [partyActorId] @param {string | null} [pieceId]
    */
   function panelActionSelection(surface, action, partyActorId = null, pieceId = null) {
+    const selection = panelSelection(surface, action, partyActorId, pieceId);
+    if (!selection && Object.keys(action.bindings || {}).length) return selection;
+    const picked = controlPicks(surface, action, partyActorId, selection);
+    return picked ? { ...selection, choices: picked.values } : selection;
+  }
+  // What the panel itself gives a control: its character, and what is selected on it.
+  /**
+   * @param {JsonRecord} surface @param {JsonRecord} action
+   * @param {string | null} [partyActorId] @param {string | null} [pieceId]
+   */
+  function panelSelection(surface, action, partyActorId = null, pieceId = null) {
     if (surface.renderer === 'piece_table') return window.SylviaPieceTable.selection(surface.data, action, pieceId);
     if (['party', 'unit_list'].includes(surface.renderer) && partyActorId) return { actor: partyActorId };
     if (['tactical_grid', 'coordinate_map'].includes(surface.renderer)) return tacticalActionSelection(surface, action);
@@ -1636,8 +1682,9 @@
     if (action.available === false && answer.available == null) return momentReason() || 'Not available right now.';
     if (!bodyId) return 'This character isn’t on the map.';
     if (!tacticalControlsActor(map, bodyId)) return uncontrolledReason(answer);
-    const hint = hintsRefuse(answer) ? spellHintReason(map, action, bodyId, choice) : '';
-    const refused = hint || ownerReason(spellCast(answer, choice) || answer);
+    const own = spellCast(answer, choice) || answer;
+    const hint = hintsRefuse(answer) && !queueAnswered(own) ? spellHintReason(map, action, bodyId, choice) : '';
+    const refused = hint || ownerReason(own);
     if (refused) return refused;
     if (action.checks_required) {
       const selection = spellCardSelection(map, action, bodyId, choice);
@@ -1760,6 +1807,57 @@
     }
     why.textContent = reason;
   }
+  // Turns a control's button off with its reason, or on. A feature button says why in words on the
+  // button itself; true when this one did.
+  /** @param {PanelElement} button @param {string} reason */
+  function showActionReason(button, reason) {
+    /** @type {any} */ (button).disabled = Boolean(reason);
+    button.title = reason;
+    button.setAttribute('aria-description', reason);
+    const why = button.querySelector?.('[data-action-why]');
+    if (!why) return false;
+    why.textContent = reason || why.dataset.actionWhy || '';
+    button.classList.toggle('is-off', Boolean(reason));
+    return true;
+  }
+  /**
+   * Puts what each control asks the player to pick beside its button, wherever a panel draws it.
+   * @param {JsonRecord | null} projection @param {PanelElement} container
+   */
+  function placeControlPicks(projection, container) {
+    container.querySelectorAll('[data-panel-action-id]').forEach((button) => {
+      const { panelActionId, panelActorId, panelPieceId } = button.dataset;
+      const surface = projection?.surfaces.find(
+        (/** @type {JsonRecord} */ item) => item.id === button.closest('[data-panel-id]')?.dataset.panelId,
+      );
+      const action = surface?.actions?.find((/** @type {JsonRecord} */ item) => item.id === panelActionId);
+      if (!action) return;
+      const asked = () =>
+        controlPicks(surface, action, panelActorId, panelSelection(surface, action, panelActorId, panelPieceId));
+      const control = asked();
+      const rows = control ? pickRowsMarkup(control.picks, control.id) : '';
+      if (!rows) return;
+      const holder = document.createElement('div');
+      holder.className = 'control-with-picks';
+      button.replaceWith(holder);
+      holder.append(button);
+      holder.insertAdjacentHTML('beforeend', rows);
+      holder.querySelectorAll('[data-control-pick]').forEach((element) => {
+        const field = /** @type {any} */ (element);
+        const [, input] = JSON.parse(field.dataset.controlPick);
+        field.addEventListener('input', () => {
+          const now = asked();
+          if (now) keepPick(now, input, field.value);
+          showActionReason(button, panelActionBlockedReason(surface, action, panelActorId, panelPieceId));
+        });
+        // Another input can follow a list's value, so its rows are drawn again; the rest are only checked.
+        field.addEventListener('change', () => {
+          if (field.tagName === 'SELECT') renderRulesetPanelProjection(projection);
+          else void refreshPanelActionChecks(projection, container);
+        });
+      });
+    });
+  }
   /** @param {JsonRecord | null} projection @param {PanelElement} container */
   async function refreshPanelActionChecks(projection, container) {
     if (!projection || !state.bridge?.player_action_availability || selectedSessionIsWorking()) return;
@@ -1789,17 +1887,7 @@
       );
     const apply = () =>
       currentButtons().forEach(({ button, surface, action, actor, piece, key }) => {
-        const reason = panelActionBlockedReason(surface, action, actor, piece);
-        button.disabled = Boolean(reason);
-        button.title = reason;
-        button.setAttribute('aria-description', reason);
-        // A feature button says why in words on the button itself.
-        const why = button.querySelector?.('[data-action-why]');
-        if (why) {
-          why.textContent = reason || /** @type {HTMLElement} */ (why).dataset.actionWhy || '';
-          button.classList.toggle('is-off', Boolean(reason));
-          return;
-        }
+        if (showActionReason(button, panelActionBlockedReason(surface, action, actor, piece))) return;
         const strip = button.closest('.map-commit-strip');
         if (strip) showStripReason(strip, stripReason(surface, action));
         // Show only a current owner-derived price; keep native no-confirmation policy unchanged.
@@ -2476,6 +2564,7 @@
     if (!combat?.encounter_active) return '';
     const active = combat.turn_active && combat.active_actor === actorId;
     const turn = turnFields(actorId);
+    const movement = active ? movementLeft(combat) : undefined;
     const fields = [
       ...(turn.length
         ? active
@@ -2488,13 +2577,13 @@
               : '',
           ]),
       typeof entity.reaction_available === 'boolean' ? `Reaction ${entity.reaction_available ? 'ready' : 'spent'}` : '',
-      active && Number.isFinite(combat.movement_remaining)
+      movement !== undefined
         ? // On a map in feet the budget reads in whole feet, rounded down: a diagonal measured at its
           // true length leaves a fraction no square can use, and the shown budget never promises more.
           // It stays short enough for the narrowest panel column.
           mapFeet()
-          ? `${Math.floor(combat.movement_remaining + 1e-6)} ft to move`
-          : `Move remaining ${presentBudget(combat.movement_remaining)}`
+          ? `${Math.floor(movement + 1e-6)} ft to move`
+          : `Move remaining ${presentBudget(movement)}`
         : '',
     ].filter(Boolean);
     return `<span class="panel-unit-meta" data-action-readiness="${escapeHtml(actorId)}">${fields
@@ -3336,6 +3425,7 @@
       : null;
     disconnectTacticalObservers();
     container.innerHTML = recovery + markup + effectsNotice;
+    placeControlPicks(projection, container);
     for (const saved of savedCharacterGroups) {
       const panel = container.querySelector(`[data-panel-id="${CSS.escape(/** @type {string} */ (saved.surfaceId))}"]`);
       const details = panel?.querySelector(`[data-character-stat="${CSS.escape(saved.stat)}"]`);
@@ -3345,10 +3435,13 @@
       }
     }
     if (savedCharacterFocus) {
-      container
+      const focused = container
         .querySelector(`[data-panel-id="${CSS.escape(savedCharacterFocus.surfaceId)}"]`)
-        ?.querySelector(savedCharacterFocus.selector)
-        ?.focus({ preventScroll: true });
+        ?.querySelector(savedCharacterFocus.selector);
+      focused?.focus({ preventScroll: true });
+      // Words being typed go on from their end.
+      const field = /** @type {any} */ (focused);
+      if (field?.type === 'text') field.setSelectionRange(field.value.length, field.value.length);
     }
     container.querySelectorAll('.sequence-issue').forEach((issue) => {
       issue.open = openQueueIssues.has(queueIssueKey(issue));
@@ -3770,7 +3863,7 @@
    */
   async function readPanelOptions(campaignId, revision) {
     if (typeof state.bridge.player_options !== 'function') return null;
-    const queued = queuedAhead();
+    const [queued, asked] = [queuedAhead(), queueAsked()];
     const options = await state.bridge
       .player_options({ campaign_id: campaignId, ...(queued.length ? { queued } : {}) })
       .catch(() => null);
@@ -3779,7 +3872,8 @@
       return null;
     }
     // Read at a later revision than the panels: the next panel read is on its way and draws again.
-    return options.revision >= revision ? options : null;
+    // A panel window is given the main window's answers, which say which queue they were asked about.
+    return options.revision >= revision ? { queue_asked: asked, ...options } : null;
   }
   /**
    * @param {string} campaignId @param {boolean} [force] @param {string | null} [loadId]
@@ -3909,6 +4003,8 @@
     mapTokenDecorations,
     messageAction,
     offHandCopy,
+    notOffered,
+    optionActorId,
     ownerOption,
     panelActionAvailable,
     panelActionBlockedReason,

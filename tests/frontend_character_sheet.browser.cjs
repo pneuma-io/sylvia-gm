@@ -81,7 +81,8 @@ function fightingProjection() {
   return projection;
 }
 
-async function open(browser, projection) {
+// `then` runs in the page once it is up, with `given`.
+async function open(browser, projection, then = null, given = null) {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1032 } });
   loadTolerant(page);
   const errors = [];
@@ -172,6 +173,7 @@ async function open(browser, projection) {
     api.renderSidebarState();
   }, projection);
   await page.locator('[data-view-mode="balanced"]').click();
+  if (then) await page.evaluate(then, given);
   return { page, errors };
 }
 
@@ -327,3 +329,132 @@ test(
     }
   },
 );
+
+// A sheet button that needs a peal and how many times to toll it, and an Inventory button that needs a
+// material: both ask beside themselves, the same way, and send what was picked.
+function tollingProjection() {
+  const projection = restingProjection();
+  const sheet = projection.surfaces.find((surface) => surface.renderer === 'unit_list');
+  sheet.actions = [{ id: 'toll', intent: 'toll_bell', label: 'Toll', available: true, bindings: { who: 'actor' } }];
+  const pack = projection.surfaces.find((surface) => surface.renderer === 'inventory');
+  pack.data.entities.hero.inventory.push(pack.data.equipment.shield_inventory_item);
+  return projection;
+}
+const BELLS = {
+  bell: {
+    values: [
+      { value: 'alarm', label: 'The Alarm', available: true },
+      { value: 'vesper', label: 'Vespers', available: true },
+      { value: 'cracked', label: 'The Cracked Bell', available: false, reason: 'The bell is cracked.' },
+    ],
+  },
+  times: {
+    per: { input: 'bell', values: { alarm: { range: { min: 1, max: 3 } }, vesper: { range: { min: 1, max: 1 } } } },
+  },
+  cry: { per: { input: 'bell', values: { alarm: { text: { max: 12 } } } } },
+};
+const STRAPS = {
+  strap: {
+    values: [
+      { value: 'left', label: 'Left arm', available: true },
+      { value: 'right', label: 'Right arm', available: true },
+    ],
+  },
+};
+
+test('a button asks beside itself for what it needs picked, and sends it', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await launch();
+  try {
+    const { page, errors } = await open(
+      browser,
+      tollingProjection(),
+      async ({ bells, straps }) => {
+        const { state, renderPlayerProjection } = window.sheetQA;
+        const answered = { granted: true, asks_gm: false, cost_declared: true, available: true };
+        const option = (surface, action, choices) => ({ surface, action, choices, ...answered });
+        state.bridge.player_options = async () => ({
+          campaign_id: state.activeCampaignId,
+          revision: state.activeSnapshot.revision,
+          closed: null,
+          characters: [
+            {
+              id: 'hero',
+              turn: [],
+              options: [option('dnd-character', 'toll', bells), option('dnd-inventory', 'wear-shield', straps)],
+            },
+          ],
+          shared: [],
+        });
+        state.bridge.player_action_availability = async (command) => ({
+          campaign_id: command.campaign_id,
+          revision: command.expected_revision,
+          results: command.requests.map(() => ({ available: true, reason: null })),
+        });
+        state.bridge.execute_panel_action = async () => ({});
+        state.bridge.preview_panel_action = async (command) => {
+          (window.sent ||= []).push(command);
+          throw new Error('Nothing runs in this test');
+        };
+        await renderPlayerProjection(state.activeCampaignId, 'sheet-gm');
+      },
+      { bells: BELLS, straps: STRAPS },
+    );
+    const sent = () => page.evaluate(() => (window.sent || []).map((command) => command.selection));
+    await page.locator('[role="tab"][data-workspace-panel="dnd-character"]').first().click();
+    const toll = page.locator('.control-with-picks', { has: page.locator('[data-panel-action-id="toll"]') });
+    const button = toll.locator('button');
+    await toll.waitFor();
+    assert.equal(await toll.locator('select, input').count(), 1, 'only the bell is asked for first');
+    assert.equal(await button.isDisabled(), true);
+    assert.match(await button.innerText(), /Choose the bell first\./);
+    const bell = toll.locator('select');
+    assert.deepEqual(await bell.locator('option:disabled').allInnerTexts(), [
+      'Choose…',
+      'The Cracked Bell · The bell is cracked.',
+    ]);
+
+    // The alarm asks two more things; the list keeps the keyboard.
+    await bell.focus();
+    await bell.selectOption({ label: 'The Alarm' });
+    await toll.locator('input[type="number"]').waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement?.tagName), 'SELECT');
+    assert.equal(await toll.locator('input[type="number"]').inputValue(), '1');
+    assert.match(await button.innerText(), /Write the cry first\./);
+    const cry = toll.locator('input[type="text"]');
+    await cry.click();
+    await page.keyboard.type('Fog ');
+    // A redraw while the player types keeps their words and their place.
+    await page.evaluate(() => window.sheetQA.renderPlayerProjection(window.sheetQA.state.activeCampaignId, 'sheet-gm'));
+    await page.keyboard.type('ahead');
+    assert.equal(await cry.inputValue(), 'Fog ahead');
+    await toll.locator('input[type="number"]').fill('4');
+    assert.match(await button.innerText(), /Choose from 1 to 3\./);
+    await toll.locator('input[type="number"]').fill('2');
+    assert.equal(await button.isDisabled(), false);
+    await shot(page, 'after-5-picks', toll);
+    await button.click();
+    await page.waitForFunction(() => window.sent?.length === 1);
+    assert.deepEqual(await sent(), [{ actor: 'hero', choices: { bell: 'alarm', times: 2, cry: 'Fog ahead' } }]);
+
+    // Vespers can only be tolled once, and has no cry: nothing more is asked, and the once is sent.
+    await bell.selectOption({ label: 'Vespers' });
+    await toll.locator('input').first().waitFor({ state: 'detached' });
+    await button.click();
+    await page.waitForFunction(() => window.sent?.length === 2);
+    assert.deepEqual((await sent())[1], { actor: 'hero', choices: { bell: 'vesper', times: 1 } });
+
+    // The Inventory panel's own button asks the same way.
+    await page.locator('[role="tab"][data-workspace-panel="dnd-inventory"]').first().click();
+    const wear = page.locator('.control-with-picks', { has: page.locator('[data-panel-action-id="wear-shield"]') });
+    await wear.waitFor();
+    assert.equal(await wear.locator('button').isDisabled(), true);
+    await wear.locator('select').selectOption({ label: 'Left arm' });
+    await shot(page, 'after-6-picks-inventory', wear);
+    await wear.locator('button').click();
+    await page.waitForFunction(() => window.sent?.length === 3);
+    assert.deepEqual((await sent())[2], { actor: 'hero', choices: { strap: 'left' } });
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});

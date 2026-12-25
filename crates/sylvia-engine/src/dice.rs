@@ -31,6 +31,16 @@ impl RollSource for DiceStream {
     }
 }
 
+/// No dice at all: any roll is an error. For a run that asks what is certain before anyone rolls.
+#[derive(Debug, Clone, Copy)]
+pub struct NoDice;
+
+impl RollSource for NoDice {
+    fn randint(&mut self, _: i128, _: i128) -> EngineResult<i128> {
+        Err(crate::error::EngineError::value("this run takes no dice"))
+    }
+}
+
 /// `None` once [`RollSourceGuard::into_source`] has taken it back.
 type SharedSource = std::sync::Arc<std::sync::Mutex<Option<Box<dyn RollSource + Send>>>>;
 

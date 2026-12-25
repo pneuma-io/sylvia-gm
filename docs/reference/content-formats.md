@@ -49,7 +49,9 @@ support lines gain facing tangents for disjoint circle pairs, preserving narrow 
 between their declared circles. Lazy A* tests candidate edges in Euclidean lower-bound
 order rather than checking every outgoing edge before advancing. Every selected leg checks
 continuous circle overlap, physical footprint clearance and map bounds. Intermediate
-endpoints also avoid passable creatures. Search is bounded to 16 blocking circles and
+endpoints also avoid passable creatures: a corner inside one moves straight out from the
+creature it goes round until it is clear. A goal where the body cannot stand is no way at
+once, without a search. Search is bounded to 16 blocking circles and
 16,384 edge tests; exhaustion is reported, and no continuous-space shortest-path claim is made.
 For elevation changes, polygon supports use both endpoint elevations and include blockers
 whose body heights overlap the intervening elevation range. Every sloped leg uses the
@@ -274,12 +276,24 @@ A character for whom it is false isn't offered the control; write `"true"` when 
 character has it. It answers "who has this", never "can it be done now": that is the
 tool's own preconditions.
 
-Each tool input the player picks gets a `choices` entry: `from`, an expression giving the
-list of values, with `label` giving each value's player words (`value` is the value), or
-`range`, a number between the expressions `min` and `max`. A choice reads the character,
-`state`, `combat` and `definitions`. The owner runs the tool's preconditions for each value,
-so each is offered with its own availability and reason. A point or direction picked on a
-map stays a binding.
+Each tool input the player picks gets a `choices` entry, one of:
+
+- `from`, an expression giving the list of values, with `label` giving each value's player
+  words (`value` is the value). The owner runs the tool's preconditions for each value, so each
+  is offered with its own availability and reason.
+- `range`, a whole number between the expressions `min` and `max`.
+- `text`, words of the player's own, at most the expression `max` characters.
+
+A choice reads the character, `state`, `combat` and `definitions`. One that depends on another
+input of the same control names it with `per`: its expressions then read that input by its name,
+and are worked out for each of its values. `per` names an input a map gives (`spell`), or one
+with a list of its own and no `per`. For a value where the choice gives no list, no bounds or no
+length, nothing is asked. A point or direction picked on a map stays a binding.
+
+The panel asks beside the control's button, in any panel. An input with a single value is sent
+without asking, and a control whose inputs aren't all picked is off and says what is missing. The
+owner takes only picks the control declares and offers at that moment, whoever sends them. In the
+queue a step is named with its picks ("Toll: The Alarm, 2").
 
 Before the player picks, a control is decided on what is already known: a precondition, check
 or payment that reads an input still to pick, or a measured fact, is left to the check on the
@@ -303,13 +317,16 @@ and its tool's character input must have that kind.
  "bindings": {"sailor": "actor"},
  "granted_when": "actor_state.rank >= 1",
  "choices": {"flag": {"from": "state.flags", "label": "value"},
-             "height": {"range": {"min": "1", "max": "actor_state.rank"}}}}
+             "height": {"range": {"min": "1", "max": "definitions.flags[flag].mast"}, "per": "flag"},
+             "motto": {"text": {"max": "40"}}}}
 ```
 
 The panels draw these answers and hold no rules of their own: a character is shown the controls
 it has, each open or off with the reason the tool gives. The steps waiting in the player's
-queue count first, each at its tool's declared cost, so what they will spend is spent for the
-next button.
+queue count first: each runs on a copy of what the player knows, so what it spends and what it
+gives (movement, another action, a resource) both hold for the next button, and nothing is
+saved. A step that rolls dice, asks for a choice or hands the decision to someone else can't be
+known before it runs, so only its tool's declared cost counts.
 
 A campaign whose own version says nothing about who has a control takes the answer from the
 newest later version of the same ruleset this copy of the app has, installed or shipped with
@@ -348,6 +365,35 @@ player as written.
 The characters Sylvia ships are held to the same list: each item in a shipped character's
 `inventory` has a name there and a number in `inventory_quantities`, and an amount is a counted
 item ("bead", 9), not an item of its own ("9 glass beads"). A player's own character isn't.
+
+## What a panel says about each character
+
+A panel that shows characters can have lines worked out for each of them, such as a skill with its
+bonus or a trait with what it does. Its data (a source of kind `object`) declares them in
+`character_lines`, a literal: each group of lines under its id.
+
+```json
+{"kind": "object", "fields": {
+  "crew": {"kind": "participants", "kinds": ["sailor"]},
+  "character_lines": {"kind": "literal", "value": {
+    "drills": {"label": "Drills", "from": "definitions.drills",
+     "text": "value.label", "number": "actor_state.rank * value.weight",
+     "note": "value.note", "marked": "value.id in actor.data.trained"}}}}}
+```
+
+- `from` is an expression that gives the group's rows, a list. `text` is a row's name. `number`
+  (a number shown beside it), `note` (what it does, in a line) and `marked` (whether it stands out)
+  are optional.
+- Each is an expression over `actor` (the character's record), `actor_state` (its entity) and
+  `definitions`; all but `from` also read `value`, the row.
+- The page gets the finished lines by character id and group id, in place of the declaration, and works out
+  no number itself.
+
+A row without a name, a number or note that can't be worked out, and a group with no rows are left
+out: nothing is shown as zero for want of an answer. The ruleset check reports a malformed group, an
+expression that doesn't parse, one that reads another name and one that reads a field the
+character's kind doesn't declare, each with its line. A group whose id is the name of a list in
+the character's record stands in for that list on the character sheet.
 
 ## What a tool costs: resources and spends
 

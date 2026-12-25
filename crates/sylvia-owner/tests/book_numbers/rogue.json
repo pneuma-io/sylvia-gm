@@ -1,0 +1,3867 @@
+{
+ "format": "book-numbers/1",
+ "source": {
+  "title": "System Reference Document 5.2.1",
+  "sha256": "8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87",
+  "page_numbers": "printed page = PDF page",
+  "attribution": "This work includes material from the System Reference Document 5.2.1 (\"SRD 5.2.1\") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode."
+ },
+ "class": "rogue",
+ "counts": {
+  "headings": 23,
+  "cases": 162,
+  "stated": 81,
+  "derived": 72,
+  "ruled": 9,
+  "assumed": 0,
+  "points_the_book_leaves_open": 8,
+  "of_those_ruled": 8
+ },
+ "core_traits": {
+  "primary_ability": "Dexterity",
+  "hit_die": "d8",
+  "saving_throws": [
+   "Dexterity",
+   "Intelligence"
+  ],
+  "skills_chosen": 4,
+  "weapons": "Simple; Martial with Finesse or Light",
+  "tools": "Thieves' Tools",
+  "armor": "Light",
+  "page": 61
+ },
+ "tables": {
+  "sneak_dice": [
+   1,
+   1,
+   2,
+   2,
+   3,
+   3,
+   4,
+   4,
+   5,
+   5,
+   6,
+   6,
+   7,
+   7,
+   8,
+   8,
+   9,
+   9,
+   10,
+   10
+  ]
+ },
+ "features": [
+  {
+   "name": "Expertise",
+   "ruleset_id": "expertise",
+   "subclass": null,
+   "level": 1,
+   "repeated": null,
+   "changes": [
+    {
+     "level": 6,
+     "what": "two more skills, four in all"
+    }
+   ],
+   "book": {
+    "heading": "Level 1: Expertise",
+    "pages": [
+     61
+    ],
+    "quotes": [
+     "You gain Expertise in two of your skill proficiencies of your choice.",
+     "At Rogue level 6, you gain Expertise in two more of your skill proficiencies of your choice."
+    ],
+    "related": [
+     {
+      "page": 182,
+      "quote": "your Proficiency Bonus is doubled for that check unless the bonus is doubled by another feature"
+     },
+     {
+      "page": 182,
+      "quote": "You can’t have Expertise in the same skill proficiency more than once."
+     }
+    ]
+   },
+   "numbers": {
+    "skills": 2,
+    "effect": "Proficiency Bonus is doubled on ability checks with the chosen skills",
+    "who": "skills the Rogue is already proficient in; the same skill can't be chosen twice",
+    "cost": "none, always on"
+   },
+   "cases": [
+    {
+     "id": "rogue.expertise/level-1-stealth",
+     "situation": "A Rogue checks Dexterity (Stealth), a skill chosen for Expertise.",
+     "inputs": {
+      "rogue_level": 1,
+      "dex": 17
+     },
+     "expected": {
+      "check_bonus": 7
+     },
+     "basis": "derived",
+     "why": "+3 Dexterity, +2 Proficiency Bonus doubled to +4.",
+     "math": [
+      "mod(dex)+2*pb(level)==x['check_bonus']"
+     ]
+    },
+    {
+     "id": "rogue.expertise/proficient-only",
+     "situation": "A Rogue checks Dexterity (Acrobatics), a skill proficiency not chosen for Expertise.",
+     "inputs": {
+      "rogue_level": 1,
+      "dex": 17
+     },
+     "expected": {
+      "check_bonus": 5
+     },
+     "basis": "derived",
+     "why": "The bonus is added once.",
+     "math": [
+      "mod(dex)+pb(level)==x['check_bonus']"
+     ]
+    },
+    {
+     "id": "rogue.expertise/level-5-count",
+     "situation": "Skills with Expertise at the level before it grows.",
+     "inputs": {
+      "rogue_level": 5
+     },
+     "expected": {
+      "skills_with_expertise": 2
+     },
+     "basis": "stated",
+     "why": "Two more arrive at level 6.",
+     "math": []
+    },
+    {
+     "id": "rogue.expertise/level-6-count",
+     "situation": "Skills with Expertise at level 6.",
+     "inputs": {
+      "rogue_level": 6,
+      "dex": 18
+     },
+     "expected": {
+      "skills_with_expertise": 4,
+      "check_bonus_dexterity_skill": 10
+     },
+     "basis": "derived",
+     "why": "Two and two; +4 Dexterity and +3 doubled.",
+     "math": [
+      "mod(dex)+2*pb(level)==x['check_bonus_dexterity_skill']"
+     ]
+    },
+    {
+     "id": "rogue.expertise/not-proficient",
+     "situation": "A Rogue without Perception proficiency tries to choose Perception.",
+     "inputs": {
+      "rogue_level": 1
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "It must be one of your skill proficiencies.",
+     "math": []
+    },
+    {
+     "id": "rogue.expertise/two-classes",
+     "situation": "Rogue 1 / Fighter 4 checks a Dexterity skill with Expertise.",
+     "inputs": {
+      "rogue_level": 1,
+      "fighter_level": 4,
+      "dex": 17
+     },
+     "expected": {
+      "check_bonus": 9
+     },
+     "basis": "derived",
+     "why": "Proficiency Bonus comes from character level 5 (+3), doubled.",
+     "math": [
+      "mod(dex)+2*pb(level)==x['check_bonus']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "rogue.expertise"
+  },
+  {
+   "name": "Sneak Attack",
+   "ruleset_id": "sneak_attack",
+   "subclass": null,
+   "level": 1,
+   "repeated": null,
+   "changes": [
+    {
+     "level": 3,
+     "what": "2d6"
+    },
+    {
+     "level": 5,
+     "what": "3d6"
+    },
+    {
+     "level": 7,
+     "what": "4d6"
+    },
+    {
+     "level": 9,
+     "what": "5d6"
+    },
+    {
+     "level": 11,
+     "what": "6d6"
+    },
+    {
+     "level": 13,
+     "what": "7d6"
+    },
+    {
+     "level": 15,
+     "what": "8d6"
+    },
+    {
+     "level": 17,
+     "what": "9d6"
+    },
+    {
+     "level": 19,
+     "what": "10d6"
+    }
+   ],
+   "book": {
+    "heading": "Level 1: Sneak Attack",
+    "pages": [
+     61,
+     62
+    ],
+    "quotes": [
+     "Once per turn, you can deal an extra 1d6 damage to one creature you hit with an attack … roll if you have Advantage on the roll and the attack uses a Finesse or a Ranged weapon. The extra damage’s type is the same as the weapon’s type.",
+     "You don’t need Advantage on the attack roll if at least one of your allies is within 5 feet of the target, the ally doesn’t have the Incapacitated condition, and you don’t have Disadvantage on the attack roll.",
+     "The extra damage increases as you gain Rogue levels, as shown in the Sneak Attack column of the Rogue Features table."
+    ],
+    "related": [
+     {
+      "page": 16,
+      "quote": "If the attack involves other damage dice, such as from the Rogue’s Sneak Attack feature, you also roll those dice twice."
+     },
+     {
+      "page": 8,
+      "quote": "If circumstances cause a roll to have both Advantage and Disadvantage, the roll has neither of them, and you roll one d20."
+     }
+    ]
+   },
+   "numbers": {
+    "how_often": "once per turn (each turn, not each round)",
+    "dice": "d6s from the table: half the Rogue level, rounded up",
+    "weapon": "Finesse or Ranged",
+    "needs": "Advantage on the roll; or an ally within 5 ft of the target who isn't Incapacitated, and no Disadvantage on the roll",
+    "damage_type": "the weapon's",
+    "cost": "none"
+   },
+   "cases": [
+    {
+     "id": "rogue.sneak_attack/ally-near",
+     "situation": "Hits with a Rapier, no Advantage or Disadvantage, an ally within 5 ft of the target. Rapier die shows 5; Sneak Attack dice show 3, 4, 6.",
+     "inputs": {
+      "rogue_level": 5,
+      "dex": 18,
+      "weapon": "Rapier",
+      "weapon_die": 5,
+      "sneak": [
+       3,
+       4,
+       6
+      ]
+     },
+     "expected": {
+      "attack_bonus": 7,
+      "sneak_dice": "3d6",
+      "damage": 22,
+      "type": "Piercing"
+     },
+     "basis": "stated",
+     "why": "Dexterity +4 and Proficiency +3 to hit; 5 + 4 + 13 damage.",
+     "math": [
+      "mod(dex)+pb(level)==x['attack_bonus']",
+      "len(sneak)==T_sneak_dice[rogue_level-1]",
+      "weapon_die+mod(dex)+sum(sneak)==x['damage']"
+     ]
+    },
+    {
+     "id": "rogue.sneak_attack/second-hit-same-turn",
+     "situation": "Hits the same target again on the same turn with a second Finesse weapon.",
+     "inputs": {
+      "rogue_level": 5,
+      "dex": 18,
+      "sneak_used_this_turn": true
+     },
+     "expected": {
+      "sneak_dice": "none"
+     },
+     "basis": "stated",
+     "why": "Once per turn.",
+     "math": []
+    },
+    {
+     "id": "rogue.sneak_attack/other-turn",
+     "situation": "Used it on their own turn, then hits with a Rapier on an Opportunity Attack during an enemy's turn, an ally within 5 ft of the target.",
+     "inputs": {
+      "rogue_level": 5,
+      "dex": 18,
+      "sneak_used_this_turn": false,
+      "sneak_used_on_own_turn": true
+     },
+     "expected": {
+      "sneak_dice": "3d6"
+     },
+     "basis": "derived",
+     "why": "The limit is per turn, and this is another creature's turn.",
+     "math": [
+      "T_sneak_dice[rogue_level-1]==3"
+     ]
+    },
+    {
+     "id": "rogue.sneak_attack/no-ally-no-advantage",
+     "situation": "Hits with a Rapier, no Advantage, no ally within 5 ft of the target.",
+     "inputs": {
+      "rogue_level": 5,
+      "dex": 18
+     },
+     "expected": {
+      "sneak_dice": "none"
+     },
+     "basis": "stated",
+     "why": "Neither condition is met.",
+     "math": []
+    },
+    {
+     "id": "rogue.sneak_attack/advantage-no-ally",
+     "situation": "Hits with a Shortbow with Advantage; no ally near the target.",
+     "inputs": {
+      "rogue_level": 5,
+      "dex": 18,
+      "weapon": "Shortbow"
+     },
+     "expected": {
+      "sneak_dice": "3d6",
+      "type": "Piercing"
+     },
+     "basis": "stated",
+     "why": "Ranged weapon and Advantage.",
+     "math": [
+      "T_sneak_dice[rogue_level-1]==3"
+     ]
+    },
+    {
+     "id": "rogue.sneak_attack/ally-but-disadvantage",
+     "situation": "Hits with a Rapier at Disadvantage; an ally within 5 ft of the target.",
+     "inputs": {
+      "rogue_level": 5,
+      "dex": 18
+     },
+     "expected": {
+      "sneak_dice": "none"
+     },
+     "basis": "stated",
+     "why": "The ally route needs no Disadvantage on the roll.",
+     "math": []
+    },
+    {
+     "id": "rogue.sneak_attack/cancelled-with-ally",
+     "situation": "The roll has both Advantage and Disadvantage; an ally within 5 ft of the target; it hits.",
+     "inputs": {
+      "rogue_level": 5,
+      "dex": 18
+     },
+     "expected": {
+      "d20s_rolled": 1,
+      "sneak_dice": "3d6"
+     },
+     "basis": "derived",
+     "why": "They cancel, so the roll has no Disadvantage, and the ally route works.",
+     "math": [
+      "T_sneak_dice[rogue_level-1]==3"
+     ]
+    },
+    {
+     "id": "rogue.sneak_attack/cancelled-no-ally",
+     "situation": "The roll has both Advantage and Disadvantage; no ally near; it hits.",
+     "inputs": {
+      "rogue_level": 5,
+      "dex": 18
+     },
+     "expected": {
+      "d20s_rolled": 1,
+      "sneak_dice": "none"
+     },
+     "basis": "derived",
+     "why": "They cancel, so the roll has no Advantage either.",
+     "math": []
+    },
+    {
+     "id": "rogue.sneak_attack/ally-incapacitated",
+     "situation": "The only ally within 5 ft of the target is Stunned.",
+     "inputs": {
+      "rogue_level": 5,
+      "dex": 18
+     },
+     "expected": {
+      "sneak_dice": "none"
+     },
+     "basis": "derived",
+     "why": "Stunned brings Incapacitated, and that ally doesn't count.",
+     "math": []
+    },
+    {
+     "id": "rogue.sneak_attack/wrong-weapon",
+     "situation": "Hits with a Mace with Advantage.",
+     "inputs": {
+      "rogue_level": 5,
+      "dex": 18,
+      "weapon": "Mace"
+     },
+     "expected": {
+      "sneak_dice": "none"
+     },
+     "basis": "stated",
+     "why": "A Mace is neither Finesse nor Ranged.",
+     "math": []
+    },
+    {
+     "id": "rogue.sneak_attack/strength-with-finesse",
+     "situation": "Hits with a Rapier using Strength, with Advantage.",
+     "inputs": {
+      "rogue_level": 5,
+      "str": 16,
+      "dex": 14,
+      "weapon": "Rapier"
+     },
+     "expected": {
+      "attack_bonus": 6,
+      "sneak_dice": "3d6"
+     },
+     "basis": "derived",
+     "why": "The weapon must have Finesse; the feature doesn't ask which ability was used.",
+     "math": [
+      "mod(str)+pb(level)==x['attack_bonus']"
+     ]
+    },
+    {
+     "id": "rogue.sneak_attack/critical-hit",
+     "situation": "A Critical Hit with a Rapier, an ally within 5 ft.",
+     "inputs": {
+      "rogue_level": 5,
+      "dex": 18,
+      "weapon": "Rapier"
+     },
+     "expected": {
+      "weapon_dice": "2d8",
+      "sneak_dice": "6d6",
+      "flat": 4,
+      "lowest": 12,
+      "highest": 56
+     },
+     "basis": "derived",
+     "why": "All the attack's dice are rolled twice; Dexterity is added once.",
+     "math": [
+      "2+6+mod(dex)==x['lowest']",
+      "16+36+mod(dex)==x['highest']"
+     ]
+    },
+    {
+     "id": "rogue.sneak_attack/missed",
+     "situation": "Has Advantage and misses.",
+     "inputs": {
+      "rogue_level": 5,
+      "dex": 18
+     },
+     "expected": {
+      "sneak_dice": "none",
+      "sneak_used_this_turn": false
+     },
+     "basis": "stated",
+     "why": "It is added to a hit, so a miss doesn't use it up.",
+     "math": []
+    },
+    {
+     "id": "rogue.sneak_attack/level-2",
+     "situation": "The level before it grows.",
+     "inputs": {
+      "rogue_level": 2
+     },
+     "expected": {
+      "sneak_dice": "1d6"
+     },
+     "basis": "stated",
+     "why": "Table.",
+     "math": [
+      "T_sneak_dice[rogue_level-1]==1"
+     ]
+    },
+    {
+     "id": "rogue.sneak_attack/level-3",
+     "situation": "The level it grows.",
+     "inputs": {
+      "rogue_level": 3
+     },
+     "expected": {
+      "sneak_dice": "2d6"
+     },
+     "basis": "stated",
+     "why": "Table.",
+     "math": [
+      "T_sneak_dice[rogue_level-1]==2"
+     ]
+    },
+    {
+     "id": "rogue.sneak_attack/level-20",
+     "situation": "The top of the table.",
+     "inputs": {
+      "rogue_level": 20
+     },
+     "expected": {
+      "sneak_dice": "10d6"
+     },
+     "basis": "stated",
+     "why": "Table.",
+     "math": [
+      "T_sneak_dice[rogue_level-1]==10"
+     ]
+    },
+    {
+     "id": "rogue.sneak_attack/two-classes",
+     "situation": "Rogue 3 / Fighter 5 lands a Sneak Attack.",
+     "inputs": {
+      "rogue_level": 3,
+      "fighter_level": 5
+     },
+     "expected": {
+      "sneak_dice": "2d6"
+     },
+     "basis": "stated",
+     "why": "It follows Rogue levels, not character level.",
+     "math": [
+      "T_sneak_dice[rogue_level-1]==2"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "rogue.sneak_attack"
+  },
+  {
+   "name": "Thieves’ Cant",
+   "ruleset_id": "thieves_cant",
+   "subclass": null,
+   "level": 1,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 1: Thieves’ Cant",
+    "pages": [
+     62
+    ],
+    "quotes": [
+     "You know Thieves’ Cant and one other language of your choice, which you choose from the language tables in “Character Creation.”"
+    ],
+    "related": [
+     {
+      "page": 20,
+      "quote": "Your character knows at least three languages: Common plus two languages you roll or choose from the Standard Languages table."
+     }
+    ]
+   },
+   "numbers": {
+    "languages": 2,
+    "fixed": "Thieves' Cant",
+    "chosen": "one from the Standard Languages or Rare Languages table (p20)",
+    "cost": "none"
+   },
+   "cases": [
+    {
+     "id": "rogue.thieves_cant/languages-at-1",
+     "situation": "A level 1 Rogue who knows Common, Elvish and Dwarvish from creation chooses Halfling.",
+     "inputs": {
+      "rogue_level": 1,
+      "from_creation": 3
+     },
+     "expected": {
+      "languages_known": 5,
+      "added": [
+       "Thieves' Cant",
+       "Halfling"
+      ]
+     },
+     "basis": "derived",
+     "why": "Three from creation and two from this feature.",
+     "math": [
+      "from_creation+len(x['added'])==x['languages_known']"
+     ]
+    },
+    {
+     "id": "rogue.thieves_cant/rare-language",
+     "situation": "The Rogue chooses Undercommon.",
+     "inputs": {
+      "rogue_level": 1
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "derived",
+     "why": "The feature says the language tables, and Undercommon is on the rare one.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "rogue.thieves_cant"
+  },
+  {
+   "name": "Weapon Mastery",
+   "ruleset_id": "weapon_mastery",
+   "subclass": null,
+   "level": 1,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 1: Weapon Mastery",
+    "pages": [
+     62
+    ],
+    "quotes": [
+     "Your training with weapons allows you to use the mastery properties of two kinds of weapons of your choice with which you have proficiency, such as Daggers and Shortbows.",
+     "Whenever you finish a Long Rest, you can change the kinds of weapons you chose."
+    ],
+    "related": [
+     {
+      "page": 90,
+      "quote": "you have Advantage on your next attack roll against that creature before the end of your next turn"
+     },
+     {
+      "page": 90,
+      "quote": "you can make it as part of the Attack action instead of as a Bonus Action"
+     }
+    ]
+   },
+   "numbers": {
+    "kinds": 2,
+    "change": "any of them after a Long Rest",
+    "limit": "weapons the Rogue is proficient with",
+    "growth": "none for a Rogue"
+   },
+   "cases": [
+    {
+     "id": "rogue.weapon_mastery/vex",
+     "situation": "Shortbow is a chosen kind. The Rogue hits a creature with it and deals damage.",
+     "inputs": {
+      "rogue_level": 1,
+      "weapon": "Shortbow"
+     },
+     "expected": {
+      "mastery": "Vex",
+      "effect": "Advantage on the next attack roll against that creature before the end of the Rogue's next turn"
+     },
+     "basis": "derived",
+     "why": "Shortbow's mastery is Vex (p90, p91).",
+     "math": []
+    },
+    {
+     "id": "rogue.weapon_mastery/not-chosen",
+     "situation": "Dagger and Shortbow are chosen. The Rogue hits with a Rapier.",
+     "inputs": {
+      "rogue_level": 1,
+      "weapon": "Rapier"
+     },
+     "expected": {
+      "mastery": "none"
+     },
+     "basis": "stated",
+     "why": "Only the chosen kinds.",
+     "math": []
+    },
+    {
+     "id": "rogue.weapon_mastery/nick",
+     "situation": "Dagger is chosen. The Rogue attacks with a Dagger, then makes the Light extra attack with another Dagger. The dice show 3 and 2.",
+     "inputs": {
+      "rogue_level": 1,
+      "dex": 17,
+      "first": 3,
+      "second": 2
+     },
+     "expected": {
+      "bonus_action_used": false,
+      "first_damage": 6,
+      "second_damage": 2
+     },
+     "basis": "derived",
+     "why": "Nick moves the extra attack into the Attack action; its damage doesn't get the Dexterity modifier.",
+     "math": [
+      "first+mod(dex)==x['first_damage']",
+      "second==x['second_damage']"
+     ]
+    },
+    {
+     "id": "rogue.weapon_mastery/not-proficient",
+     "situation": "A Rogue with only Rogue proficiencies tries to choose Longsword.",
+     "inputs": {
+      "rogue_level": 1
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "derived",
+     "why": "Longsword is Martial without Finesse or Light, so the Rogue isn't proficient.",
+     "math": []
+    },
+    {
+     "id": "rogue.weapon_mastery/long-rest",
+     "situation": "After a Long Rest the Rogue swaps both kinds.",
+     "inputs": {
+      "rogue_level": 1
+     },
+     "expected": {
+      "allowed": true,
+      "kinds": 2
+     },
+     "basis": "stated",
+     "why": "The kinds chosen can change; the number stays two.",
+     "math": []
+    },
+    {
+     "id": "rogue.weapon_mastery/short-rest",
+     "situation": "After a Short Rest the Rogue tries to swap one.",
+     "inputs": {
+      "rogue_level": 1
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Only a Long Rest.",
+     "math": []
+    },
+    {
+     "id": "rogue.weapon_mastery/level-20",
+     "situation": "Kinds at level 20.",
+     "inputs": {
+      "rogue_level": 20
+     },
+     "expected": {
+      "kinds": 2
+     },
+     "basis": "stated",
+     "why": "The Rogue's table has no growth.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "rogue.weapon_mastery"
+  },
+  {
+   "name": "Cunning Action",
+   "ruleset_id": "cunning_action",
+   "subclass": null,
+   "level": 2,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 2: Cunning Action",
+    "pages": [
+     62
+    ],
+    "quotes": [
+     "On your turn, you can take one of the following actions as a Bonus Action: Dash, Disengage, or Hide."
+    ],
+    "related": [
+     {
+      "page": 10,
+      "quote": "You can take only one Bonus Action on your turn, so you must choose which Bonus Action to use if you have more than one available."
+     },
+     {
+      "page": 180,
+      "quote": "The increase equals your Speed after applying any modifiers."
+     },
+     {
+      "page": 183,
+      "quote": "you must succeed on a DC 15 Dexterity (Stealth) check while you’re Heavily Obscured or behind Three-Quarters Cover or Total Cover"
+     }
+    ]
+   },
+   "numbers": {
+    "cost": "Bonus Action",
+    "options": [
+     "Dash",
+     "Disengage",
+     "Hide"
+    ],
+    "how_often": "no limit"
+   },
+   "cases": [
+    {
+     "id": "rogue.cunning_action/dash",
+     "situation": "Attacks with the action and takes Dash as a Bonus Action.",
+     "inputs": {
+      "rogue_level": 2,
+      "speed": 30
+     },
+     "expected": {
+      "movement_this_turn": 60,
+      "action_left": false,
+      "bonus_action_left": false
+     },
+     "basis": "derived",
+     "why": "Dash adds the Speed.",
+     "math": [
+      "2*speed==x['movement_this_turn']"
+     ]
+    },
+    {
+     "id": "rogue.cunning_action/dash-twice",
+     "situation": "Takes Dash as the action and again as a Bonus Action.",
+     "inputs": {
+      "rogue_level": 2,
+      "speed": 30
+     },
+     "expected": {
+      "movement_this_turn": 90
+     },
+     "basis": "derived",
+     "why": "Each Dash adds the Speed.",
+     "math": [
+      "3*speed==x['movement_this_turn']"
+     ]
+    },
+    {
+     "id": "rogue.cunning_action/disengage",
+     "situation": "Attacks an adjacent enemy, takes Disengage as a Bonus Action and moves away.",
+     "inputs": {
+      "rogue_level": 2,
+      "speed": 30
+     },
+     "expected": {
+      "opportunity_attacks_provoked": 0,
+      "movement_this_turn": 30
+     },
+     "basis": "derived",
+     "why": "Disengage covers the rest of the turn.",
+     "math": []
+    },
+    {
+     "id": "rogue.cunning_action/hide",
+     "situation": "Takes Hide as a Bonus Action behind Total Cover, out of every enemy's sight. Stealth has Expertise; the d20 shows 8.",
+     "inputs": {
+      "rogue_level": 2,
+      "dex": 17,
+      "d20": 8
+     },
+     "expected": {
+      "total": 15,
+      "dc": 15,
+      "success": true,
+      "find_dc": 15,
+      "condition": "Invisible"
+     },
+     "basis": "derived",
+     "why": "+3 and +2 doubled; the check's total is the DC to find the Rogue.",
+     "math": [
+      "d20+mod(dex)+2*pb(level)==x['total']",
+      "x['total']>=x['dc']"
+     ]
+    },
+    {
+     "id": "rogue.cunning_action/hide-in-the-open",
+     "situation": "Tries Hide in Bright Light with no cover and an enemy watching.",
+     "inputs": {
+      "rogue_level": 2
+     },
+     "expected": {
+      "can_hide": false
+     },
+     "basis": "derived",
+     "why": "Hide needs heavy obscurement or Three-Quarters or Total Cover, and no enemy's line of sight.",
+     "math": []
+    },
+    {
+     "id": "rogue.cunning_action/second-bonus-action",
+     "situation": "Already made an extra attack as a Bonus Action this turn.",
+     "inputs": {
+      "rogue_level": 2
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "derived",
+     "why": "One Bonus Action per turn.",
+     "math": []
+    },
+    {
+     "id": "rogue.cunning_action/level-1",
+     "situation": "A level 1 Rogue tries to Dash as a Bonus Action.",
+     "inputs": {
+      "rogue_level": 1
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "stated",
+     "why": "The feature arrives at level 2.",
+     "math": []
+    },
+    {
+     "id": "rogue.cunning_action/dodge",
+     "situation": "Tries to take the Dodge action as a Bonus Action.",
+     "inputs": {
+      "rogue_level": 2
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Dash, Disengage or Hide.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "rogue.cunning_action"
+  },
+  {
+   "name": "Rogue Subclass",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": 3,
+   "repeated": "every class has one",
+   "changes": [
+    {
+     "level": 9,
+     "what": "subclass feature"
+    },
+    {
+     "level": 13,
+     "what": "subclass feature"
+    },
+    {
+     "level": 17,
+     "what": "subclass feature"
+    }
+   ],
+   "book": {
+    "heading": "Level 3: Rogue Subclass",
+    "pages": [
+     62
+    ],
+    "quotes": [
+     "You gain a Rogue subclass of your choice. The Thief subclass is detailed after this class’s description. … For the rest of your career, you gain each of your subclass’s features that are of your Rogue level or lower."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "choose": 1,
+    "options": [
+     "Thief"
+    ],
+    "feature_levels": [
+     3,
+     9,
+     13,
+     17
+    ]
+   },
+   "cases": [
+    {
+     "id": "rogue.rogue_subclass/choose-at-3",
+     "situation": "A Rogue reaches level 3 and chooses Thief.",
+     "inputs": {
+      "rogue_level": 3
+     },
+     "expected": {
+      "gains": [
+       "Fast Hands",
+       "Second-Story Work"
+      ]
+     },
+     "basis": "stated",
+     "why": "Both are level 3 Thief features.",
+     "math": []
+    },
+    {
+     "id": "rogue.rogue_subclass/level-2",
+     "situation": "A level 2 Rogue tries to choose.",
+     "inputs": {
+      "rogue_level": 2
+     },
+     "expected": {
+      "can_choose": false
+     },
+     "basis": "stated",
+     "why": "Level 3.",
+     "math": []
+    },
+    {
+     "id": "rogue.rogue_subclass/two-classes",
+     "situation": "Rogue 3 / Fighter 6, Thief.",
+     "inputs": {
+      "rogue_level": 3,
+      "fighter_level": 6
+     },
+     "expected": {
+      "has_supreme_sneak": false
+     },
+     "basis": "stated",
+     "why": "Supreme Sneak needs Rogue level 9; character level 9 isn't enough.",
+     "math": []
+    },
+    {
+     "id": "rogue.rogue_subclass/level-17",
+     "situation": "Thief features at Rogue 17.",
+     "inputs": {
+      "rogue_level": 17
+     },
+     "expected": {
+      "features": [
+       "Fast Hands",
+       "Second-Story Work",
+       "Supreme Sneak",
+       "Use Magic Device",
+       "Thief’s Reflexes"
+      ]
+     },
+     "basis": "stated",
+     "why": "Levels 3, 3, 9, 13 and 17.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "rogue.rogue_subclass"
+  },
+  {
+   "name": "Steady Aim",
+   "ruleset_id": "steady_aim",
+   "subclass": null,
+   "level": 3,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 3: Steady Aim",
+    "pages": [
+     62
+    ],
+    "quotes": [
+     "As a Bonus Action, you give yourself Advantage on your next attack roll on the current turn. You can use this feature only if you haven’t moved during this turn, and after you use it, your Speed is 0 until the end of the current turn."
+    ],
+    "related": [
+     {
+      "page": 10,
+      "quote": "You can take only one Bonus Action on your turn, so you must choose which Bonus Action to use if you have more than one available."
+     },
+     {
+      "page": 8,
+      "quote": "If circumstances cause a roll to have both Advantage and Disadvantage, the roll has neither of them, and you roll one d20."
+     }
+    ]
+   },
+   "numbers": {
+    "cost": "Bonus Action",
+    "effect": "Advantage on the next attack roll this turn",
+    "needs": "no movement yet this turn",
+    "then": "Speed 0 until the end of this turn",
+    "how_often": "no limit"
+   },
+   "cases": [
+    {
+     "id": "rogue.steady_aim/with-sneak-attack",
+     "situation": "Hasn't moved; aims, then hits with a Shortbow. No ally near the target.",
+     "inputs": {
+      "rogue_level": 3,
+      "dex": 17
+     },
+     "expected": {
+      "d20s_rolled": 2,
+      "attack_bonus": 5,
+      "sneak_dice": "2d6",
+      "movement_left": 0
+     },
+     "basis": "derived",
+     "why": "Advantage opens Sneak Attack without an ally.",
+     "math": [
+      "mod(dex)+pb(level)==x['attack_bonus']",
+      "T_sneak_dice[rogue_level-1]==2"
+     ]
+    },
+    {
+     "id": "rogue.steady_aim/moved-first",
+     "situation": "Moved 5 ft this turn, then tries to aim.",
+     "inputs": {
+      "rogue_level": 3,
+      "moved": 5
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "stated",
+     "why": "Only if you haven't moved this turn.",
+     "math": []
+    },
+    {
+     "id": "rogue.steady_aim/second-attack",
+     "situation": "Aims, then makes two attacks this turn.",
+     "inputs": {
+      "rogue_level": 3,
+      "fighter_level": 5
+     },
+     "expected": {
+      "first_has_advantage": true,
+      "second_has_advantage": false
+     },
+     "basis": "stated",
+     "why": "Only the next attack roll.",
+     "math": []
+    },
+    {
+     "id": "rogue.steady_aim/next-turn",
+     "situation": "Aims and makes no attack before the turn ends.",
+     "inputs": {
+      "rogue_level": 3
+     },
+     "expected": {
+      "advantage_next_turn": false,
+      "speed_next_turn": "normal"
+     },
+     "basis": "stated",
+     "why": "Both parts end with the current turn.",
+     "math": []
+    },
+    {
+     "id": "rogue.steady_aim/cancels-long-range",
+     "situation": "Aims, then shoots a Shortbow at 100 ft. No ally near the target.",
+     "inputs": {
+      "rogue_level": 3,
+      "distance": 100,
+      "normal_range": 80
+     },
+     "expected": {
+      "d20s_rolled": 1,
+      "sneak_dice": "none"
+     },
+     "basis": "derived",
+     "why": "Beyond normal range is Disadvantage; it cancels the Advantage.",
+     "math": [
+      "distance>normal_range"
+     ]
+    },
+    {
+     "id": "rogue.steady_aim/with-cunning-action",
+     "situation": "Used Cunning Action this turn, then tries to aim.",
+     "inputs": {
+      "rogue_level": 3
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "derived",
+     "why": "One Bonus Action per turn.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "rogue.steady_aim"
+  },
+  {
+   "name": "Ability Score Improvement",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": 4,
+   "repeated": "every class has one",
+   "changes": [
+    {
+     "level": 8,
+     "what": "another feat"
+    },
+    {
+     "level": 10,
+     "what": "another feat"
+    },
+    {
+     "level": 12,
+     "what": "another feat"
+    },
+    {
+     "level": 16,
+     "what": "another feat"
+    }
+   ],
+   "book": {
+    "heading": "Level 4: Ability Score Improvement",
+    "pages": [
+     63
+    ],
+    "quotes": [
+     "You gain the Ability Score Improvement feat (see “Feats”) or another feat of your choice for which you qualify. You gain this feature again at Rogue levels 8, 10, 12, and 16."
+    ],
+    "related": [
+     {
+      "page": 87,
+      "quote": "Increase one ability score of your choice by 2, or increase two ability scores of your choice by 1. This feat can’t increase an ability score above 20."
+     },
+     {
+      "page": 23,
+      "quote": "When your Constitution modifier increases by 1, your Hit Point maximum increases by 1 for each level you have attained."
+     }
+    ]
+   },
+   "numbers": {
+    "gain": "one feat",
+    "feat": "+2 to one score or +1 to two",
+    "maximum": 20,
+    "levels": [
+     4,
+     8,
+     10,
+     12,
+     16
+    ]
+   },
+   "cases": [
+    {
+     "id": "rogue.ability_score_improvement/two-to-one",
+     "situation": "Dexterity 16, +2 to Dexterity.",
+     "inputs": {
+      "rogue_level": 4,
+      "dex": 16
+     },
+     "expected": {
+      "dex": 18,
+      "dex_modifier": 4,
+      "attack_bonus_finesse": 6
+     },
+     "basis": "derived",
+     "why": "+4 and Proficiency +2.",
+     "math": [
+      "dex+2==x['dex']",
+      "mod(x['dex'])==x['dex_modifier']",
+      "mod(x['dex'])+pb(level)==x['attack_bonus_finesse']"
+     ]
+    },
+    {
+     "id": "rogue.ability_score_improvement/one-to-two",
+     "situation": "Dexterity 17 and Constitution 13, +1 to each.",
+     "inputs": {
+      "rogue_level": 4,
+      "dex": 17,
+      "con": 13
+     },
+     "expected": {
+      "dex": 18,
+      "con": 14,
+      "hit_point_maximum_gain": 4
+     },
+     "basis": "derived",
+     "why": "The Constitution modifier rises from +1 to +2, worth 1 Hit Point for each of 4 levels.",
+     "math": [
+      "mod(14)-mod(con)==1",
+      "(mod(x['con'])-mod(con))*level==x['hit_point_maximum_gain']"
+     ]
+    },
+    {
+     "id": "rogue.ability_score_improvement/maximum",
+     "situation": "Dexterity 20; tries to raise it.",
+     "inputs": {
+      "rogue_level": 10,
+      "dex": 20
+     },
+     "expected": {
+      "dex": 20
+     },
+     "basis": "derived",
+     "why": "This feat can't raise a score above 20.",
+     "math": []
+    },
+    {
+     "id": "rogue.ability_score_improvement/count",
+     "situation": "Feats from this feature by Rogue 16.",
+     "inputs": {
+      "rogue_level": 16
+     },
+     "expected": {
+      "count": 5
+     },
+     "basis": "stated",
+     "why": "Levels 4, 8, 10, 12 and 16.",
+     "math": []
+    },
+    {
+     "id": "rogue.ability_score_improvement/level-10",
+     "situation": "Feats from this feature at Rogue 10.",
+     "inputs": {
+      "rogue_level": 10
+     },
+     "expected": {
+      "count": 3
+     },
+     "basis": "stated",
+     "why": "Levels 4, 8 and 10; level 10 is extra compared with most classes.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "rogue.ability_score_improvement"
+  },
+  {
+   "name": "Cunning Strike",
+   "ruleset_id": "cunning_strike",
+   "subclass": null,
+   "level": 5,
+   "repeated": null,
+   "changes": [
+    {
+     "level": 9,
+     "what": "a Thief adds Stealth Attack (Supreme Sneak)"
+    },
+    {
+     "level": 11,
+     "what": "up to two effects"
+    },
+    {
+     "level": 14,
+     "what": "Daze, Knock Out and Obscure"
+    }
+   ],
+   "book": {
+    "heading": "Level 5: Cunning Strike",
+    "pages": [
+     63
+    ],
+    "quotes": [
+     "When you deal Sneak Attack damage, you can add one of the following Cunning Strike effects. Each effect has a die cost, which is the number of Sneak Attack damage dice you must forgo to add the effect. You remove the die before rolling, and the effect occurs immediately after the attack’s damage is dealt.",
+     "If a Cunning Strike effect requires a saving throw, the DC equals 8 plus your Dexterity modifier and Proficiency Bonus.",
+     "Poison (Cost: 1d6). You add a toxin to your strike, forcing the target to make a Constitution saving throw. On a failed save, the target has the Poisoned condition for 1 minute. At the end of each of its turns, the Poisoned target repeats the save, ending the effect on itself on a success.",
+     "To use this effect, you must have a Poisoner’s Kit on your person.",
+     "Trip (Cost: 1d6). If the target is Large or smaller, it must succeed on a Dexterity saving throw or have the Prone condition.",
+     "Withdraw (Cost: 1d6). Immediately after the attack, you move up to half your Speed without provoking Opportunity Attacks."
+    ],
+    "related": [
+     {
+      "page": 16,
+      "quote": "If the attack involves other damage dice, such as from the Rogue’s Sneak Attack feature, you also roll those dice twice."
+     },
+     {
+      "page": 187,
+      "quote": "round down if you end up with a fraction"
+     }
+    ]
+   },
+   "numbers": {
+    "effects_per_sneak_attack": 1,
+    "dc": "8 plus Dexterity modifier plus Proficiency Bonus",
+    "poison": {
+     "cost": "1d6",
+     "save": "Constitution",
+     "effect": "Poisoned",
+     "duration": "1 minute",
+     "repeat_save": "end of each of its turns",
+     "needs": "Poisoner's Kit"
+    },
+    "trip": {
+     "cost": "1d6",
+     "save": "Dexterity",
+     "effect": "Prone",
+     "target": "Large or smaller"
+    },
+    "withdraw": {
+     "cost": "1d6",
+     "effect": "move up to half Speed, no Opportunity Attacks"
+    }
+   },
+   "cases": [
+    {
+     "id": "rogue.cunning_strike/trip",
+     "situation": "Sneak Attack with a Rapier, adding Trip against a Large target. Rapier die 5; Sneak Attack dice 4 and 6. The target rolls 14 in total on its save.",
+     "inputs": {
+      "rogue_level": 5,
+      "dex": 18,
+      "weapon_die": 5,
+      "sneak": [
+       4,
+       6
+      ],
+      "save_total": 14
+     },
+     "expected": {
+      "sneak_dice": "2d6",
+      "damage": 19,
+      "dc": 15,
+      "save": "Dexterity",
+      "target_prone": true
+     },
+     "basis": "stated",
+     "why": "3d6 less 1d6; 5 + 4 + 10; 8 + 4 + 3.",
+     "math": [
+      "T_sneak_dice[rogue_level-1]-1==len(sneak)",
+      "weapon_die+mod(dex)+sum(sneak)==x['damage']",
+      "8+mod(dex)+pb(level)==x['dc']",
+      "save_total<x['dc']"
+     ]
+    },
+    {
+     "id": "rogue.cunning_strike/trip-saved",
+     "situation": "Sneak Attack with a Rapier, adding Trip against a Large target, which rolls 15 in total on its save.",
+     "inputs": {
+      "rogue_level": 5,
+      "dex": 18,
+      "save_total": 15
+     },
+     "expected": {
+      "sneak_dice": "2d6",
+      "target_prone": false
+     },
+     "basis": "derived",
+     "why": "Meeting the DC succeeds; the die stays spent.",
+     "math": [
+      "save_total>=8+mod(dex)+pb(level)"
+     ]
+    },
+    {
+     "id": "rogue.cunning_strike/trip-huge",
+     "situation": "Tries Trip against a Huge target.",
+     "inputs": {
+      "rogue_level": 5,
+      "dex": 18
+     },
+     "expected": {
+      "target_prone": false,
+      "save_made": false
+     },
+     "basis": "stated",
+     "why": "Large or smaller only.",
+     "math": []
+    },
+    {
+     "id": "rogue.cunning_strike/poison",
+     "situation": "Adds Poison; the target fails, then succeeds at the end of its second turn.",
+     "inputs": {
+      "rogue_level": 5,
+      "dex": 18
+     },
+     "expected": {
+      "sneak_dice": "2d6",
+      "dc": 15,
+      "save": "Constitution",
+      "condition": "Poisoned",
+      "ends": "end of its second turn"
+     },
+     "basis": "stated",
+     "why": "It repeats the save at the end of each of its turns.",
+     "math": [
+      "8+mod(dex)+pb(level)==x['dc']"
+     ]
+    },
+    {
+     "id": "rogue.cunning_strike/poison-no-kit",
+     "situation": "Tries Poison without a Poisoner's Kit.",
+     "inputs": {
+      "rogue_level": 5,
+      "dex": 18
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "stated",
+     "why": "The kit must be on the Rogue's person.",
+     "math": []
+    },
+    {
+     "id": "rogue.cunning_strike/withdraw",
+     "situation": "Adds Withdraw next to two enemies, having already moved the full Speed.",
+     "inputs": {
+      "rogue_level": 5,
+      "dex": 18,
+      "speed": 30
+     },
+     "expected": {
+      "extra_movement": 15,
+      "opportunity_attacks_provoked": 0
+     },
+     "basis": "derived",
+     "why": "Half of 30, on top of the turn's move.",
+     "math": [
+      "half(speed)==x['extra_movement']"
+     ]
+    },
+    {
+     "id": "rogue.cunning_strike/withdraw-odd",
+     "situation": "Adds Withdraw with Speed 25.",
+     "inputs": {
+      "rogue_level": 5,
+      "dex": 18,
+      "speed": 25
+     },
+     "expected": {
+      "extra_movement": 12
+     },
+     "basis": "derived",
+     "why": "Halves are rounded down.",
+     "math": [
+      "half(speed)==x['extra_movement']"
+     ]
+    },
+    {
+     "id": "rogue.cunning_strike/two-effects",
+     "situation": "Tries Trip and Withdraw on the same hit at level 5.",
+     "inputs": {
+      "rogue_level": 5,
+      "dex": 18
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "One effect until level 11.",
+     "math": []
+    },
+    {
+     "id": "rogue.cunning_strike/no-sneak-attack",
+     "situation": "Hits without qualifying for Sneak Attack.",
+     "inputs": {
+      "rogue_level": 5,
+      "dex": 18
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "stated",
+     "why": "It is added when Sneak Attack damage is dealt.",
+     "math": []
+    },
+    {
+     "id": "rogue.cunning_strike/critical-hit",
+     "situation": "A Critical Hit with Trip added.",
+     "inputs": {
+      "rogue_level": 5,
+      "dex": 18
+     },
+     "expected": {
+      "sneak_dice": "4d6"
+     },
+     "basis": "derived",
+     "why": "The die is removed before rolling, then the 2d6 left are rolled twice.",
+     "math": [
+      "2*(T_sneak_dice[rogue_level-1]-1)==4"
+     ]
+    },
+    {
+     "id": "rogue.cunning_strike/withdraw-cost",
+     "situation": "Sneak Attack at level 5 with Withdraw added.",
+     "inputs": {
+      "rogue_level": 5
+     },
+     "expected": {
+      "sneak_dice": "2d6"
+     },
+     "basis": "stated",
+     "why": "3d6 less 1d6.",
+     "math": []
+    },
+    {
+     "id": "rogue.cunning_strike/poison-one-minute",
+     "situation": "Poison: the target fails every repeated save; 1 minute has passed.",
+     "inputs": {
+      "rogue_level": 5
+     },
+     "expected": {
+      "poisoned": false
+     },
+     "basis": "stated",
+     "why": "1 minute.",
+     "math": []
+    },
+    {
+     "id": "rogue.cunning_strike/poison-save",
+     "situation": "Poison on a target with +4 on Constitution saves and +0 on Dexterity saves; its d20 shows 11.",
+     "inputs": {
+      "rogue_level": 5,
+      "dex": 18,
+      "con_save": 4,
+      "d20": 11
+     },
+     "expected": {
+      "dc": 15,
+      "save_total": 15,
+      "poisoned": false
+     },
+     "basis": "stated",
+     "why": "A Constitution save: 11 + 4.",
+     "math": [
+      "8+mod(dex)+pb(level)==x['dc']",
+      "d20+con_save==x['save_total']",
+      "x['save_total']>=x['dc']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "rogue.cunning_strike"
+  },
+  {
+   "name": "Uncanny Dodge",
+   "ruleset_id": "uncanny_dodge",
+   "subclass": null,
+   "level": 5,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 5: Uncanny Dodge",
+    "pages": [
+     63
+    ],
+    "quotes": [
+     "When an attacker that you can see hits you with an attack roll, you can take a Reaction to halve the attack’s damage against you (round down)."
+    ],
+    "related": [
+     {
+      "page": 17,
+      "quote": "adjustments such as bonuses, penalties, or multipliers are applied first; Resistance is applied second"
+     },
+     {
+      "page": 186,
+      "quote": "Once you take a Reaction, you can’t take another one until the start of your next turn."
+     }
+    ]
+   },
+   "numbers": {
+    "cost": "Reaction",
+    "trigger": "hit by an attack roll from an attacker the Rogue can see",
+    "effect": "the attack's damage is halved, rounded down",
+    "how_often": "limited only by the Reaction"
+   },
+   "cases": [
+    {
+     "id": "rogue.uncanny_dodge/halve",
+     "situation": "A visible enemy hits for 17.",
+     "inputs": {
+      "rogue_level": 5,
+      "damage": 17
+     },
+     "expected": {
+      "damage_taken": 8,
+      "reaction_left": false
+     },
+     "basis": "stated",
+     "why": "Half of 17, rounded down.",
+     "math": [
+      "half(damage)==x['damage_taken']"
+     ]
+    },
+    {
+     "id": "rogue.uncanny_dodge/second-hit",
+     "situation": "Has used Uncanny Dodge on one hit; the enemy hits again before the Rogue's next turn, for 17.",
+     "inputs": {
+      "rogue_level": 5,
+      "damage": 17
+     },
+     "expected": {
+      "damage_taken": 17
+     },
+     "basis": "derived",
+     "why": "The Reaction is spent until the start of the Rogue's next turn.",
+     "math": []
+    },
+    {
+     "id": "rogue.uncanny_dodge/unseen",
+     "situation": "An Invisible attacker hits for 17.",
+     "inputs": {
+      "rogue_level": 5,
+      "damage": 17
+     },
+     "expected": {
+      "can_use": false,
+      "damage_taken": 17
+     },
+     "basis": "stated",
+     "why": "The Rogue must see the attacker.",
+     "math": []
+    },
+    {
+     "id": "rogue.uncanny_dodge/saving-throw",
+     "situation": "Caught by a spell that calls for a saving throw, 17 damage taken.",
+     "inputs": {
+      "rogue_level": 5,
+      "damage": 17
+     },
+     "expected": {
+      "can_use": false,
+      "damage_taken": 17
+     },
+     "basis": "stated",
+     "why": "Only a hit with an attack roll.",
+     "math": []
+    },
+    {
+     "id": "rogue.uncanny_dodge/with-resistance",
+     "situation": "The Rogue also has Resistance to the damage; the hit is 23.",
+     "inputs": {
+      "rogue_level": 5,
+      "damage": 23
+     },
+     "expected": {
+      "damage_taken": 5
+     },
+     "basis": "derived",
+     "why": "23 to 11 for the feature, then 11 to 5 for Resistance; each rounds down.",
+     "math": [
+      "half(half(damage))==x['damage_taken']"
+     ]
+    },
+    {
+     "id": "rogue.uncanny_dodge/two-damage-types",
+     "situation": "One hit deals 7 Slashing and 7 Fire.",
+     "inputs": {
+      "rogue_level": 5,
+      "slashing": 7,
+      "fire": 7
+     },
+     "expected": {
+      "damage_taken": 7
+     },
+     "basis": "ruled",
+     "why": "The total, 14, is halved once.",
+     "math": [
+      "half(slashing+fire)==x['damage_taken']"
+     ],
+     "rests_on": "rogue.uncanny_dodge/two-damage-types"
+    },
+    {
+     "id": "rogue.uncanny_dodge/incapacitated",
+     "situation": "The Rogue is Stunned and is hit for 17.",
+     "inputs": {
+      "rogue_level": 5,
+      "damage": 17
+     },
+     "expected": {
+      "can_use": false,
+      "damage_taken": 17
+     },
+     "basis": "derived",
+     "why": "Incapacitated creatures take no Reactions.",
+     "math": []
+    }
+   ],
+   "unsettled": [
+    {
+     "id": "rogue.uncanny_dodge/two-damage-types",
+     "question": "When one attack deals two damage types, what is halved?",
+     "readings": [
+      "The attack's total, once.",
+      "Each type on its own, each rounded down; this can take 1 less."
+     ],
+     "page": 63,
+     "ruling": "Project ruling: halve the total once."
+    }
+   ],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "rogue.uncanny_dodge"
+  },
+  {
+   "name": "Evasion",
+   "ruleset_id": "evasion",
+   "subclass": null,
+   "level": 7,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 7: Evasion",
+    "pages": [
+     63
+    ],
+    "quotes": [
+     "When you’re subjected to an effect that allows you to make a Dexterity saving throw to take only half damage, you instead take no damage if you succeed on the saving throw and only half damage if you fail. You can’t use this feature if you have the Incapacitated condition."
+    ],
+    "related": [
+     {
+      "page": 187,
+      "quote": "round down if you end up with a fraction"
+     }
+    ]
+   },
+   "numbers": {
+    "applies_to": "Dexterity saves for half damage",
+    "on_success": "no damage",
+    "on_failure": "half damage, rounded down",
+    "not_while": "Incapacitated",
+    "cost": "none"
+   },
+   "cases": [
+    {
+     "id": "rogue.evasion/success",
+     "situation": "A Dexterity save for half against 28 damage succeeds.",
+     "inputs": {
+      "rogue_level": 7,
+      "damage": 28
+     },
+     "expected": {
+      "damage_taken": 0
+     },
+     "basis": "stated",
+     "why": "Success means none.",
+     "math": []
+    },
+    {
+     "id": "rogue.evasion/failure",
+     "situation": "A Dexterity save for half against 27 damage fails.",
+     "inputs": {
+      "rogue_level": 7,
+      "damage": 27
+     },
+     "expected": {
+      "damage_taken": 13
+     },
+     "basis": "derived",
+     "why": "Half of 27, rounded down.",
+     "math": [
+      "half(damage)==x['damage_taken']"
+     ]
+    },
+    {
+     "id": "rogue.evasion/incapacitated",
+     "situation": "The Rogue is Stunned; 28 damage.",
+     "inputs": {
+      "rogue_level": 7,
+      "damage": 28
+     },
+     "expected": {
+      "damage_taken": 28
+     },
+     "basis": "derived",
+     "why": "Stunned fails Dexterity saves automatically and brings Incapacitated, which turns Evasion off.",
+     "math": []
+    },
+    {
+     "id": "rogue.evasion/constitution-save",
+     "situation": "A Constitution save for half against 28 damage succeeds.",
+     "inputs": {
+      "rogue_level": 7,
+      "damage": 28
+     },
+     "expected": {
+      "damage_taken": 14
+     },
+     "basis": "stated",
+     "why": "Only Dexterity saves.",
+     "math": [
+      "half(damage)==x['damage_taken']"
+     ]
+    },
+    {
+     "id": "rogue.evasion/no-half",
+     "situation": "A Dexterity save where a success takes no damage and a failure takes 11; it fails.",
+     "inputs": {
+      "rogue_level": 7,
+      "damage": 11
+     },
+     "expected": {
+      "damage_taken": 11
+     },
+     "basis": "stated",
+     "why": "The effect isn't one that allows a save for half.",
+     "math": []
+    },
+    {
+     "id": "rogue.evasion/level-6",
+     "situation": "A level 6 Rogue succeeds against 28 damage.",
+     "inputs": {
+      "rogue_level": 6,
+      "damage": 28
+     },
+     "expected": {
+      "damage_taken": 14
+     },
+     "basis": "stated",
+     "why": "The feature arrives at level 7.",
+     "math": [
+      "half(damage)==x['damage_taken']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "rogue.evasion"
+  },
+  {
+   "name": "Reliable Talent",
+   "ruleset_id": "reliable_talent",
+   "subclass": null,
+   "level": 7,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 7: Reliable Talent",
+    "pages": [
+     63
+    ],
+    "quotes": [
+     "Whenever you make an ability check that uses one of your skill or tool proficiencies, you can treat a d20 roll of 9 or lower as a 10."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "applies_to": "ability checks that use a skill or tool proficiency",
+    "effect": "a d20 of 9 or lower counts as 10",
+    "cost": "none"
+   },
+   "cases": [
+    {
+     "id": "rogue.reliable_talent/low-roll",
+     "situation": "Stealth with Expertise; the d20 shows 3.",
+     "inputs": {
+      "rogue_level": 7,
+      "dex": 18,
+      "d20": 3
+     },
+     "expected": {
+      "d20_counts_as": 10,
+      "total": 20
+     },
+     "basis": "stated",
+     "why": "10 + 4 + 6.",
+     "math": [
+      "max(d20,10)==x['d20_counts_as']",
+      "max(d20,10)+mod(dex)+2*pb(level)==x['total']"
+     ]
+    },
+    {
+     "id": "rogue.reliable_talent/ten-or-more",
+     "situation": "The d20 shows 12.",
+     "inputs": {
+      "rogue_level": 7,
+      "dex": 18,
+      "d20": 12
+     },
+     "expected": {
+      "d20_counts_as": 12,
+      "total": 22
+     },
+     "basis": "stated",
+     "why": "Only 9 or lower changes.",
+     "math": [
+      "max(d20,10)+mod(dex)+2*pb(level)==x['total']"
+     ]
+    },
+    {
+     "id": "rogue.reliable_talent/not-proficient",
+     "situation": "A check with a skill the Rogue lacks; the d20 shows 3, Wisdom 12.",
+     "inputs": {
+      "rogue_level": 7,
+      "wis": 12,
+      "d20": 3
+     },
+     "expected": {
+      "d20_counts_as": 3,
+      "total": 4
+     },
+     "basis": "stated",
+     "why": "It needs a proficiency.",
+     "math": [
+      "d20+mod(wis)==x['total']"
+     ]
+    },
+    {
+     "id": "rogue.reliable_talent/disadvantage",
+     "situation": "A proficient Dexterity check at Disadvantage; the d20s show 15 and 4.",
+     "inputs": {
+      "rogue_level": 7,
+      "dex": 18,
+      "d20": [
+       15,
+       4
+      ]
+     },
+     "expected": {
+      "d20_counts_as": 10,
+      "total": 17
+     },
+     "basis": "derived",
+     "why": "The lower roll, 4, is used and counts as 10; + 4 + 3.",
+     "math": [
+      "max(min(d20),10)+mod(dex)+pb(level)==x['total']"
+     ]
+    },
+    {
+     "id": "rogue.reliable_talent/saving-throw",
+     "situation": "A Dexterity save; the d20 shows 3.",
+     "inputs": {
+      "rogue_level": 7,
+      "dex": 18,
+      "d20": 3
+     },
+     "expected": {
+      "d20_counts_as": 3,
+      "total": 10
+     },
+     "basis": "stated",
+     "why": "Ability checks only.",
+     "math": [
+      "d20+mod(dex)+pb(level)==x['total']"
+     ]
+    },
+    {
+     "id": "rogue.reliable_talent/attack-roll",
+     "situation": "An attack roll shows 3.",
+     "inputs": {
+      "rogue_level": 7,
+      "d20": 3
+     },
+     "expected": {
+      "d20_counts_as": 3
+     },
+     "basis": "stated",
+     "why": "Ability checks only.",
+     "math": []
+    },
+    {
+     "id": "rogue.reliable_talent/tool",
+     "situation": "Picks a lock with Thieves' Tools: proficient with the tools, but not in Sleight of Hand; the d20 shows 3.",
+     "inputs": {
+      "rogue_level": 7,
+      "dex": 18,
+      "d20": 3
+     },
+     "expected": {
+      "d20_counts_as": 10,
+      "total": 17
+     },
+     "basis": "stated",
+     "why": "A tool proficiency is enough; 10 + 4 + 3.",
+     "math": [
+      "max(d20,10)==x['d20_counts_as']",
+      "x['d20_counts_as']+mod(dex)+pb(level)==x['total']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "rogue.reliable_talent"
+  },
+  {
+   "name": "Improved Cunning Strike",
+   "ruleset_id": "improved_cunning_strike",
+   "subclass": null,
+   "level": 11,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 11: Improved Cunning Strike",
+    "pages": [
+     63
+    ],
+    "quotes": [
+     "You can use up to two Cunning Strike effects when you deal Sneak Attack damage, paying the die cost for each effect."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "effects_per_sneak_attack": 2,
+    "cost": "each effect's own dice"
+   },
+   "cases": [
+    {
+     "id": "rogue.improved_cunning_strike/two-effects",
+     "situation": "Adds Poison and Trip.",
+     "inputs": {
+      "rogue_level": 11,
+      "dex": 20
+     },
+     "expected": {
+      "sneak_dice": "4d6",
+      "dc": 17,
+      "saves": [
+       "Constitution",
+       "Dexterity"
+      ]
+     },
+     "basis": "stated",
+     "why": "6d6 less 2d6; 8 + 5 + 4.",
+     "math": [
+      "T_sneak_dice[rogue_level-1]-2==4",
+      "8+mod(dex)+pb(level)==x['dc']"
+     ]
+    },
+    {
+     "id": "rogue.improved_cunning_strike/one-effect",
+     "situation": "Adds only Withdraw.",
+     "inputs": {
+      "rogue_level": 11,
+      "dex": 20
+     },
+     "expected": {
+      "sneak_dice": "5d6"
+     },
+     "basis": "stated",
+     "why": "Up to two; one still costs its own die.",
+     "math": [
+      "T_sneak_dice[rogue_level-1]-1==5"
+     ]
+    },
+    {
+     "id": "rogue.improved_cunning_strike/level-10",
+     "situation": "A level 10 Rogue tries two effects.",
+     "inputs": {
+      "rogue_level": 10
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Level 11.",
+     "math": []
+    },
+    {
+     "id": "rogue.improved_cunning_strike/same-effect-twice",
+     "situation": "Tries Trip twice on one hit.",
+     "inputs": {
+      "rogue_level": 11
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "ruled",
+     "why": "Two effects are two different ones.",
+     "math": [],
+     "rests_on": "rogue.improved_cunning_strike/same-effect-twice"
+    },
+    {
+     "id": "rogue.improved_cunning_strike/three-effects",
+     "situation": "Tries three effects.",
+     "inputs": {
+      "rogue_level": 11
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Up to two.",
+     "math": []
+    }
+   ],
+   "unsettled": [
+    {
+     "id": "rogue.improved_cunning_strike/same-effect-twice",
+     "question": "Can the same Cunning Strike effect be chosen twice on one hit?",
+     "readings": [
+      "No: two effects means two different ones.",
+      "Yes, paying each time."
+     ],
+     "page": 63,
+     "ruling": "Project ruling: no, not twice on one hit."
+    }
+   ],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "rogue.improved_cunning_strike"
+  },
+  {
+   "name": "Devious Strikes",
+   "ruleset_id": "devious_strikes",
+   "subclass": null,
+   "level": 14,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 14: Devious Strikes",
+    "pages": [
+     63
+    ],
+    "quotes": [
+     "The following effects are now among your Cunning Strike options.",
+     "Daze (Cost: 2d6). The target must succeed on a Constitution saving throw, or on its next turn, it can do only one of the following: move or take an action or a Bonus Action.",
+     "Knock Out (Cost: 6d6). The target must succeed on a Constitution saving throw, or it has the Unconscious condition for 1 minute or until it takes any damage. The Unconscious target repeats the save at the end of each of its turns, ending the effect on itself on a success.",
+     "Obscure (Cost: 3d6). The target must succeed on a Dexterity saving throw, or it has the Blinded condition until the end of its next turn."
+    ],
+    "related": [
+     {
+      "page": 191,
+      "quote": "When this condition ends, you remain Prone."
+     }
+    ]
+   },
+   "numbers": {
+    "dc": "8 plus Dexterity modifier plus Proficiency Bonus",
+    "daze": {
+     "cost": "2d6",
+     "save": "Constitution",
+     "effect": "on its next turn, only one of: move, action, Bonus Action"
+    },
+    "knock_out": {
+     "cost": "6d6",
+     "save": "Constitution",
+     "effect": "Unconscious",
+     "duration": "1 minute or until it takes any damage",
+     "repeat_save": "end of each of its turns"
+    },
+    "obscure": {
+     "cost": "3d6",
+     "save": "Dexterity",
+     "effect": "Blinded",
+     "duration": "until the end of its next turn"
+    }
+   },
+   "cases": [
+    {
+     "id": "rogue.devious_strikes/knock-out",
+     "situation": "Adds Knock Out.",
+     "inputs": {
+      "rogue_level": 14,
+      "dex": 20
+     },
+     "expected": {
+      "sneak_dice": "1d6",
+      "dc": 18,
+      "save": "Constitution",
+      "condition": "Unconscious"
+     },
+     "basis": "stated",
+     "why": "7d6 less 6d6; 8 + 5 + 5. The effect comes after this attack's damage, so that damage doesn't wake the target.",
+     "math": [
+      "T_sneak_dice[rogue_level-1]-6==1",
+      "8+mod(dex)+pb(level)==x['dc']"
+     ]
+    },
+    {
+     "id": "rogue.devious_strikes/knock-out-then-hit",
+     "situation": "The knocked-out target takes 1 damage from another creature.",
+     "inputs": {
+      "rogue_level": 14
+     },
+     "expected": {
+      "unconscious": false,
+      "prone": true
+     },
+     "basis": "derived",
+     "why": "Any damage ends it; a creature that stops being Unconscious stays Prone.",
+     "math": []
+    },
+    {
+     "id": "rogue.devious_strikes/knock-out-and-trip",
+     "situation": "Adds Knock Out and Trip at level 14.",
+     "inputs": {
+      "rogue_level": 14,
+      "dex": 20
+     },
+     "expected": {
+      "sneak_dice": "0d6",
+      "allowed": true
+     },
+     "basis": "ruled",
+     "why": "7d6 less 7d6: all the dice are given up.",
+     "math": [
+      "T_sneak_dice[rogue_level-1]-6-1==0"
+     ],
+     "rests_on": "rogue.devious_strikes/all-dice-spent"
+    },
+    {
+     "id": "rogue.devious_strikes/knock-out-and-obscure-14",
+     "situation": "Tries Knock Out and Obscure at level 14.",
+     "inputs": {
+      "rogue_level": 14
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "derived",
+     "why": "They cost 9d6 and the Rogue has 7d6.",
+     "math": [
+      "6+3>T_sneak_dice[rogue_level-1]"
+     ]
+    },
+    {
+     "id": "rogue.devious_strikes/knock-out-and-obscure-17",
+     "situation": "Adds Knock Out and Obscure at level 17.",
+     "inputs": {
+      "rogue_level": 17,
+      "dex": 20
+     },
+     "expected": {
+      "sneak_dice": "0d6",
+      "dc": 19,
+      "allowed": true
+     },
+     "basis": "ruled",
+     "why": "9d6 less 9d6; 8 + 5 + 6.",
+     "math": [
+      "T_sneak_dice[rogue_level-1]-9==0",
+      "8+mod(dex)+pb(level)==x['dc']"
+     ],
+     "rests_on": "rogue.devious_strikes/all-dice-spent"
+    },
+    {
+     "id": "rogue.devious_strikes/daze",
+     "situation": "Adds Daze; the target fails.",
+     "inputs": {
+      "rogue_level": 14,
+      "dex": 20
+     },
+     "expected": {
+      "sneak_dice": "5d6",
+      "target_next_turn": "move, or take an action, or take a Bonus Action",
+      "lasts": "its next turn only"
+     },
+     "basis": "stated",
+     "why": "7d6 less 2d6.",
+     "math": [
+      "T_sneak_dice[rogue_level-1]-2==5"
+     ]
+    },
+    {
+     "id": "rogue.devious_strikes/obscure",
+     "situation": "Adds Obscure; the target fails.",
+     "inputs": {
+      "rogue_level": 14,
+      "dex": 20
+     },
+     "expected": {
+      "sneak_dice": "4d6",
+      "condition": "Blinded",
+      "ends": "end of its next turn"
+     },
+     "basis": "stated",
+     "why": "7d6 less 3d6.",
+     "math": [
+      "T_sneak_dice[rogue_level-1]-3==4"
+     ]
+    },
+    {
+     "id": "rogue.devious_strikes/level-13",
+     "situation": "A level 13 Rogue tries Daze.",
+     "inputs": {
+      "rogue_level": 13
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Level 14.",
+     "math": []
+    },
+    {
+     "id": "rogue.devious_strikes/daze-save",
+     "situation": "Daze on a target with +8 on Constitution saves and +0 on Wisdom saves; its d20 shows 10.",
+     "inputs": {
+      "rogue_level": 14,
+      "dex": 20,
+      "con_save": 8,
+      "d20": 10
+     },
+     "expected": {
+      "dc": 18,
+      "save_total": 18,
+      "dazed": false
+     },
+     "basis": "stated",
+     "why": "A Constitution save: 10 + 8.",
+     "math": [
+      "8+mod(dex)+pb(level)==x['dc']",
+      "d20+con_save==x['save_total']",
+      "x['save_total']>=x['dc']"
+     ]
+    },
+    {
+     "id": "rogue.devious_strikes/knock-out-one-minute",
+     "situation": "Knock Out: the target fails every repeated save and takes no damage; 1 minute has passed.",
+     "inputs": {
+      "rogue_level": 14
+     },
+     "expected": {
+      "unconscious": false
+     },
+     "basis": "stated",
+     "why": "1 minute.",
+     "math": []
+    },
+    {
+     "id": "rogue.devious_strikes/knock-out-repeat",
+     "situation": "Knock Out: the target succeeds on its save at the end of its second turn.",
+     "inputs": {
+      "rogue_level": 14
+     },
+     "expected": {
+      "unconscious": false
+     },
+     "basis": "stated",
+     "why": "It repeats the save at the end of each of its turns.",
+     "math": []
+    },
+    {
+     "id": "rogue.devious_strikes/obscure-save",
+     "situation": "Obscure on a target with +8 on Dexterity saves and +0 on Constitution saves; its d20 shows 10.",
+     "inputs": {
+      "rogue_level": 14,
+      "dex": 20,
+      "dex_save": 8,
+      "d20": 10
+     },
+     "expected": {
+      "dc": 18,
+      "save_total": 18,
+      "blinded": false
+     },
+     "basis": "stated",
+     "why": "A Dexterity save: 10 + 8.",
+     "math": [
+      "8+mod(dex)+pb(level)==x['dc']",
+      "d20+dex_save==x['save_total']",
+      "x['save_total']>=x['dc']"
+     ]
+    }
+   ],
+   "unsettled": [
+    {
+     "id": "rogue.devious_strikes/all-dice-spent",
+     "question": "Can effects be added when their cost takes every Sneak Attack die?",
+     "readings": [
+      "Yes: the dice are there to give up, and the hit still counts as a Sneak Attack with 0d6.",
+      "No: some Sneak Attack damage must be left, because effects are added “when you deal Sneak Attack damage”."
+     ],
+     "page": 63,
+     "ruling": "Project ruling: yes, the costs may use up every die."
+    }
+   ],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "rogue.devious_strikes"
+  },
+  {
+   "name": "Slippery Mind",
+   "ruleset_id": "slippery_mind",
+   "subclass": null,
+   "level": 15,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 15: Slippery Mind",
+    "pages": [
+     63
+    ],
+    "quotes": [
+     "You gain proficiency in Wisdom and Charisma saving throws."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "proficiency": [
+     "Wisdom saves",
+     "Charisma saves"
+    ],
+    "cost": "none"
+   },
+   "cases": [
+    {
+     "id": "rogue.slippery_mind/wisdom",
+     "situation": "A Wisdom save.",
+     "inputs": {
+      "rogue_level": 15,
+      "wis": 12
+     },
+     "expected": {
+      "save_bonus": 6
+     },
+     "basis": "derived",
+     "why": "+1 and +5.",
+     "math": [
+      "mod(wis)+pb(level)==x['save_bonus']"
+     ]
+    },
+    {
+     "id": "rogue.slippery_mind/charisma",
+     "situation": "A Charisma save.",
+     "inputs": {
+      "rogue_level": 15,
+      "cha": 8
+     },
+     "expected": {
+      "save_bonus": 4
+     },
+     "basis": "derived",
+     "why": "-1 and +5.",
+     "math": [
+      "mod(cha)+pb(level)==x['save_bonus']"
+     ]
+    },
+    {
+     "id": "rogue.slippery_mind/level-14",
+     "situation": "A Wisdom save at level 14, before this feature.",
+     "inputs": {
+      "rogue_level": 14,
+      "wis": 12
+     },
+     "expected": {
+      "save_bonus": 1
+     },
+     "basis": "derived",
+     "why": "No proficiency yet.",
+     "math": [
+      "mod(wis)==x['save_bonus']"
+     ]
+    },
+    {
+     "id": "rogue.slippery_mind/all-saves",
+     "situation": "Save proficiencies of a single-class Rogue 15.",
+     "inputs": {
+      "rogue_level": 15
+     },
+     "expected": {
+      "proficient": [
+       "Dexterity",
+       "Intelligence",
+       "Wisdom",
+       "Charisma"
+      ]
+     },
+     "basis": "derived",
+     "why": "Dexterity and Intelligence from the class.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "rogue.slippery_mind"
+  },
+  {
+   "name": "Elusive",
+   "ruleset_id": "elusive",
+   "subclass": null,
+   "level": 18,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 18: Elusive",
+    "pages": [
+     63
+    ],
+    "quotes": [
+     "No attack roll can have Advantage against you unless you have the Incapacitated condition."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "effect": "attack rolls against the Rogue can't have Advantage",
+    "not_while": "Incapacitated",
+    "cost": "none"
+   },
+   "cases": [
+    {
+     "id": "rogue.elusive/prone",
+     "situation": "The Rogue is Prone; an enemy within 5 ft attacks.",
+     "inputs": {
+      "rogue_level": 18
+     },
+     "expected": {
+      "d20s_rolled": 1
+     },
+     "basis": "derived",
+     "why": "Prone would give Advantage; Elusive stops it.",
+     "math": []
+    },
+    {
+     "id": "rogue.elusive/unseen-attacker",
+     "situation": "An Invisible enemy attacks.",
+     "inputs": {
+      "rogue_level": 18
+     },
+     "expected": {
+      "d20s_rolled": 1
+     },
+     "basis": "derived",
+     "why": "The attacker's Advantage is stopped.",
+     "math": []
+    },
+    {
+     "id": "rogue.elusive/prone-and-poisoned-attacker",
+     "situation": "The Rogue is Prone; a Poisoned enemy within 5 ft attacks.",
+     "inputs": {
+      "rogue_level": 18
+     },
+     "expected": {
+      "d20s_rolled": 2,
+      "disadvantage": true
+     },
+     "basis": "ruled",
+     "why": "Prone's Advantage can't exist, so the attacker's Disadvantage stands.",
+     "math": [],
+     "rests_on": "rogue.elusive/both-advantage-and-disadvantage"
+    },
+    {
+     "id": "rogue.elusive/stunned",
+     "situation": "The Rogue is Stunned; an enemy attacks.",
+     "inputs": {
+      "rogue_level": 18
+     },
+     "expected": {
+      "d20s_rolled": 2,
+      "advantage": true
+     },
+     "basis": "derived",
+     "why": "Stunned brings Incapacitated, which turns Elusive off.",
+     "math": []
+    },
+    {
+     "id": "rogue.elusive/level-17",
+     "situation": "A level 17 Rogue is Prone; an enemy within 5 ft attacks.",
+     "inputs": {
+      "rogue_level": 17
+     },
+     "expected": {
+      "d20s_rolled": 2,
+      "advantage": true
+     },
+     "basis": "derived",
+     "why": "Level 18.",
+     "math": []
+    }
+   ],
+   "unsettled": [
+    {
+     "id": "rogue.elusive/both-advantage-and-disadvantage",
+     "question": "When something gives a roll against the Rogue Advantage and something else gives it Disadvantage, what is rolled?",
+     "readings": [
+      "Disadvantage: Elusive removes the Advantage first.",
+      "One d20: the two cancel as usual."
+     ],
+     "page": [
+      8,
+      63
+     ],
+     "ruling": "Project ruling: Disadvantage; the Advantage can’t exist, so nothing cancels."
+    }
+   ],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "rogue.elusive"
+  },
+  {
+   "name": "Epic Boon",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": 19,
+   "repeated": "every class has one",
+   "changes": [],
+   "book": {
+    "heading": "Level 19: Epic Boon",
+    "pages": [
+     63
+    ],
+    "quotes": [
+     "You gain an Epic Boon feat (see “Feats”) or another feat of your choice for which you qualify. Boon of the Night Spirit is recommended."
+    ],
+    "related": [
+     {
+      "page": 88,
+      "quote": "While within Dim Light or Darkness, you have Resistance to all damage except Psychic and Radiant."
+     }
+    ]
+   },
+   "numbers": {
+    "gain": "one feat",
+    "recommended": "Boon of the Night Spirit",
+    "boon_score": "+1 to one score, to a maximum of 30"
+   },
+   "cases": [
+    {
+     "id": "rogue.epic_boon/above-20",
+     "situation": "Dexterity 20; takes Boon of the Night Spirit and raises Dexterity.",
+     "inputs": {
+      "rogue_level": 19,
+      "dex": 20
+     },
+     "expected": {
+      "dex": 21,
+      "dex_modifier": 5
+     },
+     "basis": "derived",
+     "why": "Epic Boons raise a score to a maximum of 30.",
+     "math": [
+      "dex+1==x['dex']",
+      "mod(x['dex'])==x['dex_modifier']"
+     ]
+    },
+    {
+     "id": "rogue.epic_boon/shadowy-form",
+     "situation": "Boon of the Night Spirit; in Dim Light, takes 17 Slashing damage.",
+     "inputs": {
+      "rogue_level": 19,
+      "damage": 17
+     },
+     "expected": {
+      "damage_taken": 8
+     },
+     "basis": "derived",
+     "why": "Resistance to all but Psychic and Radiant in Dim Light or Darkness.",
+     "math": [
+      "half(damage)==x['damage_taken']"
+     ]
+    },
+    {
+     "id": "rogue.epic_boon/shadowy-form-radiant",
+     "situation": "Boon of the Night Spirit; in Dim Light, takes 17 Radiant damage.",
+     "inputs": {
+      "rogue_level": 19,
+      "damage": 17
+     },
+     "expected": {
+      "damage_taken": 17
+     },
+     "basis": "derived",
+     "why": "Radiant is excepted.",
+     "math": []
+    },
+    {
+     "id": "rogue.epic_boon/level-18",
+     "situation": "A level 18 Rogue tries to take an Epic Boon feat.",
+     "inputs": {
+      "rogue_level": 18
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "derived",
+     "why": "Epic Boon feats need level 19.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "rogue.epic_boon"
+  },
+  {
+   "name": "Stroke of Luck",
+   "ruleset_id": "stroke_of_luck",
+   "subclass": null,
+   "level": 20,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 20: Stroke of Luck",
+    "pages": [
+     63
+    ],
+    "quotes": [
+     "If you fail a D20 Test, you can turn the roll into a 20.",
+     "Once you use this feature, you can’t use it again until you finish a Short or Long Rest."
+    ],
+    "related": [
+     {
+      "page": 18,
+      "quote": "If you roll a 20 on the d20, you regain 1 Hit Point."
+     },
+     {
+      "page": 180,
+      "quote": "If something in the game affects D20 Tests, it affects all three of these rolls."
+     }
+    ]
+   },
+   "numbers": {
+    "uses_total": 1,
+    "refill": "Short or Long Rest",
+    "trigger": "failing an ability check, attack roll or saving throw",
+    "effect": "the roll becomes a 20",
+    "cost": "none"
+   },
+   "cases": [
+    {
+     "id": "rogue.stroke_of_luck/attack",
+     "situation": "An attack with a +11 bonus against AC 20 shows 4 on the d20; the feature is used.",
+     "inputs": {
+      "rogue_level": 20,
+      "dex": 20,
+      "d20": 4,
+      "ac": 20
+     },
+     "expected": {
+      "before": 15,
+      "after": 31,
+      "hits": true,
+      "uses_left": 0
+     },
+     "basis": "stated",
+     "why": "15 misses; 20 + 11 hits.",
+     "math": [
+      "d20+mod(dex)+pb(level)==x['before']",
+      "x['before']<ac",
+      "20+mod(dex)+pb(level)==x['after']"
+     ]
+    },
+    {
+     "id": "rogue.stroke_of_luck/critical",
+     "situation": "A missed Rapier attack, with no Sneak Attack, is turned into a 20; the dice show 3 and 6.",
+     "inputs": {
+      "rogue_level": 20,
+      "dex": 20,
+      "dice": [
+       3,
+       6
+      ]
+     },
+     "expected": {
+      "critical": true,
+      "weapon_dice": "2d8",
+      "damage": 14
+     },
+     "basis": "ruled",
+     "why": "The roll is a 20 on the d20; 3 + 6 + 5.",
+     "math": [
+      "sum(dice)+mod(dex)==x['damage']"
+     ],
+     "rests_on": "rogue.stroke_of_luck/critical"
+    },
+    {
+     "id": "rogue.stroke_of_luck/saving-throw",
+     "situation": "A Constitution save (+2) against DC 18 shows 9; the feature is used.",
+     "inputs": {
+      "rogue_level": 20,
+      "con": 14,
+      "d20": 9,
+      "dc": 18
+     },
+     "expected": {
+      "before": 11,
+      "after": 22,
+      "success": true
+     },
+     "basis": "derived",
+     "why": "Saving throws are D20 Tests.",
+     "math": [
+      "d20+mod(con)==x['before']",
+      "20+mod(con)==x['after']",
+      "x['after']>=dc"
+     ]
+    },
+    {
+     "id": "rogue.stroke_of_luck/succeeded",
+     "situation": "The test already succeeded.",
+     "inputs": {
+      "rogue_level": 20
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "stated",
+     "why": "Only when you fail.",
+     "math": []
+    },
+    {
+     "id": "rogue.stroke_of_luck/second-use",
+     "situation": "Fails another test before resting.",
+     "inputs": {
+      "rogue_level": 20,
+      "uses_left": 0
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "stated",
+     "why": "One use per rest.",
+     "math": []
+    },
+    {
+     "id": "rogue.stroke_of_luck/short-rest",
+     "situation": "Finishes a Short Rest.",
+     "inputs": {
+      "rogue_level": 20,
+      "uses_left": 0
+     },
+     "expected": {
+      "uses_left": 1
+     },
+     "basis": "stated",
+     "why": "Short or Long Rest.",
+     "math": []
+    },
+    {
+     "id": "rogue.stroke_of_luck/death-save",
+     "situation": "Fails a Death Saving Throw (the d20 shows 5) and uses the feature.",
+     "inputs": {
+      "rogue_level": 20,
+      "d20": 5
+     },
+     "expected": {
+      "hit_points": 1,
+      "conscious": true
+     },
+     "basis": "derived",
+     "why": "A Death Saving Throw of 20 regains 1 Hit Point.",
+     "math": []
+    },
+    {
+     "id": "rogue.stroke_of_luck/long-rest",
+     "situation": "Finishes a Long Rest after using it.",
+     "inputs": {
+      "rogue_level": 20,
+      "uses_left": 0
+     },
+     "expected": {
+      "uses_left": 1
+     },
+     "basis": "stated",
+     "why": "A Short or Long Rest.",
+     "math": []
+    }
+   ],
+   "unsettled": [
+    {
+     "id": "rogue.stroke_of_luck/critical",
+     "question": "Is an attack roll turned into a 20 a Critical Hit?",
+     "readings": [
+      "Yes: the roll is now a 20 on the d20.",
+      "No: a Critical Hit needs a 20 that was rolled; the attack only gets a total worked out from 20."
+     ],
+     "page": [
+      63,
+      179
+     ],
+     "ruling": "Project ruling: yes, it is a Critical Hit."
+    }
+   ],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "rogue.stroke_of_luck"
+  },
+  {
+   "name": "Fast Hands",
+   "ruleset_id": null,
+   "subclass": "thief",
+   "level": 3,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 3: Fast Hands",
+    "pages": [
+     64
+    ],
+    "quotes": [
+     "As a Bonus Action, you can do one of the following.",
+     "Make a Dexterity (Sleight of Hand) check to pick a lock or disarm a trap with Thieves’ Tools or to pick a pocket.",
+     "Take the Utilize action, or take the Magic action to use a magic item that requires that action."
+    ],
+    "related": [
+     {
+      "page": 10,
+      "quote": "You can take only one Bonus Action on your turn, so you must choose which Bonus Action to use if you have more than one available."
+     },
+     {
+      "page": 9,
+      "quote": "If you have proficiency in the skill that’s also used with that check, you have Advantage on the check too."
+     },
+     {
+      "page": 98,
+      "quote": "a creature can use Thieves’ Tools to pick this Lock with a successful DC 15 Dexterity (Sleight of Hand) check"
+     },
+     {
+      "page": 93,
+      "quote": "If you have proficiency in a skill that’s used with that check, you have Advantage on the check too."
+     }
+    ]
+   },
+   "numbers": {
+    "cost": "Bonus Action",
+    "options": [
+     "Sleight of Hand check: pick a lock or disarm a trap with Thieves' Tools, or pick a pocket",
+     "Utilize action",
+     "Magic action to use a magic item that needs it"
+    ],
+    "how_often": "no limit"
+   },
+   "cases": [
+    {
+     "id": "rogue.thief.fast_hands/lock",
+     "situation": "Attacks with the action, then picks a Lock as a Bonus Action. Expertise in Sleight of Hand, proficient with Thieves' Tools. The d20s show 6 and 11.",
+     "inputs": {
+      "rogue_level": 3,
+      "dex": 17,
+      "d20": [
+       6,
+       11
+      ],
+      "dc": 15
+     },
+     "expected": {
+      "advantage": true,
+      "total": 18,
+      "success": true
+     },
+     "basis": "derived",
+     "why": "Skill and tool proficiency together give Advantage; 11 + 3 + 4.",
+     "math": [
+      "max(d20)+mod(dex)+2*pb(level)==x['total']",
+      "x['total']>=dc"
+     ]
+    },
+    {
+     "id": "rogue.thief.fast_hands/pick-pocket",
+     "situation": "Picks a pocket as a Bonus Action; the GM sets DC 14. Expertise in Sleight of Hand; the d20 shows 9.",
+     "inputs": {
+      "rogue_level": 3,
+      "dex": 17,
+      "d20": 9,
+      "dc": 14
+     },
+     "expected": {
+      "total": 16,
+      "success": true
+     },
+     "basis": "ruled",
+     "why": "The GM sets the DC; the check is 9 + 3 + 4.",
+     "math": [
+      "d20+mod(dex)+2*pb(level)==x['total']",
+      "x['total']>=dc"
+     ],
+     "rests_on": "rogue.thief.fast_hands/pick-pocket-dc"
+    },
+    {
+     "id": "rogue.thief.fast_hands/no-tools",
+     "situation": "Tries the lock without Thieves' Tools.",
+     "inputs": {
+      "rogue_level": 3
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "stated",
+     "why": "The lock and trap options use Thieves' Tools.",
+     "math": []
+    },
+    {
+     "id": "rogue.thief.fast_hands/magic-item",
+     "situation": "Attacks with the action, then uses a wand that needs a Magic action as a Bonus Action.",
+     "inputs": {
+      "rogue_level": 3
+     },
+     "expected": {
+      "allowed": true,
+      "action_left": false,
+      "bonus_action_left": false
+     },
+     "basis": "stated",
+     "why": "Use an Object covers magic items that need the Magic action.",
+     "math": []
+    },
+    {
+     "id": "rogue.thief.fast_hands/cast-a-spell",
+     "situation": "Tries to cast a prepared spell with a casting time of an action through this feature.",
+     "inputs": {
+      "rogue_level": 3
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "The Magic action here is only for a magic item.",
+     "math": []
+    },
+    {
+     "id": "rogue.thief.fast_hands/with-cunning-action",
+     "situation": "Used Cunning Action this turn, then tries Fast Hands.",
+     "inputs": {
+      "rogue_level": 3
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "derived",
+     "why": "One Bonus Action per turn.",
+     "math": []
+    },
+    {
+     "id": "rogue.thief.fast_hands/utilize",
+     "situation": "Uses Fast Hands to take the Utilize action.",
+     "inputs": {
+      "rogue_level": 3
+     },
+     "expected": {
+      "action_used": false,
+      "bonus_action_used": true,
+      "reaction_used": false,
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "rogue.thief.fast_hands/trap",
+     "situation": "Attacks with the action, then disarms a trap with Thieves' Tools as a Bonus Action. Expertise in Sleight of Hand, proficient with the tools, Dexterity 17; the d20s show 6 and 11.",
+     "inputs": {
+      "rogue_level": 3,
+      "dex": 17,
+      "d20": [
+       6,
+       11
+      ]
+     },
+     "expected": {
+      "advantage": true,
+      "total": 18
+     },
+     "basis": "derived",
+     "why": "11 + 3 + 4; both proficiencies give Advantage.",
+     "math": [
+      "max(d20)+mod(dex)+2*pb(level)==x['total']"
+     ]
+    }
+   ],
+   "unsettled": [
+    {
+     "id": "rogue.thief.fast_hands/pick-pocket-dc",
+     "question": "What is the DC to pick a pocket?",
+     "readings": [
+      "The GM sets it each time from the typical DCs (p6).",
+      "One fixed rule, such as the target's Passive Perception; the book offers none."
+     ],
+     "page": [
+      6,
+      64
+     ],
+     "ruling": "Project ruling: the Game Master sets the DC; the check is still made and counted by the rules."
+    }
+   ],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "rogue.thief.fast_hands"
+  },
+  {
+   "name": "Second-Story Work",
+   "ruleset_id": null,
+   "subclass": "thief",
+   "level": 3,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 3: Second-Story Work",
+    "pages": [
+     64
+    ],
+    "quotes": [
+     "Climber. You gain a Climb Speed equal to your Speed.",
+     "Jumper. You can determine your jump distance using your Dexterity rather than your Strength."
+    ],
+    "related": [
+     {
+      "page": 184,
+      "quote": "you leap horizontally a number of feet up to your Strength score if you"
+     },
+     {
+      "page": 183,
+      "quote": "you leap into the air a number of feet equal to 3 plus your Strength modifier"
+     },
+     {
+      "page": 178,
+      "quote": "You ignore this extra cost if you have a Climb Speed and use it to climb."
+     }
+    ]
+   },
+   "numbers": {
+    "climb_speed": "equal to Speed",
+    "jump": "Dexterity in place of Strength, by choice",
+    "cost": "none"
+   },
+   "cases": [
+    {
+     "id": "rogue.thief.second_story_work/climb",
+     "situation": "Climbs a wall with a full turn's movement.",
+     "inputs": {
+      "rogue_level": 3,
+      "speed": 30
+     },
+     "expected": {
+      "climbed": 30
+     },
+     "basis": "derived",
+     "why": "A Climb Speed removes the extra foot per foot; without it, 15.",
+     "math": []
+    },
+    {
+     "id": "rogue.thief.second_story_work/climb-difficult",
+     "situation": "Climbs a wall that is Difficult Terrain, with a full turn's movement.",
+     "inputs": {
+      "rogue_level": 3,
+      "speed": 30
+     },
+     "expected": {
+      "climbed": 30
+     },
+     "basis": "ruled",
+     "why": "The Climb Speed ignores the whole extra cost.",
+     "math": [
+      "speed==x['climbed']"
+     ],
+     "rests_on": "rogue.thief.second_story_work/climb-difficult-terrain"
+    },
+    {
+     "id": "rogue.thief.second_story_work/long-jump",
+     "situation": "A Long Jump after moving 10 ft.",
+     "inputs": {
+      "rogue_level": 3,
+      "str": 8,
+      "dex": 17
+     },
+     "expected": {
+      "feet": 17
+     },
+     "basis": "derived",
+     "why": "Dexterity score in place of Strength 8.",
+     "math": [
+      "dex==x['feet']"
+     ]
+    },
+    {
+     "id": "rogue.thief.second_story_work/standing-long-jump",
+     "situation": "A Long Jump from standing.",
+     "inputs": {
+      "rogue_level": 3,
+      "str": 8,
+      "dex": 17
+     },
+     "expected": {
+      "feet": 8
+     },
+     "basis": "derived",
+     "why": "Half, rounded down.",
+     "math": [
+      "half(dex)==x['feet']"
+     ]
+    },
+    {
+     "id": "rogue.thief.second_story_work/high-jump",
+     "situation": "A High Jump after moving 10 ft.",
+     "inputs": {
+      "rogue_level": 3,
+      "str": 8,
+      "dex": 17
+     },
+     "expected": {
+      "feet": 6
+     },
+     "basis": "derived",
+     "why": "3 plus the Dexterity modifier; with Strength it would be 2.",
+     "math": [
+      "3+mod(dex)==x['feet']",
+      "3+mod(str)==2"
+     ]
+    },
+    {
+     "id": "rogue.thief.second_story_work/stronger-than-quick",
+     "situation": "Strength 18, Dexterity 14, a running Long Jump.",
+     "inputs": {
+      "rogue_level": 3,
+      "str": 18,
+      "dex": 14
+     },
+     "expected": {
+      "feet": 18
+     },
+     "basis": "derived",
+     "why": "“You can”: the Rogue may keep Strength.",
+     "math": [
+      "max(str,dex)==x['feet']"
+     ]
+    }
+   ],
+   "unsettled": [
+    {
+     "id": "rogue.thief.second_story_work/climb-difficult-terrain",
+     "question": "Does a Climb Speed also ignore the extra foot that Difficult Terrain adds while climbing?",
+     "readings": [
+      "Yes: “this extra cost” covers the whole extra cost of climbing, “2 extra feet in Difficult Terrain” included.",
+      "No: only climbing's own extra foot goes; Difficult Terrain still adds 1."
+     ],
+     "page": 178,
+     "ruling": "Project ruling: a Climb Speed ignores the whole extra cost while climbing, Difficult Terrain’s included."
+    }
+   ],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "rogue.thief.second_story_work"
+  },
+  {
+   "name": "Supreme Sneak",
+   "ruleset_id": null,
+   "subclass": "thief",
+   "level": 9,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 9: Supreme Sneak",
+    "pages": [
+     64
+    ],
+    "quotes": [
+     "You gain the following Cunning Strike option. Stealth Attack (Cost: 1d6). If you have the Hide action’s Invisible condition, this attack doesn’t end that condition on you if you end the turn behind Three-Quarters Cover or Total Cover."
+    ],
+    "related": [
+     {
+      "page": 183,
+      "quote": "You stop being hidden immediately after any of the following occurs: you make a sound louder than a whisper, an enemy finds you, you make an attack roll, or you cast a spell with a Verbal component."
+     }
+    ]
+   },
+   "numbers": {
+    "option": "Stealth Attack",
+    "cost": "1d6",
+    "needs": "the Invisible condition from the Hide action",
+    "keeps": "the condition, if the turn ends behind Three-Quarters or Total Cover"
+   },
+   "cases": [
+    {
+     "id": "rogue.thief.supreme_sneak/stays-hidden",
+     "situation": "Hidden, hits with a Shortbow, adds Stealth Attack and ends the turn behind Total Cover.",
+     "inputs": {
+      "rogue_level": 9,
+      "dex": 20
+     },
+     "expected": {
+      "attack_has_advantage": true,
+      "sneak_dice": "4d6",
+      "still_invisible": true
+     },
+     "basis": "derived",
+     "why": "5d6 less 1d6; Invisible gives the attack Advantage.",
+     "math": [
+      "T_sneak_dice[rogue_level-1]-1==4"
+     ]
+    },
+    {
+     "id": "rogue.thief.supreme_sneak/half-cover",
+     "situation": "Hidden, hits with a Shortbow, adds Stealth Attack and ends the turn behind Half Cover.",
+     "inputs": {
+      "rogue_level": 9
+     },
+     "expected": {
+      "still_invisible": false
+     },
+     "basis": "stated",
+     "why": "Three-Quarters or Total Cover only.",
+     "math": []
+    },
+    {
+     "id": "rogue.thief.supreme_sneak/spell-invisible",
+     "situation": "Invisible from a spell, not from Hide; tries Stealth Attack.",
+     "inputs": {
+      "rogue_level": 9
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "stated",
+     "why": "It needs the Hide action's condition.",
+     "math": []
+    },
+    {
+     "id": "rogue.thief.supreme_sneak/without-it",
+     "situation": "Hidden, hits and adds no effect.",
+     "inputs": {
+      "rogue_level": 9
+     },
+     "expected": {
+      "sneak_dice": "5d6",
+      "still_invisible": false
+     },
+     "basis": "derived",
+     "why": "Making an attack roll ends hiding.",
+     "math": [
+      "T_sneak_dice[rogue_level-1]==5"
+     ]
+    },
+    {
+     "id": "rogue.thief.supreme_sneak/missed",
+     "situation": "Hidden, attacks and misses, then ends the turn behind Total Cover.",
+     "inputs": {
+      "rogue_level": 9
+     },
+     "expected": {
+      "still_invisible": false
+     },
+     "basis": "derived",
+     "why": "The option is added to Sneak Attack damage, so a miss can't use it, and an attack roll ends hiding.",
+     "math": []
+    },
+    {
+     "id": "rogue.thief.supreme_sneak/with-trip-at-9",
+     "situation": "Tries Stealth Attack and Trip on one hit at level 9.",
+     "inputs": {
+      "rogue_level": 9
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "derived",
+     "why": "Two effects need level 11.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "rogue.thief.supreme_sneak"
+  },
+  {
+   "name": "Use Magic Device",
+   "ruleset_id": null,
+   "subclass": "thief",
+   "level": 13,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 13: Use Magic Device",
+    "pages": [
+     64
+    ],
+    "quotes": [
+     "Attunement. You can attune to up to four magic items at once.",
+     "Charges. Whenever you use a magic item property that expends charges, roll 1d6. On a roll of 6, you use the property without expending the charges.",
+     "Scrolls. You can use any Spell Scroll, using Intelligence as your spellcasting ability for the spell. If the spell is a cantrip or a level 1 spell, you can cast it reliably. If the scroll contains a higher-level spell, you must first succeed on an Intelligence (Arcana) check (DC 10 plus the spell’s level). On a successful check, you cast the spell from the scroll. On a failed check, the scroll disintegrates."
+    ],
+    "related": [
+     {
+      "page": 177,
+      "quote": "A creature can have Attunement with no more than three magic items at a time."
+     },
+     {
+      "page": 244,
+      "quote": "Otherwise, the scroll is unintelligible."
+     },
+     {
+      "page": 99,
+      "quote": "the spell save DC is 13, and the attack bonus is +5"
+     }
+    ]
+   },
+   "numbers": {
+    "attuned_items": 4,
+    "charges": "1d6; on a 6 no charges are spent",
+    "scrolls": "any Spell Scroll",
+    "scroll_ability": "Intelligence",
+    "check_from_spell_level": 2,
+    "check": "Intelligence (Arcana), DC 10 plus the spell's level",
+    "on_failure": "the scroll is destroyed"
+   },
+   "cases": [
+    {
+     "id": "rogue.thief.use_magic_device/attune-4",
+     "situation": "Has three attuned items and attunes to a fourth.",
+     "inputs": {
+      "rogue_level": 13
+     },
+     "expected": {
+      "allowed": true,
+      "attuned": 4
+     },
+     "basis": "stated",
+     "why": "Four at once; everyone else has three.",
+     "math": []
+    },
+    {
+     "id": "rogue.thief.use_magic_device/attune-5",
+     "situation": "Tries a fifth.",
+     "inputs": {
+      "rogue_level": 13
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Up to four.",
+     "math": []
+    },
+    {
+     "id": "rogue.thief.use_magic_device/charges-6",
+     "situation": "Spends 3 charges on a wand property; the d6 shows 6.",
+     "inputs": {
+      "rogue_level": 13,
+      "cost": 3,
+      "d6": 6
+     },
+     "expected": {
+      "charges_spent": 0
+     },
+     "basis": "stated",
+     "why": "A 6 spends none.",
+     "math": []
+    },
+    {
+     "id": "rogue.thief.use_magic_device/charges-5",
+     "situation": "Spends 3 charges on a wand property; the d6 shows 5.",
+     "inputs": {
+      "rogue_level": 13,
+      "cost": 3,
+      "d6": 5
+     },
+     "expected": {
+      "charges_spent": 3
+     },
+     "basis": "stated",
+     "why": "Only on a 6.",
+     "math": []
+    },
+    {
+     "id": "rogue.thief.use_magic_device/scroll-level-1",
+     "situation": "Reads a level 1 scroll.",
+     "inputs": {
+      "rogue_level": 13
+     },
+     "expected": {
+      "check_needed": false,
+      "spell_cast": true
+     },
+     "basis": "stated",
+     "why": "Cantrips and level 1 spells are reliable.",
+     "math": [],
+     "srd_lite": {
+      "says": "no consumables, so no Spell Scrolls",
+      "kind": "can't happen in SRD Lite",
+      "use_instead": null,
+      "stated_in": "rulesets/srd-lite/ATTRIBUTION.md",
+      "quote": "Consumables belong to future SRD Full."
+     }
+    },
+    {
+     "id": "rogue.thief.use_magic_device/scroll-level-5",
+     "situation": "Reads a level 5 scroll, Arcana proficient; the d20 shows 2.",
+     "inputs": {
+      "rogue_level": 13,
+      "int": 14,
+      "d20": 2,
+      "spell_level": 5
+     },
+     "expected": {
+      "dc": 15,
+      "total": 17,
+      "spell_cast": true
+     },
+     "basis": "derived",
+     "why": "Reliable Talent makes the 2 a 10; 10 + 2 + 5.",
+     "math": [
+      "10+spell_level==x['dc']",
+      "max(d20,10)+mod(int)+pb(level)==x['total']"
+     ],
+     "srd_lite": {
+      "says": "no consumables, so no Spell Scrolls",
+      "kind": "can't happen in SRD Lite",
+      "use_instead": null,
+      "stated_in": "rulesets/srd-lite/ATTRIBUTION.md",
+      "quote": "Consumables belong to future SRD Full."
+     }
+    },
+    {
+     "id": "rogue.thief.use_magic_device/scroll-not-proficient",
+     "situation": "Reads a level 5 scroll without Arcana proficiency; the d20 shows 9.",
+     "inputs": {
+      "rogue_level": 13,
+      "int": 14,
+      "d20": 9,
+      "spell_level": 5
+     },
+     "expected": {
+      "dc": 15,
+      "total": 11,
+      "spell_cast": false,
+      "scroll_left": false
+     },
+     "basis": "derived",
+     "why": "No proficiency, so no Reliable Talent; 9 + 2.",
+     "math": [
+      "d20+mod(int)==x['total']",
+      "x['total']<x['dc']"
+     ],
+     "srd_lite": {
+      "says": "no consumables, so no Spell Scrolls",
+      "kind": "can't happen in SRD Lite",
+      "use_instead": null,
+      "stated_in": "rulesets/srd-lite/ATTRIBUTION.md",
+      "quote": "Consumables belong to future SRD Full."
+     }
+    },
+    {
+     "id": "rogue.thief.use_magic_device/scroll-dc",
+     "situation": "Casts a level 1 spell that calls for a save from a scroll.",
+     "inputs": {
+      "rogue_level": 13,
+      "int": 14
+     },
+     "expected": {
+      "dc": 13,
+      "attack_bonus": 5
+     },
+     "basis": "ruled",
+     "why": "The scroll's own numbers, not 15 from Intelligence.",
+     "math": [
+      "8+mod(int)+pb(level)==15"
+     ],
+     "rests_on": "rogue.thief.use_magic_device/scroll-dc",
+     "srd_lite": {
+      "says": "no consumables, so no Spell Scrolls",
+      "kind": "can't happen in SRD Lite",
+      "use_instead": null,
+      "stated_in": "rulesets/srd-lite/ATTRIBUTION.md",
+      "quote": "Consumables belong to future SRD Full."
+     }
+    },
+    {
+     "id": "rogue.thief.use_magic_device/level-12",
+     "situation": "A level 12 Rogue tries a scroll of a spell on no spell list of theirs.",
+     "inputs": {
+      "rogue_level": 12
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "derived",
+     "why": "The scroll is unintelligible to them.",
+     "math": []
+    },
+    {
+     "id": "rogue.thief.use_magic_device/scroll-ability",
+     "situation": "Casts Cure Wounds from a level 1 scroll; the 2d8 show 4 and 5. Intelligence 14, Wisdom 18, Charisma 8.",
+     "inputs": {
+      "rogue_level": 13,
+      "int": 14,
+      "wis": 18,
+      "cha": 8,
+      "dice": [
+       4,
+       5
+      ]
+     },
+     "expected": {
+      "healed": 11
+     },
+     "basis": "derived",
+     "why": "9 + 2; Intelligence is the ability.",
+     "math": [
+      "sum(dice)+mod(int)==x['healed']"
+     ],
+     "srd_lite": {
+      "says": "no consumables, so no Spell Scrolls",
+      "kind": "can't happen in SRD Lite",
+      "use_instead": null,
+      "stated_in": "rulesets/srd-lite/ATTRIBUTION.md",
+      "quote": "Consumables belong to future SRD Full."
+     }
+    },
+    {
+     "id": "rogue.thief.use_magic_device/any-scroll",
+     "situation": "Reads a scroll of a level 1 spell that is on no spell list of the Rogue's.",
+     "inputs": {
+      "rogue_level": 13
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "Any Spell Scroll.",
+     "math": [],
+     "srd_lite": {
+      "says": "no consumables, so no Spell Scrolls",
+      "kind": "can't happen in SRD Lite",
+      "use_instead": null,
+      "stated_in": "rulesets/srd-lite/ATTRIBUTION.md",
+      "quote": "Consumables belong to future SRD Full."
+     }
+    }
+   ],
+   "unsettled": [
+    {
+     "id": "rogue.thief.use_magic_device/scroll-dc",
+     "question": "Which save DC and attack bonus does a spell from a scroll use for this Rogue?",
+     "readings": [
+      "The ones given for the scroll's spell level.",
+      "Ones worked out from the Rogue's Intelligence, since it is the spellcasting ability for the spell."
+     ],
+     "page": [
+      64,
+      244
+     ],
+     "ruling": "Project ruling: the scroll’s own; Intelligence only where the spell asks for the caster’s spellcasting ability modifier."
+    }
+   ],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "rogue.thief.use_magic_device"
+  },
+  {
+   "name": "Thief’s Reflexes",
+   "ruleset_id": null,
+   "subclass": "thief",
+   "level": 17,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 17: Thief’s Reflexes",
+    "pages": [
+     64
+    ],
+    "quotes": [
+     "You can take two turns during the first round of any combat. You take your first turn at your normal Initiative and your second turn at your Initiative minus 10."
+    ],
+    "related": [
+     {
+      "page": 13,
+      "quote": "The GM decides the order if the tie is between a monster and a player character."
+     },
+     {
+      "page": 186,
+      "quote": "Once you take a Reaction, you can’t take another one until the start of your next turn."
+     }
+    ]
+   },
+   "numbers": {
+    "turns_in_round_1": 2,
+    "second_turn_at": "Initiative minus 10",
+    "later_rounds": 1,
+    "cost": "none"
+   },
+   "cases": [
+    {
+     "id": "rogue.thief.thiefs_reflexes/order",
+     "situation": "Initiative: the Rogue 21, one enemy 15, another 8.",
+     "inputs": {
+      "rogue_level": 17,
+      "initiative": 21
+     },
+     "expected": {
+      "round_1": [
+       "Rogue (21)",
+       "enemy (15)",
+       "Rogue (11)",
+       "enemy (8)"
+      ],
+      "round_2": [
+       "Rogue (21)",
+       "enemy (15)",
+       "enemy (8)"
+      ]
+     },
+     "basis": "stated",
+     "why": "21 less 10 is 11; only the first round has the second turn.",
+     "math": [
+      "initiative-10==11"
+     ]
+    },
+    {
+     "id": "rogue.thief.thiefs_reflexes/low-initiative",
+     "situation": "Initiative 6.",
+     "inputs": {
+      "rogue_level": 17,
+      "initiative": 6
+     },
+     "expected": {
+      "second_turn_at": -4
+     },
+     "basis": "stated",
+     "why": "Minus 10 has no lower limit.",
+     "math": [
+      "initiative-10==x['second_turn_at']"
+     ]
+    },
+    {
+     "id": "rogue.thief.thiefs_reflexes/tie",
+     "situation": "Initiative 21; a monster has 11.",
+     "inputs": {
+      "rogue_level": 17,
+      "initiative": 21,
+      "monster": 11
+     },
+     "expected": {
+      "tie_at": 11,
+      "order_decided_by": "GM"
+     },
+     "basis": "derived",
+     "why": "The second turn is at 11, and the GM settles ties between a monster and a player character.",
+     "math": [
+      "initiative-10==monster"
+     ]
+    },
+    {
+     "id": "rogue.thief.thiefs_reflexes/sneak-attack-each-turn",
+     "situation": "Hits with Sneak Attack on both turns of round 1.",
+     "inputs": {
+      "rogue_level": 17
+     },
+     "expected": {
+      "sneak_dice_first": "9d6",
+      "sneak_dice_second": "9d6"
+     },
+     "basis": "derived",
+     "why": "Sneak Attack is once per turn, and these are two turns.",
+     "math": [
+      "T_sneak_dice[rogue_level-1]==9"
+     ]
+    },
+    {
+     "id": "rogue.thief.thiefs_reflexes/actions",
+     "situation": "What the second turn has.",
+     "inputs": {
+      "rogue_level": 17,
+      "speed": 30
+     },
+     "expected": {
+      "action": true,
+      "bonus_action": true,
+      "movement": 30,
+      "reaction_regained": true
+     },
+     "basis": "derived",
+     "why": "It is a full turn, and a Reaction comes back at the start of your turn.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "rogue.thief.thiefs_reflexes"
+  }
+ ]
+}

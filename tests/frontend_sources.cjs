@@ -46,6 +46,7 @@ const APP_PARTS = [
   'lorebooks.js',
   'campaign-index.js',
   'game-panels.js',
+  'control-picks.js',
   'rig-motion.js',
   'panel-cards.js',
   'campaign-records.js',
