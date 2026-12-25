@@ -27,7 +27,7 @@ use crate::method::Method;
 use crate::protocol::{self, Frame};
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use sylvia_base::{CodedResult, Json, JsonMap};
@@ -180,6 +180,30 @@ impl Replies {
         if !self.closing.load(Ordering::SeqCst) {
             let _ = self.sender.send(reply);
         }
+    }
+}
+
+/// A command running as its own task, counted until it is dropped.
+struct Admitted(Arc<AtomicUsize>);
+
+impl Admitted {
+    fn new(running: &Arc<AtomicUsize>) -> Self {
+        running.fetch_add(1, Ordering::SeqCst);
+        Self(Arc::clone(running))
+    }
+
+    /// Runs the command and writes its answer. The command has finished before it is answered:
+    /// whoever has the answer finds it done.
+    async fn answer(self, work: impl std::future::Future<Output = Json>, write: impl FnOnce(Json)) {
+        let reply = work.await;
+        drop(self);
+        write(reply);
+    }
+}
+
+impl Drop for Admitted {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
     }
 }
 
@@ -615,6 +639,7 @@ async fn serve(
         )
     };
     let mut workers = tokio::task::JoinSet::new();
+    let running = Arc::new(AtomicUsize::new(0));
 
     let code = loop {
         let frame = tokio::select! {
@@ -663,8 +688,7 @@ async fn serve(
         match method {
             Method::DesktopUpdateReserve | Method::DesktopUpdateAbort | Method::DesktopUpdateShutdown => {
                 // Workers still running count as admitted work.
-                while workers.try_join_next().is_some() {}
-                let busy = !workers.is_empty() || !display_reads.idle();
+                let busy = running.load(Ordering::SeqCst) > 0 || !display_reads.idle();
                 let (reply, closed) = update_lifecycle(&owner, &id, method, &params, busy);
                 replies.send(reply);
                 if closed {
@@ -717,9 +741,10 @@ async fn serve(
                 }
                 let owner = Arc::clone(&owner);
                 let replies = replies.clone();
+                let admitted = Admitted::new(&running);
                 workers.spawn(async move {
-                    let reply = execute_request(&owner, &id, &name, Some(method), &params).await;
-                    replies.send(reply);
+                    let work = execute_request(&owner, &id, &name, Some(method), &params);
+                    admitted.answer(work, |reply| replies.send(reply)).await;
                 });
             }
             _ => {
@@ -1213,6 +1238,25 @@ mod tests {
     use super::*;
     use serde_json::json;
     use sylvia_provider::error::{ErrorKind, ProviderError};
+
+    #[tokio::test]
+    async fn a_command_has_finished_when_its_answer_is_written() {
+        let running = Arc::new(AtomicUsize::new(0));
+        let (one, other) = (Admitted::new(&running), Admitted::new(&running));
+        let mut seen = None;
+        one.answer(
+            async {
+                assert_eq!(running.load(Ordering::SeqCst), 2);
+                Json::Null
+            },
+            |_| seen = Some(running.load(Ordering::SeqCst)),
+        )
+        .await;
+        assert_eq!(seen, Some(1), "only the other command is still running");
+        // A command that is stopped before it answers doesn't count for ever.
+        drop(other);
+        assert_eq!(running.load(Ordering::SeqCst), 0);
+    }
 
     /// What a resolver was asked to resolve: the session's model and its two efforts.
     type Resolved = Arc<Mutex<Vec<(String, String, Option<String>, Option<String>)>>>;
