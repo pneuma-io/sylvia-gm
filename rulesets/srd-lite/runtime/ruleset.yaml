@@ -45772,6 +45772,7 @@ character_features:
       changes:
         advantage: any
         bardic_inspiration: highest
+        wild_shape: highest
     turn_begins:
       changes:
         healing: sum
@@ -45799,6 +45800,7 @@ character_features:
     turn_of: if(combat.turn_active == true, combat.active_actor, null)
   periods:
     long_rest: {back: after a Long Rest}
+    turn: {back: on your next turn}
   features:
     danger_sense:
       label: Danger Sense
@@ -45848,6 +45850,55 @@ character_features:
         at: test_die
         when: kind == 'ability_check' and proficient and die < 10
         changes: {least_die: 10}
+    font_of_inspiration:
+      label: Font of Inspiration
+      text: Expend a spell slot to regain a use of Bardic Inspiration. All of its uses also come back on
+        a Short Rest.
+      held_by: {class: bard, level: 5}
+      use:
+        picks:
+          slot_level:
+            from: if(value_or(actor_state.resources.spell_slot_1, 0) > 0, [1], []) +
+              if(value_or(actor_state.resources.spell_slot_2, 0) > 0, [2], []) +
+              if(value_or(actor_state.resources.spell_slot_3, 0) > 0, [3], []) +
+              if(value_or(actor_state.resources.spell_slot_4, 0) > 0, [4], []) +
+              if(value_or(actor_state.resources.spell_slot_5, 0) > 0, [5], []) +
+              if(value_or(actor_state.resources.spell_slot_6, 0) > 0, [6], []) +
+              if(value_or(actor_state.resources.spell_slot_7, 0) > 0, [7], []) +
+              if(value_or(actor_state.resources.spell_slot_8, 0) > 0, [8], []) +
+              if(value_or(actor_state.resources.spell_slot_9, 0) > 0, [9], [])
+            label: "'Level ' + text(value) + ' spell slot'"
+        needs:
+        - condition: actor_state.resources.bardic_inspiration < actor_state.resource_maxima.bardic_inspiration
+          reason: You have all of your Bardic Inspiration.
+        - condition: value_or(actor_state.resources.spell_slot_1, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_2, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_3, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_4, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_5, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_6, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_7, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_8, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_9, 0) > 0
+          reason: You have no spell slots left.
+        steps:
+        - set:
+            field: _slot_spent
+            value: "'spell_slot_' + text(slot_level)"
+        - call: spend_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: '{_slot_spent}'
+            amount: 1
+        - call: restore_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: bardic_inspiration
+            amount: 1
+            hit_die_class: ''
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Bardic Inspiration left'", value: actor_state.resources.bardic_inspiration}
     superior_inspiration:
       label: Superior Inspiration
       text: When you roll Initiative with fewer than two uses of Bardic Inspiration left, you have two again.
@@ -45855,6 +45906,118 @@ character_features:
       answers:
         at: initiative_roll
         changes: {bardic_inspiration: 2}
+    wild_resurgence:
+      label: Wild Resurgence
+      text: Once on each of your turns, when you have no uses of Wild Shape left, expend a spell slot to give
+        yourself one.
+      held_by: {class: druid, level: 5}
+      use:
+        picks:
+          slot_level:
+            from: if(value_or(actor_state.resources.spell_slot_1, 0) > 0, [1], []) +
+              if(value_or(actor_state.resources.spell_slot_2, 0) > 0, [2], []) +
+              if(value_or(actor_state.resources.spell_slot_3, 0) > 0, [3], []) +
+              if(value_or(actor_state.resources.spell_slot_4, 0) > 0, [4], []) +
+              if(value_or(actor_state.resources.spell_slot_5, 0) > 0, [5], []) +
+              if(value_or(actor_state.resources.spell_slot_6, 0) > 0, [6], []) +
+              if(value_or(actor_state.resources.spell_slot_7, 0) > 0, [7], []) +
+              if(value_or(actor_state.resources.spell_slot_8, 0) > 0, [8], []) +
+              if(value_or(actor_state.resources.spell_slot_9, 0) > 0, [9], [])
+            label: "'Level ' + text(value) + ' spell slot'"
+        needs:
+        - condition: actor_state.resources.wild_shape == 0
+          reason: You still have a use of Wild Shape.
+        - condition: value_or(actor_state.resources.spell_slot_1, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_2, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_3, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_4, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_5, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_6, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_7, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_8, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_9, 0) > 0
+          reason: You have no spell slots left.
+        limit: {times: "if(combat.encounter_active == true, 1, 99)", per: turn}
+        steps:
+        - set:
+            field: _slot_spent
+            value: "'spell_slot_' + text(slot_level)"
+        - call: spend_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: '{_slot_spent}'
+            amount: 1
+        - call: restore_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: wild_shape
+            amount: 1
+            hit_die_class: ''
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Wild Shape left'", value: actor_state.resources.wild_shape}
+    wild_resurgence_slot:
+      label: "Wild Resurgence: Spell Slot"
+      text: Expend a use of Wild Shape to give yourself a level 1 spell slot, once before each Long Rest.
+      held_by: {class: druid, level: 5}
+      use:
+        needs:
+        - condition: actor_state.resources.wild_shape >= 1
+          reason: You have no uses of Wild Shape left.
+        limit: {times: 1, per: long_rest}
+        steps:
+        - call: spend_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: wild_shape
+            amount: 1
+        - set:
+            field: actor_state.resources.spell_slot_1
+            value: actor_state.resources.spell_slot_1 + 1
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Wild Shape left'", value: actor_state.resources.wild_shape}
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Level 1 spell slots'", value: actor_state.resources.spell_slot_1}
+    archdruid:
+      label: Archdruid
+      text: When you roll Initiative with no uses of Wild Shape left, you regain one.
+      held_by: {class: druid, level: 20}
+      answers:
+        at: initiative_roll
+        changes: {wild_shape: 1}
+    nature_magician:
+      label: Nature Magician
+      text: Turn uses of Wild Shape into one spell slot, two slot levels for each use, once before each Long
+        Rest.
+      held_by: {class: druid, level: 20}
+      use:
+        picks:
+          uses_turned:
+            range: {min: '1', max: 'min(4, actor_state.resources.wild_shape)'}
+        needs:
+        - condition: actor_state.resources.wild_shape >= 1
+          reason: You have no uses of Wild Shape left.
+        limit: {times: 1, per: long_rest}
+        steps:
+        - call: spend_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: wild_shape
+            amount: '{uses_turned}'
+        - set:
+            field: _slot_gained
+            value: "'spell_slot_' + text(uses_turned * 2)"
+        - set:
+            field: actor_state.resources.{_slot_gained}
+            value: actor_state.resources[_slot_gained] + 1
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Spell slot level'", value: uses_turned * 2}
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Wild Shape left'", value: actor_state.resources.wild_shape}
     heroic_warrior:
       label: Heroic Warrior
       text: In a fight you start each of your turns with Heroic Inspiration.
@@ -45964,6 +46127,93 @@ character_features:
       answers:
         at: pact_rite
         changes: {slots_back: 4}
+    font_of_magic:
+      label: "Font of Magic: Sorcery Points"
+      text: Expend a spell slot to gain Sorcery Points equal to its level.
+      held_by: {class: sorcerer, level: 2}
+      use:
+        picks:
+          slot_level:
+            from: if(value_or(actor_state.resources.spell_slot_1, 0) > 0, [1], []) +
+              if(value_or(actor_state.resources.spell_slot_2, 0) > 0, [2], []) +
+              if(value_or(actor_state.resources.spell_slot_3, 0) > 0, [3], []) +
+              if(value_or(actor_state.resources.spell_slot_4, 0) > 0, [4], []) +
+              if(value_or(actor_state.resources.spell_slot_5, 0) > 0, [5], []) +
+              if(value_or(actor_state.resources.spell_slot_6, 0) > 0, [6], []) +
+              if(value_or(actor_state.resources.spell_slot_7, 0) > 0, [7], []) +
+              if(value_or(actor_state.resources.spell_slot_8, 0) > 0, [8], []) +
+              if(value_or(actor_state.resources.spell_slot_9, 0) > 0, [9], [])
+            label: "'Level ' + text(value) + ' spell slot'"
+        needs:
+        - condition: actor_state.resources.sorcery_point < actor_state.resource_maxima.sorcery_point
+          reason: You have all of your Sorcery Points.
+        - condition: value_or(actor_state.resources.spell_slot_1, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_2, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_3, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_4, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_5, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_6, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_7, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_8, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_9, 0) > 0
+          reason: You have no spell slots left.
+        steps:
+        - set:
+            field: _slot_spent
+            value: "'spell_slot_' + text(slot_level)"
+        - call: spend_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: '{_slot_spent}'
+            amount: 1
+        - call: restore_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: sorcery_point
+            amount: '{slot_level}'
+            hit_die_class: ''
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Sorcery Points left'", value: actor_state.resources.sorcery_point}
+    font_of_magic_slot:
+      label: "Font of Magic: Spell Slot"
+      text: As a Bonus Action, turn Sorcery Points into a spell slot of level 5 or lower. It is gone after a
+        Long Rest.
+      held_by: {class: sorcerer, level: 2}
+      use:
+        picks:
+          created_slot:
+            from: [1] + if(actor_state.resource_maxima.sorcery_point >= 3, [2], []) +
+              if(actor_state.resource_maxima.sorcery_point >= 5, [3], []) +
+              if(actor_state.resource_maxima.sorcery_point >= 7, [4], []) +
+              if(actor_state.resource_maxima.sorcery_point >= 9, [5], [])
+            label: "'Level ' + text(value) + ' for ' + text([2, 3, 5, 6, 7][value - 1]) + ' points'"
+        spends:
+        - {resource: bonus_action, amount: 1}
+        - {resource: action, amount: 1, when: actor_state.spell_slow == true}
+        needs:
+        - condition: _feature.level >= [2, 3, 5, 7, 9][created_slot - 1]
+          reason: You can't make a slot of that level yet.
+        - condition: actor_state.resources.sorcery_point >= [2, 3, 5, 6, 7][created_slot - 1]
+          reason: That takes more Sorcery Points than you have.
+        steps:
+        - set:
+            field: _points_spent
+            value: '[2, 3, 5, 6, 7][created_slot - 1]'
+        - call: spend_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: sorcery_point
+            amount: '{_points_spent}'
+        - set:
+            field: _slot_gained
+            value: "'spell_slot_' + text(created_slot)"
+        - set:
+            field: actor_state.resources.{_slot_gained}
+            value: actor_state.resources[_slot_gained] + 1
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Sorcery Points left'", value: actor_state.resources.sorcery_point}
     sorcerous_restoration:
       label: Sorcerous Restoration
       text: As you finish a Short Rest, regain Sorcery Points, up to half your Sorcerer level.
@@ -76667,13 +76917,37 @@ tools:
     - name: feature
       type: enum
       enum_values:
+      - font_of_inspiration
+      - wild_resurgence
+      - wild_resurgence_slot
+      - nature_magician
       - tireless
       - natures_veil
       - magical_cunning
+      - font_of_magic
+      - font_of_magic_slot
       - sorcerous_restoration
       - dragon_wings
       - dismiss_dragon_wings
       - restore_dragon_wings
+    - name: slot_level
+      type: integer
+      description: The level of the spell slot the feature expends.
+      required: false
+      minimum: 1
+      maximum: 9
+    - name: created_slot
+      type: integer
+      description: The level of the spell slot Font of Magic makes.
+      required: false
+      minimum: 1
+      maximum: 5
+    - name: uses_turned
+      type: integer
+      description: How many uses of Wild Shape Nature Magician turns into a spell slot.
+      required: false
+      minimum: 1
+      maximum: 4
   refresh_srd_feature_effects:
     effects:
     - condition: target_state.features_in_effect != null
@@ -155711,6 +155985,11 @@ tools:
       - set:
           field: actor_state.resources.bardic_inspiration
           value: min(_features.bardic_inspiration, actor_state.resource_maxima.bardic_inspiration)
+    - condition: _features.wild_shape != null and actor_state.resources.wild_shape < _features.wild_shape
+      on_true:
+      - set:
+          field: actor_state.resources.wild_shape
+          value: _features.wild_shape
     metadata:
       category: internal
       visible_to_player: false
@@ -347793,6 +348072,10 @@ tools:
     - set:
         field: combat.turn_active
         value: true
+    - period:
+        name: turn
+        holder: actor
+      condition: actor.feature_uses != null
     - call: refresh_srd_feature_effects
       params:
         target_state: '{_actor_id}'

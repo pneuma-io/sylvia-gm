@@ -29,7 +29,8 @@
 //!
 //! A step may be `{"answer": "use", "shows": [...]}`, the player's answer to the question the
 //! step before ended on (`"asks": true`), or `{"press": "tireless", "shows": [...]}`, the player's
-//! own button on the character panel.
+//! own button on the character panel. A feature that asks for picks is given them:
+//! `{"use": {"font_of_magic": {"slot_level": 3}}}`, or `"picks": {"slot_level": 3}` beside `press`.
 
 use super::*;
 
@@ -176,11 +177,25 @@ fn learn(class: &str, level: i64, data: &mut JsonMap, record: &J) {
     }
 }
 
+/// The feature a `use` names, with what is picked for it: `"tireless"`, or
+/// `{"font_of_magic": {"slot_level": 3}}`.
+fn used(with: &J) -> (&str, JsonMap) {
+    match with.as_object().and_then(|with| with.iter().next()) {
+        Some((feature, picks)) => (feature, picks.as_object().unwrap().clone()),
+        None => (with.as_str().expect("a feature"), JsonMap::new()),
+    }
+}
+
 /// The tool calls one thing done takes.
 fn calls(done: &J) -> Vec<J> {
     let (what, with) = done.as_object().expect("a thing done").iter().next().expect("what is done");
     match what.as_str() {
-        "use" => vec![tool("use_srd_feature", json!({"actor": HERO, "feature": with}))],
+        "use" => {
+            let (feature, picks) = used(with);
+            let mut inputs = json!({"actor": HERO, "feature": feature});
+            inputs.as_object_mut().unwrap().extend(picks);
+            vec![tool("use_srd_feature", inputs)]
+        }
         "rest" => rest(HERO, with.as_str().unwrap()),
         "minutes" => {
             vec![tool("advance_srd_lasting_time", json!({"elapsed_rounds": with.as_i64().unwrap() * 10}))]
@@ -312,9 +327,13 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
         });
         let expect: Vec<J> = expect.collect();
         if let Some(feature) = one["press"].as_str() {
+            let mut selection = json!({"actor": HERO});
+            if one["picks"].is_object() {
+                selection["choices"] = one["picks"].clone();
+            }
             steps.push(json!({"kind": "player_action", "confirm": true, "expect": expect,
                 "source": {"kind": "panel", "surface_id": "dnd-character", "action_id": format!("feature.{feature}")},
-                "selection": {"actor": HERO}}));
+                "selection": selection}));
             continue;
         }
         steps.push(match one["answer"].as_str() {
@@ -350,7 +369,7 @@ pub(super) fn features_played() -> std::collections::BTreeSet<String> {
         let plays = plays_of(class);
         for step in plays.values().flat_map(|play| play["steps"].as_array().unwrap()) {
             let done = step["do"].as_array().into_iter().flatten();
-            found.extend(done.filter_map(|done| done["use"].as_str().map(str::to_owned)));
+            found.extend(done.filter_map(|done| done.get("use").map(|with| used(with).0.to_owned())));
             found.extend(step["press"].as_str().map(str::to_owned));
         }
         let book = read_json(&format!("crates/sylvia-owner/tests/book_numbers/{class}.json"));

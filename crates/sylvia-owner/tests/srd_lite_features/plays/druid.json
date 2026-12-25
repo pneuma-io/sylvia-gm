@@ -1,0 +1,206 @@
+{
+  "druid.wild_resurgence/slot-to-use": {
+    "hero": {"level": 5, "pools": {"wild_shape": [0, 2], "spell_slot_1": [4, 4]}},
+    "steps": [
+      {
+        "press": "wild_resurgence",
+        "picks": {"slot_level": 1},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.resources.wild_shape", "book": "wild_shape"},
+          {"at": "hero.resources.spell_slot_1", "equals": 3}
+        ]
+      }
+    ]
+  },
+  "druid.wild_resurgence/one-left": {
+    "hero": {"level": 5, "pools": {"wild_shape": [1, 2], "spell_slot_1": [4, 4]}},
+    "steps": [
+      {
+        "do": [{"use": {"wild_resurgence": {"slot_level": 1}}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "rejected", "book": "allowed"},
+          {"at": "hero.resources.spell_slot_1", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "druid.wild_resurgence/twice-one-turn": {
+    "hero": {"level": 5, "pools": {"wild_shape": [0, 2], "spell_slot_1": [4, 4]}},
+    "fight": true,
+    "steps": [
+      {
+        "do": [
+          {"use": {"wild_resurgence": {"slot_level": 1}}},
+          {"use": "wild_resurgence_slot"},
+          {"use": {"wild_resurgence": {"slot_level": 1}}}
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.2.status", "equals": "rejected", "book": "allowed"},
+          {"at": "hero.resources.wild_shape", "equals": 0}
+        ]
+      },
+      {
+        "do": [
+          {"ends_the_turn": true},
+          {"ends_the_turn": true},
+          {"use": {"wild_resurgence": {"slot_level": 1}}}
+        ],
+        "shows": [
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "hero.resources.wild_shape", "equals": 1}
+        ]
+      }
+    ]
+  },
+  "druid.wild_resurgence/use-to-slot": {
+    "hero": {"level": 5, "pools": {"wild_shape": [2, 2], "spell_slot_1": [0, 4]}},
+    "steps": [
+      {
+        "do": [{"use": "wild_resurgence_slot"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.resources.wild_shape", "book": "wild_shape"},
+          {"at": "hero.resources.spell_slot_1", "book": "level_1_slots"}
+        ]
+      }
+    ]
+  },
+  "druid.wild_resurgence/use-to-slot-again": {
+    "hero": {"level": 5, "pools": {"wild_shape": [2, 2], "spell_slot_1": [0, 4]}},
+    "steps": [
+      {"press": "wild_resurgence_slot", "shows": [{"at": "answered.status", "equals": "committed"}]},
+      {
+        "do": [{"rest": "short"}, {"use": "wild_resurgence_slot"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "rejected", "book": "allowed"},
+          {"at": "hero.resources.spell_slot_1", "equals": 1}
+        ]
+      }
+    ]
+  },
+  "druid.wild_resurgence/no-action": {
+    "hero": {
+      "level": 5,
+      "pools": {"wild_shape": [0, 2], "spell_slot_1": [4, 4]},
+      "state": {"spell_slow": true}
+    },
+    "fight": true,
+    "steps": [
+      {
+        "do": [{"take_dodge_action": {"actor": "hero"}}, {"use": {"wild_resurgence": {"slot_level": 1}}}],
+        "shows": [
+          {"at": "hero.action", "equals": 0},
+          {"at": "hero.bonus_action", "equals": 0},
+          {"at": "did.1.status", "equals": "action_committed", "book": "allowed"},
+          {"at": "hero.resources.wild_shape", "book": "wild_shape"}
+        ]
+      }
+    ]
+  },
+  "druid.wild_resurgence/no-action-slot": {
+    "hero": {
+      "level": 5,
+      "pools": {"wild_shape": [2, 2], "spell_slot_1": [0, 4]},
+      "state": {"spell_slow": true}
+    },
+    "fight": true,
+    "steps": [
+      {
+        "do": [{"take_dodge_action": {"actor": "hero"}}, {"use": "wild_resurgence_slot"}],
+        "shows": [
+          {"at": "hero.action", "equals": 0},
+          {"at": "hero.bonus_action", "equals": 0},
+          {"at": "did.1.status", "equals": "action_committed", "book": "allowed"},
+          {"at": "hero.resources.wild_shape", "book": "wild_shape"}
+        ]
+      }
+    ]
+  },
+  "druid.archdruid/evergreen": {
+    "hero": {"level": 20, "pools": {"wild_shape": [0, 4]}},
+    "fight": true,
+    "steps": [{"shows": [{"at": "hero.resources.wild_shape", "book": "wild_shape"}]}]
+  },
+  "druid.archdruid/evergreen-one-left": {
+    "hero": {"level": 20, "pools": {"wild_shape": [1, 4]}},
+    "fight": true,
+    "steps": [{"shows": [{"at": "hero.resources.wild_shape", "book": "wild_shape"}]}]
+  },
+  "druid.archdruid/convert-3": {
+    "hero": {"level": 20, "pools": {"wild_shape": [4, 4], "spell_slot_6": [0, 2]}},
+    "steps": [
+      {
+        "press": "nature_magician",
+        "picks": {"uses_turned": 3},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {
+            "at": "hero.resources.spell_slot_6",
+            "equals": 1,
+            "book": "slot_level",
+            "why": "The slot it makes is of level 6."
+          },
+          {"at": "hero.resources.wild_shape", "book": "wild_shape"}
+        ]
+      }
+    ]
+  },
+  "druid.archdruid/convert-4": {
+    "hero": {"level": 20, "pools": {"wild_shape": [4, 4], "spell_slot_8": [0, 1]}},
+    "steps": [
+      {
+        "do": [{"use": {"nature_magician": {"uses_turned": 4}}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.0.context._feature_rows.0.value", "book": "slot_level"},
+          {"at": "hero.resources.spell_slot_8", "equals": 1},
+          {"at": "hero.resources.wild_shape", "book": "wild_shape"}
+        ]
+      }
+    ]
+  },
+  "druid.archdruid/again": {
+    "hero": {"level": 20, "pools": {"wild_shape": [4, 4], "spell_slot_2": [0, 3]}},
+    "steps": [
+      {
+        "do": [{"use": {"nature_magician": {"uses_turned": 1}}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.resources.spell_slot_2", "equals": 1}
+        ]
+      },
+      {
+        "do": [{"rest": "short"}, {"use": {"nature_magician": {"uses_turned": 1}}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "rejected", "book": "allowed"},
+          {"at": "hero.resources.spell_slot_2", "equals": 1}
+        ]
+      }
+    ]
+  },
+  "druid.archdruid/convert-no-action": {
+    "hero": {
+      "level": 20,
+      "pools": {"wild_shape": [4, 4], "spell_slot_2": [0, 3]},
+      "state": {"spell_slow": true}
+    },
+    "fight": true,
+    "steps": [
+      {
+        "do": [{"take_dodge_action": {"actor": "hero"}}, {"use": {"nature_magician": {"uses_turned": 1}}}],
+        "shows": [
+          {"at": "hero.action", "equals": 0},
+          {"at": "hero.bonus_action", "equals": 0},
+          {"at": "did.1.status", "equals": "action_committed", "book": "allowed"},
+          {"at": "did.1.context._feature_rows.0.value", "book": "slot_level"},
+          {"at": "hero.resources.wild_shape", "book": "wild_shape"}
+        ]
+      }
+    ]
+  }
+}
