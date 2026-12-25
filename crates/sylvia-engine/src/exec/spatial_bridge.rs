@@ -273,8 +273,9 @@ impl SpatialBridge {
         let engine = self.engine(scene_path, scene)?;
         let mutation = mutate_spatial_scene(engine.snapshot(), request).map_err(spatial_error)?;
         let advanced = mutation.scene.as_payload();
-        engine.replace_scene(&Json::Object(advanced.clone())).map_err(spatial_error)?;
-        self.admitted.insert(scene_path.to_owned(), Json::Object(advanced.clone()));
+        let scene = Json::Object(advanced.clone());
+        engine.replace_scene(&scene).map_err(spatial_error)?;
+        self.admitted.insert(scene_path.to_owned(), scene);
         let result = mutation.as_payload();
         self.record_evidence("scene_mutation", request, &result)?;
         Ok((advanced, Json::Object(result)))
