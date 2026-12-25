@@ -2439,12 +2439,7 @@
         } else {
           body = chips(`${path}:${descriptor.id}`, options, picked, choose);
         }
-        section(
-          String(descriptor.label || levelUpTitle(descriptor.id)),
-          filled === choose,
-          body,
-          progress,
-        );
+        section(String(descriptor.label || levelUpTitle(descriptor.id)), filled === choose, body, progress);
       }
     };
 
