@@ -26,8 +26,8 @@ use serde_json::json;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 use sylvia_app::action_sequences::{
-    compose_action_sequence, execute_action_sequence, ComposeRequest, ExecuteRequest, PlayerActionAnswer,
-    PlayerActionRequest,
+    action_sequence, compose_action_sequence, execute_action_sequence, ComposeRequest, ExecuteRequest,
+    PlayerActionAnswer, PlayerActionRequest,
 };
 use sylvia_app::authority::actions::ActionError;
 use sylvia_app::authority::campaign_creation::{create_campaign, CampaignCreate};
@@ -431,64 +431,106 @@ pub async fn run_scenario_through_updates(
     let Ok(dice) = install_roll_source(Box::new(rolls.clone())) else {
         return scenario_result(scenario, steps, Err(ScenarioError::raised("RollSourceAlreadyInstalled")));
     };
-    let path = directory.join("campaign.sqlite3");
-    let opened = tokio::task::spawn_blocking(move || {
-        StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&path, None))
-    })
-    .await;
-    let outcome = match opened {
-        Ok(Ok((store, thread))) => {
-            let played = play(archive, scenario, &store, owner, updates, &rolls, &mut steps).await;
-            // `with AuthorityOwner.open(...)`: the owner closes before the result is returned. Its
-            // `close()` interrupts every live narration attempt, releasing what the turn's work
-            // still holds; an exception from it replaces the scenario's own result.
-            let closed = close_owner(&store).await;
-            let outcome = played.and_then(|status| closed.map(|()| status).map_err(ScenarioError::from));
-            drop(store);
-            let _ = tokio::task::spawn_blocking(move || thread.join()).await;
-            outcome
+    let context = ScenarioContext { archive, scenario, owner, updates, rolls: &rolls };
+    let mut played = Played { receipt: None, tool_results: Vec::new(), updates: 0 };
+    let mut from = 0;
+    // A refused value's record is gone once its owner closes, so each span's are kept here.
+    let mut not_worked_out: Vec<Json> = Vec::new();
+    let outcome = loop {
+        let until = reopening(scenario, from);
+        let path = directory.join("campaign.sqlite3");
+        let opened = tokio::task::spawn_blocking(move || {
+            StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&path, None))
+        })
+        .await;
+        let outcome = match opened {
+            Ok(Ok((store, thread))) => {
+                let ended = play(&context, &store, (from, until), &mut played, &mut steps).await;
+                // `with AuthorityOwner.open(...)`: the owner closes before the result is returned.
+                // Its `close()` interrupts every live narration attempt, releasing what the turn's
+                // work still holds; an exception from it replaces the scenario's own result.
+                let closed = close_owner(&store).await;
+                let outcome = ended.and_then(|status| closed.map(|()| status).map_err(ScenarioError::from));
+                drop(store);
+                let _ = tokio::task::spawn_blocking(move || thread.join()).await;
+                outcome
+            }
+            Ok(Err(error)) => Err(error.into()),
+            // The store panicked: the scenario fails.
+            Err(_) => Err(ScenarioError::raised("Exception")),
+        };
+        let outcome = outcome.map(|ended| {
+            for failure in ended.not_worked_out {
+                if !not_worked_out.contains(&failure) {
+                    not_worked_out.push(failure);
+                }
+            }
+            ended.to_the_end
+        });
+        match (until, &outcome) {
+            (Some(until), Ok(true)) => {
+                steps.push(Json::Object(step_entry(until, Vec::new(), JsonMap::new())));
+                from = until + 1;
+            }
+            _ => break outcome.map(|to_the_end| Playthrough { to_the_end, not_worked_out }),
         }
-        Ok(Err(error)) => Err(error.into()),
-        // The store panicked: the scenario fails.
-        Err(_) => Err(ScenarioError::raised("Exception")),
     };
     drop(dice);
     scenario_result(scenario, steps, outcome)
 }
 
-/// The scenario inside its owner: the campaign, its session, then each step. `Ok` is the
-/// scenario's status (a failed step ends it); `Err` is what the scenario itself raised.
+/// The next `reopen` step at or after `from` (Sylvia's own scenarios): the player closes Sylvia
+/// there and opens the saved campaign again.
+fn reopening(scenario: &JsonMap, from: usize) -> Option<usize> {
+    let steps = scenario.get("steps")?.as_array()?;
+    let kind = |step: &Json| step.get("kind").is_some_and(|kind| kind == "reopen");
+    steps.iter().enumerate().skip(from).find_map(|(index, step)| kind(step).then_some(index))
+}
+
+/// What a scenario is played with, however often it closes and opens its campaign.
+struct ScenarioContext<'a> {
+    archive: &'a [u8],
+    scenario: &'a JsonMap,
+    owner: &'a OwnerFactory,
+    updates: &'a [Arc<BundledPackages>],
+    rolls: &'a ScenarioDice,
+}
+
+/// The scenario inside its owner: the campaign and its session, then each step from the first of
+/// `span` up to its second, where the campaign is closed. A later span goes on from what is saved.
+/// `Ok` is how the span went (a failed step ends it); `Err` is what the scenario itself raised.
 async fn play(
-    archive: &[u8],
-    scenario: &JsonMap,
+    context: &ScenarioContext<'_>,
     store: &StoreHandle,
-    owner: &OwnerFactory,
-    updates: &[Arc<BundledPackages>],
-    rolls: &ScenarioDice,
+    (from, until): (usize, Option<usize>),
+    played: &mut Played,
     steps: &mut Vec<Json>,
 ) -> Result<Playthrough, ScenarioError> {
+    let ScenarioContext { archive, scenario, owner, updates, rolls } = *context;
     store.narration().set_disconnect_grace(1.0)?;
-    let mut create = prepare_campaign(store, archive, scenario).await?;
-    create.campaign_id = Some(CAMPAIGN_ID.into());
-    create_campaign(store, &create).await?;
-    turns::create_agent_session(
-        store,
-        CAMPAIGN_ID,
-        WriterRole::Dm,
-        "ruleset-test",
-        "ruleset-test/scripted",
-        Some(SESSION_ID),
-        None,
-        None,
-    )
-    .await?;
+    if from == 0 {
+        let mut create = prepare_campaign(store, archive, scenario).await?;
+        create.campaign_id = Some(CAMPAIGN_ID.into());
+        create_campaign(store, &create).await?;
+        turns::create_agent_session(
+            store,
+            CAMPAIGN_ID,
+            WriterRole::Dm,
+            "ruleset-test",
+            "ruleset-test/scripted",
+            Some(SESSION_ID),
+            None,
+            None,
+        )
+        .await?;
+    }
     let turn_owner = owner(store.clone(), OWNER_ID);
     let session_loop = CampaignSessionLoop::new(Arc::clone(&turn_owner), LoopHooks::default());
     let context = StepContext { store, turn_owner: &turn_owner, session_loop: &session_loop, updates };
-    let mut played = Played { receipt: None, tool_results: Vec::new(), updates: 0 };
-    for (index, step) in items(required(scenario, "steps")?)?.iter().enumerate() {
+    let all = items(required(scenario, "steps")?)?;
+    for (index, step) in all.iter().enumerate().take(until.unwrap_or(all.len())).skip(from) {
         let mut provider: Option<Arc<RulesetTestProvider>> = None;
-        let entry = match play_step(&context, index, step, &mut provider, &mut played).await {
+        let entry = match play_step(&context, index, step, &mut provider, played).await {
             Ok(entry) => entry,
             Err(error) => {
                 // The exception that escaped the step: an owner refusal the scripted provider's
@@ -521,7 +563,9 @@ async fn play(
             });
         }
     }
-    rolls.assert_finished()?;
+    if until.is_none() {
+        rolls.assert_finished()?;
+    }
     Ok(Playthrough { to_the_end: true, not_worked_out: values_not_worked_out(store).await? })
 }
 
@@ -917,8 +961,8 @@ async fn play_action(
 }
 
 /// One `resolve_choice` step (Sylvia's own scenarios): the player answers the campaign's pending
-/// mechanics choice with its `option`, at the campaign's current revision, as the story's choice
-/// card does. The receipt is the action's.
+/// mechanics choice with its `option`, at the revision the question was asked at, as the story's
+/// choice card does. The receipt is the action's.
 async fn play_choice(
     store: &StoreHandle,
     index: usize,
@@ -930,13 +974,12 @@ async fn play_choice(
         .call(|store| store.pending_mechanics_action(CAMPAIGN_ID))
         .await?
         .ok_or_else(|| ScenarioError::Script("There is no pending mechanics choice.".into()))?;
-    let expected_revision = snapshots::snapshot(store, CAMPAIGN_ID).await?.state.revision;
     let command = sylvia_domain::authority::ResolveMechanicsChoiceCommand {
         campaign_id: CAMPAIGN_ID.into(),
         action_id: pending.action_id.clone(),
         resolution_id: format!("scenario-choice-{index}"),
         owner_id: OWNER_ID.into(),
-        expected_revision,
+        expected_revision: pending.basis_revision,
         choice_id: pending.choice.choice_id.clone(),
         option_id: required(step, "option")?.as_str().unwrap_or_default().to_owned(),
         session_id: Some(SESSION_ID.into()),
@@ -944,12 +987,46 @@ async fn play_choice(
     };
     let execution =
         sylvia_app::authority::actions::resolve_mechanics_choice(store, OWNER_ID, &command).await?;
-    played.receipt = Some(match &execution {
-        sylvia_app::authority::actions::ActionExecution::Receipt(receipt) => plain::action_receipt(receipt),
-        sylvia_app::authority::actions::ActionExecution::AwaitingChoice(receipt) => {
-            plain::awaiting_choice(receipt)
-        }
-    });
+    played.receipt = Some(plain::execution(&execution));
+    Ok(())
+}
+
+/// One `set_choice_aside` step (Sylvia's own scenarios): the player sets the campaign's pending
+/// mechanics choice aside, as the story's choice card does. The receipt is the action's.
+async fn play_set_aside(store: &StoreHandle, index: usize, played: &mut Played) -> Result<(), ScenarioError> {
+    played.tool_results = Vec::new();
+    let pending = store
+        .call(|store| store.pending_mechanics_action(CAMPAIGN_ID))
+        .await?
+        .ok_or_else(|| ScenarioError::Script("There is no pending mechanics choice.".into()))?;
+    let command = sylvia_domain::authority::SetMechanicsChoiceAsideCommand {
+        campaign_id: CAMPAIGN_ID.into(),
+        action_id: pending.action_id.clone(),
+        request_id: format!("scenario-aside-{index}"),
+        owner_id: OWNER_ID.into(),
+        choice_id: pending.choice.choice_id.clone(),
+        choice_sequence: i64::try_from(pending.prior_answers.len()).unwrap_or(i64::MAX),
+        session_id: Some(SESSION_ID.into()),
+    };
+    let execution =
+        sylvia_app::authority::actions::set_aside::set_mechanics_choice_aside(store, OWNER_ID, &command)
+            .await?;
+    // The same request again is the same answer, and changes nothing more.
+    let again =
+        sylvia_app::authority::actions::set_aside::set_mechanics_choice_aside(store, OWNER_ID, &command)
+            .await?;
+    if again != execution {
+        return Err(ScenarioError::Script("Setting aside twice did not return the first result.".into()));
+    }
+    played.receipt = Some(plain::execution(&execution));
+    Ok(())
+}
+
+/// One `saved_queue` step (Sylvia's own scenarios): the player's queue of actions read again, as the
+/// page reads it after a question is settled. The receipt is the queue.
+async fn read_saved_queue(store: &StoreHandle, played: &mut Played) -> Result<(), ScenarioError> {
+    played.tool_results = Vec::new();
+    played.receipt = action_sequence(&AuthoritySequences::new(store, OWNER_ID), SESSION_ID, None).await?;
     Ok(())
 }
 
@@ -1066,6 +1143,25 @@ async fn play_rules_update(
     Ok(())
 }
 
+/// A step's own outcome, or with `refused` (Sylvia's own scenarios) the refusal it names by code:
+/// the step must be refused that way, and the scenario goes on from what is saved. The replies
+/// scripted for a refused turn are the GM's that was never asked.
+fn refused_as_expected(
+    step: &JsonMap,
+    outcome: Result<(), ScenarioError>,
+    provider: &mut Option<Arc<RulesetTestProvider>>,
+) -> Result<(), ScenarioError> {
+    let Some(refused) = step.get("refused").and_then(Json::as_str) else { return outcome };
+    match outcome {
+        Err(ScenarioError::Raised { code: Some(code), .. }) if code == refused => {
+            *provider = None;
+            Ok(())
+        }
+        Err(error) => Err(error),
+        Ok(()) => Err(ScenarioError::Script(format!("The step was expected to be refused with {refused}."))),
+    }
+}
+
 /// One saved step, then its observations against the step's expectations. `provider` keeps a
 /// turn's scripted provider for the failure message.
 async fn play_step(
@@ -1077,16 +1173,19 @@ async fn play_step(
 ) -> Result<JsonMap, ScenarioError> {
     let store = context.store;
     let step = step.as_object().ok_or_else(|| ScenarioError::raised("TypeError"))?;
-    match required(step, "kind")?.as_str() {
-        Some("gm_turn") => play_turn(context, index, step, false, provider, played).await?,
-        Some("player_action_response") => play_turn(context, index, step, true, provider, played).await?,
-        Some("player_action") => play_action(store, index, step, played).await?,
-        Some("action_sequence") => play_sequence(store, index, step, played).await?,
-        Some("rules_update") => play_rules_update(context, index, played).await?,
-        Some("resume") => play_resume(context, played).await?,
-        Some("resolve_choice") => play_choice(store, index, step, played).await?,
-        _ => {}
-    }
+    let outcome = match required(step, "kind")?.as_str() {
+        Some("gm_turn") => play_turn(context, index, step, false, provider, played).await,
+        Some("player_action_response") => play_turn(context, index, step, true, provider, played).await,
+        Some("player_action") => play_action(store, index, step, played).await,
+        Some("action_sequence") => play_sequence(store, index, step, played).await,
+        Some("saved_queue") => read_saved_queue(store, played).await,
+        Some("rules_update") => play_rules_update(context, index, played).await,
+        Some("resume") => play_resume(context, played).await,
+        Some("resolve_choice") => play_choice(store, index, step, played).await,
+        Some("set_choice_aside") => play_set_aside(store, index, played).await,
+        _ => Ok(()),
+    };
+    refused_as_expected(step, outcome, provider)?;
     let boundary = turn_reads::model_decision_boundary(store, CAMPAIGN_ID).await?;
     let state = snapshots::snapshot(store, CAMPAIGN_ID).await?.state;
     let mut available_tools: Vec<String> =
