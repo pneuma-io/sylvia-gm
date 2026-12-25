@@ -89,7 +89,7 @@ pub struct ExecutionBudget {
     /// kept in the rule's own `_` name counts when something reads that name.
     pub failures: Cell<u64>,
     /// The running rule's own names whose value couldn't be worked out, or the part of one that
-    /// couldn't (`_ship.berth`). A list with such an item counts as a whole.
+    /// couldn't (`ship.berth`). A list with such an item counts as a whole.
     pub empty_names: RefCell<BTreeSet<String>>,
     /// Whether a tool that declares `failed_values: refuse` refused the run.
     pub refused_failed_value: Cell<bool>,

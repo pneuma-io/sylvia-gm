@@ -101,7 +101,7 @@ impl ExecutionContext<'_> {
         self.mark_empty(parts.map(|empty| format!("{name}{}", &empty[source.len()..])));
     }
 
-    /// `name` now holds a called rule's result: its `_narrative_*` names are fields of `narrative_hooks`.
+    /// `name` now holds a called rule's result, whose `narrative_hooks` are that rule's narrative names.
     pub(crate) fn hand_over_narrative(&self, left_empty: &BTreeSet<String>, name: &str) {
         let hooks = left_empty.iter().filter_map(|empty| empty.strip_prefix("_narrative_"));
         self.mark_empty(hooks.map(|hook| format!("{name}.narrative_hooks.{hook}")));
