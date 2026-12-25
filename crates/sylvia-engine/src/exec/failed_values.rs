@@ -4,7 +4,6 @@
 //! which writes nothing.
 
 use super::context::ExecutionContext;
-use super::tool::ExecTool;
 pub use crate::expr::eval::FailedValue;
 use crate::expr::parser::Node;
 use crate::expr::ExecutionBudget;
@@ -14,10 +13,10 @@ use std::collections::BTreeSet;
 /// How many different ones an action records.
 const RECORDED: usize = 64;
 
-/// The whole run's refusal, when `tool` declares `failed_values: refuse` and `budget` has met a
-/// value it couldn't work out since it had met `before` of them.
-pub(crate) fn refusal(tool: &ExecTool, budget: &ExecutionBudget, before: u64) -> Option<String> {
-    if !tool.refuses_failed_values || budget.failures.get() == before {
+/// The whole run's refusal, when its tool declares `failed_values: refuse` (`refuses`) and `budget`
+/// has met a value it couldn't work out since it had met `before` of them.
+pub(crate) fn refusal(refuses: bool, budget: &ExecutionBudget, before: u64) -> Option<String> {
+    if !refuses || budget.failures.get() == before {
         return None;
     }
     budget.refused_failed_value.set(true);

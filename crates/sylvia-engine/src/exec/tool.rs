@@ -890,7 +890,7 @@ pub fn execute_tool(
     let done = execute_effects(&effects, &mut ctx, host);
     // Before a choice too: the player isn't asked about a run that will be refused.
     if matches!(done, Ok(()) | Err(ExecError::Suspended(_))) {
-        if let Some(error) = failed_values::refusal(tool, budget, failures) {
+        if let Some(error) = failed_values::refusal(tool.refuses_failed_values, budget, failures) {
             return Ok(ToolResult::failure(tool_name, error, "value_not_worked_out"));
         }
     }
