@@ -46643,6 +46643,156 @@ tools:
       category: internal
       visible_to_player: false
       costs_action: false
+  preview_srd_creature_space_route:
+    description: The route a move takes, and the creatures on the player's map that may make an Opportunity
+      Attack on the way. It doesn't ask whether their Reactions are spent, which the player isn't shown.
+    parameters:
+    - name: actor_state
+      kind: creature
+      resolve: entity
+      required: true
+      type: string
+    - name: destination
+      type: array
+      items:
+        type: number
+      min_items: 3
+      max_items: 3
+      required: true
+    - name: mode
+      type: enum
+      required: false
+      enum_values:
+      - walk
+      - fly
+      - climb
+      - swim
+      default: walk
+    - name: difficult_terrain
+      type: boolean
+      required: false
+      default: false
+    - name: lasting_state
+      kind: state
+      required: false
+      default: state
+      resolve: entity
+      model_hidden: true
+      type: string
+    - name: levitate_source_id
+      required: false
+      default: ''
+      model_hidden: true
+      type: string
+    - name: witness_state_ids
+      type: array
+      items:
+        type: string
+      required: false
+    - name: known_spell_effect
+      type: boolean
+      required: false
+      default: false
+    effects:
+    - call: qualify_srd_creature_space_route
+      params:
+        actor_state: '{_actor_state_id}'
+        destination: '{destination}'
+        mode: '{mode}'
+        difficult_terrain: '{difficult_terrain}'
+        lasting_state: '{_lasting_state_id}'
+        levitate_source_id: '{levitate_source_id}'
+        witness_state_ids: '{witness_state_ids}'
+        known_spell_effect: '{known_spell_effect}'
+      export_context: '*'
+    - set:
+        field: _reach_warning
+        value: null
+    - set:
+        field: _reach_names
+        value: []
+    - set:
+        field: _reach_left
+        value: []
+    - set:
+        field: _reach_bodies
+        value: lasting_state.spatial_scene.entities
+    - set:
+        field: _reach_points
+        value: _detour_route.points
+    - set:
+        field: _reach_from
+        value: _detour_route.points[0]
+    - for_each:
+        collection: _reach_points
+        as: _reach_to
+        do:
+        - condition: _reach_to[0] != _reach_from[0] or _reach_to[1] != _reach_from[1] or _reach_to[2] !=
+            _reach_from[2]
+          on_true:
+          - for_each:
+              collection: _reach_bodies
+              as: _reach_body
+              do:
+              - condition: _reach_body.active == true and _reach_body.metadata.player != null and _reach_body.metadata.participant_ref
+                  != null and _reach_body.metadata.creature_type != null and _reach_body.metadata.participant_ref
+                  not in _reach_left
+                on_true:
+                - call: find_srd_reach_exit
+                  params:
+                    mover_state: '{_actor_state_id}'
+                    reactor_state: '{_reach_body.metadata.participant_ref}'
+                    start: '{_reach_from}'
+                    destination: '{_reach_to}'
+                  export_context:
+                    _reach_exit: _reach_exit
+                - condition: _reach_exit != null
+                  on_true:
+                  - list_push:
+                      list: _reach_left
+                      value: _reach_body.metadata.participant_ref
+                  - list_push:
+                      list: _reach_names
+                      value: _reach_body.metadata.player.label
+          - set:
+              field: _reach_from
+              value: _reach_to
+    - condition: len(_reach_names) > 0
+      on_true:
+      - set:
+          field: _reach_index
+          value: 0
+      - for_each:
+          collection: _reach_names
+          as: _reach_name
+          do:
+          - set:
+              field: _reach_index
+              value: _reach_index + 1
+          - set:
+              field: _reach_warning
+              value: _reach_warning + ', ' + _reach_name
+            condition: _reach_index > 1 and _reach_index < len(_reach_names)
+          - set:
+              field: _reach_warning
+              value: _reach_warning + ' and ' + _reach_name
+            condition: _reach_index > 1 and _reach_index == len(_reach_names)
+          - set:
+              field: _reach_warning
+              value: _reach_name
+            condition: _reach_index == 1
+      - set:
+          field: _reach_warning
+          value: _reach_warning + ' may attack as you leave its reach'
+        condition: len(_reach_names) == 1
+      - set:
+          field: _reach_warning
+          value: _reach_warning + ' may attack as you leave their reach'
+        condition: len(_reach_names) > 1
+    metadata:
+      category: internal
+      visible_to_player: false
+      costs_action: false
   plan_srd_creature_space_route:
     description: Select a bounded physical route around forbidden creature spaces.
     parameters:
@@ -131040,15 +131190,19 @@ tools:
       player_controls:
         confirmation: required
         preflight:
-        - qualify_srd_creature_space_route
+        - preview_srd_creature_space_route
         preview:
           version: 1
           footprint: compact
           title: Movement
           summary:
-          - label: Movement spent
+          - label: Movement spent (feet)
             value:
               path: context._route_cost
+          - label: Opportunity Attack
+            value:
+              path: context._reach_warning
+            optional: true
         preflight_path:
           scene: state.spatial_scene
           route: _detour_route
@@ -368839,41 +368993,33 @@ tools:
     - param_time_stop_state_ffde41c75687f2dd
     - param_celestial_entry_choices_6d83a3fc02b48b76
     - param_known_spell_effect_c456f907323fe8b9
-  qualify_srd_coordinate_opportunity_reactor:
-    description: Locate an actual hostile body's reach exit without spending or rolling a Reaction.
+  find_srd_reach_exit:
+    description: Find where a straight move leaves the reach of a hostile creature able to act. Whether its
+      Reaction is free and whether it sees the mover are for the caller to ask.
     parameters:
     - name: mover_state
       resolve: entity
     - param_reactor_state_e1837e15d3b8f483
-    - param_destination_897e99fd4c074a9d
-    - name: ignored
+    - name: start
       type: array
       required: false
+      description: Where the move starts, for a later stretch of a route. Without it, where the mover stands.
       items:
-        type: string
-      default: []
+        type: number
+      min_items: 3
+      max_items: 3
+    - param_destination_897e99fd4c074a9d
     - param_lasting_state_7bff8d20c3cf7d0f
     effects:
-    - require:
-        condition: lasting_state.spatial_scene != null
-        error: This operation needs the admitted spatial scene.
-    - require:
-        condition: lasting_state.spatial_scene.map.grid.unit == 'ft'
-        error: SRD scene distances use feet.
-    - spatial_query:
-        scene: state.spatial_scene
-        operation: snapshot
-      store_as: _info_snapshot
     - set:
-        field: _coordinate_reactor
+        field: _reach_exit
         value: null
     - set:
         field: _coordinate_reactor_ready
-        value: reactor_state.is_alive == true and reactor_state.reaction_available == true and (reactor_state.creature_kind
-          == 'character' or (reactor_state.available_reactions != null and 'opportunity_attack' in reactor_state.available_reactions))
-          and reactor_state.opportunity_attacks_blocked
+        value: reactor_state.is_alive == true and (reactor_state.creature_kind == 'character' or (reactor_state.available_reactions
+          != null and 'opportunity_attack' in reactor_state.available_reactions)) and reactor_state.opportunity_attacks_blocked
           != true and reactor_state.melee_reach != null and reactor_state.melee_reach > 0 and _reactor_state_id
-          != _mover_state_id and _reactor_state_id not in ignored and combat.disengaged_actor != _mover_state_id
+          != _mover_state_id and combat.disengaged_actor != _mover_state_id
     - set:
         field: _coordinate_reactor_capable
         value: not ('incapacitated' in reactor_state.conditions or 'paralyzed' in reactor_state.conditions
@@ -368912,6 +369058,9 @@ tools:
           value: _info_scene_entity
       - condition: _coordinate_mover_body.metadata.plane == _coordinate_reactor_body.metadata.plane
         on_true:
+        - set:
+            field: _reach_start
+            value: if(start == null, _coordinate_mover_body.position, start)
         - spatial_query:
             scene: state.spatial_scene
             operation: body_proximity
@@ -368919,28 +369068,74 @@ tools:
               map_id: '{lasting_state.spatial_scene.map.id}'
               moving_entity_id: '{_coordinate_mover_body.id}'
               fixed_entity_id: '{_coordinate_reactor_body.id}'
+              start: '{_reach_start}'
               destination: '{destination}'
               radius: '{reactor_state.melee_reach}'
               points: true
           store_as: _coordinate_reach
-        - condition: _coordinate_reach.hit == true and _coordinate_reach.exit < 1
+        - set:
+            field: _reach_exit
+            value: _coordinate_reach
+          condition: _coordinate_reach.hit == true and _coordinate_reach.exit < 1
+    metadata:
+      category: internal
+      visible_to_player: false
+      costs_action: false
+  qualify_srd_coordinate_opportunity_reactor:
+    description: Locate an actual hostile body's reach exit without spending or rolling a Reaction.
+    parameters:
+    - name: mover_state
+      resolve: entity
+    - param_reactor_state_e1837e15d3b8f483
+    - param_destination_897e99fd4c074a9d
+    - name: ignored
+      type: array
+      required: false
+      items:
+        type: string
+      default: []
+    - param_lasting_state_7bff8d20c3cf7d0f
+    effects:
+    - require:
+        condition: lasting_state.spatial_scene != null
+        error: This operation needs the admitted spatial scene.
+    - require:
+        condition: lasting_state.spatial_scene.map.grid.unit == 'ft'
+        error: SRD scene distances use feet.
+    - spatial_query:
+        scene: state.spatial_scene
+        operation: snapshot
+      store_as: _info_snapshot
+    - set:
+        field: _coordinate_reactor
+        value: null
+    - condition: reactor_state.reaction_available == true and _reactor_state_id not in ignored
+      on_true:
+      - call: find_srd_reach_exit
+        params:
+          mover_state: '{_mover_state_id}'
+          reactor_state: '{_reactor_state_id}'
+          destination: '{destination}'
+        export_context:
+          _reach_exit: _reach_exit
+      - condition: _reach_exit != null
+        on_true:
+        - call: resolve_srd_opportunity_perception
+          params:
+            observer_state: '{_reactor_state_id}'
+            target_state: '{_mover_state_id}'
+            witness_state_ids: null
+          export_context:
+            _observer_can_see_target: _observer_can_see_target
+        - condition: _observer_can_see_target == true
           on_true:
-          - call: resolve_srd_opportunity_perception
-            params:
-              observer_state: '{_reactor_state_id}'
-              target_state: '{_mover_state_id}'
-              witness_state_ids: null
-            export_context:
-              _observer_can_see_target: _observer_can_see_target
-          - condition: _observer_can_see_target == true
-            on_true:
-            - set:
-                field: _coordinate_reactor
-                value:
-                  actor: _reactor_state_id
-                  exit: _coordinate_reach.exit
-                  exit_point: _coordinate_reach.exit_point
-                  reach: reactor_state.melee_reach
+          - set:
+              field: _coordinate_reactor
+              value:
+                actor: _reactor_state_id
+                exit: _reach_exit.exit
+                exit_point: _reach_exit.exit_point
+                reach: reactor_state.melee_reach
     metadata:
       category: internal
       visible_to_player: false
