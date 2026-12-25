@@ -196,6 +196,22 @@ test('a complete card sends only the player’s picks, in the shape the app chec
   assert.match(fighting, /data-level-up-send[^>]*disabled/);
 });
 
+test('a choice with nothing left says so and holds nothing up', () => {
+  fresh();
+  const card = offer();
+  card.classes[0].choices = [
+    { id: 'primal_knowledge', label: 'Primal Knowledge', kind: 'skill', choose: 0, options: [] },
+  ];
+  const draft = levelUpDraft('session-1', card);
+  draft.spells = { bard: { spells: ['bane'] } };
+  const html = levelUpCardMarkup('session-1', card, false);
+  assert.match(html, /Primal Knowledge/);
+  assert.match(html, /There's nothing left on this list for Neri Vale\. The level goes ahead without it\./);
+  assert.doesNotMatch(html, /0 of 0/);
+  assert.doesNotMatch(html, /data-level-up-send[^>]*disabled/);
+  assert.deepEqual(JSON.parse(JSON.stringify(levelUpChoice(card, draft).choices)), { primal_knowledge: [] });
+});
+
 test('a locked class is never sent, and a multiclass pick leaves the continuing class’s choices behind', () => {
   fresh();
   const card = offer();
