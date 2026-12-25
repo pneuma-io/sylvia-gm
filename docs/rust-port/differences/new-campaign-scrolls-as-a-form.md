@@ -1,6 +1,6 @@
 # New Campaign scrolls as a form, not as the Story
 
-- Part: Starting a campaign
+- Part: Playing
 - Why: the form stands in the Story's place, so "Jump to latest" lay over its text and buttons, and a step
   opened wherever the one before was scrolled to, with its heading out of view.
 - Test: "a step taller than the window scrolls as a form, with no Jump to latest over it" in
