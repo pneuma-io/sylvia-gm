@@ -1989,7 +1989,7 @@ fn a_combat_map_attack_uses_the_measured_distance_and_sight() {
                 {"kind": "narration", "text": "The wolf circles, wary. Your move, Neri."}
             ], "expect": []},
             {"kind": "player_action",
-             "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "attack-melee-dexterity"},
+             "source": melee_attack_control(),
              "selection": {"map_revision": 1, "actor": "neri", "target": "wolf-1"},
              "preview_only": true,
              "expect": [
@@ -2405,8 +2405,7 @@ fn a_queued_combat_map_attack_measures_when_it_runs() {
             ], "expect": []},
             {"kind": "action_sequence",
              "steps": [{"step_id": "attack",
-                        "source": {"kind": "panel", "surface_id": "srd-coordinate-map",
-                                   "action_id": "attack-melee-dexterity"},
+                        "source": melee_attack_control(),
                         "selection": {"map_revision": 1, "actor": "neri", "target": "wolf-1"}}],
              "expect": [
                  {"subject": "receipt", "path": ["status"], "equals": "completed"},
@@ -2447,7 +2446,7 @@ fn a_confirmed_combat_map_attack_commits() {
                 {"kind": "narration", "text": "The wolf circles, wary. Your move, Neri."}
             ], "expect": []},
             {"kind": "player_action",
-             "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "attack-melee-dexterity"},
+             "source": melee_attack_control(),
              "selection": {"map_revision": 1, "actor": "neri", "target": "wolf-1"},
              "confirm": true,
              "expect": [{"subject": "receipt", "path": ["status"], "equals": "committed"},
@@ -2455,6 +2454,11 @@ fn a_confirmed_combat_map_attack_commits() {
         ]
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The Combat map's Melee (Dex) attack, as the page names a control it sends.
+fn melee_attack_control() -> J {
+    json!({"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "attack-melee-dexterity"})
 }
 
 /// The player bard's fight with a wolf beside her, then `after` (the GM's further calls), then
@@ -2477,8 +2481,7 @@ fn queued_attacks_after(id: &str, after: Vec<J>, attacks: usize, rolls: Vec<J>, 
     let steps: Vec<J> = (0..attacks)
         .map(|index| {
             json!({"step_id": format!("attack-{index}"),
-                            "source": {"kind": "panel", "surface_id": "srd-coordinate-map",
-                                       "action_id": "attack-melee-dexterity"},
+                            "source": melee_attack_control(),
                             "selection": {"map_revision": 1, "actor": "neri", "target": "wolf-1"}})
         })
         .collect();
@@ -3231,7 +3234,9 @@ impl NeriCast {
         let class = match spell {
             "eldritch_blast" | "hex" => ("warlock", 1, "charisma"),
             "hunters_mark" => ("ranger", 1, "wisdom"),
-            "true_strike" => ("sorcerer", 1, "charisma"),
+            "true_strike" | "false_life" => ("sorcerer", 1, "charisma"),
+            "guiding_bolt" => ("cleric", 1, "wisdom"),
+            "power_word_heal" => ("cleric", 17, "wisdom"),
             "shillelagh" => ("druid", 1, "wisdom"),
             "revivify" => ("cleric", 5, "wisdom"),
             "mass_cure_wounds" | "flame_strike" => ("cleric", 9, "wisdom"),
@@ -3312,6 +3317,11 @@ impl NeriCast {
 
     /// Play `id`: the fight starts, then `cast`.
     fn play(&self, id: &str, cast: J) -> JsonMap {
+        self.play_steps(id, vec![cast])
+    }
+
+    /// Play `id`: the fight starts, then `then`, in order.
+    fn play_steps(&self, id: &str, then: Vec<J>) -> JsonMap {
         let (mut bard, mut bard_state) = rift_member(0, "neri", None);
         let (class, levels, ability) = self.class;
         bard["data"]["classes"].as_array_mut().unwrap().push(json!({"id": class, "level": levels}));
@@ -3344,14 +3354,16 @@ impl NeriCast {
         scene["geometry"] = J::Array(self.walls.clone());
         let mut participants = vec![bard];
         participants.extend(self.members.iter().cloned());
+        let mut steps = vec![json!({"kind":"gm_turn","message":"I face the wolf.","replies":[wolf(),
+            tool("start_combat_encounter_entities",json!({"first_actor":"neri","second_actor":"wolf-1",
+                "first_surprised":false,"second_surprised":false,"tie_winner":"first",
+                "combat_scenes":[scene]})),
+            {"kind":"narration","text":"The wolf snarls."}],
+            "expect":[{"subject":"receipt","path":["status"],"equals":"committed"}]})];
+        steps.extend(then);
         play(json!({"id":id,"description":"A bard casts from a Combat map spell card.","covers":[],
             "initial_state":[{"key":"entities","value":entities}],"participants":participants,"rolls":rolls,
-            "steps":[{"kind":"gm_turn","message":"I face the wolf.","replies":[wolf(),
-                tool("start_combat_encounter_entities",json!({"first_actor":"neri","second_actor":"wolf-1",
-                    "first_surprised":false,"second_surprised":false,"tie_winner":"first",
-                    "combat_scenes":[scene]})),
-                {"kind":"narration","text":"The wolf snarls."}],
-                "expect":[{"subject":"receipt","path":["status"],"equals":"committed"}]}, cast]}))
+            "steps":steps}))
     }
 
     /// Play `id` and require the cast to commit with `expect`.
@@ -3381,6 +3393,226 @@ impl NeriCast {
         let told = result["steps"][1]["failures"][0]["message"].as_str().unwrap_or_default();
         assert!(told.contains(code), "{told}");
     }
+}
+
+/// Power Word Heal on Bram, who is Prone five feet away: he is asked whether to stand with his
+/// Reaction, and no die has been rolled.
+fn heals_prone_bram() -> NeriCast {
+    let mut cast = NeriCast::new("power_word_heal", "cast-spell", "spell_slot_9", json!({"target":"bram"}))
+        .with_bram([5.0, 0.0, 0.0]);
+    let bram = &mut cast.others[0].2;
+    bram["conditions"] = json!(["prone"]);
+    bram["hp"] = json!(3);
+    bram["reaction_available"] = json!(true);
+    cast
+}
+
+fn entity_is(id: &str, path: &[&str], equals: J) -> J {
+    let path: Vec<&str> = [ENTITIES, id].iter().chain(path).copied().collect();
+    json!({"subject":"state","path":path,"equals":equals})
+}
+
+fn action_is_free(free: bool) -> J {
+    json!({"subject":"state","path":[COMBAT,"action_available"],"equals":free})
+}
+
+/// A question asked before any roll is set aside, though it could have been answered: the cast is
+/// taken back. Nothing is spent, it is still her turn, and after the campaign is closed and opened
+/// again she casts it anew, Bram answers, and the slot and his Reaction are spent once.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_cast_whose_question_is_set_aside_spends_nothing() {
+    let cast = heals_prone_bram();
+    let untouched = || {
+        vec![
+            entity_is("neri", &["resources", "spell_slot_9"], json!(2)),
+            action_is_free(true),
+            entity_is("bram", &["hp"], json!(3)),
+            entity_is("bram", &["conditions"], json!(["prone"])),
+            entity_is("bram", &["reaction_available"], json!(true)),
+        ]
+    };
+    let with = |first: J| J::Array([vec![first], untouched()].concat());
+    let asked = || {
+        cast.step(with(
+            json!({"subject":"receipt","path":["choice","choice_id"],"equals":"power-word-heal-stand"}),
+        ))
+    };
+    let result = cast.play_steps(
+        "question-set-aside-power-word-heal",
+        vec![
+            asked(),
+            json!({"kind":"set_choice_aside",
+                "expect":with(json!({"subject":"receipt","path":["status"],"equals":"failed"}))}),
+            json!({"kind":"reopen","expect":untouched()}),
+            asked(),
+            json!({"kind":"resolve_choice","option":"stand","expect":[
+                {"subject":"receipt","path":["status"],"equals":"committed"},
+                entity_is("neri", &["resources", "spell_slot_9"], json!(1)), action_is_free(false),
+                entity_is("bram", &["conditions"], json!([])),
+                entity_is("bram", &["reaction_available"], json!(false))
+            ]}),
+        ],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A roll the player has seen is not taken back: Neri holds a Bardic Inspiration die, her Guiding
+/// Bolt misses the wolf by 4 and she is asked whether to roll it. The question can't be set aside,
+/// after the campaign is closed and opened again either, so the cast can't be made anew for a better
+/// roll. "Keep it for later" lets the miss stand: the slot and the Action are spent, the die is
+/// still hers and the wolf is unhurt.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_missed_spell_attack_is_not_taken_back_by_setting_its_question_aside() {
+    let die = || json!({"sides":6,"source":"neri","expires_tick":600});
+    let cast = NeriCast::new("guiding_bolt", "cast-spell", "spell_slot_1", json!({"target":"wolf-1"}))
+        // Cast; twice set aside, carried out to the question and then with the first answer; answered.
+        .dice(
+            [(20, 5), (20, 5), (20, 5), (6, 1), (20, 5), (20, 5), (6, 1), (20, 5)]
+                .map(|(sides, value)| json!({"sides":sides,"value":value}))
+                .to_vec(),
+        )
+        .edit(|state| {
+            state["reaction_available"] = json!(true);
+            state["bardic_inspiration_die"] = json!({"sides":6,"source":"neri","expires_tick":600});
+        });
+    let with = |first: Option<J>, slots: i64, free: bool| {
+        let mut expect = vec![
+            entity_is("neri", &["resources", "spell_slot_1"], json!(slots)),
+            action_is_free(free),
+            entity_is("neri", &["reaction_available"], json!(true)),
+            entity_is("neri", &["bardic_inspiration_die"], die()),
+            wolf_hp_is(11),
+        ];
+        expect.extend(first);
+        J::Array(expect)
+    };
+    let receipt = |path: J, equals: &str| Some(json!({"subject":"receipt","path":path,"equals":equals}));
+    let refused = || json!({"kind":"set_choice_aside","refused":"roll_stands","expect":with(None, 2, true)});
+    let result = cast.play_steps(
+        "roll-stands-guiding-bolt",
+        vec![
+            cast.step(with(receipt(json!(["choice", "choice_id"]), "srd-bardic-inspiration"), 2, true)),
+            refused(),
+            json!({"kind":"reopen"}),
+            refused(),
+            json!({"kind":"resolve_choice","option":"keep",
+                "expect":with(receipt(json!(["status"]), "committed"), 1, false)}),
+        ],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The same for the other questions SRD Lite asks once a die is known, each one's "no" then letting
+/// the roll stand: Heroic Inspiration after a check, Disciplined Survivor after a failed save, and
+/// the Temporary Hit Points False Life has rolled.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn no_question_after_a_roll_takes_the_roll_back() {
+    let asked = |choice: &str| json!({"subject":"receipt","path":["choice","choice_id"],"equals":choice});
+    let committed = || json!({"subject":"receipt","path":["status"],"equals":"committed"});
+    let refused = |kept: J| json!({"kind":"set_choice_aside","refused":"roll_stands","expect":[kept]});
+
+    let play_test = |id: &str, asks: J, choice: &str, edit: fn(&mut J, &mut J), kept: J| {
+        let (mut neri, mut state) = rift_member(0, "neri", None);
+        edit(&mut neri, &mut state);
+        let result = play(json!({"id":id,"description":"A D20 Test that asks once its die is known.",
+        "covers":[],"participants":[neri],"initial_state":[{"key":"entities","value":{"neri":state}}],
+        "rolls":vec![json!({"sides":20,"value":5}); 4],
+        "steps":[
+            {"kind":"gm_turn","message":"I keep my nerve.","replies":[asks],
+                "expect":[asked(choice)]},
+            refused(kept.clone()),
+            {"kind":"resolve_choice","option":"keep","expect":[committed(), kept]},
+        ]}));
+        assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    };
+    play_test(
+        "roll-stands-heroic-inspiration",
+        tool(
+            "d20_test",
+            json!({"actor":"neri","actor_state":"neri","kind":"ability_check","ability":"wisdom",
+                "skill":"insight","target_number":15,"circumstantial_modifier":0,"advantage":false,
+                "disadvantage":false}),
+        ),
+        "srd-native-d20-reroll",
+        |_, state| {
+            state["heroic_inspiration"] = json!(true);
+            state["heroic_inspiration_grant"] = json!({"owner":"neri","kind":"human_resourceful",
+                "source_sha256":"5ed6ad6c015cdbe7cb5c9f685c877d587455e5e40fa54664bb4b8b4f24637970"});
+        },
+        entity_is("neri", &["heroic_inspiration"], json!(true)),
+    );
+    play_test(
+        "roll-stands-disciplined-survivor",
+        tool(
+            "resolve_srd_condition_saving_throw",
+            json!({"target":"neri","ability":"wisdom","condition":"frightened","source_save_dc":15}),
+        ),
+        "disciplined-survivor",
+        |neri, state| {
+            neri["data"]["classes"].as_array_mut().unwrap().push(json!({"id":"monk","level":14}));
+            neri["data"]["level"] = json!(15);
+            state["resources"]["focus_point"] = json!(14);
+            state["resource_maxima"]["focus_point"] = json!(14);
+        },
+        entity_is("neri", &["resources", "focus_point"], json!(14)),
+    );
+
+    let cast = NeriCast::new("false_life", "cast-self", "spell_slot_1", json!({}))
+        .dice([3, 2].into_iter().cycle().take(8).map(|value| json!({"sides":4,"value":value})).collect())
+        .edit(|state| state["temp_hp"] = json!(3));
+    let slots = |left: i64| entity_is("neri", &["resources", "spell_slot_1"], json!(left));
+    let result = cast.play_steps(
+        "roll-stands-false-life",
+        vec![
+            cast.step(json!([asked("temporary-hit-point-replacement"), slots(2)])),
+            refused(slots(2)),
+            json!({"kind":"resolve_choice","option":"take_new",
+                "expect":[committed(), slots(1), entity_is("neri", &["temp_hp"], json!(9))]}),
+        ],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A cast whose question comes before any roll, queued with a move behind it: the queue stops at the
+/// question, and once that is set aside it says the cast did not happen, however often it is read.
+/// The move behind it was not made.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_queued_cast_whose_question_is_set_aside_did_not_happen() {
+    let cast = heals_prone_bram();
+    let queued =
+        |id: &str, step: J| json!({"step_id":id,"source":step["source"],"selection":step["selection"]});
+    let mut walk = cast.step(json!([]));
+    walk["source"]["action_id"] = json!("move-walk");
+    walk["selection"] = json!({"map_revision":1,"actor":"neri","aim_point":[5,0,0]});
+    let queue = |path: J, equals: J| json!({"subject":"receipt","path":path,"equals":equals});
+    let read = || {
+        json!({"kind":"saved_queue","expect":[
+            queue(json!(["status"]), json!("failed")),
+            queue(json!(["error"]), json!("You set its question aside, so this action did not happen")),
+            queue(json!(["steps",0,"receipt","status"]), json!("failed")),
+            queue(json!(["steps",1,"status"]), json!("pending")),
+            {"subject":"state","path":[ENTITIES,"neri","resources","spell_slot_9"],"equals":2}
+        ]})
+    };
+    let result = cast.play_steps(
+        "queued-question-set-aside",
+        vec![
+            json!({"kind":"action_sequence","steps":[queued("cast", cast.step(json!([]))), queued("walk", walk)],
+                "expect":[
+                    queue(json!(["status"]), json!("paused")),
+                    queue(json!(["steps",0,"status"]), json!("awaiting_choice"))]}),
+            json!({"kind":"set_choice_aside","expect":[queue(json!(["status"]), json!("failed"))]}),
+            read(),
+            read(),
+            json!({"kind":"reopen"}),
+            read(),
+        ],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
 fn wolf_hp_is(hp: i64) -> J {
@@ -9431,4 +9663,403 @@ fn movement(directory: &Path) -> (f64, f64) {
     let context = &serde_json::from_str::<J>(&result).unwrap()["context"];
     let feet = |name: &str| context[name].as_f64().unwrap_or_else(|| panic!("no {name} in {context}"));
     (feet("_scene_movement_distance"), feet("_scene_movement_cost"))
+}
+
+// ---- What the queue answers, and what it then runs ----
+
+/// A panel control with its selection, as the queue holds a step.
+fn queue_step(surface: &str, action: &str, selection: J) -> J {
+    json!({"source": {"kind": "panel", "surface_id": surface, "action_id": action}, "selection": selection})
+}
+
+fn on_the_sheet(action: &str, actor: &str) -> J {
+    queue_step("dnd-character", action, json!({"actor": actor}))
+}
+
+fn on_the_map(action: &str, mut selection: J) -> J {
+    selection["map_revision"] = json!(1);
+    queue_step("srd-coordinate-map", action, selection)
+}
+
+fn walk(actor: &str, x: f64, y: f64) -> J {
+    on_the_map("move-walk", json!({"actor": actor, "aim_point": [x, y, 0.0]}))
+}
+
+/// A scenario's saved campaign. Questions change nothing, so they share one open copy; each run of a
+/// queue has a copy of its own.
+struct SavedFight {
+    directory: PathBuf,
+    runtime: tokio::runtime::Runtime,
+    copies: std::cell::Cell<usize>,
+    asked: std::cell::OnceCell<OpenFight>,
+}
+
+/// An open copy of the saved campaign, deleted when it is dropped.
+struct OpenFight {
+    store: Option<sylvia_store::StoreHandle>,
+    thread: Option<sylvia_store::StoreThread>,
+    path: PathBuf,
+    revision: i64,
+}
+
+impl OpenFight {
+    fn store(&self) -> &sylvia_store::StoreHandle {
+        self.store.as_ref().expect("the copy is open")
+    }
+}
+
+impl Drop for OpenFight {
+    fn drop(&mut self) {
+        drop(self.store.take());
+        if let Some(thread) = self.thread.take() {
+            thread.join();
+        }
+        let _ = std::fs::remove_file(&self.path);
+    }
+}
+
+impl SavedFight {
+    fn of(directory: &Path) -> Self {
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        let (copies, asked) = (std::cell::Cell::new(0), std::cell::OnceCell::new());
+        Self { directory: directory.to_owned(), runtime, copies, asked }
+    }
+
+    /// A fresh copy of the campaign, its saved records first changed by `edit`.
+    fn copy(&self, edit: impl FnOnce(&rusqlite::Connection)) -> OpenFight {
+        let path = self.directory.join(format!("copy-{}.sqlite3", self.copies.get()));
+        self.copies.set(self.copies.get() + 1);
+        std::fs::copy(self.directory.join("campaign.sqlite3"), &path).unwrap();
+        let opened = path.clone();
+        let (store, thread) = sylvia_store::StoreHandle::spawn(move || {
+            sylvia_store::AuthorityStore::open_for_application_owner(&opened, None)
+        })
+        .unwrap();
+        // After the open, which checks the records against their own history.
+        edit(&rusqlite::Connection::open(&path).unwrap());
+        let head = self.runtime.block_on(sylvia_app::authority::snapshots::snapshot(&store, FIGHT)).unwrap();
+        OpenFight { store: Some(store), thread: Some(thread), path, revision: head.state.revision }
+    }
+
+    /// Why each of `queue`'s steps can't be queued behind those before it, or `None` where it can.
+    fn said(&self, queue: &[J]) -> Vec<Option<String>> {
+        (0..queue.len()).map(|index| self.said_of_the_last(&queue[..=index])).collect()
+    }
+
+    /// The same for `queue`'s last step alone.
+    fn said_of_the_last(&self, queue: &[J]) -> Option<String> {
+        self.said_on(self.asked.get_or_init(|| self.copy(|_| {})), queue)
+    }
+
+    fn said_on(&self, fight: &OpenFight, queue: &[J]) -> Option<String> {
+        use sylvia_app::authority::direct_actions::player_action_availability;
+        let (step, ahead) = queue.split_last().unwrap();
+        let (step, ahead) = (json!([step]), json!(ahead));
+        let asked = player_action_availability(fight.store(), FIGHT, fight.revision, &step, &ahead);
+        let answer = self.runtime.block_on(asked).unwrap();
+        let result = &answer["results"][0];
+        let reason = result["reason"].as_str().map(str::to_owned);
+        assert_eq!(result["available"] == true, reason.is_none(), "{result:#}");
+        reason
+    }
+
+    /// The same queue run whole: how each step ended (its status, then its error).
+    fn ran(&self, queue: &[J]) -> Vec<(String, String)> {
+        use sylvia_app::action_sequences::{
+            compose_action_sequence, execute_action_sequence, ComposeRequest, ExecuteRequest,
+        };
+        let steps: Vec<J> = queue
+            .iter()
+            .enumerate()
+            .map(|(index, step)| {
+                let mut step = step.clone();
+                step["step_id"] = json!(format!("step-{index}"));
+                step
+            })
+            .collect();
+        let fight = self.copy(|_| {});
+        let queue = self.runtime.block_on(async {
+            let store = fight.store();
+            let owner =
+                sylvia_app::authority::sequence_owner::AuthoritySequences::new(store, "scenario-owner");
+            let compose = ComposeRequest {
+                campaign_id: FIGHT.into(),
+                session_id: "scenario-session".into(),
+                sequence_id: "queue".into(),
+                expected_revision: J::from(fight.revision),
+                steps: J::Array(steps),
+                expected_version: J::from(0),
+            };
+            let composed = compose_action_sequence(&owner, &compose, false).await.unwrap();
+            let execute = ExecuteRequest {
+                campaign_id: FIGHT.into(),
+                session_id: "scenario-session".into(),
+                sequence_id: "queue".into(),
+                expected_version: composed["version"].clone(),
+                confirmation: composed["confirmation"].as_str().map(str::to_owned),
+            };
+            json!(execute_action_sequence(&owner, &execute, false).await.unwrap())
+        });
+        let text = |value: &J| value.as_str().unwrap_or_default().to_owned();
+        let steps = queue["steps"].as_array().unwrap();
+        steps.iter().map(|step| (text(&step["status"]), text(&step["error"]))).collect()
+    }
+
+    /// The queue can be built, and one Execute runs all of it.
+    fn queues_and_runs(&self, queue: &[J]) {
+        assert_eq!(self.said(queue), vec![None; queue.len()], "{queue:#?}");
+        let ran = self.ran(queue);
+        assert!(ran.iter().all(|(status, _)| status == "committed"), "{ran:?} for {queue:#?}");
+    }
+}
+
+/// The scenario runner's one campaign.
+const FIGHT: &str = "scenario-campaign";
+
+/// `who`'s turn in a fight with a wolf at `wolf` (feet) and `more` bodies on the map, after `first`
+/// has run from the queue; `then` asks the saved fight. Another shard may play it.
+fn in_a_saved_fight(
+    id: &str,
+    who: (J, J),
+    wolf_at: [f64; 3],
+    more: Vec<J>,
+    first: Vec<J>,
+    rolls: Vec<J>,
+    then: impl FnOnce(&SavedFight),
+) {
+    let (character, state) = who;
+    let name = character["id"].as_str().unwrap().to_owned();
+    let mut bodies = vec![body(&name, [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", wolf_at, "beast")];
+    bodies.extend(more);
+    let mut steps = vec![json!({"kind": "gm_turn", "message": "A wolf charges.", "replies": [
+        sturdy_wolf(),
+        tool("start_combat_encounter_entities", json!({
+            "first_actor": name, "second_actor": "wolf-1", "first_surprised": false,
+            "second_surprised": false, "tie_winner": "first", "combat_scenes": [field(bodies)]})),
+        {"kind": "narration", "text": "The wolf comes on fast."}
+    ], "expect": [{"subject": "receipt", "path": ["status"], "equals": "committed"}]})];
+    if !first.is_empty() {
+        let first: Vec<J> = first
+            .into_iter()
+            .enumerate()
+            .map(|(index, mut step)| {
+                step["step_id"] = json!(format!("first-{index}"));
+                step
+            })
+            .collect();
+        steps.push(json!({"kind": "action_sequence", "steps": first, "expect": [
+            {"subject": "receipt", "path": ["status"], "equals": "completed"}]}));
+    }
+    let mut all_rolls = vec![json!({"sides": 20, "value": 15}), json!({"sides": 20, "value": 5})];
+    all_rolls.extend(rolls);
+    let result = play_then(
+        json!({"id": id, "description": "What the queue answers and then runs.", "covers": [],
+               "initial_state": [{"key": "entities", "value": {(name): state}}],
+               "participants": [character], "rolls": all_rolls, "steps": steps}),
+        |directory| {
+            passes_startup_check(directory);
+            then(&SavedFight::of(directory));
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+fn bram() -> (J, J) {
+    ready_member("last-cart-through", 0, "bram", None)
+}
+
+/// What a queued step gives counts for the steps behind it: a Dash's movement for the next move, a
+/// Cunning Dash's the same, and an Action Surge's action for whatever takes one.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn what_a_queued_step_gives_counts_for_the_steps_behind_it() {
+    let far = [30.0, 0.0, 0.0];
+    in_a_saved_fight("queue-dash", bram(), far, vec![], vec![], vec![], |fight| {
+        let dash = on_the_map("dash", json!({"actor": "bram"}));
+        fight.queues_and_runs(&[walk("bram", 0.0, 25.0), dash.clone(), walk("bram", 0.0, 50.0)]);
+        // The Dash is what opens it, and it opens no more than it gives.
+        let short = Some("The creature does not have enough movement remaining.".to_owned());
+        assert_eq!(fight.said(&[walk("bram", 0.0, 25.0), walk("bram", 0.0, 50.0)]), [None, short.clone()]);
+        fight.queues_and_runs(&[walk("bram", 0.0, 25.0), dash.clone(), walk("bram", 0.0, 55.0)]);
+        let too_far = [walk("bram", 0.0, 25.0), dash.clone(), walk("bram", 40.0, 45.0)];
+        assert_eq!(fight.said(&too_far), [None, None, short]);
+        // Going back costs movement too.
+        let back = fight.said(&[walk("bram", 0.0, 25.0), walk("bram", 0.0, 0.0)]);
+        assert_eq!(
+            back[1].as_deref(),
+            Some("The creature does not have enough movement remaining after the steps already queued.")
+        );
+        let surge = on_the_sheet("action-surge", "bram");
+        let dodge = on_the_map("dodge", json!({"actor": "bram"}));
+        let spent = fight.said(&[dash.clone(), dodge.clone()]);
+        assert!(spent[1]
+            .as_deref()
+            .is_some_and(|reason| reason.ends_with("after the steps already queued.")));
+        fight.queues_and_runs(&[dash, surge, dodge]);
+    });
+    in_a_saved_fight("queue-cunning-dash", pip(), far, vec![], vec![], vec![], |fight| {
+        fight.queues_and_runs(&[
+            walk("pip", 0.0, 25.0),
+            on_the_sheet("cunning-dash", "pip"),
+            walk("pip", 0.0, 50.0),
+        ]);
+    });
+}
+
+/// With the turn's attack made, an attack can wait behind a queued Action Surge, and one Execute
+/// runs both.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_attack_waits_behind_a_queued_action_surge() {
+    let attack = on_the_map("attack-melee-strength", json!({"actor": "bram", "target": "wolf-1"}));
+    let rolls = vec![json!({"sides": 20, "value": 2})];
+    let beside = [5.0, 0.0, 0.0];
+    let first = vec![attack.clone()];
+    in_a_saved_fight("queue-surge-attack", bram(), beside, vec![], first, rolls, |fight| {
+        let spent = fight.said_of_the_last(std::slice::from_ref(&attack));
+        assert!(spent.as_deref().is_some_and(|reason| reason.contains(" left")), "{spent:?}");
+        fight.queues_and_runs(&[on_the_sheet("action-surge", "bram"), attack.clone()]);
+    });
+}
+
+/// Every queue of up to three of a fighter's steps that don't roll: what the options say can wait
+/// there then runs, and what they refuse is refused when it runs. Left out, because nobody can know
+/// what they leave before they run: steps that roll (attacks, Second Wind, a spell with dice), steps
+/// that ask for a choice, and steps that hand the decision to someone else (a move past a creature
+/// that may react, the turn's end); and a change of weapon set, which only its cost is counted for.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_options_and_the_run_agree_on_every_queue_that_does_not_roll() {
+    in_a_saved_fight("queue-agrees", bram(), [30.0, 0.0, 0.0], vec![], vec![], vec![], |fight| {
+        let steps = [
+            ("walk 25", walk("bram", 0.0, 25.0)),
+            ("walk 50", walk("bram", 0.0, 50.0)),
+            ("walk back", walk("bram", 0.0, 0.0)),
+            ("dash", on_the_map("dash", json!({"actor": "bram"}))),
+            ("surge", on_the_sheet("action-surge", "bram")),
+            ("dodge", on_the_map("dodge", json!({"actor": "bram"}))),
+        ];
+        let (mut queues, mut refused) = (vec![Vec::new()], 0);
+        let (mut run, mut disagree) = (0, Vec::new());
+        for length in 1..=3 {
+            let mut longer = Vec::new();
+            for queue in &queues {
+                for index in 0..steps.len() {
+                    let next: Vec<usize> = [queue.as_slice(), &[index]].concat();
+                    let named: Vec<&str> = next.iter().map(|&step| steps[step].0).collect();
+                    let queue: Vec<J> = next.iter().map(|&step| steps[step].1.clone()).collect();
+                    let said = fight.said_of_the_last(&queue);
+                    refused += usize::from(said.is_some());
+                    // A queue that grows is run when it is whole; its first steps run with it.
+                    if said.is_some() || length == 3 {
+                        run += 1;
+                        let ran = fight.ran(&queue);
+                        let last = &ran[length - 1];
+                        if ran[..length - 1].iter().any(|(status, _)| status != "committed")
+                            || (last.0 == "committed") != said.is_none()
+                        {
+                            disagree.push(format!("{named:?}: said {said:?}, ran {ran:?}"));
+                        }
+                    }
+                    if said.is_none() {
+                        longer.push(next);
+                    }
+                }
+            }
+            queues = longer;
+        }
+        println!("{run} queues run, {refused} refused by the options");
+        assert!(run > 50 && refused > 10, "{run} run, {refused} refused");
+        assert!(disagree.is_empty(), "{} disagree:\n{}", disagree.len(), disagree.join("\n"));
+    });
+}
+
+/// `key`'s saved value (`state`, `entities` or `combat`), changed in a copy of the campaign.
+fn change_saved(connection: &rusqlite::Connection, key: &str, change: impl FnOnce(&mut J)) {
+    let read = "SELECT value_json FROM campaign_state WHERE state_key = ?1";
+    use sylvia_base::json::{dumps, Dump};
+    let saved: Vec<u8> =
+        connection.query_row(read, [key], |row| Ok(row.get_ref(0)?.as_bytes().unwrap().to_vec())).unwrap();
+    let mut value: J = serde_json::from_slice(&saved).unwrap();
+    change(&mut value);
+    let changed = connection
+        .execute(
+            "UPDATE campaign_state SET value_json = ?1 WHERE state_key = ?2",
+            rusqlite::params![dumps(&value, Dump::CANONICAL), key],
+        )
+        .unwrap();
+    assert_eq!(changed, 1);
+}
+
+/// Nothing the player doesn't know shows in what a queue refuses or allows: not a creature hidden on
+/// the way, not a trap there, and not whether the wolf he can see still has its Reaction. Each
+/// queue is asked with the thing there and without it, and answers the same.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_queue_never_tells_what_the_player_does_not_know() {
+    let beside = [5.0, 0.0, 0.0];
+    in_a_saved_fight("queue-tells-nothing", bram(), beside, vec![], vec![], vec![], |fight| {
+        let (dash, surge, dodge) = (
+            on_the_map("dash", json!({"actor": "bram"})),
+            on_the_sheet("action-surge", "bram"),
+            on_the_map("dodge", json!({"actor": "bram"})),
+        );
+        let away = walk("bram", 0.0, 25.0);
+        let attack = on_the_map("attack-melee-strength", json!({"actor": "bram", "target": "wolf-1"}));
+        let queues = [
+            vec![away.clone(), walk("bram", 0.0, 50.0)],
+            vec![away.clone(), walk("bram", 0.0, 0.0)],
+            vec![away.clone(), dash.clone(), walk("bram", 0.0, 50.0), walk("bram", 0.0, 40.0)],
+            vec![away.clone(), dash.clone(), walk("bram", 0.0, -20.0)],
+            vec![away.clone(), dash, surge, dodge.clone()],
+            vec![away, dodge, attack],
+        ];
+        let hidden = |id: &str, at: [f64; 3]| {
+            let mut hidden = body(id, at, "beast");
+            hidden["metadata"].as_object_mut().unwrap().remove("player");
+            hidden
+        };
+        let a_lurker = fight.copy(|connection| {
+            change_saved(connection, "entities", |entities| {
+                entities["lurker"] = entities["wolf-1"].clone();
+            });
+            change_saved(connection, "state", |state| {
+                let bodies = state["spatial_scene"]["entities"].as_array_mut().unwrap();
+                bodies.push(hidden("lurker", [5.0, 15.0, 0.0]));
+                bodies.push(hidden("lurker-in-the-way", [0.0, 35.0, 0.0]));
+            });
+        });
+        let a_trap = fight.copy(|connection| {
+            change_saved(connection, "state", |state| {
+                let trap = json!({"id": "trap", "map_id": "field", "metadata": {"hazard": true},
+                                  "shape": {"kind": "box", "min": [-5, 10, 0], "max": [5, 20, 5]}});
+                state["spatial_scene"]["zones"].as_array_mut().unwrap().push(trap);
+                let pit = json!({"id": "pit", "map_id": "field", "metadata": {}, "active": true,
+                                 "movement": "blocking", "visibility": "opaque",
+                                 "volume": {"kind": "box", "min": [-20, 28, 0], "max": [20, 30, 5]},
+                                 "destroyed": {"active": false, "movement": "passable",
+                                               "visibility": "clear"}});
+                state["spatial_scene"]["geometry"].as_array_mut().unwrap().push(pit);
+            });
+        });
+        let no_reaction = fight.copy(|connection| {
+            change_saved(connection, "entities", |entities| {
+                assert_eq!(entities["wolf-1"]["reaction_available"], true);
+                entities["wolf-1"]["reaction_available"] = json!(false);
+            });
+        });
+        let unknown = [("a hidden creature", a_lurker), ("a trap", a_trap), ("its Reaction", no_reaction)];
+        for queue in &queues {
+            for length in 1..=queue.len() {
+                let known = fight.said_of_the_last(&queue[..length]);
+                for (what, there) in &unknown {
+                    assert_eq!(fight.said_on(there, &queue[..length]), known, "{what}: {queue:#?}");
+                }
+            }
+        }
+        // The wolf does react: the first move of each of these stops for it when it runs.
+        assert_eq!(fight.said(&queues[1])[0], None);
+        let ran = fight.ran(&queues[1]);
+        assert_eq!((ran[0].0.as_str(), ran[1].0.as_str()), ("committed", "pending"));
+    });
 }
