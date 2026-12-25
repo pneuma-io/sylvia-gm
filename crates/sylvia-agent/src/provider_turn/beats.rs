@@ -16,9 +16,9 @@
 //!   harness keeps a model's commentary beside its tool calls apart from its answer (OpenAI
 //!   Harmony's `commentary` and `final` channels, Claude Code's `SendUserMessage`), never by
 //!   reading the words.
-//! - **Each part is told once.** The result of a narrated call says whether its words were shown. A
-//!   passage that still tells the one before it again, word for word, is shown from where it goes on
-//!   ([`super::told_again`]).
+//! - **The GM is told what was shown.** The result of a narrated call says whether its words reached the
+//!   player. They are shown as they were sent, also when they tell an earlier passage again: two events
+//!   can be told in the same words, and words left out can't be got back.
 //! - **Lines the Ruleset chose.** A carried-out call whose result has narrative directives of
 //!   style [`PLAYER_FACING_STYLE`](sylvia_app::package_mechanic::PLAYER_FACING_STYLE) shows their text after the beat's words and before its results:
 //!   the Ruleset picked the line that matches what happened (a hit, a miss), so it is shown even
@@ -34,9 +34,9 @@
 //! words) is unchanged. A No Ruleset campaign commits no mechanics, so its response is released
 //! whole, after `ruleless_play`'s check of the complete response.
 
+use super::decisions::is_ooc;
 use super::round::current_combat_state;
 use super::state::{PresentedPoint, ProviderTurnState, ShownRefusal};
-use super::told_again::not_told_yet;
 use super::{TurnEvents, TurnResult};
 use crate::json_map::object;
 use crate::provider_session::campaign_file::domain_error;
@@ -49,7 +49,9 @@ use sylvia_base::Json;
 use sylvia_domain::authority::{
     response_blocks_text, CampaignSnapshot, CampaignState, CanonicalEvent, CanonicalEventType,
 };
-use sylvia_domain::session::{SessionMessage, SessionMessageKind};
+use sylvia_domain::session::{
+    ContentKind, SessionMessage, SessionMessageKind, RECORDS_SAVED_ID, RECORDS_UNSAVED_ID,
+};
 
 /// The lines the Ruleset chose for the player that are still to be shown, as paragraphs of one
 /// text: shown in the same words as the beat they follow, since words shown one after another
@@ -89,6 +91,7 @@ pub async fn begin(
 ) -> TurnResult<()> {
     let messages = &input.whole_session.as_deref().unwrap_or(&input.history).messages;
     let interrupted = interrupted_attempts(messages);
+    state.locals.unsaved_replies = unsaved_replies(messages);
     if !events.shows_beats() && interrupted.is_empty() {
         return Ok(());
     }
@@ -113,17 +116,39 @@ pub async fn begin(
     Ok(())
 }
 
-/// The attempts that stopped (Stop, or a failure) before they completed.
+/// The attempts that stopped (Stop, or a failure) before they completed, and the replies that ended
+/// with their records refused ([`super::narration::end_told_reply`]).
 fn interrupted_attempts(messages: &[SessionMessage]) -> BTreeSet<&str> {
     messages
         .iter()
         .filter(|message| message.kind() == SessionMessageKind::Evidence)
-        .map(SessionMessage::content)
-        .filter(|content| {
-            content.get("kind").and_then(Json::as_str) == Some("session_attempt_terminal")
-                && content.get("status").and_then(Json::as_str) == Some("interrupted")
+        .filter_map(|message| {
+            let content = message.content();
+            match message.content_kind()? {
+                ContentKind::SessionAttemptTerminal
+                    if content.get("status")?.as_str() == Some("interrupted") =>
+                {
+                    content.get("attempt_id")?.as_str()
+                }
+                ContentKind::ReplyRecordsUnsaved => content.get("activity")?.get("attempt_id")?.as_str(),
+                _ => None,
+            }
         })
-        .filter_map(|content| content.get("attempt_id").and_then(Json::as_str))
+        .collect()
+}
+
+/// The replies that ended with their records refused and that no later one has recorded.
+fn unsaved_replies(messages: &[SessionMessage]) -> Vec<String> {
+    let of = |kind: ContentKind, prefix: &'static str| {
+        messages
+            .iter()
+            .filter(move |message| message.content_kind() == Some(kind))
+            .filter_map(move |message| message.message_id().strip_prefix(prefix))
+    };
+    let saved: BTreeSet<&str> = of(ContentKind::ReplyRecordsSaved, RECORDS_SAVED_ID).collect();
+    of(ContentKind::ReplyRecordsUnsaved, RECORDS_UNSAVED_ID)
+        .filter(|reply| !saved.contains(reply))
+        .map(str::to_owned)
         .collect()
 }
 
@@ -211,18 +236,15 @@ pub async fn after_carried_out_batch(
     let Some(presented) = state.locals.presented.clone() else { return Ok(()) };
     let mut blocks = std::mem::take(&mut state.locals.beat_blocks);
     if !blocks.is_empty() {
-        let last = std::mem::replace(&mut state.locals.last_passage, blocks.clone());
-        blocks = not_told_yet(&last, blocks);
         if let Some(text) = take_outcome_text(state) {
             blocks.push(object(vec![("kind", json!("narration")), ("text", json!(text))]));
         }
-        if !blocks.is_empty() {
-            let listed = Json::from(blocks.clone());
-            let text = response_blocks_text(&listed).map_err(domain_error)?;
-            events
-                .emit(ProviderEvent::Talk { text, response_blocks: Some(blocks), response_id: None })
-                .await?;
+        if blocks.iter().any(is_ooc) {
+            state.locals.ooc_answer_shown = true;
         }
+        let listed = Json::from(blocks.clone());
+        let text = response_blocks_text(&listed).map_err(domain_error)?;
+        events.emit(ProviderEvent::Talk { text, response_blocks: Some(blocks), response_id: None }).await?;
         // Words on their own once the GM's decisions are done are the closing scene; words beside
         // other calls describe those calls.
         state.locals.closing_words_shown =

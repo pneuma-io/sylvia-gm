@@ -1,7 +1,6 @@
-//! Each part of a reply is told to the player once, played through the production session loop with a
-//! scripted Game Master (`run_scenario`, the owner's `scenario_owner`) on a small made-up Ruleset: the
-//! Game Master is told whether its words were shown, and a passage that tells the one before it again
-//! goes on from where that one ended.
+//! The Game Master is told whether the words it sent with its calls were shown to the player, and what it
+//! is told is true: played through the production session loop with a scripted Game Master
+//! (`run_scenario`, the owner's `scenario_owner`) on a small made-up Ruleset.
 
 use serde_json::{json, Value as J};
 use std::path::PathBuf;
@@ -92,35 +91,36 @@ fn says(words: &str) -> J {
     json!({"kind": "narration", "text": words})
 }
 
-/// The beast comes, and the Game Master tells it again before it strikes: the story goes on instead.
+/// Two events told in the same words are both told, each with its card: nothing the Game Master sent is
+/// left out because the story already has words like it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_passage_told_again_goes_on_from_where_it_ended() {
-    let longer =
-        "The beast lifts its head. It has your scent. It comes at you through the grass, and lunges.";
-    let goes_on = "It comes at you through the grass, and lunges.";
+async fn two_events_told_in_the_same_words_are_both_shown() {
     play(
-        "told-again",
+        "same-words",
         json!([{"kind": "gm_turn", "message": "I hold still.", "expect": [], "replies": [
             moves("come_closer", COMING),
-            when(moves("strike", longer), "Shown to the player.", json!([COMING, "card: come_closer"])),
+            when(moves("strike", COMING), "Shown to the player.", json!([COMING, "card: come_closer"])),
             when(says("What do you do?"), "Shown to the player.",
-                 json!([COMING, "card: come_closer", goes_on, "card: strike"])),
+                 json!([COMING, "card: come_closer", COMING, "card: strike"])),
         ]}]),
     )
     .await;
 }
 
-/// A passage that only begins with the same words is shown as it was written.
+/// Words sent on their own tell the last passage again. They are said to be shown, and they are.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_passage_that_only_begins_alike_is_shown_whole() {
-    let other = "The beast lifts its head. It has your scent. It leaps.";
+async fn a_scene_in_words_already_told_is_shown() {
+    let settle = json!({"kind": "tool", "tool": "update_campaign_file", "arguments": {
+        "state_change": "unchanged", "state_change_summary": "Nothing lasting changed."}});
+    let scene = json!({"kind": "tool", "tool": "narrate",
+                         "arguments": {"blocks": [{"kind": "narration", "text": COMING}]}});
     play(
-        "begins-alike",
+        "told-again",
         json!([{"kind": "gm_turn", "message": "I hold still.", "expect": [], "replies": [
             moves("come_closer", COMING),
-            moves("strike", other),
-            when(says("What do you do?"), "Shown to the player.",
-                 json!([COMING, "card: come_closer", other, "card: strike"])),
+            scene,
+            when(settle, "Shown to the player.",
+                 json!([COMING, "card: come_closer", COMING])),
         ]}]),
     )
     .await;
@@ -137,24 +137,6 @@ async fn words_beside_a_refused_call_are_said_to_be_unshown() {
             when(moves("come_closer", COMING), "Not shown to the player: another call", json!([])),
             when(says("What do you do?"), "Shown to the player.", json!([COMING, "card: come_closer"])),
         ]}]),
-    )
-    .await;
-}
-
-/// The next reply may open with the words the last one ended on: only one reply is looked at.
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn the_next_reply_may_tell_the_same_words() {
-    play(
-        "next-reply",
-        json!([
-            {"kind": "gm_turn", "message": "I hold still.", "expect": [], "replies": [
-                moves("come_closer", COMING), says("What do you do?")]},
-            {"kind": "gm_turn", "message": "I still hold still.", "expect": [], "replies": [
-                moves("strike", COMING),
-                when(says("What now?"), "Shown to the player.",
-                     json!([COMING, "card: come_closer", "What do you do?", COMING, "card: strike"])),
-            ]}
-        ]),
     )
     .await;
 }
