@@ -255,6 +255,29 @@ test('Stop ends the reading with nothing kept, and the saving after the one it i
   await saving.close();
 });
 
+test('closing the screen while it saves lets it finish, and the answer is there on return', async () => {
+  const page = await app(browser, { setup: `const save = window.SylviaState.state.bridge.save_import_review_item;
+    window.refuse = (command) => command.name === 'Wren' && 'Your character library is full.';
+    window.SylviaState.state.bridge.save_import_review_item = async (command) => {
+      document.getElementById('world-import-dialog').close(); await new Promise((resolve) => setTimeout(resolve, 20)); return save(command); };` });
+  await choose(page);
+  await page.locator('#world-import-bring-in').click();
+  await page.waitForFunction(() => !document.getElementById('world-import-done').hidden);
+  assert.equal(await page.locator('#world-import-dialog').isVisible(), false);
+  assert.equal((await calls(page, 'save')).length, 4);
+  assert.deepEqual(await calls(page, 'close'), []);
+  await page.locator('#home-world-import-btn').click();
+  assert.equal(await page.locator('#world-import-done-title').innerText(), '1 character, 1 persona and 1 lorebook are in Sylvia.');
+  assert.equal(await page.locator('#world-import-done-failed').innerText(), '1 item could not be brought in. The list says why.');
+  await page.locator('#world-import-more').click();
+  await rows(page).nth(3).getByText('Not brought in: Your character library is full.', { exact: true }).waitFor();
+  await page.locator('#world-import-close').click();
+  await page.waitForFunction(() => window.calls.some((call) => call[0] === 'close'));
+  await page.locator('#home-world-import-btn').click();
+  assert.equal(await page.locator('#world-import-choose').isVisible(), true, 'the next time starts again');
+  await page.close();
+});
+
 test('one file opens at once, and a choice that can’t be read says so', async () => {
   const page = await app(browser, { items: [ITEMS[1]], counts: { left_alone: 0, pictures: 0, archives: 0, copies: 0, sillytavern: false } });
   await choose(page, '#world-import-files');
