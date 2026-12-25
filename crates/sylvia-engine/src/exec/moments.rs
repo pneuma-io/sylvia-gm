@@ -181,15 +181,11 @@ fn answer(
             }
             None => level,
         };
-<<<<<<< HEAD
         if ctx.budget.puts_off(failures) {
             gaps.extend(answer.changes.keys().cloned());
         }
         let Some(level) = level else { continue };
         ctx.give(LEVEL, Value::Int(level));
-=======
-        ctx.give(LEVEL, Value::Int(level));
->>>>>>> class-features/features-on-failed-values
         ctx.current_tool = format!("{tool}, feature {name}");
         let failures = ctx.budget.failures.get();
         let changes = worked_out(answer, result.moment, ctx)?;
