@@ -206,7 +206,10 @@ fn native_message(message: &Json, names: &HashMap<String, String>) -> NativeMess
 /// the model; without one, Ollama keeps the window it would load anyway.
 pub fn native_body(request: &Json, num_ctx: Option<i64>) -> Json {
     let messages = request.get("messages").and_then(Json::as_array).cloned().unwrap_or_default();
+    // Each result is named by the call before it: a server that sends no ids has the calls of every
+    // reply numbered from the start again.
     let mut names = HashMap::new();
+    let mut native = Vec::with_capacity(messages.len());
     for message in &messages {
         for call in message.get("tool_calls").and_then(Json::as_array).into_iter().flatten() {
             let id = call.get("id").and_then(Json::as_str);
@@ -215,6 +218,7 @@ pub fn native_body(request: &Json, num_ctx: Option<i64>) -> Json {
                 names.insert(id.to_owned(), name.to_owned());
             }
         }
+        native.push(native_message(message, &names));
     }
     let present = |key: &str| request.get(key).filter(|value| !value.is_null()).cloned();
     let format =
@@ -225,7 +229,7 @@ pub fn native_body(request: &Json, num_ctx: Option<i64>) -> Json {
         });
     let body = NativeBody {
         model: request.get("model").cloned().unwrap_or(Json::from("")),
-        messages: messages.iter().map(|message| native_message(message, &names)).collect(),
+        messages: native,
         tools: request.get("tools").and_then(Json::as_array).filter(|tools| !tools.is_empty()).cloned(),
         stream: request.get("stream").and_then(Json::as_bool).unwrap_or(false),
         // Ollama's `think`: a reasoning effort of "none" turns thinking off; any other turns it on.
