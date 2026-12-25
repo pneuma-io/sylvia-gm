@@ -7,7 +7,7 @@ const { runFrontend } = require('./frontend_sources.cjs');
 // Run the actual app callers over the browser bridge, including their catch wrappers.
 function harness(mode) {
   const statuses = [], calls = [];
-  const context = {window: {}, console, TypeError,
+  const context = {window: {dispatchEvent() {}}, console, TypeError, CustomEvent,
     localStorage: {getItem: () => null},
     crypto: {randomUUID: () => 'request'},
     FormData: class {append() {}},

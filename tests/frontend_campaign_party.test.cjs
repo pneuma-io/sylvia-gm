@@ -1218,6 +1218,32 @@ test('campaign recovery explains a collision inside Settings without replacing t
   assert.match(html, /id="campaign-data-status"[^>]*role="status"/);
 });
 
+test('campaign recovery shows the file being read, then where a campaign in the Trash is', async () => {
+  const h = harness();
+  const shown = [];
+  const listeners = new Map();
+  h.window.addEventListener = (name, handler) => listeners.set(name, handler);
+  h.window.removeEventListener = (name) => listeners.delete(name);
+  h.state.bridge = {
+    recover_campaign_file: async (recoveryId) => {
+      const chosen = listeners.get('campaign-recovery-reading');
+      chosen({ detail: { recovery_id: 'recover-file-other', file_name: 'Other.sylvia-gm-campaign' } });
+      shown.push(h.node('campaign-data-status').textContent);
+      chosen({ detail: { recovery_id: recoveryId, file_name: 'Mill.sylvia-gm-campaign' } });
+      shown.push(h.node('campaign-data-status').textContent);
+      throw new Error('portable_recovery_campaign_in_trash: “The Mill” is in the Trash. Restore it from the Trash on Home.');
+    },
+  };
+  h.wireControls();
+  h.node('recover-campaign-btn').dispatchEvent({ type: 'click' });
+  await h.flush();
+  assert.equal(shown[0], 'Choose campaign archive…');
+  assert.match(shown[1], /^Reading Mill\.sylvia-gm-campaign…/);
+  assert.equal(h.node('campaign-data-status').textContent,
+    'Recovery failed: “The Mill” is in the Trash. Restore it from the Trash on Home.');
+  assert.equal(listeners.has('campaign-recovery-reading'), false, 'the recovery is no longer listening');
+});
+
 test('an Interview save and contribution reply cannot repaint a different session', async () => {
   const h = harness();
   h.state.constructionDraftId = 'campaign-a';
