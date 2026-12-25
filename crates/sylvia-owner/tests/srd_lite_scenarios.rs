@@ -1088,16 +1088,23 @@ fn a_cast_that_cannot_complete_is_refused_when_it_begins() {
 /// A fight on a ground slab with the wolf 10 ft above it, and an Earthquake fissure fall saved
 /// against the wolf, which the package hands off when a turn ends.
 fn fissure_fight(after: Vec<J>, expect: J, id: &str) -> JsonMap {
+    fissure_fight_over(true, after, expect, id)
+}
+
+/// [`fissure_fight`], over the ground slab or on a map with no ground `drawn`.
+fn fissure_fight_over(drawn: bool, after: Vec<J>, expect: J, id: &str) -> JsonMap {
     let (bard, bard_state) = rift_member(0, "neri", None);
     let mut scene =
         field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [30.0, 0.0, 10.0], "beast")]);
-    scene["map"]["bounds"]["min"] = json!([-60, -60, -2]);
-    scene["map"]["layers"][0]["min_elevation"] = json!(-2);
-    scene["geometry"] = json!([{"id": "ground", "map_id": "field", "active": true, "movement": "blocking",
-        "visibility": "opaque", "occupies_cells": false,
-        "volume": {"kind": "box", "min": [-60.0, -60.0, -1.0], "max": [60.0, 60.0, 0.0]},
-        "metadata": {"ground": true, "plane": "material"},
-        "destroyed": {"active": false, "movement": "passable", "visibility": "clear"}}]);
+    if drawn {
+        scene["map"]["bounds"]["min"] = json!([-60, -60, -2]);
+        scene["map"]["layers"][0]["min_elevation"] = json!(-2);
+        scene["geometry"] = json!([{"id": "ground", "map_id": "field", "active": true, "movement": "blocking",
+            "visibility": "opaque", "occupies_cells": false,
+            "volume": {"kind": "box", "min": [-60.0, -60.0, -1.0], "max": [60.0, 60.0, 0.0]},
+            "metadata": {"ground": true, "plane": "material"},
+            "destroyed": {"active": false, "movement": "passable", "visibility": "clear"}}]);
+    }
     let mut replies = vec![
         wolf(),
         tool(
@@ -3232,6 +3239,9 @@ impl NeriCast {
             "fly" | "vitriolic_sphere" | "ice_storm" => ("sorcerer", 7, "charisma"),
             "freezing_sphere" => ("sorcerer", 11, "charisma"),
             "sunburst" => ("sorcerer", 15, "charisma"),
+            "misty_step" => ("sorcerer", 3, "charisma"),
+            "wall_of_fire" | "wall_of_stone" => ("sorcerer", 9, "charisma"),
+            "summon_dragon" => ("wizard", 9, "intelligence"),
             _ => panic!("no class grants {spell} here"),
         };
         Self {
@@ -12143,4 +12153,202 @@ fn movement(directory: &Path) -> (f64, f64) {
     let context = &serde_json::from_str::<J>(&result).unwrap()["context"];
     let feet = |name: &str| context[name].as_f64().unwrap_or_else(|| panic!("no {name} in {context}"));
     (feet("_scene_movement_distance"), feet("_scene_movement_cost"))
+}
+
+/// Neri casts in words at a map the Game Master drew with no floor and no lit zone, after `first`.
+fn casts_on_a_bare_map(id: &str, neri: &NeriCast, first: Vec<J>, inputs: J, expect: J) {
+    let mut call = json!({"spell": neri.spell, "caster": "neri", "caster_state": "neri",
+        "slot_resource": neri.slot, "verbal_component_available": true,
+        "somatic_component_available": true, "material_component_available": true});
+    call.as_object_mut().unwrap().extend(inputs.as_object().unwrap().clone());
+    let mut calls = first;
+    calls.push(tool("begin_srd_spell_action", call));
+    calls.push(tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})));
+    let result = neri.play_steps(id, vec![step("I cast it there.", calls, expect)]);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+fn neri_stands_at(at: [f64; 3]) -> J {
+    json!({"subject": "state", "path": [LASTING, "spatial_scene", "entities", 0, "position"], "equals": at})
+}
+
+fn slots_left(slot: &str, left: i64) -> J {
+    json!({"subject": "state", "path": [ENTITIES, "neri", "resources", slot], "equals": left})
+}
+
+/// Misty Step takes Neri to a clear spot in the open. Everybody stands in bright light, and no zone
+/// on the map says so again.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn misty_step_reaches_a_spot_no_lit_zone_holds() {
+    casts_on_a_bare_map(
+        "misty-step-bare-map",
+        &NeriCast::new("misty_step", "", "spell_slot_2", json!({})),
+        vec![],
+        json!({"travel_destination": [0.0, 20.0, 0.0]}),
+        json!([committed(1), neri_stands_at([0.0, 20.0, 0.0]), slots_left("spell_slot_2", 1)]),
+    );
+}
+
+/// A spot in a zone of magical darkness is still dark, whatever light the creatures stand in: Misty
+/// Step can't be aimed there, and the slot is kept.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_spot_in_a_dark_zone_stays_dark() {
+    let neri = NeriCast::new("misty_step", "", "spell_slot_2", json!({})).stage(|scene| {
+        scene["zones"] = json!([{"id": "gloom", "map_id": "field",
+            "shape": {"kind": "box", "min": [-10, 10, 0], "max": [10, 30, 20]},
+            "metadata": {"plane": "material", "lighting": "magical_darkness"}}]);
+    });
+    casts_on_a_bare_map(
+        "misty-step-dark-zone",
+        &neri,
+        vec![],
+        json!({"travel_destination": [0.0, 20.0, 0.0]}),
+        json!([
+            {"subject": "tool_results", "path": [0, "result", "code"], "equals": "ruleset_precondition_failed"},
+            neri_stands_at([0.0, 0.0, 0.0]),
+            slots_left("spell_slot_2", 2)
+        ]),
+    );
+}
+
+/// A spot outside every zone is as light as the nearest creature stands: beside a wolf in magical
+/// darkness, Neri can't see it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_spot_beside_a_creature_in_the_dark_is_dark() {
+    let neri = NeriCast::new("misty_step", "", "spell_slot_2", json!({})).wolf_at(25.0).stage(|scene| {
+        scene["entities"][1]["metadata"]["lighting"] = json!("magical_darkness");
+    });
+    casts_on_a_bare_map(
+        "misty-step-dark-creature",
+        &neri,
+        vec![],
+        json!({"travel_destination": [25.0, 5.0, 0.0]}),
+        json!([
+            {"subject": "tool_results", "path": [0, "result", "code"], "equals": "ruleset_precondition_failed"},
+            neri_stands_at([0.0, 0.0, 0.0]),
+            slots_left("spell_slot_2", 2)
+        ]),
+    );
+}
+
+/// Summon Dragon calls its dragon to a clear spot on a map with no lit zone.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn summon_dragon_reaches_a_spot_no_lit_zone_holds() {
+    let neri = NeriCast::new("summon_dragon", "", "spell_slot_5", json!({}))
+        .edit(|neri| carries_material(neri, "engraved_dragon", "summon_dragon.1", 50000));
+    casts_on_a_bare_map(
+        "summon-dragon-bare-map",
+        &neri,
+        vec![],
+        json!({"summon_id": "dragon-1", "selected_damage_type": "fire", "created_actor_placement": "In the open.",
+               "created_actor_position": [0.0, 20.0, 0.0], "created_actor_distance": 20,
+               "created_actor_space_unoccupied": true, "created_actor_space_visible": true,
+               "created_actor_clear_path": true}),
+        json!([committed(1), holds("dragon-1", "hp", json!(50)), slots_left("spell_slot_5", 1)]),
+    );
+}
+
+/// Wall of Fire stands on the floor of a map the Game Master drew no floor on.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn wall_of_fire_stands_on_a_map_with_no_floor_drawn() {
+    casts_on_a_bare_map(
+        "wall-of-fire-bare-map",
+        &NeriCast::new("wall_of_fire", "", "spell_slot_4", json!({})),
+        vec![],
+        json!({"environment_origin": [0.0, 20.0, 0.0], "environment_fire_wall_shape": "line",
+               "environment_fire_wall_length": 20, "environment_wall_axis": "east_west",
+               "environment_fire_wall_side": "north"}),
+        json!([
+            committed(1),
+            holds("neri", "concentration_spell_id", json!("wall_of_fire")),
+            slots_left("spell_slot_4", 1)
+        ]),
+    );
+}
+
+/// Wall of Stone needs stone under it. The refusal says so and keeps the slot; once the Game Master
+/// records that the floor is stone, the wall stands.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn wall_of_stone_stands_once_the_floor_is_recorded_as_stone() {
+    let neri = NeriCast::new("wall_of_stone", "", "spell_slot_5", json!({}));
+    let wall = json!({"solid_wall_origin": [0.0, 20.0, 5.0], "solid_wall_axis": "east_west"});
+    casts_on_a_bare_map(
+        "wall-of-stone-no-stone",
+        &neri,
+        vec![],
+        wall.clone(),
+        json!([
+            refused(0, "Wall of Stone has to stand on stone along its whole base, and the ground there isn't recorded as stone. The Game Master can record what the ground is made of. Check input 'solid_wall_origin'."),
+            slots_left("spell_slot_5", 2)
+        ]),
+    );
+    casts_on_a_bare_map(
+        "wall-of-stone-on-stone",
+        &neri,
+        vec![tool("record_srd_earth_material", json!({"geometry_id": "map-floor", "material": "stone"}))],
+        wall,
+        json!([
+            committed(0),
+            committed(2),
+            holds("neri", "concentration_spell_id", json!("wall_of_stone")),
+            slots_left("spell_slot_5", 1)
+        ]),
+    );
+}
+
+/// A creature that falls on a map with no floor drawn lands at the bottom of it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_fall_lands_on_a_map_with_no_floor_drawn() {
+    let result = fissure_fight_over(
+        false,
+        vec![tool("end_combat_turn", json!({})), wolf_moves_to(25.0), ends_the_fight()],
+        json!([
+            {"subject": "tool_results", "path": [3, "result", "status"], "equals": "action_committed"},
+            {"subject": "tool_results", "path": [4, "result", "status"], "equals": "action_committed"},
+            {"subject": "state", "path": [ENTITIES, "wolf-1", "hp"], "equals": 7},
+            {"subject": "state", "path": [LASTING, "spatial_scene", "entities", 1, "position"],
+             "equals": [25.0, 0.0, 0.0]}
+        ]),
+        "fall-bare-map",
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A second fight on the same map is drawn as the first one was, with the same bottom. It keeps the
+/// one floor.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_second_fight_on_the_same_map_keeps_its_floor() {
+    let neri = NeriCast::new("misty_step", "", "spell_slot_2", json!({}));
+    let again = |scenes: J| {
+        tool(
+            "start_combat_encounter_entities",
+            json!({"first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                   "second_surprised": false, "tie_winner": "first", "combat_scenes": scenes}),
+        )
+    };
+    let same =
+        field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [10.0, 0.0, 0.0], "beast")]);
+    let neri = neri.dice([rolled(20, &[15, 5]), rolled(20, &[15, 5])].concat());
+    let result = neri.play_steps(
+        "second-fight-same-floor",
+        vec![step(
+            "The wolf backs off, then comes again.",
+            vec![ends_the_fight(), again(json!([same])), ends_the_fight(), again(json!([]))],
+            json!([
+                committed(1),
+                committed(3),
+                {"subject": "state", "path": [LASTING, "spatial_scene", "geometry", 0, "id"], "equals": "map-floor"},
+                {"subject": "state", "path": [LASTING, "spatial_scene", "map", "bounds", "min", 2], "equals": -1}
+            ]),
+        )],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }

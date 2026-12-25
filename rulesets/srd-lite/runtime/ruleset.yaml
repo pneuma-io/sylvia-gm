@@ -61688,7 +61688,7 @@ tools:
       required: false
       default: false
   start_combat_encounter_entities:
-    description: "Roll Initiative and establish an encounter between two canonical creature states. When combat is inactive and the player declares a hostile weapon attack against a known present creature, including a companion, you MUST call this operation before any player-facing prose and before resolving the attack, then follow the freshly exposed combat lifecycle and weapon-attack operations. Do not decide in prose that the attack misses, is deflected, or is de-escalated. Do not restate the scene or ask what the player does instead. Do not substitute an Athletics or other skill check for the attack.\nCoordinate combat requires a saved spatial scene. For the first encounter, supply one scene in combat_scenes using the spatial_scene format 1 content definition: format=1; map with id, revision, bounds.min/max (three coordinates), grid.cell_size/unit='ft'/origin (two coordinates), and layers (id/min_elevation/max_elevation); entities, geometry, zones and terrain arrays. Each combatant needs exactly one active creature body: id, map_id, position (three coordinates), footprint (box.half_extents or circle.radius), height, facing (two coordinates), active, movement, visibility, and metadata with participant_ref equal to its saved actor ID, creature_type, plane and lighting. Choose physical positions and body dimensions from the encounter fiction; do not invent a target-distance substitute. Include known blockers and terrain. Declare metadata.player.label/kind only on bodies and geometry the player knows. \nCoordinate combat uses the saved spatial scene. Supply one combat_scenes entry when admitting a later roster or an actual new arena. Omit it to reuse the scene. For the same map ID, keep the existing bounds, grid and layers: all saved bodies, objects, blockers, zones and terrain remain authoritative; supplied rows with existing IDs do not edit or relocate them. New IDs add genuinely present scene facts. For a new map ID, explicitly place every accompanying saved body/object by its exact ID. Existing dimensions, activity and mechanic metadata are retained; only actual destination position, facing, plane and ambient lighting are admitted. Include active summons, carried/worn objects, and a live Mage Hand with its cargo and caster. Arena replacement is unavailable while an anchored object, wall panel including permanent Stone, retained coordinate area/terrain or anchored light needs its current scene. Those effects are preserved and the operation clearly rejects before initiative; do not remove them or substitute a different map ID to bypass this limit. Exploration does not require map movement."
+    description: "Roll Initiative and establish an encounter between two canonical creature states. When combat is inactive and the player declares a hostile weapon attack against a known present creature, including a companion, you MUST call this operation before any player-facing prose and before resolving the attack, then follow the freshly exposed combat lifecycle and weapon-attack operations. Do not decide in prose that the attack misses, is deflected, or is de-escalated. Do not restate the scene or ask what the player does instead. Do not substitute an Athletics or other skill check for the attack.\nCoordinate combat requires a saved spatial scene. For the first encounter, supply one scene in combat_scenes using the spatial_scene format 1 content definition: format=1; map with id, revision, bounds.min/max (three coordinates), grid.cell_size/unit='ft'/origin (two coordinates), and layers (id/min_elevation/max_elevation); entities, geometry, zones and terrain arrays. Each combatant needs exactly one active creature body: id, map_id, position (three coordinates), footprint (box.half_extents or circle.radius), height, facing (two coordinates), active, movement, visibility, and metadata with participant_ref equal to its saved actor ID, creature_type, plane and lighting. Choose physical positions and body dimensions from the encounter fiction; do not invent a target-distance substitute. Include known blockers and terrain. A map drawn without ground gets a plain floor under its lowest body; draw the floor yourself, as blocking geometry with metadata ground=true, plane and material, when part of the map has no floor or its material matters. Declare metadata.player.label/kind only on bodies and geometry the player knows. \nCoordinate combat uses the saved spatial scene. Supply one combat_scenes entry when admitting a later roster or an actual new arena. Omit it to reuse the scene. For the same map ID, keep the existing bounds, grid and layers: all saved bodies, objects, blockers, zones and terrain remain authoritative; supplied rows with existing IDs do not edit or relocate them. New IDs add genuinely present scene facts. For a new map ID, explicitly place every accompanying saved body/object by its exact ID. Existing dimensions, activity and mechanic metadata are retained; only actual destination position, facing, plane and ambient lighting are admitted. Include active summons, carried/worn objects, and a live Mage Hand with its cargo and caster. Arena replacement is unavailable while an anchored object, wall panel including permanent Stone, retained coordinate area/terrain or anchored light needs its current scene. Those effects are preserved and the operation clearly rejects before initiative; do not remove them or substitute a different map ID to bypass this limit. Exploration does not require map movement."
     pre_conditions:
     - condition: combat.encounter_active != true
       error: A combat encounter is already active.
@@ -62188,7 +62188,7 @@ tools:
     parameters:
     - param_combatants_85d2d4fa700e5f64
   start_group_combat_encounter:
-    description: "Roll Initiative once for every living creature taking part in a group encounter. Supply all player characters, GM-controlled companions, and hostiles that are present when combat starts. The engine owns the resulting order; never omit a present companion merely to fit the two-creature encounter operation.\nCoordinate combat requires a saved spatial scene. For the first encounter, supply one scene in combat_scenes using the spatial_scene format 1 content definition: format=1; map with id, revision, bounds.min/max (three coordinates), grid.cell_size/unit='ft'/origin (two coordinates), and layers (id/min_elevation/max_elevation); entities, geometry, zones and terrain arrays. Each combatant needs exactly one active creature body: id, map_id, position (three coordinates), footprint (box.half_extents or circle.radius), height, facing (two coordinates), active, movement, visibility, and metadata with participant_ref equal to its saved actor ID, creature_type, plane and lighting. Choose physical positions and body dimensions from the encounter fiction; do not invent a target-distance substitute. Include known blockers and terrain. Declare metadata.player.label/kind only on bodies and geometry the player knows. \nCoordinate combat uses the saved spatial scene. Supply one combat_scenes entry when admitting a later roster or an actual new arena. Omit it to reuse the scene. For the same map ID, keep the existing bounds, grid and layers: all saved bodies, objects, blockers, zones and terrain remain authoritative; supplied rows with existing IDs do not edit or relocate them. New IDs add genuinely present scene facts. For a new map ID, explicitly place every accompanying saved body/object by its exact ID. Existing dimensions, activity and mechanic metadata are retained; only actual destination position, facing, plane and ambient lighting are admitted. Include active summons, carried/worn objects, and a live Mage Hand with its cargo and caster. Arena replacement is unavailable while an anchored object, wall panel including permanent Stone, retained coordinate area/terrain or anchored light needs its current scene. Those effects are preserved and the operation clearly rejects before initiative; do not remove them or substitute a different map ID to bypass this limit. Exploration does not require map movement."
+    description: "Roll Initiative once for every living creature taking part in a group encounter. Supply all player characters, GM-controlled companions, and hostiles that are present when combat starts. The engine owns the resulting order; never omit a present companion merely to fit the two-creature encounter operation.\nCoordinate combat requires a saved spatial scene. For the first encounter, supply one scene in combat_scenes using the spatial_scene format 1 content definition: format=1; map with id, revision, bounds.min/max (three coordinates), grid.cell_size/unit='ft'/origin (two coordinates), and layers (id/min_elevation/max_elevation); entities, geometry, zones and terrain arrays. Each combatant needs exactly one active creature body: id, map_id, position (three coordinates), footprint (box.half_extents or circle.radius), height, facing (two coordinates), active, movement, visibility, and metadata with participant_ref equal to its saved actor ID, creature_type, plane and lighting. Choose physical positions and body dimensions from the encounter fiction; do not invent a target-distance substitute. Include known blockers and terrain. A map drawn without ground gets a plain floor under its lowest body; draw the floor yourself, as blocking geometry with metadata ground=true, plane and material, when part of the map has no floor or its material matters. Declare metadata.player.label/kind only on bodies and geometry the player knows. \nCoordinate combat uses the saved spatial scene. Supply one combat_scenes entry when admitting a later roster or an actual new arena. Omit it to reuse the scene. For the same map ID, keep the existing bounds, grid and layers: all saved bodies, objects, blockers, zones and terrain remain authoritative; supplied rows with existing IDs do not edit or relocate them. New IDs add genuinely present scene facts. For a new map ID, explicitly place every accompanying saved body/object by its exact ID. Existing dimensions, activity and mechanic metadata are retained; only actual destination position, facing, plane and ambient lighting are admitted. Include active summons, carried/worn objects, and a live Mage Hand with its cargo and caster. Arena replacement is unavailable while an anchored object, wall panel including permanent Stone, retained coordinate area/terrain or anchored light needs its current scene. Those effects are preserved and the operation clearly rejects before initiative; do not remove them or substitute a different map ID to bypass this limit. Exploration does not require map movement."
     pre_conditions:
     - condition: combat.encounter_active != true
       error: A combat encounter is already active.
@@ -74494,6 +74494,17 @@ tools:
       - call: save_srd_otherworldly_turn_budget
         params:
           actor_state: '{_actor_id}'
+    - condition: lasting_state.spatial_scene != null
+      on_true:
+      - call: give_srd_lite_map_its_floor
+        params:
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _floor_added: _floor_added
+      - increment:
+          field: lasting_state.spatial_scene.map.revision
+          amount: 1
+        condition: _floor_added == true
     - narrate:
         text: '{narration}'
         style: player_facing
@@ -159652,6 +159663,11 @@ tools:
     - param_lasting_state_f791c68f01bb49c8
   qualify_srd_environment_ground:
     effects:
+    - require:
+        condition: point[0] >= lasting_state.spatial_scene.map.bounds.min[0] and point[0] <= lasting_state.spatial_scene.map.bounds.max[0]
+          and point[1] >= lasting_state.spatial_scene.map.bounds.min[1] and point[1] <= lasting_state.spatial_scene.map.bounds.max[1]
+          and point[2] > lasting_state.spatial_scene.map.bounds.min[2] and point[2] < lasting_state.spatial_scene.map.bounds.max[2]
+        error: Choose a spot on the ground, on the map. Check input 'environment_origin'.
     - set:
         field: _environment_ground_id
         value: null
@@ -159705,7 +159721,7 @@ tools:
             == plane
     - require:
         condition: _environment_ground_id != null
-        error: Choose a point on actual same-plane supporting ground. Check input 'environment_origin'.
+        error: Choose a spot on the ground. Check input 'environment_origin'.
     metadata:
       category: internal
       visible_to_player: false
@@ -162506,6 +162522,199 @@ tools:
       max_items: 3
     - param_direction_d5a21cd608cb30dc
     - param_include_origin_bab731739bb299a2
+  give_srd_lite_map_its_floor:
+    description: Give a map drawn without any ground a plain floor under its lowest body.
+    effects:
+    - set:
+        field: _floor_added
+        value: false
+    - set:
+        field: _floor_map
+        value: lasting_state.spatial_scene.map
+    - set:
+        field: _floor_rows
+        value: lasting_state.spatial_scene.geometry
+    - set:
+        field: _floor_drawn
+        value: false
+    - for_each:
+        collection: _floor_rows
+        as: _floor_row
+        do:
+        - set:
+            field: _floor_drawn
+            value: true
+          condition: _floor_row.metadata.map_floor == true or (_floor_row.metadata.ground == true and _floor_row.metadata.source_environment_id
+            == null and _floor_row.metadata.solid_wall_source_id == null and _floor_row.metadata.srd_spell_object
+            == null and _floor_row.metadata.overlay_area_id == null)
+    - condition: _floor_drawn != true
+      on_true:
+      - set:
+          field: _floor_added
+          value: true
+      - set:
+          field: _floor_lowest
+          value: 0
+      - set:
+          field: _floor_plane
+          value: null
+      - set:
+          field: _floor_bodies
+          value: lasting_state.spatial_scene.entities
+      - for_each:
+          collection: _floor_bodies
+          as: _floor_body
+          do:
+          - condition: _floor_body.active == true and _floor_body.metadata.is_object != true
+            on_true:
+            - set:
+                field: _floor_lowest
+                value: min(_floor_lowest, _floor_body.position[2])
+            - set:
+                field: _floor_plane
+                value: _floor_body.metadata.plane
+              condition: _floor_plane == null and _floor_body.metadata.plane != 'ethereal'
+      - set:
+          field: _floor_plane
+          value: '''material'''
+        condition: _floor_plane == null
+      - set:
+          field: _floor_top
+          value: max(_floor_map.bounds.min[2], _floor_lowest)
+      - list_push:
+          list: _floor_rows
+          value:
+            id: '''map-floor'''
+            map_id: _floor_map.id
+            volume:
+              kind: '''box'''
+              min:
+              - _floor_map.bounds.min[0]
+              - _floor_map.bounds.min[1]
+              - _floor_top - 1
+              max:
+              - _floor_map.bounds.max[0]
+              - _floor_map.bounds.max[1]
+              - _floor_top
+            active: true
+            movement: '''blocking'''
+            occupies_cells: false
+            visibility: '''opaque'''
+            metadata:
+              ground: true
+              map_floor: true
+              plane: _floor_plane
+              drawn_bottom: _floor_map.bounds.min[2]
+            destroyed:
+              active: false
+              movement: '''passable'''
+              visibility: '''clear'''
+      - set:
+          field: _floor_patch
+          value:
+            bounds:
+              min:
+              - _floor_map.bounds.min[0]
+              - _floor_map.bounds.min[1]
+              - min(_floor_map.bounds.min[2], _floor_top - 1)
+              max: _floor_map.bounds.max
+      - set:
+          field: _floor_patch
+          value:
+            map: merge(_floor_map, _floor_patch)
+            geometry: _floor_rows
+      - set:
+          field: lasting_state.spatial_scene
+          value: merge(lasting_state.spatial_scene, _floor_patch)
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_lasting_state_f791c68f01bb49c8
+  resolve_srd_open_point_light:
+    description: The light at a point no lit zone holds, taken from the nearest creature, first from those
+      standing outside every lit zone.
+    effects:
+    - set:
+        field: _open_point_light
+        value: null
+    - set:
+        field: _open_point_away
+        value: null
+    - set:
+        field: _zone_body_light
+        value: null
+    - set:
+        field: _zone_body_away
+        value: null
+    - set:
+        field: _open_light_zones
+        value: lasting_state.spatial_scene.zones
+    - set:
+        field: _open_light_bodies
+        value: lasting_state.spatial_scene.entities
+    - for_each:
+        collection: _open_light_bodies
+        as: _open_light_body
+        do:
+        - condition: _open_light_body.active == true and _open_light_body.metadata.is_object != true and _open_light_body.metadata.plane
+            == plane and (_open_light_body.metadata.lighting == 'bright' or _open_light_body.metadata.lighting == 'dim' or _open_light_body.metadata.lighting == 'darkness' or _open_light_body.metadata.lighting == 'magical_darkness')
+          on_true:
+          - set:
+              field: _open_light_away
+              value: (_open_light_body.position[0] - point[0]) ** 2 + (_open_light_body.position[1] - point[1])
+                ** 2 + (_open_light_body.position[2] - point[2]) ** 2
+          - set:
+              field: _open_light_zoned
+              value: false
+          - for_each:
+              collection: _open_light_zones
+              as: _open_light_zone
+              do:
+              - condition: _open_light_zone.metadata.active != false and _open_light_zone.metadata.plane == plane
+                  and _open_light_zone.metadata.lighting != null
+                on_true:
+                - call: srd_information_segment_interval
+                  params:
+                    start: '{_open_light_body.position}'
+                    end: '{_open_light_body.position}'
+                    volume: '{_open_light_zone.shape}'
+                  export_context:
+                    _segment_hit: _segment_hit
+                - set:
+                    field: _open_light_zoned
+                    value: true
+                  condition: _segment_hit == true
+          - condition: _open_light_zoned == true
+            on_true:
+            - condition: _zone_body_away == null or _open_light_away < _zone_body_away
+              on_true:
+              - set:
+                  field: _zone_body_light
+                  value: _open_light_body.metadata.lighting
+              - set:
+                  field: _zone_body_away
+                  value: _open_light_away
+            on_false:
+            - condition: _open_point_away == null or _open_light_away < _open_point_away
+              on_true:
+              - set:
+                  field: _open_point_light
+                  value: _open_light_body.metadata.lighting
+              - set:
+                  field: _open_point_away
+                  value: _open_light_away
+    - set:
+        field: _open_point_light
+        value: _zone_body_light
+      condition: _open_point_light == null
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_point_5302e4c3a7d97ba4
+    - param_plane_1f147b6f378b0935
+    - param_lasting_state_7bff8d20c3cf7d0f
   resolve_srd_illumination_point_sight:
     effects:
     - call: srd_information_scene_entity
@@ -162632,9 +162841,20 @@ tools:
                 field: _illumination_point_obscured
                 value: true
               condition: _segment_hit == true
+    - condition: _illumination_point_ambient == null
+      on_true:
+      - call: resolve_srd_open_point_light
+        params:
+          point: '{point}'
+          plane: '{_illumination_point_plane}'
+        export_context:
+          _open_point_light: _open_point_light
+      - set:
+          field: _illumination_point_ambient
+          value: _open_point_light
     - require:
         condition: _illumination_point_ambient != null
-        error: The unoccupied point needs actual ambient lighting in a containing scene zone.
+        error: Nothing on the map says how well lit that spot is.
     - call: resolve_srd_information_light
       params:
         point: '{point}'
@@ -248615,7 +248835,8 @@ tools:
               <= _solid_wall_min[1] and _stone_support.volume.max[1] >= _solid_wall_max[1]
     - require:
         condition: _stone_support_found == true
-        error: Selected Stone panels need continuous actual stone support at their complete base.
+        error: Wall of Stone has to stand on stone along its whole base, and the ground there isn't recorded
+          as stone. The Game Master can record what the ground is made of. Check input 'solid_wall_origin'.
     - call: resolve_srd_illumination_point_sight
       params:
         observer_state: '{_caster_state_id}'
@@ -255610,9 +255831,20 @@ tools:
                 field: _illumination_point_obscured
                 value: true
               condition: _segment_hit == true
+    - condition: _illumination_point_ambient == null
+      on_true:
+      - call: resolve_srd_open_point_light
+        params:
+          point: '{point}'
+          plane: '{_illumination_point_plane}'
+        export_context:
+          _open_point_light: _open_point_light
+      - set:
+          field: _illumination_point_ambient
+          value: _open_point_light
     - require:
         condition: _illumination_point_ambient != null
-        error: The unoccupied point needs actual ambient lighting in a containing scene zone.
+        error: Nothing on the map says how well lit that spot is.
     - call: resolve_srd_information_light
       params:
         point: '{point}'
@@ -255918,10 +256150,20 @@ tools:
                 field: _illumination_point_obscured
                 value: true
               condition: _segment_hit == true
+    - condition: _illumination_point_ambient == null
+      on_true:
+      - call: resolve_srd_open_point_light
+        params:
+          point: '{_presence_sight_point}'
+          plane: '{_illumination_point_plane}'
+        export_context:
+          _open_point_light: _open_point_light
+      - set:
+          field: _illumination_point_ambient
+          value: _open_point_light
     - require:
         condition: _illumination_point_ambient != null
-        error: The unoccupied _presence_sight_point needs actual ambient lighting in a containing scene
-          zone.
+        error: Nothing on the map says how well lit that spot is.
     - call: resolve_srd_information_light
       params:
         point: '{_presence_sight_point}'
@@ -259909,7 +260151,8 @@ tools:
     - param_source_id_da8b650d256d2fc5
     - param_lasting_state_7bff8d20c3cf7d0f
   record_srd_earth_material:
-    description: Record actual natural dirt, sand or clay for one existing terrain identity.
+    description: Record what one existing piece of ground or terrain is made of, natural dirt, sand or clay, or
+      stone. A map drawn without ground has a floor with the ID map-floor.
     effects:
     - call: require_srd_pending_window_closed
     - require:
@@ -259955,6 +260198,11 @@ tools:
           material: material
           natural_terrain: true
     - set:
+        field: _earth_material_patch
+        value:
+          material: material
+      condition: material == 'stone'
+    - set:
         field: _earth_metadata
         value: merge(_earth_geometry.metadata, _earth_material_patch)
     - require:
@@ -259997,6 +260245,7 @@ tools:
       - dirt
       - sand
       - clay
+      - stone
     - param_lasting_state_f791c68f01bb49c8
   validate_srd_earthquake_geometry:
     effects:
@@ -296737,10 +296986,20 @@ tools:
                 field: _illumination_point_obscured
                 value: true
               condition: _segment_hit == true
+    - condition: _illumination_point_ambient == null
+      on_true:
+      - call: resolve_srd_open_point_light
+        params:
+          point: '{_presence_sight_point}'
+          plane: '{_illumination_point_plane}'
+        export_context:
+          _open_point_light: _open_point_light
+      - set:
+          field: _illumination_point_ambient
+          value: _open_point_light
     - require:
         condition: _illumination_point_ambient != null
-        error: The unoccupied _presence_sight_point needs actual ambient lighting in a containing scene
-          zone.
+        error: Nothing on the map says how well lit that spot is.
     - call: resolve_srd_information_light
       params:
         point: '{_presence_sight_point}'
@@ -335992,10 +336251,21 @@ tools:
                 field: _illumination_point_obscured
                 value: true
               condition: _segment_hit == true
+    - condition: _illumination_point_ambient == null
+      on_true:
+      - call: resolve_srd_open_point_light
+        params:
+          point: '{_presence_sight_point}'
+          plane: '{_illumination_point_plane}'
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _open_point_light: _open_point_light
+      - set:
+          field: _illumination_point_ambient
+          value: _open_point_light
     - require:
         condition: _illumination_point_ambient != null
-        error: The unoccupied _presence_sight_point needs actual ambient lighting in a containing scene
-          zone.
+        error: Nothing on the map says how well lit that spot is.
     - call: retained_spell_query_resolve_srd_information_light
       params:
         point: '{_presence_sight_point}'
@@ -357413,10 +357683,24 @@ tools:
         on_false:
         - condition: _reentry_requested.map.id == _reentry_saved.map.id
           on_true:
+          - set:
+              field: _reentry_drawn_bottom
+              value: null
+          - set:
+              field: _reentry_rows
+              value: _reentry_saved.geometry
+          - for_each:
+              collection: _reentry_rows
+              as: _reentry_row
+              do:
+              - set:
+                  field: _reentry_drawn_bottom
+                  value: _reentry_row.metadata.drawn_bottom
+                condition: _reentry_row.metadata.map_floor == true
           - require:
               condition: _reentry_requested.map.bounds.min[0] == _reentry_saved.map.bounds.min[0] and
-                _reentry_requested.map.bounds.min[1] == _reentry_saved.map.bounds.min[1] and _reentry_requested.map.bounds.min[2]
-                == _reentry_saved.map.bounds.min[2]
+                _reentry_requested.map.bounds.min[1] == _reentry_saved.map.bounds.min[1] and (_reentry_requested.map.bounds.min[2]
+                == _reentry_saved.map.bounds.min[2] or _reentry_requested.map.bounds.min[2] == _reentry_drawn_bottom)
               error: A same-map roster addition must preserve its bounds.
           - require:
               condition: _reentry_requested.map.bounds.max[0] == _reentry_saved.map.bounds.max[0] and
@@ -357863,6 +358147,15 @@ tools:
           - set:
               field: lasting_state.spatial_scene
               value: _reentry_next
+    - call: give_srd_lite_map_its_floor
+      params:
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _floor_added: _floor_added
+    - increment:
+        field: lasting_state.spatial_scene.map.revision
+        amount: 1
+      condition: _floor_added == true and _reentry_map_changed != true
     - call: reconcile_srd_lite_exploration_mage_hand
       params:
         lasting_state: '{_lasting_state_id}'

@@ -551,5 +551,190 @@
  },
  "left_out": {
   "shield": "Its one round runs from a reaction, which only a fight offers, and a fight's own turns start the clock."
+ },
+ "bare_map": {
+  "about": "The fight of the second opening on a map drawn with no floor and no lit zone. The Game Master only says what the ground is made of.",
+  "opening": {
+   "steps": [
+    {
+     "action": "start_combat_encounter_entities",
+     "inputs": {
+      "first_actor": "caster",
+      "second_actor": "bandit",
+      "first_surprised": false,
+      "second_surprised": true,
+      "tie_winner": "first",
+      "combat_scenes": [
+       {
+        "format": 1,
+        "map": {
+         "id": "field",
+         "revision": 1,
+         "bounds": {
+          "min": [
+           -60,
+           -60,
+           0
+          ],
+          "max": [
+           60,
+           60,
+           60
+          ]
+         },
+         "grid": {
+          "cell_size": 5,
+          "unit": "ft",
+          "origin": [
+           -60,
+           -60
+          ]
+         },
+         "layers": [
+          {
+           "id": "ground",
+           "min_elevation": 0,
+           "max_elevation": 60
+          }
+         ]
+        },
+        "entities": [
+         {
+          "id": "caster",
+          "map_id": "field",
+          "position": [
+           0,
+           0,
+           0
+          ],
+          "footprint": {
+           "kind": "box",
+           "half_extents": [
+            0.4,
+            0.4
+           ]
+          },
+          "height": 6,
+          "facing": [
+           1,
+           0
+          ],
+          "active": true,
+          "movement": "blocking",
+          "visibility": "opaque",
+          "metadata": {
+           "participant_ref": "caster",
+           "plane": "material",
+           "lighting": "bright",
+           "creature_type": "humanoid",
+           "player": {
+            "label": "caster",
+            "kind": "creature"
+           }
+          }
+         },
+         {
+          "id": "friend",
+          "map_id": "field",
+          "position": [
+           0,
+           5,
+           0
+          ],
+          "footprint": {
+           "kind": "box",
+           "half_extents": [
+            0.4,
+            0.4
+           ]
+          },
+          "height": 6,
+          "facing": [
+           1,
+           0
+          ],
+          "active": true,
+          "movement": "blocking",
+          "visibility": "opaque",
+          "metadata": {
+           "participant_ref": "friend",
+           "plane": "material",
+           "lighting": "bright",
+           "creature_type": "humanoid",
+           "player": {
+            "label": "friend",
+            "kind": "creature"
+           }
+          }
+         },
+         {
+          "id": "bandit",
+          "map_id": "field",
+          "position": [
+           5,
+           0,
+           0
+          ],
+          "footprint": {
+           "kind": "box",
+           "half_extents": [
+            0.4,
+            0.4
+           ]
+          },
+          "height": 6,
+          "facing": [
+           1,
+           0
+          ],
+          "active": true,
+          "movement": "blocking",
+          "visibility": "opaque",
+          "metadata": {
+           "participant_ref": "bandit",
+           "plane": "material",
+           "lighting": "bright",
+           "creature_type": "humanoid",
+           "player": {
+            "label": "bandit",
+            "kind": "creature"
+           }
+          }
+         }
+        ],
+        "geometry": [],
+        "zones": [],
+        "terrain": []
+       }
+      ]
+     }
+    },
+    {
+     "action": "record_srd_earth_material",
+     "inputs": {
+      "geometry_id": "map-floor",
+      "material": "stone"
+     }
+    }
+   ],
+   "casts": {
+    "any": [
+     {
+      "action": "cast_spell",
+      "names_spell": true
+     }
+    ]
+   }
+  },
+  "choices": {
+   "misty_step": {
+    "travel_destination": [
+     0,
+     20,
+     0
+    ]
+   }
+  },
+  "not_cast_in_a_fight": {}
  }
 }
