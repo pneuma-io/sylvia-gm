@@ -182,6 +182,39 @@ fn a_reach_query_that_asks_for_points_gets_the_exit_point_on_the_boundary() {
     sylvia_engine::spatial::admit_spatial_result(&far, &missed).expect("the miss admits");
 }
 
+/// A stretch of a route further on: asked from a given point, the reach query answers as it would with
+/// the mover standing there, wherever the mover is now.
+#[test]
+fn a_reach_query_from_a_given_point_answers_as_if_the_mover_stood_there() {
+    let (from, to, reactor) = ([14.0, 58.0, 0.0], [40.0, 70.0, 0.0], [10.0, 50.0, 0.0]);
+    let query = json!({"kind": "body_proximity", "map_id": "field", "moving_entity_id": "mover",
+                       "fixed_entity_id": "reactor", "destination": to, "radius": 5, "points": true});
+    let there = resolve(&scene(&[("mover", from), ("reactor", reactor)]), query.clone());
+    assert_eq!((&there["hit"], &there["entry_point"]), (&json!(true), &json!(from)), "{there}");
+    let elsewhere = scene(&[("mover", [90.0, 10.0, 0.0]), ("reactor", reactor)]);
+    assert_ne!(resolve(&elsewhere, query.clone())["exit"], there["exit"]);
+    let mut asked = query;
+    asked["start"] = json!(from);
+    let answer = resolve(&elsewhere, asked.clone());
+    for key in ["hit", "entry", "exit", "minimum_distance", "entry_point", "exit_point"] {
+        assert_eq!(answer[key], there[key], "{key}");
+    }
+
+    asked["start"] = json!([120.0, 58.0, 0.0]);
+    let refused = admit_spatial_query(&elsewhere, &asked).expect_err("a start off the map");
+    assert!(format!("{refused:?}").contains("Start is outside map bounds"), "{refused:?}");
+}
+
+#[test]
+fn the_ruleset_check_accepts_a_starting_point_and_reports_one_that_is_not() {
+    assert_eq!(proximity_findings(Some("true\n      start: '{from}'")), Vec::<String>::new());
+    let findings = proximity_findings(Some("true\n      start: here"));
+    assert!(
+        findings.iter().any(|finding| finding.contains("start must contain three coordinates")),
+        "{findings:?}"
+    );
+}
+
 /// The Ruleset check of a `body_proximity` query whose `points` is `value` (YAML).
 fn proximity_findings(points: Option<&str>) -> Vec<String> {
     let points = points.map(|value| format!("\n      points: {value}")).unwrap_or_default();
