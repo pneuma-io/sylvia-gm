@@ -87,6 +87,22 @@ fn character_building_reaches_the_runtime_as_written() {
     assert_eq!(runtime["character_building"], building);
 }
 
+/// An author never writes the feature: a source with the section compiles to a package that
+/// requires it, and one without the section to a package that doesn't.
+#[test]
+fn a_source_that_builds_characters_requires_the_feature() {
+    let requires = |source: &Json| {
+        let compiled = compile_ruleset_source(json::dumps(source, Dump::DEFAULT).as_bytes()).unwrap();
+        let features = compiled.draft.record["compatibility"]["requires"].as_array().unwrap().clone();
+        features.contains(&Json::from("character_building.v1"))
+    };
+    let mut source = json::loads(VECTORS).unwrap()["small"].clone();
+    assert!(!requires(&source));
+    source["character_building"] =
+        serde_json::json!({"participant_kind": "sailor", "creation": {"choices": [], "apply": "sign_on"}});
+    assert!(requires(&source));
+}
+
 #[test]
 fn ruleset_source_matches_python() {
     let vectors = json::loads(VECTORS).unwrap();
