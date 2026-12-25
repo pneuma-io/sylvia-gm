@@ -14,7 +14,8 @@
    * @typedef {{ basis: string, operation_id: string }} PendingOperation
    * @typedef {{ chat_id: string, operation_id: string, stopping: boolean }} Reply
    * @typedef {{ document: Document, uuid: () => string, bridge: () => any, models: () => ChatModel[] | null | undefined,
-   *   defaultModel: () => ChatModel | null | undefined, error: (fallback: string, error: unknown) => string }} CharacterChatOptions
+   *   defaultModel: () => ChatModel | null | undefined, error: (fallback: string, error: unknown) => string,
+   *   bringIn: (closed: () => void) => void }} CharacterChatOptions
    */
 
   // Build the dialog once; all card and model text is set with textContent, never as HTML.
@@ -40,6 +41,7 @@
               <span id="character-chat-card-face"></span>
               <p class="cc-card-summary" id="character-chat-card-summary"></p>
             </div>
+            <button class="btn btn-secondary btn-sm" id="character-chat-bring-in" type="button">Bring in a character</button>
             <label for="character-chat-user-name">Your name in the chat</label>
             <input id="character-chat-user-name" type="text" maxlength="60" placeholder="You" autocomplete="off" list="character-chat-personas">
             <datalist id="character-chat-personas"></datalist>
@@ -69,7 +71,7 @@
             <button class="btn btn-secondary" id="character-chat-stop" type="button" hidden>Stop</button>
           </form>
         </section>
-        <p class="cc-empty" id="character-chat-empty">Choose a character to start a chat, or open a saved one.</p>
+        <p class="cc-empty" id="character-chat-empty"></p>
       </div>
       <p class="cc-status" id="character-chat-status" role="status" aria-live="polite"></p>`;
     document.body.append(dialog);
@@ -141,6 +143,7 @@
     function lock() {
       const composerReady = Boolean(chat?.card_available) && !busy;
       node('character-chat-start').disabled = busy || !selectedCard() || !selectedModel();
+      node('character-chat-bring-in').disabled = busy;
       node('character-chat-input').disabled = !composerReady;
       node('character-chat-send').disabled = !composerReady;
       // A chat that can't go on has no box, unless it holds words the player typed before that.
@@ -177,6 +180,10 @@
         select.append(option);
       }
       if (cards.some((card) => card.artifact_id === previous)) select.value = previous;
+      select.disabled = !cards.length;
+      node('character-chat-empty').textContent = cards.length
+        ? 'Choose a character to start a chat, or open a saved one.'
+        : 'Bring in a character to start a chat.';
       renderCardSummary();
       const modelSelect = node('character-chat-model');
       const previousModel = selectedModel();
@@ -202,7 +209,7 @@
         ? [characterSummary(card), card.has_greeting ? '' : 'This card has no greeting, so you speak first.']
             .filter(Boolean)
             .join(' ')
-        : 'No Universal character cards yet. On Home, choose Bring your world into Sylvia.';
+        : 'No characters yet. Bring one in from SillyTavern, Marinara Engine or any character card file.';
     }
 
     function renderSaved() {
@@ -513,6 +520,12 @@
     }
 
     node('character-chat-close').addEventListener('click', () => dialog.close());
+    // The import opens over this dialog; what came in is in the list when it closes.
+    node('character-chat-bring-in').addEventListener('click', () =>
+      options.bringIn(() => {
+        if (dialog.open) void open();
+      }),
+    );
     node('character-chat-back').addEventListener('click', () => {
       chat = null;
       pendingSend = null;
@@ -551,7 +564,7 @@
       if (dialog.open) layout();
     });
 
-    return { open, openChat, state: () => ({ cards, chats, chat, busy }) };
+    return { open, openChat, close: () => dialog.close(), state: () => ({ cards, chats, chat, busy }) };
   }
 
   root.SylviaCharacterChat = { create };

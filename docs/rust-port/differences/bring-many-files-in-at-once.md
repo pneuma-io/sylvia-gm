@@ -10,4 +10,8 @@ shows one list of what it found. The player opens a row to read it, ticks what t
 stop at any time. What was reviewed is exactly what is saved, even if the file changes meanwhile.
 Files of keys are never opened, and nothing is kept of a review that is closed.
 
+Character chat has a button to it. Without a character it named a place in Settings and a kind of card
+that a player had no reason to know; now it says where one can come from, and what comes in is in its
+list when the player is back.
+
 `docs/reference/character-card-import.md` has the detail.
