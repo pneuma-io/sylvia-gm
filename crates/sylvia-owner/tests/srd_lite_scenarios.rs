@@ -9860,6 +9860,60 @@ fn leaving_a_failed_response_outside_a_fight_ends_no_turn() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// Neri keeps Fly up by concentration, and has kept it through the blow, when Iri's Stunning Strike
+/// stuns her. The spell ends there and then.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_caster_stunned_by_a_monk_loses_the_spell_at_once() {
+    let (mut monk, mut monk_state) = starter("monk", "iri");
+    monk["data"]["level"] = json!(5);
+    monk["data"]["classes"] = json!([{"id": "monk", "level": 5}]);
+    monk_state["resources"]["focus_point"] = json!(5);
+    monk_state["resource_maxima"]["focus_point"] = json!(5);
+    let (neri, neri_state) =
+        NeriCast::new("fly", "cast-group", "spell_slot_3", json!({})).caster(Some("companion"));
+    let flies = tool(
+        "cast_spell_outside_combat",
+        json!({"spell": "fly", "caster": "neri", "caster_state": "neri", "targets": ["neri"],
+               "slot_resource": "spell_slot_3", "verbal_component_available": true,
+               "somatic_component_available": true, "material_component_available": true,
+               "material_item_ids": ["component_pouch"], "all_targets_willing": true,
+               "targets_max_distance": 0, "caster_can_see_all_targets": true,
+               "all_targets_have_clear_path": true}),
+    );
+    let meets = tool(
+        "start_combat_encounter_entities",
+        json!({
+        "first_actor": "iri", "second_actor": "neri", "first_surprised": false,
+        "second_surprised": false, "tie_winner": "first",
+        "combat_scenes": [field(vec![body("iri", [0.0, 0.0, 0.0], "humanoid"),
+                                     body("neri", [5.0, 0.0, 0.0], "humanoid")])]}),
+    );
+    let strikes = tool(
+        "resolve_unarmed_strike",
+        json!({"actor": "iri", "target_state": "neri", "effect": "damage", "distance": 5,
+               "attack_ability": "dexterity", "use_martial_arts_die": true, "use_stunning_strike": true,
+               "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false,
+               "fear_source_in_sight": false}),
+    );
+    // Initiative; the hit and its damage; Neri's concentration holds; her save against the stun fails.
+    let rolls = [rolled(20, &[15, 5, 18]), rolled(8, &[1]), rolled(20, &[19, 2])].concat();
+    let result = play(json!({
+        "id": "stunned-caster", "description": "A monk stuns a caster who is concentrating.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"iri": monk_state, "neri": neri_state}}],
+        "participants": [monk, neri], "rolls": rolls,
+        "steps": [
+            step("Neri lifts off to spar with me.", vec![flies, meets], json!([
+                committed(0), committed(1), holds("neri", "concentration_spell_id", json!("fly"))])),
+            step("I strike to stun her.", vec![strikes], json!([
+                committed(0),
+                holds("neri", "conditions", json!(["stunned"])),
+                holds("neri", "concentration_spell_id", J::Null)]))
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// Whether `actor`'s field holds `equals`.
 fn holds(actor: &str, field: &str, equals: J) -> J {
     json!({"subject": "state", "path": [ENTITIES, actor, field], "equals": equals})
