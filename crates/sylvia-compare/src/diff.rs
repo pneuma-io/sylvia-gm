@@ -162,7 +162,7 @@ impl Rules {
             ],
             volatile_files: Vec::new(),
             // The diagnostics writer stages each snapshot here and renames it into place, and
-            // the owner's shutdown waits at most a second for that last write. A slow disk can
+            // the owner's shutdown waits ten seconds at most for that last write. A stuck disk can
             // end the run between the two, in any session, and nothing ever reads the file.
             optional_files: vec![r"^diagnostics/runtime\.pending\.jsonl$".into()],
             ignore_headers_row_8: Vec::new(),

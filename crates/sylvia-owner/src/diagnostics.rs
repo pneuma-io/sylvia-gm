@@ -21,6 +21,9 @@ pub const MAX_RECORDS: usize = 512;
 pub const MAX_AGE_SECONDS: f64 = 7.0 * 24.0 * 60.0 * 60.0;
 const WRITE_INTERVAL: Duration = Duration::from_secs(1);
 const RETRY_INTERVAL: Duration = Duration::from_secs(30);
+/// The longest a closing owner waits for its last write. A busy disk can take seconds to confirm
+/// one; a stuck disk must not keep Sylvia open.
+const CLOSE_WAIT: Duration = Duration::from_secs(10);
 /// `MAX_REPORT_TEXT`, in characters.
 pub const MAX_REPORT_TEXT: usize = 4000;
 pub const MAX_REPORT_BYTES: usize = 2 * 1024 * 1024;
@@ -601,7 +604,9 @@ impl LocalDiagnostics {
         Ok(Json::Object(result))
     }
 
-    /// `close()`: one final write; a stuck filesystem never holds shutdown past a second.
+    /// `close()`: one final write, which holds shutdown until it ends, for [`CLOSE_WAIT`] at most.
+    /// Past that the log is left without its last lines, and since `owner_stopped` is one of them,
+    /// the next start records `owner_interrupted`.
     pub fn close(&self) {
         self.record("owner_stopped", Fields::default());
         {
@@ -612,7 +617,7 @@ impl LocalDiagnostics {
         }
         self.shared.woken.notify_all();
         if let Some(finished) = self.finished.lock().expect("diagnostics lock").take() {
-            let _ = finished.recv_timeout(Duration::from_secs(1));
+            let _ = finished.recv_timeout(CLOSE_WAIT);
         }
     }
 
@@ -757,6 +762,7 @@ fn writer(shared: &Shared) {
 mod tests {
     use super::*;
     use serde_json::json;
+    use std::sync::atomic::{AtomicBool, Ordering};
 
     fn fixed_clock(seconds: f64) -> Box<dyn Fn() -> f64 + Send + Sync> {
         Box::new(move || seconds)
@@ -837,8 +843,6 @@ mod tests {
         let second = diagnostics.record("command_completed", fields);
         assert_eq!(first, second, "one minute of matching outcomes is one record");
         assert_eq!(first.len(), 32);
-        // `close` waits at most a second for its final write; under load the write can land
-        // later, so wait for it.
         diagnostics.close();
         let text = written(&root, "owner_stopped");
         assert_eq!(events_in(&text), ["owner_started", "command_completed", "owner_stopped"]);
@@ -869,6 +873,33 @@ mod tests {
             ],
             "{text}"
         );
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_last_write_slower_than_a_second_keeps_every_line() {
+        let root = folder("slow-close");
+        // The writer reads the clock before each write: once `slow`, that takes 1.5 seconds, as
+        // a busy disk would.
+        let slow = Arc::new(AtomicBool::new(false));
+        let writer_is_slow = Arc::clone(&slow);
+        let diagnostics = LocalDiagnostics::with_clock(
+            &root,
+            Box::new(move || {
+                let on_writer = std::thread::current().name() == Some("local-diagnostics");
+                if on_writer && writer_is_slow.load(Ordering::SeqCst) {
+                    std::thread::sleep(Duration::from_millis(1500));
+                }
+                1_800_000_000.0
+            }),
+        );
+        written(&root, "owner_started");
+        slow.store(true, Ordering::SeqCst);
+        diagnostics.record("command_completed", Fields::default());
+        diagnostics.close();
+        // Read at once, as the next start does: the closed owner's process has ended by then.
+        let text = std::fs::read_to_string(root.join("diagnostics/runtime.jsonl")).unwrap();
+        assert_eq!(events_in(&text), ["owner_started", "command_completed", "owner_stopped"]);
         let _ = std::fs::remove_dir_all(root);
     }
 
