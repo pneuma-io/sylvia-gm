@@ -547,18 +547,20 @@ fn what_the_panel_gives_a_use_is_an_optional_input_some_panel_binds() {
         &format!("{shine}.chosen.friend"),
         &["both picked and chosen"],
     );
-    // With no map to choose on, and with no button for the features that need no choosing.
-    for (binds, name, says) in [
-        ("{courier: actor}", "shine", "'friend' to what the player chose"),
-        ("{courier: actor, friend: target}", "flare", "only the character"),
+    // With no control that gives what is chosen, and with none for the features that take nothing.
+    let aims = "bindings: {courier: actor, friend: target}\n    per_feature: true\n";
+    let uses = "  - id: use\n    label: Use a feature\n    intent: use_knack\n    params: {}\n    \
+                bindings: {courier: actor}\n    per_feature: true\n";
+    for (control, instead, name, says) in [
+        (
+            aims,
+            "bindings: {courier: actor}\n    per_feature: true\n",
+            "shine",
+            "'friend' to what the player chose",
+        ),
+        (uses, "", "flare", "only the character"),
     ] {
-        let both = SOURCE.replace(
-            "bindings: {courier: actor, friend: target}\n    per_feature",
-            "bindings: BINDS\n    per_feature",
-        );
-        let both =
-            both.replace("bindings: {courier: actor}\n    per_feature", "bindings: BINDS\n    per_feature");
-        let found = of("control_per_feature_invalid", findings(&both.replace("BINDS", binds)));
+        let found = of("control_per_feature_invalid", findings_with(control, instead));
         let at = format!("$.character_features.features.{name}.use");
         let finding = found.iter().find(|finding| finding.path.as_deref() == Some(&at)).expect("it is found");
         assert!(finding.message.contains("no button") && finding.message.contains(says), "{finding:#?}");
@@ -647,10 +649,12 @@ fn a_feature_held_during_another_names_one_that_lasts() {
 
 #[test]
 fn an_effect_nothing_starts_is_found() {
+    // Shine a Light's own step and the errand that does the same.
     let start = "{action: start, holder: friend, from: courier, feature: dazzled}";
+    assert_eq!(SOURCE.matches(start).count(), 2);
     let at = "$.character_features.features.dazzled";
     only(
-        &findings_with(start, "{action: end, holder: friend, from: courier, feature: dazzled}"),
+        &findings(&SOURCE.replace(start, "{action: end, holder: friend, from: courier, feature: dazzled}")),
         USE_INVALID,
         &format!("{at}.lasts"),
         &["no step starts it", "never in effect"],
