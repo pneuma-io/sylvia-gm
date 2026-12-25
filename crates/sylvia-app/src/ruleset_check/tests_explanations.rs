@@ -66,7 +66,7 @@ ui_surfaces:
           conditions: {seasick: Rowing is harder., asleep: Hears nothing but the bell., marooned: Left behind.}
           items: {rope: Holds two sailors., bead: Worth a little in any port.}
   actions:
-  - {id: ring, label: Ring the bell, intent: ring_bell, params: {}, bindings: {}, granted_when: actor_state.rank >= 1}
+  - {id: ring, label: Ring the bell, intent: ring_bell, params: {}, granted_when: actor_state.rank >= 1}
 operating_guide: null
 ";
 const AT: &str = "$.ui_surfaces[0].source.fields.explanations.value";
