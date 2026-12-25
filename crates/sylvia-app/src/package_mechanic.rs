@@ -12,10 +12,10 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, OnceLock};
 use sylvia_base::yaml::Data;
 use sylvia_base::{Json, JsonMap};
-use sylvia_domain::authority::{MechanicContext, MechanicOutcome};
+use sylvia_domain::authority::{MechanicContext, MechanicOutcome, MechanicsChoiceRequest};
 use sylvia_domain::error::DomainError;
 use sylvia_domain::package_library::{canonical_json_bytes, ToolDeclaration};
-use sylvia_engine::dice::Dice;
+use sylvia_engine::dice::{Dice, RolledDie};
 use sylvia_engine::exec::bridge::{json_safe, mutable_json, nested_get};
 use sylvia_engine::exec::context::{deep_copy, ChoiceControl, NestedMode, ProcedureExecutor};
 use sylvia_engine::exec::procedures::ExecProcedure;
@@ -368,7 +368,29 @@ impl PackageMechanic {
     /// Run the tool once against `context`, with the host's action guarantees when its runtime
     /// declares them (`crate::action_guarantees`).
     pub fn execute(&self, context: &MechanicContext) -> Result<MechanicOutcome, MechanicFailure> {
-        crate::action_guarantees::execute(self, context)
+        self.execute_noting(context, &mut Vec::new())
+    }
+
+    /// [`Self::execute`], with every die the action rolls added to `rolled`.
+    pub(crate) fn execute_noting(
+        &self,
+        context: &MechanicContext,
+        rolled: &mut Vec<RolledDie>,
+    ) -> Result<MechanicOutcome, MechanicFailure> {
+        crate::action_guarantees::execute(self, context, rolled)
+    }
+
+    /// The dice an action had rolled when it stopped to ask `context`'s question, which is still
+    /// open: `context` holds the answers given before it. The action runs again and changes
+    /// nothing; `None` when it now comes to another question.
+    pub(crate) fn dice_before(
+        &self,
+        context: &MechanicContext,
+        question: &MechanicsChoiceRequest,
+    ) -> Option<Vec<RolledDie>> {
+        let mut rolled = Vec::new();
+        let outcome = self.execute_noting(context, &mut rolled).ok()?;
+        (outcome.choice.as_ref() == Some(question)).then_some(rolled)
     }
 
     pub(crate) fn tool_name(&self) -> &str {
@@ -403,6 +425,18 @@ impl PackageMechanic {
         context: &MechanicContext,
         salt: Option<&str>,
         isolated: bool,
+    ) -> Result<MechanicOutcome, MechanicFailure> {
+        self.run_noting(name, context, salt, isolated, &mut Vec::new())
+    }
+
+    /// [`Self::run`], with every die it rolls added to `rolled`.
+    pub(crate) fn run_noting(
+        &self,
+        name: &str,
+        context: &MechanicContext,
+        salt: Option<&str>,
+        isolated: bool,
+        rolled: &mut Vec<RolledDie>,
     ) -> Result<MechanicOutcome, MechanicFailure> {
         let inner = &*self.0;
         let host = inner.host.get_or_init(|| PackageHost::shared(&inner.runtime)).clone();
@@ -467,6 +501,7 @@ impl PackageMechanic {
         } else {
             execute(&mut dice)
         };
+        rolled.extend_from_slice(dice.rolled());
         let result = match executed {
             Ok(result) => result,
             Err(ExecError::Suspended(request)) => {
