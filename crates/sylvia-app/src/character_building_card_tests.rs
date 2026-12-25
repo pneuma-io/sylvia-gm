@@ -137,7 +137,8 @@ fn recommending(oaths: &str, boons: &str) -> Rules {
 fn recommended(rules: &Rules, character: &Character) -> (Vec<Json>, Vec<String>, bool) {
     let level = rules.recommend(Stage::Advancement, character, &json!({}), &campaign());
     let choices = level.choices.iter().map(|choice| json!([choice.label, choice.options, choice.from]));
-    (choices.collect(), level.open, level.card.ready)
+    let open = level.yours.iter().map(|choice| choice.label.clone());
+    (choices.collect(), open.collect(), level.card.ready)
 }
 
 #[test]
@@ -152,7 +153,14 @@ fn the_recommended_answers_are_the_first_ones_left() {
     assert_eq!(card(&rules, &ash, json!({})).picks, json!({}));
     // A choice with no recommended option left stays open.
     let rules = recommending("definitions.advised.oaths", "definitions.advised.foes");
-    assert_eq!(recommended(&rules, &ash), (vec![oath], vec!["Boon".to_owned()], false));
+    assert_eq!(recommended(&rules, &ash), (vec![oath.clone()], vec!["Boon".to_owned()], false));
+    // The player answers that one, and the rest is still recommended. It stays theirs to change.
+    let given = json!({"boon": "salve"});
+    let level = rules.recommend(Stage::Advancement, &ash, &given, &campaign());
+    let choices = level.choices.iter().map(|choice| json!([choice.label, choice.options, choice.from]));
+    assert_eq!(choices.collect::<Vec<_>>(), [oath, json!(["Boon", ["Salve"], "player"])]);
+    let yours: Vec<_> = level.yours.iter().map(|choice| &choice.label).collect();
+    assert_eq!((yours, level.card.ready), (vec!["Boon"], true));
 }
 
 #[test]

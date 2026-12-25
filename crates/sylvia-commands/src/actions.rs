@@ -371,11 +371,12 @@ params! {
 }
 
 /// A level-up card with the answers so far or, when `recommended`, every level waiting for the
-/// character with the choices the Ruleset recommends. A read, which changes nothing.
+/// character with the choices the Ruleset recommends, where `picks` holds the player's own answers by
+/// level. A read, which changes nothing.
 pub async fn handle_character_offer(ctx: &CommandHost, p: CharacterOffer) -> CodedResult<Json> {
     use sylvia_app::authority::advancement::{character_offer, recommended_levels};
     let offer = if p.recommended {
-        recommended_levels(&ctx.store, &p.campaign_id, &p.character).await
+        recommended_levels(&ctx.store, &p.campaign_id, &p.character, Json::Object(p.picks.0)).await
     } else {
         character_offer(&ctx.store, &p.campaign_id, &p.character, Json::Object(p.picks.0)).await
     };

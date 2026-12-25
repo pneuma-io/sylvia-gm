@@ -57,7 +57,7 @@ async function page(browser, width) {
         displayHistory: { context: { level_up_offers: [${JSON.stringify(cardFor())}] } },
         bridge: {
           character_offer: (campaign, character, picks, recommended) => recommended
-            ? structuredClone(window.plan)
+            ? window.planWith ? window.planWith(JSON.parse(JSON.stringify(picks))) : structuredClone(window.plan)
             : window.ownerCard(JSON.parse(JSON.stringify(picks)), window.companion || {}),
           preview_player_action: async () => ({ confirmation_required: false, confirmation: 'token' }),
           execute_player_action: async (command) => {
@@ -339,14 +339,36 @@ test('a companion takes every waiting level in one press, as listed', { timeout:
     assert.deepEqual(await presses(), []);
     await card.getByRole('button', { name: 'Level up to 3', exact: true }).waitFor();
 
-    // A first level that needs the player opens their card with the rest filled in.
-    const { spell_learning: _, ...some } = RECOMMENDED;
-    const choices = [{ label: 'Expertise', options: ['Performance', 'Persuasion'], from: 'recommended' }];
-    await show(plan([], { left: { next_level: 2, picks: some, choices, open: ['New Bard spells'], refused: null } }));
+    // A choice the rules leave to the player is made on the same card, and adds only its own press.
+    await desktop.exposeFunction('planFor', (yours, given) => plan([2, 3, 4], { yours, given }));
+    const leaves = (yours) =>
+      desktop.evaluate((level) => (window.planWith = (given) => window.planFor(level, given)), yours);
+    await show(plan([2, 3, 4]));
+    await leaves(3);
     await fold.click();
-    await card.getByText('The recommended choices are filled in. The rest is yours.').waitFor();
-    await card.locator('button[aria-pressed="true"]', { hasText: 'Performance' }).waitFor();
+    await card.getByText('Choose this one yourself.').waitFor();
+    await card.getByRole('button', { name: 'Level up to 2', exact: true }).waitFor();
+    await shot(card, 'level-up-companion-open-pick');
+    await card.getByRole('button', { name: 'Bane' }).click();
+    await take.waitFor();
+    assert.equal(await desktop.evaluate(() => document.activeElement.dataset.luValue), 'bane');
+    await shot(card, 'level-up-companion-pick-made');
+    await take.click();
+    await card.waitFor({ state: 'detached' });
+    const bane = { ...one, picks: { ...RECOMMENDED, spell_learning: { bard_spells: ['bane'] } } };
+    assert.deepEqual(await presses(), [one, bane, one]);
+
+    // The first level can be the one that waits: nothing is taken before the player's choice.
+    await show(plan([2, 3, 4]));
+    await leaves(2);
+    await fold.click();
+    await card.getByText('Make each needed choice first.').waitFor();
     assert.equal(await card.getByRole('button', { name: 'Level up to 2', exact: true }).isDisabled(), true);
+    await card.getByRole('button', { name: 'Choose myself' }).click();
+    await card.getByRole('button', { name: 'Recommended choices' }).click();
+    await card.getByRole('button', { name: 'Bane' }).click();
+    await take.waitFor();
+    await desktop.evaluate(() => (window.planWith = null));
 
     // Rules that recommend nothing leave the card to the player.
     await show(plan([]));

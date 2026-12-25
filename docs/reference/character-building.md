@@ -117,7 +117,8 @@ nothing. `one`, `many` and `allocate` take it, except an `allocate` with a `cost
 
 - The path takes the first ones the character can still have, as many as the choice needs, each with
   the options it `needs`. Points go on the first option until it is full, then on the next.
-- When no more options are left than the choice needs, it takes them all without a list.
+- When no more options are left than the choice needs, it takes them all without a list, and the card
+  says they are the only ones left.
 - A `default` stays as it is, and an optional choice is left out.
 - When too few recommended options are left, the choice stays open and the player answers it.
 
@@ -282,8 +283,8 @@ due, a companion as much as a character the player plays. You write no card: it 
 - **A companion's card opens on the recommended choices** when the choices have `recommended` lists:
   every level waiting, each with what is picked and what it gives, and one button that takes them all.
   "Choose myself" beside it gives the card above. A Ruleset with no `recommended` list shows only that
-  card. When a level needs an answer the lists don't have, the button takes the levels before it, and
-  the next card asks for it.
+  card. A choice the lists have no answer for is drawn on the same card for the player, and the levels
+  after it follow once it is made.
 - **When something other than the award closes the level,** such as a fight, the card shows that
   condition's `reason` and no choices. The path knows the award from the conditions of `requires` that
   read a field `earned` sets. While one of those fails there is no card.
