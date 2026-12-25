@@ -4,6 +4,8 @@
 use indexmap::IndexMap;
 use serde_json::{json, Value as Json};
 use std::cell::Cell;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 use sylvia_base::testing::json_difference;
 use sylvia_base::yaml::Data;
 use sylvia_domain::authority::{MechanicsChoiceOption, MechanicsChoiceRequest};
@@ -14,6 +16,7 @@ use sylvia_engine::exec::tool::data_value;
 use sylvia_engine::exec::{execute_tool, Combat, ExecError, ExecTool, MemoryStateBridge, ToolHost};
 use sylvia_engine::expr::value::{float_text, Dict, Value};
 use sylvia_engine::expr::ExecutionBudget;
+use sylvia_engine::ruleset::expression_names::{step_names, tool_names};
 use sylvia_engine::ruleset::runtime_tables::load_runtime_tables;
 
 pub struct Host {
@@ -21,6 +24,8 @@ pub struct Host {
     ruleset_config: Value,
     definitions: Value,
     procedures: Vec<ExecProcedure>,
+    tool_names: BTreeMap<String, Arc<BTreeSet<String>>>,
+    procedure_names: BTreeMap<String, Arc<BTreeSet<String>>>,
 }
 
 impl ToolHost for Host {
@@ -35,6 +40,12 @@ impl ToolHost for Host {
     }
     fn procedures(&self) -> &[ExecProcedure] {
         &self.procedures
+    }
+    fn tool_names(&self, tool: &str) -> Option<Arc<BTreeSet<String>>> {
+        self.tool_names.get(tool).cloned()
+    }
+    fn procedure_names(&self, procedure: &str) -> Option<Arc<BTreeSet<String>>> {
+        self.procedure_names.get(procedure).cloned()
     }
 }
 
@@ -146,6 +157,15 @@ pub fn outcome(case: &Json, namespace: &str, state: &Dict, participants: &Dict, 
                 _ => None,
             })
             .collect(),
+        tool_names: tool_names(&Data::Dict(tables.ruleset.clone())),
+        procedure_names: tables
+            .procedures
+            .iter()
+            .filter_map(|(name, procedure)| match name {
+                Data::Str(name) => Some((name.clone(), Arc::new(step_names(&procedure.steps)))),
+                _ => None,
+            })
+            .collect(),
     };
     // As the generator's `run(..., procedures=True)`: the package's procedure executor.
     let procedure = procedures.then_some(ProcedureExecutor { depth: 0, combat: Combat::Bridge });
@@ -230,9 +250,14 @@ pub fn outcome(case: &Json, namespace: &str, state: &Dict, participants: &Dict, 
     record
 }
 
-/// Compare every case of a vector file; `wide_int` cases expect the integer-range refusal and
-/// shuffled lists compare as multisets.
-pub fn check_all(vectors: &Json, minimum: usize) {
+/// Compare every case of the vector file `name`; `wide_int` cases expect the integer-range refusal and
+/// shuffled lists compare as multisets. `vectors/execution.port-differences.json` gives the values
+/// this engine makes on purpose where the recording has others: a case's number, then each value's
+/// place in its record.
+pub fn check_all(name: &str, vectors: &Json, minimum: usize) {
+    let differences: Json =
+        serde_json::from_str(include_str!("../vectors/execution.port-differences.json")).expect("valid JSON");
+    let differences = differences["files"][name].as_object().expect("this file's differences");
     let namespace = vectors["namespace"].as_str().unwrap();
     let state = dict(&vectors["state"]);
     let states: IndexMap<String, Dict> = vectors
@@ -250,6 +275,9 @@ pub fn check_all(vectors: &Json, minimum: usize) {
         .unwrap_or_default();
     let cases = vectors["cases"].as_array().unwrap();
     assert!(cases.len() > minimum);
+    for index in differences.keys() {
+        assert!(index.parse::<usize>().is_ok_and(|index| index < cases.len()), "{index} names no case");
+    }
     let mut failures = Vec::new();
     for (index, case) in cases.iter().enumerate() {
         let case_state = case.get("state").and_then(Json::as_str).map_or(&state, |name| &states[name]);
@@ -282,6 +310,12 @@ pub fn check_all(vectors: &Json, minimum: usize) {
             continue;
         }
         let mut wanted = case.clone();
+        for (place, value) in
+            differences.get(&index.to_string()).and_then(Json::as_object).into_iter().flatten()
+        {
+            *wanted.pointer_mut(place).unwrap_or_else(|| panic!("case {index} records nothing at {place}")) =
+                value.clone();
+        }
         // A `require` error is a template: where the recorded refusal kept its `{path}` text as
         // written, this engine's error is that text with each placeholder filled in.
         if let (Some(template), Some(error)) = (

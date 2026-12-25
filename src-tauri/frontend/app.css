@@ -2838,6 +2838,11 @@ html[data-host-platform='linux']
   border-top: 1px solid var(--border-color);
   font-size: 0.8rem;
 }
+.result-card-note {
+  margin: 8px 0 0;
+  color: var(--text-dim);
+  font-size: 0.8rem;
+}
 .result-card-details > summary {
   cursor: pointer;
   color: var(--text-dim);
@@ -10282,19 +10287,10 @@ dialog.app-dialog .tutorial-entry {
 .map-overview[hidden] {
   display: none;
 }
-.map-overview-anchor {
-  position: sticky;
-  top: 0;
-  left: 0;
-  z-index: 9;
-  display: block;
-  width: 0;
-  height: 0;
-}
 .map-overview {
   position: absolute;
-  top: var(--overview-top, 8px);
-  left: 8px;
+  top: 0;
+  left: 10px;
   display: block;
   border: 1px solid var(--border-accent);
   border-radius: 8px;
@@ -11933,6 +11929,11 @@ dialog.app-dialog .tutorial-entry {
   cursor: not-allowed;
   opacity: 0.45;
 }
+/* Off by the rules now, and still open to pick and read about beside Queue. */
+.ruleset-map-panel .map-action-choice.is-off {
+  border-style: dashed;
+  opacity: 0.55;
+}
 .ruleset-map-panel .map-action-group[data-action-group='area'] .map-action-choice,
 .ruleset-map-panel .map-action-group[data-action-group='devices'] .map-action-choice {
   min-width: 50px;
@@ -12114,6 +12115,13 @@ dialog.app-dialog .tutorial-entry {
   bottom: 8px;
   z-index: 9;
   pointer-events: none;
+}
+/* The open overview takes a column beside the map, and the legend moves with the map's edge. */
+.ruleset-map-panel .map-stage:has(> .map-overview:not([hidden])) > .tactical-scroll {
+  margin-left: calc(var(--overview-width, 112px) + 18px);
+}
+.map-stage:has(> .map-overview:not([hidden])) > .map-legend {
+  left: calc(var(--overview-width, 112px) + 28px);
 }
 .ruleset-map-panel .map-turn-strip .map-status-chips {
   display: none;

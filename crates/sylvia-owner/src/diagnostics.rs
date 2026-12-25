@@ -40,9 +40,14 @@ const EVENTS: &[&str] = &[
     "provider_warning",
     "renderer_error",
     "renderer_rejection",
+    // The page couldn't read the owner's answers for its controls, and drew them by their hints.
+    "panel_options_unread",
     // One start-up step's duration before `ready`; its `operation` names the step.
     "startup_step",
 ];
+
+/// The faults the page counts itself.
+const CLIENT_FAULTS: &[&str] = &["renderer_error", "renderer_rejection", "panel_options_unread"];
 
 /// The start-up steps a `startup_step` record names, in launch order.
 pub const STARTUP_STEPS: &[&str] = &[
@@ -533,11 +538,7 @@ impl LocalDiagnostics {
     /// `client_fault(category, delta)`: a renderer failure category, never its value.
     pub fn client_fault(&self, category: Option<&Json>, delta: Option<&Json>) -> CodedResult<Json> {
         let category = match category {
-            Some(Json::String(category))
-                if category == "renderer_error" || category == "renderer_rejection" =>
-            {
-                category.clone()
-            }
+            Some(Json::String(category)) if CLIENT_FAULTS.contains(&category.as_str()) => category.clone(),
             _ => return Err(value_error("Unknown app failure category.")),
         };
         // `type(delta) is not int`: a bool or a float is refused.

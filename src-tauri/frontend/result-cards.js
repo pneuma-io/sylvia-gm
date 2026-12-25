@@ -550,6 +550,12 @@
           : `${skill || ability || 'D20'} check`;
     return { version: 1, footprint: 'compact', title, summary, details, details_label: 'Calculation', actions: [] };
   }
+  const PART_NOT_WORKED_OUT = 'Part of this rule couldn’t be worked out. The action went ahead.';
+  /**
+   * Whether an action went ahead with part of its rule left out.
+   * @param {ToolContent | null | undefined} content
+   */
+  const partNotWorkedOut = (content) => Boolean(content?.result?.part_not_worked_out);
   /**
    * @param {ToolContent | null | undefined} content
    * @param {string} key  the card's chronology attributes
@@ -620,8 +626,11 @@
       content && content.action_id,
       content && content.result_card_action_availability,
       content && content.result_card_action_reasons,
+      partNotWorkedOut(content) ? `<p class="result-card-note">${PART_NOT_WORKED_OUT}</p>` : '',
     );
     if (cardMarkup !== null) return cardMarkup;
+    if (partNotWorkedOut(content))
+      return applicationResultMarkup({ feedback: true, summary: PART_NOT_WORKED_OUT }, key);
     if (
       ['d20_test', 'unbound_d20_test'].includes(String((content && content.tool_name) || '')) &&
       !Object.hasOwn((content && content.result) || {}, 'result_card')
@@ -641,6 +650,7 @@
    * @returns {{ kind: string, name: string } | null}
    */
   function resultCardGroupMember(content) {
+    if (partNotWorkedOut(content)) return null;
     const card = content?.result?.result_card;
     if (!resultCardValid(card) || card.equation || card.equations || card.actions.length) return null;
     if (['rejected', 'failed', 'error', 'pending'].includes(String(content?.status || ''))) return null;
@@ -1353,6 +1363,7 @@
     groupedResultCardMarkup,
     labelledEntryMarkup,
     packageActivityLabel,
+    partNotWorkedOut,
     resultCardGroupMember,
     rulesetCardMarkup,
     supersededCheckFailures,
