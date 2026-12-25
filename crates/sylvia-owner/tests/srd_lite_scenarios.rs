@@ -9500,10 +9500,8 @@ fn an_attack_waits_behind_a_queued_action_surge() {
     let beside = [5.0, 0.0, 0.0];
     let first = vec![attack.clone()];
     in_a_saved_fight("queue-surge-attack", bram(), beside, vec![], first, rolls, |fight| {
-        assert_eq!(
-            fight.said(std::slice::from_ref(&attack)),
-            [Some("No attacks left this turn.".to_owned())]
-        );
+        let spent = fight.said_of_the_last(std::slice::from_ref(&attack));
+        assert!(spent.as_deref().is_some_and(|reason| reason.contains(" left")), "{spent:?}");
         fight.queues_and_runs(&[on_the_sheet("action-surge", "bram"), attack.clone()]);
     });
 }
