@@ -1347,7 +1347,7 @@
     if (params.attack_mode === 'ranged' && ranged && typeof ranged === 'object') {
       if (!ranged.main_hand && !ranged.off_hand) return 'No ranged weapon ready.';
       if (typeof sets.active_set === 'string' && sets.active_set !== 'ranged' && !switchQueued)
-        return 'Your ranged set isn’t in hand. Use it from Inventory first.';
+        return `${capitalized(panelIdentifierLabel(ranged.main_hand || ranged.off_hand))} isn’t in hand. Use its weapon set first.`;
     }
     const resource = action.cost?.resource;
     const maxima = entity.resource_maxima;
