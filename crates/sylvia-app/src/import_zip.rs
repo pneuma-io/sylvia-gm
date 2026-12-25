@@ -118,8 +118,8 @@ pub(crate) fn places(files: &[ZipInfo]) -> Vec<Place> {
                         .any(|name| !name.contains('/'));
                     return if read { Place::SillyTavern } else { Place::Aside };
                 }
-                let hidden =
-                    rest.contains('/') && (rest.starts_with('.') || rest.starts_with("node_modules/"));
+                let next = rest.split_once('/').map_or("", |(next, _)| next);
+                let hidden = next == "node_modules" || (next.starts_with('.') && next != "..");
                 if hidden || (program.contains(folder) && !rest.starts_with("data/")) {
                     return Place::Aside;
                 }
