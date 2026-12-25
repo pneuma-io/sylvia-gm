@@ -2419,8 +2419,13 @@
         const choose = Number(descriptor.choose || 0);
         const picked = levelUpStrings(answers[descriptor.id]);
         const filled = picked.filter((item) => item.trim()).length;
+        const options = levelUpList(descriptor.options);
         let body;
-        if (descriptor.kind === 'language') {
+        let progress = `${filled} of ${choose}`;
+        if (descriptor.kind !== 'language' && !options.length) {
+          body = `<p class="lu-note">There's nothing left on this list for ${escapeHtml(name)}. The level goes ahead without it.</p>`;
+          progress = 'Nothing left';
+        } else if (descriptor.kind === 'language') {
           body =
             '<div class="lu-texts">' +
             Array.from(
@@ -2432,14 +2437,9 @@
             ).join('') +
             '</div>';
         } else {
-          body = chips(`${path}:${descriptor.id}`, levelUpList(descriptor.options), picked, choose);
+          body = chips(`${path}:${descriptor.id}`, options, picked, choose);
         }
-        section(
-          String(descriptor.label || levelUpTitle(descriptor.id)),
-          filled === choose,
-          body,
-          `${filled} of ${choose}`,
-        );
+        section(String(descriptor.label || levelUpTitle(descriptor.id)), filled === choose, body, progress);
       }
     };
 

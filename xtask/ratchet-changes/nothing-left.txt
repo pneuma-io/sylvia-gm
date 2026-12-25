@@ -1,0 +1,8 @@
+# The offer is a JSON list the card reads; counting what is left reads its lists as JSON.
+json-maps crates/sylvia-app +4
+# A test choice with one option: a weapon mastery list.
+ruleset-names crates/sylvia-app +1
+# The played Barbarian whose six class skills are all taken (#1256).
+ruleset-names crates/sylvia-owner +23
+# The card's test with an empty Primal Knowledge list.
+ruleset-names tests +2
