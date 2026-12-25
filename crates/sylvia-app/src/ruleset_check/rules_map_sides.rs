@@ -42,10 +42,17 @@ pub(super) fn map_sides(
         let Some(declared) = declared_sides(&source) else { continue };
         let what = match serde_json::from_value::<MapSides>(declared.clone()) {
             Err(error) => format!("can't be read: {error}"),
-            Ok(sides) => match cannot_run(runtime_tools, &sides.rule, None) {
-                None => continue,
-                Some(why) => format!("name the rule '{}', which {why}", sides.rule),
-            },
+            Ok(sides) => {
+                match runtime_tools.iter().find(|(name, _)| *name == sides.rule).map(|(_, tool)| tool) {
+                    None => format!("name the rule '{}', which the runtime doesn't have", sides.rule),
+                    Some(rule) => match needed_input(rule) {
+                        None => continue,
+                        Some(input) => {
+                            format!("name the rule '{}', which needs the input '{input}'", sides.rule)
+                        }
+                    },
+                }
+            }
         };
         found.push(finding(
             INVALID,
@@ -60,29 +67,15 @@ pub(super) fn map_sides(
     found
 }
 
-/// Why the owner can't run `rule` with no input but `given`: the runtime doesn't have it, it lacks
-/// that input, or it needs another.
-pub(super) fn cannot_run(runtime_tools: &[(&str, &Data)], rule: &str, given: Option<&str>) -> Option<String> {
-    let Some((_, tool)) = runtime_tools.iter().find(|(name, _)| *name == rule) else {
-        return Some("the runtime doesn't have".into());
-    };
-    let named = |parameter: &Data| match parameter.get_str("name") {
-        Some(Data::Str(name)) => Some(name.clone()),
-        _ => None,
-    };
-    let parameters = match tool.get_str("parameters") {
-        Some(Data::List(parameters)) => parameters.as_slice(),
-        _ => &[],
-    };
-    if let Some(given) = given {
-        if !parameters.iter().any(|parameter| named(parameter).as_deref() == Some(given)) {
-            return Some(format!("has no input '{given}'"));
-        }
-    }
-    let needed = parameters.iter().find_map(|parameter| {
+/// The first input `rule` can't run without.
+fn needed_input(rule: &Data) -> Option<String> {
+    let Some(Data::List(parameters)) = rule.get_str("parameters") else { return None };
+    parameters.iter().find_map(|parameter| {
         let optional = matches!(parameter.get_str("required"), Some(Data::Bool(false)))
             || parameter.get_str("default").is_some();
-        named(parameter).filter(|name| !optional && Some(name.as_str()) != given)
-    });
-    needed.map(|input| format!("needs the input '{input}'"))
+        match parameter.get_str("name") {
+            Some(Data::Str(name)) if !optional => Some(name.clone()),
+            _ => None,
+        }
+    })
 }

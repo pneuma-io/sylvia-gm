@@ -91,17 +91,6 @@ mechanic_families:
     effects:
     - log: {message: The captain calls the stroke.}
     narrative: {}
-  spares:
-    parameters:
-    - {name: rower, type: entity_id, source: choice, resolve: entity, kind: rower}
-    pre_conditions: []
-    effects:
-    - set: {field: _spares, value: []}
-    - set: {field: _left, value: rower.max_strokes - rower.strokes}
-    - list_push: {list: _spares, value: {label: Spare strokes, left: '{_left}'}}
-      condition: rower.max_strokes > rower.strokes
-    - set: {field: rower.strokes, value: 0}
-    narrative: {}
   oar:
     parameters:
     - {name: rower, type: entity_id, source: choice, resolve: entity, kind: rower}
@@ -194,7 +183,6 @@ public_actions:
    gameplay_resolution: engine_family, deterministic_part: null, gm_part: null}
 private_mechanics:
 - {name: tell_the_boats_apart, family: boats, description: Who rows for whom., configure: {}}
-- {name: count_the_spares, family: spares, description: What a rower has left., configure: {}}
 definitions:
   flags: [blue, black]
   tides: {spring_tide: Spring Tide, neaps: The Neaps}
@@ -271,11 +259,6 @@ ui_surfaces:
             label: Songs
             from: actor_state.songs
             text: value
-          spares:
-            label: In hand
-            from: {rule: count_the_spares, for: rower, rows: _spares}
-            text: value.label
-            number: value.left
   actions:
   - id: pull-oar
     label: Pull
@@ -692,20 +675,12 @@ fn a_panel_shows_each_characters_lines_worked_out() {
                 {"text": "Steering", "number": steering, "marked": steers},
             ]})
         };
-        // A rule of the runtime counts these for each rower.
-        let spares = |left: i64| {
-            json!({"label": "In hand", "rows": [{"text": "Spare strokes", "number": left, "marked": false}]})
-        };
         let songs = json!({"label": "Songs",
                            "rows": [{"text": "The Long Haul", "marked": false}]});
         assert_eq!(
             crew.unwrap()["data"]["character_lines"],
-            json!({"ann": {"drills": drills(4, 6, true), "songs": songs, "spares": spares(1)},
-                   "bo": {"drills": drills(2, 3, false), "spares": spares(2)}})
+            json!({"ann": {"drills": drills(4, 6, true), "songs": songs}, "bo": {"drills": drills(2, 3, false)}})
         );
-        // The rule that counts the spare strokes also uses them up, on its own copy only.
-        let ann = &crew.unwrap()["data"]["entities"]["ann"];
-        assert_eq!((&ann["strokes"], &ann["max_strokes"]), (&json!(1), &json!(2)));
         close(store, thread).await;
     });
 }

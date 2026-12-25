@@ -9,10 +9,9 @@
 
 use super::actions::{participant_context, ActionError};
 use super::content_reads::{catalog_on, CatalogTool};
-use super::direct_actions::seen_of;
-use crate::package_mechanic::{ControlNames, PlayerActionChecker, Seen};
+use crate::package_mechanic::{ControlNames, PlayerActionChecker};
 use crate::ruleset_check::panel_characters::{CHARACTER_ROOTS, CHOICE_ROOTS};
-use crate::ruleset_check::rules_character_lines::{declared_lines, LineGroup, Rows, CHARACTER_LINES};
+use crate::ruleset_check::rules_character_lines::{declared_lines, LineGroup, CHARACTER_LINES};
 use serde::Serialize;
 use std::collections::BTreeMap;
 use sylvia_base::{Json, JsonMap};
@@ -45,15 +44,11 @@ pub(super) fn fill(
     tools: &[CatalogTool],
 ) -> Result<(), ActionError> {
     let mut every: Option<Vec<CatalogTool>> = None;
-    let mut seen: Option<Seen> = None;
     for surface in surfaces {
         let Some(declared) = surface.get("source").and_then(declared_lines) else { continue };
         let groups: BTreeMap<String, LineGroup> =
             serde_json::from_value(declared.clone()).unwrap_or_default();
         let Some(data) = surface.get_mut("data") else { continue };
-        if seen.is_none() && groups.values().any(|group| matches!(group.from, Rows::Worked(_))) {
-            seen = seen_of(campaign, false).ok();
-        }
         let mut lines: BTreeMap<String, BTreeMap<&str, Group>> = BTreeMap::new();
         for character in shown(data) {
             let Some(participant) =
@@ -79,10 +74,7 @@ pub(super) fn fill(
             ]);
             let worked_out = groups
                 .iter()
-                .filter_map(|(id, group)| {
-                    let rows = rows_of(group, checker, &character, seen.as_ref(), &mut names)?;
-                    Some((id.as_str(), worked_out(group, rows, checker, &mut names)?))
-                })
+                .filter_map(|(id, group)| Some((id.as_str(), worked_out(group, checker, &mut names)?)))
                 .collect();
             lines.insert(character, worked_out);
         }
@@ -105,37 +97,11 @@ fn checker_of<'a>(tools: &'a [CatalogTool], package: &str) -> Option<&'a PlayerA
     tools.iter().filter(|tool| tool.package_id == package).find_map(|tool| tool.check_player_action.as_ref())
 }
 
-/// The rows of a group for `character`: what its expression gives, or what its rule leaves.
-fn rows_of(
-    group: &LineGroup,
-    checker: &PlayerActionChecker,
-    character: &str,
-    seen: Option<&Seen>,
-    names: &mut ControlNames,
-) -> Option<Vec<Json>> {
+/// One group for the character in `names`; `None` when it has no line.
+fn worked_out(group: &LineGroup, checker: &PlayerActionChecker, names: &mut ControlNames) -> Option<Group> {
     let [_, _, _, value_name] = CHOICE_ROOTS;
     names.remove(value_name);
-    let rows = match &group.from {
-        Rows::Read(expression) => checker.evaluate(expression, names),
-        Rows::Worked(from) => {
-            let inputs = JsonMap::from_iter([(from.character.clone(), Json::from(character))]);
-            checker.left_in(&from.rule, &inputs, &from.rows, seen?)
-        }
-    };
-    match rows {
-        Some(Json::Array(rows)) => Some(rows),
-        _ => None,
-    }
-}
-
-/// One group's lines, one for each of its rows, for the character in `names`; `None` when it has none.
-fn worked_out(
-    group: &LineGroup,
-    values: Vec<Json>,
-    checker: &PlayerActionChecker,
-    names: &mut ControlNames,
-) -> Option<Group> {
-    let [_, _, _, value_name] = CHOICE_ROOTS;
+    let Some(Json::Array(values)) = checker.evaluate(&group.from, names) else { return None };
     let mut rows = Vec::new();
     for value in values {
         names.insert(value_name, value);

@@ -130,7 +130,6 @@ impl Package<'_> {
             self.manifest,
             &record,
             declarations.as_ref(),
-            &runtime_tools,
         ));
         found.extend(super::rules_map_sides::map_sides(id, self.manifest, &runtime_tools));
         found.extend(super::rules_item_names::placeholders(id, self.manifest));
