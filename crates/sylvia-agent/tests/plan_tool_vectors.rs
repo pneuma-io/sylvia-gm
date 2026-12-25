@@ -6,6 +6,8 @@
 //! `assert_same_json`, so key order counts. `plan.md` was recorded with Windows newlines; on
 //! another platform the expected text uses that platform's, as Python's text mode writes it.
 
+mod intended;
+
 use serde_json::{json, Value as J};
 use std::collections::{BTreeSet, VecDeque};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -299,6 +301,11 @@ fn expected_answer(recorded: &J) -> J {
 
 #[test]
 fn plan_tools_match_python() {
+    // An outcome changed on purpose is listed in `vectors/intended_628.json`.
+    let check = |case: String, found: &J, recorded: &J| {
+        let recorded = intended::expected("plan_tools", &case, found, recorded);
+        assert_same_json(found, &recorded, case);
+    };
     for (index, case) in vectors()["cases"].as_array().unwrap().iter().enumerate() {
         let label = format!("case {index} ({})", case["tool"]);
         let script = Script::new(&case["outcomes"], Arc::new(Mutex::new(Vec::new())));
@@ -319,13 +326,14 @@ fn plan_tools_match_python() {
                 }
                 params => answer(&tools[0], params),
             };
-            assert_same_json(&found, &expected_answer(recorded), format!("{label} call {call}"));
+            check(format!("{label} call {call}"), &found, &expected_answer(recorded));
         }
-        assert_same_json(
+        check(
+            format!("{label} callbacks"),
             &J::Array(script.calls.lock().unwrap().clone()),
             &case["callback_calls"],
-            format!("{label} callbacks"),
         );
-        assert_same_json(&workspace.files(), &expected_files(&case["files_after"]), format!("{label} files"));
+        check(format!("{label} files"), &workspace.files(), &expected_files(&case["files_after"]));
     }
+    intended::assert_all_met("plan_tools");
 }

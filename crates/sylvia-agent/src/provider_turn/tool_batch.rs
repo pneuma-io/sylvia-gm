@@ -49,6 +49,7 @@ use crate::stateless_mcp::{call_action_sequence_tool, safe_error};
 use crate::tool_args::{self, NonBlank};
 use serde::Deserialize;
 use serde_json::{json, Value as Json};
+use std::collections::HashSet;
 use std::sync::OnceLock;
 use sylvia_base::{text, CodedError, CodedResult, JsonMap};
 use sylvia_domain::authority::{ActionCommand, CanonicalEventType, ModelToolBehavior};
@@ -128,9 +129,12 @@ pub async fn prepare_tool_batch(
     if !ordered.is_empty() && has_text {
         state.obligations.provisional_tool_prose_pending = true;
     }
+    let mut ids = HashSet::new();
     for (position, assembly) in ordered.iter().enumerate() {
         let mut assembly = assembly.clone();
-        if assembly.call_id.is_empty() {
+        // A call without an id, or with another's in the same reply, gets its own: each call's result
+        // is kept under its id.
+        if assembly.call_id.is_empty() || !ids.insert(assembly.call_id.clone()) {
             assembly.call_id = format!("call-{}", adapter.uuid_hex());
         }
         set_assembly(state, keys[position], position, assembly)?;

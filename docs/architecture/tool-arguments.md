@@ -4,7 +4,7 @@ How a GM or Builder tool reads the arguments a model sends and builds the reply 
 
 ## Arguments
 
-Parse the call's arguments once, where they enter, into a struct for that tool. The handler then reads fields, never the map.
+A tool's arguments are checked against the schema the model was shown, then parsed once, where they enter, into a struct for that tool. The handler reads fields, never the map.
 
 ```rust
 /// `select_builder_setting`'s arguments: `candidate_id` is required, and may be `null`.
@@ -16,19 +16,23 @@ struct SelectSetting {
     setting_id: NonBlank,
 }
 
-let Ok(SelectSetting { candidate_id, setting_id }) = tool_args::parse(params) else {
-    return Ok(Reply::code("builder_source_parameters_invalid").into());
-};
+ToolSpec::typed(definition, toolsets, "builder_source_parameters_invalid", move |SelectSetting { candidate_id, setting_id }| {
+    selection.select_setting(candidate_id.as_ref().map(|id| id.0.as_str()), &setting_id.0)
+})
 ```
 
-- `tool_args::parse` (`crates/sylvia-agent/src/tool_args.rs`) turns the arguments map into the struct.
+- `ToolSpec::typed` checks the schema, parses with `tool_args::parse` (`crates/sylvia-agent/src/tool_args.rs`) and refuses either failure. A tool not yet typed opts into the schema check with `.refusing_arguments_as(code)`.
+- A refusal keeps the tool's own code and names every wrong field in Claude Code's words, all at once and sorted by field: `{"success": false, "code": "<the tool's code>", "error": "select_builder_setting failed due to the following issue:\nThe required parameter `candidate_id` is missing"}`. Serde's own text never reaches the model.
+- An optional argument given as `null` counts as left out; models send it for an argument they don't use. The check removes it before the tool runs, so every checked tool, typed or not, sees the arguments without it. A required argument that may be `null` keeps its `null`.
+- A tool joins the check only when its schema says what it really takes. Some don't yet: `ask_question`'s schema lists neither the option objects nor the `plan_complete` type its prompt asks for.
+- The checker (`sylvia_domain::schema_admission`) leaves `default`, `pattern` and an `anyOf` other than the nullable form to the tool's struct, at any depth. It leaves alone a schema it can't read, such as a Ruleset's participant schema. Whether it can read one is decided by reading the whole schema, nested parts included, before the arguments are checked, never by which arguments happen to arrive. `the_argument_check_reads_every_builder_schema` reads each fixed one.
+- The struct and the schema must agree. Give each typed tool a line in a test calling `tool_args::assert_agrees::<T>(definition)`: whatever the schema refuses, the struct refuses too, so a caller without the schema check is no looser; whatever the schema passes, the struct takes or refuses with a rule that names the field ("must not be blank").
 - Put a check that several tools share into a type, so a parsed value never needs checking again. `NonEmpty` and `NonBlank` are the text checks so far. Add a type there when a second tool needs the same check.
 - Serde's defaults mean:
   - an unknown field is ignored unless the struct has `#[serde(deny_unknown_fields)]`;
   - a missing `Option` field reads as `None`. Use `deserialize_with = "tool_args::nullable"` for a field that must be present but may be `null`, and `#[serde(default)]` for a field that may be left out;
   - integers are only JSON integers: `5.0`, `true` and `"5"` are refused for an `i64`.
-- A refusal keeps the tool's own error code. A tool that refuses every malformed call with one code needs only the `Err` arm.
-- The schema the model is shown stays data (the tool's JSON definition), so the request keeps its bytes. The struct must accept what that schema allows. A tool's vectors or tests show that it does.
+- The schema the model is shown stays data (the tool's JSON definition), so the request keeps its bytes.
 - Pass the parsed values on as types (`&str`, `i64`, `Option<&[String]>`), not as a rebuilt map, through the owner port and into `sylvia-app`.
 
 ## Replies
