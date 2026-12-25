@@ -5,6 +5,7 @@
   // ---- Imports ----
   const { lateBound, state } = window.SylviaState;
   const { escapeHtml } = window.SylviaDom;
+  const { explained, explainedName } = window.SylviaExplanations;
   const {
     actionBindsActor,
     actionReadinessMarkup,
@@ -15,6 +16,7 @@
     characterPickerMarkup,
     conditionPanelMarkup,
     controlOffered,
+    controlState,
     displayIdentifier,
     entityTone,
     hpPanelMarkup,
@@ -144,8 +146,7 @@
     const id = escapeHtml(action.id);
     const why = (/** @type {string} */ reason, /** @type {string} */ hint) =>
       `<small class="feature-why" data-action-why="${escapeHtml(hint)}">${escapeHtml(reason || hint)}</small>`;
-    const off = (/** @type {string} */ reason) =>
-      reason ? `disabled title="${escapeHtml(reason)}" aria-description="${escapeHtml(reason)}" ` : '';
+    const off = (/** @type {string} */ reason) => `${controlState(owner, action, reason)} `;
     if (!onMap && !messageAction(action)) {
       const reason = panelActionBlockedReason(owner, action, actorId);
       return (
@@ -1642,9 +1643,10 @@
               const quantity = Number.isFinite(stacked) ? stacked : null;
               const name = String(item?.name || inventoryItemLabel(id, data?.item_names));
               const { amount, text } = carriedItemText(name, quantity);
-              return (
-                `<span class="panel-inventory-item"${inventoryItemMarks(item, entity, surface)}${amount ? ' data-inventory-counted=""' : ''}>` +
-                `${escapeHtml(text)}</span>`
+              return explainedName(
+                text,
+                explained(surface, 'items', id),
+                `class="panel-inventory-item"${inventoryItemMarks(item, entity, surface)}${amount ? ' data-inventory-counted=""' : ''}`,
               );
             })
             .join('')}</div></div>`
