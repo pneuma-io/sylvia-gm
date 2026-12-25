@@ -57,6 +57,8 @@ const KEY_FILES: [(&str, &str); 2] = [
          SillyTavern and choose Backup, then choose that file.",
     ),
 ];
+const NOTHING_TO_BRING_IN: &str =
+    "There is no character, persona or lorebook in this file. Export it again from its app.";
 const CLOSED: &str = "This list is closed. Choose the files again.";
 const TOO_LARGE_TO_SEND: &str = "This file is too large to send from a browser.";
 const ZIP_TOO_LARGE_TO_SEND: &str =
@@ -420,6 +422,9 @@ impl Review {
             Ok(rows) => items.extend(rows),
             Err(error) if !found.chosen && error.message() == NOT_A_CHARACTER => work.counts.left_alone += 1,
             Err(error) if !found.chosen && error.message() == PICTURE_ONLY => work.counts.pictures += 1,
+            Err(error) if error.message() == NOT_A_CHARACTER => {
+                work.unread.push(unread(&found.path, NOTHING_TO_BRING_IN));
+            }
             Err(error) => work.unread.push(unread(&found.path, error.message())),
         }
         Some(usize::try_from(found.size).unwrap_or(BATCH_BYTES))
