@@ -289,7 +289,7 @@ impl OpenAICompatProvider {
             }
         }
         let message = chat::status_error_message(status, body);
-        chat::status_error(status, &message, retry_after, retryable)
+        chat::status_error(status, &message, retry_after, retryable).refused_with(status, body)
     }
 
     /// After the server could not load the model at the window Sylvia asked for: halve it, never

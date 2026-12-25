@@ -17,6 +17,7 @@ use super::{ConfigFailure, Data};
 use crate::context_capacity::{resolve_context_capacity, CapacityInputs, ResolvedContextCapacity};
 use crate::http::{HttpRequest, HttpTransport, TransportError};
 use crate::request_url::normalise;
+use crate::sign_in::Refusal;
 use std::path::Path;
 use std::sync::Arc;
 use sylvia_base::yaml::data_key_eq;
@@ -281,8 +282,17 @@ async fn model_catalog(
     for _ in 0..100 {
         let url = request_url(&format!("{endpoint}/models"), &params).map_err(Ok)?;
         let reply = fetch(client, "GET", url, headers, None).await.map_err(Err)?;
+        match Refusal::of(reply.status, &reply.content) {
+            Some(Refusal::Key) => return Err(Ok(config(format!("{name} rejected the API credential")))),
+            Some(Refusal::Request(why)) => {
+                return Err(Ok(config(format!(
+                    "{name} refused to list its models: {}. If you know the model’s identifier, enter it under Advanced.",
+                    why.because()
+                ))))
+            }
+            None => {}
+        }
         match reply.status {
-            401 | 403 => return Err(Ok(config(format!("{name} rejected the API credential")))),
             404 | 405 => {
                 return Err(Ok(config(format!(
                     "{name} does not expose model discovery here. Enter its documented model identifier and limits under Advanced."

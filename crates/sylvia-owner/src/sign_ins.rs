@@ -46,8 +46,8 @@ impl WatchedSignIn {
     }
 
     /// An answer (`None`) or a failure. Only a refused sign-in and an answer say anything about the
-    /// sign-in; a lost connection or a used-up allowance leaves the note as it is, and so does an
-    /// account that nobody is signed in to, which says so itself.
+    /// sign-in; a lost connection, a used-up allowance or one refused request leaves the note as it
+    /// is, and so does an account that nobody is signed in to, which says so itself.
     fn observed<T>(&self, outcome: ProviderResult<T>) -> ProviderResult<T> {
         match outcome {
             Ok(answer) => {
@@ -56,7 +56,7 @@ impl WatchedSignIn {
                 }
                 Ok(answer)
             }
-            Err(error) if error.is(ErrorKind::Authentication) => {
+            Err(error) if error.is(ErrorKind::Authentication) && error.request_refused.is_none() => {
                 if !error.signed_out {
                     self.refused.store(true, Ordering::Relaxed);
                     (self.note)(true);

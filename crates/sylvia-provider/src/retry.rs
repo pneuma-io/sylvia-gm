@@ -253,7 +253,7 @@ impl<'a> Retries<'a> {
 
     /// The wait before trying again after `error`, or `None` to give up with it.
     ///
-    /// Authentication errors and anything not retryable give up at once. Rate limits and a busy
+    /// Authentication errors, a refused request and anything not retryable give up at once. Rate limits and a busy
     /// service ([`ProviderError::busy`](crate::error::ProviderError::busy)) use their
     /// `retry_after`; timeouts and connection errors use backoff (and a connection error's own
     /// `retry_after`). After `max_retries` retries, or [`MAX_TIMEOUT_RETRIES`] timeouts, the
@@ -264,7 +264,7 @@ impl<'a> Retries<'a> {
     ///
     /// A wait is reported to the request's [`RetryNotice`]; [`Self::recovered`] ends it.
     pub fn wait_after(&mut self, error: &crate::error::ProviderError) -> Option<f64> {
-        if error.is(ErrorKind::Authentication) || error.local_runtime {
+        if error.is(ErrorKind::Authentication) || error.request_refused.is_some() || error.local_runtime {
             return None;
         }
         let rate_limited = error.busy || error.is(ErrorKind::RateLimit);

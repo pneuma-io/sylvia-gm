@@ -332,7 +332,8 @@ fn failure_category(error: &SessionFailure, cancelled: bool) -> String {
 /// What a failed turn's terminal keeps besides its category, so the story can say why it ended: the last
 /// `mistake` of a turn that stopped to ask the player, or the `allowance_used` of an account whose allowance
 /// is used up (`resets_at` is null when the provider gave no time), or the connection that needs a sign-in
-/// or a new key (`sign_in`: its id, and what the player is told).
+/// or a new key (`sign_in`: its id, and what the player is told), or why the service refused this one
+/// request (`request_refused`: what the player is told).
 fn terminal_detail(error: &SessionFailure) -> Option<(&'static str, Json)> {
     match error {
         SessionFailure::Turn(TurnFailure::Coded(error)) => {
@@ -343,6 +344,9 @@ fn terminal_detail(error: &SessionFailure) -> Option<(&'static str, Json)> {
             if let Some(needed) = &error.sign_in {
                 let says = needed.sign_in.after_a_reply();
                 return Some(("sign_in", json!({"provider_id": needed.provider_id, "says": says})));
+            }
+            if let Some(why) = error.request_refused {
+                return Some(("request_refused", json!({"says": why.after_a_reply()})));
             }
             error.allowance.map(|used| ("allowance_used", json!({"resets_at": used.resets_at})))
         }

@@ -5,6 +5,7 @@
 //! [`ProviderError::is`] answers `isinstance` by walking the same class tree. The message is
 //! `str(error)` and is behaviour: it is copied byte for byte and never reworded.
 
+use crate::sign_in::{Refusal, RequestRefused};
 use sylvia_base::Json;
 
 /// `ErrorCategory`: classifies a failure without authorising another request.
@@ -249,6 +250,9 @@ pub struct ProviderError {
     /// The connection that needs a sign-in or a new key, for an authentication failure of a
     /// connection the owner knows.
     pub sign_in: Option<Box<crate::sign_in::SignInNeeded>>,
+    /// Set when the service refused this one request and may still accept the sign-in or key, whatever
+    /// the kind: the player is told so, and the connection is not marked.
+    pub request_refused: Option<RequestRefused>,
 }
 
 /// An account allowance that is used up, with what the provider said of when it resets.
@@ -295,6 +299,7 @@ impl ProviderError {
             allowance: None,
             signed_out: false,
             sign_in: None,
+            request_refused: None,
         }
     }
 
@@ -318,8 +323,11 @@ impl ProviderError {
         self.kind.is_a(kind)
     }
 
-    /// `error.category`.
+    /// `error.category`. A refused request is no failure of the sign-in, though it keeps the kind.
     pub fn category(&self) -> ErrorCategory {
+        if self.request_refused.is_some() {
+            return ErrorCategory::InvalidRequest;
+        }
         self.kind.category()
     }
 
@@ -352,6 +360,21 @@ impl ProviderError {
         } else {
             self
         }
+    }
+
+    /// The same error for a request turned away with this answer: the key's fault or the request's, by
+    /// what the service said ([`Refusal::of`]).
+    pub fn refused_with(self, status: u16, body: &[u8]) -> Self {
+        match Refusal::of(status, body) {
+            Some(Refusal::Request(why)) => self.refused_request(why),
+            Some(Refusal::Key) => Self { kind: ErrorKind::Authentication, ..self },
+            None => self,
+        }
+    }
+
+    /// The same error for one request the service refused.
+    pub fn refused_request(self, why: RequestRefused) -> Self {
+        Self { request_refused: Some(why), ..self }
     }
 
     /// `ProviderContinuationRequiredError(message, continuation_token=..., native_parts=...)`.

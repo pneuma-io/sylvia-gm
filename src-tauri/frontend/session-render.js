@@ -2117,8 +2117,9 @@
    */
   function failureReason(terminal) {
     const used = terminal?.allowance_used;
-    // The owner's own words for the connection that needs a sign-in or a new key.
-    if (terminal?.sign_in) return terminal.sign_in.says;
+    // The owner's own words for a connection that needs a sign-in or a new key, or one refused request.
+    const told = terminal?.sign_in || terminal?.request_refused;
+    if (told) return told.says;
     if (!used) return FAILURE_REASONS[terminal?.failure_category] || '';
     const spent = 'Your allowance with this provider is used up.';
     const another = 'or choose another model for this chat to play on now.';

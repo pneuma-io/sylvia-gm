@@ -91,6 +91,9 @@ pub fn provider_error_reply(error: &ProviderError, submitted_message_id: Option<
     } else if error.busy {
         // Before the kinds a busy service's error may have: a connection, a rate limit.
         BUSY_MESSAGE.into()
+    } else if let Some(why) = error.request_refused {
+        // Before the kinds it may have, which are for a refused key or a lost connection.
+        why.after_a_reply()
     } else if let Some(needed) = &error.sign_in {
         needed.sign_in.after_a_reply()
     } else if is(ErrorKind::Authentication) {

@@ -21,6 +21,7 @@ use crate::httpx_text::{quote, LineDecoder, TextDecoder};
 use crate::model_facts::{claude_model_facts, claude_model_id};
 use crate::request_metadata::opencode_request_headers;
 use crate::request_url::normalise;
+use crate::sign_in::{Refusal, RequestRefused};
 use serde_json::json;
 use std::path::Path;
 use std::sync::Arc;
@@ -240,6 +241,8 @@ struct Report {
     tool_calling: &'static str,
     agent_ready: bool,
     message: &'static str,
+    /// Set when the service refused the test request and not the key; the message is then its.
+    refused: Option<RequestRefused>,
 }
 
 impl Report {
@@ -252,9 +255,14 @@ impl Report {
             ("streaming", text(self.streaming)),
             ("tool_calling", text(self.tool_calling)),
             ("agent_ready", Data::Bool(self.agent_ready)),
-            ("message", text(self.message)),
+            ("message", self.refused.map_or_else(|| text(self.message), |why| text(&told_of(why)))),
         ])
     }
+}
+
+/// What is said of a test request that was refused.
+fn told_of(why: RequestRefused) -> String {
+    format!("The service refused the test request: {}.", why.because())
 }
 
 /// `validate_provider_model(config_path, ...)`: one bounded agent-compatibility probe.
@@ -362,6 +370,7 @@ pub async fn validate_provider_model(
         tool_calling: "unverified",
         agent_ready: false,
         message: "The provider is unreachable. Start it or check the endpoint.",
+        refused: None,
     };
     match probe(
         client_for,
@@ -418,7 +427,8 @@ async fn probe(
     let Ok(catalog) = fetch(&client, "GET", format!("{endpoint}/models"), headers, None).await else {
         return Probe::Early;
     };
-    if matches!(catalog.status, 401 | 403) {
+    // A key that may not list the models may still use one.
+    if Refusal::of(catalog.status, &catalog.content) == Some(Refusal::Key) {
         report.reachability = "passed";
         report.authentication = "failed";
         report.message = "The provider rejected the API credential.";
@@ -459,9 +469,17 @@ async fn probe(
     crate::net::json_content_headers(&mut request_headers, body.len());
     let request = HttpRequest { method: "POST".into(), url, headers: request_headers, body };
     let Ok(mut response) = client.send(request).await else { return Probe::Early };
-    if matches!(response.status, 401 | 403) {
+    let refused = match response.status {
+        200 => None,
+        status => Refusal::of(status, &response.read_all().await.unwrap_or_default()),
+    };
+    if refused == Some(Refusal::Key) {
         report.authentication = "failed";
         report.message = "The provider rejected the API credential.";
+        return Probe::Early;
+    }
+    if let Some(Refusal::Request(why)) = refused {
+        report.refused = Some(why);
         return Probe::Early;
     }
     if response.status != 200 {

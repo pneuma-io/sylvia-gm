@@ -31,6 +31,7 @@ use crate::json_value::{is_set, text_of, Malformed};
 use crate::provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
 use crate::retry::{Retries, RetryReason, RetrySleep, RuntimeRetries};
 use crate::runtime_process::resolve_path;
+use crate::sign_in::RequestRefused;
 use crate::types::RetryConfig;
 use crate::types::{
     CacheUsage, LiveContext, ModelInfo, ProviderResponse, ProviderStreamChunk, PyValue, TokenUsage, ToolCall,
@@ -2092,11 +2093,18 @@ pub fn runtime_failure(event: &JsonMap) -> ProviderError {
     if status.is_none() && any(&["not logged in", "login required"]) {
         return ProviderError::signed_out("Sign in again through the Claude runtime. Saved work is kept.");
     }
-    if status_is(&[401, 403]) || any(&["not logged in", "authentication", "login required", "oauth"]) {
+    if status_is(&[401]) || any(&["not logged in", "authentication", "login required", "oauth"]) {
         return ProviderError::new(
             ErrorKind::Authentication,
             "Sign in again through the Claude runtime. Saved work is kept.",
         );
+    }
+    if status_is(&[402, 403]) {
+        let why = match status {
+            Some(402) => RequestRefused::Spending,
+            _ => RequestRefused::named_in(&text),
+        };
+        return ProviderError::new(ErrorKind::Provider, why.after_a_reply()).refused_request(why);
     }
     if status_is(&[429]) || any(&["rate_limit", "rate limit", "usage limit", "quota"]) {
         return ProviderError::rate_limit(
