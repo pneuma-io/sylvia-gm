@@ -3920,7 +3920,13 @@
       state.actionSequence = sequence;
       if (state.panelProjection?.campaign_id === campaignId && projection.revision < state.panelProjection.revision)
         return;
-      const options = projection ? await readPanelOptions(campaignId, projection.revision) : null;
+      // While the queue runs every control is off, and what its last step changed is drawn at once:
+      // the answers are read when the run ends, which always draws the panels again.
+      const options = !projection
+        ? null
+        : state.sequencePending && state.panelOptions?.campaign_id === campaignId
+          ? state.panelOptions
+          : await readPanelOptions(campaignId, projection.revision);
       // A panel window shows what the main window was told about this host.
       if (window.__sylviaPanelContext) state.applicationInfo = await state.bridge.application_info();
       if (

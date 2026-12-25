@@ -492,6 +492,21 @@ test('the options are read with the panels, after the queue’s waiting steps, a
   give({ ...options, closed: 'The tide is out.' });
   await drawing;
   assert.equal(context.drawn.length, draws + 1);
+  // While the queue runs, what a finished step changed is drawn without waiting for an answer, and the
+  // answers of before the run light nothing. The end of the run reads them again.
+  let reads = 0;
+  api.state.bridge.player_options = async () => ((reads += 1), { ...options, revision: projection.revision });
+  api.state.sequencePending = {};
+  const kept = api.state.panelOptions;
+  projection.revision += 1;
+  assert.equal(await api.renderRulesetPanels(projection.campaign_id), true);
+  assert.equal(context.drawn.length, draws + 2);
+  assert.equal(reads, 0, 'nobody is asked while every control is off');
+  assert.equal(api.state.panelOptions, kept);
+  api.state.sequencePending = false;
+  assert.equal(await api.renderRulesetPanels(projection.campaign_id, true), true);
+  assert.equal(reads, 1);
+  assert.equal(api.state.panelOptions.revision, projection.revision);
   // An answer that never arrives is counted, and the panels are drawn by their hints.
   /** @type {string[]} */
   const faults = [];
