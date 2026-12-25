@@ -11,7 +11,11 @@ after it, for any Ruleset that writes such lines and for the line that tells how
 Game Master's lead-in still comes first. With two attacks in one reply, each line follows its own
 card. The player's own attacks already read this way.
 
-The Game Master is asked and told exactly what it was before. Stories already saved keep their order.
+The Game Master is asked and told what it was before, with one change: when a later request reads an
+earlier reply back to it, a blank line stands between the passages the player saw one after another.
+They used to run together where a card stood between them.
+
+Stories already saved keep their order.
 
 The Story leaves out a Game Master reply that was saved a second time. It never leaves out one of
 these lines, even when it repeats the words before it, and it ignores them when it looks for such a

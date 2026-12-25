@@ -658,7 +658,8 @@ impl ProviderSessionAdapter {
                             .cloned()
                             .unwrap_or_default();
                         if !parts.is_empty() {
-                            let narration = parts.concat();
+                            // Each was shown as a passage of its own.
+                            let narration = parts.join("\n\n");
                             recent_dialogue.push(identity(json_message("user", &text), format!("user:{id}")));
                             recent_dialogue.extend(plain_all(historical_tools_by_basis.get(id)));
                             if !in_both(id, &narration) {

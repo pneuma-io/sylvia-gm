@@ -5186,6 +5186,12 @@ fn a_line_the_ruleset_chose_is_shown_with_its_result() {
         json!([words, "card: prepare_srd_creature", CHOSEN_LINE]),
     );
     closing["expect_request"]["contains"] = json!(["shown_to_player", GM_GUIDANCE]);
+    let mut next = when_shown(
+        json!({"kind": "narration", "text": "The wolf does not move."}),
+        json!([words, "card: prepare_srd_creature", CHOSEN_LINE, close]),
+    );
+    // The next request reads the reply back as the player saw it, passage by passage.
+    next["expect_request"]["contains"] = json!([format!("{words}\n\n{CHOSEN_LINE}\n\n{close}")]);
     let scenario = json!({
         "id": "outcome-line-shown", "description": "A line the Ruleset chose is shown with its result.",
         "covers": [],
@@ -5196,9 +5202,7 @@ fn a_line_the_ruleset_chose_is_shown_with_its_result() {
             {"kind": "gm_turn", "message": "I look around.", "expect": [
                 {"subject": "tool_results", "path": [0, "result", "shown_to_player"], "equals": [CHOSEN_LINE]}],
              "replies": [when_shown(in_narrate(wolf(), words), json!([])), closing]},
-            {"kind": "gm_turn", "message": "I wait.", "expect": [], "replies": [
-                when_shown(json!({"kind": "narration", "text": "The wolf does not move."}),
-                           json!([words, "card: prepare_srd_creature", CHOSEN_LINE, close]))]}
+            {"kind": "gm_turn", "message": "I wait.", "expect": [], "replies": [next]}
         ]
     });
     let result = play_package(scenario, srd_lite_with_lines, passes_startup_check);
