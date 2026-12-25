@@ -651,10 +651,12 @@
     if (Array.isArray(preview.crossed_zones) && preview.crossed_zones.length)
       parts.push(`Crosses ${preview.crossed_zones.length} ${preview.crossed_zones.length === 1 ? 'zone' : 'zones'}`);
     const card = rulesetCardMarkup(selected.check.preview, '');
+    // The preview area holds two lines, so the drawing is announced only when nothing else is said.
+    const facts = parts.map(escapeHtml).join(' · ') || (card ? '' : 'Map preview available.');
     return (
       unavailable +
       (card || '') +
-      `<div>${parts.map(escapeHtml).join(' · ') || 'Map preview available.'}</div>` +
+      (facts ? `<div>${facts}</div>` : '') +
       tacticalFiringExplanation(preview, surface.data) +
       `<div>${escapeHtml(preview.notice || '')}</div>` +
       previewOnly
