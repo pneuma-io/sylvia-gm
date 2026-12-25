@@ -538,6 +538,7 @@ fn an_options_check_still_refuses_on_what_it_can_read_now() {
     let unloaded = Watch::new(json!({"ann": {"shots": 0, "stamina": 0, "nerve": 1}})).running();
     let option = unloaded.decide("aim_shot", ann(), &["mark"]);
     assert_eq!(option.reason.as_deref(), Some("No Loaded shot left"));
+    assert_eq!(option.opens, None, "with the choice made, running out is an ordinary refusal");
 }
 
 #[test]
