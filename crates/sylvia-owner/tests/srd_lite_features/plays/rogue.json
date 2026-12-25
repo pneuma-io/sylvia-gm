@@ -217,16 +217,15 @@
     ]
   },
   "rogue.sneak_attack/missed": {
-    "hero": {"level": 5, "abilities": {"dexterity": 18}},
+    "hero": {"level": 5, "abilities": {"dexterity": 18}, "holds": {"main_hand": "scimitar", "off_hand": "dagger"}},
     "fight": true,
-    "at": 30,
-    "rolls": [[20, 2], [20, 3]],
+    "rolls": [[20, 2], [20, 3], [20, 3], [20, 15], [4, 2], [6, 1], [6, 1], [6, 1]],
     "steps": [
-      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "shortbow", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "ranged", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": true, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": true}}], "shows": [
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "scimitar", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": true, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false, "weapon_hand": "main"}}, {"resolve_combat_attack_followup": {"actor": "hero", "target": "wolf-1", "weapon": "dagger", "attack_sequence": "light_bonus", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": true, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false, "weapon_hand": "off"}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
-        {"at": "did.0.context._sneak_attack_roll", "equals": null, "book": "sneak_dice"},
-        {"at": "wolf.hp", "equals": 40},
-        {"at": "hero.sneak_attack_turn", "equals": null, "book": "sneak_used_this_turn"}
+        {"at": "did.0.context._sneak_attack_damage", "equals": 0, "book": "sneak_dice"},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "did.1.context._sneak_attack_roll.count", "equals": 3, "book": "sneak_used_this_turn", "why": "The miss used nothing up: the next hit this turn has the dice."}
       ]}
     ]
   },
@@ -303,7 +302,7 @@
         {"at": "did.1.status", "equals": "action_committed"},
         {"at": "did.2.status", "equals": "action_committed"},
         {"at": "did.3.status", "equals": "action_committed"},
-        {"at": "combat.pending_reaction", "equals": null, "book": "opportunity_attacks_provoked"},
+        {"at": "wolf.reaction_available", "equals": true, "book": "opportunity_attacks_provoked"},
         {"at": "hero.movement_remaining", "from": 30, "book": "movement_this_turn"}
       ]}
     ]

@@ -207,7 +207,7 @@
         {"at": "wolf.conditions", "equals": ["frightened", "incapacitated"], "book": "turned"},
         {"at": "zombie-2.conditions", "equals": []},
         {"at": "bandit.conditions", "equals": [], "book": "bandit_affected"},
-        {"at": "did.0.card.details.3", "equals": null}
+        {"at": "did.0.context._turn_affected", "equals": 2}
       ]}
     ]
   },
