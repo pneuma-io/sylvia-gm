@@ -56346,7 +56346,9 @@
               "restore_dragon_wings",
               "arcane_recovery",
               "divine_spark",
-              "turn_undead"
+              "turn_undead",
+              "intimidating_presence",
+              "restore_intimidating_presence"
             ],
             "type": "string",
             "x-sylvia-gm-role": "choice"

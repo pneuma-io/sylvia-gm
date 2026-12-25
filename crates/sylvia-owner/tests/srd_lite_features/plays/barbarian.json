@@ -1,0 +1,148 @@
+{
+  "barbarian.berserker.intimidating_presence/dc": {
+    "hero": {"level": 14, "abilities": {"strength": 20}},
+    "fight": true,
+    "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
+    "at": 25,
+    "others": [{"creature_id": "bandit-2", "at": [0, 25], "name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0}],
+    "rolls": [[20, 17], [20, 18]],
+    "steps": [
+      {"do": [{"use": "intimidating_presence"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.card.details.0.value", "book": "dc"},
+        {"at": "wolf.conditions", "equals": ["frightened"], "book": "frightened"},
+        {"at": "bandit-2.conditions", "equals": []}
+      ]}
+    ]
+  },
+  "barbarian.berserker.intimidating_presence/out-of-range": {
+    "hero": {"level": 14, "abilities": {"strength": 18}},
+    "fight": true,
+    "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
+    "at": 35,
+    "rolls": [],
+    "steps": [
+      {"do": [{"use": "intimidating_presence"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.card.details.1.value", "equals": "None"},
+        {"at": "wolf.conditions", "equals": [], "book": "affected"}
+      ]}
+    ]
+  },
+  "barbarian.berserker.intimidating_presence/repeat": {
+    "hero": {"level": 14, "abilities": {"strength": 18}},
+    "fight": true,
+    "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
+    "rolls": [[20, 1], [20, 19]],
+    "steps": [
+      {"do": [{"use": "intimidating_presence"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.conditions", "equals": ["frightened"]}
+      ]},
+      {"do": [{"ends_the_turn": true}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.conditions", "equals": ["frightened"]}
+      ]},
+      {"do": [{"ends_the_turn": true}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.conditions", "equals": [], "book": "frightened"}
+      ]}
+    ]
+  },
+  "barbarian.berserker.intimidating_presence/again": {
+    "hero": {"level": 14, "abilities": {"strength": 18}, "pools": {"rage": [2, 5]}},
+    "fight": true,
+    "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
+    "rolls": [[20, 1], [20, 1]],
+    "steps": [
+      {"do": [{"use": "intimidating_presence"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"}
+      ]},
+      {"do": [{"ends_the_turn": true}, {"ends_the_turn": true}, {"use": "intimidating_presence"}], "shows": [
+        {"at": "did.2.status", "equals": "rejected"}
+      ]},
+      {"press": "restore_intimidating_presence", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "hero.resources.rage", "book": "rages_left"}
+      ]},
+      {"press": "intimidating_presence", "shows": [
+        {"at": "answered.status", "equals": "committed", "book": "allowed"}
+      ]}
+    ]
+  },
+  "barbarian.berserker.intimidating_presence/again-no-rage": {
+    "hero": {"level": 14, "abilities": {"strength": 18}, "pools": {"rage": [0, 5]}},
+    "fight": true,
+    "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
+    "rolls": [[20, 1], [20, 1]],
+    "steps": [
+      {"do": [{"use": "intimidating_presence"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"}
+      ]},
+      {"do": [{"ends_the_turn": true}, {"ends_the_turn": true}, {"use": "intimidating_presence"}, {"use": "restore_intimidating_presence"}], "shows": [
+        {"at": "did.2.status", "equals": "rejected", "book": "allowed"},
+        {"at": "did.3.status", "equals": "rejected"}
+      ]}
+    ]
+  },
+  "barbarian.berserker.intimidating_presence/cost": {
+    "hero": {"level": 14, "abilities": {"strength": 18}, "state": {"action": 1}},
+    "fight": true,
+    "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
+    "rolls": [[20, 1]],
+    "steps": [
+      {"press": "intimidating_presence", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "hero.action", "equals": 1, "book": "action_used"},
+        {"at": "hero.bonus_action", "equals": 0, "book": "bonus_action_used"},
+        {"at": "hero.reaction_available", "equals": true, "book": "reaction_used"}
+      ]}
+    ]
+  },
+  "barbarian.berserker.intimidating_presence/save": {
+    "hero": {"level": 14, "abilities": {"strength": 20}},
+    "fight": true,
+    "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 1, "constitution_save": 6},
+    "rolls": [[20, 14]],
+    "steps": [
+      {"do": [{"use": "intimidating_presence"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.card.details.0.value", "book": "dc"},
+        {"at": "did.0.card.details.1.value", "equals": "15: Frightened", "book": "total"},
+        {"at": "wolf.conditions", "equals": ["frightened"], "book": "frightened"}
+      ]}
+    ]
+  },
+  "barbarian.berserker.intimidating_presence/one-minute": {
+    "hero": {"level": 14, "abilities": {"strength": 18}},
+    "fight": true,
+    "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
+    "rolls": [[20, 1]],
+    "steps": [
+      {"do": [{"use": "intimidating_presence"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.conditions", "equals": ["frightened"]}
+      ]},
+      {"do": [{"ends_the_fight": true}, {"rounds": 9}], "shows": [
+        {"at": "wolf.conditions", "equals": ["frightened"]}
+      ]},
+      {"do": [{"rounds": 1}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.conditions", "equals": [], "book": "frightened"}
+      ]}
+    ]
+  },
+  "barbarian.berserker.intimidating_presence/allies": {
+    "hero": {"level": 14, "abilities": {"strength": 18}},
+    "ally": {"class": "fighter", "level": 1},
+    "fight": true,
+    "rolls": [],
+    "steps": [
+      {"do": [{"use": "intimidating_presence"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.card.details.1.value", "equals": "None", "book": "allies_save"},
+        {"at": "ally.conditions", "equals": []}
+      ]}
+    ]
+  }
+}
