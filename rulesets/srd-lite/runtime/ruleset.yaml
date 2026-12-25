@@ -45980,6 +45980,113 @@ character_features:
         - list_push:
             list: _feature_rows
             value: {label: "'Level 1 spell slots'", value: actor_state.resources.spell_slot_1}
+    natural_recovery:
+      label: Natural Recovery
+      text: As you finish a Short Rest, regain spell slots with a combined level of up to half your Druid level,
+        none above level 5, once before each Long Rest.
+      held_by: {subclass: circle_of_land, level: 6}
+      use:
+        picks:
+          slots_back_1:
+            range:
+              min: '0'
+              max: max(0, min(value_or(actor_state.resource_maxima.spell_slot_1, 0) - value_or(actor_state.resources.spell_slot_1,
+                0), (actor.data.level + 1) // 2 // 1))
+          slots_back_2:
+            range:
+              min: '0'
+              max: max(0, min(value_or(actor_state.resource_maxima.spell_slot_2, 0) - value_or(actor_state.resources.spell_slot_2,
+                0), (actor.data.level + 1) // 2 // 2))
+          slots_back_3:
+            range:
+              min: '0'
+              max: max(0, min(value_or(actor_state.resource_maxima.spell_slot_3, 0) - value_or(actor_state.resources.spell_slot_3,
+                0), (actor.data.level + 1) // 2 // 3))
+          slots_back_4:
+            range:
+              min: '0'
+              max: max(0, min(value_or(actor_state.resource_maxima.spell_slot_4, 0) - value_or(actor_state.resources.spell_slot_4,
+                0), (actor.data.level + 1) // 2 // 4))
+          slots_back_5:
+            range:
+              min: '0'
+              max: max(0, min(value_or(actor_state.resource_maxima.spell_slot_5, 0) - value_or(actor_state.resources.spell_slot_5,
+                0), (actor.data.level + 1) // 2 // 5))
+        needs:
+        - condition: combat.encounter_active != true and actor_state.short_rest_hit_dice_available == true and
+            actor_state.short_rest_hit_dice_tick == state.lasting_tick
+          reason: Use this right after a Short Rest.
+        - condition: slots_back_1 + slots_back_2 * 2 + slots_back_3 * 3 + slots_back_4 * 4 + slots_back_5 * 5 >= 1
+          reason: Choose at least one spell slot.
+        - condition: slots_back_1 + slots_back_2 * 2 + slots_back_3 * 3 + slots_back_4 * 4 + slots_back_5 * 5 <= (_feature.level + 1) // 2
+          reason: Together those slots are more than half your level.
+        - condition: slots_back_1 <= max(0, value_or(actor_state.resource_maxima.spell_slot_1, 0) -
+            value_or(actor_state.resources.spell_slot_1, 0)) and
+            slots_back_2 <= max(0, value_or(actor_state.resource_maxima.spell_slot_2, 0) - value_or(actor_state.resources.spell_slot_2, 0)) and
+            slots_back_3 <= max(0, value_or(actor_state.resource_maxima.spell_slot_3, 0) - value_or(actor_state.resources.spell_slot_3, 0)) and
+            slots_back_4 <= max(0, value_or(actor_state.resource_maxima.spell_slot_4, 0) - value_or(actor_state.resources.spell_slot_4, 0)) and
+            slots_back_5 <= max(0, value_or(actor_state.resource_maxima.spell_slot_5, 0) - value_or(actor_state.resources.spell_slot_5, 0))
+          reason: You haven't spent that many spell slots.
+        limit: {times: 1, per: long_rest}
+        steps:
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Slot levels regained'", value: slots_back_1 + slots_back_2 * 2 + slots_back_3 * 3 + slots_back_4 * 4 + slots_back_5 * 5}
+        - condition: slots_back_1 > 0
+          on_true:
+          - call: restore_srd_resource
+            params:
+              target: '{_actor_state_id}'
+              resource: spell_slot_1
+              amount: '{slots_back_1}'
+              hit_die_class: ''
+          - list_push:
+              list: _feature_rows
+              value: {label: "'Level 1 spell slots regained'", value: slots_back_1}
+        - condition: slots_back_2 > 0
+          on_true:
+          - call: restore_srd_resource
+            params:
+              target: '{_actor_state_id}'
+              resource: spell_slot_2
+              amount: '{slots_back_2}'
+              hit_die_class: ''
+          - list_push:
+              list: _feature_rows
+              value: {label: "'Level 2 spell slots regained'", value: slots_back_2}
+        - condition: slots_back_3 > 0
+          on_true:
+          - call: restore_srd_resource
+            params:
+              target: '{_actor_state_id}'
+              resource: spell_slot_3
+              amount: '{slots_back_3}'
+              hit_die_class: ''
+          - list_push:
+              list: _feature_rows
+              value: {label: "'Level 3 spell slots regained'", value: slots_back_3}
+        - condition: slots_back_4 > 0
+          on_true:
+          - call: restore_srd_resource
+            params:
+              target: '{_actor_state_id}'
+              resource: spell_slot_4
+              amount: '{slots_back_4}'
+              hit_die_class: ''
+          - list_push:
+              list: _feature_rows
+              value: {label: "'Level 4 spell slots regained'", value: slots_back_4}
+        - condition: slots_back_5 > 0
+          on_true:
+          - call: restore_srd_resource
+            params:
+              target: '{_actor_state_id}'
+              resource: spell_slot_5
+              amount: '{slots_back_5}'
+              hit_die_class: ''
+          - list_push:
+              list: _feature_rows
+              value: {label: "'Level 5 spell slots regained'", value: slots_back_5}
     archdruid:
       label: Archdruid
       text: When you roll Initiative with no uses of Wild Shape left, you regain one.
@@ -46283,6 +46390,119 @@ character_features:
         - list_push:
             list: _feature_rows
             value: {label: "'Sorcery Points left'", value: actor_state.resources.sorcery_point}
+    arcane_recovery:
+      label: Arcane Recovery
+      text: As you finish a Short Rest, regain spell slots with a combined level of up to half your Wizard level,
+        none above level 5, once before each Long Rest.
+      held_by: {class: wizard, level: 1}
+      use:
+        picks:
+          slots_back_1:
+            range:
+              min: '0'
+              max: max(0, min(value_or(actor_state.resource_maxima.spell_slot_1, 0) - value_or(actor_state.resources.spell_slot_1,
+                0), (actor.data.level + 1) // 2 // 1))
+          slots_back_2:
+            range:
+              min: '0'
+              max: max(0, min(value_or(actor_state.resource_maxima.spell_slot_2, 0) - value_or(actor_state.resources.spell_slot_2,
+                0), (actor.data.level + 1) // 2 // 2))
+          slots_back_3:
+            range:
+              min: '0'
+              max: max(0, min(value_or(actor_state.resource_maxima.spell_slot_3, 0) - value_or(actor_state.resources.spell_slot_3,
+                0), (actor.data.level + 1) // 2 // 3))
+          slots_back_4:
+            range:
+              min: '0'
+              max: max(0, min(value_or(actor_state.resource_maxima.spell_slot_4, 0) - value_or(actor_state.resources.spell_slot_4,
+                0), (actor.data.level + 1) // 2 // 4))
+          slots_back_5:
+            range:
+              min: '0'
+              max: max(0, min(value_or(actor_state.resource_maxima.spell_slot_5, 0) - value_or(actor_state.resources.spell_slot_5,
+                0), (actor.data.level + 1) // 2 // 5))
+        needs:
+        - condition: actor_state.resources.arcane_recovery >= 1
+          reason: Arcane Recovery is spent. It comes back after a Long Rest.
+        - condition: combat.encounter_active != true and actor_state.short_rest_hit_dice_available == true and
+            actor_state.short_rest_hit_dice_tick == state.lasting_tick
+          reason: Use this right after a Short Rest.
+        - condition: slots_back_1 + slots_back_2 * 2 + slots_back_3 * 3 + slots_back_4 * 4 + slots_back_5 * 5 >= 1
+          reason: Choose at least one spell slot.
+        - condition: slots_back_1 + slots_back_2 * 2 + slots_back_3 * 3 + slots_back_4 * 4 + slots_back_5 * 5 <= (_feature.level + 1) // 2
+          reason: Together those slots are more than half your level.
+        - condition: slots_back_1 <= max(0, value_or(actor_state.resource_maxima.spell_slot_1, 0) -
+            value_or(actor_state.resources.spell_slot_1, 0)) and
+            slots_back_2 <= max(0, value_or(actor_state.resource_maxima.spell_slot_2, 0) - value_or(actor_state.resources.spell_slot_2, 0)) and
+            slots_back_3 <= max(0, value_or(actor_state.resource_maxima.spell_slot_3, 0) - value_or(actor_state.resources.spell_slot_3, 0)) and
+            slots_back_4 <= max(0, value_or(actor_state.resource_maxima.spell_slot_4, 0) - value_or(actor_state.resources.spell_slot_4, 0)) and
+            slots_back_5 <= max(0, value_or(actor_state.resource_maxima.spell_slot_5, 0) - value_or(actor_state.resources.spell_slot_5, 0))
+          reason: You haven't spent that many spell slots.
+        steps:
+        - call: spend_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: arcane_recovery
+            amount: 1
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Slot levels regained'", value: slots_back_1 + slots_back_2 * 2 + slots_back_3 * 3 + slots_back_4 * 4 + slots_back_5 * 5}
+        - condition: slots_back_1 > 0
+          on_true:
+          - call: restore_srd_resource
+            params:
+              target: '{_actor_state_id}'
+              resource: spell_slot_1
+              amount: '{slots_back_1}'
+              hit_die_class: ''
+          - list_push:
+              list: _feature_rows
+              value: {label: "'Level 1 spell slots regained'", value: slots_back_1}
+        - condition: slots_back_2 > 0
+          on_true:
+          - call: restore_srd_resource
+            params:
+              target: '{_actor_state_id}'
+              resource: spell_slot_2
+              amount: '{slots_back_2}'
+              hit_die_class: ''
+          - list_push:
+              list: _feature_rows
+              value: {label: "'Level 2 spell slots regained'", value: slots_back_2}
+        - condition: slots_back_3 > 0
+          on_true:
+          - call: restore_srd_resource
+            params:
+              target: '{_actor_state_id}'
+              resource: spell_slot_3
+              amount: '{slots_back_3}'
+              hit_die_class: ''
+          - list_push:
+              list: _feature_rows
+              value: {label: "'Level 3 spell slots regained'", value: slots_back_3}
+        - condition: slots_back_4 > 0
+          on_true:
+          - call: restore_srd_resource
+            params:
+              target: '{_actor_state_id}'
+              resource: spell_slot_4
+              amount: '{slots_back_4}'
+              hit_die_class: ''
+          - list_push:
+              list: _feature_rows
+              value: {label: "'Level 4 spell slots regained'", value: slots_back_4}
+        - condition: slots_back_5 > 0
+          on_true:
+          - call: restore_srd_resource
+            params:
+              target: '{_actor_state_id}'
+              resource: spell_slot_5
+              amount: '{slots_back_5}'
+              hit_die_class: ''
+          - list_push:
+              list: _feature_rows
+              value: {label: "'Level 5 spell slots regained'", value: slots_back_5}
 tools:
   prepare_srd_creature_space_route:
     pre_conditions:
@@ -76920,6 +77140,7 @@ tools:
       - font_of_inspiration
       - wild_resurgence
       - wild_resurgence_slot
+      - natural_recovery
       - nature_magician
       - tireless
       - natures_veil
@@ -76930,6 +77151,7 @@ tools:
       - dragon_wings
       - dismiss_dragon_wings
       - restore_dragon_wings
+      - arcane_recovery
     - name: slot_level
       type: integer
       description: The level of the spell slot the feature expends.
@@ -76942,6 +77164,36 @@ tools:
       required: false
       minimum: 1
       maximum: 5
+    - name: slots_back_1
+      type: integer
+      description: How many level 1 spell slots the feature brings back.
+      required: false
+      minimum: 0
+      maximum: 10
+    - name: slots_back_2
+      type: integer
+      description: How many level 2 spell slots the feature brings back.
+      required: false
+      minimum: 0
+      maximum: 10
+    - name: slots_back_3
+      type: integer
+      description: How many level 3 spell slots the feature brings back.
+      required: false
+      minimum: 0
+      maximum: 10
+    - name: slots_back_4
+      type: integer
+      description: How many level 4 spell slots the feature brings back.
+      required: false
+      minimum: 0
+      maximum: 10
+    - name: slots_back_5
+      type: integer
+      description: How many level 5 spell slots the feature brings back.
+      required: false
+      minimum: 0
+      maximum: 10
     - name: uses_turned
       type: integer
       description: How many uses of Wild Shape Nature Magician turns into a spell slot.

@@ -202,5 +202,207 @@
         ]
       }
     ]
+  },
+  "druid.circle_of_land.natural_recovery/level-6": {
+    "hero": {"level": 6, "pools": {"spell_slot_1": [0, 4], "spell_slot_2": [0, 3], "spell_slot_3": [0, 3]}},
+    "steps": [
+      {
+        "do": [
+          {"rest": "short"},
+          {
+            "use": {
+              "natural_recovery": {
+                "slots_back_1": 0,
+                "slots_back_2": 2,
+                "slots_back_3": 0,
+                "slots_back_4": 0,
+                "slots_back_5": 0
+              }
+            }
+          },
+          {
+            "use": {
+              "natural_recovery": {
+                "slots_back_1": 1,
+                "slots_back_2": 1,
+                "slots_back_3": 0,
+                "slots_back_4": 0,
+                "slots_back_5": 0
+              }
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "rejected"},
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "did.2.context._feature_rows.0.value", "book": "levels"},
+          {"at": "hero.resources.spell_slot_1", "equals": 1},
+          {"at": "hero.resources.spell_slot_2", "equals": 1}
+        ]
+      },
+      {
+        "do": [
+          {"rest": "long"},
+          {"spend_srd_resource": {"target": "hero", "resource": "spell_slot_3", "amount": 1}},
+          {"rest": "short"},
+          {
+            "use": {
+              "natural_recovery": {
+                "slots_back_1": 0,
+                "slots_back_2": 0,
+                "slots_back_3": 1,
+                "slots_back_4": 0,
+                "slots_back_5": 0
+              }
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.3.status", "equals": "action_committed"},
+          {"at": "hero.resources.spell_slot_3", "equals": 3}
+        ]
+      },
+      {
+        "do": [
+          {"rest": "long"},
+          {"spend_srd_resource": {"target": "hero", "resource": "spell_slot_1", "amount": 3}},
+          {"rest": "short"},
+          {
+            "use": {
+              "natural_recovery": {
+                "slots_back_1": 3,
+                "slots_back_2": 0,
+                "slots_back_3": 0,
+                "slots_back_4": 0,
+                "slots_back_5": 0
+              }
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.3.status", "equals": "action_committed", "book": "options"},
+          {"at": "hero.resources.spell_slot_1", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "druid.circle_of_land.natural_recovery/level-7": {
+    "hero": {"level": 7, "pools": {"spell_slot_1": [0, 4], "spell_slot_3": [0, 3]}},
+    "steps": [
+      {
+        "do": [
+          {"rest": "short"},
+          {
+            "use": {
+              "natural_recovery": {
+                "slots_back_1": 2,
+                "slots_back_2": 0,
+                "slots_back_3": 1,
+                "slots_back_4": 0,
+                "slots_back_5": 0
+              }
+            }
+          }
+        ],
+        "shows": [{"at": "did.1.status", "equals": "rejected"}]
+      },
+      {
+        "press": "natural_recovery",
+        "picks": {
+          "slots_back_1": 1,
+          "slots_back_2": 0,
+          "slots_back_3": 1,
+          "slots_back_4": 0,
+          "slots_back_5": 0
+        },
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {
+            "at": "hero.resources.spell_slot_3",
+            "equals": 1,
+            "book": "levels",
+            "why": "A level 3 and a level 1; two level 1 beside it were refused."
+          },
+          {"at": "hero.resources.spell_slot_1", "equals": 1}
+        ]
+      }
+    ]
+  },
+  "druid.circle_of_land.natural_recovery/level-12": {
+    "hero": {
+      "level": 12,
+      "pools": {"spell_slot_1": [0, 4], "spell_slot_5": [0, 2], "spell_slot_6": [0, 1]}
+    },
+    "steps": [
+      {
+        "do": [
+          {"rest": "short"},
+          {
+            "use": {
+              "natural_recovery": {
+                "slots_back_1": 1,
+                "slots_back_2": 0,
+                "slots_back_3": 0,
+                "slots_back_4": 0,
+                "slots_back_5": 1
+              }
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.1.context._feature_rows.0.value", "book": "levels"},
+          {
+            "at": "hero.resources.spell_slot_6",
+            "equals": 0,
+            "book": "allowed",
+            "why": "It has no way to ask for a level 6 slot."
+          }
+        ]
+      }
+    ]
+  },
+  "druid.circle_of_land.natural_recovery/second-short-rest": {
+    "hero": {"level": 6, "pools": {"spell_slot_1": [0, 4]}},
+    "steps": [
+      {
+        "do": [
+          {"rest": "short"},
+          {
+            "use": {
+              "natural_recovery": {
+                "slots_back_1": 1,
+                "slots_back_2": 0,
+                "slots_back_3": 0,
+                "slots_back_4": 0,
+                "slots_back_5": 0
+              }
+            }
+          }
+        ],
+        "shows": [{"at": "did.1.status", "equals": "action_committed"}]
+      },
+      {
+        "do": [
+          {"rest": "short"},
+          {
+            "use": {
+              "natural_recovery": {
+                "slots_back_1": 1,
+                "slots_back_2": 0,
+                "slots_back_3": 0,
+                "slots_back_4": 0,
+                "slots_back_5": 0
+              }
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "rejected"},
+          {"at": "hero.resources.spell_slot_1", "above": 1, "book": "levels"}
+        ]
+      }
+    ]
   }
 }

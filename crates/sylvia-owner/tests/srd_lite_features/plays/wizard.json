@@ -1,0 +1,246 @@
+{
+  "wizard.arcane_recovery/level-1": {
+    "hero": {"level": 1, "pools": {"spell_slot_1": [0, 2]}},
+    "steps": [
+      {"do": [{"rest": "short"}], "shows": [{"at": "did.0.status", "equals": "action_committed"}]},
+      {
+        "press": "arcane_recovery",
+        "picks": {
+          "slots_back_1": 1,
+          "slots_back_2": 0,
+          "slots_back_3": 0,
+          "slots_back_4": 0,
+          "slots_back_5": 0
+        },
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.resources.spell_slot_1", "above": 0, "book": "combined_level"}
+        ]
+      }
+    ]
+  },
+  "wizard.arcane_recovery/level-4": {
+    "hero": {"level": 4, "pools": {"spell_slot_1": [0, 4], "spell_slot_2": [0, 3]}},
+    "steps": [
+      {
+        "do": [
+          {"rest": "short"},
+          {
+            "use": {
+              "arcane_recovery": {
+                "slots_back_1": 1,
+                "slots_back_2": 1,
+                "slots_back_3": 0,
+                "slots_back_4": 0,
+                "slots_back_5": 0
+              }
+            }
+          },
+          {
+            "use": {
+              "arcane_recovery": {
+                "slots_back_1": 0,
+                "slots_back_2": 1,
+                "slots_back_3": 0,
+                "slots_back_4": 0,
+                "slots_back_5": 0
+              }
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "rejected"},
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "did.2.context._feature_rows.0.value", "book": "combined_level"},
+          {"at": "hero.resources.spell_slot_2", "equals": 1}
+        ]
+      },
+      {
+        "do": [
+          {"rest": "long"},
+          {"spend_srd_resource": {"target": "hero", "resource": "spell_slot_1", "amount": 2}},
+          {"rest": "short"},
+          {
+            "use": {
+              "arcane_recovery": {
+                "slots_back_1": 2,
+                "slots_back_2": 0,
+                "slots_back_3": 0,
+                "slots_back_4": 0,
+                "slots_back_5": 0
+              }
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.3.status", "equals": "action_committed", "book": "choices"},
+          {"at": "hero.resources.spell_slot_1", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "wizard.arcane_recovery/level-9": {
+    "hero": {"level": 9, "pools": {"spell_slot_2": [0, 3], "spell_slot_3": [0, 3]}},
+    "steps": [
+      {
+        "do": [
+          {"rest": "short"},
+          {
+            "use": {
+              "arcane_recovery": {
+                "slots_back_1": 0,
+                "slots_back_2": 1,
+                "slots_back_3": 1,
+                "slots_back_4": 0,
+                "slots_back_5": 0
+              }
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed", "book": "allowed"},
+          {"at": "hero.resources.spell_slot_2", "equals": 1},
+          {"at": "hero.resources.spell_slot_3", "equals": 1}
+        ]
+      }
+    ]
+  },
+  "wizard.arcane_recovery/level-6-slot": {
+    "hero": {"level": 12, "pools": {"spell_slot_5": [0, 2], "spell_slot_6": [0, 1]}},
+    "steps": [
+      {
+        "do": [
+          {"rest": "short"},
+          {
+            "use": {
+              "arcane_recovery": {
+                "slots_back_1": 1,
+                "slots_back_2": 0,
+                "slots_back_3": 0,
+                "slots_back_4": 0,
+                "slots_back_5": 1
+              }
+            }
+          },
+          {
+            "use": {
+              "arcane_recovery": {
+                "slots_back_1": 0,
+                "slots_back_2": 0,
+                "slots_back_3": 0,
+                "slots_back_4": 0,
+                "slots_back_5": 1
+              }
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "rejected"},
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "hero.resources.spell_slot_5", "equals": 1},
+          {
+            "at": "hero.resources.spell_slot_6",
+            "equals": 0,
+            "book": "allowed",
+            "why": "It has no way to ask for a level 6 slot."
+          }
+        ]
+      }
+    ]
+  },
+  "wizard.arcane_recovery/again": {
+    "hero": {"level": 5, "pools": {"spell_slot_1": [0, 4]}},
+    "steps": [
+      {
+        "do": [
+          {"rest": "short"},
+          {
+            "use": {
+              "arcane_recovery": {
+                "slots_back_1": 1,
+                "slots_back_2": 0,
+                "slots_back_3": 0,
+                "slots_back_4": 0,
+                "slots_back_5": 0
+              }
+            }
+          }
+        ],
+        "shows": [{"at": "did.1.status", "equals": "action_committed"}]
+      },
+      {
+        "do": [
+          {"rest": "short"},
+          {
+            "use": {
+              "arcane_recovery": {
+                "slots_back_1": 1,
+                "slots_back_2": 0,
+                "slots_back_3": 0,
+                "slots_back_4": 0,
+                "slots_back_5": 0
+              }
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "rejected", "book": "can_use"},
+          {"at": "hero.resources.spell_slot_1", "equals": 1}
+        ]
+      }
+    ]
+  },
+  "wizard.arcane_recovery/unspent": {
+    "hero": {"level": 5, "pools": {"spell_slot_1": [4, 4]}},
+    "steps": [
+      {
+        "do": [
+          {"rest": "short"},
+          {
+            "use": {
+              "arcane_recovery": {
+                "slots_back_1": 1,
+                "slots_back_2": 0,
+                "slots_back_3": 0,
+                "slots_back_4": 0,
+                "slots_back_5": 0
+              }
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "rejected"},
+          {"at": "hero.resources.spell_slot_1", "above": 4, "book": "slots_gained"},
+          {"at": "hero.resources.arcane_recovery", "equals": 1}
+        ]
+      }
+    ]
+  },
+  "wizard.arcane_recovery/unfinished-rest": {
+    "hero": {"level": 5, "pools": {"spell_slot_1": [0, 4]}},
+    "steps": [
+      {
+        "do": [
+          {"begin_srd_rest": {"target_state": "hero", "kind": "short", "activity": "light"}},
+          {
+            "use": {
+              "arcane_recovery": {
+                "slots_back_1": 1,
+                "slots_back_2": 0,
+                "slots_back_3": 0,
+                "slots_back_4": 0,
+                "slots_back_5": 0
+              }
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "rejected", "book": "can_use"},
+          {"at": "hero.resources.spell_slot_1", "equals": 0}
+        ]
+      }
+    ]
+  }
+}
