@@ -52,7 +52,7 @@ impl Table {
             rules,
             declaration,
             starters: read_json(&text("starters")),
-            campaign: J::Object(campaign.clone()),
+            campaign: campaign.clone(),
         }
     }
 

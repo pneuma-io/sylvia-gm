@@ -278,7 +278,7 @@ fn admit(source: &[u8]) -> Result<AdmittedPackageArchive, Fault> {
             validate_json_schema(&state_schema.schema, "Starting-state schema")?;
             if let Some(example) = &state_schema.example {
                 let label = format!("The example of state schema '{}'", state_schema.key);
-                validate_json_value(&Json::Object(example.clone()), &state_schema.schema, &label)?;
+                validate_json_value(example, &state_schema.schema, &label)?;
             }
         }
         for declaration in &manifest.participant_artifacts {
