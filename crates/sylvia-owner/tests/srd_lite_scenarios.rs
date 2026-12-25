@@ -7940,6 +7940,128 @@ fn cunning_action_hides() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// Pip hides behind a crate (Stealth 11 + 7 = 18) and ends her turn; then the wolf, 5 ft away,
+/// Searches for her with `search_die`. Its proximity alone doesn't refuse the Hide.
+fn the_wolf_searches_for_pip(id: &str, search_die: i64, expect: J) -> JsonMap {
+    rogue_fight(
+        id,
+        |_| {},
+        5.0,
+        vec![
+            pip_bonus(json!({"bonus_action": "hide", "heavily_obscured": false, "cover": "total",
+                              "outside_enemy_line_of_sight": true, "enemy_within_5_feet": true})),
+            ends_the_turn(),
+            wolf_takes(
+                "search_srd_action",
+                json!({"skill": "perception", "target_state": "pip", "target_number": 10,
+                       "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}),
+            ),
+            ends_the_turn(),
+        ],
+        vec![d20(11), d20(search_die)],
+        expect,
+    )
+}
+
+/// An enemy that finds a Hidden creature ends its hiding, and with it the Invisible condition
+/// (SRD 5.2.1, Hide).
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_enemy_that_finds_a_hidden_creature_ends_its_hiding() {
+    let result = the_wolf_searches_for_pip(
+        "search-finds",
+        20,
+        json!([
+            committed(2),
+            committed(4),
+            {"subject": "state", "path": [ENTITIES, "pip", "hidden"], "equals": false},
+            {"subject": "state", "path": [ENTITIES, "pip", "hidden_check_total"], "equals": null},
+            {"subject": "state", "path": [ENTITIES, "pip", "conditions"], "equals": []}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A Search that misses the Hide total leaves the creature hidden.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_failed_search_leaves_a_creature_hidden() {
+    let result = the_wolf_searches_for_pip(
+        "search-misses",
+        2,
+        json!([
+            committed(2),
+            committed(4),
+            {"subject": "state", "path": [ENTITIES, "pip", "hidden"], "equals": true},
+            {"subject": "state", "path": [ENTITIES, "pip", "hidden_check_total"], "equals": 18},
+            {"subject": "state", "path": [ENTITIES, "pip", "conditions"], "equals": ["invisible"]}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// In an enemy's sight Hide is refused for that reason, and the Bonus Action isn't spent.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn hide_in_an_enemys_sight_says_so() {
+    let result = rogue_fight(
+        "hide-in-sight",
+        |_| {},
+        30.0,
+        vec![
+            pip_bonus(json!({"bonus_action": "hide", "heavily_obscured": false, "cover": "three_quarters",
+                              "outside_enemy_line_of_sight": false, "enemy_within_5_feet": false})),
+            pip_bonus(json!({"bonus_action": "dash"})),
+        ],
+        vec![],
+        json!([
+            refused(
+                2,
+                "An enemy can see this creature here, so it can't Hide. Check input 'outside_enemy_line_of_sight'."
+            ),
+            committed(3)
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Outside a fight, a carried item the rules know is worn as what it is and nothing else:
+/// clothes aren't armor, Leather Armor isn't plate, and each armor still goes off and on. An item
+/// the story made up is the armor the GM says it is.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_known_item_is_worn_as_what_it_is() {
+    let (rogue, mut rogue_state) = pip();
+    let carried = rogue_state["inventory"].as_array_mut().unwrap();
+    carried.extend([json!("travelers_clothes"), json!("wardens_old_coat")]);
+    let wear = |item: J| tool("change_srd_equipment", json!({"actor": "pip", "slot": "armor", "item": item}));
+    let as_armor =
+        |item: &str, kind: &str| json!([{"inventory_item": item, "armor_type": kind, "magic_bonus": 0}]);
+    let result = play(json!({
+        "id": "worn-as-what-it-is", "description": "The ready rogue changes her armor.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"pip": rogue_state}}],
+        "participants": [rogue], "rolls": [],
+        "steps": [{"kind": "gm_turn", "message": "I change my armor.", "replies": [
+            wear(json!([])),
+            wear(as_armor("travelers_clothes", "plate_armor")),
+            wear(as_armor("leather", "plate_armor")),
+            wear(as_armor("leather", "leather_armor")),
+            wear(json!([])),
+            wear(as_armor("wardens_old_coat", "hide_armor")),
+            {"kind": "narration", "text": "Pip settles the coat on her shoulders."}
+        ], "expect": [
+            committed(0),
+            refused(1, "That item isn't armor. Check input 'item'."),
+            refused(2, "That item is a different kind of armor. Wear it as what it is. Check input 'item'."),
+            committed(3),
+            committed(4),
+            committed(5),
+            {"subject": "state", "path": [ENTITIES, "pip", "worn_armor", "armor_type"], "equals": "hide_armor"}
+        ]}]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// Only a Rogue of level 2 or higher Dashes as a Bonus Action: Bram, a fighter, is refused,
 /// naming the rule. Pip's sheet entry `cunning_action` isn't an option itself.
 #[test]

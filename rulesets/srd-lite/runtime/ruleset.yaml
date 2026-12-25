@@ -18588,6 +18588,48 @@ definitions:
     - - foresight
       - meteor_swarm
       - power_word_kill
+  srd_item_armor:
+    leather: leather_armor
+    studded_leather: studded_leather_armor
+  srd_plain_gear:
+  - "18_gp"
+  - arcane_focus
+  - arrow
+  - book_history
+  - book_occult_lore
+  - book_prayers
+  - burglars_pack
+  - calligraphers_supplies
+  - cp
+  - crowbar
+  - druidic_focus
+  - dungeoneers_pack
+  - entertainers_pack
+  - ep
+  - explorers_pack
+  - flute
+  - gaming_set_dice
+  - gp
+  - healers_kit
+  - herbalism_kit
+  - holy_symbol
+  - lodestones
+  - lute
+  - notebook
+  - parchment
+  - phosphorescent_moss
+  - pinch_of_dirt
+  - pouch
+  - pp
+  - priests_pack
+  - quiver
+  - robe
+  - scholars_pack
+  - sp
+  - spellbook
+  - thieves_tools
+  - travel_cloak
+  - travelers_clothes
   srd_armor:
     padded_armor:
       name: Padded Armor
@@ -53453,6 +53495,26 @@ tools:
     - require:
         condition: _equipment_changed.armor_type in definitions.srd_armor
         error: Select a supported SRD armor or shield type.
+    - condition: _equipment_new != null
+      on_true:
+      - set:
+          field: _equipment_known_type
+          value: null
+      - set:
+          field: _equipment_known_type
+          value: _equipment_new.inventory_item
+        condition: _equipment_new.inventory_item in definitions.srd_armor
+      - set:
+          field: _equipment_known_type
+          value: definitions.srd_item_armor[_equipment_new.inventory_item]
+        condition: _equipment_new.inventory_item in definitions.srd_item_armor
+      - require:
+          condition: _equipment_known_type == null or _equipment_known_type == _equipment_new.armor_type
+          error: That item is a different kind of armor. Wear it as what it is. Check input 'item'.
+      - require:
+          condition: _equipment_known_type != null or not (_equipment_new.inventory_item in definitions.weapons
+            or _equipment_new.inventory_item in definitions.srd_plain_gear)
+          error: That item isn't armor. Check input 'item'.
     - set:
         field: _equipment_record
         value: definitions.srd_armor[_equipment_changed.armor_type]
@@ -63796,7 +63858,6 @@ tools:
         actor_state: '{_actor_state_id}'
         enemy_states: '{enemy_states}'
         outside_enemy_line_of_sight: '{outside_enemy_line_of_sight}'
-        enemy_within_5_feet: '{enemy_within_5_feet}'
     - set:
         field: _hide_proficiency
         value: '''none'''
@@ -69298,6 +69359,21 @@ tools:
         target_state: '{_target_state_id}'
         search_success: '{_success}'
       condition: target_state != null
+    - set:
+        field: _search_found_name
+        value: null
+    - condition: target_state != null and _success == true and target_state.hidden == true and not ((actor.creature_kind
+        == 'character' and target_state.creature_kind == 'character') or (target_state.ally_state_ids != null
+        and _actor_id in target_state.ally_state_ids))
+      on_true:
+      - set:
+          field: _search_found_name
+          value: target_state.name
+      - call: end_hidden_state
+        params:
+          actor_state: '{_target_state_id}'
+          reason: enemy_finds
+          known_spell_effect: '{known_spell_effect}'
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -69411,6 +69487,10 @@ tools:
         - label: DC
           value:
             path: context._target_number
+        - label: Found
+          value:
+            path: context._search_found_name
+          optional: true
         - label: Actor
           value:
             path: context._actor_card_name
@@ -148875,9 +148955,6 @@ tools:
     - set:
         field: _hide_observer_sees
         value: false
-    - set:
-        field: _hide_observer_near
-        value: false
     - condition: observer_state.is_alive == true
       on_true:
       - call: resolve_srd_observer_visibility
@@ -148886,14 +148963,9 @@ tools:
           subject_state: '{_actor_state_id}'
         export_context:
           _observer_can_see_subject: _observer_can_see_subject
-          _scene_distance: _scene_distance
-          _scene_same_plane: _scene_same_plane
       - set:
           field: _hide_observer_sees
           value: _observer_can_see_subject
-      - set:
-          field: _hide_observer_near
-          value: _scene_same_plane == true and _scene_distance <= 5
     metadata:
       category: internal
       visible_to_player: false
@@ -148938,9 +149010,6 @@ tools:
     - set:
         field: _hide_actual_outside
         value: outside_enemy_line_of_sight
-    - set:
-        field: _hide_actual_near
-        value: enemy_within_5_feet
     - condition: lasting_state.has_divination_spells == true
       on_true:
       - call: collect_srd_mind_spike_observers
@@ -148979,9 +149048,6 @@ tools:
         - set:
             field: _hide_actual_outside
             value: true
-        - set:
-            field: _hide_actual_near
-            value: false
         - for_each:
             collection: _hide_divination_enemies
             as: _hide_divination_enemy
@@ -148995,18 +149061,13 @@ tools:
                 observer_state: '{_hide_divination_enemy}'
               export_context:
                 _hide_observer_sees: _hide_observer_sees
-                _hide_observer_near: _hide_observer_near
             - set:
                 field: _hide_actual_outside
                 value: false
               condition: _hide_observer_sees == true
-            - set:
-                field: _hide_actual_near
-                value: true
-              condition: _hide_observer_near == true
     - require:
-        condition: _hide_actual_outside == true and _hide_actual_near == false
-        error: Mind Spike Hide requires actual enemy sight and proximity checks.
+        condition: _hide_actual_outside == true
+        error: An enemy can see this creature here, so it can't Hide. Check input 'outside_enemy_line_of_sight'.
     metadata:
       category: internal
       visible_to_player: false
@@ -149018,7 +149079,6 @@ tools:
       resolve: entity_list
       max_items: 64
     - param_outside_enemy_line_of_sight_acabc0b9623c488b
-    - param_enemy_within_5_feet_d4ad3b486715dc21
     - param_lasting_state_7bff8d20c3cf7d0f
   record_srd_search_observation:
     effects:

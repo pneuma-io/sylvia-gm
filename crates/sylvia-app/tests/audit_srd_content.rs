@@ -3,7 +3,8 @@
 //! - d20 tests only when the outcome is uncertain and never invented competence; declared
 //!   hostility starts combat, with no prose de-escalation; the engine, not the model, binds the
 //!   acting creature;
-//! - the shipped spell catalogue names the Lite version that ships it.
+//! - the shipped spell catalogue names the Lite version that ships it;
+//! - every item the Inventory panel names is known to the rule for wearing armor.
 
 use std::path::{Path, PathBuf};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
@@ -25,9 +26,14 @@ fn record() -> Json {
     serde_json::from_str(&std::fs::read_to_string(ruleset().join("package-record.json")).unwrap()).unwrap()
 }
 
-fn runtime_tools() -> Json {
+/// One top-level block of the shipped runtime, such as its tools or its definitions.
+fn runtime_block(name: &str) -> Json {
     let text = std::fs::read_to_string(ruleset().join("runtime").join("ruleset.yaml")).unwrap();
-    safe_load(&text).unwrap().to_json().unwrap()["tools"].clone()
+    safe_load(&text).unwrap().to_json().unwrap()[name].clone()
+}
+
+fn runtime_tools() -> Json {
+    runtime_block("tools")
 }
 
 /// The GM operating guide with its whitespace collapsed.
@@ -193,4 +199,24 @@ fn every_tool_a_player_uses_on_their_turn_is_offered_on_it() {
     }
     let missing: Vec<&String> = players.iter().filter(|name| !offered(name)).collect();
     assert!(missing.is_empty(), "no player-intent model_behavior: {missing:?}");
+}
+
+/// Every item the Inventory panel names is an armor, another word for one, a weapon or plain gear
+/// in the rules, so none of them can be worn as something else (`change_srd_equipment`).
+#[test]
+fn every_named_item_is_known_to_the_armor_rule() {
+    let definitions = runtime_block("definitions");
+    let known = |list: &str, item: &str| match &definitions[list] {
+        Json::Object(entries) => entries.contains_key(item),
+        Json::Array(items) => items.iter().any(|known| known == item),
+        _ => panic!("no definitions.{list}"),
+    };
+    let record = record();
+    let panels = record["ui_surfaces"].as_array().unwrap();
+    let names =
+        panels.iter().find_map(|panel| panel["source"]["fields"]["item_names"]["value"].as_object()).unwrap();
+    let lists = ["srd_armor", "srd_item_armor", "weapons", "srd_plain_gear"];
+    let unknown: Vec<&String> =
+        names.keys().filter(|item| !lists.iter().any(|list| known(list, item))).collect();
+    assert!(unknown.is_empty(), "add to definitions.srd_item_armor or srd_plain_gear: {unknown:?}");
 }
