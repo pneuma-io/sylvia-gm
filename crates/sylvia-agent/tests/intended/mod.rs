@@ -4,7 +4,8 @@
 //! outcome changed on purpose, with the ledger row (`VA…`) that explains it: a damaged
 //! value that Python read with `str()`, iterated, hashed or took as truthy, and the text of an
 //! internal fault; or with the file in `docs/rust-port/differences` that does:
-//! [`WRONG_ARGUMENTS`], a Builder tool's arguments refused by its schema check. A
+//! [`WRONG_ARGUMENTS`], a Builder tool's arguments refused by its schema check, or [`FILE_UNNAMED`],
+//! a character without the file it came from. A
 //! test passes its recorded outcome through [`expected`], which gives the listed
 //! outcome instead for such a case, and calls [`assert_all_met`] at its end.
 //!
@@ -15,6 +16,9 @@
 
 /// The difference that explains a Builder tool's arguments refused by its schema check.
 const WRONG_ARGUMENTS: &str = "builder-names-wrong-arguments";
+
+/// The difference that explains a character without the file and picture it came with.
+const FILE_UNNAMED: &str = "builder-not-told-the-file";
 
 /// The Builder tools with optional arguments whose arguments are checked against their schema
 /// before they run.
@@ -63,7 +67,9 @@ fn entries() -> Vec<(String, String, Json)> {
         .iter()
         .map(|entry| {
             assert!(
-                entry["row"].as_str().is_some_and(|row| row.starts_with("VA") || row == WRONG_ARGUMENTS),
+                entry["row"].as_str().is_some_and(
+                    |row| row.starts_with("VA") || [WRONG_ARGUMENTS, FILE_UNNAMED].contains(&row)
+                ),
                 "a sylvia-agent row"
             );
             (

@@ -24,6 +24,17 @@ fn save(storage: &Path, name: &str) -> CharacterProfile {
     save_character_profile(storage, name, character.to_string().as_bytes()).unwrap()
 }
 
+#[cfg(windows)]
+fn make_link(path: &Path, target: &Path) {
+    let made = std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(path).arg(target).output();
+    assert!(made.unwrap().status.success(), "mklink /J failed");
+}
+
+#[cfg(unix)]
+fn make_link(path: &Path, target: &Path) {
+    std::os::unix::fs::symlink(target, path).unwrap();
+}
+
 /// The characters listed, and the names of what was skipped.
 fn list(storage: &Path) -> (Vec<Arc<ListedCharacter>>, Vec<String>) {
     let mut skipped = Vec::new();
@@ -77,15 +88,22 @@ fn a_character_is_read_again_only_when_its_files_change() {
     std::fs::write(&damaged, &whole).unwrap();
     assert_eq!(list(storage).0.len(), 39);
 
-    // A folder that became a link isn't followed, though the files behind it are the same.
-    #[cfg(unix)]
-    {
-        let entry = library.join(&saved[3].artifact_id);
-        let elsewhere = storage.join("elsewhere");
-        std::fs::rename(&entry, &elsewhere).unwrap();
-        std::os::unix::fs::symlink(&elsewhere, &entry).unwrap();
-        assert_eq!(list(storage).0.len(), 38);
-    }
+    // A folder that became a link (on Windows a junction) isn't followed, though the files behind it are
+    // the same.
+    let entry = library.join(&saved[3].artifact_id);
+    let elsewhere = storage.join("elsewhere");
+    std::fs::rename(&entry, &elsewhere).unwrap();
+    make_link(&entry, &elsewhere);
+    assert!(entry.join("profile.json").is_file(), "the link works");
+    assert_eq!(list(storage).0.len(), 38);
+
+    // A folder under another character's name is refused by its record, listed or loaded.
+    let id = &saved[4].artifact_id;
+    let renamed = format!("{}{}", &id[..id.len() - 1], if id.ends_with('0') { '1' } else { '0' });
+    std::fs::rename(library.join(id), library.join(&renamed)).unwrap();
+    let (left, skipped) = list(storage);
+    assert_eq!((left.len(), skipped.contains(&renamed)), (37, true));
+    assert!(load_character_profile(storage, &renamed, None).is_err());
 
     // What uses a character checks all of it, listed or not.
     std::fs::write(&damaged, &whole[..whole.len() - 1]).unwrap();

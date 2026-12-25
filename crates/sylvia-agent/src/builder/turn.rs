@@ -129,6 +129,8 @@ pub struct BuilderTurnTools {
     pub check_campaign_plan: Option<OwnerCheck>,
     pub repair_tools: Vec<ToolSpec>,
     pub profile_tools: Vec<ToolSpec>,
+    /// The drafts that are a saved character being edited, shared with `profile_tools`.
+    pub opened_drafts: super::character_profile_tools::OpenedDrafts,
     /// A linked No Ruleset Plan chat's tools: the Plan and world check, the world
     /// file's records and the setup proposal.
     pub no_ruleset_plan_tools: Vec<ToolSpec>,
@@ -707,6 +709,7 @@ pub async fn stream_builder_turn(
             prompt_mode: "replace".into(),
             trusted_system_override: true,
             builder_application_tools: tools,
+            opened_drafts: turn.tools.opened_drafts.clone(),
             allow_public_web: turn.allow_public_web,
             research: turn.research.clone(),
             activity_progress: Some(progress),

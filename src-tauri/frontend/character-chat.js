@@ -6,11 +6,11 @@
   const MAX_TEXT = 8000;
   /**
    * @typedef {{ artifact_id: string, name: string, summary?: string, has_greeting?: boolean, content_sha256: string,
-   *   portrait?: string, persona?: boolean }} CharacterCard
+   *   portrait?: string, picture_removed?: boolean, persona?: boolean }} CharacterCard
    * @typedef {{ provider_id: string, model_id: string, provider_name?: string, model_name?: string }} ChatModel
    * @typedef {{ chat_id: string, character_name: string, preview?: string }} SavedChat
    * @typedef {{ chat_id: string, provider_id: string, user_name: string, card_available: boolean,
-   *   character: { name: string, summary?: string, portrait?: string }, messages: { role: string, text: string }[] }} CharacterChatRecord
+   *   character: { artifact_id: string, name: string, summary?: string, portrait?: string, picture_removed?: boolean }, messages: { role: string, text: string }[] }} CharacterChatRecord
    * @typedef {{ basis: string, operation_id: string }} PendingOperation
    * @typedef {{ chat_id: string, operation_id: string, stopping: boolean }} Reply
    * @typedef {{ document: Document, uuid: () => string, bridge: () => any, models: () => ChatModel[] | null | undefined,
@@ -40,6 +40,7 @@
             <div class="character-row">
               <span id="character-chat-card-face"></span>
               <p class="cc-card-summary" id="character-chat-card-summary"></p>
+              <span id="character-chat-card-picture"></span>
             </div>
             <button class="btn btn-secondary btn-sm" id="character-chat-bring-in" type="button">Bring in a character</button>
             <label for="character-chat-user-name">Your name in the chat</label>
@@ -61,6 +62,7 @@
               <h3 id="character-chat-name"></h3>
               <p id="character-chat-summary"></p>
             </div>
+            <span id="character-chat-picture"></span>
           </div>
           <ol class="cc-log" id="character-chat-log" role="log" aria-live="polite"></ol>
           <p class="cc-typing" id="character-chat-typing" hidden></p>
@@ -137,7 +139,7 @@
       const value = node('character-chat-model').value;
       return value === '' ? null : models()[Number(value)] || null;
     };
-    const { characterFace, characterSummary } = root.SylviaGamePanels;
+    const { characterFace, characterSummary, pictureButton } = root.SylviaGamePanels;
     const narrow = () => dialog.classList.contains('cc-narrow');
 
     function lock() {
@@ -205,6 +207,7 @@
     function renderCardSummary() {
       const card = selectedCard();
       node('character-chat-card-face').innerHTML = card ? characterFace(card.name, card.portrait) : '';
+      node('character-chat-card-picture').innerHTML = card ? pictureButton(card, card.artifact_id) : '';
       node('character-chat-card-summary').textContent = card
         ? [characterSummary(card), card.has_greeting ? '' : 'This card has no greeting, so you speak first.']
             .filter(Boolean)
@@ -257,10 +260,18 @@
       return item;
     }
 
+    /** The picture of the character in the open chat, and its button. */
+    function renderChatPicture() {
+      if (!chat) return;
+      const { artifact_id: id, name, portrait } = chat.character;
+      node('character-chat-face').innerHTML = characterFace(name, portrait);
+      node('character-chat-picture').innerHTML = pictureButton(chat.character, id);
+    }
+
     // Shown only while a chat is open.
     function renderChat() {
       const current = /** @type {CharacterChatRecord} */ (chat);
-      node('character-chat-face').innerHTML = characterFace(current.character.name, current.character.portrait);
+      renderChatPicture();
       node('character-chat-name').textContent = current.character.name;
       node('character-chat-summary').textContent = current.card_available
         ? characterSummary(current.character)
@@ -519,6 +530,14 @@
       }
     }
 
+    document.addEventListener('sylvia-character-picture', (/** @type {any} */ event) => {
+      const { artifact_id: id, portrait, picture_removed } = event.detail;
+      const card = cards.find((item) => item.artifact_id === id);
+      if (card) Object.assign(card, { portrait, picture_removed });
+      if (chat && chat.character.artifact_id === id) Object.assign(chat.character, { portrait, picture_removed });
+      renderCardSummary();
+      renderChatPicture();
+    });
     node('character-chat-close').addEventListener('click', () => dialog.close());
     // The import opens over this dialog; what came in is in the list when it closes.
     node('character-chat-bring-in').addEventListener('click', () =>
