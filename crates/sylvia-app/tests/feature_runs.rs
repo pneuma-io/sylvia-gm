@@ -497,17 +497,37 @@ fn a_use_can_last_to_the_end_of_a_turn() {
         later
     };
     for (walking, turns, held) in [("ann", 4, true), ("ben", 4, true), ("ann", 5, true), ("ben", 5, false)] {
-        assert_eq!(after(&deep, walking, turns).says("ann", "Held Breath"), held, "{walking} {turns}");
+        assert_eq!(after(&deep, walking, turns).says("ann", "Deep Breath"), held, "{walking} {turns}");
     }
     // To the end of this turn.
     let dashing = night.uses("dash");
-    assert!(dashing.says("ann", "At a Run"));
-    assert!(!after(&dashing, "ben", 4).says("ann", "At a Run"));
+    assert!(dashing.says("ann", "Dash"));
+    assert!(!after(&dashing, "ben", 4).says("ann", "Dash"));
     // Another's turn is this turn too, when she acts in it.
     night.entities["ben"] = json!({"turns": 7});
     let answering = night.on_turn_of(Some("ben")).uses("dash");
-    assert!(answering.says("ann", "At a Run"));
-    assert!(!after(&answering, "ann", 5).says("ann", "At a Run"));
+    assert!(answering.says("ann", "Dash"));
+    assert!(!after(&answering, "ann", 5).says("ann", "Dash"));
+}
+
+#[test]
+fn a_use_that_lasts_turns_is_timed_by_the_clock_when_nobody_takes_them() {
+    let mut night = Night::of(&runner(2), &json!([]));
+    night.combat = json!({});
+    night.state["ticks"] = json!(6);
+    for (feature, label) in [("quick_step", None), ("deep_breath", Some("Deep Breath"))] {
+        let used = night.uses(feature).reopened();
+        assert_eq!(
+            used.entities["ann"]["features_in_effect"],
+            json!([{"feature": feature, "from": "ann", "until": 7}]),
+            "a round is one tick"
+        );
+        if let Some(label) = label {
+            assert!(!night.says("ann", label), "not before it is used");
+            assert!(used.says("ann", label));
+            assert!(!used.passes(&json!({"ticks": 1})).says("ann", label));
+        }
+    }
 }
 
 /// Every feature with a use is used once by one who has it, found from the declarations.
