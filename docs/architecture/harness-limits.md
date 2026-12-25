@@ -76,7 +76,7 @@ first") is also on this list. Claude Code and Codex queue the message instead (#
 | `TITLE_LIMIT` | `sylvia-agent` `builder/title.rs` | 56 characters | Display length of a Builder title |
 | `SPEAKER_NAME_MAX_LENGTH`, `MAX_SETTING_SOURCE_EXCERPT_CHARS`, `DEFAULT_MAXIMUM_BYTES` | `sylvia-agent` `provider_session/` | 80; 2,000; 64 KB | Size of one speaker name, setting excerpt or package read in the request |
 | `RELEASE_IDLE_TIMEOUT` | `sylvia-agent` `provider_session/request.rs` | 5 s | Releasing an idle request slot |
-| `MAX_SNAPSHOT_BYTES`, `MAX_STORAGE_BYTES`, `MAX_RECORDS`, `MAX_AGE_SECONDS`, `RETRY_INTERVAL`, `MAX_REPORT_TEXT`, `MAX_REPORT_BYTES`, `MAX_CLIENT_FAULT_DELTA`, `MAX_COUNT` | `sylvia-owner` `diagnostics.rs` | (see file) | Local diagnostics storage and support reports |
+| `MAX_SNAPSHOT_BYTES`, `MAX_STORAGE_BYTES`, `MAX_RECORDS`, `MAX_AGE_SECONDS`, `RETRY_INTERVAL`, `CLOSE_WAIT`, `MAX_REPORT_TEXT`, `MAX_REPORT_BYTES`, `MAX_CLIENT_FAULT_DELTA`, `MAX_COUNT` | `sylvia-owner` `diagnostics.rs` | (see file) | Local diagnostics storage and support reports |
 | `CANCELLED_LIMIT` | `sylvia-owner` `display_reads.rs` | 128 | Remembered cancelled reads |
 | `MAX_MESSAGE_BYTES` | `sylvia-owner` `protocol.rs` | 64 MB | One owner protocol message |
 | `ARCHIVE_LIMIT` | `sylvia-owner` `ruleset_test_worker.rs` | 128 MB | A Ruleset test archive |
@@ -87,7 +87,7 @@ first") is also on this list. Claude Code and Codex queue the message instead (#
 | `TIMEOUT`, `MAX_REDIRECTIONS`, `MAX_REPEATS` | `sylvia-owner` `desktop_update/https.rs`, `dictation/download.rs` | 20 s; 5 or 10; 2 or 4 | Update and dictation-model downloads |
 | `MAX_RELEASE_URL`, `MANIFEST_LIMIT`, `ARTIFACT_LIMIT`, `EXPANDED_LIMIT`, `MAX_RECOVERY_STARTS` | `sylvia-owner` `desktop_update/` | (see files) | Update manifest, download and recovery bounds |
 | `MAX_SECONDS`, `MAX_LENGTH` | `sylvia-owner` `dictation/` | 120 s, 448 tokens | One dictation recording and its transcript |
-| `MAX_BYTES`, `MAX_UPLOAD_BYTES`, `MAX_UPLOAD_PARAMS_BYTES`, `OWNER_EXIT_TIMEOUT` | `sylvia-owner` `webui/mod.rs` | 64 MB, 48 MB, 16 KB, 15 s | Remote WebUI request sizes and shutdown |
+| `MAX_BYTES`, `MAX_UPLOAD_BYTES`, `MAX_UPLOAD_PARAMS_BYTES`, `OWNER_EXIT_TIMEOUT` | `sylvia-owner` `webui/mod.rs` | 64 MB, 48 MB, 16 KB, 25 s | Remote WebUI request sizes and shutdown |
 | `EFFECTS_READY_TIMEOUT_MS` | page `panel-host.js` | 2 s | Waiting for panel effects before showing a panel |
 
 The WebUI's login rate limit (5 a minute) and its 32 remote sessions are security bounds in
