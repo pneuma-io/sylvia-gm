@@ -277,9 +277,17 @@ async function castAtWolf(page, hero, spell, name) {
 
 /** Click a map point `feet` ft east of the hero's token (negative: west). */
 async function clickMapEast(page, hero, feet) {
-  const own = await token(page, hero.id).boundingBox();
-  const foe = await token(page, WOLF).boundingBox();
-  assert.ok(own && foe, 'both tokens are on screen');
+  // The map is drawn anew after a click on it: wait for both tokens, and read them in one go.
+  const boxes = await page.waitForFunction(
+    (ids) => {
+      const found = ids.map((id) =>
+        document.querySelector(`.ruleset-map-panel [data-tactical-entity="${id}"]`)?.getBoundingClientRect(),
+      );
+      return found.every((box) => box?.width) && found.map(({ x, y, width, height }) => ({ x, y, width, height }));
+    },
+    [hero.id, WOLF],
+  );
+  const [own, foe] = await boxes.jsonValue();
   const perFoot = (foe.x - own.x) / hero.wolfDistance;
   await page.mouse.click(own.x + own.width / 2 + perFoot * feet, own.y + own.height / 2);
 }
