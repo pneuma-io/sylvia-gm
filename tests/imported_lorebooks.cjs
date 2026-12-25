@@ -251,10 +251,17 @@ test('a folder chosen in the browser is one list, and its other files stay in th
     if (await welcome.isVisible()) await welcome.click();
     await page.locator('#home-world-import-btn').click();
     await shot(page, '10-choose-folder');
-    /** @type {string[]} */
-    const sent = [];
-    page.on('request', (request) => {
-      if (request.url().includes('/api/upload/')) sent.push(request.postDataBuffer()?.toString('latin1') || '');
+    // The names of every file the page sends, one list for each request.
+    await page.evaluate(() => {
+      const seen = /** @type {any} */ (window);
+      const send = window.fetch;
+      seen.sentFiles = [];
+      window.fetch = (address, options) => {
+        const body = options?.body;
+        if (body instanceof FormData)
+          seen.sentFiles.push(body.getAll('file').map((file) => /** @type {File} */ (file).name));
+        return send(address, options);
+      };
     });
     const [chooser] = await Promise.all([
       page.waitForEvent('filechooser'),
@@ -266,9 +273,8 @@ test('a folder chosen in the browser is one list, and its other files stay in th
     assert.deepEqual(await rows.allTextContents(), ['Hanna Reed', 'Night Tides']);
     assert.match(await page.locator('#world-import-left').innerText(), /2 other files left alone/);
     await shot(page, '11-browser-folder');
-    assert.equal(sent.length, 1);
-    assert.match(sent[0], /Hanna Reed\.json/);
-    assert.equal(/secrets\.json|notes\.txt|api_key_other/.test(sent[0]), false);
+    const sent = await page.evaluate(() => /** @type {any} */ (window).sentFiles);
+    assert.deepEqual(sent.map((/** @type {string[]} */ names) => names.sort()), [['Hanna Reed.json', 'Night Tides.json']]);
     await page.locator('#world-import-bring-in').click();
     await page.getByText('1 character and 1 lorebook are in Sylvia.').waitFor();
     await shot(page, '12-browser-folder-done');
