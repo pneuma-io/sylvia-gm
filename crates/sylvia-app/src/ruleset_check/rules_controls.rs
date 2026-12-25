@@ -30,6 +30,7 @@ const INPUT_UNFILLED: &str = "control_input_unfilled";
 const CHOICE_INVALID: &str = "control_choice_invalid";
 const STATUS_INVALID: &str = "control_status_invalid";
 const CAUTION_INVALID: &str = "control_caution_invalid";
+const HELPS_INVALID: &str = "control_helps_invalid";
 const REASON_MISSING: &str = "precondition_reason_missing";
 const REASON_READS: &str = "precondition_reason_reads";
 const ACTOR_KIND: &str = "control_actor_kind";
@@ -187,6 +188,7 @@ pub(super) fn controls(
             found.extend(reasons(id, name, tool));
             found.extend(reason_reads(id, name, tool, &acting));
             found.extend(cautions(id, name, tool, &picked));
+            found.extend(helps(id, name, tool));
         }
     }
     found
@@ -521,12 +523,7 @@ fn cautions(id: &str, name: &str, tool: &Data, picked: &BTreeSet<String>) -> Vec
             )]
         }
     };
-    let inputs: BTreeSet<&str> = match tool.get_str("parameters") {
-        Some(Data::List(parameters)) => {
-            parameters.iter().filter_map(|parameter| text(parameter.get_str("name"))).collect()
-        }
-        _ => BTreeSet::new(),
-    };
+    let inputs = input_names(tool);
     let mut found = Vec::new();
     for (index, item) in items.iter().enumerate() {
         let at = format!("{at}[{index}]");
@@ -570,6 +567,46 @@ fn cautions(id: &str, name: &str, tool: &Data, picked: &BTreeSet<String>) -> Vec
         }
     }
     found
+}
+
+fn input_names(tool: &Data) -> BTreeSet<&str> {
+    match tool.get_str("parameters") {
+        Some(Data::List(parameters)) => {
+            parameters.iter().filter_map(|parameter| text(parameter.get_str("name"))).collect()
+        }
+        _ => BTreeSet::new(),
+    }
+}
+
+/// What a tool says of helping its target: its shape, and that `when` parses and reads nothing but the
+/// ruleset's definitions and the input `per` names.
+fn helps(id: &str, name: &str, tool: &Data) -> Option<RulesetDiagnostic> {
+    let declared = tool.get_str("metadata")?.get_str("player_controls")?.get_str("helps")?;
+    let invalid = |message: String, guidance: &str| {
+        let at = format!("$.tools.{name}.metadata.player_controls.helps");
+        Some(finding(HELPS_INVALID, id, PACKAGE_RUNTIME_PATH, Some(at), message, guidance))
+    };
+    let per = declared.get_str("per").map(|per| text(Some(per)).unwrap_or_default());
+    let known = matches!(declared, Data::Dict(fields)
+        if fields.iter().all(|(key, _)| matches!(text(Some(key)), Some("per" | "when"))));
+    let read = text(declared.get_str("when")).and_then(roots_read);
+    let (true, Some(read)) = (known, read) else {
+        return invalid(
+            format!("tool '{name}': helps needs a condition that parses in when, and may have per"),
+            "Say when using the tool helps its target (when; 'true' for always).",
+        );
+    };
+    if per.is_some_and(|per| !input_names(tool).contains(per)) {
+        return invalid(
+            format!("tool '{name}': helps is given per value of something that isn't one of its inputs"),
+            "Name one of the tool's own inputs, or remove per when the tool always helps or never does.",
+        );
+    }
+    let other = read.iter().find(|root| *root != "definitions" && Some(root.as_str()) != per)?;
+    invalid(
+        format!("tool '{name}': helps reads '{other}'"),
+        "Read only the ruleset's definitions and the input named in per: it is worked out before the player picks a target.",
+    )
 }
 
 /// Each `reason` that tells the player of something they may not know: it reads anything but

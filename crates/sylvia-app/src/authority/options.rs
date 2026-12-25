@@ -22,6 +22,8 @@
 //! - A control with a `status` keeps a line on its character, and what is asked before it runs.
 //! - What a tool has the player read before using it (`cautions`) comes with the option, for the
 //!   value it is about.
+//! - A tool that helps its target says so (`helps`), as a whole or for the values that make it a help,
+//!   so that a panel doesn't draw a friend like the target of an attack.
 //! - A map's cast gives each spell the character can cast with it, with each slot, decided with
 //!   the target still to pick.
 //! - A choice from a list gives each value with its label and its own decision; a bounded number
@@ -125,6 +127,9 @@ pub struct PlayerOption {
     /// What the player should read before using it.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub cautions: Vec<Caution>,
+    /// What makes using it a help to its target.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub helps: Vec<Helps>,
 }
 
 /// A line on a character that stands as long as it has the control.
@@ -142,6 +147,13 @@ pub struct Caution {
     pub input: Option<String>,
     pub value: Json,
     pub text: String,
+}
+
+/// The input and the value of it with which a control helps its target; both `null` when it always does.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Helps {
+    pub input: Option<String>,
+    pub value: Json,
 }
 
 /// One spell and slot of a map's cast (`castable_spells`), decided on its own.
@@ -538,6 +550,7 @@ fn option(
         casts: Vec::new(),
         status: None,
         cautions: Vec::new(),
+        helps: Vec::new(),
     };
     let Some(intent) = control.intent else { return Ok(option) };
     let resolved = match tool_for(reads, intent)? {
@@ -552,26 +565,33 @@ fn option(
         Err(failure) => option.answer = Answer::no(direct_actions::availability_reason(failure)?),
         Ok(unpicked) => {
             option.status = status(reads, control, &unpicked.control.tool, character);
-            option.cautions = cautions(reads, &unpicked, None);
             for (input, declared) in control.choices() {
                 option
                     .choices
                     .insert(input.to_owned(), choice(reads, &unpicked, character, input, declared)?);
             }
+            // What the player may read about: the control as a whole, then each value they can pick.
+            let mut picks: Vec<Option<(&str, &Json)>> = vec![None];
             if let (Some(spell), Some(slot), Some(character)) =
                 (control.input_from(SPELL_SOURCE), control.input_from(SLOT_SOURCE), character)
             {
                 option.casts = casts(reads, control, &unpicked, (spell, slot), character)?;
-                let mut spells: Vec<&Json> = option.casts.iter().map(|cast| &cast.spell).collect();
-                spells.dedup();
-                for value in spells {
-                    option.cautions.extend(cautions(reads, &unpicked, Some((spell, value))));
-                }
+                picks.extend(option.casts.iter().map(|cast| Some((spell, &cast.spell))));
+                picks.dedup();
             }
             for (input, choice) in &option.choices {
                 let Choice::Values(values) = choice else { continue };
-                for value in values {
-                    option.cautions.extend(cautions(reads, &unpicked, Some((input, &value.value))));
+                picks.extend(values.iter().map(|value| Some((input.as_str(), &value.value))));
+            }
+            let checker = unpicked.control.tool.check_player_action.as_ref();
+            for picked in picks {
+                option.cautions.extend(cautions(reads, &unpicked, picked));
+                if checker.is_some_and(|checker| checker.helps(picked)) {
+                    let (input, value) = picked.unzip();
+                    option.helps.push(Helps {
+                        input: input.map(str::to_owned),
+                        value: value.cloned().unwrap_or(Json::Null),
+                    });
                 }
             }
             option.open.clone_from(&unpicked.open);

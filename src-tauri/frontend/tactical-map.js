@@ -14,6 +14,7 @@
     currentPanelRenderContext,
     entityTone,
     gamePanels,
+    helpsItsTarget,
     mapLegendMarkup,
     mapStatusMarkup,
     mapTokenDecorations,
@@ -44,6 +45,8 @@
    *   querySelectorAll(selectors: string): NodeListOf<MapElement> } & HTMLElement} MapElement
    */
 
+  // What the map says of a creature the readied action helps, in place of "Target".
+  const HELPED = 'Chosen to help';
   /** @param {JsonRecord} data */
   function tacticalDimensions(data, continuous = false) {
     const map = data && data.map;
@@ -195,12 +198,17 @@
     const record = aimRecords.get(aimRecordKey(surface));
     if (record) record.used = null;
   }
-  // An action went to the chosen target. A spell lets it go, so the next cast is aimed anew; anything else keeps
-  // it for the next attack, but a spell readied later doesn't take it over.
+  /** Whether the action, with what is picked, helps its target. @param {JsonRecord} surface @param {JsonRecord | null} action */
+  function helping(surface, action) {
+    if (!action) return false;
+    return helpsItsTarget(surface, action, tacticalSelection(surface).actor, tacticalActionSelection(surface, action));
+  }
+  // An action went to the chosen target. A spell or a help lets it go, so the next one is aimed anew; anything
+  // else keeps it for the next attack, but a spell readied later doesn't take it over.
   /** @param {JsonRecord} surface @param {JsonRecord} action */
   function targetUsed(surface, action) {
     const { target } = tacticalSelection(surface);
-    if (Object.values(action.bindings || {}).includes('spell'))
+    if (Object.values(action.bindings || {}).includes('spell') || helping(surface, action))
       updateTacticalSelection(surface, { target: null, targets: [], aim_point: null });
     else {
       const record = aimRecords.get(aimRecordKey(surface));
@@ -537,8 +545,8 @@
       ((point[1] - dimensions.lower[1]) / dimensions.cellSize) * 32,
     ];
   }
-  /** @param {JsonRecord | null} mapPreview @param {Dimensions} dimensions */
-  function tacticalMapPreviewDetails(mapPreview, dimensions) {
+  /** @param {JsonRecord | null} mapPreview @param {Dimensions} dimensions @param {boolean} helps its target */
+  function tacticalMapPreviewDetails(mapPreview, dimensions, helps) {
     if (!mapPreview || typeof mapPreview !== 'object') return { svg: '', highlighted: new Set() };
     const highlighted = new Set();
     if (Array.isArray(mapPreview.exposure?.cover_ids)) {
@@ -560,7 +568,8 @@
       .filter(Boolean)
       .map(
         (/** @type {number[]} */ point) =>
-          `<circle class="tactical-preview-contact" ` + `cx="${point[0]}" cy="${point[1]}" r="4"></circle>`,
+          `<circle class="tactical-preview-contact${helps ? ' helps' : ''}" ` +
+          `cx="${point[0]}" cy="${point[1]}" r="4"></circle>`,
       )
       .join('');
     // The filter drops zones without a valid map point.
@@ -580,7 +589,7 @@
               .join(' ')}"></polyline>`
           : '') +
         (rayOrigin && rayDestination
-          ? `<line class="tactical-preview-ray" ` +
+          ? `<line class="tactical-preview-ray${helps ? ' helps' : ''}" ` +
             `x1="${rayOrigin[0]}" y1="${rayOrigin[1]}" x2="${rayDestination[0]}" ` +
             `y2="${rayDestination[1]}"></line>`
           : '') +
@@ -589,8 +598,8 @@
     };
   }
   // Explain public visibility and ray contacts without interpreting projectile penetration.
-  /** @param {JsonRecord} preview @param {JsonRecord} data */
-  function tacticalFiringExplanation(preview, data) {
+  /** @param {JsonRecord} preview @param {JsonRecord} data @param {boolean} helps its target */
+  function tacticalFiringExplanation(preview, data, helps) {
     const lines = [];
     const publicLabel = (/** @type {string} */ kind, /** @type {string} */ id) => {
       const items = kind === 'geometry' ? data.geometry : kind === 'entity' ? data.entities : [];
@@ -625,7 +634,7 @@
           .map((/** @type {JsonRecord} */ contact) => publicLabel(contact.kind, contact.id))
           .filter(Boolean)
       : [];
-    if (contacts.length) lines.push(`Firing line meets: ${names(contacts)}.`);
+    if (contacts.length) lines.push(`${helps ? 'The line there' : 'Firing line'} meets: ${names(contacts)}.`);
     return lines.map((line) => `<div>${escapeHtml(line)}</div>`).join('');
   }
   // A route's length as the player reads it: whole feet on a map measured in feet, else its cost.
@@ -714,7 +723,7 @@
       unavailable +
       (card || '') +
       (facts ? `<div>${facts}</div>` : '') +
-      tacticalFiringExplanation(preview, surface.data) +
+      tacticalFiringExplanation(preview, surface.data, helping(surface, selected.action)) +
       `<div>${escapeHtml(preview.notice || '')}</div>` +
       previewOnly
     );
@@ -933,7 +942,8 @@
           check: null,
         };
     const currentMapPreview = surface ? tacticalCurrentMapPreview(surface, previewState.check) : null;
-    const previewDetails = tacticalMapPreviewDetails(currentMapPreview, dimensions);
+    const helps = Boolean(surface) && helping(surface, previewState.action);
+    const previewDetails = tacticalMapPreviewDetails(currentMapPreview, dimensions, helps);
     const cells = [];
     const entry = continuous ? null : tacticalEntryCell(view, selection, surface, dimensions);
     for (let y = 0; !continuous && y < dimensions.height; y += 1) {
@@ -1048,6 +1058,8 @@
     const aim = selectedCastAim(surface);
     const limit = aim?.limits?.[view.castChoice?.slot];
     const chosenTargets = limit ? selection.targets || [] : [];
+    const chosen = (/** @type {JsonRecord} */ item) =>
+      limit ? chosenTargets.includes(item.id) : selection.target === item.id;
     const nameSlots =
       continuous && Array.isArray(data.entities) ? tacticalNameSlots(data.entities, dimensions) : new Map();
     const entities = Array.isArray(data.entities)
@@ -1056,7 +1068,7 @@
             const defeated = creatureDefeated(item.id);
             const nameSlot = nameSlots.get(item.id);
             const actor = selection.actor === item.id;
-            const target = limit ? chosenTargets.includes(item.id) : selection.target === item.id;
+            const target = chosen(item);
             const crossFocused =
               state.crossSurfaceFocus &&
               state.crossSurfaceFocus.surfaceId === surfaceId &&
@@ -1064,6 +1076,7 @@
             const label = tacticalBodyName(item);
             // The readied spell may be cast on its caster: a click there aims it, and the token says so.
             const own = Boolean(aim?.self) && actor && !target ? 'Cast on yourself' : '';
+            const helped = target && helps;
             const space = item.occupied_space;
             const posture = [
               defeated ? 'defeated' : '',
@@ -1079,13 +1092,13 @@
               .join('; ');
             return (
               `<button type="button" class="tactical-entity${actor ? ' actor' : ''}` +
-              `${target ? ' target' : ''}${crossFocused ? ' cross-focused' : ''}" ` +
+              `${target ? ' target' : ''}${helped ? ' helped' : ''}${crossFocused ? ' cross-focused' : ''}" ` +
               `data-tactical-entity="${escapeHtml(item.id)}" data-portrait-actor="${escapeHtml(item.id)}" data-tone="${entityTone(item.id, item.display)}" ` +
               `data-token-kind="${escapeHtml(item.display?.kind || 'unit')}" ` +
               (defeated ? 'data-defeated="" ' : '') +
               (nameSlot && nameSlot.slot !== 'below' ? `data-name-slot="${nameSlot.slot}" ` : '') +
               (continuous ? `data-space-state="${space?.status || 'physical'}" ` : '') +
-              `aria-label="${escapeHtml([label, posture, own].filter(Boolean).join(', '))}" ` +
+              `aria-label="${escapeHtml([label, posture, own, helped ? HELPED : ''].filter(Boolean).join(', '))}" ` +
               `title="${escapeHtml(own || [label, posture].filter(Boolean).join(', '))}" ` +
               `aria-pressed="${actor || target}" style="${tacticalPositionStyle(
                 item.position,
@@ -1227,13 +1240,13 @@
       '</div>' +
       (usesZone || usesDevice ? `<div class="map-action-inputs">${zonePicker}${devicePicker}</div>` : '') +
       (limit
-        ? `<div class="tactical-selection-summary" aria-live="polite">Targets · ${chosenTargets.length} of ${limit} · ${escapeHtml(chosenTargets.map(entityLabel).join(', ') || 'Choose creatures on the map')}. Select again to remove.</div>`
+        ? `<div class="tactical-selection-summary" aria-live="polite">${helps ? HELPED : 'Targets'} · ${chosenTargets.length} of ${limit} · ${escapeHtml(chosenTargets.map(entityLabel).join(', ') || 'Choose creatures on the map')}. Select again to remove.</div>`
         : aim?.shape
           ? `<div class="tactical-selection-summary" aria-live="polite">${escapeHtml(aim.shape === 'sphere' || aim.shape === 'cylinder' ? 'Choose a center' : 'Choose a direction')} · ${escapeHtml(aim.size)} ${escapeHtml(data.map.grid.unit)} ${escapeHtml(aim.shape)} preview</div>`
           : selectedText
-            ? `<div class="tactical-selection-summary" aria-live="polite">${escapeHtml('Target: ' + entityLabel(selection.target))}</div>`
+            ? `<div class="tactical-selection-summary" aria-live="polite">${escapeHtml((helps ? HELPED : 'Target') + ': ' + entityLabel(selection.target))}</div>`
             : '') +
-      `<div class="map-stage">${mapLegendMarkup(data, continuous)}${tacticalOverviewMarkup(data, dimensions)}<div class="tactical-scroll" tabindex="0" ` +
+      `<div class="map-stage">${mapLegendMarkup(data, continuous, helps && data.entities.some(chosen))}${tacticalOverviewMarkup(data, dimensions)}<div class="tactical-scroll" tabindex="0" ` +
       `aria-label="${continuous ? 'Coordinate map; click to select a point, drag to pan' : 'Tactical grid; drag to pan, arrow keys move cell focus'}">` +
       `<div class="tactical-world${continuous ? ' coordinate-world' : ''}${view.coverInfo ? ' show-cover-info' : ''}" ` +
       `style="width:${dimensions.width * 32}px;` +
@@ -1392,7 +1405,7 @@
     if (!dimensions || !view) return;
     const selected = tacticalPreviewState(surface, view);
     const mapPreview = tacticalCurrentMapPreview(surface, selected.check);
-    const details = tacticalMapPreviewDetails(mapPreview, dimensions);
+    const details = tacticalMapPreviewDetails(mapPreview, dimensions, helping(surface, selected.action));
     const previewHost = panel.querySelector('[data-tactical-preview]');
     if (previewHost) {
       previewHost.style.minHeight = tacticalPreviewPending(surface, selected)

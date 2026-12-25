@@ -123,6 +123,15 @@ pub struct ControlCaution {
     pub text: String,
 }
 
+/// When using the control helps its target: `when` reads the ruleset's definitions and, with `per`,
+/// that input's value.
+#[derive(Debug, Clone, PartialEq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ControlHelps {
+    pub per: Option<String>,
+    pub when: String,
+}
+
 /// The route a preflight owner chooses, drawn on `scene` with the preflight scalar `cost`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PreflightPath {
@@ -143,6 +152,7 @@ pub struct PlayerControls {
     pub queries: Vec<ControlQuery>,
     pub calculations: Vec<ControlCalculation>,
     pub cautions: Vec<ControlCaution>,
+    pub helps: Option<ControlHelps>,
     /// The queries a map preview draws, by operation, in declaration order.
     pub map_preview: Option<Vec<(SpatialOperation, String)>>,
     pub available: bool,
@@ -161,6 +171,7 @@ impl Default for PlayerControls {
             queries: Vec::new(),
             calculations: Vec::new(),
             cautions: Vec::new(),
+            helps: None,
             map_preview: None,
             available: true,
             preflight: Vec::new(),
@@ -340,7 +351,7 @@ pub fn parse_player_controls(value: Option<&Json>) -> PlayerControls {
         Some(Json::Object(value)) => value,
         Some(_) => return PlayerControls::unavailable(),
     };
-    const ALLOWED: [&str; 11] = [
+    const ALLOWED: [&str; 12] = [
         "confirmation",
         "response",
         "preview",
@@ -349,6 +360,7 @@ pub fn parse_player_controls(value: Option<&Json>) -> PlayerControls {
         "queries",
         "calculations",
         "cautions",
+        "helps",
         "map_preview",
         "preflight",
         "preflight_path",
@@ -472,6 +484,8 @@ pub fn parse_player_controls(value: Option<&Json>) -> PlayerControls {
             })
             .collect(),
         cautions: cautions(value.get("cautions")),
+        // The ruleset check reports one that can't be read; the target then keeps its ordinary mark.
+        helps: field("helps").and_then(|helps| serde_json::from_value(helps.clone()).ok()),
         map_preview: map_preview.and_then(Json::as_object).map(|drawn| {
             drawn
                 .iter()

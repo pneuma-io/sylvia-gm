@@ -235,6 +235,30 @@ fn a_caution_that_cant_be_shown_is_found() {
 }
 
 #[test]
+fn a_help_that_cant_be_worked_out_is_found() {
+    for (helps, says) in [
+        ("{per: flag, when: flag == 'red'}", None),
+        ("{when: 'true'}", None),
+        ("{per: mast, when: 'true'}", Some("isn't one of its inputs")),
+        ("{per: flag, when: flag == 'red' and sailor.rank > 1}", Some("reads 'sailor'")),
+        ("{when: flag == 'red'}", Some("reads 'flag'")),
+        ("{when: flag ==}", Some("needs a condition")),
+        ("{per: flag}", Some("needs a condition")),
+        ("{when: 'true', text: Helps.}", Some("needs a condition")),
+    ] {
+        let declared =
+            format!("    narrative: {{}}\n    metadata:\n      player_controls:\n        helps: {helps}\n");
+        let found = findings_after(replaced("    narrative: {}\n", &declared));
+        let Some(says) = says else {
+            assert_eq!(found, Vec::new(), "{helps}");
+            continue;
+        };
+        let finding = only(&found, "control_helps_invalid");
+        assert!(finding.message.contains(says), "{finding:?}");
+    }
+}
+
+#[test]
 fn a_required_input_no_control_fills_is_found() {
     let found =
         findings_after(replaced("      flag:\n        from: state.flags\n        label: value\n", ""));

@@ -84,6 +84,7 @@ mechanic_families:
         - {when: rower.nerve < 2, text: 'A signal takes a steady hand.'}
         - {per: flag, when: rower.no_such_field > 1, text: Never shown.}
         - {when: flag == 'blue', text: Never shown either.}
+        helps: {per: flag, when: flag in definitions.flags_that_call_help}
   call:
     parameters:
     - {name: rower, type: entity_id, source: choice, resolve: entity, kind: rower}
@@ -116,6 +117,9 @@ mechanic_families:
     effects:
     - log: {message: A rower hails the shore.}
     narrative: {}
+    metadata:
+      player_controls:
+        helps: {when: 'true'}
   password:
     parameters:
     - {name: rower, type: entity_id, source: choice, resolve: entity, kind: rower}
@@ -168,6 +172,7 @@ public_actions:
 private_mechanics: []
 definitions:
   flags: [blue, black]
+  flags_that_call_help: [blue]
   drills:
   - {label: Rowing, weight: 2, rank: 1, note: Keeps the stroke.}
   - {label: Steering, weight: 3, rank: 2}
@@ -701,6 +706,27 @@ fn a_caution_is_read_after_the_queued_steps_and_refuses_nothing() {
             assert_eq!(signal["available"], true, "{signal:#}");
             assert_eq!(signal["choices"]["flag"]["values"][0]["available"], true, "{signal:#}");
         }
+        close(store, thread).await;
+    });
+}
+
+/// A control says which picks make it a help to its target, from the rules' own data, and one that
+/// always helps says so of itself.
+#[test]
+fn a_control_says_which_picks_help_its_target() {
+    runtime().block_on(async {
+        let directory = scratch("options-helps");
+        let (store, thread) = crew(directory.path()).await;
+        let options = json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &json!([])).await.unwrap());
+        let ann = character(&options, "ann");
+        let values = option(ann, "raise-signal").unwrap()["choices"]["flag"]["values"].as_array().unwrap();
+        assert!(values.len() > 1, "a flag that helps and one that doesn't: {values:#?}");
+        assert_eq!(
+            option(ann, "raise-signal").unwrap()["helps"],
+            json!([{"input": "flag", "value": "blue"}])
+        );
+        assert_eq!(option(ann, "hail-the-shore").unwrap()["helps"], json!([{"input": null, "value": null}]));
+        assert!(option(ann, "pull-oar").unwrap().get("helps").is_none());
         close(store, thread).await;
     });
 }

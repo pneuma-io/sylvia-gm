@@ -1230,8 +1230,15 @@ impl PlayerActionChecker {
     /// from) over `names`, with the Ruleset's definitions and configuration. `None` when it
     /// doesn't evaluate: such an expression can't grant a control or offer a value.
     pub fn evaluate(&self, expression: &str, names: &ControlNames) -> Option<Json> {
+        self.evaluate_over(
+            expression,
+            &names.iter().map(|(name, value)| ((*name).to_owned(), value.clone())).collect(),
+        )
+    }
+
+    fn evaluate_over(&self, expression: &str, names: &JsonMap) -> Option<Json> {
         let host = self.0.host();
-        let vars = dict_of(&names.iter().map(|(name, value)| ((*name).to_owned(), value.clone())).collect());
+        let vars = dict_of(names);
         let combat = vars.get("combat").cloned().unwrap_or_else(|| Value::dict(Dict::new()));
         let empty = Dict::new();
         let eval = sylvia_engine::expr::eval::EvalContext {
@@ -1319,6 +1326,15 @@ impl PlayerActionChecker {
             let failed = self.0.policy.checks.iter().find(|check| fails(&check.condition));
             failed.map(|check| check.reason.clone())
         })
+    }
+
+    /// Whether the Ruleset says that using this tool with `picked` (an input and its value; none for
+    /// the tool as a whole) helps its target.
+    pub(crate) fn helps(&self, picked: Option<(&str, &Json)>) -> bool {
+        let Some(helps) = &self.0.policy.helps else { return false };
+        let names = picked.map(|(input, value)| (input.to_owned(), value.clone())).into_iter().collect();
+        helps.per.as_deref() == picked.map(|(input, _)| input)
+            && self.evaluate_over(&helps.when, &names) == Some(Json::Bool(true))
     }
 
     /// The Ruleset's lines before this tool is used with these inputs: the declared ones for `per`

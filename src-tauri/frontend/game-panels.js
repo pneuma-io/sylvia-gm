@@ -1037,26 +1037,39 @@
     );
     if (!found) return { granted: own || !(actionBindsActor(action) || messageAction(action)) ? false : null };
     if (options.revision === state.panelProjection.revision && options.queue_asked === queueAsked()) return found;
-    const { granted, asks_gm, cost_declared, status, cautions } = found;
+    const { granted, asks_gm, cost_declared, status, cautions, helps } = found;
     const reason = 'Checking whether this action is available…';
-    return { granted, asks_gm, cost_declared, status, cautions, available: false, reason };
+    return { granted, asks_gm, cost_declared, status, cautions, helps, available: false, reason };
   }
   /**
-   * What the Ruleset has the player read before using a control with what is picked: its lines about
-   * the control as a whole, and about the values picked now.
+   * What the owner says of a control that holds with what is picked: about the control as a whole,
+   * and about the values picked now.
+   * @param {JsonRecord[] | undefined} said @param {JsonRecord} action @param {JsonRecord | null} selection
+   */
+  function saidOfPicked(said, action, selection) {
+    const picked = (/** @type {string} */ input) =>
+      selection?.choices?.[input] ?? selection?.[action.bindings?.[input]] ?? null;
+    return (said || []).filter(
+      (item) => item.input == null || JSON.stringify(picked(item.input)) === JSON.stringify(item.value),
+    );
+  }
+  /**
+   * What the Ruleset has the player read before using a control with what is picked.
    * @param {JsonRecord} surface @param {JsonRecord} action @param {string | null} actorId
    * @param {JsonRecord | null} [selection]
    */
   function cautionsMarkup(surface, action, actorId, selection = null) {
-    const picked = (/** @type {string} */ input) =>
-      selection?.choices?.[input] ?? selection?.[action.bindings?.[input]] ?? null;
-    return (ownerOption(surface, action, actorId).cautions || [])
-      .filter(
-        (/** @type {JsonRecord} */ line) =>
-          line.input == null || JSON.stringify(picked(line.input)) === JSON.stringify(line.value),
-      )
+    return saidOfPicked(ownerOption(surface, action, actorId).cautions, action, selection)
       .map((/** @type {JsonRecord} */ line) => `<span class="control-caution">${escapeHtml(line.text)}</span>`)
       .join('');
+  }
+  /**
+   * Whether the Ruleset says that using a control with what is picked helps its target.
+   * @param {JsonRecord} surface @param {JsonRecord} action @param {string | null} actorId
+   * @param {JsonRecord | null} selection
+   */
+  function helpsItsTarget(surface, action, actorId, selection) {
+    return saidOfPicked(ownerOption(surface, action, actorId).helps, action, selection).length > 0;
   }
   // The character a control's answer is read for: the map's or network's acting creature, or the
   // panel's character.
@@ -2380,8 +2393,8 @@
     return parts.join('');
   }
   // A key for what this map draws: the tones of its bodies and the kinds of its geometry.
-  /** @param {JsonRecord} data @param {boolean} continuous */
-  function mapLegendMarkup(data, continuous) {
+  /** @param {JsonRecord} data @param {boolean} continuous @param {boolean} [helping] a creature is chosen to be helped */
+  function mapLegendMarkup(data, continuous, helping = false) {
     const tones = new Set(
       (data.entities || []).map((/** @type {JsonRecord} */ item) => entityTone(item.id, item.display)),
     );
@@ -2398,6 +2411,7 @@
         kinds.has('cover') && ['cover', 'Cover'],
         kinds.has('wall') && ['wall', 'Wall'],
         kinds.has('door') && ['door', 'Door'],
+        helping && ['helped', 'Chosen to help'],
       ].filter(Boolean)
     );
     return items.length
@@ -3993,6 +4007,7 @@
     offHandCopy,
     notOffered,
     cautionsMarkup,
+    helpsItsTarget,
     ownerOption,
     panelActionAvailable,
     panelActionBlockedReason,
