@@ -8,9 +8,8 @@ use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::Arc;
-use sylvia_agent::builder::character_profile_tools::{
-    card_import, character_profile_tools, opened_drafts, OpenedDrafts,
-};
+use sylvia_agent::builder::character_profile_tools::{card_import, character_profile_tools, OpenedDrafts};
+use sylvia_agent::builder::tools::handlers::{builder_workspace_tools, Workspace};
 use sylvia_app::character_card_import::{
     confirm_card_preview, save_character_card_import, stage_card_preview,
 };
@@ -110,7 +109,7 @@ fn the_builders_tools_show_none_of_the_settings() {
         Arc::new(|_: &[u8]| Ok(JsonMap::new())),
         Arc::new(move |id: &str, digest: &str| load_character_profile(&storage, id, Some(digest))),
         Some(Arc::new(move |data: &[u8]| save_character_card_import(&import_storage, "again", data, None))),
-        OpenedDrafts::new(),
+        OpenedDrafts::default(),
     )
     .unwrap();
     let call = |name: &str, arguments: Json| {
@@ -170,9 +169,12 @@ fn the_builder_is_not_told_which_file_or_picture_a_character_came_with() {
     let wren = load(&saved["id"]);
     let art = wren.looks().portrait.expect("Wren has a picture");
     let checksum = art.strip_prefix("imported-").unwrap();
-    let turn = |opened: OpenedDrafts| {
+    // The tools of one turn, with the receipts of the turns before it.
+    let receipts: RefCell<Vec<Json>> = RefCell::default();
+    let turn = || {
+        let opened = OpenedDrafts::from_receipts(receipts.borrow().iter().filter_map(Json::as_object));
         let (saving, reading) = (folder.0.clone(), folder.0.clone());
-        character_profile_tools(
+        let mut tools = character_profile_tools(
             &workspace,
             Arc::new(move |data: &[u8]| {
                 let saved = save_character_profile(&saving, &format!("copy {}", data.len()), data)?;
@@ -180,15 +182,20 @@ fn the_builder_is_not_told_which_file_or_picture_a_character_came_with() {
             }),
             Arc::new(move |id: &str, digest: &str| load_character_profile(&reading, id, Some(digest))),
             Some(card_import(folder.0.clone(), "builder".into())),
-            opened,
+            opened.clone(),
         )
-        .unwrap()
+        .unwrap();
+        let files = builder_workspace_tools(&Arc::new(Workspace::new(&workspace, true)), false).unwrap();
+        tools.extend(files.into_iter().map(|tool| opened.following(tool)));
+        tools
     };
     // An answer's `version` is the checksum of a workspace file the Builder can read itself.
-    let tools = RefCell::new(turn(OpenedDrafts::new()));
+    let tools = RefCell::new(turn());
     let call = |name: &str, arguments: Json| {
         let handler = tools.borrow().iter().find(|tool| tool.name == name).unwrap().handler.clone();
         let mut answer = handler(arguments.as_object().unwrap()).unwrap();
+        receipts.borrow_mut().push(json!({"kind": "builder_tool_result", "tool_name": name,
+            "arguments": arguments.to_string(), "result": answer}));
         let version = answer.as_object_mut().unwrap().shift_remove("version");
         not_told(&answer.to_string(), checksum);
         (answer, version.unwrap_or(Json::Null))
@@ -209,40 +216,63 @@ fn the_builder_is_not_told_which_file_or_picture_a_character_came_with() {
         call("import_character_card", json!({"path": "wren.json", "expected_version": version}));
     assert_eq!(load(&imported["id"]).looks(), wren.looks(), "an import the Builder makes has the picture");
 
-    // An edited copy keeps the picture.
-    let (opened, _) = call("open_character_profile", exact(json!({"destination_path": "draft.json"})));
-    assert_eq!(opened["success"], true, "{opened}");
-    let draft = std::fs::read_to_string(workspace.join("draft.json")).unwrap();
-    not_told(&draft, checksum);
-    let publish = |text: &str, file: &str| {
-        std::fs::write(workspace.join(file), text).unwrap();
-        let (checked, version) = call("check_character_profile_draft", json!({"path": file}));
-        assert_eq!(checked["valid"], true, "{checked}");
-        let (saved, _) =
-            call("publish_character_profile", json!({"path": file, "expected_version": version}));
-        load(&saved["id"])
+    let open = |file: &str| {
+        let (opened, version) = call("open_character_profile", exact(json!({"destination_path": file})));
+        assert_eq!(opened["success"], true, "{opened}");
+        not_told(&std::fs::read_to_string(workspace.join(file)).unwrap(), checksum);
+        version
     };
-    let copy = publish(&draft.replace("Rows the", "Mends the"), "draft.json");
-    assert_eq!(copy.looks(), wren.looks());
-    assert_eq!(copy.profile["biography"]["description"], "Mends the Saltmarsh ferry.");
+    let edit = |file: &str, version: &Json, old: &str, new: &str| {
+        let arguments = json!({"path": file, "expected_version": version, "old_text": old, "new_text": new});
+        let (edited, version) = call("edit_file", arguments);
+        assert_eq!(edited["success"], true, "{edited}");
+        version
+    };
+    let write = |file: &str, version: Option<&Json>, text: &str| {
+        let mut arguments = json!({"path": file, "content": text});
+        if let Some(version) = version {
+            arguments["expected_version"] = version.clone();
+        }
+        let (written, version) = call("write_file", arguments);
+        assert_eq!(written["success"], true, "{written}");
+        version
+    };
+    let publish = |file: &str, version: &Json| {
+        let (checked, _) = call("check_character_profile_draft", json!({"path": file}));
+        assert_eq!(checked["valid"], true, "{checked}");
+        let arguments = json!({"path": file, "expected_version": version});
+        let (saved, _) = call("publish_character_profile", arguments);
+        (load(&saved["id"]), checked["message"].is_string())
+    };
 
-    // So does one saved in a later turn, by the receipt Sylvia kept of opening it.
-    let receipt =
-        json!({"kind": "builder_tool_result", "tool_name": "open_character_profile", "result": opened});
-    *tools.borrow_mut() = turn(opened_drafts([receipt.as_object().unwrap()].into_iter()));
-    let later = publish(&draft.replace("Rows the", "Paints the"), "draft.json");
-    assert_eq!(later.looks(), wren.looks());
+    // Renamed, she is still the character that was opened, so she keeps the picture.
+    let version = open("draft.json");
+    let version = edit("draft.json", &version, "\"Wren\"", "\"Rook\"");
+    let (rook, _) = publish("draft.json", &version);
+    assert_eq!((rook.profile["name"].as_str(), rook.looks()), (Some("Rook"), wren.looks()));
 
-    // A draft can't say that it came with a file, not even with the right checksum.
-    let mut claimed: Json = serde_json::from_str(&draft).unwrap();
-    claimed["import_source"] = wren.profile["import_source"].clone();
-    claimed["assets"] = wren.profile["assets"].clone();
-    assert_eq!(publish(&claimed.to_string(), "claimed.json").looks().portrait, None);
+    // So she does after more edits in a later turn, by the receipts Sylvia kept.
+    *tools.borrow_mut() = turn();
+    let version = edit("draft.json", &version, "Rows the", "Mends the");
+    let (later, told) = publish("draft.json", &version);
+    assert_eq!((later.looks(), told), (wren.looks(), false));
+    assert_eq!(later.profile["biography"]["description"], "Mends the Saltmarsh ferry.");
+
+    // Someone else gets no picture, written over her draft or at another path. Neither does a draft that
+    // says it came with her file, with the right checksum.
+    let mut other = wren.profile.clone();
+    other["name"] = "Old Bram".into();
+    other["biography"]["description"] = "Keeps the Saltmarsh light.".into();
+    let (bram, told) = publish("draft.json", &write("draft.json", Some(&version), &other.to_string()));
+    assert_eq!((bram.looks().portrait, told), (None, true));
+    let (bram, told) = publish("bram.json", &write("bram.json", None, &other.to_string()));
+    assert_eq!((bram.looks().portrait, told), (None, false));
 
     // Once the character it was opened from is gone, the copy is saved without a picture.
+    let version = open("late.json");
+    let version = edit("late.json", &version, "Rows the", "Sold the");
     std::fs::remove_dir_all(folder.0.join("character-profiles").join(&wren.artifact_id)).unwrap();
-    let late = publish(&draft.replace("Rows the", "Sold the"), "draft.json");
-    assert_eq!(late.looks().portrait, None);
+    assert_eq!(publish("late.json", &version).0.looks().portrait, None);
 }
 
 /// `text` holds neither the checksum of a character's file, which is its picture's id, nor a mention of it.

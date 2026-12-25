@@ -344,7 +344,7 @@ fn build(case: &J, script: &Script, workspace: &Path) -> Result<Vec<ToolSpec>, S
                     })
                 }),
                 None,
-                OpenedDrafts::new(),
+                OpenedDrafts::default(),
             )
         }
         "card" => {
@@ -369,7 +369,7 @@ fn build(case: &J, script: &Script, workspace: &Path) -> Result<Vec<ToolSpec>, S
                     })
                 }),
                 import_source,
-                OpenedDrafts::new(),
+                OpenedDrafts::default(),
             )
         }
         _ => content_definition_tool(&named, case["setting_character_schema"].as_object().cloned())
