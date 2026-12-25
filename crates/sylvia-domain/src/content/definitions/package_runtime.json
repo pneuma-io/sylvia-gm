@@ -1719,6 +1719,23 @@
          "additionalProperties": false,
          "description": "What using it takes and does. The engine checks that the holder has it.",
          "properties": {
+          "chosen": {
+           "type": "object",
+           "minProperties": 1,
+           "maxProperties": 4,
+           "description": "Inputs of the tool the panel fills with what the player chose on it, such as a creature on a map, each with the player's words for when nothing is chosen.",
+           "propertyNames": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+           },
+           "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+           }
+          },
           "picks": {
            "type": "object",
            "minProperties": 1,

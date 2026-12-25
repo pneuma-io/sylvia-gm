@@ -241,6 +241,10 @@ pub struct Use {
     /// Inputs of the tool that this use needs picked, and where their values come from.
     #[serde(default)]
     pub picks: IndexMap<String, Pick>,
+    /// Inputs of the tool that the panel fills with what the player chose on it, such as a creature on
+    /// a map, each with the player's words for when nothing is chosen.
+    #[serde(default)]
+    pub chosen: IndexMap<String, String>,
     /// What must hold for it to be used, over the tool's inputs.
     #[serde(default, deserialize_with = "one_or_more")]
     pub needs: Vec<Need>,

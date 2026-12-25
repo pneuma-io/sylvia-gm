@@ -477,7 +477,9 @@ fn features_are_used_by_a_tool_that_takes_who_and_which() {
     assert!(
         found.iter().any(|finding| finding.code == USE_INVALID
             && finding.message.contains("no tool uses features")
-            && finding.message.contains("flare, hooded_lamp, quick_step, deep_breath, dash, share_oil")),
+            && finding
+                .message
+                .contains("flare, hooded_lamp, quick_step, deep_breath, dash, share_oil, shine")),
         "{found:#?}"
     );
 }
@@ -486,8 +488,8 @@ fn features_are_used_by_a_tool_that_takes_who_and_which() {
 fn the_tool_that_uses_features_lists_exactly_those_with_a_use() {
     only(
         &findings_with(
-            "[flare, hooded_lamp, quick_step, deep_breath, dash, share_oil]",
-            "[flare, hooded_lamp, night_eyes, deep_breath, dash, share_oil]",
+            "[flare, hooded_lamp, quick_step, deep_breath, dash, share_oil, shine]",
+            "[flare, hooded_lamp, night_eyes, deep_breath, dash, share_oil, shine]",
         ),
         USE_INVALID,
         "$.tools.use_knack.parameters",
@@ -526,6 +528,41 @@ fn a_pick_is_an_optional_input_with_values_the_campaign_can_give() {
         &format!("{picks}.measures.range.max"),
         &["'value'"],
     );
+}
+
+#[test]
+fn what_the_panel_gives_a_use_is_an_optional_input_some_panel_binds() {
+    let shine = "$.character_features.features.shine.use";
+    let chosen = "chosen: {friend: Choose who to shine it at first.}";
+    let with = |changed: &str| of(USE_INVALID, findings_with(chosen, changed));
+    only(
+        &with("chosen: {freind: Choose who first.}"),
+        USE_INVALID,
+        &format!("{shine}.chosen.freind"),
+        &["'freind'", "may be left out"],
+    );
+    only(
+        &with(&format!("{chosen}\n        picks: {{friend: {{from: definitions.trades.runner.streets}}}}")),
+        USE_INVALID,
+        &format!("{shine}.chosen.friend"),
+        &["both picked and chosen"],
+    );
+    // With no map to choose on, and with no button for the features that need no choosing.
+    for (binds, name, says) in [
+        ("{courier: actor}", "shine", "'friend' to what the player chose"),
+        ("{courier: actor, friend: target}", "flare", "only the character"),
+    ] {
+        let both = SOURCE.replace(
+            "bindings: {courier: actor, friend: target}\n    per_feature",
+            "bindings: BINDS\n    per_feature",
+        );
+        let both =
+            both.replace("bindings: {courier: actor}\n    per_feature", "bindings: BINDS\n    per_feature");
+        let found = of("control_per_feature_invalid", findings(&both.replace("BINDS", binds)));
+        let at = format!("$.character_features.features.{name}.use");
+        let finding = found.iter().find(|finding| finding.path.as_deref() == Some(&at)).expect("it is found");
+        assert!(finding.message.contains("no button") && finding.message.contains(says), "{finding:#?}");
+    }
 }
 
 #[test]

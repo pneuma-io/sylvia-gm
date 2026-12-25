@@ -166,6 +166,15 @@ character_features:
         spends: [{resource: oil, amount: measures}]
         steps:
         - set: {field: state.lit_by, value: street}
+    shine:
+      label: Shine a Light
+      text: Turn your lamp on somebody, and spots dance before their eyes.
+      held_by: {trade: lampwright, level: 2}
+      use:
+        chosen: {friend: Choose who to shine it at first.}
+        needs: {condition: _friend_id != _courier_id, reason: You can't dazzle yourself.}
+        steps:
+        - feature: {action: start, holder: friend, from: courier, feature: dazzled}
     long_stride:
       label: Long Stride
       text: A quick step carries you further.
@@ -253,7 +262,8 @@ mechanic_families:
   knack_use:
     parameters:
     - {name: courier, type: entity_id, source: choice, resolve: entity, kind: courier}
-    - {name: feature, type: enum, enum_values: [flare, hooded_lamp, quick_step, deep_breath, dash, share_oil], source: choice}
+    - {name: feature, type: enum, enum_values: [flare, hooded_lamp, quick_step, deep_breath, dash, share_oil, shine], source: choice}
+    - {name: friend, type: entity_id, source: choice, resolve: entity, kind: courier, required: false}
     - {name: street, type: string, source: choice, required: false}
     - {name: measures, type: integer, source: choice, required: false}
     pre_conditions: []
@@ -462,6 +472,7 @@ state_schemas:
 - {key: state, schema: {type: object}, references: [], visibility: engine}
 - {key: entities, schema: {type: object}, references: [], visibility: engine}
 - {key: combat, schema: {type: object}, references: [], visibility: engine}
+- {key: street, schema: {type: object}, references: [], visibility: engine}
 ui_surfaces:
 - id: couriers
   capability: example.lantern-post.errands
@@ -483,5 +494,19 @@ ui_surfaces:
     intent: use_knack
     params: {}
     bindings: {courier: actor}
+    per_feature: true
+- id: street
+  capability: example.lantern-post.errands
+  renderer: tactical_grid
+  source:
+    kind: object
+    fields:
+      scene: {kind: state, namespace: example.lantern-post, key: street}
+  actions:
+  - id: aim
+    label: Use a feature on somebody
+    intent: use_knack
+    params: {}
+    bindings: {courier: actor, friend: target}
     per_feature: true
 operating_guide: null

@@ -151,21 +151,38 @@ impl Check<'_> {
         scope.extend([(STATE_KIND, kind(STATE_KIND)), (COMBAT_KIND, kind(COMBAT_KIND))]);
         scope.insert(DEFINITIONS, Root::Unchecked);
         let mut found = Vec::new();
+        // An input a feature fills is one the others leave out.
+        let unfillable = |name: &str, input: &str, at: &str| {
+            (!open.contains(&input)).then(|| {
+                self.wrong(
+                    at.to_owned(),
+                    format!(
+                        "{name}: '{input}' is no input of '{}' that may be left out.{}",
+                        uses.tool,
+                        meant(input, &open)
+                    ),
+                    "Name an input of the tool, and give that input required: false: only the features that \
+                     need it fill it.",
+                )
+            })
+        };
         for (name, feature) in &self.declared.features {
+            for used in &feature.used {
+                for input in used.chosen.keys() {
+                    let at = format!("$.{SECTION}.features.{name}.use.chosen.{input}");
+                    found.extend(unfillable(name, input, &at));
+                    if used.picks.contains_key(input) {
+                        found.push(self.wrong(
+                            at,
+                            format!("{name}: '{input}' is both picked and chosen on the panel"),
+                            "Keep one: picks when the button asks for it, chosen when the panel gives it.",
+                        ));
+                    }
+                }
+            }
             for (input, pick) in feature.used.iter().flat_map(|used| &used.picks) {
                 let at = format!("$.{SECTION}.features.{name}.use.picks.{input}");
-                if !open.contains(&input.as_str()) {
-                    found.push(self.wrong(
-                        at.clone(),
-                        format!(
-                            "{name}: '{input}' is no input of '{}' that may be left out.{}",
-                            uses.tool,
-                            meant(input, &open)
-                        ),
-                        "Name an input of the tool, and give that input required: false: only the features that \
-                         pick it fill it.",
-                    ));
-                }
+                found.extend(unfillable(name, input, &at));
                 let texts: Vec<(&str, &str)> = match (&pick.from, &pick.range, &pick.text) {
                     (Some(from), None, None) => {
                         let label = pick.label.as_deref().map(|label| ("label", label));

@@ -20,7 +20,7 @@ use sylvia_base::Json;
 use sylvia_domain::error::RulesetDiagnostic;
 use sylvia_domain::package_library::{PackageManifest, ToolDeclaration};
 use sylvia_engine::expr::parse_expression;
-use sylvia_engine::ruleset::character_features::Uses;
+use sylvia_engine::ruleset::character_features::{CharacterFeatures, Uses, SECTION};
 use sylvia_engine::ruleset::expression_names::placeholders;
 use sylvia_engine::ruleset::state_kinds::{Declarations, Root, COMBAT_KIND, STATE_KIND};
 
@@ -88,6 +88,12 @@ impl Declared {
         let bound = self.bindings.iter().filter(|(_, selection)| selection.as_str() == Some(ACTOR_SELECTION));
         bound.map(|(input, _)| input.clone()).collect()
     }
+
+    /// The inputs the panel fills with something else the player chose on it.
+    fn chosen(&self) -> BTreeSet<String> {
+        let acting = self.acting();
+        self.bindings.keys().filter(|input| !acting.contains(*input)).cloned().collect()
+    }
 }
 
 /// What a control's texts may read, and how the state check reads each root.
@@ -138,14 +144,17 @@ pub(super) fn controls(
     record: &Json,
     declarations: Option<&Declarations>,
     runtime: &[(String, &Data)],
-    uses: Option<&Uses>,
+    features: Option<&CharacterFeatures>,
 ) -> Vec<RulesetDiagnostic> {
+    let uses = features.and_then(|features| features.uses.as_ref());
     let empty = Declarations::default();
     let read = declarations.unwrap_or(&empty);
     let artifacts = entity_kinds(record);
     let mut found = Vec::new();
     // Each tool a control runs, with the inputs every one of its controls binds to the character.
     let mut reached: Vec<(&str, BTreeSet<String>)> = Vec::new();
+    // What each control for every feature takes from the player's choosing on its panel.
+    let mut given: Vec<BTreeSet<String>> = Vec::new();
     for (surface_index, surface) in manifest.ui_surfaces.iter().enumerate() {
         // The entity kinds of the characters who can see this surface's controls.
         let viewers = viewers(&artifacts, &surface.source.clone().map_or(Json::Null, Json::from));
@@ -163,6 +172,9 @@ pub(super) fn controls(
             };
             let control = Control { id, action: &action, path: &path, read, scopes: &scopes, uses };
             found.extend(if action.per_feature { control.per_feature() } else { control.granted_when() });
+            if action.per_feature {
+                given.push(action.chosen());
+            }
             if let Some(bound) = &bound_kind {
                 found.extend(control.actor_kind(bound, &viewers));
             }
@@ -176,6 +188,9 @@ pub(super) fn controls(
             }
         }
     }
+    if !given.is_empty() {
+        found.extend(features.map(|features| without_button(id, features, &given)).unwrap_or_default());
+    }
     for (name, acting) in reached {
         if let Some(tool) = runtime_tool(runtime, name) {
             found.extend(reasons(id, name, tool));
@@ -183,6 +198,44 @@ pub(super) fn controls(
         }
     }
     found
+}
+
+/// The features with a use that no control for every feature stands for: each stands for those that
+/// take exactly what it binds besides the character.
+fn without_button(
+    id: &str,
+    features: &CharacterFeatures,
+    given: &[BTreeSet<String>],
+) -> Vec<RulesetDiagnostic> {
+    let used = features.features.iter().filter_map(|(name, feature)| Some((name, feature.used.as_ref()?)));
+    used.filter_map(|(name, used)| {
+        let takes: BTreeSet<String> = used.chosen.keys().cloned().collect();
+        if given.contains(&takes) {
+            return None;
+        }
+        let takes: Vec<String> = takes.iter().map(|input| format!("'{input}'")).collect();
+        let (binds, guidance) = if takes.is_empty() {
+            (
+                "only the character".to_owned(),
+                "Add a control with per_feature that binds only the inputs of the character who uses it.",
+            )
+        } else {
+            (
+                format!("{} to what the player chose", takes.join(" and ")),
+                "Add a control with per_feature to a panel where the player chooses it, such as a map, and \
+                 bind the input there.",
+            )
+        };
+        Some(finding(
+            PER_FEATURE_INVALID,
+            id,
+            PACKAGE_RUNTIME_PATH,
+            Some(format!("$.{SECTION}.features.{name}.use")),
+            format!("{name}: it has no button, since no control for every feature binds {binds}"),
+            guidance,
+        ))
+    })
+    .collect()
 }
 
 /// The kind of the entity a control's tool takes its character as: the kind of the entity

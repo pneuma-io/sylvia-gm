@@ -25,7 +25,8 @@
 //! - {condition: knack == 'flare', on_true: [{log: {message: The street lights up.}}]}
 //! ```
 //!
-//! A use's `picks` become a condition each: the input is given when this feature is the one used.
+//! A use's `picks`, and what it takes from the panel (`chosen`), become a condition each: the input
+//! is given when this feature is the one used.
 //!
 //! So a use is checked, paid, refused and validated as any other tool's run, and every rule about
 //! tools holds for it. Who holds the feature and how often it was used are the engine's
@@ -117,6 +118,18 @@ pub fn expand(ruleset: &mut Data) -> Origins {
                     (text("condition"), text(format!("{other} or {input} != null"))),
                     (text("error"), text(format!("'{name}' needs {input}."))),
                     (text("reason"), text(PICK_FIRST)),
+                ]));
+            }
+        }
+        if let Some(Data::Dict(chosen)) = used.get_str("chosen") {
+            for (input, words) in chosen {
+                let Data::Str(input) = input else { continue };
+                origins
+                    .add(written("pre_conditions", conditions.len()), authored(&format!("chosen.{input}")));
+                conditions.push(Data::Dict(vec![
+                    (text("condition"), text(format!("{other} or {input} != null"))),
+                    (text("error"), text(format!("'{name}' needs {input}."))),
+                    (text("reason"), words.clone()),
                 ]));
             }
         }

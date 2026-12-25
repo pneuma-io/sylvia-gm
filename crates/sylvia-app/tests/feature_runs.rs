@@ -801,10 +801,17 @@ fn every_declared_use_can_be_used() {
     assert!(!used.is_empty());
     for (name, feature) in used {
         let by = feature.held_by[0].row.as_ref().expect("a row");
-        let night = Night::of(&json!([{"id": by.id, "rank": by.level.unwrap_or(1)}]), &json!([]))
+        let mut night = Night::of(&json!([{"id": by.id, "rank": by.level.unwrap_or(1)}]), &json!([]))
             .on_turn_of(Some("ann"));
+        night.entities["ben"] = json!({"oil": 0, "knacks": []});
+        night.sheets["ben"] = json!({"name": "Ben", "trades": []});
         let mut inputs = json!({"courier": "ann", "feature": name});
-        let picks = &feature.used.as_ref().expect("a use").picks;
+        let used = feature.used.as_ref().expect("a use");
+        for (input, words) in &used.chosen {
+            assert_eq!(night.check("use_knack", &inputs).reason.as_ref(), Some(words), "{name}");
+            inputs[input] = json!("ben");
+        }
+        let picks = &used.picks;
         if !picks.is_empty() {
             let unpicked = night.check("use_knack", &inputs).reason;
             assert_eq!(unpicked.as_deref(), Some("Make your pick first."), "{name}");
