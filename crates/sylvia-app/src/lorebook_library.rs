@@ -7,16 +7,13 @@
 use crate::card_file::read_card_file;
 use crate::card_shape::read_cards;
 use crate::character_card_import::{lexists, load_import_original, KEY_LEFT_OUT};
-use crate::character_deletion::release_leaving;
 use crate::character_profiles::{
     self, is_library_id, is_profile_id, load_character_profile, parse_json_within, publish,
     reported_in_catalog, CharacterProfile,
 };
 use crate::lorebook::{is_lorebook, read_lorebook, LoreRecord, Lorebook, Names, ReadLorebook};
 use crate::no_ruleset_party::PARTY_INPUT_KEY;
-use crate::reusable_library_deletion::{
-    delete_exact_library_entry, is_link_or_reparse, validate_owned_files, validated_library_entry,
-};
+use crate::reusable_library_deletion::{is_link_or_reparse, validate_owned_files, validated_library_entry};
 use crate::workspace_files::os_error;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -25,14 +22,14 @@ use sylvia_base::{Json, JsonMap};
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::{DomainError, DomainResult};
 
-const LIBRARY: &str = "lorebooks";
-const FILES: [&str; 2] = ["lorebook.json", "record.json"];
+pub(crate) const LIBRARY: &str = "lorebooks";
+pub(crate) const FILES: [&str; 2] = ["lorebook.json", "record.json"];
 const RECORD_FORMAT_ID: &str = "sylvia-gm-lorebook-record";
 /// One lorebook's size when saved.
 pub const MAX_LOREBOOK_BYTES: usize = 8 * 1024 * 1024;
 const MAX_LOREBOOKS: usize = 256;
 
-static LOCK: Mutex<()> = Mutex::new(());
+pub(crate) static LOCK: Mutex<()> = Mutex::new(());
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct SavedLorebook {
@@ -61,7 +58,7 @@ impl SavedLorebook {
     }
 }
 
-fn is_lorebook_id(text: &str) -> bool {
+pub(crate) fn is_lorebook_id(text: &str) -> bool {
     is_library_id("lorebook-", text)
 }
 
@@ -249,28 +246,6 @@ pub fn is_saved_from(storage_root: &Path, source_sha256: &str, leaving: &str) ->
         .iter()
         .filter(|name| *name != leaving)
         .any(|name| name.starts_with(&prefix) && load_lorebook(storage_root, name, None).is_ok()))
-}
-
-/// `false` when it is already gone. Campaigns that use it keep their own copy. The file it came from
-/// goes too, once nothing else needs that.
-pub fn delete_lorebook(
-    storage_root: &Path,
-    artifact_id: &str,
-    expected_content_sha256: &str,
-    confirmation: &str,
-) -> DomainResult<bool> {
-    if !is_lorebook_id(artifact_id) {
-        return Err(DomainError::value("Lorebook identity is invalid"));
-    }
-    if confirmation != format!("permanently delete {artifact_id}") {
-        return Err(DomainError::value("Confirm deleting this exact lorebook"));
-    }
-    if validated_library_entry(storage_root, LIBRARY, artifact_id)?.is_some() {
-        let lorebook = load_lorebook(storage_root, artifact_id, Some(expected_content_sha256))?;
-        release_leaving(storage_root, &lorebook.source_sha256, artifact_id, false)?;
-    }
-    let _guard = LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    delete_exact_library_entry(storage_root, LIBRARY, artifact_id, &FILES)
 }
 
 /// The lorebook that came inside a saved character, whole, or `None` when it had none.

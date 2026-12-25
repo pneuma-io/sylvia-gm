@@ -1,4 +1,4 @@
-//! Deleting a saved character, and the kept file it came from once nothing else needs that.
+//! Deleting a saved character or lorebook, and the kept file it came from once nothing else needs that.
 //!
 //! A campaign keeps its own copy of a character, but reads the picture from the kept file
 //! ([`crate::character_card_import`]), and so does a Character File made from the character. So the
@@ -9,7 +9,7 @@ use crate::character_card_import::{is_hex64, preview_root, read_pending_preview,
 use crate::character_profiles::{
     is_profile_id, library_names, library_root, load_character_profile, FILES, IMPORTED_ART, LIBRARY, LOCK,
 };
-use crate::lorebook_library::is_saved_from;
+use crate::lorebook_library::{self, is_saved_from};
 use crate::reusable_library_deletion::{delete_exact_library_entry, lexists, validated_library_entry};
 use crate::reusable_participants::{keep_pictures, shows_picture};
 use crate::workspace_files::os_error;
@@ -51,6 +51,29 @@ pub fn delete_character_profile(
     }
     let _guard = LOCK.lock().unwrap_or_else(PoisonError::into_inner);
     delete_exact_library_entry(storage_root, LIBRARY, artifact_id, &FILES)
+}
+
+/// Delete one saved lorebook. `false` when it is already gone. Campaigns that use it keep their own
+/// copy. The file it came from goes too, once nothing else needs that.
+pub fn delete_lorebook(
+    storage_root: &Path,
+    artifact_id: &str,
+    expected_content_sha256: &str,
+    confirmation: &str,
+) -> DomainResult<bool> {
+    if !lorebook_library::is_lorebook_id(artifact_id) {
+        return Err(DomainError::value("Lorebook identity is invalid"));
+    }
+    if confirmation != format!("permanently delete {artifact_id}") {
+        return Err(DomainError::value("Confirm deleting this exact lorebook"));
+    }
+    if validated_library_entry(storage_root, lorebook_library::LIBRARY, artifact_id)?.is_some() {
+        let lorebook =
+            lorebook_library::load_lorebook(storage_root, artifact_id, Some(expected_content_sha256))?;
+        release_leaving(storage_root, &lorebook.source_sha256, artifact_id, false)?;
+    }
+    let _guard = lorebook_library::LOCK.lock().unwrap_or_else(PoisonError::into_inner);
+    delete_exact_library_entry(storage_root, lorebook_library::LIBRARY, artifact_id, &lorebook_library::FILES)
 }
 
 /// Remove the kept file with this checksum unless a saved character or lorebook, a Character File or a
