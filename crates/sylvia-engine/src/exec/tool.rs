@@ -897,7 +897,7 @@ pub fn execute_tool(
         }
         refresh_entity_snapshots(&mut ctx)?;
     }
-    if mode != NestedMode::Preflight {
+    if mode != NestedMode::Preflight && !budget.attempting.get() {
         super::feature_use::begin(tool_name, host.features(), &mut ctx)?;
     }
     let tool = host.tool(tool_name).expect("prepared tools exist");
