@@ -48,8 +48,10 @@
     if (narrowShell()) return $('session-frame').dataset.browserPane === 'chat' ? 'story' : 'board';
     if (state.sidebarCollapsed.right) return null;
     if (state.sidebarCollapsed.story) return 'board';
+    // The divider refines a view, so a width between the two presets counts as the nearer one.
     const width = shellWidth('right-sidebar') || Number.parseFloat($('right-sidebar')?.style.width);
-    return ['balanced', 'story'].find((mode) => Math.abs(width - presetSidebarWidth(mode)) <= 24) || null;
+    const away = (/** @type {string} */ mode) => Math.abs(width - presetSidebarWidth(mode));
+    return away('story') < away('balanced') ? 'story' : 'balanced';
   }
   function persistShellLayout() {
     try {
@@ -284,11 +286,8 @@
     const sidebar = $('right-sidebar');
     if (!sidebar) return;
     const saved = panelLayout().sidebar_width;
-    const defaultWidth = state.panelProjection?.surfaces.some((/** @type {{ renderer: string }} */ surface) =>
-      ['tactical_grid', 'coordinate_map'].includes(surface.renderer),
-    )
-      ? presetSidebarWidth('balanced')
-      : 280;
+    // Until the player chooses a width, Balanced, with a map or without: a fight's start and end change no view.
+    const defaultWidth = presetSidebarWidth('balanced');
     const width = saved == null ? defaultWidth : Number(saved);
     setSidebarWidth(Number.isFinite(width) ? width : defaultWidth);
     renderShellNavigation();
