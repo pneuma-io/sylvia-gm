@@ -38,7 +38,7 @@ impl Fight {
         for name in names {
             value = match (&value, name) {
                 (J::Array(items), "*") => items.last().cloned().unwrap_or(J::Null),
-                (J::Object(fields), "*") => fields.keys().last().map_or(J::Null, |key| json!(key)),
+                (J::Object(fields), "*") => fields.keys().next_back().map_or(J::Null, |key| json!(key)),
                 _ => value[name].clone(),
             };
         }
