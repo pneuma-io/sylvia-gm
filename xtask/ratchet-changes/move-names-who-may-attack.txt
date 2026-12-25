@@ -1,2 +1,4 @@
 # Seven plays of the move's preview, on SRD Lite's own map button, creatures and refusals.
 ruleset-names crates/sylvia-owner +14
+# The recorded previews name the package and the move whose rows changed.
+ruleset-names crates/sylvia-app +2
