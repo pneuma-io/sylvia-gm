@@ -50,19 +50,16 @@
   }
 
   /**
-   * The level the adventure starts at: read from the Plan by the owner, else a public level that is one
-   * number. 0 when neither says.
+   * The level an adventure is written for, "level 2", or the levels a longer one spans, "levels 1–12". It
+   * is the Plan's public level, or the starting level the owner read from the Plan; '' when neither says.
+   * It describes the adventure, not the characters, who may have levels still to choose.
    * @param {CampaignPlan | null | undefined} plan
    */
-  function startingLevel(plan) {
-    const level = Number(plan?.starting_level ?? plan?.browsing?.recommended_level);
-    return Number.isInteger(level) && level > 0 ? level : 0;
-  }
-
-  /** The levels a longer Plan spans, when its public level is more than one number. @param {CampaignPlan} plan */
-  function levelRange(plan) {
-    const range = plan.browsing?.recommended_level || '';
-    return range && !Number(range) ? `Levels ${range}` : '';
+  function writtenFor(plan) {
+    const told = plan?.browsing?.recommended_level || '';
+    if (told && !Number(told)) return `levels ${told}`;
+    const level = Number(plan?.starting_level ?? told);
+    return Number.isInteger(level) && level > 0 ? `level ${level}` : '';
   }
 
   /**
@@ -158,13 +155,7 @@
       text(
         detail,
         'p',
-        [
-          selected.browsing?.format,
-          startingLevel(selected) ? `Starts at level ${startingLevel(selected)}` : '',
-          levelRange(selected),
-        ]
-          .filter(Boolean)
-          .join(' · '),
+        [selected.browsing?.format, writtenFor(selected).replace(/^l/, 'L')].filter(Boolean).join(' · '),
         'plan-browser-meta',
       );
       if (selected.summary) text(detail, 'p', selected.summary);
@@ -196,7 +187,7 @@
     };
   }
 
-  const api = { create, matchingPlans, characterLabel, startingLevel };
+  const api = { create, matchingPlans, characterLabel, writtenFor };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.SylviaPlanBrowser = api;
 })();

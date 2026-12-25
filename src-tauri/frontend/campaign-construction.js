@@ -842,7 +842,7 @@
     const requests = $('construction-no-requests').checked
       ? 'No additional requests'
       : $('construction-premise').value.trim();
-    const startingLevel = window.SylviaPlanBrowser?.startingLevel(selectedCampaignPlan()) || 0;
+    const writtenFor = window.SylviaPlanBrowser?.writtenFor(selectedCampaignPlan());
     return [
       `Ruleset: ${ruleset}`,
       ...($('construction-package').value
@@ -852,7 +852,7 @@
           ]
         : []),
       ...(isNoRuleset() ? [`Plan: ${$('construction-template').selectedOptions[0]?.textContent || ''}`] : []),
-      ...(startingLevel ? [`Starting level: ${startingLevel}`] : []),
+      ...(writtenFor ? [`Written for: ${writtenFor}`] : []),
       `Campaign: ${$('construction-name').value.trim()}`,
       ...(isNoRuleset()
         ? [`Player Character: ${noRulesetPartyName()}`, `Companions: ${chosenCompanionNames() || 'None'}`]
@@ -868,16 +868,20 @@
       .map((line) => `<div>${escapeHtml(line)}</div>`)
       .join('');
   }
-  /** The party step says the level the chosen Plan starts at, before a character is chosen. */
-  function renderStartingLevel() {
-    const level = window.SylviaPlanBrowser?.startingLevel(selectedCampaignPlan()) || 0;
-    $('construction-starting-level').hidden = !level;
-    $('construction-starting-level').textContent = level ? `This adventure starts at level ${level}.` : '';
+  /** The party step says the level the chosen Plan is written for, before a character is chosen. */
+  function renderWrittenFor() {
+    const level = window.SylviaPlanBrowser?.writtenFor(selectedCampaignPlan());
+    $('construction-written-for').hidden = !level;
+    $('construction-written-for').textContent = !level
+      ? ''
+      : level.startsWith('levels ')
+        ? `This adventure is written for ${level}.`
+        : `This adventure is written for ${level} characters.`;
   }
   /** @param {number} page */
   function showConstructionStep(page) {
     applyNoRulesetPartyMode();
-    renderStartingLevel();
+    renderWrittenFor();
     const pages = constructionPages();
     $('construction-panel')
       .querySelectorAll('[data-construction-step]')
