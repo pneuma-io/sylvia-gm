@@ -494,9 +494,9 @@
     return offers[0];
   }
   /**
-   * The opening's size when the chat's model is too small for it, or null: it fits, nobody declared
-   * the model's window, or it could not be measured, and the opening is sent as ever.
-   * @param {PendingStart} start @returns {Promise<SmallWindow | null>}
+   * The opening's size when the chat's model is too small for it; null when it fits or nobody
+   * declared the model's window; undefined when it could not be measured.
+   * @param {PendingStart} start @returns {Promise<SmallWindow | null | undefined>}
    */
   async function openingTooLarge(start) {
     if (!state.bridge.opening_size) return null;
@@ -505,7 +505,7 @@
       if (size?.too_large !== true || typeof size.sentence !== 'string' || !size.sentence) return null;
       return { sentence: size.sentence, window: Number(size.window), needed: Number(size.needed) };
     } catch {
-      return null;
+      return undefined;
     }
   }
   /**
@@ -531,7 +531,7 @@
   /**
    * Measure a start waiting on the window card again, as its chat draws: with a model it fits, the
    * opening goes ahead, since the player has already asked for it; with another too small one the
-   * card says that one's sizes.
+   * card says that one's sizes. A size that can't be measured leaves the card as it is.
    * @param {PendingStart} start
    */
   async function remeasurePendingStart(start) {
@@ -540,7 +540,7 @@
     try {
       const smallWindow = await openingTooLarge(start);
       const waiting = pendingCampaignStart(start.sessionId);
-      if (!waiting?.smallWindow) return;
+      if (!waiting?.smallWindow || smallWindow === undefined) return;
       if (!smallWindow) {
         void startPendingCampaign(start.sessionId, waiting.levelUpChoice || null, { anyway: true });
         return;

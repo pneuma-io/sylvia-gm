@@ -60,6 +60,7 @@ class SmallWindowOwner extends ScriptedOwner {
         return { status: 'switched' };
       },
       opening_size: () => {
+        if (this.unmeasured) throw new Error('provider_error: Sylvia could not connect to the provider.');
         const window = this.windows[this.model];
         if (window == null) return null;
         const shown = window.toLocaleString('en-US');
@@ -199,6 +200,26 @@ test('the card is still there after a restart, with both ways on', { timeout: TE
     await card(again).getByRole('button', { name: 'Start anyway' }).click();
     await controlsAgain.story.getByText(OPENING).waitFor();
     assert.deepEqual(errors, []);
+  });
+});
+
+test('a size that cannot be measured leaves the card as it was', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const owner = new SmallWindowOwner();
+  await journey(owner, async (page, ui, context) => {
+    await startReadyCampaign(page);
+    await card(page).waitFor();
+    await page.close();
+    // The model's server is off when the app opens again.
+    owner.unmeasured = true;
+    const measured = owner.calls.filter((call) => call.command === 'opening_size').length;
+    const { page: again } = await openSylvia(context);
+    await controls(again).campaign('Ashfall Ferry').click();
+    await card(again).getByText(sentence('8,192')).waitFor();
+    while (owner.calls.filter((call) => call.command === 'opening_size').length === measured)
+      await again.waitForTimeout(20);
+    await again.waitForTimeout(300);
+    await assertBothWaysOn(again);
+    assert.equal(starts(owner).length, 0, 'the opening waits for the player');
   });
 });
 
