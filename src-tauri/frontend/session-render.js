@@ -39,6 +39,7 @@
     groupedResultCardMarkup,
     packageActivityLabel,
     resultCardGroupMember,
+    storyResultMarkup,
     supersededCheckFailures,
     toolResultMarkup,
     wireBuilderResultActions,
@@ -1486,6 +1487,62 @@
       );
     return cards.length ? `<div class="action-outcomes"${key}>${cards.join('')}</div>` : '';
   }
+  /**
+   * The words of this reply that the story does not hold yet, though they are written: saved ones the
+   * chat's history has still to be given, and ones that were on the page as they came in and are being
+   * saved now. They stay where they are until the history has them.
+   * @param {SessionActivity} activity
+   * @param {JsonRecord[]} messages
+   * @param {JsonRecord[]} projections
+   * @param {Map<unknown, JsonRecord>} projectionsBySequence
+   * @returns {JsonRecord[]}
+   */
+  function wordsBeingSaved(activity, messages, projections, projectionsBySequence) {
+    const words = (/** @type {JsonRecord | string | null | undefined} */ of) =>
+      String((typeof of === 'string' ? of : of?.text) || '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    const talk = projections.filter((projection) => projection.kind === 'talk');
+    const live = talk.filter((projection) => projection.provisional);
+    const held = (activity.liveWords || []).filter((shown) => shown.attempt_id === activity.attemptId);
+    for (const shown of live) {
+      // Words still coming in are the ones already held, with more after them.
+      const latest = held.at(-1);
+      if (latest && words(shown).startsWith(words(latest))) held.pop();
+      if (words(shown)) held.push(shown);
+    }
+    const inHistory = messages
+      .filter((message) => message.kind === 'canonical_reference' && message.content?.event_type === 'talk')
+      .map((message) => ({ sequence: message.canonical_sequence, text: words(message.content.safe_payload) }));
+    const waiting = talk.filter(
+      (projection) =>
+        !projection.provisional &&
+        activity.attemptId &&
+        projection.attempt_id === activity.attemptId &&
+        projection.sequence > activity.acknowledgedSequence &&
+        !inHistory.some((saved) => saved.sequence === projection.sequence),
+    );
+    const saved = [...inHistory.map((message) => message.text), ...waiting.map(words)];
+    // A reply that was stopped or cut off is shown as what was saved of it.
+    activity.liveWords = ['working', 'completed'].includes(activity.phase)
+      ? held.filter((shown) => live.includes(shown) || !saved.some((text) => text.includes(words(shown))))
+      : [];
+    const repeated = repeatedReplies(
+      [
+        ...messages,
+        ...waiting.map((projection) => ({
+          kind: 'canonical_reference',
+          canonical_sequence: projection.sequence,
+          content: { event_type: 'talk', safe_payload: { text: projection.text } },
+        })),
+      ],
+      projectionsBySequence,
+    );
+    return [
+      ...waiting.filter((projection) => !repeated.has(projection.sequence)),
+      ...activity.liveWords.filter((shown) => !live.includes(shown)),
+    ];
+  }
   // Stopgap: the owner can save a GM reply's words a second time under the same attempt, straight
   // after them: the words its narrate calls showed, again when the turn settles, either as one reply
   // repeated or as the turn's earlier replies joined into one. A saved reply that is, apart from the
@@ -1651,7 +1708,7 @@
           return actionOutcomeMarkup(sequenceOutcomes.get(messageIndex), key, activity.sessionId);
         }
         cardContents[messageIndex] = content;
-        return toolResultMarkup(content, key);
+        return storyResultMarkup(content, key);
       }
       if (message.kind === 'canonical_reference') {
         const eventType = String(content.event_type || '');
@@ -1680,11 +1737,12 @@
           `${messages[index].kind}-${messages[index].canonical_sequence ?? ''}-${messages[index].content?.text || ''}`,
       ),
     );
-    const live = (Array.isArray(projections) ? projections : [])
-      .filter(
+    const live = [
+      ...(displayStatus === 'error' ? [] : wordsBeingSaved(activity, messages, projections, projectionsBySequence)),
+      ...(Array.isArray(projections) ? projections : []).filter(
         (projection) => projection.provisional || projection.kind === 'retry' || projection.kind === 'mechanics_choice',
-      )
-      .map((projection) => renderProjection(projection, activity));
+      ),
+    ].map((projection) => renderProjection(projection, activity));
     if (activity.pendingInput && messages.some((message) => message.message_id === activity.pendingInput.messageId)) {
       clearAcceptedInput(activity);
     }
@@ -2154,7 +2212,7 @@
         result.result_card == null
       )
         return '';
-      return toolResultMarkup(p.safe_payload || {}, key);
+      return storyResultMarkup(p.safe_payload || {}, key);
     }
     if (kind === 'mechanics_choice') {
       const options = Array.isArray(payload.options) ? payload.options : [];

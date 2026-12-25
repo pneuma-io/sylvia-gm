@@ -1366,11 +1366,12 @@ test('reopened package routine receipts group by their saved attempt without lea
   }
 });
 
-test('bookkeeping classification preserves failure and authored result cards', async () => {
-  for (const result of [
-    { status: 'failed' }, { status: 'rejected' }, { status: 'committed', success: false },
-    { status: 'committed', result_card: { version: 1, title: 'Inventory outcome',
-      summary: [], details: [], actions: [] } },
+test('a step that was not carried out speaks only when the player pressed for it, and cards stay', async () => {
+  for (const [result, player_action] of [
+    [{ status: 'failed' }, true], [{ status: 'rejected' }, true], [{ status: 'committed', success: false }, true],
+    [{ status: 'failed' }], [{ status: 'rejected' }], [{ status: 'committed', success: false }],
+    [{ status: 'committed', result_card: { version: 1, title: 'Inventory outcome',
+      summary: [], details: [], actions: [] } }],
   ]) {
     const h = harness();
     configureGM(h);
@@ -1380,17 +1381,40 @@ test('bookkeeping classification preserves failure and authored result cards', a
     ] });
     h.state.bridge.player_projection = async () => [{ kind: 'tool_card', sequence: 28,
       safe_payload: { status: 'committed', result, tool_name: 'update_srd_carried_inventory',
-        routine_activity: 'character_update' } }];
+        ...(player_action ? { player_action } : {}), routine_activity: 'character_update' } }];
     await h.openCampaign('campaign', 'gm');
     const html = h.node('chronology').dataset.chronologyHtml;
     assert.doesNotMatch(html, /agent-operation|Operation |<summary>Details/);
     if (result.result_card) {
       assert.match(html, /story-card/);
       assert.match(html, /Inventory outcome/);
-    } else {
+    } else if (player_action) {
       assert.match(html, /inline-feedback/);
       assert.match(html, /could not complete|unavailable/);
+    } else {
+      assert.doesNotMatch(html, /inline-feedback|could not complete|unavailable/);
     }
+  }
+});
+
+test('an action the player pressed and the rules could not carry out says which, and that nothing changed', async () => {
+  for (const player_action of [true, undefined]) {
+    const h = harness();
+    configureGM(h);
+    const payload = { status: 'failed', tool_name: 'haul_the_load',
+      result: { status: 'failed', code: 'tool_execution_failed', reason: 'PRIVATE DEFECT' } };
+    h.state.bridge.session_context = async () => ({ messages: [
+      { sequence: 1, message_id: 'step', kind: 'canonical_reference', canonical_sequence: 28,
+        content: { event_type: 'tool_result', safe_payload: payload } },
+    ] });
+    h.state.bridge.player_projection = async () => [{ kind: 'tool_card', sequence: 28,
+      safe_payload: { ...payload, ...(player_action ? { player_action } : {}) } }];
+    await h.openCampaign('campaign', 'gm');
+    const html = h.node('chronology').dataset.chronologyHtml;
+    assert.doesNotMatch(html, /PRIVATE DEFECT|Try again/);
+    if (player_action)
+      assert.match(html, /“Haul the load” wasn’t done: the rules couldn’t carry it out\. Nothing has changed\./);
+    else assert.doesNotMatch(html, /inline-feedback|wasn’t done/);
   }
 });
 
@@ -2138,6 +2162,69 @@ test('a GM reply that repeats the turn\'s earlier replies is not drawn when it a
   assert.equal(drawn(html, 'It misses.'), drawn(reopened, 'It misses.'));
   assert.equal(replyCards(html), 2);
   assert.equal(replyCards(reopened), 2);
+});
+
+test('the words of a reply stay on the page from the moment they are written until the history has them', async () => {
+  const h = harness();
+  configureGM(h);
+  h.state.bridge.session_history_page = async () => ({ messages: [], latest_sequence: 0 });
+  await h.openCampaign('campaign', 'gm');
+  const player = { sequence: 1, message_id: 'user-1', kind: 'user', content: { text: 'We rest.' } };
+  const first = 'The fire burns low.';
+  const last = 'Somewhere below, a door closes.';
+  /** @type {string[]} */
+  let inHistory = [];
+  /** @type {Record<string, unknown>[]} */
+  let projections = [];
+  h.state.bridge.session_history_page = async () => ({
+    latest_sequence: 1 + inHistory.length,
+    messages: [player, ...inHistory.map((text, index) => ({ sequence: 2 + index, message_id: `reply-${index}`,
+      kind: 'canonical_reference', canonical_sequence: 4 + index,
+      content: { event_type: 'talk', safe_payload: { text } } }))],
+    latest_canonical_sequence: 3 + inHistory.length,
+  });
+  h.state.bridge.player_projection_page = async () => projections;
+  const submitting = h.submitInput('We rest.');
+  await h.flush();
+  const attempt_id = h.calls.submissions[0].attempt_id;
+  const live = (/** @type {string} */ text) => (
+    { kind: 'talk', sequence: null, provisional: true, attempt_id, text, safe_payload: { text } });
+  const saved = (/** @type {number} */ sequence, /** @type {string} */ text) => (
+    { kind: 'talk', sequence, provisional: false, attempt_id, text, safe_payload: { text } });
+  const look = async (/** @type {[string[], Record<string, unknown>[]]} */ [history, projected]) => {
+    inHistory = history;
+    projections = projected;
+    await h.window.SylviaGMFrontend.renderPlayerProjection('campaign', 'gm');
+    return String(h.node('chronology').dataset.chronologyHtml);
+  };
+  const steps = /** @type {[string, [string[], Record<string, unknown>[]], string[]][]} */ ([
+    ['the first words come in', [[], [live('The fire')]], ['The fire']],
+    ['more of them', [[], [live(first)]], [first]],
+    ['they are being saved and no read has them', [[], []], [first]],
+    ['the owner has them saved and the history does not', [[], [saved(4, first)]], [first]],
+    ['the next words come in beside them', [[], [saved(4, first), live(last)]], [first, last]],
+    ['the history has the first', [[first], [saved(4, first), live(last)]], [first, last]],
+    ['the last ones are being saved', [[first], [saved(4, first)]], [first, last]],
+    ['the owner has both', [[first], [saved(4, first), saved(5, last)]], [first, last]],
+    ['a second copy of both is saved', [[first], [saved(4, first), saved(5, last), saved(6, `${first}\n\n${last}`)]],
+      [first, last]],
+    ['the history has both', [[first, last], [saved(4, first), saved(5, last)]], [first, last]],
+  ]);
+  for (const [name, reads, words] of steps) {
+    const html = await look(reads);
+    for (const text of words) assert.equal(drawn(html, text), 1, `${name}: ${text}`);
+    if (words.length === 2) assert.ok(html.indexOf(first) < html.indexOf(last), name);
+  }
+  // The reply ends with its last words still on their way into the history.
+  await look([[first], [saved(4, first), live(last)]]);
+  inHistory = [first];
+  projections = [saved(4, first)];
+  h.pending.get(attempt_id).resolve({ status: 'completed' });
+  await submitting;
+  await h.flush();
+  assert.equal(drawn(String(h.node('chronology').dataset.chronologyHtml), last), 1);
+  assert.equal(drawn(await look([[first, last], [saved(4, first), saved(5, last)]]), last), 1);
+  assert.equal(replyCards(String(h.node('chronology').dataset.chronologyHtml)), 2);
 });
 
 for (const pendingPoll of [false, true]) {

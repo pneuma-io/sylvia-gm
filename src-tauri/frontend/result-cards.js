@@ -584,6 +584,33 @@
     return '';
   }
   /**
+   * A result in the story of a campaign. An action that was not carried out is the Game Master's to
+   * put right, so it says nothing here, unless the player pressed for it: then it says what was not
+   * done. A result with a card of its own shows that card.
+   * @param {ToolContent | null | undefined} content
+   * @param {string} key
+   */
+  function storyResultMarkup(content, key) {
+    const result = content?.result && typeof content.result === 'object' ? content.result : {};
+    const refused = ['failed', 'error', 'rejected'];
+    const undone =
+      refused.includes(String(content?.status || '')) ||
+      refused.includes(String(result.status || '')) ||
+      result.success === false;
+    if (!undone || (result.result_card !== undefined && result.result_card !== null))
+      return toolResultMarkup(content, key);
+    if (!content?.player_action) return '';
+    if (content.status !== 'failed') return toolResultMarkup(content, key);
+    const words = String(content.tool_name || '')
+      .replace(/[_-]+/g, ' ')
+      .trim();
+    const action = words ? `“${words.charAt(0).toUpperCase()}${words.slice(1)}”` : 'Your action';
+    return applicationResultMarkup(
+      { feedback: true, summary: `${action} wasn’t done: the rules couldn’t carry it out. Nothing has changed.` },
+      key,
+    );
+  }
+  /**
    * A saved record card that can share one card with its neighbours: the same kind of record about
    * a named creature, with no roll and no buttons. Returns what must match, and whom it is about.
    * @param {ToolContent | null | undefined} content
@@ -1276,6 +1303,7 @@
     resultCardGroupMember,
     rulesetCardMarkup,
     supersededCheckFailures,
+    storyResultMarkup,
     toolResultMarkup,
     wireBuilderResultActions,
     wireResultCardActions,
