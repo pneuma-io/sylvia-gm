@@ -254,6 +254,7 @@
       return JSON.stringify([
         value.layout,
         value.busy,
+        value.checksAgain,
         value.projection?.presentation_key,
         value.theme,
         value.tacticalSelections,
@@ -276,6 +277,7 @@
         layout,
         effects: effects.snapshot(),
         busy: busy(),
+        checksAgain: state.panelChecksAgain,
         theme: state.selectedTheme,
         tacticalSelections: state.tacticalSelections,
         networkSelections: state.networkSelections,
