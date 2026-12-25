@@ -93,6 +93,37 @@ test('ordinary startup preserves its existing stream attachment behavior without
   assert.equal(f.calls.includes('confirm'), false);
 });
 
+test('the starting overlay covers the page until Home shows, on an ordinary start too', async () => {
+  const f = fixture({ pending: false });
+  const covered = () => !f.node('connecting-overlay').classList.contains('hidden') && f.node('session-frame').inert;
+  const record = [];
+  for (const step of ['refreshApplicationInfo', 'refreshProviderSettings', 'refreshModelChoices',
+    'refreshNavigationIndexes', 'restoreDisconnectedStream'])
+    f.context[step] = async () => { record.push([step, covered()]); };
+  f.context.gamePanels = () => ({ init: async () => { record.push(['panels', covered()]); } });
+  f.context.showHome = () => { record.push(['home', covered()]); };
+  await f.run();
+  assert.deepEqual(record, [['panels', true], ['refreshApplicationInfo', true], ['refreshProviderSettings', true],
+    ['refreshModelChoices', true], ['refreshNavigationIndexes', true], ['restoreDisconnectedStream', true],
+    ['home', false]]);
+});
+
+test('an ordinary start that fails part way still reaches Home, and reports the failure', async () => {
+  for (const component of ['panels', 'navigation']) {
+    const f = fixture({ pending: false });
+    const refresh = f.context.refreshNavigationIndexes;
+    let failed = false;
+    const fail = async () => { failed = true; throw new Error('controlled load failure'); };
+    if (component === 'panels') f.context.gamePanels = () => ({ init: fail });
+    else f.context.refreshNavigationIndexes = () => (failed ? refresh() : fail());
+    await assert.rejects(f.run(), /controlled load failure/);
+    assert.equal(f.node('connecting-overlay').classList.contains('hidden'), true);
+    assert.equal(f.node('session-frame').inert, false);
+    assert.ok(f.calls.indexOf('home') < f.calls.indexOf('navigation-ready'), 'Home loads the list again');
+    assert.ok(f.calls.includes('timer'));
+  }
+});
+
 test('the periodic navigation refresh waits while a session is working', async () => {
   const f = fixture({ pending: false });
   let tick, every;
