@@ -67,10 +67,13 @@ function selectElement() {
   const element = basicElement();
   let value = '';
   let html = '';
+  // As in a browser, a value that no option has leaves nothing selected, not the option with an empty value.
+  let missing = false;
   Object.defineProperty(element, 'innerHTML', {
     get: () => html,
     set(next) {
       html = next;
+      missing = false;
       element.options = [...next.matchAll(/<option value="([^"]*)"([^>]*)>(.*?)<\/option>/g)]
         .map((match) => ({
           value: match[1], disabled: match[2].includes('disabled'), hidden: false,
@@ -85,12 +88,12 @@ function selectElement() {
   Object.defineProperty(element, 'value', {
     get: () => value,
     set(next) {
-      value = element.options.length && !element.options.some((option) => option.value === next)
-        ? '' : next;
+      missing = Boolean(element.options.length) && !element.options.some((option) => option.value === next);
+      value = missing ? '' : next;
     },
   });
   Object.defineProperty(element, 'selectedOptions', {
-    get: () => element.options.filter((option) => option.value === value),
+    get: () => element.options.filter((option) => !missing && option.value === value),
   });
   return element;
 }
@@ -1074,16 +1077,19 @@ test('a changed party and an unsaved adventure are kept from every step, and cha
   ];
   const steps = ['ruleset', 'setting', 'plan', 'name', 'participants', 'boundaries_preferences'];
   // The saved answers as the store gives them back: keys in alphabetical order.
-  const open = async (current, saved, revision, hash) => {
+  const open = async (current, saved, revision, hash, without = null) => {
     const h = harness(steps, storage);
     const messages = Object.entries(saved).map(([step, value], index) => ({ message_id: `${step}-answer`,
       sequence: index + 1, kind: 'user', content: { text: step, interview_value: value } }));
     messages.push({ message_id: 'state', sequence: 99, kind: 'evidence', content: { kind: 'campaign_interview_state',
       construction_revision: revision, current_step: current, subflows: [],
       answers: Object.fromEntries(Object.keys(saved).map((step) => [step, `${step}-answer`])) } });
-    h.state.campaignCreationCatalog = catalog(hash);
+    const installed = () => catalog(hash).filter((item) => item.kind !== without)
+      .map((item) => without === 'campaign_setting' && item.kind === 'ruleset'
+        ? { ...item, compatible_settings: [{ ...setting, id: 'another-setting', candidate_id: 'other', ruleset }] } : item);
+    h.state.campaignCreationCatalog = installed();
     h.state.bridge = {
-      campaign_creation_catalog: async () => catalog(hash),
+      campaign_creation_catalog: async () => installed(),
       campaign_party_options: async ({ plan_id }) => partyOptions(plan_id, ['pc', 'other'], ['vela', 'oren']),
       session_context: async () => ({ messages }),
     };
@@ -1147,6 +1153,38 @@ test('a changed party and an unsaved adventure are kept from every step, and cha
     assert.equal(h.form().warned, true);
     assert.deepEqual(h.keep().filter((step) => step !== 'boundaries_preferences'), []);
   }
+  // Negative: a saved Ruleset or Setting that is no longer installed leaves the form empty. That is no choice either,
+  // from any step, so the draft opens again on its own step, and whole once the package is back.
+  for (const without of ['ruleset', 'campaign_setting']) {
+    for (const step of ['ruleset', 'plan', 'participants', 'boundaries_preferences']) {
+      h = await open('participants', saved, 11, undefined, without);
+      const before = [h.currentConstructionStepId(), h.form()];
+      h.showConstructionStepId(step);
+      assert.deepEqual(h.keep().filter((kept) => kept !== 'boundaries_preferences'), [], `${without}, from ${step}`);
+      h = await open('participants', saved, 11, undefined, without);
+      assert.deepEqual([h.currentConstructionStepId(), h.form()], before, `${without}, from ${step}`);
+    }
+    h = await open('participants', saved, 11);
+    assert.deepEqual(h.form(), { ...changed, player: 'pc', companions: ['vela'] });
+  }
+  // A choice made there is one: No Ruleset, picked from the list.
+  h = await open('ruleset', saved, 11, undefined, 'ruleset');
+  h.node('construction-package').value = '';
+  assert.deepEqual(h.keep()[0], 'ruleset');
+
+  // A Ruleset chosen, kept and then removed: its adventure goes with it, and the name the player gave stays.
+  h = await open('ruleset', {}, 12);
+  h.node('construction-package').value = 'rules';
+  h.updateConstructionCompatibility();
+  h.node('construction-template').value = 'plan-a';
+  h.updateConstructionPlans();
+  await h.flush();
+  h.state.constructionNameSuggested = false;
+  h.node('construction-name').value = 'The long road';
+  h.node('rift-archetype').value = 'pc';
+  assert.deepEqual(h.keep().slice(0, 5), ['ruleset', 'setting', 'plan', 'name', 'participants']);
+  h = await open('ruleset', {}, 12, undefined, 'ruleset');
+  assert.deepEqual(h.form(), { plan: '', name: 'The long road', player: '', companions: [], warned: false });
 });
 
 test('package import reports its outcome inside Settings', async () => {
