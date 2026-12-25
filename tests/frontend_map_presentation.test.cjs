@@ -167,6 +167,24 @@ test('movement cards and remaining resources hide roundoff without changing frac
   assert.equal(JSON.stringify(api.state.panelProjection), before);
 });
 
+test('the movement left is read from the creature when its rules keep it there', () => {
+  const api = harness();
+  const tags = (creature, fight = {}) => {
+    api.state.panelProjection = {surfaces: [
+      {renderer: 'encounter', data: {combat: {
+        encounter_active: true, turn_active: true, active_actor: 'hero', ...fight,
+      }}},
+      {renderer: 'party', data: {entities: {hero: creature}}},
+    ]};
+    return api.actionReadinessMarkup(creature, 'hero');
+  };
+  assert.match(tags({movement_remaining: 20}), /Move remaining 20</);
+  assert.match(tags({movement_remaining: 0}), /Move remaining 0</);
+  assert.match(tags({movement_remaining: 20}, {movement_remaining: 30}), /Move remaining 20</);
+  // Before its first step of a turn the rules may not have worked it out yet.
+  assert.doesNotMatch(tags({movement_remaining: null}), /Move remaining/);
+});
+
 test('a diagonal scene movement shows its distance at most two decimals, saved values untouched (#282)', () => {
   const api = harness();
   // SRD Lite's Scene movement card: Neri from 22.5,17.5 to 17.5,22.5 moved 7.95649469518632 ft.
