@@ -71,10 +71,8 @@
     "rolls": [[20, 18], [20, 5]],
     "steps": [
       {
-        "do": [{"death_saving_throw": {"target": "hero"}}],
         "shows": [
-          {"at": "did.0.status", "equals": "action_committed"},
-          {"at": "did.0.context._death_save.total", "book": "d20_used"},
+          {"at": "hero.hp", "equals": 1, "book": "d20_used", "why": "The other die, 5, is a failure."},
           {"at": "hero.hp", "above": 0, "book": "regained"},
           {"at": "hero.conditions", "equals": ["prone"], "book": "conscious"}
         ]
@@ -88,12 +86,8 @@
     "rolls": [[20, 17], [20, 5]],
     "steps": [
       {
-        "do": [{"death_saving_throw": {"target": "hero"}}],
-        "shows": [
-          {"at": "did.0.status", "equals": "action_committed"},
-          {"at": "hero.death_successes", "book": "successes"},
-          {"at": "hero.hp", "book": "hp"}
-        ]
+        "do": [{"ends_the_fight": true}],
+        "shows": [{"at": "hero.death_successes", "book": "successes"}, {"at": "hero.hp", "book": "hp"}]
       }
     ]
   },
@@ -119,7 +113,9 @@
     "fight": true,
     "initiative": [19, 18, 1],
     "rolls": [[20, 10], [20, 5]],
-    "steps": [{"shows": [{"at": "hero.hp", "above": 0, "book": "healed"}]}]
+    "steps": [
+      {"do": [{"ends_the_fight": true}], "shows": [{"at": "hero.hp", "above": 0, "book": "healed"}]}
+    ]
   },
   "fighter.champion.survivor/save-then-rally": {
     "hero": {
@@ -131,11 +127,6 @@
     "fight": true,
     "initiative": [19, 18, 1],
     "rolls": [[20, 18], [20, 5]],
-    "steps": [
-      {
-        "do": [{"death_saving_throw": {"target": "hero"}}],
-        "shows": [{"at": "did.0.status", "equals": "action_committed"}, {"at": "hero.hp", "book": "hp"}]
-      }
-    ]
+    "steps": [{"shows": [{"at": "hero.hp", "book": "hp"}]}]
   }
 }

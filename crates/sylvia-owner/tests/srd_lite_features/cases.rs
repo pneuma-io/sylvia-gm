@@ -24,7 +24,8 @@
 //! game (an action that is used is a count of 0); with `from` the game's value is that number
 //! less the book's (3 uses, 2 left: 1 spent), with `above` that number and the book's (82 Hit
 //! Points, 8 healed); with none of them it is the book's value itself. `counts` is for what the
-//! book counts: as many places must say it as the book says.
+//! book counts: as many places must say it as the book says. A hero at 0 Hit Points makes their Death
+//! Saving Throw as their turn begins, without being asked, so a play of one only looks at them.
 //!
 //! A step may be `{"answer": "use", "shows": [...]}`, the player's answer to the question the
 //! step before ended on (`"asks": true`), or `{"press": "tireless", "shows": [...]}`, the player's
