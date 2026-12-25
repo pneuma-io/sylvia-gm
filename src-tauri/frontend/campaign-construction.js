@@ -611,6 +611,7 @@
           : 'No companions are ready to choose yet. They are optional here; Create New Companion below makes one ' +
             'with Builder.';
     }
+    offerFinder($('rift-companions'));
     enforceCompanionMaximum();
     updateCampaignPartyActionAvailability();
   }
@@ -1752,7 +1753,6 @@
       .forEach((/** @type {HTMLInputElement} */ input) => {
         input.checked = companionIds.has(input.value) && input.dataset.profileRequired !== 'true';
       });
-    offerFinder($('rift-companions'));
     const chosen = applyPendingPartyChoice(template);
     applyStartingPartyPolicy();
     updateReusableLibraryDeleteControls();
@@ -1953,6 +1953,10 @@
       : 'No character cards yet. Create one in Builder, or import a card ' + 'into your Library, and it appears here.';
     updateCampaignLorebooks();
   }
+  function updateNoRulesetPlayer() {
+    updateNoRulesetParty();
+    offerFinder($('no-ruleset-companions'));
+  }
   /**
    * Fill the No Ruleset party step from the character cards, keeping `selection` when given.
    * @param {JsonRecord | null} [selection]
@@ -1988,8 +1992,7 @@
           '</label>',
       )
       .join('');
-    offerFinder($('no-ruleset-companions'));
-    updateNoRulesetParty();
+    updateNoRulesetPlayer();
   }
   /** Show the No Ruleset party block or the ruleset one, whichever the selected Ruleset uses. */
   function applyNoRulesetPartyMode() {
@@ -1998,6 +2001,23 @@
     $('no-ruleset-party').hidden = !isNoRuleset();
     if (isNoRuleset() && !$('no-ruleset-player').options.length) renderNoRulesetPartyOptions();
     updateCampaignLorebooks();
+  }
+  /**
+   * Go back to the party step when the library lacks a character chosen in the saved answers.
+   * Those answers name it, so the campaign couldn't start until the party is chosen again.
+   */
+  async function checkPartyIsSaved() {
+    const party = state.constructionAnswers.participants?.value;
+    if (!isNoRuleset() || !party || $('construction-panel').hidden) return;
+    const saved = new Set(characterCards().map((/** @type {JsonRecord} */ card) => card.id));
+    const chosen = [party.player_character_id, ...(party.companion_ids || [])].filter(Boolean);
+    if (chosen.every((id) => saved.has(id))) return;
+    if (constructionStepIds.indexOf(currentConstructionStepId()) > constructionStepIds.indexOf('participants'))
+      await navigateConstructionInterview('participants');
+    setInlineStatus(
+      'A character you chose is no longer in your library. Check your party, then Continue.',
+      'construction',
+    );
   }
   function savedNoRulesetPlans() {
     return (state.reusableCampaignPlans || []).filter(
@@ -2030,7 +2050,7 @@
       kept.includes(previous) && [...select.options].some((option) => option.value === previous) ? previous : '';
   }
   function initNoRulesetPartyControls() {
-    $('no-ruleset-player').addEventListener('change', updateNoRulesetParty);
+    $('no-ruleset-player').addEventListener('change', updateNoRulesetPlayer);
     $('no-ruleset-companions').addEventListener('change', updateNoRulesetParty);
     $('no-ruleset-create-card').addEventListener('click', () => {
       void startBuilderChat({
@@ -2408,6 +2428,8 @@
     $('construction-panel').hidden = false;
     setInlineStatus(partyChoiceNotice || 'Campaign Draft resumed', 'construction');
     partyChoiceNotice = '';
+    await checkPartyIsSaved();
+    if (!stillSelected()) return;
     // A one-prompt build reopens on its build or setup screen.
     await resumeOnePrompt(campaignId, sessionId);
   }
@@ -2432,6 +2454,7 @@
     newCampaignChatStart,
     applyStartingPartyPolicy,
     campaignPartySelectionProblem,
+    checkPartyIsSaved,
     initNoRulesetPartyControls,
     isNoRuleset,
     noRulesetPartySelection,

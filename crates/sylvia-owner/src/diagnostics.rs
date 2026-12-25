@@ -1,12 +1,14 @@
 //! Bounded, content-free owner diagnostics and deliberate local report snapshots.
 //!
-//! Only the constants below admit text into automatic records. Error messages, request ids,
+//! Only the constants below and the text of Sylvia's own source ([`crate::sentences`]) admit text
+//! into automatic records. An error's message is looked up there, never kept: request ids,
 //! arguments, names, paths and model or tool payloads never cross this boundary. The writer
 //! owns two files: a 512 KiB snapshot (`diagnostics/runtime.jsonl`) and its 512 KiB atomic
 //! replacement (`runtime.pending.jsonl`).
 //!
 //! The `runtime` field is `packaged` for a release build and `source` for a debug build.
 
+use crate::sentences;
 use crate::util::{python_round1, uuid4_hex};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -40,9 +42,14 @@ const EVENTS: &[&str] = &[
     "provider_warning",
     "renderer_error",
     "renderer_rejection",
+    // The page couldn't read the owner's answers for its controls, and drew them by their hints.
+    "panel_options_unread",
     // One start-up step's duration before `ready`; its `operation` names the step.
     "startup_step",
 ];
+
+/// The faults the page counts itself.
+const CLIENT_FAULTS: &[&str] = &["renderer_error", "renderer_rejection", "panel_options_unread"];
 
 /// The start-up steps a `startup_step` record names, in launch order.
 pub const STARTUP_STEPS: &[&str] = &[
@@ -69,7 +76,14 @@ const ERROR_CODES: &[&str] = &[
     "provider_private_deliberation",
     // A tool result longer than Claude Code gives the GM as text.
     "provider_result_over_limit",
+    // A saved conversation with a tool call sent twice, or without its result, put right before it
+    // went to the model.
+    "provider_history_repaired",
     "context_compaction_failed",
+    // A reply told to its end that its record refused to end.
+    "reply_not_ended",
+    // A reply that ended without an answer to the player's out-of-character message.
+    "ooc_answer_not_given",
     "stale_character",
     "display_load_cancelled",
     "other_rejection",
@@ -124,6 +138,43 @@ fn is_operation(name: &str) -> bool {
         || STARTUP_STEPS.contains(&name)
 }
 
+/// The compiled-in copy of a record's event, operation, error code or error type.
+pub fn known(text: &str) -> Option<&'static str> {
+    let listed = [EVENTS, ERROR_CODES, ERROR_TYPES, STARTUP_STEPS, OTHERS];
+    listed
+        .iter()
+        .find_map(|list| list.iter().copied().find(|known| *known == text))
+        .or_else(|| crate::method::Method::parse(text).map(crate::method::Method::name))
+        .or_else(|| sentences::code(text))
+        .or_else(|| sentences::class(text))
+}
+
+/// A kept warning or error, in the compiled words of the lists above and of [`crate::sentences`].
+#[derive(Debug)]
+pub struct KeptFault {
+    pub event: Option<&'static str>,
+    pub operation: Option<&'static str>,
+    pub error_code: Option<&'static str>,
+    pub error_type: Option<&'static str>,
+    /// Which of Sylvia's own sentences the error said.
+    pub said: Option<sentences::Said>,
+    /// Whether the operation failed, and not only warned.
+    pub failed: bool,
+    pub last_seen: f64,
+    pub count: i64,
+}
+
+impl KeptFault {
+    fn is_the_same(&self, other: &Self) -> bool {
+        let what =
+            |fault: &Self| (fault.event, fault.operation, fault.error_code, fault.error_type, fault.said);
+        what(self) == what(other)
+    }
+}
+
+/// What a record says for a value none of the lists has.
+const OTHERS: &[&str] = &["other_operation", "other_rejection", "OtherError"];
+
 /// The value when it is one of `choices`, otherwise the fallback.
 fn choice(value: Option<&Json>, choices: impl Fn(&str) -> bool, fallback: &str) -> String {
     match value {
@@ -172,7 +223,7 @@ pub fn platform() -> Json {
     Json::Object(result)
 }
 
-fn runtime() -> &'static str {
+pub fn runtime() -> &'static str {
     if cfg!(debug_assertions) {
         "source"
     } else {
@@ -194,7 +245,12 @@ pub fn encode(records: &[JsonMap]) -> Vec<u8> {
 pub fn project(fields: &JsonMap) -> JsonMap {
     let event = choice(fields.get("event"), |text| EVENTS.contains(&text), "request_rejected");
     let outcome = choice(fields.get("outcome"), |text| text == "ok" || text == "error", "ok");
-    let error_type = choice(fields.get("error_type"), |text| ERROR_TYPES.contains(&text), "OtherError");
+    let error_type = choice(
+        fields.get("error_type"),
+        |text| ERROR_TYPES.contains(&text) || sentences::class(text).is_some(),
+        "OtherError",
+    );
+    let said = fields.get("message").and_then(Json::as_str).and_then(sentences::of_message);
     let severity = if outcome == "error" {
         "error"
     } else if event == "owner_interrupted" || event == "provider_warning" {
@@ -214,10 +270,19 @@ pub fn project(fields: &JsonMap) -> JsonMap {
     row.insert("severity".into(), severity.into());
     row.insert(
         "error_code".into(),
-        choice(fields.get("error_code"), |text| ERROR_CODES.contains(&text), "other_rejection").into(),
+        choice(
+            fields.get("error_code"),
+            |text| ERROR_CODES.contains(&text) || sentences::code(text).is_some(),
+            "other_rejection",
+        )
+        .into(),
     );
     row.insert("error_type".into(), error_type.into());
     row.insert("duration_ms".into(), float(number(fields.get("duration_ms"), 24.0 * 60.0 * 60.0 * 1000.0)));
+    // Which of Sylvia's sentences the error said, with its blanks empty.
+    if let Some(said) = said {
+        row.insert("message".into(), said.text().into());
+    }
     row
 }
 
@@ -248,7 +313,7 @@ fn is_identity(value: Option<&Json>) -> bool {
 #[derive(Debug, Clone, PartialEq)]
 enum Key {
     Loaded(String),
-    Aggregate { session: String, minute: i64, fields: [String; 5] },
+    Aggregate { session: String, minute: i64, fields: [String; 6] },
 }
 
 struct Inner {
@@ -409,8 +474,9 @@ impl LocalDiagnostics {
         input.insert("error_code".into(), fields.error_code.unwrap_or("none").into());
         input.insert("error_type".into(), fields.error_type.unwrap_or("none").into());
         input.insert("duration_ms".into(), fields.duration_ms.map_or(Json::Null, float));
+        input.insert("message".into(), fields.message.map_or(Json::Null, Json::from));
         let row = project(&input);
-        let text = |key: &str| row[key].as_str().unwrap_or_default().to_owned();
+        let text = |key: &str| row.get(key).and_then(Json::as_str).unwrap_or_default().to_owned();
         let count_delta = fields.count_delta.unwrap_or(1);
         let mut inner = self.lock();
         if inner.closed {
@@ -426,6 +492,7 @@ impl LocalDiagnostics {
                 text("outcome"),
                 text("error_code"),
                 text("error_type"),
+                text("message"),
             ],
         };
         let identity =
@@ -491,7 +558,17 @@ impl LocalDiagnostics {
                 _ => return Err(value_error("Report fields must each contain at most 4,000 characters.")),
             }
         }
-        let (_, rows) = snapshot(&self.shared);
+        let (_, mut rows) = snapshot(&self.shared);
+        // The saved file keeps its format and its shorter lists; the problem report shows the rest.
+        for row in &mut rows {
+            row.shift_remove("message");
+            for (key, listed, other) in
+                [("error_code", ERROR_CODES, "other_rejection"), ("error_type", ERROR_TYPES, "OtherError")]
+            {
+                let value = choice(row.get(key), |text| listed.contains(&text), other);
+                row.insert(key.into(), value.into());
+            }
+        }
         let mut application = JsonMap::new();
         application.insert("version".into(), VERSION.into());
         application.insert("build_version".into(), VERSION.into());
@@ -527,14 +604,35 @@ impl LocalDiagnostics {
         Ok(Json::Object(result))
     }
 
+    /// The kept warnings and errors, newest first, each once.
+    pub fn faults(&self) -> Vec<KeptFault> {
+        let mut faults: Vec<KeptFault> = Vec::new();
+        for row in snapshot(&self.shared).1.iter().rev() {
+            let text = |key: &str| row.get(key).and_then(Json::as_str);
+            let number = |key: &str| row.get(key).and_then(Json::as_f64).unwrap_or(0.0);
+            let named = |key: &str| text(key).and_then(known);
+            let fault = KeptFault {
+                event: named("event"),
+                operation: named("operation"),
+                error_code: named("error_code"),
+                error_type: named("error_type"),
+                said: text("message").and_then(sentences::of_message),
+                failed: text("outcome") == Some("error"),
+                last_seen: number("last_seen"),
+                count: number("count") as i64,
+            };
+            let counted = text("severity") != Some("info");
+            if counted && !faults.iter().any(|kept| kept.is_the_same(&fault)) {
+                faults.push(fault);
+            }
+        }
+        faults
+    }
+
     /// `client_fault(category, delta)`: a renderer failure category, never its value.
     pub fn client_fault(&self, category: Option<&Json>, delta: Option<&Json>) -> CodedResult<Json> {
         let category = match category {
-            Some(Json::String(category))
-                if category == "renderer_error" || category == "renderer_rejection" =>
-            {
-                category.clone()
-            }
+            Some(Json::String(category)) if CLIENT_FAULTS.contains(&category.as_str()) => category.clone(),
             _ => return Err(value_error("Unknown app failure category.")),
         };
         // `type(delta) is not int`: a bool or a float is refused.
@@ -644,6 +742,8 @@ pub struct Fields<'a> {
     pub error_code: Option<&'a str>,
     /// `error_type=` (default `none`).
     pub error_type: Option<&'a str>,
+    /// The error's message. Only which of Sylvia's own sentences it is gets kept.
+    pub message: Option<&'a str>,
     pub duration_ms: Option<f64>,
     /// `count_delta=` (default 1).
     pub count_delta: Option<i64>,
