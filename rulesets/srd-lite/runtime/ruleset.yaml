@@ -150659,6 +150659,7 @@ tools:
         params:
           observer_state: '{_caster_state_id}'
           point: '{_environment_cast_origin}'
+          refuse_darkness: true
         export_context:
           _illumination_point_can_see: _illumination_point_can_see
           _illumination_point_lighting: _illumination_point_lighting
@@ -150675,6 +150676,7 @@ tools:
         params:
           observer_state: '{_caster_state_id}'
           point: '{_environment_cast_origin}'
+          refuse_darkness: true
         export_context:
           _illumination_point_can_see: _illumination_point_can_see
       - require:
@@ -151292,6 +151294,7 @@ tools:
           observer_state: '{_caster_state_id}'
           point: '{_environment_cast_origin}'
           perception_plane: '{_environment_plane}'
+          refuse_darkness: true
         export_context:
           _illumination_point_can_see: _illumination_point_can_see
       - require:
@@ -151316,6 +151319,7 @@ tools:
           observer_state: '{_caster_state_id}'
           point: '{lightning_point}'
           perception_plane: '{_environment_plane}'
+          refuse_darkness: true
         export_context:
           _illumination_point_can_see: _illumination_point_can_see
       - require:
@@ -159278,6 +159282,7 @@ tools:
       params:
         observer_state: '{_caster_state_id}'
         point: '{point}'
+        refuse_darkness: true
       export_context:
         _illumination_point_can_see: _illumination_point_can_see
     - require:
@@ -161773,6 +161778,7 @@ tools:
           params:
             observer_state: '{_caster_state_id}'
             point: '{created_actor_position}'
+            refuse_darkness: '{requires_sight}'
           export_context:
             _sight_can_see: _illumination_point_can_see
             _summon_birth_ambient: _illumination_point_ambient
@@ -162677,7 +162683,7 @@ tools:
     - param_lasting_state_f791c68f01bb49c8
   resolve_srd_open_point_light:
     description: The light at a point no lit zone holds, taken from the nearest creature, first from those
-      standing outside every lit zone.
+      standing outside every lit zone. With nobody there, or no light recorded for that creature, it is bright.
     effects:
     - set:
         field: _open_point_light
@@ -162702,8 +162708,16 @@ tools:
         as: _open_light_body
         do:
         - condition: _open_light_body.active == true and _open_light_body.metadata.is_object != true and _open_light_body.metadata.plane
-            == plane and (_open_light_body.metadata.lighting == 'bright' or _open_light_body.metadata.lighting == 'dim' or _open_light_body.metadata.lighting == 'darkness' or _open_light_body.metadata.lighting == 'magical_darkness')
+            == plane
           on_true:
+          - set:
+              field: _open_light_here
+              value: '''bright'''
+          - set:
+              field: _open_light_here
+              value: _open_light_body.metadata.lighting
+            condition: _open_light_body.metadata.lighting == 'dim' or _open_light_body.metadata.lighting ==
+              'darkness' or _open_light_body.metadata.lighting == 'magical_darkness'
           - set:
               field: _open_light_away
               value: (_open_light_body.position[0] - point[0]) ** 2 + (_open_light_body.position[1] - point[1])
@@ -162735,7 +162749,7 @@ tools:
               on_true:
               - set:
                   field: _zone_body_light
-                  value: _open_light_body.metadata.lighting
+                  value: _open_light_here
               - set:
                   field: _zone_body_away
                   value: _open_light_away
@@ -162744,13 +162758,17 @@ tools:
               on_true:
               - set:
                   field: _open_point_light
-                  value: _open_light_body.metadata.lighting
+                  value: _open_light_here
               - set:
                   field: _open_point_away
                   value: _open_light_away
     - set:
         field: _open_point_light
         value: _zone_body_light
+      condition: _open_point_light == null
+    - set:
+        field: _open_point_light
+        value: '''bright'''
       condition: _open_point_light == null
     metadata:
       category: internal
@@ -162896,9 +162914,6 @@ tools:
       - set:
           field: _illumination_point_ambient
           value: _open_point_light
-    - require:
-        condition: _illumination_point_ambient != null
-        error: Nothing on the map says how well lit that spot is.
     - call: resolve_srd_information_light
       params:
         point: '{point}'
@@ -163046,6 +163061,21 @@ tools:
         condition: _secure_area_information_allowed != true and (observer_state.blindsight_feet == null
           or observer_state.blindsight_feet < _illumination_point_distance or _illumination_point_total_cover
           == true)
+    - condition: refuse_darkness == true and _illumination_point_can_see != true and (_illumination_point_lighting
+        == 'darkness' or _illumination_point_lighting == 'magical_darkness')
+      on_true:
+      - call: resolve_srd_sight
+        params:
+          observer_state: '{_observer_state_id}'
+          distance: '{_illumination_point_sight_distance}'
+          lighting: bright
+          obstruction: '{_illumination_point_obstruction}'
+          subject_invisible: '{_illumination_body_invisible}'
+        export_context:
+          _sight_can_see: _sight_can_see
+      - require:
+          condition: _sight_can_see != true
+          error: That spot is in darkness. Choose a lit spot, or ask the Game Master to light it.
     metadata:
       category: internal
       visible_to_player: false
@@ -163055,6 +163085,10 @@ tools:
     - param_perception_plane_f8f15bb0b7a5527d
     - param_lasting_state_7bff8d20c3cf7d0f
     - param_source_object_id_0489a18554415445
+    - name: refuse_darkness
+      type: boolean
+      required: false
+      default: false
   prepare_srd_spell_object:
     description: Classify an admitted object using SRD material AC and suggested average HP. For Huge
       or Gargantuan objects admit separate Large-or-smaller sections; whole-object collapse, thresholds
@@ -179014,6 +179048,7 @@ tools:
               observer_state: '{_target_state_id}'
               point: '{_blink_arrival}'
               perception_plane: '{target_state.travel_blink.return_plane}'
+              refuse_darkness: true
             export_context:
               _illumination_point_can_see: _illumination_point_can_see
           - require:
@@ -196186,6 +196221,7 @@ tools:
       params:
         observer_state: '{_caster_state_id}'
         point: '{point}'
+        refuse_darkness: true
       export_context:
         _illumination_point_can_see: _illumination_point_can_see
     - require:
@@ -203518,6 +203554,7 @@ tools:
       params:
         observer_state: '{_caster_state_id}'
         point: '{point}'
+        refuse_darkness: true
       export_context:
         _illumination_point_can_see: _illumination_point_can_see
         _illumination_point_distance: _illumination_point_distance
@@ -219172,6 +219209,7 @@ tools:
         observer_state: '{_caster_state_id}'
         point: '{point}'
         perception_plane: '{_lightning_source.plane}'
+        refuse_darkness: true
       export_context:
         _illumination_point_can_see: _illumination_point_can_see
     - require:
@@ -239900,6 +239938,7 @@ tools:
       params:
         observer_state: '{_caster_state_id}'
         point: '{point}'
+        refuse_darkness: true
       export_context:
         _illumination_point_can_see: _illumination_point_can_see
     - require:
@@ -255887,9 +255926,6 @@ tools:
       - set:
           field: _illumination_point_ambient
           value: _open_point_light
-    - require:
-        condition: _illumination_point_ambient != null
-        error: Nothing on the map says how well lit that spot is.
     - call: resolve_srd_information_light
       params:
         point: '{point}'
@@ -256206,9 +256242,6 @@ tools:
       - set:
           field: _illumination_point_ambient
           value: _open_point_light
-    - require:
-        condition: _illumination_point_ambient != null
-        error: Nothing on the map says how well lit that spot is.
     - call: resolve_srd_information_light
       params:
         point: '{_presence_sight_point}'
@@ -260340,6 +260373,7 @@ tools:
       params:
         observer_state: '{_caster_state_id}'
         point: '{point}'
+        refuse_darkness: true
       export_context:
         _illumination_point_can_see: _illumination_point_can_see
     - require:
@@ -297046,9 +297080,6 @@ tools:
       - set:
           field: _illumination_point_ambient
           value: _open_point_light
-    - require:
-        condition: _illumination_point_ambient != null
-        error: Nothing on the map says how well lit that spot is.
     - call: resolve_srd_information_light
       params:
         point: '{_presence_sight_point}'
@@ -322828,6 +322859,7 @@ tools:
           observer_state: '{_caster_state_id}'
           point: '{origin}'
           lasting_state: '{_lasting_state_id}'
+          refuse_darkness: true
         export_context:
           _illumination_point_can_see: _illumination_point_can_see
           _illumination_point_plane: _illumination_point_plane
@@ -336311,9 +336343,6 @@ tools:
       - set:
           field: _illumination_point_ambient
           value: _open_point_light
-    - require:
-        condition: _illumination_point_ambient != null
-        error: Nothing on the map says how well lit that spot is.
     - call: retained_spell_query_resolve_srd_information_light
       params:
         point: '{_presence_sight_point}'

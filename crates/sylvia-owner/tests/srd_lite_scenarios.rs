@@ -12219,6 +12219,9 @@ fn misty_step_reaches_a_spot_no_lit_zone_holds() {
     );
 }
 
+/// What a cast at a spot that is only too dark to see is told.
+const DARK_SPOT: &str = "That spot is in darkness. Choose a lit spot, or ask the Game Master to light it.";
+
 /// A spot in a zone of magical darkness is still dark, whatever light the creatures stand in: Misty
 /// Step can't be aimed there, and the slot is kept.
 #[test]
@@ -12234,11 +12237,7 @@ fn a_spot_in_a_dark_zone_stays_dark() {
         &neri,
         vec![],
         json!({"travel_destination": [0.0, 20.0, 0.0]}),
-        json!([
-            {"subject": "tool_results", "path": [0, "result", "code"], "equals": "ruleset_precondition_failed"},
-            neri_stands_at([0.0, 0.0, 0.0]),
-            slots_left("spell_slot_2", 2)
-        ]),
+        json!([refused(0, DARK_SPOT), neri_stands_at([0.0, 0.0, 0.0]), slots_left("spell_slot_2", 2)]),
     );
 }
 
@@ -12261,11 +12260,7 @@ fn a_spot_beside_a_creature_in_the_dark_is_dark() {
             &NeriCast::new("misty_step", "", "spell_slot_2", json!({})).wolf_at(25.0).stage(stage),
             vec![],
             json!({"travel_destination": [25.0, 5.0, 0.0]}),
-            json!([
-                refused(0, "Misty Step needs a destination you can actually see."),
-                neri_stands_at([0.0, 0.0, 0.0]),
-                slots_left("spell_slot_2", 2)
-            ]),
+            json!([refused(0, DARK_SPOT), neri_stands_at([0.0, 0.0, 0.0]), slots_left("spell_slot_2", 2)]),
         );
     }
     casts_on_a_bare_map(
@@ -12274,6 +12269,40 @@ fn a_spot_beside_a_creature_in_the_dark_is_dark() {
         vec![],
         json!({"travel_destination": [0.0, 25.0, 0.0]}),
         json!([committed(1), neri_stands_at([0.0, 25.0, 0.0]), slots_left("spell_slot_2", 1)]),
+    );
+}
+
+/// A spot whose light nobody recorded isn't guessed to be dark. The wolf beside it has no light on record
+/// and Neri stands in magical darkness: she steps there. A wall in the way is still a wall: the refusal
+/// doesn't blame the dark.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_spot_whose_light_is_not_recorded_takes_the_cast() {
+    let unlit: fn(&mut J) = |scene| {
+        scene["entities"][0]["metadata"]["lighting"] = json!("magical_darkness");
+        scene["entities"][1]["metadata"].as_object_mut().unwrap().remove("lighting");
+    };
+    casts_on_a_bare_map(
+        "misty-step-unrecorded-light",
+        &NeriCast::new("misty_step", "", "spell_slot_2", json!({})).wolf_at(25.0).stage(unlit),
+        vec![],
+        json!({"travel_destination": [25.0, 5.0, 0.0]}),
+        json!([committed(1), neri_stands_at([25.0, 5.0, 0.0]), slots_left("spell_slot_2", 1)]),
+    );
+    let walled: fn(&mut J) = |scene| {
+        scene["entities"][1]["metadata"]["lighting"] = json!("magical_darkness");
+        scene["geometry"] = json!([yard_wall("yard-wall", [12.0, -20.0, 0.0], [13.0, 20.0, 20.0])]);
+    };
+    casts_on_a_bare_map(
+        "misty-step-dark-behind-a-wall",
+        &NeriCast::new("misty_step", "", "spell_slot_2", json!({})).wolf_at(25.0).stage(walled),
+        vec![],
+        json!({"travel_destination": [25.0, 5.0, 0.0]}),
+        json!([
+            refused(0, "Misty Step needs a destination you can actually see."),
+            neri_stands_at([0.0, 0.0, 0.0]),
+            slots_left("spell_slot_2", 2)
+        ]),
     );
 }
 
