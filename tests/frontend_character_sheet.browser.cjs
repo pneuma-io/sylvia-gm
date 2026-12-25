@@ -396,12 +396,7 @@ async function answerPicks({ bells, straps }) {
 test('a button asks beside itself for what it needs picked, and sends it', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
-    const { page, errors } = await open(
-      browser,
-      tollingProjection(),
-      answerPicks,
-      { bells: BELLS, straps: STRAPS },
-    );
+    const { page, errors } = await open(browser, tollingProjection(), answerPicks, { bells: BELLS, straps: STRAPS });
     const sent = () => page.evaluate(() => (window.sent || []).map((command) => command.selection));
     await page.locator('[role="tab"][data-workspace-panel="dnd-character"]').first().click();
     const toll = page.locator('.control-with-picks', { has: page.locator('[data-panel-action-id="toll"]') });
