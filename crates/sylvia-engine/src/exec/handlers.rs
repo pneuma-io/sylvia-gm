@@ -8,7 +8,7 @@ use super::effects::{
     resolve_value, to_int,
 };
 use super::error::ExecError;
-use super::template::resolve_template;
+use super::template::{resolve_template, without_placeholders};
 use super::tool::ToolHost;
 use crate::dice::RollResult;
 use crate::dice_expr::parse_dice_expr;
@@ -847,6 +847,30 @@ fn option_identity(text: &str) -> bool {
         && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | ':' | '-'))
 }
 
+/// Whether a saved request is the one the rule asks now. A campaign may hold one whose text still has
+/// a placeholder that had no value (`{actor.name}`), where the rule's own text has nothing.
+fn asks_the_same(saved: &MechanicsChoiceRequest, now: &MechanicsChoiceRequest) -> bool {
+    let mut saved = saved.clone();
+    if saved.prompt != now.prompt {
+        saved.prompt = without_placeholders(&saved.prompt);
+    }
+    for (option, now) in saved.options.iter_mut().zip(&now.options) {
+        if option.label != now.label {
+            option.label = option_label(without_placeholders(&option.label), &option.option_id);
+        }
+    }
+    saved == *now
+}
+
+/// An option whose label has no text left shows its id.
+fn option_label(label: String, id: &str) -> String {
+    if label.is_empty() {
+        id.to_owned()
+    } else {
+        label
+    }
+}
+
 /// Suspends until the owner answers, or replays and consumes the answer.
 pub(crate) fn handle_request_choice(
     body: &Value,
@@ -890,10 +914,10 @@ pub(crate) fn handle_request_choice(
         if !option_identity(id) {
             return Err(invalid("choice option is invalid"));
         }
-        let rendered = resolve_template(label, ctx);
-        if options.iter().any(|o| o.option_id == **id) || rendered.is_empty() {
+        if options.iter().any(|o| o.option_id == **id) || label.is_empty() {
             return Err(invalid("choice option is invalid"));
         }
+        let rendered = option_label(resolve_template(label, ctx), id);
         options.push(MechanicsChoiceOption { option_id: id.to_string(), label: rendered });
     }
     if !(2..=16).contains(&options.len()) {
@@ -913,7 +937,9 @@ pub(crate) fn handle_request_choice(
     let replayed = control.replayed_answers.get();
     if replayed < control.prior_answers.len() {
         let (previous_request, previous_option) = &control.prior_answers[replayed];
-        if *previous_request != request || !request.options.iter().any(|o| o.option_id == *previous_option) {
+        if !asks_the_same(previous_request, &request)
+            || !request.options.iter().any(|o| o.option_id == *previous_option)
+        {
             return Err(invalid("prior choice resolution does not match"));
         }
         control.replayed_answers.set(replayed + 1);
@@ -928,7 +954,7 @@ pub(crate) fn handle_request_choice(
     }
     if control.choice_id != **choice_id
         || !request.options.iter().any(|o| o.option_id == control.option_id)
-        || control.expected_request != request
+        || !asks_the_same(&control.expected_request, &request)
     {
         return Err(invalid("choice resolution does not match"));
     }

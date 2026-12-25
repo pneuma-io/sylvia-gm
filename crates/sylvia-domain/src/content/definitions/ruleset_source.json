@@ -2086,6 +2086,12 @@
        }
       ]
      },
+     "failed_values": {
+      "description": "What a value the tool can't work out does. Left out, the value is empty, the action goes on and the player is told. With refuse, the tool or anything it calls meeting one refuses the whole action, and nothing is saved.",
+      "enum": [
+       "refuse"
+      ]
+     },
      "effects": {
       "anyOf": [
        {

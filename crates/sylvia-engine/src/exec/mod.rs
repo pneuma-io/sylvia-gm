@@ -9,6 +9,7 @@ pub mod context;
 pub mod effect_events;
 pub mod effects;
 pub mod error;
+pub mod failed_values;
 pub mod handlers;
 pub mod moments;
 pub mod procedures;
@@ -21,6 +22,7 @@ pub mod time;
 pub mod tool;
 
 pub use bridge::{MemoryStateBridge, StateBridge};
-pub use context::{Combat, ExecutionContext, ExpressionFailure};
+pub use context::{Combat, ExecutionContext};
 pub use error::ExecError;
+pub use failed_values::FailedValue;
 pub use tool::{execute_tool, ExecTool, ToolHost, ToolResult};

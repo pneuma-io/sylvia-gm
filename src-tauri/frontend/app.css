@@ -2811,6 +2811,11 @@ html[data-host-platform='linux']
   border-top: 1px solid var(--border-color);
   font-size: 0.8rem;
 }
+.result-card-note {
+  margin: 8px 0 0;
+  color: var(--text-dim);
+  font-size: 0.8rem;
+}
 .result-card-details > summary {
   cursor: pointer;
   color: var(--text-dim);

@@ -3,6 +3,8 @@
 //! `validate_character_rules` admits a program through the engine's effect validation;
 //! `prepare_character_rules` and `verify_character_rules` run it with the engine's executor.
 
+use std::collections::BTreeSet;
+use std::sync::Arc;
 use sylvia_base::text::INT_RANGE_MESSAGE;
 use sylvia_base::yaml::Data;
 use sylvia_base::{json, text, Json, JsonMap};
@@ -13,23 +15,32 @@ use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_engine::error::{EngineError, ErrorKind};
 use sylvia_engine::exec::context::{Extras, NestedMode};
 use sylvia_engine::exec::effects::execute_effects;
+use sylvia_engine::exec::failed_values::described;
 use sylvia_engine::exec::{Combat, ExecError, ExecTool, ExecutionContext, ToolHost};
 use sylvia_engine::expr::{Dict, ExecutionBudget, Value};
+use sylvia_engine::ruleset::expression_names::step_names;
 use sylvia_engine::ruleset::validate_effects;
 use sylvia_engine::Dice;
 
 /// The read-only runtime effects a character validation may use.
 const HANDLERS: [&str; 6] = ["set", "list_push", "require", "condition", "for_each", "table_lookup"];
 const INVALID: &str = "character_initial_state_validation_invalid";
+const FAILED: &str = "character_initial_state_validation_failed";
+const NOT_VALIDATED: &str = "The Ruleset could not validate the character's declared choices.";
 
 fn reject(code: &str, message: &str) -> DomainError {
+    reject_for(code, message, message)
+}
+
+/// A refusal with `message` for the player and `detail` for the ruleset's author.
+fn reject_for(code: &str, message: &str, detail: &str) -> DomainError {
     DomainError::command_rejected_with(
         message,
         code,
         vec![RulesetDiagnostic {
             code: code.into(),
             phase: "character_initial_state".into(),
-            message: message.into(),
+            message: detail.into(),
             path: Some("initial_state_validation".into()),
             guidance: Some(
                 "Correct the indicated character choice or the Ruleset's validation declaration.".into(),
@@ -252,6 +263,8 @@ pub(crate) fn runtime_dict(value: &Json) -> Dict {
 /// `prepare_character_rules(...)`'s `check`: an admitted program with its fixed inputs.
 pub struct PreparedCharacterRules {
     checked: Option<JsonMap>,
+    /// The names the program's steps set or compare.
+    names: Arc<BTreeSet<String>>,
     participant: Json,
     setting_data: Json,
     campaign_state: Json,
@@ -282,7 +295,7 @@ impl PreparedCharacterRules {
             definitions,
             combat: Combat::own(Dict::new()),
             state_bridge: None,
-            current_tool: String::new(),
+            current_tool: "initial_state_validation".into(),
             extras: Extras::default(),
             budget: &budget,
             dice: &mut dice,
@@ -290,21 +303,20 @@ impl PreparedCharacterRules {
             list_history: Vec::new(),
             procedure_executor: None,
             nested_mode: NestedMode::Package,
-            expression_failure: host.expression_failure(),
-            unfilled_placeholders: std::cell::RefCell::default(),
+            names: Some(self.names.clone()),
         };
         match execute_effects(&effects, &mut context, &host) {
             Ok(()) => {}
             Err(ExecError::PreCondition { message, .. }) => {
                 return Err(reject("character_initial_state_rule_rejected", &message))
             }
-            Err(ExecError::Effect { .. }) => {
-                return Err(reject(
-                    "character_initial_state_validation_failed",
-                    "The Ruleset could not validate the character's declared choices.",
-                ))
-            }
+            Err(ExecError::Effect { .. }) => return Err(reject(FAILED, NOT_VALIDATED)),
             Err(other) => return Err(DomainError::uncaught(other.class_name(), other.message())),
+        }
+        // A check with a gap in it hasn't checked the character.
+        let failed = budget.failed_values.borrow();
+        if !failed.is_empty() {
+            return Err(reject_for(FAILED, NOT_VALIDATED, &described(&failed)));
         }
         let vars = runtime_json(&Value::dict(context.vars))?;
         Ok(read_back(canonical_json_bytes(&vars)))
@@ -319,8 +331,14 @@ pub fn prepare_character_rules(
     campaign_state: Option<&Json>,
 ) -> DomainResult<PreparedCharacterRules> {
     let empty = || Json::Object(JsonMap::new());
+    let checked = validate_character_rules(program)?;
+    let names = match &checked {
+        Some(checked) => step_names(&to_data(&checked["effects"])?),
+        None => BTreeSet::new(),
+    };
     Ok(PreparedCharacterRules {
-        checked: validate_character_rules(program)?,
+        checked,
+        names: Arc::new(names),
         participant: participant.clone(),
         setting_data: setting_data.cloned().unwrap_or_else(empty),
         campaign_state: campaign_state.cloned().unwrap_or_else(empty),

@@ -9,6 +9,7 @@ use std::sync::OnceLock;
 use sylvia_app::package_materialization::materialize_package_archive;
 use sylvia_app::package_mechanic::{
     materialize_package_mechanic, materialize_player_action_checker, MechanicFailure, PlayerDecision, Seen,
+    PART_NOT_WORKED_OUT, VALUE_NOT_WORKED_OUT,
 };
 use sylvia_app::package_runtime::PACKAGE_RUNTIME_PATH;
 use sylvia_app::ruleset_source::compile_ruleset_source;
@@ -277,17 +278,111 @@ fn features_come_from_the_saved_state_alone() {
     assert_eq!(learned.errand("sneak")["because"], json!(["Night Eyes", "Light Feet", "Steady Hand"]));
 }
 
-/// A value of the wrong type is the ruleset's mistake, and stops the action with the change's
-/// name instead of giving a wrong total.
+/// Night Eyes, answering as the ruleset doesn't.
+fn night_eyes(answer: &str) -> String {
+    let declared = "when: after_dark, changes: {bonus: level // 3}";
+    assert!(SOURCE.contains(declared));
+    SOURCE.replacen(declared, answer, 1)
+}
+
+/// Ann, who has Night Eyes and Old Hand, on an errand by `source`'s rules.
+fn searching(source: &str) -> Result<MechanicOutcome, MechanicFailure> {
+    let night = Night::of(&lampwright(6), &json!([]));
+    night.call_in(&install(source), "run_errand", &json!({"courier": "ann", "errand": "search"}))
+}
+
+fn errand_of(outcome: &MechanicOutcome) -> &Json {
+    &outcome.mutations.iter().find(|mutation| mutation.key == "state").expect("the night's state").value
+        ["errand"]
+}
+
+/// The one value the action's record says couldn't be worked out, of those the player is told of.
+fn gap(outcome: &MechanicOutcome) -> &JsonMap {
+    assert!(outcome.result.contains_key(PART_NOT_WORKED_OUT), "the player and the GM are told");
+    let kept: Vec<_> =
+        outcome.consequences.iter().filter(|kept| kept["kind"] == VALUE_NOT_WORKED_OUT).collect();
+    let [gap] = kept[..] else { panic!("one gap: {kept:?}") };
+    assert_eq!(gap["player_told"], true);
+    gap
+}
+
+/// A feature whose answer can't be worked out, or isn't what the moment takes, says nothing: not
+/// even the part of it that is right. The other features speak, the action goes ahead, and the
+/// record names the feature.
 #[test]
-fn a_change_of_the_wrong_type_stops_the_action() {
-    let wrong = install(&SOURCE.replacen("changes: {bonus: level // 3}", "changes: {bonus: \"'three'\"}", 1));
-    let night = Night::of(&lampwright(3), &json!([]));
-    let failure = night
-        .call_in(&wrong, "run_errand", &json!({"courier": "ann", "errand": "search"}))
-        .expect_err("a text can't be added up");
-    let said = format!("{failure:?}");
-    assert!(said.contains("'bonus'") && said.contains("a number"), "{said}");
+fn a_feature_that_cant_be_worked_out_says_nothing_and_is_told() {
+    let right = searching(SOURCE).expect("the errand runs");
+    assert_eq!(errand_of(&right)["because"], json!(["Night Eyes", "Old Hand"]));
+    assert!(!right.result.contains_key(PART_NOT_WORKED_OUT));
+    for (answer, value) in [
+        ("changes: {bonus: \"'three'\"}", "'three'"),
+        ("changes: {bonus: 'definitions.rates[level]'}", "definitions.rates[level]"),
+        ("changes: {bonus: 2, help: 'definitions.rates[level]'}", "definitions.rates[level]"),
+        ("when: 'definitions.rates[level] > 1', changes: {bonus: 2}", "definitions.rates[level] > 1"),
+        ("changes: {bonus: 2, luck: 1}", "1"),
+    ] {
+        let outcome = searching(&night_eyes(answer)).unwrap_or_else(|error| panic!("{answer}: {error:?}"));
+        let errand = errand_of(&outcome);
+        assert_eq!((&errand["bonus"], &errand["help"]), (&json!(0), &json!([])), "{answer}");
+        assert_eq!(errand["because"], json!(["Old Hand"]), "{answer}");
+        let gap = gap(&outcome);
+        assert_eq!(gap["value"], value);
+        assert!(gap["rule"].as_str().unwrap().ends_with("feature night_eyes"), "{gap:?}");
+    }
+}
+
+/// So does a source that can't be read, for the features held through it.
+#[test]
+fn a_source_that_cant_be_worked_out_gives_nothing_and_is_told() {
+    let declared = "from: actor_state.knacks";
+    let broken = SOURCE.replacen(declared, "from: definitions.trades", 1);
+    assert_ne!(broken, SOURCE);
+    let outcome = searching(&broken).expect("the errand runs");
+    assert_eq!(errand_of(&outcome)["because"], json!(["Night Eyes", "Old Hand"]));
+    let gap = gap(&outcome);
+    assert!(gap["rule"].as_str().unwrap().ends_with("source knack"), "{gap:?}");
+}
+
+/// A value the tool can't give is nothing to the features, and is told like any of its values.
+#[test]
+fn a_moment_given_what_cant_be_worked_out_is_still_reached() {
+    let broken = SOURCE.replacen("after_dark: state.dark", "after_dark: 'definitions.rates[errand]'", 1);
+    assert_ne!(broken, SOURCE);
+    let outcome = searching(&broken).expect("the errand runs");
+    assert_eq!(errand_of(&outcome)["because"], json!(["Old Hand"]));
+    assert_eq!(gap(&outcome)["value"], "definitions.rates[errand]");
+}
+
+/// A tool that must be right or not happen is refused for a feature's gap as for its own.
+#[test]
+fn a_tool_that_refuses_gaps_refuses_a_features() {
+    let refuses = |source: String| {
+        let (before, after) = source.split_once("  errand:\n").expect("the errand's family");
+        searching(&format!("{before}  errand:\n    failed_values: refuse\n{after}"))
+    };
+    assert!(refuses(SOURCE.to_owned()).is_ok());
+    let refused = refuses(night_eyes("changes: {bonus: 'definitions.rates[level]'}"));
+    let Err(MechanicFailure::NotWorkedOut(gaps)) = refused else { panic!("refused whole: {refused:?}") };
+    assert!(gaps[0].rule.ends_with("feature night_eyes"), "{gaps:?}");
+}
+
+/// A change's text is a formula when it reads a name the answer has, and is the text itself
+/// otherwise, as in every rule. The tool's own names aren't the answer's.
+#[test]
+fn a_changes_text_is_a_formula_when_it_reads_a_name_the_answer_has() {
+    for (text, given) in [
+        ("errand", "search"),
+        ("\"'errand'\"", "errand"),
+        ("by lamplight", "by lamplight"),
+        ("fire-bolt", "fire-bolt"),
+        ("lantern", "lantern"),
+        ("courier", "courier"),
+        ("ann", "ann"),
+    ] {
+        let outcome = searching(&night_eyes(&format!("changes: {{help: {text}}}"))).expect("it runs");
+        assert_eq!(errand_of(&outcome)["help"], json!([given]), "{text}");
+        assert!(!outcome.result.contains_key(PART_NOT_WORKED_OUT), "{text}");
+    }
 }
 
 /// Every feature the ruleset declares speaks at least once in play, found from the declarations:

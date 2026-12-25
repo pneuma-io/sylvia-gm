@@ -125,6 +125,12 @@ impl Package<'_> {
             declarations.as_ref(),
             &runtime_tools,
         ));
+        found.extend(super::rules_character_lines::character_lines(
+            id,
+            self.manifest,
+            &record,
+            declarations.as_ref(),
+        ));
         found.extend(super::rules_item_names::placeholders(id, self.manifest));
         found.extend(super::rules_resources::resources(
             id,
@@ -205,12 +211,18 @@ fn names(id: &str, resolved: &Data) -> Vec<RulesetDiagnostic> {
     unknown_names(resolved)
         .into_iter()
         .map(|unknown| {
-            let guidance = if unknown.code == "runtime_expression_name_unknown" {
-                "Write literal text as a quoted string ('text'); otherwise declare the name as a parameter, set it \
-                 earlier in the tool, or correct it."
-            } else {
-                "Declare the name as a parameter, set it earlier in the tool, or correct it; a placeholder with \
-                 no value is shown to the reader as it is."
+            let guidance = match unknown.code {
+                "runtime_expression_name_unknown" => {
+                    "Write literal text as a quoted string ('text'); otherwise declare the name as a parameter, set \
+                     it earlier in the tool, or correct it."
+                }
+                "runtime_hyphenated_word_reads_names" => {
+                    "Put quotes round the word ('some-word'); for a subtraction, put spaces round the minus sign."
+                }
+                _ => {
+                    "Declare the name as a parameter, set it earlier in the tool, or correct it; a placeholder with \
+                     no value leaves a gap in the text."
+                }
             };
             finding(unknown.code, id, PACKAGE_RUNTIME_PATH, Some(unknown.path), unknown.message, guidance)
         })

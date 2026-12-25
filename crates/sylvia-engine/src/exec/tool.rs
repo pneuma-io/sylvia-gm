@@ -4,6 +4,7 @@ use super::bridge::StateBridge;
 use super::context::{ChoiceControl, Combat, ExecutionContext, Extras, NestedMode, ProcedureExecutor};
 use super::effects::{execute_effects, refresh_entity_snapshots};
 use super::error::ExecError;
+use super::failed_values;
 use super::spending::{self, BridgeCounts, Ledger, Plan};
 use super::template::resolve_template;
 use crate::dice::Dice;
@@ -14,6 +15,7 @@ use crate::ruleset::expression_names;
 use crate::ruleset::resources::{spends_of, Spend, ENTITY_ROOT};
 use crate::ruleset::runtime_tables::{ToolDef, ToolParameter};
 use std::collections::BTreeSet;
+use std::sync::Arc;
 use sylvia_base::yaml::Data;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -169,6 +171,8 @@ pub struct ExecTool {
     pub range: Value,
     /// What a decided run pays (`exec/spending.rs`).
     pub spends: Option<Vec<Spend>>,
+    /// A value that can't be worked out refuses the whole run (`exec/failed_values.rs`).
+    pub refuses_failed_values: bool,
 }
 
 impl ExecTool {
@@ -180,6 +184,7 @@ impl ExecTool {
             effects: data_value(&tool.effects),
             range: data_value(&tool.range),
             spends: spends_of(&tool.spends),
+            refuses_failed_values: matches!(&tool.failed_values, Data::Str(text) if text == "refuse"),
         }
     }
 }
@@ -203,9 +208,13 @@ pub trait ToolHost {
     ) -> Result<Dict, ExecError> {
         Ok(params)
     }
-    /// What a failed expression gives in this ruleset's calls.
-    fn expression_failure(&self) -> super::context::ExpressionFailure {
-        super::context::ExpressionFailure::KeepText
+    /// The names a tool has ([`expression_names::tool_names`]).
+    fn tool_names(&self, _tool: &str) -> Option<Arc<BTreeSet<String>>> {
+        None
+    }
+    /// The names a procedure has ([`expression_names::step_names`]).
+    fn procedure_names(&self, _procedure: &str) -> Option<Arc<BTreeSet<String>>> {
+        None
     }
     /// The Ruleset's resources and the turn boundaries that refresh them; `None` when it
     /// declares no resources, so nothing is spent or refreshed.
@@ -485,8 +494,7 @@ fn build_context<'a>(
         list_history: Vec::new(),
         procedure_executor: procedure,
         nested_mode: mode,
-        expression_failure: host.expression_failure(),
-        unfilled_placeholders: std::cell::RefCell::default(),
+        names: host.tool_names(&tool.name),
     };
     if let Some(bridge) = ctx.state_bridge.as_deref() {
         if bridge.entity_exists("state") {
@@ -728,13 +736,6 @@ pub fn prepare_tool_context<'a>(
             }
         }
     }
-    if let Err(error) = ctx.take_unfilled_placeholders() {
-        return Ok(Prepared::Result(Box::new(ToolResult::failure(
-            tool_name,
-            format!("Pre-condition evaluation error: {}", error.message()),
-            "precondition_evaluation",
-        ))));
-    }
     if !failures.is_empty() {
         if evaluation_error.is_some() && failures.len() < 64 {
             failures.push(
@@ -873,6 +874,7 @@ pub fn execute_tool(
 ) -> Result<ToolResult, ExecError> {
     let local = ExecutionBudget::default();
     let budget = budget.unwrap_or(&local);
+    let failures = budget.failures.get();
     let mut ctx = match prepare_tool_context(
         tool_name, params, host, bridge, combat, budget, dice, choice, procedure, mode,
     )? {
@@ -887,8 +889,16 @@ pub fn execute_tool(
         }
         refresh_entity_snapshots(&mut ctx)?;
     }
-    let effects = host.tool(tool_name).expect("prepared tools exist").effects.clone();
-    match execute_effects(&effects, &mut ctx, host) {
+    let tool = host.tool(tool_name).expect("prepared tools exist");
+    let effects = tool.effects.clone();
+    let done = execute_effects(&effects, &mut ctx, host);
+    // Before a choice too: the player isn't asked about a run that will be refused.
+    if matches!(done, Ok(()) | Err(ExecError::Suspended(_))) {
+        if let Some(error) = failed_values::refusal(tool.refuses_failed_values, budget, failures) {
+            return Ok(ToolResult::failure(tool_name, error, "value_not_worked_out"));
+        }
+    }
+    match done {
         Ok(()) => {}
         Err(error) if error.passes_through() => return Err(error),
         Err(ExecError::PreCondition { message, .. }) => {

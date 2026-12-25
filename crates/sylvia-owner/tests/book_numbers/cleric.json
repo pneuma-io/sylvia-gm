@@ -1,0 +1,3125 @@
+{
+ "format": "book-numbers/1",
+ "source": {
+  "title": "System Reference Document 5.2.1",
+  "sha256": "8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87",
+  "page_numbers": "printed page = PDF page",
+  "attribution": "This work includes material from the System Reference Document 5.2.1 (\"SRD 5.2.1\") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode."
+ },
+ "class": "cleric",
+ "counts": {
+  "headings": 16,
+  "cases": 134,
+  "stated": 98,
+  "derived": 36,
+  "ruled": 0,
+  "assumed": 0,
+  "points_the_book_leaves_open": 0,
+  "of_those_ruled": 0
+ },
+ "core_traits": {
+  "primary_ability": "Wisdom",
+  "hit_die": "d8",
+  "saving_throws": [
+   "Wisdom",
+   "Charisma"
+  ],
+  "skills_chosen": 2,
+  "weapons": "Simple",
+  "armor": "Light, Medium, Shields",
+  "page": 36
+ },
+ "tables": {
+  "cantrips": [
+   3,
+   3,
+   3,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5
+  ],
+  "prepared_spells": [
+   4,
+   5,
+   6,
+   7,
+   9,
+   10,
+   11,
+   12,
+   14,
+   15,
+   16,
+   16,
+   17,
+   17,
+   18,
+   18,
+   19,
+   20,
+   21,
+   22
+  ],
+  "spell_slots": [
+   [
+    2
+   ],
+   [
+    3
+   ],
+   [
+    4,
+    2
+   ],
+   [
+    4,
+    3
+   ],
+   [
+    4,
+    3,
+    2
+   ],
+   [
+    4,
+    3,
+    3
+   ],
+   [
+    4,
+    3,
+    3,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    2
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    2
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    2,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    2,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    2,
+    1,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    2,
+    1,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    2,
+    1,
+    1,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    2,
+    1,
+    1,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    2,
+    1,
+    1,
+    1,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    3,
+    1,
+    1,
+    1,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    3,
+    2,
+    1,
+    1,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    3,
+    2,
+    2,
+    1,
+    1
+   ]
+  ],
+  "channel_divinity": [
+   0,
+   2,
+   2,
+   2,
+   2,
+   3,
+   3,
+   3,
+   3,
+   3,
+   3,
+   3,
+   3,
+   3,
+   3,
+   3,
+   3,
+   4,
+   4,
+   4
+  ]
+ },
+ "features": [
+  {
+   "name": "Spellcasting",
+   "ruleset_id": "spellcasting",
+   "subclass": null,
+   "level": 1,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 1: Spellcasting",
+    "pages": [
+     36,
+     37
+    ],
+    "quotes": [
+     "You know three cantrips of your choice from the Cleric spell list.",
+     "When you reach Cleric levels 4 and 10, you learn another cantrip of your choice",
+     "You regain all expended slots when you finish a Long Rest.",
+     "choose four level 1 spells from the Cleric spell list",
+     "The chosen spells must be of a level for which you have spell slots.",
+     "Whenever you finish a Long Rest, you can change your list of prepared spells, replacing any of the spells there with other Cleric spells for which you have spell slots.",
+     "Wisdom is your spellcasting ability for your Cleric spells.",
+     "You can use a Holy Symbol as a Spellcasting Focus for your Cleric spells.",
+     "Whenever you gain a Cleric level, you can replace one of your cantrips with another cantrip of your choice from the Cleric spell list."
+    ],
+    "related": [
+     {
+      "page": 106,
+      "quote": "Spell save DC = 8 + your spellcasting ability modifier + your Proficiency Bonus"
+     },
+     {
+      "page": 106,
+      "quote": "Spell attack modifier = your spellcasting ability modifier + your Proficiency Bonus"
+     },
+     {
+      "page": 105,
+      "quote": "On a turn, you can expend only one spell slot to cast a spell."
+     },
+     {
+      "page": 188,
+      "quote": "A Spellcasting Focus is an object that certain creatures can use in place of a spell’s Material components if those materials aren’t consumed by the spell and don’t have a cost specified."
+     }
+    ]
+   },
+   "numbers": {
+    "ability": "Wisdom",
+    "save_dc": "8 + Wisdom modifier + Proficiency Bonus",
+    "attack": "Wisdom modifier + Proficiency Bonus",
+    "cantrips": "from the table",
+    "prepared_spells": "from the table",
+    "slots": "from the table",
+    "refill": "all slots on a Long Rest",
+    "change_prepared": "any number after a Long Rest",
+    "focus": "Holy Symbol",
+    "change_cantrip": "one when gaining a Cleric level"
+   },
+   "cases": [
+    {
+     "id": "cleric.spellcasting/dc-and-attack",
+     "situation": "Wisdom 17.",
+     "inputs": {
+      "cleric_level": 1,
+      "wis": 17
+     },
+     "expected": {
+      "save_dc": 13,
+      "attack_bonus": 5
+     },
+     "basis": "derived",
+     "why": "8 + 3 + 2, and 3 + 2.",
+     "math": [
+      "8+mod(wis)+pb(level)==x['save_dc']",
+      "mod(wis)+pb(level)==x['attack_bonus']"
+     ]
+    },
+    {
+     "id": "cleric.spellcasting/dc-level-9",
+     "situation": "Wisdom 20 at level 9.",
+     "inputs": {
+      "cleric_level": 9,
+      "wis": 20
+     },
+     "expected": {
+      "save_dc": 17,
+      "attack_bonus": 9
+     },
+     "basis": "derived",
+     "why": "8 + 5 + 4.",
+     "math": [
+      "8+mod(wis)+pb(level)==x['save_dc']",
+      "mod(wis)+pb(level)==x['attack_bonus']"
+     ]
+    },
+    {
+     "id": "cleric.spellcasting/level-1",
+     "situation": "What level 1 has.",
+     "inputs": {
+      "cleric_level": 1
+     },
+     "expected": {
+      "cantrips": 3,
+      "prepared": 4,
+      "slots": [
+       2
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_cantrips[1-1]==x['cantrips']",
+      "T_prepared_spells[1-1]==x['prepared']",
+      "T_spell_slots[1-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "cleric.spellcasting/level-3",
+     "situation": "What level 3 has.",
+     "inputs": {
+      "cleric_level": 3
+     },
+     "expected": {
+      "cantrips": 3,
+      "prepared": 6,
+      "slots": [
+       4,
+       2
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_cantrips[3-1]==x['cantrips']",
+      "T_prepared_spells[3-1]==x['prepared']",
+      "T_spell_slots[3-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "cleric.spellcasting/level-5",
+     "situation": "What level 5 has.",
+     "inputs": {
+      "cleric_level": 5
+     },
+     "expected": {
+      "cantrips": 4,
+      "prepared": 9,
+      "slots": [
+       4,
+       3,
+       2
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_cantrips[5-1]==x['cantrips']",
+      "T_prepared_spells[5-1]==x['prepared']",
+      "T_spell_slots[5-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "cleric.spellcasting/level-9",
+     "situation": "What level 9 has.",
+     "inputs": {
+      "cleric_level": 9
+     },
+     "expected": {
+      "cantrips": 4,
+      "prepared": 14,
+      "slots": [
+       4,
+       3,
+       3,
+       3,
+       1
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_cantrips[9-1]==x['cantrips']",
+      "T_prepared_spells[9-1]==x['prepared']",
+      "T_spell_slots[9-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "cleric.spellcasting/level-11",
+     "situation": "What level 11 has.",
+     "inputs": {
+      "cleric_level": 11
+     },
+     "expected": {
+      "cantrips": 5,
+      "prepared": 16,
+      "slots": [
+       4,
+       3,
+       3,
+       3,
+       2,
+       1
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_cantrips[11-1]==x['cantrips']",
+      "T_prepared_spells[11-1]==x['prepared']",
+      "T_spell_slots[11-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "cleric.spellcasting/level-17",
+     "situation": "What level 17 has.",
+     "inputs": {
+      "cleric_level": 17
+     },
+     "expected": {
+      "cantrips": 5,
+      "prepared": 19,
+      "slots": [
+       4,
+       3,
+       3,
+       3,
+       2,
+       1,
+       1,
+       1,
+       1
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_cantrips[17-1]==x['cantrips']",
+      "T_prepared_spells[17-1]==x['prepared']",
+      "T_spell_slots[17-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "cleric.spellcasting/level-20",
+     "situation": "What level 20 has.",
+     "inputs": {
+      "cleric_level": 20
+     },
+     "expected": {
+      "cantrips": 5,
+      "prepared": 22,
+      "slots": [
+       4,
+       3,
+       3,
+       3,
+       3,
+       2,
+       2,
+       1,
+       1
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_cantrips[20-1]==x['cantrips']",
+      "T_prepared_spells[20-1]==x['prepared']",
+      "T_spell_slots[20-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "cleric.spellcasting/long-rest",
+     "situation": "All slots spent at level 3; finishes a Long Rest.",
+     "inputs": {
+      "cleric_level": 3
+     },
+     "expected": {
+      "slots": [
+       4,
+       2
+      ]
+     },
+     "basis": "stated",
+     "why": "All come back.",
+     "math": [
+      "T_spell_slots[2]==x['slots']"
+     ]
+    },
+    {
+     "id": "cleric.spellcasting/short-rest",
+     "situation": "All slots spent at level 3; finishes a Short Rest.",
+     "inputs": {
+      "cleric_level": 3
+     },
+     "expected": {
+      "slots_regained": 0
+     },
+     "basis": "stated",
+     "why": "Long Rest only.",
+     "math": []
+    },
+    {
+     "id": "cleric.spellcasting/higher-slot",
+     "situation": "Casts a level 1 spell with a level 2 slot.",
+     "inputs": {
+      "cleric_level": 5
+     },
+     "expected": {
+      "spell_counts_as_level": 2,
+      "level_2_slots_left": 2
+     },
+     "basis": "derived",
+     "why": "The spell takes the slot's level.",
+     "math": [
+      "T_spell_slots[4][1]-1==x['level_2_slots_left']"
+     ]
+    },
+    {
+     "id": "cleric.spellcasting/two-slots-one-turn",
+     "situation": "Casts one spell with a slot as an action, then tries another with a slot as a Bonus Action.",
+     "inputs": {
+      "cleric_level": 5
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "derived",
+     "why": "One spell slot per turn.",
+     "math": []
+    },
+    {
+     "id": "cleric.spellcasting/prepare-too-high",
+     "situation": "Level 3 tries to prepare a level 3 spell.",
+     "inputs": {
+      "cleric_level": 3
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "No level 3 slots until level 5.",
+     "math": [
+      "len(T_spell_slots[2])==2"
+     ]
+    },
+    {
+     "id": "cleric.spellcasting/always-prepared",
+     "situation": "A Life Cleric 3's always-prepared domain spells and the list.",
+     "inputs": {
+      "cleric_level": 3
+     },
+     "expected": {
+      "chosen": 6,
+      "always_prepared": 4,
+      "total": 10
+     },
+     "basis": "stated",
+     "why": "Domain spells don't count against the number.",
+     "math": [
+      "T_prepared_spells[2]+x['always_prepared']==x['total']"
+     ]
+    },
+    {
+     "id": "cleric.spellcasting/change-all",
+     "situation": "Finishes a Long Rest at level 3 and replaces all six prepared spells.",
+     "inputs": {
+      "cleric_level": 3
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "Any of them.",
+     "math": []
+    },
+    {
+     "id": "cleric.spellcasting/replace-cantrip",
+     "situation": "Reaches level 2 and tries to replace two cantrips.",
+     "inputs": {
+      "cleric_level": 2
+     },
+     "expected": {
+      "replaced": 1,
+      "cantrips": 3
+     },
+     "basis": "stated",
+     "why": "One on each Cleric level.",
+     "math": [
+      "T_cantrips[1]==x['cantrips']"
+     ]
+    },
+    {
+     "id": "cleric.spellcasting/focus",
+     "situation": "Holds a Holy Symbol and has no Component Pouch; casts a Cleric spell whose Material component has no cost and isn't consumed.",
+     "inputs": {
+      "cleric_level": 1
+     },
+     "expected": {
+      "can_cast": true
+     },
+     "basis": "derived",
+     "why": "A Holy Symbol stands in for the Material component.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "cleric.spellcasting"
+  },
+  {
+   "name": "Divine Order",
+   "ruleset_id": "divine_order",
+   "subclass": null,
+   "level": 1,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 1: Divine Order",
+    "pages": [
+     37
+    ],
+    "quotes": [
+     "Protector. Trained for battle, you gain proficiency with Martial weapons and training with Heavy armor.",
+     "Thaumaturge. You know one extra cantrip from the Cleric spell list. In addition, your mystical connection to the divine gives you a bonus to your Intelligence (Arcana or Religion) checks. The bonus equals your Wisdom modifier (minimum of +1)."
+    ],
+    "related": [
+     {
+      "page": 92,
+      "quote": "If you wear Light, Medium, or Heavy armor and lack training with it, you have Disadvantage on any D20 Test that involves Strength or Dexterity, and you can’t cast spells."
+     },
+     {
+      "page": 36,
+      "quote": "Light and Medium armor and Shields"
+     }
+    ]
+   },
+   "numbers": {
+    "choose": 1,
+    "protector": [
+     "Martial weapon proficiency",
+     "Heavy armor training"
+    ],
+    "thaumaturge": [
+     "one extra Cleric cantrip",
+     "Wisdom modifier (minimum +1) added to Intelligence (Arcana or Religion) checks"
+    ]
+   },
+   "cases": [
+    {
+     "id": "cleric.divine_order/protector",
+     "situation": "Protector attacks with a Longsword.",
+     "inputs": {
+      "cleric_level": 1,
+      "str": 14
+     },
+     "expected": {
+      "attack_bonus": 4
+     },
+     "basis": "derived",
+     "why": "Now proficient; +2 and +2.",
+     "math": [
+      "mod(str)+pb(level)==x['attack_bonus']"
+     ]
+    },
+    {
+     "id": "cleric.divine_order/thaumaturge-longsword",
+     "situation": "Thaumaturge attacks with a Longsword.",
+     "inputs": {
+      "cleric_level": 1,
+      "str": 14
+     },
+     "expected": {
+      "attack_bonus": 2
+     },
+     "basis": "derived",
+     "why": "Clerics have Simple weapons only.",
+     "math": [
+      "mod(str)==x['attack_bonus']"
+     ]
+    },
+    {
+     "id": "cleric.divine_order/cantrips",
+     "situation": "Thaumaturge's cantrips at level 1.",
+     "inputs": {
+      "cleric_level": 1
+     },
+     "expected": {
+      "cantrips": 4
+     },
+     "basis": "stated",
+     "why": "Three and one extra.",
+     "math": [
+      "T_cantrips[0]+1==x['cantrips']"
+     ]
+    },
+    {
+     "id": "cleric.divine_order/religion",
+     "situation": "Thaumaturge, proficient in Religion; the d20 shows 10.",
+     "inputs": {
+      "cleric_level": 1,
+      "int": 10,
+      "wis": 16,
+      "d20": 10
+     },
+     "expected": {
+      "total": 15
+     },
+     "basis": "stated",
+     "why": "10 + 0 + 2 + 3.",
+     "math": [
+      "d20+mod(int)+pb(level)+mod(wis)==x['total']"
+     ]
+    },
+    {
+     "id": "cleric.divine_order/arcana-no-proficiency",
+     "situation": "Thaumaturge, not proficient in Arcana; the d20 shows 10.",
+     "inputs": {
+      "cleric_level": 1,
+      "int": 10,
+      "wis": 16,
+      "d20": 10
+     },
+     "expected": {
+      "total": 13
+     },
+     "basis": "stated",
+     "why": "The bonus doesn't need the proficiency.",
+     "math": [
+      "d20+mod(int)+mod(wis)==x['total']"
+     ]
+    },
+    {
+     "id": "cleric.divine_order/minimum",
+     "situation": "Thaumaturge with Wisdom 8, Arcana without proficiency; the d20 shows 10.",
+     "inputs": {
+      "cleric_level": 1,
+      "int": 10,
+      "wis": 8,
+      "d20": 10
+     },
+     "expected": {
+      "total": 11
+     },
+     "basis": "stated",
+     "why": "At least +1.",
+     "math": [
+      "d20+mod(int)+max(mod(wis),1)==x['total']"
+     ]
+    },
+    {
+     "id": "cleric.divine_order/history",
+     "situation": "Thaumaturge makes a History check, not proficient; the d20 shows 10.",
+     "inputs": {
+      "cleric_level": 1,
+      "int": 10,
+      "wis": 16,
+      "d20": 10
+     },
+     "expected": {
+      "total": 10
+     },
+     "basis": "stated",
+     "why": "Arcana and Religion only.",
+     "math": [
+      "d20+mod(int)==x['total']"
+     ]
+    },
+    {
+     "id": "cleric.divine_order/protector-armor",
+     "situation": "Protector in Heavy armor casts a spell.",
+     "inputs": {
+      "cleric_level": 1
+     },
+     "expected": {
+      "can_cast": true
+     },
+     "basis": "derived",
+     "why": "Training with Heavy armor.",
+     "math": []
+    },
+    {
+     "id": "cleric.divine_order/thaumaturge-armor",
+     "situation": "Thaumaturge in Heavy armor tries to cast a spell.",
+     "inputs": {
+      "cleric_level": 1
+     },
+     "expected": {
+      "can_cast": false
+     },
+     "basis": "derived",
+     "why": "A Cleric has training only with Light and Medium armor and Shields.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "cleric.divine_order"
+  },
+  {
+   "name": "Channel Divinity",
+   "ruleset_id": "channel_divinity",
+   "subclass": null,
+   "level": 2,
+   "repeated": null,
+   "changes": [
+    {
+     "level": 6,
+     "what": "3 uses"
+    },
+    {
+     "level": 7,
+     "what": "Divine Spark 2d8"
+    },
+    {
+     "level": 13,
+     "what": "Divine Spark 3d8"
+    },
+    {
+     "level": 18,
+     "what": "4 uses; Divine Spark 4d8"
+    }
+   ],
+   "book": {
+    "heading": "Level 2: Channel Divinity",
+    "pages": [
+     37,
+     36
+    ],
+    "quotes": [
+     "You can use this class’s Channel Divinity twice. You regain one of its expended uses when you finish a Short Rest, and you regain all expended uses when you finish a Long Rest.",
+     "If a Channel Divinity effect requires a saving throw, the DC equals the spell save DC from this class’s Spellcasting feature.",
+     "Divine Spark. As a Magic action, you point your Holy Symbol at another creature you can see within 30 feet of yourself and focus divine energy at it. Roll 1d8 and add your Wisdom modifier. You either restore Hit Points to the creature equal to that total or force the creature to make a Constitution saving throw. On a failed save, the creature takes Necrotic or Radiant damage (your choice) equal to that total. On a successful save, the creature takes half as much damage (round down).",
+     "You roll an additional d8 when you reach Cleric levels 7 (2d8), 13 (3d8), and 18 (4d8).",
+     "Turn Undead. As a Magic action, you present your Holy Symbol and censure Undead creatures. Each Undead of your choice within 30 feet of you must make a Wisdom saving throw. If the creature fails its save, it has the Frightened and Incapacitated conditions for 1 minute. For that duration, it tries to move as far from you as it can on its turns. This effect ends early on the creature if it takes any damage, if you have the Incapacitated condition, or if you die."
+    ],
+    "related": [
+     {
+      "page": 325,
+      "quote": "Con 15 +2 +2 Int 6 −2 −2 Wis 8 −1 −1"
+     },
+     {
+      "page": 184,
+      "quote": "While you have the Invisible condition, you experience the following effects."
+     }
+    ]
+   },
+   "numbers": {
+    "uses_total": 2,
+    "refill": "one use on a Short Rest, all on a Long Rest",
+    "cost": "Magic action and one use",
+    "dc": "the Cleric spell save DC",
+    "divine_spark": {
+     "target": "another creature you can see within 30 ft",
+     "dice": "1d8 + Wisdom modifier",
+     "choice": "heal it, or Constitution save for Necrotic or Radiant damage",
+     "on_success": "half, rounded down"
+    },
+    "turn_undead": {
+     "targets": "each Undead of your choice within 30 ft",
+     "save": "Wisdom",
+     "effect": [
+      "Frightened",
+      "Incapacitated"
+     ],
+     "duration": "1 minute",
+     "ends_early": [
+      "it takes any damage",
+      "you are Incapacitated",
+      "you die"
+     ]
+    }
+   },
+   "cases": [
+    {
+     "id": "cleric.channel_divinity/spark-heal",
+     "situation": "Heals an ally at 5 of 20 Hit Points; the d8 shows 6.",
+     "inputs": {
+      "cleric_level": 2,
+      "wis": 16,
+      "d8": 6,
+      "hp": 5,
+      "hp_max": 20
+     },
+     "expected": {
+      "healed": 9,
+      "hp": 14,
+      "uses_left": 1
+     },
+     "basis": "stated",
+     "why": "6 + 3.",
+     "math": [
+      "d8+mod(wis)==x['healed']",
+      "min(hp+x['healed'],hp_max)==x['hp']"
+     ]
+    },
+    {
+     "id": "cleric.channel_divinity/spark-damage",
+     "situation": "The target's save totals 12; the d8 shows 6.",
+     "inputs": {
+      "cleric_level": 2,
+      "wis": 16,
+      "d8": 6,
+      "save_total": 12
+     },
+     "expected": {
+      "dc": 13,
+      "damage": 9
+     },
+     "basis": "stated",
+     "why": "8 + 3 + 2; failed.",
+     "math": [
+      "8+mod(wis)+pb(level)==x['dc']",
+      "d8+mod(wis)==x['damage']",
+      "save_total<x['dc']"
+     ]
+    },
+    {
+     "id": "cleric.channel_divinity/spark-saved",
+     "situation": "The save totals 13.",
+     "inputs": {
+      "cleric_level": 2,
+      "wis": 16,
+      "d8": 6,
+      "save_total": 13
+     },
+     "expected": {
+      "damage": 4
+     },
+     "basis": "stated",
+     "why": "Half of 9, rounded down.",
+     "math": [
+      "half(d8+mod(wis))==x['damage']"
+     ]
+    },
+    {
+     "id": "cleric.channel_divinity/spark-self",
+     "situation": "Tries to heal itself with Divine Spark.",
+     "inputs": {
+      "cleric_level": 2
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Another creature.",
+     "math": []
+    },
+    {
+     "id": "cleric.channel_divinity/spark-far",
+     "situation": "The target is 35 ft away.",
+     "inputs": {
+      "cleric_level": 2
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "30 ft.",
+     "math": []
+    },
+    {
+     "id": "cleric.channel_divinity/spark-level-6",
+     "situation": "Dice at level 6.",
+     "inputs": {
+      "cleric_level": 6
+     },
+     "expected": {
+      "dice": "1d8",
+      "uses_total": 3
+     },
+     "basis": "stated",
+     "why": "The dice grow at 7; the uses grew at 6.",
+     "math": [
+      "T_channel_divinity[5]==3"
+     ]
+    },
+    {
+     "id": "cleric.channel_divinity/spark-level-7",
+     "situation": "Dice at level 7.",
+     "inputs": {
+      "cleric_level": 7
+     },
+     "expected": {
+      "dice": "2d8"
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": []
+    },
+    {
+     "id": "cleric.channel_divinity/spark-level-13",
+     "situation": "Dice at level 13.",
+     "inputs": {
+      "cleric_level": 13
+     },
+     "expected": {
+      "dice": "3d8"
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": []
+    },
+    {
+     "id": "cleric.channel_divinity/spark-level-18",
+     "situation": "Dice and uses at level 18.",
+     "inputs": {
+      "cleric_level": 18
+     },
+     "expected": {
+      "dice": "4d8",
+      "uses_total": 4
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": [
+      "T_channel_divinity[17]==4"
+     ]
+    },
+    {
+     "id": "cleric.channel_divinity/turn-undead",
+     "situation": "Two Zombies at 20 ft and a living bandit at 10 ft; the Zombies' saves total 9 and 13.",
+     "inputs": {
+      "cleric_level": 2,
+      "wis": 16
+     },
+     "expected": {
+      "dc": 13,
+      "turned": "the Zombie with 9",
+      "bandit_affected": false
+     },
+     "basis": "derived",
+     "why": "Undead only; meeting the DC succeeds.",
+     "math": [
+      "8+mod(wis)+pb(level)==x['dc']"
+     ]
+    },
+    {
+     "id": "cleric.channel_divinity/turned-then-hit",
+     "situation": "A turned Zombie takes 1 damage.",
+     "inputs": {
+      "cleric_level": 2
+     },
+     "expected": {
+      "still_turned": false
+     },
+     "basis": "stated",
+     "why": "Any damage ends it.",
+     "math": []
+    },
+    {
+     "id": "cleric.channel_divinity/turned-actions",
+     "situation": "A turned Zombie's turn.",
+     "inputs": {
+      "cleric_level": 2
+     },
+     "expected": {
+      "can_attack": false,
+      "moves_away": true
+     },
+     "basis": "stated",
+     "why": "Incapacitated allows no action, and it tries to move away.",
+     "math": []
+    },
+    {
+     "id": "cleric.channel_divinity/short-rest",
+     "situation": "Both uses spent; finishes a Short Rest.",
+     "inputs": {
+      "cleric_level": 2,
+      "uses_left": 0
+     },
+     "expected": {
+      "uses_left": 1
+     },
+     "basis": "stated",
+     "why": "One use.",
+     "math": []
+    },
+    {
+     "id": "cleric.channel_divinity/level-1",
+     "situation": "Level 1.",
+     "inputs": {
+      "cleric_level": 1
+     },
+     "expected": {
+      "uses_total": 0
+     },
+     "basis": "stated",
+     "why": "Level 2.",
+     "math": [
+      "T_channel_divinity[0]==0"
+     ]
+    },
+    {
+     "id": "cleric.channel_divinity/two-classes",
+     "situation": "Cleric 2 / Paladin 3 has spent both Cleric uses.",
+     "inputs": {
+      "cleric_level": 2,
+      "paladin_level": 3
+     },
+     "expected": {
+      "cleric_uses_left": 0,
+      "paladin_uses_left": 2
+     },
+     "basis": "derived",
+     "why": "“This class's Channel Divinity”: each class counts its own.",
+     "math": []
+    },
+    {
+     "id": "cleric.channel_divinity/spark-cost",
+     "situation": "Uses Divine Spark with both uses left.",
+     "inputs": {
+      "cleric_level": 2,
+      "uses_left": 2
+     },
+     "expected": {
+      "action_used": true,
+      "bonus_action_used": false,
+      "reaction_used": false,
+      "uses_left": 1
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "cleric.channel_divinity/spark-types",
+     "situation": "The damage types Divine Spark can deal.",
+     "inputs": {
+      "cleric_level": 2
+     },
+     "expected": {
+      "types": [
+       "Necrotic",
+       "Radiant"
+      ]
+     },
+     "basis": "stated",
+     "why": "The Cleric chooses each time.",
+     "math": []
+    },
+    {
+     "id": "cleric.channel_divinity/spark-save",
+     "situation": "Divine Spark on a target with +5 on Constitution saves and +0 on Wisdom saves; its d20 shows 9 and the d8 shows 6.",
+     "inputs": {
+      "cleric_level": 2,
+      "wis": 16,
+      "con_save": 5,
+      "d20": 9,
+      "d8": 6
+     },
+     "expected": {
+      "save_total": 14,
+      "success": true,
+      "damage": 4
+     },
+     "basis": "stated",
+     "why": "A Constitution save: 9 + 5 beats DC 13; half of 9.",
+     "math": [
+      "d20+con_save==x['save_total']",
+      "x['save_total']>=8+mod(wis)+pb(level)",
+      "half(d8+mod(wis))==x['damage']"
+     ]
+    },
+    {
+     "id": "cleric.channel_divinity/spark-unseen",
+     "situation": "The target within 30 ft is Invisible.",
+     "inputs": {
+      "cleric_level": 2
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "derived",
+     "why": "A creature you can see.",
+     "math": []
+    },
+    {
+     "id": "cleric.channel_divinity/turn-cost",
+     "situation": "Uses Turn Undead with both uses left.",
+     "inputs": {
+      "cleric_level": 2,
+      "uses_left": 2
+     },
+     "expected": {
+      "action_used": true,
+      "bonus_action_used": false,
+      "reaction_used": false,
+      "uses_left": 1
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "cleric.channel_divinity/turn-far",
+     "situation": "Uses Turn Undead; a Skeleton is 35 ft away.",
+     "inputs": {
+      "cleric_level": 2
+     },
+     "expected": {
+      "affected": false
+     },
+     "basis": "stated",
+     "why": "Within 30 feet.",
+     "math": []
+    },
+    {
+     "id": "cleric.channel_divinity/turn-save",
+     "situation": "A Skeleton (Wisdom save -1, Constitution save +2) in the area; its d20 shows 13.",
+     "inputs": {
+      "cleric_level": 2,
+      "wis": 16,
+      "wis_save": -1,
+      "d20": 13
+     },
+     "expected": {
+      "dc": 13,
+      "save_total": 12,
+      "turned": true
+     },
+     "basis": "derived",
+     "why": "A Wisdom save: 13 - 1.",
+     "math": [
+      "8+mod(wis)+pb(level)==x['dc']",
+      "d20+wis_save==x['save_total']",
+      "x['save_total']<x['dc']"
+     ]
+    },
+    {
+     "id": "cleric.channel_divinity/turn-incapacitated",
+     "situation": "The Cleric is Stunned while an Undead is turned.",
+     "inputs": {
+      "cleric_level": 2
+     },
+     "expected": {
+      "still_turned": false
+     },
+     "basis": "derived",
+     "why": "It ends if the Cleric is Incapacitated, and Stunned includes that.",
+     "math": []
+    },
+    {
+     "id": "cleric.channel_divinity/turn-cleric-dies",
+     "situation": "The Cleric dies while an Undead is turned.",
+     "inputs": {
+      "cleric_level": 2
+     },
+     "expected": {
+      "still_turned": false
+     },
+     "basis": "stated",
+     "why": "It ends if you die.",
+     "math": []
+    },
+    {
+     "id": "cleric.channel_divinity/turn-one-minute",
+     "situation": "An Undead was turned 1 minute ago and nothing has ended it early.",
+     "inputs": {
+      "cleric_level": 2
+     },
+     "expected": {
+      "still_turned": false
+     },
+     "basis": "stated",
+     "why": "1 minute.",
+     "math": []
+    },
+    {
+     "id": "cleric.channel_divinity/long-rest",
+     "situation": "Both uses spent; finishes a Long Rest.",
+     "inputs": {
+      "cleric_level": 2,
+      "uses_left": 0
+     },
+     "expected": {
+      "uses_left": 2
+     },
+     "basis": "stated",
+     "why": "All of them.",
+     "math": [
+      "T_channel_divinity[1]==x['uses_left']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "cleric.channel_divinity"
+  },
+  {
+   "name": "Cleric Subclass",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": 3,
+   "repeated": "every class has one",
+   "changes": [
+    {
+     "level": 6,
+     "what": "subclass feature"
+    },
+    {
+     "level": 17,
+     "what": "subclass feature"
+    }
+   ],
+   "book": {
+    "heading": "Level 3: Cleric Subclass",
+    "pages": [
+     37
+    ],
+    "quotes": [
+     "You gain a Cleric subclass of your choice. The Life Domain subclass is detailed after this class’s description.",
+     "For the rest of your career, you gain each of your subclass’s features that are of your Cleric level or lower."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "choose": 1,
+    "options": [
+     "Life Domain"
+    ],
+    "feature_levels": [
+     3,
+     6,
+     17
+    ]
+   },
+   "cases": [
+    {
+     "id": "cleric.cleric_subclass/choose-at-3",
+     "situation": "Reaches Cleric 3 and chooses Life Domain.",
+     "inputs": {
+      "cleric_level": 3
+     },
+     "expected": {
+      "gains": [
+       "Disciple of Life",
+       "Life Domain Spells",
+       "Preserve Life"
+      ]
+     },
+     "basis": "stated",
+     "why": "The subclass's level 3 features.",
+     "math": []
+    },
+    {
+     "id": "cleric.cleric_subclass/level-2",
+     "situation": "Tries to choose at Cleric 2.",
+     "inputs": {
+      "cleric_level": 2
+     },
+     "expected": {
+      "can_choose": false
+     },
+     "basis": "stated",
+     "why": "Level 3.",
+     "math": []
+    },
+    {
+     "id": "cleric.cleric_subclass/two-classes",
+     "situation": "Cleric 3 with 6 levels in another class.",
+     "inputs": {
+      "cleric_level": 3,
+      "character_level": 9
+     },
+     "expected": {
+      "highest_subclass_feature_level": 3
+     },
+     "basis": "stated",
+     "why": "The Cleric level counts, not the character level.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "cleric.cleric_subclass"
+  },
+  {
+   "name": "Ability Score Improvement",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": 4,
+   "repeated": "every class has one",
+   "changes": [
+    {
+     "level": 8,
+     "what": "another feat"
+    },
+    {
+     "level": 12,
+     "what": "another feat"
+    },
+    {
+     "level": 16,
+     "what": "another feat"
+    }
+   ],
+   "book": {
+    "heading": "Level 4: Ability Score Improvement",
+    "pages": [
+     37
+    ],
+    "quotes": [
+     "You gain the Ability Score Improvement feat (see “Feats”) or another feat of your choice for which you qualify. You gain this feature again at Cleric levels 8, 12, and 16."
+    ],
+    "related": [
+     {
+      "page": 87,
+      "quote": "This feat can’t increase an ability score above 20."
+     },
+     {
+      "page": 23,
+      "quote": "When your Constitution modifier increases by 1, your Hit Point maximum increases by 1 for each level you have attained."
+     }
+    ]
+   },
+   "numbers": {
+    "gain": "one feat",
+    "feat": "+2 to one score or +1 to two",
+    "maximum": 20,
+    "levels": [
+     4,
+     8,
+     12,
+     16
+    ]
+   },
+   "cases": [
+    {
+     "id": "cleric.ability_score_improvement/two-to-one",
+     "situation": "Wisdom 16, +2 to Wisdom.",
+     "inputs": {
+      "cleric_level": 4,
+      "wis": 16
+     },
+     "expected": {
+      "wis": 18,
+      "modifier": 4
+     },
+     "basis": "derived",
+     "why": "A score of 18 gives +4.",
+     "math": [
+      "wis+2==x['wis']",
+      "mod(x['wis'])==x['modifier']"
+     ]
+    },
+    {
+     "id": "cleric.ability_score_improvement/one-to-two",
+     "situation": "Wisdom 17 and Constitution 13, +1 to each.",
+     "inputs": {
+      "cleric_level": 4,
+      "wis": 17,
+      "con": 13
+     },
+     "expected": {
+      "wis": 18,
+      "con": 14,
+      "hit_point_maximum_gain": 4
+     },
+     "basis": "derived",
+     "why": "The Constitution modifier rises from +1 to +2, worth 1 Hit Point for each of 4 levels.",
+     "math": [
+      "(mod(x['con'])-mod(con))*level==x['hit_point_maximum_gain']"
+     ]
+    },
+    {
+     "id": "cleric.ability_score_improvement/maximum",
+     "situation": "Wisdom 19; puts +2 into Wisdom.",
+     "inputs": {
+      "cleric_level": 4,
+      "wis": 19
+     },
+     "expected": {
+      "wis": 20
+     },
+     "basis": "derived",
+     "why": "This feat can't raise a score above 20.",
+     "math": [
+      "min(wis+2,20)==x['wis']"
+     ]
+    },
+    {
+     "id": "cleric.ability_score_improvement/count",
+     "situation": "Feats from this feature by Cleric 16.",
+     "inputs": {
+      "cleric_level": 16
+     },
+     "expected": {
+      "count": 4
+     },
+     "basis": "stated",
+     "why": "Levels 4, 8, 12, and 16.",
+     "math": []
+    },
+    {
+     "id": "cleric.ability_score_improvement/between",
+     "situation": "Feats from this feature at Cleric 7, the level before the second.",
+     "inputs": {
+      "cleric_level": 7
+     },
+     "expected": {
+      "count": 1
+     },
+     "basis": "stated",
+     "why": "The second comes at level 8.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "cleric.ability_score_improvement"
+  },
+  {
+   "name": "Sear Undead",
+   "ruleset_id": "sear_undead",
+   "subclass": null,
+   "level": 5,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 5: Sear Undead",
+    "pages": [
+     37
+    ],
+    "quotes": [
+     "Whenever you use Turn Undead, you can roll a number of d8s equal to your Wisdom modifier (minimum of 1d8) and add the rolls together. Each Undead that fails its saving throw against that use of Turn Undead takes Radiant damage equal to the roll’s total. This damage doesn’t end the turn effect."
+    ],
+    "related": [
+     {
+      "page": 191,
+      "quote": "If you have Vulnerability to a damage type, damage of that type is doubled against you."
+     },
+     {
+      "page": 322,
+      "quote": "Vulnerabilities Radiant"
+     }
+    ]
+   },
+   "numbers": {
+    "dice": "d8s equal to the Wisdom modifier, at least 1",
+    "type": "Radiant",
+    "who": "each Undead that fails against that Turn Undead",
+    "cost": "none beyond Turn Undead"
+   },
+   "cases": [
+    {
+     "id": "cleric.sear_undead/damage",
+     "situation": "Three Undead fail and one succeeds; the d8s show 2, 5, 5 and 7.",
+     "inputs": {
+      "cleric_level": 5,
+      "wis": 18,
+      "d8": [
+       2,
+       5,
+       5,
+       7
+      ]
+     },
+     "expected": {
+      "dice": "4d8",
+      "damage_each_failed": 19,
+      "damage_succeeded": 0,
+      "still_turned": true
+     },
+     "basis": "stated",
+     "why": "One roll for all that failed; it doesn't end the turning.",
+     "math": [
+      "len(d8)==mod(wis)",
+      "sum(d8)==x['damage_each_failed']"
+     ]
+    },
+    {
+     "id": "cleric.sear_undead/minimum",
+     "situation": "Wisdom 10.",
+     "inputs": {
+      "cleric_level": 5,
+      "wis": 10
+     },
+     "expected": {
+      "dice": "1d8"
+     },
+     "basis": "stated",
+     "why": "At least 1d8.",
+     "math": [
+      "max(mod(wis),1)==1"
+     ]
+    },
+    {
+     "id": "cleric.sear_undead/level-4",
+     "situation": "Level 4 uses Turn Undead.",
+     "inputs": {
+      "cleric_level": 4
+     },
+     "expected": {
+      "dice": "none"
+     },
+     "basis": "stated",
+     "why": "Level 5.",
+     "math": []
+    },
+    {
+     "id": "cleric.sear_undead/later-damage",
+     "situation": "A seared, turned Undead is hit by an ally.",
+     "inputs": {
+      "cleric_level": 5
+     },
+     "expected": {
+      "still_turned": false
+     },
+     "basis": "stated",
+     "why": "Only Sear Undead's own damage is excepted.",
+     "math": []
+    },
+    {
+     "id": "cleric.sear_undead/radiant",
+     "situation": "A Shadow, which has Vulnerability to Radiant damage, fails the save; the d8s show 2, 5, 5 and 7.",
+     "inputs": {
+      "cleric_level": 5,
+      "wis": 18,
+      "d8": [
+       2,
+       5,
+       5,
+       7
+      ]
+     },
+     "expected": {
+      "type": "Radiant",
+      "damage_taken": 38
+     },
+     "basis": "derived",
+     "why": "19 Radiant, doubled.",
+     "math": [
+      "len(d8)==mod(wis)",
+      "sum(d8)*2==x['damage_taken']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "cleric.sear_undead"
+  },
+  {
+   "name": "Blessed Strikes",
+   "ruleset_id": "blessed_strikes",
+   "subclass": null,
+   "level": 7,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 7: Blessed Strikes",
+    "pages": [
+     38
+    ],
+    "quotes": [
+     "Divine Strike. Once on each of your turns when you hit a creature with an attack roll using a weapon, you can cause the target to take an extra 1d8 Necrotic or Radiant damage (your choice).",
+     "Potent Spellcasting. Add your Wisdom modifier to the damage you deal with any Cleric cantrip.",
+     "You gain one of the following options of your choice"
+    ],
+    "related": []
+   },
+   "numbers": {
+    "choose": 1,
+    "divine_strike": "1d8 Necrotic or Radiant, once on each of your turns, on a weapon hit",
+    "potent_spellcasting": "Wisdom modifier added to Cleric cantrip damage"
+   },
+   "cases": [
+    {
+     "id": "cleric.blessed_strikes/divine-strike",
+     "situation": "Divine Strike; hits with a Mace. The d6 shows 4, the d8 shows 5.",
+     "inputs": {
+      "cleric_level": 7,
+      "str": 14,
+      "d6": 4,
+      "d8": 5
+     },
+     "expected": {
+      "weapon_damage": 6,
+      "extra": 5,
+      "total": 11
+     },
+     "basis": "stated",
+     "why": "4 + 2 and 5.",
+     "math": [
+      "d6+mod(str)==x['weapon_damage']",
+      "x['weapon_damage']+d8==x['total']"
+     ]
+    },
+    {
+     "id": "cleric.blessed_strikes/opportunity-attack",
+     "situation": "Divine Strike; hits with an Opportunity Attack on another's turn.",
+     "inputs": {
+      "cleric_level": 7
+     },
+     "expected": {
+      "extra": 0
+     },
+     "basis": "stated",
+     "why": "On your turns only.",
+     "math": []
+    },
+    {
+     "id": "cleric.blessed_strikes/spell-attack",
+     "situation": "Divine Strike; hits with a spell attack.",
+     "inputs": {
+      "cleric_level": 7
+     },
+     "expected": {
+      "extra": 0
+     },
+     "basis": "stated",
+     "why": "An attack roll using a weapon.",
+     "math": []
+    },
+    {
+     "id": "cleric.blessed_strikes/potent",
+     "situation": "Potent Spellcasting; Sacred Flame, the save fails; the d8s show 3 and 6.",
+     "inputs": {
+      "cleric_level": 7,
+      "wis": 18,
+      "d8": [
+       3,
+       6
+      ]
+     },
+     "expected": {
+      "dice": "2d8",
+      "damage": 13
+     },
+     "basis": "derived",
+     "why": "9 + 4.",
+     "math": [
+      "sum(d8)+mod(wis)==x['damage']"
+     ]
+    },
+    {
+     "id": "cleric.blessed_strikes/potent-saved",
+     "situation": "Potent Spellcasting; the save against Sacred Flame succeeds.",
+     "inputs": {
+      "cleric_level": 7
+     },
+     "expected": {
+      "damage": 0
+     },
+     "basis": "derived",
+     "why": "The cantrip deals no damage to add to.",
+     "math": []
+    },
+    {
+     "id": "cleric.blessed_strikes/potent-leveled",
+     "situation": "Potent Spellcasting; casts a level 1 spell that deals damage.",
+     "inputs": {
+      "cleric_level": 7
+     },
+     "expected": {
+      "extra": 0
+     },
+     "basis": "stated",
+     "why": "Cantrips only.",
+     "math": []
+    },
+    {
+     "id": "cleric.blessed_strikes/strike-types",
+     "situation": "The damage types Divine Strike can deal.",
+     "inputs": {
+      "cleric_level": 7
+     },
+     "expected": {
+      "types": [
+       "Necrotic",
+       "Radiant"
+      ]
+     },
+     "basis": "stated",
+     "why": "The Cleric chooses.",
+     "math": []
+    },
+    {
+     "id": "cleric.blessed_strikes/strike-twice",
+     "situation": "Divine Strike used on one weapon hit; a second weapon hit lands on the same turn.",
+     "inputs": {
+      "cleric_level": 7
+     },
+     "expected": {
+      "extra": 0
+     },
+     "basis": "stated",
+     "why": "Once on each of your turns.",
+     "math": []
+    },
+    {
+     "id": "cleric.blessed_strikes/potent-other-class",
+     "situation": "Potent Spellcasting; casts Fire Bolt as a Wizard cantrip.",
+     "inputs": {
+      "cleric_level": 7,
+      "wizard_level": 1
+     },
+     "expected": {
+      "extra": 0
+     },
+     "basis": "stated",
+     "why": "Cleric cantrips only.",
+     "math": []
+    },
+    {
+     "id": "cleric.blessed_strikes/both-options",
+     "situation": "Tries to take Divine Strike and Potent Spellcasting.",
+     "inputs": {
+      "cleric_level": 7
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "One option.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "cleric.blessed_strikes"
+  },
+  {
+   "name": "Divine Intervention",
+   "ruleset_id": "divine_intervention",
+   "subclass": null,
+   "level": 10,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 10: Divine Intervention",
+    "pages": [
+     38
+    ],
+    "quotes": [
+     "As a Magic action, choose any Cleric spell of level 5 or lower that doesn’t require a Reaction to cast. As part of the same action, you cast that spell without expending a spell slot or needing Material components. You can’t use this feature again until you finish a Long Rest."
+    ],
+    "related": [
+     {
+      "page": 105,
+      "quote": "On a turn, you can expend only one spell slot to cast a spell."
+     }
+    ]
+   },
+   "numbers": {
+    "cost": "Magic action",
+    "spell": "any Cleric spell of level 5 or lower that isn’t a Reaction",
+    "slot": "none",
+    "materials": "none needed",
+    "uses_total": 1,
+    "refill": "Long Rest"
+   },
+   "cases": [
+    {
+     "id": "cleric.divine_intervention/unprepared",
+     "situation": "Chooses a level 5 Cleric spell that isn't prepared.",
+     "inputs": {
+      "cleric_level": 10
+     },
+     "expected": {
+      "allowed": true,
+      "slots_spent": 0,
+      "uses_left": 0
+     },
+     "basis": "stated",
+     "why": "Any Cleric spell.",
+     "math": []
+    },
+    {
+     "id": "cleric.divine_intervention/level-6",
+     "situation": "Chooses a level 6 spell.",
+     "inputs": {
+      "cleric_level": 11
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Level 5 or lower.",
+     "math": []
+    },
+    {
+     "id": "cleric.divine_intervention/long-casting",
+     "situation": "Chooses a spell with a casting time of 10 minutes.",
+     "inputs": {
+      "cleric_level": 10
+     },
+     "expected": {
+      "allowed": true,
+      "time": "one Magic action"
+     },
+     "basis": "stated",
+     "why": "It is cast as part of the same action.",
+     "math": []
+    },
+    {
+     "id": "cleric.divine_intervention/costly-material",
+     "situation": "Chooses Revivify without its diamond.",
+     "inputs": {
+      "cleric_level": 10
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "No Material components are needed.",
+     "math": []
+    },
+    {
+     "id": "cleric.divine_intervention/with-a-slot",
+     "situation": "Uses it, then casts a Bonus Action spell with a slot this turn.",
+     "inputs": {
+      "cleric_level": 10
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "derived",
+     "why": "It spent no slot, so the turn's one slot is still free.",
+     "math": []
+    },
+    {
+     "id": "cleric.divine_intervention/short-rest",
+     "situation": "Used; finishes a Short Rest.",
+     "inputs": {
+      "cleric_level": 10,
+      "uses_left": 0
+     },
+     "expected": {
+      "uses_left": 0
+     },
+     "basis": "stated",
+     "why": "Long Rest.",
+     "math": []
+    },
+    {
+     "id": "cleric.divine_intervention/cost",
+     "situation": "Uses Divine Intervention to cast a spell with a casting time of an action.",
+     "inputs": {
+      "cleric_level": 10
+     },
+     "expected": {
+      "action_used": true,
+      "bonus_action_used": false,
+      "reaction_used": false,
+      "slots_spent": 0
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "cleric.divine_intervention/not-cleric",
+     "situation": "Chooses Fireball.",
+     "inputs": {
+      "cleric_level": 10
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "derived",
+     "why": "A Cleric spell only; Fireball isn't one.",
+     "math": []
+    },
+    {
+     "id": "cleric.divine_intervention/reaction-spell",
+     "situation": "Chooses a Cleric spell with a casting time of a Reaction.",
+     "inputs": {
+      "cleric_level": 10
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Not a spell that needs a Reaction.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "cleric.divine_intervention"
+  },
+  {
+   "name": "Improved Blessed Strikes",
+   "ruleset_id": "improved_blessed_strikes",
+   "subclass": null,
+   "level": 14,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 14: Improved Blessed Strikes",
+    "pages": [
+     38
+    ],
+    "quotes": [
+     "Divine Strike. The extra damage of your Divine Strike increases to 2d8.",
+     "Potent Spellcasting. When you cast a Cleric cantrip and deal damage to a creature with it, you can give vitality to yourself or another creature within 60 feet of yourself, granting a number of Temporary Hit Points equal to twice your Wisdom modifier.",
+     "The option you chose for Blessed Strikes grows more powerful."
+    ],
+    "related": [
+     {
+      "page": 18,
+      "quote": "Temporary Hit Points can’t be added together."
+     }
+    ]
+   },
+   "numbers": {
+    "divine_strike": "2d8",
+    "potent_spellcasting": "Temporary Hit Points equal to twice the Wisdom modifier, to yourself or a creature within 60 ft"
+   },
+   "cases": [
+    {
+     "id": "cleric.improved_blessed_strikes/divine-strike",
+     "situation": "Divine Strike at level 14.",
+     "inputs": {
+      "cleric_level": 14
+     },
+     "expected": {
+      "extra_dice": "2d8"
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": []
+    },
+    {
+     "id": "cleric.improved_blessed_strikes/potent",
+     "situation": "Sacred Flame deals damage.",
+     "inputs": {
+      "cleric_level": 14,
+      "wis": 20
+     },
+     "expected": {
+      "temporary_hit_points": 10
+     },
+     "basis": "stated",
+     "why": "Twice 5.",
+     "math": [
+      "2*mod(wis)==x['temporary_hit_points']"
+     ]
+    },
+    {
+     "id": "cleric.improved_blessed_strikes/potent-saved",
+     "situation": "The target saves and takes none.",
+     "inputs": {
+      "cleric_level": 14
+     },
+     "expected": {
+      "temporary_hit_points": 0
+     },
+     "basis": "stated",
+     "why": "It must deal damage.",
+     "math": []
+    },
+    {
+     "id": "cleric.improved_blessed_strikes/no-stacking",
+     "situation": "The ally already has 10 Temporary Hit Points and is given 10.",
+     "inputs": {
+      "cleric_level": 14,
+      "wis": 20
+     },
+     "expected": {
+      "temporary_hit_points": 10
+     },
+     "basis": "derived",
+     "why": "They aren't added together.",
+     "math": []
+    },
+    {
+     "id": "cleric.improved_blessed_strikes/level-13",
+     "situation": "Divine Strike at level 13.",
+     "inputs": {
+      "cleric_level": 13
+     },
+     "expected": {
+      "extra_dice": "1d8"
+     },
+     "basis": "derived",
+     "why": "Level 14.",
+     "math": []
+    },
+    {
+     "id": "cleric.improved_blessed_strikes/self",
+     "situation": "Potent Spellcasting; Sacred Flame deals damage and the Cleric chooses itself.",
+     "inputs": {
+      "cleric_level": 14,
+      "wis": 20
+     },
+     "expected": {
+      "temporary_hit_points": 10
+     },
+     "basis": "stated",
+     "why": "Yourself or another creature.",
+     "math": [
+      "2*mod(wis)==x['temporary_hit_points']"
+     ]
+    },
+    {
+     "id": "cleric.improved_blessed_strikes/ally-60",
+     "situation": "Potent Spellcasting; Sacred Flame deals damage and the Cleric chooses an ally 60 ft away.",
+     "inputs": {
+      "cleric_level": 14,
+      "wis": 20
+     },
+     "expected": {
+      "temporary_hit_points": 10
+     },
+     "basis": "stated",
+     "why": "Within 60 feet.",
+     "math": [
+      "2*mod(wis)==x['temporary_hit_points']"
+     ]
+    },
+    {
+     "id": "cleric.improved_blessed_strikes/ally-65",
+     "situation": "Potent Spellcasting; Sacred Flame deals damage and the Cleric chooses an ally 65 ft away.",
+     "inputs": {
+      "cleric_level": 14
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Within 60 feet.",
+     "math": []
+    },
+    {
+     "id": "cleric.improved_blessed_strikes/other-option",
+     "situation": "Chose Divine Strike at level 7; Sacred Flame deals damage at level 14.",
+     "inputs": {
+      "cleric_level": 14
+     },
+     "expected": {
+      "temporary_hit_points": 0
+     },
+     "basis": "stated",
+     "why": "Only the option chosen for Blessed Strikes improves.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "cleric.improved_blessed_strikes"
+  },
+  {
+   "name": "Epic Boon",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": 19,
+   "repeated": "every class has one",
+   "changes": [],
+   "book": {
+    "heading": "Level 19: Epic Boon",
+    "pages": [
+     38
+    ],
+    "quotes": [
+     "You gain an Epic Boon feat (see “Feats”) or another feat of your choice for which you qualify. Boon of Fate is recommended."
+    ],
+    "related": [
+     {
+      "page": 88,
+      "quote": "Once you use this benefit, you can’t use it again until you roll Initiative or finish a Short or Long Rest."
+     }
+    ]
+   },
+   "numbers": {
+    "gain": "one feat",
+    "recommended": "Boon of Fate",
+    "boon_score": "+1 to one score the feat allows, to a maximum of 30"
+   },
+   "cases": [
+    {
+     "id": "cleric.epic_boon/improve-fate",
+     "situation": "An ally within 60 ft fails a save by 3; the 2d4 show 1 and 3.",
+     "inputs": {
+      "cleric_level": 19,
+      "d4": [
+       1,
+       3
+      ]
+     },
+     "expected": {
+      "bonus": 4,
+      "success": true
+     },
+     "basis": "derived",
+     "why": "2d4 as a bonus.",
+     "math": [
+      "sum(d4)==x['bonus']",
+      "x['bonus']>=3"
+     ]
+    },
+    {
+     "id": "cleric.epic_boon/again",
+     "situation": "Tries Improve Fate a second time in one fight, without a rest.",
+     "inputs": {
+      "cleric_level": 19
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "derived",
+     "why": "Until you roll Initiative or finish a Short or Long Rest.",
+     "math": []
+    },
+    {
+     "id": "cleric.epic_boon/level-18",
+     "situation": "Tries to take an Epic Boon feat at level 18.",
+     "inputs": {
+      "cleric_level": 18
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "derived",
+     "why": "Epic Boon feats need level 19.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "cleric.epic_boon"
+  },
+  {
+   "name": "Greater Divine Intervention",
+   "ruleset_id": "greater_divine_intervention",
+   "subclass": null,
+   "level": 20,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 20: Greater Divine Intervention",
+    "pages": [
+     38
+    ],
+    "quotes": [
+     "When you use your Divine Intervention feature, you can choose Wish when you select a spell. If you do so, you can’t use Divine Intervention again until you finish 2d4 Long Rests."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "adds": "Wish as a choice",
+    "price": "2d4 Long Rests before Divine Intervention again"
+   },
+   "cases": [
+    {
+     "id": "cleric.greater_divine_intervention/wish",
+     "situation": "Chooses Wish; the 2d4 show 2 and 3.",
+     "inputs": {
+      "cleric_level": 20,
+      "d4": [
+       2,
+       3
+      ]
+     },
+     "expected": {
+      "allowed": true,
+      "long_rests_needed": 5
+     },
+     "basis": "stated",
+     "why": "2 + 3.",
+     "math": [
+      "sum(d4)==x['long_rests_needed']"
+     ],
+     "srd_lite": {
+      "says": "no Wish, so it can't be chosen",
+      "kind": "can't happen in SRD Lite",
+      "use_instead": null,
+      "stated_in": "rulesets/srd-lite/ATTRIBUTION.md",
+      "quote": "SRD Lite has a reduced spell list of 117 supported spells, without consumables."
+     }
+    },
+    {
+     "id": "cleric.greater_divine_intervention/other-spell",
+     "situation": "Chooses another spell.",
+     "inputs": {
+      "cleric_level": 20
+     },
+     "expected": {
+      "long_rests_needed": 1
+     },
+     "basis": "stated",
+     "why": "The usual limit.",
+     "math": []
+    },
+    {
+     "id": "cleric.greater_divine_intervention/level-19",
+     "situation": "Level 19 chooses Wish.",
+     "inputs": {
+      "cleric_level": 19
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Level 20.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [
+    "Wish"
+   ],
+   "spells_not_in_srd_lite": [
+    "Wish"
+   ],
+   "key": "cleric.greater_divine_intervention"
+  },
+  {
+   "name": "Disciple of Life",
+   "ruleset_id": null,
+   "subclass": "life_domain",
+   "level": 3,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 3: Disciple of Life",
+    "pages": [
+     40
+    ],
+    "quotes": [
+     "When a spell you cast with a spell slot restores Hit Points to a creature, that creature regains additional Hit Points on the turn you cast the spell. The additional Hit Points equal 2 plus the spell slot’s level."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "bonus": "2 + the slot’s level",
+    "who": "each creature the spell heals",
+    "when": "the turn the spell is cast",
+    "needs": "a spell slot"
+   },
+   "cases": [
+    {
+     "id": "cleric.life_domain.disciple_of_life/slot-1",
+     "situation": "A healing spell cast with a level 1 slot restores 9.",
+     "inputs": {
+      "cleric_level": 3,
+      "slot": 1,
+      "healed": 9
+     },
+     "expected": {
+      "healed": 12
+     },
+     "basis": "stated",
+     "why": "9 + 3.",
+     "math": [
+      "healed+2+slot==x['healed']"
+     ]
+    },
+    {
+     "id": "cleric.life_domain.disciple_of_life/slot-3",
+     "situation": "The same spell with a level 3 slot restores 20.",
+     "inputs": {
+      "cleric_level": 5,
+      "slot": 3,
+      "healed": 20
+     },
+     "expected": {
+      "healed": 25
+     },
+     "basis": "stated",
+     "why": "The slot's level, not the spell's.",
+     "math": [
+      "healed+2+slot==x['healed']"
+     ]
+    },
+    {
+     "id": "cleric.life_domain.disciple_of_life/several",
+     "situation": "A spell with a level 3 slot heals four creatures for 8 each.",
+     "inputs": {
+      "cleric_level": 5,
+      "slot": 3,
+      "healed": 8
+     },
+     "expected": {
+      "each": 13
+     },
+     "basis": "stated",
+     "why": "Each creature the spell heals.",
+     "math": [
+      "healed+2+slot==x['each']"
+     ]
+    },
+    {
+     "id": "cleric.life_domain.disciple_of_life/channel-divinity",
+     "situation": "Heals with Divine Spark.",
+     "inputs": {
+      "cleric_level": 3
+     },
+     "expected": {
+      "bonus": 0
+     },
+     "basis": "stated",
+     "why": "Not a spell.",
+     "math": []
+    },
+    {
+     "id": "cleric.life_domain.disciple_of_life/divine-intervention",
+     "situation": "Casts a healing spell through Divine Intervention.",
+     "inputs": {
+      "cleric_level": 10
+     },
+     "expected": {
+      "bonus": 0
+     },
+     "basis": "derived",
+     "why": "No spell slot was used.",
+     "math": []
+    },
+    {
+     "id": "cleric.life_domain.disciple_of_life/scroll",
+     "situation": "Casts a healing spell from a Spell Scroll.",
+     "inputs": {
+      "cleric_level": 3
+     },
+     "expected": {
+      "bonus": 0
+     },
+     "basis": "derived",
+     "why": "No spell slot was used.",
+     "math": [],
+     "srd_lite": {
+      "says": "no consumables, so no Spell Scrolls",
+      "kind": "can't happen in SRD Lite",
+      "use_instead": null,
+      "stated_in": "rulesets/srd-lite/ATTRIBUTION.md",
+      "quote": "Consumables belong to future SRD Full."
+     }
+    },
+    {
+     "id": "cleric.life_domain.disciple_of_life/later-turn",
+     "situation": "A spell cast with a level 3 slot last turn restores Hit Points again this turn.",
+     "inputs": {
+      "cleric_level": 5
+     },
+     "expected": {
+      "bonus": 0
+     },
+     "basis": "stated",
+     "why": "Only on the turn you cast the spell.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "cleric.life_domain.disciple_of_life"
+  },
+  {
+   "name": "Life Domain Spells",
+   "ruleset_id": null,
+   "subclass": "life_domain",
+   "level": 3,
+   "repeated": null,
+   "changes": [
+    {
+     "level": 5,
+     "what": "Mass Healing Word, Revivify"
+    },
+    {
+     "level": 7,
+     "what": "Aura of Life, Death Ward"
+    },
+    {
+     "level": 9,
+     "what": "Greater Restoration, Mass Cure Wounds"
+    }
+   ],
+   "book": {
+    "heading": "Level 3: Life Domain Spells",
+    "pages": [
+     40
+    ],
+    "quotes": [
+     "When you reach a Cleric level specified in the Life Domain Spells table, you thereafter always have the listed spells prepared.",
+     "Aid, Bless, Cure Wounds, Lesser Restoration",
+     "Mass Healing Word, Revivify",
+     "Aura of Life, Death Ward",
+     "Greater Restoration, Mass Cure Wounds"
+    ],
+    "related": []
+   },
+   "numbers": {
+    "always_prepared": {
+     "level_3": [
+      "Aid",
+      "Bless",
+      "Cure Wounds",
+      "Lesser Restoration"
+     ],
+     "level_5": [
+      "Mass Healing Word",
+      "Revivify"
+     ],
+     "level_7": [
+      "Aura of Life",
+      "Death Ward"
+     ],
+     "level_9": [
+      "Greater Restoration",
+      "Mass Cure Wounds"
+     ]
+    }
+   },
+   "cases": [
+    {
+     "id": "cleric.life_domain.life_domain_spells/level-3",
+     "situation": "Always prepared at level 3.",
+     "inputs": {
+      "cleric_level": 3
+     },
+     "expected": {
+      "spells": [
+       "Aid",
+       "Bless",
+       "Cure Wounds",
+       "Lesser Restoration"
+      ],
+      "count": 4
+     },
+     "basis": "stated",
+     "why": "Table.",
+     "math": [
+      "len(x['spells'])==x['count']"
+     ]
+    },
+    {
+     "id": "cleric.life_domain.life_domain_spells/level-4",
+     "situation": "At level 4.",
+     "inputs": {
+      "cleric_level": 4
+     },
+     "expected": {
+      "count": 4
+     },
+     "basis": "stated",
+     "why": "The next row is level 5.",
+     "math": []
+    },
+    {
+     "id": "cleric.life_domain.life_domain_spells/level-9",
+     "situation": "At level 9.",
+     "inputs": {
+      "cleric_level": 9
+     },
+     "expected": {
+      "count": 10
+     },
+     "basis": "stated",
+     "why": "4 + 2 + 2 + 2.",
+     "math": [
+      "4+2+2+2==x['count']"
+     ]
+    },
+    {
+     "id": "cleric.life_domain.life_domain_spells/against-the-list",
+     "situation": "Chosen spells a Life Cleric 5 can prepare besides these.",
+     "inputs": {
+      "cleric_level": 5
+     },
+     "expected": {
+      "chosen": 9
+     },
+     "basis": "derived",
+     "why": "Always-prepared spells don't count.",
+     "math": [
+      "T_prepared_spells[4]==x['chosen']"
+     ]
+    },
+    {
+     "id": "cleric.life_domain.life_domain_spells/list-5",
+     "situation": "The spells always prepared at level 5.",
+     "inputs": {
+      "cleric_level": 5
+     },
+     "expected": {
+      "spells": [
+       "Aid",
+       "Bless",
+       "Cure Wounds",
+       "Lesser Restoration",
+       "Mass Healing Word",
+       "Revivify"
+      ]
+     },
+     "basis": "stated",
+     "why": "This row's and the lower ones'.",
+     "math": []
+    },
+    {
+     "id": "cleric.life_domain.life_domain_spells/list-7",
+     "situation": "The spells always prepared at level 7.",
+     "inputs": {
+      "cleric_level": 7
+     },
+     "expected": {
+      "spells": [
+       "Aid",
+       "Bless",
+       "Cure Wounds",
+       "Lesser Restoration",
+       "Mass Healing Word",
+       "Revivify",
+       "Aura of Life",
+       "Death Ward"
+      ]
+     },
+     "basis": "stated",
+     "why": "This row's and the lower ones'.",
+     "math": []
+    },
+    {
+     "id": "cleric.life_domain.life_domain_spells/list-9",
+     "situation": "The spells always prepared at level 9.",
+     "inputs": {
+      "cleric_level": 9
+     },
+     "expected": {
+      "spells": [
+       "Aid",
+       "Bless",
+       "Cure Wounds",
+       "Lesser Restoration",
+       "Mass Healing Word",
+       "Revivify",
+       "Aura of Life",
+       "Death Ward",
+       "Greater Restoration",
+       "Mass Cure Wounds"
+      ]
+     },
+     "basis": "stated",
+     "why": "This row's and the lower ones'.",
+     "math": []
+    },
+    {
+     "id": "cleric.life_domain.life_domain_spells/level-5",
+     "situation": "Always prepared at level 5.",
+     "inputs": {
+      "cleric_level": 5
+     },
+     "expected": {
+      "count": 6
+     },
+     "basis": "stated",
+     "why": "4 + 2.",
+     "math": [
+      "4+2==x['count']"
+     ]
+    },
+    {
+     "id": "cleric.life_domain.life_domain_spells/level-7",
+     "situation": "Always prepared at level 7.",
+     "inputs": {
+      "cleric_level": 7
+     },
+     "expected": {
+      "count": 8
+     },
+     "basis": "stated",
+     "why": "4 + 2 + 2.",
+     "math": [
+      "4+2+2==x['count']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [
+    "Aid",
+    "Bless",
+    "Cure Wounds",
+    "Lesser Restoration",
+    "Mass Healing Word",
+    "Revivify",
+    "Aura of Life",
+    "Death Ward",
+    "Greater Restoration",
+    "Mass Cure Wounds"
+   ],
+   "spells_not_in_srd_lite": [],
+   "key": "cleric.life_domain.life_domain_spells"
+  },
+  {
+   "name": "Preserve Life",
+   "ruleset_id": null,
+   "subclass": "life_domain",
+   "level": 3,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 3: Preserve Life",
+    "pages": [
+     40
+    ],
+    "quotes": [
+     "As a Magic action, you present your Holy Symbol and expend a use of your Channel Divinity to evoke healing energy that can restore a number of Hit Points equal to five times your Cleric level. Choose Bloodied creatures within 30 feet of yourself (which can include you), and divide those Hit Points among them. This feature can restore a creature to no more than half its Hit Point maximum."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "cost": [
+     "Magic action",
+     "one use of Channel Divinity"
+    ],
+    "pool": "5 x Cleric level",
+    "targets": "Bloodied creatures within 30 ft, yourself included",
+    "limit": "no creature above half its maximum"
+   },
+   "cases": [
+    {
+     "id": "cleric.life_domain.preserve_life/pool",
+     "situation": "Two allies: 4 of 20 and 1 of 24.",
+     "inputs": {
+      "cleric_level": 3
+     },
+     "expected": {
+      "pool": 15,
+      "first_can_reach": 10,
+      "second_can_reach": 12,
+      "most_healing_used": 15
+     },
+     "basis": "stated",
+     "why": "The first can take up to 6 and the second 11, 17 in all, from a pool of 15.",
+     "math": [
+      "5*cleric_level==x['pool']",
+      "min((10-4)+(12-1),15)==x['most_healing_used']"
+     ]
+    },
+    {
+     "id": "cleric.life_domain.preserve_life/leftover",
+     "situation": "One ally at 4 of 20, nobody else hurt.",
+     "inputs": {
+      "cleric_level": 3
+     },
+     "expected": {
+      "hp": 10,
+      "unused": 9
+     },
+     "basis": "stated",
+     "why": "It stops at half; the rest is lost.",
+     "math": [
+      "half(20)==x['hp']",
+      "15-(10-4)==x['unused']"
+     ]
+    },
+    {
+     "id": "cleric.life_domain.preserve_life/odd-maximum",
+     "situation": "An ally at 4 of 21.",
+     "inputs": {
+      "cleric_level": 3
+     },
+     "expected": {
+      "hp": 10
+     },
+     "basis": "derived",
+     "why": "Half of 21, rounded down.",
+     "math": [
+      "half(21)==x['hp']"
+     ]
+    },
+    {
+     "id": "cleric.life_domain.preserve_life/not-bloodied",
+     "situation": "An ally at 11 of 20.",
+     "inputs": {
+      "cleric_level": 3
+     },
+     "expected": {
+      "can_choose": false
+     },
+     "basis": "derived",
+     "why": "Bloodied is half or fewer.",
+     "math": [
+      "11>half(20)"
+     ]
+    },
+    {
+     "id": "cleric.life_domain.preserve_life/exactly-half",
+     "situation": "An ally at 10 of 20.",
+     "inputs": {
+      "cleric_level": 3
+     },
+     "expected": {
+      "can_choose": true,
+      "healed": 0
+     },
+     "basis": "derived",
+     "why": "Bloodied, but already at half.",
+     "math": []
+    },
+    {
+     "id": "cleric.life_domain.preserve_life/at-zero",
+     "situation": "An ally at 0 of 20.",
+     "inputs": {
+      "cleric_level": 3
+     },
+     "expected": {
+      "hp": 10,
+      "conscious": true
+     },
+     "basis": "derived",
+     "why": "0 is half or fewer, and any healing wakes them.",
+     "math": []
+    },
+    {
+     "id": "cleric.life_domain.preserve_life/cost",
+     "situation": "Uses Preserve Life with both uses of Channel Divinity left.",
+     "inputs": {
+      "cleric_level": 3,
+      "channel_divinity": 2
+     },
+     "expected": {
+      "action_used": true,
+      "bonus_action_used": false,
+      "reaction_used": false,
+      "channel_divinity": 1
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "cleric.life_domain.preserve_life/far",
+     "situation": "A Bloodied ally is 35 ft away.",
+     "inputs": {
+      "cleric_level": 3
+     },
+     "expected": {
+      "can_choose": false
+     },
+     "basis": "stated",
+     "why": "Within 30 feet.",
+     "math": []
+    },
+    {
+     "id": "cleric.life_domain.preserve_life/self",
+     "situation": "The Cleric is at 4 of 20 and chooses itself.",
+     "inputs": {
+      "cleric_level": 3
+     },
+     "expected": {
+      "can_choose": true,
+      "hp": 10
+     },
+     "basis": "stated",
+     "why": "It can include you; up to half of 20.",
+     "math": [
+      "half(20)==x['hp']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "cleric.life_domain.preserve_life"
+  },
+  {
+   "name": "Blessed Healer",
+   "ruleset_id": null,
+   "subclass": "life_domain",
+   "level": 6,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 6: Blessed Healer",
+    "pages": [
+     40
+    ],
+    "quotes": [
+     "Immediately after you cast a spell with a spell slot that restores Hit Points to one or more creatures other than yourself, you regain Hit Points equal to 2 plus the spell slot’s level."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "healing": "2 + the slot’s level, to yourself",
+    "trigger": "a spell cast with a slot that heals someone else"
+   },
+   "cases": [
+    {
+     "id": "cleric.life_domain.blessed_healer/one-other",
+     "situation": "Heals an ally with a level 2 slot.",
+     "inputs": {
+      "cleric_level": 6,
+      "slot": 2
+     },
+     "expected": {
+      "self_healed": 4
+     },
+     "basis": "stated",
+     "why": "2 + 2.",
+     "math": [
+      "2+slot==x['self_healed']"
+     ]
+    },
+    {
+     "id": "cleric.life_domain.blessed_healer/several-others",
+     "situation": "Heals five allies with one level 3 slot.",
+     "inputs": {
+      "cleric_level": 6,
+      "slot": 3
+     },
+     "expected": {
+      "self_healed": 5
+     },
+     "basis": "stated",
+     "why": "Once for the spell, however many it heals.",
+     "math": [
+      "2+slot==x['self_healed']"
+     ]
+    },
+    {
+     "id": "cleric.life_domain.blessed_healer/only-self",
+     "situation": "Heals only itself with a level 1 slot.",
+     "inputs": {
+      "cleric_level": 6
+     },
+     "expected": {
+      "self_healed_by_this": 0
+     },
+     "basis": "stated",
+     "why": "Creatures other than yourself.",
+     "math": []
+    },
+    {
+     "id": "cleric.life_domain.blessed_healer/channel-divinity",
+     "situation": "Heals an ally with Divine Spark.",
+     "inputs": {
+      "cleric_level": 6
+     },
+     "expected": {
+      "self_healed": 0
+     },
+     "basis": "stated",
+     "why": "Not a spell with a slot.",
+     "math": []
+    },
+    {
+     "id": "cleric.life_domain.blessed_healer/level-5",
+     "situation": "Level 5 heals an ally.",
+     "inputs": {
+      "cleric_level": 5
+     },
+     "expected": {
+      "self_healed": 0
+     },
+     "basis": "stated",
+     "why": "Level 6.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "cleric.life_domain.blessed_healer"
+  },
+  {
+   "name": "Supreme Healing",
+   "ruleset_id": null,
+   "subclass": "life_domain",
+   "level": 17,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 17: Supreme Healing",
+    "pages": [
+     40
+    ],
+    "quotes": [
+     "When you would normally roll one or more dice to restore Hit Points to a creature with a spell or Channel Divinity, don’t roll those dice for the healing; instead use the highest number possible for each die."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "effect": "every healing die counts as its highest number",
+    "applies_to": [
+     "spells",
+     "Channel Divinity"
+    ]
+   },
+   "cases": [
+    {
+     "id": "cleric.life_domain.supreme_healing/spell",
+     "situation": "A healing spell of 2d8 + Wisdom with a level 1 slot.",
+     "inputs": {
+      "cleric_level": 17,
+      "wis": 20,
+      "slot": 1
+     },
+     "expected": {
+      "healed": 24
+     },
+     "basis": "derived",
+     "why": "16 + 5, and Disciple of Life's 3.",
+     "math": [
+      "2*8+mod(wis)+2+slot==x['healed']"
+     ]
+    },
+    {
+     "id": "cleric.life_domain.supreme_healing/divine-spark",
+     "situation": "Heals with Divine Spark.",
+     "inputs": {
+      "cleric_level": 17,
+      "wis": 20
+     },
+     "expected": {
+      "healed": 29
+     },
+     "basis": "derived",
+     "why": "3d8 as 24, + 5.",
+     "math": [
+      "3*8+mod(wis)==x['healed']"
+     ]
+    },
+    {
+     "id": "cleric.life_domain.supreme_healing/divine-spark-damage",
+     "situation": "Damages with Divine Spark.",
+     "inputs": {
+      "cleric_level": 17
+     },
+     "expected": {
+      "dice_rolled": true
+     },
+     "basis": "stated",
+     "why": "Healing only.",
+     "math": []
+    },
+    {
+     "id": "cleric.life_domain.supreme_healing/potion",
+     "situation": "Gives an ally a Potion of Healing.",
+     "inputs": {
+      "cleric_level": 17
+     },
+     "expected": {
+      "dice_rolled": true
+     },
+     "basis": "stated",
+     "why": "Neither a spell nor Channel Divinity.",
+     "math": [],
+     "srd_lite": {
+      "says": "no consumables, so no Potions of Healing",
+      "kind": "can't happen in SRD Lite",
+      "use_instead": null,
+      "stated_in": "rulesets/srd-lite/ATTRIBUTION.md",
+      "quote": "Consumables belong to future SRD Full."
+     }
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "cleric.life_domain.supreme_healing"
+  }
+ ]
+}

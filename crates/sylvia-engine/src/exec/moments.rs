@@ -13,15 +13,17 @@ use std::collections::BTreeMap;
 
 use super::bridge::StateBridge;
 use super::context::ExecutionContext;
+use super::effects::resolve_value;
 use super::error::ExecError;
 use crate::expr::value::{numeric, numeric_cmp, Dict, Value};
 use crate::expr::{ops, EvalError};
 use crate::ruleset::character_features::{
-    self, CharacterFeatures, Combine, HeldBy, Moment, Source, LEVEL, MOMENT_STEP, RECORD_ROOT, ROW, SAID,
-    SECTION,
+    self, Answer, CharacterFeatures, Combine, HeldBy, Moment, Source, LEVEL, MOMENT_STEP, RECORD_ROOT, ROW,
+    SAID, SECTION,
 };
 use crate::ruleset::resources::ENTITY_ROOT;
 use crate::ruleset::runtime_tables::RuntimeTables;
+use crate::ruleset::state_kinds::STATE_KIND;
 
 /// A runtime's features, with each moment's answers found once.
 #[derive(Debug, Clone, PartialEq)]
@@ -87,17 +89,23 @@ pub(crate) fn handle_moment(
         };
         for name in moment.gives.keys() {
             let value = match gives.and_then(|gives| gives.get(name)) {
-                Some(expression) => evaluated(expression, ctx)?,
+                Some(value) => resolve_value(value, ctx)?,
                 None => Value::None,
             };
             given.insert(name.clone(), value);
         }
         let vars = holder_roots(&holder, ctx.state_bridge.as_deref())?;
-        let params = std::mem::replace(&mut ctx.params, given);
-        let own = std::mem::replace(&mut ctx.vars, vars);
+        // A text of an answer is a formula by the names an answer has, which the context then holds.
+        let shared = ctx.entities.get(STATE_KIND).map(|state| (STATE_KIND.to_owned(), state.clone()));
+        let own = (
+            std::mem::replace(&mut ctx.params, given),
+            std::mem::replace(&mut ctx.vars, vars),
+            std::mem::replace(&mut ctx.entities, shared.into_iter().collect()),
+            ctx.names.take(),
+            ctx.current_tool.clone(),
+        );
         let answered = answer(features, answers, ctx, &mut result);
-        ctx.params = params;
-        ctx.vars = own;
+        (ctx.params, ctx.vars, ctx.entities, ctx.names, ctx.current_tool) = own;
         answered?;
     }
     ctx.vars.insert(store_as, result.into_value());
@@ -117,20 +125,25 @@ fn holder_roots(holder: &str, bridge: Option<&(dyn StateBridge + 'static)>) -> R
 
 /// Each of `answers` whose feature the holder has and whose condition holds, into `result`. The
 /// context holds only the holder and what the moment gives.
+///
+/// An answer that can't be worked out says nothing, the others speak, and the action goes on. It is
+/// recorded like any value a rule can't work out (`failed_values.rs`), under the feature's name.
 fn answer(
     features: &Features,
     answers: &[(usize, usize)],
     ctx: &mut ExecutionContext<'_>,
     result: &mut Combined<'_>,
 ) -> Result<(), ExecError> {
+    let tool = ctx.current_tool.clone();
     let mut held: BTreeMap<&str, Held> = BTreeMap::new();
     for (feature, answer) in answers {
-        let feature = &features.declared.features[*feature];
+        let (name, feature) = features.declared.features.get_index(*feature).expect("a declared feature");
         let answer = &feature.answers[*answer];
         let mut level = None;
         for by in &feature.held_by {
             let Some(source) = features.declared.sources.get(&by.source) else { continue };
             if !held.contains_key(by.source.as_str()) {
+                ctx.current_tool = format!("{tool}, source {}", by.source);
                 let rows = rows_held(source, ctx)?;
                 held.insert(&by.source, rows);
             }
@@ -141,40 +154,72 @@ fn answer(
         }
         let Some(level) = level else { continue };
         ctx.vars.insert(LEVEL.into(), Value::Int(level));
+        ctx.current_tool = format!("{tool}, feature {name}");
         if let Some(when) = &answer.when {
-            if !ctx.with_eval(|eval| crate::expr::evaluate_condition(when, eval))? {
-                continue;
+            match ctx.with_eval(|eval| crate::expr::evaluate_condition(when, eval)) {
+                Ok(true) => {}
+                Ok(false) => continue,
+                Err(error) => {
+                    not_worked_out(when, error, ctx)?;
+                    continue;
+                }
             }
         }
-        let mut spoke = false;
-        for (change, value) in &answer.changes {
-            let value = evaluated(&Value::from_json(value), ctx)?;
-            spoke |= result.add(change, value)?;
-        }
-        if spoke {
-            result.said(&feature.label);
+        if let Some(changes) = worked_out(answer, result.moment, ctx)? {
+            let mut spoke = false;
+            for (change, value) in changes {
+                spoke |= result.add(change, value)?;
+            }
+            if spoke {
+                result.said(&feature.label);
+            }
         }
     }
     Ok(())
 }
 
-/// A declared value: each text in it is an expression, and one that works out to nothing is null. A
-/// step's own values (`effects::resolve_value`) give such a text back as it was written, which here
-/// would hand the tool the author's words where a feature said nothing.
-fn evaluated(declared: &Value, ctx: &ExecutionContext<'_>) -> Result<Value, ExecError> {
-    match declared {
-        Value::Str(text) => Ok(ctx.with_eval(|eval| crate::expr::evaluate_expression(text, eval))?),
-        Value::List(items) => {
-            Ok(Value::list(items.iter().map(|item| evaluated(item, ctx)).collect::<Result<_, _>>()?))
+/// What an answer changes; `None`, recorded, when one of its changes can't be worked out or isn't
+/// something the moment takes.
+fn worked_out<'a>(
+    answer: &'a Answer,
+    moment: &Moment,
+    ctx: &ExecutionContext<'_>,
+) -> Result<Option<Vec<(&'a str, Value)>>, ExecError> {
+    let before = ctx.budget.failures.get();
+    let mut changes = Vec::with_capacity(answer.changes.len());
+    for (change, declared) in &answer.changes {
+        let value = resolve_value(&Value::from_json(declared), ctx)?;
+        if let Some(reason) = unfit(moment, change, &value) {
+            let written = declared.as_str().map_or_else(|| declared.to_string(), str::to_owned);
+            ctx.record_failed_value(&written, reason);
         }
-        Value::Dict(map) => {
-            let mut fields = Dict::new();
-            for (name, item) in map.iter() {
-                fields.insert(name.clone(), evaluated(item, ctx)?);
-            }
-            Ok(Value::dict(fields))
+        changes.push((change.as_str(), value));
+    }
+    Ok((ctx.budget.failures.get() == before).then_some(changes))
+}
+
+/// Why the moment can't take `value` for `change`. Null is no change, whatever the moment takes.
+fn unfit(moment: &Moment, change: &str, value: &Value) -> Option<String> {
+    let Some(combine) = moment.changes.get(change) else {
+        return Some(format!("the moment has no change called '{change}'"));
+    };
+    let wanted = match combine {
+        Combine::Any if !matches!(value, Value::Bool(_)) => "true or false",
+        Combine::Sum | Combine::Highest | Combine::Lowest if !value.is_number() => "a number",
+        _ => return None,
+    };
+    (*value != Value::None)
+        .then(|| format!("the change '{change}' is {wanted}, and the feature gave {}", value.type_name()))
+}
+
+/// Records an expression that failed; any other error ends the run.
+fn not_worked_out(text: &str, error: EvalError, ctx: &ExecutionContext<'_>) -> Result<(), ExecError> {
+    match error {
+        EvalError::Expression(error) => {
+            ctx.record_failed_value(text, error.message);
+            Ok(())
         }
-        other => Ok(other.clone()),
+        other => Err(other.into()),
     }
 }
 
@@ -186,24 +231,24 @@ fn meets(by: &HeldBy, held: &Held) -> Option<i64> {
         .find(|level| by.level.is_none_or(|least| *level >= least))
 }
 
-/// The rows of one source. Anything but a list or null is the declaration's mistake.
+/// The rows of one source. One that can't be worked out, or that is neither a list nor null, has
+/// none, and is recorded.
 fn rows_held(source: &Source, ctx: &mut ExecutionContext<'_>) -> Result<Held, ExecError> {
     // A lookup by the row (`actor.data.guilds[row.id]`) finds nothing for a holder who has no such
-    // entry: they don't have it, and no tool may fail over it.
+    // entry: they don't have it, and nothing is wrong.
     let evaluate = |expression: &str, ctx: &ExecutionContext<'_>| match ctx
         .with_eval(|eval| crate::expr::evaluate_expression(expression, eval))
     {
-        Err(EvalError::Expression(error)) if error.found_nothing() => Ok(Value::None),
-        other => other,
+        Ok(value) => Ok(value),
+        Err(EvalError::Expression(error)) if error.says_nothing_is_there() => Ok(Value::None),
+        Err(error) => not_worked_out(expression, error, ctx).map(|()| Value::None),
     };
     let rows = match evaluate(&source.from, ctx)? {
         Value::None => return Ok(Vec::new()),
         Value::List(rows) | Value::Tuple(rows) => rows,
         other => {
-            return Err(ExecError::effect(
-                MOMENT_STEP,
-                format!("the source '{}' is no list but {}", source.from, other.type_name()),
-            ))
+            ctx.record_failed_value(&source.from, format!("it is no list but {}", other.type_name()));
+            return Ok(Vec::new());
         }
     };
     let mut held = Vec::with_capacity(rows.len());
@@ -249,39 +294,29 @@ impl<'a> Combined<'a> {
         Self { moment, values, said: Vec::new() }
     }
 
-    /// Combines one feature's value for `change`. Whether it says anything: null, false for an
-    /// `any`, 0 for a `sum` and an empty list say nothing.
+    /// Combines one feature's value for `change`, which the moment takes ([`unfit`]). Whether it says
+    /// anything: null, false for an `any`, 0 for a `sum` and an empty list say nothing.
     fn add(&mut self, change: &str, value: Value) -> Result<bool, ExecError> {
-        let refused = |message: String| ExecError::effect(MOMENT_STEP, message);
         let (Some(combine), Some(current)) = (self.moment.changes.get(change), self.values.get_mut(change))
         else {
-            return Err(refused(format!("the moment has no change called '{change}'")));
+            return Ok(false);
         };
         if value == Value::None {
             return Ok(false);
         }
-        let wrong = |wanted: &str| {
-            refused(format!("the change '{change}' is {wanted}, and a feature gave {}", value.type_name()))
-        };
         match combine {
             Combine::Any => {
-                let Value::Bool(says) = value else { return Err(wrong("true or false")) };
+                let says = value.truthy();
                 if says {
                     *current = Value::Bool(true);
                 }
                 Ok(says)
             }
             Combine::Sum => {
-                if !value.is_number() {
-                    return Err(wrong("a number"));
-                }
                 *current = ops::add(current, &value)?;
                 Ok(value.truthy())
             }
             Combine::Highest | Combine::Lowest => {
-                if !value.is_number() {
-                    return Err(wrong("a number"));
-                }
                 let better = if *combine == Combine::Highest {
                     std::cmp::Ordering::Greater
                 } else {

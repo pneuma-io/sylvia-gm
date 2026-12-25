@@ -132,13 +132,15 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "package_runtime",
-            "d6a86cdde58d940936062b4d0c43c5a531351fee7b79f0d9300453c1c8c6594a",
+            "b835b84f886b5a2d297950e60039bd49eaeb45821311a8ee7cf6498b387464a4",
             "VD11: a runtime may declare action_guarantees (#291); VD16: the play_effect step (#917); \
              VD18: a runtime may declare character_building (#1158); VD19: state kinds and a parameter's kind (#1152); \
              VD20: a precondition's reason (#1152); \
              VD21: resources and what a tool spends (#1152); VD22: when a payment applies, a list of refills (#1152); \
              VD23: the turn starts (#1152); VD24: a tool may say it costs nothing (#1152); \
-             what characters have (docs/rust-port/differences/features-are-declared-as-data.md)",
+             what characters have (docs/rust-port/differences/features-are-declared-as-data.md); \
+             a tool may be refused whole, and value_or (docs/rust-port/differences/action-refused-whole.md, \
+             formula-never-shown-as-text.md)",
         ),
         (
             "package_archive",
@@ -160,7 +162,7 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "ruleset_source",
-            "b8ad8e0b8f2b2f07f9c5cac4431f7aa966eba9066956e9889cba1e8145b66ac3",
+            "1a6730b894b07f9c339204fbbd9a0eeba9a6e006a6ef97fb23e2f31b9d6c9284",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
              VD16: the play_effect step (#917); VD17: the effects section (#917); VD19: state kinds and a parameter's kind (#1152); \
              VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
@@ -168,7 +170,8 @@ fn catalogue_matches_python_bytes() {
              VD23: a source may declare the action guarantees, among them the turn starts (#1152); \
              VD24: a tool may say it costs nothing (#1152); \
              what a version changes for the player (docs/rust-port/differences/update-says-what-changes.md); \
-             what characters have (docs/rust-port/differences/features-are-declared-as-data.md)",
+             what characters have (docs/rust-port/differences/features-are-declared-as-data.md); \
+             a tool may be refused whole (docs/rust-port/differences/action-refused-whole.md)",
         ),
     ];
     for (name, expected) in hashes {

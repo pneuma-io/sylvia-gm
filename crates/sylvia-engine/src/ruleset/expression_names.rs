@@ -1,7 +1,7 @@
 //! The names a tool's expressions and `{placeholders}` read, against what the tool has in scope
-//! when it runs. A name nothing provides reads as nothing: a value field keeps its own text (in
-//! compatibility mode) or refuses the call (in strict mode), a condition reads it as `None`, and a
-//! placeholder is left in the text the player or the GM sees.
+//! when it runs. A name nothing provides reads as nothing: a value field that reads no other name
+//! keeps its own text, a condition reads it as `None`, and a placeholder leaves a gap in the text the
+//! player or the GM sees.
 //!
 //! A tool's scope, as the executor builds it (`exec/tool.rs`, `exec/effects.rs`):
 //! - its declared parameters, `_<name>_id` for each entity or participant parameter, and every
@@ -24,8 +24,9 @@
 use super::authoring_shape::EVALUATED_VALUE_FIELDS;
 use super::character_features::{CharacterFeatures, MOMENT_STEP, SAID};
 use super::data_ops::to_str;
-use crate::expr::parser::{parse_expression, Node};
+use crate::expr::parser::{parse_expression, BinaryOp, Node};
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 use sylvia_base::yaml::Data;
 
 /// Names the executor gives every tool: the combat state and its lists, the state entity, the
@@ -59,6 +60,10 @@ pub const ENGINE_NAMES: &[&str] = &[
     "_popped",
 ];
 
+/// The engine's names that hold a whole table or list, so nothing can be subtracted from one.
+pub const TABLES: &[&str] =
+    &["state", "combat", "ruleset", "definitions", "combatants", "party_members"];
+
 /// Prefixes of names the executor gives a tool: `set_flag`'s flags and the clocks.
 pub const ENGINE_PREFIXES: &[&str] = &["_flag_", "_clock_"];
 
@@ -68,7 +73,8 @@ const ANY_PRIVATE: &str = "_*";
 /// One name read that nothing provides.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UnknownName {
-    /// `runtime_expression_name_unknown` or `runtime_placeholder_name_unknown`.
+    /// `runtime_expression_name_unknown`, `runtime_hyphenated_word_reads_names` or
+    /// `runtime_placeholder_name_unknown`.
     pub code: &'static str,
     /// The runtime path of the text that reads it.
     pub path: String,
@@ -78,6 +84,8 @@ pub struct UnknownName {
 
 /// The rule for a name an expression reads.
 pub const EXPRESSION_NAME_UNKNOWN: &str = "runtime_expression_name_unknown";
+/// The rule for a word with hyphens that reads as a subtraction because each part is a name.
+pub const HYPHENATED_WORD_READS_NAMES: &str = "runtime_hyphenated_word_reads_names";
 /// The rule for a name a `{placeholder}` reads.
 pub const PLACEHOLDER_NAME_UNKNOWN: &str = "runtime_placeholder_name_unknown";
 
@@ -268,6 +276,77 @@ pub fn any_private(ruleset: &Data) -> Vec<AnyPrivate> {
         .collect()
 }
 
+/// The names each tool has when it runs, by which a value's text is a formula or plain text
+/// (`exec/failed_values.rs`): its scope (see the module notes) and every name it compares. A name it
+/// sets only by working the name out isn't one of them, unless it is also compared. `ruleset` is the
+/// runtime with its parameter declarations resolved.
+pub fn tool_names(ruleset: &Data) -> BTreeMap<String, Arc<BTreeSet<String>>> {
+    let Some(Data::Dict(tools)) = ruleset.get_str("tools") else { return BTreeMap::new() };
+    let tools: Vec<(String, &Data)> = tools
+        .iter()
+        .filter(|(_, tool)| matches!(tool, Data::Dict(_)))
+        .map(|(name, tool)| (to_str(name), tool))
+        .collect();
+    let by_name: BTreeMap<&str, &Data> = tools.iter().map(|(name, tool)| (name.as_str(), *tool)).collect();
+    let mut passed = passed_inputs(&tools);
+    for apply in super::character_building::apply_tools(ruleset) {
+        passed.entry(apply).or_default().extend(super::character_building::APPLY_INPUTS.map(String::from));
+    }
+    let mut written = BTreeMap::new();
+    tools
+        .iter()
+        .map(|(name, tool)| {
+            let mut names = declared(tool);
+            names.extend(passed.remove(name).into_iter().flatten());
+            names.extend(writes(name, &by_name, &mut written, &mut BTreeSet::new()));
+            names.remove(ANY_PRIVATE);
+            compared(tool, &mut names);
+            (name.clone(), Arc::new(names))
+        })
+        .collect()
+}
+
+/// The names a list of steps outside any tool sets or compares: a procedure's, or a character's
+/// creation rules'.
+pub fn step_names(steps: &Data) -> BTreeSet<String> {
+    let alone = Data::Dict(vec![(Data::Str("effects".into()), steps.clone())]);
+    let tools = BTreeMap::from([("", &alone)]);
+    let mut names = writes("", &tools, &mut BTreeMap::new(), &mut BTreeSet::new());
+    names.remove(ANY_PRIVATE);
+    compared(steps, &mut names);
+    names
+}
+
+/// The names the texts of `value` compare with something (`x == null`), at any depth.
+fn compared(value: &Data, names: &mut BTreeSet<String>) {
+    fn sides(node: &Node, names: &mut BTreeSet<String>) {
+        use BinaryOp::{Eq, Ge, Gt, Le, Lt, Ne};
+        match node {
+            Node::Binary(Eq | Ne | Ge | Le | Gt | Lt, left, right) => {
+                field_roots(left, names);
+                field_roots(right, names);
+            }
+            Node::Binary(_, left, right) => {
+                sides(left, names);
+                sides(right, names);
+            }
+            Node::Unary(_, operand) => sides(operand, names),
+            Node::Call(_, arguments) => arguments.iter().for_each(|argument| sides(argument, names)),
+            Node::Literal(_) | Node::Field(_) => {}
+        }
+    }
+    match value {
+        Data::Str(text) if text.contains(['=', '<', '>']) => {
+            if let Ok(node) = parse_expression(text) {
+                sides(&node, names);
+            }
+        }
+        Data::List(items) => items.iter().for_each(|item| compared(item, names)),
+        Data::Dict(items) => items.iter().for_each(|(_, item)| compared(item, names)),
+        _ => {}
+    }
+}
+
 fn names_unknown(ruleset: &Data, any_private: bool) -> Vec<UnknownName> {
     let Some(Data::Dict(tools)) = ruleset.get_str("tools") else { return Vec::new() };
     let tools: Vec<(String, &Data)> = tools
@@ -314,8 +393,16 @@ fn names_unknown(ruleset: &Data, any_private: bool) -> Vec<UnknownName> {
     found
 }
 
+/// The parts of a word with hyphens (`fire-bolt`), which parses as a subtraction too; `None` for any
+/// other text.
+pub fn hyphenated_parts(text: &str) -> Option<Vec<&str>> {
+    let word = |part: &&str| !part.is_empty() && part.chars().all(|c| c.is_alphanumeric() || c == '_');
+    let parts: Vec<&str> = text.split('-').collect();
+    (parts.len() > 1 && parts.iter().all(word)).then_some(parts)
+}
+
 /// Whether the executor gives every tool this name.
-fn engine_gives(name: &str) -> bool {
+pub(crate) fn engine_gives(name: &str) -> bool {
     ENGINE_NAMES.contains(&name) || ENGINE_PREFIXES.iter().any(|prefix| name.starts_with(prefix))
 }
 
@@ -690,15 +777,39 @@ impl Reads<'_> {
                 self.result_field(&root, field.first().map(String::as_str), path, EXPRESSION_NAME_UNKNOWN);
             }
         }
+        let parts = hyphenated_parts(text);
+        if let (Kind::Value, Some(parts)) = (kind, &parts) {
+            let value =
+                |part: &&str| !part.starts_with('_') && !TABLES.contains(part) && self.provided(part, loops);
+            if parts.iter().all(value) {
+                self.found.push(UnknownName {
+                    code: HYPHENATED_WORD_READS_NAMES,
+                    path: path.to_owned(),
+                    name: text.to_owned(),
+                    message: format!(
+                        "{text:?} is a subtraction here, because this tool has a value for each of its parts: \
+                         put quotes round it ('{text}') if you mean the word, or spaces round the minus sign \
+                         if you mean the subtraction"
+                    ),
+                });
+            }
+        }
         let mut roots = BTreeSet::new();
         field_roots(&node, &mut roots);
-        let unknown: Vec<String> = roots.into_iter().filter(|name| !self.provided(name, loops)).collect();
+        let (known, unknown): (Vec<String>, Vec<String>) =
+            roots.into_iter().partition(|name| self.provided(name, loops));
+        // Text that reads no name the tool has is itself, and so is a word with hyphens.
+        let gives = if known.is_empty() || parts.is_some() {
+            format!("it plays as the text {text:?} itself")
+        } else {
+            "the value comes out wrong or empty".to_owned()
+        };
         for name in unknown {
             let message = match kind {
                 Kind::Value => format!(
                     "{text:?} reads '{name}', which this tool has no parameter, variable or engine value \
-                     for, so it plays as the text {text:?} itself (and is refused in strict mode): write \
-                     literal text as a quoted string ('{text}'), or declare or set '{name}'"
+                     for, so {gives}: write literal text as a quoted string ('{text}'), or declare or set \
+                     '{name}'"
                 ),
                 Kind::Condition => format!(
                     "{text:?} reads '{name}', which this tool has no parameter, variable or engine value \
@@ -725,8 +836,8 @@ impl Reads<'_> {
             }
             let message = format!(
                 "the placeholder {{{placeholder}}} reads '{name}', which this tool has no parameter, variable \
-                 or engine value for, so the text shows {{{placeholder}}} as it is: declare or set '{name}', \
-                 or correct the name"
+                 or engine value for, so the text has a gap there: declare or set '{name}', or correct the \
+                 name"
             );
             self.found.push(UnknownName {
                 code: PLACEHOLDER_NAME_UNKNOWN,
@@ -754,7 +865,7 @@ pub fn placeholder_roots(text: &str) -> BTreeSet<String> {
 }
 
 /// The first name of every field path in an expression, indexes included.
-fn field_roots(node: &Node, roots: &mut BTreeSet<String>) {
+pub(crate) fn field_roots(node: &Node, roots: &mut BTreeSet<String>) {
     match node {
         Node::Literal(_) => {}
         Node::Field(segments) => {
@@ -840,6 +951,24 @@ mod tests {
                 "hostile".into()
             )]
         );
+    }
+
+    #[test]
+    fn a_word_with_hyphens_that_is_all_names_is_found() {
+        let tool = |value: &str| {
+            names(&format!(
+                "tools:\n  hit:\n    parameters:\n    - {{name: damage}}\n    - {{name: bonus}}\n    \
+                 effects:\n    - set:\n        field: _out\n        value: \"{value}\"\n"
+            ))
+        };
+        let [(code, path, name)] = &tool("damage-bonus")[..] else { panic!("one finding") };
+        assert_eq!(
+            [code.as_str(), path, name],
+            [HYPHENATED_WORD_READS_NAMES, "$.tools.hit.effects[0].set.value", "damage-bonus"]
+        );
+        for clear in ["damage - bonus", "'damage-bonus'", "damage-1", "damage-_out"] {
+            assert_eq!(tool(clear), [], "{clear}");
+        }
     }
 
     #[test]

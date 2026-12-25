@@ -1,0 +1,122 @@
+{
+ "rules": [
+  {
+   "release": "0.4.1",
+   "id": "sylvia.srd-lite.bg3",
+   "version": "0.3.29",
+   "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90"
+  },
+  {
+   "release": "0.4.2",
+   "id": "sylvia.srd-lite.bg3",
+   "version": "0.3.41",
+   "content_sha256": "5e68819eb0f6f4d62ff5d5ff9874528e4ce5b6971284efb05ae6c071cb5e4b69"
+  }
+ ],
+ "gaps": {
+  "advance_srd_character": [
+   "_feat_choice_ids[_feat_descriptor.id]",
+   "_feat_choice_rows[_feat_descriptor.id]"
+  ],
+  "begin_srd_character_attack": [
+   "_sneak_attack_ally_id",
+   "weapon_info"
+  ],
+  "begin_srd_creature_attack": [
+   "_form_concentration_save_dc",
+   "_form_extra_damage_amount",
+   "_form_extra_damage_roll",
+   "_form_primary_damage_amount"
+  ],
+  "begin_srd_spell_action": [
+   "_dream_messenger_id",
+   "_force_target_id",
+   "_hand_target_id",
+   "_target_character_id",
+   "_true_polymorph_object_id",
+   "_wish_target_id"
+  ],
+  "build_srd_level_spells": [
+   "_learned[_row.id]",
+   "definitions.srd_advancement_fixed_spells[_source]"
+  ],
+  "cast_spell": [
+   "_dream_messenger_id",
+   "_fire_origin_rows",
+   "_fire_origins_relocated",
+   "_fire_storm_cube_count",
+   "_fire_storm_distance",
+   "_fire_storm_half_cover",
+   "_fire_storm_objects",
+   "_fire_storm_targets",
+   "_fire_storm_three_quarters",
+   "_force_target_id",
+   "_grant_uses_before",
+   "_mirror_redirected",
+   "_npc_spell",
+   "_spell_area_damage",
+   "_spell_component_1_damage",
+   "_spell_component_2_damage",
+   "_spell_damage",
+   "_spell_healing",
+   "_spell_healing_amount",
+   "_spell_healing_modifier",
+   "_target_character_id",
+   "_visual_original_spell_area_damage",
+   "_visual_original_spell_component_1_damage",
+   "_visual_original_spell_component_2_damage",
+   "_visual_original_spell_damage",
+   "_wish_target_id"
+  ],
+  "complete_srd_character_attack": [
+   "_actor_call_expression_2",
+   "_actor_modified_damage"
+  ],
+  "complete_srd_creature_attack": [
+   "_actor_call_expression_1"
+  ],
+  "continue_srd_character_attack_targeting": [
+   "_heroic_note"
+  ],
+  "install_srd_attack_rider_source": [
+   "lasting_state.lasting_tick + 2 * _rider_duration"
+  ],
+  "install_srd_turn_effect": [
+   "_spell_cast_owner_id"
+  ],
+  "qualify_srd_coordinate_opportunity_reactor": [
+   "(reactor_state.attitudes == null or reactor_state.attitudes[_mover_state_id] != 'friendly') and ((reactor_state.attitudes != null and reactor_state.attitudes[_mover_state_id] == 'hostile') or (reactor_state.fighting_actor_ids != null and _mover_state_id in reactor_state.fighting_actor_ids))"
+  ],
+  "read_srd_advancement_options": [
+   "definitions.srd_advancement_extra_spell_lists[_ao_source.source]"
+  ],
+  "release_srd_thrown_prepared_weapon": [
+   "actor_state.weapon_copy_refs[_release_set]"
+  ],
+  "resolve_combat_attack": [
+   "weapon_info"
+  ],
+  "resolve_srd_settled_weapon_attack": [
+   "actor_state.weapon_sets == null and (len(actor_state.light_attack_source_weapons) > 1 or _equipped_weapon != actor_state.light_attack_source_weapons[0])"
+  ],
+  "resolve_srd_unarmed_effect": [
+   "_affliction_trigger_alive",
+   "_affliction_trigger_damage",
+   "_conjure_minor_amount",
+   "_conjure_minor_qualifies",
+   "_conjure_minor_roll",
+   "_conjure_minor_type",
+   "_effective_damage",
+   "_fire_shield_damage_applied",
+   "_fire_shield_damage_roll",
+   "_holy_aura_blinded",
+   "_holy_aura_save",
+   "_hp_lost",
+   "_is_alive_after",
+   "_temp_hp_absorbed"
+  ],
+  "validate_srd_spell_grants": [
+   "definitions.srd_advancement_extra_spell_lists[_grant.source]"
+  ]
+ }
+}

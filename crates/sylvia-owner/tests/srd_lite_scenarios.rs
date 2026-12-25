@@ -13,6 +13,7 @@ use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_app::initial_character_state::{
     materialize_initial_character_state, verify_initial_character_state,
 };
+use sylvia_app::shipped_rules;
 use sylvia_base::JsonMap;
 use sylvia_owner::ruleset_test_worker::scenario_owner;
 
@@ -252,7 +253,51 @@ fn play_package(
         println!("{line}");
     }
     saved(&scratch.0);
+    without_known_gaps(result, LIVE_RULES_HAVE_THE_SHIPPED_GAPS)
+}
+
+/// Whether SRD Lite's live rules still are the ones 0.4.2 shipped, with their listed gaps. Once
+/// they are corrected, only a scenario that starts on shipped rules may meet one.
+const LIVE_RULES_HAVE_THE_SHIPPED_GAPS: bool = true;
+
+/// A scenario whose steps all passed and that met only gaps the shipped rules are known to have
+/// passes, if its rules may have them. Any other value a rule can't work out keeps failing it.
+fn without_known_gaps(mut result: JsonMap, may_have_them: bool) -> JsonMap {
+    let steps_passed = result["steps"]
+        .as_array()
+        .is_some_and(|steps| !steps.is_empty() && steps.iter().all(|step| step["status"] == "passed"));
+    let known = |failure: &J| {
+        let text = |key: &str| failure[key].as_str().unwrap_or_default();
+        text("code") == "value_not_worked_out" && shipped_rules::is_listed(text("rule"), text("value"))
+    };
+    let Some(failures) = result.get("failures").and_then(J::as_array) else { return result };
+    if may_have_them && steps_passed && failures.iter().all(known) {
+        result.insert("status".into(), "passed".into());
+        result.remove("failures");
+    }
     result
+}
+
+/// Rules that may have the shipped rules' gaps may meet those and no other one, and rules that may
+/// not may meet none.
+#[test]
+fn only_a_listed_gap_is_let_through() {
+    let meets = |gaps: &[(&str, &str)], may_have_them: bool| {
+        let failures: Vec<J> = gaps
+            .iter()
+            .map(|(rule, value)| json!({"code": "value_not_worked_out", "rule": rule, "value": value}))
+            .collect();
+        let result = json!({"status": "failed", "steps": [{"status": "passed"}], "failures": failures});
+        passed(&without_known_gaps(result.as_object().unwrap().clone(), may_have_them))
+    };
+    let shipped: Vec<(&str, &str)> = shipped_rules::gaps()
+        .iter()
+        .flat_map(|(rule, values)| values.iter().map(move |value| (rule.as_str(), value.as_str())))
+        .collect();
+    let one_more = [shipped.clone(), vec![("begin_srd_spell_action", "_another_name")]].concat();
+    assert!(meets(&shipped, true));
+    assert!(!meets(&one_more, true));
+    assert!(!meets(&shipped, false));
 }
 
 /// The startup integrity check of the scenario's saved campaign, as the owner runs it on open.
@@ -2556,7 +2601,7 @@ fn play_through_updates(
         println!("{line}");
     }
     saved(&scratch.0);
-    result
+    without_known_gaps(result, true)
 }
 
 /// SRD Lite as it ships, copied into `folder`, whose character state schema gains the optional
@@ -7982,6 +8027,18 @@ fn starter_with(kind: &str, id: &str, edit: impl FnOnce(&mut JsonMap, &mut JsonM
     (participant, J::Object(state))
 }
 
+/// The Ruleset's check of a new character works every value out for each ready-made character, one
+/// of each class, so none of them is refused at a campaign's start.
+#[test]
+fn every_ready_made_character_passes_the_rules_check() {
+    let starters = read_json("app-data/campaign/srd-starters.json");
+    let kinds: Vec<&str> = starters.as_array().unwrap().iter().map(|c| c["id"].as_str().unwrap()).collect();
+    assert_eq!(kinds.len(), 12);
+    for kind in kinds {
+        assert!(starter(kind, kind).1.as_object().is_some_and(|state| !state.is_empty()), "{kind}");
+    }
+}
+
 fn mara(path: &[&str], equals: J) -> J {
     let mut full = vec![json!(ENTITIES), json!("mara")];
     full.extend(path.iter().map(|part| json!(part)));
@@ -9244,4 +9301,64 @@ fn a_players_move_in_a_later_message_is_attacked_and_finished() {
         ),
     ];
     the_player_backs_away("player-move-later", None, steps, rolled(20, &[1]));
+}
+
+/// Two wolves shut the straight way, and the bard is down on the short way past them. Another wolf
+/// can't stop on her, but it can pass: 16 ft, part of it through her space at double cost, so 29 ft
+/// of movement. The way round the far side is 36 ft.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_wolf_takes_the_short_way_round_a_fallen_bard() {
+    let (bard, mut bard_state) = rift_member(0, "neri", None);
+    bard_state["hp"] = json!(0);
+    bard_state["conditions"] = json!(["unconscious", "prone"]);
+    let (cleric, cleric_state) = rift_member(2, "oren", None);
+    let another = |id: &str| {
+        let mut other = wolf();
+        other["arguments"]["creature_id"] = json!(id);
+        other
+    };
+    let result = play_then(
+        json!({
+            "id": "short-way-round", "description": "A wolf goes round a fallen bard.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {"neri": bard_state, "oren": cleric_state}}],
+            "participants": [bard, cleric],
+            "rolls": rolled(20, &[20, 2, 2, 2, 2]),
+            "steps": [step("The wolves close in.", vec![
+                wolf(),
+                another("wolf-2"),
+                another("wolf-3"),
+                tool("start_group_combat_encounter", json!({
+                    "combatants": ["wolf-1", "wolf-2", "wolf-3", "neri", "oren"],
+                    "combat_scenes": [field(vec![body("wolf-1", [-15.0, -5.0, 0.0], "beast"),
+                                                 body("wolf-2", [-15.0, 0.0, 0.0], "beast"),
+                                                 body("wolf-3", [-15.0, 5.0, 0.0], "beast"),
+                                                 body("neri", [-20.0, 0.0, 0.0], "humanoid"),
+                                                 body("oren", [-20.0, 10.0, 0.0], "humanoid")])]})),
+                tool("move_srd_scene_creature", json!({"actor_state": "wolf-1", "destination": [-20, 5, 0]})),
+                ends_the_fight()
+            ], json!([committed(4)]))]
+        }),
+        |directory| {
+            let lines = trace(directory);
+            eprintln!("{}", lines.join("\n"));
+            assert!(lines.contains(&r#"BODY "wolf-1" at [-20.0,5.0,0.0]"#.to_owned()), "it got there");
+            let (moved, spent) = movement(directory);
+            assert!(moved < 17.0 && spent < 29.0, "it went {moved} ft for {spent} ft of movement");
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The feet the one creature that moved went, and the movement that cost.
+fn movement(directory: &Path) -> (f64, f64) {
+    let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+    let result: String = connection
+        .query_row("SELECT result_json FROM actions WHERE tool_name = 'move_srd_scene_creature'", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    let context = &serde_json::from_str::<J>(&result).unwrap()["context"];
+    let feet = |name: &str| context[name].as_f64().unwrap_or_else(|| panic!("no {name} in {context}"));
+    (feet("_scene_movement_distance"), feet("_scene_movement_cost"))
 }
