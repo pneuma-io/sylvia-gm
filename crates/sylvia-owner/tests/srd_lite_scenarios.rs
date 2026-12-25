@@ -14,6 +14,7 @@ use sylvia_app::character_building::{Character, Rules, Stage};
 use sylvia_app::initial_character_state::{
     materialize_initial_character_state, verify_initial_character_state,
 };
+use sylvia_app::result_cards::project_result_card;
 use sylvia_base::JsonMap;
 use sylvia_domain::package_library::manifest_from_record;
 use sylvia_owner::ruleset_test_worker::scenario_owner;
@@ -8719,6 +8720,68 @@ fn the_party_rests_together() {
     });
     let result = play(scenario);
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// What the page shows before a rest runs: the `player_controls.preview` card SRD Lite declares for
+/// the party's rest, for a press on this `kind`.
+fn rest_question(kind: &str) -> JsonMap {
+    let text = std::fs::read_to_string(repository().join("rulesets/srd-lite/runtime/ruleset.yaml")).unwrap();
+    let runtime = sylvia_base::yaml::safe_load(&text).unwrap().to_json().unwrap();
+    let card = &runtime["tools"]["take_srd_party_rest"]["metadata"]["player_controls"]["preview"];
+    let parameters = JsonMap::from_iter([("kind".to_owned(), json!(kind))]);
+    project_result_card(Some(card), &parameters, &JsonMap::new()).expect("the rest declares its card")
+}
+
+/// The rules' clock in the saved campaign: two ticks to a round, ten rounds to a minute.
+fn hours_on_the_clock(directory: &Path) -> i64 {
+    let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+    let saved: String = connection
+        .query_row("SELECT value_json FROM campaign_state WHERE state_key = 'state'", [], |row| row.get(0))
+        .unwrap();
+    let state: J = serde_json::from_str(&saved).unwrap();
+    let ticks = state["lasting_tick"].as_i64().expect("the rest moved the clock");
+    assert_eq!(ticks % (2 * 10 * 60), 0, "a rest takes whole hours");
+    ticks / (2 * 10 * 60)
+}
+
+/// The question before a rest names the hours that rest really takes: each kind is played from a
+/// fresh clock, and the clock is read against the first number of its sentence.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_rest_takes_the_hours_its_question_names() {
+    for (kind, title) in [("short", "Short Rest"), ("long", "Long Rest")] {
+        let question = rest_question(kind);
+        assert_eq!(question["title"], json!(title));
+        let sentence = question["subtitle"].as_str().unwrap();
+        let named: i64 =
+            sentence.split(' ').next().unwrap().parse().expect("the sentence starts with its hours");
+        let (bard, bard_state) = rift_member(0, "neri", None);
+        let (fighter, fighter_state) = rift_member(1, "bram", None);
+        let scenario = json!({
+            "id": format!("party-{kind}-rest-hours"),
+            "description": format!("Neri and Bram take a {title}."),
+            "covers": [],
+            "initial_state": [{"key": "entities", "value": {"neri": bard_state, "bram": fighter_state}}],
+            "participants": [bard, fighter],
+            "rolls": [],
+            "steps": [{
+                "kind": "gm_turn",
+                "message": "We rest here.",
+                "replies": [
+                    tool("take_srd_party_rest", json!({"kind": kind, "members": ["neri", "bram"]})),
+                    {"kind": "narration", "text": "The party rests."}
+                ],
+                "expect": [
+                    {"subject": "tool_results", "path": [0, "result", "status"], "equals": "action_committed"}
+                ]
+            }]
+        });
+        let result = play_then(scenario, |directory| {
+            passes_startup_check(directory);
+            assert_eq!(hours_on_the_clock(directory), named, "{sentence}");
+        });
+        assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    }
 }
 
 /// A whole-party milestone is one call: the two characters still owed it earn their target level,
