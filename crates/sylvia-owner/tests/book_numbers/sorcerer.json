@@ -1,0 +1,2918 @@
+{
+ "format": "book-numbers/1",
+ "source": {
+  "title": "System Reference Document 5.2.1",
+  "sha256": "8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87",
+  "page_numbers": "printed page = PDF page",
+  "attribution": "This work includes material from the System Reference Document 5.2.1 (\"SRD 5.2.1\") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode."
+ },
+ "class": "sorcerer",
+ "counts": {
+  "headings": 15,
+  "cases": 118,
+  "stated": 93,
+  "derived": 25,
+  "ruled": 0,
+  "assumed": 0,
+  "points_the_book_leaves_open": 0,
+  "of_those_ruled": 0
+ },
+ "core_traits": {
+  "primary_ability": "Charisma",
+  "hit_die": "d6",
+  "saving_throws": [
+   "Constitution",
+   "Charisma"
+  ],
+  "skills_chosen": 2,
+  "weapons": "Simple",
+  "armor": "none",
+  "page": 64
+ },
+ "tables": {
+  "sorcery_points": [
+   0,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   20
+  ],
+  "cantrips": [
+   4,
+   4,
+   4,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   6,
+   6,
+   6,
+   6,
+   6,
+   6,
+   6,
+   6,
+   6,
+   6,
+   6
+  ],
+  "prepared_spells": [
+   2,
+   4,
+   6,
+   7,
+   9,
+   10,
+   11,
+   12,
+   14,
+   15,
+   16,
+   16,
+   17,
+   17,
+   18,
+   18,
+   19,
+   20,
+   21,
+   22
+  ],
+  "spell_slots": [
+   [
+    2
+   ],
+   [
+    3
+   ],
+   [
+    4,
+    2
+   ],
+   [
+    4,
+    3
+   ],
+   [
+    4,
+    3,
+    2
+   ],
+   [
+    4,
+    3,
+    3
+   ],
+   [
+    4,
+    3,
+    3,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    2
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    2
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    2,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    2,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    2,
+    1,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    2,
+    1,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    2,
+    1,
+    1,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    2,
+    1,
+    1,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    2,
+    1,
+    1,
+    1,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    3,
+    1,
+    1,
+    1,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    3,
+    2,
+    1,
+    1,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    3,
+    2,
+    2,
+    1,
+    1
+   ]
+  ],
+  "slot_cost": [
+   2,
+   3,
+   5,
+   6,
+   7
+  ]
+ },
+ "features": [
+  {
+   "name": "Spellcasting",
+   "ruleset_id": "spellcasting",
+   "subclass": null,
+   "level": 1,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 1: Spellcasting",
+    "pages": [
+     64,
+     65
+    ],
+    "quotes": [
+     "You know four Sorcerer cantrips of your choice.",
+     "Whenever you gain a Sorcerer level, you can replace one of your cantrips from this feature with another Sorcerer cantrip of your choice.",
+     "When you reach Sorcerer levels 4 and 10, you learn another Sorcerer cantrip of your choice",
+     "You regain all expended slots when you finish a Long Rest.",
+     "choose two level 1 Sorcerer spells",
+     "The chosen spells must be of a level for which you have spell slots.",
+     "Whenever you gain a Sorcerer level, you can replace one spell on your list with another Sorcerer spell for which you have spell slots.",
+     "Charisma is your spellcasting ability for your Sorcerer spells.",
+     "You can use an Arcane Focus as a Spellcasting Focus for your Sorcerer spells.",
+     "If another Sorcerer feature gives you spells that you always have prepared, those spells don’t count against the number of spells you can prepare with this feature"
+    ],
+    "related": [
+     {
+      "page": 106,
+      "quote": "Spell save DC = 8 + your spellcasting ability modifier + your Proficiency Bonus"
+     },
+     {
+      "page": 106,
+      "quote": "Spell attack modifier = your spellcasting ability modifier + your Proficiency Bonus"
+     },
+     {
+      "page": 105,
+      "quote": "On a turn, you can expend only one spell slot to cast a spell."
+     },
+     {
+      "page": 188,
+      "quote": "A Spellcasting Focus is an object that certain creatures can use in place of a spell’s Material components if those materials aren’t consumed by the spell and don’t have a cost specified."
+     }
+    ]
+   },
+   "numbers": {
+    "ability": "Charisma",
+    "save_dc": "8 + Charisma modifier + Proficiency Bonus",
+    "attack": "Charisma modifier + Proficiency Bonus",
+    "cantrips": "from the table",
+    "prepared_spells": "from the table",
+    "slots": "from the table",
+    "refill": "all slots on a Long Rest",
+    "change_prepared": "one when gaining a Sorcerer level",
+    "focus": "Arcane Focus",
+    "change_cantrip": "one when gaining a Sorcerer level",
+    "highest_spell_level": "the highest level with slots",
+    "always_prepared": "don't count against prepared_spells"
+   },
+   "cases": [
+    {
+     "id": "sorcerer.spellcasting/dc-and-attack",
+     "situation": "Charisma 17.",
+     "inputs": {
+      "sorcerer_level": 1,
+      "cha": 17
+     },
+     "expected": {
+      "save_dc": 13,
+      "attack_bonus": 5
+     },
+     "basis": "derived",
+     "why": "8 + 3 + 2, and 3 + 2.",
+     "math": [
+      "8+mod(cha)+pb(level)==x['save_dc']",
+      "mod(cha)+pb(level)==x['attack_bonus']"
+     ]
+    },
+    {
+     "id": "sorcerer.spellcasting/dc-level-9",
+     "situation": "Charisma 20 at level 9.",
+     "inputs": {
+      "sorcerer_level": 9,
+      "cha": 20
+     },
+     "expected": {
+      "save_dc": 17,
+      "attack_bonus": 9
+     },
+     "basis": "derived",
+     "why": "8 + 5 + 4.",
+     "math": [
+      "8+mod(cha)+pb(level)==x['save_dc']",
+      "mod(cha)+pb(level)==x['attack_bonus']"
+     ]
+    },
+    {
+     "id": "sorcerer.spellcasting/level-1",
+     "situation": "What level 1 has.",
+     "inputs": {
+      "sorcerer_level": 1
+     },
+     "expected": {
+      "cantrips": 4,
+      "prepared": 2,
+      "slots": [
+       2
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_cantrips[1-1]==x['cantrips']",
+      "T_prepared_spells[1-1]==x['prepared']",
+      "T_spell_slots[1-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "sorcerer.spellcasting/level-3",
+     "situation": "What level 3 has.",
+     "inputs": {
+      "sorcerer_level": 3
+     },
+     "expected": {
+      "cantrips": 4,
+      "prepared": 6,
+      "slots": [
+       4,
+       2
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_cantrips[3-1]==x['cantrips']",
+      "T_prepared_spells[3-1]==x['prepared']",
+      "T_spell_slots[3-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "sorcerer.spellcasting/level-5",
+     "situation": "What level 5 has.",
+     "inputs": {
+      "sorcerer_level": 5
+     },
+     "expected": {
+      "cantrips": 5,
+      "prepared": 9,
+      "slots": [
+       4,
+       3,
+       2
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_cantrips[5-1]==x['cantrips']",
+      "T_prepared_spells[5-1]==x['prepared']",
+      "T_spell_slots[5-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "sorcerer.spellcasting/level-9",
+     "situation": "What level 9 has.",
+     "inputs": {
+      "sorcerer_level": 9
+     },
+     "expected": {
+      "cantrips": 5,
+      "prepared": 14,
+      "slots": [
+       4,
+       3,
+       3,
+       3,
+       1
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_cantrips[9-1]==x['cantrips']",
+      "T_prepared_spells[9-1]==x['prepared']",
+      "T_spell_slots[9-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "sorcerer.spellcasting/level-11",
+     "situation": "What level 11 has.",
+     "inputs": {
+      "sorcerer_level": 11
+     },
+     "expected": {
+      "cantrips": 6,
+      "prepared": 16,
+      "slots": [
+       4,
+       3,
+       3,
+       3,
+       2,
+       1
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_cantrips[11-1]==x['cantrips']",
+      "T_prepared_spells[11-1]==x['prepared']",
+      "T_spell_slots[11-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "sorcerer.spellcasting/level-17",
+     "situation": "What level 17 has.",
+     "inputs": {
+      "sorcerer_level": 17
+     },
+     "expected": {
+      "cantrips": 6,
+      "prepared": 19,
+      "slots": [
+       4,
+       3,
+       3,
+       3,
+       2,
+       1,
+       1,
+       1,
+       1
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_cantrips[17-1]==x['cantrips']",
+      "T_prepared_spells[17-1]==x['prepared']",
+      "T_spell_slots[17-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "sorcerer.spellcasting/level-20",
+     "situation": "What level 20 has.",
+     "inputs": {
+      "sorcerer_level": 20
+     },
+     "expected": {
+      "cantrips": 6,
+      "prepared": 22,
+      "slots": [
+       4,
+       3,
+       3,
+       3,
+       3,
+       2,
+       2,
+       1,
+       1
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_cantrips[20-1]==x['cantrips']",
+      "T_prepared_spells[20-1]==x['prepared']",
+      "T_spell_slots[20-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "sorcerer.spellcasting/long-rest",
+     "situation": "All slots spent at level 3; finishes a Long Rest.",
+     "inputs": {
+      "sorcerer_level": 3
+     },
+     "expected": {
+      "slots": [
+       4,
+       2
+      ]
+     },
+     "basis": "stated",
+     "why": "All come back.",
+     "math": [
+      "T_spell_slots[2]==x['slots']"
+     ]
+    },
+    {
+     "id": "sorcerer.spellcasting/short-rest",
+     "situation": "All slots spent at level 3; finishes a Short Rest.",
+     "inputs": {
+      "sorcerer_level": 3
+     },
+     "expected": {
+      "slots_regained": 0
+     },
+     "basis": "stated",
+     "why": "Long Rest only.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.spellcasting/higher-slot",
+     "situation": "Casts a level 1 spell with a level 2 slot.",
+     "inputs": {
+      "sorcerer_level": 5
+     },
+     "expected": {
+      "spell_counts_as_level": 2,
+      "level_2_slots_left": 2
+     },
+     "basis": "derived",
+     "why": "The spell takes the slot's level.",
+     "math": [
+      "T_spell_slots[4][1]-1==x['level_2_slots_left']"
+     ]
+    },
+    {
+     "id": "sorcerer.spellcasting/two-slots-one-turn",
+     "situation": "Casts one spell with a slot as an action, then tries another with a slot as a Bonus Action.",
+     "inputs": {
+      "sorcerer_level": 5
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "derived",
+     "why": "One spell slot per turn.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.spellcasting/change-on-rest",
+     "situation": "Tries to replace a prepared spell after a Long Rest.",
+     "inputs": {
+      "sorcerer_level": 3
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Only when gaining a Sorcerer level.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.spellcasting/prepare-too-high",
+     "situation": "Level 4 tries to prepare a level 3 spell.",
+     "inputs": {
+      "sorcerer_level": 4
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "The highest slots at level 4 are level 2.",
+     "math": [
+      "len(T_spell_slots[4-1])==2"
+     ]
+    },
+    {
+     "id": "sorcerer.spellcasting/always-prepared",
+     "situation": "Draconic Sorcery, level 3: chosen spells and Draconic Spells.",
+     "inputs": {
+      "sorcerer_level": 3
+     },
+     "expected": {
+      "chosen": 6,
+      "always_prepared": 4,
+      "total": 10
+     },
+     "basis": "derived",
+     "why": "Spells another feature of the class keeps prepared don't count against the number.",
+     "math": [
+      "T_prepared_spells[3-1]==x['chosen']",
+      "x['chosen']+x['always_prepared']==x['total']"
+     ]
+    },
+    {
+     "id": "sorcerer.spellcasting/change-on-level",
+     "situation": "Reaches level 4 and replaces one prepared spell with another Sorcerer spell of level 2.",
+     "inputs": {
+      "sorcerer_level": 4
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "One on each Sorcerer level.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.spellcasting/change-two",
+     "situation": "Reaches level 4 and tries to replace two prepared spells.",
+     "inputs": {
+      "sorcerer_level": 4
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "One on each Sorcerer level.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.spellcasting/replace-cantrip",
+     "situation": "Reaches level 2 and tries to replace two cantrips.",
+     "inputs": {
+      "sorcerer_level": 2
+     },
+     "expected": {
+      "replaced": 1,
+      "cantrips": 4
+     },
+     "basis": "stated",
+     "why": "One on each Sorcerer level.",
+     "math": [
+      "T_cantrips[1]==x['cantrips']"
+     ]
+    },
+    {
+     "id": "sorcerer.spellcasting/focus",
+     "situation": "Holds an Arcane Focus and has no Component Pouch; casts a Sorcerer spell whose Material component has no cost and isn't consumed.",
+     "inputs": {
+      "sorcerer_level": 1
+     },
+     "expected": {
+      "can_cast": true
+     },
+     "basis": "derived",
+     "why": "An Arcane Focus stands in for the Material component.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "sorcerer.spellcasting"
+  },
+  {
+   "name": "Innate Sorcery",
+   "ruleset_id": "innate_sorcery",
+   "subclass": null,
+   "level": 1,
+   "repeated": null,
+   "changes": [
+    {
+     "level": 7,
+     "what": "Sorcery Incarnate"
+    },
+    {
+     "level": 20,
+     "what": "Arcane Apotheosis"
+    }
+   ],
+   "book": {
+    "heading": "Level 1: Innate Sorcery",
+    "pages": [
+     65,
+     66
+    ],
+    "quotes": [
+     "As a Bonus Action, you can unleash that magic for 1 minute",
+     "The spell save DC of your Sorcerer spells increases by 1.",
+     "You have Advantage on the attack rolls of Sorcerer spells you cast.",
+     "You can use this feature twice, and you regain all expended uses of it when you finish a Long Rest."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "cost": "Bonus Action",
+    "duration": "1 minute",
+    "save_dc": "+1 for Sorcerer spells",
+    "attack_rolls": "Advantage for Sorcerer spells",
+    "uses_total": 2,
+    "refill": "Long Rest"
+   },
+   "cases": [
+    {
+     "id": "sorcerer.innate_sorcery/dc",
+     "situation": "Charisma 17.",
+     "inputs": {
+      "sorcerer_level": 1,
+      "cha": 17
+     },
+     "expected": {
+      "save_dc": 14,
+      "attack_bonus": 5,
+      "uses_left": 1
+     },
+     "basis": "stated",
+     "why": "8 + 3 + 2 + 1; the attack bonus is unchanged.",
+     "math": [
+      "8+mod(cha)+pb(level)+1==x['save_dc']",
+      "mod(cha)+pb(level)==x['attack_bonus']"
+     ]
+    },
+    {
+     "id": "sorcerer.innate_sorcery/fire-bolt",
+     "situation": "Casts Fire Bolt as a Sorcerer cantrip.",
+     "inputs": {
+      "sorcerer_level": 1
+     },
+     "expected": {
+      "advantage": true
+     },
+     "basis": "stated",
+     "why": "A Sorcerer spell's attack roll.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.innate_sorcery/other-class",
+     "situation": "Casts a Cleric spell while it is active.",
+     "inputs": {
+      "sorcerer_level": 1,
+      "cleric_level": 1
+     },
+     "expected": {
+      "dc_bonus": 0,
+      "advantage": false
+     },
+     "basis": "stated",
+     "why": "Sorcerer spells only.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.innate_sorcery/third-use",
+     "situation": "Has used Innate Sorcery twice; finishes a Short Rest and tries it again.",
+     "inputs": {
+      "sorcerer_level": 1
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "stated",
+     "why": "Long Rest.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.innate_sorcery/dagger",
+     "situation": "Attacks with a Dagger while it is active.",
+     "inputs": {
+      "sorcerer_level": 1
+     },
+     "expected": {
+      "advantage": false
+     },
+     "basis": "stated",
+     "why": "Spell attacks only.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.innate_sorcery/cost",
+     "situation": "Activates Innate Sorcery with both uses left.",
+     "inputs": {
+      "sorcerer_level": 1,
+      "uses_left": 2
+     },
+     "expected": {
+      "action_used": false,
+      "bonus_action_used": true,
+      "reaction_used": false,
+      "uses_left": 1
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.innate_sorcery/one-minute",
+     "situation": "Activated it 1 minute ago.",
+     "inputs": {
+      "sorcerer_level": 1
+     },
+     "expected": {
+      "active": false
+     },
+     "basis": "stated",
+     "why": "1 minute.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "sorcerer.innate_sorcery"
+  },
+  {
+   "name": "Font of Magic",
+   "ruleset_id": "font_of_magic",
+   "subclass": null,
+   "level": 2,
+   "repeated": null,
+   "changes": [
+    {
+     "level": 3,
+     "what": "3 points"
+    },
+    {
+     "level": 4,
+     "what": "4 points"
+    },
+    {
+     "level": 5,
+     "what": "5 points"
+    },
+    {
+     "level": 6,
+     "what": "6 points"
+    },
+    {
+     "level": 7,
+     "what": "7 points"
+    },
+    {
+     "level": 8,
+     "what": "8 points"
+    },
+    {
+     "level": 9,
+     "what": "9 points"
+    },
+    {
+     "level": 10,
+     "what": "10 points"
+    },
+    {
+     "level": 11,
+     "what": "11 points"
+    },
+    {
+     "level": 12,
+     "what": "12 points"
+    },
+    {
+     "level": 13,
+     "what": "13 points"
+    },
+    {
+     "level": 14,
+     "what": "14 points"
+    },
+    {
+     "level": 15,
+     "what": "15 points"
+    },
+    {
+     "level": 16,
+     "what": "16 points"
+    },
+    {
+     "level": 17,
+     "what": "17 points"
+    },
+    {
+     "level": 18,
+     "what": "18 points"
+    },
+    {
+     "level": 19,
+     "what": "19 points"
+    },
+    {
+     "level": 20,
+     "what": "20 points"
+    }
+   ],
+   "book": {
+    "heading": "Level 2: Font of Magic",
+    "pages": [
+     66,
+     65
+    ],
+    "quotes": [
+     "You have 2 Sorcery Points, and you gain more as you reach higher levels, as shown in the Sorcery Points column of the Sorcerer Features table. You can’t have more Sorcery Points than the number shown in the table for your level. You regain all expended Sorcery Points when you finish a Long Rest.",
+     "You can expend a spell slot to gain a number of Sorcery Points equal to the slot’s level (no action required).",
+     "As a Bonus Action, you can transform unexpended Sorcery Points into one spell slot.",
+     "You can create a spell slot no higher than level 5.",
+     "Any spell slot you create with this feature vanishes when you finish a Long Rest."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "points": "equal to the Sorcerer level, from level 2",
+    "refill": "Long Rest",
+    "slot_to_points": "points equal to the slot level, no action",
+    "points_to_slot": {
+     "level_1": "2 points",
+     "level_2": "3 points",
+     "level_3": "5 points",
+     "level_4": "6 points",
+     "level_5": "7 points"
+    },
+    "minimum_level": {
+     "level_1": 2,
+     "level_2": 3,
+     "level_3": 5,
+     "level_4": 7,
+     "level_5": 9
+    },
+    "cost_to_create": "Bonus Action"
+   },
+   "cases": [
+    {
+     "id": "sorcerer.font_of_magic/slot-to-points",
+     "situation": "Level 5 with 1 point; expends a level 3 slot.",
+     "inputs": {
+      "sorcerer_level": 5,
+      "points": 1
+     },
+     "expected": {
+      "points": 4,
+      "action": null
+     },
+     "basis": "stated",
+     "why": "1 + 3.",
+     "math": [
+      "min(points+3,T_sorcery_points[4])==x['points']"
+     ]
+    },
+    {
+     "id": "sorcerer.font_of_magic/over-the-top",
+     "situation": "Level 5 with 4 points; expends a level 3 slot.",
+     "inputs": {
+      "sorcerer_level": 5,
+      "points": 4
+     },
+     "expected": {
+      "points": 5
+     },
+     "basis": "stated",
+     "why": "Never more than 5.",
+     "math": [
+      "min(points+3,T_sorcery_points[4])==x['points']"
+     ]
+    },
+    {
+     "id": "sorcerer.font_of_magic/create-3",
+     "situation": "Level 5 with 5 points; creates a level 3 slot.",
+     "inputs": {
+      "sorcerer_level": 5,
+      "points": 5
+     },
+     "expected": {
+      "points": 0,
+      "level_3_slots_gained": 1,
+      "cost": "Bonus Action"
+     },
+     "basis": "stated",
+     "why": "5 points.",
+     "math": [
+      "points-T_slot_cost[2]==x['points']"
+     ]
+    },
+    {
+     "id": "sorcerer.font_of_magic/too-low",
+     "situation": "Level 4 with 4 points tries for a level 3 slot.",
+     "inputs": {
+      "sorcerer_level": 4
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "It needs level 5 and 5 points.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.font_of_magic/level-6",
+     "situation": "Level 20 tries for a level 6 slot.",
+     "inputs": {
+      "sorcerer_level": 20
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "No higher than 5.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.font_of_magic/long-rest",
+     "situation": "Creates a level 1 slot, doesn't use it, and finishes a Long Rest at level 3.",
+     "inputs": {
+      "sorcerer_level": 3
+     },
+     "expected": {
+      "level_1_slots": 4
+     },
+     "basis": "stated",
+     "why": "The created slot vanishes; the table's four remain.",
+     "math": [
+      "T_spell_slots[2][0]==x['level_1_slots']"
+     ]
+    },
+    {
+     "id": "sorcerer.font_of_magic/extra-slot",
+     "situation": "Level 2 with all 3 slots unspent; pays 2 points for a level 1 slot.",
+     "inputs": {
+      "sorcerer_level": 2,
+      "points": 2
+     },
+     "expected": {
+      "level_1_slots": 4,
+      "points": 0
+     },
+     "basis": "derived",
+     "why": "Points are capped by the table; nothing caps created slots.",
+     "math": [
+      "T_spell_slots[1][0]+1==x['level_1_slots']"
+     ]
+    },
+    {
+     "id": "sorcerer.font_of_magic/two-classes",
+     "situation": "Sorcerer 4 / Bard 3.",
+     "inputs": {
+      "sorcerer_level": 4,
+      "bard_level": 3
+     },
+     "expected": {
+      "points": 4
+     },
+     "basis": "stated",
+     "why": "Sorcerer level.",
+     "math": [
+      "sorcerer_level==x['points']"
+     ]
+    },
+    {
+     "id": "sorcerer.font_of_magic/long-rest-points",
+     "situation": "All points spent at level 5; finishes a Long Rest.",
+     "inputs": {
+      "sorcerer_level": 5
+     },
+     "expected": {
+      "points": 5
+     },
+     "basis": "stated",
+     "why": "All of them.",
+     "math": [
+      "sorcerer_level==x['points']"
+     ]
+    },
+    {
+     "id": "sorcerer.font_of_magic/create-level-1",
+     "situation": "Creates a level 1 slot at the lowest level that can.",
+     "inputs": {
+      "sorcerer_level": 2,
+      "points": 2
+     },
+     "expected": {
+      "cost": 2,
+      "points": 0
+     },
+     "basis": "stated",
+     "why": "The Creating Spell Slots table.",
+     "math": [
+      "points-x['cost']==x['points']"
+     ]
+    },
+    {
+     "id": "sorcerer.font_of_magic/create-level-2",
+     "situation": "Creates a level 2 slot at the lowest level that can.",
+     "inputs": {
+      "sorcerer_level": 3,
+      "points": 3
+     },
+     "expected": {
+      "cost": 3,
+      "points": 0
+     },
+     "basis": "stated",
+     "why": "The Creating Spell Slots table.",
+     "math": [
+      "points-x['cost']==x['points']"
+     ]
+    },
+    {
+     "id": "sorcerer.font_of_magic/create-level-3",
+     "situation": "Creates a level 3 slot at the lowest level that can.",
+     "inputs": {
+      "sorcerer_level": 5,
+      "points": 5
+     },
+     "expected": {
+      "cost": 5,
+      "points": 0
+     },
+     "basis": "stated",
+     "why": "The Creating Spell Slots table.",
+     "math": [
+      "points-x['cost']==x['points']"
+     ]
+    },
+    {
+     "id": "sorcerer.font_of_magic/create-level-4",
+     "situation": "Creates a level 4 slot at the lowest level that can.",
+     "inputs": {
+      "sorcerer_level": 7,
+      "points": 7
+     },
+     "expected": {
+      "cost": 6,
+      "points": 1
+     },
+     "basis": "stated",
+     "why": "The Creating Spell Slots table.",
+     "math": [
+      "points-x['cost']==x['points']"
+     ]
+    },
+    {
+     "id": "sorcerer.font_of_magic/create-level-5",
+     "situation": "Creates a level 5 slot at the lowest level that can.",
+     "inputs": {
+      "sorcerer_level": 9,
+      "points": 9
+     },
+     "expected": {
+      "cost": 7,
+      "points": 2
+     },
+     "basis": "stated",
+     "why": "The Creating Spell Slots table.",
+     "math": [
+      "points-x['cost']==x['points']"
+     ]
+    },
+    {
+     "id": "sorcerer.font_of_magic/create-level-2-early",
+     "situation": "Tries to create a level 2 slot at level 2.",
+     "inputs": {
+      "sorcerer_level": 2
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Level 3 or higher.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.font_of_magic/create-level-3-early",
+     "situation": "Tries to create a level 3 slot at level 4.",
+     "inputs": {
+      "sorcerer_level": 4
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Level 5 or higher.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.font_of_magic/create-level-4-early",
+     "situation": "Tries to create a level 4 slot at level 6.",
+     "inputs": {
+      "sorcerer_level": 6
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Level 7 or higher.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.font_of_magic/create-level-5-early",
+     "situation": "Tries to create a level 5 slot at level 8.",
+     "inputs": {
+      "sorcerer_level": 8
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Level 9 or higher.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "sorcerer.font_of_magic"
+  },
+  {
+   "name": "Metamagic",
+   "ruleset_id": "metamagic",
+   "subclass": null,
+   "level": 2,
+   "repeated": null,
+   "changes": [
+    {
+     "level": 10,
+     "what": "four options"
+    },
+    {
+     "level": 17,
+     "what": "six options"
+    }
+   ],
+   "book": {
+    "heading": "Level 2: Metamagic",
+    "pages": [
+     66,
+     67
+    ],
+    "quotes": [
+     "you gain two Metamagic options of your choice",
+     "You can use only one Metamagic option on a spell when you cast it unless otherwise noted in one of those options.",
+     "Whenever you gain a Sorcerer level, you can replace one of your Metamagic options with one you don’t know. You gain two more options at Sorcerer level 10 and two more at Sorcerer level 17.",
+     "choose a number of those creatures up to your Charisma modifier (minimum of one creature). A chosen creature automatically succeeds on its saving throw against the spell, and",
+     "it takes no damage if it would normally take half damage on a successful save.",
+     "you can spend 1 Sorcery Point to double the spell’s range. Or when you cast a spell that has a range of Touch, you can spend 1 Sorcery Point to make the spell’s range 30 feet.",
+     "reroll a number of the damage dice up to your Charisma modifier (minimum of one), and you must use the new rolls.",
+     "double its duration to a maximum duration of 24 hours.",
+     "you can spend 2 Sorcery Points to give one target of the spell Disadvantage on saves against the spell.",
+     "you can spend 2 Sorcery Points to change the casting time to a Bonus Action for this casting. You can’t modify a spell in this way if you’ve already cast a level 1+ spell on the current turn, nor can you cast a level 1+ spell on this turn after modifying a spell in this way.",
+     "If you make an attack roll for a spell and miss, you can spend 1 Sorcery Point to reroll the d20, and you must use the new roll.",
+     "cast it without any Verbal, Somatic, or Material components, except Material components that are consumed by the spell or that have a cost specified in the spell.",
+     "Acid, Cold, Fire, Lightning, Poison, Thunder",
+     "you can spend 1 Sorcery Point to increase the spell’s effective level by 1."
+    ],
+    "related": [
+     {
+      "page": 112,
+      "quote": "You can target one additional creature for each spell slot level above 1."
+     }
+    ]
+   },
+   "numbers": {
+    "options_known": {
+     "level_2": 2,
+     "level_10": 4,
+     "level_17": 6
+    },
+    "per_spell": 1,
+    "costs": {
+     "careful": 1,
+     "distant": 1,
+     "empowered": 1,
+     "extended": 1,
+     "heightened": 2,
+     "quickened": 2,
+     "seeking": 1,
+     "subtle": 1,
+     "transmuted": 1,
+     "twinned": 1
+    },
+    "usable_with_another": [
+     "empowered",
+     "seeking"
+    ],
+    "quickened_limit": "not on a turn when a level 1+ spell is cast as well, before or after"
+   },
+   "cases": [
+    {
+     "id": "sorcerer.metamagic/options",
+     "situation": "Options known at levels 2, 10 and 17.",
+     "inputs": {
+      "sorcerer_level": 17
+     },
+     "expected": {
+      "at_2": 2,
+      "at_10": 4,
+      "at_17": 6
+     },
+     "basis": "stated",
+     "why": "2, then two more, then two more.",
+     "math": [
+      "2+2==x['at_10']",
+      "2+2+2==x['at_17']"
+     ]
+    },
+    {
+     "id": "sorcerer.metamagic/two-at-once",
+     "situation": "Tries Quickened and Heightened on one spell.",
+     "inputs": {
+      "sorcerer_level": 5
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "One option on a spell unless the option says otherwise.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.metamagic/careful",
+     "situation": "Careful Spell: Fireball catches three allies; Charisma 16.",
+     "inputs": {
+      "sorcerer_level": 5,
+      "cha": 16
+     },
+     "expected": {
+      "protected": 3,
+      "ally_damage": 0,
+      "points_spent": 1
+     },
+     "basis": "stated",
+     "why": "Three automatically succeed, and half damage becomes none.",
+     "math": [
+      "max(mod(cha),1)==x['protected']"
+     ]
+    },
+    {
+     "id": "sorcerer.metamagic/careful-minimum",
+     "situation": "Careful Spell: Charisma 10.",
+     "inputs": {
+      "sorcerer_level": 5,
+      "cha": 10
+     },
+     "expected": {
+      "protected": 1
+     },
+     "basis": "stated",
+     "why": "At least one.",
+     "math": [
+      "max(mod(cha),1)==x['protected']"
+     ]
+    },
+    {
+     "id": "sorcerer.metamagic/distant",
+     "situation": "Distant Spell: Fire Bolt, range 120 ft.",
+     "inputs": {
+      "sorcerer_level": 5,
+      "range": 120
+     },
+     "expected": {
+      "range": 240,
+      "points_spent": 1
+     },
+     "basis": "stated",
+     "why": "Doubled.",
+     "math": [
+      "2*range==x['range']"
+     ]
+    },
+    {
+     "id": "sorcerer.metamagic/distant-touch",
+     "situation": "Distant Spell: A spell with a range of Touch.",
+     "inputs": {
+      "sorcerer_level": 5
+     },
+     "expected": {
+      "range": 30
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.metamagic/empowered",
+     "situation": "Empowered Spell: Rolls Fireball's 8d6 with Charisma 16.",
+     "inputs": {
+      "sorcerer_level": 5,
+      "cha": 16
+     },
+     "expected": {
+      "max_dice_rerolled": 3,
+      "must_use_new": true,
+      "points_spent": 1
+     },
+     "basis": "stated",
+     "why": "Up to +3 dice.",
+     "math": [
+      "max(mod(cha),1)==x['max_dice_rerolled']"
+     ]
+    },
+    {
+     "id": "sorcerer.metamagic/empowered-with-another",
+     "situation": "Empowered Spell: Empowered on a spell already Quickened.",
+     "inputs": {
+      "sorcerer_level": 5
+     },
+     "expected": {
+      "allowed": true,
+      "points_spent": 3
+     },
+     "basis": "stated",
+     "why": "The option says so; 2 + 1.",
+     "math": [
+      "2+1==x['points_spent']"
+     ]
+    },
+    {
+     "id": "sorcerer.metamagic/extended",
+     "situation": "Extended Spell: A 1-hour Concentration spell.",
+     "inputs": {
+      "sorcerer_level": 5
+     },
+     "expected": {
+      "duration_hours": 2,
+      "concentration_saves": "Advantage",
+      "points_spent": 1
+     },
+     "basis": "stated",
+     "why": "Doubled.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.metamagic/extended-maximum",
+     "situation": "Extended Spell: A 24-hour spell.",
+     "inputs": {
+      "sorcerer_level": 5
+     },
+     "expected": {
+      "duration_hours": 24
+     },
+     "basis": "stated",
+     "why": "Never more than 24 hours.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.metamagic/extended-short",
+     "situation": "Extended Spell: A spell lasting 1 round.",
+     "inputs": {
+      "sorcerer_level": 5
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "1 minute or longer.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.metamagic/heightened",
+     "situation": "Heightened Spell: Hold Person on one target.",
+     "inputs": {
+      "sorcerer_level": 5
+     },
+     "expected": {
+      "save": "Disadvantage",
+      "targets": 1,
+      "points_spent": 2
+     },
+     "basis": "stated",
+     "why": "One target, on its saves against the spell.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.metamagic/quickened",
+     "situation": "Quickened Spell: Quickens Fireball, then takes the Magic action for Fire Bolt.",
+     "inputs": {
+      "sorcerer_level": 5
+     },
+     "expected": {
+      "allowed": true,
+      "points_spent": 2
+     },
+     "basis": "derived",
+     "why": "A cantrip isn't a level 1+ spell.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.metamagic/quickened-level-1",
+     "situation": "Quickened Spell: Quickens Fire Bolt, then tries to cast Fireball as an action on the same turn.",
+     "inputs": {
+      "sorcerer_level": 5
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "No level 1+ spell on the turn after a Quickened one.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.metamagic/seeking",
+     "situation": "Seeking Spell: Fire Bolt misses.",
+     "inputs": {
+      "sorcerer_level": 5
+     },
+     "expected": {
+      "rerolled": "the d20",
+      "must_use_new": true,
+      "points_spent": 1
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.metamagic/subtle",
+     "situation": "Subtle Spell: Casts a spell while gagged and bound.",
+     "inputs": {
+      "sorcerer_level": 5
+     },
+     "expected": {
+      "allowed": true,
+      "points_spent": 1
+     },
+     "basis": "derived",
+     "why": "No Verbal or Somatic components needed.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.metamagic/subtle-costly",
+     "situation": "Subtle Spell: The spell needs a diamond worth 300+ GP.",
+     "inputs": {
+      "sorcerer_level": 5
+     },
+     "expected": {
+      "diamond_still_needed": true
+     },
+     "basis": "stated",
+     "why": "Priced and consumed materials are still needed.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.metamagic/transmuted",
+     "situation": "Transmuted Spell: Changes Fireball to Cold.",
+     "inputs": {
+      "sorcerer_level": 5
+     },
+     "expected": {
+      "allowed": true,
+      "points_spent": 1
+     },
+     "basis": "stated",
+     "why": "Both are on the list.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.metamagic/transmuted-radiant",
+     "situation": "Transmuted Spell: Tries to change a Radiant spell to Fire.",
+     "inputs": {
+      "sorcerer_level": 5
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Radiant isn't on the list.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.metamagic/twinned",
+     "situation": "Twinned Spell: Charm Person with a level 1 slot.",
+     "inputs": {
+      "sorcerer_level": 5
+     },
+     "expected": {
+      "targets": 2,
+      "slot_spent": 1,
+      "points_spent": 1
+     },
+     "basis": "stated",
+     "why": "Its effective level becomes 2.",
+     "math": [],
+     "srd_lite": {
+      "says": "no Charm Person",
+      "kind": "only the example changes; the rule stands",
+      "use_instead": "Hold Person with a level 2 slot: 2 targets, 1 point",
+      "stated_in": "rulesets/srd-lite/ATTRIBUTION.md",
+      "quote": "SRD Lite has a reduced spell list of 117 supported spells, without consumables."
+     }
+    },
+    {
+     "id": "sorcerer.metamagic/twinned-fireball",
+     "situation": "Twinned Spell: Tries it on Fireball.",
+     "inputs": {
+      "sorcerer_level": 5
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "derived",
+     "why": "A higher slot adds damage to Fireball, not a target.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.metamagic/swap",
+     "situation": "Reaches level 3.",
+     "inputs": {
+      "sorcerer_level": 3
+     },
+     "expected": {
+      "options_replaced": 1
+     },
+     "basis": "stated",
+     "why": "One on each level.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.metamagic/quickened-after-spell",
+     "situation": "Quickened Spell: has cast a level 1 spell with a Bonus Action this turn; tries to use Quickened Spell on another spell.",
+     "inputs": {
+      "sorcerer_level": 5
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Not after a level 1+ spell on the same turn.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.metamagic/seeking-with-another",
+     "situation": "Seeking Spell: a spell attack already changed by Distant Spell misses.",
+     "inputs": {
+      "sorcerer_level": 5
+     },
+     "expected": {
+      "allowed": true,
+      "points_spent": 2
+     },
+     "basis": "stated",
+     "why": "Seeking can join another option; 1 + 1.",
+     "math": [
+      "1+1==x['points_spent']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "sorcerer.metamagic"
+  },
+  {
+   "name": "Sorcerer Subclass",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": 3,
+   "repeated": "every class has one",
+   "changes": [
+    {
+     "level": 6,
+     "what": "subclass feature"
+    },
+    {
+     "level": 14,
+     "what": "subclass feature"
+    },
+    {
+     "level": 18,
+     "what": "subclass feature"
+    }
+   ],
+   "book": {
+    "heading": "Level 3: Sorcerer Subclass",
+    "pages": [
+     66
+    ],
+    "quotes": [
+     "You gain a Sorcerer subclass of your choice. The Draconic Sorcery subclass is detailed after this class’s description.",
+     "For the rest of your career, you gain each of your subclass’s features that are of your Sorcerer level or lower."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "choose": 1,
+    "options": [
+     "Draconic Sorcery"
+    ],
+    "feature_levels": [
+     3,
+     6,
+     14,
+     18
+    ]
+   },
+   "cases": [
+    {
+     "id": "sorcerer.sorcerer_subclass/choose-at-3",
+     "situation": "Reaches Sorcerer 3 and chooses Draconic Sorcery.",
+     "inputs": {
+      "sorcerer_level": 3
+     },
+     "expected": {
+      "gains": [
+       "Draconic Resilience",
+       "Draconic Spells"
+      ]
+     },
+     "basis": "stated",
+     "why": "The subclass's level 3 features.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.sorcerer_subclass/level-2",
+     "situation": "Tries to choose at Sorcerer 2.",
+     "inputs": {
+      "sorcerer_level": 2
+     },
+     "expected": {
+      "can_choose": false
+     },
+     "basis": "stated",
+     "why": "Level 3.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.sorcerer_subclass/two-classes",
+     "situation": "Sorcerer 3 with 6 levels in another class.",
+     "inputs": {
+      "sorcerer_level": 3,
+      "character_level": 9
+     },
+     "expected": {
+      "highest_subclass_feature_level": 3
+     },
+     "basis": "stated",
+     "why": "The Sorcerer level counts, not the character level.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "sorcerer.sorcerer_subclass"
+  },
+  {
+   "name": "Ability Score Improvement",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": 4,
+   "repeated": "every class has one",
+   "changes": [
+    {
+     "level": 8,
+     "what": "another feat"
+    },
+    {
+     "level": 12,
+     "what": "another feat"
+    },
+    {
+     "level": 16,
+     "what": "another feat"
+    }
+   ],
+   "book": {
+    "heading": "Level 4: Ability Score Improvement",
+    "pages": [
+     66
+    ],
+    "quotes": [
+     "You gain the Ability Score Improvement feat (see “Feats”) or another feat of your choice for which you qualify. You gain this feature again at Sorcerer levels 8, 12, and 16."
+    ],
+    "related": [
+     {
+      "page": 87,
+      "quote": "This feat can’t increase an ability score above 20."
+     },
+     {
+      "page": 23,
+      "quote": "When your Constitution modifier increases by 1, your Hit Point maximum increases by 1 for each level you have attained."
+     }
+    ]
+   },
+   "numbers": {
+    "gain": "one feat",
+    "feat": "+2 to one score or +1 to two",
+    "maximum": 20,
+    "levels": [
+     4,
+     8,
+     12,
+     16
+    ]
+   },
+   "cases": [
+    {
+     "id": "sorcerer.ability_score_improvement/two-to-one",
+     "situation": "Charisma 16, +2 to Charisma.",
+     "inputs": {
+      "sorcerer_level": 4,
+      "cha": 16
+     },
+     "expected": {
+      "cha": 18,
+      "modifier": 4
+     },
+     "basis": "derived",
+     "why": "A score of 18 gives +4.",
+     "math": [
+      "cha+2==x['cha']",
+      "mod(x['cha'])==x['modifier']"
+     ]
+    },
+    {
+     "id": "sorcerer.ability_score_improvement/one-to-two",
+     "situation": "Charisma 17 and Constitution 13, +1 to each.",
+     "inputs": {
+      "sorcerer_level": 4,
+      "cha": 17,
+      "con": 13
+     },
+     "expected": {
+      "cha": 18,
+      "con": 14,
+      "hit_point_maximum_gain": 4
+     },
+     "basis": "derived",
+     "why": "The Constitution modifier rises from +1 to +2, worth 1 Hit Point for each of 4 levels.",
+     "math": [
+      "(mod(x['con'])-mod(con))*level==x['hit_point_maximum_gain']"
+     ]
+    },
+    {
+     "id": "sorcerer.ability_score_improvement/maximum",
+     "situation": "Charisma 19; puts +2 into Charisma.",
+     "inputs": {
+      "sorcerer_level": 4,
+      "cha": 19
+     },
+     "expected": {
+      "cha": 20
+     },
+     "basis": "derived",
+     "why": "This feat can't raise a score above 20.",
+     "math": [
+      "min(cha+2,20)==x['cha']"
+     ]
+    },
+    {
+     "id": "sorcerer.ability_score_improvement/count",
+     "situation": "Feats from this feature by Sorcerer 16.",
+     "inputs": {
+      "sorcerer_level": 16
+     },
+     "expected": {
+      "count": 4
+     },
+     "basis": "stated",
+     "why": "Levels 4, 8, 12, and 16.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.ability_score_improvement/between",
+     "situation": "Feats from this feature at Sorcerer 7, the level before the second.",
+     "inputs": {
+      "sorcerer_level": 7
+     },
+     "expected": {
+      "count": 1
+     },
+     "basis": "stated",
+     "why": "The second comes at level 8.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "sorcerer.ability_score_improvement"
+  },
+  {
+   "name": "Sorcerous Restoration",
+   "ruleset_id": "sorcerous_restoration",
+   "subclass": null,
+   "level": 5,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 5: Sorcerous Restoration",
+    "pages": [
+     66
+    ],
+    "quotes": [
+     "When you finish a Short Rest, you can regain expended Sorcery Points, but no more than a number equal to half your Sorcerer level (round down). Once you use this feature, you can’t do so again until you finish a Long Rest."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "trigger": "finishing a Short Rest",
+    "points": "up to half the Sorcerer level, rounded down",
+    "uses_total": 1,
+    "refill": "Long Rest"
+   },
+   "cases": [
+    {
+     "id": "sorcerer.sorcerous_restoration/level-5",
+     "situation": "0 points at level 5.",
+     "inputs": {
+      "sorcerer_level": 5,
+      "points": 0
+     },
+     "expected": {
+      "points": 2
+     },
+     "basis": "stated",
+     "why": "Half of 5, rounded down.",
+     "math": [
+      "min(points+half(sorcerer_level),T_sorcery_points[4])==x['points']"
+     ]
+    },
+    {
+     "id": "sorcerer.sorcerous_restoration/nearly-full",
+     "situation": "9 points at level 10.",
+     "inputs": {
+      "sorcerer_level": 10,
+      "points": 9
+     },
+     "expected": {
+      "points": 10
+     },
+     "basis": "stated",
+     "why": "Only expended points come back.",
+     "math": [
+      "min(points+half(sorcerer_level),T_sorcery_points[9])==x['points']"
+     ]
+    },
+    {
+     "id": "sorcerer.sorcerous_restoration/again",
+     "situation": "Has used Sorcerous Restoration today; finishes a second Short Rest.",
+     "inputs": {
+      "sorcerer_level": 5
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "stated",
+     "why": "Long Rest.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "sorcerer.sorcerous_restoration"
+  },
+  {
+   "name": "Sorcery Incarnate",
+   "ruleset_id": "sorcery_incarnate",
+   "subclass": null,
+   "level": 7,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 7: Sorcery Incarnate",
+    "pages": [
+     66
+    ],
+    "quotes": [
+     "If you have no uses of Innate Sorcery left, you can use it if you spend 2 Sorcery Points when you take the Bonus Action to activate it.",
+     "while your Innate Sorcery feature is active, you can use up to two of your Metamagic options on each spell you cast."
+    ],
+    "related": [
+     {
+      "page": 10,
+      "quote": "You can take only one Bonus Action on your turn, so you must choose which Bonus Action to use if you have more than one available."
+     }
+    ]
+   },
+   "numbers": {
+    "innate_sorcery": "2 Sorcery Points when no uses are left",
+    "cost": "the Bonus Action, as always",
+    "metamagic_per_spell": "two while Innate Sorcery is active"
+   },
+   "cases": [
+    {
+     "id": "sorcerer.sorcery_incarnate/pay",
+     "situation": "No uses of Innate Sorcery left, 7 points; activates it.",
+     "inputs": {
+      "sorcerer_level": 7,
+      "points": 7
+     },
+     "expected": {
+      "active": true,
+      "points": 5
+     },
+     "basis": "stated",
+     "why": "2 points.",
+     "math": [
+      "points-2==x['points']"
+     ]
+    },
+    {
+     "id": "sorcerer.sorcery_incarnate/uses-left",
+     "situation": "One use of Innate Sorcery left; activates it.",
+     "inputs": {
+      "sorcerer_level": 7,
+      "points": 7
+     },
+     "expected": {
+      "points": 7,
+      "uses_left": 0
+     },
+     "basis": "derived",
+     "why": "The use is spent, not points.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.sorcery_incarnate/no-bonus-action",
+     "situation": "No uses of Innate Sorcery left, 7 points, and the Bonus Action already taken this turn; tries to activate it.",
+     "inputs": {
+      "sorcerer_level": 7,
+      "points": 7
+     },
+     "expected": {
+      "active": false,
+      "points": 7
+     },
+     "basis": "derived",
+     "why": "Paying doesn't remove the Bonus Action it takes, and a turn has only one.",
+     "math": [
+      "points==x['points']"
+     ]
+    },
+    {
+     "id": "sorcerer.sorcery_incarnate/two-options",
+     "situation": "Innate Sorcery is active; uses Quickened and Heightened on one spell.",
+     "inputs": {
+      "sorcerer_level": 7
+     },
+     "expected": {
+      "allowed": true,
+      "points_spent": 4
+     },
+     "basis": "stated",
+     "why": "2 + 2.",
+     "math": [
+      "2+2==x['points_spent']"
+     ]
+    },
+    {
+     "id": "sorcerer.sorcery_incarnate/not-active",
+     "situation": "Innate Sorcery isn't active; tries Quickened and Heightened on one spell.",
+     "inputs": {
+      "sorcerer_level": 7
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Only while active.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "sorcerer.sorcery_incarnate"
+  },
+  {
+   "name": "Epic Boon",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": 19,
+   "repeated": "every class has one",
+   "changes": [],
+   "book": {
+    "heading": "Level 19: Epic Boon",
+    "pages": [
+     66
+    ],
+    "quotes": [
+     "You gain an Epic Boon feat (see “Feats”) or another feat of your choice for which you qualify. Boon of Dimensional Travel is recommended."
+    ],
+    "related": [
+     {
+      "page": 88,
+      "quote": "tack action or the Magic action, you can teleport up to 30 feet to an unoccupied space you can see."
+     }
+    ]
+   },
+   "numbers": {
+    "gain": "one feat",
+    "recommended": "Boon of Dimensional Travel",
+    "boon_score": "+1 to one score the feat allows, to a maximum of 30"
+   },
+   "cases": [
+    {
+     "id": "sorcerer.epic_boon/blink",
+     "situation": "Casts a spell with the Magic action, then teleports.",
+     "inputs": {
+      "sorcerer_level": 19
+     },
+     "expected": {
+      "allowed": true,
+      "max_distance": 30
+     },
+     "basis": "derived",
+     "why": "Right after the Attack or Magic action.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.epic_boon/level-18",
+     "situation": "Tries to take an Epic Boon feat at level 18.",
+     "inputs": {
+      "sorcerer_level": 18
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "derived",
+     "why": "Epic Boon feats need level 19.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "sorcerer.epic_boon"
+  },
+  {
+   "name": "Arcane Apotheosis",
+   "ruleset_id": "arcane_apotheosis",
+   "subclass": null,
+   "level": 20,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 20: Arcane Apotheosis",
+    "pages": [
+     66
+    ],
+    "quotes": [
+     "While your Innate Sorcery feature is active, you can use one Metamagic option on each of your turns without spending Sorcery Points on it."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "free_metamagic": "one option on each of your turns, while Innate Sorcery is active"
+   },
+   "cases": [
+    {
+     "id": "sorcerer.arcane_apotheosis/free",
+     "situation": "Active; Heightened on one spell.",
+     "inputs": {
+      "sorcerer_level": 20,
+      "points": 20
+     },
+     "expected": {
+      "points": 20
+     },
+     "basis": "stated",
+     "why": "Free.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.arcane_apotheosis/two",
+     "situation": "Active; Quickened free and Heightened paid on one spell.",
+     "inputs": {
+      "sorcerer_level": 20,
+      "points": 20
+     },
+     "expected": {
+      "points": 18
+     },
+     "basis": "derived",
+     "why": "One is free; Sorcery Incarnate allows the second.",
+     "math": [
+      "points-2==x['points']"
+     ]
+    },
+    {
+     "id": "sorcerer.arcane_apotheosis/not-active",
+     "situation": "Innate Sorcery isn't active.",
+     "inputs": {
+      "sorcerer_level": 20,
+      "points": 20
+     },
+     "expected": {
+      "points": 18
+     },
+     "basis": "stated",
+     "why": "Heightened costs 2.",
+     "math": [
+      "points-2==x['points']"
+     ]
+    },
+    {
+     "id": "sorcerer.arcane_apotheosis/other-turn",
+     "situation": "Subtle Spell on a spell cast as a Reaction on another creature's turn.",
+     "inputs": {
+      "sorcerer_level": 20,
+      "points": 20
+     },
+     "expected": {
+      "points": 19
+     },
+     "basis": "stated",
+     "why": "Free only on your own turns.",
+     "math": [
+      "points-1==x['points']"
+     ]
+    },
+    {
+     "id": "sorcerer.arcane_apotheosis/second-spell",
+     "situation": "Innate Sorcery is active; has used a free Heightened Spell this turn, then uses Subtle Spell on a cantrip the same turn.",
+     "inputs": {
+      "sorcerer_level": 20,
+      "points": 20
+     },
+     "expected": {
+      "points": 19
+     },
+     "basis": "stated",
+     "why": "One free option on each turn; Subtle costs 1.",
+     "math": [
+      "points-1==x['points']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "sorcerer.arcane_apotheosis"
+  },
+  {
+   "name": "Draconic Resilience",
+   "ruleset_id": null,
+   "subclass": "draconic_sorcery",
+   "level": 3,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 3: Draconic Resilience",
+    "pages": [
+     69
+    ],
+    "quotes": [
+     "Your Hit Point maximum increases by 3, and it increases by 1 whenever you gain another Sorcerer level.",
+     "While you aren’t wearing armor, your base Armor Class equals 10 plus your Dexterity and Charisma modifiers."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "hit_point_maximum": "+3 at level 3, +1 for each later Sorcerer level",
+    "base_ac": "10 + Dexterity modifier + Charisma modifier, without armor"
+   },
+   "cases": [
+    {
+     "id": "sorcerer.draconic_sorcery.draconic_resilience/level-3",
+     "situation": "Constitution 14, all fixed Hit Points (6, then 4 a level).",
+     "inputs": {
+      "sorcerer_level": 3,
+      "con": 14
+     },
+     "expected": {
+      "bonus": 3,
+      "hit_point_maximum": 23
+     },
+     "basis": "derived",
+     "why": "6 + 4 + 4 + 3 x 2 + 3.",
+     "math": [
+      "6+4*2+mod(con)*sorcerer_level+3==x['hit_point_maximum']"
+     ]
+    },
+    {
+     "id": "sorcerer.draconic_sorcery.draconic_resilience/level-10",
+     "situation": "The bonus at level 10.",
+     "inputs": {
+      "sorcerer_level": 10
+     },
+     "expected": {
+      "bonus": 10
+     },
+     "basis": "stated",
+     "why": "3 + 7.",
+     "math": [
+      "3+(sorcerer_level-3)==x['bonus']"
+     ]
+    },
+    {
+     "id": "sorcerer.draconic_sorcery.draconic_resilience/two-classes",
+     "situation": "Sorcerer 5 / Fighter 4.",
+     "inputs": {
+      "sorcerer_level": 5,
+      "fighter_level": 4
+     },
+     "expected": {
+      "bonus": 5
+     },
+     "basis": "stated",
+     "why": "Sorcerer levels only.",
+     "math": [
+      "3+(sorcerer_level-3)==x['bonus']"
+     ]
+    },
+    {
+     "id": "sorcerer.draconic_sorcery.draconic_resilience/ac",
+     "situation": "Dexterity 14, Charisma 18.",
+     "inputs": {
+      "sorcerer_level": 3,
+      "dex": 14,
+      "cha": 18
+     },
+     "expected": {
+      "ac": 16
+     },
+     "basis": "stated",
+     "why": "10 + 2 + 4.",
+     "math": [
+      "10+mod(dex)+mod(cha)==x['ac']"
+     ]
+    },
+    {
+     "id": "sorcerer.draconic_sorcery.draconic_resilience/leather",
+     "situation": "Puts on Leather Armor (11 + Dexterity).",
+     "inputs": {
+      "sorcerer_level": 3,
+      "dex": 14
+     },
+     "expected": {
+      "ac": 13
+     },
+     "basis": "derived",
+     "why": "The feature needs no armor.",
+     "math": [
+      "11+mod(dex)==x['ac']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "sorcerer.draconic_sorcery.draconic_resilience"
+  },
+  {
+   "name": "Draconic Spells",
+   "ruleset_id": null,
+   "subclass": "draconic_sorcery",
+   "level": 3,
+   "repeated": null,
+   "changes": [
+    {
+     "level": 5,
+     "what": "Fear, Fly"
+    },
+    {
+     "level": 7,
+     "what": "Arcane Eye, Charm Monster"
+    },
+    {
+     "level": 9,
+     "what": "Legend Lore, Summon Dragon"
+    }
+   ],
+   "book": {
+    "heading": "Level 3: Draconic Spells",
+    "pages": [
+     70
+    ],
+    "quotes": [
+     "When you reach a Sorcerer level specified in the Draconic Spells table, you thereafter always have the listed spells prepared.",
+     "Alter Self, Chromatic Orb, Command, Dragon’s Breath",
+     "Fear, Fly",
+     "Arcane Eye, Charm Monster",
+     "Legend Lore, Summon Dragon"
+    ],
+    "related": [
+     {
+      "page": 65,
+      "quote": "If another Sorcerer feature gives you spells that you always have prepared, those spells don’t count"
+     }
+    ]
+   },
+   "numbers": {
+    "always_prepared": {
+     "level_3": [
+      "Alter Self",
+      "Chromatic Orb",
+      "Command",
+      "Dragon’s Breath"
+     ],
+     "level_5": [
+      "Fear",
+      "Fly"
+     ],
+     "level_7": [
+      "Arcane Eye",
+      "Charm Monster"
+     ],
+     "level_9": [
+      "Legend Lore",
+      "Summon Dragon"
+     ]
+    }
+   },
+   "cases": [
+    {
+     "id": "sorcerer.draconic_sorcery.draconic_spells/level-3",
+     "situation": "At level 3.",
+     "inputs": {
+      "sorcerer_level": 3
+     },
+     "expected": {
+      "spells": [
+       "Alter Self",
+       "Chromatic Orb",
+       "Command",
+       "Dragon’s Breath"
+      ],
+      "chosen_as_well": 6
+     },
+     "basis": "stated",
+     "why": "They don't count against the number.",
+     "math": [
+      "T_prepared_spells[2]==x['chosen_as_well']"
+     ]
+    },
+    {
+     "id": "sorcerer.draconic_sorcery.draconic_spells/level-9",
+     "situation": "At level 9.",
+     "inputs": {
+      "sorcerer_level": 9
+     },
+     "expected": {
+      "count": 10
+     },
+     "basis": "stated",
+     "why": "4 + 2 + 2 + 2.",
+     "math": [
+      "4+2+2+2==x['count']"
+     ]
+    },
+    {
+     "id": "sorcerer.draconic_sorcery.draconic_spells/level-6",
+     "situation": "At level 6.",
+     "inputs": {
+      "sorcerer_level": 6
+     },
+     "expected": {
+      "count": 6
+     },
+     "basis": "stated",
+     "why": "The next row is level 7.",
+     "math": [
+      "4+2==x['count']"
+     ]
+    },
+    {
+     "id": "sorcerer.draconic_sorcery.draconic_spells/list-5",
+     "situation": "Always prepared at level 5.",
+     "inputs": {
+      "sorcerer_level": 5
+     },
+     "expected": {
+      "spells": [
+       "Alter Self",
+       "Chromatic Orb",
+       "Command",
+       "Dragon’s Breath",
+       "Fear",
+       "Fly"
+      ]
+     },
+     "basis": "stated",
+     "why": "The table, up to that level.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.draconic_sorcery.draconic_spells/list-7",
+     "situation": "Always prepared at level 7.",
+     "inputs": {
+      "sorcerer_level": 7
+     },
+     "expected": {
+      "spells": [
+       "Alter Self",
+       "Chromatic Orb",
+       "Command",
+       "Dragon’s Breath",
+       "Fear",
+       "Fly",
+       "Arcane Eye",
+       "Charm Monster"
+      ]
+     },
+     "basis": "stated",
+     "why": "The table, up to that level.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.draconic_sorcery.draconic_spells/list-9",
+     "situation": "Always prepared at level 9.",
+     "inputs": {
+      "sorcerer_level": 9
+     },
+     "expected": {
+      "spells": [
+       "Alter Self",
+       "Chromatic Orb",
+       "Command",
+       "Dragon’s Breath",
+       "Fear",
+       "Fly",
+       "Arcane Eye",
+       "Charm Monster",
+       "Legend Lore",
+       "Summon Dragon"
+      ]
+     },
+     "basis": "stated",
+     "why": "The table, up to that level.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [
+    "Alter Self",
+    "Chromatic Orb",
+    "Command",
+    "Dragon’s Breath",
+    "Fear",
+    "Fly",
+    "Arcane Eye",
+    "Charm Monster",
+    "Legend Lore",
+    "Summon Dragon"
+   ],
+   "spells_not_in_srd_lite": [],
+   "key": "sorcerer.draconic_sorcery.draconic_spells"
+  },
+  {
+   "name": "Elemental Affinity",
+   "ruleset_id": null,
+   "subclass": "draconic_sorcery",
+   "level": 6,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 6: Elemental Affinity",
+    "pages": [
+     70
+    ],
+    "quotes": [
+     "Choose one of those types: Acid, Cold, Fire, Lightning, or Poison.",
+     "You have Resistance to that damage type, and when you cast a spell that deals damage of that type, you can add your Charisma modifier to one damage roll of that spell."
+    ],
+    "related": [
+     {
+      "page": 16,
+      "quote": "roll the damage once for all the targets"
+     },
+     {
+      "page": 187,
+      "quote": "round down if you end up with a fraction"
+     }
+    ]
+   },
+   "numbers": {
+    "choose_one": [
+     "Acid",
+     "Cold",
+     "Fire",
+     "Lightning",
+     "Poison"
+    ],
+    "resistance": "the chosen type",
+    "damage": "+ Charisma modifier to one damage roll of a spell of that type"
+   },
+   "cases": [
+    {
+     "id": "sorcerer.draconic_sorcery.elemental_affinity/fireball",
+     "situation": "Fire chosen; Fireball rolls 28 with Charisma 18; two targets fail.",
+     "inputs": {
+      "sorcerer_level": 6,
+      "cha": 18,
+      "roll": 28
+     },
+     "expected": {
+      "damage_each": 32
+     },
+     "basis": "derived",
+     "why": "One roll covers every target.",
+     "math": [
+      "roll+mod(cha)==x['damage_each']"
+     ]
+    },
+    {
+     "id": "sorcerer.draconic_sorcery.elemental_affinity/scorching-ray",
+     "situation": "All three rays of Scorching Ray hit, Charisma 18.",
+     "inputs": {
+      "sorcerer_level": 6,
+      "cha": 18
+     },
+     "expected": {
+      "rays_with_bonus": 1,
+      "bonus": 4
+     },
+     "basis": "stated",
+     "why": "One damage roll of the spell.",
+     "math": [
+      "mod(cha)==x['bonus']"
+     ]
+    },
+    {
+     "id": "sorcerer.draconic_sorcery.elemental_affinity/resistance",
+     "situation": "Takes 15 Fire.",
+     "inputs": {
+      "sorcerer_level": 6,
+      "damage": 15
+     },
+     "expected": {
+      "taken": 7
+     },
+     "basis": "derived",
+     "why": "Half, rounded down.",
+     "math": [
+      "half(damage)==x['taken']"
+     ]
+    },
+    {
+     "id": "sorcerer.draconic_sorcery.elemental_affinity/other-type",
+     "situation": "Casts a Cold spell.",
+     "inputs": {
+      "sorcerer_level": 6
+     },
+     "expected": {
+      "bonus": 0
+     },
+     "basis": "stated",
+     "why": "The chosen type only.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.draconic_sorcery.elemental_affinity/transmuted",
+     "situation": "Transmutes that Cold spell to Fire, Charisma 18.",
+     "inputs": {
+      "sorcerer_level": 6,
+      "cha": 18
+     },
+     "expected": {
+      "bonus": 4
+     },
+     "basis": "derived",
+     "why": "The spell now deals Fire.",
+     "math": [
+      "mod(cha)==x['bonus']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "sorcerer.draconic_sorcery.elemental_affinity"
+  },
+  {
+   "name": "Dragon Wings",
+   "ruleset_id": null,
+   "subclass": "draconic_sorcery",
+   "level": 14,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 14: Dragon Wings",
+    "pages": [
+     70
+    ],
+    "quotes": [
+     "As a Bonus Action, you can cause draconic wings to appear on your back. The wings last for 1 hour or until you dismiss them (no action required). For the duration, you have a Fly Speed of 60 feet.",
+     "Once you use this feature, you can’t use it again until you finish a Long Rest unless you spend 3 Sorcery Points (no action required) to restore your use of it."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "cost": "Bonus Action",
+    "duration": "1 hour",
+    "fly_speed": 60,
+    "uses_total": 1,
+    "refill": "Long Rest or 3 Sorcery Points"
+   },
+   "cases": [
+    {
+     "id": "sorcerer.draconic_sorcery.dragon_wings/fly",
+     "situation": "Uses it.",
+     "inputs": {
+      "sorcerer_level": 14
+     },
+     "expected": {
+      "fly_speed": 60,
+      "hours": 1
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.draconic_sorcery.dragon_wings/restore",
+     "situation": "Used once; 14 points.",
+     "inputs": {
+      "sorcerer_level": 14,
+      "points": 14
+     },
+     "expected": {
+      "can_use": true,
+      "points": 11
+     },
+     "basis": "stated",
+     "why": "3 points.",
+     "math": [
+      "points-3==x['points']"
+     ]
+    },
+    {
+     "id": "sorcerer.draconic_sorcery.dragon_wings/two-points",
+     "situation": "Used once; 2 points.",
+     "inputs": {
+      "sorcerer_level": 14,
+      "points": 2
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "stated",
+     "why": "It takes 3.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.draconic_sorcery.dragon_wings/cost",
+     "situation": "Uses Dragon Wings.",
+     "inputs": {
+      "sorcerer_level": 14
+     },
+     "expected": {
+      "action_used": false,
+      "bonus_action_used": true,
+      "reaction_used": false
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.draconic_sorcery.dragon_wings/dismiss",
+     "situation": "Has taken an action and a Bonus Action this turn; dismisses the wings.",
+     "inputs": {
+      "sorcerer_level": 14
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "No action required.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "sorcerer.draconic_sorcery.dragon_wings"
+  },
+  {
+   "name": "Dragon Companion",
+   "ruleset_id": null,
+   "subclass": "draconic_sorcery",
+   "level": 18,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 18: Dragon Companion",
+    "pages": [
+     70
+    ],
+    "quotes": [
+     "You can cast Summon Dragon without a Material component. You can also cast it once without a spell slot, and you regain the ability to cast it in this way when you finish a Long Rest.",
+     "Whenever you start casting the spell, you can modify it so that it doesn’t require Concentration. If you do so, the spell’s duration becomes 1 minute for that casting."
+    ],
+    "related": [
+     {
+      "page": 166,
+      "quote": "Level 5 Conjuration (Wizard) Casting Time: Action Range: 60 feet Components: V, S, M (an object with the image of a"
+     }
+    ]
+   },
+   "numbers": {
+    "material": "none needed",
+    "free_casts": 1,
+    "refill": "Long Rest",
+    "without_concentration": "duration becomes 1 minute"
+   },
+   "cases": [
+    {
+     "id": "sorcerer.draconic_sorcery.dragon_companion/free",
+     "situation": "Casts it free, keeping Concentration.",
+     "inputs": {
+      "sorcerer_level": 18
+     },
+     "expected": {
+      "slots_spent": 0,
+      "duration": "up to 1 hour"
+     },
+     "basis": "derived",
+     "why": "The spell's own duration.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.draconic_sorcery.dragon_companion/no-concentration",
+     "situation": "Modifies it while concentrating on Fly.",
+     "inputs": {
+      "sorcerer_level": 18
+     },
+     "expected": {
+      "duration": "1 minute",
+      "fly_ends": false
+     },
+     "basis": "stated",
+     "why": "No Concentration.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.draconic_sorcery.dragon_companion/second",
+     "situation": "Casts it again the same day.",
+     "inputs": {
+      "sorcerer_level": 18
+     },
+     "expected": {
+      "slot_needed": 5,
+      "material_needed": false
+     },
+     "basis": "derived",
+     "why": "A level 5 spell; the component is never needed.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.draconic_sorcery.dragon_companion/long-rest",
+     "situation": "Has cast it without a slot; finishes a Long Rest and does it again.",
+     "inputs": {
+      "sorcerer_level": 18
+     },
+     "expected": {
+      "allowed": true,
+      "slots_spent": 0
+     },
+     "basis": "stated",
+     "why": "A Long Rest gives it back.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.draconic_sorcery.dragon_companion/short-rest",
+     "situation": "Has cast it without a slot; tries it again after a Short Rest.",
+     "inputs": {
+      "sorcerer_level": 18
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Long Rest only.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [
+    "Summon Dragon"
+   ],
+   "spells_not_in_srd_lite": [],
+   "key": "sorcerer.draconic_sorcery.dragon_companion"
+  }
+ ]
+}
