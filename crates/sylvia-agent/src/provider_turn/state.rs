@@ -46,6 +46,13 @@ pub struct TurnProgress {
     pub ruleset_failed: bool,
     /// A saved or current action sequence stopped before completing.
     pub sequence_execution_stopped: bool,
+    /// No further turn begins in this reply: the player is owed a say
+    /// ([`super::hand_back`]).
+    pub story_goes_back: bool,
+    /// The GM-controlled actors whose turns have come up since the player last had a say, in order.
+    pub turns_up: Vec<String>,
+    /// The round whose calls were first answered as not run because the story goes back.
+    pub story_goes_back_told: Option<i64>,
 }
 
 /// A Campaign File change the Ruleset refused after the player had read the closing scene that

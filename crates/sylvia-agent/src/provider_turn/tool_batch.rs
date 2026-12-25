@@ -62,7 +62,7 @@ fn texts() -> &'static Json {
 }
 
 /// One exported `execute_tool_batch` instruction, by its result's code.
-fn batch_instruction(key: &str) -> &'static str {
+pub(super) fn batch_instruction(key: &str) -> &'static str {
     texts()["batch_instructions"][key].as_str().unwrap_or_else(|| panic!("no exported instruction {key}"))
 }
 
@@ -622,15 +622,7 @@ pub async fn execute_tool_batch(
                     state.locals.catalog_tool = Some(tool.clone());
                 }
                 Err(not_run) => {
-                    let mut result = object(vec![
-                        ("status", json!("superseded_by_catalog_refresh")),
-                        ("state_changed", json!(false)),
-                        ("instruction", json!(batch_instruction(not_run.instruction_key()))),
-                    ]);
-                    if let Some(reason) = not_run.reason() {
-                        result.insert("reason".into(), json!(reason));
-                    }
-                    leave(state, result, false)?;
+                    leave(state, not_run.result(), false)?;
                     continue;
                 }
             }

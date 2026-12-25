@@ -14,11 +14,20 @@ pub fn buffered_narration_is_settled(state: &ProviderTurnState) -> bool {
 }
 
 pub fn required_transition_can_run(state: &ProviderTurnState) -> bool {
-    !state.locals.required_transitions.is_empty() && !state.obligations.engine_transition_review_pending
+    !state.locals.required_transitions.is_empty()
+        && !state.obligations.engine_transition_review_pending
+        && !story_goes_back(state)
+}
+
+/// The player is owed a say before another turn begins, so this reply tells what happened and ends.
+pub fn story_goes_back(state: &ProviderTurnState) -> bool {
+    state.progress.story_goes_back
 }
 
 pub fn actor_decision_can_be_requested(state: &ProviderTurnState) -> bool {
-    !state.obligations.engine_transition_review_pending && !state.locals.participant_ooc_only
+    !state.obligations.engine_transition_review_pending
+        && !state.locals.participant_ooc_only
+        && !story_goes_back(state)
 }
 
 pub fn tool_round_needs_correction(state: &ProviderTurnState) -> bool {

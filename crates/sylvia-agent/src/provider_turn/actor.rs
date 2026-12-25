@@ -7,6 +7,7 @@
 //! its permitted observation and its own earlier decisions, one offered action proposed through
 //! `select_actor_action` and validated by the engine, and only a committed exchange kept.
 
+use super::hand_back;
 use super::state::ProviderTurnState;
 use super::tool_batch::without_replay_evidence;
 use super::{TurnEvents, TurnResult};
@@ -174,6 +175,7 @@ pub async fn execute_required_transition(
         ("tool_name", json!(transition.name)),
         ("basis_revision", json!(before.state.revision)),
     ]))?;
+    let player_turn = hand_back::before_step(adapter, state, turn_id, &action_id, events).await?;
     let command = AutomaticCall {
         campaign_id: &campaign_id,
         action_id: &action_id,
@@ -205,6 +207,7 @@ pub async fn execute_required_transition(
     if terminal.event_type == CanonicalEventType::ActionFailed {
         return Err(rejected_with("Automatic engine transition failed", "engine_transition_failed").into());
     }
+    hand_back::after_step(adapter, state, turn_id, player_turn, events).await?;
     let result_payload = tool_result.safe_payload.get("result").cloned().unwrap_or_else(|| json!({}));
     let combat = current_combat_state(&after.state.state);
     let current_actor = combat.get("active_actor").or_else(|| combat.get("current_actor"));

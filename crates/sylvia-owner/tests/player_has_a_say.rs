@@ -1,0 +1,182 @@
+//! A reply hands the story back before another turn begins, on a ruleset made up for this test: a
+//! night watch, where whoever sleeps through their turn draws a breath and the turn passes on. The
+//! rules pass a sleeper's turn inside the end of the one before it, so a GM-controlled actor's turn
+//! follows its own with nothing to see between them. The campaign is real (installed, created,
+//! played through the session loop); nothing here names another ruleset.
+
+use serde_json::{json, Value as J};
+use std::path::PathBuf;
+use sylvia_agent::builder::ruleset_tests::run_scenario;
+use sylvia_app::package_materialization::materialize_package_archive;
+use sylvia_app::ruleset_source::compile_ruleset_source;
+use sylvia_owner::ruleset_test_worker::scenario_owner;
+
+/// The watch's ruleset as Builder writes it.
+const SOURCE: &str = "format: 1
+id: example.watch
+version: 1.0.0
+label: Night Watch
+publisher: Example author
+action_guarantees:
+  format: 1
+  boundaries:
+    turn_end: [end_the_turn]
+mechanic_families:
+  pass_on:
+    parameters: []
+    pre_conditions: []
+    effects:
+    - condition: combat.ann_wakes == true
+      on_true:
+      - set: {field: combat.whose_watch, value: '''ann'''}
+      on_false:
+      - set: {field: combat.breaths, value: combat.breaths + 1}
+    - log: {message: The watch goes on.}
+    narrative: {}
+public_actions:
+- {name: end_the_turn, family: pass_on, description: End the turn of whoever has the watch., configure: {},
+   capability: example.watch.play, state_predicates: [], turn_statuses: [open], writers: [dm],
+   reference_availability: included, gameplay_resolution: engine_family, deterministic_part: null,
+   gm_part: null}
+private_mechanics: []
+definitions: {}
+participant_artifacts:
+- kind: watcher
+  schema_id: example.watch.watcher.v1
+  entity_kind: watcher
+  schema:
+    $id: example.watch.watcher.v1
+    type: object
+    required: [name, control]
+    properties:
+      name: {type: string, minLength: 1, maxLength: 32}
+      control: {type: string, enum: [player, gm]}
+    additionalProperties: false
+  entity_state_schema: {type: object, properties: {}, additionalProperties: true}
+  initial_state_calculations: []
+state_schemas:
+- {key: state, schema: {type: object}, references: [], visibility: engine}
+- {key: entities, schema: {type: object}, references: [], visibility: engine}
+- {key: combat, schema: {type: object}, references: [], visibility: engine}
+model_decision_boundary:
+  active_actor: {namespace: example.watch, key: combat.whose_watch}
+  actor_entities: {namespace: example.watch, key: entities}
+  participant_control: {field: control, player_values: [player]}
+  default_owner: gm
+ui_surfaces: []
+operating_guide: null
+";
+
+fn watcher(id: &str, name: &str, control: &str) -> J {
+    json!({"id": id, "kind": "watcher", "schema_id": "example.watch.watcher.v1",
+           "data": {"name": name, "control": control}})
+}
+
+/// The same watch with no turn end declared: the engine keeps whose turn it is, and two of the GM's
+/// people watch, the cook after the guard. Ann's turn passes inside the end of the cook's.
+fn engine_kept() -> String {
+    let guarantees = "action_guarantees:
+  format: 1
+  boundaries:
+    turn_end: [end_the_turn]
+";
+    let turns = "    - condition: combat.ann_wakes == true
+      on_true:
+      - set: {field: combat.whose_watch, value: '''ann'''}
+      on_false:
+      - set: {field: combat.breaths, value: combat.breaths + 1}
+";
+    let in_order = "    - condition: combat.current_actor == 'guard'
+      on_true:
+      - set: {field: combat.current_actor, value: '''cook'''}
+      on_false:
+      - set: {field: combat.breaths, value: combat.breaths + 1}
+      - set: {field: combat.current_actor, value: '''guard'''}
+";
+    assert!(SOURCE.contains(guarantees) && SOURCE.contains(turns));
+    SOURCE
+        .replace(guarantees, "")
+        .replace(turns, in_order)
+        .replace("key: combat.whose_watch", "key: combat.current_actor")
+}
+
+/// The player writes and the GM ends `ends` turns, then tells the scene: the reply is over, with
+/// `breaths` drawn.
+fn night(message: &str, ends: usize, breaths: i64) -> J {
+    let mut replies = vec![json!({"kind": "tool", "tool": "end_the_turn", "arguments": {}}); ends];
+    replies.push(json!({"kind": "narration", "text": "The fire burns low."}));
+    json!({
+        "kind": "gm_turn", "message": message, "replies": replies,
+        "expect": [{"subject": "state", "path": ["example.watch.combat", "breaths"],
+                    "equals": breaths}]
+    })
+}
+
+/// One scenario at a time: they share the process's dice.
+static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// A watch by the rules in `source`, begun as `combat` says: Ann is the player's and sleeps, the
+/// `others` are the GM's.
+fn watch(id: &str, source: &str, others: &[&str], combat: J, steps: Vec<J>) {
+    let _alone = ONE_AT_A_TIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let compiled = compile_ruleset_source(source.as_bytes()).expect("the watch's ruleset compiles");
+    let archive =
+        materialize_package_archive(&[compiled.draft]).expect("the watch's ruleset archives").archive;
+    let mut entities = json!({"ann": {}});
+    let mut watchers = vec![watcher("ann", "Ann", "player")];
+    for other in others {
+        entities[*other] = json!({});
+        watchers.push(watcher(other, &format!("The {other}"), "gm"));
+    }
+    let scenario = json!({
+        "id": id, "description": "Ann sleeps through her turns.", "covers": [],
+        "initial_state": [{"key": "entities", "value": entities}, {"key": "combat", "value": combat}],
+        "participants": watchers, "rolls": [], "steps": steps
+    });
+    let scratch = Scratch::new(id);
+    let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(4).enable_all().build().unwrap();
+    let result = runtime.block_on(async {
+        let scenario = scenario.as_object().unwrap();
+        let played = run_scenario(&archive, scenario, &scratch.0, &scenario_owner);
+        tokio::time::timeout(std::time::Duration::from_secs(120), played).await
+    });
+    runtime.shutdown_timeout(std::time::Duration::from_secs(1));
+    let result = result.expect("a result within 120 s");
+    assert_eq!(result["status"], "passed", "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Ann sleeps, and the GM's guard has every other turn. One turn of hers passes in a reply, and
+/// the player writes before the next.
+#[test]
+fn a_turn_the_rules_pass_inside_anothers_end_is_the_replys_last() {
+    let begins = json!({"whose_watch": "guard", "ann_wakes": false, "breaths": 0});
+    let nights = vec![night("I sleep.", 1, 1), night("I dream of the sea.", 1, 2)];
+    watch("night-watch", SOURCE, &["guard"], begins, nights);
+}
+
+/// The Ruleset declares no turn end, and the engine keeps the order: the guard and the cook have one
+/// turn each in a reply, and the player writes before the guard's next.
+#[test]
+fn a_turn_order_the_engine_keeps_goes_round_once_a_reply() {
+    let begins = json!({"current_actor": "guard", "breaths": 0});
+    let nights = vec![night("I sleep.", 2, 1), night("I dream of the sea.", 2, 2)];
+    watch("engine-watch", &engine_kept(), &["guard", "cook"], begins, nights);
+}
+
+/// A scratch folder, removed afterwards.
+struct Scratch(PathBuf);
+
+impl Scratch {
+    fn new(name: &str) -> Self {
+        let path = std::env::temp_dir().join(format!("sylvia-player-say-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&path);
+        std::fs::create_dir_all(&path).unwrap();
+        Self(path)
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}

@@ -467,6 +467,34 @@ The ruleset check reports a resource refreshed at `turn_start` in a runtime that
 turn start, a turn start whose holder has no declared kind, a tool with a cost that another
 tool or a procedure calls, and a per-turn field another kind holds for itself.
 
+### Turn ends, and the player's say
+
+Sylvia stops a reply before another turn begins once the player is owed a say: when the rules pass
+the turn of a character the player controls, and when a creature the Game Master plays would take a
+second turn since the player last wrote or pressed something. For the first, a ruleset names the
+tools that end a turn:
+
+```yaml
+action_guarantees:
+  format: 1
+  boundaries:
+    turn_end: [end_watch_turn]
+```
+
+- **Say whose turn it is** with `model_decision_boundary` (`active_actor`, `actor_entities`,
+  `participant_control`). A turn is open while its actor is the active one and a tool in `turn_end`
+  is offered, so offer that tool only then.
+- **When the rules decide a whole turn by themselves**, such as a roll for someone who can't act,
+  begin that turn like any other, then take the step as a required engine transition of its own.
+  Sylvia sees the open turn close and stops there.
+- **A turn passed inside the end of another's** is never open, so Sylvia sees it only when a turn
+  comes up again: the reply stops at the first creature whose turn returns. No reply passes one
+  character's turn twice, but it may go on to the creatures after them.
+- **A side that acts as one**, in the order the Game Master chooses, has no turn that returns.
+
+A ruleset that names no `turn_end` keeps the second stop only while the engine keeps the turn order
+(`advance_initiative`), and never has the first.
+
 ## Rich unbound profiles
 
 V1 and v2 have distinct published definitions. A v1 source keeps its original

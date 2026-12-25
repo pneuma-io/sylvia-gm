@@ -24,6 +24,7 @@ use super::decisions::{
     settled_disposition_still_owes_ooc_acknowledgement, shown_closing_completes_the_turn,
     tool_round_can_release_narration, tool_round_needs_correction,
 };
+use super::hand_back;
 use super::mistakes::{ask_player, AfterMistake, Mistake, CORRECTIONS};
 use super::narration;
 use super::round::{prepare_provider_round, prepare_round_catalog, stream_provider_round};
@@ -733,8 +734,10 @@ async fn provider_events(
     }
     state.progress.sequence_execution_stopped = stopped;
     beats::begin(adapter, state, input, events).await?;
+    hand_back::restore(adapter, state, input, turn_id, events).await?;
     loop {
         prepare_round_catalog(adapter, state, input, turn_id).await?;
+        hand_back::check_second_turn(adapter, state, turn_id, events).await?;
         if required_transition_can_run(state) {
             input.control.progress.set_closing(false);
             execute_required_transition(adapter, state, input, turn_id, events).await?;

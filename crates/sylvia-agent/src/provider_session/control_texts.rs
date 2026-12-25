@@ -109,6 +109,20 @@ pub fn player_boundary_narration_message(
     control("player_boundary", &compact(&data))
 }
 
+/// The player is owed a say before another turn begins: what to tell, and where to stop.
+pub fn story_goes_back_message(
+    boundary: &ModelDecisionBoundary,
+    current_player_action: Option<&str>,
+) -> JsonMap {
+    let data = json!({
+        "actor_id": text_or_null(boundary.actor_id.as_deref()),
+        "actor_name": text_or_null(boundary.actor_name.as_deref()),
+        "campaign_revision": boundary.campaign_revision,
+        "current_player_action": text_or_null(current_player_action),
+    });
+    control("story_goes_back", &compact(&data))
+}
+
 /// Validates the GM's request scope without interpreting the player's prose. `None` is a scope
 /// left unspecified.
 pub fn preparation_keeps_intent_pending(scope: Option<&Json>, pending: bool) -> CodedResult<bool> {
