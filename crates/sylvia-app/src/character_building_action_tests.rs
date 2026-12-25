@@ -161,6 +161,53 @@ fn a_level_without_picks_is_refused_with_every_open_choice_at_once() {
     );
 }
 
+/// A list of one opens choices as a single pick does, a row of a repeated choice included, and two
+/// open choices that can't both take an option are named.
+#[test]
+fn what_a_list_of_one_opens_is_told_in_the_same_refusal() {
+    let packs = "    - id: pack
+      label: Pack
+      pick: many
+      each: {from: definitions.pack_rows, id: item.id}
+      count: {min: '1', max: '1'}
+      options: {from: definitions.packs, label: option.name}
+    - id: herbs
+      label: Herbs
+      pick: many
+      when: pick.pack != null and pick.pack.road[0] == 'satchel'
+      count: {min: '2', max: '2'}
+      options: {from: definitions.herbs, label: option.name}
+    - id: spare
+      label: Spare herb
+      pick: one
+      when: pick.pack != null and pick.pack.road[0] == 'satchel'
+      options:
+        from: definitions.herbs
+        label: option.name
+        requires:
+        - {condition: 'pick.herbs == null or not (option.id in pick.herbs)', reason: '{option.name} is packed.'}
+    - id: drop
+";
+    let tables = "definitions:
+  pack_rows: [{id: road}]
+  packs: {rope: {name: Rope}, satchel: {name: Satchel}}
+  herbs: {mint: {name: Mint}, rue: {name: Rue}, sage: {name: Sage}}
+";
+    let runtime = playable().replace("    - id: drop\n", packs).replace("definitions:\n", tables);
+    let context = in_play("ally", json!({"oath": "ward"}));
+    let lines = refusal(action(&runtime).run("take_rank", &context, None, false));
+    assert_eq!(
+        lines[lines.len() - 4..],
+        [
+            "pack.road: a list of 1 of rope, satchel.",
+            "If pack.road is satchel, herbs: a list of 2 of mint, rue, sage.",
+            "If pack.road is satchel, spare: one of mint, rue, sage.",
+            "What spare allows depends on the answer to herbs.",
+        ],
+        "{lines:?}"
+    );
+}
+
 #[test]
 fn a_wrong_pick_is_refused_with_what_it_was_and_every_choice_still_open() {
     let lines = refusal(run(&in_play("ally", json!({"oath": "mend", "boon": "bulwark", "steed": "roan"}))));

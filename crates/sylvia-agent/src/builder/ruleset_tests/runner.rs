@@ -976,7 +976,9 @@ async fn play_rules_update(
         return Err(ScenarioError::raised("RulesUpdateUnavailable"));
     };
     played.updates += 1;
-    if store.session_context(SESSION_ID).await?.session.fields().status == SessionStatus::Active {
+    // While a choice waits for its answer the app won't stop the session, so the update is read beside it.
+    let waiting = store.call(|store| store.mechanics_choice_is_pending(CAMPAIGN_ID)).await?;
+    if !waiting && store.session_context(SESSION_ID).await?.session.fields().status == SessionStatus::Active {
         stop_session(context, false).await?;
     }
     let options = campaign_rules_update_options(store, bundled, CAMPAIGN_ID).await?;
