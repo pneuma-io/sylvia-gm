@@ -12306,7 +12306,8 @@ fn turn_ends(id: &str, bard: (J, J), kind: &str, hp: i64, replies: Vec<J>, throw
 }
 
 /// Row `row` of the `part` of the card that call `index` showed.
-fn card_part(index: usize, part: &str, row: usize, equals: J) -> J {
+fn card_part(index: usize, part: &str, row: usize, label: &str, value: J) -> J {
+    let equals = json!({"label": label, "value": value, "emphasis": false});
     json!({"subject": "tool_results", "path": [index, "result", "result", "result_card", part, row],
            "equals": equals})
 }
@@ -12317,14 +12318,17 @@ fn throws_shown(index: usize, throws: &[(&str, &str, i64, i64)]) -> Vec<J> {
     let rows: Vec<J> = throws
         .iter()
         .map(|(spell, words, roll, modifier)| {
-            json!({"label": format!("Wolf · {spell}"), "value": words,
+            json!({"label": format!("Wolf · {spell}"), "value": words, "emphasis": false,
                    "equation": {"die_sides": 20, "roll": roll, "modifier": modifier, "total": roll + modifier}})
         })
         .collect();
-    let card = |key: &str, equals: J| json!({"subject": "tool_results", "path": [index, "result", "result", "result_card", key], "equals": equals});
+    let card = |key: &str, equals: J| {
+        json!({"subject": "tool_results", "path": [index, "result", "result", "result_card", key],
+               "equals": equals})
+    };
     vec![
         card("title", json!("End of turn")),
-        card_part(index, "summary", 0, json!({"label": "Saving throws", "value": throws.len()})),
+        card_part(index, "summary", 0, "Saving throws", json!(throws.len())),
         card("details", json!(rows)),
         card("equations", json!(rows)),
     ]
@@ -12332,7 +12336,7 @@ fn throws_shown(index: usize, throws: &[(&str, &str, i64, i64)]) -> Vec<J> {
 
 /// The effects the card of call `index` says ended.
 fn ended(index: usize, row: usize, effects: &str) -> J {
-    card_part(index, "summary", row, json!({"label": "Ended", "value": effects}))
+    card_part(index, "summary", row, "Ended", json!(effects))
 }
 
 /// The wolf shakes off Sleep at the end of its turn: one throw, listed once, and the closed card
@@ -12343,8 +12347,8 @@ fn a_creature_that_shakes_off_sleep_shows_one_throw() {
     let mut expect =
         throws_shown(4, &[("Sleep", "Wisdom saving throw · DC 13 · success. Sleep ends.", 14, 1)]);
     expect.push(ended(4, 1, "Sleep (saving throw succeeded)"));
-    expect.push(card_part(4, "summary", 2, json!({"label": "Creature", "value": "Wolf"})));
-    expect.push(card_part(4, "summary", 3, json!({"label": "Conditions after", "value": "None"})));
+    expect.push(card_part(4, "summary", 2, "Creature", json!("Wolf")));
+    expect.push(card_part(4, "summary", 3, "Conditions after", json!("None")));
     turn_ends(
         "turn-end-sleep-ends",
         rift_member(0, "neri", None),
@@ -12366,7 +12370,7 @@ fn a_creature_that_shakes_off_sleep_shows_one_throw() {
 fn a_creature_that_fails_sleep_again_falls_asleep() {
     let mut expect =
         throws_shown(4, &[("Sleep", "Wisdom saving throw · DC 13 · failure. Falls asleep.", 4, 1)]);
-    expect.push(card_part(4, "summary", 1, json!({"label": "Creature", "value": "Wolf"})));
+    expect.push(card_part(4, "summary", 1, "Creature", json!("Wolf")));
     turn_ends(
         "turn-end-sleep-holds",
         rift_member(0, "neri", None),
@@ -12485,7 +12489,7 @@ fn insect_plague_shows_its_turn_end_throw_once() {
         ],
         dice,
         json!([
-            card_part(4, "summary", 0, json!({"label": "Saving throws", "value": 1})),
+            card_part(4, "summary", 0, "Saving throws", json!(1)),
             {"subject": "tool_results", "path": [4, "result", "result", "result_card", "details", 0, "label"],
              "equals": "Wolf · Insect Plague"},
         ]),
