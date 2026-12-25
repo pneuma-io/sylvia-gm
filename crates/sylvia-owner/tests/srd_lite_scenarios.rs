@@ -8138,6 +8138,150 @@ fn a_party_levels_on_the_recommended_choices() {
     assert!(passed(&taken), "{}", serde_json::to_string_pretty(&taken).unwrap());
 }
 
+/// The starter Fighter with `style`, holding `main_hand` and `off_hand` in the weapon set `active`.
+fn styled_fighter(style: &str, active: &str, main_hand: &str, off_hand: &str) -> (J, J) {
+    starter_with("fighter", "bram", |data, state| {
+        data["fighting_styles"] = json!([{"source": "fighter", "style": style}]);
+        for weapon in [main_hand, off_hand] {
+            let carried = state["inventory"].as_array_mut().unwrap();
+            if !carried.contains(&json!(weapon)) {
+                carried.push(json!(weapon));
+                state["inventory_quantities"][weapon] = json!(1);
+            }
+        }
+        state["weapon_sets"]["active_set"] = json!(active);
+        state["weapon_sets"][active] = json!({"main_hand": main_hand, "off_hand": off_hand});
+    })
+}
+
+/// That Fighter wins Initiative beside the sturdy wolf, then come `turns` and `rolls`.
+fn a_style_is_used(style: &str, fighter: (J, J), turns: Vec<J>, rolls: Vec<J>, expect: J) {
+    let (character, state) = fighter;
+    let result = play(json!({
+        "id": format!("recommended-style-{style}"), "description": "A recommended Fighting Style, used.",
+        "covers": [], "initial_state": [{"key": "entities", "value": {"bram": state}}],
+        "participants": [character], "rolls": [rolled(20, &[15, 5]), rolls].concat(),
+        "steps": [step("I face the wolf.", [bram_meets_the_wolf(), turns].concat(), expect)]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// `extra` adds to Bram's plain swing or replaces its inputs.
+fn bram_attacks(extra: J) -> J {
+    let mut attack = bram_swings_at_wolf();
+    for (key, value) in extra.as_object().unwrap() {
+        attack["arguments"][key] = value.clone();
+    }
+    attack
+}
+
+/// Archery: a 6 and the bow's +4 reach the wolf's Armor Class of 12 with the style's +2. Beside the wolf a
+/// shot has Disadvantage, so the 6 counts.
+fn archery_is_used() {
+    let shot = json!({"weapon": "shortbow", "attack_mode": "ranged", "attack_ability": "dexterity",
+                      "wielding_two_handed": true});
+    a_style_is_used(
+        "archery",
+        styled_fighter("archery", "ranged", "shortbow", "shortbow"),
+        vec![bram_attacks(shot)],
+        [rolled(20, &[19, 6]), rolled(6, &[4])].concat(),
+        json!([committed(2), wolf_hp(34)]),
+    );
+}
+
+/// Great Weapon Fighting: a greatsword's 1 and 2 each count as 3, and Strength adds 3.
+fn great_weapon_fighting_is_used() {
+    a_style_is_used(
+        "great_weapon_fighting",
+        styled_fighter("great_weapon_fighting", "melee", "greatsword", "greatsword"),
+        vec![bram_attacks(json!({"weapon": "greatsword", "wielding_two_handed": true}))],
+        [rolled(20, &[15]), rolled(6, &[1, 2])].concat(),
+        json!([committed(2), wolf_hp(31)]),
+    );
+}
+
+/// Two-Weapon Fighting: the Light weapon's Bonus Action attack adds Strength too, so both hits deal 4 + 3.
+fn two_weapon_fighting_is_used() {
+    let one_handed = |weapon: &str, hand: &str, sequence: &str| {
+        bram_attacks(json!({"weapon": weapon, "weapon_hand": hand, "attack_sequence": sequence,
+                            "wielding_two_handed": false}))
+    };
+    let mut second = one_handed("scimitar", "off", "light_bonus");
+    second["tool"] = json!("resolve_combat_attack_followup");
+    a_style_is_used(
+        "two_weapon_fighting",
+        styled_fighter("two_weapon_fighting", "melee", "shortsword", "scimitar"),
+        vec![one_handed("shortsword", "main", "primary"), second],
+        [rolled(20, &[15]), rolled(6, &[4]), rolled(20, &[15]), rolled(6, &[4])].concat(),
+        json!([committed(2), committed(3), wolf_hp(26)]),
+    );
+}
+
+/// Defense: the wolf's 12 + 4 hits chain mail's 16 and misses the 17 the style makes of it.
+fn defense_is_used() {
+    a_style_is_used(
+        "defense",
+        styled_fighter("defense", "melee", "greatsword", "greatsword"),
+        vec![
+            ends_the_turn(),
+            wolf_bites(json!({"target": "bram"})),
+            tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+        ],
+        rolled(20, &[12]),
+        json!([committed(3), holds("bram", "hp", json!(12))]),
+    );
+}
+
+/// An Order's armor training: its `class` casts in `armor`, which stops a spell for the untrained. Healing
+/// Word gives back 2 + 2 + 3 Hit Points.
+fn an_orders_armor_is_worn(class: &str, armor: &str) {
+    let (character, state) = starter_with(class, "bram", |_, state| {
+        state["hp"] = json!(1);
+        state["inventory"].as_array_mut().unwrap().push(json!(armor));
+        state["inventory_quantities"][armor] = json!(1);
+        state["worn_armor"] = json!({"armor_type": armor, "inventory_item": armor, "magic_bonus": 0});
+    });
+    let mut opening = bram_meets_the_wolf();
+    opening.push(json!({"kind": "narration", "text": "The wolf bares its teeth."}));
+    let result = play(json!({
+        "id": format!("recommended-order-{class}"), "description": "A recommended Order's armor, worn to cast.",
+        "covers": [], "initial_state": [{"key": "entities", "value": {"bram": state}}],
+        "participants": [character], "rolls": [rolled(20, &[15, 5]), rolled(4, &[2, 2])].concat(),
+        "steps": [
+            {"kind": "gm_turn", "message": "I face the wolf.", "replies": opening, "expect": [committed(1)]},
+            {"kind": "player_action", "confirm": true,
+             "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "cast-spell"},
+             "selection": {"map_revision": 1, "actor": "bram", "spell": "healing_word", "slot": "spell_slot_1",
+                           "target": "bram"},
+             "expect": [{"subject": "receipt", "path": ["status"], "equals": "committed"},
+                        holds("bram", "hp", json!(8))]}
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Each option the rules recommend that changes what a character can do does it in play. The app's
+/// `every_recommended_spell_can_be_cast` casts the spells, and holds `played` to the lists.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn every_recommended_option_is_used() {
+    const USED: [(&str, fn()); 7] = [
+        ("defense", defense_is_used),
+        ("archery", archery_is_used),
+        ("great_weapon_fighting", great_weapon_fighting_is_used),
+        ("two_weapon_fighting", two_weapon_fighting_is_used),
+        ("protector", || an_orders_armor_is_worn("cleric", "chain_mail")),
+        ("warden", || an_orders_armor_is_worn("druid", "chain_shirt")),
+        ("eldritch_mind", the_ready_made_warlock_keeps_hex_with_eldritch_mind),
+    ];
+    let vectors = read_json("crates/sylvia-app/tests/vectors/recommended_spells.json");
+    let used: Vec<&str> = USED.iter().map(|(option, _)| *option).collect();
+    assert_eq!(vectors["played"], json!(used));
+    for (_, option) in USED {
+        option();
+    }
+}
+
 /// The multiclass gate in chat: if Sylvia proposes a class Neri can't take, the engine
 /// refuses it (Intelligence 11 can't open Wizard), and nothing waits for the player.
 #[test]

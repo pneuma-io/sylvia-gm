@@ -66,6 +66,30 @@ fn cast(game: &mut Game, choices: &J, spell: &str, start: &Saved) -> Result<(), 
     Err(refusals.into_iter().collect::<Vec<_>>().join("\n"))
 }
 
+/// The spells the lists of every class name, a land's included, and the options that are not spells or
+/// values on the sheet.
+fn recommended(lists: &J, vectors: &J, definitions: &J) -> (BTreeSet<String>, BTreeSet<String>) {
+    let lands = &vectors["lands"];
+    let named = |list: &J| rows(list).iter().map(|id| text(id).to_owned()).collect::<Vec<_>>();
+    let is = |part: &str, key: &str| rows(&vectors[part]).iter().any(|listed| listed == key);
+    let (mut spells, mut options) = (BTreeSet::new(), BTreeSet::new());
+    for (key, list) in
+        lists.as_object().expect("a list for each class").values().filter_map(J::as_object).flatten()
+    {
+        if is("spells", key) {
+            spells.extend(named(list));
+        } else if lands["list"] == *key {
+            for land in rows(list) {
+                let source = text(&definitions[text(&lands["sources"])][text(land)]);
+                spells.extend(named(&definitions[text(&lands["spells"])][source]));
+            }
+        } else if !is("sheet", key) {
+            options.extend(named(list));
+        }
+    }
+    (spells, options)
+}
+
 /// What a casting of this length takes.
 fn casting_steps<'a>(casts: &'a J, casting_time: &J) -> &'a J {
     casting_time.as_str().and_then(|time| casts.get(time)).unwrap_or(&casts["any"])
@@ -88,10 +112,11 @@ fn every_recommended_spell_can_be_cast() {
             .unwrap_or_else(|refusal| panic!("setup {}: {refusal}", step["action"]));
     }
     let lists = game.rules["definitions"][text(&vectors["recommended"])].clone();
-    let lists = lists.as_object().expect("a list for each class").values();
-    let lists = lists.flat_map(|lists| rows(&vectors["spells"]).iter().map(move |key| &lists[text(key)]));
-    let spells: BTreeSet<String> =
-        lists.filter_map(J::as_array).flatten().map(|spell| text(spell).to_owned()).collect();
+    let (spells, options) = recommended(&lists, &vectors, &game.rules["definitions"]);
+    let known: Vec<&J> = ["through", "played"].iter().flat_map(|part| rows(&vectors[part])).collect();
+    let unplayed: Vec<_> =
+        options.iter().filter(|option| !known.iter().any(|known| text(known) == *option)).collect();
+    assert!(unplayed.is_empty(), "nothing plays {unplayed:?}");
     assert!(!spells.is_empty(), "the rules recommend no spell");
     let unused: Vec<&String> =
         vectors["choices"].as_object().into_iter().flatten().map(|(spell, _)| spell).collect();
