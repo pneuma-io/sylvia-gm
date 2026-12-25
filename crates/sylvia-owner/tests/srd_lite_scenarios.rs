@@ -8036,14 +8036,15 @@ fn the_player_takes_a_companions_level_on_its_card() {
 }
 
 /// A Fighter's three companions are four levels behind. Each one's card lists every pick for levels 2
-/// to 5, and taking them gives exactly what it listed.
+/// to 5, and taking them gives exactly what it listed. The Ranger's Hunter's Prey is the player's own
+/// pick, made on the same card.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_party_levels_on_the_recommended_choices() {
     use sylvia_app::authority::advancement;
     use sylvia_store::{AuthorityStore, StoreHandle};
 
-    const COMPANIONS: [&str; 3] = ["cleric", "rogue", "wizard"];
+    const COMPANIONS: [&str; 3] = ["cleric", "ranger", "wizard"];
     let party = |id: &str, steps: Vec<J>| {
         let (hero, hero_state) = starter("fighter", "hero");
         let (mut participants, mut entities) = (vec![hero], json!({"hero": hero_state}));
@@ -8069,8 +8070,24 @@ fn a_party_levels_on_the_recommended_choices() {
             StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&database, None)).unwrap();
         let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
         for companion in COMPANIONS {
-            let read = advancement::recommended_levels(&store, "scenario-campaign", companion);
-            let plan = runtime.block_on(read).unwrap();
+            let read = |given: J| {
+                let read = advancement::recommended_levels(&store, "scenario-campaign", companion, given);
+                runtime.block_on(read).unwrap()
+            };
+            let mut plan = read(json!({}));
+            if companion == "ranger" {
+                let left = &plan["left"];
+                assert_eq!((&left["next_level"], &left["refused"]), (&json!(3), &J::Null), "{left}");
+                assert_eq!(plan["levels"].as_array().unwrap().len(), 1);
+                let yours = left["yours"].as_array().unwrap();
+                assert_eq!(yours.len(), 1, "{yours:?}");
+                let (choice, row) = (yours[0]["id"].as_str().unwrap(), yours[0]["row"].as_str().unwrap());
+                let first = &yours[0]["options"][0]["id"];
+                let answer = if yours[0]["pick"] == "many" { json!([first]) } else { first.clone() };
+                plan = read(json!({"3": {choice: {row: answer}}}));
+                let own = plan["levels"][1]["choices"].as_array().unwrap().iter();
+                assert_eq!(own.filter(|choice| choice["from"] == "player").count(), 1);
+            }
             assert_eq!(plan["left"], J::Null, "{companion}: {:?}", plan["left"]);
             let levels = plan["levels"].as_array().unwrap();
             let reached: Vec<_> = levels.iter().map(|level| level["next_level"].clone()).collect();
