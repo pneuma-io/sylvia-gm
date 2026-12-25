@@ -587,8 +587,8 @@ The step rolls nothing and changes nothing, so a control's `preflight` may reach
 control then greys out for a character whose features don't allow it.
 
 A package with the section names `character_features.v1` in `compatibility.requires`; a Builder
-source gets it by itself. A Sylvia from before the section then refuses the package by naming that,
-instead of calling its runtime invalid.
+source gets it by itself. A Sylvia from before the section then refuses to import the package by
+naming that, instead of calling its runtime invalid.
 
 The ruleset check reports a feature held through a source or an id that doesn't exist or through
 two sources in one entry, a source that reads no list or a level that is no number, an answer at
