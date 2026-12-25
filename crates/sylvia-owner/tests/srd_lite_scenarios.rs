@@ -12301,8 +12301,8 @@ impl Crowd {
         assert!(
             passed(&result),
             "If a change made a leg of a move dearer, this is where it shows: count the operations of a leg \
-             again before you change a number in `RouteAllowance` (expr/eval.rs), and take it to whoever \
-             owns that. {}",
+             again before you change a number in `RouteAllowance` (expr/eval.rs), and say so on issue #1230, \
+             which owns them. {}",
             serde_json::to_string_pretty(&result).unwrap()
         );
     }
@@ -12340,6 +12340,15 @@ impl Crowd {
                     evidence.to_string().len(),
                     result.len()
                 );
+                for record in evidence.as_array().into_iter().flatten() {
+                    let query = &record["query"];
+                    println!(
+                        "  RECORD {} {} {}",
+                        record.to_string().len(),
+                        record["operation"],
+                        query.to_string().chars().take(160).collect::<String>()
+                    );
+                }
             }
             assert_eq!((at, feet.len()), (to, legs), "{route:?}");
             for (what, paid) in [("moved", moved), ("spent", spent), ("gone", self.speed as f64 - left)] {
@@ -12571,4 +12580,10 @@ fn probe_mud() {
         });
         println!("PROBE {mud} patches: {}", if went.is_ok() { "walked" } else { "refused" });
     }
+}
+
+#[test]
+#[ignore = "probe"]
+fn probe_straight() {
+    Crowd::new(&[[0.0, 40.0]]).crosses_to("probe-straight", [-20.0, 0.0], 1, |_, _| ());
 }
