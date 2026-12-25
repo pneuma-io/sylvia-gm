@@ -51,6 +51,7 @@ fn look(steps: &[Json]) -> (ToolResult, MemoryStateBridge) {
         effects: Value::from_json(&effects),
         range: Value::None,
         spends: None,
+        refuses_failed_values: false,
     };
     let leaving = json!([
         {"call": "refresh_ferry"},
