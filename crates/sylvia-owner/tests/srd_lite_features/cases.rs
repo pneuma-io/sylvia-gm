@@ -92,6 +92,12 @@ fn cast(class: &str, hero: &J) -> (J, J) {
             data["abilities"][ability] = score.clone();
         }
         learn(class, level, data, &record);
+        let grants = data.get("spellcasting_grants").and_then(J::as_array).into_iter().flatten();
+        let mut prepared: Vec<J> =
+            grants.flat_map(|grant| grant["spells"].as_array().unwrap()).cloned().collect();
+        let mut seen = std::collections::BTreeSet::new();
+        prepared.retain(|spell| seen.insert(spell.to_string()));
+        state.insert("prepared_spells".into(), J::Array(prepared));
         for (pool, amounts) in hero["pools"].as_object().into_iter().flatten() {
             state["resources"][pool] = amounts[0].clone();
             state["resource_maxima"][pool] = amounts[1].clone();
