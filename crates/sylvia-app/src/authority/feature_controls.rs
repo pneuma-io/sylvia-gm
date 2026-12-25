@@ -7,7 +7,7 @@
 //! Who has each one is the feature's `held_by`, asked where every control's `granted_when` is
 //! ([`super::options`]).
 
-use super::direct_actions::Failure;
+use super::failure::Failure;
 use sylvia_base::{Json, JsonMap};
 use sylvia_store::AuthorityStore;
 
