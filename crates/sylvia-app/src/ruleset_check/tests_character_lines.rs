@@ -78,7 +78,7 @@ ui_surfaces:
             text: value.label
             number: found._watch
             ends: value.id
-            note: \"'{found._watch} hours of {value.label}'\"
+            note: \"'The {value.label} watch'\"
   actions: []
 operating_guide: null
 ";
