@@ -497,5 +497,7 @@
         {"at": "ally.hp", "equals": 10}
       ]}
     ]
-  }
+  },
+  "druid.wild_shape/merged": {"waits": "No rule applies a Cloak of Protection yet (#1585).", "steps": []},
+  "druid.wild_shape/worn": {"waits": "No rule applies a Cloak of Protection yet (#1585).", "steps": []}
 }
