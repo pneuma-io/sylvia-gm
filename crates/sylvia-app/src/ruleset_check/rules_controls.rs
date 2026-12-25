@@ -113,7 +113,7 @@ impl Scopes {
 
 /// Each participant artifact's kind and the state kind its entity is, when it names one
 /// (`entity_kind`; its entity-state schema owns the kind's shape).
-fn entity_kinds(record: &Json) -> Vec<(String, String)> {
+pub(super) fn entity_kinds(record: &Json) -> Vec<(String, String)> {
     record["participant_artifacts"]
         .as_array()
         .into_iter()
@@ -140,6 +140,21 @@ fn shown_participants(source: &Json, shown: &mut Option<Vec<String>>) {
     }
 }
 
+/// The entity kinds of the characters a surface with this source shows, of `artifacts` (from
+/// [`entity_kinds`]).
+pub(super) fn viewers<'a>(artifacts: &'a [(String, String)], source: &Json) -> Vec<&'a str> {
+    let mut shown = None;
+    shown_participants(source, &mut shown);
+    let mut viewers: Vec<&str> = artifacts
+        .iter()
+        .filter(|(kind, _)| shown.as_ref().is_none_or(|shown| shown.contains(kind)))
+        .map(|(_, entity)| entity.as_str())
+        .collect();
+    viewers.sort_unstable();
+    viewers.dedup();
+    viewers
+}
+
 /// The findings about every control of the package's panels.
 pub(super) fn controls(
     id: &str,
@@ -155,18 +170,8 @@ pub(super) fn controls(
     // Each tool a control runs, with the inputs every one of its controls binds to the character.
     let mut reached: Vec<(&str, BTreeSet<String>)> = Vec::new();
     for (surface_index, surface) in manifest.ui_surfaces.iter().enumerate() {
-        let mut shown = None;
-        if let Some(source) = &surface.source {
-            shown_participants(&Json::from(source.clone()), &mut shown);
-        }
         // The entity kinds of the characters who can see this surface's controls.
-        let mut viewers: Vec<&str> = artifacts
-            .iter()
-            .filter(|(kind, _)| shown.as_ref().is_none_or(|shown| shown.contains(kind)))
-            .map(|(_, entity)| entity.as_str())
-            .collect();
-        viewers.sort_unstable();
-        viewers.dedup();
+        let viewers = viewers(&artifacts, &surface.source.clone().map_or(Json::Null, Json::from));
         for (action_index, action) in surface.actions.iter().enumerate() {
             let path = format!("$.ui_surfaces[{surface_index}].actions[{action_index}]");
             let action: Declared = serde_json::from_value(Json::from(action.clone())).unwrap_or_default();
