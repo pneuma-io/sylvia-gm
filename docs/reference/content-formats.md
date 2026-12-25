@@ -454,7 +454,7 @@ before it, what it gives the tool, and how to ask the player first.
 
 ## What the level card starts with and shows
 
-The player's card for a level is drawn from the choices, so there is nothing to lay out. Five optional
+The player's card for a level is drawn from the choices, so there is nothing to lay out. Six optional
 keys shape it. The sailor's Ruleset uses each:
 
 ```yaml
