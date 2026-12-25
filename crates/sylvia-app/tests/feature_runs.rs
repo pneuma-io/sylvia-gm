@@ -440,6 +440,27 @@ fn a_tool_that_refuses_gaps_refuses_a_features() {
     assert!(gaps[0].rule.ends_with("feature night_eyes"), "{gaps:?}");
 }
 
+/// It is refused for what it reads. One that raises the moment and never looks at the result goes on,
+/// and the gap is told.
+#[test]
+fn a_tool_that_refuses_gaps_goes_on_when_it_reads_none() {
+    let bad = "changes: {bonus: 'definitions.rates[1]'}";
+    let source = SOURCE.replacen("changes: {least: 2, oil: 2}", bad, 1).replacen(
+        "\n  pair:\n    parameters:",
+        "\n  pair:\n    failed_values: refuse\n    parameters:",
+        1,
+    );
+    let reads = "value: {bonus: _helped.bonus + _level, because: _helped.said}";
+    assert!(source.contains(bad) && source.contains("refuse") && source.contains(reads));
+    let night = Night::of(&json!([]), &json!(["steady_hand"]));
+    let go = |source: &str| {
+        night.call_in(&install(source), "go_together", &json!({"courier": "crate", "helper": "ann"}))
+    };
+    assert!(matches!(go(&source), Err(MechanicFailure::NotWorkedOut(_))));
+    let unread = go(&source.replacen(reads, "value: {bonus: _level, because: []}", 1)).expect("it goes on");
+    assert!(gap(&unread)["rule"].as_str().unwrap().ends_with("feature steady_hand"));
+}
+
 /// A change's text is a formula when it reads a name the answer has, and is the text itself
 /// otherwise, as in every rule. The tool's own names aren't the answer's.
 #[test]
