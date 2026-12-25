@@ -1,4 +1,4 @@
 # The tests check each class's lasting choices, by name, against the printed rules, and play a Warlock through them.
 ruleset-names crates/sylvia-app +8
-ruleset-names crates/sylvia-owner +35
+ruleset-names crates/sylvia-owner +36
 ruleset-names xtask +1
