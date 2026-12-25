@@ -213,7 +213,7 @@ pub async fn apply_campaign_file_repair(
         .ok_or_else(|| refused("Builder hasn't proposed this repair yet", "campaign_repair_not_proposed"))?;
     let copy = workspace(storage_root, session_id);
     let scratch = check_scratch(storage_root, &context.repair_id, APPLY_CHECK);
-    check_proposed(store, &copy, &folder, &scratch, &proposal).await?;
+    check_proposed(store, &context.entry, &copy, &folder, &scratch, &proposal).await?;
     let repaired = pack_proposed(&copy, &folder, &proposal)?;
     sync_file(&repaired)?;
     let recovered =

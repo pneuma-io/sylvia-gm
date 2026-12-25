@@ -134,6 +134,7 @@ impl Profile {
     async fn check(&self, context: &RepairContext, session_id: &str) -> RepairCheck {
         check_open_repair(
             self.store(),
+            &context.entry,
             &workspace(&self.root, session_id),
             &context.folder(&self.root),
             &check_scratch(&self.root, &context.repair_id, "chat"),

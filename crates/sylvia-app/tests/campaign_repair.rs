@@ -125,7 +125,7 @@ impl Copy {
     }
 
     async fn check(&self) -> RepairCheck {
-        check_repair_folder(&self.folder, &self.original, &self.private, &self.root.join("scratch"))
+        check_repair_folder(&self.folder, &self.original, &self.private, &self.root.join("scratch"), None)
             .await
             .unwrap()
     }
@@ -182,7 +182,7 @@ async fn a_check_removes_its_scratch_however_it_ends() {
     assert!(!scratch.exists(), "after a check that found problems");
 
     let missing = copy.root.join("no-such-export.sylvia-gm-campaign");
-    let failed = check_repair_folder(&copy.folder, &missing, &copy.private, &scratch).await;
+    let failed = check_repair_folder(&copy.folder, &missing, &copy.private, &scratch, None).await;
     assert!(failed.is_err(), "{failed:?}");
     assert!(!scratch.exists(), "after a check that failed early");
 }

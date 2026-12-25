@@ -20,7 +20,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::yaml::{data_key_eq, Data};
-use sylvia_base::{Json, JsonMap};
+use sylvia_base::{Json, JsonMap, RecordDiagnostic};
 use sylvia_domain::authority::{
     owned_payload, LifecycleState, MechanicOutcome, ModelToolBehavior, PackageLock, PackageRole,
     ParticipantMutation, TurnStatus, WriterRole,
@@ -1428,6 +1428,205 @@ fn player_changes(
     changes_since(&lines(incoming), &prior.version, &lines(prior)).to_vec()
 }
 
+/// Something saved in a campaign that a set of packages doesn't accept: a character, a rules value
+/// or the accepted Plan. `record` is the saved row it is in, when it is in one, and `detail` is what
+/// is wrong with it when `message` says only what kind of thing it is.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SavedConflict {
+    pub path: String,
+    pub message: String,
+    pub detail: Option<String>,
+    pub record: Option<RecordDiagnostic>,
+}
+
+/// The `campaign_state` row a refusal of `$.initial_state.mechanics[<index>].value<rest>` is about.
+fn saved_value_record(
+    campaign_id: &str,
+    package_id: &str,
+    mechanics: &[Json],
+    path: &str,
+) -> Option<RecordDiagnostic> {
+    let (index, rest) = path.strip_prefix("$.initial_state.mechanics[")?.split_once(']')?;
+    let key = mechanics.get(index.parse::<usize>().ok()?)?.get("key")?.clone();
+    Some(RecordDiagnostic {
+        table: Some("campaign_state".into()),
+        key: vec![campaign_id.into(), package_id.into(), key],
+        column: Some("value_json".into()),
+        path: Some(format!("${}", rest.strip_prefix(".value").unwrap_or(rest))),
+        ..RecordDiagnostic::default()
+    })
+}
+
+/// Everything saved in the campaign that `packages`, whose lock is `lock`, don't accept. `owners`
+/// are the packages the campaign is locked to now, which own its characters.
+fn saved_conflicts(
+    store: &AuthorityStore,
+    campaign_id: &str,
+    state: &CampaignState,
+    owners: &[(String, PackageManifest)],
+    packages: &[(String, PackageManifest)],
+    lock: &PackageLock,
+) -> Outcome<Vec<SavedConflict>> {
+    let mut conflicts = Vec::new();
+    for participant in &state.participants {
+        let refusal = match find(owners, participant.package_id()) {
+            None => Some(format!("{} isn't one of this campaign's packages", participant.package_id())),
+            Some(manifest) => store
+                .mechanic_mutations_refusal(
+                    campaign_id,
+                    &manifest.package_id,
+                    &manifest.version,
+                    &manifest.content_sha256,
+                    &MechanicOutcome {
+                        result: JsonMap::new(),
+                        mutations: Vec::new(),
+                        consequences: Vec::new(),
+                        choice: None,
+                        participant_mutations: vec![ParticipantMutation {
+                            participant_id: participant.participant_id().to_owned(),
+                            data: participant.data().clone(),
+                        }],
+                    },
+                )?
+                .map(|refusal| refusal.message),
+        };
+        if let Some(refusal) = refusal {
+            conflicts.push(SavedConflict {
+                path: format!("characters.{}", participant.participant_id()),
+                message: "Existing character ownership or saved data requires explicit adaptation.".into(),
+                detail: Some(refusal),
+                record: Some(RecordDiagnostic {
+                    table: Some("participants".into()),
+                    key: vec![campaign_id.into(), participant.participant_id().into()],
+                    column: Some("data_json".into()),
+                    ..RecordDiagnostic::default()
+                }),
+            });
+        }
+    }
+    if let Some(accepted) = store.accepted_campaign_plan(campaign_id)? {
+        if let Some(Json::Object(plan)) = accepted.content().get("campaign_plan") {
+            let setting_id = plan
+                .get("bindings")
+                .and_then(Json::as_object)
+                .and_then(|b| b.get("campaign_setting"))
+                .and_then(Json::as_object)
+                .and_then(|b| b.get("id"))
+                .cloned();
+            let selected = campaign_setting_entries(lock)
+                .into_iter()
+                .find(|entry| {
+                    setting_id.as_ref().is_some_and(|id| same_value(id, &Json::from(entry.package_id())))
+                })
+                .cloned();
+            let checked = (|| -> Outcome<()> {
+                super::content_reads::campaign_secret_catalog_with(store, campaign_id, plan, None)?;
+                let facts = match &selected {
+                    None => Vec::new(),
+                    Some(entry) => {
+                        super::content_reads::exact_setting_knowledge(
+                            store,
+                            (entry.package_id(), entry.version(), entry.sha256()),
+                        )?
+                        .0
+                    }
+                };
+                super::content_reads::campaign_secret_catalog_with(store, campaign_id, plan, Some(facts))?;
+                Ok(())
+            })();
+            if let Err(error) = checked {
+                let rejection = match &error {
+                    ActionError::Store(sylvia_store::StoreError::Coded(coded))
+                        if coded.error_type.unwrap_or("CommandRejected") == "CommandRejected" =>
+                    {
+                        Some(coded.message.clone())
+                    }
+                    ActionError::Domain(domain) if domain.python_class() == "CommandRejected" => {
+                        Some(domain.message().to_owned())
+                    }
+                    _ => None,
+                };
+                match rejection {
+                    Some(message) => conflicts.push(SavedConflict {
+                        path: "campaign.knowledge".into(),
+                        message: format!(
+                            "Accepted Plan or retained adventure knowledge conflicts: {message}"
+                        ),
+                        detail: None,
+                        record: None,
+                    }),
+                    None => return Err(error),
+                }
+            }
+        }
+    }
+    // Validate current values and references without recalculating creation-time outputs.
+    for (_, manifest) in packages {
+        let mechanics: Vec<Json> = manifest
+            .state_schemas
+            .iter()
+            .filter_map(|declaration| {
+                let identity = format!("{}.{}", manifest.package_id, declaration.key);
+                state.state.get(&identity).map(|value| {
+                    serde_json::json!({"namespace": manifest.package_id, "key": declaration.key, "value": value})
+                })
+            })
+            .collect();
+        let payload = serde_json::json!({"initial_state": {"mechanics": mechanics}});
+        let Json::Object(payload) = payload else { unreachable!() };
+        match crate::plan_state_admission::validate_starting_declarations(
+            &payload,
+            &manifest.package_id,
+            &manifest.version,
+            &manifest.state_schemas,
+        ) {
+            Ok(()) => {}
+            Err(DomainError::Diagnosed { error_type: "ContentShapeError", diagnostics, .. }) => {
+                for diagnostic in diagnostics {
+                    let path = diagnostic.path.clone().unwrap_or_else(|| "None".into());
+                    conflicts.push(SavedConflict {
+                        record: saved_value_record(campaign_id, &manifest.package_id, &mechanics, &path),
+                        path: format!("{}:{path}", manifest.package_id),
+                        message: diagnostic.message.replace("Starting field", "Saved field"),
+                        detail: None,
+                    });
+                }
+            }
+            Err(error) => return Err(error.into()),
+        }
+    }
+    Ok(conflicts)
+}
+
+/// Everything saved in the campaign that its own packages don't accept or, given a package
+/// snapshot, that the snapshot's don't: what a repair can put right. How the snapshot's packages
+/// themselves differ is [`preview_campaign_rules_update`]'s to say.
+pub async fn saved_data_conflicts(
+    store: &StoreHandle,
+    campaign_id: &str,
+    candidate_id: Option<&str>,
+) -> Outcome<Vec<SavedConflict>> {
+    let _operation = store.operation()?;
+    let (campaign, candidate) = (campaign_id.to_owned(), candidate_id.map(str::to_owned));
+    let read = move |store: &AuthorityStore| -> Outcome<Vec<SavedConflict>> {
+        let snapshot = store.snapshot(&campaign)?;
+        let current = store.current_package_lock(&campaign)?;
+        let owners = manifests(store, &current.package_lock)?;
+        match candidate {
+            None => {
+                saved_conflicts(store, &campaign, &snapshot.state, &owners, &owners, &current.package_lock)
+            }
+            Some(candidate) => {
+                let candidate = store.package_candidate(&candidate)?;
+                let lock = candidate.package_lock();
+                let packages = manifests(store, lock)?;
+                saved_conflicts(store, &campaign, &snapshot.state, &owners, &packages, lock)
+            }
+        }
+    };
+    store.call(move |store| Ok(read(store))).await?
+}
+
 /// The preview, under the caller's lane.
 fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> Outcome<JsonMap> {
     let snapshot = store.snapshot(campaign_id)?;
@@ -1606,117 +1805,8 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
     for package_id in added {
         report.report(package_id, "Adding a package requires an explicit ownership migration.");
     }
-    for participant in &state.participants {
-        let owned = match find(&old, participant.package_id()) {
-            None => false,
-            Some(manifest) => store.mechanic_mutations_are_owned(
-                campaign_id,
-                &manifest.package_id,
-                &manifest.version,
-                &manifest.content_sha256,
-                &MechanicOutcome {
-                    result: JsonMap::new(),
-                    mutations: Vec::new(),
-                    consequences: Vec::new(),
-                    choice: None,
-                    participant_mutations: vec![ParticipantMutation {
-                        participant_id: participant.participant_id().to_owned(),
-                        data: participant.data().clone(),
-                    }],
-                },
-            )?,
-        };
-        if !owned {
-            report.report(
-                &format!("characters.{}", participant.participant_id()),
-                "Existing character ownership or saved data requires explicit adaptation.",
-            );
-        }
-    }
-    if let Some(accepted) = store.accepted_campaign_plan(campaign_id)? {
-        if let Some(Json::Object(plan)) = accepted.content().get("campaign_plan") {
-            let setting_id = plan
-                .get("bindings")
-                .and_then(Json::as_object)
-                .and_then(|b| b.get("campaign_setting"))
-                .and_then(Json::as_object)
-                .and_then(|b| b.get("id"))
-                .cloned();
-            let selected = campaign_setting_entries(candidate.package_lock())
-                .into_iter()
-                .find(|entry| {
-                    setting_id.as_ref().is_some_and(|id| same_value(id, &Json::from(entry.package_id())))
-                })
-                .cloned();
-            let checked = (|| -> Outcome<()> {
-                super::content_reads::campaign_secret_catalog_with(store, campaign_id, plan, None)?;
-                let facts = match &selected {
-                    None => Vec::new(),
-                    Some(entry) => {
-                        super::content_reads::exact_setting_knowledge(
-                            store,
-                            (entry.package_id(), entry.version(), entry.sha256()),
-                        )?
-                        .0
-                    }
-                };
-                super::content_reads::campaign_secret_catalog_with(store, campaign_id, plan, Some(facts))?;
-                Ok(())
-            })();
-            if let Err(error) = checked {
-                let rejection = match &error {
-                    ActionError::Store(sylvia_store::StoreError::Coded(coded))
-                        if coded.error_type.unwrap_or("CommandRejected") == "CommandRejected" =>
-                    {
-                        Some(coded.message.clone())
-                    }
-                    ActionError::Domain(domain) if domain.python_class() == "CommandRejected" => {
-                        Some(domain.message().to_owned())
-                    }
-                    _ => None,
-                };
-                match rejection {
-                    Some(message) => report.report(
-                        "campaign.knowledge",
-                        &format!("Accepted Plan or retained adventure knowledge conflicts: {message}"),
-                    ),
-                    None => return Err(error),
-                }
-            }
-        }
-    }
-    // Validate current values and references without recalculating creation-time outputs.
-    for (_, manifest) in &new {
-        let mechanics: Vec<Json> = manifest
-            .state_schemas
-            .iter()
-            .filter_map(|declaration| {
-                let identity = format!("{}.{}", manifest.package_id, declaration.key);
-                state.state.get(&identity).map(|value| {
-                    serde_json::json!({"namespace": manifest.package_id, "key": declaration.key, "value": value})
-                })
-            })
-            .collect();
-        let payload = serde_json::json!({"initial_state": {"mechanics": mechanics}});
-        let Json::Object(payload) = payload else { unreachable!() };
-        match crate::plan_state_admission::validate_starting_declarations(
-            &payload,
-            &manifest.package_id,
-            &manifest.version,
-            &manifest.state_schemas,
-        ) {
-            Ok(()) => {}
-            Err(DomainError::Diagnosed { error_type: "ContentShapeError", diagnostics, .. }) => {
-                for diagnostic in diagnostics {
-                    let path = diagnostic.path.clone().unwrap_or_else(|| "None".into());
-                    report.report(
-                        &format!("{}:{path}", manifest.package_id),
-                        &diagnostic.message.replace("Starting field", "Saved field"),
-                    );
-                }
-            }
-            Err(error) => return Err(error.into()),
-        }
+    for conflict in saved_conflicts(store, campaign_id, state, &old, &new, candidate.package_lock())? {
+        report.report(&conflict.path, &conflict.message);
     }
     let flag = |key: &str| {
         tool_changes.iter().any(|change| change.get(key).is_some_and(|count| count != &Json::from(0)))

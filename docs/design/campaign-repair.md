@@ -176,8 +176,12 @@ The check does what the app would do with the copy:
    nothing of a campaign's stays there and deleting a campaign needn't know about it.
 4. **Open** it there as the app opens a campaign: the desktop snapshot, the player view, the tool
    catalog, every participant's character state against its Ruleset state schema, and the GM's
-   session context. When the entry point was a rules update, the check also runs that update's
-   preview against the named snapshot. A draft Builder is still making has no Ruleset yet, so the
+   session context (what every turn reads before the model is asked). When the entry point was a
+   rules update, what is saved is also held against the named snapshot, with the same rules that
+   update's preview uses. Only saved data counts: how the two versions of the packages differ
+   isn't something a repair can change, and neither is a turn the player has still to finish. A
+   snapshot deleted since is skipped, because it can't be adopted. Saved data the packages don't
+   accept is listed together, each at its row. A draft Builder is still making has no Ruleset yet, so the
    app only lists it and opens it in Builder's interview: its check runs admission and the
    library's read, and stops there.
 
