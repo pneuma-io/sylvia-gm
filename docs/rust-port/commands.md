@@ -160,7 +160,9 @@ Ported: 136 of 136 (#561 removed `model_guidance`), plus two added after the por
 | `cancel_display_load` | run loop | yes | yes | `local-services` |
 | `cancel_local_report` | run loop | no | yes | `local-services` |
 | `load_desktop_drafts` | run loop | yes | yes | `local-services` |
+| `open_issue_page` | run loop | no | yes | not recorded: it opens the browser |
 | `preview_local_report` | run loop | no | yes | `local-services` |
+| `problem_report` | run loop | yes | yes | `sylvia-owner/tests/problem_report.rs` |
 | `record_local_fault` | run loop | yes | yes | `local-services` |
 | `renderer` | run loop | no | yes | `local-services` |
 | `save_desktop_drafts` | run loop | yes | yes | `local-services` |
