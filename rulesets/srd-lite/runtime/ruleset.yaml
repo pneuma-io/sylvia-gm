@@ -78351,9 +78351,9 @@ tools:
               and _flee_token.metadata.player != null
       - set:
           field: _flee_told
-          value: if(_away_free != true, 'It tries to run, but can’t move.', if(_away_distance > 0, 'It runs
-            ' + text(floor(_away_distance + 0.5)) + ' feet away.', if(state.pending_srd_movement != null,
-            'It starts to run.', 'It has nowhere farther to run.')))
+          value: if(run_before + _away_distance > 0, 'It runs ' + text(floor(run_before + _away_distance +
+            0.5)) + ' feet away.', if(_away_free != true, 'It tries to run, but can’t move.', if(state.pending_srd_movement
+            != null, 'It starts to run.', 'It has nowhere farther to run.')))
       - set:
           field: _flee_row
           value:
@@ -78372,6 +78372,10 @@ tools:
       visible_to_player: false
     parameters:
     - param_target_state_cb03a83d0b3e524f
+    - name: run_before
+      type: number
+      required: false
+      default: 0
   run_srd_creature_away:
     description: Moves a creature as far from another as the movement it has left allows, by a way the rules
       pick. It is never nearer on the way while the creature is Frightened, and goes on foot or flying, whichever
@@ -372754,6 +372758,9 @@ tools:
       - set:
           field: _opportunity_status
           value: '''Another actual reach-boundary reactor awaits decision'''
+    - set:
+        field: _coordinate_resumed_feet
+        value: 0
     - condition: continue_movement == true and len(_coordinate_remaining_reactors) == 0
       on_true:
       - set:
@@ -372773,6 +372780,9 @@ tools:
           known_spell_effect: '{lasting_state.pending_srd_movement.parameters.known_spell_effect}'
         export_context: '*'
       - set:
+          field: _coordinate_resumed_feet
+          value: _scene_movement_distance
+      - set:
           field: _opportunity_status
           value: '''Saved movement continued through the native movement owner'''
     - condition: continue_movement != true
@@ -372788,6 +372798,7 @@ tools:
       - call: flee_srd_turned_creature
         params:
           target_state: '{combat.active_actor}'
+          run_before: '{_coordinate_resumed_feet}'
         export_context:
           _flee_row: _flee_row
     metadata:

@@ -517,6 +517,10 @@
       "equals": "Turned"
      },
      {
+      "at": "did.3.card.summary.1.value",
+      "equals": "It runs 39 feet away."
+     },
+     {
       "at": "map.entities.1.position",
       "equals": [
        45.0,
