@@ -207,7 +207,7 @@ fn resolve_saying(expr: &Value, ctx: &ExecutionContext<'_>, may_be_unset: bool) 
             }
             // Text that is no expression is text too.
             let Ok(node) = crate::expr::eval::parsed(text) else { return Ok(expr.clone()) };
-            if ctx.is_plain_text(&node) {
+            if ctx.is_plain_text(text, &node) {
                 return Ok(expr.clone());
             }
             match ctx.with_eval(|eval| crate::expr::evaluate(&node, eval)) {
