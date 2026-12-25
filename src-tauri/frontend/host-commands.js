@@ -58,6 +58,7 @@
     append_campaign_sequel: ['request'],
     delete_reusable_library_entry: ['kind', 'artifactId', 'expectedContentSha256', 'confirmation'],
     saved_lorebook: ['artifactId', 'contentSha256'],
+    read_imported_chat: ['artifactId', 'contentSha256', 'from'],
     builder_chat_index: [],
     create_builder_chat: ['operationId', 'providerId?', 'modelId?', 'displayName?', 'reasoningEffort?', 'speed?'],
     rename_builder_chat: ['sessionId', 'displayName'],
@@ -232,7 +233,7 @@
     install_package_file: ['installId'],
     open_import_review: ['folder'],
     read_import_review: ['reviewId'],
-    save_import_review_item: ['reviewId', 'sourceSha256', 'item?', 'name?', 'characterNote?', 'lorebook'],
+    save_import_review_item: ['reviewId', 'sourceSha256', 'item?', 'name?', 'characterNote?'],
     close_import_review: ['reviewId'],
     start_import_repair: ['repairId', 'operationId', 'providerId?', 'modelId?', 'reasoningEffort?', 'speed?'],
     ingest_builder_sources: ['sessionId', 'ingestionId'],
@@ -864,6 +865,14 @@
        * @param {string} contentSha256
        */
       saved_lorebook: (artifactId, contentSha256) => invoke('saved_lorebook', { artifactId, contentSha256 }),
+      /**
+       * Some of a chat brought in from another app, from message number `from` on.
+       * @param {string} artifactId
+       * @param {string} contentSha256
+       * @param {number} from
+       */
+      read_imported_chat: (artifactId, contentSha256, from) =>
+        invoke('read_imported_chat', { artifactId, contentSha256, from }),
       /**
        * @param {CampaignPartyOptionsCommand} command
        */
@@ -1498,7 +1507,7 @@
       /**
        * One item saved as the player left it: which of its file's several, its name, and its note.
        * @param {{ review_id: string, source_sha256: string, item: number | null, name: string,
-       *   character_note?: string, lorebook: boolean }} command
+       *   character_note?: string }} command
        */
       save_import_review_item: (command) =>
         invoke('save_import_review_item', {
@@ -1507,7 +1516,6 @@
           item: command.item,
           name: command.name,
           characterNote: command.character_note,
-          lorebook: command.lorebook,
         }),
       /**
        * @param {string} reviewId

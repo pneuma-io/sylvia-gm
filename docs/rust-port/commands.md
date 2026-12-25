@@ -58,6 +58,7 @@ Ported: 136 of 136 (#561 removed `model_guidance`), plus two added after the por
 | `campaign_portraits` | Rust only (#974): `portraits::handle_campaign_portraits` | yes | yes | none: `sylvia-owner/tests/campaign_portraits.rs`, `imported_portraits.rs` |
 | `portrait_image` | Rust only (#974): `portraits::handle_portrait_image` | yes | yes | none: `sylvia-owner/tests/campaign_portraits.rs`, `imported_portraits.rs` |
 | `saved_lorebook` | Rust only (#1171): `campaigns::library::handle_saved_lorebook` | yes | yes | none: `sylvia-owner/tests/imported_lore.rs` |
+| `read_imported_chat` | Rust only (#1171): `campaigns::library::handle_read_imported_chat` | yes | yes | none: `sylvia-owner/tests/import_review.rs`, browser session `imported-characters` |
 | `open_import_review` | Rust only (#1171): `import_review::handle_open_import_review` | no | yes | none: `sylvia-owner/tests/import_review.rs`, browser session `imported-characters` |
 | `list_import_folder` | Rust only (#1171): `import_review::handle_list_import_folder` | yes | yes | none: `sylvia-owner/tests/import_review.rs`, browser session `imported-characters` |
 | `add_import_review_files` | Rust only (#1171): `import_review::handle_add_import_review_files` | no | yes | none: `sylvia-owner/tests/import_review.rs`, browser session `imported-characters` |

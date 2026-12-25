@@ -64,6 +64,7 @@ methods! {
     StartReadyCampaign = "start_ready_campaign" [webui],
     DeleteReusableLibraryEntry = "delete_reusable_library_entry" [webui diagnostics],
     SavedLorebook = "saved_lorebook" [webui diagnostics],
+    ReadImportedChat = "read_imported_chat" [webui diagnostics],
     CharacterChat = "character_chat" [webui diagnostics],
     SendCharacterChatMessage = "send_character_chat_message" [webui diagnostics],
     BuilderChatIndex = "builder_chat_index" [webui diagnostics],

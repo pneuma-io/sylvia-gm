@@ -1,4 +1,4 @@
-//! The characters, personas and lorebooks inside a ZIP, for a review.
+//! The characters, personas, lorebooks and chats inside a ZIP, for a review.
 //!
 //! The archive is read by the reader Sylvia's own packages go through, after the same check of its
 //! directory. A path inside it is only a label: nothing is ever written to one. An archive that
@@ -21,6 +21,15 @@ const UNREADABLE: &str = "Sylvia couldn't read this ZIP. Unpack it and choose th
 const KNOWN_FLAGS: u16 = 0x0002 | 0x0004 | 0x0008 | 0x0800;
 const ENCRYPTED: u16 = 0x0001 | 0x0040 | 0x2000;
 
+/// What is read in SillyTavern's own data folder: the folders, how much further in, and the kinds of file.
+/// The folders beside the characters hold their pictures, and each character's chats have their own.
+pub(crate) const SILLYTAVERN_PARTS: [(&str, usize, &[&str]); 4] = [
+    ("characters", 0, &["json", "png"]),
+    ("worlds", 0, &["json"]),
+    ("chats", 1, &["jsonl"]),
+    ("group chats", 0, &["jsonl"]),
+];
+
 /// An open ZIP whose every file can be read.
 pub(crate) struct Zip {
     archive: ZipArchive<'static>,
@@ -31,10 +40,15 @@ pub(crate) struct Zip {
 pub(crate) enum Place {
     /// Anywhere: its name says whether to read it.
     Any,
-    /// Among the characters and lorebooks of SillyTavern's own data folder.
+    /// Among the characters, lorebooks and chats of SillyTavern's own data folder.
     SillyTavern,
     /// In a part of an app's own folder that holds nothing to bring in, or a hidden one.
     Aside,
+}
+
+/// A file's extension in lower case, blank for one without.
+pub(crate) fn extension(path: &Path) -> String {
+    path.extension().map(|extension| extension.to_string_lossy().to_lowercase()).unwrap_or_default()
 }
 
 fn unreadable() -> DomainError {
@@ -109,11 +123,13 @@ pub(crate) fn places<'a>(names: impl Iterator<Item = &'a str>) -> Vec<Place> {
             for folder in folders(path) {
                 let rest = &path[folder.len()..];
                 if data.contains(folder) {
-                    // Straight in one of the two: the folders beside the characters hold their pictures.
-                    let read = ["characters/", "worlds/"]
-                        .iter()
-                        .filter_map(|part| rest.strip_prefix(part))
-                        .any(|name| !name.contains('/'));
+                    let read = SILLYTAVERN_PARTS.iter().any(|(part, deeper, kinds)| {
+                        let inside = rest.strip_prefix(part).and_then(|inside| inside.strip_prefix('/'));
+                        inside.is_some_and(|name| {
+                            name.matches('/').count() <= *deeper
+                                && kinds.contains(&extension(Path::new(name)).as_str())
+                        })
+                    });
                     return if read { Place::SillyTavern } else { Place::Aside };
                 }
                 let next = rest.split_once('/').map_or("", |(next, _)| next);

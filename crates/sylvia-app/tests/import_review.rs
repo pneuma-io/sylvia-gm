@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 use sylvia_app::character_card_import::{imported_portrait, Decided};
 use sylvia_app::character_profiles::load_character_profile;
+use sylvia_app::chat_library::{chat_catalog, chat_page, delete_chat, PAGE_MESSAGES};
 use sylvia_app::import_review::{ImportReviews, MAX_FILES};
 use sylvia_app::lorebook_library::load_lorebook;
 use sylvia_base::{b64, Json};
@@ -48,6 +49,15 @@ fn card(name: &str) -> Json {
 
 fn lorebook() -> Json {
     json!({"entries": {"0": {"uid": 0, "key": ["bell"], "comment": "The drowned bell", "content": "It rings before a flood."}}})
+}
+
+/// SillyTavern's file of a chat with one reply, and keys beside it.
+fn chat(text: &str) -> Vec<u8> {
+    let header =
+        json!({"user_name": "Wren", "character_name": "Tamsin Rook", "chat_metadata": {"vault": PLANTED[0]}});
+    let reply = json!({"name": "Tamsin Rook", "is_user": false, "mes": text, "swipes": [text, "No."], "swipe_id": 0,
+        "extra": {"reasoning": PLANTED[1]}});
+    format!("{header}\n{reply}\n").into_bytes()
 }
 
 /// A ZIP of files by their names in it.
@@ -275,7 +285,8 @@ fn a_folder_of_everything_becomes_one_list_and_changes_nothing() {
     unread.sort_unstable();
     assert_eq!(unread, ["cut.json", "cut.png", "cut.zip"]);
     // The preset, the text, the ring of keys and the two files of keys.
-    let counts = json!({"left_alone": 5, "pictures": 1, "archives": 0, "copies": 2, "sillytavern": false});
+    let counts =
+        json!({"left_alone": 5, "pictures": 1, "archives": 0, "copies": 2, "chats": 0, "sillytavern": false});
     assert_eq!(done.counts, counts);
 
     // No key is told or kept, and nothing is saved.
@@ -335,41 +346,39 @@ fn only_what_the_player_brings_in_is_saved_as_they_reviewed_it() {
     let storage = folders.storage();
     let reviews = ImportReviews::default();
     let done = review(&reviews, &folders, &[folders.files()], true);
-    let save = |row: &Json, lorebook: bool, decided: Decided<'_>| {
-        reviews.save(&storage, &done.id, digest(row), lorebook, decided)
-    };
+    let save = |row: &Json, decided: Decided<'_>| reviews.save(&storage, &done.id, digest(row), decided);
 
     // Their file changes, then goes, after the review: what they reviewed is what comes in.
     folders.put_json("tamsin.json", &card("Someone else"));
     let tamsin = done.named("Tamsin Rook");
     let named = Decided { name: Some("Tamsin of the Ferry"), ..Decided::default() };
-    let saved = save(tamsin, false, named).unwrap();
+    let saved = save(tamsin, named).unwrap();
     std::fs::remove_file(source).unwrap();
-    assert_eq!(save(tamsin, false, named).unwrap(), saved, "the same one again is the same character");
+    assert_eq!(save(tamsin, named).unwrap(), saved, "the same one again is the same character");
     let id = saved["profile"]["id"].as_str().unwrap();
     let profile = load_character_profile(&storage, id, None).unwrap().profile;
     assert_eq!(profile["name"], "Tamsin of the Ferry");
     assert_eq!(profile["biography"]["description"], "Tamsin Rook keeps the Saltmarsh ferry.");
 
     let nameless = done.named("");
-    let refusal = save(nameless, false, Decided::default()).unwrap_err();
+    let refusal = save(nameless, Decided::default()).unwrap_err();
     assert!(refusal.message().starts_with("This character has no name."), "{}", refusal.message());
     let named = Decided { name: Some("The Stranger"), ..Decided::default() };
-    assert_eq!(save(nameless, false, named).unwrap()["profile"]["name"], "The Stranger");
+    assert_eq!(save(nameless, named).unwrap()["profile"]["name"], "The Stranger");
 
     let hale = done.named("Captain Hale");
     let item = usize::try_from(hale["item"].as_u64().unwrap()).unwrap();
     let chosen = Decided { item: Some(item), ..Decided::default() };
-    assert_eq!(save(hale, false, chosen).unwrap()["profile"]["name"], "Captain Hale");
+    assert_eq!(save(hale, chosen).unwrap()["profile"]["name"], "Captain Hale");
     let none = Decided { item: Some(9), ..Decided::default() };
-    assert!(save(hale, false, none).is_err());
+    assert!(save(hale, none).is_err());
 
-    let book = save(done.named("Saltmarsh"), true, Decided { name: Some("The Marsh"), ..Decided::default() })
-        .unwrap();
+    let book =
+        save(done.named("Saltmarsh"), Decided { name: Some("The Marsh"), ..Decided::default() }).unwrap();
     let book = load_lorebook(&storage, book["lorebook"]["id"].as_str().unwrap(), None).unwrap();
     assert_eq!((book.lorebook.name.as_str(), book.lorebook.entries.len()), ("The Marsh", 1));
     for wrong in ["", "..", &"0".repeat(64)] {
-        assert!(reviews.save(&storage, &done.id, wrong, false, Decided::default()).is_err());
+        assert!(reviews.save(&storage, &done.id, wrong, Decided::default()).is_err());
     }
 
     // The same folder again: what was saved is marked, and Corin and Wren still aren't here.
@@ -397,9 +406,7 @@ fn a_killed_app_leaves_nothing_after_the_next_start() {
     std::mem::forget(reviews);
     let started = ImportReviews::starting(&folders.storage());
     assert_eq!(saved_files(&folders), 0);
-    assert!(started
-        .save(&folders.storage(), &done.id, digest(&done.rows[0]), false, Decided::default())
-        .is_err());
+    assert!(started.save(&folders.storage(), &done.id, digest(&done.rows[0]), Decided::default()).is_err());
 }
 
 #[test]
@@ -414,7 +421,7 @@ fn a_new_review_takes_the_place_of_the_last() {
     assert_eq!(saved_files(&folders), 1);
     // The first list's page closing itself doesn't close the second.
     reviews.close(&first.id);
-    reviews.save(&folders.storage(), &second.id, digest(&second.rows[0]), false, Decided::default()).unwrap();
+    reviews.save(&folders.storage(), &second.id, digest(&second.rows[0]), Decided::default()).unwrap();
 }
 
 #[test]
@@ -438,15 +445,15 @@ fn a_file_the_player_chose_always_gets_an_answer() {
         .collect();
     assert_eq!(told.len(), 6);
     assert!(told["photo.png"].starts_with("This picture has no character in it."));
-    assert!(told["preset.json"].starts_with("There is no character, persona or lorebook in this file."));
+    assert!(told["preset.json"].starts_with("There is no character, persona, lorebook or chat in this file."));
     assert!(told["settings.json"].contains("choose Backup"));
     assert!(told["SECRETS.json"].starts_with("Sylvia never opens this file"));
-    assert!(told["notes.txt"].contains(".json, .png and .zip"));
+    assert!(told["notes.txt"].contains(".json, .jsonl, .png and .zip"));
     assert!(told["gone.json"].contains("no longer there"));
 }
 
 #[test]
-fn only_characters_and_worlds_are_read_in_sillytaverns_folder() {
+fn only_characters_worlds_and_chats_are_read_in_sillytaverns_folder() {
     let folders = Folders::new("tavern");
     let user = "SillyTavern/data/default-user";
     folders.put("SillyTavern/server.js", "");
@@ -454,24 +461,41 @@ fn only_characters_and_worlds_are_read_in_sillytaverns_folder() {
     folders.put_json(&format!("{user}/characters/Tamsin.json"), &card("Tamsin Rook"));
     folders.put(&format!("{user}/characters/Tamsin/joy.png"), png(None));
     folders.put_json(&format!("{user}/worlds/Saltmarsh.json"), &lorebook());
-    folders.put_json(&format!("{user}/chats/other.json"), &card("Not read"));
+    folders.put_json(&format!("{user}/chats/Tamsin/other.json"), &card("Not read"));
+    folders.put(&format!("{user}/chats/Tamsin/At the ferry.jsonl"), chat("One."));
+    folders.put(&format!("{user}/chats/Tamsin/deep/lost.jsonl"), chat("Not read."));
+    folders.put(&format!("{user}/group chats/The crew.jsonl"), chat("Two."));
+    folders.put(&format!("{user}/characters/stray.jsonl"), chat("Not read."));
     folders.put_json(&format!("{user}/backups/old.json"), &json!({"vault": PLANTED[0]}));
     folders.put_json(&format!("{user}/settings.json"), &json!({"vault": PLANTED[0]}));
     for chosen in ["SillyTavern", "SillyTavern/data", user] {
         let done = review(&ImportReviews::default(), &folders, &[folders.files().join(chosen)], true);
-        assert_eq!(done.names(), ["Tamsin Rook", "Saltmarsh"], "{chosen}");
+        assert_eq!(done.names(), ["Tamsin Rook", "Saltmarsh", "At the ferry", "The crew"], "{chosen}");
         assert!(done.rows.iter().all(|row| row["app"] == "SillyTavern"));
         assert_eq!(done.counts["sillytavern"], true);
         assert!(done.unread.is_empty());
     }
-    // A browser is asked for those two files, of everything in the program's folder.
+    // A browser is asked for those files, of everything in the program's folder.
     let (browsed, sent) = sent_by_a_browser(&ImportReviews::default(), &folders, 2_000);
-    assert_eq!(browsed.names(), ["Tamsin Rook", "Saltmarsh"]);
+    assert_eq!(browsed.names(), ["Tamsin Rook", "At the ferry", "The crew", "Saltmarsh"]);
     assert_eq!(browsed.counts["sillytavern"], true);
-    assert_eq!(
-        sent,
-        [format!("files/{user}/characters/Tamsin.json"), format!("files/{user}/worlds/Saltmarsh.json")]
-    );
+    let asked = [
+        "characters/Tamsin.json",
+        "chats/Tamsin/At the ferry.jsonl",
+        "group chats/The crew.jsonl",
+        "worlds/Saltmarsh.json",
+    ];
+    assert_eq!(sent, asked.map(|name| format!("files/{user}/{name}")));
+
+    // Chats too many for one review leave the characters in it.
+    for index in 0..MAX_FILES {
+        folders.put(&format!("{user}/group chats/{index}.jsonl"), "");
+    }
+    let done = review(&ImportReviews::default(), &folders, &[folders.files().join(user)], true);
+    assert_eq!(done.names(), ["Tamsin Rook", "Saltmarsh"]);
+    assert_eq!(done.counts["chats"], MAX_FILES + 2);
+    let (browsed, sent) = sent_by_a_browser(&ImportReviews::default(), &folders, 2_000);
+    assert_eq!((browsed.names(), sent.len()), (vec!["Tamsin Rook", "Saltmarsh"], 2));
 }
 
 #[test]
@@ -517,7 +541,7 @@ fn a_choice_over_a_limit_is_refused_before_anything_is_read() {
         folders.put(&format!("many/{index}.json"), "");
     }
     let many = open(ROOM).unwrap_err();
-    let words = "That is 2,001 JSON and PNG files, and Sylvia reads up to 2,000 at a time.";
+    let words = "That is 2,001 files to read, and Sylvia reads up to 2,000 at a time.";
     assert!(many.message().starts_with(words), "{}", many.message());
 }
 
@@ -550,7 +574,8 @@ fn a_zip_is_reviewed_like_a_folder_and_writes_nothing_outside() {
     assert_eq!(names, ["Climber", "Corin Ashwell", "Saltmarsh", "Tamsin Rook"]);
     assert_eq!(done.named("Climber")["file"], "climb.json");
     assert_eq!(done.unread, Vec::<Json>::new());
-    let counts = json!({"left_alone": 4, "pictures": 1, "archives": 1, "copies": 0, "sillytavern": false});
+    let counts =
+        json!({"left_alone": 4, "pictures": 1, "archives": 1, "copies": 0, "chats": 0, "sillytavern": false});
     assert_eq!(done.counts, counts);
     for (path, (bytes, _)) in tree(&folders.0) {
         let folder = path.parent().unwrap();
@@ -563,7 +588,7 @@ fn a_zip_is_reviewed_like_a_folder_and_writes_nothing_outside() {
 
     let tamsin = Decided { name: Some("Tamsin Rook"), ..Decided::default() };
     let digest = digest(done.named("Tamsin Rook"));
-    let saved = reviews.save(&folders.storage(), &done.id, digest, false, tamsin).unwrap();
+    let saved = reviews.save(&folders.storage(), &done.id, digest, tamsin).unwrap();
     assert_eq!(saved["profile"]["name"], "Tamsin Rook");
     reviews.close(&done.id);
     assert_eq!(tree(&folders.files()), before);
@@ -571,7 +596,7 @@ fn a_zip_is_reviewed_like_a_folder_and_writes_nothing_outside() {
 }
 
 #[test]
-fn only_characters_and_worlds_are_read_in_a_zip_of_sillytaverns_folder() {
+fn only_characters_worlds_and_chats_are_read_in_a_zip_of_sillytaverns_folder() {
     let folders = Folders::new("zip-tavern");
     let bytes = |value: &Json| value.to_string().into_bytes();
     let archive = folders.put(
@@ -581,6 +606,7 @@ fn only_characters_and_worlds_are_read_in_a_zip_of_sillytaverns_folder() {
             ("me/characters/Tamsin/joy.png", png(None)),
             ("me/worlds/Saltmarsh.json", bytes(&lorebook())),
             ("me/chats/Tamsin/today.json", bytes(&card("A chat"))),
+            ("me/chats/Tamsin/At the ferry.jsonl", chat("One.")),
             ("me/backups/keys.json", bytes(&json!({"vault": PLANTED[0]}))),
             ("me/settings.json", bytes(&json!({"unknown": PLANTED[1]}))),
         ]),
@@ -588,9 +614,10 @@ fn only_characters_and_worlds_are_read_in_a_zip_of_sillytaverns_folder() {
     let done = review(&ImportReviews::default(), &folders, &[archive], false);
     let mut names = done.names();
     names.sort_unstable();
-    assert_eq!(names, ["Saltmarsh", "Tamsin Rook"]);
+    assert_eq!(names, ["At the ferry", "Saltmarsh", "Tamsin Rook"]);
     assert!(done.rows.iter().all(|row| row["app"] == "SillyTavern"), "{:?}", done.rows);
-    let counts = json!({"left_alone": 4, "pictures": 0, "archives": 0, "copies": 0, "sillytavern": true});
+    let counts =
+        json!({"left_alone": 4, "pictures": 0, "archives": 0, "copies": 0, "chats": 0, "sillytavern": true});
     assert_eq!(done.counts, counts);
 }
 
@@ -642,4 +669,70 @@ fn a_zip_that_expands_hugely_stops_at_the_limit() {
     assert!(std::fs::metadata(&archive).unwrap().len() < 100_000);
     let done = review(&ImportReviews::default(), &folders, &[archive], false);
     assert!(done.unread[0]["reason"].as_str().unwrap().starts_with("This file is larger than 48 MB"));
+}
+
+#[test]
+fn a_chat_comes_in_to_read_and_nothing_else_of_its_file() {
+    let folders = Folders::new("chat");
+    let mut long = chat("Mind the third plank.");
+    let line = |index: usize| json!({"name": "Wren", "is_user": true, "is_system": index == 0, "mes": format!("Line {index}."), "extra": {}});
+    for index in 0..PAGE_MESSAGES {
+        long.extend(line(index).to_string().into_bytes());
+        long.push(b'\n');
+    }
+    long.extend(b"{cut");
+    let path = folders.put("At the ferry.jsonl", &long);
+    let (reviews, storage) = (ImportReviews::default(), folders.storage());
+    let done = review(&reviews, &folders, std::slice::from_ref(&path), false);
+    let row = &done.rows[0];
+    let seen = |key: &str| row[key].clone();
+    assert_eq!(
+        (seen("kind"), seen("name"), seen("chosen")),
+        (json!("chat"), json!("At the ferry"), json!(true))
+    );
+    assert_eq!((seen("player"), seen("characters")), (json!("Wren"), json!(["Tamsin Rook"])));
+    assert_eq!(
+        (seen("message_count"), seen("hidden_count"), seen("note_count")),
+        (json!(201), json!(1), json!(0))
+    );
+    assert_eq!(
+        (seen("other_versions"), seen("damaged_count"), seen("damaged_lines")),
+        (json!(1), json!(1), json!([203]))
+    );
+    assert_eq!(
+        row["opening"][0],
+        json!({"voice": "character", "name": "Tamsin Rook", "text": "Mind the third plank."})
+    );
+
+    let ferry = Decided { name: Some("The ferry"), ..Decided::default() };
+    assert!(reviews.save(&storage, &done.id, digest(row), Decided::default()).is_err(), "it needs a name");
+    let saved = reviews.save(&storage, &done.id, digest(row), ferry).unwrap()["chat"].clone();
+    assert_eq!(reviews.save(&storage, &done.id, digest(row), ferry).unwrap()["chat"], saved);
+    reviews.close(&done.id);
+    for (path, (bytes, _)) in tree(&storage) {
+        assert!(PLANTED.iter().all(|key| !String::from_utf8_lossy(&bytes).contains(key)), "{path:?}");
+    }
+    assert_eq!(std::fs::read(&path).unwrap(), long);
+
+    let listed = chat_catalog(&storage, &mut |_, error| panic!("{error:?}")).unwrap();
+    assert_eq!(listed.iter().map(|chat| chat.catalog_payload()).collect::<Vec<_>>(), [saved.clone()]);
+    let (id, sha) = (saved["id"].as_str().unwrap(), saved["content_sha256"].as_str().unwrap());
+    let first = chat_page(&storage, id, sha, 0).unwrap();
+    assert_eq!(
+        (first["messages"].as_array().unwrap().len(), &first["message_count"]),
+        (PAGE_MESSAGES, &json!(201))
+    );
+    let hidden = json!({"voice": "player", "name": "Wren", "text": "Line 0.", "hidden": true});
+    assert_eq!(first["messages"][1], hidden);
+    let last = chat_page(&storage, id, sha, PAGE_MESSAGES).unwrap();
+    assert_eq!(last["messages"], json!([{"voice": "player", "name": "Wren", "text": "Line 199."}]));
+
+    let again = review(&reviews, &folders, &[path], false);
+    assert_eq!(again.rows[0]["in_library"], true);
+    reviews.close(&again.id);
+    assert!(delete_chat(&storage, id, &"0".repeat(64), &format!("permanently delete {id}")).is_err());
+    assert!(delete_chat(&storage, id, sha, "yes").is_err());
+    assert!(delete_chat(&storage, id, sha, &format!("permanently delete {id}")).unwrap());
+    assert!(!delete_chat(&storage, id, sha, &format!("permanently delete {id}")).unwrap());
+    assert_eq!(saved_files(&folders), 0);
 }

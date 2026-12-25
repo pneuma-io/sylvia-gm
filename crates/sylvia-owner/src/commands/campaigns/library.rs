@@ -290,6 +290,12 @@ pub(crate) async fn handle_delete_reusable_library_entry(
             &expected_content_sha256,
             &confirmation,
         ),
+        "imported_chat" => sylvia_app::chat_library::delete_chat(
+            &ctx.storage_root,
+            &artifact_id,
+            &expected_content_sha256,
+            &confirmation,
+        ),
         _ => {
             return Err(refused(
                 "reusable_library_kind_unsupported",
@@ -325,6 +331,25 @@ pub(crate) async fn handle_saved_lorebook(ctx: &DispatchContext, p: SavedLoreboo
     .await
     .map_err(|error| sylvia_base::CodedError::new("internal_error", error.to_string()))?
     .map_err(|error: sylvia_domain::DomainError| refused("lorebook_unavailable", error.message()))
+}
+
+params! {
+    pub(crate) struct ReadImportedChat { artifact_id: String, content_sha256: String, from: i64 }
+}
+
+/// Some of a saved chat's messages, from number `from` on, for the player to read.
+pub(crate) async fn handle_read_imported_chat(
+    ctx: &DispatchContext,
+    p: ReadImportedChat,
+) -> CodedResult<Json> {
+    let storage_root = ctx.storage_root.clone();
+    tokio::task::spawn_blocking(move || {
+        let from = usize::try_from(p.from).unwrap_or(0);
+        sylvia_app::chat_library::chat_page(&storage_root, &p.artifact_id, &p.content_sha256, from)
+    })
+    .await
+    .map_err(|error| sylvia_base::CodedError::new("internal_error", error.to_string()))?
+    .map_err(|error| refused("imported_chat_unavailable", error.message()))
 }
 
 /// The reply of the lifecycle commands: the result's fields in declaration order.

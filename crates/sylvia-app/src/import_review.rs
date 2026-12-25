@@ -11,24 +11,26 @@
 //! - [`ImportReviews::close`]: the held copies removed. The next start removes what a killed app left.
 //!
 //! The player's files are only ever read. A file of keys is never opened, and nothing of a file that
-//! isn't a character, a persona or a lorebook is kept, returned or logged.
+//! isn't a character, a persona, a lorebook or a chat is kept, returned or logged.
 
 use crate::card_file::{size_text, MAX_CARD_BYTES, PICTURE_ONLY};
 use crate::card_shape::{
-    MARINARA_CHARACTER, MARINARA_PERSONA, NOT_A_CHARACTER, NO_NAME, SILLYTAVERN_PERSONA,
+    saved_name, MARINARA_CHARACTER, MARINARA_PERSONA, NOT_A_CHARACTER, NO_NAME, SILLYTAVERN_PERSONA,
 };
 use crate::character_card_import::{
     confirmation, is_hex64, lexists, preview_characters, preview_item, preview_reply, read_capped,
-    save_decided, save_named_lorebook, write_synced, CardPreview, Decided, HELD,
+    save_decided, save_named_lorebook, write_synced, CardPreview, Decided, HELD, KEY_LEFT_OUT,
 };
 use crate::character_chat::grouped;
 use crate::character_profiles::is_saved_by;
-use crate::import_zip::{places, Place, Zip};
+use crate::chat_file::{read_chat, Message, Voice};
+use crate::chat_library::{self, save_chat};
+use crate::import_zip::{extension, places, Place, Zip, SILLYTAVERN_PARTS};
 use crate::lorebook_library::{is_saved_from, preview_lorebook};
 use crate::plan_bundle::TemporaryDirectory;
 use crate::reusable_library_deletion::is_link_or_reparse;
 use crate::workspace_files::os_error;
-use std::collections::{BTreeMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use sylvia_base::hash::sha256_hex;
@@ -41,6 +43,10 @@ const MAX_TOTAL_BYTES: u64 = 1024 * 1024 * 1024;
 /// The most entries looked at while listing a folder, and how deep.
 const MAX_LISTED: usize = 100_000;
 const MAX_DEPTH: usize = 16;
+/// What a chat's row shows of it: its first messages, and the numbers of the first damaged lines.
+const SHOWN_MESSAGES: usize = 4;
+const SHOWN_CHARACTERS: usize = 400;
+const SHOWN_LINES: usize = 20;
 /// Free space left untouched by the held copies.
 const SPARE_BYTES: u64 = 200 * 1024 * 1024;
 /// How much one [`ImportReviews::read_on`] reads before it answers.
@@ -57,7 +63,7 @@ const KEY_FILES: [(&str, &str); 2] = [
     ),
 ];
 const NOTHING_TO_BRING_IN: &str =
-    "There is no character, persona or lorebook in this file. Export it again from its app.";
+    "There is no character, persona, lorebook or chat in this file. Export it again from its app.";
 const CLOSED: &str = "This list is closed. Choose the files again.";
 const TOO_LARGE_TO_SEND: &str = "This file is too large to send from a browser.";
 const ZIP_TOO_LARGE_TO_SEND: &str =
@@ -88,6 +94,14 @@ enum Source {
     Sent(PathBuf),
 }
 
+/// What a held copy is, which says how it is saved.
+#[derive(Clone, Copy, PartialEq)]
+enum Held {
+    Characters,
+    Lorebook,
+    Chat,
+}
+
 /// One file to read.
 struct Found {
     /// Its path, or its name inside its ZIP or the browser's folder.
@@ -98,6 +112,13 @@ struct Found {
     chosen: bool,
     /// Whether it is in SillyTavern's own data folder.
     sillytavern: bool,
+}
+
+impl Found {
+    /// Whether it is one of the chats beside the characters in SillyTavern's own folder.
+    fn is_side_chat(&self) -> bool {
+        self.sillytavern && extension(&self.path) == "jsonl"
+    }
 }
 
 /// What a review has seen, in numbers a player can read.
@@ -111,6 +132,8 @@ struct Counts {
     archives: usize,
     /// Files with the same content as one already in the list.
     copies: usize,
+    /// Chats in SillyTavern's own data folder that don't fit in one review.
+    chats: usize,
     /// Whether SillyTavern's own data folder was among them, whose personas are in its settings file.
     sillytavern: bool,
 }
@@ -129,17 +152,13 @@ fn file_name(path: &Path) -> String {
     path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
-fn extension(path: &Path) -> String {
-    path.extension().map(|extension| extension.to_string_lossy().to_lowercase()).unwrap_or_default()
-}
-
 fn key_file(name: &str) -> Option<&'static str> {
     KEY_FILES.iter().find(|(key_file, _)| name.eq_ignore_ascii_case(key_file)).map(|(_, why)| *why)
 }
 
 /// Whether a file is of a kind a review reads, by its name. A file of keys isn't.
 fn readable(path: &Path) -> bool {
-    matches!(extension(path).as_str(), "json" | "png") && key_file(&file_name(path)).is_none()
+    matches!(extension(path).as_str(), "json" | "jsonl" | "png") && key_file(&file_name(path)).is_none()
 }
 
 fn unread(path: &Path, reason: &str) -> Json {
@@ -160,8 +179,8 @@ impl Listing {
             reason
         } else if extension(&path) == "zip" {
             return self.add_zip(&path, true);
-        } else if !matches!(extension(&path).as_str(), "json" | "png") {
-            "Sylvia reads .json, .png and .zip files. Export it again from its app as one of those."
+        } else if !readable(&path) {
+            "Sylvia reads .json, .jsonl, .png and .zip files. Export it again from its app as one of those."
         } else {
             let size = std::fs::metadata(&path).map_or(0, |found| found.len());
             self.files.push(Found { path, size, source: Source::Disk, chosen: true, sillytavern: false });
@@ -203,7 +222,7 @@ impl Listing {
             }
         }
         if chosen && self.files.len() == before {
-            self.unread.push(unread(path, "There is no character, persona or lorebook in this ZIP."));
+            self.unread.push(unread(path, "There is no character, persona, lorebook or chat in this ZIP."));
         }
     }
 
@@ -211,11 +230,14 @@ impl Listing {
     fn add_folder(&mut self, folder: &Path, depth: usize) -> DomainResult<()> {
         if is_sillytavern_data(folder) {
             self.counts.sillytavern = true;
-            for part in ["characters", "worlds"] {
+            for (part, deeper, kinds) in SILLYTAVERN_PARTS {
                 let part = folder.join(part);
-                if !is_link_or_reparse(&part).unwrap_or(true) {
-                    // The folders beside the characters hold their expression pictures.
-                    self.add_entries(&part, true)?;
+                if is_link_or_reparse(&part).unwrap_or(true) {
+                    continue;
+                }
+                let inner = self.add_entries(&part, Some(kinds))?;
+                for inner in inner.iter().take_while(|_| deeper > 0) {
+                    self.add_entries(inner, Some(kinds))?;
                 }
             }
             return Ok(());
@@ -225,7 +247,7 @@ impl Listing {
         if folder.join("server.js").is_file() && data.is_dir() && !is_link_or_reparse(&data).unwrap_or(true) {
             return self.add_folder(&data, depth + 1);
         }
-        for inner in self.add_entries(folder, false)? {
+        for inner in self.add_entries(folder, None)? {
             if depth < MAX_DEPTH {
                 self.add_folder(&inner, depth + 1)?;
             }
@@ -233,8 +255,9 @@ impl Listing {
         Ok(())
     }
 
-    /// The files right in `folder` added, and the folders in it.
-    fn add_entries(&mut self, folder: &Path, sillytavern: bool) -> DomainResult<Vec<PathBuf>> {
+    /// The files right in `folder` added, and the folders in it. A folder of SillyTavern's own holds
+    /// only the `kinds` of file that belong there.
+    fn add_entries(&mut self, folder: &Path, kinds: Option<&[&str]>) -> DomainResult<Vec<PathBuf>> {
         // A folder this user may not open is left alone.
         let Ok(entries) = std::fs::read_dir(folder) else { return Ok(Vec::new()) };
         let mut paths: Vec<PathBuf> = entries.flatten().map(|entry| entry.path()).collect();
@@ -253,6 +276,8 @@ impl Listing {
                 if !name.starts_with('.') && name != "node_modules" {
                     folders.push(path);
                 }
+            } else if kinds.is_some_and(|kinds| !kinds.contains(&extension(&path).as_str())) {
+                self.counts.left_alone += 1;
             } else if extension(&path) == "zip" {
                 self.add_zip(&path, false);
             } else if readable(&path) {
@@ -261,7 +286,7 @@ impl Listing {
                     size: found.len(),
                     source: Source::Disk,
                     chosen: false,
-                    sillytavern,
+                    sillytavern: kinds.is_some(),
                 });
             } else {
                 self.counts.left_alone += 1;
@@ -277,11 +302,24 @@ impl Listing {
         (self.before.0 + self.files.len(), self.before.1 + sizes.sum::<u64>())
     }
 
+    /// The chats beside SillyTavern's characters left aside when they are too many for one review, so
+    /// they never keep the characters out. Whether they were.
+    fn leave_chats_aside(&mut self) -> bool {
+        let (files, total) = self.sum();
+        let over = files > MAX_FILES || total > MAX_TOTAL_BYTES;
+        if over {
+            let before = self.files.len();
+            self.files.retain(|file| !file.is_side_chat());
+            self.counts.chats += before - self.files.len();
+        }
+        over
+    }
+
     fn within_limits(&self, free_bytes: u64) -> DomainResult<()> {
         let (files, total) = self.sum();
         if files > MAX_FILES {
             return Err(refused(format!(
-                "That is {} JSON and PNG files, and Sylvia reads up to {} at a time. Choose a smaller folder.",
+                "That is {} files to read, and Sylvia reads up to {} at a time. Choose a smaller folder.",
                 grouped(files),
                 grouped(MAX_FILES)
             )));
@@ -315,7 +353,7 @@ struct Work {
     /// The files that can't be read, until the page has been told.
     unread: Vec<Json>,
     counts: Counts,
-    held: HashSet<String>,
+    held: HashMap<String, Held>,
 }
 
 struct Review {
@@ -340,13 +378,17 @@ impl Review {
             Source::Disk => read_capped(&found.path).map_err(|_| gone())?,
         };
         let stem = found.path.file_stem().map(|stem| stem.to_string_lossy().into_owned()).unwrap_or_default();
-        let lorebook =
-            if extension(&found.path) == "json" { preview_lorebook(&source, &stem)? } else { None };
-        let (digest, mut rows) = if let Some(lorebook) = lorebook {
+        let kind = extension(&found.path);
+        let lorebook = if kind == "json" { preview_lorebook(&source, &stem)? } else { None };
+        let (digest, held, mut rows) = if kind == "jsonl" {
+            let (digest, mut row) = self.read_chat(storage_root, &source, &stem, work)?;
+            row["chosen"] = found.chosen.into();
+            (digest, Held::Chat, vec![row])
+        } else if let Some(lorebook) = lorebook {
             let mut row = serde_json::json!(lorebook.reply());
             row["in_library"] = is_saved_from(storage_root, &lorebook.source_sha256, "")?.into();
             self.hold(&lorebook.source_sha256, &lorebook.kept, work)?;
-            (lorebook.source_sha256, vec![row])
+            (lorebook.source_sha256, Held::Lorebook, vec![row])
         } else {
             let unnamed = Decided { name: Some("?"), ..Decided::default() };
             let (previews, named) = match preview_characters(&source) {
@@ -373,9 +415,9 @@ impl Review {
                 Ok(row)
             };
             let rows = previews.iter().enumerate().map(row).collect::<DomainResult<Vec<Json>>>()?;
-            (digest, rows)
+            (digest, Held::Characters, rows)
         };
-        if !work.held.insert(digest) {
+        if work.held.insert(digest, held).is_some() {
             work.counts.copies += 1;
             return Ok(Vec::new());
         }
@@ -388,9 +430,42 @@ impl Review {
         Ok(rows)
     }
 
+    /// The chat in `source`, held as Sylvia keeps it, and its row.
+    fn read_chat(
+        &self,
+        storage_root: &Path,
+        source: &[u8],
+        name: &str,
+        work: &Work,
+    ) -> DomainResult<(String, Json)> {
+        let read = read_chat(source)?.ok_or_else(|| refused(NOT_A_CHARACTER))?;
+        let kept = chat_library::encoded(&read.chat);
+        let digest = sha256_hex(&kept);
+        self.hold(&digest, &kept, work)?;
+        let messages = &read.chat.messages;
+        let row = serde_json::json!({
+            "kind": "chat",
+            "name": name,
+            "source_sha256": digest,
+            "in_library": chat_library::is_saved(storage_root, &digest)?,
+            "player": read.chat.player,
+            "characters": read.chat.characters,
+            "message_count": messages.len(),
+            "hidden_count": messages.iter().filter(|message| message.hidden).count(),
+            "note_count": messages.iter().filter(|message| message.voice == Voice::Note).count(),
+            "other_versions": read.other_versions,
+            "attachments": read.attachments,
+            "damaged_count": read.damaged_lines.len(),
+            "damaged_lines": read.damaged_lines.iter().take(SHOWN_LINES).collect::<Vec<_>>(),
+            "opening": messages.iter().take(SHOWN_MESSAGES).map(shortened).collect::<Vec<_>>(),
+            "warnings": if read.key_removed { vec![KEY_LEFT_OUT] } else { Vec::new() },
+        });
+        Ok((digest, row))
+    }
+
     /// Hold a file's bytes until the player decides, the same content once.
     fn hold(&self, digest: &str, kept: &[u8], work: &Work) -> DomainResult<()> {
-        if work.held.contains(digest) {
+        if work.held.contains_key(digest) {
             return Ok(());
         }
         let target = self.folder.path.join(digest);
@@ -407,6 +482,7 @@ impl Review {
         let before = (files - 1, bytes - sent.size);
         let mut listing = Listing { before, counts: work.counts, ..Listing::default() };
         listing.add_zip(copy, false);
+        listing.leave_chats_aside();
         if let Err(error) = listing.within_limits(free_bytes) {
             listing = Listing { before, counts: work.counts, ..Listing::default() };
             listing.unread.push(unread(&sent.path, error.message()));
@@ -448,6 +524,11 @@ impl Review {
     }
 }
 
+/// A message as a row's opening lines show it.
+fn shortened(message: &Message) -> Message {
+    Message { text: message.text.chars().take(SHOWN_CHARACTERS).collect(), ..message.clone() }
+}
+
 /// The app a character's file is from, when the file says.
 fn app_of(preview: &CardPreview) -> Option<&'static str> {
     match preview.profile["import_source"]["format"].as_str()? {
@@ -458,7 +539,8 @@ fn app_of(preview: &CardPreview) -> Option<&'static str> {
 }
 
 /// A review of what was listed, when it is within the limits.
-fn begin(storage_root: &Path, listing: Listing, free_bytes: u64) -> DomainResult<Review> {
+fn begin(storage_root: &Path, mut listing: Listing, free_bytes: u64) -> DomainResult<Review> {
+    listing.leave_chats_aside();
     listing.within_limits(free_bytes)?;
     let held = storage_root.join(HELD);
     if lexists(&held) && (is_link_or_reparse(&held)? || !held.is_dir()) {
@@ -473,7 +555,7 @@ fn begin(storage_root: &Path, listing: Listing, free_bytes: u64) -> DomainResult
             awaited: BTreeMap::new(),
             unread: listing.unread,
             counts: listing.counts,
-            held: HashSet::new(),
+            held: HashMap::new(),
         }),
     })
 }
@@ -562,6 +644,10 @@ impl ImportReviews {
                 });
             }
         }
+        let mut stays: VecDeque<bool> = listing.files.iter().map(|file| !file.is_side_chat()).collect();
+        if listing.leave_chats_aside() {
+            asked.retain(|_| stays.pop_front() == Some(true));
+        }
         let review = begin(storage_root, listing, free_bytes)?;
         let mut work = locked(&review.work);
         // None of them is on this disk: each waits until it is sent.
@@ -634,23 +720,32 @@ impl ImportReviews {
         storage_root: &Path,
         review_id: &str,
         digest: &str,
-        lorebook: bool,
         decided: Decided<'_>,
     ) -> DomainResult<Json> {
         let review = self.review(review_id)?;
-        if !is_hex64(digest) || !locked(&review.work).held.contains(digest) {
-            return Err(refused(CLOSED));
-        }
+        let held = locked(&review.work).held.get(digest).copied();
+        let held = held.filter(|_| is_hex64(digest)).ok_or_else(|| refused(CLOSED))?;
         let source = read_capped(&review.folder.path.join(digest)).map_err(|_| refused(CLOSED))?;
         if sha256_hex(&source) != digest {
             return Err(refused(CLOSED));
         }
-        if lorebook {
-            let name = decided.name.unwrap_or_default();
-            return save_named_lorebook(storage_root, digest, &source, name);
+        let name = decided.name.unwrap_or_default();
+        match held {
+            Held::Lorebook => save_named_lorebook(storage_root, digest, &source, name),
+            Held::Characters => {
+                let saved =
+                    save_decided(storage_root, &confirmation(digest, decided.item), &source, decided)?;
+                Ok(serde_json::json!({"status": "imported", "profile": saved}))
+            }
+            Held::Chat => {
+                let name = saved_name(name);
+                if name.is_empty() {
+                    return Err(refused("Give the chat a name, then bring it in."));
+                }
+                let saved = save_chat(storage_root, &name, &chat_library::decoded(&source)?)?;
+                Ok(serde_json::json!({"status": "imported", "chat": saved.catalog_payload()}))
+            }
         }
-        let saved = save_decided(storage_root, &confirmation(digest, decided.item), &source, decided)?;
-        Ok(serde_json::json!({"status": "imported", "profile": saved}))
     }
 
     /// The review closed and its copies removed. Saved items stay.

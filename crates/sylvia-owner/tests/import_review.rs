@@ -75,6 +75,14 @@ async fn a_page_that_sends_everything_brings_in_no_keys() {
         std::fs::write(paths.last().unwrap(), content.to_string()).unwrap();
     }
 
+    let mut chat =
+        json!({"user_name": "Wren", "character_name": "Old Bram", "chat_metadata": {"vault": SECRET}})
+            .to_string();
+    let reply = json!({"name": "Old Bram", "is_user": false, "mes": "The net holds.", "extra": {"reasoning": SECRET}});
+    chat.push_str(&format!("\n{reply}"));
+    paths.push(uploads.join("Nets.jsonl"));
+    std::fs::write(paths.last().unwrap(), chat).unwrap();
+
     let review = call(
         &context,
         "open_import_review",
@@ -85,7 +93,7 @@ async fn a_page_that_sends_everything_brings_in_no_keys() {
     std::fs::remove_dir_all(&uploads).unwrap();
     assert_eq!(review["status"], "ready");
     let names: Vec<&Json> = review["items"].as_array().unwrap().iter().map(|item| &item["name"]).collect();
-    assert_eq!(names, ["Old Bram", "Saltmarsh"]);
+    assert_eq!(names, ["Old Bram", "Saltmarsh", "Nets"]);
     let unread: Vec<&Json> = review["unread"].as_array().unwrap().iter().map(|file| &file["file"]).collect();
     assert_eq!(unread, ["secrets.json", "SETTINGS.JSON"]);
     assert!(!review.to_string().contains(SECRET));
@@ -94,8 +102,7 @@ async fn a_page_that_sends_everything_brings_in_no_keys() {
     let id = &review["review_id"];
     let item = |index: usize| {
         let item = &review["items"][index];
-        json!({"review_id": id, "source_sha256": item["source_sha256"], "name": "As I named it",
-            "lorebook": item["kind"] == "lorebook"})
+        json!({"review_id": id, "source_sha256": item["source_sha256"], "name": "As I named it"})
     };
     // The player emptied his note.
     let mut bram = item(0);
@@ -106,6 +113,14 @@ async fn a_page_that_sends_everything_brings_in_no_keys() {
     assert_eq!(saved.profile["biography"]["description"], "Mends nets.");
     let saved = call(&context, "save_import_review_item", item(1)).await;
     assert_eq!(saved["lorebook"]["name"], "As I named it");
+    let saved = call(&context, "save_import_review_item", item(2)).await["chat"].clone();
+    let chat = json!({"artifact_id": saved["id"], "content_sha256": saved["content_sha256"], "from": 0});
+    let page = call(&context, "read_imported_chat", chat.clone()).await;
+    assert_eq!(
+        page["messages"],
+        json!([{"voice": "character", "name": "Old Bram", "text": "The net holds."}])
+    );
+    assert_eq!(holding(&storage, SECRET), Vec::<PathBuf>::new());
 
     // Closed, the review keeps nothing, and answers in words the player can act on.
     assert_eq!(call(&context, "close_import_review", json!({"review_id": id})).await["status"], "closed");
@@ -122,7 +137,12 @@ async fn a_page_that_sends_everything_brings_in_no_keys() {
     }
     let listed = call(&context, "campaign_creation_catalog", json!({})).await;
     let ours = listed.as_array().unwrap().iter().filter(|item| item["name"] == "As I named it").count();
-    assert_eq!(ours, 2);
+    assert_eq!(ours, 3);
+    let id = saved["id"].as_str().unwrap();
+    let asked = json!({"kind": "imported_chat", "artifact_id": id, "expected_content_sha256": saved["content_sha256"],
+        "confirmation": format!("permanently delete {id}")});
+    assert_eq!(call(&context, "delete_reusable_library_entry", asked).await["deleted"], true);
+    ask(&context, "read_imported_chat", chat).await.unwrap_err();
 
     // A folder from a browser: its names first, then only what the review wants of it.
     let names = ["mine/secrets.json", "mine/bram.json", "mine/holiday.txt"];

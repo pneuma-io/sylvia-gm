@@ -15,6 +15,7 @@ use sylvia_app::bundled_starter_characters::available_reusable_participants;
 use sylvia_app::campaign_library_selection::participant_catalog_payload;
 use sylvia_app::campaign_plan_sources::{campaign_plan_sources, validate_retained_campaign_plan};
 use sylvia_app::character_list::saved_characters;
+use sylvia_app::chat_library::chat_catalog;
 use sylvia_app::interview_content::ARCHIVED_RULESET_IDS;
 use sylvia_app::lorebook_library::lorebook_catalog;
 use sylvia_app::reusable_participants::{compatible_reusable_participants, ReusableParticipant};
@@ -482,7 +483,7 @@ fn catalog(
         Err(error) => return Err(error),
     }
 
-    // Only the player's own list has the lorebooks: a model is given an entry in play, or none.
+    // Only the player's own list has the lorebooks and chats: a model is given an entry in play, or none.
     if with_looks {
         let mut on_lorebook = |identity: &str, error: &DomainError| {
             record_invalid(&mut unavailable, "lorebook", identity, error);
@@ -495,6 +496,20 @@ fn catalog(
             }
             Err(error) if caught(&error) => {
                 record_invalid(&mut unavailable, "lorebook", "lorebook-library", &error)
+            }
+            Err(error) => return Err(error),
+        }
+        let mut on_chat = |identity: &str, error: &DomainError| {
+            record_invalid(&mut unavailable, "imported_chat", identity, error);
+        };
+        match chat_catalog(storage_root, &mut on_chat) {
+            Ok(chats) => {
+                for chat in chats {
+                    items.push(object(&chat.catalog_payload())?);
+                }
+            }
+            Err(error) if caught(&error) => {
+                record_invalid(&mut unavailable, "imported_chat", "imported-chat-library", &error)
             }
             Err(error) => return Err(error),
         }
