@@ -519,10 +519,10 @@
     20,
     0
    ],
-   "environment_fire_wall_shape": "line",
+   "environment_fire_wall_shape": "straight",
    "environment_fire_wall_length": 20,
    "environment_wall_axis": "east_west",
-   "environment_fire_wall_side": "north"
+   "environment_fire_wall_side": "positive"
   },
   "wall_of_stone": {
    "solid_wall_origin": [

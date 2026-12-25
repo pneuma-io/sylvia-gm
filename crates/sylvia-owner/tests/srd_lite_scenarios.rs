@@ -12252,22 +12252,37 @@ fn summon_dragon_reaches_a_spot_no_lit_zone_holds() {
     );
 }
 
-/// Wall of Fire stands on the floor of a map the Game Master drew no floor on.
+/// Wall of Fire stands on the floor of a map the Game Master drew no floor on, told only where. A floor
+/// drawn but not marked as ground does no harm.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn wall_of_fire_stands_on_a_map_with_no_floor_drawn() {
+    let neri = || NeriCast::new("wall_of_fire", "", "spell_slot_4", json!({}));
+    let burns = json!([
+        committed(1),
+        holds("neri", "concentration_spell_id", json!("wall_of_fire")),
+        slots_left("spell_slot_4", 1)
+    ]);
     casts_on_a_bare_map(
         "wall-of-fire-bare-map",
-        &NeriCast::new("wall_of_fire", "", "spell_slot_4", json!({})),
+        &neri(),
         vec![],
-        json!({"environment_origin": [0.0, 20.0, 0.0], "environment_fire_wall_shape": "line",
-               "environment_fire_wall_length": 20, "environment_wall_axis": "east_west",
-               "environment_fire_wall_side": "north"}),
-        json!([
-            committed(1),
-            holds("neri", "concentration_spell_id", json!("wall_of_fire")),
-            slots_left("spell_slot_4", 1)
-        ]),
+        json!({"environment_origin": [0.0, 20.0, 0.0]}),
+        burns.clone(),
+    );
+    let unmarked = neri().stage(|scene| {
+        scene["map"]["bounds"]["min"][2] = json!(-10);
+        scene["map"]["layers"][0]["min_elevation"] = json!(-10);
+        let mut floor = yard_wall("yard", [-60.0, -60.0, -1.0], [60.0, 60.0, 0.0]);
+        floor["occupies_cells"] = json!(false);
+        scene["geometry"] = json!([floor]);
+    });
+    casts_on_a_bare_map(
+        "wall-of-fire-unmarked-floor",
+        &unmarked,
+        vec![],
+        json!({"environment_origin": [25.0, 0.0, 0.0], "environment_wall_axis": "north_south"}),
+        burns,
     );
 }
 
