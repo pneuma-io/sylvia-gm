@@ -106,8 +106,9 @@ async function openHome(browser, viewport = { width: 1920, height: 1032 },
       campaign_id: sessionId === interview() ? draft : null, status: 'active' });
     // A Story longer than any window, as a played campaign's Game Master chat saves it.
     const story = (name) => Array.from({ length: 12 }, (_, index) => ({ message_id: `${name}-${index + 1}`,
-      sequence: index + 1, kind: 'talk', content: { text: `${name}, part ${index + 1}. `
-        + 'The carts roll on and the lanterns swing in the wind along the river road. '.repeat(8) } }));
+      sequence: index + 1, kind: 'canonical_reference', canonical_sequence: index + 1, content: { event_type: 'talk',
+        safe_payload: { text: `${name}, part ${index + 1}. `
+          + 'The carts roll on and the lanterns swing in the wind along the river road. '.repeat(8) } } }));
     window.addPlayedCampaign = () => {
       chats['played-dm'] = story('Played');
       state.campaigns.push({ campaign_id: 'played', display_name: 'A played campaign', lifecycle: 'active',
@@ -630,7 +631,7 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 1366, height: 76
         await page.evaluate(() => window.newCampaignTest.showHome());
         await reopen(5);
         assert.match(await page.locator('#construction-review').innerText(),
-          /Campaign: The long road\n[^]*Boundaries: No spiders or snakes\nPreferences: Quick pacing\nSpecific requests: None/);
+          /Campaign: The long road\n[^]*Boundaries: No spiders or snakes\nPreferences: Quick pacing\nSpecific requests: No additional requests/);
         // Negative: another new campaign starts empty.
         await page.evaluate(() => window.secondDraft());
         await page.locator('#home-new-campaign-btn').click();
@@ -863,13 +864,20 @@ for (const viewport of [{ width: 960, height: 640 }, { width: 420, height: 800 }
       const browser = await launch();
       try {
         const { page, errors } = await openHome(browser, viewport);
+        const tall = [];
         const atTop = async (number) => {
           await page.waitForFunction((text) => document.getElementById('construction-progress').textContent === text,
             `Step ${number} of 5`);
-          const top = await page.evaluate(() => document.getElementById('construction-panel').getBoundingClientRect().top
-            - document.getElementById('chronology').getBoundingClientRect().top - document.getElementById('chronology').clientTop
-            - parseFloat(getComputedStyle(document.getElementById('chronology')).paddingTop));
-          assert.ok(Math.abs(top) <= 1, `page ${number} opens ${top}px from Story's top`);
+          const seen = await page.evaluate(() => {
+            const story = document.getElementById('chronology');
+            const box = story.getBoundingClientRect();
+            const progress = document.getElementById('construction-progress').getBoundingClientRect();
+            return { scrolled: story.scrollTop, room: story.scrollHeight - story.clientHeight,
+              progress: progress.top >= box.top && progress.bottom <= box.bottom };
+          });
+          assert.ok(seen.scrolled <= 1 && seen.progress, `page ${number} opens at its top: ${JSON.stringify(seen)}`);
+          // A page that fits the window would open at its top whatever the page before it left behind.
+          tall.push(seen.room > 1);
           assert.equal(await page.locator('#story-jump-btn').isVisible(), false);
         };
         await page.locator('#home-new-campaign-btn').click();
@@ -887,6 +895,7 @@ for (const viewport of [{ width: 960, height: 640 }, { width: 420, height: 800 }
         await atTop(4);
         await next(page);
         await atTop(5);
+        assert.ok(tall.slice(0, -1).some(Boolean), 'a page the next one follows is taller than the window');
         assert.deepEqual(errors, []);
       } finally {
         await browser.close();
