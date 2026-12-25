@@ -903,5 +903,54 @@
     ]
    }
   ]
- }
+ },
+  "rage/held": {
+    "situation": "Hold Person paralyzes a raging Barbarian: the Rage ends at once.",
+    "class": "barbarian",
+    "hero": {"level": 1},
+    "ally": {"class": "bard", "level": 3, "knows": {"bard": ["hold_person"]}},
+    "at": 20,
+    "fight": true,
+    "rolls": [[20, 1]],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"ends_the_turn": true}, {"cast_spell": {"spell": "hold_person", "caster": "ally", "caster_state": "ally", "spell_grant": "bard", "slot_resource": "spell_slot_2", "verbal_component_available": true, "somatic_component_available": true, "material_component_available": true, "material_item_ids": ["lute"], "targets": ["hero"]}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.2.status", "equals": "action_committed"},
+        {"at": "hero.conditions", "equals": ["paralyzed"]},
+        {"at": "hero.rage_active", "equals": false},
+        {"at": "hero.damage_resistances", "equals": []}
+      ]}
+    ]
+  },
+  "rage/put-to-sleep": {
+    "situation": "Sleep leaves a raging Barbarian Incapacitated: the Rage ends at once.",
+    "class": "barbarian",
+    "hero": {"level": 1},
+    "ally": {"class": "bard", "level": 1, "knows": {"bard": ["sleep"]}},
+    "at": 20,
+    "fight": true,
+    "rolls": [[20, 1]],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"ends_the_turn": true}, {"begin_srd_spell_action": {"spell": "sleep", "caster": "ally", "caster_state": "ally", "slot_resource": "spell_slot_1", "verbal_component_available": true, "somatic_component_available": true, "material_component_available": true, "material_item_ids": ["lute"], "spell_arguments": {"environment_origin": [0, 0, 0]}}}, {"complete_srd_pending_action": {"pending_action_id": "action-1"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.3.status", "equals": "action_committed"},
+        {"at": "hero.conditions", "equals": ["incapacitated"]},
+        {"at": "hero.rage_active", "equals": false}
+      ]}
+    ]
+  },
+  "rage/falls": {
+    "situation": "A raging Barbarian drops to 0 Hit Points: the Rage ends.",
+    "class": "barbarian",
+    "hero": {"level": 1, "max_hp": 14, "state": {"hp": 3}},
+    "fight": true,
+    "rolls": [[20, 15], [4, 1]],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Bite", "attack_modifier": 20, "damage_expression": "1d4", "damage_modifier": 5, "damage_type": "fire", "advantage": false, "disadvantage": false}}], "shows": [
+        {"at": "did.2.status", "equals": "action_committed"},
+        {"at": "hero.hp", "equals": 0},
+        {"at": "hero.rage_active", "equals": false}
+      ]}
+    ]
+  }
 }

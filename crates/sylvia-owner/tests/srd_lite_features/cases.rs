@@ -645,7 +645,7 @@ pub(super) fn features_played() -> std::collections::BTreeSet<String> {
 /// Every play is of a case the book has.
 #[test]
 fn every_play_is_of_a_case_in_the_book() {
-    for class in CLASSES {
+    for class in CLASSES.iter().chain([&GENERAL]) {
         let book = read_json(&format!("crates/sylvia-owner/tests/book_numbers/{class}.json"));
         let ids: Vec<&str> = book["features"]
             .as_array()
@@ -660,18 +660,24 @@ fn every_play_is_of_a_case_in_the_book() {
     }
 }
 
+/// The three counts the ready list goes by.
+fn tally([right, of, wrong]: [usize; 3]) -> String {
+    format!("{right} right, {wrong} wrong, {} can't be played yet, of {of} cases", of - right - wrong)
+}
+
 /// Every case of a class with a play comes out as the book says. The cases without one are listed,
 /// with the three counts, by `--nocapture`.
 fn comes_out_as_the_book_says(class: &str) {
     let (mut wrong, mut not_played) = (Vec::new(), Vec::new());
-    let mut counts = std::collections::BTreeMap::<&str, (usize, usize)>::new();
+    // Which came out as the book says, of how many, and how many went against it.
+    let mut counts = std::collections::BTreeMap::<&str, [usize; 3]>::new();
     let plays = plays_of(class);
     let book = read_json(&format!("crates/sylvia-owner/tests/book_numbers/{class}.json"));
     for feature in book["features"].as_array().unwrap() {
         let count = counts.entry(group(feature)).or_default();
         for case in feature["cases"].as_array().unwrap() {
             let id = case["id"].as_str().unwrap();
-            count.1 += 1;
+            count[1] += 1;
             let Some(one) = plays.get(id) else {
                 let never = if never_happens(case) { " (it can't happen in SRD Lite)" } else { "" };
                 not_played.push(format!("{id}{never}"));
@@ -682,17 +688,24 @@ fn comes_out_as_the_book_says(class: &str) {
                 not_played.push(format!("{id} (not played: {why})"));
                 continue;
             }
-            match played(class, case, one) {
-                Ok(None) => count.0 += 1,
-                Ok(Some(against)) => wrong.push(against),
+            // A general rule is no class's own, so its play says whose hero plays it.
+            match played(one["class"].as_str().unwrap_or(class), case, one) {
+                Ok(None) => count[0] += 1,
+                Ok(Some(against)) => {
+                    count[2] += 1;
+                    wrong.push(against);
+                }
                 Err(missing) => not_played.push(missing),
             }
         }
     }
     println!("{class}, not played yet:\n{}", not_played.join("\n"));
-    for (group, (played, of)) in counts {
-        println!("{class} {group}: {played} of {of} cases played and right");
+    let mut all = [0; 3];
+    for (group, count) in counts {
+        println!("{class} {group}: {}", tally(count));
+        all = [all[0] + count[0], all[1] + count[1], all[2] + count[2]];
     }
+    println!("{class} in all: {}", tally(all));
     assert!(wrong.is_empty(), "{} cases went against the book:\n{}", wrong.len(), wrong.join("\n"));
 }
 
@@ -707,6 +720,27 @@ fn the_plays_beside_the_book_come_out() {
         wrong.extend(played(one["class"].as_str().unwrap(), &case, one).unwrap());
     }
     assert!(wrong.is_empty(), "{} plays went wrong:\n{}", wrong.len(), wrong.join("\n"));
+}
+
+/// The book's rules that change what many features do.
+const GENERAL: &str = "general-rules";
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_general_rules_come_out_as_the_book_says() {
+    comes_out_as_the_book_says(GENERAL);
+}
+
+/// Every case file is one of a class or the general rules, so none is left unread.
+#[test]
+fn every_file_of_the_book_is_read() {
+    let files = std::fs::read_dir(repository().join("crates/sylvia-owner/tests/book_numbers")).unwrap();
+    for file in
+        files.map(|file| file.unwrap().path()).filter(|file| file.extension().is_some_and(|it| it == "json"))
+    {
+        let name = file.file_stem().unwrap().to_str().unwrap();
+        assert!(name == GENERAL || CLASSES.contains(&name), "nothing plays {name}.json");
+    }
 }
 
 /// One test for each class, so they run side by side.
