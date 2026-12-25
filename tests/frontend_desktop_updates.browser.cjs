@@ -18,9 +18,9 @@ test('pending restart preparation cannot be dismissed as Not now', async () => {
       if (url.hostname !== 'updates.test') return route.abort();
       if (url.pathname === '/') return route.fulfill({ contentType: 'text/html; charset=utf-8', body:
         `<html><head><meta charset="UTF-8"><link rel="stylesheet" href="app.css"></head><body data-theme="slate">${markup}` +
-        '<script src="desktop-updates.js"></script></body></html>' });
+        '<script src="dom.js"></script><script src="desktop-updates.js"></script></body></html>' });
       const name = url.pathname.slice(1);
-      if (!['app.css', 'desktop-updates.js'].includes(name)) return route.abort();
+      if (!['app.css', 'dom.js', 'desktop-updates.js'].includes(name)) return route.abort();
       await route.fulfill({ body: fs.readFileSync(path.join(frontend, name)),
         contentType: name.endsWith('.js') ? 'text/javascript' : 'text/css' });
     });

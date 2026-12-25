@@ -69,10 +69,10 @@ test('arrow keys move between Settings sections only while focus is in the secti
     await page.keyboard.press('Home');
     assert.equal(await page.locator('#settings-panel-models').isVisible(), true);
     await page.locator('#settings-tab-about').click();
-    await page.locator('#local-report-reproduction').focus();
+    await page.locator('#settings-problem-report-btn').focus();
     await page.keyboard.press('ArrowDown');
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'local-report-reproduction');
-    assert.equal(await page.locator('#settings-panel-about').isVisible(), true, 'form controls keep their own arrows');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'settings-problem-report-btn');
+    assert.equal(await page.locator('#settings-panel-about').isVisible(), true, 'controls outside the list keep their own arrows');
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('#settings-overlay').isVisible(), false);
     assert.deepEqual(errors, []);
