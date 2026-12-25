@@ -144,17 +144,12 @@ fn a_source_reads_a_list_of_rows_each_with_an_id_and_a_level() {
         ("from: actor_state.knacks", "from: actor_state.oil", format!("{knack}.from"), "is a number"),
         ("from: actor_state.knacks", "from: len(actor_state.knacks)", format!("{knack}.from"), "is a number"),
         ("id: row, names: knacks", "id: len(row), names: knacks", format!("{knack}.id"), "is a number"),
-        ("id: row.id, level: row.rank", "id: row.id, level: row.id", format!("{trade}.level"), "is a text"),
-        (
-            "id: row, names: knacks",
-            "id: row, level: row, names: knacks",
-            format!("{knack}.level"),
-            "is a text",
-        ),
+        ("id: row.id, level: row.rank", "id: row.id, level: row.id", format!("{trade}.level"), "a text"),
+        ("id: row, names: knacks", "id: row, level: row, names: knacks", format!("{knack}.level"), "a text"),
     ] {
         only(&findings_with(find, replace), SECTION_INVALID, &at, &[says]);
     }
-    // Nothing declares what a guild is called, and it is the row's id all the same.
+    // A level that is what the row's id says is told as that.
     let guild = "id: 'actor.data.guilds[row.id]', level: ";
     only(
         &findings_with(&format!("{guild}row.rank"), &format!("{guild}'actor.data.guilds[row.id]'")),

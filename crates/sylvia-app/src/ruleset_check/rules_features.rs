@@ -289,7 +289,7 @@ impl Check<'_> {
             let of = shown(&written, &names, self.declarations);
             // A row's id is a text, whether or not its declaration is known.
             let id = (key == LEVEL && text.trim() == source.id.trim()).then_some("the row's id, a text");
-            if let Some(is) = of.iter().find_map(|value| value.unfit(fits)).or(id) {
+            if let Some(is) = id.or_else(|| of.iter().find_map(|value| value.unfit(fits))) {
                 found.push(self.finding(
                     SECTION_INVALID,
                     format!("{at}.{key}"),
