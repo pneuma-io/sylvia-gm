@@ -28,9 +28,9 @@
     'hideConstructionPanel',
     'resumeGuidedCampaignDraft',
   ]);
-  const { refreshSessionInputAdmission, selectedIndexEntry, selectedSessionEntry } = lateBound(
+  const { recheckWaitingStart, refreshSessionInputAdmission, selectedIndexEntry, selectedSessionEntry } = lateBound(
     'SylviaCampaignActions',
-    ['refreshSessionInputAdmission', 'selectedIndexEntry', 'selectedSessionEntry'],
+    ['recheckWaitingStart', 'refreshSessionInputAdmission', 'selectedIndexEntry', 'selectedSessionEntry'],
   );
   const { restoreSelectedSessionDraft, saveSelectedSessionDraft, submitInput } = lateBound('SylviaPlayLoop', [
     'restoreSelectedSessionDraft',
@@ -201,6 +201,7 @@
         $('session-title').textContent = displayName || 'Campaign';
         updateLifecycleControls(indexEntry, snap);
         updateCampaignOpening(opening, 'snapshot', 'ready');
+        recheckWaitingStart();
       } catch {
         if (!stillSelected()) return;
         updateCampaignOpening(opening, 'snapshot', 'error');

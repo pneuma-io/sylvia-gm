@@ -4,6 +4,7 @@
 //! every request over a size the test sets, in the words of the OpenAI API.
 
 use serde_json::json;
+use std::collections::BTreeMap;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
@@ -24,7 +25,10 @@ const REPLY_ROOM: i64 = 4096;
 struct ModelServer {
     url: String,
     room: Arc<AtomicUsize>,
+    /// The chat requests' bodies.
     requests: Arc<Mutex<Vec<Json>>>,
+    /// Every request of any kind: its first line, and the length of its body.
+    asked: Arc<Mutex<Vec<(String, usize)>>>,
 }
 
 impl ModelServer {
@@ -32,16 +36,18 @@ impl ModelServer {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}/v1", listener.local_addr().unwrap());
         let (room, requests) = (Arc::new(AtomicUsize::new(room)), Arc::new(Mutex::new(Vec::new())));
-        let (limit, seen) = (Arc::clone(&room), Arc::clone(&requests));
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let (limit, seen, lines) = (Arc::clone(&room), Arc::clone(&requests), Arc::clone(&asked));
         let answers = Arc::new(Mutex::new(0));
         // Ends with the test's process.
         std::thread::spawn(move || {
             for stream in listener.incoming().flatten() {
                 let (limit, seen, answers) = (Arc::clone(&limit), Arc::clone(&seen), Arc::clone(&answers));
-                std::thread::spawn(move || answer(stream, &limit, &seen, &answers));
+                let lines = Arc::clone(&lines);
+                std::thread::spawn(move || answer(stream, &limit, &seen, &lines, &answers));
             }
         });
-        Self { url, room, requests }
+        Self { url, room, requests, asked }
     }
 }
 
@@ -66,7 +72,13 @@ fn reply(request: &Json, answered: usize) -> (Json, &'static str) {
     }
 }
 
-fn answer(mut stream: TcpStream, room: &AtomicUsize, seen: &Mutex<Vec<Json>>, answers: &Mutex<usize>) {
+fn answer(
+    mut stream: TcpStream,
+    room: &AtomicUsize,
+    seen: &Mutex<Vec<Json>>,
+    asked: &Mutex<Vec<(String, usize)>>,
+    answers: &Mutex<usize>,
+) {
     let mut raw = Vec::new();
     let mut piece = [0u8; 65_536];
     let (head, body) = loop {
@@ -85,7 +97,11 @@ fn answer(mut stream: TcpStream, room: &AtomicUsize, seen: &Mutex<Vec<Json>>, an
             break (head, raw[end + 4..end + 4 + length].to_vec());
         }
     };
-    let (status, kind, text) = if !head.starts_with("post ") {
+    let line = head.lines().next().unwrap().trim_end_matches(" http/1.1").to_owned();
+    asked.lock().unwrap().push((line.clone(), body.len()));
+    let (status, kind, text) = if line == "get /v1/models" {
+        ("200 OK", "application/json", json!({"data": [{"id": "narrator"}]}).to_string())
+    } else if line != "post /v1/chat/completions" && line != "post /api/chat" {
         ("404 Not Found", "application/json", "{}".to_owned())
     } else {
         seen.lock().unwrap().push(serde_json::from_slice(&body).unwrap());
@@ -117,8 +133,51 @@ fn answer(mut stream: TcpStream, room: &AtomicUsize, seen: &Mutex<Vec<Json>>, an
     let _ = stream.write_all(text.as_bytes());
 }
 
+/// Everything saved in `folder`: each table's rows, and each other file's bytes.
+fn saved(folder: &Path) -> BTreeMap<String, Vec<String>> {
+    let mut all = BTreeMap::new();
+    let mut folders = vec![folder.to_owned()];
+    while let Some(next) = folders.pop() {
+        for entry in std::fs::read_dir(&next).unwrap().flatten() {
+            let (path, name) = (entry.path(), entry.file_name().to_string_lossy().into_owned());
+            if path.is_dir() {
+                folders.push(path);
+            } else if name.ends_with(".sqlite3") {
+                tables(&path, &name, &mut all);
+            } else if !name.contains(".sqlite3") {
+                all.insert(path.display().to_string(), vec![format!("{:?}", std::fs::read(&path).unwrap())]);
+            }
+        }
+    }
+    all
+}
+
+fn tables(database: &Path, name: &str, all: &mut BTreeMap<String, Vec<String>>) {
+    let flags = rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY;
+    let connection = rusqlite::Connection::open_with_flags(database, flags).unwrap();
+    let mut listed = connection.prepare("SELECT name FROM sqlite_schema WHERE type = 'table'").unwrap();
+    let names: Vec<String> =
+        listed.query_map([], |row| row.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
+    for table in names {
+        let mut read = connection.prepare(&format!("SELECT * FROM \"{table}\"")).unwrap();
+        let columns = read.column_count();
+        let rows = read
+            .query_map([], |row| {
+                (0..columns)
+                    .map(|column| row.get_ref(column).map(|value| format!("{value:?}")))
+                    .collect::<Result<Vec<_>, _>>()
+                    .map(|values| values.join("|"))
+            })
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+        all.insert(format!("{name}/{table}"), rows);
+    }
+}
+
 struct Game {
     context: DispatchContext,
+    folder: PathBuf,
     campaign: String,
     session: String,
     turn: String,
@@ -190,7 +249,11 @@ async fn call(context: &DispatchContext, method: &str, params: Json) -> Result<J
 }
 
 async fn declare(context: &DispatchContext, url: &str, window: Option<i64>) {
-    let settings = json!({"provider_id": "served", "preset_id": "custom", "display_name": "Served",
+    declare_as(context, "custom", url, window).await;
+}
+
+async fn declare_as(context: &DispatchContext, preset: &str, url: &str, window: Option<i64>) {
+    let settings = json!({"provider_id": "served", "preset_id": preset, "display_name": "Served",
         "base_url": url, "credential": "none", "model_id": "narrator", "model_name": "Narrator",
         "context_window": window, "configured_context_window": window, "max_output_tokens": REPLY_ROOM,
         "transport": "chat_completions"});
@@ -233,6 +296,7 @@ async fn with_campaign<F: std::future::Future<Output = ()>>(
     let id = |key: &str| started[key].as_str().unwrap_or_else(|| panic!("no {key}: {started}")).to_owned();
     let game = Arc::new(Game {
         context,
+        folder: folder.clone(),
         campaign: id("campaign_id"),
         session: id("dm_session_id"),
         turn: id("dm_turn_id"),
@@ -249,16 +313,17 @@ async fn with_campaign<F: std::future::Future<Output = ()>>(
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_size_named_before_the_start_is_the_size_that_is_sent() {
     let server = ModelServer::start(0);
-    let requests = Arc::clone(&server.requests);
+    let (requests, asked) = (Arc::clone(&server.requests), Arc::clone(&server.asked));
     with_campaign("named", &server, Some(16_000), |game| async move {
-        let before = game.index().await;
+        let before = saved(&game.folder);
+        assert!(before.len() > 20, "every table is compared: {:?}", before.keys());
         let size = game.size().await;
         assert_eq!(size["window"], 16_000);
         assert_eq!(size["too_large"], true, "{size}");
         assert!(size["sentence"].as_str().unwrap().contains("holds 16,000 tokens"), "{size}");
         assert_eq!(game.size().await, size, "asking again gives the same answer");
-        assert!(requests.lock().unwrap().is_empty(), "nothing is sent to measure it");
-        assert_eq!(game.index().await, before, "nothing is saved to measure it");
+        assert_eq!(*asked.lock().unwrap(), [], "nothing at all is asked of the server to measure it");
+        assert_unchanged(&before, &saved(&game.folder));
 
         // Started anyway: the server refuses it, and the player reads the sizes plainly.
         let refusal = game.open().await.unwrap_err();
@@ -271,6 +336,40 @@ async fn the_size_named_before_the_start_is_the_size_that_is_sent() {
         assert!((needed - real).abs() * 50 < real, "named {needed} tokens, sent {real}");
     })
     .await;
+}
+
+fn assert_unchanged(before: &BTreeMap<String, Vec<String>>, after: &BTreeMap<String, Vec<String>>) {
+    assert_eq!(before.keys().collect::<Vec<_>>(), after.keys().collect::<Vec<_>>());
+    let changed: Vec<&String> = before.keys().filter(|key| before[*key] != after[*key]).collect();
+    assert!(changed.is_empty(), "nothing is saved to measure it: {changed:?}");
+}
+
+/// A model on the player's own computer: its server is asked which models it has and how large a
+/// window it loaded, and is given no text of the campaign.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_local_models_server_is_asked_only_what_it_has_loaded() {
+    for preset in ["lm_studio", "ollama"] {
+        let server = ModelServer::start(0);
+        let (url, requests, asked) =
+            (server.url.clone(), Arc::clone(&server.requests), Arc::clone(&server.asked));
+        with_campaign(&format!("local-{preset}"), &server, Some(16_000), |game| async move {
+            declare_as(&game.context, preset, &url, Some(16_000)).await;
+            asked.lock().unwrap().clear();
+            let before = saved(&game.folder);
+            let size = game.size().await;
+            assert_eq!(size["too_large"], true, "{size}");
+            assert!(requests.lock().unwrap().is_empty(), "no message goes to the model");
+            let asked = asked.lock().unwrap().clone();
+            println!("{preset}: {asked:?}");
+            assert!(!asked.is_empty(), "{preset} is asked for its loaded window");
+            for (line, body) in asked {
+                let about_models = line.starts_with("get ") || (line == "post /api/show" && body < 100);
+                assert!(about_models, "{preset}: {line} with {body} bytes");
+            }
+            assert_unchanged(&before, &saved(&game.folder));
+        })
+        .await;
+    }
 }
 
 /// Without a declared window, or with one that is large enough, the start is as it always was.

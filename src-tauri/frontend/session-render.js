@@ -55,6 +55,7 @@
       'refreshSessionInputAdmission',
       'settlePendingCampaignStart',
       'startPendingCampaign',
+      'waitingSmallWindow',
     ]);
   const { projectedSpellSummaries } = lateBound('SylviaPanelCards', ['projectedSpellSummaries']);
   const { clearAcceptedInput, renderResponseBlocks, respondToPlayerAction, retry, submitInput } = lateBound(
@@ -2754,7 +2755,7 @@
    */
   function withLevelUpCards(messages, cards, offers, { sessionId = '', busy = false, choicePending = false } = {}) {
     const result = [...cards];
-    const smallWindow = busy ? null : pendingCampaignStart(sessionId)?.smallWindow;
+    const smallWindow = busy ? null : waitingSmallWindow(sessionId);
     if (smallWindow) return [...result, smallWindowCardMarkup(smallWindow)];
     const list = levelUpList(offers).filter(
       (offer) => typeof offer.character === 'string' && Number.isInteger(offer.next_level),

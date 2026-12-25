@@ -36,6 +36,29 @@ class SmallWindowOwner extends ScriptedOwner {
     this.windows = windows;
     this.model = 'small';
     this.failedStarts = failedStarts;
+    // Where Ashfall Ferry is: on the list of campaigns, or in the Trash.
+    this.lifecycle = 'active';
+  }
+
+  // The started campaign's saved revision moves as the owner's does.
+  move(lifecycle) {
+    this.lifecycle = lifecycle;
+    this.campaigns.find((c) => c.campaign_id === 'campaign-ashfall').revision += 1;
+    return { status: 'committed' };
+  }
+
+  // What the owner reads back for Ashfall Ferry: its chat's model, and where the campaign is.
+  read(command, args, result) {
+    const chat = { provider_id: 'test.transport', model_id: this.model };
+    if (command === 'campaign_index')
+      for (const row of result.filter((entry) => entry.campaign_id === 'campaign-ashfall')) {
+        Object.assign(row, chat, { lifecycle: this.lifecycle });
+        Object.assign(row.sessions[0], chat);
+      }
+    if (command === 'session_history_page' && args.sessionId === 'session-dm-ashfall')
+      Object.assign(result.session, chat);
+    if (command === 'display_snapshot' && args.campaignId === 'campaign-ashfall') result.lifecycle = this.lifecycle;
+    return result;
   }
 
   choice(model) {
@@ -63,8 +86,15 @@ class SmallWindowOwner extends ScriptedOwner {
         if (this.unmeasured) throw new Error('provider_error: Sylvia could not connect to the provider.');
         const window = this.windows[this.model];
         if (window == null) return null;
+        if (this.lifecycle !== 'active') throw new Error('command_rejected: The campaign is not active');
         const shown = window.toLocaleString('en-US');
         return { window, needed: 31730, too_large: window < 31730, sentence: sentence(shown) };
+      },
+      trash_campaign: () => this.move('tombstoned'),
+      restore_trashed_campaign: () => this.move('active'),
+      purge_campaign: () => {
+        this.campaigns = this.campaigns.filter((c) => c.campaign_id !== 'campaign-ashfall');
+        return { status: 'committed' };
       },
       start_ready_campaign: () => {
         this.campaigns.push({
@@ -125,7 +155,7 @@ class SmallWindowOwner extends ScriptedOwner {
       this.calls.push({ command, args });
       return structuredClone(own[command](args));
     }
-    return super.invoke(command, args);
+    return this.read(command, args, await super.invoke(command, args));
   }
 }
 
@@ -151,7 +181,23 @@ async function startReadyCampaign(page) {
 
 const card = (page) => page.locator('[data-small-window-card]');
 const starts = (owner) => owner.calls.filter((call) => call.command === 'start_dm_session');
+const measured = (owner) => owner.calls.filter((call) => call.command === 'opening_size').length;
+const drawn = (owner) =>
+  owner.calls.filter((c) => c.command === 'session_history_page' && c.args.sessionId === 'session-dm-ashfall').length;
 const savedStart = (page) => page.evaluate(() => localStorage.getItem('sylvia.pendingCampaignStarts.v1'));
+
+async function until(page, what, reached) {
+  for (let tries = 0; !reached(); tries += 1) {
+    assert.ok(tries < 500, what);
+    await page.waitForTimeout(20);
+  }
+}
+
+// Leave the campaign and open it again, so its story draws from the saved history.
+async function reopen(page, ui) {
+  await ui.home.click();
+  await ui.campaign('Ashfall Ferry').click();
+}
 
 // Both ways on, always: the card must never trap the player.
 async function assertBothWaysOn(page) {
@@ -211,15 +257,103 @@ test('a size that cannot be measured leaves the card as it was', { timeout: TEST
     await page.close();
     // The model's server is off when the app opens again.
     owner.unmeasured = true;
-    const measured = owner.calls.filter((call) => call.command === 'opening_size').length;
+    const before = measured(owner);
     const { page: again } = await openSylvia(context);
     await controls(again).campaign('Ashfall Ferry').click();
     await card(again).getByText(sentence('8,192')).waitFor();
-    while (owner.calls.filter((call) => call.command === 'opening_size').length === measured)
-      await again.waitForTimeout(20);
+    await until(again, 'the size is asked for again after a restart', () => measured(owner) > before);
     await again.waitForTimeout(300);
     await assertBothWaysOn(again);
     assert.equal(starts(owner).length, 0, 'the opening waits for the player');
+  });
+});
+
+test(
+  'the opening is measured once for each thing that can change its size, not as the story draws',
+  { timeout: TEST_TIMEOUT_MS },
+  async () => {
+    const owner = new SmallWindowOwner({ windows: { small: 8192, large: 16384 } });
+    await journey(owner, async (page, ui) => {
+      await startReadyCampaign(page);
+      await card(page).waitFor();
+      assert.equal(measured(owner), 1, 'before the card');
+
+      const draws = drawn(owner);
+      for (let times = 0; times < 5; times += 1) {
+        await reopen(page, ui);
+        await card(page).waitFor();
+      }
+      await page.waitForTimeout(3000);
+      assert.ok(drawn(owner) >= draws + 5, 'the story drew again');
+      assert.equal(measured(owner), 1, 'nothing changed');
+
+      await card(page).getByRole('button', { name: 'Choose another model' }).click();
+      await page.locator('#chat-model-results').getByText(LARGE).click();
+      await card(page).getByText(sentence('16,384')).waitFor();
+      assert.equal(measured(owner), 2, 'another model');
+
+      // The model's settings are saved with a larger window, still too small.
+      owner.windows.large = 20480;
+      await page.evaluate(() => window.SylviaSettingsModels.refreshModelChoices());
+      await card(page).getByText(sentence('20,480')).waitFor();
+      assert.equal(measured(owner), 3, 'other settings');
+
+      // Loaded with room in its own program: seen as the player comes back to Sylvia.
+      owner.windows.large = 65536;
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await ui.story.getByText(OPENING).waitFor();
+      assert.equal(measured(owner), 4, 'back in the window');
+      assert.equal(starts(owner).length, 1);
+    });
+  },
+);
+
+test('the Trash holds the start with the campaign, and Restore brings both back', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const owner = new SmallWindowOwner();
+  await journey(owner, async (page) => {
+    await startReadyCampaign(page);
+    await card(page).waitFor();
+    const press = (id) => page.evaluate((button) => document.getElementById(button).click(), id);
+    const status = page.locator('#campaign-management-status');
+    await press('trash-campaign-btn');
+    await page.waitForFunction(() => /moved to Trash/.test(document.getElementById('campaign-management-status').textContent));
+    await card(page).waitFor({ state: 'detached' });
+    // A model with room changes nothing in the Trash.
+    const before = measured(owner);
+    owner.windows.small = 200000;
+    await page.evaluate(() => window.SylviaSettingsModels.refreshModelChoices());
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await page.waitForTimeout(500);
+    assert.equal(measured(owner), before, 'nothing is measured in the Trash');
+    assert.equal(starts(owner).length, 0, 'nothing starts in the Trash');
+    owner.windows.small = 8192;
+    await page.evaluate(() => window.SylviaSettingsModels.refreshModelChoices());
+    await press('restore-campaign-btn');
+    await status.getByText('Campaign restored').waitFor({ state: 'attached' });
+    await card(page).waitFor();
+    await assertBothWaysOn(page);
+    assert.equal(starts(owner).length, 0);
+  });
+});
+
+test('deleting the campaign permanently takes its waiting start with it', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const owner = new SmallWindowOwner();
+  await journey(owner, async (page, ui) => {
+    await startReadyCampaign(page);
+    await card(page).waitFor();
+    const press = (id) => page.evaluate((button) => document.getElementById(button).click(), id);
+    await press('trash-campaign-btn');
+    await page.waitForFunction(() => !document.getElementById('purge-campaign-btn').disabled);
+    assert.notEqual(await savedStart(page), null);
+    await press('purge-campaign-btn');
+    const ask = page.getByRole('dialog').filter({ hasText: 'Type DELETE to continue' });
+    await ask.getByRole('textbox').fill('DELETE');
+    await ask.getByRole('button', { name: 'Delete permanently' }).click();
+    await page.waitForFunction(() => /permanently deleted/.test(document.getElementById('campaign-deletion-status').textContent));
+    assert.equal(await savedStart(page), null);
+    assert.equal(await card(page).count(), 0);
+    assert.equal(starts(owner).length, 0);
+    assert.equal(await ui.campaign('Ashfall Ferry').count(), 0);
   });
 });
 

@@ -9,6 +9,7 @@
     window.SylviaSessionActivity;
   const { refreshProviderSettings } = window.SylviaSettingsProviders;
   // Defined in scripts that load after this one: looked up when called.
+  const { recheckWaitingStart } = lateBound('SylviaCampaignActions', ['recheckWaitingStart']);
   const { refreshBuilderChats } = lateBound('SylviaCampaignIndex', ['refreshBuilderChats']);
   const { panelActionAvailable } = lateBound('SylviaGamePanels', ['panelActionAvailable']);
   const { renderBuilderSession, renderPlayerProjection } = lateBound('SylviaSessionRender', [
@@ -104,6 +105,7 @@
     renderChatDefaultChoices(true);
     updateModelSwitchButtons();
     renderChatModelPicker();
+    recheckWaitingStart();
     status.textContent =
       defaultIndex >= 0
         ? `New chats use ${chatDefaultsSummary(state.modelChoices[defaultIndex])}.`
