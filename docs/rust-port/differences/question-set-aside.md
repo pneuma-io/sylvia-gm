@@ -8,6 +8,11 @@
 The "Choice required" card has a "Set aside" button beside its answers, at any time and not only after a
 refusal, and says what it will do. Asking the Game Master to skip the question does the same.
 
+A roll the player has seen is never taken back. On a question asked after dice were rolled, whose Ruleset
+declares no "no", the card has no such button and says that the roll stands; asking the Game Master is
+refused for the same reason. The answers are the way on. If the rules refuse an answer the button appears,
+and it drops the action only when they refuse them all.
+
 - A question about the action that asked it: that action did not happen. Nothing was spent.
 - An offer raised inside an action that goes on either way: the action goes on with the offer's "no". A
   Ruleset says so with `decline` on the question.

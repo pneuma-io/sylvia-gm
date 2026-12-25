@@ -445,7 +445,7 @@
  },
  "set_question_aside": {
   "name": "set_question_aside",
-  "description": "The rules have asked the player a question and wait for the answer, which the player gives on the question's own card in the story. You can't answer it, and the rules carry out nothing else until it is settled. Call this only when the player asks to go on without answering: they want to skip the question, take the action back, or say that no answer works. It is not an answer: an offer made during someone else's action is declined and that action goes on; otherwise the action that asked has not happened and nothing was spent. If the player asks or says anything else, reply to that and remind them of the card. The question on the card:",
+  "description": "The rules have asked the player a question and wait for the answer, which the player gives on the question's own card in the story. You can't answer it, and the rules carry out nothing else until it is settled. Call this only when the player asks to go on without answering: they want to skip the question, take the action back, or say that no answer works. It is not an answer: an offer made during someone else's action is declined and that action goes on; otherwise the action that asked has not happened and nothing was spent. A roll is never taken back this way: once the action has rolled dice it is refused while any answer works, so tell the player which answer goes on without using anything. If the player asks or says anything else, reply to that and remind them of the card. The question on the card:",
   "input_schema": {
    "type": "object",
    "properties": {},

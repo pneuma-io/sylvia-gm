@@ -367,7 +367,16 @@ impl PackageMechanic {
     /// Run the tool once against `context`, with the host's action guarantees when its runtime
     /// declares them (`crate::action_guarantees`).
     pub fn execute(&self, context: &MechanicContext) -> Result<MechanicOutcome, MechanicFailure> {
-        crate::action_guarantees::execute(self, context, &mut Vec::new())
+        self.execute_noting(context, &mut Vec::new())
+    }
+
+    /// [`Self::execute`], with every die the action rolls added to `rolled`.
+    pub(crate) fn execute_noting(
+        &self,
+        context: &MechanicContext,
+        rolled: &mut Vec<RolledDie>,
+    ) -> Result<MechanicOutcome, MechanicFailure> {
+        crate::action_guarantees::execute(self, context, rolled)
     }
 
     /// The dice an action had rolled when it stopped to ask `context`'s question, which is still
@@ -379,7 +388,7 @@ impl PackageMechanic {
         question: &MechanicsChoiceRequest,
     ) -> Option<Vec<RolledDie>> {
         let mut rolled = Vec::new();
-        let outcome = crate::action_guarantees::execute(self, context, &mut rolled).ok()?;
+        let outcome = self.execute_noting(context, &mut rolled).ok()?;
         (outcome.choice.as_ref() == Some(question)).then_some(rolled)
     }
 

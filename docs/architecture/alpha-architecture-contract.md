@@ -352,7 +352,9 @@ a question is open). What becomes of the action follows from what the Ruleset de
 question. One with a `decline` option is an offer raised inside an action that goes on without it: that
 option is taken. Any other question belongs to the action that asked, which is saved as one that did
 not happen: it had written nothing, so nothing was spent. An offer whose "no" the rules refuse drops its
-action too. The saved result keeps the question, what became of the action and the dice that no longer
+action too. A roll the player has seen is never taken back this way: an action that had rolled dice when it
+asked is dropped only when the rules take none of the question's answers, and is otherwise refused with
+`roll_stands`. That is read from the action itself, carried out again up to its question. The saved result keeps the question, what became of the action and the dice that no longer
 count under `set_aside`, and the Story shows them as an entry of its own, never as an answer. An automatic
 step whose question was set aside is not repeated by the app; the Game Master may take it.
 

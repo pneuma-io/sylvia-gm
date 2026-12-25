@@ -657,6 +657,10 @@ on with that option. Without `decline`, a question set aside means the action th
 which is right for a question about the player's own action. Declare it wherever that would undo someone
 else's.
 
+Declare it too on every question asked after dice were rolled that has a "no", such as "Reroll?". A roll
+the player has seen is never taken back, so without `decline` such a question can only be answered. With
+it, a question set aside lets the roll stand.
+
 `public_results.v1` supplies `publish: {fields: {...}}`. It selects the action's public
 result context while nested mechanics may retain private calculations. Hidden shuffles
 require explicit publication; raw temporary variables must not become results.

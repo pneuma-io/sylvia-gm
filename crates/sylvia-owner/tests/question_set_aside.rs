@@ -39,6 +39,23 @@ fn bet(name: &str, limit: i64) -> J {
     })
 }
 
+/// The ferry: a coin is spent and the player is asked where to sit before the crossing is rolled.
+fn ferry() -> J {
+    let mut action = bet("take_ferry", 0);
+    action["family"] = "ferry".into();
+    action["description"] = "Cross on the ferry.".into();
+    action
+}
+
+/// A throw of the die, after which the player is offered to spend a stone and throw again. The
+/// Ruleset declares the offer's "no"; `limit` of `0` refuses it.
+fn throw(name: &str, limit: i64) -> J {
+    let mut action = bet(name, limit);
+    action["family"] = "throw".into();
+    action["description"] = "Throw the die.".into();
+    action
+}
+
 /// The enemy's blow: it takes 4 health, and the player is offered to spend a guard and lose only 1.
 /// The Ruleset declares the "no" of each offer; `limit` is the most health the blow may leave, so
 /// that `-1` refuses every answer.
@@ -89,6 +106,35 @@ fn archive() -> Vec<u8> {
                 {"set": {"field": "state.shown", "value": "_roll.total"}}
             ],
             "narrative": {"success": "The bet is settled."}
+        }, "ferry": {
+            "parameters": [], "pre_conditions": [],
+            "effects": [
+                {"decrement": {"field": "state.coins", "amount": 1}},
+                {"request_choice": {
+                    "choice_id": "seat", "prompt": "Where do you sit?",
+                    "options": [{"id": "bow", "label": "In the bow"}, {"id": "stern", "label": "In the stern"}]
+                }, "store_as": "_seat"},
+                {"dice": {"expression": "1d6"}, "store_as": "_roll"},
+                {"set": {"field": "state.shown", "value": "_roll.total"}}
+            ],
+            "narrative": {"success": "The ferry lands."}
+        }, "throw": {
+            "parameters": [], "pre_conditions": [],
+            "effects": [
+                {"dice": {"expression": "1d6"}, "store_as": "_roll"},
+                {"request_choice": {
+                    "choice_id": "throw-again", "prompt": "You threw {_roll.total}. Spend a stone and throw again?",
+                    "options": [{"id": "keep", "label": "Keep it"}, {"id": "again", "label": "Throw again"}],
+                    "decline": "keep"
+                }, "store_as": "_answer"},
+                {"require": {"condition": "_answer == 'again' or {limit} > 0", "error": "That throw can't be kept."}},
+                {"condition": "_answer == 'again'", "on_true": [
+                    {"decrement": {"field": "state.stones", "amount": 1}},
+                    {"dice": {"expression": "1d6"}, "store_as": "_roll"}
+                ]},
+                {"set": {"field": "state.shown", "value": "_roll.total"}}
+            ],
+            "narrative": {"success": "The die lies still."}
         }, "blow": {
             "parameters": [],
             "pre_conditions": [],
@@ -133,7 +179,7 @@ fn archive() -> Vec<u8> {
             "metadata": {"model_behavior": "required_engine_transition"}
         }},
         "public_actions": [
-            bet("place_bet", 6), bet("rigged_bet", 0), blow("enemy_strikes", 10), blow("rigged_strike", -1),
+            bet("place_bet", 6), bet("rigged_bet", 0), ferry(), throw("throw_die", 1), throw("rigged_throw", 0), blow("enemy_strikes", 10), blow("rigged_strike", -1),
             signal("tide_comes", 1), signal("tide_goes", 0), tide("tide_turns", 1)
         ],
         "private_mechanics": [], "definitions": {}, "participant_artifacts": [],
@@ -199,13 +245,13 @@ fn sets_it_aside() -> J {
 /// Both answers are refused, and the player says so in words. The Game Master is offered the way out
 /// and no rules action, because the rules take none until the question is settled; once it is, the
 /// rules actions are back and the way out is gone. An answer rolls the question's own die again, so
-/// each one uses one scripted die.
+/// each one uses one scripted die, and so does each answer tried before a rolled action is dropped.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_question_can_be_set_aside_by_typing() {
     let four = json!({"sides": 6, "value": 4});
     let result = play(
         "typed-aside",
-        json!([four, four, four, four, four, four]),
+        json!([four, four, four, four, four, four, four, four]),
         json!([
             {"kind": "gm_turn", "message": "I bet a coin.",
              "replies": [{"kind": "tool", "tool": "rigged_bet", "arguments": {}}],
@@ -426,7 +472,7 @@ async fn a_question_the_rules_refuse_to_settle_can_be_set_aside() {
     let [bet_again, answer] = play_goes_on();
     let result = play(
         "refused-then-aside",
-        json!([four, four, four, four, four]),
+        json!([four, four, four, four, four, four, four]),
         json!([
             {"kind": "gm_turn", "message": "I bet a coin.",
              "replies": [{"kind": "tool", "tool": "rigged_bet", "arguments": {}}],
@@ -441,15 +487,96 @@ async fn a_question_the_rules_refuse_to_settle_can_be_set_aside() {
     assert_eq!(result["status"], "passed", "{result:#}");
 }
 
-/// A question that could have been answered, set aside instead.
+/// The ferry's question comes before anything is rolled.
+fn a_seat_is_asked_about() -> J {
+    json!({"kind": "gm_turn", "message": "I take the ferry.",
+     "replies": [{"kind": "tool", "tool": "take_ferry", "arguments": {}}],
+     "expect": [receipt(json!(["choice", "choice_id"]), json!("seat")), coins(3)]})
+}
+
+fn the_crossing_is_dropped() -> J {
+    json!({"kind": "set_choice_aside", "expect": [
+        coins(3),
+        receipt(json!(["status"]), json!("failed")),
+        receipt(json!(["result", "set_aside", "action"]), json!("dropped")),
+        receipt(json!(["result", "set_aside", "dice"]), json!([])),
+    ]})
+}
+
+/// A question that could have been answered, set aside instead. Nothing was rolled before it, so no
+/// roll is taken back; the coin is still there, and the next crossing spends it once.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_question_that_could_be_answered_can_be_set_aside() {
-    let four = json!({"sides": 6, "value": 4});
-    let [bet_again, answer] = play_goes_on();
+async fn a_question_before_any_roll_can_be_set_aside() {
     let result = play(
         "answerable-aside",
-        json!([four, four, four, four]),
-        json!([a_bet_is_asked_about(), the_bet_is_dropped(), bet_again, answer]),
+        json!([{"sides": 6, "value": 4}]),
+        json!([
+            a_seat_is_asked_about(),
+            the_crossing_is_dropped(),
+            {"kind": "reopen", "expect": [coins(3)]},
+            a_seat_is_asked_about(),
+            {"kind": "resolve_choice", "option": "bow", "expect": [
+                receipt(json!(["status"]), json!("committed")), coins(2), state("shown", 4)]},
+        ]),
+    )
+    .await;
+    assert_eq!(result["status"], "passed", "{result:#}");
+}
+
+/// The player has seen the bet's die and an answer works, so the roll stands: setting the question
+/// aside is refused from the card, after closing and opening too, and in words to the Game Master, who
+/// reads why. The question is still there and its answer spends the coin once, on the die they saw.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_roll_the_player_has_seen_is_not_taken_back() {
+    let four = json!({"sides": 6, "value": 4});
+    let refused = || json!({"kind": "set_choice_aside", "refused": "roll_stands", "expect": [coins(3)]});
+    let result = play(
+        "roll-stands",
+        // Asked; each refusal rolls up to the question and tries its first answer; the answer.
+        json!([four, four, four, four, four, four, four, four]),
+        json!([
+            a_bet_is_asked_about(),
+            refused(),
+            {"kind": "reopen"},
+            refused(),
+            {"kind": "gm_turn", "message": "OOC: take that bet back.",
+             "replies": [sets_it_aside(),
+                {"kind": "narration", "text": "The die is cast: keep it, or double it.",
+                 "expect_request": {"available_tools": ["set_question_aside"], "contains": [
+                    "roll_stands", "The dice are already rolled, so the roll stands"]}}],
+             "expect": [coins(3)]},
+            answer_accepted("keep"),
+        ]),
+    )
+    .await;
+    assert_eq!(result["status"], "passed", "{result:#}");
+}
+
+/// An offer made after a roll, with its "no" declared: set aside, the roll stands and the action
+/// finishes without the offer. Where the rules refuse the "no" and take the other answer, the roll
+/// still isn't taken back.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_offer_after_a_roll_is_declined_and_the_roll_stands() {
+    let throws = |tool: &str| {
+        json!({"kind": "gm_turn", "message": "I throw the die.",
+            "replies": [{"kind": "tool", "tool": tool, "arguments": {}}],
+            "expect": [receipt(json!(["choice", "choice_id"]), json!("throw-again"))]})
+    };
+    let (two, five) = (json!({"sides": 6, "value": 2}), json!({"sides": 6, "value": 5}));
+    let result = play(
+        "offer-after-a-roll",
+        // Thrown and kept. Thrown again: the "no" tried, the roll read, both answers tried, answered.
+        json!([two, two, two, two, two, two, two, five, two, five]),
+        json!([
+            throws("throw_die"),
+            {"kind": "set_choice_aside", "expect": [
+                receipt(json!(["status"]), json!("committed")),
+                receipt(json!(["result", "set_aside", "action"]), json!("declined")),
+                state("shown", 2), state("stones", 1)]},
+            throws("rigged_throw"),
+            {"kind": "set_choice_aside", "refused": "roll_stands", "expect": [state("stones", 1)]},
+            {"kind": "resolve_choice", "option": "again", "expect": [state("shown", 5), state("stones", 0)]},
+        ]),
     )
     .await;
     assert_eq!(result["status"], "passed", "{result:#}");
@@ -507,14 +634,13 @@ async fn an_offer_the_rules_refuse_to_decline_drops_the_whole_blow() {
 /// The player typed a message first and a note was saved; setting aside still works.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_question_can_be_set_aside_after_a_typed_message() {
-    let four = json!({"sides": 6, "value": 4});
     let result = play(
         "typed-then-aside",
-        json!([four, four]),
+        json!([]),
         json!([
-            a_bet_is_asked_about(),
+            a_seat_is_asked_about(),
             typed_beside_the_question("a table", json!([coins(3)])),
-            the_bet_is_dropped()
+            the_crossing_is_dropped()
         ]),
     )
     .await;
