@@ -1168,6 +1168,9 @@ pub fn types_of_value(value: &Data) -> ShownTypes {
             Node::Call(Function::If, arguments) => {
                 arguments[1..].iter().for_each(|branch| branches(branch, shown));
             }
+            Node::Call(Function::ValueOr, arguments) => {
+                arguments.iter().for_each(|branch| branches(branch, shown));
+            }
             other => add(type_of_node(other), shown),
         }
     }
@@ -1261,7 +1264,7 @@ fn type_of_node(node: &Node) -> Option<FieldType> {
                 _ => None,
             }
         }
-        Node::Call(function, _) => match function {
+        Node::Call(function, arguments) => match function {
             Function::Len | Function::Floor | Function::Ceil | Function::Occurrences => {
                 Some(FieldType::Integer)
             }
@@ -1278,6 +1281,9 @@ fn type_of_node(node: &Node) -> Option<FieldType> {
             | Function::Partitions
             | Function::Completions => Some(FieldType::List),
             Function::Abs | Function::Max | Function::Min | Function::If | Function::Lookup => None,
+            Function::ValueOr => {
+                type_of_node(&arguments[0]).filter(|kind| Some(*kind) == type_of_node(&arguments[1]))
+            }
         },
     }
 }

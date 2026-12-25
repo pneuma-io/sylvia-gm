@@ -178,6 +178,31 @@ fn held(resource: &Resource, entity: &str, field: &str, counts: &dyn Counts) -> 
     })
 }
 
+/// What a creature has of one thing its turn gives back: what is left, and what a turn starts with.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct TurnCount {
+    pub resource: String,
+    pub label: String,
+    pub left: i64,
+    pub full: i64,
+}
+
+/// Every single `turn_start` resource as `entity` holds it now; one whose refresh doesn't
+/// evaluate on it isn't its.
+pub fn turn_counts(
+    resources: &BTreeMap<String, Resource>,
+    entity: &str,
+    counts: &dyn Counts,
+) -> Vec<TurnCount> {
+    let of = |(id, resource): (&String, &Resource)| {
+        let refresh = resource.refresh.as_ref().filter(|_| per_turn(resource) && !resource.keyed)?;
+        let full = count_value(&refresh.to, entity, counts)?;
+        let left = held(resource, entity, &resource.field, counts);
+        Some(TurnCount { resource: id.clone(), label: resource.label.clone(), left, full })
+    };
+    resources.iter().filter_map(of).collect()
+}
+
 /// Whether a payment is part of this run's cost.
 enum Applies {
     Yes,
@@ -279,8 +304,8 @@ pub fn plan(
     Ok(if short.is_empty() { Plan::Pay { cost, charges } } else { Plan::Unpaid { cost, short } })
 }
 
-/// Each count the charges touch, as it holds once every charge is taken.
-fn after(charges: &[Charge]) -> BTreeMap<(String, String), i64> {
+/// Each count the charges touch, by its entity and field, as it holds once every charge is taken.
+pub fn after(charges: &[Charge]) -> BTreeMap<(String, String), i64> {
     let mut counts: BTreeMap<(String, String), i64> = BTreeMap::new();
     for charge in charges {
         let at = (charge.entity.clone(), charge.field.clone());

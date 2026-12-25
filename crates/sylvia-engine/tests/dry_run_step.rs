@@ -76,6 +76,7 @@ fn tool(name: &str, effects: Json) -> ExecTool {
         effects: Value::from_json(&effects),
         range: Value::None,
         spends: None,
+        refuses_failed_values: false,
     }
 }
 

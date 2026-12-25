@@ -15,6 +15,7 @@ use sylvia_domain::authority::WriterRole;
 use sylvia_domain::authority::{validate_authority_identity, validate_authority_identity_value};
 use sylvia_domain::json_read::is_set;
 use sylvia_domain::json_read::same_value;
+use sylvia_domain::mechanics_choices::question_set_aside;
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::player_actions::{control_kind, player_control_origin, ControlKind, PLAYER_ACTION_ORIGIN};
 use sylvia_domain::session::ContentKind;
@@ -364,11 +365,14 @@ pub trait SequenceOwner: Sync {
         snapshot: &'a CampaignSnapshot,
     ) -> SequenceFuture<'a, Option<JsonMap>>;
 
+    /// A control whose rule the game can't use now is refused, unless it waits `behind` other steps:
+    /// one of them may bring it.
     fn resolve_panel_control<'a>(
         &'a self,
         snapshot: &'a CampaignSnapshot,
         source: &'a Json,
         selection: &'a Json,
+        behind: bool,
     ) -> SequenceFuture<'a, ResolvedControl>;
 
     fn resolve_card_control<'a>(
@@ -665,6 +669,15 @@ fn receipt_record(answer: &PlayerActionAnswer) -> SequenceResult<Json> {
     }
 }
 
+/// Why a queued action that ran is not committed, as its step says it.
+fn not_committed(receipt: &ActionReceipt) -> &'static str {
+    if question_set_aside(receipt) {
+        "You set its question aside, so this action did not happen"
+    } else {
+        "Native action did not commit"
+    }
+}
+
 fn action_receipt_record(receipt: &ActionReceipt) -> Json {
     serde_json::json!({
         "action_id": receipt.action_id, "status": receipt.status.as_str(),
@@ -738,10 +751,11 @@ async fn resolve<O: SequenceOwner>(
     snapshot: &CampaignSnapshot,
     source: &Json,
     selection: &Json,
+    behind: bool,
 ) -> SequenceResult<ResolvedControl> {
     player_control_origin(source, snapshot.state.revision, selection, None)?;
     if control_kind(source) == Some(ControlKind::Panel) {
-        owner.resolve_panel_control(snapshot, source, selection).await
+        owner.resolve_panel_control(snapshot, source, selection, behind).await
     } else {
         owner.resolve_card_control(snapshot, source, selection).await
     }
@@ -798,6 +812,14 @@ async fn recover<O: SequenceOwner>(
         let operation_id = text(field(step, "operation_id")?)?.to_owned();
         let Some(hit) = owner.action_hit(&campaign_id, &operation_id).await? else { continue };
         let step = step_at(queue, index)?;
+        // An action whose question was set aside is over, so its receipt is recorded once.
+        if question_set_aside(&hit.receipt)
+            && step
+                .get("receipt")
+                .is_some_and(|saved| same_value(saved, &action_receipt_record(&hit.receipt)))
+        {
+            continue;
+        }
         let origin = envelope_origin(object(field(step, "execution")?)?, field(queue, "session_id")?)?;
         let origins = player_action_origins(&snapshot);
         let saved =
@@ -827,10 +849,11 @@ async fn recover<O: SequenceOwner>(
                 set(queue, "error", "Campaign changed after the saved commitment");
             }
         } else {
+            let reason = not_committed(&receipt);
             set(step, "status", PENDING);
-            set(step, "error", "Native action did not commit");
+            set(step, "error", reason);
             set(queue, "status", FAILED);
-            set(queue, "error", "Native action did not commit");
+            set(queue, "error", reason);
         }
         changed = true;
     }
@@ -961,6 +984,7 @@ async fn compose_held<O: SequenceOwner>(
             }
         }
     }
+    let already_run = committed.len();
     if !same_value(&Json::Array(prefix), &Json::Array(committed)) {
         return Err(reject("Committed steps cannot be removed or reordered"));
     }
@@ -1007,7 +1031,8 @@ async fn compose_held<O: SequenceOwner>(
             result.push(Json::Object(previous.clone()));
             continue;
         }
-        let control = resolve(owner, &snapshot, &source, &selection).await?;
+        let behind = result.len() > already_run;
+        let control = resolve(owner, &snapshot, &source, &selection, behind).await?;
         if !control.tool.player_controls.available {
             return Err(reject("This declared player control is unavailable"));
         }
@@ -1351,11 +1376,12 @@ async fn execute_in_lane<O: SequenceOwner>(owner: &O, request: &ExecuteRequest) 
             return Err(uncaught("AttributeError", "'FrozenJsonDict' object has no attribute 'status'"));
         };
         if receipt.status.as_str() != STEP_COMMITTED {
+            let reason = not_committed(&receipt);
             let step = step_mut(&mut queue, index)?;
             set(step, "status", PENDING);
-            set(step, "error", "Native action did not commit");
+            set(step, "error", reason);
             set(&mut queue, "status", FAILED);
-            set(&mut queue, "error", "Native action did not commit");
+            set(&mut queue, "error", reason);
             return save(owner, &mut queue).await;
         }
         set(step_mut(&mut queue, index)?, "status", STEP_COMMITTED);
@@ -1430,7 +1456,7 @@ async fn run_step<O: SequenceOwner>(
         None => {
             let step = step_at(queue, index)?.clone();
             let selection = rebind_map(owner, snapshot, &step).await?;
-            let control = resolve(owner, snapshot, field(&step, "source")?, &selection).await?;
+            let control = resolve(owner, snapshot, field(&step, "source")?, &selection, false).await?;
             if !same_value(&Json::from(control.tool.package_sha256.as_str()), field(&step, "package_sha256")?)
                 || !same_value(&Json::from(control.tool.name.as_str()), field(&step, "tool")?)
             {

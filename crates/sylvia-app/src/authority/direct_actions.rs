@@ -9,8 +9,9 @@
 //! checked again against the player-known map.
 
 use super::actions::{execute_action_in_work, ActionError, ActionExecution, ExecuteOptions};
+use super::queued_steps::{self, Queued, NOT_NOW};
 use crate::common::{rejected, rejected_with};
-use crate::package_mechanic::Seen;
+use crate::package_mechanic::{PlayerActionChecker, Seen};
 use crate::player_actions::{Confirmation, ResponsePolicy};
 use serde_json::json;
 use std::collections::BTreeSet;
@@ -24,7 +25,8 @@ use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::package_library::Renderer;
 use sylvia_domain::player_actions::{control_kind, ControlKind};
 use sylvia_domain::DomainError;
-use sylvia_engine::exec::spending::Cost;
+use sylvia_engine::exec::spending::{Cost, TurnCount};
+use sylvia_engine::spatial::player_known;
 use sylvia_store::mechanics_choices::awaiting_receipt;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle};
 
@@ -297,7 +299,7 @@ fn prepare(
         let selection = if sylvia_domain::json_read::is_set(&request.selection) {
             request.selection.clone()
         } else {
-            Json::Object(JsonMap::new())
+            json!({})
         };
         answer.insert("selection".into(), selection);
         answer.insert("actor".into(), actor.unwrap_or(Json::Null));
@@ -412,8 +414,8 @@ fn participants(state: &sylvia_domain::authority::CampaignState) -> JsonMap {
 /// The facts the Ruleset measures, filled into a player control's inputs before they are checked,
 /// as execution fills them. A panel action can then leave a measured input out, such as the
 /// Combat map attacks' distance and sight, and the player's checks and preview see the value the
-/// action will use. A required fact Sylvia can't measure is refused by name; any other failed
-/// measuring run leaves the inputs as they are, and execution measures again.
+/// action will use. A required fact Sylvia can't measure is refused in the player's words; any
+/// other failed measuring run leaves the inputs as they are, and execution measures again.
 pub(super) fn with_measured_facts(
     mut control: crate::action_sequences::ResolvedControl,
     campaign: &sylvia_domain::authority::CampaignState,
@@ -446,7 +448,13 @@ pub(super) fn measured_parameters(
     };
     match crate::action_guarantees::measure_facts(&tool.execute, &tool.input_schema, &context) {
         Ok((measured, _)) => Ok(measured),
-        Err(crate::package_mechanic::MechanicFailure::Rejected(error)) => Err(error.into()),
+        // The measuring tool's words ask the Game Master to give the value, which a player can't. The
+        // Ruleset's own reason comes first, when its rules refuse without that fact.
+        Err(crate::package_mechanic::MechanicFailure::Rejected(_)) => {
+            let open = fact_inputs(tool).filter(|name| !parameters.contains_key(name)).collect();
+            decide_player_action(tool, parameters, &seen_of(campaign, true)?, &open)?;
+            Err(rejected_with("Sylvia can't measure this on the map", "panel_action_unavailable"))
+        }
         Err(_) => Ok(parameters.clone()),
     }
 }
@@ -516,6 +524,11 @@ pub(super) fn player_surfaces(store: &AuthorityStore, campaign_id: &str) -> Resu
 }
 
 /// The first mapping in a list whose `id` is `wanted`.
+/// The panel a control's source names.
+pub(super) fn panel_of(source: &Json) -> &Json {
+    source.get("surface_id").unwrap_or(&Json::Null)
+}
+
 fn find_by_id<'a>(items: Option<&'a Json>, wanted: &Json) -> Option<&'a JsonMap> {
     let Some(Json::Array(items)) = items else { return None };
     items
@@ -557,8 +570,7 @@ fn segment_failure(error: crate::tactical_grid::TacticalGridError) -> Failure {
     }
 }
 
-/// A current panel declaration, binding only its advertised selection fields.
-#[expect(clippy::too_many_lines, reason = "one sequence of steps, not yet split into smaller functions")]
+/// [`bind_panel_control`], refusing a control whose rule the game can't use right now.
 pub(super) fn resolve_panel_control(
     store: &AuthorityStore,
     snapshot: &CampaignSnapshot,
@@ -566,15 +578,30 @@ pub(super) fn resolve_panel_control(
     selection: &Json,
     known_map: bool,
 ) -> Result<ResolvedControl, Failure> {
+    let (control, callable) = bind_panel_control(store, snapshot, source, selection, known_map)?;
+    if callable {
+        return Ok(control);
+    }
+    Err(not_callable_reason(store, &snapshot.state, &control, &BTreeSet::new())?)
+}
+
+/// A current panel declaration, binding only its advertised selection fields.
+#[expect(clippy::too_many_lines, reason = "one sequence of steps, not yet split into smaller functions")]
+pub(super) fn bind_panel_control(
+    store: &AuthorityStore,
+    snapshot: &CampaignSnapshot,
+    source: &Json,
+    selection: &Json,
+    known_map: bool,
+) -> Result<(ResolvedControl, bool), Failure> {
     let campaign_id = snapshot.state.campaign_id.as_str();
-    let surface_id = source.get("surface_id").cloned().unwrap_or(Json::Null);
+    let panel = panel_of(source);
     let panel_action_id = source.get("action_id").cloned().unwrap_or(Json::Null);
     let unavailable = || rejected_with("Panel action is unavailable", "panel_action_unavailable");
     let invalid = || rejected_with("Panel action is invalid", "panel_action_invalid");
     let selection_invalid = || rejected_with("Panel action selection is invalid", "panel_action_invalid");
     let surfaces = player_surfaces(store, campaign_id)?;
-    let Some(surface) =
-        surfaces.iter().find(|item| same_value(item.get("id").unwrap_or(&Json::Null), &surface_id))
+    let Some(surface) = surfaces.iter().find(|item| same_value(item.get("id").unwrap_or(&Json::Null), panel))
     else {
         return Err(unavailable());
     };
@@ -721,10 +748,7 @@ pub(super) fn resolve_panel_control(
     let actor_parameter = tool.player_controls.actor_parameter.clone().or(binding_actor);
     let mut control = ResolvedControl { tool, parameters, label, actor_parameter };
     fill_copied_inputs(&mut control);
-    if !callable_now {
-        return Err(not_callable_reason(store, &snapshot.state, &control, &BTreeSet::new())?);
-    }
-    Ok(control)
+    Ok((control, callable_now))
 }
 
 /// The inputs a tool declares as a copy of another one (`x-sylvia-gm-derived`), each with the
@@ -788,18 +812,21 @@ pub(super) fn not_callable_reason(
     if !feature_on {
         return Ok(refuse("This Ruleset feature is off in this campaign"));
     }
-    // Measured as a callable action's check is, so the check meets the inputs execution would use.
+    // Measured as a callable action's check is, so the check meets the inputs execution would use;
+    // while a pick is open, what can't be measured yet is open too.
+    let mut open = open.clone();
     let measured = if open.is_empty() {
         match measured_parameters(tool, parameters, campaign) {
             Ok(measured) => measured,
             Err(reason) => return Ok(reason),
         }
     } else {
+        open.extend(open_facts(control));
         parameters.clone()
     };
-    match decide_player_action(tool, &measured, &seen_of(campaign, true)?, open) {
+    match decide_player_action(tool, &measured, &seen_of(campaign, true)?, &open) {
         Err(reason) => Ok(reason),
-        Ok(_) => Ok(refuse("This action isn't available right now")),
+        Ok(_) => Ok(refuse(NOT_NOW)),
     }
 }
 
@@ -817,9 +844,8 @@ pub(super) fn player_action_preview(
     let mut segment: Option<JsonMap> = None;
     if panel && sylvia_domain::json_read::is_set(selection) {
         let surfaces = player_surfaces(store, &snapshot.state.campaign_id)?;
-        let surface_id = source.get("surface_id").cloned().unwrap_or(Json::Null);
-        let surface =
-            surfaces.iter().find(|row| same_value(row.get("id").unwrap_or(&Json::Null), &surface_id));
+        let wanted = panel_of(source);
+        let surface = surfaces.iter().find(|row| same_value(row.get("id").unwrap_or(&Json::Null), wanted));
         let action_id = source.get("action_id").unwrap_or(&Json::Null);
         let action = surface.and_then(|surface| find_by_id(surface.get("actions"), action_id));
         if let (Some(surface), Some(action)) = (surface, action) {
@@ -850,8 +876,8 @@ pub(super) fn player_action_preview(
     let Some(previewer) = &tool.preview_player_action else { return Ok(None) };
     // A refusal, type, value or key error gives no preview.
     let parameters = if panel {
-        match resolve_panel_control(store, snapshot, source, selection, true) {
-            Ok(control) => control.parameters,
+        match bind_panel_control(store, snapshot, source, selection, true) {
+            Ok((control, _)) => control.parameters,
             Err(Failure::Domain(error))
                 if matches!(
                     error.python_class(),
@@ -1043,13 +1069,24 @@ pub(super) fn decide_resolved(
     moment: &Moment<'_>,
     open: &BTreeSet<String>,
 ) -> Result<Vec<Cost>, Failure> {
+    let (control, open, seen) = admitted(control, moment, open)?;
+    decide_player_action(&control.tool, &control.parameters, seen, &open)
+}
+
+/// What a decision is made on, once the control's inputs fit its tool and its creature is the
+/// player's: the control with its measured facts, what stays open, and the campaign as it stands.
+fn admitted<'m>(
+    control: ResolvedControl,
+    moment: &'m Moment<'_>,
+    open: &BTreeSet<String>,
+) -> Result<(ResolvedControl, BTreeSet<String>, &'m Seen), Failure> {
     let campaign = moment.campaign;
     let seen = moment.seen.as_ref().map_err(|reason| -> Failure { rejected(*reason) })?;
     let mut open = open.clone();
     let control = if open.is_empty() {
         with_measured_facts(control, campaign)?
     } else {
-        open.extend(fact_inputs(&control.tool).filter(|name| !control.parameters.contains_key(name)));
+        open.extend(open_facts(&control));
         control
     };
     if !control.tool.player_controls.available {
@@ -1067,7 +1104,111 @@ pub(super) fn decide_resolved(
         &control.parameters,
         control.actor_parameter.as_deref(),
     )?;
-    decide_player_action(&control.tool, &control.parameters, seen, &open)
+    Ok((control, open, seen))
+}
+
+/// [`decide_resolved`] with the steps the player has already queued ahead of it.
+pub(super) fn decide_after_queue(
+    control: &ResolvedControl,
+    moment: &Moment<'_>,
+    open: &BTreeSet<String>,
+) -> Result<Vec<Cost>, Failure> {
+    let Some(queue) = &moment.queued else { return decide_resolved(control.clone(), moment, open) };
+    queue.before_the_end::<Failure>()?;
+    let mut open = open.clone();
+    if queue.acts_before(&as_queued(control)) {
+        open.extend(open_facts(control));
+    }
+    let (control, open, seen) = admitted(control.clone(), moment, &open)?;
+    queue.decide(&as_queued(&control), seen, &open)
+}
+
+fn as_queued(control: &ResolvedControl) -> queued_steps::Resolved<'_> {
+    queued_steps::Resolved {
+        tool: &control.tool,
+        parameters: &control.parameters,
+        actor_parameter: control.actor_parameter.as_deref(),
+        label: &control.label,
+    }
+}
+
+/// The queue's panel steps, resolved as the run will resolve them and run in turn on a copy of what
+/// the player knows. A step that doesn't resolve now does nothing here; the run says why.
+fn queued(
+    store: &AuthorityStore,
+    snapshot: &CampaignSnapshot,
+    now: &Seen,
+    steps: &[Json],
+) -> Result<Queued, Failure> {
+    let mut queue = Queued::empty(now, store.package_catalog_basis(&snapshot.state.campaign_id)?);
+    let mut campaign = snapshot.state.clone();
+    let surfaces = player_surfaces(store, &snapshot.state.campaign_id)?;
+    for step in steps {
+        let (source, selection) = (&step["source"], &step["selection"]);
+        if source["kind"] != "panel" {
+            continue;
+        }
+        let bound = bind_panel_control(store, snapshot, source, selection, true);
+        let Some((control, _)) = bound.ok().filter(|(control, now)| *now || queue.offers(&control.tool))
+        else {
+            queue.add_unknown();
+            continue;
+        };
+        let switches = surfaces
+            .iter()
+            .find(|surface| surface.get("id") == Some(panel_of(source)))
+            .is_some_and(|surface| queued_steps::switches(surface.get("source"), &source["action_id"]));
+        let ran = if switches || control.tool.execute.ends_turn() {
+            None
+        } else {
+            campaign.state.clone_from(&queue.after().state);
+            ran_on_copy(store, &mut campaign, &control, &queue)?
+        };
+        queue.add(&as_queued(&control), switches, &open_facts(&control), ran);
+    }
+    Ok(queue)
+}
+
+/// The records `control` leaves once it has run behind `queue`, whose records `campaign` holds; `None` when
+/// that can't be known before it runs, or when the next decision is then someone else's. A move
+/// someone may react to is taken past them as bodies in the way and no more, so no answer behind it
+/// tells the player who may.
+fn ran_on_copy(
+    store: &AuthorityStore,
+    campaign: &mut sylvia_domain::authority::CampaignState,
+    control: &ResolvedControl,
+    queue: &Queued,
+) -> Result<Option<Seen>, Failure> {
+    let seen = queue.after();
+    let Ok(control) = with_measured_facts(control.clone(), campaign) else { return Ok(None) };
+    if !open_facts(&control).is_empty() {
+        return Ok(None);
+    }
+    let step = as_queued(&control);
+    let turn = player_control_scope(store, campaign)?;
+    let mut stays_the_players = |after: &Seen| -> Result<bool, Failure> {
+        campaign.state.clone_from(&after.state);
+        Ok(player_control_scope(store, campaign)? == turn
+            && !super::content_reads::waits_for_a_decision(store, queue.basis(), after)?)
+    };
+    let Some(after) = step.ran(seen) else { return Ok(None) };
+    if stays_the_players(&after)? {
+        return Ok(Some(after));
+    }
+    let Some(mover) = step.actor().filter(|_| step.moves()) else { return Ok(None) };
+    let mut alone = seen.clone();
+    let names = player_known::bodies_only(&mut alone.state, &mover);
+    let Some(mut after) = step.ran(&alone) else { return Ok(None) };
+    if !stays_the_players(&after)? {
+        return Ok(None);
+    }
+    player_known::name_bodies(&mut after.state, &names);
+    Ok(Some(after))
+}
+
+/// The facts the engine measures for a control's tool that aren't measured yet.
+fn open_facts(control: &ResolvedControl) -> BTreeSet<String> {
+    fact_inputs(&control.tool).filter(|name| !control.parameters.contains_key(name)).collect()
 }
 
 /// The inputs a tool's schema says the engine measures (`x-sylvia-gm-fact`).
@@ -1109,48 +1250,54 @@ fn check_one(
     sylvia_domain::player_actions::player_control_origin(source, expected_revision, selection, None)?;
     let kind = sylvia_domain::json_read::member(source, "kind")?;
     let control = if kind == &Json::from("panel") {
-        resolve_panel_control(store, snapshot, source, selection, true)?
+        let (control, callable) = bind_panel_control(store, snapshot, source, selection, true)?;
+        if !callable && !moment.offers_after_the_queue(&control.tool) {
+            return Err(not_callable_reason(store, &snapshot.state, &control, &BTreeSet::new())?);
+        }
+        control
     } else {
         resolve_card_control(store, snapshot, source, selection)?
     };
     // A preview shows the player's own selection, never a measured value (see `prepare`).
     let shown_parameters = control.parameters.clone();
     let tool = control.tool.clone();
-    let cost = decide_resolved(control, moment, &BTreeSet::new())?;
+    let cost = decide_after_queue(&control, moment, &BTreeSet::new())?;
     let presentation = player_action_preview(store, &tool, &shown_parameters, snapshot, source, selection)?
         .unwrap_or_default();
     Ok((presentation, cost))
 }
 
+/// A list of at most 256 `{"source", "selection"}` objects, or a refusal.
+pub(super) fn control_requests(given: &Json) -> Result<Vec<Json>, ActionError> {
+    let request = |item: &Json| {
+        item.as_object()
+            .is_some_and(|map| map.len() == 2 && map.contains_key("source") && map.contains_key("selection"))
+    };
+    match given {
+        Json::Array(items) if items.len() <= 256 && items.iter().all(request) => Ok(items.clone()),
+        _ => Err(rejected("Player control check requests are invalid")),
+    }
+}
+
 /// Each control's checks, without reserving actions, rolling dice or changing state. `requests` is
 /// the value given; anything but a list of at most 256 `{"source", "selection"}` objects is
 /// refused. A busy campaign, a campaign not in play, no open TURN or a pending choice answers every
-/// request with that reason.
+/// request with that reason. `queued` is what the player already queued ahead, in the same shape.
 pub async fn player_action_availability(
     store: &StoreHandle,
     campaign_id: &str,
     expected_revision: i64,
     requests: &Json,
+    queued: &Json,
 ) -> Result<JsonMap, ActionError> {
-    let valid = match requests {
-        Json::Array(items) => {
-            items.len() <= 256
-                && items.iter().all(|item| {
-                    item.as_object().is_some_and(|map| {
-                        map.len() == 2 && map.contains_key("source") && map.contains_key("selection")
-                    })
-                })
-        }
-        _ => false,
-    };
-    if !valid {
-        return Err(rejected("Player control check requests are invalid"));
-    }
+    let (requests, queued) = (control_requests(requests)?, control_requests(queued)?);
     let _operation = store.operation()?;
     let busy = store.lanes().work.count(campaign_id) != 0;
-    let (campaign_id, requests) = (campaign_id.to_owned(), requests.as_array().cloned().unwrap_or_default());
+    let campaign_id = campaign_id.to_owned();
     store
-        .call(move |store| Ok(availability_on(store, &campaign_id, expected_revision, &requests, busy)))
+        .call(move |store| {
+            Ok(availability_on(store, &campaign_id, expected_revision, &requests, &queued, busy))
+        })
         .await?
         .map_err(ActionError::from)
 }
@@ -1186,6 +1333,8 @@ pub(super) struct Moment<'a> {
     pub(super) campaign: &'a sylvia_domain::authority::CampaignState,
     scope: Option<JsonMap>,
     seen: Result<Seen, &'static str>,
+    /// The steps queued ahead of what is decided.
+    queued: Option<Queued>,
 }
 
 impl<'a> Moment<'a> {
@@ -1201,12 +1350,48 @@ impl<'a> Moment<'a> {
             Some(reason) => Err(reason),
             None => Ok(seen_of(campaign, true)?),
         };
-        Ok(Self { campaign, scope, seen })
+        Ok(Self { campaign, scope, seen, queued: None })
+    }
+
+    /// The same moment with `steps` (`{"source", "selection"}` each) queued ahead.
+    pub(super) fn after(
+        mut self,
+        store: &AuthorityStore,
+        snapshot: &CampaignSnapshot,
+        steps: &[Json],
+    ) -> Result<Self, Failure> {
+        if let (Ok(now), false) = (&self.seen, steps.is_empty()) {
+            self.queued = Some(queued(store, snapshot, now, steps)?);
+        }
+        Ok(self)
+    }
+
+    /// Whether an answer has counted every step queued ahead of it, what each spends and gives.
+    pub(super) fn counts_the_queue(&self) -> bool {
+        self.queued.as_ref().is_none_or(Queued::counted)
+    }
+
+    /// Whether the steps queued ahead leave the game where the Ruleset has `tool` to use.
+    pub(super) fn offers_after_the_queue(&self, tool: &super::content_reads::CatalogTool) -> bool {
+        self.queued.as_ref().is_some_and(|queue| queue.offers(tool))
     }
 
     /// Why no control can be used now, if none can.
     pub(super) fn closed(&self) -> Option<&'static str> {
         self.seen.as_ref().err().copied()
+    }
+
+    /// What a character's turn gives it and what is left, before any queued step; the same while no
+    /// control can be used.
+    pub(super) fn turn_counts(
+        &self,
+        checker: &PlayerActionChecker,
+        character: &str,
+    ) -> Result<Vec<TurnCount>, Failure> {
+        Ok(match &self.seen {
+            Ok(seen) => checker.turn_counts(character, seen),
+            Err(_) => checker.turn_counts(character, &seen_of(self.campaign, true)?),
+        })
     }
 
     /// The scope's actor identities.
@@ -1226,6 +1411,7 @@ fn availability_on(
     campaign_id: &str,
     expected_revision: i64,
     requests: &[Json],
+    queued: &[Json],
     busy: bool,
 ) -> Result<JsonMap, Failure> {
     let action_ids: Vec<String> = requests
@@ -1260,7 +1446,7 @@ fn availability_on(
         turns: display.turns,
         continuity: display.continuity,
     };
-    let moment = Moment::of(store, &snapshot.state, busy)?;
+    let moment = Moment::of(store, &snapshot.state, busy)?.after(store, &snapshot, queued)?;
     let mut results = Vec::new();
     for request in requests {
         let mut reason = moment.closed().map(str::to_owned);

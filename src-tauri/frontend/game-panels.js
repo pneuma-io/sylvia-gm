@@ -375,6 +375,8 @@
       return { revision: snapshot.revision };
     }
     if (method === 'campaign_panels') return state.panelProjection;
+    if (method === 'player_options') return state.panelOptions;
+    if (method === 'application_info') return state.applicationInfo;
     // Portraits are read for the window's campaign only; an image is asked for by its art id.
     if (method === 'campaign_portraits') return state.bridge.campaign_portraits?.(scope.campaign_id) ?? null;
     if (method === 'portrait_image') return state.bridge.portrait_image?.(String(args.art_id || '')) ?? null;
@@ -485,10 +487,12 @@
       throw new Error('Finish the pending panel action before starting another.');
     }
     if (method === 'queue_panel_action') {
-      const action = state.panelProjection?.surfaces
-        .find((/** @type {JsonRecord} */ surface) => surface.id === args.surface_id)
-        ?.actions?.find((/** @type {JsonRecord} */ action) => action.id === args.panel_action_id);
-      if (!action || action.available === false) throw new Error('This declared panel action is unavailable.');
+      const surface = state.panelProjection?.surfaces.find(
+        (/** @type {JsonRecord} */ surface) => surface.id === args.surface_id,
+      );
+      const action = surface?.actions?.find((/** @type {JsonRecord} */ action) => action.id === args.panel_action_id);
+      if (!action || notOffered(surface, action, args.selection?.actor || null))
+        throw new Error('This declared panel action is unavailable.');
       return appendQueuedAction(
         {
           operation_id: args.operation_id,
@@ -498,6 +502,11 @@
         { flush: action.response_policy === 'automatic', current: () => current() && scope.owns(args.surface_id) },
       );
     }
+    if (method === 'player_action_availability') {
+      // The window's view of the queue leaves parts of each step out: the steps ahead are this window's own.
+      const queued = queuedAhead();
+      return state.bridge[method]({ ...args, queued: queued.length ? queued : undefined });
+    }
     return state.bridge[method](args);
   }
   function panelWindowBridge() {
@@ -506,6 +515,8 @@
     return {
       snapshot: () => request('snapshot', {}),
       campaign_panels: () => request('campaign_panels', {}),
+      player_options: () => request('player_options', {}),
+      application_info: () => request('application_info', {}),
       campaign_portraits: () => request('campaign_portraits', {}),
       portrait_image: (/** @type {string} */ artId) => request('portrait_image', { art_id: artId }),
       player_action_availability: (/** @type {JsonRecord} */ command) => request('player_action_availability', command),
@@ -990,6 +1001,99 @@
         JSON.stringify(sortedKeys(step.selection)) === wanted,
     );
   }
+  // ---- The owner's options: who has each control, whether it can be used now, and why not ----
+  // The queue's steps that haven't run, as the owner takes them ahead of what it is asked about.
+  /** @param {JsonRecord | null} [queue] @returns {{ source: JsonRecord, selection: unknown }[]} */
+  function queuedAhead(queue = liveQueue()) {
+    return (queue?.steps || [])
+      .filter(
+        (/** @type {JsonRecord} */ step) =>
+          ['pending', 'executing', 'awaiting_choice'].includes(step.status) && step.source?.kind === 'panel',
+      )
+      .map((/** @type {JsonRecord} */ step) => ({ source: step.source, selection: step.selection ?? null }));
+  }
+  // The queue the owner's answers are asked about, to tell whether they answer for the one now waiting.
+  // A panel window's view of the queue leaves parts of each step out, so the view says it itself.
+  /** @param {JsonRecord | null} [queue] @returns {string} */
+  function queueAsked(queue = liveQueue()) {
+    return queue?.asked ?? JSON.stringify(sortedKeys(queuedAhead(queue)));
+  }
+  /**
+   * The owner's answer for one control of a character, or of no one. `granted` is true when the
+   * character has it, false when it doesn't and null when no rules say. Answers read at another
+   * revision than the panels, or asked about another queue than the one now waiting, still say who
+   * has a control; using it waits for the next panel read, which is on its way.
+   * @param {JsonRecord} surface @param {JsonRecord} action @param {string | null} actorId
+   * @returns {JsonRecord}
+   */
+  function ownerOption(surface, action, actorId) {
+    const options = state.panelOptions;
+    if (!options || options.campaign_id !== state.panelProjection?.campaign_id) return { granted: null };
+    const own = options.characters.find((/** @type {JsonRecord} */ item) => item.id === actorId);
+    const found = [...(own?.options || []), ...options.shared].find(
+      (/** @type {JsonRecord} */ item) => item.surface === surface.id && item.action === action.id,
+    );
+    if (!found) return { granted: own || !(actionBindsActor(action) || messageAction(action)) ? false : null };
+    if (options.revision === state.panelProjection.revision && options.queue_asked === queueAsked()) return found;
+    const { granted, asks_gm, cost_declared } = found;
+    return { granted, asks_gm, cost_declared, available: false, reason: 'Checking whether this action is available…' };
+  }
+  // The character a control's answer is read for: the map's or network's acting creature, or the
+  // panel's character.
+  /** @param {JsonRecord} surface @param {string | null} [partyActorId] */
+  function optionActorId(surface, partyActorId = null) {
+    if (surface.renderer === 'network_graph') return networkSelection(surface).actor || null;
+    return panelCostActorId(surface, partyActorId);
+  }
+  // Whether a control is drawn at all: not for a character the rules say doesn't have it.
+  /** @param {JsonRecord} surface @param {JsonRecord} action @param {string | null} [partyActorId] */
+  function controlOffered(surface, action, partyActorId = null) {
+    return ownerOption(surface, action, optionActorId(surface, partyActorId)).granted !== false;
+  }
+  // Whether a control's tool is off offer: not when the owner says the steps already queued bring it back.
+  /** @param {JsonRecord} surface @param {JsonRecord} action @param {string | null} actorId */
+  function notOffered(surface, action, actorId) {
+    return action.available === false && ownerOption(surface, action, actorId).available !== true;
+  }
+  // The owner's reason a control can't be used now, or ''.
+  /** @param {JsonRecord} answer */
+  function ownerReason(answer) {
+    return answer.available === false ? panelPlayerReason(answer.reason) || 'Not available right now.' : '';
+  }
+  // Why no control can be used at this moment: another creature's turn, or the owner's own reason.
+  function momentReason() {
+    const options = state.panelOptions;
+    const closed = options?.campaign_id === state.panelProjection?.campaign_id ? options?.closed : '';
+    return otherTurnReason() || panelPlayerReason(closed);
+  }
+  /**
+   * Why a character the player doesn't control takes nothing from them. While the player controls
+   * no one, as on another creature's turn, the rules' own reason comes first.
+   * @param {JsonRecord} answer
+   */
+  function uncontrolledReason(answer) {
+    const nobody = state.panelProjection?.player_control?.available === false;
+    const waiting = nobody && (ownerReason(answer) || momentReason());
+    return waiting || 'You don’t control this character.';
+  }
+  // Why words for the Game Master can't be used here: the host has none, and says so itself.
+  function noGameMasterReason() {
+    const note = state.applicationInfo?.no_game_master_note;
+    return typeof note === 'string' ? note : '';
+  }
+  // ---- The panels' own hints, for a control whose Ruleset declares no cost ----
+  // The owner can't say what such a control spends, so what its hint and the queue say still turns
+  // it off. A hint never turns a control on, and never draws one the character doesn't have.
+  /** @param {JsonRecord} answer */
+  function hintsRefuse(answer) {
+    return answer.cost_declared !== true;
+  }
+  // Whether the owner opened this behind the queue having run every queued step, what each spends and
+  // gives: then there is nothing left for the page to add up.
+  /** @param {JsonRecord} answer */
+  function queueAnswered(answer) {
+    return answer.available === true && state.panelOptions?.queue_counted === true && queuedAhead().length > 0;
+  }
   /**
    * What an action spends on its creature's turn: the economy it declares in `cost`, or the one its
    * intent implies when it declares none, and the spell slot a cast uses (none for a cantrip).
@@ -1035,6 +1139,15 @@
     bonus_action: 'bonus action',
     reaction: 'reaction',
   });
+  /**
+   * The movement left to the creature whose turn it is. Rules that charge a turn's costs keep it on
+   * the creature; older ones kept it on the fight.
+   * @param {JsonRecord | null | undefined} combat @returns {number | undefined}
+   */
+  function movementLeft(combat) {
+    const own = combat?.active_actor ? projectedActorEntity(combat.active_actor)?.movement_remaining : undefined;
+    return [own, combat?.movement_remaining].find((left) => Number.isFinite(left));
+  }
   // The movement a queued move will spend, from its preview.
   /** @param {JsonRecord} step */
   function queuedMovement(step) {
@@ -1099,18 +1212,10 @@
     if (cost.slot && Number.isInteger(left) && left - slots <= 0)
       return `No ${panelIdentifierLabel(cost.slot).toLowerCase()} left after the spells already queued.`;
     if (cost.economy === 'movement' && movement > 0 && !dash) {
-      const remaining = combat?.movement_remaining;
-      if (Number.isFinite(remaining) && movement >= remaining) return 'Your movement is already queued.';
+      const remaining = movementLeft(combat);
+      if (remaining !== undefined && movement >= remaining) return 'Your movement is already queued.';
     }
     return '';
-  }
-  // A refusal that depends on where creatures stand can be lifted by a move queued earlier.
-  /** @param {(string | null | undefined)[]} actorIds */
-  function queuedMoveAhead(actorIds) {
-    return queuedStepsFor(actorIds).some(
-      (/** @type {JsonRecord} */ step) =>
-        panelActionCost(queuedStepAction(step), step.selection).economy === 'movement',
-    );
   }
   // What a map action still needs chosen on the map before it can go: a target or a destination.
   /** @param {JsonRecord} surface @param {JsonRecord} action */
@@ -1124,33 +1229,33 @@
     }
     if (sources.includes('target') && !selection.target) return `${lost}Choose a target on the map.`;
     if (sources.includes('aim_point') && !Array.isArray(selection.aim_point))
-      return panelActionCost(action, null).economy === 'movement'
-        ? 'Choose a destination on the map.'
-        : 'Choose a point on the map.';
+      return mapActionGroup(action) === 'move' ? 'Choose a destination on the map.' : 'Choose a point on the map.';
     return '';
   }
   /**
-   * Why the player can't take this action now, or '' when they can. In a queue it also counts what
-   * the steps already queued for the character will spend. A refusal from the owner's rules check
-   * is honoured in a queue too, unless a move queued earlier for the character changes where it
-   * stands.
+   * Why the player can't take this action now, or '' when they can: the owner's answer for the
+   * control, then its answer for what is chosen. Both count the steps already queued. A control whose
+   * Ruleset declares no cost is also held to its panel's hints.
    * @param {JsonRecord} surface @param {JsonRecord} action
    * @param {string | null} [partyActorId] @param {string | null} [pieceId]
    */
   function panelActionBlockedReason(surface, action, partyActorId = null, pieceId = null) {
     const gate = panelGateReason();
     if (gate) return gate;
-    const costReason = () => panelActionCostReason(action, panelCostActorId(surface, partyActorId));
-    // A message action runs no rules: its declared cost alone says when it makes sense.
-    if (messageAction(action)) return costReason();
-    if (action.available === false) {
+    const answer = ownerOption(surface, action, optionActorId(surface, partyActorId));
+    const hinted = hintsRefuse(answer) && !queueAnswered(answer);
+    const costReason = () => (hinted ? panelActionCostReason(action, panelCostActorId(surface, partyActorId)) : '');
+    if (answer.granted === false) return 'Not available right now.';
+    // A message action runs no rules, so nothing refuses it.
+    if (messageAction(action)) return noGameMasterReason() || costReason();
+    if (action.available === false && answer.available == null) {
       // The catalogue can withdraw an action while its exact selection still has a refusal.
       // Use that explanation for this revision, but never let a cached check re-enable it.
       const check = state.panelActionChecks.get(panelActionCheckKey(surface, action, partyActorId, pieceId));
       if (check?.available === false && !check.pending && check.reason) {
         return panelPlayerReason(check.reason) || 'Not available right now.';
       }
-      return costReason() || 'Not available right now.';
+      return costReason() || momentReason() || 'Not available right now.';
     }
     const bindings = action.bindings || {};
     if (
@@ -1178,38 +1283,36 @@
         mapActor && bindings[actorParameter] === 'actor'
           ? tacticalControlsActor(surface, actorId)
           : playerControlsActor(actorId);
-      if (!controls) return 'You don’t control this character.';
+      if (!controls) return uncontrolledReason(answer);
     }
     if (panelStepQueued(surface, action, partyActorId, pieceId))
       return 'Already in the queue. It runs when you press Execute.';
-    const actorIds = [actorId, mapActor && actorId ? tacticalActorId(surface, actorId) : null];
-    if (actorId) {
-      const entity = mapActor
-        ? surface.data?.entities?.find((/** @type {JsonRecord} */ item) => item.id === actorId)
-        : null;
+    if (hinted && actorId) {
+      const actorIds = [actorId, mapActor ? tacticalActorId(surface, actorId) : null];
+      const queued = queuedStepsFor(actorIds);
       const spent = queuedSpendReason(
         actorIds,
         action,
         mapActor ? tacticalActionSelection(surface, action) : null,
-        entity,
+        mapActor ? surface.data?.entities?.find((/** @type {JsonRecord} */ item) => item.id === actorId) : null,
       );
       if (spent) return spent;
-      // A queued action is checked only when it runs. On the creature's own turn, with nothing
-      // queued for it yet, its declared cost already says what the turn has spent.
+      // On the creature's own turn, with nothing queued for it yet, its declared cost already says
+      // what the turn has spent.
       const turn = fightTurn();
-      if (turn && actorIds.includes(turn.actor) && !queuedStepsFor(actorIds).length) {
-        const cost = costReason();
-        if (cost) return cost;
-      }
-    }
-    if (mapActor && actorId) {
-      const means = mapActionMeansReason(
-        action,
-        projectedActorEntity(tacticalActorId(surface, actorId)),
-        queuedStepsFor(actorIds).some(queuedSetSwitch),
-      );
+      const cost = turn && actorIds.includes(turn.actor) && !queued.length ? costReason() : '';
+      if (cost) return cost;
+      const means = mapActor
+        ? mapActionMeansReason(
+            action,
+            projectedActorEntity(tacticalActorId(surface, actorId)),
+            queued.some(queuedSetSwitch),
+          )
+        : '';
       if (means) return means;
     }
+    const refused = ownerReason(answer);
+    if (refused) return costReason() || refused;
     if (mapActor) {
       const needed = mapSelectionNeeded(surface, action);
       if (needed) return needed;
@@ -1217,10 +1320,9 @@
     if (action.checks_required) {
       const check = state.panelActionChecks.get(panelActionCheckKey(surface, action, partyActorId, pieceId));
       const queueing = sequenceModeActive() && surface.renderer !== 'piece_table';
-      const ahead = queueing && queuedMoveAhead(actorIds);
       if (!queueing && !check) return 'Checking whether this action is available…';
       if (!queueing && check?.pending) return panelPlayerReason(check.reason) || 'Checking…';
-      if (check && !check.pending && check.available === false && !ahead)
+      if (check && !check.pending && check.available === false)
         return costReason() || panelPlayerReason(check.reason) || 'Sylvia’s rules don’t allow this action now.';
     }
     return '';
@@ -1302,8 +1404,7 @@
       if (!(combat.turn_active && combat.active_actor === actorId)) return 'Not your turn.';
       if (economy === 'action' && combat.action_available === false) return 'Action used.';
       if (economy === 'bonus_action' && entity.bonus_action_available === false) return 'Bonus action used.';
-      if (economy === 'movement' && Number.isFinite(combat.movement_remaining) && combat.movement_remaining <= 0)
-        return 'No movement left.';
+      if (economy === 'movement' && (movementLeft(combat) ?? 1) <= 0) return 'No movement left.';
     }
     if (fighting && actorId && economy === 'reaction' && entity.reaction_available === false) return 'Reaction used.';
     return '';
@@ -1311,16 +1412,32 @@
   /**
    * Why a feature tile on a character's sheet can't start its action for that character now, or ''.
    * The tile names its character, so this reads the cost for them, not for the map's selection.
-   * @param {JsonRecord} action @param {string} actorId
+   * @param {JsonRecord} surface @param {JsonRecord} action @param {string} actorId
    */
-  function panelFeatureReason(action, actorId) {
+  function panelFeatureReason(surface, action, actorId) {
     const gate = panelGateReason();
     if (gate) return gate;
-    if (!playerControlsActor(actorId)) return 'You don’t control this character.';
-    const cost = panelActionCostReason(action, actorId);
+    const answer = ownerOption(surface, action, actorId);
+    if (!playerControlsActor(actorId)) return uncontrolledReason(answer);
+    if (answer.granted === false) return 'Not available right now.';
+    if (messageAction(action)) return wordsReason(surface, action, actorId);
+    const cost = hintsRefuse(answer) ? panelActionCostReason(action, actorId) : '';
     if (cost) return cost;
-    if (!messageAction(action) && action.available === false) return 'Not available right now.';
-    return '';
+    if (action.available === false && answer.available == null) return 'Not available right now.';
+    return ownerReason(answer);
+  }
+  /**
+   * Why a character's button that only offers words for the Game Master is off, or ''. Words run no
+   * rules, so the owner's answer for using the control doesn't refuse them.
+   * @param {JsonRecord} surface @param {JsonRecord} action @param {string} actorId
+   */
+  function wordsReason(surface, action, actorId) {
+    const gate = panelGateReason();
+    if (gate) return gate;
+    const answer = ownerOption(surface, action, actorId);
+    if (!playerControlsActor(actorId)) return uncontrolledReason(answer);
+    if (answer.granted === false) return 'Not available right now.';
+    return noGameMasterReason() || (hintsRefuse(answer) ? panelActionCostReason(action, actorId) : '');
   }
   /**
    * Ready a map action for one map body, as choosing it on the map would: that body acts and the
@@ -1474,6 +1591,7 @@
       surface.id,
       action.id,
       selection,
+      ...(queuedAhead().length ? [liveQueue().sequence_id, liveQueue().version] : []),
     ]);
   }
   // A Character panel spell card's selection: the map's own, with the card's character, spell and slot.
@@ -1507,18 +1625,14 @@
     );
   }
   /**
-   * Why a Character panel spell card can't ready its spell now, or ''. The card readies the spell
-   * for its own character, so it is judged for that character, not the map's acting selection.
-   * @param {JsonRecord} map @param {JsonRecord} action @param {string | null | undefined} bodyId
-   * @param {{ spell?: string, slot?: string } | null} choice @param {JsonRecord} entity
+   * Why a spell card is off for a character by the panels' own hints: whose turn it is, what the
+   * turn and the queue have spent, and the slots left. '' when they leave room.
+   * @param {JsonRecord} map @param {JsonRecord} action @param {string} bodyId
+   * @param {{ spell?: string, slot?: string } | null} choice
    */
-  function spellCardBlockedReason(map, action, bodyId, choice, entity = {}) {
-    const gate = panelGateReason();
-    if (gate) return gate;
-    if (action.available === false) return 'Not available right now.';
-    if (!bodyId) return 'This character isn’t on the map.';
-    if (!tacticalControlsActor(map, bodyId)) return 'You don’t control this character.';
+  function spellHintReason(map, action, bodyId, choice) {
     const actorRef = tacticalActorId(map, bodyId);
+    const entity = projectedActorEntity(actorRef);
     const encounter = state.panelProjection?.surfaces?.find(
       (/** @type {JsonRecord} */ item) => item.renderer === 'encounter',
     )?.data;
@@ -1543,31 +1657,60 @@
     const slot = choice?.slot;
     if (slot && Number.isInteger(entity.resources?.[slot]) && entity.resources[slot] <= 0)
       return `No ${panelIdentifierLabel(slot).toLowerCase()} left.`;
-    const spent = queuedSpendReason([bodyId, actorRef], action, { spell: choice?.spell, slot }, entity);
-    if (spent) return spent;
+    return queuedSpendReason([bodyId, actorRef], action, { spell: choice?.spell, slot }, entity);
+  }
+  /**
+   * Why a Character panel spell card can't ready its spell now, or ''. The card readies the spell
+   * for its own character, so it is judged for that character, not the map's acting selection.
+   * @param {JsonRecord} map @param {JsonRecord} action @param {string | null | undefined} bodyId
+   * @param {{ spell?: string, slot?: string } | null} choice
+   */
+  function spellCardBlockedReason(map, action, bodyId, choice) {
+    const gate = panelGateReason();
+    if (gate) return gate;
+    const actorRef = bodyId ? tacticalActorId(map, bodyId) : null;
+    const answer = ownerOption(map, action, actorRef);
+    if (answer.granted === false) return 'Not available right now.';
+    if (action.available === false && answer.available == null) return momentReason() || 'Not available right now.';
+    if (!bodyId) return 'This character isn’t on the map.';
+    if (!tacticalControlsActor(map, bodyId)) return uncontrolledReason(answer);
+    const own = spellCast(answer, choice) || answer;
+    const hint = hintsRefuse(answer) && !queueAnswered(own) ? spellHintReason(map, action, bodyId, choice) : '';
+    const refused = hint || ownerReason(own);
+    if (refused) return refused;
     if (action.checks_required) {
       const selection = spellCardSelection(map, action, bodyId, choice);
       const check = spellSelectionReady(action, selection)
         ? state.panelActionChecks.get(selectionCheckKey(map, action, selection))
         : null;
-      if (
-        check &&
-        !check.pending &&
-        check.available === false &&
-        check.reason !== SELECTIONS_REASON &&
-        !queuedMoveAhead([bodyId, actorRef])
-      )
+      if (check && !check.pending && check.available === false && check.reason !== SELECTIONS_REASON)
         return panelPlayerReason(check.reason) || 'Sylvia’s rules don’t allow this spell now.';
     }
     return '';
   }
-  // The slot a spell is readied with: its lowest listed slot with one left, or its lowest when the
-  // character's slots aren't projected or none is left.
-  /** @param {JsonRecord} choice @param {JsonRecord} entity */
-  function readySlot(choice, entity) {
+  // The owner's answer for one spell and slot of a map's cast, if it gave one.
+  /** @param {JsonRecord} answer @param {{ spell?: string, slot?: string } | null | undefined} choice */
+  function spellCast(answer, choice) {
+    return answer.casts?.find(
+      (/** @type {JsonRecord} */ cast) => cast.spell === choice?.spell && cast.slot === choice?.slot,
+    );
+  }
+  /**
+   * The slot a spell is readied with: its lowest listed slot it can be cast with now, or its lowest.
+   * @param {JsonRecord} map @param {JsonRecord} action @param {string | null | undefined} bodyId
+   * @param {JsonRecord} choice
+   */
+  function readySlot(map, action, bodyId, choice) {
     const slots = Array.isArray(choice?.slots) ? choice.slots : [];
-    const counts = entity?.resources || {};
-    return slots.find((/** @type {string} */ slot) => !Number.isInteger(counts[slot]) || counts[slot] > 0) || slots[0];
+    const actorRef = bodyId ? tacticalActorId(map, bodyId) : null;
+    const answer = ownerOption(map, action, actorRef);
+    const counts = (hintsRefuse(answer) && projectedActorEntity(actorRef).resources) || {};
+    return (
+      slots.find(
+        (/** @type {string} */ slot) =>
+          counts[slot] !== 0 && spellCast(answer, { spell: choice.spell, slot })?.available !== false,
+      ) || slots[0]
+    );
   }
   // A short status line about the panels, such as why a control is off.
   /** @param {string} text */
@@ -1735,14 +1878,10 @@
       );
     const applyCards = () =>
       currentCards().forEach(({ card, surface, action }) => {
-        const entity = projectedActorEntity(tacticalActorId(surface, card.dataset.grimoireActor) || '');
-        const reason = spellCardBlockedReason(
-          surface,
-          action,
-          card.dataset.grimoireActor,
-          { spell: card.dataset.grimoireSpell, slot: card.dataset.grimoireSlot },
-          entity,
-        );
+        const reason = spellCardBlockedReason(surface, action, card.dataset.grimoireActor, {
+          spell: card.dataset.grimoireSpell,
+          slot: card.dataset.grimoireSlot,
+        });
         markSpellCard(card, reason);
       });
     const applyAll = () => {
@@ -1766,7 +1905,11 @@
       if (!state.panelActionChecks.has(item.key) && !pending.some((entry) => entry.key === item.key))
         pending.push(item);
     }
-    if (!pending.length) {
+    // Once queued steps have run, the queue is at a later revision than the panels drawn here. The
+    // next panel read is on its way and asks then; a check at this revision would be refused.
+    const queue = state.actionSequence;
+    const behind = queue?.campaign_id === projection.campaign_id && queue.expected_revision > projection.revision;
+    if (!pending.length || behind) {
       applyAll();
       return;
     }
@@ -1795,6 +1938,7 @@
           source: { kind: 'panel', surface_id: surface.id, action_id: action.id },
           selection,
         })),
+        ...(queuedAhead().length ? { queued: queuedAhead() } : {}),
       });
       if (!projectionIsCurrent()) {
         releasePending();
@@ -2051,13 +2195,18 @@
     const switchQueued = actor ? queuedStepsFor([actor, tacticalActorId(surface, actor)]).some(queuedSetSwitch) : false;
     const single = (/** @type {JsonRecord} */ action) => {
       // A choice the acting creature has no means for is off, and says why.
-      const means = actor ? mapActionMeansReason(action, entity, switchQueued) : '';
+      const answer = ownerOption(surface, action, actor ? tacticalActorId(surface, actor) : null);
+      const means = actor && hintsRefuse(answer) ? mapActionMeansReason(action, entity, switchQueued) : '';
+      // One that can't be used now looks off and says why, and can still be picked to look at.
+      const mine = !actionBindsActor(action) || !actor || tacticalControlsActor(surface, actor);
+      const off = means ? '' : (mine ? '' : otherTurnReason()) || ownerReason(answer) || momentReason();
       const label = mapActionLabel(surface, action);
       return (
-        `<button type="button" class="map-action-choice${action.id === selected.action?.id ? ' active' : ''}" ` +
+        `<button type="button" class="map-action-choice${action.id === selected.action?.id ? ' active' : ''}${off ? ' is-off' : ''}" ` +
         `data-tactical-action="${escapeHtml(action.id)}" aria-pressed="${action.id === selected.action?.id}" ` +
-        `title="${escapeHtml(means ? `${label}: ${means}` : label)}"` +
-        (means ? ` disabled aria-description="${escapeHtml(means)}"` : '') +
+        `title="${escapeHtml(means || off ? `${label}: ${means || off}` : label)}"` +
+        (means ? ' disabled' : '') +
+        (means || off ? ` aria-description="${escapeHtml(means || off)}"` : '') +
         `>${suiteIcon(suiteActionIcon(action))}<span class="map-action-name" aria-hidden="true">${escapeHtml(label)}</span>` +
         `<span class="visually-hidden">${escapeHtml(label)}</span></button>`
       );
@@ -2074,7 +2223,9 @@
         `<span class="visually-hidden">${escapeHtml(label)}</span></button>`
       );
     };
-    const sayActions = (surface.actions || []).filter(messageAction);
+    const sayActions = (surface.actions || []).filter(
+      (/** @type {JsonRecord} */ action) => messageAction(action) && controlOffered(surface, action),
+    );
     const groups = [
       ['self', 'Self'],
       ['move', 'Move'],
@@ -2125,7 +2276,7 @@
     const spellChoices = selected.actions.filter(castTemplate).flatMap((/** @type {JsonRecord} */ action) =>
       tacticalCastChoices(surface, actor, action).map((/** @type {JsonRecord} */ choice) => {
         const active = action.id === selected.action?.id && chosen?.spell === choice.spell;
-        const slot = readySlot(choice, entity);
+        const slot = readySlot(surface, action, actor, choice);
         const count = entity.resources?.[slot];
         const school = typeof categories[choice.spell] === 'string' ? categories[choice.spell].trim() : '';
         return {
@@ -2137,7 +2288,7 @@
           level: spellLevelLabel(slot),
           school: school ? panelIdentifierLabel(school).replace(/\b\w/g, (letter) => letter.toUpperCase()) : '',
           left: Number.isInteger(count) ? count : null,
-          reason: spellCardBlockedReason(surface, action, actor, { spell: choice.spell, slot }, entity),
+          reason: spellCardBlockedReason(surface, action, actor, { spell: choice.spell, slot }),
           compact: true,
           active,
         };
@@ -2267,12 +2418,18 @@
     if (activity.retryBasis.needs_player) return `${lead} Use Keep trying or Stop here in the Story.`;
     return `${lead} Use Manual Retry in the Story.`;
   }
+  // What the player reads while a creature they don't control has its turn in a fight, or ''.
+  function otherTurnReason() {
+    const holder = mapTurnHolder();
+    return holder && !playerControlsActor(holder.id)
+      ? `It’s ${holder.name || 'another creature'}’s turn. Your actions return on your turn.`
+      : '';
+  }
   // Why the player has no acting character: another creature's turn, or no choice made yet.
   /** @param {boolean} mapActor */
   function noActorReason(mapActor) {
-    const holder = mapTurnHolder();
-    if (holder && !playerControlsActor(holder.id))
-      return `It’s ${holder.name || 'another creature'}’s turn. Your actions return on your turn.`;
+    const waiting = otherTurnReason();
+    if (waiting) return waiting;
     return mapActor ? 'Choose an acting character on the map.' : 'Choose a character first.';
   }
   // Whose turn, read from projected status/encounter values only.
@@ -2326,6 +2483,30 @@
       (/** @type {JsonRecord} */ item) => item.data?.map?.grid?.unit === 'ft',
     );
   }
+  /** @param {string} field */
+  function turnFieldOn(field) {
+    return /ready|remaining|to move$|: [1-9]\d* left$/i.test(field);
+  }
+  /**
+   * What the Ruleset's turn gives a character and what is left of it, in the Ruleset's own words.
+   * Things with one name count as one; what a turn doesn't start with is said only while it is held.
+   * @param {string | null} actorId @returns {string[]}
+   */
+  function turnFields(actorId) {
+    /** @type {Map<string, { left: number, full: number }>} */
+    const counts = new Map();
+    const options = state.panelOptions?.campaign_id === state.panelProjection?.campaign_id ? state.panelOptions : null;
+    const own = options?.characters.find((/** @type {JsonRecord} */ item) => item.id === actorId);
+    for (const { label, left, full } of own?.turn || []) {
+      const count = counts.get(label) || { left: 0, full: 0 };
+      counts.set(label, { left: count.left + left, full: count.full + full });
+    }
+    return [...counts]
+      .filter(([, { left, full }]) => left > 0 || full > 0)
+      .map(([label, { left, full }]) =>
+        left > 1 || full > 1 ? `${label}: ${left} left` : `${label} ${left > 0 ? 'ready' : 'spent'}`,
+      );
+  }
   /** @param {JsonRecord} entity @param {string | null} actorId */
   function actionReadinessMarkup(entity, actorId) {
     const combat = state.panelProjection?.surfaces.find(
@@ -2333,27 +2514,35 @@
     )?.data?.combat;
     if (!combat?.encounter_active) return '';
     const active = combat.turn_active && combat.active_actor === actorId;
+    const turn = turnFields(actorId);
+    const movement = active ? movementLeft(combat) : undefined;
     const fields = [
-      active ? `Action ${combat.action_available ? 'ready' : 'spent'}` : 'Waiting for turn',
-      typeof entity.bonus_action_available === 'boolean'
-        ? `Bonus ${entity.bonus_action_available ? 'ready' : 'spent'}`
-        : '',
+      ...(turn.length
+        ? active
+          ? turn
+          : ['Waiting for turn']
+        : [
+            active ? `Action ${combat.action_available ? 'ready' : 'spent'}` : 'Waiting for turn',
+            typeof entity.bonus_action_available === 'boolean'
+              ? `Bonus ${entity.bonus_action_available ? 'ready' : 'spent'}`
+              : '',
+          ]),
       typeof entity.reaction_available === 'boolean' ? `Reaction ${entity.reaction_available ? 'ready' : 'spent'}` : '',
-      active && Number.isFinite(combat.movement_remaining)
+      movement !== undefined
         ? // On a map in feet the budget reads in whole feet, rounded down: a diagonal measured at its
           // true length leaves a fraction no square can use, and the shown budget never promises more.
           // It stays short enough for the narrowest panel column.
           mapFeet()
-          ? `${Math.floor(combat.movement_remaining + 1e-6)} ft to move`
-          : `Move remaining ${presentBudget(combat.movement_remaining)}`
+          ? `${Math.floor(movement + 1e-6)} ft to move`
+          : `Move remaining ${presentBudget(movement)}`
         : '',
     ].filter(Boolean);
     return `<span class="panel-unit-meta" data-action-readiness="${escapeHtml(actorId)}">${fields
       .map(
         (field) =>
-          `<span class="panel-tag" data-tone="${/ready|remaining|to move$/i.test(field) ? 'good' : 'neutral'}" ` +
+          `<span class="panel-tag" data-tone="${turnFieldOn(field) ? 'good' : 'neutral'}" ` +
           `data-econ="${/^Action/.test(field) ? 'action' : /^Bonus/.test(field) ? 'bonus' : /^Reaction/.test(field) ? 'reaction' : /^Move|to move$/.test(field) ? 'move' : 'wait'}" ` +
-          `data-econ-state="${/ready|remaining|to move$/i.test(field) ? 'on' : 'off'}">${escapeHtml(field)}</span>`,
+          `data-econ-state="${turnFieldOn(field) ? 'on' : 'off'}">${escapeHtml(field)}</span>`,
       )
       .join(' ')}</span>`;
   }
@@ -3313,7 +3502,6 @@
               action,
               bodyId,
               choice || { spell: action.params?.spell, slot: action.params?.slot_resource },
-              projectedActorEntity(tacticalActorId(surface, bodyId) || ''),
             )
           : 'This spell is no longer offered.';
         if (reason) {
@@ -3369,7 +3557,7 @@
         const action = surface?.actions?.find((/** @type {JsonRecord} */ item) => item.id === button.dataset.sayAction);
         if (!surface || typeof action?.say !== 'string') return;
         const actorId = button.dataset.sayActor;
-        const reason = actorId ? panelFeatureReason(action, actorId) : panelActionBlockedReason(surface, action);
+        const reason = actorId ? wordsReason(surface, action, actorId) : panelActionBlockedReason(surface, action);
         if (reason) {
           selectedStatus(selectedActivity(), reason, 'panels');
           return;
@@ -3387,7 +3575,8 @@
           (/** @type {JsonRecord} */ item) => item.id === button.dataset.readyMapAction,
         );
         const actorId = button.dataset.readyActor || '';
-        const reason = surface && action ? panelFeatureReason(action, actorId) : 'This action is no longer offered.';
+        const reason =
+          surface && action ? panelFeatureReason(surface, action, actorId) : 'This action is no longer offered.';
         if (reason || !surface || !action) {
           selectedStatus(selectedActivity(), reason, 'panels');
           return;
@@ -3615,6 +3804,26 @@
   /** @type {WeakMap<Promise<JsonRecord>, number>} */
   const panelReadOrder = new WeakMap();
   /**
+   * The owner's options for the panels at `revision`, counting the queue's waiting steps. Null when
+   * the host has none to give, or gave none: every control is then unanswered, and the panels draw
+   * by their hints. An answer that failed to arrive is counted among the app's own faults.
+   * @param {string} campaignId @param {number} revision @returns {Promise<JsonRecord | null>}
+   */
+  async function readPanelOptions(campaignId, revision) {
+    if (typeof state.bridge.player_options !== 'function') return null;
+    const [queued, asked] = [queuedAhead(), queueAsked()];
+    const options = await state.bridge
+      .player_options({ campaign_id: campaignId, ...(queued.length ? { queued } : {}) })
+      .catch(() => null);
+    if (options?.campaign_id !== campaignId || !Array.isArray(options.characters)) {
+      window.SylviaLocalDiagnostics?.record('panel_options_unread');
+      return null;
+    }
+    // Read at a later revision than the panels: the next panel read is on its way and draws again.
+    // A panel window is given the main window's answers, which say which queue they were asked about.
+    return options.revision >= revision ? { queue_asked: asked, ...options } : null;
+  }
+  /**
    * @param {string} campaignId @param {boolean} [force] @param {string | null} [loadId]
    * @param {Promise<JsonRecord> | null} [read] a panel read already made, drawn in place of a new one
    * @returns {Promise<boolean | undefined>}
@@ -3661,6 +3870,15 @@
       state.actionSequence = sequence;
       if (state.panelProjection?.campaign_id === campaignId && projection.revision < state.panelProjection.revision)
         return;
+      const options = projection ? await readPanelOptions(campaignId, projection.revision) : null;
+      // A panel window shows what the main window was told about this host.
+      if (window.__sylviaPanelContext) state.applicationInfo = await state.bridge.application_info();
+      if (
+        requestId !== state.panelProjectionRequestId ||
+        state.activeCampaignId !== campaignId ||
+        state.activeSessionId !== selectedSession
+      )
+        return;
       // Finishing a response changes control availability without changing saved game state.
       const key = JSON.stringify([
         campaignId,
@@ -3678,9 +3896,12 @@
           surface.id,
           surface.actions?.map((/** @type {JsonRecord} */ action) => [action.id, action.available]),
         ]),
+        options,
+        noGameMasterReason(),
       ]);
       if (!force && state.panelProjectionKey === key) return;
       state.panelProjectionKey = key;
+      state.panelOptions = options;
       renderRulesetPanelProjection(projection);
       return true;
     } catch {
@@ -3713,6 +3934,7 @@
     characterPickerMarkup,
     conditionPanelMarkup,
     confirmPlayerAction,
+    controlOffered,
     currentPanelRenderContext,
     displayIdentifier,
     entityTone,
@@ -3729,15 +3951,15 @@
     mapTokenDecorations,
     messageAction,
     offHandCopy,
+    notOffered,
+    ownerOption,
     panelActionAvailable,
     panelActionBlockedReason,
-    panelActionCost,
     panelActionCheckKey,
     panelActionState,
     panelFeatureReason,
     panelGateReason,
     panelStatus,
-    queuedSpendReason,
     readySlot,
     spellCardBlockedReason,
     spellCardMarkup,
@@ -3754,6 +3976,7 @@
     presentNumber,
     projectedActorEntity,
     publishPanelWorkspace,
+    queueAsked,
     queueProjectionSources,
     readRulesetPanels,
     renderRulesetPanelProjection,
@@ -3774,5 +3997,6 @@
     weaponReadinessMarkup,
     weaponRigMarkup,
     weaponSetMarkup,
+    wordsReason,
   };
 })();
