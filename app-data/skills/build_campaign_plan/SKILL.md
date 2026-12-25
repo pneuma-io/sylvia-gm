@@ -162,6 +162,7 @@ copy should name concrete activities the preparation actually supports, without 
 | Situations, people, clues and approaches | `structure[].situations`, `branches`, `consequences`, `planned_encounters`; use the existing prose fields rather than adding undeclared JSON fields. |
 | What progress means | `objectives` with observable completion conditions; reference their IDs from relevant acts. |
 | Desired opening presentation | `opening_direction`; establish actual people and danger in starting facts, not only here. |
+| A line that offers the Plan to new players | `starter.pitch`, up to 160 characters and free of spoilers. Add it only when the user asks for a first adventure; Sylvia GM 0.4.2 and older refuse a Plan that has it. |
 | Deterministic actors, map or world state at Start | `initial_state.mechanics` and `party_placements`, using only the bound Ruleset's declarations. |
 | End and aftermath | `ending` separates intended outcomes, immediate aftermath and optional after-story; `completion_conditions`, `failure_conditions`, `continuation_conditions` agree with it. Failure can conclude a short adventure. |
 

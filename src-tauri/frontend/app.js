@@ -104,7 +104,14 @@ const SylviaGMFrontend = (() => {
     updateRulesetCompareButton,
   } = window.SylviaRulesetBrowser;
   const { initLorebookControls } = window.SylviaLorebooks;
-  const { openBuilderChat, refreshCampaignIndex, refreshNavigationIndexes, showHome } = window.SylviaCampaignIndex;
+  const {
+    openBuilderChat,
+    readStarterPlans,
+    refreshCampaignIndex,
+    refreshNavigationIndexes,
+    showHome,
+    showStarterPlans,
+  } = window.SylviaCampaignIndex;
   const { gamePanels, panelWindowBridge } = window.SylviaGamePanels;
   const { followStoryLatest, openCampaign } = window.SylviaSessionView;
   const { toolResultMarkup } = window.SylviaResultCards;
@@ -1055,6 +1062,7 @@ const SylviaGMFrontend = (() => {
             state.activeCampaignId === state.constructionDraftId &&
             state.activeSessionRole === 'builder',
           builder: state.view === 'session' && state.activeSessionRole === 'builder' && !state.activeCampaignId,
+          starter: state.starterPlans.length > 0,
           modelReady: Boolean(defaultModelChoice()),
           hasModels: state.modelChoices.length > 0,
           signedIn: chatgptAccountSnapshot().signed_in === true,
@@ -1073,6 +1081,7 @@ const SylviaGMFrontend = (() => {
           localRoute: state.modelEditor.route === 'local',
         };
       },
+      readStarters: readStarterPlans,
       navigate: async (/** @type {string} */ route) => {
         // The guide's own route keeps an open Ready dialog and the player's choices in it.
         if (route !== 'ready') controllers.readyCampaigns?.close();
@@ -1088,6 +1097,9 @@ const SylviaGMFrontend = (() => {
             state.activeSessionRole !== 'builder'
           )
             showHome();
+        } else if (route === 'starter') {
+          closeSettings();
+          await showStarterPlans();
         } else if (route === 'ready') {
           closeSettings();
           await controllers.readyCampaigns?.open();

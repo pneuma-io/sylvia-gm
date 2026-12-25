@@ -36,6 +36,7 @@
     hideConstructionPanel,
     newCampaignChatStart,
     selectedCampaignPlan,
+    showConstructionPanel,
     showConstructionStepId,
     updateCampaignPartyActionAvailability,
     updateConstructionCompatibility,
@@ -205,6 +206,11 @@
       const message = friendlyCommandError('Campaign Draft could not be created', e);
       setInlineStatus(message);
     }
+  }
+  /** New Campaign with this adventure, its rules and its world already chosen. @param {string} planId */
+  async function startCampaignWithPlan(planId) {
+    const draft = await startCampaignBuilder();
+    if (draft && state.activeCampaignId === draft.campaign_id) await showConstructionPanel(planId);
   }
   async function beginConstruction() {
     if (!state.bridge) return;
@@ -1340,6 +1346,7 @@
     selectedSessionEntry,
     startBuilderChat,
     startCampaignBuilder,
+    startCampaignWithPlan,
     startPendingCampaign,
     stopSelectedSession,
     trashSelectedCampaign,

@@ -12,7 +12,7 @@
    * @typedef {{ status: string, index: number }} LessonProgress
    * @typedef {{ id: string, index: number, reviewing?: boolean, alreadyDone?: string[] }} ActiveLesson
    * @typedef {{ document: Document, storage?: Storage, context: () => JsonRecord,
-   *   navigate: (route: string) => unknown }} TutorialOptions
+   *   navigate: (route: string) => unknown, readStarters?: () => Promise<void> }} TutorialOptions
    */
   /** @param {string} title @param {string} copy @param {Partial<TutorialStep>} [extra] @returns {TutorialStep} */
   const step = (title, copy, extra = {}) => ({ title, copy, ...extra });
@@ -206,6 +206,56 @@
             ready: 'modelReady',
             waiting: 'Save a default model to continue.',
             action: ['models', 'Open Models'],
+          },
+        ),
+      ],
+    },
+    starter: {
+      title: 'Start your first adventure',
+      summary: 'Open an adventure marked for new players.',
+      time: '2–4 min',
+      route: 'starter',
+      steps: [
+        step(
+          'Pick your adventure',
+          'Here we are! Home shows an adventure that’s good to begin with. Choose Start, and I’ll open the Campaign Interview with its rules, world and story already picked. Nothing plays until you say so.',
+          {
+            target: '#home-starters',
+            ready: 'interview',
+            waiting: 'Choose Start yourself, or pause this lesson.',
+            action: ['starter', 'Show the adventure'],
+          },
+        ),
+        step(
+          'Look it over',
+          'The rules, world and adventure are chosen for you, and so is a name for your campaign. There’s nothing you need to write. Change anything you like, or just choose Continue.',
+          { target: '#construction-next-btn', interviewUntil: 'name', require: 'interview' },
+        ),
+        step(
+          'Choose your character',
+          'This is where we meet your character! Open the list and pick one who sounds like fun; a preview appears below. The ready-made ones can play just as they are, or you can create your own. Then Continue.',
+          {
+            target: '#rift-archetype, #no-ruleset-party, #construction-next-btn',
+            interviewUntil: 'participants',
+            require: 'interview',
+          },
+        ),
+        step(
+          'Boundaries and requests',
+          'Is anything off limits, or is there something you’d enjoy? Tell me here. You can also leave all of this as it is and choose Continue.',
+          {
+            target: '#construction-boundaries, #construction-no-requests',
+            interviewUntil: 'specific_requests',
+            require: 'interview',
+          },
+        ),
+        step(
+          'Begin when you’re ready',
+          'This is the exciting bit! Choose Ready to Begin, then confirm the model, effort and speed I should use. Your campaign is saved on this computer, and I set the opening scene with your AI service.',
+          {
+            target: '#construction-review',
+            ready: 'campaign',
+            waiting: 'Choose Ready to Begin yourself, or pause this lesson.',
           },
         ),
       ],
@@ -511,6 +561,7 @@
     subscription: ['reassuring', 'listening', 'reading', 'thumbs-up'],
     api: ['thinking', 'presenting', 'shush', 'reading', 'thumbs-up'],
     local: ['thinking', 'presenting', 'reading', 'thumbs-up'],
+    starter: ['presenting', 'warm-smile', 'listening', 'reassuring', 'sparkle'],
     ready: ['presenting', 'listening', 'warm-smile', 'sparkle'],
     play: ['welcome', 'reading', 'listening', 'reassuring', 'warm-smile'],
     combat: ['confident', 'reading', 'speaking', 'confident', 'thinking', 'thumbs-up'],
@@ -554,7 +605,7 @@
     const legacyKnown = ['completed', 'skipped', 'in_progress'].includes(legacy?.status);
     if (!progress.home && legacyKnown) progress.home = { status: legacy.status, index: 0 };
     let welcomeSeen = saved?.welcomeSeen === true || legacyKnown;
-    let journey = ['connect', 'ready', 'play'].includes(saved?.journey) ? saved.journey : null;
+    let journey = ['connect', 'starter', 'ready', 'play'].includes(saved?.journey) ? saved.journey : null;
     let resumeId = Object.hasOwn(lessons, saved?.resumeId) ? saved.resumeId : null;
     let active = /** @type {ActiveLesson | null} */ (null),
       returnFocus = /** @type {Element | null} */ (null),
@@ -613,6 +664,14 @@
     /** @param {string} id */
     async function start(id, { restart = false } = {}) {
       if (!Object.hasOwn(lessons, id)) return;
+      // The adventure this lesson is about can have been deleted since: Ready campaigns are always there.
+      if (id === 'starter') {
+        await options.readStarters?.();
+        if (!context().starter) {
+          if (journey === 'starter') journey = 'ready';
+          id = 'ready';
+        }
+      }
       saveActive();
       const selectedGeneration = ++generation;
       returnFocus = doc.activeElement;
@@ -637,15 +696,15 @@
       finished = id;
       const connectionDone = id === 'connect' || lessons[id].connection;
       if (journey === 'connect' && connectionDone && context().modelReady) {
-        journey = 'ready';
+        journey = firstAdventure();
         progress.connect = { status: 'completed', index: lessons.connect.steps.length - 1 };
-      } else if (journey === 'ready' && id === 'ready' && context().campaign) journey = 'play';
+      } else if (['starter', 'ready'].includes(journey) && id === journey && context().campaign) journey = 'play';
       else if (journey === 'play' && id === 'play') journey = null;
       resumeId = journey;
       persist();
       node('tutorial-finished-title').textContent = lessons[id].title;
       node('tutorial-finished-copy').textContent =
-        journey === 'ready'
+        journey === 'ready' || journey === 'starter'
           ? 'There we go! Now comes the fun part: choosing our adventure and meeting your party.'
           : journey === 'play'
             ? 'Our campaign has its own saved home now. I can show you how to play our first scene whenever you’re ready.'
@@ -660,7 +719,7 @@
       node('tutorial-continue-btn').textContent =
         journey === 'connect'
           ? 'Continue AI setup'
-          : journey === 'ready'
+          : journey === 'ready' || journey === 'starter'
             ? 'Choose an adventure'
             : 'Play your first scene';
       node('tutorial-finished').showModal();
@@ -765,6 +824,7 @@
       const settings = node('settings-overlay');
       const tab = settings && !settings.hidden ? doc.querySelector('.settings-tab.active')?.dataset.settingsTab : null;
       if (route === 'models' || route === 'accounts' || route === 'campaign-data') return tab === route;
+      if (route === 'starter') return visible(node('home-starters'));
       if (route === 'ready') return Boolean(node('ready-campaign-dialog')?.open);
       return false;
     }
@@ -956,7 +1016,8 @@
       pause();
       const list = node('tutorial-lesson-list');
       list.replaceChildren();
-      for (const id of [...mainLessons, 'subscription', 'api', 'local']) {
+      const shown = mainLessons.flatMap((id) => (id === 'ready' && context().starter ? ['starter', id] : [id]));
+      for (const id of [...shown, 'subscription', 'api', 'local']) {
         const item = lessons[id],
           row = doc.createElement('li'),
           button = doc.createElement('button');
@@ -1002,11 +1063,16 @@
       }
       node('tutorial-welcome').showModal();
     }
-    function beginJourney() {
+    /** The lesson that gets a new player into a story: an adventure marked for them, or Ready campaigns. */
+    function firstAdventure() {
+      return context().starter ? 'starter' : 'ready';
+    }
+    async function beginJourney() {
       welcomeSeen = true;
-      journey = context().modelReady ? 'ready' : 'connect';
+      if (context().modelReady) await options.readStarters?.();
+      journey = context().modelReady ? firstAdventure() : 'connect';
       persist();
-      void start(journey);
+      await start(journey);
     }
     node('tutorial-next-btn').addEventListener('click', () => {
       if (!node('tutorial-next-btn').disabled) advance();
@@ -1057,8 +1123,8 @@
       node(id).addEventListener('click', hub);
     node('replay-home-tutorial-btn').addEventListener('click', () => void start('home', { restart: true }));
     node('tutorial-hub-close').addEventListener('click', () => node('tutorial-hub').close());
-    node('tutorial-welcome-play').addEventListener('click', beginJourney);
-    node('home-get-started-btn').addEventListener('click', beginJourney);
+    node('tutorial-welcome-play').addEventListener('click', () => void beginJourney());
+    node('home-get-started-btn').addEventListener('click', () => void beginJourney());
     node('tutorial-welcome-connect').addEventListener('click', () => {
       welcomeSeen = true;
       journey = null;

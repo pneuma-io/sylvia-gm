@@ -1679,6 +1679,14 @@
       ...(template?.companions || []),
     ].some((item) => item.campaign_ready === false && item.source_ref);
     $('rift-description').textContent = template?.description || fallbackDescription;
+    // Say that characters are waiting in the list, instead of leaving a new player to open it and see.
+    const readyMade = (template?.player_archetypes || []).filter(
+      (/** @type {JsonRecord} */ item) => item.builtin_starter && item.campaign_ready !== false,
+    ).length;
+    $('ready-made-characters').hidden = !readyMade || selectedStartingPartyPolicy().player_character?.mode === 'fixed';
+    $('ready-made-characters').textContent =
+      `${readyMade} ready-made character${readyMade === 1 ? ' is' : 's are'} in this list, ready to play as ` +
+      `${readyMade === 1 ? 'it is' : 'they are'}. Pick one, or create your own.`;
     $('rift-archetype').innerHTML =
       '<option value="">Choose a Player Character</option>' +
       ownCharactersFirst(template?.player_archetypes || [])
@@ -2173,7 +2181,9 @@
         (/** @type {JsonRecord} */ item) =>
           resolveCampaignCreationOptions(state.campaignCreationCatalog, item.selection_id).plans.length > 0,
       );
-      select.value = (requestedRuleset || playable)?.selection_id || '';
+      // A No Ruleset adventure asks for none.
+      const chosen = requestedPlan && !requestedPlan.ruleset ? null : requestedRuleset || playable;
+      select.value = chosen?.selection_id || '';
       updateConstructionCompatibility();
       if (requestedSetting) {
         $('construction-setting').value = requestedSetting.id;

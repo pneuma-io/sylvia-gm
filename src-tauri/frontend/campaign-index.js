@@ -41,7 +41,10 @@
     'hideConstructionPanel',
     'updateCampaignReturnControl',
   ]);
-  const { refreshSessionInputAdmission } = lateBound('SylviaCampaignActions', ['refreshSessionInputAdmission']);
+  const { refreshSessionInputAdmission, startCampaignWithPlan } = lateBound('SylviaCampaignActions', [
+    'refreshSessionInputAdmission',
+    'startCampaignWithPlan',
+  ]);
   const {
     persistDisconnectedActivities,
     renderResponseBlocks,
@@ -91,6 +94,8 @@
     $('campaign-loading-status').hidden = true;
     $('session-frame').classList.add('home-active');
     $('home-view').hidden = false;
+    startersRead = null;
+    state.startersRequested = false;
     renderBuilderChatRail();
     renderSidebarState();
     renderHome();
@@ -299,6 +304,82 @@
       });
     });
   }
+  /** @type {Promise<void> | null} */
+  let startersRead = null;
+  /**
+   * Reads which adventures offer themselves to a new player: Sylvia's own, then the player's. Read
+   * once each time Home opens, so a Plan saved or deleted since is right.
+   */
+  function readStarterPlans() {
+    startersRead ||= (async () => {
+      try {
+        const catalog = (await state.bridge?.campaign_creation_catalog?.(false)) || [];
+        const plans = catalog.filter(
+          (/** @type {JsonRecord} */ item) => item.kind === 'campaign_plan' && item.starter?.pitch,
+        );
+        state.starterPlans = [
+          ...plans.filter((/** @type {JsonRecord} */ plan) => !plan.reusable),
+          ...plans.filter((/** @type {JsonRecord} */ plan) => plan.reusable),
+        ];
+      } catch {
+        // New Campaign explains an unreadable library; Home only goes without the suggestion.
+        state.starterPlans = [];
+      }
+    })();
+    return startersRead;
+  }
+  /** Home as the guide opens it: with the first adventures shown, whatever the player has already. */
+  async function showStarterPlans() {
+    showHome();
+    state.startersRequested = true;
+    await readStarterPlans();
+    if (state.view === 'home') renderHome();
+  }
+  // A player with no campaign is offered up to three adventures to begin with.
+  function renderStarterPlans() {
+    const section = $('home-starters');
+    const wanted = state.startersRequested || (state.campaignIndexStatus === 'ready' && !state.campaigns.length);
+    if (wanted && !startersRead && state.bridge) {
+      void readStarterPlans().then(() => {
+        if (state.view === 'home') renderStarterPlans();
+      });
+    }
+    const plans = wanted ? state.starterPlans.slice(0, 3) : [];
+    section.hidden = !plans.length;
+    // The live index renders Home again and again: an unchanged offer keeps its button and the focus on it.
+    const offered = JSON.stringify(plans.map((/** @type {JsonRecord} */ plan) => [plan.id, plan.title, plan.starter]));
+    if ((section.dataset.offered || '[]') === offered) return;
+    section.dataset.offered = offered;
+    section.replaceChildren();
+    if (!plans.length) return;
+    const add = (/** @type {Element} */ parent, /** @type {string} */ tag, className = '', text = '') => {
+      const child = document.createElement(tag);
+      child.className = className;
+      // Authors write these lines, so they are only ever text.
+      child.textContent = text;
+      parent.append(child);
+      return child;
+    };
+    add(section, 'h2', 'home-recent-kicker', 'New here? Start with').id = 'home-starters-title';
+    for (const plan of plans) {
+      const row = add(section, 'div', 'home-starter');
+      const copy = add(row, 'div', 'home-starter-copy');
+      add(copy, 'h3', '', plan.title);
+      add(copy, 'p', '', plan.starter.pitch);
+      const start = /** @type {HTMLButtonElement} */ (add(row, 'button', 'btn btn-primary home-continue', 'Start'));
+      start.type = 'button';
+      start.setAttribute('aria-label', `Start ${plan.title}`);
+      start.addEventListener('click', async () => {
+        if (start.disabled) return;
+        start.disabled = true;
+        try {
+          await startCampaignWithPlan(plan.id);
+        } finally {
+          start.disabled = false;
+        }
+      });
+    }
+  }
   // Keep keyboard navigation on the same Home control when the live index replaces its markup.
   function renderHome() {
     const focused = document.activeElement;
@@ -326,6 +407,7 @@
   }
   function renderHomeContents() {
     renderArchivedItems();
+    renderStarterPlans();
     const campaigns = state.campaigns.filter(
       (/** @type {IndexCampaign} */ campaign) => campaign.lifecycle === 'active',
     );
@@ -928,8 +1010,10 @@
     refreshCampaignIndex,
     refreshNavigationIndexes,
     renderBuilderChatRail,
+    readStarterPlans,
     renderHome,
     showHome,
+    showStarterPlans,
     showSessionView,
     updateCampaignSetupControl,
   };
