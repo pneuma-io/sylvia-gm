@@ -423,20 +423,6 @@ fn value_or_says_a_value_may_be_missing() {
     failed(effects("value_or(mood - 1, null)"), "value_or(mood - 1, null)", "");
 }
 
-/// A rule goes through an object whose names it doesn't know, and reads what is under each.
-#[test]
-fn a_rule_goes_through_an_objects_fields() {
-    let effects = json!([
-        {"set": {"field": "_cargo", "value": {"tar": 2, "+1 Anchor": 1}}},
-        set("_out", "''"),
-        {"for_each": {"collection": "keys(_cargo)", "as": "_thing", "do": [
-            set("_out", "_out + _thing + ' ' + text(_cargo[_thing]) + '; '")
-        ]}}
-    ]);
-    let (result, failed) = run(effects);
-    assert_eq!((out(&result), failed), (Value::str("+1 Anchor 1; tar 2; "), vec![]));
-}
-
 /// One declaration covers every name a step keeps; a formula that fails among them still counts.
 #[test]
 fn a_step_may_say_its_names_may_never_have_been_set() {

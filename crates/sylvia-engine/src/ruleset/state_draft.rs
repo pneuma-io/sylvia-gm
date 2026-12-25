@@ -1284,7 +1284,6 @@ fn type_of_node(node: &Node) -> Option<FieldType> {
             | Function::Ordered
             | Function::Without
             | Function::Indices
-            | Function::Keys
             | Function::Partitions
             | Function::Completions => Some(FieldType::List),
             Function::Abs | Function::Max | Function::Min | Function::If | Function::Lookup => None,

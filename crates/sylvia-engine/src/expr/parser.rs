@@ -18,7 +18,6 @@ pub enum Function {
     If,
     Indices,
     Joined,
-    Keys,
     Len,
     Lookup,
     Max,
@@ -39,7 +38,7 @@ pub enum Function {
 
 impl Function {
     /// Every function, sorted by name as the unknown-function message lists them.
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [Self; 22] = [
         Self::Abs,
         Self::Ceil,
         Self::Completions,
@@ -47,7 +46,6 @@ impl Function {
         Self::If,
         Self::Indices,
         Self::Joined,
-        Self::Keys,
         Self::Len,
         Self::Lookup,
         Self::Max,
@@ -74,7 +72,6 @@ impl Function {
             Self::If => "if",
             Self::Indices => "indices",
             Self::Joined => "joined",
-            Self::Keys => "keys",
             Self::Len => "len",
             Self::Lookup => "lookup",
             Self::Max => "max",
