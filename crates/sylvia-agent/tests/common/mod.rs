@@ -1074,8 +1074,37 @@ const PENDING_INTENT_BEFORE: &str = concat!(
 const ONE_LIST_REFUSAL: &str = "This provider tool cannot be called at this step.";
 const ABSENT_REFUSAL: &str = "This provider tool is absent from the current request and cannot be called.";
 
+/// The two controls that continue after an action the player pressed say how to address the player,
+/// as the GM's own instructions do; the 0.4.1 recordings have them without that sentence. Each is
+/// named with the words around it, so the sentence missing or standing anywhere else still differs.
+const ADDRESSED: [(&str, &str); 2] = [
+    (
+        "narrate only the admitted in-world outcome. Address the player as \"you.\" Do not mention",
+        "narrate only the admitted in-world outcome. Do not mention",
+    ),
+    (
+        "current Ruleset decision boundary. Address the player as \"you.\"\n",
+        "current Ruleset decision boundary.\n",
+    ),
+];
+
+/// `value` with those two controls in their 0.4.1 wording.
+pub fn without_address(value: &J) -> J {
+    match value {
+        J::String(text) => {
+            J::String(ADDRESSED.iter().fold(text.clone(), |text, (now, before)| text.replace(now, before)))
+        }
+        J::Array(items) => J::Array(items.iter().map(without_address).collect()),
+        J::Object(map) => {
+            J::Object(map.iter().map(|(key, item)| (key.clone(), without_address(item))).collect())
+        }
+        other => other.clone(),
+    }
+}
+
 /// A recorded value as compared with the 0.4.1 recordings: without the mistake counts and with
-/// the held-prose control's and the unavailable-tool refusal's 0.4.1 wording.
+/// the held-prose control's, the unavailable-tool refusal's and the continuing controls' 0.4.1
+/// wording.
 pub fn departed(value: &J) -> J {
     fn reworded(value: &J) -> J {
         match value {
@@ -1090,7 +1119,7 @@ pub fn departed(value: &J) -> J {
             other => other.clone(),
         }
     }
-    reworded(&without_mistake_counts(value))
+    reworded(&without_address(&without_mistake_counts(value)))
 }
 
 /// `text` without its "This is (empty-completion )correction N of M." sentences.

@@ -1,0 +1,3 @@
+# A shown passage is kept until the next one, to see whether that tells it again. Its blocks are the ones
+# the Game Master's narration already comes in, which are untyped maps throughout `provider_turn`.
+json-maps crates/sylvia-agent +10

@@ -16,6 +16,9 @@
 //!   harness keeps a model's commentary beside its tool calls apart from its answer (OpenAI
 //!   Harmony's `commentary` and `final` channels, Claude Code's `SendUserMessage`), never by
 //!   reading the words.
+//! - **Each part is told once.** The result of a narrated call says whether its words were shown. A
+//!   passage that still tells the one before it again, word for word, is shown from where it goes on
+//!   ([`super::told_again`]).
 //! - **Lines the Ruleset chose.** A carried-out call whose result has narrative directives of
 //!   style [`PLAYER_FACING_STYLE`](sylvia_app::package_mechanic::PLAYER_FACING_STYLE) shows their text after the beat's words and before its results:
 //!   the Ruleset picked the line that matches what happened (a hit, a miss), so it is shown even
@@ -33,6 +36,7 @@
 
 use super::round::current_combat_state;
 use super::state::{PresentedPoint, ProviderTurnState, ShownRefusal};
+use super::told_again::not_told_yet;
 use super::{TurnEvents, TurnResult};
 use crate::json_map::object;
 use crate::provider_session::campaign_file::domain_error;
@@ -207,12 +211,18 @@ pub async fn after_carried_out_batch(
     let Some(presented) = state.locals.presented.clone() else { return Ok(()) };
     let mut blocks = std::mem::take(&mut state.locals.beat_blocks);
     if !blocks.is_empty() {
+        let last = std::mem::replace(&mut state.locals.last_passage, blocks.clone());
+        blocks = not_told_yet(&last, blocks);
         if let Some(text) = take_outcome_text(state) {
             blocks.push(object(vec![("kind", json!("narration")), ("text", json!(text))]));
         }
-        let listed = Json::from(blocks.clone());
-        let text = response_blocks_text(&listed).map_err(domain_error)?;
-        events.emit(ProviderEvent::Talk { text, response_blocks: Some(blocks), response_id: None }).await?;
+        if !blocks.is_empty() {
+            let listed = Json::from(blocks.clone());
+            let text = response_blocks_text(&listed).map_err(domain_error)?;
+            events
+                .emit(ProviderEvent::Talk { text, response_blocks: Some(blocks), response_id: None })
+                .await?;
+        }
         // Words on their own once the GM's decisions are done are the closing scene; words beside
         // other calls describe those calls.
         state.locals.closing_words_shown =

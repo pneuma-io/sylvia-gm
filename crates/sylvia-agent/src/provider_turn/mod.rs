@@ -9,6 +9,7 @@
 //! - [`tool_batch`]: one round's tool batch, admitted and run.
 //! - [`later_call`]: whether a later state-changing call of one reply may run.
 //! - [`beats`]: the response shown to the player as it is played.
+//! - [`told_again`]: a passage without what the one before it told.
 //! - [`shown_words`]: the words beside a reply's calls, never shown, and what the GM is told.
 //!
 //! A phase is given a [`TurnEvents`] sink and awaits each event it emits, so the session loop
@@ -24,6 +25,7 @@ pub mod narration;
 pub mod round;
 pub mod shown_words;
 pub mod state;
+pub mod told_again;
 pub mod tool_batch;
 pub mod tool_checks;
 pub mod turn;
