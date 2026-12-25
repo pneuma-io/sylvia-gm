@@ -242,5 +242,30 @@
         ]
       }
     ]
-  }
+  },
+  "wizard.spellcasting/replace-cantrips": {
+    "hero": {"level": 1},
+    "steps": [
+      {
+        "do": [{"rest": "long"}, {"prepares": {"cantrips": 2}}, {"prepares": {"cantrips": 1}}],
+        "shows": [
+          {"at": "did.1.status", "equals": "rejected"},
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "did.2.context._prep_changed_cantrips", "book": "replaced"},
+          {"at": "did.2.context._prep_new_cantrips", "book": "cantrips"}
+        ]
+      }
+    ]
+  },
+  "wizard.spellcasting/not-in-book": {
+    "hero": {"level": 5, "not_in_book": "fly"},
+    "steps": [
+      {
+        "do": [{"rest": "long"}, {"prepares": {"spells": 1, "in": "fly"}}],
+        "shows": [{"at": "did.0.status", "equals": "action_committed"}, {"at": "did.1.status", "equals": "rejected", "book": "allowed"}]
+      }
+    ]
+  },
+  "wizard.spellcasting/focus": {"waits": "The game takes no spellbook as a Spellcasting Focus yet.", "steps": []},
+  "wizard.spellcasting/always-prepared": {"waits": "Spell Mastery and Signature Spells aren't in the game yet.", "steps": []}
 }

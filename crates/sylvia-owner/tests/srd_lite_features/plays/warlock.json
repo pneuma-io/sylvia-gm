@@ -131,5 +131,9 @@
         {"at": "hero.fiendish_resilience", "equals": "cold", "book": "fire"}
       ]}
     ]
+  },
+  "warlock.pact_magic/short-rest": {
+    "hero": {"level": 5, "pools": {"spell_slot_3": [0, 2]}},
+    "steps": [{"do": [{"rest": "short"}], "shows": [{"at": "hero.resources.spell_slot_3", "book": "slots"}]}]
   }
 }

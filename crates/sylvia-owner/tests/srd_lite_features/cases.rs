@@ -38,6 +38,14 @@
 //! feet, whose stat block `wolf` changes; `others` are more creatures, each with its `creature_id` and
 //! where it stands (`"at": [0, 20]`). `"ally": {"class": "fighter", "level": 1, ...}`, said as the
 //! hero is, is a second character, `ally`, who then stands where the wolf would.
+//!
+//! What every caster's class has alike is in `plays/every_class.json`: a play for each case by the
+//! last part of its id, for the classes it names, with what differs (`"$cast"`) filled in from the
+//! class's own facts, and the hero's level and abilities from the book. A class's own file goes
+//! first. There, `"part": 1` is the second of the numbers the book gives; `"knows"` are spells the
+//! hero has for sure, by their source; `{"prepares": {"spells": 2}}` replaces two spells after a
+//! rest; and `"spells_counted"` counts the hero's spells of level 1 and higher, chosen and always
+//! prepared.
 
 use super::*;
 
@@ -64,9 +72,43 @@ fn group(feature: &J) -> &'static str {
 
 fn plays_of(class: &str) -> JsonMap {
     let path = repository().join(format!("crates/sylvia-owner/tests/srd_lite_features/plays/{class}.json"));
-    match std::fs::read(path) {
+    let mut plays: JsonMap = match std::fs::read(path) {
         Ok(plays) => serde_json::from_slice(&plays).unwrap(),
         Err(_) => JsonMap::new(),
+    };
+    let shared = read_json("crates/sylvia-owner/tests/srd_lite_features/plays/every_class.json");
+    let Some(facts) = shared["classes"][class].as_object() else { return plays };
+    let book = read_json(&format!("crates/sylvia-owner/tests/book_numbers/{class}.json"));
+    let casting = book["features"].as_array().unwrap().iter().filter(|feature| group(feature) == "casting");
+    for case in casting.flat_map(|feature| feature["cases"].as_array().unwrap()) {
+        let id = case["id"].as_str().unwrap();
+        let one = &shared["plays"][id.rsplit('/').next().unwrap()];
+        if plays.contains_key(id) || !one["classes"].as_array().is_some_and(|of| of.contains(&json!(class))) {
+            continue;
+        }
+        let mut facts = facts.clone();
+        facts.insert("level".into(), case["inputs"][format!("{class}_level")].clone());
+        let abilities = ABILITIES.iter().filter_map(|(short, ability)| {
+            case["inputs"].get(short).map(|score| ((*ability).to_owned(), score.clone()))
+        });
+        facts.insert("abilities".into(), J::Object(abilities.collect()));
+        plays.insert(id.into(), filled(&one["play"], &facts));
+    }
+    plays
+}
+
+/// A play of every class with one class's facts in the places that ask for them.
+fn filled(play: &J, facts: &JsonMap) -> J {
+    match play {
+        J::String(text) => match text.strip_prefix('$') {
+            Some(fact) => facts.get(fact).unwrap_or_else(|| panic!("no {text} in every_class.json")).clone(),
+            None => play.clone(),
+        },
+        J::Array(items) => items.iter().map(|item| filled(item, facts)).collect(),
+        J::Object(fields) => {
+            J::Object(fields.iter().map(|(name, value)| (name.clone(), filled(value, facts))).collect())
+        }
+        _ => play.clone(),
     }
 }
 
@@ -145,6 +187,7 @@ fn learn(class: &str, hero: &J, data: &mut JsonMap, record: &J) {
                 && header["classes"].as_array().unwrap().contains(&json!(class))
         };
         let spells = tables["spell_casting"].as_object().unwrap().iter();
+        let spells = spells.filter(|(spell, _)| hero["not_in_book"] != spell.as_str());
         let book: Vec<&String> = spells.filter(|(_, header)| could(header)).map(|(spell, _)| spell).collect();
         data.insert("wizard_spellbook".into(), json!(book));
     }
@@ -176,14 +219,25 @@ fn learn(class: &str, hero: &J, data: &mut JsonMap, record: &J) {
                 known.push(json!(spell));
             }
         }
+        let is_cantrip = |spell: &J| tables["spell_casting"][spell.as_str().unwrap()]["level"] == 0;
+        let wants =
+            |cantrip: bool| now(&policy[if cantrip { "complete_cantrips" } else { "complete_spells" }]);
+        // What the play needs them to know takes the place of what the starter chose.
+        for spell in hero["knows"][source.as_str().unwrap()].as_array().into_iter().flatten() {
+            if known.contains(spell) {
+                continue;
+            }
+            let cantrip = is_cantrip(spell);
+            let alike = |one: &J| is_cantrip(one) == cantrip;
+            if known.iter().filter(|one| alike(one)).count() as u64 >= wants(cantrip) {
+                known.remove(known.iter().position(alike).expect("a spell to give up"));
+            }
+            known.push(spell.clone());
+        }
         for (spell, header) in tables["spell_casting"].as_object().unwrap() {
-            let of = |cantrip: bool| {
-                let is =
-                    |spell: &&J| (tables["spell_casting"][spell.as_str().unwrap()]["level"] == 0) == cantrip;
-                known.iter().filter(is).count() as u64
-            };
+            let of = |cantrip: bool| known.iter().filter(|spell| is_cantrip(spell) == cantrip).count() as u64;
             let (tier, cantrip) = (header["level"].as_u64().unwrap(), header["level"] == 0);
-            let wanted = now(&policy[if cantrip { "complete_cantrips" } else { "complete_spells" }]);
+            let wanted = wants(cantrip);
             let listed = policy["lists"].as_array().unwrap().iter();
             let fits =
                 tier >= policy["min_spell_level"].as_u64().unwrap() && tier <= now(&policy["max_level"]);
@@ -206,8 +260,70 @@ fn used(with: &J) -> (&str, JsonMap) {
     }
 }
 
-/// The tool calls one thing done takes.
-fn calls(done: &J) -> Vec<J> {
+/// The hero's new list after a rest: as many of the class's spells as the play says give way to
+/// others of its list the hero hasn't, of the levels they can prepare unless the play says which.
+fn prepares(hero: &J, with: &J) -> J {
+    let data = &hero["data"];
+    let (class, level) = (&data["classes"][0]["id"], data["classes"][0]["level"].as_u64().unwrap());
+    let record = read_json("rulesets/srd-lite/package-record.json");
+    let tables = &record["participant_artifacts"][0]["initial_state_validation"]["definitions"];
+    let policy = &tables["spell_grants"][class.as_str().unwrap()];
+    let highest = policy["max_level"][usize::try_from(level).unwrap() - 1].as_u64().unwrap();
+    let cantrips = with["cantrips"].is_u64();
+    let many = with[if cantrips { "cantrips" } else { "spells" }].as_u64().expect("how many are replaced");
+    let tiers = match with["of_level"].as_u64() {
+        _ if cantrips => 0..=0,
+        Some(tier) => tier..=tier,
+        None => 1..=highest,
+    };
+    let grants = data["spellcasting_grants"].as_array().unwrap();
+    let known =
+        |spell: &str| grants.iter().any(|grant| grant["spells"].as_array().unwrap().contains(&json!(spell)));
+    let headers = tables["spell_casting"].as_object().unwrap();
+    let mut new = headers.iter().filter(|(spell, header)| {
+        tiers.contains(&header["level"].as_u64().unwrap())
+            && header["classes"].as_array().unwrap().contains(class)
+            && !known(spell)
+            && with["in"].as_str().is_none_or(|named| named == *spell)
+    });
+    let mut spells = grants.iter().find(|grant| grant["source"] == *class).unwrap()["spells"].clone();
+    let old = spells.as_array_mut().unwrap().iter_mut();
+    let alike = old.filter(|spell| (headers[spell.as_str().unwrap()]["level"] == 0) == cantrips);
+    let mut replaced = 0;
+    for spell in alike.take(usize::try_from(many).unwrap()) {
+        *spell = json!(new.next().expect("another spell to prepare").0);
+        replaced += 1;
+    }
+    assert_eq!(replaced, many, "the hero has too few spells to replace");
+    let mut inputs = json!({"caster": HERO, "caster_state": HERO, "source": class, "spells": spells});
+    if policy["book"] == json!(true) {
+        inputs["spellbook_available"] = json!(true);
+    }
+    tool("prepare_srd_spells", inputs)
+}
+
+/// The spells of level 1 and higher a hero has of their class: chosen, always prepared, and both.
+fn spells_counted(class: &str, hero: &J) -> JsonMap {
+    let record = read_json("rulesets/srd-lite/package-record.json");
+    let tables = &record["participant_artifacts"][0]["initial_state_validation"]["definitions"];
+    let (mut chosen, mut always) = (0, 0);
+    for grant in hero["data"]["spellcasting_grants"].as_array().unwrap() {
+        let source = grant["source"].as_str().unwrap();
+        let spells = grant["spells"].as_array().unwrap().iter();
+        let count =
+            spells.filter(|spell| tables["spell_casting"][spell.as_str().unwrap()]["level"] != 0).count();
+        if source == class {
+            chosen += count;
+        } else if tables["spell_grants"][source]["class_id"] == class {
+            always += count;
+        }
+    }
+    let counted = json!({"chosen": chosen, "always_prepared": always, "total": chosen + always});
+    counted.as_object().unwrap().clone()
+}
+
+/// The tool calls one thing done takes, by the hero as the campaign began.
+fn calls(done: &J, hero: &J) -> Vec<J> {
     let (what, with) = done.as_object().expect("a thing done").iter().next().expect("what is done");
     match what.as_str() {
         "use" => {
@@ -217,6 +333,7 @@ fn calls(done: &J) -> Vec<J> {
             vec![tool("use_srd_feature", inputs)]
         }
         "rest" => rest(HERO, with.as_str().unwrap()),
+        "prepares" => vec![prepares(hero, with)],
         "minutes" => {
             vec![tool("advance_srd_lasting_time", json!({"elapsed_rounds": with.as_i64().unwrap() * 10}))]
         }
@@ -287,7 +404,12 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
         Ok(hero) => hero,
         Err(refused) => return Ok(Some(format!("{id}: the hero can't be made: {refused}"))),
     };
-    let (mut participants, mut entities) = (vec![character], json!({HERO: state}));
+    if play_of_it["spells_counted"] == json!(true) {
+        let counted = spells_counted(class, &character);
+        let against = expected.as_object().unwrap() != &counted;
+        return Ok(against.then(|| format!("{id}: {}\n{counted:?}, not {expected}", case["situation"])));
+    }
+    let (mut participants, mut entities) = (vec![character.clone()], json!({HERO: state}));
     let ally = play_of_it.get("ally");
     if let Some(ally) = ally {
         let (character, state) = cast(ALLY, ally["class"].as_str().expect("the ally's class"), ally)
@@ -349,7 +471,7 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
         }
         let mut ends = Vec::new();
         for done in one["do"].as_array().into_iter().flatten() {
-            replies.extend(calls(done));
+            replies.extend(calls(done, &character));
             ends.push(replies.len() - 1);
         }
         let expect = one["shows"].as_array().into_iter().flatten().map(|shown| {
@@ -358,7 +480,8 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
             }
             let of_the_book = shown["book"].as_str().map(|key| {
                 unseen.retain(|unseen| *unseen != key);
-                expected.get(key).unwrap_or_else(|| panic!("{id}: the book expects no {key}"))
+                let book = expected.get(key).unwrap_or_else(|| panic!("{id}: the book expects no {key}"));
+                shown["part"].as_u64().map_or(book, |part| &book[usize::try_from(part).unwrap()])
             });
             let number = |of: &str| shown[of].as_i64();
             let value = match (shown.get("equals"), number("from"), number("above"), of_the_book) {
