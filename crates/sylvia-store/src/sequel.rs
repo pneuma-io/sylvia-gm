@@ -254,9 +254,7 @@ impl crate::authority_store::AuthorityStore {
                 Ok(!named_rows(connection, query, &[&fields.campaign_id])?.1.is_empty())
             };
             if exists("SELECT 1 FROM pending_mechanics_actions WHERE campaign_id = ?")? {
-                return Err(command_rejected(
-                    "Resolve the pending game action before appending an adventure",
-                ));
+                return Err(command_rejected(crate::mechanics_choices::QUESTION_FIRST));
             }
             if exists("SELECT 1 FROM narration_interruptions WHERE campaign_id = ? AND status = 'retryable'")?
             {

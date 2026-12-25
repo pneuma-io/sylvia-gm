@@ -335,7 +335,7 @@ test('after the app is closed and opened again', { skip: phase !== 'reopened' },
     const asked = await openQuestion(page);
 
     // The player stops with the question open. It stays on the page, held, also after a reload.
-    await page.locator('#open-settings-btn').click();
+    await page.locator('#rail-settings-btn').click();
     await page.locator('#settings-tab-campaign-data').click();
     await page.locator('#stop-session-btn').click();
     await page.locator('#stop-session-btn').waitFor({ state: 'hidden' });

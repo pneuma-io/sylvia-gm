@@ -24,6 +24,7 @@ use std::future::Future;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::package_library::{activation_payload_sha256, ActivationCommand, ActivationResult};
 use sylvia_store::activation::ActivationCommit;
+use sylvia_store::mechanics_choices::QUESTION_FIRST;
 use sylvia_store::StoreHandle;
 
 pub async fn activate_package<F, Fut>(
@@ -71,7 +72,7 @@ where
     let campaign_id = command.campaign_id().to_owned();
     let pending = campaign_id.clone();
     if store.call(move |store| store.mechanics_choice_is_pending(&pending)).await? {
-        return Err(rejected_with("Campaign is awaiting a mechanics choice", "mechanics_choice_pending"));
+        return Err(rejected_with(QUESTION_FIRST, "mechanics_choice_pending"));
     }
     let payload_sha256 = activation_payload_sha256(command);
     let activation_id = command.activation_id().to_owned();

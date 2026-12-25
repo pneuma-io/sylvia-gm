@@ -263,11 +263,12 @@ test('a question that could not be set aside says so, and a lost reply is not ca
   for (const result of [refused, lost]) assert.deepEqual(result.responses, []);
 });
 
-function story(session = null) {
+function story(session = null, lifecycle = 'active') {
   const sandbox = { window: {}, document: { addEventListener() {} } };
-  runFrontend(sandbox, { expose: { projectionQA: ['renderProjection'] } });
+  runFrontend(sandbox, { expose: { projectionQA: ['renderProjection', 'state'] } });
   sandbox.window.SylviaCampaignActions = {
     ...sandbox.window.SylviaCampaignActions, selectedSessionEntry: () => session };
+  sandbox.window.projectionQA.state.activeSnapshot = { lifecycle };
   return sandbox.window.projectionQA.renderProjection;
 }
 const question = { choice_id: 'keep-or-take', prompt: 'Keep the <b>old</b> ward?',
@@ -294,6 +295,9 @@ test('a question waits while its session is stopped, and the card says how to go
   assert.equal(buttons(stopped).length, 3, 'the question and all its answers are still shown');
   for (const button of buttons(stopped)) assert.match(button, / disabled /);
   assert.match(stopped, /The question is saved: press Resume Session to answer it\./);
+  const archived = story({ status: 'stopped' }, 'archived')(open);
+  for (const button of buttons(archived)) assert.match(button, / disabled /);
+  assert.match(archived, /The question is saved: restore the campaign to answer it\./);
   const active = story({ status: 'active' })(open);
   for (const button of buttons(active)) assert.doesNotMatch(button, /disabled/);
   assert.doesNotMatch(active, /Resume Session/);

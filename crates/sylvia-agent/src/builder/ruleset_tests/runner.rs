@@ -36,12 +36,15 @@ use sylvia_app::authority::campaign_rules_update::{
 };
 use sylvia_app::authority::owner_close::close_owner;
 use sylvia_app::authority::sequence_owner::AuthoritySequences;
-use sylvia_app::authority::{content_reads, direct_actions, player_reads, snapshots, turn_reads, turns};
+use sylvia_app::authority::{
+    content_reads, direct_actions, lifecycle, player_reads, snapshots, turn_reads, turns,
+};
 use sylvia_app::bundled_packages::BundledPackages;
 use sylvia_app::knowledge_search;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::authority::{
-    owned_payload, Participant, ParticipantFields, PlayerProjectionKind, StateValue, WriterRole,
+    owned_payload, LifecycleState, Participant, ParticipantFields, PlayerProjectionKind, StateValue,
+    WriterRole,
 };
 use sylvia_domain::session::{SessionMessage, SessionMessageKind, SessionStatus};
 use sylvia_domain::DomainError;
@@ -816,6 +819,41 @@ async fn play_stop_session(context: &StepContext<'_>, played: &mut Played) -> Re
     Ok(())
 }
 
+/// A `campaign` step (Sylvia's own scenarios): what the player does to the whole campaign, named by
+/// `do`: `rename`, `archive`, `trash`, or `restore` from either. The receipt is `{lifecycle}`.
+async fn play_campaign(
+    store: &StoreHandle,
+    index: usize,
+    step: &JsonMap,
+    played: &mut Played,
+) -> Result<(), ScenarioError> {
+    played.tool_results = Vec::new();
+    let state = snapshots::snapshot(store, CAMPAIGN_ID).await?.state;
+    let (id, revision) = (format!("scenario-campaign-{index}"), state.revision);
+    let done = match (required(step, "do")?.as_str(), state.lifecycle) {
+        (Some("rename"), _) => {
+            lifecycle::rename_campaign(store, &id, CAMPAIGN_ID, "Renamed", revision).await?
+        }
+        (Some("archive"), _) => {
+            lifecycle::archive_campaign(store, &id, CAMPAIGN_ID, revision, Some(SESSION_ID)).await?
+        }
+        (Some("trash"), _) => {
+            lifecycle::trash_campaign(store, &id, CAMPAIGN_ID, revision, Some(SESSION_ID)).await?
+        }
+        (Some("restore"), LifecycleState::Tombstoned) => {
+            lifecycle::restore_trashed_campaign(store, &id, CAMPAIGN_ID, revision).await?
+        }
+        (Some("restore"), _) => {
+            lifecycle::restore_archived_campaign(store, &id, CAMPAIGN_ID, revision, Some(SESSION_ID)).await?
+        }
+        _ => return Err(ScenarioError::raised("ValueError")),
+    };
+    let mut receipt = JsonMap::new();
+    receipt.insert("lifecycle".into(), done.lifecycle.as_str().into());
+    played.receipt = Some(receipt);
+    Ok(())
+}
+
 /// A `resume` step (Sylvia's own scenarios): the owner's Resume Session
 /// (`handle_resume_agent_session`). The receipt is `{retry_offered}`.
 async fn play_resume(context: &StepContext<'_>, played: &mut Played) -> Result<(), ScenarioError> {
@@ -1137,6 +1175,7 @@ async fn play_step(
         Some("rules_update") => play_rules_update(context, index, played).await,
         Some("stop_session") => play_stop_session(context, played).await,
         Some("resume") => play_resume(context, played).await,
+        Some("campaign") => play_campaign(store, index, step, played).await,
         Some("resolve_choice") => play_choice(store, index, step, played).await,
         Some("set_choice_aside") => play_set_aside(store, index, played).await,
         _ => Ok(()),

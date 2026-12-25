@@ -3385,8 +3385,9 @@ fn a_cast_whose_question_is_set_aside_spends_nothing() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// The same cast, queued with a move behind it: the queue stops at the question, and once that is set
-/// aside it says the cast did not happen, however often it is read. The move behind it was not made.
+/// The same cast, queued with a move behind it: the queue stops at the question. That waits through
+/// Stop Session and the archive, and the cast happens when it is answered then. Set aside instead, the
+/// queue says the cast did not happen, however often it is read. The move behind it was not made.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_queued_cast_whose_question_is_set_aside_did_not_happen() {
@@ -3400,22 +3401,44 @@ fn a_queued_cast_whose_question_is_set_aside_did_not_happen() {
     walk["source"]["action_id"] = json!("move-walk");
     walk["selection"] = json!({"map_revision":1,"actor":"neri","aim_point":[5,0,0]});
     let queue = |path: J, equals: J| json!({"subject":"receipt","path":path,"equals":equals});
+    let slots_left = |count: i64| json!({"subject":"state","path":[ENTITIES,"neri","resources","spell_slot_1"],"equals":count});
     let read = || {
         json!({"kind":"saved_queue","expect":[
             queue(json!(["status"]), json!("failed")),
             queue(json!(["error"]), json!("You set its question aside, so this action did not happen")),
             queue(json!(["steps",0,"receipt","status"]), json!("failed")),
             queue(json!(["steps",1,"status"]), json!("pending")),
-            {"subject":"state","path":[ENTITIES,"neri","resources","spell_slot_1"],"equals":2}
+            slots_left(2)
         ]})
     };
+    let asked = json!({"kind":"action_sequence",
+        "steps":[queued("cast", cast.step(json!([]))), queued("walk", walk)],
+        "expect":[
+            queue(json!(["status"]), json!("paused")),
+            queue(json!(["steps",0,"status"]), json!("awaiting_choice"))]});
+    // The player leaves with the question open and comes back to it.
+    let away = |step: J| [step, json!({"kind":"reopen"})];
+    let waited = [
+        away(json!({"kind":"stop_session","expect":[]})),
+        away(json!({"kind":"campaign","do":"archive","expect":[]})),
+        away(json!({"kind":"campaign","do":"restore","expect":[]})),
+        [
+            json!({"kind":"resolve_choice","option":"take_new","expect":[
+                queue(json!(["status"]), json!("committed")),
+                slots_left(1)]}),
+            json!({"kind":"saved_queue","expect":[
+                queue(json!(["steps",0,"receipt","status"]), json!("committed")),
+                queue(json!(["steps",1,"status"]), json!("pending"))]}),
+        ],
+    ];
+    let steps = std::iter::once(asked.clone()).chain(waited.into_iter().flatten()).collect();
+    let result = cast.play_steps("queued-question-waits", steps);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+
     let result = cast.play_steps(
         "queued-question-set-aside",
         vec![
-            json!({"kind":"action_sequence","steps":[queued("cast", cast.step(json!([]))), queued("walk", walk)],
-                "expect":[
-                    queue(json!(["status"]), json!("paused")),
-                    queue(json!(["steps",0,"status"]), json!("awaiting_choice"))]}),
+            asked,
             json!({"kind":"set_choice_aside","expect":[queue(json!(["status"]), json!("failed"))]}),
             read(),
             read(),

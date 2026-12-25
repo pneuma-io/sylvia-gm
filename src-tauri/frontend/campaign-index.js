@@ -703,11 +703,9 @@
       }
       await refreshCampaignIndex();
       archiveStatus('archive-action-status', `“${campaign.display_name}” ${archived ? 'archived' : 'restored'}.`);
-    } catch {
-      archiveStatus(
-        'archive-action-status',
-        `${archived ? 'Archive' : 'Restore'} failed. Finish any outstanding campaign turn or Interview work, then try again. Your campaign is kept.`,
-      );
+    } catch (error) {
+      const failed = `“${campaign.display_name}” was not ${archived ? 'archived' : 'restored'}, and is kept as it was`;
+      archiveStatus('archive-action-status', friendlyCommandError(failed, error));
     } finally {
       state.archivingItems.delete(campaignId);
       renderHome();

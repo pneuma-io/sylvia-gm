@@ -162,8 +162,12 @@ static ONE_AT_A_TIME: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(())
 
 /// The scenario's steps played on three coins, one scripted die a bet; its whole result.
 async fn play(name: &str, rolls: J, steps: J) -> J {
+    play_in(&Scratch::new(name), name, rolls, steps).await
+}
+
+/// [`play`] in a folder that outlives it.
+async fn play_in(scratch: &Scratch, name: &str, rolls: J, steps: J) -> J {
     let _one = ONE_AT_A_TIME.lock().await;
-    let scratch = Scratch::new(name);
     let scenario = json!({
         "id": name, "description": name, "covers": [], "participants": [], "rolls": rolls,
         "initial_state": [{"key": "state", "value": {"coins": 3, "health": 10, "guards": 1, "stones": 1, "tide": 0}}], "steps": steps
@@ -590,4 +594,143 @@ async fn the_offers_of_an_enemys_blow_wait_for_the_player_who_stops() {
     )
     .await;
     assert_eq!(result["status"], "passed", "{result:#}");
+}
+
+/// The save a played scenario left in `scratch`, opened as Sylvia opens it.
+fn saved_store(scratch: &Scratch) -> (sylvia_store::StoreHandle, sylvia_store::StoreThread) {
+    let path = scratch.0.join("campaign.sqlite3");
+    let open = move || sylvia_store::AuthorityStore::open_for_application_owner(&path, None);
+    sylvia_store::StoreHandle::spawn(open).unwrap()
+}
+
+/// A `campaign` step: what the player does to the whole campaign, and how it is kept afterwards.
+fn whole_campaign(does: &str, lifecycle: &str) -> J {
+    json!({"kind": "campaign", "do": does,
+           "expect": [receipt(json!(["lifecycle"]), json!(lifecycle)), coins(3)]})
+}
+
+/// A question outlives everything a player does to the whole campaign, each with Sylvia closed and
+/// opened again behind it: a new name, the archive (after Stop Session, as the page asks), and the
+/// Trash. The answer then carries the action out, once.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_question_outlives_a_rename_the_archive_and_the_trash() {
+    let four = json!({"sides": 6, "value": 4});
+    let reopen = || json!({"kind": "reopen"});
+    let answered = || {
+        json!({"kind": "resolve_choice", "option": "keep",
+               "expect": [receipt(json!(["status"]), json!("committed")), coins(2)]})
+    };
+    let renamed = json!([a_bet_is_asked_about(), whole_campaign("rename", "active"), reopen(), answered()]);
+    let archived = json!([
+        a_bet_is_asked_about(),
+        {"kind": "stop_session", "expect": [coins(3)]},
+        whole_campaign("archive", "archived"),
+        reopen(),
+        whole_campaign("restore", "active"),
+        reopen(),
+        answered()
+    ]);
+    let trashed = json!([
+        a_bet_is_asked_about(),
+        whole_campaign("trash", "tombstoned"),
+        reopen(),
+        whole_campaign("restore", "active"),
+        reopen(),
+        answered()
+    ]);
+    for (name, steps) in [("renamed", renamed), ("archived", archived), ("trashed", trashed)] {
+        let result = play(name, json!([four, four]), steps).await;
+        assert_eq!(result["status"], "passed", "{name}: {result:#}");
+    }
+}
+
+/// The rules are not updated under a question they asked: the review names the question, and not Stop
+/// Session, which the player has already pressed.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_rules_update_waits_for_the_open_question() {
+    use sylvia_app::authority::campaign_rules_update::preview_campaign_rules_update;
+    let scratch = Scratch::new("update-waits");
+    let four = json!({"sides": 6, "value": 4});
+    let steps = json!([a_bet_is_asked_about(), {"kind": "stop_session", "expect": [coins(3)]}]);
+    let result = play_in(&scratch, "update-waits", json!([four]), steps).await;
+    assert_eq!(result["status"], "passed", "{result:#}");
+    let (store, thread) = saved_store(&scratch);
+    let candidates = store.call(|store| store.package_candidates()).await.unwrap();
+    let candidate = candidates.first().expect("the campaign's own rules").candidate_id().to_owned();
+    let preview = preview_campaign_rules_update(&store, "scenario-campaign", &candidate).await.unwrap();
+    let said = serde_json::to_string(&preview).unwrap();
+    assert!(said.contains("Answer or set aside the open question first."), "{said}");
+    assert!(!said.contains("Stop Session"), "{said}");
+    drop(store);
+    tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
+}
+
+/// A campaign with a question open, and one answered before it, is deleted for good: nothing of either
+/// question is left behind.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_campaign_with_a_question_open_is_deleted_for_good() {
+    let four = json!({"sides": 6, "value": 4});
+    let scratch = Scratch::new("deleted");
+    let result = play_in(
+        &scratch,
+        "deleted",
+        json!([four, four, four]),
+        json!([
+            a_bet_is_asked_about(),
+            {"kind": "resolve_choice", "option": "keep", "expect": [coins(2)]},
+            a_bet_is_asked_about_with(2),
+            {"kind": "campaign", "do": "trash", "expect": [coins(2)]},
+        ]),
+    )
+    .await;
+    assert_eq!(result["status"], "passed", "{result:#}");
+
+    deleted_for_good(&scratch).await;
+}
+
+/// The campaign in `scratch`, already in the Trash, holds an answered question and an open one. It is
+/// deleted permanently, and nothing of either question is left behind.
+async fn deleted_for_good(scratch: &Scratch) {
+    use sylvia_app::authority::{lifecycle, snapshots};
+    let database = scratch.0.join("campaign.sqlite3");
+    let left = |table: &str| -> i64 {
+        let saved = rusqlite::Connection::open(&database).unwrap();
+        saved.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| row.get(0)).unwrap()
+    };
+    assert_eq!((left("pending_mechanics_actions"), left("mechanics_choice_resolutions")), (1, 1));
+    let campaign: String = rusqlite::Connection::open(&database)
+        .unwrap()
+        .query_row("SELECT campaign_id FROM campaigns", [], |row| row.get(0))
+        .unwrap();
+    let (store, thread) = saved_store(scratch);
+    let revision = snapshots::snapshot(&store, &campaign).await.unwrap().state.revision;
+    let words = format!("permanently purge {campaign}");
+    lifecycle::purge_campaign(&store, "delete", &campaign, revision, &words, None, None).await.unwrap();
+    drop(store);
+    tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
+    for table in
+        ["pending_mechanics_actions", "pending_mechanics_action_aliases", "mechanics_choice_resolutions"]
+    {
+        assert_eq!(left(table), 0, "{table}");
+    }
+}
+
+/// The same for a campaign made and played by Sylvia 0.4.2, with one question answered and the next one
+/// open. `question_042.sqlite3.gz` is that save: this file's bet, played by 0.4.2's own scenario runner.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_campaign_from_0_4_2_with_an_answered_question_is_deleted_for_good() {
+    use sylvia_app::authority::{lifecycle, snapshots};
+    let scratch = Scratch::new("deleted-042");
+    let mut saved = std::fs::File::create(scratch.0.join("campaign.sqlite3")).unwrap();
+    let packed: &[u8] = include_bytes!("vectors/question_042.sqlite3.gz");
+    std::io::copy(&mut flate2::read::GzDecoder::new(packed), &mut saved).unwrap();
+    drop(saved);
+    let (store, thread) = saved_store(&scratch);
+    let revision = snapshots::snapshot(&store, "scenario-campaign").await.unwrap().state.revision;
+    lifecycle::trash_campaign(&store, "trash", "scenario-campaign", revision, Some("scenario-session"))
+        .await
+        .unwrap();
+    drop(store);
+    tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
+    deleted_for_good(&scratch).await;
 }

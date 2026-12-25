@@ -2109,8 +2109,14 @@
       ? `Go on without this offer, as with “${goesOnWith}”.`
       : 'Go on without answering. The action that asked does not happen, and nothing is spent.';
   }
-  /** Beside the held buttons of a question whose session is stopped. */
-  const QUESTION_WAITS = 'Session stopped. The question is saved: press Resume Session to answer it.';
+  /** What an open question waits for before it can be answered, or '' while the player is in play. */
+  function questionWaits() {
+    const lifecycle = state.activeSnapshot?.lifecycle?.value || state.activeSnapshot?.lifecycle || 'active';
+    if (lifecycle !== 'active') return 'The question is saved: restore the campaign to answer it.';
+    if (selectedSessionEntry()?.status === 'stopped')
+      return 'Session stopped. The question is saved: press Resume Session to answer it.';
+    return '';
+  }
   /** @param {JsonRecord} p */
   function renderProjection(p, activity = selectedActivity()) {
     // p is a PlayerProjection-shaped object: {kind, sequence, text,
@@ -2158,9 +2164,9 @@
         `data-basis-revision="${escapeHtml(String(payload.basis_revision ?? ''))}" ` +
         `data-choice-id="${escapeHtml(payload.choice_id || '')}" ` +
         `data-choice-sequence="${escapeHtml(String(payload.choice_sequence ?? 0))}"`;
-      // A stopped session's Game Master could not tell what the answer does.
-      const stopped = selectedSessionEntry()?.status === 'stopped';
-      const held = stopped ? 'disabled ' : '';
+      // Out of play, no Game Master could tell what the answer does.
+      const waits = questionWaits();
+      const held = waits ? 'disabled ' : '';
       const buttons = options
         .map(
           (/** @type {JsonRecord} */ option) =>
@@ -2176,7 +2182,7 @@
         `<div class="mechanics-choice-options">${buttons}</div>` +
         `<div class="mechanics-choice-aside">` +
         `<button class="btn btn-secondary btn-sm" data-action="set-mechanics-choice-aside" ${held}${question}>` +
-        `Set aside</button><span>${escapeHtml(stopped ? QUESTION_WAITS : setAsideMeans(payload.goes_on_with))}</span></div></div>`
+        `Set aside</button><span>${escapeHtml(waits || setAsideMeans(payload.goes_on_with))}</span></div></div>`
       );
     }
     if (kind === 'retry') {
