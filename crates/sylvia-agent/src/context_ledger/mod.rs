@@ -105,8 +105,12 @@ const NOTE_LABEL: &str = "SYLVIA_CONTINUATION_NOTE";
 const PREPARATION_LABEL: &str = "SYLVIA_GM_CAMPAIGN_PREPARATION";
 const PREPARATION_CONTROL_PREFIX: &str = "SYLVIA_GM_CAMPAIGN_PREPARATION (application-owned control,";
 /// Labels where only the latest record counts, so one is journaled again only when it changed.
-const LATEST_WINS_LABELS: [&str; 3] =
-    ["SYLVIA_GM_CAMPAIGN_PREPARATION", "SYLVIA_GM_RELEVANT_CHARACTER_FILES", "SYLVIA_PLAYER_CONTROL_RESULTS"];
+const LATEST_WINS_LABELS: [&str; 4] = [
+    "SYLVIA_GM_CAMPAIGN_PREPARATION",
+    "SYLVIA_GM_RELEVANT_CHARACTER_FILES",
+    "SYLVIA_PLAYER_CONTROL_RESULTS",
+    "SYLVIA_GM_CHANGES_OUTSIDE_PLAY",
+];
 /// Positional controls that only make sense when nothing follows the player message.
 const DROPPED_CONTROL_PREFIXES: [&str; 1] = ["SYLVIA_GM_CURRENT_PLAYER_MESSAGE "];
 /// Latest-wins labels that can leave canonical assembly.

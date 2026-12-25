@@ -2256,6 +2256,11 @@ html[data-host-platform='linux']
   letter-spacing: 0.02em;
   color: color-mix(in srgb, var(--intent) 70%, var(--text-bright));
 }
+.labelled-entry-mark {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
 .labelled-entry-reason,
 .labelled-entry-detail {
   margin-top: 4px;
