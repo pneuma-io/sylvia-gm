@@ -61423,6 +61423,10 @@ tools:
   resolve_srd_initiative_recovery:
     effects:
     - set:
+        field: actor_state.reaction_available
+        value: true
+      condition: actor_state.reaction_available == null
+    - set:
         field: _monk_initiative_rows
         value: []
     - require:
@@ -64125,9 +64129,9 @@ tools:
       export_context:
         _reaction_now: _rest_now
     - require:
-        condition: actor_state.reaction_available == true or (combat.encounter_active != true and combat.turn_active
-          != true and actor_state.reaction_spent_tick != null and _reaction_now >= actor_state.reaction_spent_tick
-          + 2)
+        condition: actor_state.reaction_available == true or actor_state.reaction_available == null or (combat.encounter_active
+          != true and combat.turn_active != true and actor_state.reaction_spent_tick != null and _reaction_now
+          >= actor_state.reaction_spent_tick + 2)
         error: The Reaction is spent until the next turn, or until six seconds pass outside combat.
     - set:
         field: actor_state.reaction_available

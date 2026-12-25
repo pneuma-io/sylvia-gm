@@ -3947,10 +3947,10 @@ fn a_bolt_at_a_creature_that_cannot_see_the_caster_has_advantage() {
     );
 }
 
-/// The mage behind `walls` has the first turn and lets it pass. Then Neri's first ray, whose d20
-/// shows `face`, hits the mage, who answers with Shield.
+/// Neri's first ray, whose d20 shows `face`, hits the mage behind `walls`, who answers with Shield.
+/// The mage has let a first turn pass, or (`before_a_turn`) hasn't had one in any fight yet.
 /// The mage's AC is 13, and Shield and the cover both raise it: the ray misses, and so do the other two.
-fn a_ray_meets_shield_behind(id: &str, walls: &[J], face: i64) {
+fn a_ray_meets_shield_behind(id: &str, walls: &[J], face: i64, before_a_turn: bool) {
     let (bard, bard_state) =
         NeriCast::new("scorching_ray", "cast-spell", "spell_slot_2", json!({})).caster(Some("companion"));
     let (mut mage, mage_state) =
@@ -3960,16 +3960,17 @@ fn a_ray_meets_shield_behind(id: &str, walls: &[J], face: i64) {
     let mut scene =
         field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), body("mage", [30.0, 0.0, 0.0], "humanoid")]);
     scene["geometry"] = json!(walls);
+    let neri_rolls = if before_a_turn { 15 } else { 5 };
     let completes = || tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"}));
     let result = play(json!({
         "id": id, "description": "A mage behind cover answers a ray with Shield.", "covers": [],
         "initial_state": [{"key": "entities", "value": {"neri": bard_state, "mage": mage_state}}],
-        "participants": [bard, mage], "rolls": rolled(20, &[5, 15, face, 2, 2]),
-        "steps": [step("I loose three rays at the mage.", vec![
+        "participants": [bard, mage], "rolls": rolled(20, &[neri_rolls, 20 - neri_rolls, face, 2, 2]),
+        "steps": [step("I loose three rays at the mage.", [vec![
             tool("start_combat_encounter_entities", json!({
                 "first_actor": "neri", "second_actor": "mage", "first_surprised": false,
-                "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]})),
-            tool("end_combat_turn", json!({})),
+                "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]}))],
+            if before_a_turn { vec![] } else { vec![ends_the_turn()] }, vec![
             tool("begin_srd_spell_action", json!({
                 "spell": "scorching_ray", "caster": "neri", "caster_state": "neri",
                 "slot_resource": "spell_slot_2", "attack_targets": ["mage", "mage", "mage"],
@@ -3981,8 +3982,8 @@ fn a_ray_meets_shield_behind(id: &str, walls: &[J], face: i64) {
                 "somatic_component_available": true})),
             completes(),
             ends_the_fight(),
-        ], json!([
-            committed(2), committed(3), committed(4), committed(5),
+        ]].concat(), json!([
+            committed(2), committed(3), committed(4), committed(if before_a_turn { 1 } else { 5 }),
             {"subject": "state", "path": [LASTING, "pending_srd_actions"], "equals": {}},
             {"subject": "state", "path": [ENTITIES, "mage", "resources", "spell_slot_1"], "equals": 1},
             {"subject": "state", "path": [ENTITIES, "mage", "hp"], "equals": hp}
@@ -3999,6 +4000,7 @@ fn half_cover_and_shield_both_stop_a_ray() {
         "ray-shield-half-cover",
         &[yard_wall("wall-1", [14.0, -10.0, 0.0], [15.0, 0.06, 20.0])],
         14,
+        false,
     );
 }
 
@@ -4013,7 +4015,93 @@ fn three_quarters_cover_and_shield_both_stop_a_ray() {
             yard_wall("wall-2", [16.0, -10.0, 0.0], [17.0, 10.0, 2.0]),
         ],
         16,
+        false,
     );
+}
+
+/// The mage has never been in a fight and Neri goes first: the mage's Reaction is there to answer.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn shield_answers_before_the_mages_first_turn() {
+    a_ray_meets_shield_behind("ray-shield-before-a-turn", &[], 14, true);
+}
+
+/// Bram strikes the wolf as it leaves him.
+fn bram_strikes_as_it_leaves() -> [J; 3] {
+    [
+        tool(
+            "prepare_srd_coordinate_opportunity",
+            json!({
+            "reactor_state": "bram", "actor_can_see_target": true, "target_can_see_actor": true,
+            "take_reaction": true, "weapon": "greatsword"}),
+        ),
+        tool(
+            "resolve_opportunity_attack",
+            json!({
+            "target_is_charmer": false, "fear_source_in_sight": false, "advantage": false,
+            "disadvantage": false}),
+        ),
+        tool("complete_srd_coordinate_movement", json!({"continue_movement": true})),
+    ]
+}
+
+/// In Bram's first fight the wolf goes first and walks away from him twice: he strikes it once
+/// (4 + 4 + 3 Strength), and has no Reaction for the second time. After his own turn he has it back,
+/// and misses as the wolf leaves again.
+fn bram_has_one_reaction_a_round(id: &str, role: &str) {
+    let (bram, state) = ready_member("the-cartographers-wake", 1, "bram", Some(role));
+    assert!(state.get("reaction_available").is_none(), "a new character");
+    let first = [
+        vec![
+            sturdy_wolf(),
+            tool(
+                "start_combat_encounter_entities",
+                json!({
+                "first_actor": "bram", "second_actor": "wolf-1", "first_surprised": false,
+                "second_surprised": false, "tie_winner": "first",
+                "combat_scenes": [field(vec![body("bram", [0.0, 0.0, 0.0], "humanoid"),
+                                             body("wolf-1", [5.0, 0.0, 0.0], "beast")])]}),
+            ),
+            hostile("bram", "wolf-1"),
+            wolf_moves_to(12.0),
+        ],
+        bram_strikes_as_it_leaves().to_vec(),
+        vec![wolf_moves_to(5.0), wolf_moves_to(12.0), wolf_moves_to(5.0), ends_the_turn()],
+    ]
+    .concat();
+    let second = [
+        vec![ends_the_turn(), wolf_moves_to(12.0)],
+        bram_strikes_as_it_leaves().to_vec(),
+        vec![ends_the_fight()],
+    ]
+    .concat();
+    let result = play(json!({
+        "id": id, "description": "Bram strikes a wolf that leaves him, once a round.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": state}}],
+        "participants": [bram],
+        "rolls": [d20(5), d20(15), d20(15), d6(4), d6(4), d20(2)],
+        "steps": [
+            step("I hold my ground.", first, json!([
+                committed(5), committed(6), committed(7), committed(8), committed(9), committed(10),
+                wolf_hp(29), holds("bram", "reaction_available", json!(true))])),
+            step("I let it come.", second, json!([
+                committed(1), committed(2), committed(3), committed(4), wolf_hp(29),
+                {"subject": "tool_results", "path": [3, "result", "tool"], "equals": "resolve_opportunity_attack"}]))
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_companion_strikes_before_their_first_turn_and_once_a_round() {
+    bram_has_one_reaction_a_round("reaction-companion", "companion");
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_players_character_strikes_before_their_first_turn_and_once_a_round() {
+    bram_has_one_reaction_a_round("reaction-player", "player_character");
 }
 
 /// Neri wins Initiative and looses three rays at Bram, who has never been in a fight.
@@ -11026,6 +11114,63 @@ fn a_042_elf_these_rules_would_not_make_fights_and_gains_a_level() {
     );
     let refusal = format!("{:?}", refused.expect_err("these rules refuse to make this Neri"));
     assert!(refusal.contains("Choose and complete the species' spellcasting lineage."), "{refusal}");
+    let result = play_updating(
+        "shipped-0.4.2",
+        scenario,
+        |_| BundledSources::from_repository_root(&repository()),
+        passes_startup_check,
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Neri, saved by 0.4.2 before any fight, takes these rules. The wolf goes first and leaves her, and
+/// she strikes at it with her dagger.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_042_character_strikes_before_their_first_turn() {
+    let mut scenario = saved_by_042(
+        "reaction-042",
+        "A character saved by 0.4.2 uses a reaction before their first turn.",
+        "Human",
+        false,
+        vec![step(
+            "I watch the wolf.",
+            vec![
+                wolf(),
+                tool(
+                    "start_combat_encounter_entities",
+                    json!({
+                    "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                    "second_surprised": false, "tie_winner": "first",
+                    "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                                 body("wolf-1", [5.0, 0.0, 0.0], "beast")])]}),
+                ),
+                hostile("neri", "wolf-1"),
+                wolf_moves_to(30.0),
+                tool(
+                    "prepare_srd_coordinate_opportunity",
+                    json!({
+                    "reactor_state": "neri", "actor_can_see_target": true, "target_can_see_actor": true,
+                    "take_reaction": true, "weapon": "dagger", "attack_ability": "dexterity"}),
+                ),
+                tool(
+                    "resolve_opportunity_attack",
+                    json!({
+                    "target_is_charmer": false, "fear_source_in_sight": false, "advantage": false,
+                    "disadvantage": false}),
+                ),
+                tool("complete_srd_coordinate_movement", json!({"continue_movement": true})),
+                ends_the_fight(),
+            ],
+            json!([
+                committed(4),
+                committed(5),
+                committed(6),
+                holds("neri", "last_reaction", json!("opportunity_attack"))
+            ]),
+        )],
+    );
+    scenario["rolls"] = json!(rolled(20, &[5, 15, 2]));
     let result = play_updating(
         "shipped-0.4.2",
         scenario,
