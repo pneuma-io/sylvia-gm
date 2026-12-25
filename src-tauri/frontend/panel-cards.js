@@ -21,6 +21,7 @@
     mapActingActorId,
     mapBodyForActor,
     messageAction,
+    offHandCopy,
     panelActionAvailable,
     panelActionBlockedReason,
     panelActionCheckKey,
@@ -659,7 +660,7 @@
         ? `<div class="character-loadout"><strong>Ready weapon</strong>${weaponCardMarkup(entity)}`
         : `<div class="character-loadout"><strong>Ready equipment</strong>${weaponReadinessMarkup(entity || {})}` +
           (entity?.weapon?.id ? `<h4>${escapeHtml(panelIdentifierLabel(entity.weapon.id))}</h4>` : '')) +
-      weaponSetMarkup(entity?.weapon_sets) +
+      weaponSetMarkup(entity) +
       (!compact && entity?.resources
         ? `<div class="character-resources">${heldResources(entity)
             .map(([key, value]) => `<span>${escapeHtml(panelIdentifierLabel(key))}<b>${escapeHtml(value)}</b></span>`)
@@ -915,7 +916,7 @@
             )
             .join('')}</div>`
         : '') +
-      `<div class="character-loadout grim-gear">${weaponSetMarkup(entity?.weapon_sets)}</div>` +
+      `<div class="character-loadout grim-gear">${weaponSetMarkup(entity)}</div>` +
       featureTilesMarkup(surface, actorId, otherResources) +
       characterFeaturesMarkup(surface, actorId) +
       preparedSpellAskMarkup(entity, mapSpells, spellCards.length > 0, word, categories, summaries) +
@@ -1176,7 +1177,7 @@
       hero +
       conditionPanelMarkup(entity) +
       weaponSection +
-      weaponSetMarkup(entity?.weapon_sets) +
+      weaponSetMarkup(entity) +
       resources +
       characterFeaturesMarkup(surface, actorId) +
       (otherReady.length || otherRefused.length
@@ -1325,9 +1326,7 @@
         savedSignature,
         main_hand: saved.main_hand || '',
         main_copy: refs.main_hand || 1,
-        off_copy:
-          refs.off_hand ||
-          (saved.main_hand === saved.off_hand && !savedMain?.versatile && savedMain?.hands !== 2 ? 2 : 1),
+        off_copy: offHandCopy(saved, refs, savedMain),
         off_hand: saved.off_hand || (set.id === policy.shield_set ? entity.worn_shield?.inventory_item || '' : ''),
       };
       const draft = (priorDraft?.savedSignature === savedSignature ? priorDraft : null) || fresh;
