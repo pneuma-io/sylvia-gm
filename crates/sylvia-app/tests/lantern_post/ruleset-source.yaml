@@ -70,7 +70,7 @@ character_features:
         oil: lowest
         help: list
   uses: {tool: use_knack, holder: courier, feature: feature}
-  clock: {now: state.ticks, minute: 2, turns: turns, turn_of: combat.walking}
+  clock: {now: state.ticks, minute: 2, round: 1, turns: turns, turn_of: combat.walking}
   periods:
     bell: {back: at the next bell}
     night: {back: when the next night falls}
@@ -128,21 +128,15 @@ character_features:
     deep_breath:
       label: Deep Breath
       held_by: {trade: runner}
+      answers: {at: errand_roll, changes: {least: 4}}
       use:
         lasts: {turn_ends: 1}
-    held_breath:
-      label: Held Breath
-      held_by: {while: deep_breath}
-      answers: {at: errand_roll, changes: {least: 4}}
     dash:
       label: Dash
       held_by: {trade: runner, level: 2}
+      answers: {at: errand_roll, changes: {oil: 0}}
       use:
         lasts: {this_turn: true}
-    at_a_run:
-      label: At a Run
-      held_by: {while: dash}
-      answers: {at: errand_roll, changes: {oil: 0}}
     long_stride:
       label: Long Stride
       held_by: {trade: runner, level: 3, while: quick_step}

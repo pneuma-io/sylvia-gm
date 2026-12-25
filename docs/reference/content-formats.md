@@ -517,8 +517,9 @@ no tool. The section names that tool and says how the ruleset tells time:
 - `uses` names the `tool`, its input for the `holder` who uses the feature, and its input for which
   `feature`: an enum of exactly the ids that have a `use`.
 - `clock` is for uses that last. `now` reads the time, a whole number that only grows, over `state`
-  and `combat`; `minute` is how much of it a minute is; `turns` is the holder's field that counts
-  the turns they have started; `turn_of` reads whose turn it is, an entity's id or null.
+  and `combat`; `minute` is how much of it a minute is, and `round` a round of turns; `turns` is the
+  holder's field that counts the turns they have started; `turn_of` reads whose turn it is, an
+  entity's id or null.
 - `periods` names the stretches of play a use can be limited to (a rest, a night, a turn). `back` is
   when a use returns, in the player's words.
 
@@ -531,10 +532,14 @@ A `use` holds any of these:
   `actor_state`, `level` and `definitions`.
 - `lasts`: `{minutes: 10}` on the clock; `{turns: 1}`, to the start of the holder's turn that many
   turns on; `{turn_ends: 1}`, to that turn's end; or `{this_turn: true}`, to the end of the turn it is
-  used in, whoever's that is. What lasts turns ends when turns stop. A number may be an expression as
-  for `times`.
+  used in, whoever's that is. What lasts turns ends when turns stop. Used while nobody takes turns,
+  it lasts that many rounds on the clock, where `round` says how long one is. A number may be an
+  expression as for `times`.
 - `steps`: what it does, written as a tool's `effects`. They read the used feature as `_feature`, its
-  `id` and `level`, and run once it is paid for, counted and in effect.
+  `id`, `label` and `level`, and run once it is paid for, counted and in effect.
+
+A feature that lasts answers its moments only while it is in effect, for whoever it is in effect on.
+What its holder has all the time is a feature of its own.
 
 `held_by` may add `while`, a feature that must be in effect on the holder: `{while: hooded_lamp}`, or
 `{trade: runner, level: 3, while: quick_step}`.
