@@ -8017,7 +8017,7 @@ fn every_ready_made_character_passes_the_rules_check() {
     let kinds: Vec<&str> = starters.as_array().unwrap().iter().map(|c| c["id"].as_str().unwrap()).collect();
     assert_eq!(kinds.len(), 12);
     for kind in kinds {
-        assert!(!starter(kind, kind).1.is_empty(), "{kind}");
+        assert!(starter(kind, kind).1.as_object().is_some_and(|state| !state.is_empty()), "{kind}");
     }
 }
 
