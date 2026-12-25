@@ -38,6 +38,7 @@
   const {
     groupedResultCardMarkup,
     packageActivityLabel,
+    partNotWorkedOut,
     resultCardGroupMember,
     supersededCheckFailures,
     toolResultMarkup,
@@ -159,6 +160,34 @@
       '</div>'
     );
   }
+  // One reply can save dozens of messages (tool calls, rolls, bookkeeping), so a press counts replies.
+  const OLDER_REPLIES = 10;
+  const OLDER_PAGE_MESSAGES = 200;
+  const OLDER_PAGES_AT_MOST = 10;
+  // The messages that ask for a reply: the player's words, an action's result, the campaign's start.
+  /** @param {JsonRecord} message */
+  const asksForReply = (message) =>
+    message.kind === 'user' ||
+    (message.kind === 'evidence' && ['campaign_start', 'player_action_response'].includes(message.content?.kind));
+  /** Older messages before `cursor`, enough for OLDER_REPLIES replies, or null once `current` says no.
+   * @param {string} sessionId @param {number} cursor @param {() => boolean} current
+   * @returns {Promise<{ messages: JsonRecord[], cursor: number | null } | null>} */
+  async function readOlderMessages(sessionId, cursor, current) {
+    /** @type {JsonRecord[]} */
+    let messages = [];
+    /** @type {number | null} */
+    let before = cursor;
+    for (let pages = 0; before != null && pages < OLDER_PAGES_AT_MOST; pages++) {
+      /** @type {JsonRecord} */
+      const page = await state.bridge.session_history_page(sessionId, before, OLDER_PAGE_MESSAGES);
+      if (!current()) return null;
+      messages = [...(page.messages || []), ...messages];
+      const next = page.next_before_sequence ?? null;
+      before = next != null && next < before ? next : null;
+      if (messages.filter(asksForReply).length >= OLDER_REPLIES) break;
+    }
+    return { messages, cursor: before };
+  }
   // Restore the viewport after prepending, rather than jumping to the newest message.
   /**
    * @param {(context: JsonRecord) => void} redraw  Redraws the loaded history; older pages load only after the first.
@@ -181,10 +210,14 @@
       history.error = false;
       repaint();
       try {
-        const page = await state.bridge.session_history_page(history.sessionId, history.cursor);
-        if (state.displayHistory !== history) return;
+        const older = await readOlderMessages(
+          history.sessionId,
+          history.cursor,
+          () => state.displayHistory === history,
+        );
+        if (!older) return;
         const merged = new Map(history.context.messages.map((/** @type {JsonRecord} */ m) => [m.sequence, m]));
-        (page.messages || []).forEach((/** @type {JsonRecord} */ m) => {
+        older.messages.forEach((/** @type {JsonRecord} */ m) => {
           if (!merged.has(m.sequence)) merged.set(m.sequence, m);
         });
         const nextContext = {
@@ -194,7 +227,7 @@
         if (enrich) await enrich(nextContext);
         if (state.displayHistory !== history) return;
         history.context = nextContext;
-        history.cursor = page.next_before_sequence;
+        history.cursor = older.cursor;
       } catch {
         history.error = true;
       } finally {
@@ -476,7 +509,7 @@
         if (stage && status === 'Done') group.lastStage = stage;
         if (label) {
           group.entries.push({ key: message.message_id, label, status, order: correlation?.source_order ?? index });
-          if (routine && !failed && result.result_card == null) hidden.add(index);
+          if (routine && !failed && result.result_card == null && !partNotWorkedOut(content)) hidden.add(index);
         }
       }
     });
@@ -1261,7 +1294,11 @@
     if (failed) readProjection = null;
     updateCampaignOpening(opening, 'history', failed ? 'error' : 'ready');
     if (opening && !failed)
-      opening.refreshHistory = () => renderDMHistory(activity, currentContext(), loadedProjection.value || []);
+      // Older messages may have been loaded since, with the details saved for them.
+      opening.refreshHistory = () => {
+        const shown = state.displayHistory?.sessionId === sessionId ? state.displayHistory.projections : null;
+        renderDMHistory(activity, currentContext(), shown || loadedProjection.value || []);
+      };
     renderDMHistory(activity, currentContext(), loadedProjection.value || [], failed ? 'error' : null);
     return !failed;
   }
@@ -1620,8 +1657,9 @@
           String(content.kind || '').startsWith('provider_')
         )
           return '';
-        // The authoritative retry projection owns this notice; evidence only enriches it.
-        if (content.kind === 'session_attempt_terminal') return '';
+        // The projections own these notices; the evidence only enriches them.
+        if (['session_attempt_terminal', 'reply_records_unsaved', 'reply_records_saved'].includes(content.kind))
+          return '';
         if (content.kind === 'action_sequence') {
           return actionOutcomeMarkup(sequenceOutcomes.get(messageIndex), key, activity.sessionId);
         }
@@ -1657,7 +1695,8 @@
     );
     const live = (Array.isArray(projections) ? projections : [])
       .filter(
-        (projection) => projection.provisional || projection.kind === 'retry' || projection.kind === 'mechanics_choice',
+        (projection) =>
+          projection.provisional || ['retry', 'mechanics_choice', 'unsaved_records'].includes(projection.kind),
       )
       .map((projection) => renderProjection(projection, activity));
     if (activity.pendingInput && messages.some((message) => message.message_id === activity.pendingInput.messageId)) {
@@ -1964,6 +2003,8 @@
           }
         } catch (/** @type {any} */ error) {
           if (!selected()) return;
+          // An answer the rules refuse brings the card's "Set aside" button, in case none works.
+          if (error?.code !== 'outcome_unknown') state.refusedQuestion = aside ? null : questionKey(question);
           // The repaint shows the saved result: possibly this choice, possibly another window's.
           await readSavedQueue(command.sessionId);
           if (!selected()) return;
@@ -2099,6 +2140,10 @@
       });
     });
   }
+  /** @param {JsonRecord} question */
+  function questionKey({ actionId, choiceSequence }) {
+    return `${actionId}/${choiceSequence}`;
+  }
   /**
    * What setting an open question aside does, said before the click. `goesOnWith` is the "no" an
    * offer declares, which the action goes on with.
@@ -2152,7 +2197,8 @@
         payload.status === 'committed' &&
         result.status === 'committed' &&
         result.success !== false &&
-        result.result_card == null
+        result.result_card == null &&
+        !partNotWorkedOut(payload)
       )
         return '';
       return toolResultMarkup(p.safe_payload || {}, key);
@@ -2167,6 +2213,14 @@
       // Out of play, no Game Master could tell what the answer does.
       const waits = questionWaits();
       const held = waits ? 'disabled ' : '';
+      // Dice the player has seen are not taken back: an answer is the way on, unless none works.
+      const asked = { actionId: payload.action_id || p.action_id, choiceSequence: payload.choice_sequence ?? 0 };
+      const rollStands = payload.roll_stands === true && state.refusedQuestion !== questionKey(asked);
+      const stands = 'The dice are already rolled, so the roll stands. Choose one of the answers to go on.';
+      const aside = rollStands
+        ? `<span>${escapeHtml(waits || stands)}</span>`
+        : `<button class="btn btn-secondary btn-sm" data-action="set-mechanics-choice-aside" ${held}${question}>` +
+          `Set aside</button><span>${escapeHtml(waits || setAsideMeans(payload.goes_on_with))}</span>`;
       const buttons = options
         .map(
           (/** @type {JsonRecord} */ option) =>
@@ -2180,10 +2234,11 @@
         `<div class="story-header">Choice required</div>` +
         `<div class="story-text">${escapeHtml(payload.prompt || '')}</div>` +
         `<div class="mechanics-choice-options">${buttons}</div>` +
-        `<div class="mechanics-choice-aside">` +
-        `<button class="btn btn-secondary btn-sm" data-action="set-mechanics-choice-aside" ${held}${question}>` +
-        `Set aside</button><span>${escapeHtml(waits || setAsideMeans(payload.goes_on_with))}</span></div></div>`
+        `<div class="mechanics-choice-aside">${aside}</div></div>`
       );
+    }
+    if (kind === 'unsaved_records') {
+      return `<div class="story-card" role="status"${key}>${escapeHtml(p.text || '')}</div>`;
     }
     if (kind === 'retry') {
       const working = activityIsWorking(activity);

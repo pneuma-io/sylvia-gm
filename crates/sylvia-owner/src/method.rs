@@ -85,6 +85,7 @@ methods! {
     ActionSequence = "action_sequence" [webui diagnostics],
     ComposeActionSequence = "compose_action_sequence" [webui diagnostics],
     ExecuteActionSequence = "execute_action_sequence" [webui diagnostics],
+    PlayerOptions = "player_options" [webui diagnostics],
     PlayerActionAvailability = "player_action_availability" [webui diagnostics],
     ExecutePlayerAction = "execute_player_action" [webui diagnostics],
     PreviewPlayerAction = "preview_player_action" [webui diagnostics],
@@ -188,6 +189,9 @@ methods! {
     CancelLocalReport = "cancel_local_report" [diagnostics],
     LoadDesktopDrafts = "load_desktop_drafts" [webui],
     PreviewLocalReport = "preview_local_report" [diagnostics],
+    ProblemReport = "problem_report" [webui diagnostics],
+    // The desktop only: a browser page opens the address itself, on the player's own device.
+    OpenIssuePage = "open_issue_page" [diagnostics],
     RecordLocalFault = "record_local_fault" [webui diagnostics],
     SaveDesktopDrafts = "save_desktop_drafts" [webui],
     SaveLocalReport = "save_local_report" [diagnostics],

@@ -173,6 +173,7 @@ pub fn record(case: &Json, runtimes: &Runtimes<'_>) -> Json {
             let details = error.mechanics().expect("a precondition refusal carries its reasons");
             json!({"rejected": [error.message(), details.refusal_reasons, details.field_paths]})
         }
+        Err(MechanicFailure::NotWorkedOut(failed)) => json!({"not_worked_out": format!("{failed:?}")}),
         Err(MechanicFailure::Failed { class, message, cause }) => json!({"failed": [class, message, cause]}),
     }
 }

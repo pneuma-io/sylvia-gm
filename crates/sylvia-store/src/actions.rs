@@ -408,6 +408,16 @@ pub(crate) fn owner_for_mutation(
 impl AuthorityStore {
     /// One atomic action at the expected revision, or the stored receipt of an idempotent replay.
     pub fn commit_action(&self, command: &CommitAction) -> StoreResult<ActionReceipt> {
+        self.committed(command, "COMMIT")
+    }
+
+    /// Whether `command` would be saved: everything [`Self::commit_action`] does and refuses, taken
+    /// back at the end.
+    pub fn try_commit_action(&self, command: &CommitAction) -> StoreResult<()> {
+        self.committed(command, "ROLLBACK").map(drop)
+    }
+
+    fn committed(&self, command: &CommitAction, end: &str) -> StoreResult<ActionReceipt> {
         if !canonical_payload_is_safe(&Json::Object(command.parameters.clone()))
             || !mechanic_outcome_is_safe(&command.outcome)
         {
@@ -417,7 +427,7 @@ impl AuthorityStore {
             ));
         }
         let connection = self.connect()?;
-        let result = self.commit_action_in(&connection, command);
+        let result = self.commit_action_in(&connection, command, end);
         if !connection.is_autocommit() {
             let _ = connection.execute_batch("ROLLBACK");
         }
@@ -428,6 +438,7 @@ impl AuthorityStore {
         &self,
         connection: &Connection,
         command: &CommitAction,
+        end: &str,
     ) -> StoreResult<ActionReceipt> {
         let campaign_id = command.campaign_id.as_str();
         connection.execute_batch("BEGIN IMMEDIATE")?;
@@ -758,7 +769,7 @@ impl AuthorityStore {
         if let Some(fault) = &self.faults.before_commit {
             fault()?;
         }
-        connection.execute_batch("COMMIT")?;
+        connection.execute_batch(end)?;
         Ok(ActionReceipt {
             campaign_id: campaign_id.to_owned(),
             action_id: command.action_id.clone(),

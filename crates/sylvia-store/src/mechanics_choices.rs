@@ -23,6 +23,13 @@ pub(crate) fn dump(value: &Json) -> String {
     dumps(value, Dump::CANONICAL)
 }
 
+/// The descriptor's `after_roll`, a member only when the action had rolled dice before it asked.
+fn note_roll(descriptor: &mut JsonMap, after_roll: bool) {
+    if after_roll {
+        descriptor.insert("after_roll".into(), true.into());
+    }
+}
+
 /// The descriptor of one request: its identity, prompt and options.
 pub(crate) fn request_descriptor(choice: &MechanicsChoiceRequest) -> JsonMap {
     choice_payload(choice)
@@ -86,6 +93,7 @@ pub(crate) fn pending_from_row(row: &Named<'_>) -> StoreResult<PendingMechanicsA
             _ => None,
         },
         prior_answers,
+        after_roll: descriptor.get("after_roll") == Some(&Json::Bool(true)),
     })
 }
 
@@ -252,6 +260,7 @@ impl AuthorityStore {
         if let Some(origin) = reservation.player_action_origin {
             descriptor.insert("player_action_origin".into(), Json::Object(origin.clone()));
         }
+        note_roll(&mut descriptor, reservation.after_roll);
         let descriptor_json = dump(&Json::Object(descriptor));
         let descriptor_sha256 = sha256_hex(descriptor_json.as_bytes());
         let connection = self.connect()?;
@@ -368,12 +377,14 @@ impl AuthorityStore {
         outcome
     }
 
-    /// One answer and the next request saved, without committing any mechanical effect.
+    /// One answer and the next request saved, without committing any mechanical effect. `after_roll`:
+    /// the action has rolled dice by the time it asks `next_choice`.
     pub fn advance_mechanics_choice(
         &self,
         pending: &PendingMechanicsAction,
         answer: &MechanicsChoiceAnswer,
         next_choice: &MechanicsChoiceRequest,
+        after_roll: bool,
     ) -> StoreResult<AwaitingChoiceReceipt> {
         if pending.prior_answers.len() >= 63
             || answer.request != pending.choice
@@ -393,6 +404,7 @@ impl AuthorityStore {
         if let Some(origin) = &pending.player_action_origin {
             descriptor.insert("player_action_origin".into(), Json::Object(origin.clone()));
         }
+        note_roll(&mut descriptor, after_roll);
         let encoded = dump(&Json::Object(descriptor));
         let digest = sha256_hex(encoded.as_bytes());
         let connection = self.connect()?;
@@ -561,4 +573,6 @@ pub struct ChoiceReservation<'a> {
     pub initiating_session_id: Option<&'a str>,
     pub choice: &'a MechanicsChoiceRequest,
     pub player_action_origin: Option<&'a JsonMap>,
+    /// The action had rolled dice when it asked.
+    pub after_roll: bool,
 }

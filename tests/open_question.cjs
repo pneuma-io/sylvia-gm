@@ -8,7 +8,8 @@
 // phone: set aside with the card's own button, then asked again and set aside by typing. The app is
 // then closed and opened again: both entries are still told, nothing of the companion changed, and the
 // same question asked once more waits while the player stops the session, reloads the page and resumes,
-// and takes its answer then.
+// and takes its answer then. A question that comes after a roll can't be set aside: the card says that the
+// roll stands and takes an answer.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -109,6 +110,27 @@ const proposeToCompanion = (/** @type {string} */ id) =>
       { id: 'action_surge', source: 'fighter', choice: 'none' },
       { id: 'tactical_mind', source: 'fighter', choice: 'none' },
     ],
+  });
+/** The player's bard gives the companion a die, and the companion fails a check it could add it to. */
+const rollsAndIsAsked = (/** @type {{player: string, companion: string}} */ { player, companion }) =>
+  call('use_srd_bardic_inspiration', {
+    actor: player,
+    actor_state: player,
+    ally_state: companion,
+    ally_distance: 10,
+    ally_can_see_or_hear_bard: true,
+  }) +
+  ' ' +
+  call('d20_test', {
+    actor: companion,
+    actor_state: companion,
+    kind: 'ability_check',
+    skill: 'athletics',
+    ability: 'strength',
+    target_number: 40,
+    circumstantial_modifier: 0,
+    advantage: false,
+    disadvantage: false,
   });
 const savesANote = call('update_campaign_file', {
   state_change: 'changed',
@@ -321,12 +343,35 @@ test('a question is answered after typing, and set aside from the card and in wo
     assert.equal(now[COMPANION], 1);
     await say(page, 'We rest by the fire.');
     await shot(page, '7-play-goes-on');
+
+    // A question that comes after a roll: a check nobody can pass, by a friend who holds a die to add.
+    // The roll stands, so the card asks for an answer, and asking for it in words changes nothing.
+    await say(page, `I cheer my friend on. ${rollsAndIsAsked(ids)}`);
+    const rolled = await openQuestion(page);
+    assert.match(await rolled.card.innerText(), /The roll missed by \d+/);
+    assert.match(await rolled.card.innerText(), /The dice are already rolled, so the roll stands/);
+    assert.equal(await rolled.card.locator('[data-action="set-mechanics-choice-aside"]').count(), 0);
+    await rolled.card.scrollIntoViewIfNeeded();
+    await shot(page, '8-phone-the-roll-stands');
+    await say(page, `OOC: take that roll back. ${call('set_question_aside', {})}`);
+    assert.equal((await openQuestion(page)).action, rolled.action, 'the same question');
+    assert.equal(await page.locator(ENTRY).count(), 2, 'nothing was set aside');
+    const kept = await press(page, 'resolve_mechanics_choice', 'Keep it for later');
+    assert.equal(kept.ok, true, JSON.stringify(kept).slice(0, 600));
+    await page.locator(CARD).waitFor({ state: 'detached' });
+    await shot(page, '9-the-roll-kept');
   });
 });
 
 test('after the app is closed and opened again', { skip: phase !== 'reopened' }, async () => {
   await inTheApp(async (page, ids) => {
     assert.equal(await page.locator(CARD).count(), 0, 'no question is open');
+    // The Story opens at its latest part; the rest is loaded when it is asked for.
+    const older = page.locator('[data-load-older]');
+    while ((await page.locator(ENTRY).count()) < 2 && (await older.count())) {
+      await older.click();
+      await settled(page);
+    }
     assert.equal(await page.locator(ENTRY).count(), 2, 'both entries are still told');
     const before = await levels(page);
     assert.deepEqual([before[PLAYER], before[COMPANION]], [2, 1]);
