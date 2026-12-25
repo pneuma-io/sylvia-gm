@@ -402,17 +402,18 @@ pub(crate) async fn handle_character_card_import(
         };
         if previewing {
             // The path as given.
-            stage_card_preview(&storage_root, std::path::Path::new(&argument))
+            stage_card_preview(&storage_root, std::path::Path::new(&argument)).map(Json::from)
         } else if let Some(name) = lorebook_name {
             confirm_lorebook_preview(&storage_root, &argument, &name)
         } else {
             confirm_card_preview(&storage_root, &argument, item, note.as_ref().map(|note| note.0.as_str()))
+                .map(Json::from)
         }
     })
     .await
     .map_err(|error| CodedError::new("internal_error", error.to_string()))?;
     match outcome {
-        Ok(reply) => Ok(Json::Object(reply)),
+        Ok(reply) => Ok(reply),
         Err(error) if matches!(domain_caught_as(&error), CaughtAs::Value | CaughtAs::Os) => {
             Err(invalid(error.message().to_owned()))
         }

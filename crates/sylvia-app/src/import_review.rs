@@ -439,7 +439,7 @@ impl ImportReviews {
         }
         if lorebook {
             let name = decided.name.unwrap_or_default();
-            return Ok(save_named_lorebook(storage_root, digest, &source, name)?.into());
+            return save_named_lorebook(storage_root, digest, &source, name);
         }
         let saved = save_decided(storage_root, &confirmation(digest, decided.item), &source, decided)?;
         Ok(serde_json::json!({"status": "imported", "profile": saved}))
