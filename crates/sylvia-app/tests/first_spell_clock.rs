@@ -197,7 +197,7 @@ impl Game {
         start.get_mut("entities").expect("creatures")[&caster] = state;
         let mut refusals = Vec::new();
         for opening in rows(&self.table["openings"].clone()) {
-            let saved = self.opened(&opening, spell, &data, &start);
+            let saved = self.opened(opening, spell, &data, &start);
             self.clock_has_not_started(&saved);
             let casts = &opening["casts"];
             let steps = casts.get(text(&duration["casting_time"])).unwrap_or(&casts["any"]);
@@ -246,7 +246,7 @@ impl Game {
         start.get_mut("entities").expect("creatures")[&caster] = state;
         let mut refusals = Vec::new();
         for opening in rows(&self.table["openings"].clone()) {
-            let mut held = Ok(self.opened(&opening, spell, &data, &start));
+            let mut held = Ok(self.opened(opening, spell, &data, &start));
             for step in rows(if long.is_null() { &opening["casts"]["any"] } else { long }) {
                 let action = text(&step["action"]);
                 let mut inputs = json!({"caster_state": caster});
