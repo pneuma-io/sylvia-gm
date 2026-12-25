@@ -8,6 +8,7 @@
   const {
     actionBindsActor,
     actorInitials,
+    cautionsMarkup,
     controlOffered,
     creatureDefeated,
     currentPanelRenderContext,
@@ -598,6 +599,14 @@
   }
   /** @param {JsonRecord} surface @param {JsonRecord} view */
   function tacticalPreviewMarkup(surface, view) {
+    const { action } = tacticalPreviewState(surface, view);
+    const actorId = tacticalActorId(surface, tacticalSelection(surface).actor);
+    // What to read before using the readied action comes first, and stays while its target is chosen.
+    const cautions = action ? cautionsMarkup(surface, action, actorId, tacticalActionSelection(surface, action)) : '';
+    return (cautions ? `<div>${cautions}</div>` : '') + tacticalPreviewResultMarkup(surface, view);
+  }
+  /** @param {JsonRecord} surface @param {JsonRecord} view */
+  function tacticalPreviewResultMarkup(surface, view) {
     const selected = tacticalPreviewState(surface, view);
     if (!selected.action) return 'No Ruleset map preview is available.';
     const guidance = tacticalSelectionGuidance(surface, selected.action);
@@ -1009,6 +1018,8 @@
               state.crossSurfaceFocus.surfaceId === surfaceId &&
               state.crossSurfaceFocus.entityId === item.id;
             const label = tacticalBodyName(item);
+            // The readied spell may be cast on its caster: a click there aims it, and the token says so.
+            const own = Boolean(aim?.self) && actor && !target ? 'Cast on yourself' : '';
             const space = item.occupied_space;
             const posture = [
               defeated ? 'defeated' : '',
@@ -1030,8 +1041,8 @@
               (defeated ? 'data-defeated="" ' : '') +
               (nameSlot && nameSlot.slot !== 'below' ? `data-name-slot="${nameSlot.slot}" ` : '') +
               (continuous ? `data-space-state="${space?.status || 'physical'}" ` : '') +
-              `aria-label="${escapeHtml(label)}${posture ? `, ${escapeHtml(posture)}` : ''}" ` +
-              `title="${escapeHtml(label)}${posture ? `, ${escapeHtml(posture)}` : ''}" ` +
+              `aria-label="${escapeHtml([label, posture, own].filter(Boolean).join(', '))}" ` +
+              `title="${escapeHtml(own || [label, posture].filter(Boolean).join(', '))}" ` +
               `aria-pressed="${actor || target}" style="${tacticalPositionStyle(
                 item.position,
                 dimensions,
@@ -1791,6 +1802,7 @@
           const chooseActor =
             !aim?.limits &&
             !aim?.shape &&
+            !(aim?.self && selection.actor === entityId) &&
             tacticalControlsActor(surface, entityId) &&
             (hasScope || !selection.actor || selection.actor === entityId);
           // Choosing the actor keeps the target: a creature can still be targeted by another, or itself.

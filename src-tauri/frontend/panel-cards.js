@@ -13,6 +13,7 @@
     carriedCount,
     characterInspection,
     characterPickerMarkup,
+    cautionsMarkup,
     conditionPanelMarkup,
     controlOffered,
     displayIdentifier,
@@ -130,6 +131,43 @@
     return onMap ? { owner: map, action: onMap } : null;
   }
   /**
+   * Whether a control is drawn as a line its character keeps rather than as an ordinary button.
+   * @param {JsonRecord} owner @param {JsonRecord} action @param {string} actorId
+   */
+  function keepsLine(owner, action, actorId) {
+    return (
+      ['party', 'unit_list', 'inventory'].includes(owner.renderer) &&
+      Boolean(ownerOption(owner, action, actorId).status)
+    );
+  }
+  /**
+   * The lines a character keeps while they last (a spell they hold, a lamp they carry), each with the
+   * control that ends it. `button` is false where the line is only read.
+   * @param {string} actorId @param {boolean} [button]
+   */
+  function statusLinesMarkup(actorId, button = true) {
+    return (state.panelProjection?.surfaces || [])
+      .flatMap((/** @type {JsonRecord} */ owner) =>
+        (owner.actions || [])
+          .filter((/** @type {JsonRecord} */ action) => keepsLine(owner, action, actorId))
+          .map((/** @type {JsonRecord} */ action) => {
+            const { status } = ownerOption(owner, action, actorId);
+            const label = String(action.label || action.id);
+            return (
+              `<div class="panel-status-line"><span>${escapeHtml(status.text)}</span>` +
+              (button
+                ? `<button type="button" class="btn btn-secondary btn-sm ruleset-panel-action" data-panel-action-id="${escapeHtml(action.id)}" ` +
+                  `data-panel-owner="${escapeHtml(owner.id)}" data-panel-actor-id="${escapeHtml(actorId)}" data-status-confirm="${escapeHtml(status.confirm || '')}" ` +
+                  `data-queue-note="${escapeHtml(`Queued ${label}: ${status.text}`)}" ` +
+                  `aria-label="${escapeHtml(`${label}: ${status.text}`)}" ${panelActionState(owner, action, actorId)}>${escapeHtml(label)}</button>`
+                : '') +
+              '</div>'
+            );
+          }),
+      )
+      .join('');
+  }
+  /**
    * One feature button. A rules action runs from the panel; a map action readies on the map in a fight
    * and otherwise offers its words for the GM; a message action offers its words. The reason line
    * says why it can't be used now, or what a click does.
@@ -150,7 +188,7 @@
       const reason = panelActionBlockedReason(owner, action, actorId);
       return (
         `<button type="button" class="feature-tile ruleset-panel-action${reason ? ' is-off' : ''}" ${attributes}data-panel-action-id="${id}" ` +
-        `data-panel-actor-id="${escapeHtml(actorId)}" ${panelActionState(owner, action, actorId)}>${inner}${why(reason, ownerOption(owner, action, actorId).cost || '')}</button>`
+        `data-panel-actor-id="${escapeHtml(actorId)}" ${panelActionState(owner, action, actorId)}>${inner}${why(reason, ownerOption(owner, action, actorId).cost || '')}${cautionsMarkup(owner, action, actorId)}</button>`
       );
     }
     const reason = onMap && fighting ? panelFeatureReason(owner, action, actorId) : wordsReason(owner, action, actorId);
@@ -227,6 +265,7 @@
   // it doesn't have.
   /** @param {JsonRecord} surface @param {JsonRecord} action @param {string} actorId */
   function shownAsFeature(surface, action, actorId) {
+    if (keepsLine(surface, action, actorId)) return true;
     if (!hintsPlace(surface, action, actorId))
       return !groupedAction(action) || !controlOffered(surface, action, actorId);
     return (
@@ -293,7 +332,12 @@
         .filter((/** @type {JsonRecord} */ action) => typeof action.say === 'string' && actionBindsActor(action))
         .map((/** @type {JsonRecord} */ action) => ({ owner: map, action })),
     ]
-      .filter(({ owner, action }) => !partyAction(action) && ownerOption(owner, action, actorId).granted === true)
+      .filter(
+        ({ owner, action }) =>
+          !partyAction(action) &&
+          ownerOption(owner, action, actorId).granted === true &&
+          !keepsLine(owner, action, actorId),
+      )
       .map(({ owner, action }) => featureButtonMarkup(owner, action, actorId, named(action)));
     const rests = (surface.actions || [])
       .filter((/** @type {JsonRecord} */ action) => partyAction(action) && controlOffered(surface, action, actorId))
@@ -484,6 +528,7 @@
             displayIdentifier(id),
         ) +
         conditionPanelMarkup(entity) +
+        statusLinesMarkup(participant.id) +
         `<details class="roster-inspection" data-character-expansion="${escapeHtml(participant.id)}"${inspection.expanded.includes(participant.id) ? ' open' : ''}><summary aria-label="Details for ${escapeHtml(details.name || participant.id)}">Details</summary>` +
         (controlLabels.length
           ? `<div class="panel-unit-meta">${controlLabels.map(escapeHtml).join(' · ')}</div>`
@@ -716,7 +761,8 @@
       (compact
         ? ''
         : `<div class="character-vitals">${hpPanelMarkup(entity)}${personalResourceMarkup(entity)}</div>` +
-          conditionPanelMarkup(entity)) +
+          conditionPanelMarkup(entity) +
+          statusLinesMarkup(actorId)) +
       (!compact && weaponCardMarkup(entity)
         ? `<div class="character-loadout"><strong>Ready weapon</strong>${weaponCardMarkup(entity)}`
         : `<div class="character-loadout"><strong>Ready equipment</strong>${weaponReadinessMarkup(entity || {})}` +
@@ -954,6 +1000,7 @@
       `<div class="grim-id"><small class="op-kicker">Inspecting</small><h3><strong>${escapeHtml(name)}</strong></h3><p>${escapeHtml([species, classes, background].filter(Boolean).join(' · '))}</p>` +
       `<div class="grim-vitals">${flask}${shield}${speed}</div></div></header>` +
       conditionPanelMarkup(entity) +
+      statusLinesMarkup(actorId) +
       (spellCards.length
         ? `<section class="grim-book" ${sharedReason ? `data-grimoire-shared-why="${escapeHtml(sharedReason)}"` : ''}><span class="grim-sec">Prepared · choose, then target on the ${escapeHtml(map.title || 'map')}</span>` +
           (sharedReason ? `<p class="grim-book-why" role="note">${escapeHtml(sharedReason)}</p>` : '') +
@@ -1235,6 +1282,7 @@
       opSwitch +
       hero +
       conditionPanelMarkup(entity) +
+      statusLinesMarkup(actorId) +
       weaponSection +
       weaponSetMarkup(entity) +
       resources +
@@ -1322,6 +1370,7 @@
             ? `<span class="ladder-vitals">${vitals.map((item) => `<span>${escapeHtml(item)}</span>`).join('')}</span>`
             : '') +
           conditionPanelMarkup(entity) +
+          statusLinesMarkup(id) +
           '</div></section>'
         );
       return (
@@ -1342,6 +1391,7 @@
             .join(' · ') || panelIdentifierLabel(entity.creature_kind || 'creature'),
         )}</small></span><span class="ladder-in">in ${index}</span>` +
         conditionPanelMarkup(entity) +
+        statusLinesMarkup(id, false) +
         '</div>'
       );
     });

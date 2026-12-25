@@ -4012,6 +4012,25 @@ html[data-host-platform='linux']
   background: color-mix(in srgb, var(--accent-primary) 14%, transparent);
   color: var(--text-dim);
 }
+/* A line a character keeps while it lasts, with the button that ends it. */
+.panel-status-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 4px;
+  color: var(--text-dim);
+  font-size: 0.72rem;
+}
+/* What to read before using a control; it turns nothing off. */
+.control-caution {
+  display: block;
+  color: var(--accent-red-bright);
+}
+.feature-tile .control-caution {
+  font-size: 10.5px;
+  line-height: 1.25;
+}
 /* Carried items are a list to read, not controls: no frames that look pressable. */
 .panel-inventory-list {
   display: flex;
