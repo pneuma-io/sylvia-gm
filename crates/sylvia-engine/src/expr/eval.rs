@@ -8,7 +8,7 @@
 
 use super::collections as coll;
 use super::compare::{py_order, Order};
-use super::error::{ExpressionError, ExpressionErrorKind};
+use super::error::ExpressionError;
 use super::ops::{self, PowError};
 use super::parser::{parse_expression, BinaryOp, Function, Literal, Node, UnaryOp};
 use super::text_cache::TextCache;
@@ -345,7 +345,7 @@ fn field_access(segments: &[(String, Option<Box<Node>>)], ctx: &EvalContext<'_>)
                 }
             }
             Value::None => {
-                return Err(EvalError::Expression(ExpressionError::field_not_found(format!(
+                return Err(EvalError::Expression(ExpressionError::lookup_in_nothing(format!(
                     "Cannot index into {} ({})",
                     value.type_name(),
                     value.repr()
@@ -691,9 +691,7 @@ fn call(function: Function, args: &[Node], ctx: &EvalContext<'_>) -> EvalResult<
     if let (Function::ValueOr, [value, otherwise]) = (function, args) {
         return match evaluate(value, ctx) {
             Ok(Value::None) => evaluate(otherwise, ctx),
-            Err(EvalError::Expression(error)) if error.kind == ExpressionErrorKind::FieldNotFound => {
-                evaluate(otherwise, ctx)
-            }
+            Err(EvalError::Expression(error)) if error.says_nothing_is_there() => evaluate(otherwise, ctx),
             found => found,
         };
     }

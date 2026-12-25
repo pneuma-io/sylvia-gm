@@ -187,7 +187,7 @@ async fn an_action_that_must_be_right_is_refused_whole() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_ruleset_test_that_meets_one_fails_and_names_it() {
     let archive = archive();
-    for (tool, status) in [("log_crossing", "committed"), ("swear_in", "rejected")] {
+    for (tool, status) in [("log_crossing", "action_committed"), ("swear_in", "rejected")] {
         let folder = Scratch::new(tool);
         let scenario = json!({
             "id": "heron", "description": "The ferry crosses to Heron.", "covers": [tool],
