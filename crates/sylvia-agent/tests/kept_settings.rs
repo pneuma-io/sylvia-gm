@@ -294,7 +294,7 @@ fn the_builder_is_not_told_which_file_or_picture_a_character_came_with() {
     });
     for arguments in &edits {
         let (refused, _) = call("edit_file", arguments.clone());
-        assert_eq!((&refused["success"], &refused["code"]), (&json!(false), &json!("stale_file")));
+        assert_eq!((&refused["success"], &refused["error_code"]), (&json!(false), &json!("stale_file")));
     }
     let bare = std::fs::read_to_string(workspace.join("bare.json")).unwrap();
     std::fs::write(workspace.join("bare.json"), bare.replace("Rows the", "Burns the")).unwrap();
