@@ -54,10 +54,32 @@ fn proof_number(value: &Json) -> Json {
     Json::from(serde_json::Number::from_f64(number).expect("a finite number"))
 }
 
+/// Whether two scenes are the same to the last bit and in the same order, so admitting one gives
+/// exactly what admitting the other gave. `==` isn't enough: it ignores the order of an object's
+/// keys and takes 0.0 for -0.0.
+fn identical(one: &Json, other: &Json) -> bool {
+    match (one, other) {
+        (Json::Object(one), Json::Object(other)) => {
+            one.len() == other.len()
+                && one.iter().zip(other).all(|((a, x), (b, y))| a == b && identical(x, y))
+        }
+        (Json::Array(one), Json::Array(other)) => {
+            one.len() == other.len() && one.iter().zip(other).all(|(x, y)| identical(x, y))
+        }
+        (Json::Number(a), Json::Number(b)) => {
+            a == b && a.as_f64().map(f64::to_bits) == b.as_f64().map(f64::to_bits)
+        }
+        _ => one == other,
+    }
+}
+
 /// The spatial state of one bridge.
 #[derive(Default)]
 pub struct SpatialBridge {
     engines: IndexMap<String, SpatialEngine>,
+    /// The scene each engine was last opened or advanced with. Every query brings its scene; one
+    /// that hasn't changed isn't admitted again.
+    admitted: HashMap<String, Json>,
     snapshots: HashMap<String, AdmittedSpatialScene>,
     recorded: HashSet<(String, String)>,
     private: HashSet<String>,
@@ -85,6 +107,9 @@ impl SpatialBridge {
     /// One engine per scene path, advanced when the scene's snapshot changed (past reading the
     /// scene).
     pub fn engine(&mut self, scene_path: &str, scene: &Json) -> Result<&mut SpatialEngine, ExecError> {
+        if self.admitted.get(scene_path).is_some_and(|last| identical(last, scene)) {
+            return Ok(&mut self.engines[scene_path]);
+        }
         let admitted = admit_spatial_scene(scene).map_err(spatial_error)?;
         match self.engines.get_index_of(scene_path) {
             None => {
@@ -98,6 +123,7 @@ impl SpatialBridge {
                 }
             }
         }
+        self.admitted.insert(scene_path.to_owned(), scene.clone());
         Ok(&mut self.engines[scene_path])
     }
 
@@ -248,6 +274,7 @@ impl SpatialBridge {
         let mutation = mutate_spatial_scene(engine.snapshot(), request).map_err(spatial_error)?;
         let advanced = mutation.scene.as_payload();
         engine.replace_scene(&Json::Object(advanced.clone())).map_err(spatial_error)?;
+        self.admitted.insert(scene_path.to_owned(), Json::Object(advanced.clone()));
         let result = mutation.as_payload();
         self.record_evidence("scene_mutation", request, &result)?;
         Ok((advanced, Json::Object(result)))
@@ -516,4 +543,25 @@ pub fn result_value(result: Json) -> Value {
 /// The advanced scene as the value the bridge writes back.
 pub fn scene_value_of(scene: JsonMap) -> Value {
     Value::from_json(&Json::Object(scene))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::identical;
+    use serde_json::json;
+
+    #[test]
+    fn only_the_very_same_scene_is_identical() {
+        let scene = json!({"a": [0.0, 1], "b": {"c": null, "d": "x"}});
+        assert!(identical(&scene, &scene.clone()));
+        for other in [
+            json!({"a": [-0.0, 1], "b": {"c": null, "d": "x"}}),
+            json!({"a": [0.0, 1.0], "b": {"c": null, "d": "x"}}),
+            json!({"a": [0.0, 1], "b": {"d": "x", "c": null}}),
+            json!({"a": [0.0, 1, 2], "b": {"c": null, "d": "x"}}),
+            json!({"a": [0.0, 1], "b": {"c": null}}),
+        ] {
+            assert!(!identical(&scene, &other), "{other}");
+        }
+    }
 }

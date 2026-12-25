@@ -7,8 +7,9 @@
 use crate::package_runtime::{parse_runtime, validate_runtime_declaration, PackageRuntimeFailure};
 use crate::player_actions::{PlayerControls, SpatialOperation};
 use crate::result_cards::{project_activity_label, project_result_card};
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::rc::Rc;
 use std::sync::{Arc, Mutex, OnceLock};
 use sylvia_base::yaml::Data;
 use sylvia_base::{Json, JsonMap};
@@ -661,9 +662,17 @@ type Control<T> = Result<T, ControlError>;
 
 /// Entity, participant and combat reads pass through the player-known scene boundary. The combat
 /// state is projected once, and every top-level call gets its own copy, so no write reaches it.
+///
+/// One check runs many nested rules, and each reads the entities it names again. The player's view
+/// of one is worked out once and kept until that entity is written. What is kept is never handed
+/// out: a reader gets a copy, so nothing it does reaches the next reader.
 struct PlayerViewBridge {
     inner: MemoryStateBridge,
     combat: Dict,
+    entities: RefCell<HashMap<String, Value>>,
+    participants: RefCell<HashMap<String, Value>>,
+    /// Each scene as [`PlayerViewBridge::player_scene`] gives it, until package state is written.
+    scenes: RefCell<HashMap<String, Rc<Json>>>,
 }
 
 /// The player-known view of an execution value.
@@ -709,7 +718,40 @@ impl PlayerViewBridge {
         let Value::Dict(combat) = player_known(&Value::dict(inner.combat().clone()))? else {
             unreachable!("a dict projects to a dict")
         };
-        Ok(Self { inner, combat: (*combat).clone() })
+        Ok(Self {
+            inner,
+            combat: (*combat).clone(),
+            entities: RefCell::default(),
+            participants: RefCell::default(),
+            scenes: RefCell::default(),
+        })
+    }
+
+    /// The player's view of an entity, to read from and not to hand out.
+    fn known_entity(&self, entity_id: &str) -> Result<Value, ExecError> {
+        if let Some(known) = self.entities.borrow().get(entity_id) {
+            return Ok(known.clone());
+        }
+        let known = player_known(&self.inner.get_entity(entity_id)?)?;
+        self.entities.borrow_mut().insert(entity_id.to_owned(), known.clone());
+        Ok(known)
+    }
+
+    /// The player's view of a participant, to read from and not to hand out.
+    fn known_participant(&self, participant_id: &str) -> Result<Value, ExecError> {
+        if let Some(known) = self.participants.borrow().get(participant_id) {
+            return Ok(known.clone());
+        }
+        let known = player_known(&self.inner.get_participant(participant_id)?)?;
+        self.participants.borrow_mut().insert(participant_id.to_owned(), known.clone());
+        Ok(known)
+    }
+
+    fn forget(&mut self, entity_id: &str) {
+        self.entities.get_mut().remove(entity_id);
+        if entity_id == "state" {
+            self.scenes.get_mut().clear();
+        }
     }
 }
 
@@ -721,21 +763,22 @@ impl StateBridge for PlayerViewBridge {
         self.inner.entity_ids()
     }
     fn get_entity(&self, entity_id: &str) -> Result<Value, ExecError> {
-        player_known(&self.inner.get_entity(entity_id)?)
+        Ok(deep_copy(&self.known_entity(entity_id)?))
     }
     fn participant_exists(&self, participant_id: &str) -> bool {
         self.inner.participant_exists(participant_id)
     }
     fn get_participant(&self, participant_id: &str) -> Result<Value, ExecError> {
-        player_known(&self.inner.get_participant(participant_id)?)
+        Ok(deep_copy(&self.known_participant(participant_id)?))
     }
     fn get_position(&self, entity_id: &str) -> Option<Value> {
         self.inner.get_position(entity_id)
     }
     fn read_field(&self, entity_id: &str, field_path: &str) -> Result<Value, ExecError> {
-        Ok(deep_copy(&nested_get(&self.get_entity(entity_id)?, field_path)))
+        Ok(deep_copy(&nested_get(&self.known_entity(entity_id)?, field_path)))
     }
     fn write_field(&mut self, entity_id: &str, field_path: &str, value: Value) -> Result<(), ExecError> {
+        self.forget(entity_id);
         self.inner.write_field(entity_id, field_path, value)
     }
     /// `modify_field` reads through the player view.
@@ -768,6 +811,7 @@ impl StateBridge for PlayerViewBridge {
         field_path: &str,
         value: Value,
     ) -> Result<(), ExecError> {
+        self.participants.get_mut().remove(participant_id);
         self.inner.write_participant_field(participant_id, field_path, value)
     }
     fn combat_mut(&mut self) -> &mut Dict {
@@ -838,14 +882,15 @@ impl StateBridge for PlayerViewBridge {
 
     fn record_shot_effect(&mut self, request: &Value) -> Result<(), ExecError> {
         let mut spatial = std::mem::take(self.inner.spatial_mut());
-        let result = spatial.record_shot(request, |path| self.player_scene(path));
+        let result = spatial.record_shot(request, |path| self.player_scene(path).map(Rc::unwrap_or_clone));
         *self.inner.spatial_mut() = spatial;
         result
     }
 
     fn record_effect(&mut self, request: &Value, params: &[(String, String)]) -> Result<(), ExecError> {
         let mut spatial = std::mem::take(self.inner.spatial_mut());
-        let result = spatial.record_effect(request, params, |path| self.player_scene(path));
+        let result =
+            spatial.record_effect(request, params, |path| self.player_scene(path).map(Rc::unwrap_or_clone));
         *self.inner.spatial_mut() = spatial;
         result
     }
@@ -860,12 +905,17 @@ impl PlayerViewBridge {
     /// A scene read in the player view: the scene read through the player-known boundary, then
     /// filtered to its player-known membership again, keeping the mechanical metadata of the rows
     /// kept.
-    fn player_scene(&self, scene_path: &str) -> Result<Json, ExecError> {
+    fn player_scene(&self, scene_path: &str) -> Result<Rc<Json>, ExecError> {
+        if let Some(scene) = self.scenes.borrow().get(scene_path) {
+            return Ok(scene.clone());
+        }
         let field = sylvia_engine::exec::spatial_bridge::scene_field(scene_path)?;
         let value = sylvia_engine::exec::spatial_bridge::scene_value(&self.read_field("state", field)?)?;
-        crate::tactical_grid::player_known_spatial_scene(&value, true)
-            .map(Json::Object)
-            .map_err(sylvia_engine::exec::spatial_bridge::spatial_error)
+        let scene = crate::tactical_grid::player_known_spatial_scene(&value, true)
+            .map(|scene| Rc::new(Json::Object(scene)))
+            .map_err(sylvia_engine::exec::spatial_bridge::spatial_error)?;
+        self.scenes.borrow_mut().insert(scene_path.to_owned(), scene.clone());
+        Ok(scene)
     }
 }
 
@@ -1454,5 +1504,80 @@ mod tests {
         );
         let retreat = "Finish the forced retreat (begin_srd_reaction_retreat) before ending the turn.";
         assert_eq!(refused(Some("precondition"), retreat, &[retreat]), GENERAL);
+    }
+
+    /// A fight's map with a wolf at `x` the player sees and a lurker they don't.
+    fn view(x: f64) -> PlayerViewBridge {
+        let unit = |id: &str, x: f64, seen: bool| {
+            let metadata = if seen {
+                serde_json::json!({"participant_ref": id, "player": {"label": id, "kind": "unit"}})
+            } else {
+                serde_json::json!({"participant_ref": id})
+            };
+            serde_json::json!({
+                "id": id, "map_id": "field", "position": [x, 5.0, 0.0],
+                "footprint": {"kind": "box", "half_extents": [0.4, 0.4]}, "height": 1.8, "facing": [1, 0],
+                "active": true, "movement": "blocking", "visibility": "opaque", "metadata": metadata,
+            })
+        };
+        let state = serde_json::json!({
+            "t.state": {"round": 1, "scene": {
+                "format": 1,
+                "map": {
+                    "id": "field", "revision": 0, "bounds": {"min": [0, 0, 0], "max": [40, 20, 10]},
+                    "grid": {"cell_size": 1, "unit": "m", "origin": [0, 0]},
+                    "layers": [{"id": "floor", "min_elevation": 0, "max_elevation": 10}],
+                },
+                "geometry": [], "zones": [], "terrain": [],
+                "entities": [unit("wolf", x, true), unit("lurker", 30.0, false)],
+            }},
+            "t.entities": {"wolf": {"hp": 11, "conditions": []}},
+        });
+        let Json::Object(state) = state else { unreachable!("an object literal") };
+        PlayerViewBridge::new(MemoryStateBridge::new("t", &dict_of(&state), None).unwrap()).unwrap()
+    }
+
+    fn seen(bridge: &PlayerViewBridge) -> Vec<(String, Json)> {
+        let scene = json_safe(&bridge.read_field("state", "scene").unwrap()).unwrap();
+        assert_eq!(scene["entities"], bridge.player_scene("state.scene").unwrap()["entities"]);
+        let rows = scene["entities"].as_array().unwrap();
+        rows.iter().map(|row| (row["id"].as_str().unwrap().to_owned(), row["position"][0].clone())).collect()
+    }
+
+    #[test]
+    fn what_the_player_knows_follows_every_write() {
+        let mut bridge = view(2.0);
+        assert_eq!(seen(&bridge), [("wolf".to_owned(), Json::from(2.0))]);
+        let before = json_safe(&bridge.spatial_snapshot("state.scene").unwrap()).unwrap();
+
+        // A scene written whole, then one creature moved by the map's own change.
+        let moved = view(6.0).inner.read_field("state", "scene").unwrap();
+        bridge.write_field("state", "scene", moved).unwrap();
+        assert_eq!(seen(&bridge), [("wolf".to_owned(), Json::from(6.0))]);
+        let after = json_safe(&bridge.spatial_snapshot("state.scene").unwrap()).unwrap();
+        assert_ne!(before["snapshot_id"], after["snapshot_id"]);
+
+        bridge.write_field("state", "round", Value::Int(2)).unwrap();
+        assert_eq!(bridge.read_field("state", "round").unwrap().to_str(), "2");
+        assert_eq!(bridge.modify_field("wolf", "hp", -4).unwrap(), 7);
+        assert_eq!(bridge.modify_field("wolf", "hp", -4).unwrap(), 3);
+        assert_eq!(bridge.read_field("wolf", "hp").unwrap().to_str(), "3");
+        bridge.create_entity(&Value::Str("bear".into()), &Value::dict(Dict::new())).unwrap();
+        assert!(bridge.get_entity("bear").is_ok());
+    }
+
+    #[test]
+    fn a_readers_copy_is_its_own() {
+        let bridge = view(2.0);
+        let (Value::Dict(one), Value::Dict(other)) =
+            (bridge.get_entity("wolf").unwrap(), bridge.get_entity("wolf").unwrap())
+        else {
+            unreachable!("an entity is a dict")
+        };
+        assert!(!Arc::ptr_eq(&one, &other));
+        let (Value::List(one), Value::List(other)) = (&one["conditions"], &other["conditions"]) else {
+            unreachable!("conditions are a list")
+        };
+        assert!(!Arc::ptr_eq(one, other));
     }
 }
