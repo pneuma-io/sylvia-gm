@@ -83,14 +83,11 @@ pub(super) fn fill(
     Ok(())
 }
 
-/// The characters a panel shows: the ids of every participant list in its data.
+/// The characters a panel may show: every id in the lists of its data. Only a participant's is used.
 fn shown(data: &Json) -> Vec<String> {
     let lists = data.as_object().into_iter().flat_map(|fields| fields.values()).filter_map(Json::as_array);
-    let mut ids: Vec<String> = lists
-        .flatten()
-        .filter(|item| item["kind"].is_string() && item["data"].is_object())
-        .filter_map(|item| item["id"].as_str().map(str::to_owned))
-        .collect();
+    let mut ids: Vec<String> =
+        lists.flatten().filter_map(|item| item["id"].as_str().map(str::to_owned)).collect();
     ids.sort_unstable();
     ids.dedup();
     ids
