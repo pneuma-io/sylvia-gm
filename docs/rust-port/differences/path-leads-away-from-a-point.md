@@ -7,3 +7,4 @@
 A `path` query takes `away_from: [x, y]` and `max_cost` (movement in cells) in place of `goal`. Its
 path leads to the farthest cell from that point that so much movement reaches, or stays where it is
 when nowhere in reach is farther. A query with a `goal` answers as before.
+A package that asks this way says it needs `spatial_path_away.v1`.
