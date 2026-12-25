@@ -748,10 +748,11 @@ as those creatures' own bodies should not.
 
 The `attempt` effect is a deterministic preflight partway through an action. Its `do` effects, at any
 depth of nested calls, are limited to the preflight's, and package admission rejects one that is
-written there or that a called tool always runs. When a requirement refuses one of them, the saved
-roots, participants, spatial evidence, parameters and context return to what they were when it
-began, and its `on_refusal` effects run. Consumed operations are not returned. Execution faults and
-invalid nested parameters fail the action.
+written there or that a called tool always runs. When they end, the saved roots and participants
+return to what they were when it began; the rule's own names keep what they were given. When a
+requirement refuses one of them, those names return too and its `on_refusal` effects run. Spatial
+evidence and consumed operations stay. A nested tool that begins a turn or ends a fight, execution
+faults and invalid nested parameters fail the action.
 
 The declarative `spatial_mutation` effect changes one exact geometry or entity object through a
 closed, kind-specific patch. It requires the map identity and expected revision, rejects stale,
