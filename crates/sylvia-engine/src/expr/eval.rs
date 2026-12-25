@@ -65,10 +65,13 @@ fn expression_error(message: impl Into<String>) -> EvalError {
     EvalError::Expression(ExpressionError::new(message))
 }
 
-/// The most legs of a route that bring operations of their own.
+/// The most legs of a route that bring operations of their own. The most found past fifteen
+/// creatures is 41.
 pub const MAX_ROUTE_LEGS: u64 = 48;
-/// What each of them brings: MEASURED SIZE TO COME.
-pub const OPERATIONS_PER_LEG: u64 = 1_000;
+/// What each of them brings: the dearest leg measured, 2,312 operations (SRD Lite, fifteen hostile
+/// creatures that can't see the mover, among four walls, on four patches of Difficult Terrain), and
+/// 30% more.
+pub const OPERATIONS_PER_LEG: u64 = 3_000;
 
 /// Operations for the legs of a route a spatial search of this action found, on top of the
 /// action's own. Only a loop over that route's points spends them, so the most an action can run

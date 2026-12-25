@@ -11211,7 +11211,7 @@ fn an_unseen_creature_crosses_the_worst_crowd_among_its_enemies() {
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn the_furthest_move_of_a_turn_crosses_a_crowd() {
     let crowd = Crowd { from: [-370.0, 0.0], reach: 400.0, ..Crowd::new(&OPEN_GROUND) };
-    crowd.crosses_to("crowd-furthest", [375.0, 0.0], 33, |_, _| ());
+    crowd.crosses_to("crowd-furthest", [375.0, 0.0], 3, |_, _| ());
 }
 
 /// Three wolves and a friend stand round the bard, and the player presses a place behind them on the

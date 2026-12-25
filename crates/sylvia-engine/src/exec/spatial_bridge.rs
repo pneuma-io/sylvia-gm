@@ -19,8 +19,9 @@ use sylvia_base::{Json, JsonMap};
 use sylvia_domain::package_library::canonical_json_bytes;
 
 const MAX_SPATIAL_EVIDENCE: usize = 128;
-/// The records each leg of a found route may add, for as many legs as bring operations.
-const EVIDENCE_PER_LEG: usize = 12;
+/// The records each leg of a found route may add, for as many legs as bring operations: the most
+/// one was measured to write, 6, and a third more.
+const EVIDENCE_PER_LEG: usize = 8;
 const MAX_SPATIAL_RESULT_BYTES: usize = 2 * 1024 * 1024;
 
 /// A spatial failure as the bridge raises it: a validation error, or one admission does not
