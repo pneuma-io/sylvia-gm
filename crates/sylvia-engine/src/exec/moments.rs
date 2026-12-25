@@ -178,7 +178,7 @@ fn answer(
             }
             continue;
         };
-        ctx.vars.insert(LEVEL.into(), Value::Int(level));
+        ctx.give(LEVEL, Value::Int(level));
         ctx.current_tool = format!("{tool}, feature {name}");
         let failures = ctx.budget.failures.get();
         let changes = worked_out(answer, result.moment, ctx)?;
@@ -281,7 +281,7 @@ fn rows_held(source: &Source, ctx: &mut ExecutionContext<'_>) -> Result<Held, Ex
     };
     let mut held = Vec::with_capacity(rows.len());
     for row in rows.iter() {
-        ctx.vars.insert(ROW.into(), row.clone());
+        ctx.give(ROW, row.clone());
         let id = match evaluate(&source.id, ctx)? {
             Value::Str(id) => id,
             Value::None => continue,
