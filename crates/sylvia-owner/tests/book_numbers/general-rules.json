@@ -1,0 +1,1228 @@
+{
+ "format": "book-numbers/1",
+ "source": {
+  "title": "System Reference Document 5.2.1",
+  "sha256": "8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87",
+  "page_numbers": "printed page = PDF page",
+  "attribution": "This work includes material from the System Reference Document 5.2.1 (\"SRD 5.2.1\") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode."
+ },
+ "class": "general",
+ "counts": {
+  "headings": 17,
+  "cases": 42,
+  "stated": 18,
+  "derived": 24,
+  "ruled": 0,
+  "assumed": 0,
+  "points_the_book_leaves_open": 0,
+  "of_those_ruled": 0
+ },
+ "core_traits": {},
+ "tables": {},
+ "features": [
+  {
+   "name": "Loading",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": null,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Loading",
+    "pages": [
+     90
+    ],
+    "quotes": [
+     "You can fire only one piece of ammunition from a Loading weapon when you use an action, a Bonus Action, or a Reaction to fire it, regardless of the number of attacks you can normally make."
+    ],
+    "related": [
+     {
+      "page": 48,
+      "quote": "You can attack twice instead of once whenever you take the Attack action on your turn."
+     }
+    ]
+   },
+   "numbers": {
+    "shots": "one for each action, Bonus Action or Reaction"
+   },
+   "cases": [
+    {
+     "id": "general.loading/extra-attack",
+     "situation": "Takes the Attack action with a Heavy Crossbow, which has Loading, and has Extra Attack.",
+     "inputs": {
+      "fighter_level": 5
+     },
+     "expected": {
+      "shots": 1
+     },
+     "basis": "stated",
+     "why": "One piece of ammunition for the action, however many attacks it allows.",
+     "math": []
+    },
+    {
+     "id": "general.loading/longbow",
+     "situation": "Takes the Attack action with a Longbow, which doesn't have Loading, and has Extra Attack.",
+     "inputs": {
+      "fighter_level": 5
+     },
+     "expected": {
+      "shots": 2
+     },
+     "basis": "derived",
+     "why": "Loading is the only limit here.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "general.loading"
+  },
+  {
+   "name": "Armor without training",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": null,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Light, Medium, or Heavy Armor",
+    "pages": [
+     92
+    ],
+    "quotes": [
+     "If you wear Light, Medium, or Heavy armor and lack training with it, you have Disadvantage on any D20 Test that involves Strength or Dexterity, and you can’t cast spells."
+    ],
+    "related": [
+     {
+      "page": 41,
+      "quote": "Armor Training Light armor and Shields"
+     }
+    ]
+   },
+   "numbers": {
+    "casting": "none",
+    "disadvantage_on": "D20 Tests that use Strength or Dexterity"
+   },
+   "cases": [
+    {
+     "id": "general.armor_without_training/casting",
+     "situation": "A Druid who chose Magician wears Medium armor and tries to cast a spell.",
+     "inputs": {
+      "druid_level": 1
+     },
+     "expected": {
+      "can_cast": false
+     },
+     "basis": "derived",
+     "why": "A Druid has training only with Light armor and Shields.",
+     "math": []
+    },
+    {
+     "id": "general.armor_without_training/attack",
+     "situation": "A Wizard in Leather Armor attacks with a Dagger.",
+     "inputs": {
+      "wizard_level": 1
+     },
+     "expected": {
+      "has_disadvantage": true
+     },
+     "basis": "derived",
+     "why": "The attack uses Strength or Dexterity, and a Wizard has no armor training.",
+     "math": []
+    },
+    {
+     "id": "general.armor_without_training/wisdom-check",
+     "situation": "A Wizard in Leather Armor makes a Wisdom (Perception) check.",
+     "inputs": {
+      "wizard_level": 1
+     },
+     "expected": {
+      "has_disadvantage": false
+     },
+     "basis": "stated",
+     "why": "Only Strength and Dexterity.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "general.armor_without_training"
+  },
+  {
+   "name": "Strength for Heavy armor",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": null,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Strength.",
+    "pages": [
+     92
+    ],
+    "quotes": [
+     "If the table shows a Strength score in the Strength column for an armor type, that armor reduces the wearer’s speed by 10 feet unless the wearer has a Strength score equal to or higher than the listed score."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "speed": "10 ft less with too little Strength",
+    "scores": {
+     "Chain Mail": 13,
+     "Splint Armor": 15,
+     "Plate Armor": 15
+    }
+   },
+   "cases": [
+    {
+     "id": "general.strength_for_heavy_armor/too-weak",
+     "situation": "A Cleric who chose Protector, Strength 14 and Speed 30, wears Plate Armor (Strength 15).",
+     "inputs": {
+      "cleric_level": 1,
+      "str": 14,
+      "speed": 30
+     },
+     "expected": {
+      "speed": 20
+     },
+     "basis": "stated",
+     "why": "14 is below 15.",
+     "math": [
+      "speed-10==x['speed']"
+     ]
+    },
+    {
+     "id": "general.strength_for_heavy_armor/strong-enough",
+     "situation": "A Cleric who chose Protector, Strength 15 and Speed 30, wears Plate Armor (Strength 15).",
+     "inputs": {
+      "cleric_level": 1,
+      "str": 15,
+      "speed": 30
+     },
+     "expected": {
+      "speed": 30
+     },
+     "basis": "stated",
+     "why": "15 is enough.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "general.strength_for_heavy_armor"
+  },
+  {
+   "name": "Speed 0",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": null,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Speed 0.",
+    "pages": [
+     182
+    ],
+    "quotes": [
+     "Your Speed is 0 and can’t increase."
+    ],
+    "related": [
+     {
+      "page": 48,
+      "quote": "Whenever you activate your Second Wind with a Bonus Action, you can move up to half your Speed without provoking Opportunity Attacks."
+     }
+    ]
+   },
+   "numbers": {
+    "from_": [
+     "Grappled",
+     "Restrained",
+     "Paralyzed",
+     "Petrified",
+     "Unconscious"
+    ],
+    "increase": "none"
+   },
+   "cases": [
+    {
+     "id": "general.speed_0/fast-movement",
+     "situation": "A Barbarian with Fast Movement (Speed 40) is Grappled.",
+     "inputs": {
+      "barbarian_level": 5
+     },
+     "expected": {
+      "speed": 0
+     },
+     "basis": "derived",
+     "why": "Fast Movement can't raise a Speed of 0.",
+     "math": []
+    },
+    {
+     "id": "general.speed_0/tactical-shift",
+     "situation": "A Grappled Fighter uses Second Wind and wants to move with Tactical Shift.",
+     "inputs": {
+      "fighter_level": 5
+     },
+     "expected": {
+      "may_move": 0
+     },
+     "basis": "derived",
+     "why": "Half of 0.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "general.speed_0"
+  },
+  {
+   "name": "Changes to special speeds",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": null,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Changes to Your Speeds.",
+    "pages": [
+     188
+    ],
+    "quotes": [
+     "If an effect increases or decreases your Speed for a time, any special speed you have increases or decreases by an equal amount for the same duration. For example, if your Speed is reduced to 0 and you have a Climb Speed, your Climb Speed is also reduced to 0."
+    ],
+    "related": [
+     {
+      "page": 90,
+      "quote": "you can reduce its Speed by 10 feet until the start of your next turn"
+     }
+    ]
+   },
+   "numbers": {
+    "special_speeds": [
+     "Burrow",
+     "Climb",
+     "Fly",
+     "Swim"
+    ],
+    "change": "by the same amount, for as long"
+   },
+   "cases": [
+    {
+     "id": "general.changes_to_special_speeds/slowed",
+     "situation": "A Ranger with Roving (Speed, Climb Speed and Swim Speed 40) is hit by a weapon with the Slow mastery property.",
+     "inputs": {
+      "ranger_level": 6,
+      "speed": 40
+     },
+     "expected": {
+      "speed": 30,
+      "climb_speed": 30,
+      "swim_speed": 30
+     },
+     "basis": "derived",
+     "why": "10 ft off each.",
+     "math": [
+      "speed-10==x['speed']"
+     ]
+    },
+    {
+     "id": "general.changes_to_special_speeds/grappled",
+     "situation": "A Thief with a Climb Speed of 30 from Second-Story Work is Grappled.",
+     "inputs": {
+      "rogue_level": 3
+     },
+     "expected": {
+      "climb_speed": 0
+     },
+     "basis": "stated",
+     "why": "Speed is 0, so the Climb Speed is too.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "general.changes_to_special_speeds"
+  },
+  {
+   "name": "Falling out of the air",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": null,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Flying",
+    "pages": [
+     182
+    ],
+    "quotes": [
+     "While flying, you fall if you have the Incapacitated or Prone condition or your Fly Speed is reduced to 0. You can stay aloft in those circumstances if you can hover."
+    ],
+    "related": [
+     {
+      "page": 189,
+      "quote": "Incapacitated. You have the Incapacitated condition."
+     }
+    ]
+   },
+   "numbers": {
+    "falls_if": [
+     "Incapacitated",
+     "Prone",
+     "Fly Speed 0"
+    ],
+    "unless": "it can hover"
+   },
+   "cases": [
+    {
+     "id": "general.falling_out_of_the_air/stunned",
+     "situation": "A Sorcerer flying with Dragon Wings is Stunned.",
+     "inputs": {
+      "sorcerer_level": 14
+     },
+     "expected": {
+      "falls": true
+     },
+     "basis": "derived",
+     "why": "Stunned includes Incapacitated, and the wings don't hover.",
+     "math": []
+    },
+    {
+     "id": "general.falling_out_of_the_air/prone",
+     "situation": "A Sorcerer flying with Dragon Wings is knocked Prone.",
+     "inputs": {
+      "sorcerer_level": 14
+     },
+     "expected": {
+      "falls": true
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": []
+    },
+    {
+     "id": "general.falling_out_of_the_air/grappled",
+     "situation": "A Sorcerer flying with Dragon Wings is Grappled by another flier.",
+     "inputs": {
+      "sorcerer_level": 14
+     },
+     "expected": {
+      "fly_speed": 0,
+      "falls": true
+     },
+     "basis": "derived",
+     "why": "Speed is 0, so the Fly Speed is too.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "general.falling_out_of_the_air"
+  },
+  {
+   "name": "Falling damage",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": null,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Falling [Hazard]",
+    "pages": [
+     182
+    ],
+    "quotes": [
+     "A creature that falls takes 1d6 Bludgeoning damage at the end of the fall for every 10 feet it fell, to a maximum of 20d6. When the creature lands, it has the Prone condition unless it avoids taking any damage from the fall."
+    ],
+    "related": [
+     {
+      "page": 51,
+      "quote": "reduce any damage you take from the fall by an amount equal to five times your Monk level"
+     },
+     {
+      "page": 51,
+      "quote": "on your turn without falling during the movement"
+     }
+    ]
+   },
+   "numbers": {
+    "damage": "1d6 for every 10 ft",
+    "maximum": "20d6",
+    "type": "Bludgeoning",
+    "lands": "Prone, if it took damage"
+   },
+   "cases": [
+    {
+     "id": "general.falling_damage/maximum",
+     "situation": "Falls 300 ft.",
+     "inputs": {
+      "feet": 300
+     },
+     "expected": {
+      "dice": 20,
+      "prone": true
+     },
+     "basis": "stated",
+     "why": "30 tens, but 20d6 at most.",
+     "math": [
+      "min(feet//10,20)==x['dice']"
+     ]
+    },
+    {
+     "id": "general.falling_damage/off-the-wall",
+     "situation": "A Monk ends the turn 45 ft up a wall it ran up with Acrobatic Movement, and falls.",
+     "inputs": {
+      "monk_level": 9,
+      "feet": 45
+     },
+     "expected": {
+      "dice": 4
+     },
+     "basis": "derived",
+     "why": "Four full tens.",
+     "math": [
+      "min(feet//10,20)==x['dice']"
+     ]
+    },
+    {
+     "id": "general.falling_damage/slow-fall",
+     "situation": "A level 9 Monk falls 45 ft and uses Slow Fall; the dice total 14.",
+     "inputs": {
+      "monk_level": 9,
+      "rolled": 14
+     },
+     "expected": {
+      "damage": 0,
+      "prone": false
+     },
+     "basis": "derived",
+     "why": "Slow Fall takes off 45, and with no damage the Monk isn't Prone.",
+     "math": [
+      "max(rolled-5*monk_level,0)==x['damage']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "general.falling_damage"
+  },
+  {
+   "name": "Automatic Critical Hits",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": null,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Unconscious [Condition]",
+    "pages": [
+     191,
+     186
+    ],
+    "quotes": [
+     "Automatic Critical Hits. Any attack roll that hits you is a Critical Hit if the attacker is within 5 feet of you."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "conditions": [
+     "Paralyzed",
+     "Unconscious"
+    ],
+    "within": 5
+   },
+   "cases": [
+    {
+     "id": "general.automatic_critical_hits/knocked-out",
+     "situation": "A Rogue 5 ft away hits a creature left Unconscious by Knock Out; the d20 shows 12.",
+     "inputs": {
+      "rogue_level": 14,
+      "d20": 12
+     },
+     "expected": {
+      "critical_hit": true
+     },
+     "basis": "stated",
+     "why": "The hit doesn't need a 20.",
+     "math": []
+    },
+    {
+     "id": "general.automatic_critical_hits/from-range",
+     "situation": "An archer 30 ft away hits an Unconscious creature; the d20 shows 12.",
+     "inputs": {
+      "d20": 12
+     },
+     "expected": {
+      "critical_hit": false
+     },
+     "basis": "stated",
+     "why": "Only from within 5 feet.",
+     "math": []
+    },
+    {
+     "id": "general.automatic_critical_hits/paralyzed",
+     "situation": "A Paladin 5 ft away hits a creature Paralyzed by Hold Person; the d20 shows 12.",
+     "inputs": {
+      "paladin_level": 5,
+      "d20": 12
+     },
+     "expected": {
+      "critical_hit": true
+     },
+     "basis": "stated",
+     "why": "Paralyzed has the same rule.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "general.automatic_critical_hits"
+  },
+  {
+   "name": "Total Cover and areas",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": null,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Area of Effect",
+    "pages": [
+     177
+    ],
+    "quotes": [
+     "If all straight lines extending from the point of origin to a location in the area of effect are blocked, that location isn’t included in the area of effect. To block a line, an obstruction must provide Total Cover."
+    ],
+    "related": [
+     {
+      "page": 181,
+      "quote": "An Emanation is an area of effect that extends in straight lines from a creature or an object in all directions."
+     }
+    ]
+   },
+   "numbers": {
+    "blocked_by": "Total Cover"
+   },
+   "cases": [
+    {
+     "id": "general.total_cover_and_areas/aura",
+     "situation": "An ally 5 ft from a Paladin is behind a wall that gives Total Cover, and makes a saving throw.",
+     "inputs": {
+      "paladin_level": 6,
+      "cha": 16
+     },
+     "expected": {
+      "aura_bonus": 0
+     },
+     "basis": "derived",
+     "why": "Aura of Protection is an Emanation, and the wall blocks it.",
+     "math": []
+    },
+    {
+     "id": "general.total_cover_and_areas/intimidating-presence",
+     "situation": "An enemy 10 ft from a Barbarian is behind a wall that gives Total Cover; the Barbarian uses Intimidating Presence.",
+     "inputs": {
+      "barbarian_level": 14
+     },
+     "expected": {
+      "affected": false
+     },
+     "basis": "derived",
+     "why": "Another Emanation.",
+     "math": []
+    },
+    {
+     "id": "general.total_cover_and_areas/half-cover",
+     "situation": "An ally 5 ft from a Paladin has Half Cover from the Paladin's side, and makes a saving throw.",
+     "inputs": {
+      "paladin_level": 6,
+      "cha": 16
+     },
+     "expected": {
+      "aura_bonus": 3
+     },
+     "basis": "derived",
+     "why": "Only Total Cover blocks it.",
+     "math": [
+      "mod(cha)==x['aura_bonus']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "general.total_cover_and_areas"
+  },
+  {
+   "name": "Blindsight",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": null,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Blindsight",
+    "pages": [
+     177
+    ],
+    "quotes": [
+     "Within that range, you can see anything that isn’t behind Total Cover even if you have the Blinded condition or are in Darkness. Moreover, in that range, you can see something that has the Invisible condition."
+    ],
+    "related": [
+     {
+      "page": 59,
+      "quote": "grants you Blindsight with a range of 30 feet"
+     }
+    ]
+   },
+   "numbers": {
+    "sees_despite": [
+     "Blinded",
+     "Darkness",
+     "Invisible"
+    ],
+    "stopped_by": "Total Cover"
+   },
+   "cases": [
+    {
+     "id": "general.blindsight/blinded",
+     "situation": "A Ranger with Feral Senses is Blinded; an enemy is 20 ft away.",
+     "inputs": {
+      "ranger_level": 18
+     },
+     "expected": {
+      "can_see": true
+     },
+     "basis": "stated",
+     "why": "Within the 30 ft of Feral Senses.",
+     "math": []
+    },
+    {
+     "id": "general.blindsight/darkness",
+     "situation": "A Ranger with Feral Senses is in Darkness; an enemy is 20 ft away.",
+     "inputs": {
+      "ranger_level": 18
+     },
+     "expected": {
+      "can_see": true
+     },
+     "basis": "stated",
+     "why": "Within the 30 ft of Feral Senses.",
+     "math": []
+    },
+    {
+     "id": "general.blindsight/total-cover",
+     "situation": "An enemy 20 ft from a Ranger with Feral Senses is behind Total Cover.",
+     "inputs": {
+      "ranger_level": 18
+     },
+     "expected": {
+      "can_see": false
+     },
+     "basis": "stated",
+     "why": "Blindsight doesn't pass Total Cover.",
+     "math": []
+    },
+    {
+     "id": "general.blindsight/out-of-range",
+     "situation": "A Ranger with Feral Senses is Blinded; an enemy is 35 ft away.",
+     "inputs": {
+      "ranger_level": 18
+     },
+     "expected": {
+      "can_see": false
+     },
+     "basis": "derived",
+     "why": "Beyond the 30 ft of Feral Senses.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "general.blindsight"
+  },
+  {
+   "name": "Immunity to a condition",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": null,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Immunity",
+    "pages": [
+     183
+    ],
+    "quotes": [
+     "If you have Immunity to a damage type or a condition, it doesn’t affect you in any way."
+    ],
+    "related": [
+     {
+      "page": 322,
+      "quote": "Immunities Necrotic, Poison; Exhaustion, Frightened"
+     }
+    ]
+   },
+   "numbers": {
+    "effect": "none"
+   },
+   "cases": [
+    {
+     "id": "general.immunity_to_a_condition/turned-shadow",
+     "situation": "A Shadow, which has Immunity to Frightened, fails its save against Turn Undead.",
+     "inputs": {
+      "cleric_level": 2
+     },
+     "expected": {
+      "frightened": false,
+      "incapacitated": true
+     },
+     "basis": "derived",
+     "why": "It is immune to one of the two conditions and not the other.",
+     "math": []
+    },
+    {
+     "id": "general.immunity_to_a_condition/intimidating-presence",
+     "situation": "A Shadow fails its save against Intimidating Presence.",
+     "inputs": {
+      "barbarian_level": 14
+     },
+     "expected": {
+      "frightened": false
+     },
+     "basis": "derived",
+     "why": "Immune.",
+     "math": []
+    },
+    {
+     "id": "general.immunity_to_a_condition/necrotic",
+     "situation": "Divine Spark deals 9 Necrotic damage to a Shadow, which has Immunity to it.",
+     "inputs": {
+      "cleric_level": 2,
+      "damage": 9
+     },
+     "expected": {
+      "damage_taken": 0
+     },
+     "basis": "derived",
+     "why": "Immune.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "general.immunity_to_a_condition"
+  },
+  {
+   "name": "Resistance",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": null,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Resistance",
+    "pages": [
+     187
+    ],
+    "quotes": [
+     "If you have Resistance to a damage type, damage of that type is halved against you (round down). Resistance is applied only once to an instance of damage."
+    ],
+    "related": [
+     {
+      "page": 341,
+      "quote": "Resistances Necrotic"
+     },
+     {
+      "page": 17,
+      "quote": "Multiple instances of Resistance or Vulnerability that affect the same damage type count as only one instance."
+     },
+     {
+      "page": 17,
+      "quote": "Resistance is applied second; and Vulnerability is applied third"
+     }
+    ]
+   },
+   "numbers": {
+    "effect": "half, rounded down, once"
+   },
+   "cases": [
+    {
+     "id": "general.resistance/necrotic",
+     "situation": "Divine Spark deals 9 Necrotic damage to a Wight, which has Resistance to it.",
+     "inputs": {
+      "cleric_level": 2,
+      "damage": 9
+     },
+     "expected": {
+      "damage_taken": 4
+     },
+     "basis": "derived",
+     "why": "Half, rounded down.",
+     "math": [
+      "half(damage)==x['damage_taken']"
+     ]
+    },
+    {
+     "id": "general.resistance/twice",
+     "situation": "A Druid with Resistance to Fire from Nature's Ward also has it from a spell, and takes 24 Fire damage.",
+     "inputs": {
+      "druid_level": 10,
+      "damage": 24
+     },
+     "expected": {
+      "damage_taken": 12
+     },
+     "basis": "stated",
+     "why": "Two of the same Resistance count as one.",
+     "math": [
+      "half(damage)==x['damage_taken']"
+     ]
+    },
+    {
+     "id": "general.resistance/order",
+     "situation": "A creature has Resistance to all damage and Vulnerability to Fire, in an aura that takes 5 off all damage; it takes 28 Fire damage.",
+     "inputs": {
+      "damage": 28
+     },
+     "expected": {
+      "damage_taken": 22
+     },
+     "basis": "stated",
+     "why": "28 - 5 is 23, halved is 11, doubled is 22: the book's own example.",
+     "math": [
+      "half(damage-5)*2==x['damage_taken']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "general.resistance"
+  },
+  {
+   "name": "One spell slot a turn",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": null,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "One Spell with a Spell Slot per Turn",
+    "pages": [
+     105
+    ],
+    "quotes": [
+     "On a turn, you can expend only one spell slot to cast a spell."
+    ],
+    "related": [
+     {
+      "page": 32,
+      "quote": "you can expend a spell slot (no action required) to regain one expended use of Bardic Inspiration"
+     },
+     {
+      "page": 66,
+      "quote": "You can expend a spell slot to gain a number of Sorcery Points equal to the slot’s level (no action required)."
+     }
+    ]
+   },
+   "numbers": {
+    "limit": "one slot spent on casting each turn"
+   },
+   "cases": [
+    {
+     "id": "general.one_spell_slot_a_turn/font-of-inspiration",
+     "situation": "A Bard expends a slot to regain a use of Bardic Inspiration, then casts a spell with another slot on the same turn.",
+     "inputs": {
+      "bard_level": 5
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "derived",
+     "why": "The first slot wasn't spent to cast a spell.",
+     "math": []
+    },
+    {
+     "id": "general.one_spell_slot_a_turn/font-of-magic",
+     "situation": "A Sorcerer turns a slot into Sorcery Points, then casts a spell with another slot on the same turn.",
+     "inputs": {
+      "sorcerer_level": 5
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "derived",
+     "why": "The first slot wasn't spent to cast a spell.",
+     "math": []
+    },
+    {
+     "id": "general.one_spell_slot_a_turn/two-spells",
+     "situation": "Casts a spell with a slot as an action, then tries another with a slot as a Bonus Action.",
+     "inputs": {
+      "wizard_level": 5
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "One slot to cast a spell each turn.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "general.one_spell_slot_a_turn"
+  },
+  {
+   "name": "A natural 1 on an attack",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": null,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Rolling 20 or 1",
+    "pages": [
+     7
+    ],
+    "quotes": [
+     "If you roll a 1 on the d20 (a “natural 1”) for an attack roll, the attack misses regardless of any modifiers or the target’s AC."
+    ],
+    "related": [
+     {
+      "page": 35,
+      "quote": "When you make an ability check or attack roll and fail, you can expend one use of Bardic Inspiration"
+     },
+     {
+      "page": 35,
+      "quote": "On a failure, the Bardic Inspiration isn’t expended."
+     },
+     {
+      "page": 32,
+      "quote": "A Bardic Inspiration die is expended when it’s rolled."
+     }
+    ]
+   },
+   "numbers": {
+    "effect": "the attack misses"
+   },
+   "cases": [
+    {
+     "id": "general.a_natural_1_on_an_attack/peerless-skill",
+     "situation": "A Bard's attack shows 1 on the d20, +11 to hit, against AC 15; adds a Bardic Inspiration die showing 10 with Peerless Skill.",
+     "inputs": {
+      "bard_level": 14,
+      "d20": 1,
+      "bonus": 11,
+      "d10": 10,
+      "ac": 15,
+      "uses_left": 5
+     },
+     "expected": {
+      "total": 22,
+      "hits": false,
+      "uses_left": 5
+     },
+     "basis": "derived",
+     "why": "The total beats 15, but a natural 1 misses; the attack still fails, so the use isn't expended.",
+     "math": [
+      "d20+bonus+d10==x['total']",
+      "uses_left==x['uses_left']"
+     ]
+    },
+    {
+     "id": "general.a_natural_1_on_an_attack/bardic-inspiration",
+     "situation": "An inspired ally's attack shows 1 on the d20; adds the die.",
+     "inputs": {
+      "bard_level": 5
+     },
+     "expected": {
+      "hits": false,
+      "die_left": false
+     },
+     "basis": "derived",
+     "why": "A natural 1 misses whatever is added; the die is expended when it's rolled.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "general.a_natural_1_on_an_attack"
+  },
+  {
+   "name": "Proficiency Bonus once",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": null,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "The Bonus Doesn’t Stack",
+    "pages": [
+     8
+    ],
+    "quotes": [
+     "Your Proficiency Bonus can’t be added to a die roll or another number more than once.",
+     "Whenever the bonus is used, it can be multiplied only once and divided only once."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "added": "once",
+    "multiplied": "once"
+   },
+   "cases": [
+    {
+     "id": "general.proficiency_bonus_once/two-sources",
+     "situation": "Proficient in Stealth from both a background and a class; Dexterity 14, level 5.",
+     "inputs": {
+      "rogue_level": 5,
+      "dex": 14
+     },
+     "expected": {
+      "bonus": 5
+     },
+     "basis": "stated",
+     "why": "2 + 3; the bonus isn't added twice.",
+     "math": [
+      "mod(dex)+pb(level)==x['bonus']"
+     ]
+    },
+    {
+     "id": "general.proficiency_bonus_once/two-doublings",
+     "situation": "Two effects each double the Proficiency Bonus on a Stealth check; Dexterity 14, level 5.",
+     "inputs": {
+      "rogue_level": 5,
+      "dex": 14
+     },
+     "expected": {
+      "bonus": 8
+     },
+     "basis": "stated",
+     "why": "2 + 6; doubled once.",
+     "math": [
+      "mod(dex)+2*pb(level)==x['bonus']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "general.proficiency_bonus_once"
+  },
+  {
+   "name": "Until your next turn",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": null,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 17: Thief’s Reflexes",
+    "pages": [
+     64
+    ],
+    "quotes": [
+     "You can take two turns during the first round of any combat."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "ends": "on the next turn taken, even in the same round"
+   },
+   "cases": [
+    {
+     "id": "general.until_your_next_turn/second-turn",
+     "situation": "On the first turn of combat a Thief with Thief's Reflexes causes an effect that lasts until the start of their next turn.",
+     "inputs": {
+      "rogue_level": 17
+     },
+     "expected": {
+      "ends_at": "the start of the Thief's second turn in round 1"
+     },
+     "basis": "derived",
+     "why": "The second turn is the Thief's next turn.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "general.until_your_next_turn"
+  },
+  {
+   "name": "Regained uses stop at the maximum",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": null,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 5: Font of Inspiration",
+    "pages": [
+     32
+    ],
+    "quotes": [
+     "you can expend a spell slot (no action required) to regain one expended use of Bardic Inspiration"
+    ],
+    "related": []
+   },
+   "numbers": {
+    "limit": "only expended uses come back"
+   },
+   "cases": [
+    {
+     "id": "general.regained_uses_stop_at_the_maximum/all-uses-left",
+     "situation": "A Bard with Charisma 18 and all 4 uses left tries to regain a use of Bardic Inspiration with a slot.",
+     "inputs": {
+      "bard_level": 5,
+      "cha": 18,
+      "uses_left": 4
+     },
+     "expected": {
+      "uses_left": 4
+     },
+     "basis": "derived",
+     "why": "It gives back an expended use, and none is expended.",
+     "math": [
+      "max(mod(cha),1)==x['uses_left']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "general.regained_uses_stop_at_the_maximum"
+  }
+ ]
+}
