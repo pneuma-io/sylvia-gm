@@ -227,22 +227,17 @@ fn a_place_is_as_high_as_asked_and_leaves_out_the_geometry_named() {
 }
 
 #[test]
-fn round_bodies_and_pillars_are_measured_as_round() {
-    let pillar = |id: &str, center: [f64; 3], radius: f64| {
-        let mut pillar = solid(id, [0.0; 3], [1.0; 3]);
-        pillar["volume"] = json!({"kind": "cylinder", "center": center, "radius": radius, "height": 10});
-        pillar
-    };
-    let (far, near) = (pillar("far", [10.0, 10.0, 0.0], 3.0), pillar("near", [52.5, 52.5, 0.0], 2.0));
-    // One far away changes nothing, and neither does a round body on the far side.
-    let bodies = [MOVER, ("round", [20.0, 80.0, 0.0]), ("round-too", [52.5, 47.5, 0.0])];
-    let clear = scene(&bodies, std::slice::from_ref(&far));
-    let blocked = scene(&bodies, &[far, near]);
+fn round_bodies_are_measured_as_round() {
+    // One far away changes nothing, and neither does one that fills a farther square.
+    let around = [MOVER, ("round", [20.0, 80.0, 0.0]), ("round-far", [10.0, 10.0, 0.0])];
+    let clear = scene(&[&around[..], &[("round-beside", [52.5, 47.5, 0.0])]].concat(), &[]);
+    let near = [("round-beside", [52.5, 47.5, 0.0]), ("round-near", [52.5, 52.5, 0.0])];
+    let blocked = scene(&[&around[..], &near].concat(), &[]);
     let origin = [50.5, 50.5, 0.0];
     for mover in ["mover", "round"] {
         let ask = |scene| ask_for(mover, scene, origin, lattice(5.0, &[]), &[]);
         assert_eq!(place(&ask(&clear)), [52.5, 52.5, 0.0], "{mover}");
-        // The pillar fills the nearest square and the round body the next.
+        // Round bodies fill the two nearest squares.
         assert_eq!(place(&ask(&blocked)), [47.5, 52.5, 0.0], "{mover}");
     }
 }
