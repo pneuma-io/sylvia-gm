@@ -56732,6 +56732,11 @@ tools:
         collection: definitions.srd_ammunition
         as: _pack_shot
         do:
+        - call: count_srd_ammunition
+          params:
+            actor_state: '{_actor_state_id}'
+            item: '{_pack_shot}'
+          condition: actor_state.ammunition != null and _pack_shot in actor_state.ammunition
         - call: match_srd_pack_to_ammunition
           params:
             actor_state: '{_actor_state_id}'
@@ -57272,7 +57277,8 @@ tools:
         type: object
   read_srd_ammunition:
     description: How many shots of this ammunition, or how many darts, a creature has left. One whose shots
-      nobody has counted yet has as many as its pack holds.
+      nobody has counted yet has as many as its pack holds. An older campaign's pack can hold ammunition
+      bought but never counted, and still count the shots taken; those bought are shots left too.
     effects:
     - set:
         field: _shots_left
@@ -57294,6 +57300,20 @@ tools:
           field: _shots_left
           value: actor_state.inventory_quantities[item]
         condition: _shots_left == 1 and actor_state.inventory_quantities != null and item in actor_state.inventory_quantities
+      on_false:
+      - condition: item != 'dart' and actor_state.inventory != null and item in actor_state.inventory and
+          actor_state.inventory_quantities != null and item in actor_state.inventory_quantities
+        on_true:
+        - set:
+            field: _shots_taken
+            value: 0
+        - set:
+            field: _shots_taken
+            value: actor_state.ammunition_expended[item]
+          condition: actor_state.ammunition_expended != null and item in actor_state.ammunition_expended
+        - set:
+            field: _shots_left
+            value: max(_shots_left, actor_state.inventory_quantities[item] - _shots_taken)
     metadata:
       category: internal
       visible_to_player: false
@@ -70246,6 +70266,10 @@ tools:
         > 0
       error: The creature has no tracked expended ammunition of this type.
     effects:
+    - call: count_srd_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: '{ammunition_type}'
     - set:
         field: _ammunition_expended_before
         value: actor_state.ammunition_expended[ammunition_type]

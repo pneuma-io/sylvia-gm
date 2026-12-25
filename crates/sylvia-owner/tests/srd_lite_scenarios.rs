@@ -11084,6 +11084,40 @@ fn an_older_packs_arrow_count_becomes_the_shots_left() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// 0.4.2 put bought arrows in the pack and never counted them as shots. Bram shot all twenty, bought
+/// twenty more and was refused. They are his: he shoots one, and nineteen are left in both places.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn arrows_bought_before_the_update_are_shot() {
+    let (bram, state) = bram_who_shot(0, 40, 20);
+    let mut shot = vec![json!({"subject": "receipt", "path": ["status"], "equals": "committed"})];
+    shot.extend(arrows_left(19).as_array().unwrap().iter().cloned());
+    let result = play(json!({
+        "id": "arrows-bought-before-the-update", "description": "Bram bought arrows under 0.4.2.",
+        "covers": [], "initial_state": [{"key": "entities", "value": {"bram": state}}],
+        "participants": [bram], "rolls": fight_rolls(&[(20, 15), (6, 1)]),
+        "steps": [aims_at_the_wolf("shortbow"), shoots("attack-ranged-dexterity", J::Array(shot))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The same purchase, and the next thing Bram buys is something else. Every arrow stays, whether he had
+/// shot his first twenty or none.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_trade_keeps_the_arrows_bought_before_the_update() {
+    for (shots, spent, left) in [(0, 20, 20), (20, 0, 40)] {
+        let (bram, state) = bram_who_shot(shots, 40, spent);
+        let result = play(json!({
+            "id": format!("a-trade-keeps-{left}-arrows"), "description": "Bram buys rope.",
+            "covers": [], "initial_state": [{"key": "entities", "value": {"bram": state}}],
+            "participants": [bram], "rolls": [],
+            "steps": [trade(0, "bram", &[("rope", 1)], &[], arrows_left(left))]
+        }));
+        assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    }
+}
+
 /// Arrows bought on top of the ones he had, then some sold.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
