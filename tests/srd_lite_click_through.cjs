@@ -577,12 +577,13 @@ test('click-through basic play: a caster and a martial character each play a who
     assert.match(await note.innerText(), /Queued a switch to the Ranged set · 1 waiting in the queue/);
     // The map says the same.
     assert.match(await mapPanel(page).locator('.map-queue-note').innerText(), /Queued a switch to the Ranged set · 1 waiting/);
-    await page.waitForFunction(
-      () =>
-        document.querySelector('[data-panel-id="dnd-inventory"] [data-equipment-row="ranged"] [data-panel-action-id]')
-          ?.disabled,
-    );
-    assert.match(await useRanged.getAttribute('aria-description'), /Already in the queue/);
+    // The line shows while the step is still being saved; the button says why it is off once it is.
+    await page.waitForFunction(() => {
+      const button = document.querySelector(
+        '[data-panel-id="dnd-inventory"] [data-equipment-row="ranged"] [data-panel-action-id]',
+      );
+      return button?.disabled && /Already in the queue/.test(button.getAttribute('aria-description') || '');
+    });
     // Bram's ranged pair holds a shortbow: with the switch to it queued, Ranged is a choice.
     const ranged = mapPanel(page).locator('[data-tactical-action="attack-ranged-dexterity"]');
     await page
