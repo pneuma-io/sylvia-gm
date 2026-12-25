@@ -243,6 +243,8 @@ pub struct MemoryStateBridge {
     before_entities: Dict,
     before_combat: Dict,
     before_participants: Dict,
+    /// Whether every write is refused, so that one copy can serve many runs.
+    read_only: bool,
 }
 
 impl MemoryStateBridge {
@@ -282,7 +284,23 @@ impl MemoryStateBridge {
             entities,
             combat,
             participants,
+            read_only: false,
         })
+    }
+
+    /// The same copy for runs that only read: every write to it is refused, so what one run was
+    /// given is what the next is given.
+    #[must_use]
+    pub fn into_read_only(mut self) -> Self {
+        self.read_only = true;
+        self
+    }
+
+    fn writable(&self) -> Result<(), ExecError> {
+        if self.read_only {
+            return Err(ExecError::package_runtime("This run only reads the campaign"));
+        }
+        Ok(())
     }
 
     fn entity(&self, entity_id: &str) -> Result<&Dict, ExecError> {
@@ -296,6 +314,7 @@ impl MemoryStateBridge {
     }
 
     fn entity_mut(&mut self, entity_id: &str) -> Result<&mut Dict, ExecError> {
+        self.writable()?;
         if entity_id == "state" {
             return Ok(&mut self.state);
         }
@@ -442,6 +461,7 @@ impl StateBridge for MemoryStateBridge {
     }
 
     fn create_entity(&mut self, entity_id: &Value, value: &Value) -> Result<(), ExecError> {
+        self.writable()?;
         let valid = matches!(entity_id, Value::Str(text)
             if entity_identity(text) && !matches!(&**text, "state" | "combat" | "entities" | "participants"));
         if !valid {
@@ -472,6 +492,7 @@ impl StateBridge for MemoryStateBridge {
         field_path: &str,
         value: Value,
     ) -> Result<(), ExecError> {
+        self.writable()?;
         let namespace = self.namespace.clone();
         let Some(Value::Dict(participant)) = self.participants.get_mut(participant_id) else {
             return Err(ExecError::package_runtime("Participant mutation requires the owning Ruleset"));

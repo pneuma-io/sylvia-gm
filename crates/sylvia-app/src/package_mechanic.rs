@@ -1106,6 +1106,9 @@ pub struct Seen {
     pub participants: JsonMap,
 }
 
+/// The input that names the creature a line's procedure works out.
+pub const CREATURE_INPUT: &str = "creature";
+
 /// The names a control's own declaration reads, with their values. They are kept as the evaluator
 /// reads them: a character's whole record is converted once, not for every expression over it.
 #[derive(Debug, Clone)]
@@ -1125,7 +1128,20 @@ impl ControlNames {
     pub fn remove(&mut self, name: &str) {
         self.0.shift_remove(name);
     }
+
+    /// What a procedure found, as `name`.
+    pub fn insert_found(&mut self, name: &'static str, found: &Found) {
+        self.0.insert(name.to_owned(), found.0.clone());
+    }
 }
+
+/// The campaign as the player knows it, for procedures that only read. One copy serves every
+/// creature a panel shows: a write to it is refused.
+pub struct PlayersCopy(MemoryStateBridge);
+
+/// The private values a procedure set, by name.
+#[derive(Debug, Clone)]
+pub struct Found(Value);
 
 impl PlayerActionChecker {
     /// An expression of the control's own declaration (who has it, where a choice's values come
@@ -1148,6 +1164,49 @@ impl PlayerActionChecker {
         };
         let value = sylvia_engine::expr::eval::evaluate_expression(expression, &eval).ok()?;
         json_safe(&value).ok()
+    }
+
+    /// The campaign as the player knows it, for [`Self::work_out`]. `None` when its saved state
+    /// isn't one the Ruleset can read.
+    pub fn players_copy(&self, state: &JsonMap, participants: &JsonMap) -> Option<PlayersCopy> {
+        let known = |map: Dict| match player_known(&Value::dict(map)) {
+            Ok(Value::Dict(map)) => Some((*map).clone()),
+            _ => None,
+        };
+        let package = &self.0.package_id;
+        let roots = ["state", "entities", "combat"].map(|root| format!("{package}.{root}"));
+        let state = state.iter().filter(|(key, _)| roots.contains(key));
+        let state = known(state.map(|(key, value)| (key.clone(), Value::from_json(value))).collect())?;
+        let participants = known(dict_of(participants))?;
+        let copy = MemoryStateBridge::new(package, &state, Some(&participants)).ok()?;
+        Some(PlayersCopy(copy.into_read_only()))
+    }
+
+    /// What the Ruleset's procedure `name` sets for `creature`, on the player's copy: it rolls,
+    /// spends and saves nothing. `None` when it can't be worked out.
+    pub fn work_out(&self, name: &str, creature: &str, copy: &mut PlayersCopy) -> Option<Found> {
+        let host = self.0.host();
+        let values = Dict::from_iter([(CREATURE_INPUT.to_owned(), Value::str(creature))]);
+        let budget = ExecutionBudget { preflight_only: true, ..ExecutionBudget::default() };
+        let combat = Combat::own(copy.0.combat().clone());
+        let bridge: &mut (dyn StateBridge + 'static) = &mut copy.0;
+        let mode = NestedMode::Preflight;
+        let mut dice = Dice::new();
+        let result = execute_tool(
+            name,
+            &values,
+            &*host,
+            Some(bridge),
+            combat,
+            Some(&budget),
+            &mut dice,
+            None,
+            None,
+            mode,
+        )
+        .ok()?;
+        let private = result.context.into_iter().filter(|(name, _)| name.starts_with('_'));
+        result.success.then(|| Found(Value::dict(private.collect())))
     }
 
     /// The decision for these inputs. `open` names the inputs the player hasn't picked yet (an

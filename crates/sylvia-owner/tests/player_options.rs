@@ -270,19 +270,28 @@ fn declare_copy(record: &mut JsonMap, tool: &str, input: &str, source: &str) {
 
 /// The crew's campaign: Ann, a mate (rank 2, steady), and Bo, a hand (rank 1, shaken).
 async fn crew(directory: &Path) -> (StoreHandle, StoreThread) {
-    let mut compiled = compile_ruleset_source(SOURCE.as_bytes()).expect("the crew's ruleset compiles");
+    campaign_of(directory, SOURCE, json!({}), J::Null).await
+}
+
+/// The campaign of `source`, a form of the crew's ruleset, with `others` beside the crew and `scene` as
+/// the bay they row in.
+async fn campaign_of(directory: &Path, source: &str, others: J, scene: J) -> (StoreHandle, StoreThread) {
+    let mut compiled = compile_ruleset_source(source.as_bytes()).expect("the crew's ruleset compiles");
     declare_copy(&mut compiled.draft.record, "hail_the_shore", "voice", "rower");
     declare_copy(&mut compiled.draft.record, "pass_the_word", "echo", "word");
     let archive =
         materialize_package_archive(&[compiled.draft]).expect("the crew's ruleset archives").archive;
-    let scenario = json!({
-        "participants": [rower("ann", "Ann"), rower("bo", "Bo")],
-        "initial_state": [{"key": "entities", "value": {
-            "ann": {"strokes": 1, "max_strokes": 2, "rank": 2, "nerve": 1,
-                    "songs": ["The Long Haul"]},
-            "bo": {"strokes": 0, "max_strokes": 2, "rank": 1, "nerve": 0},
-        }}],
+    let mut entities = json!({
+        "ann": {"strokes": 1, "max_strokes": 2, "rank": 2, "nerve": 1, "songs": ["The Long Haul"]},
+        "bo": {"strokes": 0, "max_strokes": 2, "rank": 1, "nerve": 0},
     });
+    entities.as_object_mut().unwrap().extend(others.as_object().unwrap().clone());
+    let mut initial_state = vec![json!({"key": "entities", "value": entities})];
+    if !scene.is_null() {
+        initial_state.push(json!({"key": "combat", "value": {"bay": scene}}));
+    }
+    let scenario =
+        json!({"participants": [rower("ann", "Ann"), rower("bo", "Bo")], "initial_state": initial_state});
     let (store, thread) = open(&directory.join("crew.sqlite3")).await;
     let mut create =
         prepare_campaign(&store, &archive, scenario.as_object().unwrap()).await.expect("prepared");
@@ -417,6 +426,158 @@ fn a_panel_shows_each_characters_lines_worked_out() {
             crew.unwrap()["data"]["character_lines"],
             json!({"ann": {"drills": drills(4, 6, true), "songs": songs}, "bo": {"drills": drills(2, 3, false)}})
         );
+        close(store, thread).await;
+    });
+}
+
+/// The crew's ruleset with a map of the bay, a procedure that works out how well a boat's crew is
+/// guarded, and two groups of lines for every creature the player is shown.
+fn bay_source() -> String {
+    let with = |source: String, find: &str, replace: &str| {
+        assert_eq!(source.matches(find).count(), 1, "the crew's ruleset holds {find:?} once");
+        source.replace(find, replace)
+    };
+    let source = with(
+        SOURCE.to_owned(),
+        "private_mechanics: []\n",
+        "private_mechanics:
+- {name: work_out_guard, family: guard, description: Work out a rower's guard., configure: {}}
+- {name: raise_the_guard, family: raise, description: Raise a rower's guard., configure: {}}
+",
+    );
+    let source = with(
+        source,
+        "  bell:\n    parameters: []\n",
+        "  guard:
+    parameters:
+    - {name: creature, type: entity_id, source: choice, resolve: entity, kind: rower}
+    pre_conditions: []
+    effects:
+    - set: {field: _guard, value: 10 + creature.rank}
+    - condition: creature.nerve >= 1
+      on_true:
+      - set: {field: _guard, value: _guard + 2}
+      - list_push: {list: _lasting, value: \"{'label': 'Steady', 'left': creature.nerve}\"}
+    narrative: {}
+  raise:
+    parameters:
+    - {name: creature, type: entity_id, source: choice, resolve: entity, kind: rower}
+    pre_conditions: []
+    effects:
+    - set: {field: creature.rank, value: creature.rank + 1}
+    - set: {field: _guard, value: creature.rank}
+    narrative: {}
+  bell:\n    parameters: []\n",
+    );
+    let source = with(
+        source,
+        "      character_lines:\n        kind: literal\n        value:\n",
+        "      character_lines:
+        kind: literal
+        value:
+          guard:
+            label: Guard
+            for: creatures
+            worked_out_by: work_out_guard
+            from: definitions.one
+            text: value
+            number: found._guard
+          lasting:
+            label: Lasting
+            for: creatures
+            worked_out_by: work_out_guard
+            from: found._lasting
+            text: value.label
+            ends: \"'{value.left} strokes left'\"
+          raised:
+            label: Raised
+            for: creatures
+            worked_out_by: raise_the_guard
+            from: definitions.one
+            text: value
+            number: found._guard
+",
+    );
+    let source = with(source, "definitions:\n", "definitions:\n  one: [Guard]\n");
+    with(
+        source,
+        "ui_surfaces:\n",
+        "ui_surfaces:
+- id: bay
+  capability: example.rowing.crew
+  renderer: coordinate_map
+  source:
+    kind: object
+    fields:
+      scene: {kind: state, namespace: example.rowing, key: combat.bay}
+  actions:
+  - id: row-on
+    label: Row on
+    intent: pull_oar
+    params: {}
+    bindings: {rower: actor}
+    actor_reference: rower_id
+    granted_when: 'true'
+",
+    )
+}
+
+/// The bay, with a body for each creature: `shown` ones have the display record players see.
+fn bay(bodies: &[(&str, bool)]) -> J {
+    let bodies: Vec<J> = bodies
+        .iter()
+        .enumerate()
+        .map(|(index, (id, shown))| {
+            let mut metadata = json!({"rower_id": id});
+            if *shown {
+                metadata["player"] = json!({"label": id, "kind": "creature"});
+            }
+            json!({"id": format!("body-{id}"), "map_id": "bay", "position": [1.5 + index as f64 * 2.0, 1.5, 0],
+                   "footprint": {"kind": "circle", "radius": 0.5}, "height": 2, "facing": [1, 0],
+                   "active": true, "movement": "blocking", "visibility": "clear", "metadata": metadata})
+        })
+        .collect();
+    json!({
+        "format": 1,
+        "map": {"id": "bay", "revision": 0, "bounds": {"min": [0, 0, 0], "max": [60, 40, 10]},
+                "grid": {"cell_size": 1, "unit": "ft", "origin": [0, 0]},
+                "layers": [{"id": "water", "min_elevation": 0, "max_elevation": 10}]},
+        "geometry": [], "entities": bodies, "zones": [], "terrain": [],
+    })
+}
+
+/// A group for creatures is worked out for each one the player is shown, the crew and the raider on
+/// the map alike, by a procedure of the ruleset's. The raider the map hides has no line, and a
+/// procedure that would change the campaign shows nothing and changes nothing.
+#[test]
+fn a_panel_shows_lines_for_each_creature_the_player_is_shown() {
+    runtime().block_on(async {
+        let directory = scratch("options-creatures");
+        let raiders = json!({
+            "raider": {"strokes": 0, "max_strokes": 1, "rank": 4, "nerve": 3},
+            "lurker": {"strokes": 0, "max_strokes": 1, "rank": 5, "nerve": 1},
+        });
+        let scene = bay(&[("ann", true), ("bo", true), ("raider", true), ("lurker", false)]);
+        let (store, thread) = campaign_of(directory.path(), &bay_source(), raiders, scene).await;
+        let before = snapshots::snapshot(&store, CAMPAIGN).await.unwrap().state.state;
+        let panels = json!(campaign_panels(&store, CAMPAIGN, None).await.unwrap());
+        let crew = panels["surfaces"].as_array().unwrap().iter().find(|surface| surface["id"] == "crew");
+        let lines = &crew.unwrap()["data"]["character_lines"];
+        let guard = |number: i64| {
+            json!({"label": "Guard", "rows": [{"text": "Guard", "number": number, "marked": false}]})
+        };
+        let steady = |left: &str| {
+            json!({"label": "Lasting", "rows": [{"text": "Steady", "marked": false, "ends": left}]})
+        };
+        assert_eq!(lines["ann"]["guard"], guard(14), "{panels:#}");
+        assert_eq!(lines["ann"]["lasting"], steady("1 strokes left"));
+        assert!(lines["ann"].get("drills").is_some(), "a character keeps its own groups");
+        assert_eq!(lines["bo"]["guard"], guard(11));
+        assert_eq!(lines["bo"].get("lasting"), None);
+        assert_eq!(lines["raider"], json!({"guard": guard(16), "lasting": steady("3 strokes left")}));
+        assert_eq!(lines.get("lurker"), None, "{lines:#}");
+        assert_eq!(lines["ann"].get("raised"), None, "a procedure that writes is refused");
+        assert_eq!(json!(before), json!(snapshots::snapshot(&store, CAMPAIGN).await.unwrap().state.state));
         close(store, thread).await;
     });
 }

@@ -184,7 +184,7 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         code: "character_lines_invalid",
-        requires: "a panel's character lines are well formed and read only the character, the definitions and the row",
+        requires: "a panel's character lines are well formed, read only what they may, and use a procedure that only reads",
     },
     Rule {
         code: "shipped_item_unnamed",

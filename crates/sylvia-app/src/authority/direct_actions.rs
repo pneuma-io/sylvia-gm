@@ -399,7 +399,7 @@ pub(super) fn player_control_scope(
 }
 
 /// The participants' context payloads, as the package checks read them.
-fn participants(state: &sylvia_domain::authority::CampaignState) -> JsonMap {
+pub(super) fn participants(state: &sylvia_domain::authority::CampaignState) -> JsonMap {
     state
         .participants
         .iter()

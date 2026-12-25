@@ -23,6 +23,7 @@
 
 use super::authoring_shape::EVALUATED_VALUE_FIELDS;
 use super::data_ops::to_str;
+use super::schema_validator::EffectKind;
 use crate::expr::parser::{parse_expression, Node};
 use std::collections::{BTreeMap, BTreeSet};
 use sylvia_base::yaml::Data;
@@ -147,17 +148,14 @@ pub fn missing_inputs(ruleset: &Data) -> Vec<UnknownName> {
     each_call(ruleset, &mut |call| {
         let Some(Data::List(parameters)) = call.definition.get_str("parameters") else { return };
         for parameter in parameters {
-            let Some(Data::Str(name)) = parameter.get_str("name") else { continue };
-            let given = |key: &str| !matches!(parameter.get_str(key), None | Some(Data::None));
-            let optional = matches!(parameter.get_str("required"), Some(Data::Bool(false)));
-            let passed = call.passed.iter().any(|(key, _)| to_str(key) == *name);
-            if passed || optional || given("default") || given("from_state") {
+            let Some(name) = required_input(parameter) else { continue };
+            if call.passed.iter().any(|(key, _)| to_str(key) == *name) {
                 continue;
             }
             missing.push(UnknownName {
                 code: CALL_INPUT_MISSING,
                 path: call.path.to_owned(),
-                name: name.clone(),
+                name: name.to_owned(),
                 message: format!(
                     "the call leaves out '{name}', which '{}' requires, so the call is refused every time \
                      it runs",
@@ -167,6 +165,85 @@ pub fn missing_inputs(ruleset: &Data) -> Vec<UnknownName> {
         }
     });
     missing
+}
+
+/// What a run of one tool that may only read would do.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ReadingRun {
+    /// The inputs it must be given.
+    pub required: Vec<String>,
+    /// The steps such a run refuses, those of the tools it calls included: each one's runtime path
+    /// and what it does.
+    pub refused: Vec<(String, String)>,
+    /// The private names it leaves set.
+    pub sets: BTreeSet<String>,
+    /// Whether it may set any private name (see the module notes).
+    pub sets_any: bool,
+}
+
+/// How `tool` would run where it may only read. `None` when the runtime has no such tool.
+pub fn reading_run(ruleset: &Data, tool: &str) -> Option<ReadingRun> {
+    let Some(Data::Dict(tools)) = ruleset.get_str("tools") else { return None };
+    let tools: Vec<(String, &Data)> = tools.iter().map(|(name, tool)| (to_str(name), tool)).collect();
+    let by_name: BTreeMap<&str, &Data> = tools.iter().map(|(name, tool)| (name.as_str(), *tool)).collect();
+    let definition = by_name.get(tool)?;
+    let mut run = ReadingRun::default();
+    if let Some(Data::List(parameters)) = definition.get_str("parameters") {
+        run.required = parameters.iter().filter_map(required_input).map(str::to_owned).collect();
+    }
+    let mut waiting = vec![tool.to_owned()];
+    let mut seen = BTreeSet::from([tool.to_owned()]);
+    while let Some(name) = waiting.pop() {
+        let Some(definition) = by_name.get(name.as_str()) else { continue };
+        let at = format!("$.tools.{name}");
+        if definition.get_str("spends").is_some_and(|spends| !matches!(spends, Data::None)) {
+            run.refused.push((format!("{at}.spends"), "spends a resource".to_owned()));
+        }
+        each_effect_at(definition.get_str("effects"), &format!("{at}.effects"), &mut |effect, path| {
+            run.refused.extend(refused_steps(effect).into_iter().map(|does| (path.to_owned(), does)));
+            if let Some((callee, _)) = call_of(effect).filter(|(callee, _)| seen.insert(callee.clone())) {
+                waiting.push(callee);
+            }
+        });
+    }
+    let mut names = declared(definition);
+    names.extend(writes(tool, &by_name, &mut BTreeMap::new(), &mut BTreeSet::new()));
+    run.sets_any = names.remove(ANY_PRIVATE);
+    run.sets = names.into_iter().filter(|name| name.starts_with('_')).collect();
+    Some(run)
+}
+
+/// The name of an input that has to be given: no default, no value read from the campaign's state.
+fn required_input(parameter: &Data) -> Option<&str> {
+    let Some(Data::Str(name)) = parameter.get_str("name") else { return None };
+    let given = |key: &str| !matches!(parameter.get_str(key), None | Some(Data::None));
+    let optional = matches!(parameter.get_str("required"), Some(Data::Bool(false)));
+    (!optional && !given("default") && !given("from_state")).then_some(name.as_str())
+}
+
+/// What a step does that a run which only reads refuses.
+fn refused_steps(effect: &Data) -> Vec<String> {
+    let Data::Dict(pairs) = effect else { return Vec::new() };
+    let mut refused = Vec::new();
+    for (key, body) in pairs {
+        let Some(kind) = EffectKind::parse(&to_str(key)) else { continue };
+        if !kind.runs_in_preflight() {
+            refused.push(format!("runs a '{}' step", kind.name()));
+            continue;
+        }
+        let named = match kind {
+            EffectKind::Set => body.get_str("field"),
+            EffectKind::ListPush | EffectKind::ListPop => body.get_str("list"),
+            _ => None,
+        };
+        let Some(Data::Str(name)) = named else { continue };
+        // A list with a plain name is the run's own; a `set` of one is the fight's.
+        let own = name.starts_with('_') || (kind != EffectKind::Set && !name.contains(['.', '[', '{']));
+        if !own {
+            refused.push(format!("changes '{name}'"));
+        }
+    }
+    refused
 }
 
 /// One `call` step of a tool, to a tool that exists. A call to one that doesn't is another rule's.
@@ -682,6 +759,16 @@ pub fn roots_read(expression: &str) -> Option<BTreeSet<String>> {
     Some(roots)
 }
 
+/// The fields an expression reads directly on `root` (`total` in `found.total + 1`).
+pub fn fields_read(expression: &str, root: &str) -> BTreeSet<String> {
+    let mut paths = Vec::new();
+    if let Ok(node) = parse_expression(expression) {
+        super::state_draft::field_paths(&node, &mut paths);
+    }
+    let of_root = paths.into_iter().filter(|(name, _)| name == root);
+    of_root.filter_map(|(_, field)| field.into_iter().next()).collect()
+}
+
 /// The first name of each `{placeholder}` of a text.
 pub fn placeholder_roots(text: &str) -> BTreeSet<String> {
     placeholders(text).iter().filter_map(|path| path.split('.').next()).map(str::to_owned).collect()
@@ -979,5 +1066,61 @@ mod tests {
     fn placeholders_are_found_as_the_executor_finds_them() {
         assert_eq!(placeholders("a {b.c} {not valid} {d}"), vec!["b.c".to_owned(), "d".to_owned()]);
         assert_eq!(placeholders("{{x}}"), vec!["x".to_owned()]);
+    }
+
+    const READING: &str = "tools:
+  guard:
+    parameters:
+    - {name: creature, resolve: entity}
+    - {name: bonus, default: 0}
+    effects:
+    - set: {field: _guard, value: creature.guard + bonus}
+    - call: {call: cover, params: {creature: creature}}
+      export_context: '*'
+    - list_push: {list: _causes, value: _cover}
+  cover:
+    parameters:
+    - {name: creature, resolve: entity}
+    effects:
+    - condition: creature.crouched
+      on_true:
+      - set: {field: _cover, value: 2}
+";
+
+    #[test]
+    fn a_tool_that_only_reads_is_told_from_one_that_writes_or_rolls() {
+        let run = |find: &str, replace: &str| {
+            assert_eq!(READING.matches(find).count(), 1, "{find}");
+            reading_run(&ruleset(&READING.replace(find, replace)), "guard").expect("the tool")
+        };
+        let clean = run("value: 2", "value: 5");
+        assert_eq!(
+            (clean.required.clone(), clean.refused.clone()),
+            (vec!["creature".to_owned()], Vec::new())
+        );
+        for name in ["_guard", "_cover", "_causes", "_creature_id"] {
+            assert!(clean.sets.contains(name), "{name}: {clean:?}");
+        }
+        assert!(!clean.sets_any);
+        let at = "$.tools.cover.effects[0].on_true[0]";
+        for (find, replace, path, does) in [
+            ("{field: _cover,", "{field: creature.cover,", at, "changes 'creature.cover'"),
+            ("set: {field: _cover, value: 2}", "dice: {expression: 1d4}", at, "runs a 'dice' step"),
+            (
+                "{list: _causes,",
+                "{list: creature.causes,",
+                "$.tools.guard.effects[2]",
+                "changes 'creature.causes'",
+            ),
+        ] {
+            assert_eq!(run(find, replace).refused, vec![(path.to_owned(), does.to_owned())]);
+        }
+        assert_eq!(reading_run(&ruleset(READING), "parry"), None);
+    }
+
+    #[test]
+    fn the_fields_read_on_one_root() {
+        let read = fields_read("found._guard + value.size + min(found._causes.first, 2)", "found");
+        assert_eq!(read, BTreeSet::from(["_causes".to_owned(), "_guard".to_owned()]));
     }
 }

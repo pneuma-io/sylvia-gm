@@ -23,11 +23,19 @@ mechanic_families:
     effects:
     - log: {message: The bell rings.}
     narrative: {}
+  watch:
+    parameters:
+    - {name: creature, type: entity_id, source: choice, resolve: entity, kind: sailor}
+    pre_conditions: []
+    effects:
+    - set: {field: _watch, value: creature.rank}
+    narrative: {}
 public_actions:
 - {name: ring_bell, family: bell, description: Ring the bell., configure: {}, capability: example.drill-rules.crew,
    state_predicates: [], turn_statuses: [open], writers: [dm], reference_availability: included,
    gameplay_resolution: engine_family, deterministic_part: null, gm_part: null}
-private_mechanics: []
+private_mechanics:
+- {name: work_out_watch, family: watch, description: Work out a sailor's watch., configure: {}}
 definitions:
   drills:
   - {id: rowing, label: Rowing}
@@ -62,6 +70,14 @@ ui_surfaces:
             text: value.label
             number: actor_state.rank
             marked: value.id in actor.data.trained
+          watch:
+            label: Watch
+            for: creatures
+            worked_out_by: work_out_watch
+            from: definitions.drills
+            text: value.label
+            number: found._watch
+            ends: value.id
   actions: []
 operating_guide: null
 ";
@@ -87,12 +103,55 @@ fn lines_that_read_the_character_and_the_row_have_no_finding() {
 #[test]
 fn a_line_that_can_never_be_worked_out_is_found() {
     for (find, replace, path, says) in [
-        ("text: value.label", "text: value.label +", ".drills.text", "doesn't parse"),
-        ("from: definitions.drills", "from: state.drills", ".drills.from", "reads 'state'"),
-        ("from: definitions.drills", "from: value.drills", ".drills.from", "reads 'value'"),
+        (
+            "Drills\n            from: definitions.drills\n            text: value.label",
+            "Drills\n            from: definitions.drills\n            text: value.label +",
+            ".drills.text",
+            "doesn't parse",
+        ),
+        (
+            "Drills\n            from: definitions",
+            "Drills\n            from: state",
+            ".drills.from",
+            "reads 'state'",
+        ),
+        (
+            "Drills\n            from: definitions",
+            "Drills\n            from: value",
+            ".drills.from",
+            "reads 'value'",
+        ),
         ("number: actor_state.rank", "number: actor_state.rnak", ".drills.number", "rnak"),
         ("in actor.data.trained", "in actor.data.trianed", ".drills.marked", "trianed"),
-        ("text: value.label", "words: value.label", "", "words"),
+        ("ends: value.id", "lasts: value.id", "", "lasts"),
+        ("for: creatures", "for: everyone", "", "everyone"),
+        ("ends: value.id", "ends: actor.name", ".watch.ends", "reads 'actor'"),
+        ("marked: value.id in", "marked: found._watch in", ".drills.marked", "reads 'found'"),
+        ("found._watch", "found.watch", ".watch.number", "never sets"),
+        (
+            "worked_out_by: work_out_watch",
+            "worked_out_by: keep_watch",
+            ".watch.worked_out_by",
+            "no procedure",
+        ),
+        (
+            "value: creature.rank}\n",
+            "value: creature.rank}\n    - log: {message: The watch is set.}\n",
+            ".watch.worked_out_by",
+            "runs a 'log' step",
+        ),
+        (
+            "value: creature.rank}\n",
+            "value: creature.rank}\n    - set: {field: creature.rank, value: 1}\n",
+            ".watch.worked_out_by",
+            "changes 'creature.rank'",
+        ),
+        (
+            "name: creature, type: entity_id",
+            "name: sailor, type: entity_id",
+            ".watch.worked_out_by",
+            "'sailor'",
+        ),
     ] {
         let found = findings_with(find, replace);
         assert_eq!(found.len(), 1, "one finding for {replace:?}: {found:#?}");
