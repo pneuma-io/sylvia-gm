@@ -129,6 +129,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
         // side by side has further rows below, never cards off to the side.
         assert.ok(geometry.card.top >= geometry.strip.top - 0.5 && geometry.card.bottom <= geometry.strip.bottom + 0.5,
           `the card fits the strip: ${JSON.stringify(geometry)}`);
+        assert.ok(geometry.details.bottom <= geometry.strip.bottom + 0.5, `Details is inside the strip: ${JSON.stringify(geometry)}`);
         assert.equal(geometry.sideways, false, `no card is off to the side: ${JSON.stringify(geometry)}`);
         for (const part of ['name', 'bars', 'weapon', 'details']) {
           assert.ok(!overlaps(geometry.role, geometry[part]), `the role overlaps the ${part}: ${JSON.stringify(geometry)}`);

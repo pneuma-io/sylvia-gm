@@ -150,6 +150,7 @@ for (const viewport of [{ width: 2560, height: 1300 }, { width: 1920, height: 10
             await page.keyboard.press('Home');
           } else await page.locator(`[data-view-mode="${view}"]`).click();
           const party = await page.locator('.squad-list').evaluate((list) => ({ width: list.clientWidth, content: list.scrollWidth,
+            height: list.clientHeight, rows: list.scrollHeight,
             cards: [...list.querySelectorAll('.squad-card')].map((card) => {
               const box = card.getBoundingClientRect(), edge = list.getBoundingClientRect(), cls = card.querySelector('.sq-name small');
               return { inside: box.left >= edge.left - 0.5 && box.right <= edge.right + 0.5, cls: cls.textContent,
@@ -157,6 +158,7 @@ for (const viewport of [{ width: 2560, height: 1300 }, { width: 1920, height: 10
             }) }));
           const at = `${size} members, ${view}: ${JSON.stringify(party)}`;
           assert.ok(party.content <= party.width, at);
+          if (size <= 4) assert.ok(party.rows <= party.height + 1, `a party of up to four needs no scrolling: ${at}`);
           assert.deepEqual(party.cards.map((card) => card.cls), ['Fighter 3', 'Cleric 3', 'Rogue 3', 'Wizard 3',
             'Ranger 3', 'Sorcerer 3'].slice(0, size), at);
           assert.ok(party.cards.every((card) => card.inside && card.whole), at);

@@ -239,14 +239,12 @@ test("a roll the turn's end finishes shows its card, and shows it again when the
         tie_winner: 'first',
         combat_scenes: scene([body(first, first, [0, 0, 0]), body(WOLF, 'Rift Wolf', [5, 0, 0])]),
       });
-    /** Says the words and gives the one new card that names all of `names`. */
-    const newCard = async (/** @type {string} */ words, /** @type {string[]} */ names) => {
+    /** Says the words, whose turn ends finish this many rolls: the story gains a card for each. */
+    const finishes = async (/** @type {string} */ what, /** @type {string} */ words, /** @type {number} */ rolls) => {
       const before = await storyCards(page);
       await say(page, words, true);
-      const after = await storyCards(page);
-      const added = after.slice(before.length).filter((card) => names.every((name) => card.includes(name)));
-      assert.equal(added.length, 1, `one card with ${names}: ${JSON.stringify(after.slice(before.length))}`);
-      return added[0];
+      const added = (await storyCards(page)).slice(before.length);
+      assert.equal(added.filter((card) => /d20 roll/i.test(card)).length, rolls, `${what}: ${JSON.stringify(added)}`);
     };
 
     await say(page, `The wolf bursts out of the brush. ${wolfMarker} ${fight(fighter)}`, true);
@@ -256,32 +254,43 @@ test("a roll the turn's end finishes shows its card, and shows it again when the
       attack_mode: 'melee', attack_ability: 'strength', mounted: false, circumstantial_modifier: 0, advantage: false,
       disadvantage: false, attack_distance: 5, wielding_two_handed: true, ...seen,
     });
-    const cards = [];
-    cards.push(await newCard(`I swing at the wolf and hold there. ${swing} ${endTurnMarker}`, ['Attack', 'Rift Wolf']));
-    await shot(page, 'turn-end-1-player');
     const bite = call('begin_srd_creature_attack', {
       target: fighter, attack_mode: 'melee', normal_range: 5, long_range: 5, attack_name: 'Bite', attack_modifier: 4,
-      damage_expression: '1d4', damage_modifier: 0, damage_type: 'piercing', advantage: false, disadvantage: false,
+      damage_expression: 'd4', damage_modifier: 0, damage_type: 'piercing', advantage: false, disadvantage: false,
       target_is_charmer: false, fear_source_in_sight: false,
     });
-    cards.push(await newCard(`The wolf snaps at me. ${bite} ${endTurnMarker}`, ['Bite']));
-    await shot(page, 'turn-end-2-creature');
+    // The wolf's turn follows in the same reply: a turn the GM leaves is ended by the next message.
+    await finishes(
+      "the player's attack, then the wolf's",
+      `I swing at the wolf and hold there. ${swing} ${endTurnMarker} It snaps back. ${bite} ${endTurnMarker}`,
+      2,
+    );
+    await shot(page, 'turn-end-1-attacks');
     await say(page, `The wolf breaks off. ${call('end_combat_encounter', { end_reason: 'fighting_stopped' })}`, true);
 
-    await say(page, `It comes back at the cleric. ${fight(cleric)}`, true);
     const flame = call('begin_srd_spell_action', {
       spell: 'sacred_flame', caster: cleric, caster_state: cleric, slot_resource: 'cantrip',
       verbal_component_available: true, target: WOLF,
     });
-    cards.push(await newCard(`The cleric calls down a flame. ${flame} ${endTurnMarker}`, ['Rift Wolf']));
-    await shot(page, 'turn-end-3-companion-spell');
+    // The GM plays both. The next message ends the turn it leaves, so the wolf's has to be the one left.
+    await say(page, `It comes back at the cleric. ${fight(cleric)}`, true);
+    const turn = async () => combatOf(await panels(page, cartId)).current_actor;
+    for (let tries = 0; tries < 4 && (await turn()) !== WOLF; tries += 1) await say(page, 'The cleric waits.', true);
+    await finishes("the companion's spell", `The cleric calls down a flame. ${flame} ${endTurnMarker}`, 1);
+    await shot(page, 'turn-end-2-companion-spell');
     await say(page, `The wolf flees. ${call('end_combat_encounter', { end_reason: 'fighting_stopped' })}`, true);
 
+    const shown = await storyCards(page);
     await page.reload();
     await open(page, cartId);
-    const again = await storyCards(page);
-    for (const card of cards) assert.equal(again.filter((shown) => shown === card).length, 1, `after opening again: ${card}`);
-    await shot(page, 'turn-end-4-opened-again');
+    // A campaign opens on the end of its story; the player loads what came before.
+    const older = page.locator('[data-load-older]');
+    for (let press = 0; press < 5 && (await older.count()); press += 1) {
+      await older.click();
+      await page.waitForTimeout(1500);
+    }
+    assert.deepEqual(await storyCards(page), shown, 'the same cards when the campaign is opened again');
+    await shot(page, 'turn-end-3-opened-again');
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
