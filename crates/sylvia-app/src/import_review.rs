@@ -18,6 +18,7 @@ use crate::character_card_import::{
     confirmation, is_hex64, lexists, preview_characters, preview_item, preview_reply, read_capped,
     save_decided, save_named_lorebook, write_synced, CardPreview, Decided,
 };
+use crate::character_chat::grouped;
 use crate::character_profiles::is_saved_by;
 use crate::lorebook_library::{is_saved_from, preview_lorebook};
 use crate::plan_bundle::TemporaryDirectory;
@@ -168,7 +169,8 @@ impl Listing {
         self.looked_at += paths.len();
         if self.looked_at > MAX_LISTED {
             return Err(refused(format!(
-                "This folder holds more than {MAX_LISTED} files and folders. Choose the one your characters are in."
+                "This folder holds more than {} files and folders. Choose the one your characters are in.",
+                grouped(MAX_LISTED)
             )));
         }
         let mut folders = Vec::new();
@@ -195,8 +197,9 @@ impl Listing {
     fn within_limits(&self, free_bytes: u64) -> DomainResult<()> {
         if self.files.len() > MAX_FILES {
             return Err(refused(format!(
-                "That is {} JSON and PNG files, and Sylvia reads up to {MAX_FILES} at a time. Choose a smaller folder.",
-                self.files.len()
+                "That is {} JSON and PNG files, and Sylvia reads up to {} at a time. Choose a smaller folder.",
+                grouped(self.files.len()),
+                grouped(MAX_FILES)
             )));
         }
         // A file over the limit for one is refused by itself, and isn't held.

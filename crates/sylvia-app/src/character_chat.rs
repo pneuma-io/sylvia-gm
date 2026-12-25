@@ -1007,7 +1007,7 @@ pub async fn send_message<E>(
 }
 
 /// The number with comma thousands separators.
-fn grouped(value: usize) -> String {
+pub(crate) fn grouped(value: usize) -> String {
     let digits = value.to_string();
     let mut out = String::new();
     for (index, digit) in digits.chars().enumerate() {
