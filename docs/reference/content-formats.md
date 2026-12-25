@@ -276,11 +276,26 @@ A character for whom it is false isn't offered the control; write `"true"` when 
 character has it. It answers "who has this", never "can it be done now": that is the
 tool's own preconditions.
 
+A newer control can stand in for an older one: `replaces` names the older control's `id` on the
+same panel. A character is shown one of the two. The newer one takes the place when the character
+has it and its tool is on offer (its `state_predicates` hold, counting the queued steps);
+otherwise the older one stays and the newer one isn't shown. So a `granted_when` that is false,
+or that can't be worked out, keeps the older button. A character without the older control is
+shown the newer one like any other. This changes only what is shown: a step queued from the older
+control still runs. Use it when a released control has to stay as it is for saved campaigns and a
+better one does its work. The older control can't have a `replaces` itself, and two newer controls
+may name the same older one.
+
 Each tool input the player picks gets a `choices` entry: `from`, an expression giving the
 list of values, with `label` giving each value's player words (`value` is the value), or
 `range`, a number between the expressions `min` and `max`. A choice reads the character,
 `state`, `combat` and `definitions`. The owner runs the tool's preconditions for each value,
-so each is offered with its own availability and reason. A point or direction picked on a
+so each is offered with its own availability and reason. Beside `from`, `where` says which values
+belong in the list at all, such as the carried items that are flags: an expression over the names
+`label` reads. A value for which it is false is left out; one it can't work out stays. It never
+says what can be done now: that is a precondition, whose reason the player reads. When the list can
+come out empty, give the tool a precondition that doesn't read the pick ("You carry no flag."), so
+the button says why it is off. A point or direction picked on a
 map stays a binding.
 
 Before the player picks, a control is decided on what is already known: a precondition, check
@@ -304,8 +319,17 @@ and its tool's character input must have that kind.
 {"id": "raise-flag", "label": "Raise a flag", "intent": "raise_flag", "params": {},
  "bindings": {"sailor": "actor"},
  "granted_when": "actor_state.rank >= 1",
- "choices": {"flag": {"from": "state.flags", "label": "value"},
+ "choices": {"flag": {"from": "actor_state.carried", "where": "value in state.flags", "label": "value"},
              "height": {"range": {"min": "1", "max": "actor_state.rank"}}}}
+```
+
+A newer version whose captain signals by the rules, beside the button that only gave the player
+words:
+
+```json
+{"id": "ask-to-signal", "label": "Signal", "say": "I signal the shore.", "granted_when": "true"},
+{"id": "signal", "label": "Signal", "intent": "signal_the_shore", "params": {},
+ "bindings": {"sailor": "actor"}, "granted_when": "true", "replaces": "ask-to-signal"}
 ```
 
 The panels draw these answers and hold no rules of their own: a character is shown the controls
@@ -322,8 +346,8 @@ version is only read; nothing is installed. It answers only who has the control;
 it can be used stay with the campaign's version. When no version answers, or the expression can't
 be worked out for that character, who has it isn't known, and the control stays on show.
 
-The ruleset check reports a missing or malformed `granted_when`, a required input no
-params, binding or choice fills, a malformed choice, a missing `reason`, and a character
+The ruleset check reports a missing or malformed `granted_when`, a `replaces` that can never take
+the older control's place, a required input no params, binding or choice fills, a malformed choice, a missing `reason`, and a character
 input of the wrong kind, each with its file, line and what to change. A package without
 these declarations still installs and plays as before, with the findings listed.
 

@@ -14,6 +14,9 @@
 //! - A control whose `granted_when` is false for a character isn't listed for it. One whose rules
 //!   are from before the declaration asks the newest version of the same Ruleset this app has
 //!   ([`super::control_grants`]); what that doesn't answer either is listed with `granted` null.
+//! - A control that `replaces` an older one on its panel and that older one are never both listed: the
+//!   newer one is, when the character has it and its tool is on offer, and otherwise the older one
+//!   ([`stand_in`]). Only what is shown changes: a step queued from either still runs.
 //! - A control that binds the character is listed under it; a control that binds no character
 //!   (a party's rest, a table's pieces) is listed once, under `shared`, if any character has it.
 //! - A control that only gives the player words for the Game Master runs nothing, so there is
@@ -21,8 +24,8 @@
 //!   on every host: one without a Game Master says so itself.
 //! - A map's cast gives each spell the character can cast with it, with each slot, decided with
 //!   the target still to pick.
-//! - A choice from a list gives each value with its label and its own decision; a bounded number
-//!   gives its range, and the number picked is checked on the pick.
+//! - A choice from a list gives each value its `where` doesn't leave out, with its label and its own
+//!   decision; a bounded number gives its range, and the number picked is checked on the pick.
 
 use super::actions::{participant_context, ActionError};
 use super::content_reads::CatalogTool;
@@ -272,12 +275,13 @@ fn options_on(
         controls.iter().partition(|control| control.intent.is_none() || control.character_input().is_some());
     let mut listed = Vec::new();
     for character in &characters {
-        let mut options = Vec::new();
+        let mut had = Vec::new();
         for control in &own {
-            let grant = granted(&mut reads, control, character)?;
-            if grant != Grant::No {
-                options.push(option(&mut reads, control, Some(character), grant)?);
-            }
+            had.push((*control, granted(&mut reads, control, character)?));
+        }
+        let mut options = Vec::new();
+        for (control, grant) in stand_in(&mut reads, had)? {
+            options.push(option(&mut reads, control, Some(character), grant)?);
         }
         let checker = reads.exposed.iter().find_map(|tool| tool.check_player_action.as_ref());
         let turn = match checker {
@@ -286,7 +290,7 @@ fn options_on(
         };
         listed.push(CharacterOptions { id: character.clone(), turn, options });
     }
-    let mut shared = Vec::new();
+    let mut had = Vec::new();
     for control in &unbound {
         let mut anyone = if characters.is_empty() { Grant::Yes } else { Grant::No };
         for character in &characters {
@@ -296,9 +300,11 @@ fn options_on(
                 _ => {}
             }
         }
-        if anyone != Grant::No {
-            shared.push(option(&mut reads, control, characters.first().map(String::as_str), anyone)?);
-        }
+        had.push((*control, anyone));
+    }
+    let mut shared = Vec::new();
+    for (control, grant) in stand_in(&mut reads, had)? {
+        shared.push(option(&mut reads, control, characters.first().map(String::as_str), grant)?);
     }
     Ok(PlayerOptions {
         campaign_id: campaign_id.to_owned(),
@@ -333,6 +339,40 @@ fn tool_for(reads: &mut Reads<'_>, intent: &str) -> Result<Option<(CatalogTool, 
         return Ok(Some((tool, true)));
     }
     Ok(<[_; 1]>::try_from(named(reads.unexposed()?)).ok().map(|[tool]| (tool, false)))
+}
+
+/// The controls to list, of those a character `had` or lacks: a control and the older one it
+/// `replaces` are never both listed. The newer one takes the older one's place when the character
+/// has it and its tool is on offer now; until then the older one stays and the newer one isn't
+/// listed. Without the older one, the newer one is listed like any other.
+fn stand_in<'a, 'b>(
+    reads: &mut Reads<'_>,
+    mut had: Vec<(&'b Control<'a>, Grant)>,
+) -> Result<Vec<(&'b Control<'a>, Grant)>, Failure> {
+    had.retain(|(_, grant)| *grant != Grant::No);
+    let replaced = |control: &Control<'a>| -> Option<(&'a Json, &'a Json)> {
+        control.action.get("replaces").map(|older| (control.surface, older))
+    };
+    let named = |control: &Control<'a>| control.action.get("id").map(|id| (control.surface, id));
+    let mut taken = Vec::new();
+    for (control, grant) in &had {
+        if let (Some(older), Grant::Yes) = (replaced(control), grant) {
+            if on_offer(reads, control)? {
+                taken.push(older);
+            }
+        }
+    }
+    had.retain(|(control, _)| !named(control).is_some_and(|name| taken.contains(&name)));
+    let shown: Vec<_> = had.iter().filter_map(|(control, _)| named(control)).collect();
+    had.retain(|(control, _)| !replaced(control).is_some_and(|older| shown.contains(&older)));
+    Ok(had)
+}
+
+/// Whether the tool a control runs is on offer now, or will be after the queued steps.
+fn on_offer(reads: &mut Reads<'_>, control: &Control<'_>) -> Result<bool, Failure> {
+    let Some(intent) = control.intent else { return Ok(true) };
+    Ok(tool_for(reads, intent)?
+        .is_some_and(|(tool, callable)| callable || reads.moment.offers_after_the_queue(&tool)))
 }
 
 /// The names a control's own declarations read for a character, as the ruleset check reads them
@@ -578,8 +618,9 @@ fn casts(
     Ok(casts)
 }
 
-/// One declared choice: each value from its list with its label and its own decision, or its
-/// range. A list or bound that doesn't evaluate offers nothing.
+/// One declared choice: each value from its list that belongs there (`where`), with its label and its
+/// own decision, or its range. A list or bound that doesn't evaluate offers nothing; a `where` that
+/// doesn't evaluate leaves nothing out.
 fn choice(
     reads: &Reads<'_>,
     unpicked: &Unpicked,
@@ -606,6 +647,9 @@ fn choice(
     let mut listed = Vec::new();
     for value in values {
         names.insert(value_name, value.clone());
+        if evaluated(declared, "where", &names) == Some(Json::Bool(false)) {
+            continue;
+        }
         let label = python_text(&evaluated(declared, "label", &names).unwrap_or_else(|| value.clone()));
         let mut picked = unpicked.clone();
         picked.open.remove(input);
