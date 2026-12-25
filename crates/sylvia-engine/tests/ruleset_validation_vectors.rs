@@ -192,9 +192,10 @@ fn without_added<'a>(items: &[&'a str]) -> Vec<&'a str> {
     items.iter().copied().filter(|item| !ADDED_STEPS.contains(item)).collect()
 }
 
-/// Fields added to existing steps since 0.4.1 (row VE6): a step's kind of entity. The comparison
-/// leaves each out after checking it is the step's last field.
-const ADDED_FIELDS: [(&str, &str); 1] = [("create_entity", "kind")];
+/// Fields added to existing steps since 0.4.1 (row VE6): a step's kind of entity, and that a name in a
+/// `set` may never have been set. The comparison leaves each out after checking it is the step's last
+/// field.
+const ADDED_FIELDS: [(&str, &str); 2] = [("create_entity", "kind"), ("set", "unset_names")];
 
 fn without_added_fields<'a>(step: &str, fields: &[&'a str]) -> Vec<&'a str> {
     let mut fields = fields.to_vec();

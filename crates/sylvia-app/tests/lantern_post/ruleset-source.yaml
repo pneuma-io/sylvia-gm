@@ -149,6 +149,17 @@ character_features:
       answers: {at: errand_roll, changes: {oil: 0}}
       use:
         lasts: {this_turn: true}
+    share_oil:
+      label: Share Oil
+      text: Pour some of your oil into a street's lamp.
+      held_by: {trade: runner}
+      use:
+        picks:
+          street: {from: definitions.trades.runner.streets, label: "'The ' + value"}
+          measures: {range: {min: '1', max: actor_state.oil}}
+        spends: [{resource: oil, amount: measures}]
+        steps:
+        - set: {field: state.lit_by, value: street}
     long_stride:
       label: Long Stride
       text: A quick step carries you further.
@@ -236,7 +247,9 @@ mechanic_families:
   knack_use:
     parameters:
     - {name: courier, type: entity_id, source: choice, resolve: entity, kind: courier}
-    - {name: feature, type: enum, enum_values: [flare, hooded_lamp, quick_step, deep_breath, dash], source: choice}
+    - {name: feature, type: enum, enum_values: [flare, hooded_lamp, quick_step, deep_breath, dash, share_oil], source: choice}
+    - {name: street, type: string, source: choice, required: false}
+    - {name: measures, type: integer, source: choice, required: false}
     pre_conditions: []
     effects: []
     narrative: {}
@@ -383,7 +396,7 @@ private_mechanics:
 definitions:
   trades:
     lampwright: {label: Lampwright}
-    runner: {label: Runner, friends: [The baker, The ferryman]}
+    runner: {label: Runner, friends: [The baker, The ferryman], streets: [mill, quay]}
   knacks:
     light_feet: {label: Light Feet}
     steady_hand: {label: Steady Hand}

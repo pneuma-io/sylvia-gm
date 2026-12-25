@@ -9,6 +9,8 @@ A runtime, and a Builder source, may declare `character_features`: the lists tha
 character has, the moments in the rules where a feature may speak, and each feature with who holds
 it and what it changes. A tool reaches a moment with the new `moment` step and reads one combined
 result. The ruleset check finds a feature that could never speak and names the likely intended
-spelling. A ruleset without the section works as before.
+spelling. A feature that can't be worked out in play says nothing: the action goes ahead without it,
+and the player, the Game Master and the action's private record are told, as for any value a rule can't
+work out (`formula-never-shown-as-text.md`). A ruleset without the section works as before.
 
 `docs/reference/content-formats.md` (What a character has: features and moments) has the format.

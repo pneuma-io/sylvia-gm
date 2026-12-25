@@ -25,6 +25,7 @@ function ownerAnswers(api, options, extra = {}) {
     campaign_id,
     revision,
     closed: null,
+    queue_asked: api.queueAsked(),
     characters: [{ id: 'hero', turn: [], options: list }],
     shared: [],
     ...extra,
@@ -56,6 +57,7 @@ function setup({ queueing = false } = {}) {
         'tacticalActorChoice',
         'tacticalTargetSelection',
         'panelActionBlockedReason',
+        'queueAsked',
         'spellCardBlockedReason',
         'readySlot',
         'selectionCheckKey',
@@ -372,12 +374,17 @@ test('Queue follows the rules check, with its reason, and a queue that changed i
     /data-panel-action-id="cast" disabled title="Casting needs this creature’s available combat action\." aria-description="Casting needs/,
   );
   // The answer was for an empty queue. With a step ahead the owner is asked again ...
+  const asking = 'Checking whether this action is available…';
   api.state.actionSequence = queue([step('one', map.id, 'move-walk', { aim_point: [5, 0, 0] })], 1);
+  assert.equal(api.panelActionBlockedReason(map, cast), asking);
+  ownerAnswers(api, [{ action: 'cast' }]);
   assert.equal(api.panelActionBlockedReason(map, cast), '');
   // ... its new answer holds, and one more step asks again.
   refuse();
-  assert.notEqual(api.panelActionBlockedReason(map, cast), '');
+  assert.equal(api.panelActionBlockedReason(map, cast), 'Casting needs this creature’s available combat action.');
   api.state.actionSequence = queue([step('one', map.id, 'move-walk'), step('two', map.id, 'dash')], 2);
+  assert.equal(api.panelActionBlockedReason(map, cast), asking);
+  ownerAnswers(api, [{ action: 'cast' }]);
   assert.equal(api.panelActionBlockedReason(map, cast), '');
 });
 

@@ -309,7 +309,7 @@ fn panels_on(
     let surfaces = crate::launch_compatibility::player_ui_surfaces(&surfaces, &lock)?;
     let surfaces =
         super::feature_controls::expanded(store, campaign_id, surfaces).map_err(ActionError::from)?;
-    let linked = project_surface_data(store, &snapshot.state, surfaces)?;
+    let mut linked = project_surface_data(store, &snapshot.state, surfaces)?;
     let actions_available = !live.busy
         && snapshot.state.writer == WriterRole::Dm
         && snapshot.state.lifecycle == LifecycleState::Active
@@ -322,6 +322,7 @@ fn panels_on(
         .into_iter()
         .filter(|tool| tool.player_controls.available)
         .collect();
+    super::character_lines::fill(&mut linked, store, &snapshot.state, &available_tools)?;
     let response_available = actions_available;
     let control_scope =
         super::direct_actions::player_control_scope(store, &snapshot.state).map_err(ActionError::from)?;

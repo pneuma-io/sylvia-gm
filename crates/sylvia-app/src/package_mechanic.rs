@@ -7,6 +7,8 @@
 use crate::package_runtime::{parse_runtime, validate_runtime_declaration, PackageRuntimeFailure};
 use crate::player_actions::{PlayerControls, SpatialOperation};
 use crate::result_cards::{project_activity_label, project_result_card};
+use crate::shipped_rules;
+use serde_json::json;
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -24,19 +26,33 @@ use sylvia_engine::exec::spending::{BridgeCounts, Cost, Ledger, TurnCount};
 use sylvia_engine::exec::tool::{holder_count, prepare_tool_context, reads_open, Prepared, ToolResult};
 use sylvia_engine::exec::ExecutionContext;
 use sylvia_engine::exec::{
-    execute_tool, Combat, ExecError, ExecTool, MemoryStateBridge, StateBridge, ToolHost,
+    execute_tool, Combat, ExecError, ExecTool, FailedValue, MemoryStateBridge, StateBridge, ToolHost,
 };
 use sylvia_engine::expr::value::{Dict, Value};
 use sylvia_engine::expr::ExecutionBudget;
 use sylvia_engine::ruleset::action_guarantees::ActionGuarantees;
-use sylvia_engine::ruleset::expression_names::roots_read;
+use sylvia_engine::ruleset::expression_names::{roots_read, step_names, tool_names};
 use sylvia_engine::ruleset::runtime_tables::RuntimeTables;
+
+/// The kind of a consequence that records one value a rule couldn't work out: `rule`, `value` as
+/// the ruleset writes it, `reason` and `player_told`. It is private: the player's page and the Game
+/// Master get [`PART_NOT_WORKED_OUT`] instead.
+pub const VALUE_NOT_WORKED_OUT: &str = "value_not_worked_out";
+/// The result field that says part of an action's rule couldn't be worked out. The player's page
+/// shows a sentence of its own for it.
+pub const PART_NOT_WORKED_OUT: &str = "part_not_worked_out";
+const NOT_WORKED_OUT_FOR_THE_GM: &str =
+    "Part of this rule couldn't be worked out, so that part did nothing. The \
+     action went ahead. Narrate only what the result shows.";
 
 /// Why one mechanic execution produced no outcome.
 #[derive(Debug, Clone, PartialEq)]
 pub enum MechanicFailure {
     /// The Ruleset refusing, which the owner passes on.
     Rejected(DomainError),
+    /// A tool that declares `failed_values: refuse` met these values it couldn't work out, so the
+    /// run writes nothing.
+    NotWorkedOut(Vec<FailedValue>),
     /// Any other failure: its class, message and cause, which the owner records in its
     /// `ruleset_execution_defect` audit.
     Failed { class: &'static str, message: String, cause: Option<String> },
@@ -53,6 +69,20 @@ impl From<ExecError> for MechanicFailure {
     fn from(error: ExecError) -> Self {
         Self::Failed { class: error.class_name(), message: error.message(), cause: None }
     }
+}
+
+/// The private record of one value a rule couldn't work out: a consequence of the action it left
+/// empty, or a kept diagnostic when the action was refused for it. The player is told when it is
+/// `felt`, and of every refusal.
+pub(crate) fn not_worked_out(failed: FailedValue, refused: bool) -> JsonMap {
+    object(json!({
+        "kind": VALUE_NOT_WORKED_OUT,
+        "rule": failed.rule,
+        "value": failed.value,
+        "reason": failed.reason,
+        "player_told": refused || failed.felt,
+        "refused": refused,
+    }))
 }
 
 /// A Ruleset refusal, or a failure when its reason is not model-safe.
@@ -75,6 +105,9 @@ pub(crate) struct PackageHost {
     procedures: Vec<ExecProcedure>,
     ledger: Option<Ledger>,
     features: Option<Features>,
+    /// The names each tool and each procedure has, so a value's text is a formula or plain text.
+    tool_names: BTreeMap<String, Arc<BTreeSet<String>>>,
+    procedure_names: BTreeMap<String, Arc<BTreeSet<String>>>,
 }
 
 impl PackageHost {
@@ -108,6 +141,15 @@ impl PackageHost {
                 .collect(),
             ledger: Ledger::read(runtime),
             features: Features::read(runtime),
+            tool_names: tool_names(&Data::Dict(runtime.ruleset.clone())),
+            procedure_names: runtime
+                .procedures
+                .iter()
+                .filter_map(|(name, procedure)| match name {
+                    Data::Str(name) => Some((name.clone(), Arc::new(step_names(&procedure.steps)))),
+                    _ => None,
+                })
+                .collect(),
         }
     }
 
@@ -151,6 +193,12 @@ impl ToolHost for PackageHost {
     }
     fn features(&self) -> Option<&Features> {
         self.features.as_ref()
+    }
+    fn tool_names(&self, tool: &str) -> Option<Arc<BTreeSet<String>>> {
+        self.tool_names.get(tool).cloned()
+    }
+    fn procedure_names(&self, procedure: &str) -> Option<Arc<BTreeSet<String>>> {
+        self.procedure_names.get(procedure).cloned()
     }
     /// Nested calls: a declared tool's state-bound parameters are bound, keeping the arguments the
     /// Ruleset passed explicitly.
@@ -451,6 +499,10 @@ impl PackageMechanic {
         let digest = sylvia_base::hash::sha256(canonical_json_bytes(&Json::Object(basis)));
         let seed = u64::from_be_bytes(digest[..8].try_into().expect("eight bytes"));
         let mut dice = Dice::new();
+        let shipped =
+            shipped_rules::is_shipped(&inner.package_id, &inner.package_version, &inner.package_sha256);
+        let stands_as = if shipped { shipped_rules::stand_as().clone() } else { Default::default() };
+        let budget = ExecutionBudget { stands_as, ..ExecutionBudget::default() };
         let mut execute = |dice: &mut Dice| {
             dice.seeded_rolls(Some(i128::from(seed)), |dice| {
                 execute_tool(
@@ -459,7 +511,7 @@ impl PackageMechanic {
                     &*host,
                     Some(&mut bridge),
                     Combat::Bridge,
-                    None,
+                    Some(&budget),
                     dice,
                     control.as_ref(),
                     Some(ProcedureExecutor { depth: 0, combat: Combat::Bridge }),
@@ -490,6 +542,9 @@ impl PackageMechanic {
             Err(error) => return Err(error.into()),
         };
         if !result.success {
+            if budget.refused_failed_value.get() {
+                return Err(MechanicFailure::NotWorkedOut(budget.failed_values.into_inner()));
+            }
             let kind = result.failure_kind.as_deref();
             if kind == Some("precondition") {
                 if let Some(error) = &result.error {
@@ -640,6 +695,16 @@ impl PackageMechanic {
             }
             consequences.push(object(json_safe(&Value::dict(consequence))?));
         }
+        let mut failed = budget.failed_values.into_inner();
+        if shipped {
+            for failed in &mut failed {
+                failed.felt &= !shipped_rules::is_listed(&failed.rule, &failed.value);
+            }
+        }
+        if failed.iter().any(|failed| failed.felt) {
+            safe_result.insert(PART_NOT_WORKED_OUT.into(), Json::from(NOT_WORKED_OUT_FOR_THE_GM));
+        }
+        consequences.extend(failed.into_iter().map(|failed| not_worked_out(failed, false)));
         for item in evidence {
             let mut consequence = JsonMap::new();
             consequence.insert("kind".into(), Json::from("spatial_query"));
@@ -1142,10 +1207,12 @@ pub struct UsedFeature {
     pub id: String,
     pub label: String,
     pub text: Option<String>,
+    /// The inputs it needs picked, as a control's `choices`; null for none.
+    pub choices: Json,
 }
 
 /// The names a control's own declaration reads, with their values.
-pub type ControlNames = BTreeMap<&'static str, Json>;
+pub type ControlNames = BTreeMap<String, Json>;
 
 impl PlayerActionChecker {
     /// An expression of the control's own declaration (who has it, where a choice's values come
@@ -1153,7 +1220,7 @@ impl PlayerActionChecker {
     /// doesn't evaluate: such an expression can't grant a control or offer a value.
     pub fn evaluate(&self, expression: &str, names: &ControlNames) -> Option<Json> {
         let host = self.0.host();
-        let vars = dict_of(&names.iter().map(|(name, value)| ((*name).to_owned(), value.clone())).collect());
+        let vars = dict_of(&names.iter().map(|(name, value)| (name.clone(), value.clone())).collect());
         let combat = vars.get("combat").cloned().unwrap_or_else(|| Value::dict(Dict::new()));
         let empty = Dict::new();
         let eval = sylvia_engine::expr::eval::EvalContext {
@@ -1173,6 +1240,18 @@ impl PlayerActionChecker {
     /// The decision for these inputs. `open` names the inputs the player hasn't picked yet (an
     /// option's check): what reads one of them is left to the check on the pick.
     pub fn decide(&self, parameters: &JsonMap, seen: &Seen, open: &BTreeSet<String>) -> PlayerDecision {
+        self.decide_from(parameters, seen, open, true)
+    }
+
+    /// [`Self::decide`], leaving what the tool works out from where its creature stands to the run
+    /// when that place isn't `placed` (known).
+    pub(crate) fn decide_from(
+        &self,
+        parameters: &JsonMap,
+        seen: &Seen,
+        open: &BTreeSet<String>,
+        placed: bool,
+    ) -> PlayerDecision {
         if !self.0.policy.available {
             return PlayerDecision {
                 reason: Some("This Ruleset's player controls are unavailable".into()),
@@ -1180,7 +1259,7 @@ impl PlayerActionChecker {
             };
         }
         let (mut cost, mut unpaid) = (Vec::new(), false);
-        let reason = match self.run(parameters, seen, open, &mut cost, &mut unpaid) {
+        let reason = match self.run(parameters, seen, open, placed, &mut cost, &mut unpaid) {
             Ok(reason) => reason,
             Err(ControlError::Rejected(reason)) => Some(reason),
             // An invalid expression or missing state cannot enable a control or expose its inputs.
@@ -1202,7 +1281,7 @@ impl PlayerActionChecker {
         let host = self.0.host();
         let tool = host.tool(&self.0.tool_name)?;
         let combat = Value::dict(seen.bridge(&self.0.package_id).ok()?.combat().clone());
-        let names = ControlNames::from([("combat", json_safe(&combat).ok()?)]);
+        let names = ControlNames::from([("combat".to_owned(), json_safe(&combat).ok()?)]);
         let fails = |condition: &str| {
             roots_read(condition).is_some_and(|roots| roots.iter().all(|root| root == "combat"))
                 && self.evaluate(condition, &names) == Some(Json::Bool(false))
@@ -1217,7 +1296,10 @@ impl PlayerActionChecker {
             if !fails(&text("condition")?) {
                 return None;
             }
-            let words = text("reason").or_else(|| text("error"))?;
+            // An `error` is written for the Game Master: one in the package format's own word isn't
+            // the player's.
+            let error = || text("error").filter(|words| !words.contains("package"));
+            let words = text("reason").or_else(error)?;
             let words = without_input_hint(&words);
             let fixed = !words.is_empty() && !words.contains(['{', '}']) && !names_an_internal_id(words);
             fixed.then(|| words.to_owned())
@@ -1247,6 +1329,12 @@ impl PlayerActionChecker {
                     id: id.clone(),
                     label: feature.label.clone(),
                     text: feature.text.clone(),
+                    choices: feature
+                        .used
+                        .as_ref()
+                        .filter(|used| !used.picks.is_empty())
+                        .and_then(|used| serde_json::to_value(&used.picks).ok())
+                        .unwrap_or_default(),
                 })
                 .collect(),
         })
@@ -1267,6 +1355,49 @@ impl PlayerActionChecker {
         };
         let counts = BridgeCounts { bridge: &bridge, evaluate: holder_count(&*host) };
         sylvia_engine::exec::spending::turn_counts(&ledger.resources, entity, &counts)
+    }
+
+    /// Whether the tool takes its creature along a route.
+    pub(crate) fn moves(&self) -> bool {
+        self.0.policy.preflight_path.is_some()
+    }
+
+    /// The campaign's records once this tool has run for these inputs: what it spends and what it
+    /// gives. `None` when nobody can say before it runs, because it rolls dice or asks for a choice,
+    /// and when it refuses.
+    pub(crate) fn ran(&self, parameters: &JsonMap, seen: &Seen) -> Option<Seen> {
+        let inner = &*self.0;
+        let host = inner.host();
+        let tool = host.tool(&inner.tool_name)?;
+        let mut bridge = seen.bridge(&inner.package_id).ok()?;
+        let bound = runtime_parameters(tool, &dict_of(parameters), &bridge, false).ok()?;
+        let run = |dice: &mut Dice| {
+            execute_tool(
+                &inner.tool_name,
+                &bound,
+                &*host,
+                Some(&mut bridge),
+                Combat::Bridge,
+                None,
+                dice,
+                None,
+                Some(ProcedureExecutor { depth: 0, combat: Combat::Bridge }),
+                NestedMode::Package,
+            )
+        };
+        let (result, _) = Dice::new().use_roll_source(Box::new(sylvia_engine::dice::NoDice), run);
+        if !result.ok()?.success {
+            return None;
+        }
+        let mut after = seen.clone();
+        for change in bridge.mutations().ok()? {
+            after.state.insert(format!("{}.{}", change.namespace, change.key), change.value);
+        }
+        for change in bridge.participant_mutations().ok()? {
+            let participant = after.participants.get_mut(&change.participant_id)?.as_object_mut()?;
+            participant.insert("data".into(), Json::Object(change.data));
+        }
+        Some(after)
     }
 
     /// The campaign's records once this tool's cost for these inputs is taken, and the use of a
@@ -1319,6 +1450,7 @@ impl PlayerActionChecker {
         parameters: &JsonMap,
         seen: &Seen,
         open: &BTreeSet<String>,
+        placed: bool,
         cost: &mut Vec<Cost>,
         unpaid: &mut bool,
     ) -> Control<Option<String>> {
@@ -1361,8 +1493,10 @@ impl PlayerActionChecker {
                 }
             }
         }
-        let bound = runtime_parameters(tool, &dict_of(parameters), &bridge, false)?;
-        player_preflight(&host, &inner.policy, &bound, &mut bridge, false, open)?;
+        if placed {
+            let bound = runtime_parameters(tool, &dict_of(parameters), &bridge, false)?;
+            player_preflight(&host, &inner.policy, &bound, &mut bridge, false, open)?;
+        }
         Ok(None)
     }
 }

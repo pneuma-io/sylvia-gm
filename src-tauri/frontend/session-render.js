@@ -38,6 +38,7 @@
   const {
     groupedResultCardMarkup,
     packageActivityLabel,
+    partNotWorkedOut,
     resultCardGroupMember,
     supersededCheckFailures,
     toolResultMarkup,
@@ -153,6 +154,34 @@
       '</div>'
     );
   }
+  // One reply can save dozens of messages (tool calls, rolls, bookkeeping), so a press counts replies.
+  const OLDER_REPLIES = 10;
+  const OLDER_PAGE_MESSAGES = 200;
+  const OLDER_PAGES_AT_MOST = 10;
+  // The messages that ask for a reply: the player's words, an action's result, the campaign's start.
+  /** @param {JsonRecord} message */
+  const asksForReply = (message) =>
+    message.kind === 'user' ||
+    (message.kind === 'evidence' && ['campaign_start', 'player_action_response'].includes(message.content?.kind));
+  /** Older messages before `cursor`, enough for OLDER_REPLIES replies, or null once `current` says no.
+   * @param {string} sessionId @param {number} cursor @param {() => boolean} current
+   * @returns {Promise<{ messages: JsonRecord[], cursor: number | null } | null>} */
+  async function readOlderMessages(sessionId, cursor, current) {
+    /** @type {JsonRecord[]} */
+    let messages = [];
+    /** @type {number | null} */
+    let before = cursor;
+    for (let pages = 0; before != null && pages < OLDER_PAGES_AT_MOST; pages++) {
+      /** @type {JsonRecord} */
+      const page = await state.bridge.session_history_page(sessionId, before, OLDER_PAGE_MESSAGES);
+      if (!current()) return null;
+      messages = [...(page.messages || []), ...messages];
+      const next = page.next_before_sequence ?? null;
+      before = next != null && next < before ? next : null;
+      if (messages.filter(asksForReply).length >= OLDER_REPLIES) break;
+    }
+    return { messages, cursor: before };
+  }
   // Restore the viewport after prepending, rather than jumping to the newest message.
   /**
    * @param {(context: JsonRecord) => void} redraw  Redraws the loaded history; older pages load only after the first.
@@ -175,10 +204,14 @@
       history.error = false;
       repaint();
       try {
-        const page = await state.bridge.session_history_page(history.sessionId, history.cursor);
-        if (state.displayHistory !== history) return;
+        const older = await readOlderMessages(
+          history.sessionId,
+          history.cursor,
+          () => state.displayHistory === history,
+        );
+        if (!older) return;
         const merged = new Map(history.context.messages.map((/** @type {JsonRecord} */ m) => [m.sequence, m]));
-        (page.messages || []).forEach((/** @type {JsonRecord} */ m) => {
+        older.messages.forEach((/** @type {JsonRecord} */ m) => {
           if (!merged.has(m.sequence)) merged.set(m.sequence, m);
         });
         const nextContext = {
@@ -188,7 +221,7 @@
         if (enrich) await enrich(nextContext);
         if (state.displayHistory !== history) return;
         history.context = nextContext;
-        history.cursor = page.next_before_sequence;
+        history.cursor = older.cursor;
       } catch {
         history.error = true;
       } finally {
@@ -469,7 +502,7 @@
         if (stage && status === 'Done') group.lastStage = stage;
         if (label) {
           group.entries.push({ key: message.message_id, label, status, order: correlation?.source_order ?? index });
-          if (routine && !failed && result.result_card == null) hidden.add(index);
+          if (routine && !failed && result.result_card == null && !partNotWorkedOut(content)) hidden.add(index);
         }
       }
     });
@@ -2123,7 +2156,8 @@
         payload.status === 'committed' &&
         result.status === 'committed' &&
         result.success !== false &&
-        result.result_card == null
+        result.result_card == null &&
+        !partNotWorkedOut(payload)
       )
         return '';
       return toolResultMarkup(p.safe_payload || {}, key);

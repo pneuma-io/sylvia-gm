@@ -526,6 +526,7 @@ impl SequenceOwner for Scripted {
         snapshot: &'a CampaignSnapshot,
         source: &'a Json,
         selection: &'a Json,
+        _behind: bool,
     ) -> SequenceFuture<'a, ResolvedControl> {
         Box::pin(async move { self.control("resolve_panel_control", snapshot, source, selection) })
     }

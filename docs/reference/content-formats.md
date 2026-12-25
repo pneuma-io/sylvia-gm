@@ -49,7 +49,9 @@ support lines gain facing tangents for disjoint circle pairs, preserving narrow 
 between their declared circles. Lazy A* tests candidate edges in Euclidean lower-bound
 order rather than checking every outgoing edge before advancing. Every selected leg checks
 continuous circle overlap, physical footprint clearance and map bounds. Intermediate
-endpoints also avoid passable creatures. Search is bounded to 16 blocking circles and
+endpoints also avoid passable creatures: a corner inside one moves straight out from the
+creature it goes round until it is clear. A goal where the body cannot stand is no way at
+once, without a search. Search is bounded to 16 blocking circles and
 16,384 edge tests; exhaustion is reported, and no continuous-space shortest-path claim is made.
 For elevation changes, polygon supports use both endpoint elevations and include blockers
 whose body heights overlap the intervening elevation range. Every sloped leg uses the
@@ -274,12 +276,26 @@ A character for whom it is false isn't offered the control; write `"true"` when 
 character has it. It answers "who has this", never "can it be done now": that is the
 tool's own preconditions.
 
-Each tool input the player picks gets a `choices` entry: `from`, an expression giving the
-list of values, with `label` giving each value's player words (`value` is the value), or
-`range`, a number between the expressions `min` and `max`. A choice reads the character,
-`state`, `combat` and `definitions`. The owner runs the tool's preconditions for each value,
-so each is offered with its own availability and reason. A point or direction picked on a
-map stays a binding.
+Each tool input the player picks gets a `choices` entry, one of:
+
+- `from`, an expression giving the list of values, with `label` giving each value's player
+  words (`value` is the value). The owner runs the tool's preconditions for each value, so each
+  is offered with its own availability and reason.
+- `range`, a whole number between the expressions `min` and `max`.
+- `text`, words of the player's own, at most the expression `max` characters.
+
+A choice reads the character, `state`, `combat` and `definitions`. One that depends on another
+input of the same control names it with `per`: its expressions then read that input by its name,
+and are worked out for each of its values. `per` names an input a map gives (`spell`), or one
+with a list of its own and no `per`. For a value where the choice gives no list, no bounds or no
+length, nothing is asked. That input can't be called `actor`, `actor_state`, `state`, `combat`,
+`definitions` or `value`, which every choice reads as something else. A point or direction picked on a map stays a binding.
+
+The panel asks beside the control's button, in any panel. An input with a single value is sent
+without asking, and a control whose inputs aren't all picked is off and says what is missing. The
+owner takes only picks the control declares and offers at that moment, and all of them, whoever
+sends them. In the
+queue a step is named with its picks ("Toll: The Alarm, 2").
 
 Before the player picks, a control is decided on what is already known: a precondition, check
 or payment that reads an input still to pick, or a measured fact, is left to the check on the
@@ -303,13 +319,16 @@ and its tool's character input must have that kind.
  "bindings": {"sailor": "actor"},
  "granted_when": "actor_state.rank >= 1",
  "choices": {"flag": {"from": "state.flags", "label": "value"},
-             "height": {"range": {"min": "1", "max": "actor_state.rank"}}}}
+             "height": {"range": {"min": "1", "max": "definitions.flags[flag].mast"}, "per": "flag"},
+             "motto": {"text": {"max": "40"}}}}
 ```
 
 The panels draw these answers and hold no rules of their own: a character is shown the controls
 it has, each open or off with the reason the tool gives. The steps waiting in the player's
-queue count first, each at its tool's declared cost, so what they will spend is spent for the
-next button.
+queue count first: each runs on a copy of what the player knows, so what it spends and what it
+gives (movement, another action, a resource) both hold for the next button, and nothing is
+saved. A step that rolls dice, asks for a choice or hands the decision to someone else can't be
+known before it runs, so only its tool's declared cost counts.
 
 A campaign whose own version says nothing about who has a control takes the answer from the
 newest later version of the same ruleset this copy of the app has, installed or shipped with
@@ -348,6 +367,35 @@ player as written.
 The characters Sylvia ships are held to the same list: each item in a shipped character's
 `inventory` has a name there and a number in `inventory_quantities`, and an amount is a counted
 item ("bead", 9), not an item of its own ("9 glass beads"). A player's own character isn't.
+
+## What a panel says about each character
+
+A panel that shows characters can have lines worked out for each of them, such as a skill with its
+bonus or a trait with what it does. Its data (a source of kind `object`) declares them in
+`character_lines`, a literal: each group of lines under its id.
+
+```json
+{"kind": "object", "fields": {
+  "crew": {"kind": "participants", "kinds": ["sailor"]},
+  "character_lines": {"kind": "literal", "value": {
+    "drills": {"label": "Drills", "from": "definitions.drills",
+     "text": "value.label", "number": "actor_state.rank * value.weight",
+     "note": "value.note", "marked": "value.id in actor.data.trained"}}}}}
+```
+
+- `from` is an expression that gives the group's rows, a list. `text` is a row's name. `number`
+  (a number shown beside it), `note` (what it does, in a line) and `marked` (whether it stands out)
+  are optional.
+- Each is an expression over `actor` (the character's record), `actor_state` (its entity) and
+  `definitions`; all but `from` also read `value`, the row.
+- The page gets the finished lines by character id and group id, in place of the declaration, and works out
+  no number itself.
+
+A row without a name, a number or note that can't be worked out, and a group with no rows are left
+out: nothing is shown as zero for want of an answer. The ruleset check reports a malformed group, an
+expression that doesn't parse, one that reads another name and one that reads a field the
+character's kind doesn't declare, each with its line. A group whose id is the name of a list in
+the character's record stands in for that list on the character sheet.
 
 ## What a tool costs: resources and spends
 
@@ -457,7 +505,7 @@ combines what they do; a tool never lists them, and a new feature needs no chang
 - `kind` is the state kind of the characters and creatures that hold features.
 - `sources` names the lists that say what they have. `from` reads the list, over `actor` (the
   participant's record) and `actor_state` (their entity); null is an empty list. `id` reads one
-  row's id and `level` how far the holder is in it, both over `row` as well. A lookup by the row that
+  row's id, a text, and `level` how far the holder is in it, a whole number, both over `row` as well. A lookup by the row that
   finds nothing (`actor.data.guilds[row.id]`, for a holder without a guild) is no id. `names` is optional: the
   `definitions` table whose keys are the ids that exist, so a misspelt one is found.
 - `moments` names the points in the rules where features may speak. `gives` says what the tool that
@@ -506,10 +554,27 @@ tools:
 An answer's `when` and its changes read what the moment gives, `actor`, `actor_state`, `level` (the
 holder's in the source that gives them the feature, 0 where the source has none), `definitions`,
 `state` and `combat`. They don't see the tool's own variables, so a feature works the same from
-every tool that reaches its moment. A change is a literal or an expression; text of its own is
-quoted, and one that works out to nothing is null. Null says nothing, and neither does false for `any`, 0 for `sum` or an empty list for
-`list`: such a feature isn't in `said`. When no feature speaks, `any` is false, `sum` is 0,
-`highest` and `lowest` are null and `list` is empty.
+every tool that reaches its moment. A change's text is a formula or plain text by the rule for any
+value: it is a formula when it reads one of those names, and the text itself otherwise. The check
+asks for quotes round a text it can't tell from a mistyped name. The step's own `gives` are values
+of the tool, and read the tool's names.
+
+`actor` is null for a creature that has no participant record, and a given value may be null too.
+A comparison with null is safe (`actor == null`); a sum, `len()` or a lookup in it can't be worked out.
+Where a tool has no value to give, give one of the declared type that says so (0, false, a text the
+moment lists) rather than null.
+
+Null says nothing, and neither does false for `any`, 0 for `sum` or an empty list for `list`: such a
+feature isn't in `said`. When no feature speaks, `any` is false, `sum` is 0, `highest` and `lowest`
+are null and `list` is empty. `said` holds the labels as the package's author wrote them, so a page
+shows them as text and never as markup.
+
+When an answer's `when` or one of its changes can't be worked out, or a change isn't what the moment
+takes (a text for a `sum`), that answer says nothing at all and the other features still speak. The
+action goes ahead, and the gap is told like any value a rule can't work out: on the player's card, in
+the Game Master's result, and in the private record, which names the feature. A source that can't be
+read gives no features and is told the same way. A tool that says `failed_values: refuse` is refused
+for a feature's gap as for its own, once one of its steps reads the result.
 
 The step rolls nothing and changes nothing, so a control's `preflight` may reach a moment too: the
 control then greys out for a character whose features don't allow it.
@@ -518,10 +583,12 @@ A package with the section names `character_features.v1` in `compatibility.requi
 source gets it by itself. A Sylvia from before the section then refuses the package by naming that,
 instead of calling its runtime invalid.
 
-The ruleset check reports a feature held through a source or an id that doesn't exist, an answer at
-a moment or with a change that doesn't exist, a comparison with a text the moment never gives, a
-read of a field no kind declares, a step whose holder can't hold features or that gives more or less
-than the moment says, a moment no tool reaches, and a tool that reads something from the result that
+The ruleset check reports a feature held through a source or an id that doesn't exist or through
+two sources in one entry, a source that reads no list or a level that is no number, an answer at
+a moment or with a change that doesn't exist, a change of another type than the moment takes, a
+comparison with a text the moment never gives, a read of a field no kind declares, a step whose
+holder can't hold features, that gives more or less than the moment says or a value it says it never
+is, a moment no tool reaches, and a tool that reads something from the result that
 the moment doesn't give back.
 
 ### Features that are used
@@ -540,6 +607,11 @@ no tool. The section names that tool and says how the ruleset tells time:
 
 A `use` holds any of these:
 
+- `picks`: the tool's inputs that whoever uses this feature picks, each written as a control's
+  [`choices` entry](#who-has-a-control-and-where-its-choices-come-from): `{from, label}` or
+  `{range: {min, max}}`. Each is an optional input of the tool (`required: false`), needed by the
+  features that pick it. `needs`, `spends` and `steps` read it by its name, and `needs` says which
+  values are refused.
 - `needs`: what must be true, each a `condition` over the tool's inputs with the player's `reason`,
   and the Game Master's `error` where that differs.
 - `spends`: what it costs, written as a tool's `spends`. The one who uses it pays.
@@ -587,6 +659,17 @@ character_features:
       text: A steady light while your hooded lamp burns.
       held_by: {while: hooded_lamp}
       answers: {at: errand_roll, changes: {bonus: 1}}
+    share_oil:
+      label: Share Oil
+      text: Pour some of your oil into a street's lamp.
+      held_by: {trade: runner}
+      use:
+        picks:
+          street: {from: definitions.streets, label: "'The ' + value"}
+          measures: {range: {min: '1', max: actor_state.oil}}
+        spends: [{resource: oil, amount: measures}]
+        steps:
+        - set: {field: state.lit_by, value: street}
 ```
 
 The engine checks that the holder has the feature and a use of it left, before anything `needs`
@@ -831,6 +914,61 @@ to the second rank, where a sailor's training is a list of `{id, rank}`:
 
 ```yaml
 granted_when: lookup(actor_state.training, 'id', 'pilot', 'rank', 0) >= 2
+```
+
+A value a tool, a procedure or a character's creation rules writes is a formula or plain text.
+**Text is a formula when it reads a name its rule has**; anything else is the text itself. A rule
+has the inputs it declares or is passed, the names its steps set, the names it compares with
+something (`mood == null`), and the names the engine gives every rule (`state`, `combat`,
+`definitions`...). So with a `mood` input, `mood` gives what the caller chose, while `hostile` and
+`fire-bolt` are text. A word with hyphens is a subtraction only when each of its parts is a number or
+a value the rule has, so `mood-ring` and `combat-medic` are text too. If the rule has both a `damage`
+and a `bonus`, `damage-bonus` is a subtraction: write `'damage-bonus'` if you mean the word, and
+`damage - bonus` if you don't. The Ruleset check warns about each one. Quotes make anything text:
+`'mood'` is the word. The names are read from the rule as it is written, so the same text means the
+same thing each time the rule runs.
+
+A formula that can't be worked out gives nothing (null), and so does a name the rule has but hasn't
+set. (A `.field` that isn't there is null too, and no mistake: `state.weather` before anyone sets it.
+A `[key]` that isn't there is a mistake.) The action goes on. It is never the formula's own text, and
+never silent: the action's private record names the rule, the value and the reason, the player's card
+and the Game Master's result say that part of the rule couldn't be worked out, and a Ruleset test that
+meets one fails and names it.
+(When the value only goes into one of the action's own `_` names, the card doesn't mention it; the
+record and the test still do.) A `{name}` with no value leaves nothing in the text, the same way.
+
+An action that must be right or not happen at all, such as one that writes a character's new level,
+says `failed_values: refuse` beside its `effects`. Then a value that can't be worked out, in that tool
+or in anything it calls, refuses the whole action. Nothing is saved, the player and the Game Master are
+told that the rule couldn't be worked out and nothing has changed, and the private record names the
+value. A value kept in one of the action's own `_` names counts once something reads that name: one
+that nothing reads refuses nothing. A `{name}` with no value in a log line, a narration, a question or
+an error's words is told but refuses nothing.
+
+A character's creation rules can't declare it. A value they can't work out is null, and the character is
+refused only if a `require` then fails; the refusal's diagnostic names the value.
+
+A condition, a requirement or a cost that can't be worked out has always refused the whole action, in
+every tool, because the engine can't know which way to go on.
+
+Where a value may rightly be missing, say so with `value_or(value, otherwise)`: it gives `value`, or
+`otherwise` when the value is null, was never set, or is under a key or position that isn't there.
+`otherwise` is worked out only then. Any other mistake in `value` is still a mistake. For example, a
+sailor's home port, when the ship's papers list one:
+
+```yaml
+set: {field: _home, value: "value_or(definitions.home_ports[actor_state.ship], null)"}
+```
+
+Where a rule keeps many of its names at once, to go on after a choice, and only some routes set them
+all, one `unset_names: empty` on the step says so for every name its value reads by itself. A formula
+in it that can't be worked out is still a mistake. Here a crossing keeps what it knows so far:
+
+```yaml
+set:
+  field: _kept
+  value: {ferry: _ferry, tide: _tide, passenger: _passenger}
+  unset_names: empty
 ```
 
 `collection_mechanics.v1` provides bounded pure value operations (`indices`, `portion`,

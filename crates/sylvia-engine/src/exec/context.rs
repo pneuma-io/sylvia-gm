@@ -5,7 +5,7 @@ use crate::dice::Dice;
 use crate::expr::eval::traverse;
 use crate::expr::value::{Dict, Value};
 use crate::expr::{EvalContext, ExecutionBudget};
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
@@ -61,20 +61,6 @@ pub enum NestedMode {
     Preflight,
 }
 
-/// What an expression that fails at run time gives: its own text, as the engine always did, or a
-/// refusal of the call. A ruleset's package chooses; a saved campaign on an older package keeps
-/// `KeepText` (compatibility mode) so it still plays.
-///
-/// A failure is a value field's expression that doesn't parse, one whose name is nothing in
-/// scope, or a `{path}` placeholder in text that has no value. In `Refuse` the call fails with
-/// a [`super::error::ExecError`] of class `RulesetExpressionError`, before anything is committed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum ExpressionFailure {
-    #[default]
-    KeepText,
-    Refuse,
-}
-
 /// A trigger's depth and the combat state its procedures run against.
 #[derive(Debug, Clone)]
 pub struct ProcedureExecutor {
@@ -115,11 +101,9 @@ pub struct ExecutionContext<'a> {
     pub procedure_executor: Option<ProcedureExecutor>,
     /// How nested calls run.
     pub nested_mode: NestedMode,
-    /// What a failed expression gives.
-    pub expression_failure: ExpressionFailure,
-    /// The `{path}` placeholders text was rendered with that had no value, under
-    /// [`ExpressionFailure::Refuse`]; the effect that rendered them fails.
-    pub unfilled_placeholders: RefCell<Vec<String>>,
+    /// The names the rule has, wherever its steps declare or set them, so text that reads one is a
+    /// formula (`failed_values.rs`); `None` when only the names it holds now are known.
+    pub names: Option<Arc<BTreeSet<String>>>,
 }
 
 /// A deep copy of an execution value: every container rebuilt, so nothing aliases the
@@ -266,20 +250,6 @@ impl<'a> ExecutionContext<'a> {
         f(&eval)
     }
 
-    /// Under [`ExpressionFailure::Refuse`], a refusal naming the `{path}` placeholders rendered
-    /// since the last call that had no value; nothing otherwise. Clears them.
-    pub fn take_unfilled_placeholders(&self) -> Result<(), super::error::ExecError> {
-        let unfilled = std::mem::take(&mut *self.unfilled_placeholders.borrow_mut());
-        if unfilled.is_empty() {
-            return Ok(());
-        }
-        let shown: Vec<String> = unfilled.iter().map(|path| format!("{{{path}}}")).collect();
-        Err(super::error::ExecError::ruleset_expression(format!(
-            "the text's placeholder {} has no value",
-            shown.join(", ")
-        )))
-    }
-
     /// Parameters (a context variable of the same name wins), context variables, `combat.*`,
     /// `combatants` and `party_members` (through the parameters), entity snapshots, `ruleset.*`
     /// and `definitions.*`.
@@ -293,6 +263,7 @@ impl<'a> ExecutionContext<'a> {
             return walk(start, &parts[1..]);
         }
         if let Some(value) = self.vars.get(root) {
+            self.budget.reads(root);
             return walk(value.clone(), &parts[1..]);
         }
         if root == "combat" && parts.len() > 1 {

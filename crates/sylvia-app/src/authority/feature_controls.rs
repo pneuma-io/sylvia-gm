@@ -3,9 +3,9 @@
 //! A Ruleset's features (`character_features`) are used through one tool, and a panel offers them
 //! with one control, `per_feature: true`. Here that control becomes one for each feature with a
 //! `use`, in the author's order: `<control>.<feature>`, with the feature's own label and text, its
-//! id filled in. A feature added to the Ruleset has its button without a line about it on a panel.
-//! Who has each one is the feature's `held_by`, asked where every control's `granted_when` is
-//! ([`super::options`]).
+//! id filled in and its picks as the control's choices. A feature added to the Ruleset has its button
+//! without a line about it on a panel. Who has each one is the feature's `held_by`, asked where every
+//! control's `granted_when` is ([`super::options`]).
 
 use super::direct_actions::Failure;
 use sylvia_base::{Json, JsonMap};
@@ -55,6 +55,10 @@ pub(super) fn expanded(
                     .as_object_mut()?
                     .insert(uses.feature_input.clone(), feature.id.clone().into());
                 own.insert(FEATURE.into(), feature.id.clone().into());
+                if let Some(picks) = feature.choices.as_object() {
+                    let choices = own.entry("choices").or_insert_with(|| Json::Object(JsonMap::new()));
+                    choices.as_object_mut()?.extend(picks.clone());
+                }
                 if let Some(text) = &feature.text {
                     own.insert("text".into(), text.clone().into());
                 }

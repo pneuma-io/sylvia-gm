@@ -364,11 +364,14 @@ pub trait SequenceOwner: Sync {
         snapshot: &'a CampaignSnapshot,
     ) -> SequenceFuture<'a, Option<JsonMap>>;
 
+    /// A control whose rule the game can't use now is refused, unless it waits `behind` other steps:
+    /// one of them may bring it.
     fn resolve_panel_control<'a>(
         &'a self,
         snapshot: &'a CampaignSnapshot,
         source: &'a Json,
         selection: &'a Json,
+        behind: bool,
     ) -> SequenceFuture<'a, ResolvedControl>;
 
     fn resolve_card_control<'a>(
@@ -738,10 +741,11 @@ async fn resolve<O: SequenceOwner>(
     snapshot: &CampaignSnapshot,
     source: &Json,
     selection: &Json,
+    behind: bool,
 ) -> SequenceResult<ResolvedControl> {
     player_control_origin(source, snapshot.state.revision, selection, None)?;
     if control_kind(source) == Some(ControlKind::Panel) {
-        owner.resolve_panel_control(snapshot, source, selection).await
+        owner.resolve_panel_control(snapshot, source, selection, behind).await
     } else {
         owner.resolve_card_control(snapshot, source, selection).await
     }
@@ -961,6 +965,7 @@ async fn compose_held<O: SequenceOwner>(
             }
         }
     }
+    let already_run = committed.len();
     if !same_value(&Json::Array(prefix), &Json::Array(committed)) {
         return Err(reject("Committed steps cannot be removed or reordered"));
     }
@@ -1007,7 +1012,8 @@ async fn compose_held<O: SequenceOwner>(
             result.push(Json::Object(previous.clone()));
             continue;
         }
-        let control = resolve(owner, &snapshot, &source, &selection).await?;
+        let behind = result.len() > already_run;
+        let control = resolve(owner, &snapshot, &source, &selection, behind).await?;
         if !control.tool.player_controls.available {
             return Err(reject("This declared player control is unavailable"));
         }
@@ -1430,7 +1436,7 @@ async fn run_step<O: SequenceOwner>(
         None => {
             let step = step_at(queue, index)?.clone();
             let selection = rebind_map(owner, snapshot, &step).await?;
-            let control = resolve(owner, snapshot, field(&step, "source")?, &selection).await?;
+            let control = resolve(owner, snapshot, field(&step, "source")?, &selection, false).await?;
             if !same_value(&Json::from(control.tool.package_sha256.as_str()), field(&step, "package_sha256")?)
                 || !same_value(&Json::from(control.tool.name.as_str()), field(&step, "tool")?)
             {

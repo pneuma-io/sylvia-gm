@@ -25,12 +25,17 @@
 //! - {condition: knack == 'flare', on_true: [{log: {message: The street lights up.}}]}
 //! ```
 //!
+//! A use's `picks` become a condition each: the input is given when this feature is the one used.
+//!
 //! So a use is checked, paid, refused and validated as any other tool's run, and every rule about
 //! tools holds for it. Who holds the feature and how often it was used are the engine's
 //! (`exec/feature_use.rs`). An author's own conditions, cost and effects of the tool come first.
 
 use super::character_features::{self, SECTION};
 use sylvia_base::yaml::Data;
+
+/// The player's words for a use whose pick is missing. The panel asks for it before it sends one.
+const PICK_FIRST: &str = "Make your pick first.";
 
 /// Where each part written into the tool came from: its path in the tool, and the author's.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -82,13 +87,13 @@ fn items(value: Option<&Data>) -> Vec<Data> {
 }
 
 /// Writes each feature's `use` into the tool the section names. A section that names no tool, or
-/// one that doesn't exist, writes nothing: the Ruleset check reports it.
+/// one that doesn't exist, writes nothing, and neither does a feature that can't be read: the
+/// Ruleset check reports them.
 pub fn expand(ruleset: &mut Data) -> Origins {
     let mut origins = Origins::default();
     let Some(section) = ruleset.get_str(SECTION).cloned() else { return origins };
-    let Some(uses) = character_features::declared_in(&section).and_then(|declared| declared.uses) else {
-        return origins;
-    };
+    let Ok(declared) = character_features::read(&section) else { return origins };
+    let Some(uses) = &declared.uses else { return origins };
     let Some(Data::Dict(features)) = section.get_str("features") else { return origins };
     let Some(tool) = at(ruleset, "tools").and_then(|tools| at(tools, &uses.tool)) else { return origins };
     let [mut conditions, mut spends, mut effects] =
@@ -97,9 +102,24 @@ pub fn expand(ruleset: &mut Data) -> Origins {
     let mut pays = tool.get_str("spends").is_some();
     for (name, feature) in features {
         let (Data::Str(name), Some(used)) = (name, feature.get_str("use")) else { continue };
+        if !declared.features.contains_key(&**name) {
+            continue;
+        }
         let authored = |key: &str| format!("{SECTION}.features.{name}.use.{key}");
         let (chosen, other) =
             (format!("{} == '{name}'", uses.feature), format!("{} != '{name}'", uses.feature));
+        // A pick is asked of whoever uses this feature, and of nobody who uses another.
+        if let Some(Data::Dict(picks)) = used.get_str("picks") {
+            for (input, _) in picks {
+                let Data::Str(input) = input else { continue };
+                origins.add(written("pre_conditions", conditions.len()), authored(&format!("picks.{input}")));
+                conditions.push(Data::Dict(vec![
+                    (text("condition"), text(format!("{other} or {input} != null"))),
+                    (text("error"), text(format!("'{name}' needs {input}."))),
+                    (text("reason"), text(PICK_FIRST)),
+                ]));
+            }
+        }
         let needs = items(used.get_str("needs"));
         let several = needs.len() > 1;
         for (index, mut need) in needs.into_iter().enumerate() {
@@ -238,6 +258,23 @@ spends:
     }
 
     #[test]
+    fn a_pick_is_needed_by_the_feature_that_names_it() {
+        let mut ruleset = data(&RUNTIME.replace(
+            "        needs: {",
+            "        picks: {street: {from: state.streets, label: value}}\n        needs: {",
+        ));
+        let origins = expand(&mut ruleset);
+        let tool = ruleset.get_str("tools").and_then(|tools| tools.get_str("use_knack")).expect("the tool");
+        let Some(Data::List(conditions)) = tool.get_str("pre_conditions") else { panic!("conditions") };
+        assert_eq!(json(conditions[1].get_str("condition")), "knack != 'flare' or street != null");
+        assert_eq!(json(conditions[1].get_str("error")), "'flare' needs street.");
+        assert_eq!(
+            origins.restored("$.tools.use_knack.pre_conditions[1]"),
+            "$.character_features.features.flare.use.picks.street"
+        );
+    }
+
+    #[test]
     fn a_section_that_names_no_tool_writes_nothing() {
         for left_out in ["  uses: {tool: use_knack, holder: courier, feature: knack}\n", "\n  use_knack:"] {
             let mut ruleset =
@@ -246,5 +283,17 @@ spends:
             assert_eq!(expand(&mut ruleset), Origins::default());
             assert_eq!(ruleset, before);
         }
+    }
+
+    #[test]
+    fn a_feature_that_cant_be_read_is_no_use_of_the_tool_and_the_others_are() {
+        let broken = RUNTIME.replace(
+            "    flare:\n",
+            "    glare: {label: Glare, held_by: {level: 2}, use: {steps: [{log: {message: Glare!}}]}}\n    flare:\n",
+        );
+        assert_ne!(broken, RUNTIME);
+        let (mut with, mut without) = (data(&broken), data(RUNTIME));
+        assert_eq!(expand(&mut with), expand(&mut without));
+        assert_eq!(with.get_str("tools"), without.get_str("tools"));
     }
 }

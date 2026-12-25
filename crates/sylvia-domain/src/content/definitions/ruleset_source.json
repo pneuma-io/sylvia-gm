@@ -607,6 +607,77 @@
          "additionalProperties": false,
          "description": "What using it takes and does. The engine checks that the holder has it.",
          "properties": {
+          "picks": {
+           "type": "object",
+           "minProperties": 1,
+           "maxProperties": 4,
+           "description": "Inputs of the tool this use needs picked, each with where its values come from, as a control's choices: from (with label), range or text.",
+           "propertyNames": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+           },
+           "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+             "from": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+             },
+             "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+             },
+             "per": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+              "description": "Another input of the same control. The expressions here may read it by its name, and are worked out for each of its values; one that gives nothing for a value asks nothing there."
+             },
+             "text": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+               "max"
+              ],
+              "description": "Words the player writes, given to the tool as they are.",
+              "properties": {
+               "max": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000,
+                "description": "The most characters."
+               }
+              }
+             },
+             "range": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+               "min",
+               "max"
+              ],
+              "properties": {
+               "min": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+               },
+               "max": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+               }
+              }
+             }
+            }
+           }
+          },
           "needs": {
            "anyOf": [
             {
@@ -2013,7 +2084,7 @@
         "type": "object",
         "minProperties": 1,
         "maxProperties": 16,
-        "description": "Where each tool input the player picks gets its values: from a list (from, with each value's label) or a bounded number (range). The owner runs the tool's preconditions for each value.",
+        "description": "Where each tool input the player picks gets its values: from a list (from, with each value's label), a bounded number (range) or the player's own words (text). The owner runs the tool's preconditions for each value.",
         "propertyNames": {
          "type": "string",
          "minLength": 1,
@@ -2033,6 +2104,29 @@
            "type": "string",
            "minLength": 1,
            "maxLength": 2000
+          },
+          "per": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 64,
+           "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+           "description": "Another input of the same control. The expressions here may read it by its name, and are worked out for each of its values; one that gives nothing for a value asks nothing there."
+          },
+          "text": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "max"
+           ],
+           "description": "Words the player writes, given to the tool as they are.",
+           "properties": {
+            "max": {
+             "type": "string",
+             "minLength": 1,
+             "maxLength": 2000,
+             "description": "The most characters."
+            }
+           }
           },
           "range": {
            "type": "object",
@@ -2381,6 +2475,12 @@
        {
         "$ref": "#/$defs/template"
        }
+      ]
+     },
+     "failed_values": {
+      "description": "What a value the tool can't work out does. Left out, the value is empty, the action goes on and the player is told. With refuse, the tool or anything it calls meeting one refuses the whole action, and nothing is saved.",
+      "enum": [
+       "refuse"
       ]
      },
      "effects": {

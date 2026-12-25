@@ -1095,6 +1095,14 @@ fn holder_path(mut rest: Vec<String>) -> Vec<String> {
     rest
 }
 
+/// The path a field reads, as its root and the names after it; `None` for any other expression.
+pub fn field_path(node: &Node) -> Option<(String, Vec<String>)> {
+    match node {
+        Node::Field(segments) => Some(segment_names(segments)),
+        _ => None,
+    }
+}
+
 fn segment_names(segments: &[(String, Option<Box<Node>>)]) -> (String, Vec<String>) {
     let Some(((root, root_index), rest)) = segments.split_first() else { return (String::new(), Vec::new()) };
     let mut names = Vec::new();
@@ -1167,6 +1175,9 @@ pub fn types_of_value(value: &Data) -> ShownTypes {
             Node::Call(Function::If, arguments) => {
                 arguments[1..].iter().for_each(|branch| branches(branch, shown));
             }
+            Node::Call(Function::ValueOr, arguments) => {
+                arguments.iter().for_each(|branch| branches(branch, shown));
+            }
             other => add(type_of_node(other), shown),
         }
     }
@@ -1205,7 +1216,8 @@ pub fn type_of_value(value: &Data) -> Option<FieldType> {
     }
 }
 
-fn type_of_node(node: &Node) -> Option<FieldType> {
+/// [`type_of_value`] for an expression already parsed.
+pub fn type_of_node(node: &Node) -> Option<FieldType> {
     match node {
         Node::Literal(literal) => Some(match literal {
             Literal::None => FieldType::Null,
@@ -1260,7 +1272,7 @@ fn type_of_node(node: &Node) -> Option<FieldType> {
                 _ => None,
             }
         }
-        Node::Call(function, _) => match function {
+        Node::Call(function, arguments) => match function {
             Function::Len | Function::Floor | Function::Ceil | Function::Occurrences => {
                 Some(FieldType::Integer)
             }
@@ -1277,6 +1289,9 @@ fn type_of_node(node: &Node) -> Option<FieldType> {
             | Function::Partitions
             | Function::Completions => Some(FieldType::List),
             Function::Abs | Function::Max | Function::Min | Function::If | Function::Lookup => None,
+            Function::ValueOr => {
+                type_of_node(&arguments[0]).filter(|kind| Some(*kind) == type_of_node(&arguments[1]))
+            }
         },
     }
 }

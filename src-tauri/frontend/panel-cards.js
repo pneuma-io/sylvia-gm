@@ -23,6 +23,7 @@
     mapBodyForActor,
     messageAction,
     offHandCopy,
+    notOffered,
     ownerOption,
     panelActionAvailable,
     panelActionBlockedReason,
@@ -199,10 +200,35 @@
           .join('')}</div>`
       : '';
   }
-  // The panel's actions a feature tile or the features block already offers this character.
+  // A change of stance and a weapon's own handling: a sheet draws these in groups of their own, and
+  // Inventory repeats the handling, whoever says the character has them.
+  /** @param {JsonRecord} action */
+  function postureAction(action) {
+    return action.intent === 'set_stance' || action.id.startsWith('stance-');
+  }
+  /** @param {JsonRecord} action */
+  function handlingAction(action) {
+    return ['cycle_weapon', 'reload_weapon', 'recover_recoil'].includes(action.intent);
+  }
+  // What the sheet's weapon group holds: that handling, and whatever else is drawn as one of its steps.
+  /** @param {JsonRecord} action */
+  function weaponStep(action) {
+    return (
+      handlingAction(action) ||
+      action.intent === 'load_shell' ||
+      ['cycle', 'reload', 'drop', 'recoil', 'shell'].includes(suiteActionIcon(action))
+    );
+  }
+  /** @param {JsonRecord} action */
+  function groupedAction(action) {
+    return postureAction(action) || weaponStep(action);
+  }
+  // The panel's actions a feature tile or the features block already offers this character, and those
+  // it doesn't have.
   /** @param {JsonRecord} surface @param {JsonRecord} action @param {string} actorId */
   function shownAsFeature(surface, action, actorId) {
-    if (!hintsPlace(surface, action, actorId)) return true;
+    if (!hintsPlace(surface, action, actorId))
+      return !groupedAction(action) || !controlOffered(surface, action, actorId);
     return (
       Boolean(action?.cost?.resource) ||
       typeof action?.cost?.class === 'string' ||
@@ -258,7 +284,10 @@
     // The character's own controls, then the map's that can also be asked for in words.
     const placed = [
       ...(surface.actions || [])
-        .filter((/** @type {JsonRecord} */ action) => messageAction(action) || actionBindsActor(action))
+        .filter(
+          (/** @type {JsonRecord} */ action) =>
+            messageAction(action) || (actionBindsActor(action) && !groupedAction(action)),
+        )
         .map((/** @type {JsonRecord} */ action) => ({ owner: surface, action })),
       ...(map?.actions || [])
         .filter((/** @type {JsonRecord} */ action) => typeof action.say === 'string' && actionBindsActor(action))
@@ -556,7 +585,7 @@
       (/** @type {JsonRecord} */ action) =>
         actionBindsActor(action) &&
         !shownAsFeature(surface, action, actorId) &&
-        (!equipmentOnly || ['cycle_weapon', 'reload_weapon', 'recover_recoil'].includes(action.intent)),
+        (!equipmentOnly || handlingAction(action)),
     );
     if (!actions.length) return '';
     const stance = surface.data?.entities?.[actorId]?.stance;
@@ -570,13 +599,11 @@
             `${panelActionState(surface, action, actorId)}>${escapeHtml(action.label || action.id)}</button>`,
         )
         .join('');
-    const posture = actions.filter(
-      (/** @type {JsonRecord} */ action) => action.intent === 'set_stance' || action.id.startsWith('stance-'),
-    );
+    const posture = actions.filter(postureAction);
     const handling = actions.filter((/** @type {JsonRecord} */ action) => !posture.includes(action));
     // Only a declared or checked refusal folds an action away; transient busy states stay visible.
     const refused = (/** @type {JsonRecord} */ action) =>
-      action.available === false ||
+      notOffered(surface, action, actorId) ||
       (action.checks_required &&
         state.panelActionChecks.get(panelActionCheckKey(surface, action, actorId))?.available === false);
     const ready = handling.filter((/** @type {JsonRecord} */ action) => !refused(action));
@@ -1044,7 +1071,7 @@
       (/** @type {JsonRecord} */ action) => actionBindsActor(action) && !shownAsFeature(surface, action, actorId),
     );
     const refused = (/** @type {JsonRecord} */ action) =>
-      action.available === false ||
+      notOffered(surface, action, actorId) ||
       (action.checks_required &&
         state.panelActionChecks.get(panelActionCheckKey(surface, action, actorId))?.available === false);
     const button = (/** @type {JsonRecord} */ action, /** @type {string} */ cls, label = action.label || action.id) =>
@@ -1053,13 +1080,8 @@
       `${action.params?.stance != null && action.params.stance === entity.stance ? 'aria-current="true" ' : ''}` +
       `${panelActionState(surface, action, actorId)}>${suiteIcon(suiteActionIcon(action))}` +
       `<span>${escapeHtml(label)}</span></button>`;
-    const posture = actions.filter(
-      (/** @type {JsonRecord} */ action) => action.intent === 'set_stance' || action.id.startsWith('stance-'),
-    );
+    const posture = actions.filter(postureAction);
     const handling = actions.filter((/** @type {JsonRecord} */ action) => !posture.includes(action));
-    const weaponStep = (/** @type {JsonRecord} */ action) =>
-      ['cycle_weapon', 'reload_weapon', 'recover_recoil', 'load_shell'].includes(action.intent) ||
-      ['cycle', 'reload', 'drop', 'recoil', 'shell'].includes(suiteActionIcon(action));
     const weapon = entity.weapon && typeof entity.weapon === 'object' ? entity.weapon : null;
     const manip = weapon ? handling.filter(weaponStep) : [];
     const other = handling.filter((/** @type {JsonRecord} */ action) => !manip.includes(action));
