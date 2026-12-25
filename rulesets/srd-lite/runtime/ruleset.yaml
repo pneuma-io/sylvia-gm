@@ -45787,6 +45787,9 @@ character_features:
       changes:
         invisible: any
         fly_speed: highest
+    pact_rite:
+      changes:
+        slots_back: highest
   uses: {tool: use_srd_feature, holder: actor_state, feature: feature}
   clock:
     now: if(state.lasting_tick == null, 0, floor(state.lasting_tick))
@@ -45933,10 +45936,14 @@ character_features:
         - set:
             field: _pact_slots
             value: "'spell_slot_' + text(min(5, (_feature.level + 1) // 2))"
+        - moment:
+            name: pact_rite
+            holder: actor_state
+          store_as: _features
         - set:
             field: _pact_slots_back
-            value: min(actor_state.resource_maxima[_pact_slots] - actor_state.resources[_pact_slots], if(_feature.level
-              >= 11, 2, 1))
+            value: min(actor_state.resource_maxima[_pact_slots] - actor_state.resources[_pact_slots], if(_features.slots_back
+              != null, _features.slots_back, (actor_state.resource_maxima[_pact_slots] + 1) // 2))
         - call: advance_srd_lasting_time
           params:
             lasting_state: state
@@ -45950,6 +45957,13 @@ character_features:
         - list_push:
             list: _feature_rows
             value: {label: "'Spell slots regained'", value: _pact_slots_back}
+    eldritch_master:
+      label: Eldritch Master
+      text: Magical Cunning brings back all of your Pact Magic spell slots.
+      held_by: {class: warlock, level: 20}
+      answers:
+        at: pact_rite
+        changes: {slots_back: 4}
     sorcerous_restoration:
       label: Sorcerous Restoration
       text: As you finish a Short Rest, regain Sorcery Points, up to half your Sorcerer level.

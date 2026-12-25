@@ -1,4 +1,4 @@
-# Eight more class features do what their text says
+# Nine more class features do what their text says
 
 - Part: Playing
 - Why: these features were on the character sheet and did nothing.
@@ -18,6 +18,7 @@ be used and why it can't be used now.
   Rest takes a level of Exhaustion away.
 - Nature's Veil (Ranger 14): a Bonus Action to be Invisible until the end of the next turn.
 - Magical Cunning (Warlock 2): a minute's rite for up to half of the Pact Magic spell slots.
+- Eldritch Master (Warlock 20): Magical Cunning brings all of them back.
 - Sorcerous Restoration (Sorcerer 5): Sorcery Points back after a Short Rest, up to half the Sorcerer
   level.
 - Dragon Wings (Draconic Sorcerer 14): a Fly Speed of 60 feet for an hour, dismissed at any time. 3

@@ -70,5 +70,20 @@
         ]
       }
     ]
+  },
+  "warlock.eldritch_master/all": {
+    "hero": {"level": 20, "pools": {"spell_slot_5": [0, 4]}},
+    "steps": [{"press": "magical_cunning", "shows": [
+      {"at": "answered.status", "equals": "committed"},
+      {"at": "hero.resources.spell_slot_5", "above": 0, "book": "regained"}
+    ]}]
+  },
+  "warlock.eldritch_master/again": {
+    "hero": {"level": 20, "pools": {"spell_slot_5": [0, 4]}},
+    "steps": [{"do": [{"use": "magical_cunning"}, {"use": "magical_cunning"}], "shows": [
+      {"at": "did.0.status", "equals": "action_committed"},
+      {"at": "did.1.status", "equals": "rejected", "book": "allowed"},
+      {"at": "hero.feature_uses.magical_cunning", "equals": 1}
+    ]}]
   }
 }
