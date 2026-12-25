@@ -167,7 +167,7 @@ impl Check<'_> {
             })
         };
         for (name, feature) in &self.declared.features {
-            for used in &feature.used {
+            if let Some(used) = &feature.used {
                 for input in used.chosen.keys() {
                     let at = format!("$.{SECTION}.features.{name}.use.chosen.{input}");
                     found.extend(unfillable(name, input, &at));
