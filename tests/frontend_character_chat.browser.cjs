@@ -217,8 +217,8 @@ test('narrow windows switch between the list and the chat, and a removed card is
   assert.equal(await page.locator('#character-chat-side').isVisible(),false);
   assert.equal(await page.locator('#character-chat-back').isVisible(),true);
   assert.match(await page.locator('#character-chat-summary').innerText(),/no longer in your library/);
-  assert.equal(await page.locator('#character-chat-input').isDisabled(),true);
-  assert.equal(await page.locator('#character-chat-send').isDisabled(),true);
+  assert.equal(await page.locator('#character-chat-input').isVisible(),false);
+  assert.equal(await page.locator('#character-chat-send').isVisible(),false);
   const size=await page.locator('#character-chat-dialog').evaluate(el=>({scroll:el.scrollWidth,client:el.clientWidth}));
   assert(size.scroll<=size.client+1,'Character chat overflows a narrow window');
   if(shots)await page.screenshot({path:path.join(shots,'character-chat-narrow.png')});
