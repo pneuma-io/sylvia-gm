@@ -720,7 +720,8 @@ async fn play_turn(
                 .collect())
         })
     });
-    let scripted = RulesetTestProvider::stopping(&replies, decision_owner, stop.clone(), Some(story));
+    let scripted =
+        RulesetTestProvider::stopping(&replies, Some(index), decision_owner, stop.clone(), Some(story));
     *provider = Some(Arc::clone(&scripted));
     let adapter = Arc::new(
         ProviderSessionAdapter::new(
