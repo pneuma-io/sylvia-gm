@@ -9,8 +9,8 @@
  "class": "cleric",
  "counts": {
   "headings": 16,
-  "cases": 131,
-  "stated": 95,
+  "cases": 134,
+  "stated": 98,
   "derived": 36,
   "ruled": 0,
   "assumed": 0,
@@ -2634,6 +2634,72 @@
      "math": [
       "T_prepared_spells[4]==x['chosen']"
      ]
+    },
+    {
+     "id": "cleric.life_domain.life_domain_spells/list-5",
+     "situation": "The spells always prepared at level 5.",
+     "inputs": {
+      "cleric_level": 5
+     },
+     "expected": {
+      "spells": [
+       "Aid",
+       "Bless",
+       "Cure Wounds",
+       "Lesser Restoration",
+       "Mass Healing Word",
+       "Revivify"
+      ]
+     },
+     "basis": "stated",
+     "why": "This row's and the lower ones'.",
+     "math": []
+    },
+    {
+     "id": "cleric.life_domain.life_domain_spells/list-7",
+     "situation": "The spells always prepared at level 7.",
+     "inputs": {
+      "cleric_level": 7
+     },
+     "expected": {
+      "spells": [
+       "Aid",
+       "Bless",
+       "Cure Wounds",
+       "Lesser Restoration",
+       "Mass Healing Word",
+       "Revivify",
+       "Aura of Life",
+       "Death Ward"
+      ]
+     },
+     "basis": "stated",
+     "why": "This row's and the lower ones'.",
+     "math": []
+    },
+    {
+     "id": "cleric.life_domain.life_domain_spells/list-9",
+     "situation": "The spells always prepared at level 9.",
+     "inputs": {
+      "cleric_level": 9
+     },
+     "expected": {
+      "spells": [
+       "Aid",
+       "Bless",
+       "Cure Wounds",
+       "Lesser Restoration",
+       "Mass Healing Word",
+       "Revivify",
+       "Aura of Life",
+       "Death Ward",
+       "Greater Restoration",
+       "Mass Cure Wounds"
+      ]
+     },
+     "basis": "stated",
+     "why": "This row's and the lower ones'.",
+     "math": []
     },
     {
      "id": "cleric.life_domain.life_domain_spells/level-5",

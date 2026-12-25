@@ -9,8 +9,8 @@
  "class": "druid",
  "counts": {
   "headings": 18,
-  "cases": 148,
-  "stated": 113,
+  "cases": 154,
+  "stated": 119,
   "derived": 34,
   "ruled": 1,
   "assumed": 0,
@@ -2695,6 +2695,118 @@
       "6+3==x['ready']"
      ],
      "rests_on": "druid.circle_of_land.circle_of_the_land_spells/against-the-list"
+    },
+    {
+     "id": "druid.circle_of_land.circle_of_the_land_spells/arid-list-5",
+     "situation": "Arid at level 5.",
+     "inputs": {
+      "druid_level": 5
+     },
+     "expected": {
+      "spells": [
+       "Blur",
+       "Burning Hands",
+       "Fire Bolt",
+       "Fireball"
+      ]
+     },
+     "basis": "stated",
+     "why": "The land's table, levels 3 and 5.",
+     "math": []
+    },
+    {
+     "id": "druid.circle_of_land.circle_of_the_land_spells/arid-list-7",
+     "situation": "Arid at level 7.",
+     "inputs": {
+      "druid_level": 7
+     },
+     "expected": {
+      "spells": [
+       "Blur",
+       "Burning Hands",
+       "Fire Bolt",
+       "Fireball",
+       "Blight"
+      ]
+     },
+     "basis": "stated",
+     "why": "The land's table, levels 3 to 7.",
+     "math": []
+    },
+    {
+     "id": "druid.circle_of_land.circle_of_the_land_spells/polar-list-7",
+     "situation": "Polar at level 7.",
+     "inputs": {
+      "druid_level": 7
+     },
+     "expected": {
+      "spells": [
+       "Fog Cloud",
+       "Hold Person",
+       "Ray of Frost",
+       "Sleet Storm",
+       "Ice Storm"
+      ]
+     },
+     "basis": "stated",
+     "why": "The land's table, levels 3 to 7.",
+     "math": []
+    },
+    {
+     "id": "druid.circle_of_land.circle_of_the_land_spells/temperate-list-5",
+     "situation": "Temperate at level 5.",
+     "inputs": {
+      "druid_level": 5
+     },
+     "expected": {
+      "spells": [
+       "Misty Step",
+       "Shocking Grasp",
+       "Sleep",
+       "Lightning Bolt"
+      ]
+     },
+     "basis": "stated",
+     "why": "The land's table, levels 3 and 5.",
+     "math": []
+    },
+    {
+     "id": "druid.circle_of_land.circle_of_the_land_spells/temperate-list-7",
+     "situation": "Temperate at level 7.",
+     "inputs": {
+      "druid_level": 7
+     },
+     "expected": {
+      "spells": [
+       "Misty Step",
+       "Shocking Grasp",
+       "Sleep",
+       "Lightning Bolt",
+       "Freedom of Movement"
+      ]
+     },
+     "basis": "stated",
+     "why": "The land's table, levels 3 to 7.",
+     "math": []
+    },
+    {
+     "id": "druid.circle_of_land.circle_of_the_land_spells/tropical-list-7",
+     "situation": "Tropical at level 7.",
+     "inputs": {
+      "druid_level": 7
+     },
+     "expected": {
+      "spells": [
+       "Acid Splash",
+       "Ray of Sickness",
+       "Web",
+       "Stinking Cloud",
+       "Polymorph"
+      ]
+     },
+     "basis": "stated",
+     "why": "The land's table, levels 3 to 7.",
+     "math": []
     },
     {
      "id": "druid.circle_of_land.circle_of_the_land_spells/arid-list-9",
