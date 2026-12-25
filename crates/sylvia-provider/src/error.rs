@@ -363,11 +363,16 @@ impl ProviderError {
     }
 
     /// The same error for a request turned away with this answer: the key's fault or the request's, by
-    /// what the service said ([`Refusal::of`]).
-    pub fn refused_with(self, status: u16, body: &[u8]) -> Self {
+    /// what the service said ([`Refusal::of`]). One that asks to be tried again is a rate limit, with the
+    /// wait its `Retry-After` header asks for.
+    pub fn refused_with(self, status: u16, body: &[u8], retry_after_header: Option<&str>) -> Self {
         match Refusal::of(status, body) {
             Some(Refusal::Request(why)) => self.refused_request(why),
             Some(Refusal::Key) => Self { kind: ErrorKind::Authentication, ..self },
+            Some(Refusal::Wait) => {
+                let retry_after = crate::retry::retry_after_seconds(retry_after_header);
+                Self { kind: ErrorKind::RateLimit, retry_after, ..self }
+            }
             None => self,
         }
     }

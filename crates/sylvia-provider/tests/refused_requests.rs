@@ -106,6 +106,51 @@ async fn a_refusal_without_a_known_reason_is_not_the_keys_fault() {
     }
 }
 
+/// OpenRouter holds back money for requests that run or have just finished, and says when to try again: the
+/// reply waits that long and comes.
+#[tokio::test(start_paused = true)]
+async fn a_short_pause_for_money_is_waited_for() {
+    let body = json!({"error": {"code": 402, "message": WRITTEN, "metadata": {
+        "reason": "in_flight_budget_exhausted", "limit_source": "openrouter_in_flight_budget"}}});
+    let pause = || ScriptedReply::Respond {
+        status: 402,
+        headers: vec![("content-type".into(), "application/json".into()), ("retry-after".into(), "7".into())],
+        pieces: vec![Piece::Bytes(body.to_string().into_bytes())],
+    };
+    let whole = json!({"id": "c", "object": "chat.completion", "created": 1, "model": "m", "choices": [
+        {"index": 0, "message": {"role": "assistant", "content": "Ready."}, "finish_reason": "stop"}]});
+    let begun = json!({"id": "c", "object": "chat.completion.chunk", "created": 1, "model": "m", "choices": [
+        {"index": 0, "delta": {"content": "Ready."}, "finish_reason": "stop"}]});
+    for streamed in [true, false] {
+        let ready = if streamed {
+            ScriptedReply::ok(
+                "text/event-stream",
+                vec![format!("data: {begun}\n\ndata: [DONE]\n\n").into_bytes()],
+            )
+        } else {
+            ScriptedReply::ok("application/json", vec![whole.to_string().into_bytes()])
+        };
+        let transport = ScriptedTransport::new(vec![pause(), ready]);
+        let provider = provider("chat_completions", &transport);
+        let mut request = ProviderRequest::new(vec![json!({"role": "user", "content": "Ready?"})]);
+        request.stream = streamed;
+        let started = tokio::time::Instant::now();
+        let said = if streamed {
+            let mut said = String::new();
+            let mut stream = provider.generate_stream(request);
+            while let Some(chunk) = stream.next().await {
+                said.push_str(&chunk.unwrap().content);
+            }
+            said
+        } else {
+            provider.generate(request).await.unwrap().content.unwrap()
+        };
+        assert_eq!((said.as_str(), transport.requests().len()), ("Ready.", 2), "streamed: {streamed}");
+        let waited = started.elapsed().as_secs_f64();
+        assert!((7.0..7.1).contains(&waited), "streamed: {streamed}, {waited}");
+    }
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_key_that_is_not_accepted_is_the_keys_fault() {
     let leaked = json!({"error": {"code": 403, "status": "PERMISSION_DENIED",

@@ -820,7 +820,7 @@ mod tests {
     fn a_refused_request_is_kept_with_its_words_and_no_connection() {
         use sylvia_provider::error::{ErrorKind, ProviderError};
         use sylvia_provider::reply::provider_error_reply;
-        let error = ProviderError::new(ErrorKind::Authentication, "no").refused_with(403, b"{}");
+        let error = ProviderError::new(ErrorKind::Authentication, "no").refused_with(403, b"{}", None);
         let says = provider_error_reply(&error, None).message;
         let failed = SessionFailure::Turn(TurnFailure::Provider(error));
         assert_eq!(terminal_detail(&failed), Some(("request_refused", json!({"says": says}))));

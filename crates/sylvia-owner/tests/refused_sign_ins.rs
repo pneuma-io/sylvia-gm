@@ -280,8 +280,11 @@ async fn a_refused_request_marks_no_connection() {
         let owner = Owner::new();
         let providers = owner.start();
         let refused = |body: &str| {
-            ProviderError::new(ErrorKind::Authentication, "told by the service")
-                .refused_with(403, body.as_bytes())
+            ProviderError::new(ErrorKind::Authentication, "told by the service").refused_with(
+                403,
+                body.as_bytes(),
+                None,
+            )
         };
         for streamed in [true, false] {
             for (body, why) in bodies {

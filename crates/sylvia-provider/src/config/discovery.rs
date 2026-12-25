@@ -290,7 +290,7 @@ async fn model_catalog(
                     why.because()
                 ))))
             }
-            None => {}
+            Some(Refusal::Wait) | None => {}
         }
         match reply.status {
             404 | 405 => {

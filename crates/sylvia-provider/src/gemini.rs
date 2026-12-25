@@ -465,9 +465,11 @@ async fn status_error(response: &mut HttpResponse, read: Duration) -> Result<Pro
         // A body that can't be read says no more than the status.
         let body = read_body(response, read).await.unwrap_or_default();
         let kind = if status == 402 { ErrorKind::InvalidRequest } else { ErrorKind::Authentication };
-        return Ok(
-            ProviderError::new(kind, "Gemini rejected the supplied credential.").refused_with(status, &body)
-        );
+        return Ok(ProviderError::new(kind, "Gemini rejected the supplied credential.").refused_with(
+            status,
+            &body,
+            response.header("retry-after"),
+        ));
     }
     if status == 429 {
         let retry = crate::retry::python_float(response.header("retry-after").unwrap_or(""));
@@ -489,7 +491,7 @@ async fn status_error(response: &mut HttpResponse, read: Duration) -> Result<Pro
         return Ok(ProviderError::token_limit_rejection());
     }
     Ok(ProviderError::new(ErrorKind::InvalidRequest, format!("Gemini rejected the request (HTTP {status})."))
-        .refused_with(status, &body))
+        .refused_with(status, &body, response.header("retry-after")))
 }
 
 /// One read of the body within httpx's read timeout.

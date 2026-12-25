@@ -149,6 +149,8 @@ pub enum Refusal {
     Key,
     /// This request is refused, whatever the key.
     Request(RequestRefused),
+    /// The service asks to be tried again after a while.
+    Wait,
 }
 
 /// The names services give the kinds of refusal, in lower case.
@@ -223,6 +225,10 @@ impl Refusal {
             if ["reasons", "flagged_input", "patterns"].into_iter().any(has) {
                 return Some(Self::Request(RequestRefused::Content));
             }
+            // Money held back for requests still running, or just finished: the answer brings a `Retry-After`.
+            if more.get("limit_source").and_then(Json::as_str) == Some("openrouter_in_flight_budget") {
+                return Some(Self::Wait);
+            }
             if has("limit_source") {
                 return Some(Self::Request(RequestRefused::Spending));
             }
@@ -284,6 +290,8 @@ mod tests {
             ),
             (403, openrouter(json!({"patterns": ["…"]})), Refusal::Request(Content)),
             (403, openrouter(json!({"limit_source": "key", "limit_usd": 5})), Refusal::Request(Spending)),
+            (402, openrouter(json!({"limit_source": "openrouter_credits"})), Refusal::Request(Spending)),
+            (402, openrouter(json!({"limit_source": "openrouter_in_flight_budget"})), Refusal::Wait),
             (403, openrouter(json!({"error_type": "permission_denied"})), Refusal::Request(NotAllowed)),
             (401, openrouter(json!({"error_type": "authentication"})), Refusal::Key),
             // Groq

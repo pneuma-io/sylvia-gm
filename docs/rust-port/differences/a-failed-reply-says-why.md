@@ -30,6 +30,8 @@ wrote is never shown. `Refusal::of` in `sign_in.rs` tells the two apart:
 - a name the service gives the reason (`error.code`, `error.type`, Google's `reason`, OpenRouter's
   `metadata`) decides first;
 - without one, 401 is the key's fault and 402 is about money;
+- OpenRouter's 402 for money held back by requests that have just run is a short pause: the request waits as
+  long as the service asks, and goes again;
 - 403 without a name Sylvia knows is not taken for the key's fault: the words are "it gave no reason that
   Sylvia knows", and that the connection can be checked in Settings if every request is refused.
 
