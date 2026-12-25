@@ -367,18 +367,18 @@ fn answer_value(answer: PlayerActionAnswer) -> CodedResult<Json> {
 params! {
     pub struct CharacterOffer {
         campaign_id: String, character: String, picks: ActionParameters, recommended: bool,
-        between_levels: bool,
+        ask_when_missing: bool,
     }
 }
 
 /// A level-up card with the answers so far or, when `recommended`, every level waiting for the
 /// character with the choices the Ruleset recommends, where `picks` holds the player's own answers by
-/// level. `between_levels` asks for the card of the choices open outside a level. A read, which
+/// level. `ask_when_missing` asks for the card of the choices open outside a level. A read, which
 /// changes nothing.
 pub async fn handle_character_offer(ctx: &CommandHost, p: CharacterOffer) -> CodedResult<Json> {
     use sylvia_app::authority::advancement::{character_offer, recommended_levels};
     use sylvia_app::character_building::Stage;
-    let stage = if p.between_levels { Stage::BetweenLevels } else { Stage::Advancement };
+    let stage = if p.ask_when_missing { Stage::AskWhenMissing } else { Stage::Advancement };
     let picks = Json::Object(p.picks.0);
     let offer = if p.recommended {
         recommended_levels(&ctx.store, &p.campaign_id, &p.character, picks).await

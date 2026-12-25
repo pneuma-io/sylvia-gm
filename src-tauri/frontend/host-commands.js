@@ -115,7 +115,7 @@
       'selection?',
       'confirmation?',
     ],
-    character_offer: ['campaignId', 'character', 'picks?', 'recommended?', 'betweenLevels?'],
+    character_offer: ['campaignId', 'character', 'picks?', 'recommended?', 'askWhenMissing?'],
     preview_player_action: ['campaignId', 'sessionId', 'operationId', 'expectedRevision', 'source', 'selection?'],
     resolve_mechanics_choice: [
       'campaignId',
@@ -1034,15 +1034,15 @@
       /**
        * The level-up card of `character` with the answers so far or, when `recommended`, every level
        * waiting for them with the choices the rules recommend. `picks` then holds the player's own
-       * answers by level. `betweenLevels` asks for the card of the choices open outside a level.
+       * answers by level. `askWhenMissing` asks for the card of the choices open outside a level.
        * @param {string} campaignId
        * @param {string} character
        * @param {Record<string, unknown>} picks
        * @param {boolean} [recommended]
-       * @param {boolean} [betweenLevels]
+       * @param {boolean} [askWhenMissing]
        */
-      character_offer: (campaignId, character, picks, recommended, betweenLevels) =>
-        invoke('character_offer', { campaignId, character, picks, recommended, betweenLevels }),
+      character_offer: (campaignId, character, picks, recommended, askWhenMissing) =>
+        invoke('character_offer', { campaignId, character, picks, recommended, askWhenMissing }),
       /**
        * @param {PreviewPlayerActionCommand} command
        */

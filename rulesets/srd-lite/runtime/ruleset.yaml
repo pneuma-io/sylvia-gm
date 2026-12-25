@@ -41579,7 +41579,7 @@ character_building:
     apply: advance_srd_character
     action: level_up_character
     awarded_by: [award_srd_advancement, award_srd_party_advancement]
-  between_levels:
+  ask_when_missing:
     facts: survey_srd_open_choices
     choices:
     - id: class_options
@@ -49751,11 +49751,9 @@ tools:
           - stealth
           - survival
   record_srd_class_options:
-    description: 'Record what a character''s class levels already gave them when the sheet doesn''t have it, such
-      as an Eldritch Invocation, a Metamagic option, a Divine Order or a Druid''s Wild Shape forms. The player has a
-      card for this; call it when they tell you instead, or when the character''s notes say it. Give the choices
-      as picks, or {} to be told what is missing and what may be given. It adds no more than the levels give, and
-      a level-up asks for what it brings by itself.'
+    description: Record what a character's class levels already gave them when the sheet doesn't have it, such as
+      an Eldritch Invocation, a Metamagic option, a Divine Order or a Druid's Wild Shape forms. The player's card
+      "Choices to make" runs it. It adds no more than the levels give.
     effects:
     - call: take_srd_open_choices
       params:
@@ -54426,7 +54424,7 @@ tools:
         type: object
       max_items: 200
   survey_srd_open_choices:
-    description: What character_building's choices between levels read (its facts) - for each set of class
+    description: What character_building's ask_when_missing choices read (its facts) - for each set of class
       options the character's levels gave and the sheet doesn't have, how many are missing and which it could have
       taken. It changes nothing.
     effects:
@@ -54489,8 +54487,8 @@ tools:
       kind: creature
       resolve: entity
   take_srd_open_choices:
-    description: Put the class options picked between levels where every rule that reads them looks (the apply tool
-      of character_building's choices between levels). Exports _open_names.
+    description: Put the class options picked outside a level where every rule that reads them looks (the apply tool
+      of character_building's ask_when_missing choices). Exports _open_names.
     effects:
     - call: read_srd_class_options
       params:

@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
 const { loadTolerant, TEST_TIMEOUT_MS } = require('./browser_timeouts.cjs');
 const { frontendFile } = require('./frontend_sources.cjs');
 const {
-  betweenLevelsCard,
+  missingCard,
   cardFor,
   oldRulesOffer,
   RECOMMENDED,
@@ -48,7 +48,7 @@ async function page(browser, width) {
   await page.addStyleTag({ path: path.resolve(__dirname, '../src-tauri/frontend/app.css') });
   // The owner's two answers: the card for the answers so far, and the action.
   await page.exposeFunction('ownerCard', (picks, extra) => cardFor(picks, extra));
-  await page.exposeFunction('ownerBetweenLevels', (picks, known) => betweenLevelsCard(picks, known));
+  await page.exposeFunction('ownerMissingCard', (picks, known) => missingCard(picks, known));
   await page.addScriptTag({
     content: `
     const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
@@ -64,8 +64,8 @@ async function page(browser, width) {
       state: { activeSessionId: 'gm-1', activeCampaignId: 'campaign-1', levelUpDrafts: new Map(),
         displayHistory: { context: { level_up_offers: [${JSON.stringify(cardFor())}] } },
         bridge: {
-          character_offer: (campaign, character, picks, recommended, betweenLevels) => betweenLevels
-            ? window.ownerBetweenLevels(JSON.parse(JSON.stringify(picks)), window.known || [])
+          character_offer: (campaign, character, picks, recommended, askWhenMissing) => askWhenMissing
+            ? window.ownerMissingCard(JSON.parse(JSON.stringify(picks)), window.known || [])
             : recommended
             ? window.planWith ? window.planWith(JSON.parse(JSON.stringify(picks))) : structuredClone(window.plan)
             : window.ownerCard(JSON.parse(JSON.stringify(picks)), window.companion || {}),
@@ -421,7 +421,7 @@ test(
       const card = desktop.locator('[data-level-up-card="sela"]');
       const fold = card.locator('.lu-companion > summary');
       const save = card.getByRole('button', { name: 'Save these choices' });
-      await desktop.evaluate((offer) => window.show(offer), betweenLevelsCard());
+      await desktop.evaluate((offer) => window.show(offer), missingCard());
 
       // Folded at the end of the story, saying whose and what; nothing is filled in.
       assert.equal(await card.getAttribute('aria-label'), 'Choices to make for Sela Marsh');
@@ -455,7 +455,7 @@ test(
       assert.deepEqual(command.selection, {
         character: 'sela',
         picks: { class_options: { wild_shape_forms: ['riding_horse', 'wolf'] } },
-        between_levels: true,
+        ask_when_missing: true,
       });
       assert.equal(await desktop.evaluate(() => window.status), "Sela Marsh's choices are saved");
 
@@ -466,7 +466,7 @@ test(
           window.refusal = new Error('Another change came first.');
           window.show({ ...offer, played: false });
         },
-        betweenLevelsCard({}, ['riding_horse', 'wolf']),
+        missingCard({}, ['riding_horse', 'wolf']),
       );
       await fold.click();
       await card.getByText('0 of 2').waitFor();
@@ -478,7 +478,7 @@ test(
       assert.deepEqual(errors, []);
 
       const { page: phone } = await page(browser, 390);
-      await phone.evaluate((offer) => window.show(offer), betweenLevelsCard());
+      await phone.evaluate((offer) => window.show(offer), missingCard());
       const narrow = phone.locator('[data-level-up-card="sela"]');
       await narrow.locator('.lu-companion > summary').click();
       assert.equal(await narrow.evaluate((item) => item.scrollWidth <= item.clientWidth), true);

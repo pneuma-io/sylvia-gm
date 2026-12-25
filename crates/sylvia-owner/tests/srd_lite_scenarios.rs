@@ -12889,30 +12889,46 @@ fn a_warlock_without_eldritch_mind_loses_hex() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// The Game Master records what the player says a level gave `character`: options of `set`, by id.
-fn records_options(character: &str, set: &str, options: &J) -> J {
-    let picks = json!({"class_options": {set: options}});
-    let parameters = json!({"character": character, "character_state": character, "picks": picks});
-    tool("record_srd_class_options", parameters)
-}
-
 /// The player saves `options` of `set` on `character`'s card for choices outside a level.
 fn saves_options(character: &str, set: &str, options: &J, expect: J) -> J {
     let picks = json!({"class_options": {set: options}});
-    let selection = json!({"character": character, "picks": picks, "between_levels": true});
+    let selection = json!({"character": character, "picks": picks, "ask_when_missing": true});
     json!({"kind": "player_action", "source": {"kind": "level_up"}, "selection": selection, "expect": expect})
 }
 
-/// What a caller reads when nothing is missing from the sheet.
+/// The same press, refused with `reason`.
+fn refuses_options(character: &str, set: &str, options: &J, reason: &str) -> J {
+    let expect = json!([{"subject": "receipt", "path": ["refused"], "equals": reason}]);
+    let mut step = saves_options(character, set, options, expect);
+    step["refused"] = json!(true);
+    step
+}
+
+/// The player tells Sylvia their picks instead. The card's action isn't among her tools, and her call to it
+/// all the same leaves the card as it was.
+fn tells_sylvia(message: &str, character: &str, set: &str, options: &J, most: i64) -> J {
+    let picks = json!({"class_options": {set: options}});
+    let mut call = tool(
+        "record_srd_class_options",
+        json!({"character": character, "character_state": character, "picks": picks}),
+    );
+    call["from_memory"] = json!(true);
+    let call = offered(call, &[], &["record_srd_class_options"]);
+    step(message, vec![call], json!(card_offers(0, character, most)))
+}
+
+/// What the player reads when nothing is missing from the sheet.
 const NOTHING_MISSING: &str = "There's nothing to choose for this character now.";
 
-/// A 0.4.2 campaign with the ready-made Warlock takes these rules, and the player tells Sylvia about the
-/// invocation. It is recorded once: two at a time, a second one and one that isn't an invocation are
+/// A 0.4.2 campaign with the ready-made Warlock takes these rules, and the player picks the invocation on
+/// the card. It is recorded once: two at a time, a second one and one that isn't an invocation are
 /// refused, saying what is allowed. The next Concentration save has Advantage.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_042_warlocks_invocation_is_recorded_once_and_works() {
-    let records = |options: J| records_options("veya", "eldritch_invocations", &options);
+    const SET: &str = "eldritch_invocations";
+    let mind = json!(["eldritch_mind"]);
+    let refuses = |options: J, reason: &str| refuses_options("veya", SET, &options, reason);
     let result = veya_is_bitten(
         "warlock-042-invocation-recorded",
         |state| {
@@ -12923,23 +12939,26 @@ fn a_042_warlocks_invocation_is_recorded_once_and_works() {
             step("I count the candles in the hall.", vec![], json!([])),
             updates_the_rules(),
             resumes(),
+            tells_sylvia("(OOC: I have Eldritch Mind. It isn't on my sheet.)", "veya", SET, &mind, 1),
+            refuses(
+                json!(["eldritch_mind", "pact_of_the_blade"]),
+                "Eldritch Invocations: Choose 0 to 1 for Eldritch Invocations, not 2.",
+            ),
+            refuses(
+                json!(["iron_mind"]),
+                "Eldritch Invocations: 'iron_mind' isn't one of the options for Eldritch Invocations.",
+            ),
+            saves_options("veya", SET, &mind, json!([])),
+            refuses(json!(["pact_of_the_blade"]), NOTHING_MISSING),
             step(
-                "(OOC: I have Eldritch Mind. It isn't on my sheet.)",
-                vec![
-                    records(json!(["eldritch_mind", "pact_of_the_blade"])),
-                    records(json!(["iron_mind"])),
-                    records(json!(["eldritch_mind"])),
-                    records(json!(["pact_of_the_blade"])),
-                ],
+                "I shut the book.",
+                vec![],
                 json!([
-                    refused(0, "Eldritch Invocations: Choose 0 to 1 for Eldritch Invocations, not 2."),
-                    refused(1, "Eldritch Invocations: 'iron_mind' isn't one of the options for Eldritch Invocations."),
-                    committed(2),
-                    refused(3, NOTHING_MISSING),
+                    {"subject": "level_up_offers", "path": [], "equals": []},
                     holds(
                         "veya",
                         "class_options",
-                        json!([{"class_id": "warlock", "set": "eldritch_invocations",
+                        json!([{"class_id": "warlock", "set": SET,
                           "id": "eldritch_mind", "name": "Eldritch Mind"}])
                     )
                 ]),
@@ -13000,15 +13019,20 @@ fn a_042_warlock_puts_the_invocation_from_their_notes_on_the_sheet() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// A Cleric saved on 0.4.2 whose Divine Order isn't on the sheet: the player tells Sylvia, who records
-/// it once where every rule that reads it looks, and the next level doesn't ask for it.
+/// A Cleric saved on 0.4.2 whose Divine Order isn't on the sheet: the player picks it on the card once it is
+/// theirs to choose, it goes where every rule that reads it looks, and the next level doesn't ask for it.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_042_clerics_missing_divine_order_is_recorded_once() {
-    let (mut cleric, mut state) = starter_with("cleric", "oren", |_, _| {});
+    let (mut cleric, state) = starter_with("cleric", "oren", |_, _| {});
     cleric["data"].as_object_mut().unwrap().remove("cleric_order");
-    state["advancement_target"] = json!(2);
-    let records = |options: J| records_options("oren", "divine_order", &options);
+    let protector = json!(["protector"]);
+    let refuses = |options: J, reason: &str| refuses_options("oren", "divine_order", &options, reason);
+    let award = tool(
+        "award_srd_advancement",
+        json!({"character": "oren", "character_state": "oren", "award_id": "ra-01-road-refuge", "xp": 0,
+               "evidence": "Oren kept the vigil and reached the Road Refuge."}),
+    );
     let level = tool(
         "level_up_character",
         json!({"character": "oren", "character_state": "oren", "picks": {
@@ -13026,20 +13050,20 @@ fn a_042_clerics_missing_divine_order_is_recorded_once() {
                 step("I trim the altar lamps.", vec![], json!([])),
                 updates_the_rules(),
                 resumes(),
-                step("(OOC: Oren took the Protector order. It isn't on the sheet.)",
-                    vec![records(json!(["protector", "thaumaturge"])), records(json!(["magician"])),
-                         records(json!(["protector"])), records(json!(["thaumaturge"]))],
-                    json!([
-                        refused(0, "Divine Order: Choose 0 to 1 for Divine Order, not 2."),
-                        refused(1, "Divine Order: 'magician' isn't one of the options for Divine Order."),
-                        committed(2),
-                        refused(3, NOTHING_MISSING)])),
-                {"kind": "gm_turn", "message": "Dawn, and the next level.", "replies": [level],
+                tells_sylvia("(OOC: Oren took the Protector order. It isn't on the sheet.)",
+                    "oren", "divine_order", &protector, 1),
+                refuses(json!(["protector", "thaumaturge"]), "Divine Order: Choose 0 to 1 for Divine Order, not 2."),
+                refuses(json!(["magician"]), "Divine Order: 'magician' isn't one of the options for Divine Order."),
+                saves_options("oren", "divine_order", &protector, json!([])),
+                refuses(json!(["thaumaturge"]), NOTHING_MISSING),
+                step("Dawn, and the vigil is over.", vec![award], json!([
+                    committed(0),
+                    {"subject": "level_up_offers", "path": [0, "stage"], "equals": "advancement"}])),
+                {"kind": "gm_turn", "message": "The next level.", "replies": [level],
                  "expect": [{"subject": "receipt", "path": ["choice", "choice_id"], "equals": "srd-level-up"}]},
                 {"kind": "resolve_choice", "option": "apply", "expect": [
                     {"subject": "receipt", "path": ["status"], "equals": "committed"}]},
-                step("(OOC: Thaumaturge, then?)", vec![records(json!(["thaumaturge"]))],
-                    json!([refused(0, NOTHING_MISSING)]))
+                refuses(json!(["thaumaturge"]), NOTHING_MISSING)
             ]
         }),
         |_| BundledSources::from_repository_root(&repository()),
@@ -13075,7 +13099,7 @@ const FORMS_AT_LEVEL_2: [&str; 18] = [
 
 /// `character`'s card for choices outside a level, on the page: the options of its one choice and how many it takes.
 fn card_offers(index: usize, character: &str, most: i64) -> Vec<J> {
-    [("character", json!(character)), ("stage", json!("between_levels")), ("ready", json!(false))]
+    [("character", json!(character)), ("stage", json!("ask_when_missing")), ("ready", json!(false))]
         .into_iter()
         .map(|(key, equals)| json!({"subject": "level_up_offers", "path": [index, key], "equals": equals}))
         .chain([json!({"subject": "level_up_offers", "path": [index, "choices", 0, "count"], "equals": [0, most]})])
@@ -13091,11 +13115,7 @@ fn card_offers(index: usize, character: &str, most: i64) -> Vec<J> {
 fn a_042_druid_chooses_their_wild_shape_forms_on_the_card() {
     let (druid, state) = level_two_with("druid", "sela", "wild_shape", 2, 2);
     let saves = |options: J, expect: J| saves_options("sela", "wild_shape_forms", &options, expect);
-    let refuses = |options: J, reason: &str| {
-        let mut step = saves(options, json!([{"subject": "receipt", "path": ["refused"], "equals": reason}]));
-        step["refused"] = json!(true);
-        step
-    };
+    let refuses = |options: J, reason: &str| refuses_options("sela", "wild_shape_forms", &options, reason);
     let mut asked = vec![
         json!({"subject": "level_up_offers", "path": [0, "picks"], "equals": {}}),
         json!({"subject": "level_up_offers", "path": [0, "name"], "equals": druid["data"]["name"]}),
@@ -13142,8 +13162,8 @@ fn a_042_druid_chooses_their_wild_shape_forms_on_the_card() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// The player may tell Sylvia instead. A companion's missing picks have a card too, and a level that is
-/// due shows alone, since it asks for the same forms.
+/// A companion's missing picks have a card too, and a level that is due shows alone, since it asks for the
+/// same forms.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_042_companions_missing_picks_have_a_card() {
@@ -13172,21 +13192,19 @@ fn a_042_companions_missing_picks_have_a_card() {
     let nothing = json!([{"subject": "level_up_offers", "path": [], "equals": []}]);
     let mut asked = card_offers(0, "sela", 4);
     asked.push(json!({"subject": "level_up_offers", "path": [0, "played"], "equals": false}));
-    let told = "Sela knows the riding horse, the wolf, the mastiff and the weasel.";
     play_on(
         "companion-042-forms-card",
-        state.clone(),
-        vec![
-            step("We rest our feet.", vec![], json!(asked)),
-            saves_options("sela", "wild_shape_forms", &four, json!([])),
-            step("We go on.", vec![], nothing.clone()),
-        ],
-    );
-    play_on(
-        "companion-042-forms-told",
         state,
         vec![
-            step(told, vec![records_options("sela", "wild_shape_forms", &four)], json!([committed(0)])),
+            step("We rest our feet.", vec![], json!(asked)),
+            tells_sylvia(
+                "Sela knows the riding horse, the wolf, the mastiff and the weasel.",
+                "sela",
+                "wild_shape_forms",
+                &four,
+                4,
+            ),
+            saves_options("sela", "wild_shape_forms", &four, json!([])),
             step("We go on.", vec![], nothing),
         ],
     );

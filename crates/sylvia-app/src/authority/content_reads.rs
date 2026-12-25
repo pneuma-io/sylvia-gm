@@ -149,6 +149,7 @@ pub(super) fn catalog_on(
         }
         let Some(tool) = package_tool(store, entry, declaration)? else { continue };
         if !tool.permanently_refused
+            && !tool.execute.runs_from_a_card_only()
             && tool.capability == declaration.capability
             && entry.capabilities().contains(&tool.capability)
         {

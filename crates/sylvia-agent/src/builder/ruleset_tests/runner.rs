@@ -867,7 +867,7 @@ async fn play_action(
 }
 
 /// One `level_up_card` step (Sylvia's own scenarios): the player opens the level-up card of
-/// `character` and answers it with `picks`; with `between_levels: true`, the card of the choices open to
+/// `character` and answers it with `picks`; with `ask_when_missing: true`, the card of the choices open to
 /// them outside a level. The receipt is the card as the page then shows it.
 async fn read_level_up_card(
     store: &StoreHandle,
@@ -877,8 +877,8 @@ async fn read_level_up_card(
     played.tool_results = Vec::new();
     let character = required(step, "character")?.as_str().unwrap_or_default();
     let picks = step.get("picks").cloned().unwrap_or_else(|| Json::Object(JsonMap::new()));
-    let stage = match step.get("between_levels") {
-        Some(Json::Bool(true)) => Stage::BetweenLevels,
+    let stage = match step.get("ask_when_missing") {
+        Some(Json::Bool(true)) => Stage::AskWhenMissing,
         _ => Stage::Advancement,
     };
     let card =

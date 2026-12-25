@@ -65,7 +65,7 @@ impl Rules {
         if broken {
             offer.reason = Some(mistaken(stage).into());
         }
-        let decided = stage != Stage::BetweenLevels || walk.undecided().is_empty();
+        let decided = stage != Stage::AskWhenMissing || walk.undecided().is_empty();
         offer.choices = walk.offered;
         Card { offer, picks, ready: findings.is_empty() && decided && !broken, missing }
     }
@@ -74,7 +74,7 @@ impl Rules {
 /// What the player reads when the Ruleset itself is at fault.
 pub(crate) fn mistaken(stage: Stage) -> &'static str {
     match stage {
-        Stage::BetweenLevels => "These rules have a mistake, so this can't be chosen now.",
+        Stage::AskWhenMissing => "These rules have a mistake, so this can't be chosen now.",
         Stage::Creation | Stage::Advancement => "These rules have a mistake, so this level can't be taken.",
     }
 }

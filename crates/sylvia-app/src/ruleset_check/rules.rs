@@ -280,8 +280,8 @@ fn character_building(id: &str, resolved: &Data) -> Vec<RulesetDiagnostic> {
         .collect()
 }
 
-/// Each flow's `action` that the package doesn't declare as a public tool: the card and the Game
-/// Master run only public tools, so neither could use it.
+/// Each flow's `action` that the package doesn't declare as a public tool: a card runs only public
+/// tools, and so does the Game Master, who may take a level too.
 fn private_actions(id: &str, tools: &[ToolDeclaration], resolved: &Data) -> Vec<RulesetDiagnostic> {
     let private = |(flow, action): (&str, String)| {
         if tools.iter().any(|tool| tool.name == action) {
@@ -292,7 +292,7 @@ fn private_actions(id: &str, tools: &[ToolDeclaration], resolved: &Data) -> Vec<
             id,
             PACKAGE_RUNTIME_PATH,
             Some(format!("$.character_building.{flow}.action")),
-            format!("The tool '{action}' isn't one of the package's public tools, so neither the player's card nor the Game Master could use it."),
+            format!("The tool '{action}' isn't one of the package's public tools, so the player's card can't use it."),
             "Declare it among the package record's tools, or name a tool that is.",
         ))
     };

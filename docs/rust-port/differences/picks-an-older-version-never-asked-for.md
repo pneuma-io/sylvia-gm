@@ -7,5 +7,5 @@
 After the rules update a small card "Choices to make" stands at the end of the story for each party
 member with a pick missing, the player's own or a companion's. It lists only what that character could
 have taken. Nothing on it is filled in. The player can save some picks now and the rest later, or play on
-and leave it. Telling Sylvia instead works as before. The card is gone once nothing is missing, and a level that is
-due goes first, since it asks for the missing pick too.
+and leave it. The card is where these picks are made: Sylvia can point to it, not fill it in. It is gone
+once nothing is missing, and a level that is due goes first, since it asks for the missing pick too.

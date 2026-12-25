@@ -302,7 +302,7 @@ const KEEPSAKES: &str = "
 /// The playable practice Ruleset, whose wanderers carry two keepsakes that earlier versions never asked for.
 fn with_keepsakes() -> String {
     let runtime = playable();
-    let declared = "  between_levels:
+    let declared = "  ask_when_missing:
     facts: survey_keepsakes
     choices:
     - id: keepsake
@@ -365,8 +365,9 @@ fn a_choice_outside_a_level_is_recorded_by_its_own_action() {
 #[test]
 fn the_card_for_a_choice_outside_a_level_waits_for_an_answer() {
     let rules = Rules::load(NAMESPACE, with_keepsakes().as_bytes(), None).unwrap();
-    let card =
-        |character: &Character, picks: Json| rules.card(Stage::BetweenLevels, character, &picks, &campaign());
+    let card = |character: &Character, picks: Json| {
+        rules.card(Stage::AskWhenMissing, character, &picks, &campaign())
+    };
     let wanderer = created();
     let first = card(&wanderer, json!({}));
     assert_eq!((first.offer.open, first.ready, first.offer.choices.len()), (true, false, 1));

@@ -5,5 +5,5 @@
 - Test: `srd_lite_scenarios` `the_ready_made_warlock_keeps_hex_with_eldritch_mind`, `a_warlock_without_eldritch_mind_loses_hex`, `a_042_warlocks_invocation_is_recorded_once_and_works`
 
 The ready-made Warlock now has the invocation on the sheet, and any character with it rolls two dice
-and keeps the higher. In a campaign that already plays that Warlock, Sylvia records it from the
-character's description, or the player gives it on the next level-up card.
+and keeps the higher. In a campaign that already plays that Warlock, the player picks it on the
+"Choices to make" card after the rules update, or on the next level-up card.

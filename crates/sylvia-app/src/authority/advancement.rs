@@ -17,9 +17,9 @@
 //! what the Ruleset recommends and worked out on a copy, one after the other. The player sees all of
 //! it before pressing, and the page then takes the levels one by one with exactly those answers.
 //!
-//! A character with a choice open outside a level (`character_building.between_levels`) has a card of
-//! the same kind for it, `stage: "between_levels"`, once no level of theirs is open. Leaving it alone
-//! changes nothing; its button runs that flow's own action.
+//! A character with a choice open outside a level (`character_building.ask_when_missing`) has a card of
+//! the same kind for it, `stage: "ask_when_missing"`, once no level of theirs is open. Leaving it alone
+//! changes nothing; its button runs that flow's own action, which nothing else can.
 //!
 //! A campaign on rules from before that declaration has no card. When one of its characters has a
 //! level due, its offer says only that (`old_rules`), so the page can point to the rules update; the
@@ -65,12 +65,12 @@ pub(crate) fn offers_on(store: &AuthorityStore, campaign_id: &str) -> StoreResul
     let Some(level) = action_for(store, campaign_id, Stage::Advancement)? else {
         return old_rules_offers(store, &state, declared.as_ref(), &players);
     };
-    let between = action_for(store, campaign_id, Stage::BetweenLevels)?;
+    let between = action_for(store, campaign_id, Stage::AskWhenMissing)?;
     let mut offers = Vec::new();
     for participant in &state.participants {
         let id = participant.participant_id();
         let cards = std::iter::once((&level, Stage::Advancement))
-            .chain(between.iter().map(|tool| (tool, Stage::BetweenLevels)))
+            .chain(between.iter().map(|tool| (tool, Stage::AskWhenMissing)))
             .filter(|(tool, _)| participant.package_id() == tool.package_id)
             .filter_map(|(tool, stage)| Some((tool, card_of(tool, stage, &state, id, &json!({}))?)))
             .filter(|(_, card)| due(card));
@@ -221,19 +221,18 @@ fn due(card: &Card) -> bool {
 }
 
 /// The card's button: the Ruleset's action, for the character and the picks in `selection`, which says
-/// `between_levels` for a choice outside a level. The action checks the picks itself, as it does for
-/// the Game Master.
+/// `ask_when_missing` for a choice outside a level. The action checks the picks itself.
 pub(super) fn resolve_level_up(
     store: &AuthorityStore,
     state: &CampaignState,
     selection: &Json,
 ) -> Result<ResolvedControl, Failure> {
-    let stage = match selection.get("between_levels") {
+    let stage = match selection.get("ask_when_missing") {
         None => Stage::Advancement,
-        Some(_) => Stage::BetweenLevels,
+        Some(_) => Stage::AskWhenMissing,
     };
-    let keys = if stage == Stage::BetweenLevels { 3 } else { 2 };
-    let named = selection.get("between_levels").is_none_or(|named| *named == json!(true));
+    let keys = if stage == Stage::AskWhenMissing { 3 } else { 2 };
+    let named = selection.get("ask_when_missing").is_none_or(|named| *named == json!(true));
     let (Some(character), Some(picks @ Json::Object(_)), true) = (
         selection.get("character").and_then(Json::as_str),
         selection.get("picks"),
@@ -242,7 +241,7 @@ pub(super) fn resolve_level_up(
         return Err(rejected("The level-up card sent something other than a character and picks"));
     };
     let tool = action_for(store, &state.campaign_id, stage)?.ok_or_else(unavailable)?;
-    let label = if stage == Stage::BetweenLevels { "Choose" } else { "Level up" };
+    let label = if stage == Stage::AskWhenMissing { "Choose" } else { "Level up" };
     let parameters = action_parameters(character, picks);
     let actor_parameter = Some(ACTION_PARAMETERS[0].into());
     Ok(ResolvedControl { tool, parameters, label: label.into(), actor_parameter })

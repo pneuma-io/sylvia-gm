@@ -185,7 +185,7 @@ pub async fn character_offer(
     character: String,
     picks: Value,
     recommended: Option<bool>,
-    between_levels: Option<bool>,
+    ask_when_missing: Option<bool>,
 ) -> Result<Value, String> {
     owner_call_async(
         window,
@@ -193,7 +193,7 @@ pub async fn character_offer(
         json!({
             "campaign_id": campaign_id, "character": character, "picks": picks,
             "recommended": recommended.unwrap_or(false),
-            "between_levels": between_levels.unwrap_or(false),
+            "ask_when_missing": ask_when_missing.unwrap_or(false),
         }),
     )
     .await

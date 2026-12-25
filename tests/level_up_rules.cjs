@@ -233,7 +233,7 @@ const oldRulesOffer = (extra = {}) => ({
 });
 
 /** The card of a druid whose Wild Shape forms an earlier version never asked for; `known` are saved already. */
-function betweenLevelsCard(picks = {}, known = []) {
+function missingCard(picks = {}, known = []) {
   const options = [
     option('riding_horse', 'Riding Horse'),
     option('rat', 'Rat'),
@@ -245,7 +245,7 @@ function betweenLevelsCard(picks = {}, known = []) {
   const given = picks.class_options?.wild_shape_forms;
   const forms = (given || []).filter((id) => options.some((form) => form.id === id)).slice(0, most);
   return {
-    stage: 'between_levels',
+    stage: 'ask_when_missing',
     open: true,
     reason: null,
     waiting: false,
@@ -269,7 +269,7 @@ function betweenLevelsCard(picks = {}, known = []) {
 }
 
 module.exports = {
-  betweenLevelsCard,
+  missingCard,
   cardFor,
   choice,
   oldRulesOffer,
