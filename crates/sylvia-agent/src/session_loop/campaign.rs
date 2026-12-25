@@ -363,10 +363,10 @@ fn terminal_detail(error: &SessionFailure) -> Option<(&'static str, Json)> {
             if let Some(why) = error.request_refused {
                 return Some(("request_refused", json!({"says": why.after_a_reply(error.opening)})));
             }
-            if error.may_be_credits {
-                return Some(("also_check", json!(sylvia_provider::sign_in::CHECK_CREDITS)));
+            if let Some(used) = error.allowance {
+                return Some(("allowance_used", json!({"resets_at": used.resets_at})));
             }
-            error.allowance.map(|used| ("allowance_used", json!({"resets_at": used.resets_at})))
+            error.may_be_credits.then(|| ("also_check", json!(sylvia_provider::sign_in::CHECK_CREDITS)))
         }
         _ => None,
     }
@@ -813,6 +813,11 @@ mod tests {
             let failed = SessionFailure::Turn(TurnFailure::Provider(error));
             assert_eq!(terminal_detail(&failed), Some(("allowance_used", json!({"resets_at": kept}))));
         }
+        // An allowance that is known to be used up says when it starts again, whatever else may be checked.
+        let mut both = sylvia_provider::error::ProviderError::allowance_used("used up", Some(1_800_000_000));
+        both.may_be_credits = true;
+        let failed = SessionFailure::Turn(TurnFailure::Provider(both));
+        assert_eq!(terminal_detail(&failed), Some(("allowance_used", json!({"resets_at": 1_800_000_000}))));
         let paused = sylvia_provider::error::ProviderError::rate_limit("a moment", Some(3.0));
         assert_eq!(terminal_detail(&SessionFailure::Turn(TurnFailure::Provider(paused.clone()))), None);
         let unclear = br#"{"error": {"code": "insufficient_quota"}}"#;
