@@ -807,6 +807,15 @@ async fn retry_offer(store: &StoreHandle) -> Result<JsonMap, ScenarioError> {
     Ok(receipt)
 }
 
+/// A `stop_session` step (Sylvia's own scenarios): the player presses Stop Session between replies,
+/// which a turn's `stopped` does while the model is working. The receipt is `{retry_offered}`.
+async fn play_stop_session(context: &StepContext<'_>, played: &mut Played) -> Result<(), ScenarioError> {
+    played.tool_results = Vec::new();
+    stop_session(context, false).await?;
+    played.receipt = Some(retry_offer(context.store).await?);
+    Ok(())
+}
+
 /// A `resume` step (Sylvia's own scenarios): the owner's Resume Session
 /// (`handle_resume_agent_session`). The receipt is `{retry_offered}`.
 async fn play_resume(context: &StepContext<'_>, played: &mut Played) -> Result<(), ScenarioError> {
@@ -1126,6 +1135,7 @@ async fn play_step(
         Some("action_sequence") => play_sequence(store, index, step, played).await,
         Some("saved_queue") => read_saved_queue(store, played).await,
         Some("rules_update") => play_rules_update(context, index, played).await,
+        Some("stop_session") => play_stop_session(context, played).await,
         Some("resume") => play_resume(context, played).await,
         Some("resolve_choice") => play_choice(store, index, step, played).await,
         Some("set_choice_aside") => play_set_aside(store, index, played).await,

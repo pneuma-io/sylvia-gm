@@ -7,7 +7,8 @@
 // saves a note, then the card still on screen takes the answer. The question about a companion, on a
 // phone: set aside with the card's own button, then asked again and set aside by typing. The app is
 // then closed and opened again: both entries are still told, nothing of the companion changed, and the
-// same question asked once more takes its answer.
+// same question asked once more waits while the player stops the session, reloads the page and resumes,
+// and takes its answer then.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -210,6 +211,23 @@ async function press(page, method, label) {
   return answer;
 }
 
+/** The question of a stopped session: shown, its buttons held, with the way on. @param {import('playwright').Page} page */
+async function waitsForResume(page) {
+  const { card } = await openQuestion(page);
+  await card.getByText('press Resume Session to answer it').waitFor();
+  assert.equal(await card.locator('button:enabled').count(), 0);
+}
+
+/** From the home page into the campaign. @param {import('playwright').Page} page */
+async function openTheCampaign(page) {
+  await page.locator('#home-view').waitFor({ state: 'visible' });
+  await page.locator('#connecting-overlay').waitFor({ state: 'hidden' });
+  await page.locator('#home-tutorial').waitFor({ state: 'hidden' });
+  await page.locator(`#home-recent [data-home-campaign-id="${campaignId}"]`).click();
+  await page.locator('#home-view').waitFor({ state: 'hidden' });
+  await page.locator('#player-input').waitFor({ state: 'visible' });
+}
+
 /** Opens the campaign, plays, and requires that the page threw nothing. @param {(page: import('playwright').Page, ids: {player: string, companion: string}) => Promise<void>} play */
 async function inTheApp(play) {
   const browser = await chromium.launch({
@@ -225,12 +243,7 @@ async function inTheApp(play) {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(origin + '/app.html');
-    await page.locator('#home-view').waitFor({ state: 'visible' });
-    await page.locator('#connecting-overlay').waitFor({ state: 'hidden' });
-    await page.locator('#home-tutorial').waitFor({ state: 'hidden' });
-    await page.locator(`#home-recent [data-home-campaign-id="${campaignId}"]`).click();
-    await page.locator('#home-view').waitFor({ state: 'hidden' });
-    await page.locator('#player-input').waitFor({ state: 'visible' });
+    await openTheCampaign(page);
     await settled(page);
     const panels = (await command(page, 'campaign_panels', { campaign_id: campaignId })).result;
     const player = panels?.player_control?.focused_actor_id || panels?.player_control?.actors?.[0]?.id || '';
@@ -319,9 +332,28 @@ test('after the app is closed and opened again', { skip: phase !== 'reopened' },
     assert.deepEqual([before[PLAYER], before[COMPANION]], [2, 1]);
     await shot(page, '1-reopened');
     await say(page, `Now my friend is ready. ${proposeToCompanion(ids.companion)}`);
+    const asked = await openQuestion(page);
+
+    // The player stops with the question open. It stays on the page, held, also after a reload.
+    await page.locator('#open-settings-btn').click();
+    await page.locator('#settings-tab-campaign-data').click();
+    await page.locator('#stop-session-btn').click();
+    await page.locator('#stop-session-btn').waitFor({ state: 'hidden' });
+    await page.locator('#close-settings-btn').click();
+    await waitsForResume(page);
+    await shot(page, '2-stopped');
+    await page.reload();
+    await openTheCampaign(page);
+    await waitsForResume(page);
+    await page.locator('#resume-session-btn').click();
+    await settled(page);
+    const again = await openQuestion(page);
+    assert.equal(again.action, asked.action, 'the same question');
+    assert.equal(await again.card.locator('button:disabled').count(), 0);
+    await shot(page, '3-resumed');
     const answered = await press(page, 'resolve_mechanics_choice', 'Apply level-up');
     assert.equal(answered.ok, true, JSON.stringify(answered).slice(0, 600));
     assert.equal((await levels(page))[COMPANION], 2);
-    await shot(page, '2-answered');
+    await shot(page, '4-answered');
   });
 });

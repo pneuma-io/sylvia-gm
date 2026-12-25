@@ -817,9 +817,14 @@ impl AuthorityStore {
 
     /// Stop Session's end of the DM's open TURN: settle each stopped attempt on it that follows a
     /// committed action (`settle_stopped_interruptions`), then complete it as
-    /// [`Self::complete_turn`] does, in one transaction.
+    /// [`Self::complete_turn`] does, in one transaction. A TURN with a question from the rules open
+    /// on it stays as it is: the answer carries the asking action out on that TURN, which goes on
+    /// when the session is resumed.
     pub fn stop_turn(&self, campaign_id: &str, turn_id: &str) -> StoreResult<()> {
         self.in_immediate(|connection| {
+            if choice_is_open(connection, campaign_id)? {
+                return Ok(());
+            }
             crate::stopped_attempts::settle_stopped_interruptions(
                 connection,
                 campaign_id,
@@ -901,23 +906,27 @@ impl AuthorityStore {
     }
 }
 
-/// `complete_turn`'s transaction body: no pending mechanics choice, then the open TURN completed.
-fn complete_open_turn(connection: &Connection, campaign_id: &str, turn_id: &str) -> StoreResult<()> {
-    require_active_campaign(connection, campaign_id)?;
+/// Whether an action of the campaign waits for the player's answer to a question from the rules.
+fn choice_is_open(connection: &Connection, campaign_id: &str) -> StoreResult<bool> {
     let has_pending_table = one_row(
         connection,
         "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'pending_mechanics_actions'",
         &[],
     )?
     .is_some();
-    if has_pending_table
+    Ok(has_pending_table
         && one_row(
             connection,
             "SELECT 1 FROM pending_mechanics_actions WHERE campaign_id = ?",
             &[&campaign_id],
         )?
-        .is_some()
-    {
+        .is_some())
+}
+
+/// `complete_turn`'s transaction body: no pending mechanics choice, then the open TURN completed.
+fn complete_open_turn(connection: &Connection, campaign_id: &str, turn_id: &str) -> StoreResult<()> {
+    require_active_campaign(connection, campaign_id)?;
+    if choice_is_open(connection, campaign_id)? {
         return Err(rejected(
             "TURN cannot complete while a mechanics choice is pending",
             "mechanics_choice_pending",

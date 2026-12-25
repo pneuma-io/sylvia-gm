@@ -381,21 +381,13 @@ impl StoreHandle {
 }
 
 impl StoreHandle {
-    /// Under the session's campaign work, refused while its campaign awaits a mechanics choice,
-    /// then the session stopped under its session lane. The
-    /// answer is the stopped session.
+    /// Under the session's campaign work, the session stopped under its session lane. A question the
+    /// rules left open doesn't hold the player here: it stays saved with its TURN
+    /// (`Store::stop_turn`), to be answered once the session is resumed. The answer is the stopped
+    /// session.
     pub async fn stop_agent_session(&self, session_id: &str) -> StoreResult<SessionRecord> {
         let _operation = self.operation()?;
         let _work = self.session_campaign_work(session_id).await?;
-        let session = self.session_record(session_id).await?;
-        if let Some(campaign_id) = session.campaign_id().map(str::to_owned) {
-            if self.call(move |store| store.mechanics_choice_is_pending(&campaign_id)).await? {
-                return Err(crate::error::rejected(
-                    "Campaign is awaiting a mechanics choice",
-                    "mechanics_choice_pending",
-                ));
-            }
-        }
         let _session = self.lanes().sessions.acquire(session_id).await;
         let id = session_id.to_owned();
         self.call(move |store| store.update_agent_session_status(&id, SessionStatus::Stopped)).await

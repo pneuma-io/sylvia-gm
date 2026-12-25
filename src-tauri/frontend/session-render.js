@@ -49,13 +49,19 @@
     'returnCreationSubflow',
     'updateCampaignReturnControl',
   ]);
-  const { pendingCampaignStart, refreshSessionInputAdmission, settlePendingCampaignStart, startPendingCampaign } =
-    lateBound('SylviaCampaignActions', [
-      'pendingCampaignStart',
-      'refreshSessionInputAdmission',
-      'settlePendingCampaignStart',
-      'startPendingCampaign',
-    ]);
+  const {
+    pendingCampaignStart,
+    refreshSessionInputAdmission,
+    selectedSessionEntry,
+    settlePendingCampaignStart,
+    startPendingCampaign,
+  } = lateBound('SylviaCampaignActions', [
+    'pendingCampaignStart',
+    'refreshSessionInputAdmission',
+    'selectedSessionEntry',
+    'settlePendingCampaignStart',
+    'startPendingCampaign',
+  ]);
   const { projectedSpellSummaries } = lateBound('SylviaPanelCards', ['projectedSpellSummaries']);
   const { clearAcceptedInput, renderResponseBlocks, respondToPlayerAction, retry, submitInput } = lateBound(
     'SylviaPlayLoop',
@@ -2103,6 +2109,8 @@
       ? `Go on without this offer, as with “${goesOnWith}”.`
       : 'Go on without answering. The action that asked does not happen, and nothing is spent.';
   }
+  /** Beside the held buttons of a question whose session is stopped. */
+  const QUESTION_WAITS = 'Session stopped. The question is saved: press Resume Session to answer it.';
   /** @param {JsonRecord} p */
   function renderProjection(p, activity = selectedActivity()) {
     // p is a PlayerProjection-shaped object: {kind, sequence, text,
@@ -2150,10 +2158,13 @@
         `data-basis-revision="${escapeHtml(String(payload.basis_revision ?? ''))}" ` +
         `data-choice-id="${escapeHtml(payload.choice_id || '')}" ` +
         `data-choice-sequence="${escapeHtml(String(payload.choice_sequence ?? 0))}"`;
+      // A stopped session's Game Master could not tell what the answer does.
+      const stopped = selectedSessionEntry()?.status === 'stopped';
+      const held = stopped ? 'disabled ' : '';
       const buttons = options
         .map(
           (/** @type {JsonRecord} */ option) =>
-            `<button class="btn btn-primary btn-sm" data-action="resolve-mechanics-choice" ${question} ` +
+            `<button class="btn btn-primary btn-sm" data-action="resolve-mechanics-choice" ${held}${question} ` +
             `data-option-id="${escapeHtml(option.option_id || '')}">` +
             `${escapeHtml(option.label || option.option_id || '')}</button>`,
         )
@@ -2164,8 +2175,8 @@
         `<div class="story-text">${escapeHtml(payload.prompt || '')}</div>` +
         `<div class="mechanics-choice-options">${buttons}</div>` +
         `<div class="mechanics-choice-aside">` +
-        `<button class="btn btn-secondary btn-sm" data-action="set-mechanics-choice-aside" ${question}>` +
-        `Set aside</button><span>${escapeHtml(setAsideMeans(payload.goes_on_with))}</span></div></div>`
+        `<button class="btn btn-secondary btn-sm" data-action="set-mechanics-choice-aside" ${held}${question}>` +
+        `Set aside</button><span>${escapeHtml(stopped ? QUESTION_WAITS : setAsideMeans(payload.goes_on_with))}</span></div></div>`
       );
     }
     if (kind === 'retry') {

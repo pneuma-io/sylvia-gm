@@ -344,7 +344,7 @@ refused and nothing changes. A finished action is saved at the revision it was c
 | Campaign File notes: records, journal, plans kept in them, fallback inventory | Still fit: they never touch the state, the characters or the rules version |
 | Messages, knowledge records, interruptions, portraits, panel layout | Still fit: they don't move the campaign's revision |
 | Actions, character bookkeeping, rules updates, sequels and added adventures, preparation and hand-over, renaming, archiving, restoring, deleting | Refused with `mechanics_choice_pending`, so they never meet an open question |
-| Stopping the session | Still fit: a player can always stop, and the question is there on return. Not built yet: Stop Session is still refused with `mechanics_choice_pending`, because stopping completes the TURN the question was asked on and an answer needs that TURN open |
+| Stopping the session | Still fit: a player can always stop, and the question is there on return. Stopping leaves the TURN it was asked on open, since an answer carries the action out on that TURN. While the session is stopped the card shows the question with its buttons held, and says to resume |
 
 The player can always set the question aside instead, from its card or in words to the Game Master
 (`set_mechanics_choice_aside`; `set_question_aside` is the Game Master's operation, offered only while

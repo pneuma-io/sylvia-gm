@@ -263,9 +263,11 @@ test('a question that could not be set aside says so, and a lost reply is not ca
   for (const result of [refused, lost]) assert.deepEqual(result.responses, []);
 });
 
-function story() {
+function story(session = null) {
   const sandbox = { window: {}, document: { addEventListener() {} } };
   runFrontend(sandbox, { expose: { projectionQA: ['renderProjection'] } });
+  sandbox.window.SylviaCampaignActions = {
+    ...sandbox.window.SylviaCampaignActions, selectedSessionEntry: () => session };
   return sandbox.window.projectionQA.renderProjection;
 }
 const question = { choice_id: 'keep-or-take', prompt: 'Keep the <b>old</b> ward?',
@@ -282,6 +284,19 @@ test('every open question can be set aside, and the card says what that does bef
     safe_payload: { ...payload, goes_on_with: 'Take <u>the</u> blow' } });
   assert.match(offer, /Go on without this offer, as with “Take &lt;u&gt;the&lt;\/u&gt; blow”\./);
   assert.doesNotMatch(offer, /does not happen/);
+});
+
+test('a question waits while its session is stopped, and the card says how to go on', () => {
+  const payload = { ...question, action_id: 'cast', basis_revision: 3, choice_sequence: 0 };
+  const open = { kind: 'mechanics_choice', action_id: 'cast', safe_payload: payload };
+  const buttons = (html) => html.match(/<button[^>]*>/g);
+  const stopped = story({ status: 'stopped' })(open);
+  assert.equal(buttons(stopped).length, 3, 'the question and all its answers are still shown');
+  for (const button of buttons(stopped)) assert.match(button, / disabled /);
+  assert.match(stopped, /The question is saved: press Resume Session to answer it\./);
+  const active = story({ status: 'active' })(open);
+  for (const button of buttons(active)) assert.doesNotMatch(button, /disabled/);
+  assert.doesNotMatch(active, /Resume Session/);
 });
 
 test('the entry of a question whose action did not happen shows the dice that no longer count', () => {

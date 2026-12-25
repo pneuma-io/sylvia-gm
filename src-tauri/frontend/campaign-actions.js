@@ -850,8 +850,8 @@
       await state.bridge.stop_agent_session(sessionId);
       if (state.activeSessionId === sessionId) await refreshSelectedCampaign();
       selectedStatus(activity, 'DM stopped · Builder remains available', 'campaign-management');
-    } catch {
-      selectedStatus(activity, 'Stop Session rejected', 'campaign-management');
+    } catch (/** @type {any} */ error) {
+      selectedStatus(activity, friendlyCommandError('The session was not stopped', error), 'campaign-management');
     }
   }
   async function resumeSelectedSession() {

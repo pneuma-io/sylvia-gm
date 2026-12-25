@@ -520,3 +520,74 @@ async fn a_question_can_be_set_aside_after_a_typed_message() {
     .await;
     assert_eq!(result["status"], "passed", "{result:#}");
 }
+
+/// The player leaves with a question open, comes back, and it is there to answer: Stop Session, the
+/// application closed and opened again, then Resume Session. The answer carries the asking action out.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_question_waits_for_the_player_who_stops_the_session() {
+    let four = json!({"sides": 6, "value": 4});
+    let result = play(
+        "stop-then-answer",
+        json!([four, four]),
+        json!([
+            a_bet_is_asked_about(),
+            {"kind": "stop_session", "expect": [coins(3)]},
+            {"kind": "reopen"},
+            {"kind": "resume", "expect": [receipt(json!(["retry_offered"]), json!(false)), coins(3)]},
+            {"kind": "resolve_choice", "option": "keep",
+             "expect": [receipt(json!(["status"]), json!("committed")), coins(2)]},
+        ]),
+    )
+    .await;
+    assert_eq!(result["status"], "passed", "{result:#}");
+}
+
+/// The same with the Game Master at work: the player typed beside the question and pressed Stop
+/// Session before the reply was told.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_question_waits_when_the_reply_beside_it_is_stopped() {
+    let four = json!({"sides": 6, "value": 4});
+    let result = play(
+        "stopped-beside-a-question",
+        json!([four, four]),
+        json!([
+            a_bet_is_asked_about(),
+            {"kind": "gm_turn", "message": "Who runs this table?", "replies": [], "stopped": true,
+             "expect": [coins(3)]},
+            {"kind": "resume", "expect": [coins(3)]},
+            {"kind": "set_choice_aside", "expect": [
+                receipt(json!(["result", "set_aside", "action"]), json!("dropped")), coins(3)]},
+        ]),
+    )
+    .await;
+    assert_eq!(result["status"], "passed", "{result:#}");
+}
+
+/// The offers of an enemy's blow, one set aside before the player stops the session: only the other is
+/// asked again, and until it is settled nothing of the blow is applied.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_offers_of_an_enemys_blow_wait_for_the_player_who_stops() {
+    let untouched = || json!([state("health", 10), state("guards", 1), state("stones", 1)]);
+    let stop = || json!({"kind": "stop_session", "expect": untouched()});
+    let resume = || json!({"kind": "resume", "expect": untouched()});
+    let result = play(
+        "offers-stopped",
+        json!([]),
+        json!([
+            a_blow_is_asked_about("enemy_strikes"),
+            stop(),
+            {"kind": "reopen"},
+            resume(),
+            {"kind": "set_choice_aside", "expect": [
+                receipt(json!(["choice", "choice_id"]), json!("hit-back")), state("health", 10)]},
+            stop(),
+            {"kind": "reopen"},
+            resume(),
+            {"kind": "resolve_choice", "option": "throw", "expect": [
+                receipt(json!(["status"]), json!("committed")),
+                state("health", 6), state("guards", 1), state("stones", 0)]},
+        ]),
+    )
+    .await;
+    assert_eq!(result["status"], "passed", "{result:#}");
+}
