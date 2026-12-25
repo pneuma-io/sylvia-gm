@@ -10113,7 +10113,7 @@ fn an_elf_finishes_a_long_rest_in_four_hours_of_trance() {
 }
 
 /// Neri casts Thunderwave east at the wolf ten feet away, whose save shows `save`, with `walls` on
-/// the map. The wolf ends at `x`, and the card's push row says `push`.
+/// the map. The wolf ends at `x`, and the card's push row says `push`; without one, its save succeeded.
 fn thunderwave_against_the_wolf(id: &str, walls: Vec<J>, save: i64, x: f64, push: Option<&str>) {
     let (bard, bard_state) = rift_member(0, "neri", None);
     let mut scene =
@@ -10127,10 +10127,11 @@ fn thunderwave_against_the_wolf(id: &str, walls: Vec<J>, save: i64, x: f64, push
         json!({"subject": "state", "path": [LASTING, "spatial_scene", "entities", 1, "position", 0], "equals": x}),
         json!({"subject": "state", "path": [LASTING, "thunderwave_current_cast", "origin"], "equals": [0.0, 0.0, 0.0]}),
     ];
-    if let Some(push) = push {
-        expect.push(json!({"subject": "receipt", "path": ["result", "context", "_spell_detail_rows", 2],
-                           "equals": {"label": "Wolf", "value": push}}));
-    }
+    expect.push(match push {
+        Some(push) => json!({"subject": "receipt", "path": ["result", "context", "_spell_detail_rows", 2],
+                             "equals": {"label": "Wolf", "value": push}}),
+        None => card_row(7, "Wolf", json!("Save success; damage 1")),
+    });
     let result = play(json!({
         "id": id, "description": "A bard's Thunderwave rolls over a wolf.", "covers": [],
         "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
@@ -10187,7 +10188,7 @@ fn thunderwave_pushes_two_creatures_between_the_squares() {
         );
 }
 
-/// A creature that makes the save stays where it is.
+/// A creature that makes the save stays where it is, and the card says that it made it.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn thunderwave_leaves_who_makes_the_save_in_place() {

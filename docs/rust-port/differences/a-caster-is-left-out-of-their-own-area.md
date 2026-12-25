@@ -6,4 +6,5 @@
 
 A Cone, Line or Cube that starts at a creature leaves that creature out, in every direction, unless the
 cast says that it is included. That covers Thunderwave, Burning Hands, Cone of Cold, Lightning Bolt,
-Fear, Dragon's Breath, and the breath of a summoned dragon.
+Fear, Dragon's Breath, and the breath of a summoned dragon. Sunbeam has its own copy of the rule, with the
+same fix; SRD Lite can't cast it yet.
