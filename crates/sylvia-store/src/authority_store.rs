@@ -28,6 +28,8 @@ pub struct AuthorityStore {
     /// Set once [`Self::ensure_session_schema`] has found the session schema in place; the owner
     /// lock keeps any other writer from taking it back.
     pub(crate) session_schema_ready: std::sync::atomic::AtomicBool,
+    /// The damaged campaigns this start put to one side ([`crate::set_aside`]).
+    pub(crate) set_aside: std::sync::Mutex<std::sync::Arc<crate::set_aside::SetAside>>,
 }
 
 /// A fault seam that receives the stage it is called at.

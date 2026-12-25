@@ -450,10 +450,7 @@ impl AuthorityStore {
                 "INSERT INTO turns VALUES (?, ?, 'open', ?)",
                 params![start.campaign_id, start.dm_turn_id, handoff_revision],
             )?;
-            crate::stored::verify_stored_authority(connection)?;
-            crate::packages::verify_package_authority(connection)?;
-            crate::f5::verify_f5_campaign_authority(connection)?;
-            crate::continuity::verify_authority(connection)?;
+            self.verify_others(connection, crate::stored::verify_current_authority)?;
             Ok(GuidedStart {
                 completed: CampaignConstructionCompleted {
                     campaign_id: start.campaign_id.to_owned(),

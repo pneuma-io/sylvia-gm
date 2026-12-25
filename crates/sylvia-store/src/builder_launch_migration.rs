@@ -311,7 +311,7 @@ impl AuthorityStore {
                 Some(crate::schema::CAMPAIGN_SCHEMA_VERSION),
             )?;
             detach_legacy_chat(connection, session_id, expected_message_count, launch_context, display_name)?;
-            crate::stored::verify_stored_authority(connection)
+            self.verify_others(connection, crate::stored::verify_stored_authority)
         })
     }
 }

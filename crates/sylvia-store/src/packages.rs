@@ -534,6 +534,46 @@ fn publish_archive(
     )?)
 }
 
+/// Delete what is saved of the `damaged` packages, which `admitted` holds whole: their rows, and
+/// the files of `admitted` that no longer read back as themselves. Publishing `admitted` then
+/// writes them as for a package never installed.
+fn delete_damaged_package_rows(
+    connection: &Connection,
+    admitted: &AdmittedPackageArchive,
+    damaged: &[crate::set_aside::DamagedPackage],
+) -> StoreResult<()> {
+    for (table, sha256) in [
+        ("packages", "sha256"),
+        ("package_dependencies", "sha256"),
+        ("package_manifests", "content_sha256"),
+        ("package_manifest_files", "content_sha256"),
+        ("package_exact_dependencies", "content_sha256"),
+        ("package_capabilities", "content_sha256"),
+        ("package_tools", "content_sha256"),
+        ("package_prompt_fragments", "content_sha256"),
+        ("package_ui_surfaces", "content_sha256"),
+        ("package_participant_artifacts", "content_sha256"),
+    ] {
+        let present = named_rows(connection, "SELECT 1 FROM sqlite_master WHERE name = ?", &[&table])?.1;
+        if present.is_empty() {
+            continue;
+        }
+        for package in damaged {
+            connection.execute(
+                &format!("DELETE FROM {table} WHERE package_id = ? AND version = ? AND {sha256} = ?"),
+                [&package.package_id, &package.version, &package.sha256],
+            )?;
+        }
+    }
+    for file in admitted.manifests.iter().flat_map(|manifest| &manifest.files) {
+        if verify_blob(connection, file.sha256()).is_err() {
+            connection.execute("DELETE FROM package_blob_chunks WHERE blob_sha256 = ?", [file.sha256()])?;
+            connection.execute("DELETE FROM package_blobs WHERE blob_sha256 = ?", [file.sha256()])?;
+        }
+    }
+    Ok(())
+}
+
 /// A stored chunk's bytes: a `BLOB` as it is, an integer `n` as `n` zero bytes (as 0.4.1 read one);
 /// anything else is a fault.
 fn blob_bytes(value: &Value) -> StoreResult<Vec<u8>> {
@@ -1307,8 +1347,7 @@ fn verify_packages(connection: &Connection) -> Checked<()> {
             return invalid();
         }
     }
-    let violation = connection.query_row("PRAGMA foreign_key_check", [], |_| Ok(())).optional()?;
-    if violation.is_some() {
+    if !crate::set_aside::foreign_keys_hold(connection)? {
         return invalid();
     }
     Ok(())
@@ -1374,11 +1413,29 @@ impl AuthorityStore {
         admitted: &AdmittedPackageArchive,
         install_id: &str,
     ) -> StoreResult<PackageCandidate> {
+        let damaged: Vec<_> = self
+            .set_aside()
+            .packages()
+            .into_iter()
+            .filter(|package| {
+                admitted.manifests.iter().any(|manifest| {
+                    manifest.package_id == package.package_id && manifest.version == package.version
+                })
+            })
+            .collect();
         let connection = self.connect()?;
+        if !damaged.is_empty() {
+            // The damaged rows go before their replacements come, and what campaigns saved about the
+            // package must neither stop that nor go with them.
+            connection.execute_batch("PRAGMA foreign_keys = OFF")?;
+        }
         let result = (|| {
             connection.execute_batch("BEGIN IMMEDIATE")?;
             if let Some(fault) = &self.faults.before_package_publication {
                 fault()?;
+            }
+            if !damaged.is_empty() {
+                delete_damaged_package_rows(&connection, admitted, &damaged)?;
             }
             let candidate = publish_archive(&connection, admitted, install_id)?;
             connection.execute_batch("COMMIT")?;
@@ -1386,6 +1443,10 @@ impl AuthorityStore {
         })();
         if !connection.is_autocommit() {
             let _ = connection.execute_batch("ROLLBACK");
+        }
+        drop(connection);
+        if result.is_ok() && !damaged.is_empty() {
+            self.check_saved_data_again()?;
         }
         result
     }

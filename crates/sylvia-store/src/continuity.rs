@@ -293,7 +293,10 @@ pub(crate) fn backfill_legacy_messages(connection: &Connection) -> StoreResult<(
         &[],
     )?;
     for row in rows {
-        let Some(content) = load_mapping(&stored_text(&row[3])?) else { continue };
+        // A message that isn't text fails the session check that follows the upgrade, as does the
+        // campaign's own row below, so neither stops the other campaigns' upgrade.
+        let Value::Text(text) = &row[3] else { continue };
+        let Some(content) = load_mapping(text) else { continue };
         let get = |key: &str| content.get(key).cloned().unwrap_or(Json::Null);
         let text_of = |key: &str| content.get(key).and_then(Json::as_str).map(str::to_owned);
         let mut payload = JsonMap::new();
@@ -344,6 +347,7 @@ pub(crate) fn backfill_legacy_messages(connection: &Connection) -> StoreResult<(
             [&campaign_id],
             |row| row.get(0),
         )?;
+        let Ok(admitted_revision) = stored_int(&revision) else { continue };
         append_record(
             connection,
             &ContinuityAppend {
@@ -355,7 +359,7 @@ pub(crate) fn backfill_legacy_messages(connection: &Connection) -> StoreResult<(
                 payload: &payload,
                 basis_message_ids: &basis,
                 operation_id: None,
-                admitted_revision: stored_int(&revision)?,
+                admitted_revision,
             },
         )?;
     }
@@ -1065,14 +1069,14 @@ pub(crate) fn seed_accepted_plans(connection: &Connection) -> StoreResult<()> {
     )?;
     for values in rows {
         let row = Named { columns: &columns, values };
-        let Some(content) = load_mapping(&stored_text(row.get("content_json")?)?) else { continue };
+        // A plan whose row doesn't read fails the campaign check that follows the upgrade.
+        let (Ok(text), Ok(revision)) = (row.text("content_json"), row.int("resulting_campaign_revision"))
+        else {
+            continue;
+        };
+        let Some(content) = load_mapping(&text) else { continue };
         if let Some(Json::Object(plan)) = content.get("campaign_plan") {
-            seed_initial_state(
-                connection,
-                &row.text("campaign_id")?,
-                plan,
-                row.int("resulting_campaign_revision")?,
-            )?;
+            seed_initial_state(connection, &row.text("campaign_id")?, plan, revision)?;
         }
     }
     Ok(())

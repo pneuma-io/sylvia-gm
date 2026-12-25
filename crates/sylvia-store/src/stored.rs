@@ -332,6 +332,12 @@ pub(crate) fn read_lock(connection: &Connection, campaign_id: &str) -> StoreResu
 
 /// The stored-content verifier (see the module documentation).
 pub fn verify_stored_authority(connection: &Connection) -> StoreResult<()> {
+    verify_integrity(connection)?;
+    verify_stored_rows(connection)
+}
+
+/// SQLite's own check of the file, whose damage is never one campaign's.
+pub(crate) fn verify_integrity(connection: &Connection) -> StoreResult<()> {
     let integrity: Vec<String> = named_rows(connection, "PRAGMA integrity_check", &[])?
         .1
         .iter()
@@ -340,7 +346,34 @@ pub fn verify_stored_authority(connection: &Connection) -> StoreResult<()> {
     if integrity != ["ok"] {
         return Err(invalid());
     }
-    if connection.query_row("PRAGMA foreign_key_check", [], |_| Ok(())).optional()?.is_some() {
+    Ok(())
+}
+
+/// Every verifier of the store's rows at its schema version: this module's, the packages', the
+/// campaign authority's from schema 5 and continuity's from schema 9.
+pub(crate) fn verify_every_row(connection: &Connection, version: i64) -> StoreResult<()> {
+    use crate::schema::{
+        CAMPAIGN_SCHEMA_VERSION, PRE_DRAFT_LIFECYCLE_SCHEMA_VERSION, PRE_OWNERSHIP_CAMPAIGN_SCHEMA_VERSION,
+    };
+    verify_stored_rows(connection)?;
+    crate::packages::verify_package_authority(connection)?;
+    if (PRE_OWNERSHIP_CAMPAIGN_SCHEMA_VERSION..=CAMPAIGN_SCHEMA_VERSION).contains(&version) {
+        crate::f5::verify_f5_campaign_authority(connection)?;
+    }
+    if version >= PRE_DRAFT_LIFECYCLE_SCHEMA_VERSION {
+        crate::continuity::verify_authority(connection)?;
+    }
+    Ok(())
+}
+
+/// [`verify_integrity`] and [`verify_every_row`] at the current schema.
+pub(crate) fn verify_current_authority(connection: &Connection) -> StoreResult<()> {
+    verify_integrity(connection)?;
+    verify_every_row(connection, crate::schema::CAMPAIGN_SCHEMA_VERSION)
+}
+
+fn verify_stored_rows(connection: &Connection) -> StoreResult<()> {
+    if !crate::set_aside::foreign_keys_hold(connection)? {
         return Err(invalid());
     }
     // Its refusals are its own; a SQLite error escapes.

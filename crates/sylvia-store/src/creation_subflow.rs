@@ -585,7 +585,7 @@ impl AuthorityStore {
             )?;
             let (result, wrote) = start(connection, request)?;
             if wrote {
-                crate::stored::verify_stored_authority(connection)?;
+                self.verify_others(connection, crate::stored::verify_stored_authority)?;
             }
             Ok(result)
         })
@@ -604,7 +604,7 @@ impl AuthorityStore {
             )?;
             let (result, wrote) = returned(connection, request)?;
             if wrote {
-                crate::stored::verify_stored_authority(connection)?;
+                self.verify_others(connection, crate::stored::verify_stored_authority)?;
             }
             Ok(result)
         })

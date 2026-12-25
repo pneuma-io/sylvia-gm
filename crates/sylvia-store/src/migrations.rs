@@ -25,15 +25,35 @@ pub fn apply_state_ownership_migration(connection: &Connection) -> StoreResult<(
         "SELECT DISTINCT campaign_id, namespace FROM campaign_state ORDER BY campaign_id, namespace",
     )?;
     for row in namespaces {
-        let campaign_id = stored_text(&row[0])?;
-        let namespace = stored_text(&row[1])?;
-        let owner = backfill_owner(connection, &campaign_id, &namespace)?;
-        connection.execute(
-            "INSERT INTO campaign_state_namespace_owners \
-             (campaign_id, namespace, owner_package_id) VALUES (?, ?, ?)",
-            rusqlite::params![campaign_id, namespace, owner],
-        )?;
+        // State without its owner fails the ownership check that follows the upgrade.
+        leaving_out_damage(connection, || {
+            let campaign_id = stored_text(&row[0])?;
+            let namespace = stored_text(&row[1])?;
+            let owner = backfill_owner(connection, &campaign_id, &namespace)?;
+            connection.execute(
+                "INSERT INTO campaign_state_namespace_owners \
+                 (campaign_id, namespace, owner_package_id) VALUES (?, ?, ?)",
+                rusqlite::params![campaign_id, namespace, owner],
+            )?;
+            Ok(())
+        })?;
     }
+    Ok(())
+}
+
+/// One campaign's part of a data upgrade. Damage in its rows undoes that part and doesn't stop the
+/// other campaigns' upgrade. It may only be used where a campaign left without that part fails the
+/// checks after the upgrade, which then put it to one side ([`crate::set_aside`]).
+fn leaving_out_damage(connection: &Connection, part: impl FnOnce() -> StoreResult<()>) -> StoreResult<()> {
+    connection.execute_batch("SAVEPOINT campaign_upgrade")?;
+    match part() {
+        Ok(()) => {}
+        Err(error) if crate::set_aside::is_damage(&error) => {
+            connection.execute_batch("ROLLBACK TO campaign_upgrade")?;
+        }
+        Err(error) => return Err(error),
+    }
+    connection.execute_batch("RELEASE campaign_upgrade")?;
     Ok(())
 }
 
@@ -123,57 +143,62 @@ pub fn apply_continuity_migration(connection: &Connection) -> StoreResult<()> {
 pub fn migrate_legacy_campaigns(connection: &Connection) -> StoreResult<()> {
     let campaigns = all_rows(connection, "SELECT campaign_id, revision FROM campaigns ORDER BY campaign_id")?;
     for campaign in campaigns {
-        let campaign_id = stored_text(&campaign[0])?;
-        let rows = {
-            let mut statement = connection.prepare(
-                "SELECT package_id, version, sha256, role, load_order \
+        // Without its lock a campaign fails the lock check that follows the upgrade.
+        leaving_out_damage(connection, || {
+            let campaign_id = stored_text(&campaign[0])?;
+            let rows = {
+                let mut statement = connection.prepare(
+                    "SELECT package_id, version, sha256, role, load_order \
                  FROM campaign_package_memberships WHERE campaign_id = ? ORDER BY load_order",
-            )?;
-            let rows = statement
-                .query_map([&campaign_id], |row| (0..5).map(|index| row.get::<_, Value>(index)).collect())?;
-            rows.collect::<Result<Vec<Vec<Value>>, _>>()?
-        };
-        let mut representation = Vec::with_capacity(rows.len());
-        for row in &rows {
-            let load_order = value_int(&row[4])
-                .ok_or_else(|| crate::error::value_error("invalid literal for int() with base 10"))?;
-            let mut item = JsonMap::new();
-            item.insert("id".into(), Json::String(stored_text(&row[0])?));
-            item.insert("version".into(), Json::String(stored_text(&row[1])?));
-            item.insert("content_sha256".into(), Json::String(stored_text(&row[2])?));
-            item.insert("role".into(), Json::String(stored_text(&row[3])?));
-            item.insert("load_order".into(), Json::from(load_order));
-            representation.push(Json::Object(item));
-        }
-        let closure = sha256_hex(canonical_bytes(&Json::Array(representation)));
-        let lock_id = format!("legacy-lock-{}", &sha256_hex(campaign_id.as_bytes())[..32]);
-        connection.execute(
-            "INSERT INTO campaign_locks VALUES (?, ?, ?, 'legacy_unavailable', NULL, 0)",
-            rusqlite::params![lock_id, campaign_id, closure],
-        )?;
-        for row in &rows {
-            let load_order = value_int(&row[4])
-                .ok_or_else(|| crate::error::value_error("invalid literal for int() with base 10"))?;
+                )?;
+                let rows = statement.query_map([&campaign_id], |row| {
+                    (0..5).map(|index| row.get::<_, Value>(index)).collect()
+                })?;
+                rows.collect::<Result<Vec<Vec<Value>>, _>>()?
+            };
+            let mut representation = Vec::with_capacity(rows.len());
+            for row in &rows {
+                let load_order = value_int(&row[4])
+                    .ok_or_else(|| crate::error::value_error("invalid literal for int() with base 10"))?;
+                let mut item = JsonMap::new();
+                item.insert("id".into(), Json::String(stored_text(&row[0])?));
+                item.insert("version".into(), Json::String(stored_text(&row[1])?));
+                item.insert("content_sha256".into(), Json::String(stored_text(&row[2])?));
+                item.insert("role".into(), Json::String(stored_text(&row[3])?));
+                item.insert("load_order".into(), Json::from(load_order));
+                representation.push(Json::Object(item));
+            }
+            let closure = sha256_hex(canonical_bytes(&Json::Array(representation)));
+            let lock_id = format!("legacy-lock-{}", &sha256_hex(campaign_id.as_bytes())[..32]);
             connection.execute(
-                "INSERT INTO campaign_lock_memberships VALUES (?, ?, ?, ?, ?, ?)",
-                rusqlite::params![
-                    lock_id,
-                    load_order,
-                    stored_text(&row[0])?,
-                    stored_text(&row[1])?,
-                    stored_text(&row[2])?,
-                    stored_text(&row[3])?,
-                ],
+                "INSERT INTO campaign_locks VALUES (?, ?, ?, 'legacy_unavailable', NULL, 0)",
+                rusqlite::params![lock_id, campaign_id, closure],
             )?;
-        }
-        connection.execute(
-            "UPDATE campaigns SET current_lock_id = ? WHERE campaign_id = ?",
-            rusqlite::params![lock_id, campaign_id],
-        )?;
-        connection.execute(
-            "UPDATE actions SET lock_id = ? WHERE campaign_id = ?",
-            rusqlite::params![lock_id, campaign_id],
-        )?;
+            for row in &rows {
+                let load_order = value_int(&row[4])
+                    .ok_or_else(|| crate::error::value_error("invalid literal for int() with base 10"))?;
+                connection.execute(
+                    "INSERT INTO campaign_lock_memberships VALUES (?, ?, ?, ?, ?, ?)",
+                    rusqlite::params![
+                        lock_id,
+                        load_order,
+                        stored_text(&row[0])?,
+                        stored_text(&row[1])?,
+                        stored_text(&row[2])?,
+                        stored_text(&row[3])?,
+                    ],
+                )?;
+            }
+            connection.execute(
+                "UPDATE campaigns SET current_lock_id = ? WHERE campaign_id = ?",
+                rusqlite::params![lock_id, campaign_id],
+            )?;
+            connection.execute(
+                "UPDATE actions SET lock_id = ? WHERE campaign_id = ?",
+                rusqlite::params![lock_id, campaign_id],
+            )?;
+            Ok(())
+        })?;
     }
     Ok(())
 }
@@ -193,6 +218,8 @@ pub fn migrate_v4_participants(connection: &Connection) -> StoreResult<()> {
         connection,
         "SELECT campaign_id, participant_id, kind, package_id, package_version, data_json          FROM participants ORDER BY campaign_id, participant_id",
     )? {
+        // What a character holds that can't be read here can't be read by the check after it either.
+        leaving_out_damage(connection, || {
         let (campaign_id, participant_id) = (stored_text(&row[0])?, stored_text(&row[1])?);
         let (package_id, package_version) = (stored_text(&row[3])?, stored_text(&row[4])?);
         let content_rows: Vec<Vec<Value>> = {
@@ -253,6 +280,8 @@ pub fn migrate_v4_participants(connection: &Connection) -> StoreResult<()> {
                 params![campaign_id, participant_id],
             )?;
         }
+            Ok(())
+        })?;
     }
     Ok(())
 }

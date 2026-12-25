@@ -781,11 +781,14 @@ impl AuthorityStore {
             connection.execute_batch("ROLLBACK")?;
             return Ok(replay);
         }
-        crate::stored::verify_stored_authority(connection)?;
-        crate::packages::verify_package_authority(connection)?;
-        if version == CAMPAIGN_SCHEMA_VERSION {
-            crate::f5::verify_f5_campaign_authority(connection)?;
-        }
+        self.verify_others(connection, |connection| {
+            crate::stored::verify_stored_authority(connection)?;
+            crate::packages::verify_package_authority(connection)?;
+            if version == CAMPAIGN_SCHEMA_VERSION {
+                crate::f5::verify_f5_campaign_authority(connection)?;
+            }
+            Ok(())
+        })?;
         // Planned before the migration so a collision refuses without migrating, and again after
         // it against the migrated schema.
         recovery.plan(connection)?;
@@ -793,7 +796,7 @@ impl AuthorityStore {
         // An archive from a profile that applied a Builder repair may hold repair operations.
         let provenance = recovery.staged.manifest.get("migration_provenance");
         if provenance.is_some_and(crate::campaign_archive::provenance_has_repair_extension) {
-            schema::ensure_repair_extension(connection)?;
+            self.set_aside().marking(connection, schema::ensure_repair_extension)?;
         }
         if !schema::is_current_identity(&schema::schema_identity_of(connection)?) {
             return Err(schema_identity("Portable recovery schema ownership is not exact"));
@@ -813,10 +816,7 @@ impl AuthorityStore {
         };
         recovery.insert_receipt(connection, &result)?;
         crate::verify::verify_exact_schema_identity(connection, Some(CAMPAIGN_SCHEMA_VERSION))?;
-        crate::stored::verify_stored_authority(connection)?;
-        crate::packages::verify_package_authority(connection)?;
-        crate::f5::verify_f5_campaign_authority(connection)?;
-        crate::continuity::verify_authority(connection)?;
+        self.verify_others(connection, crate::stored::verify_current_authority)?;
         if let Some(fault) = &self.faults.before_recovery_commit {
             fault()?;
         }
@@ -1043,7 +1043,8 @@ impl AuthorityStore {
         }
         // The history goes on from the version swapped in, whose revisions are the ones it holds.
         let basis_revision = swap.staged.captured_revision;
-        schema::ensure_repair_extension(connection)?;
+        let set_aside = self.set_aside();
+        set_aside.marking(connection, schema::ensure_repair_extension)?;
         connection.execute_batch("PRAGMA defer_foreign_keys = ON")?;
         crate::purge::delete_campaign_rows(connection, campaign_id, None)?;
         let plan = recovery.plan(connection)?;
@@ -1143,10 +1144,8 @@ impl AuthorityStore {
         SessionEntry { session_id: &session_id, message_id: &message_id, entry: swap.entry }
             .append_on(connection)?;
         crate::verify::verify_exact_schema_identity(connection, Some(CAMPAIGN_SCHEMA_VERSION))?;
-        crate::stored::verify_stored_authority(connection)?;
-        crate::packages::verify_package_authority(connection)?;
-        crate::f5::verify_f5_campaign_authority(connection)?;
-        crate::continuity::verify_authority(connection)?;
+        // The campaign swapped in is checked in full, whatever the one it replaced was.
+        set_aside.without(campaign_id).hiding(connection, crate::stored::verify_current_authority)?;
         let swapped = CampaignLifecycleResult {
             campaign_id: campaign_id.to_owned(),
             lifecycle: to_lifecycle,
@@ -1159,6 +1158,7 @@ impl AuthorityStore {
         }
         *commit_started = true;
         connection.execute_batch("COMMIT")?;
+        self.no_longer_damaged(campaign_id);
         if let Some(fault) = &self.faults.after_repair_swap_commit {
             fault()?;
         }

@@ -74,6 +74,7 @@ pub mod safe_file;
 pub mod schema;
 pub mod sequel;
 pub mod sessions;
+pub mod set_aside;
 pub mod snapshots;
 pub mod sql;
 mod stopped_attempts;

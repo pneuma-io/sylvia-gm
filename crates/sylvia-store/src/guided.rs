@@ -130,7 +130,7 @@ impl AuthorityStore {
             // This write adds a campaign and its Interview session and no package record, so the
             // package records, verified at their own writes, need no second pass here: that pass
             // grows with every installed package and held up New Campaign by seconds.
-            crate::stored::verify_stored_authority(connection)?;
+            self.verify_others(connection, crate::stored::verify_stored_authority)?;
             Ok(draft.clone())
         })
     }

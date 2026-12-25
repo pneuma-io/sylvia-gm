@@ -373,17 +373,33 @@ fn interview_name(
 }
 
 impl AuthorityStore {
-    /// The campaign rail by case-insensitive name, exact name, then identity.
+    /// The campaign rail by case-insensitive name, exact name, then identity: the campaigns that
+    /// read, without the damaged ones.
     pub fn campaign_index(&self) -> StoreResult<Vec<CampaignIndexRecord>> {
+        Ok(self.listed_campaigns()?.into_iter().filter_map(Result::ok).collect())
+    }
+
+    /// The campaign rail in the same order, with each damaged campaign's place in it. One campaign's
+    /// rows never hide another.
+    pub(crate) fn listed_campaigns(&self) -> StoreResult<Vec<Result<CampaignIndexRecord, UnreadCampaign>>> {
         let connection = self.connect_read_only()?;
         connection.execute_batch("BEGIN")?;
-        let result = campaign_index_in(&connection);
+        let result = listed_campaigns_in(&connection, &self.set_aside());
         let _ = connection.execute_batch(if result.is_ok() { "COMMIT" } else { "ROLLBACK" });
         result
     }
 }
 
-fn campaign_index_in(connection: &Connection) -> StoreResult<Vec<CampaignIndexRecord>> {
+/// A damaged campaign in the rail: its identity, and its name as far as it reads.
+pub(crate) struct UnreadCampaign {
+    pub(crate) campaign_id: String,
+    pub(crate) display_name: String,
+}
+
+fn listed_campaigns_in(
+    connection: &Connection,
+    set_aside: &crate::set_aside::SetAside,
+) -> StoreResult<Vec<Result<CampaignIndexRecord, UnreadCampaign>>> {
     let session_schema_available = connection
         .query_row("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'agent_sessions'", [], |_| {
             Ok(())
@@ -400,119 +416,144 @@ fn campaign_index_in(connection: &Connection) -> StoreResult<Vec<CampaignIndexRe
          campaign.display_name, campaign.campaign_id",
         &[],
     )?;
-    let mut records = Vec::with_capacity(campaigns.len());
+    let mut listed = Vec::with_capacity(campaigns.len());
     for values in campaigns {
         let row = Named { columns: &columns, values };
-        let campaign = CampaignRecord {
-            campaign_id: row.text("campaign_id")?,
-            display_name: row.text("display_name")?,
-            lifecycle: parse(&row.text("lifecycle")?, LifecycleState::parse, "LifecycleState")?,
-            writer: parse(&row.text("writer")?, WriterRole::parse, "WriterRole")?,
-            revision: row.int("revision")?,
-        };
-        let campaign_id = campaign.campaign_id.clone();
-        let package_lock = match current_lock_record(connection, &campaign_id) {
-            Ok(record) => Some(record.package_lock),
-            Err(StoreError::Coded(error)) if error.error_type == Some("CommandRejected") => None,
-            Err(error) => return Err(error),
-        };
-        let mut package_labels = Vec::new();
-        if let Some(lock) = &package_lock {
-            for entry in lock.entries() {
-                let metadata: Option<Value> = connection
-                    .query_row(
-                        "SELECT metadata_json FROM package_manifests \
-                         WHERE package_id = ? AND version = ? AND content_sha256 = ?",
-                        [entry.package_id(), entry.version(), entry.sha256()],
-                        |row| row.get(0),
-                    )
-                    .optional()?;
-                let metadata = match metadata {
-                    Some(text) => {
-                        sylvia_base::json::loads(&stored_text(&text)?).map_err(crate::error::json_error)?
-                    }
-                    None => Json::Object(JsonMap::new()),
-                };
-                let label = match &metadata {
-                    Json::Object(metadata) => match metadata.get("label") {
-                        Some(Json::String(label)) if !text::strip(label).is_empty() => {
-                            text::strip(label).to_owned()
-                        }
-                        _ => entry.package_id().to_owned(),
-                    },
-                    _ => entry.package_id().to_owned(),
-                };
-                package_labels.push((entry.package_id().to_owned(), label));
+        // Without a readable id there is nothing to list or to act on.
+        let Ok(campaign_id) = row.text("campaign_id") else { continue };
+        if set_aside.campaign(&campaign_id).is_none() {
+            match campaign_index_record(connection, &row, session_schema_available) {
+                Ok(record) => {
+                    listed.push(Ok(record));
+                    continue;
+                }
+                Err(error) if crate::set_aside::is_damage(&error) => {}
+                Err(error) => return Err(error),
             }
         }
-        let (_, turn_rows) = named_rows(
-            connection,
-            "SELECT turn.turn_id, turn.status FROM turns AS turn \
+        let display_name = match row.get("display_name")? {
+            Value::Text(name) => name.clone(),
+            Value::Blob(bytes) => String::from_utf8_lossy(bytes).into_owned(),
+            _ => String::new(),
+        };
+        listed.push(Err(UnreadCampaign { campaign_id, display_name }));
+    }
+    Ok(listed)
+}
+
+fn campaign_index_record(
+    connection: &Connection,
+    row: &Named<'_>,
+    session_schema_available: bool,
+) -> StoreResult<CampaignIndexRecord> {
+    let campaign = CampaignRecord {
+        campaign_id: row.text("campaign_id")?,
+        display_name: row.text("display_name")?,
+        lifecycle: parse(&row.text("lifecycle")?, LifecycleState::parse, "LifecycleState")?,
+        writer: parse(&row.text("writer")?, WriterRole::parse, "WriterRole")?,
+        revision: row.int("revision")?,
+    };
+    let campaign_id = campaign.campaign_id.clone();
+    let package_lock = match current_lock_record(connection, &campaign_id) {
+        Ok(record) => Some(record.package_lock),
+        Err(StoreError::Coded(error)) if error.error_type == Some("CommandRejected") => None,
+        Err(error) => return Err(error),
+    };
+    let mut package_labels = Vec::new();
+    if let Some(lock) = &package_lock {
+        for entry in lock.entries() {
+            let metadata: Option<Value> = connection
+                .query_row(
+                    "SELECT metadata_json FROM package_manifests \
+                         WHERE package_id = ? AND version = ? AND content_sha256 = ?",
+                    [entry.package_id(), entry.version(), entry.sha256()],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            let metadata = match metadata {
+                Some(text) => {
+                    sylvia_base::json::loads(&stored_text(&text)?).map_err(crate::error::json_error)?
+                }
+                None => Json::Object(JsonMap::new()),
+            };
+            let label = match &metadata {
+                Json::Object(metadata) => match metadata.get("label") {
+                    Some(Json::String(label)) if !text::strip(label).is_empty() => {
+                        text::strip(label).to_owned()
+                    }
+                    _ => entry.package_id().to_owned(),
+                },
+                _ => entry.package_id().to_owned(),
+            };
+            package_labels.push((entry.package_id().to_owned(), label));
+        }
+    }
+    let (_, turn_rows) = named_rows(
+        connection,
+        "SELECT turn.turn_id, turn.status FROM turns AS turn \
              JOIN campaigns AS campaign ON campaign.campaign_id = turn.campaign_id \
              WHERE campaign.campaign_id = ? ORDER BY turn.created_revision, turn.turn_id",
-            &[&campaign_id],
-        )?;
-        let turns = turn_rows
-            .iter()
-            .map(|row| {
-                Ok((stored_text(&row[0])?, parse(&stored_text(&row[1])?, TurnStatus::parse, "TurnStatus")?))
-            })
-            .collect::<StoreResult<Vec<_>>>()?;
-        let (top_level_sessions, handoffs, session_activity_ordinal) = if session_schema_available {
-            let (session_columns, session_rows) = named_rows(
-                connection,
-                "SELECT session.* FROM agent_sessions AS session \
+        &[&campaign_id],
+    )?;
+    let turns = turn_rows
+        .iter()
+        .map(|row| {
+            Ok((stored_text(&row[0])?, parse(&stored_text(&row[1])?, TurnStatus::parse, "TurnStatus")?))
+        })
+        .collect::<StoreResult<Vec<_>>>()?;
+    let (top_level_sessions, handoffs, session_activity_ordinal) = if session_schema_available {
+        let (session_columns, session_rows) = named_rows(
+            connection,
+            "SELECT session.* FROM agent_sessions AS session \
                  JOIN campaigns AS campaign ON campaign.campaign_id = session.campaign_id \
                  WHERE campaign.campaign_id = ? AND session.parent_session_id IS NULL \
                  ORDER BY session.session_id",
-                &[&campaign_id],
-            )?;
-            let sessions = session_rows
-                .into_iter()
-                .map(|values| session_from_row(&Named { columns: &session_columns, values }))
-                .collect::<StoreResult<Vec<_>>>()?;
-            let (handoff_columns, handoff_rows) = named_rows(
-                connection,
-                "SELECT handoff.* FROM builder_dm_handoffs AS handoff \
+            &[&campaign_id],
+        )?;
+        let sessions = session_rows
+            .into_iter()
+            .map(|values| session_from_row(&Named { columns: &session_columns, values }))
+            .collect::<StoreResult<Vec<_>>>()?;
+        let (handoff_columns, handoff_rows) = named_rows(
+            connection,
+            "SELECT handoff.* FROM builder_dm_handoffs AS handoff \
                  WHERE handoff.campaign_id = ? ORDER BY handoff.handoff_id",
-                &[&campaign_id],
-            )?;
-            let handoffs = handoff_rows
-                .into_iter()
-                .map(|values| handoff_from_row(&Named { columns: &handoff_columns, values }))
-                .collect::<StoreResult<Vec<_>>>()?;
-            let ordinal: Value = connection.query_row(
-                "SELECT COALESCE(MAX(message.rowid), 0) FROM agent_session_messages AS message \
+            &[&campaign_id],
+        )?;
+        let handoffs = handoff_rows
+            .into_iter()
+            .map(|values| handoff_from_row(&Named { columns: &handoff_columns, values }))
+            .collect::<StoreResult<Vec<_>>>()?;
+        let ordinal: Value = connection.query_row(
+            "SELECT COALESCE(MAX(message.rowid), 0) FROM agent_session_messages AS message \
                  JOIN agent_sessions AS session ON session.session_id = message.session_id \
                  WHERE session.campaign_id = ?",
-                [&campaign_id],
-                |row| row.get(0),
-            )?;
-            let ordinal = value_int(&ordinal)
-                .ok_or_else(|| crate::error::value_error("invalid literal for int() with base 10"))?;
-            (sessions, handoffs, ordinal)
-        } else {
-            (Vec::new(), Vec::new(), 0)
-        };
-        let mut name = None;
-        if handoffs.is_empty() && campaign.display_name == "New campaign interview" {
-            for session in &top_level_sessions {
-                if session.role() == WriterRole::Builder {
-                    name = Some(interview_name(connection, session.session_id(), &campaign_id)?);
-                    break;
-                }
+            [&campaign_id],
+            |row| row.get(0),
+        )?;
+        let ordinal = value_int(&ordinal)
+            .ok_or_else(|| crate::error::value_error("invalid literal for int() with base 10"))?;
+        (sessions, handoffs, ordinal)
+    } else {
+        (Vec::new(), Vec::new(), 0)
+    };
+    let mut name = None;
+    if handoffs.is_empty() && campaign.display_name == "New campaign interview" {
+        for session in &top_level_sessions {
+            if session.role() == WriterRole::Builder {
+                name = Some(interview_name(connection, session.session_id(), &campaign_id)?);
+                break;
             }
         }
-        records.push(CampaignIndexRecord {
-            campaign,
-            package_lock,
-            package_labels,
-            session_activity_ordinal,
-            turns,
-            top_level_sessions,
-            handoffs,
-            interview_name: name.flatten(),
-        });
     }
-    Ok(records)
+    Ok(CampaignIndexRecord {
+        campaign,
+        package_lock,
+        package_labels,
+        session_activity_ordinal,
+        turns,
+        top_level_sessions,
+        handoffs,
+        interview_name: name.flatten(),
+    })
 }

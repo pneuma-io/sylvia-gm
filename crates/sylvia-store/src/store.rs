@@ -65,6 +65,7 @@ impl AuthorityStore {
             faults,
             tool_cache: std::sync::Arc::default(),
             session_schema_ready: std::sync::atomic::AtomicBool::new(false),
+            set_aside: std::sync::Mutex::default(),
         };
         // Startup admission stays under the ownership lock through migrations.
         if let Some(before_migration) = before_migration {
@@ -221,11 +222,8 @@ impl AuthorityStore {
         }
         verify_exact_schema_identity(connection, Some(version))?;
         connection.execute("DELETE FROM package_read_leases", [])?;
-        crate::stored::verify_stored_authority(connection)?;
-        crate::packages::verify_package_authority(connection)?;
+        self.find_damaged_campaigns(connection, version)?;
         if version == CAMPAIGN_SCHEMA_VERSION {
-            crate::f5::verify_f5_campaign_authority(connection)?;
-            crate::continuity::verify_authority(connection)?;
             // Exclusive owner startup cannot inherit a live provider attempt.
             connection.execute(
                 "UPDATE provider_private_records SET status = 'interrupted' WHERE status = 'partial'",
@@ -239,6 +237,17 @@ impl AuthorityStore {
             Some(mode) if schema::casefold_equals(&stored_text(&mode)?, JOURNAL_MODE) => Ok(()),
             _ => Err(schema_identity("Authority schema identity could not be verified")),
         }
+    }
+
+    /// Check everything saved and put to one side what fails on its own. The one place that
+    /// decides it: start-up, and again when a check later finds damage.
+    pub(crate) fn find_damaged_campaigns(&self, connection: &Connection, version: i64) -> StoreResult<()> {
+        crate::stored::verify_integrity(connection)?;
+        let found = crate::set_aside::check(connection, |connection| {
+            crate::stored::verify_every_row(connection, version)
+        })?;
+        self.set_aside_only(found);
+        Ok(())
     }
 
     /// One upgrade step from `from` to `to`: verify, apply in one transaction, record the
@@ -494,13 +503,14 @@ impl AuthorityStore {
         if let Some(parent) = target.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        self.backup_database(&target)
+        self.backup_database(&target).map(drop)
     }
 
     /// Durably publish one coherent online copy in the supported local envelope (Windows fixed
     /// disks, or Linux ext4, xfs, btrfs or overlay). The caller must manage the target directory
-    /// exclusively for the whole call. Fails with `backup_<phase>_<reason>`.
-    pub fn backup_database(&self, target: &Path) -> StoreResult<()> {
+    /// exclusively for the whole call. Fails with `backup_<phase>_<reason>`. A damaged campaign is
+    /// copied as it is, and the answer names each one in the copy.
+    pub fn backup_database(&self, target: &Path) -> StoreResult<crate::set_aside::SetAside> {
         crate::backup::Backup::new(&self.database_path).run(target).map_err(StoreError::Backup)
     }
 }

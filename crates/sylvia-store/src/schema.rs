@@ -331,7 +331,7 @@ pub fn apply_repair_extension(connection: &Connection) -> StoreResult<()> {
     if (all_rows(connection, operations)?, all_rows(connection, transitions)?) != before {
         return Err(crate::error::value_error("Campaign repair extension changed existing rows"));
     }
-    if !all_rows(connection, "PRAGMA foreign_key_check")?.is_empty() {
+    if !crate::set_aside::foreign_keys_hold(connection)? {
         return Err(crate::error::value_error("Campaign repair extension has invalid foreign keys"));
     }
     if !integrity_ok(connection)? {

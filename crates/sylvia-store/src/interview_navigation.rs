@@ -407,7 +407,7 @@ impl AuthorityStore {
                 Some(crate::schema::CAMPAIGN_SCHEMA_VERSION),
             )?;
             let result = navigate(connection, request)?;
-            crate::stored::verify_stored_authority(connection)?;
+            self.verify_others(connection, crate::stored::verify_stored_authority)?;
             Ok(result)
         })
     }
@@ -423,7 +423,7 @@ impl AuthorityStore {
                 Some(crate::schema::CAMPAIGN_SCHEMA_VERSION),
             )?;
             let result = launch_from_interview(connection, launch)?;
-            crate::stored::verify_stored_authority(connection)?;
+            self.verify_others(connection, crate::stored::verify_stored_authority)?;
             Ok(result)
         })
     }
