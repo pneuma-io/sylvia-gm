@@ -11,6 +11,7 @@ pub mod effects;
 pub mod error;
 pub mod failed_values;
 pub mod handlers;
+pub mod moments;
 pub mod procedures;
 pub mod shape;
 pub mod shot_effects;

@@ -481,6 +481,98 @@ The ruleset check reports a resource refreshed at `turn_start` in a runtime that
 turn start, a turn start whose holder has no declared kind, a tool with a cost that another
 tool or a procedure calls, and a per-turn field another kind holds for itself.
 
+## What a character has: features and moments
+
+A runtime's `character_features` declares what characters have because of who they are (a class, a
+trade, a pick) and what each of those does. The engine finds which features a character has and
+combines what they do; a tool never lists them, and a new feature needs no change to any tool.
+
+- `kind` is the state kind of the characters and creatures that hold features.
+- `sources` names the lists that say what they have. `from` reads the list, over `actor` (the
+  participant's record) and `actor_state` (their entity); null is an empty list. `id` reads one
+  row's id, a text, and `level` how far the holder is in it, a whole number, both over `row` as well. A lookup by the row that
+  finds nothing (`actor.data.guilds[row.id]`, for a holder without a guild) is no id. `names` is optional: the
+  `definitions` table whose keys are the ids that exist, so a misspelt one is found.
+- `moments` names the points in the rules where features may speak. `gives` says what the tool that
+  reaches the moment tells them: a list of the texts a value can be, or `text`, `number`, `boolean`,
+  `list` or `object`. `changes` says what they may change and how several answers become one: `any`,
+  `sum`, `highest`, `lowest` or `list`.
+- `features` names each feature. `held_by` says who has it, `{<source>: <id>}` with the least
+  `level` where one is needed; of a list, the first the holder meets counts, so a feature never
+  speaks twice. `answers` says what it does `at` a moment, `when` a condition holds. A list of
+  answers speaks to several moments, or differently at one.
+
+A tool reaches a moment with the `moment` step. `holder` is the input of the tool whose features
+speak, an entity of the section's `kind`; an optional input left out is nobody. `gives` supplies
+exactly what the moment declares. The result is kept in a private `store_as`: each change by name,
+and `said`, the labels of the features that spoke, in the order they are declared.
+
+```yaml
+character_features:
+  kind: courier
+  sources:
+    trade: {from: actor.data.trades, id: row.id, level: row.rank, names: trades}
+    knack: {from: actor_state.knacks, id: row}
+  moments:
+    errand_roll:
+      gives: {errand: [deliver, search, sneak], after_dark: boolean}
+      changes: {bonus: sum, reroll_ones: any}
+  features:
+    night_eyes:
+      label: Night Eyes
+      held_by: {trade: lampwright, level: 3}
+      answers: {at: errand_roll, when: after_dark, changes: {bonus: level // 3}}
+    light_feet:
+      label: Light Feet
+      held_by: [{trade: runner, level: 2}, {knack: light_feet}]
+      answers: {at: errand_roll, when: errand == 'sneak', changes: {reroll_ones: true}}
+tools:
+  run_errand:
+    effects:
+    - moment: {name: errand_roll, holder: courier, gives: {errand: errand, after_dark: state.dark}}
+      store_as: _features        # _features.bonus, _features.reroll_ones, _features.said
+```
+
+An answer's `when` and its changes read what the moment gives, `actor`, `actor_state`, `level` (the
+holder's in the source that gives them the feature, 0 where the source has none), `definitions`,
+`state` and `combat`. They don't see the tool's own variables, so a feature works the same from
+every tool that reaches its moment. A change's text is a formula or plain text by the rule for any
+value: it is a formula when it reads one of those names, and the text itself otherwise. The check
+asks for quotes round a text it can't tell from a mistyped name. The step's own `gives` are values
+of the tool, and read the tool's names.
+
+`actor` is null for a creature that has no participant record, and a given value may be null too.
+A comparison with null is safe (`actor == null`); a sum, `len()` or a lookup in it can't be worked out.
+Where a tool has no value to give, give one of the declared type that says so (0, false, a text the
+moment lists) rather than null.
+
+Null says nothing, and neither does false for `any`, 0 for `sum` or an empty list for `list`: such a
+feature isn't in `said`. When no feature speaks, `any` is false, `sum` is 0, `highest` and `lowest`
+are null and `list` is empty. `said` holds the labels as the package's author wrote them, so a page
+shows them as text and never as markup.
+
+When an answer's `when` or one of its changes can't be worked out, or a change isn't what the moment
+takes (a text for a `sum`), that answer says nothing at all and the other features still speak. The
+action goes ahead, and the gap is told like any value a rule can't work out: on the player's card, in
+the Game Master's result, and in the private record, which names the feature. A source that can't be
+read gives no features and is told the same way. A tool that says `failed_values: refuse` is refused
+for a feature's gap as for its own, once one of its steps reads a change the feature would have made.
+
+The step rolls nothing and changes nothing, so a control's `preflight` may reach a moment too: the
+control then greys out for a character whose features don't allow it.
+
+A package with the section names `character_features.v1` in `compatibility.requires`; a Builder
+source gets it by itself. A Sylvia from before the section then refuses the package by naming that,
+instead of calling its runtime invalid.
+
+The ruleset check reports a feature held through a source or an id that doesn't exist or through
+two sources in one entry, a source that reads no list or a level that is no number, an answer at
+a moment or with a change that doesn't exist, a change of another type than the moment takes, a
+comparison with a text the moment never gives, a read of a field no kind declares, a step whose
+holder can't hold features, that gives more or less than the moment says or a value it says it never
+is, a moment no tool reaches, and a tool that reads something from the result that
+the moment doesn't give back.
+
 ## Rich unbound profiles
 
 V1 and v2 have distinct published definitions. A v1 source keeps its original

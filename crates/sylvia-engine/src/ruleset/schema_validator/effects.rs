@@ -95,7 +95,7 @@ fn validate_single_effect(tool_name: &str, effect: &Data, path: &str) -> EngineR
         }
     }
     let body = body.expect("one handler");
-    if matches!(handler, "shot_effect" | "play_effect") && !matches!(body, Data::Dict(_)) {
+    if matches!(handler, "shot_effect" | "play_effect" | "moment") && !matches!(body, Data::Dict(_)) {
         errors.push(format!("Tool '{tool_name}': {path} {handler} must be an object"));
     }
     if let Data::Dict(body_pairs) = &body {
@@ -134,6 +134,16 @@ fn validate_single_effect(tool_name: &str, effect: &Data, path: &str) -> EngineR
                     || !valid_play_effect(&body) =>
             {
                 errors.push(format!("Tool '{tool_name}': {path} invalid play_effect declaration"));
+            }
+            "moment"
+                if !keys_except(effect_pairs, &["moment", "store_as", "condition"]).is_empty()
+                    || !text(effect.get_str("store_as")).is_some_and(is_private_identifier)
+                    || !valid_moment(&body) =>
+            {
+                errors.push(format!(
+                    "Tool '{tool_name}': {path} invalid moment declaration: it takes name (the moment), holder (an \
+                     input of the tool), gives (a mapping) and a private store_as"
+                ));
             }
             _ => {}
         }
@@ -266,7 +276,7 @@ fn validate_procedure(proc_name: &Data, proc_def: &Data, all_tool_names: &[Data]
                 let mut found = Vec::new();
                 iter_effects(&Data::List(vec![step.clone()]), &mut found);
                 let spatial = found.iter().any(|effect| {
-                    ["spatial_query", "spatial_mutation", "shot_effect", "play_effect"]
+                    ["spatial_query", "spatial_mutation", "shot_effect", "play_effect", "moment"]
                         .iter()
                         .any(|key| effect.get_str(key).is_some())
                 });
@@ -290,6 +300,18 @@ fn validate_procedure(proc_name: &Data, proc_def: &Data, all_tool_names: &[Data]
         }
     }
     Ok(errors)
+}
+
+/// A `moment` body: the moment's name, the input that holds the features, and what it gives them.
+/// Whether they exist is the Ruleset check's.
+fn valid_moment(body: &Data) -> bool {
+    let Data::Dict(pairs) = body else { return false };
+    let named =
+        |key: &str| text(body.get_str(key)).is_some_and(|name| !name.is_empty() && !name.contains('{'));
+    keys_except(pairs, &["name", "holder", "gives"]).is_empty()
+        && named("name")
+        && named("holder")
+        && matches!(body.get_str("gives"), None | Some(Data::Dict(_)))
 }
 
 /// A `play_effect` body: its scene and snapshot, a recipe, optional anchors, and at most eight
@@ -331,4 +353,40 @@ fn valid_play_effect(body: &Data) -> bool {
         && text(body.get_str("recipe")).is_some_and(|recipe| !recipe.is_empty())
         && params
         && path
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The errors of one step written as YAML.
+    fn errors(step: &str) -> Vec<String> {
+        let step =
+            sylvia_base::yaml::safe_load(step).expect("YAML").to_data().expect("data").expect("a step");
+        validate_single_effect("ring_bell", &step, "effects[0]").expect("the step is read")
+    }
+
+    #[test]
+    fn a_moment_step_names_a_moment_and_a_holder_and_keeps_its_result_private() {
+        assert_eq!(errors("{moment: {name: rung, holder: ringer}, store_as: _heard}"), Vec::<String>::new());
+        assert_eq!(
+            errors("{moment: {name: rung, holder: ringer, gives: {loud: 'true'}}, store_as: _heard, condition: loud}"),
+            Vec::<String>::new()
+        );
+        for wrong in [
+            "{moment: {name: rung, holder: ringer}}",
+            "{moment: {name: rung, holder: ringer}, store_as: heard}",
+            "{moment: {name: rung}, store_as: _heard}",
+            "{moment: {holder: ringer}, store_as: _heard}",
+            "{moment: {name: rung, holder: '{ringer}'}, store_as: _heard}",
+            "{moment: {name: rung, holder: ringer, gives: loud}, store_as: _heard}",
+            "{moment: {name: rung, holder: ringer, given: {}}, store_as: _heard}",
+        ] {
+            let found = errors(wrong);
+            assert!(
+                found.iter().any(|error| error.contains("invalid moment declaration")),
+                "{wrong}: {found:?}"
+            );
+        }
+    }
 }

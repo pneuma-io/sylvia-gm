@@ -1,0 +1,256 @@
+# Lantern Post, a small made-up game for the tests of `character_features`: couriers who carry
+# errands through a town at night. What a courier has comes from their trades (each with a rank,
+# on their sheet) and from the knacks they picked (on their campaign state).
+#
+# `src/ruleset_check/tests_features.rs` breaks it one mistake at a time; `tests/feature_runs.rs`
+# plays it.
+format: 1
+id: example.lantern-post
+version: 1.0.0
+label: Lantern Post
+publisher: Example author
+state_kinds:
+  state:
+    type: object
+    properties:
+      dark: {type: boolean}
+      errand:
+        type: object
+        properties:
+          roll: {type: integer}
+          total: {type: integer}
+          bonus: {type: integer}
+          reroll_ones: {type: boolean}
+          least: {type: integer}
+          oil: {type: integer}
+          help: {type: array, items: {type: string}}
+          because: {type: array, items: {type: string}}
+      over_the_wall: {type: string}
+  courier:
+    type: object
+    properties:
+      oil: {type: integer}
+      knacks: {type: array, items: {type: string}}
+character_features:
+  kind: courier
+  sources:
+    trade: {from: actor.data.trades, id: row.id, level: row.rank, names: trades}
+    knack: {from: actor_state.knacks, id: row, names: knacks}
+    guild: {from: actor.data.trades, id: 'actor.data.guilds[row.id]', level: row.rank}
+  moments:
+    errand_roll:
+      gives:
+        errand: [deliver, search, sneak]
+        after_dark: boolean
+      changes:
+        bonus: sum
+        reroll_ones: any
+        least: highest
+        oil: lowest
+        help: list
+  features:
+    night_eyes:
+      label: Night Eyes
+      held_by: {trade: lampwright, level: 3}
+      answers: {at: errand_roll, when: after_dark, changes: {bonus: level // 3}}
+    light_feet:
+      label: Light Feet
+      held_by: [{trade: runner, level: 2}, {knack: light_feet}]
+      answers:
+      - {at: errand_roll, when: errand == 'sneak', changes: {bonus: 1, reroll_ones: true}}
+      - {at: errand_roll, when: errand == 'deliver', changes: {help: "'A short cut'"}}
+    steady_hand:
+      label: Steady Hand
+      held_by: {knack: steady_hand}
+      answers: {at: errand_roll, changes: {least: 2, oil: 2}}
+    old_hand:
+      label: Old Hand
+      held_by: {trade: lampwright, level: 5}
+      answers: {at: errand_roll, changes: {least: 3, oil: 'if(actor_state.oil > 5, 1, null)'}}
+    town_friends:
+      label: Friends in Town
+      held_by: {trade: runner}
+      answers: {at: errand_roll, changes: {help: definitions.trades.runner.friends}}
+    watchs_ear:
+      label: The Watch's Ear
+      held_by: {guild: night_watch, level: 4}
+      answers: {at: errand_roll, when: errand == 'search', changes: {help: "'The night watch'"}}
+action_guarantees:
+  format: 1
+mechanic_families:
+  nightfall:
+    parameters:
+    - {name: dark, type: boolean, source: choice}
+    pre_conditions: []
+    effects:
+    - set: {field: state.dark, value: dark}
+    narrative: {}
+  practice:
+    parameters:
+    - {name: courier, type: entity_id, source: choice, resolve: entity, kind: courier}
+    - {name: knack, type: enum, enum_values: [light_feet, steady_hand], source: choice}
+    pre_conditions: []
+    effects:
+    - set: {field: courier.oil, value: '3'}
+    - list_push: {list: courier.knacks, value: knack}
+    narrative: {}
+  errand:
+    parameters:
+    - {name: courier, type: entity_id, source: choice, resolve: entity, kind: courier}
+    - {name: errand, type: enum, enum_values: [deliver, search, sneak], source: choice}
+    pre_conditions: []
+    effects:
+    - moment: {name: errand_roll, holder: courier, gives: {errand: errand, after_dark: state.dark}}
+      store_as: _features
+    - dice: {expression: 1d6}
+      store_as: _roll
+    - set:
+        field: state.errand
+        value:
+          roll: _roll.total
+          total: max(_roll.total, if(_features.least == null, 0, _features.least)) + _features.bonus
+          bonus: _features.bonus
+          reroll_ones: _features.reroll_ones
+          least: _features.least
+          oil: _features.oil
+          help: _features.help
+          because: _features.said
+    narrative: {}
+  footing:
+    parameters:
+    - {name: courier, type: entity_id, source: choice, resolve: entity, kind: courier}
+    pre_conditions: []
+    effects:
+    - moment: {name: errand_roll, holder: courier, gives: {errand: "'sneak'", after_dark: false}}
+      store_as: _features
+    - require: {condition: _features.reroll_ones, error: Only a light-footed courier can climb the wall.}
+    narrative: {}
+  wall:
+    metadata:
+      player_controls: {preflight: [check_footing]}
+    parameters:
+    - {name: courier, type: entity_id, source: choice, resolve: entity, kind: courier}
+    pre_conditions: []
+    effects:
+    - call: check_footing
+      params: {courier: '{_courier_id}'}
+    - set: {field: state.over_the_wall, value: _courier_id}
+    narrative: {}
+  pair:
+    parameters:
+    - {name: courier, type: entity_id, source: choice, resolve: entity, kind: courier}
+    - name: helper
+      type: entity_id
+      source: choice
+      resolve: entity
+      kind: courier
+      required: false
+    pre_conditions: []
+    effects:
+    - set: {field: _level, value: '9'}
+    - moment: {name: errand_roll, holder: helper, gives: {errand: "'sneak'", after_dark: state.dark}}
+      store_as: _helped
+    - set:
+        field: state.errand
+        value: {bonus: _helped.bonus + _level, because: _helped.said}
+    narrative: {}
+public_actions:
+- name: light_or_douse
+  family: nightfall
+  description: Say whether it is dark.
+  configure: {}
+  capability: example.lantern-post.errands
+  state_predicates: []
+  turn_statuses: [open]
+  writers: [dm]
+  reference_availability: included
+  gameplay_resolution: engine_family
+  deterministic_part: null
+  gm_part: null
+- name: learn_knack
+  family: practice
+  description: Fill the lamp and learn a knack.
+  configure: {}
+  capability: example.lantern-post.errands
+  state_predicates: []
+  turn_statuses: [open]
+  writers: [dm]
+  reference_availability: included
+  gameplay_resolution: engine_family
+  deterministic_part: null
+  gm_part: null
+- name: run_errand
+  family: errand
+  description: Run an errand.
+  configure: {}
+  capability: example.lantern-post.errands
+  state_predicates: []
+  turn_statuses: [open]
+  writers: [dm]
+  reference_availability: included
+  gameplay_resolution: engine_family
+  deterministic_part: null
+  gm_part: null
+- name: climb_wall
+  family: wall
+  description: Climb the town wall.
+  configure: {}
+  capability: example.lantern-post.errands
+  state_predicates: []
+  turn_statuses: [open]
+  writers: [dm]
+  reference_availability: included
+  gameplay_resolution: engine_family
+  deterministic_part: null
+  gm_part: null
+- name: go_together
+  family: pair
+  description: Run an errand with a helper, or alone.
+  configure: {}
+  capability: example.lantern-post.errands
+  state_predicates: []
+  turn_statuses: [open]
+  writers: [dm]
+  reference_availability: included
+  gameplay_resolution: engine_family
+  deterministic_part: null
+  gm_part: null
+private_mechanics:
+- name: check_footing
+  family: footing
+  description: Whether the courier can climb the wall.
+  configure: {}
+definitions:
+  trades:
+    lampwright: {label: Lampwright}
+    runner: {label: Runner, friends: [The baker, The ferryman]}
+  knacks:
+    light_feet: {label: Light Feet}
+    steady_hand: {label: Steady Hand}
+participant_artifacts:
+- kind: courier
+  schema_id: example.lantern-post.courier.v1
+  schema:
+    $id: example.lantern-post.courier.v1
+    type: object
+    properties:
+      name: {type: string}
+      trades:
+        type: array
+        items:
+          type: object
+          properties:
+            id: {type: string}
+            rank: {type: integer}
+          additionalProperties: false
+      guilds: {type: object, additionalProperties: {type: string}}
+    additionalProperties: false
+  entity_kind: courier
+  entity_state_schema:
+    type: object
+    properties:
+      oil: {type: integer}
+      knacks: {type: array, items: {type: string}}
+    additionalProperties: false
+  initial_state_calculations: []
+operating_guide: null

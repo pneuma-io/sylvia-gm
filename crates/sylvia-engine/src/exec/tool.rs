@@ -221,6 +221,10 @@ pub trait ToolHost {
     fn ledger(&self) -> Option<&Ledger> {
         None
     }
+    /// What the Ruleset's characters have and do at its moments; `None` when it declares none.
+    fn features(&self) -> Option<&super::moments::Features> {
+        None
+    }
 }
 
 fn is_text(value: &Value, text: &str) -> bool {

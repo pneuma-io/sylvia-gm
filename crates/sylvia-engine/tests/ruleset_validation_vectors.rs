@@ -183,7 +183,7 @@ fn the_shipped_srd_lite_validates_cleanly() {
 
 /// Ruleset steps added since 0.4.1 (`ledger/port-differences.md` row VE5): the recorded
 /// declarations are 0.4.1's, so the comparison leaves these out after checking they are declared.
-const ADDED_STEPS: [&str; 1] = ["play_effect"];
+const ADDED_STEPS: [&str; 2] = ["moment", "play_effect"];
 
 fn without_added<'a>(items: &[&'a str]) -> Vec<&'a str> {
     for added in ADDED_STEPS {

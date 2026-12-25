@@ -4,11 +4,11 @@
 //! context.
 
 use super::context::ExecutionContext;
-use super::effects::{resolve_value, to_int};
+use super::effects::to_int;
 use super::error::ExecError;
 use super::handlers::{resolve_collection, sort_by_key};
 use super::procedures::{trigger_procedure, TriggerCall};
-use super::template::{resolve_params, resolve_template, resolve_wording};
+use super::template::{resolve_params, resolve_template, resolve_value, resolve_wording};
 use super::tool::ToolHost;
 use crate::expr::value::{py_eq, Dict, Value};
 use std::sync::Arc;

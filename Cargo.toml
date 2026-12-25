@@ -110,7 +110,7 @@ base64 = "0.22"
 aes-gcm = "0.10"
 regex = "1"
 # Ordered maps for Python dicts in the expression evaluator (already locked through serde_json).
-indexmap = "2"
+indexmap = { version = "2", features = ["serde"] }
 # Lane 2: exact rationals for the spatial engine's placement query, the one place Python keeps
 # `Fraction(str(v))` arithmetic (`spatial/_engine.py` `_placement_box`, `_resolve_placement`).
 # num-bigint and num-traits come with it (already locked through another crate's tree).
