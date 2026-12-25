@@ -452,7 +452,7 @@ Simplify lane (#916) publishes:
 - `DropPrivateRecords { lines: Vec<u64> }` → `DroppedPrivateRecords { dropped: Vec<DroppedRecord { line, key }>, ..CampaignRepairCheck }`: all the lines or none, then a fresh check. Lines are the private records file's, as each problem's `remedy` names them, because a damaged row may not read well enough to give its key
 
 The new owner commands are `start_campaign_repair`, `cancel_campaign_repair`,
-`review_campaign_repair`, `apply_campaign_repair`, `list_repair_backups` and
+`campaign_repair_review`, `apply_campaign_repair`, `list_repair_backups` and
 `restore_repair_backup`. Each has typed params and replies. The repair record and the entry point
 are serde types too: `RepairEntry { OpenFailed, RulesUpdate { snapshot }, ImportFailed, Menu { description } }`.
 The repair has more than two states (open, proposed, applied, cancelled), so it gets an enum with

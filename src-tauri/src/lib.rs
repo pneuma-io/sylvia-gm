@@ -619,6 +619,7 @@ fn invoke_handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + 
         commands::builder::confirm_character_card_import,
         commands::builder::start_import_repair,
         commands::repairs::start_campaign_repair,
+        commands::repairs::campaign_repair_review,
         commands::repairs::cancel_campaign_repair,
         commands::repairs::apply_campaign_repair,
         commands::repairs::campaign_file_repair_offer,

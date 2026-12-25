@@ -67,6 +67,7 @@ async fn handle(context: &DispatchContext, method: Method, params: &JsonMap) -> 
         M::StartCampaignRepair => {
             builder::handle_start_campaign_repair(context, parse(params)?, parse(params)?).await
         }
+        M::CampaignRepairReview => builder::handle_campaign_repair_review(context, parse(params)?).await,
         M::CancelCampaignRepair => builder::handle_cancel_campaign_repair(context, parse(params)?).await,
         M::ApplyCampaignRepair => builder::handle_apply_campaign_repair(context, parse(params)?).await,
         M::ListRepairBackups => builder::handle_list_repair_backups(context, parse(params)?).await,

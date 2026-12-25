@@ -1278,57 +1278,76 @@ impl RepairChanges {
     }
 }
 
-/// Every row the repaired `folder` adds, removes or changes against the `original` export it was
-/// made from, worked out from the rows themselves rather than the files' bytes: copy rows in pack
-/// order, then removed rows in archive order, then the GM's private records dropped from
-/// `private_records`. A row whose contents are the same but whose packed line differs from the
-/// original's counts as rewritten.
-pub fn repair_changes(
-    original: &Path,
-    folder: &Path,
-    private_records: &Path,
-) -> Result<RepairChanges, RepairCopyError> {
+/// The rows that differ between an original copy and Builder's.
+pub(crate) struct ChangedRows {
+    /// Each row before and after: copy rows in pack order, then removed rows in archive order.
+    pub(crate) changed: Vec<(Option<ArchiveRow>, Option<ArchiveRow>)>,
+    /// Rows whose contents are the same but whose packed line differs from the original's.
+    pub(crate) rewritten: usize,
+    /// Every row of Builder's copy.
+    pub(crate) all: Vec<ArchiveRow>,
+}
+
+/// Compare the repaired `folder` with the `original` export it was made from, by the rows
+/// themselves rather than the files' bytes.
+pub(crate) fn changed_rows(original: &Path, folder: &Path) -> Result<ChangedRows, RepairCopyError> {
     let identity = |row: &ArchiveRow| {
         (row.table().name, Json::Array(row.key().into_iter().cloned().collect()).to_string())
     };
     let before = original_rows(original)?;
     let mut unmatched: BTreeMap<(&'static str, String), &(ArchiveRow, Vec<u8>)> =
         before.iter().map(|pair| (identity(&pair.0), pair)).collect();
-    let after = folder_rows(folder, original)?.rows;
-    let mut changes = Vec::new();
+    let all = folder_rows(folder, original)?.rows;
+    let mut changed = Vec::new();
     let mut rewritten = 0;
-    for row in &after {
-        let change = match unmatched.remove(&identity(row)) {
-            None => RowChange::Added,
-            Some((old, old_line)) => {
-                let changed = row.columns().filter(|(name, value)| old.column(name) != Some(value));
-                let lost = old.columns().filter(|(name, _)| row.column(name).is_none());
-                let columns: Vec<String> = changed.chain(lost).map(|(name, _)| name.to_owned()).collect();
-                if columns.is_empty() {
-                    rewritten += usize::from(row.line() != *old_line);
-                    continue;
-                }
-                RowChange::Changed { columns }
+    for row in &all {
+        match unmatched.remove(&identity(row)) {
+            None => changed.push((None, Some(row.clone()))),
+            Some((old, old_line)) if changed_columns(old, row).is_empty() => {
+                rewritten += usize::from(row.line() != *old_line);
             }
-        };
-        changes.push(RepairChange {
-            table: row.table().name,
-            key: row.key().into_iter().cloned().collect(),
-            change,
-        });
+            Some((old, _)) => changed.push((Some(old.clone()), Some(row.clone()))),
+        }
     }
     for (old, _) in &before {
         if unmatched.contains_key(&identity(old)) {
-            changes.push(RepairChange {
-                table: old.table().name,
-                key: old.key().into_iter().cloned().collect(),
-                change: RowChange::Removed,
-            });
+            changed.push((Some(old.clone()), None));
         }
     }
-    changes.extend(dropped_private_records(original, private_records)?);
+    Ok(ChangedRows { changed, rewritten, all })
+}
+
+/// The columns whose values differ.
+fn changed_columns(before: &ArchiveRow, after: &ArchiveRow) -> Vec<String> {
+    let changed = after.columns().filter(|(name, value)| before.column(name) != Some(value));
+    let lost = before.columns().filter(|(name, _)| after.column(name).is_none());
+    changed.chain(lost).map(|(name, _)| name.to_owned()).collect()
+}
+
+/// Every row the repaired `folder` adds, removes or changes against the `original` export it was
+/// made from ([`changed_rows`]), then the GM's private records dropped from `private_records`.
+pub fn repair_changes(
+    original: &Path,
+    folder: &Path,
+    private_records: &Path,
+) -> Result<RepairChanges, RepairCopyError> {
+    let ChangedRows { changed, rewritten, .. } = changed_rows(original, folder)?;
+    let mut rows = Vec::new();
+    for (before, after) in &changed {
+        let Some(row) = after.as_ref().or(before.as_ref()) else { continue };
+        rows.push(RepairChange {
+            table: row.table().name,
+            key: row.key().into_iter().cloned().collect(),
+            change: match (before, after) {
+                (Some(before), Some(after)) => RowChange::Changed { columns: changed_columns(before, after) },
+                (None, _) => RowChange::Added,
+                (_, None) => RowChange::Removed,
+            },
+        });
+    }
+    rows.extend(dropped_private_records(original, private_records)?);
     let private_records_unreadable = if_readable(original_member(original, PRIVATE_MEMBER_NAME))?.is_none();
-    Ok(RepairChanges { rows: changes, rewritten, private_records_unreadable })
+    Ok(RepairChanges { rows, rewritten, private_records_unreadable })
 }
 
 /// Whether the copy can be used.

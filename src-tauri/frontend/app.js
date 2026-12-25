@@ -165,7 +165,7 @@ const SylviaGMFrontend = (() => {
     trashSelectedCampaign,
     wirePlayFocus,
   } = window.SylviaCampaignActions;
-  const { wireCampaignRepair } = window.SylviaCampaignRepair;
+  const { repairRefusedUpdate, wireCampaignRepair } = window.SylviaCampaignRepair;
   const {
     reconnect,
     renderResponseBlocks,
@@ -881,6 +881,7 @@ const SylviaGMFrontend = (() => {
       adopted: async (/** @type {string} */ campaignId) => {
         if (state.activeCampaignId === campaignId) await refreshSelectedCampaign();
       },
+      repair: repairRefusedUpdate,
     });
     $('stop-session-btn').addEventListener('click', () => {
       void stopSelectedSession();

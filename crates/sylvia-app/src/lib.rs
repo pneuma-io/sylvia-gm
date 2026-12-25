@@ -26,6 +26,7 @@ pub mod campaign_records;
 pub mod campaign_repair;
 pub mod campaign_repair_apply;
 pub mod campaign_repair_backups;
+pub mod campaign_repair_review;
 pub mod campaign_repair_sessions;
 pub mod campaign_rift;
 pub mod campaign_starting_world;

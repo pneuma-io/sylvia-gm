@@ -91,6 +91,7 @@ methods! {
     BuilderChatIndex = "builder_chat_index" [webui diagnostics],
     StartImportRepair = "start_import_repair" [webui diagnostics],
     StartCampaignRepair = "start_campaign_repair" [webui diagnostics damaged],
+    CampaignRepairReview = "campaign_repair_review" [webui diagnostics],
     CancelCampaignRepair = "cancel_campaign_repair" [webui diagnostics damaged],
     ApplyCampaignRepair = "apply_campaign_repair" [webui diagnostics damaged],
     CampaignFileRepairOffer = "campaign_file_repair_offer" [webui diagnostics],

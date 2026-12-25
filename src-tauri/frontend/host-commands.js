@@ -243,6 +243,7 @@
       'reasoningEffort?',
       'speed?',
     ],
+    campaign_repair_review: ['sessionId'],
     cancel_campaign_repair: ['campaignId'],
     apply_campaign_repair: ['campaignId'],
     campaign_file_repair_offer: ['recoveryId'],
@@ -1563,6 +1564,8 @@
           reasoningEffort: command.reasoning_effort || null,
           speed: command.speed || null,
         }),
+      /** @param {string} sessionId */
+      campaign_repair_review: (sessionId) => invoke('campaign_repair_review', { sessionId }),
       /** @param {string} campaignId */
       cancel_campaign_repair: (campaignId) => invoke('cancel_campaign_repair', { campaignId }),
       /** @param {string} campaignId */

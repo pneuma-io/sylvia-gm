@@ -1254,6 +1254,18 @@ html[data-host-platform='linux']
 .damaged-campaign .damaged-campaign-status {
   margin: 10px 0 0;
 }
+.damaged-campaign summary {
+  margin-top: 8px;
+  color: var(--text-bright);
+  cursor: pointer;
+}
+.damaged-campaign ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.damaged-campaign li {
+  overflow-wrap: anywhere;
+}
 .session-damaged {
   max-height: 45vh;
   margin: 8px 0;

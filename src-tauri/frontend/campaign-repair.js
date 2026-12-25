@@ -129,6 +129,7 @@
     const active = state.view === 'session' ? findCampaign(state.activeCampaignId) : null;
     const shown = active && (isDamaged(active) || active.repair) ? [active] : [];
     $('session-damaged').hidden = !shown.length;
+    renderRepairReview();
     renderCards($('session-damaged'), shown);
     for (const [id, wanted] of /** @type {[string, boolean][]} */ ([
       ['repair-campaign-btn', Boolean(active && !isDamaged(active) && !active.repair)],
@@ -231,6 +232,17 @@
     if (!description?.trim()) return;
     await act(campaign, 'The repair could not start. Your campaign is unchanged', (tell) =>
       startCampaignRepair(campaign, { kind: 'menu', description: description.trim() }, tell),
+    );
+  }
+
+  /** The rules update to `snapshot` refused this campaign. @param {string} campaignId @param {string} snapshot */
+  function repairRefusedUpdate(campaignId, snapshot) {
+    const campaign = findCampaign(campaignId);
+    if (!campaign) return;
+    // What comes of it is said in the chat, which Settings covers.
+    closeSettings();
+    void act(campaign, 'The repair could not start. Your campaign is unchanged', (tell) =>
+      startCampaignRepair(campaign, { kind: 'rules_update', snapshot }, tell),
     );
   }
 
@@ -343,6 +355,139 @@
     const card = target?.closest('[data-repair-campaign]');
     const campaign = findCampaign(/** @type {HTMLElement | null} */ (card)?.dataset.repairCampaign);
     if (campaign) void ACTIONS[/** @type {HTMLElement} */ (target).dataset.repairAction || '']?.(campaign);
+  }
+
+  // ---- The review in the repair chat ----
+  /**
+   * @typedef {{ campaign_id: string | null, open: boolean, state: string | null, proposal: null | {
+   *   summary: string, changes: { what: string, details: string[] }[], notes: string[] } }} RepairReview
+   */
+  /** Each Builder chat's repair as last read, `null` for a chat that isn't a repair's. @type {Map<string, RepairReview | null>} */
+  const reviews = new Map();
+  /** Proposals the player folded away with Not yet. @type {Set<string>} */
+  const folded = new Set();
+  /** What came of the last press in a repair chat. @type {Map<string, string>} */
+  const reviewOutcomes = new Map();
+  /** Read what a Builder chat repairs, once it opens and whenever its history is drawn again. @param {string} sessionId */
+  async function refreshRepairReview(sessionId) {
+    // Whether a chat is a repair's never changes.
+    if (state.activeCampaignId || !state.bridge?.campaign_repair_review || reviews.get(sessionId) === null) return;
+    try {
+      const review = await state.bridge.campaign_repair_review(sessionId);
+      const last = reviews.get(sessionId);
+      // A new proposal opens again.
+      if (JSON.stringify(last?.proposal) !== JSON.stringify(review?.proposal)) folded.delete(sessionId);
+      reviews.set(sessionId, review || null);
+      reviewOutcomes.delete(sessionId);
+    } catch (error) {
+      reviewOutcomes.set(sessionId, friendlyCommandError('What this repair changes could not be read', error));
+    }
+    renderRepairReview();
+  }
+  /** @param {string} sessionId @param {RepairReview} review */
+  function reviewMarkup(sessionId, review) {
+    const campaign = findCampaign(review.campaign_id);
+    const name = campaign ? ` “${escapeHtml(campaign.display_name)}”` : '';
+    const working = busy.has(sessionId);
+    const { proposal } = review;
+    const buttons = [];
+    const lines = [];
+    if (review.state === 'apply_interrupted')
+      lines.push('<p>Sylvia closed before this repair finished. Your campaign is unchanged until you finish it here.</p>');
+    if (!proposal) {
+      lines.push(
+        '<p>Builder is working on a copy. When it has a version that opens, it shows you here what would change. ' +
+          'Nothing changes before you agree.</p>',
+      );
+    } else if (folded.has(sessionId)) {
+      buttons.push(button('unfold', 'Show the repaired version', 'primary', working));
+    } else {
+      const count = proposal.changes.length;
+      const changes = proposal.changes
+        .map(
+          ({ what, details }) =>
+            `<li><strong>${escapeHtml(what)}</strong> ${details.map((line) => escapeHtml(line)).join('; ')}</li>`,
+        )
+        .join('');
+      lines.push(
+        `<p>${escapeHtml(proposal.summary)}</p>`,
+        `<details open><summary>What changes (${count})</summary><ul>${changes}</ul></details>`,
+        ...proposal.notes.map((note) => `<p>${escapeHtml(note)}</p>`),
+        review.campaign_id
+          ? '<p class="damaged-campaign-note">The campaign as it was is kept under Repair backups.</p>'
+          : '<p class="damaged-campaign-note">It is added as a campaign. Your file isn’t changed.</p>',
+      );
+      buttons.push(
+        button('apply', review.campaign_id ? 'Repair campaign' : 'Import repaired campaign', 'primary', working),
+        button('fold', 'Not yet', 'secondary', working),
+      );
+    }
+    if (review.campaign_id) buttons.push(button('cancel-here', 'Cancel repair', 'secondary', working));
+    const outcome = reviewOutcomes.get(sessionId);
+    return (
+      '<article class="damaged-campaign">' +
+      `<h2>${proposal ? 'Repaired version of' : 'Repairing'}${name || ' the campaign file'}</h2>${lines.join('')}` +
+      `<div class="damaged-campaign-actions">${buttons.join('')}</div>` +
+      `<p class="damaged-campaign-status" role="status" ${outcome ? '' : 'hidden'}>${escapeHtml(outcome || '')}</p>` +
+      '</article>'
+    );
+  }
+  function renderRepairReview() {
+    const host = $('repair-review');
+    const sessionId = state.view === 'session' && !state.activeCampaignId ? state.activeSessionId : null;
+    const review = sessionId && reviews.get(sessionId);
+    host.hidden = !review?.open;
+    const markup = review?.open ? reviewMarkup(sessionId, review) : '';
+    if ((host.dataset.markup || '') === markup) return;
+    host.dataset.markup = markup;
+    host.innerHTML = markup;
+  }
+  /** @type {Record<string, (sessionId: string, review: RepairReview) => Promise<void>>} */
+  const REVIEW_ACTIONS = {
+    fold: async (sessionId) => void folded.add(sessionId),
+    unfold: async (sessionId) => void folded.delete(sessionId),
+    apply: async (sessionId, review) => {
+      reviewOutcomes.set(sessionId, 'Checking the repaired version once more, then putting it in place…');
+      renderRepairReview();
+      const applied = review.campaign_id
+        ? await state.bridge.apply_campaign_repair(review.campaign_id)
+        : await state.bridge.apply_campaign_file_repair(sessionId);
+      reviews.set(sessionId, { ...review, open: false });
+      await refreshBuilderChats();
+      await openAfresh(
+        applied.campaign_id,
+        review.campaign_id
+          ? 'Repaired with Builder. The version it replaced is in the session menu, under Repair backups.'
+          : 'Repaired with Builder and added to your campaigns.',
+      );
+    },
+    'cancel-here': async (_sessionId, review) => {
+      const campaign = findCampaign(review.campaign_id);
+      if (!campaign) return;
+      await ACTIONS.cancel(campaign);
+      if (!findCampaign(campaign.campaign_id)?.repair) showDamagedCampaign(campaign.campaign_id);
+    },
+  };
+  /** @param {Event} event */
+  async function reviewPressed(event) {
+    const target = /** @type {HTMLElement | null} */ (
+      /** @type {HTMLElement} */ (event.target).closest('[data-repair-action]')
+    );
+    const sessionId = state.activeSessionId;
+    const review = reviews.get(sessionId);
+    const action = REVIEW_ACTIONS[target?.dataset.repairAction || ''];
+    if (!review || !action || busy.has(sessionId)) return;
+    busy.add(sessionId);
+    reviewOutcomes.delete(sessionId);
+    renderRepairReview();
+    try {
+      await action(sessionId, review);
+    } catch (error) {
+      reviewOutcomes.set(sessionId, friendlyCommandError('The repair was not applied', error));
+    } finally {
+      busy.delete(sessionId);
+      renderRepairReview();
+    }
   }
 
   // ---- The versions repairs kept ----
@@ -524,6 +669,7 @@
   function wireCampaignRepair() {
     $('home-damaged-list').addEventListener('click', pressed);
     $('session-damaged').addEventListener('click', pressed);
+    $('repair-review').addEventListener('click', (event) => void reviewPressed(event));
     $('repair-campaign-file-btn').addEventListener('click', () => void startFileRepair());
     $('repair-campaign-btn').addEventListener('click', () => {
       $('session-menu').open = false;
@@ -544,7 +690,9 @@
   window.SylviaCampaignRepair = {
     isDamaged,
     offerFileRepair,
+    refreshRepairReview,
     renderRepairCards,
+    repairRefusedUpdate,
     showDamagedCampaign,
     wireCampaignRepair,
   };

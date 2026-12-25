@@ -48,10 +48,11 @@
    * @property {() => any} bridge
    * @property {() => string | null} campaign  the campaign a review may act on, or null
    * @property {(campaignId: string) => Promise<void>} adopted
+   * @property {(campaignId: string, candidateId: string) => void} [repair]  Builder repairs a refused campaign
    */
 
   /** @param {RulesUpdateMount} options */
-  function mount({ root, bridge, campaign, adopted }) {
+  function mount({ root, bridge, campaign, adopted, repair }) {
     /** @type {RulesPreview | null} */
     let reviewed = null;
     /** @type {string | null} */
@@ -68,6 +69,7 @@
       '<button type="button" class="btn btn-secondary" data-rules="preview" hidden>Preview changes</button>' +
       '<div data-rules="review" hidden></div>' +
       '<button type="button" class="btn btn-primary" data-rules="adopt" hidden>Adopt reviewed version</button>' +
+      '<button type="button" class="btn btn-secondary" data-rules="repair" hidden>Fix with Builder…</button>' +
       '<button type="button" class="btn btn-secondary" data-rules="cancel" hidden>Cancel review</button>' +
       '<p data-rules="status" role="status" aria-live="polite"></p>';
     /** @param {string} name */
@@ -96,7 +98,7 @@
     function clear() {
       reviewed = null;
       operationId = null;
-      ['review', 'adopt', 'cancel'].forEach((name) => {
+      ['review', 'adopt', 'repair', 'cancel'].forEach((name) => {
         el(name).hidden = true;
       });
       el('review').replaceChildren();
@@ -181,8 +183,16 @@
           const list = doc.createElement('ul');
           box.append(list);
           result.conflicts.forEach((conflict) => text(list, 'li', `${conflict.message} (${conflict.path})`));
+          if (repair)
+            text(
+              box,
+              'p',
+              'If saved data is wrong, Builder can repair a copy of the campaign. Nothing changes until you apply ' +
+                'the repair, and the repair chat may show the campaign’s secrets.',
+            );
         }
         el('adopt').hidden = !result.compatible;
+        el('repair').hidden = !repair || !result.conflicts?.length;
         el('cancel').hidden = false;
         status(
           result.compatible
@@ -197,6 +207,9 @@
       ++generation;
       clear();
       status('Review cancelled. No changes applied.');
+    });
+    el('repair').addEventListener('click', () => {
+      if (reviewed && campaign() === reviewed.campaign_id) repair?.(reviewed.campaign_id, reviewed.candidate_id);
     });
     el('adopt').addEventListener('click', async () => {
       const preview = reviewed,

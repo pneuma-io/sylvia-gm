@@ -398,6 +398,57 @@ pub(crate) fn with_repairs(ctx: &DispatchContext, mut campaigns: Json) -> Json {
 }
 
 params! {
+    pub(crate) struct CampaignRepairReview { session_id: String }
+}
+
+/// What the repair chat shows above its message box: the repair it is for, and once Builder has
+/// proposed a repaired version, Builder's summary with Sylvia's own list of what changes. `null` for
+/// a chat that isn't a repair's.
+pub(crate) async fn handle_campaign_repair_review(
+    ctx: &DispatchContext,
+    p: CampaignRepairReview,
+) -> CodedResult<Json> {
+    use sylvia_app::campaign_repair_apply::{open_repair_state, read_proposal};
+    use sylvia_app::campaign_repair_sessions::{open_repair, workspace, ORIGINAL, PRIVATE_RECORDS};
+    let Some(repair) = RepairContext::of_chat(&ctx.store, &p.session_id).await.map_err(store_error)? else {
+        return Ok(Json::Null);
+    };
+    let failure = |error: String| CodedError::new("campaign_repair_unreadable", error);
+    let mut reply = serde_json::json!({
+        "campaign_id": repair.campaign_id, "open": repair.is_open(&ctx.storage_root), "state": null,
+        "proposal": null,
+    });
+    if reply["open"] != true {
+        return Ok(reply);
+    }
+    if let Some(campaign_id) = &repair.campaign_id {
+        let open = open_repair(&ctx.storage_root, campaign_id).ok().flatten();
+        let state = open.map(|open| open_repair_state(&ctx.storage_root, &open));
+        reply["state"] = serde_json::json!(state);
+    }
+    let folder = repair.folder(&ctx.storage_root);
+    let copy = workspace(&ctx.storage_root, &p.session_id);
+    let Some(proposal) = read_proposal(&folder).map_err(|error| failure(error.to_string()))? else {
+        return Ok(reply);
+    };
+    // A large campaign takes a moment to compare, so it doesn't hold up other commands.
+    let review = tokio::task::spawn_blocking(move || {
+        sylvia_app::campaign_repair_review::repair_review(
+            &folder.join(ORIGINAL),
+            &copy,
+            &folder.join(PRIVATE_RECORDS),
+        )
+    })
+    .await
+    .map_err(|error| failure(error.to_string()))?
+    .map_err(|error| failure(error.to_string()))?;
+    reply["proposal"] = serde_json::json!({
+        "summary": proposal.summary, "changes": review.changes, "notes": review.notes,
+    });
+    Ok(reply)
+}
+
+params! {
     pub(crate) struct CancelCampaignRepair { campaign_id: String }
 }
 

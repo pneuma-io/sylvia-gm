@@ -33,6 +33,11 @@ pub async fn start_campaign_repair(
 }
 
 #[tauri::command]
+pub async fn campaign_repair_review(window: WebviewWindow, session_id: String) -> Result<Value, String> {
+    owner_call_async(window, "campaign_repair_review", json!({"session_id": session_id})).await
+}
+
+#[tauri::command]
 pub async fn cancel_campaign_repair(window: WebviewWindow, campaign_id: String) -> Result<Value, String> {
     owner_call_async(window, "cancel_campaign_repair", json!({"campaign_id": campaign_id})).await
 }

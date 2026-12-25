@@ -62,6 +62,7 @@
     'SylviaPlayLoop',
     ['clearAcceptedInput', 'renderResponseBlocks', 'respondToPlayerAction', 'retry', 'submitInput'],
   );
+  const { refreshRepairReview } = window.SylviaState.lateBound('SylviaCampaignRepair', ['refreshRepairReview']);
   // ---- End of imports ----
   /**
    * An element of the rendered chronology, with the data attributes its markup writes. The elements found from it
@@ -255,6 +256,7 @@
     if (!selectedActivityMatches(activity) || state.activeSessionRole !== 'builder') return;
     if (!context) return false;
     renderBuilderHistory(activity, context);
+    void refreshRepairReview(sessionId);
   }
   // Only known routine operations are folded away; meaningful or unknown Builder outputs stay visible.
   /** @param {string | null | undefined} name */
