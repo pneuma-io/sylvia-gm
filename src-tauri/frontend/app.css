@@ -10666,8 +10666,8 @@ dialog.app-dialog .tutorial-entry {
   border-color: var(--border-accent);
 }
 
-/* Squad roster: card faces that inspect. Short, it is a strip: one row where four cards fit side by side, and
-   as many rows as the cards need where they don't, so a party of four is never off to the side. */
+/* Squad roster: card faces that inspect. Short, it is a strip: as many cards side by side as fit, and as many
+   rows as the party needs, so nobody is ever off to the side. */
 .ruleset-roster-panel .ruleset-panel-content {
   container-type: size;
 }
@@ -10825,14 +10825,12 @@ dialog.app-dialog .tutorial-entry {
 }
 @container (max-height: 229px) {
   .squad-list {
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(205px, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(min(205px, 100%), 1fr));
     align-content: safe center;
     align-items: start;
     gap: 8px;
     height: 100%;
-    overflow-x: auto;
-    overflow-y: auto;
+    overflow: hidden auto;
   }
   .squad-list .roster-group-label,
   .squad-list .squad-drone,
@@ -10857,14 +10855,6 @@ dialog.app-dialog .tutorial-entry {
     height: 34px;
     flex-basis: 34px;
     font-size: 12.5px;
-  }
-}
-/* Narrower than four cards, the strip uses rows. */
-@container (max-height: 229px) and (max-width: 843px) {
-  .squad-list {
-    grid-auto-flow: row;
-    grid-template-columns: repeat(auto-fit, minmax(min(205px, 100%), 1fr));
-    overflow-x: hidden;
   }
 }
 .ruleset-roster-panel .ruleset-panel-content:has(> .squad-list) {
@@ -11363,8 +11353,8 @@ dialog.app-dialog .tutorial-entry {
 }
 /* The compact roster strip has no height for another line: there the role sits on the Details row, to its
    right, and Details moves up beside it, at the card's left edge. The role starts a font-relative distance
-   after Details, so the two keep apart at any text size (Linux desktops draw these labels wider). In the
-   one-row strip the class and level stay beside the name. A short name is whole at any font; a longer one
+   after Details, so the two keep apart at any text size (Linux desktops draw these labels wider). In a
+   wide strip the class and level stay beside the name. A short name is whole at any font; a longer one
    leaves room for them and is cut. */
 @container (max-height: 229px) and (min-width: 844px) {
   .ruleset-roster-panel .sq-name {

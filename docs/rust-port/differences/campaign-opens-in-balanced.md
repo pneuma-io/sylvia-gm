@@ -8,6 +8,7 @@
 - Test: `tests/frontend_views.browser.cjs`.
 
 A campaign now opens in Balanced, with a fight on or not, and one view is always marked while the panels show.
-A width the player drags to counts as the view it is nearer to. The Party panel puts its cards in as many
-rows as they need instead of scrolling sideways, and a class and level with no room beside the name has a line
-of its own.
+The view the player chose stays marked, and keeps its share of the window, when the window changes size. A
+width the player drags to counts as the view it is nearer to, and stays as dragged. The Party panel puts its
+cards in as many rows as they need instead of scrolling sideways, for a party of any size, and a class and
+level with no room beside the name has a line of its own.

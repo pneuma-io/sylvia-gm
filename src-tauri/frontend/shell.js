@@ -48,10 +48,36 @@
     if (narrowShell()) return $('session-frame').dataset.browserPane === 'chat' ? 'story' : 'board';
     if (state.sidebarCollapsed.right) return null;
     if (state.sidebarCollapsed.story) return 'board';
-    // The divider refines a view, so a width between the two presets counts as the nearer one.
-    const width = shellWidth('right-sidebar') || Number.parseFloat($('right-sidebar')?.style.width);
+    return savedSidebarView().mode;
+  }
+  /** The view a width dragged to is nearer to, in the window as it is now. @param {number} width */
+  function nearerView(width) {
     const away = (/** @type {string} */ mode) => Math.abs(width - presetSidebarWidth(mode));
     return away('story') < away('balanced') ? 'story' : 'balanced';
+  }
+  // The view found for a width an older version saved without one.
+  /** @type {{ campaign: string | null, width: number, mode: string } | null} */
+  let foundView = null;
+  /**
+   * The view the player last chose, and whether they dragged the divider since. Only a choice changes it: a
+   * window that changes size does not. Balanced until they choose.
+   * @returns {{ mode: string, dragged: boolean }}
+   */
+  function savedSidebarView() {
+    const { sidebar_width: width, sidebar_view: view } = panelLayout();
+    if (width == null) return { mode: 'balanced', dragged: false };
+    if (view) return view;
+    const campaign = state.activeCampaignId;
+    if (!foundView || foundView.campaign !== campaign || foundView.width !== width)
+      foundView = { campaign, width, mode: nearerView(Number(width)) };
+    return { mode: foundView.mode, dragged: true };
+  }
+  /** Save the panels' width and the view it belongs to. @param {number} width @param {boolean} dragged @param {string} [mode] */
+  function saveSidebar(width, dragged, mode = nearerView(width)) {
+    const pixels = Math.round(width);
+    const view = { mode, dragged };
+    if (gamePanels().snapshot()) void gamePanels().changed({ type: 'sidebar-width', width: pixels, view });
+    else savePanelLayout({ sidebar_width: pixels, sidebar_view: view });
   }
   function persistShellLayout() {
     try {
@@ -193,7 +219,7 @@
     if (mode === 'board') return;
     const width = presetSidebarWidth(mode);
     setSidebarWidth(width);
-    savePanelLayout({ sidebar_width: Math.round(width) });
+    saveSidebar(width, false, mode);
     renderShellNavigation();
   }
   // Open the most recently active campaign, or Home when there is nothing to continue.
@@ -285,11 +311,12 @@
   function applySidebarWidth() {
     const sidebar = $('right-sidebar');
     if (!sidebar) return;
-    const saved = panelLayout().sidebar_width;
-    // Until the player chooses a width, Balanced, with a map or without: a fight's start and end change no view.
-    const defaultWidth = presetSidebarWidth('balanced');
-    const width = saved == null ? defaultWidth : Number(saved);
-    setSidebarWidth(Number.isFinite(width) ? width : defaultWidth);
+    const { sidebar_width: saved, sidebar_view: view } = panelLayout();
+    // A chosen view takes its share of the window at any size, and a dragged width stays as dragged. Until the
+    // player chooses, Balanced, with a map or without: a fight's start and end change no view.
+    const chosen = saved == null ? 'balanced' : view && !view.dragged ? view.mode : null;
+    const width = chosen ? presetSidebarWidth(chosen) : Number(saved);
+    setSidebarWidth(Number.isFinite(width) ? width : presetSidebarWidth('balanced'));
     renderShellNavigation();
   }
   // Keep the footer anchored while the message box grows upward, without touching its draft.
@@ -391,7 +418,7 @@
             ? sidebarMaximumWidth()
             : width + (event.key === 'ArrowRight' ? 16 : -16),
       );
-      savePanelLayout({ sidebar_width: Math.round(sidebar.getBoundingClientRect().width) });
+      saveSidebar(sidebar.getBoundingClientRect().width, true);
       renderShellNavigation();
     });
     document.addEventListener('mousedown', (/** @type {any} */ e) => {
@@ -408,7 +435,7 @@
     });
     document.addEventListener('mouseup', () => {
       if (!dragInfo) return;
-      savePanelLayout({ sidebar_width: Math.round(sidebar.getBoundingClientRect().width) });
+      saveSidebar(sidebar.getBoundingClientRect().width, true);
       handle.classList.remove('active');
       document.body.style.userSelect = '';
       dragInfo = null;

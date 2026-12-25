@@ -10,7 +10,11 @@ const { frontendFile } = require('./frontend_sources.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/srd-lite-combat-projection.json'), 'utf8'));
 const MEMBERS = [['hero', 'Tavin Bellweather', 'fighter'], ['cleric', 'Isolde Marrow', 'cleric'],
-  ['rogue', 'Bram', 'rogue'], ['wizard', 'Wren Ashdown', 'wizard']];
+  ['rogue', 'Bram', 'rogue'], ['wizard', 'Wren Ashdown', 'wizard'],
+  ['ranger', 'Halden Quillfeather', 'ranger'], ['sorcerer', 'Luma', 'sorcerer']];
+// The player's character and the five companions a ready-made campaign's plan can bring.
+const LARGEST_PARTY = 6;
+assert.equal(MEMBERS.length, LARGEST_PARTY);
 
 /** The campaign with a party of `size`, during a fight (a map) or outside one. */
 function campaign(size, fighting) {
@@ -93,31 +97,67 @@ test('a campaign opens in a marked view, and a fight starting and ending leaves 
   } finally { await browser.close(); }
 });
 
-for (const viewport of [{ width: 1920, height: 1080 }, { width: 1366, height: 768 }, { width: 390, height: 844 }])
+test('the view the player chose stays marked when the window changes size', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await launch();
+  const small = { width: 1000, height: 700 }, large = { width: 2560, height: 1300 };
+  try {
+    const { page, errors } = await open(browser, small, 2);
+    const split = () => page.evaluate(() => document.getElementById('right-sidebar').getBoundingClientRect().width
+      / document.getElementById('play-columns').getBoundingClientRect().width);
+    for (const view of ['balanced', 'story']) for (const [from, to] of [[small, large], [large, small]]) {
+      await page.setViewportSize(from);
+      await page.locator(`[data-view-mode="${view}"]`).click();
+      await page.setViewportSize(to);
+      const at = `${view} chosen at ${from.width}, now ${to.width}`;
+      await page.waitForFunction((width) => window.innerWidth === width, to.width);
+      assert.deepEqual(await marked(page), [view], at);
+      // It is that view, not only its mark: pressing it again moves nothing.
+      const kept = await split();
+      await page.locator(`[data-view-mode="${view}"]`).click();
+      assert.ok(Math.abs(await split() - kept) < 0.005, at);
+    }
+    // A divider dragged near a view keeps that view marked, and its own width where the window has room for it.
+    await page.setViewportSize(small);
+    await page.locator('[data-view-mode="balanced"]').click();
+    await page.locator('#sidebar-resize-handle').focus();
+    await page.keyboard.press('ArrowLeft');
+    const dragged = await width(page);
+    assert.deepEqual(await marked(page), ['balanced']);
+    await page.setViewportSize(large);
+    await page.waitForFunction((next) => window.innerWidth === next, large.width);
+    assert.deepEqual(await marked(page), ['balanced']);
+    assert.equal(await width(page), dragged);
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+for (const viewport of [{ width: 2560, height: 1300 }, { width: 1920, height: 1080 }, { width: 1600, height: 900 },
+  { width: 1366, height: 768 }, { width: 390, height: 844 }])
   test(`every party member shows without scrolling sideways, class and level whole, at ${viewport.width}x${viewport.height}`, { timeout: TEST_TIMEOUT_MS }, async () => {
     const browser = await launch();
     try {
-      for (const size of [2, 4]) {
-        const { page, errors } = await open(browser, viewport, size);
-        const narrow = viewport.width < 700;
-        for (const view of narrow ? ['board'] : [null, 'story', 'narrowest']) {
+      const { page, errors } = await open(browser, viewport, 1);
+      const narrow = viewport.width < 700;
+      for (let size = 1; size <= LARGEST_PARTY; size += 1) {
+        await show(page, campaign(size, false));
+        for (const view of narrow ? ['board'] : ['balanced', 'story', 'narrowest']) {
           if (view === 'narrowest') {
             await page.locator('#sidebar-resize-handle').focus();
             await page.keyboard.press('Home');
-          } else if (view) await page.locator(`[data-view-mode="${view}"]`).click();
+          } else await page.locator(`[data-view-mode="${view}"]`).click();
           const party = await page.locator('.squad-list').evaluate((list) => ({ width: list.clientWidth, content: list.scrollWidth,
             cards: [...list.querySelectorAll('.squad-card')].map((card) => {
               const box = card.getBoundingClientRect(), edge = list.getBoundingClientRect(), cls = card.querySelector('.sq-name small');
               return { inside: box.left >= edge.left - 0.5 && box.right <= edge.right + 0.5, cls: cls.textContent,
                 whole: cls.scrollWidth <= cls.clientWidth + 1 };
             }) }));
-          const at = `${size} members, ${view || 'as opened'}: ${JSON.stringify(party)}`;
+          const at = `${size} members, ${view}: ${JSON.stringify(party)}`;
           assert.ok(party.content <= party.width, at);
-          assert.deepEqual(party.cards.map((card) => card.cls), ['Fighter 3', 'Cleric 3', 'Rogue 3', 'Wizard 3'].slice(0, size), at);
+          assert.deepEqual(party.cards.map((card) => card.cls), ['Fighter 3', 'Cleric 3', 'Rogue 3', 'Wizard 3',
+            'Ranger 3', 'Sorcerer 3'].slice(0, size), at);
           assert.ok(party.cards.every((card) => card.inside && card.whole), at);
         }
-        assert.deepEqual(errors, []);
-        await page.close();
       }
+      assert.deepEqual(errors, []);
     } finally { await browser.close(); }
   });
