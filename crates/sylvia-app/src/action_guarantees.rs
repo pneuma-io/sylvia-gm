@@ -618,8 +618,10 @@ pub fn package_problems_at(
         message,
     };
     let public = |name: &str| tools.iter().any(|tool| tool.name == name);
-    let takes_a_level =
-        runtime.section(character_building::SECTION).and_then(character_building::level_action);
+    let card_actions = runtime
+        .section(character_building::SECTION)
+        .map(character_building::flow_actions)
+        .unwrap_or_default();
     for (index, tool) in tools.iter().enumerate() {
         let Some(Json::Object(properties)) = tool.input_schema.get("properties") else { continue };
         for (name, child) in properties {
@@ -686,8 +688,9 @@ pub fn package_problems_at(
             let bare =
                 |schema: &JsonMap| schema.get("type") == Some(&object) && !schema.contains_key("properties");
             let items_bare = child.get("items").and_then(Json::as_object).is_some_and(&bare);
-            // The engine checks a level's answers against the choices on offer, and says what each allows.
-            let checked_answers = name == PICKS && takes_a_level == Some(tool.name.as_str());
+            // The engine checks a card's answers against the choices on offer, and says what each allows.
+            let checked_answers =
+                name == PICKS && card_actions.iter().any(|(_, action)| *action == tool.name);
             if !checked_answers && (bare(child) || items_bare) {
                 problems.push(record(at.clone(), format!("{label} is a bare object; give its shape")));
             }
