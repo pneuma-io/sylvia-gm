@@ -102333,8 +102333,6 @@ tools:
         != null and target.death_failures != null and target.stable != null and target.stable_recovery_hours_remaining
         != null)
       error: Healing restoration needs authoritative Hit Point, death, and stability state.
-    - condition: offers_prone_reaction_stand == false or target.reaction_available != null
-      error: A restoration Reaction offer needs authoritative target Reaction state.
     - condition: (range_kind == 'touch' and range_feet == 0 and (caster_can_touch_target == true or _caster_state_id
         == _target_id)) or (range_kind == 'distance' and target_distance <= range_feet)
       error: The selected target is outside this spell's range. For Touch, caster_can_touch_target must
@@ -102488,10 +102486,11 @@ tools:
     - set:
         field: _spell_prone_reaction_used
         value: false
-    - condition: offers_prone_reaction_stand == true and target.reaction_available == true and 'prone'
-        in target.conditions and (not ('incapacitated' in target.conditions or 'paralyzed' in target.conditions
-        or 'petrified' in target.conditions or 'stunned' in target.conditions or 'unconscious' in target.conditions))
-        and (target.control_confusion_active != true) and (target.spell_slow != true)
+    - condition: offers_prone_reaction_stand == true and (target.reaction_available == true or target.reaction_available
+        == null) and 'prone' in target.conditions and (not ('incapacitated' in target.conditions or 'paralyzed'
+        in target.conditions or 'petrified' in target.conditions or 'stunned' in target.conditions or
+        'unconscious' in target.conditions)) and (target.control_confusion_active != true) and (target.spell_slow
+        != true)
       on_true:
       - request_choice:
           choice_id: power-word-heal-stand
@@ -110964,7 +110963,7 @@ tools:
         error: Every touched creature must be willing.
     - require:
         condition: _modifier_cast_profile.profile != 'calm' or (all_targets_in_area == true and origin_distance
-          <= _modifier_cast_profile.range_feet)
+          != null and origin_distance <= _modifier_cast_profile.range_feet)
         error: Calm Emotions needs the Humanoids in its chosen 20-foot-radius Sphere and an origin within
           60 feet.
     - set:
@@ -111099,6 +111098,7 @@ tools:
       type: boolean
     - name: origin_distance
       type: integer
+      required: false
     - name: calm_indifference_targets
       type: array
       items:

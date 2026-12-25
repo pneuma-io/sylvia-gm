@@ -3221,6 +3221,9 @@ impl NeriCast {
         let class = match spell {
             "eldritch_blast" | "hex" => ("warlock", 1, "charisma"),
             "hunters_mark" => ("ranger", 1, "wisdom"),
+            "beacon_of_hope" => ("cleric", 5, "wisdom"),
+            "freedom_of_movement" => ("cleric", 7, "wisdom"),
+            "power_word_heal" => ("cleric", 17, "wisdom"),
             "true_strike" => ("sorcerer", 1, "charisma"),
             "shillelagh" => ("druid", 1, "wisdom"),
             "find_steed" => ("paladin", 5, "charisma"),
@@ -3402,6 +3405,48 @@ fn wolf_hp_is(hp: i64) -> J {
 
 fn bram_hp_is(hp: i64) -> J {
     json!({"subject":"state","path":[ENTITIES,"bram","hp"],"equals":hp})
+}
+
+/// Three cards for a friend 10 feet away. The cast asked how far away its area lay, which these
+/// spells don't have, or for a Reaction that nobody had recorded.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_friend_takes_beacon_of_hope_freedom_of_movement_and_power_word_heal() {
+    for (spell, slot, holds) in [
+        ("beacon_of_hope", "spell_slot_3", neri_concentrates_on("beacon_of_hope")),
+        ("freedom_of_movement", "spell_slot_4", json!([])),
+        ("power_word_heal", "spell_slot_9", json!([bram_hp_is(12)])),
+    ] {
+        let mut cast = NeriCast::new(spell, "cast-spell", slot, json!({"target": "bram"}))
+            .with_bram([5.0, 0.0, 0.0])
+            .wolf_at(30.0);
+        cast.others[0].2["hp"] = json!(3);
+        cast.passes(&format!("card-{spell}"), holds);
+    }
+}
+
+fn neri_concentrates_on(spell: &str) -> J {
+    json!([{"subject": "state", "path": [ENTITIES, "neri", "concentration_spell_id"], "equals": spell}])
+}
+
+/// The friend lies Prone and hasn't had a turn, so nobody has recorded a Reaction yet. It is still
+/// theirs: Power Word Heal asks whether they stand, and standing spends it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_prone_friend_who_has_not_acted_stands_after_power_word_heal() {
+    let mut cast = NeriCast::new("power_word_heal", "cast-spell", "spell_slot_9", json!({"target": "bram"}))
+        .with_bram([5.0, 0.0, 0.0])
+        .wolf_at(30.0);
+    cast.others[0].2["hp"] = json!(3);
+    cast.others[0].2["conditions"] = json!(["prone"]);
+    let asked = cast.step(json!([
+        {"subject": "receipt", "path": ["choice", "choice_id"], "equals": "power-word-heal-stand"}]));
+    let stands = json!({"kind": "resolve_choice", "option": "stand", "expect": [
+        {"subject": "receipt", "path": ["status"], "equals": "committed"}, bram_hp_is(12),
+        {"subject": "state", "path": [ENTITIES, "bram", "conditions"], "equals": []},
+        {"subject": "state", "path": [ENTITIES, "bram", "reaction_available"], "equals": false}]});
+    let result = cast.play_steps("power-word-heal-stand", vec![asked, stands]);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
 fn neri_hp_is(hp: i64) -> J {
