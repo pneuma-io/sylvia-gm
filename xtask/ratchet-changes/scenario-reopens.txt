@@ -1,0 +1,3 @@
+# A test closes and opens a Mahjong match between two turns, and names that ruleset's state and
+# player sheet to do it.
+ruleset-names crates/sylvia-owner +2
