@@ -45975,9 +45975,7 @@ character_features:
       text: Expend a use of Wild Shape to give yourself a level 1 spell slot, once before each Long Rest.
       held_by: {class: druid, level: 5}
       use:
-        needs:
-        - condition: actor_state.resources.wild_shape >= 1
-          reason: You have no uses of Wild Shape left.
+        needs: {condition: actor_state.resources.wild_shape >= 1, reason: You have no uses of Wild Shape left.}
         limit: {times: 1, per: long_rest}
         steps:
         - call: spend_srd_resource
@@ -46037,8 +46035,9 @@ character_features:
         - condition: slots_back_1 <= max(0, value_or(actor_state.resource_maxima.spell_slot_1, 0) -
             value_or(actor_state.resources.spell_slot_1, 0)) and
             slots_back_2 <= max(0, value_or(actor_state.resource_maxima.spell_slot_2, 0) - value_or(actor_state.resources.spell_slot_2, 0)) and
-            slots_back_3 <= max(0, value_or(actor_state.resource_maxima.spell_slot_3, 0) - value_or(actor_state.resources.spell_slot_3, 0)) and
-            slots_back_4 <= max(0, value_or(actor_state.resource_maxima.spell_slot_4, 0) - value_or(actor_state.resources.spell_slot_4, 0)) and
+            slots_back_3 <= max(0, value_or(actor_state.resource_maxima.spell_slot_3, 0) - value_or(actor_state.resources.spell_slot_3, 0))
+          reason: You haven't spent that many spell slots.
+        - condition: slots_back_4 <= max(0, value_or(actor_state.resource_maxima.spell_slot_4, 0) - value_or(actor_state.resources.spell_slot_4, 0)) and
             slots_back_5 <= max(0, value_or(actor_state.resource_maxima.spell_slot_5, 0) - value_or(actor_state.resources.spell_slot_5, 0))
           reason: You haven't spent that many spell slots.
         limit: {times: 1, per: long_rest}
@@ -46117,9 +46116,7 @@ character_features:
         picks:
           uses_turned:
             range: {min: '1', max: 'min(4, actor_state.resources.wild_shape)'}
-        needs:
-        - condition: actor_state.resources.wild_shape >= 1
-          reason: You have no uses of Wild Shape left.
+        needs: {condition: actor_state.resources.wild_shape >= 1, reason: You have no uses of Wild Shape left.}
         limit: {times: 1, per: long_rest}
         steps:
         - call: spend_srd_resource
@@ -46446,8 +46443,9 @@ character_features:
         - condition: slots_back_1 <= max(0, value_or(actor_state.resource_maxima.spell_slot_1, 0) -
             value_or(actor_state.resources.spell_slot_1, 0)) and
             slots_back_2 <= max(0, value_or(actor_state.resource_maxima.spell_slot_2, 0) - value_or(actor_state.resources.spell_slot_2, 0)) and
-            slots_back_3 <= max(0, value_or(actor_state.resource_maxima.spell_slot_3, 0) - value_or(actor_state.resources.spell_slot_3, 0)) and
-            slots_back_4 <= max(0, value_or(actor_state.resource_maxima.spell_slot_4, 0) - value_or(actor_state.resources.spell_slot_4, 0)) and
+            slots_back_3 <= max(0, value_or(actor_state.resource_maxima.spell_slot_3, 0) - value_or(actor_state.resources.spell_slot_3, 0))
+          reason: You haven't spent that many spell slots.
+        - condition: slots_back_4 <= max(0, value_or(actor_state.resource_maxima.spell_slot_4, 0) - value_or(actor_state.resources.spell_slot_4, 0)) and
             slots_back_5 <= max(0, value_or(actor_state.resource_maxima.spell_slot_5, 0) - value_or(actor_state.resources.spell_slot_5, 0))
           reason: You haven't spent that many spell slots.
         steps:
