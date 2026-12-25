@@ -5852,10 +5852,15 @@ fn a_question_out_of_character_is_asked_again_after_a_tool_call() {
 }
 
 /// The model service fails while the GM is asked for that answer. The player has the whole reply and
-/// its records are saved, so it stays finished: nothing offers to tell it again.
+/// its records are saved, so it stays finished: nothing offers to tell it again. The log says that the
+/// answer is missing.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_reply_stays_finished_when_its_answer_out_of_character_never_comes() {
+    static SAID: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+    sylvia_provider::log::set_warning_sink(std::sync::Arc::new(|code: &str| {
+        SAID.lock().unwrap().push(code.to_owned());
+    }));
     let result = play(asked_out_of_character(
         CLOSING,
         "closing-first-ooc-fails",
@@ -5864,6 +5869,8 @@ fn a_reply_stays_finished_when_its_answer_out_of_character_never_comes() {
         vec![the_closing_scene_stays()],
     ));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    let said = SAID.lock().unwrap();
+    assert!(said.iter().any(|code| code == sylvia_provider::log::ANSWER_NOT_GIVEN), "{said:?}");
 }
 
 /// The rules refuse the reply's records three times over, and its scene doesn't answer the player's

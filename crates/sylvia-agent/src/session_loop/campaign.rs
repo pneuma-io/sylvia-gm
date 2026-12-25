@@ -793,6 +793,30 @@ fn excluding_admitted_work<T>(
 mod tests {
     use super::*;
 
+    /// The owner's reason for not ending a told reply is about its records: the log gets the code, the
+    /// player gets what became of the reply. Any other failure stays as it is.
+    #[test]
+    fn a_reply_the_owner_will_not_end_leaves_its_code_in_the_log() {
+        static SAID: Mutex<Vec<String>> = Mutex::new(Vec::new());
+        sylvia_provider::log::set_warning_sink(Arc::new(|code: &str| {
+            SAID.lock().unwrap().push(code.to_owned());
+        }));
+        let told = |error: CodedError| match ending_failure(AuthorityFailure::Coded(error)) {
+            SessionFailure::Turn(TurnFailure::Coded(error)) => error.message,
+            _ => panic!("an ending the owner refuses is a coded failure"),
+        };
+        let said = || {
+            SAID.lock().unwrap().iter().filter(|code| *code == sylvia_provider::log::REPLY_NOT_ENDED).count()
+        };
+        assert_eq!(told(CodedError::new("internal_error", "The disk is full")), "The disk is full");
+        assert_eq!(said(), 0);
+        assert_eq!(
+            told(rejected("Record the scene's facts first")),
+            "The Game Master's reply was cut off. Everything up to here is saved."
+        );
+        assert_eq!(said(), 1);
+    }
+
     fn refusal(state: &LoopState) -> CodedError {
         excluding_admitted_work(state, "session-1", || -> CodedResult<()> {
             panic!("refused work must not write")
