@@ -12987,6 +12987,113 @@ fn a_042_warlock_puts_the_invocation_from_their_notes_on_the_sheet() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// A Cleric saved on 0.4.2 whose Divine Order isn't on the sheet: the player tells Sylvia, who records
+/// it once where every rule that reads it looks, and the next level doesn't ask for it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_042_clerics_missing_divine_order_is_recorded_once() {
+    let (mut cleric, mut state) = starter_with("cleric", "oren", |_, _| {});
+    cleric["data"].as_object_mut().unwrap().remove("cleric_order");
+    state["advancement_target"] = json!(2);
+    let records = |options: J| {
+        tool(
+            "record_srd_class_options",
+            json!({"character": "oren", "character_state": "oren", "options": options}),
+        )
+    };
+    let level = tool(
+        "level_up_character",
+        json!({"character": "oren", "character_state": "oren", "picks": {
+            "class": "cleric", "hit_points": "fixed", "spell_learning": {"cleric_spells": ["bane"]}}}),
+    );
+    let on_the_sheet = "Every option this character's class levels give is already on the sheet. A level-up adds the ones it brings.";
+    let result = play_updating(
+        "shipped-0.4.2",
+        json!({
+            "id": "cleric-042-divine-order", "description": "A 0.4.2 Cleric's Divine Order goes on the sheet.",
+            "covers": [],
+            "initial_state": [{"key": "entities", "value": {"oren": state}},
+                              {"key": "state", "value": rift_state("shipped-0.4.2")}],
+            "participants": [cleric], "rolls": [],
+            "steps": [
+                step("I trim the altar lamps.", vec![], json!([])),
+                updates_the_rules(),
+                resumes(),
+                step("(OOC: Oren took the Protector order. It isn't on the sheet.)",
+                    vec![records(json!(["Protector", "Thaumaturge"])), records(json!(["Magician"])),
+                         records(json!(["Protector"])), records(json!(["Thaumaturge"]))],
+                    json!([
+                        refused(0, "Divine Order missing from this sheet: 1. Give no more than that, from: Protector, Thaumaturge."),
+                        refused(1, "Give the options by name, from: Protector, Thaumaturge."),
+                        committed(2),
+                        refused(3, on_the_sheet)])),
+                {"kind": "gm_turn", "message": "Dawn, and the next level.", "replies": [level],
+                 "expect": [{"subject": "receipt", "path": ["choice", "choice_id"], "equals": "srd-level-up"}]},
+                {"kind": "resolve_choice", "option": "apply", "expect": [
+                    {"subject": "receipt", "path": ["status"], "equals": "committed"}]},
+                step("(OOC: Thaumaturge, then?)", vec![records(json!(["Thaumaturge"]))],
+                    json!([refused(0, on_the_sheet)]))
+            ]
+        }),
+        |_| BundledSources::from_repository_root(&repository()),
+        |directory| {
+            passes_startup_check(directory);
+            assert_eq!(saved_sheet(directory, "oren")["cleric_order"], "protector");
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A Druid saved on 0.4.2, which never asked for Wild Shape forms: the player names four and Sylvia records
+/// them at once. A form above the level, one that flies and a fifth are refused with what is allowed.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_042_druid_names_their_wild_shape_forms_after_the_update() {
+    let (druid, state) = level_two_with("druid", "sela", "wild_shape", 2, 2);
+    let records = |options: J| {
+        tool(
+            "record_srd_class_options",
+            json!({"character": "sela", "character_state": "sela", "options": options}),
+        )
+    };
+    let four = json!(["Riding Horse", "Wolf", "Mastiff", "Giant Weasel"]);
+    let forms = |list: &str| {
+        format!("{list}Baboon, Camel, Crab, Draft Horse, Giant Fire Beetle, Giant Rat, Giant Venomous Snake, Giant Weasel, Hyena, Jackal, Mastiff, Piranha, Pony, Riding Horse, Scorpion, Venomous Snake, Weasel, Wolf.")
+    };
+    let result = play_updating(
+        "shipped-0.4.2",
+        json!({
+            "id": "druid-042-forms", "description": "A 0.4.2 Druid names their Wild Shape forms.",
+            "covers": [],
+            "initial_state": [{"key": "entities", "value": {"sela": state}},
+                              {"key": "state", "value": rift_state("shipped-0.4.2")}],
+            "participants": [druid], "rolls": [],
+            "steps": [
+                step("I walk the hedgerow.", vec![], json!([])),
+                updates_the_rules(),
+                resumes(),
+                step("(OOC: Which shapes does Sela know? Let me pick.)",
+                    vec![records(json!(["Riding Horse", "Wolf", "Mastiff", "Giant Weasel", "Pony"])),
+                         records(json!(["Dire Wolf"])), records(json!(["Bat"])), records(four)],
+                    json!([
+                        refused(0, &forms("Wild Shape forms missing from this sheet: 4. Give no more than that, from: ")),
+                        refused(1, &forms("Give the options by name, from: ")),
+                        refused(2, &forms("Give the options by name, from: ")),
+                        committed(3)])),
+            ]
+        }),
+        |_| BundledSources::from_repository_root(&repository()),
+        |directory| {
+            passes_startup_check(directory);
+            let state = saved_state(directory, "sela");
+            let forms = state["class_options"].as_array().unwrap().iter();
+            let forms: Vec<_> = forms.map(|form| form["id"].as_str().unwrap()).collect();
+            assert_eq!(forms, ["giant_weasel", "mastiff", "riding_horse", "wolf"]);
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// Neri's choices for bard level 3, after [`neri_bard_2_picks`]: the College of Lore, three skills
 /// and one more spell.
 fn neri_bard_3_picks() -> J {

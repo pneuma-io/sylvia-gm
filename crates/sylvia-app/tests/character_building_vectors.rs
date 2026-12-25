@@ -411,6 +411,52 @@ fn raised(table: &Table, character: &Character, class: &str) -> Character {
     next_level(table, character, &json!({"class": class})).1
 }
 
+/// A Druid's Wild Shape forms are the Beasts of the level's Challenge Rating that Sylvia can run, with no
+/// Fly Speed before level 8: 4 known at level 2, 6 at level 4 and 8 at level 8.
+#[test]
+fn a_druid_is_offered_the_forms_their_level_allows_and_sylvia_can_run() {
+    let table = srd_lite();
+    let text =
+        std::fs::read_to_string(repository("rulesets/srd-lite/runtime/ruleset.yaml")).expect("it reads");
+    let rules = sylvia_base::yaml::safe_load(&text).expect("it parses").to_json().expect("as JSON");
+    let beasts = rules["definitions"]["beast_forms"].as_object().expect("the Beasts");
+    let known = |character: &Character| -> BTreeSet<String> {
+        let options = character.state["class_options"].as_array().expect("the options");
+        let forms = options.iter().filter(|option| option["set"] == "wild_shape_forms");
+        forms.map(|option| option["id"].as_str().expect("an id").to_owned()).collect()
+    };
+    let mut character = starting(&table, "druid", &json!({}));
+    for level in 2..=8 {
+        let held = known(&character);
+        let (earned, next, picks) = next_level(&table, &character, &json!({"class": "druid"}));
+        let offer = table.rules.offer(Stage::Advancement, &earned, &picks, &table.campaign);
+        let forms = offer.choices.iter().find(|choice| choice.key() == "option_learning.wild_shape_forms");
+        let Some((eighths, count)) = [(2, (2, 4)), (4, (4, 6)), (8, (8, 8))]
+            .into_iter()
+            .find_map(|(at, rating)| (at == level).then_some(rating))
+        else {
+            assert!(forms.is_none(), "level {level} brings no form");
+            character = next;
+            continue;
+        };
+        let offered: BTreeSet<String> =
+            forms.expect("the forms are asked").options.iter().map(|option| option.id.clone()).collect();
+        let allowed: BTreeSet<String> = beasts
+            .iter()
+            .filter(|(id, beast)| {
+                beast["execution_supported"] == true
+                    && beast["challenge_rating_eighths"].as_i64().is_some_and(|rating| rating <= eighths)
+                    && (level >= 8 || beast["other_speeds"]["fly"].is_null())
+                    && !held.contains(*id)
+            })
+            .map(|(id, _)| id.clone())
+            .collect();
+        assert_eq!(offered, allowed, "level {level}");
+        character = next;
+        assert_eq!(known(&character).len(), count, "level {level}");
+    }
+}
+
 /// The spell slots on a sheet, left and in all, for slot levels 1 to 9.
 fn slots(character: &Character) -> [[i64; 9]; 2] {
     ["resources", "resource_maxima"].map(|field| {
@@ -924,4 +970,65 @@ fn sorted_spells(levels: &J) -> Vec<String> {
         .filter_map(J::as_str)
         .map(str::to_owned)
         .collect()
+
+/// The options `character` holds of `set`: in its list of class options, and in the sheet field the
+/// set names instead.
+fn kept(character: &Character, class: &str, set: &J) -> [Vec<J>; 2] {
+    let listed = character.state["class_options"].as_array().into_iter().flatten();
+    let listed = listed.filter(|row| row["class_id"] == class && row["set"] == set["id"]);
+    let field = character.data.get(set["sheet_field"].as_str().expect("a field, or no name"));
+    [listed.map(|row| row["id"].clone()).collect(), field.into_iter().cloned().collect()]
+}
+
+/// A choice a class level asks for good is kept once: in the class options, or in the sheet's own
+/// field where the set names one. A character saved before that list existed has it from its recorded
+/// levels. When neither says it, the next level asks for it as something the character has.
+#[test]
+fn a_lasting_level_choice_is_kept_once_and_asked_for_when_it_is_missing() {
+    let table = srd_lite();
+    let runtime = std::fs::read_to_string(repository("rulesets/srd-lite/runtime/ruleset.yaml"));
+    let runtime = sylvia_base::yaml::safe_load(&runtime.expect("the runtime reads")).expect("it parses");
+    let sets = runtime.to_json().expect("it is JSON")["definitions"]["srd_class_option_sets"].clone();
+    let mut checked = 0;
+    for (class, sets) in sets.as_object().expect("sets by class") {
+        let sets: Vec<&J> = sets.as_array().expect("a class's sets").iter().collect();
+        let sets: Vec<&J> = sets.into_iter().filter(|set| set["kind"] == "level_choice").collect();
+        if sets.is_empty() {
+            continue;
+        }
+        let mut character = table.starter(class, &json!({}));
+        for _ in 2..=19 {
+            character = raised(&table, &character, class);
+        }
+        let asked = |character: &Character| {
+            let (_, taken, picks) = next_level(&table, character, &json!({"class": class}));
+            (taken, picks["option_recorded"].clone())
+        };
+        let mut older = character.clone();
+        older.state.as_object_mut().expect("the state is an object").remove("class_options");
+        let (older, asked_older) = asked(&older);
+        let mut bare = character.clone();
+        bare.state.as_object_mut().expect("the state is an object").remove("class_options");
+        let sheet = bare.data.as_object_mut().expect("the sheet is an object");
+        sheet.remove("advancements");
+        for set in &sets {
+            sheet.remove(set["sheet_field"].as_str().expect("a field, or no name"));
+        }
+        let (_, asked_bare) = asked(&bare);
+        for set in &sets {
+            checked += 1;
+            let (id, on_sheet) = (set["id"].as_str().expect("an id"), set["sheet_field"] != "");
+            let has = kept(&character, class, set);
+            let counts = has.each_ref().map(Vec::len);
+            assert_eq!(counts, if on_sheet { [0, 1] } else { [1, 0] }, "{class} {id}");
+            assert_eq!(kept(&older, class, set), has, "{class} {id}, from the recorded levels");
+            assert!(asked_older[id].is_null(), "{class}: asked for {id} again");
+            assert!(asked_bare[id].is_array(), "{class}: never asked for the missing {id}");
+            let mut given = json!({"class": class});
+            given["option_recorded"][id] = json!(has.concat());
+            let (_, told, _) = next_level(&table, &bare, &given);
+            assert_eq!(kept(&told, class, set), has, "{class} {id}, told at the next level");
+        }
+    }
+    assert_eq!(checked, 7);
 }

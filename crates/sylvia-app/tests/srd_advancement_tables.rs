@@ -185,6 +185,36 @@ fn the_lists_that_repeat_the_spell_grants_match_them() {
     );
 }
 
+/// A level's choice that takes its options from a set can also list them itself, as the rules did
+/// before: an update never drops a list a campaign's rules have. The two hold the same options.
+#[test]
+fn a_choice_with_its_own_list_and_a_set_holds_the_same_options() {
+    fn choices<'a>(value: &'a Json, found: &mut Vec<&'a Json>) {
+        match value {
+            Json::Object(map) if map.contains_key("option_set") && map.contains_key("options") => {
+                found.push(value);
+            }
+            Json::Object(map) => map.values().for_each(|value| choices(value, found)),
+            Json::Array(items) => items.iter().for_each(|value| choices(value, found)),
+            _ => {}
+        }
+    }
+    let definitions = definitions();
+    let mut found = Vec::new();
+    choices(&definitions, &mut found);
+    let sets = &definitions["srd_advancement_option_sets"];
+    let both: Vec<&Json> = found
+        .into_iter()
+        .filter(|choice| {
+            choice["option_set"] != "" && choice["options"].as_array().is_some_and(|own| !own.is_empty())
+        })
+        .collect();
+    assert!(!both.is_empty());
+    for choice in both {
+        assert_eq!(choice["options"], sets[choice["option_set"].as_str().unwrap()], "{}", choice["id"]);
+    }
+}
+
 #[test]
 fn the_list_of_beast_forms_names_every_beast() {
     let definitions = definitions();
