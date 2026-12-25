@@ -104,18 +104,19 @@ fn a_list_taken_from_the_map_and_changed_is_the_rules_own() {
 }
 
 #[test]
-fn a_loop_over_the_map_sees_the_map_it_started_with() {
+fn a_loop_over_the_map_goes_through_the_map_it_started_with() {
     let body = json!([
         {"list_push": {"list": "_ids", "value": "_one.id"}},
         {"call": {"name": "nested"}},
+        {"set": {"field": "_rows", "value": "state.scene.entities"}},
         {"list_push": {"list": "_rows", "value": "'bear'"}},
     ]);
     let (results, saved) = run(json!([
-        take("_rows", "state.scene.entities"),
         {"for_each": {"collection": "state.scene.entities", "as": "_one", "do": body}},
+        {"call": {"name": "nested"}},
         take("_map", "len(state.scene.entities)"),
     ]));
     assert_eq!(results["_ids"], json!(["wolf", "bard"]));
-    assert_eq!(results["_rows"].as_array().unwrap().len(), 4);
+    assert_eq!((results["_rows"].as_array().unwrap().len(), &results["_map"]), (3, &json!(2)));
     assert_eq!(saved["entities"].as_array().unwrap().len(), 2);
 }
