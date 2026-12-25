@@ -219,7 +219,15 @@ async fn a_saved_choice_commits_narrates_and_reopens_as_in_python() {
                 Err(error) => failure(error),
             },
             "projection" => match player_projection(&handle, "campaign-runtime").await {
-                Ok(items) => json!({"ok": items.iter().map(projection).collect::<Vec<_>>()}),
+                Ok(mut items) => {
+                    // The question is asked after a roll, and its card now says that the roll stands
+                    // (`differences/question-set-aside.md`).
+                    for item in items.iter_mut().filter(|item| item.kind.as_str() == "mechanics_choice") {
+                        let noted = item.safe_payload.shift_remove("roll_stands");
+                        assert_eq!(noted, Some(Json::Bool(true)), "#{index} {}", step["name"]);
+                    }
+                    json!({"ok": items.iter().map(projection).collect::<Vec<_>>()})
+                }
                 Err(error) => failure(error),
             },
             "act" => match execute_action(&handle, &owner_id, &action(command)).await {

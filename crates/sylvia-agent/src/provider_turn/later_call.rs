@@ -8,6 +8,7 @@
 use super::state::ProviderTurnState;
 use crate::provider_session::context::ProviderSessionAdapter;
 use crate::session_loop::SessionProviderInput;
+use crate::stateless_mcp::listing::OPEN_QUESTION_CATEGORY;
 use crate::stateless_mcp::ModelMechanicsTool;
 use sylvia_base::CodedResult;
 use sylvia_domain::authority::{CanonicalEventType, ModelDecisionOwner, ModelToolBehavior};
@@ -50,7 +51,7 @@ impl NotRun {
 /// A mechanic the engine runs as an action: not a reference read, the narrative state or an
 /// action-sequence operation, which keep one state-changing call per catalog snapshot.
 fn is_mechanic(tool: &ModelMechanicsTool) -> bool {
-    !matches!(tool.category.as_str(), "reference" | "narrative_state")
+    !matches!(tool.category.as_str(), "reference" | "narrative_state" | OPEN_QUESTION_CATEGORY)
         && !(tool.package_id == "sylvia.application" && tool.capability.starts_with("action_sequence."))
         && tool.model_behavior != ModelToolBehavior::RequiredEngineTransition
 }
