@@ -290,6 +290,7 @@ test('characters and a persona from other apps are brought in and played with th
     const characters = page.locator('#saved-characters-list > li');
     const question = page.getByRole('dialog').filter({ hasText: 'Campaigns with this character keep their own copy.' });
     await page.locator('#rail-library-btn').click();
+    assert.equal(await page.locator('#character-card-outcome').innerText(), '', 'an old refusal is gone');
     await page.locator('#saved-characters').scrollIntoViewIfNeeded();
     assert.deepEqual((await characters.locator('strong').allInnerTexts()).sort(), [
       'Old Bram',
@@ -344,7 +345,7 @@ test('characters and a persona from other apps are brought in and played with th
     await page.locator('#character-chat-saved button').first().click();
     await page.getByText('This character card is no longer in your library.').waitFor();
     await page.locator('#character-chat-log').getByText('You are the last one tonight, Wren.').waitFor();
-    assert.equal(await page.locator('#character-chat-input').isDisabled(), true);
+    assert.equal(await page.locator('#character-chat-input').isVisible(), false, 'nothing to type into');
     await shot(page, '16-chat-to-read');
     assert.deepEqual(errors, []);
   } catch (error) {

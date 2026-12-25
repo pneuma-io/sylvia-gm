@@ -143,6 +143,9 @@
       node('character-chat-start').disabled = busy || !selectedCard() || !selectedModel();
       node('character-chat-input').disabled = !composerReady;
       node('character-chat-send').disabled = !composerReady;
+      // A chat that can't go on has no box, unless it holds words the player typed before that.
+      node('character-chat-form').hidden =
+        chat?.card_available === false && !busy && !node('character-chat-input').value;
       node('character-chat-back').disabled = busy;
       for (const button of node('character-chat-saved').querySelectorAll('button')) button.disabled = busy;
     }
