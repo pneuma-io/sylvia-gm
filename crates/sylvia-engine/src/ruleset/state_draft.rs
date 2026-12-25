@@ -426,6 +426,9 @@ fn walk_tool(name: &str, tool: &Data, out: &mut StateDraft) {
             if let Some(when) = &payment.when {
                 walk.expression(when, &format!("{path}.when"));
             }
+            if let Some(amount) = payment.amount_expression() {
+                walk.expression(amount, &format!("{path}.amount"));
+            }
         }
     }
     walk.effects(tool.get_str("effects"), &format!("$.tools.{name}.effects"));

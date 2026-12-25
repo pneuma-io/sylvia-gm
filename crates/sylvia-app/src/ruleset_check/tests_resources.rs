@@ -476,6 +476,21 @@ fn a_spend_whose_amount_is_no_integer_input_is_found() {
 }
 
 #[test]
+fn a_spends_amount_may_be_worked_out_from_what_a_condition_can_read() {
+    let costing = |amount: &str| replaced("amount: effort,", &format!("amount: '{amount}',"));
+    for amount in ["effort - 1", "if(sailor.hands > 1, 1, effort)", "definitions.easy + 1"] {
+        assert_eq!(all_findings_after(costing(amount)), Vec::new(), "{amount}");
+    }
+    for (amount, says) in [("effort -", "doesn't parse"), ("efort - 1", "'efort'")] {
+        let finding = only(&findings_after(costing(amount)), "spends_invalid");
+        assert_eq!(finding.path.as_deref(), Some("$.tools.invoke_charm.spends[1].amount"));
+        assert!(finding.message.contains(says), "{finding:?}");
+    }
+    let finding = only(&findings_after(costing("sailor.arms - 1")), "state_field_undeclared");
+    assert_eq!(finding.path.as_deref(), Some("$.tools.invoke_charm.spends[1].amount"));
+}
+
+#[test]
 fn a_spend_may_cost_an_integer_the_engine_measures() {
     assert_eq!(findings_with_a_measured_cost("integer"), Vec::new());
     let found = findings_with_a_measured_cost("number");

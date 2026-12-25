@@ -297,31 +297,47 @@ impl Check<'_> {
             for (at, payment) in spend.located(&format!("$.tools.{tool}.{SPENDS}[{index}]")) {
                 found.extend(self.payment(tool, definition, payment, &facts, &at));
                 if let Some(when) = &payment.when {
-                    found.extend(self.when(tool, definition, when, &facts, &format!("{at}.when")));
+                    found.extend(self.reads(
+                        tool,
+                        definition,
+                        ("condition", when),
+                        &facts,
+                        &format!("{at}.when"),
+                    ));
+                }
+                if let Some(amount) = payment.amount_expression() {
+                    found.extend(self.reads(
+                        tool,
+                        definition,
+                        ("amount", amount),
+                        &facts,
+                        &format!("{at}.amount"),
+                    ));
                 }
             }
         }
         found
     }
 
-    /// A payment's `when`: it parses, and it reads only the tool's inputs (the holder among
-    /// them) and the ruleset's definitions. A field an input's kind doesn't declare is the state
-    /// check's finding, which reads every tool's expressions.
-    fn when(
+    /// A payment's `when` or worked-out `amount` (what it is, and its text): it parses, and it
+    /// reads only the tool's inputs (the holder among them) and the ruleset's definitions. A field
+    /// an input's kind doesn't declare is the state check's finding, which reads every tool's
+    /// expressions.
+    fn reads(
         &self,
         tool: &str,
         definition: &Data,
-        when: &str,
+        (what, text): (&str, &str),
         facts: &BTreeMap<String, String>,
         at: &str,
     ) -> Vec<RulesetDiagnostic> {
         let invalid = |message: String, guidance: &str| {
             self.finding(SPENDS_INVALID, at.to_owned(), format!("tool '{tool}': {message}"), guidance)
         };
-        let Some(roots) = roots_read(when) else {
+        let Some(roots) = roots_read(text) else {
             return vec![invalid(
-                format!("the condition {when:?} doesn't parse"),
-                "Write a condition over the tool's inputs, such as an input compared with a value.",
+                format!("the {what} {text:?} doesn't parse"),
+                "Write an expression over the tool's inputs, such as an input compared with a value.",
             )];
         };
         let mut names = inputs(definition);
@@ -333,7 +349,7 @@ impl Check<'_> {
             .map(|root| {
                 invalid(
                     format!(
-                        "the condition {when:?} reads '{root}', which it can't: it reads only the tool's inputs and \
+                        "the {what} {text:?} reads '{root}', which it can't: it reads only the tool's inputs and \
                          {DEFINITIONS}"
                     ),
                     "Read an input of the tool, or a value under definitions.",
@@ -396,6 +412,7 @@ impl Check<'_> {
                 "Spend a positive number, or name an integer input.",
             )),
             Amount::Number(_) => {}
+            Amount::Text(_) if payment.amount_expression().is_some() => {}
             Amount::Text(name) => {
                 let input = parameter(definition, name)
                     .is_some_and(|input| text(input.get_str("type")) == Some("integer"));

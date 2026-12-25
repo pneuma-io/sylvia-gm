@@ -833,7 +833,19 @@ fn settle(
             ExecError::ruleset_expression(format!("the cost's condition {when:?}: {}", error.message()))
         })
     };
-    let spends = spending::applying(spends, &ctx.params, open, &holds)?;
+    let comes_to = |amount: &str| {
+        if reads_open(amount, open) {
+            return Ok(None);
+        }
+        let failed =
+            |why: &str| ExecError::ruleset_expression(format!("the cost's amount {amount:?}: {why}"));
+        match ctx.with_eval(|eval| evaluate_expression(amount, eval)) {
+            Ok(Value::Int(count)) => Ok(Some(count)),
+            Ok(_) => Err(failed("it isn't a whole number")),
+            Err(error) => Err(failed(&error.message())),
+        }
+    };
+    let spends = spending::applying(spends, &ctx.params, open, &holds, &comes_to)?;
     let Some(bridge) = ctx.state_bridge.as_deref() else { return Ok(None) };
     let running = spending::turns_running(bridge.combat());
     let counts = BridgeCounts { bridge, evaluate: &evaluate };
