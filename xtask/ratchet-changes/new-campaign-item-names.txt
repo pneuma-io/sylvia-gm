@@ -1,0 +1,6 @@
+# New Campaign names what a ready-made character carries, with the names the Ruleset declares:
+# the reader of those names, its test, and the page's use of the pack panel's helper.
+ruleset-names crates/sylvia-domain +2
+ruleset-names crates/sylvia-owner +3
+ruleset-names src-tauri/frontend +1
+ruleset-names tests +2

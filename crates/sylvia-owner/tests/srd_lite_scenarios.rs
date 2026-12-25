@@ -10780,6 +10780,70 @@ fn change_is_made_by_one_rule() {
     );
 }
 
+/// Coins received under a name that already says how many ("15_gp") can't also be counted: the
+/// refusal says how to write them, and one such entry is the coins it names.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn coins_received_by_an_amounts_name_are_counted_once_or_written_plainly() {
+    let mut paid = expect_pack("tavin", &tavin_pack(48, &[])).to_vec();
+    paid.push(refused(
+        0,
+        "Correct received: 15_gp names an amount already. Write gp with the number of coins as its quantity.",
+    ));
+    play_packs(
+        "pack-coins-named-as-an-amount",
+        "Tavin is paid two purses of fifteen gold, then one of five.",
+        vec![tavin()],
+        json!([]),
+        vec![
+            pack_turn(
+                "I take both purses.",
+                vec![
+                    save_packs(0, &[("tavin", json!({"received": [item("15_gp", 2)]}))]),
+                    save_packs(0, &[("tavin", json!({"received": [item("gp", 30)]}))]),
+                ],
+                paid,
+            ),
+            pack_turn(
+                "And the small one.",
+                vec![save_packs(1, &[("tavin", json!({"received": [item("5_gp", 1)]}))])],
+                expect_pack("tavin", &tavin_pack(53, &[])).to_vec(),
+            ),
+        ],
+    );
+}
+
+/// What a character's own page says they carry is in the pack from the first turn: the travel cloak
+/// a friend lent Tavin, and the notebook Veya writes in.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_cloak_and_the_notebook_are_in_the_packs() {
+    let (mut veya, veya_state) = starter("warlock", "veya");
+    veya["data"]["party_role"] = json!("companion");
+    let carried = tavin_pack(18, &[]);
+    assert!(carried.contains(&("travel_cloak".to_owned(), 1)));
+    assert_eq!(veya_state["inventory_quantities"]["notebook"], json!(1));
+    let mut expect = expect_pack("tavin", &carried).to_vec();
+    for field in ["inventory", "inventory_quantities"] {
+        expect.push(holds("veya", field, veya_state[field].clone()));
+    }
+    let without_cloak: Vec<_> = carried.into_iter().filter(|(name, _)| name != "travel_cloak").collect();
+    let gives_it_back = pack_turn(
+        "I hand Pellin the cloak back.",
+        vec![save_packs(0, &[("tavin", json!({"gave": [item("travel_cloak", 1)]}))])],
+        expect_pack("tavin", &without_cloak).to_vec(),
+    );
+    let settles_in =
+        pack_turn("We set out.", vec![json!({"kind": "narration", "text": "The road is cold."})], expect);
+    play_packs(
+        "pack-named-gear",
+        "Tavin sets out in a borrowed cloak with Veya, then gives it back.",
+        vec![tavin(), (veya, veya_state)],
+        json!([]),
+        vec![settles_in, gives_it_back],
+    );
+}
+
 /// Neri as a member of `species`, saved by 0.4.2, takes these rules; then `steps`. The Game Master
 /// plays her as a companion of Bram's when `companion`.
 fn saved_by_042(id: &str, description: &str, species: &str, companion: bool, steps: Vec<J>) -> J {

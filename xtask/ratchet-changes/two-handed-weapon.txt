@@ -1,0 +1,4 @@
+# The panel reads both hands in one more place, through the saved fields it already reads (weapon_sets and
+# its copies), and a page test holds the cases. No ruleset or campaign is named.
+ruleset-names src-tauri/frontend +1
+ruleset-names tests +5
