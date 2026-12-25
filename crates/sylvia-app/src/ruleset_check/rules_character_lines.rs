@@ -26,8 +26,8 @@ const EXPRESSION_ADVICE: &str =
     "Write an expression over actor (the character's record), actor_state (its entity), definitions and, in a \
      line's own expressions, value (the row).";
 const CREATURE_ADVICE: &str =
-    "Write an expression over actor_state (the creature's entity), definitions, found (what worked_out_by set) \
-     and, in a line's own expressions, value (the row). A creature has no actor: only a character has a record.";
+    "A creature's expressions read what a character's do but actor, since only a character has a record, and \
+     found, what worked_out_by set.";
 const PROCEDURE_ADVICE: &str =
     "Name a procedure that takes the creature's id as its one required input, 'creature', and only reads: set, \
      require, condition, for_each, sort, list_push, list_pop, table_lookup, spatial_query and calls to procedures \

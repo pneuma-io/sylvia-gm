@@ -1071,18 +1071,18 @@ mod tests {
     const READING: &str = "tools:
   guard:
     parameters:
-    - {name: creature, resolve: entity}
+    - {name: boat, resolve: entity}
     - {name: bonus, default: 0}
     effects:
-    - set: {field: _guard, value: creature.guard + bonus}
-    - call: {call: cover, params: {creature: creature}}
+    - set: {field: _guard, value: boat.guard + bonus}
+    - call: {call: cover, params: {boat: boat}}
       export_context: '*'
     - list_push: {list: _causes, value: _cover}
   cover:
     parameters:
-    - {name: creature, resolve: entity}
+    - {name: boat, resolve: entity}
     effects:
-    - condition: creature.crouched
+    - condition: boat.anchored
       on_true:
       - set: {field: _cover, value: 2}
 ";
@@ -1094,24 +1094,16 @@ mod tests {
             reading_run(&ruleset(&READING.replace(find, replace)), "guard").expect("the tool")
         };
         let clean = run("value: 2", "value: 5");
-        assert_eq!(
-            (clean.required.clone(), clean.refused.clone()),
-            (vec!["creature".to_owned()], Vec::new())
-        );
-        for name in ["_guard", "_cover", "_causes", "_creature_id"] {
+        assert_eq!((clean.required.clone(), clean.refused.clone()), (vec!["boat".to_owned()], Vec::new()));
+        for name in ["_guard", "_cover", "_causes", "_boat_id"] {
             assert!(clean.sets.contains(name), "{name}: {clean:?}");
         }
         assert!(!clean.sets_any);
         let at = "$.tools.cover.effects[0].on_true[0]";
         for (find, replace, path, does) in [
-            ("{field: _cover,", "{field: creature.cover,", at, "changes 'creature.cover'"),
+            ("{field: _cover,", "{field: boat.cover,", at, "changes 'boat.cover'"),
             ("set: {field: _cover, value: 2}", "dice: {expression: 1d4}", at, "runs a 'dice' step"),
-            (
-                "{list: _causes,",
-                "{list: creature.causes,",
-                "$.tools.guard.effects[2]",
-                "changes 'creature.causes'",
-            ),
+            ("{list: _causes,", "{list: boat.causes,", "$.tools.guard.effects[2]", "changes 'boat.causes'"),
         ] {
             assert_eq!(run(find, replace).refused, vec![(path.to_owned(), does.to_owned())]);
         }

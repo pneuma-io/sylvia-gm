@@ -1,0 +1,3 @@
+# The owner reads a creature's lines from the panels' data and gives a procedure the campaign's saved
+# state: both are untyped until the panels and the state are typed.
+json-maps crates/sylvia-app +4
