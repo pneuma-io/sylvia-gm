@@ -762,7 +762,7 @@
   }
   /**
    * @typedef {{ session_id: string, role?: string, status?: string, provider_id?: string, model_id?: string }} SessionSummary
-   * @typedef {{ campaign_id: string, display_name?: string, turn_id?: string | null, turn_status?: string, sessions?: SessionSummary[] }} CampaignSummary
+   * @typedef {{ campaign_id: string, display_name?: string, lifecycle?: string, turn_id?: string | null, turn_status?: string, sessions?: SessionSummary[] }} CampaignSummary
    */
   /** @returns {CampaignSummary | null} */
   function selectedIndexEntry() {
@@ -798,8 +798,7 @@
     if (session && !configured && (!session.provider_id || !session.model_id))
       return 'Choose a model for this chat before sending.';
     if (campaignDisplayPending()) return dm ? 'Loading the campaign…' : 'Loading the chat…';
-    if (dm && waitingSmallWindow(state.activeSessionId))
-      return 'Choose another model, or start anyway on the card.';
+    if (dm && waitingSmallWindow(state.activeSessionId)) return 'Choose another model, or start anyway on the card.';
     if (dm && pendingCampaignStart(state.activeSessionId)) {
       // The Ruleset's words for its level-up card, when it gives them.
       const offers = state.displayHistory?.context?.level_up_offers;
@@ -1106,7 +1105,9 @@
       );
       // Its waiting starts go with it.
       savePendingCampaignStarts(
-        Object.fromEntries(Object.entries(pendingCampaignStarts()).filter(([, start]) => start?.campaignId !== campaignId)),
+        Object.fromEntries(
+          Object.entries(pendingCampaignStarts()).filter(([, start]) => start?.campaignId !== campaignId),
+        ),
       );
       state.activeCampaignId = null;
       state.activeSessionId = null;

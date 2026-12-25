@@ -321,8 +321,11 @@ async fn the_size_named_before_the_start_is_the_size_that_is_sent() {
         assert_eq!(size["window"], 16_000);
         assert_eq!(size["too_large"], true, "{size}");
         assert!(size["sentence"].as_str().unwrap().contains("holds 16,000 tokens"), "{size}");
+        let started = std::time::Instant::now();
         assert_eq!(game.size().await, size, "asking again gives the same answer");
-        assert_eq!(*asked.lock().unwrap(), [], "nothing at all is asked of the server to measure it");
+        println!("one measurement took {:?}", started.elapsed());
+        let contacts = asked.lock().unwrap().clone();
+        assert!(contacts.is_empty(), "nothing at all is asked of the server to measure it: {contacts:?}");
         assert_unchanged(&before, &saved(&game.folder));
 
         // Started anyway: the server refuses it, and the player reads the sizes plainly.

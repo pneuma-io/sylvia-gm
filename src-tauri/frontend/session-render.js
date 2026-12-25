@@ -49,14 +49,19 @@
     'returnCreationSubflow',
     'updateCampaignReturnControl',
   ]);
-  const { pendingCampaignStart, refreshSessionInputAdmission, settlePendingCampaignStart, startPendingCampaign } =
-    lateBound('SylviaCampaignActions', [
-      'pendingCampaignStart',
-      'refreshSessionInputAdmission',
-      'settlePendingCampaignStart',
-      'startPendingCampaign',
-      'waitingSmallWindow',
-    ]);
+  const {
+    pendingCampaignStart,
+    refreshSessionInputAdmission,
+    settlePendingCampaignStart,
+    startPendingCampaign,
+    waitingSmallWindow,
+  } = lateBound('SylviaCampaignActions', [
+    'pendingCampaignStart',
+    'refreshSessionInputAdmission',
+    'settlePendingCampaignStart',
+    'startPendingCampaign',
+    'waitingSmallWindow',
+  ]);
   const { projectedSpellSummaries } = lateBound('SylviaPanelCards', ['projectedSpellSummaries']);
   const { clearAcceptedInput, renderResponseBlocks, respondToPlayerAction, retry, submitInput } = lateBound(
     'SylviaPlayLoop',

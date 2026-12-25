@@ -13,6 +13,12 @@ model. When the model's declared window is smaller, a card in the story names bo
 the player chooses. A window nobody declared, or one that is large enough, shows no card and the
 opening is sent as before.
 
+While the card waits, Sylvia measures again only when the answer can have changed: another model, the
+model's settings, the campaign's saved state, a restart, or the player coming back to the window. For
+a model on the player's own computer that asks its server which models it has and how large a window
+it loaded; no text goes to the model. In the Trash the card is hidden and nothing is measured or
+started; Restore brings it back, and permanent deletion removes the waiting start.
+
 When the model's server refuses a request that cannot be shortened, the player reads the window's
 size and what to do: load the model with a larger window or choose another, then press Retry (in a
 Builder chat, send the message again). `/compact` on a chat with nothing to shorten says that.

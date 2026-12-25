@@ -308,33 +308,39 @@ test(
   },
 );
 
-test('the Trash holds the start with the campaign, and Restore brings both back', { timeout: TEST_TIMEOUT_MS }, async () => {
-  const owner = new SmallWindowOwner();
-  await journey(owner, async (page) => {
-    await startReadyCampaign(page);
-    await card(page).waitFor();
-    const press = (id) => page.evaluate((button) => document.getElementById(button).click(), id);
-    const status = page.locator('#campaign-management-status');
-    await press('trash-campaign-btn');
-    await page.waitForFunction(() => /moved to Trash/.test(document.getElementById('campaign-management-status').textContent));
-    await card(page).waitFor({ state: 'detached' });
-    // A model with room changes nothing in the Trash.
-    const before = measured(owner);
-    owner.windows.small = 200000;
-    await page.evaluate(() => window.SylviaSettingsModels.refreshModelChoices());
-    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-    await page.waitForTimeout(500);
-    assert.equal(measured(owner), before, 'nothing is measured in the Trash');
-    assert.equal(starts(owner).length, 0, 'nothing starts in the Trash');
-    owner.windows.small = 8192;
-    await page.evaluate(() => window.SylviaSettingsModels.refreshModelChoices());
-    await press('restore-campaign-btn');
-    await status.getByText('Campaign restored').waitFor({ state: 'attached' });
-    await card(page).waitFor();
-    await assertBothWaysOn(page);
-    assert.equal(starts(owner).length, 0);
-  });
-});
+test(
+  'the Trash holds the start with the campaign, and Restore brings both back',
+  { timeout: TEST_TIMEOUT_MS },
+  async () => {
+    const owner = new SmallWindowOwner();
+    await journey(owner, async (page) => {
+      await startReadyCampaign(page);
+      await card(page).waitFor();
+      const press = (id) => page.evaluate((button) => document.getElementById(button).click(), id);
+      const status = page.locator('#campaign-management-status');
+      await press('trash-campaign-btn');
+      await page.waitForFunction(() =>
+        /moved to Trash/.test(document.getElementById('campaign-management-status').textContent),
+      );
+      await card(page).waitFor({ state: 'detached' });
+      // A model with room changes nothing in the Trash.
+      const before = measured(owner);
+      owner.windows.small = 200000;
+      await page.evaluate(() => window.SylviaSettingsModels.refreshModelChoices());
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await page.waitForTimeout(500);
+      assert.equal(measured(owner), before, 'nothing is measured in the Trash');
+      assert.equal(starts(owner).length, 0, 'nothing starts in the Trash');
+      owner.windows.small = 8192;
+      await page.evaluate(() => window.SylviaSettingsModels.refreshModelChoices());
+      await press('restore-campaign-btn');
+      await status.getByText('Campaign restored').waitFor({ state: 'attached' });
+      await card(page).waitFor();
+      await assertBothWaysOn(page);
+      assert.equal(starts(owner).length, 0);
+    });
+  },
+);
 
 test('deleting the campaign permanently takes its waiting start with it', { timeout: TEST_TIMEOUT_MS }, async () => {
   const owner = new SmallWindowOwner();
@@ -349,7 +355,9 @@ test('deleting the campaign permanently takes its waiting start with it', { time
     const ask = page.getByRole('dialog').filter({ hasText: 'Type DELETE to continue' });
     await ask.getByRole('textbox').fill('DELETE');
     await ask.getByRole('button', { name: 'Delete permanently' }).click();
-    await page.waitForFunction(() => /permanently deleted/.test(document.getElementById('campaign-deletion-status').textContent));
+    await page.waitForFunction(() =>
+      /permanently deleted/.test(document.getElementById('campaign-deletion-status').textContent),
+    );
     assert.equal(await savedStart(page), null);
     assert.equal(await card(page).count(), 0);
     assert.equal(starts(owner).length, 0);
