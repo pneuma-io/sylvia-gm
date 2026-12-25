@@ -312,7 +312,8 @@ impl ContextFittingProvider {
     }
 
     /// Send a damaged history's missing results as missing rather than have the service refuse the
-    /// player's turn, and leave a line in the runtime log for anything put right.
+    /// player's turn, and leave a line in the runtime log for anything put right: one for each
+    /// campaign while the program runs, as a damaged history is put right in every request.
     fn put_history_right(&self, request: &mut ProviderRequest) {
         let whole = match crate::tool_history::complete(&request.messages) {
             Cow::Borrowed(_) => None,
@@ -320,7 +321,9 @@ impl ContextFittingProvider {
         };
         let connection = self.provider.model_info().map_or("", |model| model.transport.as_str());
         if whole.is_some() || crate::tool_history::gets_new_ids(&request.messages, connection) {
-            crate::log::warning_code(crate::log::HISTORY_REPAIRED);
+            let audit = self.audit_context.lock().expect("audit context lock");
+            let of = ["campaign_id", "session_id"].iter().find_map(|key| audit.get(*key)?.as_str());
+            crate::log::warning_code_once(crate::log::HISTORY_REPAIRED, of.unwrap_or_default());
         }
         if let Some(whole) = whole {
             request.messages = whole;

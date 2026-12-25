@@ -9,7 +9,6 @@
 use futures_util::stream;
 use indexmap::IndexMap;
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
@@ -52,8 +51,8 @@ struct State {
 }
 
 pub struct RulesetTestProvider {
-    /// This provider's number in the process.
-    number: usize,
+    /// The step of the played scenario the replies belong to; `None` outside one.
+    step: Option<usize>,
     /// The connection the replies come from, when a reply names one.
     model: Option<ModelInfo>,
     replies: Vec<JsonMap>,
@@ -126,21 +125,21 @@ impl RulesetTestProvider {
     /// `RulesetTestProvider(replies, decision_owner=decision_owner)`: the step's saved replies,
     /// copied.
     pub fn new(replies: &[JsonMap], decision_owner: DecisionOwner) -> Arc<Self> {
-        Self::stopping(replies, decision_owner, None, None)
+        Self::stopping(replies, None, decision_owner, None, None)
     }
 
-    /// [`Self::new`], with a `stopped` step's signal (a request past the script's end notifies
+    /// [`Self::new`], for `step` of a played scenario, with a `stopped` step's signal (a request past the script's end notifies
     /// `stop_at_end` and then waits for the turn to be stopped) and the story a `shown`
     /// expectation reads.
     pub fn stopping(
         replies: &[JsonMap],
+        step: Option<usize>,
         decision_owner: DecisionOwner,
         stop_at_end: Option<Arc<tokio::sync::Notify>>,
         story: Option<StoryReader>,
     ) -> Arc<Self> {
-        static MADE: AtomicUsize = AtomicUsize::new(0);
         Arc::new(Self {
-            number: MADE.fetch_add(1, Ordering::Relaxed),
+            step,
             model: replies.iter().find_map(|reply| reply.get("connection")?.as_str()).map(connection_model),
             replies: replies.to_vec(),
             decision_owner,
@@ -382,7 +381,7 @@ impl RulesetTestProvider {
         };
         // A played scenario has a provider for each turn, and a model's call ids are its own across
         // turns.
-        let turn = self.story.as_ref().map_or_else(String::new, |_| format!("{}-", self.number));
+        let turn = self.step.map_or_else(String::new, |step| format!("{step}-"));
         let call = |index: usize, name: &str, arguments: &Json| {
             let id = match index {
                 0 => format!("scenario-call-{turn}{position}"),
