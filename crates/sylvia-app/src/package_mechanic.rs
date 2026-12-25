@@ -1864,6 +1864,7 @@ mod tests {
             effects: Value::from_json(&effects),
             range: Value::None,
             spends: None,
+            refuses_failed_values: false,
         };
         let set = |field: &str, value: &str| serde_json::json!({"set": {"field": field, "value": value}});
         let next = tool(
