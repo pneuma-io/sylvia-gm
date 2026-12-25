@@ -23,6 +23,7 @@
 
 use super::authoring_shape::EVALUATED_VALUE_FIELDS;
 use super::data_ops::to_str;
+use super::runtime_tables::{worked_out, WORKS_OUT};
 use crate::expr::parser::{parse_expression, BinaryOp, Node};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -367,6 +368,9 @@ fn names_unknown(ruleset: &Data, any_private: bool) -> Vec<UnknownName> {
             scope.remove(ANY_PRIVATE);
         }
         let mut reads = Reads { scope: &scope, found: &mut found };
+        for (index, (_, value)) in worked_out(tool).into_iter().enumerate() {
+            reads.expression(value, &format!("$.tools.{name}.{WORKS_OUT}[{index}].value"), Kind::Condition);
+        }
         if let Some(Data::List(conditions)) = tool.get_str("pre_conditions") {
             for (index, condition) in conditions.iter().enumerate() {
                 let path = format!("$.tools.{name}.pre_conditions[{index}]");
@@ -470,7 +474,8 @@ fn writes(
     if !visiting.insert(tool.to_owned()) {
         return BTreeSet::new();
     }
-    let mut names = BTreeSet::new();
+    let mut names: BTreeSet<String> =
+        worked_out(definition).into_iter().map(|(name, _)| name.to_owned()).collect();
     let mut exported_from = Vec::new();
     each_effect(definition.get_str("effects"), &mut |effect| {
         if let Some(Data::Str(name)) = effect.get_str("store_as") {

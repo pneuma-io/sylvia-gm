@@ -13,7 +13,7 @@ use crate::expr::value::{py_eq, Dict, Object, Value};
 use crate::expr::ExecutionBudget;
 use crate::ruleset::expression_names;
 use crate::ruleset::resources::{spends_of, Spend, ENTITY_ROOT};
-use crate::ruleset::runtime_tables::{ToolDef, ToolParameter};
+use crate::ruleset::runtime_tables::{named_values, ToolDef, ToolParameter};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use sylvia_base::yaml::Data;
@@ -166,6 +166,8 @@ impl ExecParameter {
 pub struct ExecTool {
     pub name: String,
     pub parameters: Vec<ExecParameter>,
+    /// Each name and the expression its value is worked out from, in order.
+    pub works_out: Vec<(String, String)>,
     pub pre_conditions: Value,
     pub effects: Value,
     pub range: Value,
@@ -180,6 +182,10 @@ impl ExecTool {
         Self {
             name: name.to_owned(),
             parameters: tool.parameters.iter().map(ExecParameter::from_def).collect(),
+            works_out: named_values(&tool.works_out)
+                .into_iter()
+                .map(|(name, value)| (name.to_owned(), value.to_owned()))
+                .collect(),
             pre_conditions: data_value(&tool.pre_conditions),
             effects: data_value(&tool.effects),
             range: data_value(&tool.range),
@@ -689,6 +695,16 @@ pub fn prepare_tool_context<'a>(
     }
     let mut ctx = build_context(tool, &merged, bridge, host, combat, budget, dice, choice, procedure, mode);
     inject_distance_vars(tool, &merged, &mut ctx);
+    let open = match work_out(tool, &mut ctx) {
+        Ok(open) => open,
+        Err(error) => {
+            return Ok(Prepared::Result(Box::new(ToolResult::failure(
+                tool_name,
+                error,
+                "precondition_evaluation",
+            ))))
+        }
+    };
     let mut failures: Vec<String> = Vec::new();
     let mut player_reason: Option<String> = None;
     let mut evaluation_error: Option<String> = None;
@@ -711,7 +727,7 @@ pub fn prepare_tool_context<'a>(
                 })
             }
         };
-        if reads_open(&expression, &budget.open_inputs) || names_open(&template, &budget.open_inputs) {
+        if reads_open(&expression, &open) || names_open(&template, &open) {
             continue;
         }
         match ctx.with_eval(|eval| crate::expr::evaluate_condition(&expression, eval)) {
@@ -753,7 +769,7 @@ pub fn prepare_tool_context<'a>(
         ))));
     }
     if let Some(ledger) = host.ledger() {
-        if let Some(unpaid) = settle(tool, ledger, host, &mut ctx)? {
+        if let Some(unpaid) = settle(tool, ledger, host, &mut ctx, &open)? {
             let mut result = failure_with_context(&ctx, unpaid.clone(), "precondition")?;
             result.failure_reasons = vec![unpaid];
             result.cost = std::mem::take(&mut ctx.extras.cost);
@@ -761,6 +777,23 @@ pub fn prepare_tool_context<'a>(
         }
     }
     Ok(Prepared::Context(Box::new(ctx)))
+}
+
+/// Gives the tool's `works_out` names their values, in order. Returns the names an option's check
+/// leaves open: the inputs still to pick, and every value worked out from one.
+fn work_out(tool: &ExecTool, ctx: &mut ExecutionContext<'_>) -> Result<BTreeSet<String>, String> {
+    let mut open = ctx.budget.open_inputs.clone();
+    for (name, expression) in &tool.works_out {
+        if reads_open(expression, &open) {
+            open.insert(name.clone());
+            continue;
+        }
+        let value = ctx
+            .with_eval(|eval| evaluate_expression(expression, eval))
+            .map_err(|error| format!("The tool can't work out '{name}': {}", error.message()))?;
+        ctx.vars.insert(name.clone(), value);
+    }
+    Ok(open)
 }
 
 /// A count expression over a holder's entity (`actor_state`), as a refresh or refill gives it.
@@ -798,6 +831,7 @@ fn settle(
     ledger: &Ledger,
     host: &dyn ToolHost,
     ctx: &mut ExecutionContext<'_>,
+    open: &BTreeSet<String>,
 ) -> Result<Option<String>, ExecError> {
     let evaluate = holder_count(host);
     let decided = ctx.budget.call_depth.get() == 0;
@@ -824,7 +858,6 @@ fn settle(
         refresh_entity_snapshots(ctx)?;
     }
     let (true, Some(spends)) = (decided, &tool.spends) else { return Ok(None) };
-    let open = &ctx.budget.open_inputs;
     let holds = |when: &str| {
         if reads_open(when, open) {
             return Ok(None);

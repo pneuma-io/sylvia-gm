@@ -144,12 +144,17 @@ tools:
     parameters:
       - {name: sailor, type: string, resolve: entity, kind: sailor}
       - {name: left, type: integer}
+    works_out:
+      - {name: _held, value: len(sailor.crates)}
+      - {name: _stowed, value: _held - left}
+    pre_conditions:
+      - {condition: _stowed >= 0, error: 'The sailor holds {_held} crates.'}
     spends:
       - one_of:
-          - {resource: nerve, amount: len(sailor.crates) - left, holder: sailor}
-          - {resource: shots, amount: 1, holder: sailor, when: len(sailor.crates) > left}
+          - {resource: nerve, amount: _stowed, holder: sailor}
+          - {resource: shots, amount: 1, holder: sailor, when: _stowed > 0}
     effects:
-      - set: {field: state.stowed, value: true}
+      - set: {field: state.stowed, value: _stowed}
   begin_turn:
     parameters:
       - {name: sailor, type: string, resolve: entity, kind: sailor}
@@ -389,6 +394,10 @@ fn an_amount_is_worked_out_from_the_inputs() {
     assert_eq!(held(watch(0).after("stow", stow(3))), (0, 1));
     let PlayerDecision { cost, .. } = watch(3).decide("stow", stow(1), &[]);
     assert_eq!(sylvia_engine::exec::spending::cost_text(&cost), "2 Nerve or 1 Loaded shot");
+    // Before the player picks how many stay, what is worked out from it is left to the pick.
+    let open = watch(0).decide("stow", json!({"sailor": "ann"}), &["left"]);
+    assert_eq!((open.reason, open.cost.len()), (None, 0));
+    assert_eq!(watch(3).refusal("stow", stow(4)), "The sailor holds 3 crates.");
 }
 
 #[test]

@@ -24,6 +24,7 @@ use sylvia_engine::ruleset::expression_names::roots_read;
 use sylvia_engine::ruleset::resources::{
     self, Amount, Payment, Refill, Resource, ENTITY_ROOT, SECTION, SPENDS, TURN_START,
 };
+use sylvia_engine::ruleset::runtime_tables::worked_out;
 use sylvia_engine::ruleset::state_draft::Access;
 use sylvia_engine::ruleset::state_kinds::{writes_to, Declarations, Root, COMBAT_KIND, STATE_KIND};
 
@@ -320,8 +321,8 @@ impl Check<'_> {
     }
 
     /// A payment's `when` or worked-out `amount` (what it is, and its text): it parses, and it
-    /// reads only the tool's inputs (the holder among them) and the ruleset's definitions. A field
-    /// an input's kind doesn't declare is the state check's finding, which reads every tool's
+    /// reads only the tool's inputs (the holder among them), what it works out from them and the
+    /// ruleset's definitions. A field an input's kind doesn't declare is the state check's finding, which reads every tool's
     /// expressions.
     fn reads(
         &self,
@@ -349,8 +350,8 @@ impl Check<'_> {
             .map(|root| {
                 invalid(
                     format!(
-                        "the {what} {text:?} reads '{root}', which it can't: it reads only the tool's inputs and \
-                         {DEFINITIONS}"
+                        "the {what} {text:?} reads '{root}', which it can't: it reads only the tool's \
+                         inputs, what it works out from them and {DEFINITIONS}"
                     ),
                     "Read an input of the tool, or a value under definitions.",
                 )
@@ -638,10 +639,12 @@ fn parameter<'a>(definition: &'a Data, name: &str) -> Option<&'a Data> {
     parameters.iter().find(|parameter| text(parameter.get_str("name")) == Some(name))
 }
 
-/// The names a tool's inputs are read by: each input's, and `_<name>_id` for one that resolves.
+/// The names a tool's inputs are read by: each input's, `_<name>_id` for one that resolves, and what
+/// the tool works out from them.
 fn inputs(definition: &Data) -> BTreeSet<String> {
-    let Some(Data::List(parameters)) = definition.get_str("parameters") else { return BTreeSet::new() };
-    let mut names = BTreeSet::new();
+    let mut names: BTreeSet<String> =
+        worked_out(definition).into_iter().map(|(name, _)| name.to_owned()).collect();
+    let Some(Data::List(parameters)) = definition.get_str("parameters") else { return names };
     for parameter in parameters {
         let Some(name) = text(parameter.get_str("name")) else { continue };
         names.insert(name.to_owned());

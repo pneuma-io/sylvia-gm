@@ -1,6 +1,7 @@
 //! Closed authoring shapes for runtime effects, reported as field paths.
 
 use super::data_ops::{self, is_sequence, sorted, to_str};
+use super::runtime_tables::{worked_out, WORKS_OUT};
 use super::schema_validator::validate_effects;
 use crate::error::EngineResult;
 use crate::expr::parser::parse_expression;
@@ -490,6 +491,12 @@ fn collect(raw: &Data) -> EngineResult<Collector> {
     if let Some(Data::Dict(tools)) = raw.get_str("tools").or(Some(&Data::Dict(Vec::new()))) {
         for (name, tool) in tools {
             if let (Data::Str(name), Data::Dict(_)) = (name, tool) {
+                for (index, (_, value)) in worked_out(tool).into_iter().enumerate() {
+                    collector.unparsed_condition(
+                        &Data::Str(value.to_owned()),
+                        &format!("$.tools.{name}.{WORKS_OUT}[{index}].value"),
+                    );
+                }
                 if let Some(Data::List(pre_conditions)) = tool.get_str("pre_conditions") {
                     for (index, pre_condition) in pre_conditions.iter().enumerate() {
                         if let Some(text) = pre_condition.get_str("condition") {

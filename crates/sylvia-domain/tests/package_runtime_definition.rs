@@ -115,6 +115,21 @@ fn a_runtime_may_say_when_a_payment_applies_and_list_its_refills() {
     assert!(!admits(wax, json!(true)));
 }
 
+/// It admits the values a tool works out before it runs, each under a name of the tool's own.
+#[test]
+fn a_tool_may_name_what_it_works_out() {
+    let admits = |entry| {
+        let runtime = json!({
+            "sylvia_gm_runtime": {"format": 1, "state_namespace": "test.ns"},
+            "tools": {"polish": {"works_out": [entry]}}
+        });
+        validate_content_shape("package_runtime", &runtime, None).is_ok()
+    };
+    assert!(admits(json!({"name": "_coats", "value": "item.coats + 1"})));
+    assert!(!admits(json!({"name": "coats", "value": "item.coats + 1"})));
+    assert!(!admits(json!({"name": "_coats"})));
+}
+
 /// It admits a tool's `failed_values: refuse`, and no other word there.
 #[test]
 fn a_tool_may_be_refused_whole_for_a_value_it_cant_work_out() {

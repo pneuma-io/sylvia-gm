@@ -31,7 +31,7 @@ use sylvia_domain::starting_state::{
     PRIVATE_STATE_FEATURE, REQUIRED_STARTING_STATE_FEATURE, STARTING_STATE_FEATURE,
 };
 use sylvia_domain::yaml_bounds::{validate_yaml_graph, YamlGraphLimits};
-use sylvia_engine::ruleset::runtime_tables::FAILED_VALUES;
+use sylvia_engine::ruleset::runtime_tables::{FAILED_VALUES, WORKS_OUT};
 
 pub const COMPACT_RULESET_SOURCE: &str = "ruleset-source.yaml";
 const SOURCE_DEPTH_LIMIT: usize = 64;
@@ -907,7 +907,7 @@ fn compile_operation(
         ("effects".into(), expanded.item("effects")),
         ("narrative".into(), expanded.item("narrative")),
     ]);
-    for key in ["spends", FAILED_VALUES] {
+    for key in [WORKS_OUT, "spends", FAILED_VALUES] {
         if let Some(declared) = expanded.get(key) {
             runtime_tool.set(key, declared);
         }
@@ -1054,7 +1054,7 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
         require_fields(
             &family,
             &["parameters", "pre_conditions", "effects", "narrative"],
-            &["metadata", "spends", FAILED_VALUES],
+            &["metadata", WORKS_OUT, "spends", FAILED_VALUES],
             &family_path,
             Some(package),
         )?;

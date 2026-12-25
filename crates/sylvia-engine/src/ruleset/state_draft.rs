@@ -30,6 +30,7 @@ use super::authoring_shape::EVALUATED_VALUE_FIELDS;
 use super::data_ops::to_str;
 use super::expression_names::placeholders;
 use super::resources;
+use super::runtime_tables::{worked_out, WORKS_OUT};
 use crate::exec::bridge::MAX_HP;
 use crate::expr::parser::{parse_expression, BinaryOp, Function, Literal, Node, UnaryOp};
 use std::collections::{BTreeMap, BTreeSet};
@@ -400,6 +401,9 @@ fn walk_tool(name: &str, tool: &Data, out: &mut StateDraft) {
             let holder = walk.holder_entry(parameter, declared.reach);
             holder.defaults.extend(declared.default.clone());
         }
+    }
+    for (index, (_, value)) in worked_out(tool).into_iter().enumerate() {
+        walk.expression(value, &format!("$.tools.{name}.{WORKS_OUT}[{index}].value"));
     }
     if let Some(Data::List(conditions)) = tool.get_str("pre_conditions") {
         for (index, condition) in conditions.iter().enumerate() {

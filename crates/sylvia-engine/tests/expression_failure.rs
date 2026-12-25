@@ -54,6 +54,7 @@ fn harbour(tools: &Json) -> Harbour {
                 let exec = ExecTool {
                     name: name.clone(),
                     parameters: Vec::new(),
+                    works_out: Vec::new(),
                     pre_conditions: field(tool, "pre_conditions"),
                     effects: field(tool, "effects"),
                     range: Value::None,

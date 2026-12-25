@@ -490,6 +490,25 @@ fn a_spends_amount_may_be_worked_out_from_what_a_condition_can_read() {
     assert_eq!(finding.path.as_deref(), Some("$.tools.invoke_charm.spends[1].amount"));
 }
 
+/// Tidewatch with `invoke_charm` paying the nerve it works out from `value`, under `name`.
+fn working_out<'a>(name: &'a str, value: &'a str) -> impl FnOnce(&str) -> String + 'a {
+    move |text: &str| {
+        let costs = "    spends:\n    - {resource: charm_use";
+        assert!(text.contains(costs) && text.contains("amount: effort,"), "Tidewatch holds {costs:?}");
+        text.replacen(costs, &format!("    works_out:\n    - {{name: {name}, value: '{value}'}}\n{costs}"), 1)
+            .replacen("amount: effort,", "amount: _strain,", 1)
+    }
+}
+
+#[test]
+fn a_spend_may_read_what_the_tool_works_out() {
+    assert_eq!(all_findings_after(working_out("_strain", "effort + sailor.hands")), Vec::new());
+    let finding = only(&findings_after(working_out("_effort", "effort + 1")), "spends_invalid");
+    assert_eq!(finding.path.as_deref(), Some("$.tools.invoke_charm.spends[1].amount"));
+    let finding = only(&findings_after(working_out("_strain", "sailor.arms")), "state_field_undeclared");
+    assert_eq!(finding.path.as_deref(), Some("$.tools.invoke_charm.works_out[0].value"));
+}
+
 #[test]
 fn a_spend_may_cost_an_integer_the_engine_measures() {
     assert_eq!(findings_with_a_measured_cost("integer"), Vec::new());

@@ -412,6 +412,21 @@ false is no part of the cost: it isn't charged or stated, and `one_of` passes ov
 amount that works out to 0 is the same. A `one_of` in which nothing applies costs nothing; one
 in which something applies but can't be paid is unpaid.
 
+A tool that reads the same value in several places works it out once: `works_out` is a list of
+`{name, value}`, each `name` starting with `_` and each `value` an expression over the inputs and
+the names before it. They're worked out before anything else, and the pre-conditions, the cost and
+the effects read them.
+
+```yaml
+stow:
+  works_out:
+  - {name: _stowed, value: len(sailor.crates) - left}
+  pre_conditions:
+  - {condition: _stowed >= 0, error: The sailor doesn't hold that many.}
+  spends:
+  - {resource: nerve, amount: _stowed, holder: sailor}
+```
+
 ```yaml
 resources:
   stamina: {label: Stamina, kind: sailor, field: stamina,
