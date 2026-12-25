@@ -3227,7 +3227,7 @@ impl NeriCast {
             "revivify" => ("cleric", 5, "wisdom"),
             "mass_cure_wounds" | "flame_strike" => ("cleric", 9, "wisdom"),
             "fog_cloud" | "fire_bolt" | "shield" => ("sorcerer", 1, "charisma"),
-            "web" | "cloud_of_daggers" | "scorching_ray" => ("sorcerer", 3, "charisma"),
+            "web" | "cloud_of_daggers" | "scorching_ray" | "invisibility" => ("sorcerer", 3, "charisma"),
             "lightning_bolt" | "fireball" => ("sorcerer", 5, "charisma"),
             "fly" | "vitriolic_sphere" | "ice_storm" => ("sorcerer", 7, "charisma"),
             "freezing_sphere" => ("sorcerer", 11, "charisma"),
@@ -8453,6 +8453,85 @@ fn a_players_failed_search_gives_nothing_away() {
         ]),
         true,
     );
+}
+
+/// Neri hides and casts Invisibility on herself, in either order, and the wolf finds her. That ends
+/// her hiding and not the spell, so she stays Invisible until she lets the spell go.
+fn the_wolf_finds_neri_under_invisibility(id: &str, spell_first: bool) {
+    let mut cast = mage_armor_call("begin_srd_spell_action", "invisibility");
+    cast["arguments"]["slot_resource"] = json!("spell_slot_2");
+    cast["arguments"]["material_item_ids"] = json!(["component_pouch"]);
+    let casts = vec![cast, tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"}))];
+    let hides = vec![tool(
+        "hide_srd_action",
+        json!({"actor": "neri", "heavily_obscured": true, "cover": "none", "outside_enemy_line_of_sight": true,
+               "enemy_within_5_feet": false, "circumstantial_modifier": 0, "advantage": false,
+               "disadvantage": false}),
+    )];
+    let (first, second) = if spell_first { (casts, hides) } else { (hides, casts) };
+    let mut replies = first;
+    replies.extend([ends_the_turn(), wolf_takes("take_dodge_action", json!({})), ends_the_turn()]);
+    replies.extend(second);
+    replies.extend([
+        ends_the_turn(),
+        wolf_takes(
+            "search_srd_action",
+            json!({"skill": "perception", "target_state": "neri", "target_number": 10,
+                   "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}),
+        ),
+    ]);
+    let lets_go =
+        tool("dismiss_srd_illumination_spell", json!({"spell": "invisibility", "caster_state": "neri"}));
+    let result = NeriCast::new("invisibility", "cast-spell", "spell_slot_2", json!({}))
+        .dice(rolled(20, &[15, 20]))
+        .play_steps(
+            id,
+            vec![
+                step(
+                    "I vanish.",
+                    replies,
+                    json!([
+                        committed(7),
+                        holds("neri", "hidden", json!(false)),
+                        holds("neri", "conditions", json!(["invisible"]))
+                    ]),
+                ),
+                step(
+                    "I let the spell go.",
+                    vec![ends_the_turn(), lets_go],
+                    json!([committed(1), holds("neri", "conditions", json!([]))]),
+                ),
+            ],
+        );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn being_found_leaves_an_earlier_invisibility_spell() {
+    the_wolf_finds_neri_under_invisibility("found-under-earlier-spell", true);
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn being_found_leaves_a_later_invisibility_spell() {
+    the_wolf_finds_neri_under_invisibility("found-under-later-spell", false);
+}
+
+/// Hide as a Bonus Action doesn't ask how close the enemies are.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_bonus_action_hide_needs_no_word_on_close_enemies() {
+    let result = rogue_fight(
+        "hide-closeness-left-out",
+        |_| {},
+        5.0,
+        vec![pip_bonus(json!({"bonus_action": "hide", "heavily_obscured": false, "cover": "total",
+                              "outside_enemy_line_of_sight": true}))],
+        vec![d20(11)],
+        json!([committed(2), holds("pip", "hidden", json!(true))]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
 /// In an enemy's sight Hide is refused for that reason, and the Bonus Action isn't spent.
