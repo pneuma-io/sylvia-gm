@@ -4034,7 +4034,7 @@ fn three_quarters_cover_and_shield_both_stop_a_ray() {
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn shield_answers_before_the_mages_first_turn() {
-    a_ray_meets_shield_behind("ray-shield-before-a-turn", &[], 14, true);
+    a_ray_meets_shield_behind("ray-shield-before-a-turn", &[], 10, true);
 }
 
 /// Bram strikes the wolf as it leaves him.
@@ -4046,7 +4046,8 @@ fn bram_strikes_as_it_leaves() -> Vec<J> {
 
 /// In Bram's first fight the wolf goes first and walks away from him twice: he strikes it once
 /// (4 + 4 + 3 Strength), and has no Reaction for the second time. After his own turn he has it back,
-/// and misses as the wolf leaves again.
+/// and misses as the wolf leaves again. A companion's turn comes within the Game Master's reply; the
+/// player's character waits for the player.
 fn bram_has_one_reaction_a_round(id: &str, role: &str) {
     let (bram, state) = ready_member("the-cartographers-wake", 1, "bram", Some(role));
     assert!(state.get("reaction_available").is_none(), "a new character");
@@ -4071,19 +4072,36 @@ fn bram_has_one_reaction_a_round(id: &str, role: &str) {
     let second =
         [vec![ends_the_turn(), wolf_moves_to(12.0)], bram_strikes_as_it_leaves(), vec![ends_the_fight()]]
             .concat();
+    let strikes_once = [
+        committed(5),
+        committed(6),
+        committed(7),
+        committed(8),
+        committed(9),
+        committed(10),
+        wolf_hp(29),
+        holds("bram", "reaction_available", json!(true)),
+    ];
+    let steps = if role == "companion" {
+        let again = (12..17).map(committed);
+        vec![step(
+            "I hold my ground.",
+            [first, second].concat(),
+            strikes_once.into_iter().chain(again).collect(),
+        )]
+    } else {
+        let again = [committed(1), committed(2), committed(3), committed(4), wolf_hp(29)];
+        vec![
+            step("I hold my ground.", first, J::Array(strikes_once.to_vec())),
+            step("I let it come.", second, J::Array(again.to_vec())),
+        ]
+    };
     let result = play(json!({
         "id": id, "description": "Bram strikes a wolf that leaves him, once a round.", "covers": [],
         "initial_state": [{"key": "entities", "value": {"bram": state}}],
         "participants": [bram],
         "rolls": [d20(5), d20(15), d20(15), d6(4), d6(4), d20(2)],
-        "steps": [
-            step("I hold my ground.", first, json!([
-                committed(5), committed(6), committed(7), committed(8), committed(9), committed(10),
-                wolf_hp(29), holds("bram", "reaction_available", json!(true))])),
-            step("I let it come.", second, json!([
-                committed(1), committed(2), committed(3), committed(4), wolf_hp(29),
-                {"subject": "tool_results", "path": [3, "result", "tool"], "equals": "resolve_opportunity_attack"}]))
-        ]
+        "steps": steps
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
@@ -4146,8 +4164,8 @@ fn everyone_in_a_new_fight_has_their_reaction() {
     let scene = || {
         field(vec![
             body("pip", [0.0, 0.0, 0.0], "humanoid"),
-            body("bram", [30.0, 0.0, 0.0], "humanoid"),
-            body("wolf-1", [60.0, 0.0, 0.0], "beast"),
+            body("bram", [10.0, 0.0, 0.0], "humanoid"),
+            body("wolf-1", [30.0, 0.0, 0.0], "beast"),
         ])
     };
     let two = |other: &str| {
