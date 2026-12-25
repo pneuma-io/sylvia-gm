@@ -379,7 +379,10 @@
     const aim = tacticalCastChoices(surface, actor).find(
       (/** @type {JsonRecord} */ item) => item.spell === choice.spell,
     )?.targeting;
-    return aim && aim.action === view?.previewActionId ? aim : null;
+    if (!aim || aim.action !== view?.previewActionId) return null;
+    // Some areas grow with the slot: `sizes` gives the size for each.
+    const size = Object.hasOwn(aim.sizes || {}, choice.slot) ? aim.sizes[choice.slot] : aim.size;
+    return { ...aim, size };
   }
   /** @param {JsonRecord} surface @param {JsonRecord} selection */
   function castDirection(surface, selection) {
