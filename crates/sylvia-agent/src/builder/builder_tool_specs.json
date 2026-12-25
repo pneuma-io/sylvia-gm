@@ -666,7 +666,7 @@
      "properties": {
       "summary": {
        "type": "string",
-       "description": "What was damaged, what the repair changes and why, in plain words for the player."
+       "description": "What was damaged, what the repair changes and why, in plain words for the player: one or two short sentences, at most 300 characters. The campaign's history keeps it."
       }
      },
      "required": [
