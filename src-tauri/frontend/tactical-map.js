@@ -13,6 +13,7 @@
     currentPanelRenderContext,
     entityTone,
     gamePanels,
+    mapActionLabel,
     mapLegendMarkup,
     mapStatusMarkup,
     mapTokenDecorations,
@@ -489,7 +490,7 @@
     )
       prompts.push(surface.renderer === 'coordinate_map' ? 'Select a map point' : 'Select a map cell');
     const instruction = prompts.length ? prompts.join(' and ') : 'Choose the required selections';
-    return `${instruction} to preview ${action.label || action.id}.`;
+    return `${instruction} to preview ${mapActionLabel(surface, action)}.`;
   }
   /** @param {number[]} point @param {Dimensions} dimensions */
   function tacticalWorldPoint(point, dimensions) {
@@ -606,7 +607,7 @@
       // While Sylvia is busy no check answers, even one already asked; say so rather than look stuck.
       const gate = panelGateReason();
       if (gate) return `<div class="tactical-preview-guidance">${escapeHtml(gate)}</div>`;
-      return `Checking ${escapeHtml(selected.action.label || selected.action.id)} preview…`;
+      return `Checking ${escapeHtml(mapActionLabel(surface, selected.action))} preview…`;
     }
     const preview = selected.check.map_preview;
     // A preview never changes state; the owner rechecks the action when it actually runs. A refused

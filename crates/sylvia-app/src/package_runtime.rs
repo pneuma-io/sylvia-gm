@@ -776,6 +776,9 @@ pub fn validate_package_runtime(
         if policy.preflight.iter().any(|name| runtime.tool(name).is_none()) {
             return reject("Player preflight names an unavailable runtime tool");
         }
+        if policy.named_by.as_deref().is_some_and(|name| runtime.tool(name).is_none()) {
+            return reject("Player control name comes from an unavailable runtime tool");
+        }
         if let Some(label) = metadata.get("activity_label") {
             let path = format!("$.tools.{}.metadata.activity_label", declaration.name);
             validate_activity_label(label, &path)

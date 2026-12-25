@@ -7,12 +7,16 @@ use serde_json::{json, Value as J};
 use std::path::Path;
 use std::sync::Arc;
 use sylvia_agent::builder::ruleset_tests::prepare_campaign;
+use sylvia_app::action_sequences::{
+    compose_action_sequence, ComposeRequest, PlayerActionAnswer, PlayerActionRequest,
+};
 use sylvia_app::authority::actions::{execute_action, ActionExecution};
 use sylvia_app::authority::campaign_creation::create_campaign;
 use sylvia_app::authority::campaign_panels::campaign_panels;
-use sylvia_app::authority::direct_actions::player_action_availability;
+use sylvia_app::authority::direct_actions::{player_action, player_action_availability};
 use sylvia_app::authority::options::player_options;
-use sylvia_app::authority::snapshots;
+use sylvia_app::authority::sequence_owner::AuthoritySequences;
+use sylvia_app::authority::{snapshots, turns};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources, BUNDLED_RIICHI_PACKAGES};
 use sylvia_app::package_materialization::materialize_package_archive;
 use sylvia_app::ruleset_source::compile_ruleset_source;
@@ -825,6 +829,135 @@ fn what_a_queued_step_gives_opens_the_controls_behind_it() {
         let mut sequence = 0;
         call(&store, &mut sequence, "hum_a_tune", json!({"rower": "bo"})).await;
         call(&store, &mut sequence, "raise_signal", json!({"rower": "bo", "flag": "blue"})).await;
+        close(store, thread).await;
+    });
+}
+
+/// The crew's rules where the oar's button is named for how steady the rower is, and a tune is what
+/// the panel's equipment calls a switch. At nerve 2 the rule gives an id, which is nobody's name.
+fn with_a_named_oar() -> String {
+    let source = with_ways_to_find_nerve();
+    let pull = "    - {resource: strokes, amount: 1, holder: rower}\n    effects:\n    \
+                - log: {message: The oar is pulled.}\n    narrative: {}\n";
+    let private = "private_mechanics: []\n";
+    let lines = "      character_lines:\n";
+    for found in [pull, private, lines] {
+        assert_eq!(source.matches(found).count(), 1, "{found}");
+    }
+    let family = "    metadata: {player_controls: {named_by: name_the_pull}}
+  oar_name:
+    parameters:
+    - {name: rower, type: entity_id, source: choice, resolve: entity, kind: rower}
+    pre_conditions:
+    - condition: rower.nerve <= 3
+      error: A rower this bold can't be named for.
+    effects:
+    - set:
+        field: _control_name
+        value: \"if(rower.nerve == 0, null, if(rower.nerve == 1, 'Pull steadily',
+          if(rower.nerve == 2, 'pull_steadily', 'Pull hard')))\"
+    narrative: {}
+";
+    let rule = "private_mechanics:
+- {name: name_the_pull, family: oar_name, description: Name the pull., configure: {}}
+";
+    let equipment = "      equipment:
+        kind: literal
+        value: {sets: [{id: ready, prepare_action: hum-a-tune}]}
+";
+    source
+        .replace(pull, &format!("{pull}{family}"))
+        .replace(private, rule)
+        .replace(lines, &format!("{equipment}{lines}"))
+}
+
+/// A Ruleset can say what a button is called for one character at one moment. The button, the queued
+/// step and the confirmation say the same name, and behind a queued switch it is the name the switch
+/// leaves. Where the rule gives no name a player could read, the button keeps the one it declares.
+#[test]
+fn a_control_is_called_what_the_ruleset_calls_it_at_this_moment() {
+    runtime().block_on(async {
+        // An app that can't name a control is told so, and not left with one it can't use.
+        let compiled = compile_ruleset_source(with_a_named_oar().as_bytes()).unwrap();
+        assert!(compiled.required_engine_features.iter().any(|name| name == "player_control_names.v1"));
+        let directory = scratch("options-named");
+        let (store, thread) = crew_on(directory.path(), &with_a_named_oar()).await;
+        let mut sequence = 0;
+        call(&store, &mut sequence, "take_the_oar", json!({"rower": "ann"})).await;
+        let named = async |queued: J, rower: &str| {
+            let options = json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &queued).await.unwrap());
+            option(character(&options, rower), "pull-oar").unwrap()["label"].clone()
+        };
+        let tune = |rower: &str| step("hum-a-tune", rower);
+        // Ann is steady and Bo is shaken, for whom the rule has no name.
+        assert_eq!(named(json!([]), "ann").await, "Pull steadily");
+        assert_eq!(named(json!([]), "bo").await, "Pull");
+        // Behind the switches each has queued, and nobody else's.
+        assert_eq!(named(json!([tune("bo")]), "bo").await, "Pull steadily");
+        assert_eq!(named(json!([tune("bo")]), "ann").await, "Pull steadily");
+        assert_eq!(named(json!([tune("ann"), tune("ann")]), "ann").await, "Pull hard");
+        // An id is no name, and neither is a refusal.
+        assert_eq!(named(json!([tune("ann")]), "ann").await, "Pull");
+        assert_eq!(named(json!([tune("ann"), tune("ann"), tune("ann")]), "ann").await, "Pull");
+        // A control no rule names keeps its label.
+        let options = json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &json!([])).await.unwrap());
+        assert_eq!(option(character(&options, "ann"), "raise-signal").unwrap()["label"], "Signal");
+
+        let session = "crew-session";
+        turns::create_agent_session(
+            &store,
+            CAMPAIGN,
+            WriterRole::Dm,
+            "crew",
+            "crew/scripted",
+            Some(session),
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+        let revision = snapshots::snapshot(&store, CAMPAIGN).await.unwrap().state.revision;
+        // The confirmation's title.
+        let pull = step("pull-oar", "ann");
+        let asked = PlayerActionRequest {
+            campaign_id: CAMPAIGN.into(),
+            source: pull["source"].clone(),
+            operation_id: "pull".into(),
+            expected_revision: revision,
+            selection: pull["selection"].clone(),
+            session_id: Some(session.into()),
+            confirmation: None,
+            preview_only: true,
+        };
+        match player_action(&store, OWNER, &asked).await.unwrap() {
+            PlayerActionAnswer::Preview(preview) => assert_eq!(preview["label"], "Pull steadily"),
+            other => panic!("{other:?}"),
+        }
+        // The queue's rows, each named for what the steps before it leave.
+        let steps: Vec<J> = [pull.clone(), tune("ann"), tune("ann"), pull]
+            .into_iter()
+            .enumerate()
+            .map(|(index, mut step)| {
+                step["step_id"] = json!(format!("step-{index}"));
+                step
+            })
+            .collect();
+        let queue = compose_action_sequence(
+            &AuthoritySequences::new(&store, OWNER),
+            &ComposeRequest {
+                campaign_id: CAMPAIGN.into(),
+                session_id: session.into(),
+                sequence_id: "queue".into(),
+                expected_revision: json!(revision),
+                steps: J::Array(steps),
+                expected_version: json!(0),
+            },
+            false,
+        )
+        .await
+        .unwrap();
+        let rows: Vec<&J> = queue["steps"].as_array().unwrap().iter().map(|step| &step["label"]).collect();
+        assert_eq!(rows, ["Pull steadily", "hum-a-tune", "hum-a-tune", "Pull hard"]);
         close(store, thread).await;
     });
 }

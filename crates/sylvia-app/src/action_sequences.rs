@@ -389,6 +389,17 @@ pub trait SequenceOwner: Sync {
         snapshot: &'a CampaignSnapshot,
     ) -> SequenceFuture<'a, ()>;
 
+    /// What `control` is called behind `ahead`, the waiting steps before it.
+    fn label_behind<'a>(
+        &'a self,
+        control: &'a ResolvedControl,
+        snapshot: &'a CampaignSnapshot,
+        ahead: &'a [Json],
+    ) -> SequenceFuture<'a, String> {
+        let _ = (snapshot, ahead);
+        Box::pin(async move { Ok(control.label.clone()) })
+    }
+
     fn player_action_preview<'a>(
         &'a self,
         tool: &'a CatalogTool,
@@ -1003,6 +1014,7 @@ async fn compose_held<O: SequenceOwner>(
     }
     let mut result: Vec<Json> = Vec::new();
     let mut ids: Vec<Json> = Vec::new();
+    let mut ahead: Vec<Json> = Vec::new();
     for raw in steps {
         let allowed = ["step_id", "source", "selection"];
         let Json::Object(raw) = raw else { return Err(reject("Action sequence step is invalid")) };
@@ -1053,6 +1065,12 @@ async fn compose_held<O: SequenceOwner>(
             Err(error) if is_authority_error(&error) => None,
             Err(error) => return Err(error),
         };
+        let label = if control_kind(&source) == Some(ControlKind::Panel) {
+            owner.label_behind(&control, &snapshot, &ahead).await?
+        } else {
+            control.label.clone()
+        };
+        ahead.push(serde_json::json!({"source": source, "selection": selection}));
         let actor_id = match control.actor_parameter.as_deref().filter(|parameter| !parameter.is_empty()) {
             Some(parameter) => control.parameters.get(parameter).cloned().unwrap_or(Json::Null),
             None => Json::Null,
@@ -1075,7 +1093,7 @@ async fn compose_held<O: SequenceOwner>(
         set(&mut queued, "step_id", step_id);
         set(&mut queued, "source", source);
         set(&mut queued, "selection", selection);
-        set(&mut queued, "label", control.label.as_str());
+        set(&mut queued, "label", label);
         set(&mut queued, "status", PENDING);
         set(&mut queued, "operation_id", operation);
         set(&mut queued, "receipt", Json::Null);

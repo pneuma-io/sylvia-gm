@@ -39,6 +39,9 @@ pub(super) struct Queued {
     creatures: BTreeMap<String, Uncertain>,
     /// Whether every step ran on the copy, so an answer has counted all of them.
     counted: bool,
+    /// The records with the queued switches of what a creature holds run as well, once there is one:
+    /// what a control behind them is called.
+    held: Option<Seen>,
     /// The queued step that ends the turn, as the player reads it.
     turn_end: Option<String>,
 }
@@ -80,12 +83,24 @@ impl Resolved<'_> {
 impl Queued {
     /// A queue with nothing in it yet.
     pub(super) fn empty(now: &Seen, basis: CatalogBasis) -> Self {
-        Self { basis, after: now.clone(), creatures: BTreeMap::new(), counted: true, turn_end: None }
+        Self {
+            basis,
+            after: now.clone(),
+            creatures: BTreeMap::new(),
+            counted: true,
+            held: None,
+            turn_end: None,
+        }
     }
 
     /// The campaign's records behind the steps taken so far.
     pub(super) fn after(&self) -> &Seen {
         &self.after
+    }
+
+    /// The campaign's records as the names of the controls behind the queue read them.
+    pub(super) fn named_from(&self) -> &Seen {
+        self.held.as_ref().unwrap_or(&self.after)
     }
 
     pub(super) fn basis(&self) -> &CatalogBasis {
@@ -119,6 +134,9 @@ impl Queued {
     ) {
         if step.tool.execute.ends_turn() {
             self.turn_end = Some(step.label.to_owned());
+        }
+        if switches || self.held.is_some() {
+            self.held = step.ran(self.named_from()).or_else(|| self.held.take());
         }
         let checker = step.tool.check_player_action.as_ref();
         if let Some(actor) = step.actor() {

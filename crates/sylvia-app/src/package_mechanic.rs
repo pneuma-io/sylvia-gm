@@ -1320,6 +1320,48 @@ impl PlayerActionChecker {
         })
     }
 
+    /// What the Ruleset calls this action for these inputs, by the rule its `named_by` names: run as
+    /// a preflight is, on what the player knows. `None` when it names no rule or the rule gives no
+    /// name, and for a name that isn't one short line of the player's words.
+    pub fn name(&self, parameters: &JsonMap, seen: &Seen) -> Option<String> {
+        let inner = &*self.0;
+        let rule = inner.policy.named_by.as_deref()?;
+        let host = inner.host();
+        let tool = host.tool(&inner.tool_name)?;
+        let takes: Vec<String> =
+            host.tool(rule)?.parameters.iter().map(|parameter| parameter.name.to_str()).collect();
+        let mut bridge = seen.bridge(&inner.package_id).ok()?;
+        let values: Dict = runtime_parameters(tool, &dict_of(parameters), &bridge, false)
+            .ok()?
+            .iter()
+            .filter(|(key, _)| takes.contains(key))
+            .map(|(key, value)| (key.clone(), value.clone()))
+            .collect();
+        let budget = ExecutionBudget { preflight_only: true, ..ExecutionBudget::default() };
+        let named = execute_tool(
+            rule,
+            &values,
+            &*host,
+            Some(&mut bridge),
+            Combat::Bridge,
+            Some(&budget),
+            &mut Dice::new(),
+            None,
+            None,
+            NestedMode::Preflight,
+        )
+        .ok()
+        .filter(|named| named.success)?;
+        let Some(Value::Str(name)) = named.context.get(CONTROL_NAME) else { return None };
+        let name = name.trim();
+        reads_as_a_name(name).then(|| name.to_owned())
+    }
+
+    /// Whether a rule says what this action is called.
+    pub fn is_named(&self) -> bool {
+        self.0.policy.named_by.is_some()
+    }
+
     /// Whether the Ruleset says what this tool costs; an empty `spends` says it costs nothing.
     pub fn declares_cost(&self) -> bool {
         self.0.host().tool(&self.0.tool_name).is_some_and(|tool| tool.spends.is_some())
@@ -1473,6 +1515,18 @@ impl PlayerActionChecker {
 /// What the player reads when neither the Ruleset's words nor a cost say why.
 const GENERAL: &str = "This action's prerequisites are not currently met";
 const UNDETERMINED: &str = "This action's availability could not be determined";
+
+/// The value a control's `named_by` rule gives its name in, and how long a name may be.
+const CONTROL_NAME: &str = "_control_name";
+const CONTROL_NAME_LIMIT: usize = 80;
+
+/// Whether a player can be shown `name` on a button: one short line that names nothing internal.
+fn reads_as_a_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.chars().count() <= CONTROL_NAME_LIMIT
+        && !name.contains(char::is_control)
+        && !names_an_internal_id(name)
+}
 
 /// Why a control is off when its tool refuses before running: the first failed pre-condition's
 /// `reason`, the words its author wrote for the player, when it declares one; a cost that can't be
@@ -1694,6 +1748,18 @@ mod tests {
             ..ToolResult::default()
         };
         unmet_reason(&result, &rules(templates))
+    }
+
+    /// A name with markup characters is still a name: every page shows it as text.
+    #[test]
+    fn a_button_is_named_only_in_words_for_the_player() {
+        let longest = "a".repeat(super::CONTROL_NAME_LIMIT);
+        for name in ["Longsword (Str)", "Throw <b>Pilum</b> & \"Co\"", longest.as_str()] {
+            assert!(super::reads_as_a_name(name), "{name}");
+        }
+        for name in ["", "light_hammer", "two\nlines", &format!("{longest}a")] {
+            assert!(!super::reads_as_a_name(name), "{name:?}");
+        }
     }
 
     #[test]

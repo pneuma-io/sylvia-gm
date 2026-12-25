@@ -19,6 +19,7 @@ use super::direct_actions;
 use crate::action_sequences::{
     PlayerActionAnswer, PlayerActionRequest, ResolvedControl, SequenceFuture, SequenceOwner,
 };
+use crate::package_mechanic::PlayerActionChecker;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{ActionReceipt, CampaignSnapshot};
 use sylvia_domain::session::{
@@ -282,6 +283,24 @@ impl SequenceOwner for AuthoritySequences<'_> {
                 .and_then(|measured| {
                     direct_actions::check_player_action(tool, &measured, &snapshot.state, false)
                 })
+                .map_err(failure)
+        })
+    }
+
+    fn label_behind<'a>(
+        &'a self,
+        control: &'a ResolvedControl,
+        snapshot: &'a CampaignSnapshot,
+        ahead: &'a [Json],
+    ) -> SequenceFuture<'a, String> {
+        Box::pin(async move {
+            if !control.tool.check_player_action.as_ref().is_some_and(PlayerActionChecker::is_named) {
+                return Ok(control.label.clone());
+            }
+            let (control, snapshot, ahead) = (control.clone(), snapshot.clone(), ahead.to_vec());
+            self.store
+                .call(move |store| Ok(direct_actions::label_behind(store, &snapshot, &control, &ahead)))
+                .await?
                 .map_err(failure)
         })
     }

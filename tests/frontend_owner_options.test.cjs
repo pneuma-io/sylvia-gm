@@ -188,6 +188,22 @@ test('where the ruleset declares no cost, a hint still refuses, and never opens 
   assert.equal(api.wordsReason(sheet, action('sing'), 'hero'), 'No uses left.');
 });
 
+test('a control says the ruleset’s own name for it at this moment, as text', () => {
+  const { api, sheet, map, answer } = setup();
+  const name = 'Row the <b>Heron</b>';
+  answer([{ action: 'vent', label: 'Vent the Port Boiler' }, { action: 'row', label: name }, { action: 'hoist' }]);
+  const named = () => [api.panelMarkup(sheet), api.panelMarkup(map)];
+  for (const read of ['the answer in hand', 'the last answer, while the next is on its way']) {
+    const [sheetHtml, mapHtml] = named();
+    assert.match(sheetHtml, /<span class="feature-name">Vent the Port Boiler<\/span>/, read);
+    assert.match(mapHtml, /data-tactical-action="row"[^>]*title="Row the &lt;b&gt;Heron&lt;\/b&gt;[":]/, read);
+    assert.doesNotMatch(mapHtml, /<b>Heron/, read);
+    // One the ruleset gives no name keeps its own.
+    assert.match(mapHtml, /data-tactical-action="hoist"[^>]*title="Hoist[":]/, read);
+    api.state.panelOptions.revision += 1;
+  }
+});
+
 test('answers for another revision still place a control, and it stays off until the next read', () => {
   const { api, sheet, answer, action } = setup();
   answer([{ action: 'vent', available: false, reason: 'The boiler is cold.' }]);
