@@ -208,12 +208,15 @@ struct Search<'a> {
     found: usize,
 }
 
+/// What `walk` offers and has no answer for. A list with nothing left on it has nothing to answer.
+fn unanswered(walk: &Walk) -> impl Iterator<Item = &OfferedChoice> {
+    walk.offered.iter().filter(|choice| !choice.nothing_left() && !walk.answered.contains(&choice.key()))
+}
+
 impl Search<'_> {
     /// The choices `walk` offers that `picks` doesn't answer, each with what its options open.
     fn under(&mut self, picks: &Json, walk: &Walk) -> Vec<Open> {
-        let unanswered: Vec<&OfferedChoice> =
-            walk.offered.iter().filter(|choice| !walk.answered.contains(&choice.key())).collect();
-        self.each_with_followers(picks, walk, &unanswered)
+        self.each_with_followers(picks, walk, &unanswered(walk).collect::<Vec<_>>())
     }
 
     fn each_with_followers(&mut self, picks: &Json, walk: &Walk, choices: &[&OfferedChoice]) -> Vec<Open> {
@@ -252,10 +255,7 @@ impl Search<'_> {
                     }
                 }
                 let next = self.rules.walk_open(self.stage, self.scope.clone(), &with, &mut Vec::new());
-                let opened: Vec<&OfferedChoice> = next
-                    .offered
-                    .iter()
-                    .filter(|offered| !next.answered.contains(&offered.key()))
+                let opened: Vec<&OfferedChoice> = unanswered(&next)
                     .filter(|offered| !walk.offered.iter().any(|known| known.key() == offered.key()))
                     .collect();
                 let before = self.found;
