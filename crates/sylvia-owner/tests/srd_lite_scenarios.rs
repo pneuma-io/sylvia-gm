@@ -261,12 +261,8 @@ fn play_package(
         println!("{line}");
     }
     saved(&scratch.0);
-    without_known_gaps(result, LIVE_RULES_HAVE_THE_SHIPPED_GAPS)
+    without_known_gaps(result, false)
 }
-
-/// Whether SRD Lite's live rules still are the ones 0.4.2 shipped, with their listed gaps. Once
-/// they are corrected, only a scenario that starts on shipped rules may meet one.
-const LIVE_RULES_HAVE_THE_SHIPPED_GAPS: bool = true;
 
 /// A scenario whose steps all passed and that met only gaps the shipped rules are known to have
 /// passes, if its rules may have them. Any other value a rule can't work out keeps failing it.
@@ -3886,7 +3882,7 @@ fn a_first_hex_saved_by_0_4_2_ends_with_its_turn_and_the_next_one_lasts() {
                     "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
                                                  body("wolf-1", [5.0, 0.0, 0.0], "beast")])]})),
                 hex(),
-            ], json!([committed(2), ends("srd_cast:1", json!("lasting_state.lasting_tick + 2 * _rider_duration"))])),
+            ], json!([committed(2), ends("srd_cast:1", J::Null)])),
             update,
             resume,
             stabs_the_marked_wolf("I stab it.", vec![], 1, 8),
