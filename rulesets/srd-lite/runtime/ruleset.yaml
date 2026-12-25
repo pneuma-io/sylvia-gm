@@ -53205,7 +53205,8 @@ tools:
       error: A resource change must be at least 1. Check input 'amount'.
     - condition: resource != 'action_surge'
       error: Use use_srd_action_surge to spend its charge and grant the extra action atomically.
-    - condition: target.resources[resource] >= amount
+    - condition: target.resources != null and resource in target.resources and target.resources[resource]
+        >= amount
       error: The target needs the recorded resource and sufficient capacity.
     effects:
     - set:
@@ -123146,6 +123147,20 @@ tools:
                       value: '''No creatures are listed for it; give it from the fiction.'''
                   - condition: _mf_list != null and len(_mf_list) > 0
                     on_true:
+                    - set:
+                        field: _mf_members
+                        value: []
+                    - for_each:
+                        collection: _mf_list
+                        as: _mf_member
+                        do:
+                        - list_push:
+                            list: _mf_members
+                            value: _mf_member
+                          condition: _mf_member not in _mf_members
+                    - set:
+                        field: _mf_list
+                        value: _mf_members
                     - set:
                         field: _mf_known
                         value: true
@@ -265461,6 +265476,18 @@ tools:
       error: This source owner only admits Sunburst's printed Sphere.
     effects:
     - set:
+        field: _spell_area_last_save
+        value: null
+    - set:
+        field: _spell_area_last_save_outcome
+        value: null
+    - set:
+        field: _spell_area_last_save_advantage
+        value: null
+    - set:
+        field: _spell_area_last_save_disadvantage
+        value: null
+    - set:
         field: _visual_original_spell_damage
         value: null
     - call: collect_srd_sunburst_creature_targets
@@ -321299,10 +321326,10 @@ tools:
           condition: rider_state.phantom_steed_mount == null and (steed_state.created_steed_rider_id ==
             null or steed_state.created_steed_rider_id == '')
           error: This rider and steed must both be unmounted.
-      - require:
-          condition: _rider_state_id == steed_state.created_caster_state_id or rider_state.attitudes[steed_state.created_caster_state_id]
-            == 'friendly'
-          error: This loyal steed accepts its actual caster or an actual friendly ally.
+      - call: qualify_srd_otherworldly_steed_rider
+        params:
+          rider_state: '{_rider_state_id}'
+          caster_state: '{steed_state.created_caster_state_id}'
       - require:
           condition: len(mount_placement) > 0 and len(mount_placement) <= 240 and len(mount_current_plane)
             > 0 and len(mount_current_plane) <= 100
@@ -321467,10 +321494,10 @@ tools:
           condition: rider_state.phantom_steed_mount == null and (steed_state.created_steed_rider_id ==
             null or steed_state.created_steed_rider_id == '')
           error: This rider and steed must both be unmounted.
-      - require:
-          condition: _rider_state_id == steed_state.created_caster_state_id or rider_state.attitudes[steed_state.created_caster_state_id]
-            == 'friendly'
-          error: This loyal steed accepts its actual caster or an actual friendly ally.
+      - call: qualify_srd_otherworldly_steed_rider
+        params:
+          rider_state: '{_rider_state_id}'
+          caster_state: '{steed_state.created_caster_state_id}'
       - set:
           field: _bond_caster_frame
           value: _steed_rider_body
@@ -321645,6 +321672,28 @@ tools:
     - condition: steed_state.created_caster_state_id != null
       error: Select an actual Otherworldly Steed with its saved caster reference (created_caster_state_id);
         an ordinary creature cannot use this operation.
+  qualify_srd_otherworldly_steed_rider:
+    description: Whether this creature may ride another's Otherworldly Steed. The caster may; so may a creature
+      recorded as friendly to the caster, and a fellow party character whose record says nothing about the
+      caster.
+    effects:
+    - set:
+        field: _steed_rider_attitude
+        value: null
+    - set:
+        field: _steed_rider_attitude
+        value: rider_state.attitudes[_caster_state_id]
+      condition: rider_state.attitudes != null and _caster_state_id in rider_state.attitudes
+    - require:
+        condition: _rider_state_id == _caster_state_id or _steed_rider_attitude == 'friendly' or (_steed_rider_attitude
+          == null and rider_state.creature_kind == 'character' and caster_state.creature_kind == 'character')
+        error: The steed carries only its caster and the caster's friends.
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_rider_state_a2a9c89b51f470bb
+    - param_caster_state_5310b8b23a525eea
   dismount_srd_otherworldly_steed:
     description: Dismount the actual Otherworldly Steed to an unoccupied supported space within five feet.
       Outside combat, supply the actual current mount_placement, mount_current_plane, mount_same_plane=true,
@@ -322896,8 +322945,8 @@ tools:
                     radius: 10
                 store_as: _guardian_proximity
               - condition: _guardian_proximity.hit == true and _guardian_proximity.entry > 0.000000001
-                  and (_owned_guardian.entry_epochs == null or _owned_guardian.entry_epochs[_actor_state_id]
-                  != lasting_state.guardian_entry_epoch)
+                  and (_owned_guardian.entry_epochs == null or _actor_state_id not in _owned_guardian.entry_epochs
+                  or _owned_guardian.entry_epochs[_actor_state_id] != lasting_state.guardian_entry_epoch)
                 on_true:
                 - set:
                     field: lasting_state.spell_force_records.{_owned_guardian_id}.entry_epochs

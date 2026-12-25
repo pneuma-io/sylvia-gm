@@ -2481,6 +2481,243 @@ fn a_second_attack_names_the_spent_action() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+// Rows that may not be there: rules that read a saved table by a name the table may not have yet
+// (the second creature at a guardian, a rider with no recorded attitude, a resource nobody has),
+// and a list that names one creature several times.
+
+/// `members` of the party on a mapped field with the wolf at `wolf_at`: the fight starts, then
+/// the GM's `calls`, in one turn.
+fn field_turn(
+    id: &str,
+    members: Vec<(J, J)>,
+    extra: Vec<J>,
+    wolf_at: [f64; 3],
+    calls: Vec<J>,
+    rolls: Vec<J>,
+    expect: J,
+) -> JsonMap {
+    let names: Vec<String> =
+        members.iter().map(|(hero, _)| hero["id"].as_str().unwrap().to_owned()).collect();
+    let mut bodies: Vec<J> = names
+        .iter()
+        .enumerate()
+        .map(|(at, name)| body(name, [0.0, 5.0 * at as f64, 0.0], "humanoid"))
+        .collect();
+    let mut wolf_body = body("wolf-1", wolf_at, "beast");
+    wolf_body["metadata"]["enemy_of"] = json!(names);
+    bodies.push(wolf_body);
+    let mut combatants = names.clone();
+    combatants.push("wolf-1".into());
+    let mut replies = vec![wolf()];
+    for more in &extra {
+        let name = more["arguments"]["creature_id"].as_str().unwrap();
+        let mut second = body(name, [wolf_at[0], wolf_at[1] + 10.0, 0.0], "beast");
+        second["metadata"]["enemy_of"] = json!(names);
+        bodies.push(second);
+        combatants.push(name.into());
+        replies.push(more.clone());
+    }
+    replies.push(tool(
+        "start_group_combat_encounter",
+        json!({"combatants": combatants, "combat_scenes": [field(bodies)]}),
+    ));
+    replies.extend(calls);
+    replies.push(ends_the_fight());
+    replies.push(json!({"kind": "narration", "text": "So it goes."}));
+    let states: serde_json::Map<String, J> = members
+        .iter()
+        .map(|(hero, state)| (hero["id"].as_str().unwrap().to_owned(), state.clone()))
+        .collect();
+    play(json!({
+        "id": id, "description": "A rule reads a row that may not be there.", "covers": [],
+        "initial_state": [{"key": "entities", "value": states}],
+        "participants": members.into_iter().map(|(hero, _)| hero).collect::<Vec<J>>(),
+        "rolls": rolls,
+        "steps": [{"kind": "gm_turn", "message": "We hold our ground.", "replies": replies, "expect": expect}]
+    }))
+}
+
+/// A companion of the Rift Awakening party at `level` in one class, with `spells` prepared and two
+/// slots of each level in `slots`.
+fn caster(
+    index: usize,
+    id: &str,
+    class: &str,
+    ability: &str,
+    level: i64,
+    spells: &[&str],
+    slots: &[i64],
+) -> (J, J) {
+    let (mut hero, mut state) = rift_member(index, id, Some("companion"));
+    hero["data"]["level"] = json!(level);
+    hero["data"]["classes"] = json!([{"id": class, "level": level}]);
+    hero["data"]["spellcasting_grants"] = json!([{"source": class, "ability": ability, "spells": spells}]);
+    if class == "paladin" {
+        hero["data"]["fighting_styles"] = json!([{"source": "paladin", "style": "defense"}]);
+    }
+    state["prepared_spells"] = json!(spells);
+    state["resources"] = json!({"hit_die": level});
+    for slot in slots {
+        state["resources"][format!("spell_slot_{slot}")] = json!(2);
+    }
+    (hero, state)
+}
+
+fn said(result: &JsonMap) -> String {
+    serde_json::to_string_pretty(result).unwrap()
+}
+
+/// Guardian of Faith strikes every enemy that comes within 10 feet, not only the first. The second
+/// wolf's move was refused with the guardian's own record named.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_guardian_strikes_the_second_creature_too() {
+    let mut second = wolf();
+    second["arguments"]["creature_id"] = json!("wolf-2");
+    let step_in = |who: &str, y: f64| {
+        tool("move_srd_scene_creature", json!({"actor_state": who, "destination": [25.0, y, 0.0]}))
+    };
+    let result = field_turn(
+        "guardian-strikes-the-second",
+        vec![caster(2, "oren", "cleric", "wisdom", 7, &["guardian_of_faith"], &[4])],
+        vec![second],
+        [40.0, 0.0, 0.0],
+        vec![
+            tool(
+                "begin_srd_spell_action",
+                json!({"spell": "guardian_of_faith", "caster": "oren", "caster_state": "oren",
+                       "slot_resource": "spell_slot_4", "verbal_component_available": true,
+                       "somatic_component_available": true,
+                       "spell_arguments": {"created_actor_position": [20, 0, 0], "created_actor_height": 10,
+                                           "force_id": "guardian-1"}}),
+            ),
+            tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+            tool("end_combat_turn", json!({})),
+            step_in("wolf-1", 0.0),
+            tool("end_combat_turn", json!({})),
+            step_in("wolf-2", 10.0),
+            tool("end_combat_turn", json!({})),
+        ],
+        [18, 12, 5, 18, 18].iter().map(|value| json!({"sides": 20, "value": value})).collect(),
+        json!([{"subject": "receipt", "path": ["status"], "equals": "committed"},
+               {"subject": "state", "path": [ENTITIES, "wolf-1", "hp"], "equals": 1},
+               {"subject": "state", "path": [ENTITIES, "wolf-2", "hp"], "equals": 1}]),
+    );
+    assert!(passed(&result), "{}", said(&result));
+}
+
+/// Two beams at one wolf within 5 feet: the engine measures each creature once, however many beams
+/// go at it. The cast was refused because the wolf was listed twice.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn every_beam_can_go_at_one_adjacent_enemy() {
+    let mut rolls: Vec<J> = [18, 12, 5].iter().map(|value| json!({"sides": 20, "value": value})).collect();
+    for _ in 0..2 {
+        // Disadvantage: the wolf is within 5 feet of the caster.
+        rolls.extend([12, 14].iter().map(|value| json!({"sides": 20, "value": value})));
+        rolls.push(json!({"sides": 10, "value": 4}));
+    }
+    let result = field_turn(
+        "beams-at-one-adjacent-enemy",
+        vec![
+            caster(0, "neri", "warlock", "charisma", 5, &["eldritch_blast"], &[]),
+            rift_member(2, "oren", Some("companion")),
+        ],
+        vec![],
+        [5.0, 0.0, 0.0],
+        vec![
+            tool(
+                "begin_srd_spell_action",
+                json!({"spell": "eldritch_blast", "caster": "neri", "caster_state": "neri",
+                       "slot_resource": "cantrip", "attack_targets": ["wolf-1", "wolf-1"],
+                       "verbal_component_available": true, "somatic_component_available": true}),
+            ),
+            tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+        ],
+        rolls,
+        json!([{"subject": "receipt", "path": ["status"], "equals": "committed"},
+               {"subject": "state", "path": [ENTITIES, "wolf-1", "hp"], "equals": 3}]),
+    );
+    assert!(passed(&result), "{}", said(&result));
+}
+
+/// The caster's steed carries a friend: a fellow party character needs no recorded attitude. It
+/// refused everyone but the caster with a Ruleset defect. A creature nobody calls a friend is
+/// refused in words.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_friend_rides_the_summoned_steed() {
+    let calls_steed = tool(
+        "cast_spell_outside_combat",
+        json!({"spell": "find_steed", "caster": "bram", "caster_state": "bram", "slot_resource": "spell_slot_2",
+               "created_individual_id": "steed-1", "created_creature_type": "celestial", "created_actor_height": 6,
+               "created_actor_position": [5, 0, 0], "created_actor_lighting": "bright",
+               "created_actor_placement": "Beside Bram in the yard.", "created_actor_distance": 5,
+               "created_actor_clear_path": true, "created_actor_space_unoccupied": true,
+               "created_actor_space_visible": true, "verbal_component_available": true,
+               "somatic_component_available": true}),
+    );
+    let mounts = |rider: &str| {
+        tool(
+            "mount_srd_otherworldly_steed",
+            json!({"rider_state": rider, "steed_state": "steed-1", "mount_placement": "Beside Bram in the yard.",
+                   "mount_current_plane": "material", "mount_same_plane": true, "mount_distance_feet": 5,
+                   "mount_clear_path": true, "mount_space_unoccupied": true}),
+        )
+    };
+    let mut goblin = wolf();
+    goblin["arguments"]["creature_id"] = json!("goblin-1");
+    goblin["arguments"]["creature_type"] = json!("humanoid");
+    goblin["arguments"]["size_rank"] = json!(1);
+    let (bram, bram_state) = caster(1, "bram", "paladin", "charisma", 5, &["find_steed"], &[1, 2]);
+    let (oren, oren_state) = rift_member(2, "oren", Some("player_character"));
+    let result = play(json!({
+        "id": "a-friend-rides-the-steed", "description": "Bram offers his steed to a friend.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": bram_state, "oren": oren_state}}],
+        "participants": [bram, oren], "rolls": [],
+        "steps": [{"kind": "gm_turn", "message": "Bram calls his steed and offers me a ride.",
+                   "replies": [goblin, calls_steed, mounts("goblin-1"), mounts("oren"),
+                               {"kind": "narration", "text": "Oren climbs up."}],
+                   "expect": [{"subject": "state", "path": [ENTITIES, "oren", "otherworldly_steed_mount"], "equals": "steed-1"},
+                              {"subject": "state", "path": [ENTITIES, "steed-1", "created_steed_rider_id"], "equals": "oren"}]}]
+    }));
+    assert!(passed(&result), "{}", said(&result));
+}
+
+/// Sunburst where nobody stands is still cast: its light is a reason of its own. The cast failed,
+/// because the rule asked for the last creature's save.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_sunburst_may_catch_nobody() {
+    NeriCast::new("sunburst", "cast-point", "spell_slot_8", json!({"aim_point":[55,55,0]}))
+        .wolf_at(-30.0)
+        .dice(rolled(6, &[3; 12]))
+        .passes("map-cast-sunburst-nobody", json!([wolf_hp_is(11)]));
+}
+
+/// Whoever has none of a resource is told so. It answered with a Ruleset defect.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_resource_the_target_never_had_is_refused_in_words() {
+    let (neri, state) = rift_member(0, "neri", None);
+    let result = play_then(
+        json!({
+            "id": "a-resource-never-had", "description": "The bard tries to Rage.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {"neri": state}}],
+            "participants": [neri], "rolls": [],
+            "steps": [{"kind": "gm_turn", "message": "I rage!",
+                       "replies": [spend("neri", "rage", 1), {"kind": "narration", "text": "Nothing comes."}],
+                       "expect": []}]
+        }),
+        |directory| {
+            let said = trace(directory).join("\n");
+            assert!(said.contains("The target needs the recorded resource"), "{said}");
+            assert!(!said.contains("report a Ruleset defect"), "{said}");
+        },
+    );
+    assert!(passed(&result), "{}", said(&result));
+}
+
 /// `play`, starting from SRD Lite 0.3.29 as 0.4.1 shipped it (`tests/fixtures/shipped-0.4.1`), with
 /// the live SRD Lite as the update a `rules_update` step takes.
 fn play_from_041(scenario: J) -> JsonMap {
