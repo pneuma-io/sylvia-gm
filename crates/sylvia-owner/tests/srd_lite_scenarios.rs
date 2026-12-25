@@ -10109,6 +10109,29 @@ fn a_strength_of_21_from_a_spell_makes_a_check() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// A score driven down to 2 still makes a check, with -4 (the book's table for 2 and 3). The sheet
+/// keeps his own Strength of 17; what lowered it is saved beside it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_strength_lowered_to_2_makes_a_check() {
+    let (fighter, mut state) = fighter_of_level(5);
+    state["ability_scores"] = fighter["data"]["abilities"].clone();
+    state["ability_scores"]["strength"] = json!(2);
+    state["has_recovery_ability_reductions"] = json!(true);
+    state["recovery_ability_sources"] = json!([{"ability": "strength", "amount": 15}]);
+    let result = play(json!({
+        "id": "strength-2-check", "covers": [],
+        "description": "Bram's Strength is down to 2, and he forces a door.",
+        "initial_state": [{"key": "entities", "value": {"bram": state}}],
+        "participants": [fighter], "rolls": rolled(20, &[10]),
+        "steps": [step("I force the door.", vec![skill_check("bram", "strength", "athletics")], json!([
+            committed(0),
+            {"subject": "tool_results", "path": [0, "result", "result", "context", "_ability_modifier"], "equals": -4}
+        ]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// Bram, his turn first, 5 ft from the sturdy wolf.
 fn bram_meets_the_wolf() -> Vec<J> {
     vec![
