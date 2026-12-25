@@ -63,17 +63,21 @@ impl Shown {
     /// A model's name as its service listed it, when the name can be told to be the service's own.
     /// A list may hold models made for one account, whose names hold that account's, so a service
     /// or a form of name not known here gives `None`.
-    fn listed_model(preset: &Preset, name: &str) -> Option<Self> {
+    fn listed_model(preset: &Preset, name: &str, accounts: &[String]) -> Option<Self> {
         let sign = |sign: char| sign.is_ascii_alphanumeric() || matches!(sign, '.' | '_' | '-' | ':');
         let mut parts = name.split(['/', ':', '-']);
         if parts.any(|part| part == "ft") || name.starts_with("tunedModels/") {
             return None;
         }
         if matches!(preset.mode, "local" | "custom") {
-            // The player's own server may list a file: nothing of its folders is shown.
+            // The player's own server may list a file: nothing of its folders is shown, and no file
+            // named after the computer's account.
             let last = name.rsplit(['/', '\\']).next().unwrap_or_default();
             let plain = !last.is_empty() && last.chars().all(sign) && !name.starts_with("accounts/");
-            return plain.then(|| Self(Cow::Owned(last.chars().take(MODEL_NAME).collect())));
+            let letters = only_letters(last);
+            let named_after = accounts.iter().any(|account| letters.contains(account.as_str()));
+            return (plain && !named_after)
+                .then(|| Self(Cow::Owned(last.chars().take(MODEL_NAME).collect())));
         }
         let of_the_service = if LISTS_TO_ANYONE.contains(&preset.id) {
             let name = name.strip_prefix('~').unwrap_or(name);
@@ -215,6 +219,23 @@ impl ProblemReport {
     }
 }
 
+/// Lower-case letters and digits, so `Mira Vale` and `mira-vale` are one name.
+fn only_letters(name: &str) -> String {
+    name.chars().filter(|sign| sign.is_alphanumeric()).flat_map(char::to_lowercase).collect()
+}
+
+/// The names this computer has for the account Sylvia runs in. They are only compared with, never
+/// shown.
+fn computer_accounts() -> Vec<String> {
+    let set = |key: &str| std::env::var(key).ok();
+    let names = ["USERNAME", "USER", "LOGNAME"].into_iter().filter_map(set);
+    let homes = ["USERPROFILE", "HOME"]
+        .into_iter()
+        .filter_map(set)
+        .filter_map(|home| home.split(['/', '\\']).rfind(|folder| !folder.is_empty()).map(str::to_owned));
+    names.chain(homes).map(|name| only_letters(&name)).filter(|name| !name.is_empty()).collect()
+}
+
 fn system() -> Vec<Shown> {
     let platform = diagnostics::platform();
     let mut said = vec![Shown::from(diagnostics::os_name(std::env::consts::OS))];
@@ -292,7 +313,9 @@ async fn model(context: &DispatchContext, session_id: Option<&str>) -> (Vec<Show
     let listed = || {
         let path = config_path(context);
         let listed = with_sources(|sources| model_was_listed(sources, &path, provider_id, model_id));
-        preset.filter(|_| listed.unwrap_or(false)).and_then(|preset| Shown::listed_model(preset, model_id))
+        preset
+            .filter(|_| listed.unwrap_or(false))
+            .and_then(|preset| Shown::listed_model(preset, model_id, &computer_accounts()))
     };
     (service, shipped.or_else(listed).unwrap_or_else(|| "a model you added".into()))
 }
@@ -372,7 +395,8 @@ mod tests {
     }
 
     fn listed(service: &str, name: &str) -> Option<String> {
-        Shown::listed_model(preset(service).unwrap(), name).map(|shown| shown.to_string())
+        Shown::listed_model(preset(service).unwrap(), name, &[only_letters("Juniper Oake")])
+            .map(|shown| shown.to_string())
     }
 
     #[test]
@@ -383,6 +407,9 @@ mod tests {
             assert_eq!(listed(service, "/home/mira/hollyhock:7b").as_deref(), Some("hollyhock:7b"));
             assert_eq!(listed(service, "/home/mira/"), None);
             assert_eq!(listed(service, "/home/hollyhock by Mira"), None);
+            for named_after in ["juniper-oake-7b.gguf", "/models/my_JuniperOake.gguf", "JUNIPER.OAKE:7b"] {
+                assert_eq!(listed(service, named_after), None, "{named_after}");
+            }
         }
         assert_eq!(listed("custom", &"a".repeat(200)), Some("a".repeat(80)));
     }
@@ -407,7 +434,8 @@ mod tests {
     }
 
     /// Every service this release offers, and so any it adds, against each form of name known to
-    /// hold an account's, and two that no service uses.
+    /// hold an account's, and two that no service uses. What still shows: a file on the player's own
+    /// server that they named after anything but the computer's account.
     #[test]
     fn no_service_shows_a_name_that_holds_an_accounts() {
         for service in sylvia_provider::config::presets::presets() {

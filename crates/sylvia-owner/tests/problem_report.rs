@@ -25,6 +25,8 @@ const KEY: &str = "sk-made-up-4f9a27c1d0";
 const SERVICE: &str = "Juniper's attic box";
 /// What the player's own model service lists: a file under their folder.
 const MODEL: &str = "C:/Users/JuniperOake/models/plain-7b.Q4_K_M.gguf";
+/// Another file there, named after the computer's account.
+const OWN_MODEL: &str = "C:/models/juniperoake-7b.gguf";
 /// A model name the player typed.
 const TYPED_MODEL: &str = "hollyhock-for-thessaly";
 const FOLDER: &str = "C:\\Users\\JuniperOake\\Documents\\peregrine.sylvia-gm-package";
@@ -152,7 +154,11 @@ fn refusing_model_server() -> String {
             let mut request = [0; 65_536];
             let _ = connection.read(&mut request);
             if request.starts_with(b"GET /v1/models ") {
-                answer(&mut connection, "200 OK", &json!({"object": "list", "data": [{"id": MODEL}]}));
+                answer(
+                    &mut connection,
+                    "200 OK",
+                    &json!({"object": "list", "data": [{"id": MODEL}, {"id": OWN_MODEL}]}),
+                );
                 continue;
             }
             let refusal = json!({"error": {"type": "invalid_request_error", "code": "bad_prompt", "message":
@@ -186,6 +192,8 @@ impl Owner {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
+            .env("USERNAME", "JuniperOake")
+            .env("USER", "JuniperOake")
             .spawn()
             .expect("the owner starts");
         let stdin = child.stdin.take().unwrap();
@@ -309,8 +317,8 @@ fn a_report_names_the_errors_and_nothing_of_the_story() {
         "discover_provider_models",
         json!({"provider_id": "", "preset_id": "custom", "base_url": address, "credential": KEY}),
     );
-    assert_eq!(listed["result"]["models"][0]["id"], MODEL, "{listed}");
-    for model in [MODEL, TYPED_MODEL] {
+    assert_eq!(listed["result"]["total"], 2, "{listed}");
+    for model in [MODEL, OWN_MODEL, TYPED_MODEL] {
         let saved = owner.ask(
             "save_provider_settings",
             json!({"provider_id": "attic", "preset_id": "custom", "display_name": SERVICE,
@@ -320,10 +328,16 @@ fn a_report_names_the_errors_and_nothing_of_the_story() {
         );
         assert_eq!(saved["ok"], true, "{saved}");
     }
-    let typed = json!({"provider_id": "attic", "model_id": format!("attic/{TYPED_MODEL}")});
-    let chosen = owner.ask("set_default_model", typed);
-    assert_eq!(chosen["ok"], true, "{chosen}");
-
+    // With no chat open the default model counts: one named after the account, then a typed one.
+    for model in [OWN_MODEL, TYPED_MODEL] {
+        let default = json!({"provider_id": "attic", "model_id": format!("attic/{model}")});
+        let chosen = owner.ask("set_default_model", default);
+        assert_eq!(chosen["ok"], true, "{chosen}");
+        let report = owner.report(json!({"campaign_id": CAMPAIGN}));
+        assert!(report.contains("Model: a model you added\n"), "{report}");
+        assert_eq!(telling_words(&report), [""; 0], "{report}");
+        assert_every_line_is_allowed(&report);
+    }
     let chat = owner.ask("create_builder_chat", json!({"operation_id": "chat-1"}));
     let chat = &chat["result"]["session"]["session_id"];
     let revision = owner.ask("snapshot", json!({"campaign_id": CAMPAIGN}))["result"]["revision"].clone();
@@ -374,10 +388,6 @@ fn a_report_names_the_errors_and_nothing_of_the_story() {
     ] {
         assert!(report.contains(said), "{said}\n{report}");
     }
-    // With no chat open the default model counts, whose name the player typed.
-    let typed = owner.report(json!({"campaign_id": CAMPAIGN}));
-    assert!(typed.contains("Model: a model you added\n"), "{typed}");
-    assert_eq!(telling_words(&typed), [""; 0], "{typed}");
     // An error the log never saw, from the page or the desktop window.
     let unknown = owner.report(json!({"message": PLAYER_SAID}));
     assert!(unknown.contains("1. (the report was opened from this one)\n   Message: left out"), "{unknown}");
