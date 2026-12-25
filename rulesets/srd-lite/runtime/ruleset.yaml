@@ -65697,30 +65697,30 @@ tools:
     - condition: combat.encounter_active != true or (combat.turn_active == true and combat.active_actor ==
         _actor_id)
       error: In a fight, a creature does this on its own turn. Check input 'actor'.
-      reason: Only on your turn.
+      reason: Not this character's turn.
     - condition: actor_state.is_alive == true and actor_state.hp > 0
       error: This creature can't move.
-      reason: You can't move.
+      reason: This character can't move.
     - condition: stance == 'prone' or 'prone' in actor_state.conditions
       error: The creature isn't Prone. Check input 'stance'.
-      reason: You're already standing.
+      reason: This character is already standing.
     - condition: stance == 'standing' or 'prone' not in actor_state.conditions
       error: The creature is already Prone. Check input 'stance'.
-      reason: You're already Prone.
+      reason: This character is already Prone.
     - condition: not ('grappled' in actor_state.conditions or 'paralyzed' in actor_state.conditions or 'petrified'
         in actor_state.conditions or 'restrained' in actor_state.conditions or 'stunned' in actor_state.conditions
         or 'unconscious' in actor_state.conditions)
       error: The creature's Speed is 0 while this condition persists.
-      reason: Your Speed is 0.
+      reason: This character's Speed is 0.
     - condition: stance == 'prone' or actor_state.timed_control_cannot_stand != true
       error: A spell keeps this creature from standing up. End the spell first.
-      reason: A spell keeps you down.
+      reason: A spell keeps this character down.
     - condition: stance == 'standing' or actor_state.flying_aloft != true
       error: The creature is in the air. It lands first.
-      reason: You're in the air. Land first.
+      reason: This character has to land first.
     - condition: stance == 'standing' or actor_state.condition_immunities == null or 'prone' not in actor_state.condition_immunities
       error: This creature can't be Prone.
-      reason: You can't be Prone.
+      reason: This character can't be Prone.
     effects:
     - call: read_srd_posture_cost
       params:
@@ -65767,9 +65767,9 @@ tools:
         actor_parameter: actor
         checks:
         - condition: combat.phase == "turn_active"
-          reason: Only on your turn in combat.
+          reason: Only on this character's turn in a fight.
         - condition: combat.active_actor_kind == "character"
-          reason: It isn't your turn.
+          reason: Not this character's turn.
         preflight:
         - read_srd_posture_cost
         preview:
