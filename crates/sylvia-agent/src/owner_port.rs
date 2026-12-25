@@ -160,6 +160,13 @@ pub trait TurnOwner: OpeningReads {
         campaign_id: &'a str,
     ) -> BoxFuture<'a, CodedResult<PackageLockRecord>>;
 
+    /// The campaign's latest applied Builder repair, by operation id, if it has had one. The GM's
+    /// context identity includes it, so the context starts again from the repaired campaign.
+    fn latest_campaign_repair<'a>(
+        &'a self,
+        campaign_id: &'a str,
+    ) -> BoxFuture<'a, CodedResult<Option<String>>>;
+
     /// Kept only while Admin Full Audit is on.
     fn record_admin_full_audit(&self, payload: JsonMap) -> CodedResult<()>;
 

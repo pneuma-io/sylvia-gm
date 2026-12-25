@@ -399,7 +399,8 @@ params! {
 
 /// Purge a campaign with the Builder sources' filesystem half: the campaign workspace's sources
 /// are quarantined after the store's preflight, restored if the purge fails, and deleted once it
-/// commits (or, for a replay, the quarantine this exact earlier purge left).
+/// commits (or, for a replay, the quarantine this exact earlier purge left). The campaign's
+/// repair backups are deleted once it commits.
 pub(crate) async fn handle_purge_campaign(ctx: &DispatchContext, p: PurgeCampaign) -> CodedResult<Json> {
     use sylvia_store::builder_sources::{
         finalize_builder_source_purge, finalize_existing_builder_source_purge,
@@ -441,6 +442,9 @@ pub(crate) async fn handle_purge_campaign(ctx: &DispatchContext, p: PurgeCampaig
         Some(staged) => finalize_builder_source_purge(&staged),
     }
     .map_err(store_error)?;
+    // Repair backups are full exports, the GM's private records included, so they go with it.
+    sylvia_app::campaign_repair_sessions::remove_campaign_repairs(&ctx.storage_root, &campaign_id)
+        .map_err(|error| os_failure(&error))?;
     let mut value = JsonMap::new();
     value.insert("campaign_id".into(), result.campaign_id.as_str().into());
     value.insert("resulting_revision".into(), result.resulting_revision.into());

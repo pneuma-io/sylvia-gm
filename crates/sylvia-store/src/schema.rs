@@ -2,6 +2,14 @@
 //!
 //! Each step runs the statements 0.4.1 ran, in the same order, so SQLite stores the same
 //! `sqlite_master` text and existing profiles keep their exact schema identity.
+//!
+//! Added after 0.4.1, each recorded in `docs/rust-port/ledger/port-differences.md`:
+//!
+//! - **`f5_campaign_repair_v1`**: installed by a profile's first Builder repair, or by recovering
+//!   an archive whose provenance lists it, never at startup. It rebuilds `campaign_operations` and
+//!   `campaign_lifecycle_transitions` to admit the lifecycle kind `repair_campaign`
+//!   (`sql/ext_repair_v1.sql`), giving the state [`Known::RepairEffort`]. The 0.4.1 vectors don't
+//!   cover it; `tests/schema_vectors.rs` pins its digest and identity.
 
 use crate::error::StoreResult;
 use crate::rows::stored_text;
@@ -44,6 +52,9 @@ pub const CAMPAIGN_IDENTITY_EXTENSION_NAME: &str = "f5_probe_01_stable_campaign_
 pub const LIFECYCLE_EXTENSION_NAME: &str = "f5_reversible_lifecycle_v3";
 pub const RECOVERY_EXTENSION_NAME: &str = "f5_portable_campaign_recovery_v1";
 pub const PURGE_EXTENSION_NAME: &str = "f5_campaign_purge_v1";
+/// Installed by the first Builder repair a profile applies, so a profile that never had one keeps
+/// the 0.4.2 schema.
+pub const REPAIR_EXTENSION_NAME: &str = "f5_campaign_repair_v1";
 
 /// Every SHA-256 the schema identity names.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -54,6 +65,7 @@ pub struct Digests {
     pub lifecycle_extension: String,
     pub recovery_extension: String,
     pub purge_extension: String,
+    pub repair_extension: String,
 }
 
 /// The digests, computed once.
@@ -81,6 +93,7 @@ pub fn digests() -> &'static Digests {
             lifecycle_extension: raw(sql::LIFECYCLE_EXTENSION),
             recovery_extension: stripped(sql::RECOVERY_EXTENSION),
             purge_extension: raw(sql::PURGE_EXTENSION),
+            repair_extension: raw(sql::REPAIR_EXTENSION),
         }
     })
 }
@@ -147,6 +160,16 @@ pub fn purge_extension_row() -> ExtensionRow {
     extension_row(
         PURGE_EXTENSION_NAME,
         &digests().purge_extension,
+        RECOVERY_EXTENSION_NAME,
+        &digests().recovery_extension,
+    )
+}
+
+/// The repair extension row, after the recovery extension as the purge row is.
+pub fn repair_extension_row() -> ExtensionRow {
+    extension_row(
+        REPAIR_EXTENSION_NAME,
+        &digests().repair_extension,
         RECOVERY_EXTENSION_NAME,
         &digests().recovery_extension,
     )
@@ -298,6 +321,52 @@ pub fn apply_purge_extension(connection: &Connection) -> StoreResult<()> {
     Ok(())
 }
 
+/// Rebuild `campaign_operations` and `campaign_lifecycle_transitions` so both accept
+/// `repair_campaign`, keeping every row. The caller records the extension row.
+pub fn apply_repair_extension(connection: &Connection) -> StoreResult<()> {
+    let operations = "SELECT * FROM campaign_operations ORDER BY operation_id";
+    let transitions = "SELECT * FROM campaign_lifecycle_transitions ORDER BY operation_id";
+    let before = (all_rows(connection, operations)?, all_rows(connection, transitions)?);
+    execute_statements(connection, sql::REPAIR_EXTENSION)?;
+    if (all_rows(connection, operations)?, all_rows(connection, transitions)?) != before {
+        return Err(crate::error::value_error("Campaign repair extension changed existing rows"));
+    }
+    if !all_rows(connection, "PRAGMA foreign_key_check")?.is_empty() {
+        return Err(crate::error::value_error("Campaign repair extension has invalid foreign keys"));
+    }
+    if !integrity_ok(connection)? {
+        return Err(crate::error::value_error("Campaign repair extension failed integrity verification"));
+    }
+    Ok(())
+}
+
+/// Install the repair extension inside the caller's transaction, once: the rebuild, its row, then
+/// the exact identity of the result.
+pub(crate) fn ensure_repair_extension(connection: &Connection) -> StoreResult<()> {
+    if has_repair_extension(connection)? {
+        return Ok(());
+    }
+    if schema_identity_of(connection)? != *Known::Effort.identity() {
+        return Err(crate::error::schema_identity("Campaign repair requires the current schema"));
+    }
+    apply_repair_extension(connection)?;
+    insert_extension(connection, &repair_extension_row())?;
+    crate::verify::verify_exact_schema_identity(connection, Some(CAMPAIGN_SCHEMA_VERSION))?;
+    Ok(())
+}
+
+/// Whether the profile has had a Builder repair's schema installed.
+pub fn has_repair_extension(connection: &Connection) -> StoreResult<bool> {
+    let mut statement =
+        connection.prepare("SELECT 1 FROM authority_schema_extensions WHERE extension_name = ?")?;
+    Ok(statement.exists([REPAIR_EXTENSION_NAME])?)
+}
+
+/// Whether `identity` is the current schema, with or without the repair extension.
+pub fn is_current_identity(identity: &SchemaIdentity) -> bool {
+    identity == Known::Effort.identity() || identity == Known::RepairEffort.identity()
+}
+
 fn integrity_ok(connection: &Connection) -> StoreResult<bool> {
     let rows = all_rows(connection, "PRAGMA integrity_check")?;
     Ok(rows.len() == 1 && casefold_equals(&stored_text(&rows[0][0])?, "ok"))
@@ -418,6 +487,9 @@ pub enum Known {
     Reasoning,
     /// Schema 12, the current one.
     Effort,
+    /// Schema 12 after a Builder repair installed the repair extension. Not in [`Known::ALL`],
+    /// whose states the 0.4.1 vectors recorded.
+    RepairEffort,
 }
 
 impl Known {
@@ -464,6 +536,7 @@ impl Known {
             Known::DraftLifecycle => "draft_lifecycle",
             Known::Reasoning => "reasoning",
             Known::Effort => "effort",
+            Known::RepairEffort => "repair_effort",
         }
     }
 
@@ -498,6 +571,7 @@ impl Known {
             Known::DraftLifecycle => draft,
             Known::Reasoning => reasoning,
             Known::Effort => Include { effort: true, ..reasoning },
+            Known::RepairEffort => Include { effort: true, repair: true, ..reasoning },
         }
     }
 
@@ -507,12 +581,17 @@ impl Known {
         let all = IDENTITIES.get_or_init(|| {
             Known::ALL
                 .iter()
+                .chain([Known::RepairEffort].iter())
                 .map(|known| {
                     expected_schema_identity(known.include()).expect("the frozen migrations apply in memory")
                 })
                 .collect()
         });
-        let index = Known::ALL.iter().position(|known| *known == self).expect("every state is listed");
+        let index = Known::ALL
+            .iter()
+            .chain([Known::RepairEffort].iter())
+            .position(|known| *known == self)
+            .expect("every state is listed");
         &all[index]
     }
 }
@@ -532,6 +611,7 @@ struct Include {
     draft_lifecycle: bool,
     reasoning: bool,
     effort: bool,
+    repair: bool,
 }
 
 fn expected_schema_identity(include: Include) -> StoreResult<SchemaIdentity> {
@@ -578,6 +658,9 @@ fn expected_schema_identity(include: Include) -> StoreResult<SchemaIdentity> {
     }
     if include.effort {
         apply_effort_migration(&connection)?;
+    }
+    if include.repair {
+        apply_repair_extension(&connection)?;
     }
     schema_identity_of(&connection)
 }

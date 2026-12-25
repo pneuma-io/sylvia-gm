@@ -5,19 +5,24 @@
 //! Each staged value is read into the value SQLite stores for it at the boundary ([`sql_value`])
 //! and compared with stored rows as SQLite compares values ([`same`]).
 
+use crate::admin_overrides::SessionEntry;
 use crate::authority_store::AuthorityStore;
 use crate::campaign_archive::{FORMAT_ID, FORMAT_VERSION, PRODUCT_GENERATION, PRODUCT_ID, TABLES};
 use crate::error::{rejected, schema_identity, StoreError, StoreResult};
+use crate::guided_start::{campaign_operation_hit_on, insert_campaign_operation, NewOperation};
 use crate::json_text::{json_string, object};
 use crate::recovery::{receipt_result, result_json, verify_recovery_receipts, CampaignRecoveryResult};
 use crate::recovery_staging::{recovery_failure, uncaught, StagedCampaignArchive};
 use crate::rows::{exists, named_rows, stored_text, value_int, Named};
-use crate::schema::{self, Known, CAMPAIGN_SCHEMA_VERSION};
+use crate::schema::{self, CAMPAIGN_SCHEMA_VERSION};
+use crate::stored_construction::OperationResult;
 use rusqlite::types::Value;
 use rusqlite::Connection;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{Json, JsonMap};
+use sylvia_domain::authority::{CampaignLifecycleResult, LifecycleState, WriterRole};
 use sylvia_domain::package_library::canonical_json_bytes;
+use sylvia_domain::session::LabelledEntryContent;
 
 /// Every primary and unique identity of each recovered relation, the primary first.
 const RELATION_UNIQUE_KEYS: &[(&str, &[&[&str]])] = &[
@@ -785,7 +790,12 @@ impl AuthorityStore {
         // it against the migrated schema.
         recovery.plan(connection)?;
         self.ensure_campaign_schema(connection)?;
-        if schema::schema_identity_of(connection)? != *Known::Effort.identity() {
+        // An archive from a profile that applied a Builder repair may hold repair operations.
+        let provenance = recovery.staged.manifest.get("migration_provenance");
+        if provenance.is_some_and(crate::campaign_archive::provenance_has_repair_extension) {
+            schema::ensure_repair_extension(connection)?;
+        }
+        if !schema::is_current_identity(&schema::schema_identity_of(connection)?) {
             return Err(schema_identity("Portable recovery schema ownership is not exact"));
         }
         let plan = progress.plan.insert(recovery.plan(connection)?);
@@ -841,6 +851,312 @@ impl AuthorityStore {
             Err(outcome_uncertain())
         };
         read().map_err(|_| outcome_uncertain())
+    }
+}
+
+/// `swap_campaign`'s arguments: the repair, whose id is the swap's operation id; the repaired
+/// archive staged as for recovery; the revision Builder's copy was taken at; the backup the
+/// original was kept as; and the history entry the swap writes into the campaign's own chat.
+pub struct CampaignSwap<'a> {
+    pub repair_id: &'a str,
+    pub staged: &'a StagedCampaignArchive,
+    pub expected_revision: i64,
+    pub backup_id: &'a str,
+    pub entry: &'a LabelledEntryContent,
+}
+
+/// The campaign's own chat, which the history entry goes in: its top-level session for the
+/// current writer (the GM's in play, Builder's interview in a Draft), an active one first.
+fn history_session(connection: &Connection, campaign_id: &str, writer: &str) -> StoreResult<String> {
+    let rows = named_rows(
+        connection,
+        "SELECT session_id, role, status FROM agent_sessions \
+         WHERE campaign_id = ? AND parent_session_id IS NULL ORDER BY session_id",
+        &[&campaign_id],
+    )?
+    .1;
+    let mut sessions = Vec::new();
+    for row in &rows {
+        sessions.push((stored_text(&row[0])?, stored_text(&row[1])?, stored_text(&row[2])?));
+    }
+    let rank =
+        |(_, role, status): &(String, String, String)| (role != writer, role != "dm", status != "active");
+    sessions.sort_by_key(rank);
+    sessions.into_iter().next().map(|(id, _, _)| id).ok_or_else(|| {
+        rejected("The campaign has no chat to record the repair in", "campaign_repair_no_history")
+    })
+}
+
+/// The operation kind a swap records, as a lifecycle operation.
+pub const REPAIR_OPERATION_KIND: &str = "repair_campaign";
+
+/// The refusal for a campaign that changed, or went, after Builder's copy was taken.
+fn swap_stale() -> StoreError {
+    rejected("The campaign changed after Builder's copy was taken", "campaign_repair_stale")
+}
+
+fn swap_uncertain() -> StoreError {
+    rejected("The repair may or may not have been applied", "campaign_repair_outcome_uncertain")
+}
+
+impl CampaignSwap<'_> {
+    /// The receipt's semantic payload: what was swapped in, over which revision, keeping which
+    /// backup. Its SHA-256 is the swap's idempotency identity.
+    fn payload(&self) -> (Json, String) {
+        let payload: Json = object([
+            ("operation_id", self.repair_id.into()),
+            ("operation_kind", REPAIR_OPERATION_KIND.into()),
+            ("campaign_id", self.staged.campaign_id.as_str().into()),
+            ("expected_revision", self.expected_revision.into()),
+            ("backup_id", self.backup_id.into()),
+            ("archive_sha256", self.staged.archive_sha256.as_str().into()),
+            ("archive_byte_count", self.staged.byte_count.into()),
+        ]);
+        let sha256 = sha256_hex(canonical_json_bytes(&payload));
+        (payload, sha256)
+    }
+}
+
+/// The swap's receipt among the operation receipts.
+fn swap_hit(hit: Option<OperationResult>) -> StoreResult<Option<CampaignLifecycleResult>> {
+    match hit {
+        None => Ok(None),
+        Some(OperationResult::Lifecycle(result)) => Ok(Some(result)),
+        Some(_) => Err(crate::error::idempotency_conflict("Campaign operation result kind does not match")),
+    }
+}
+
+/// One campaign row's lifecycle, writer and revision.
+fn campaign_standing(
+    connection: &Connection,
+    campaign_id: &str,
+) -> StoreResult<Option<(String, String, i64)>> {
+    let rows = named_rows(
+        connection,
+        "SELECT lifecycle, writer, revision FROM campaigns WHERE campaign_id = ?",
+        &[&campaign_id],
+    )?
+    .1;
+    let Some(row) = rows.first() else { return Ok(None) };
+    let revision = value_int(&row[2]).ok_or_else(|| crate::error::value_error("invalid revision"))?;
+    Ok(Some((stored_text(&row[0])?, stored_text(&row[1])?, revision)))
+}
+
+impl AuthorityStore {
+    /// The campaign's latest applied Builder repair, by operation id: the GM's context starts
+    /// again after each one.
+    pub fn latest_campaign_repair(&self, campaign_id: &str) -> StoreResult<Option<String>> {
+        let connection = self.connect_read_only()?;
+        let rows = named_rows(
+            &connection,
+            "SELECT operation_id FROM campaign_operations WHERE campaign_id = ? AND operation_kind = ? \
+             ORDER BY resulting_revision DESC LIMIT 1",
+            &[&campaign_id, &REPAIR_OPERATION_KIND],
+        )?
+        .1;
+        rows.first().map(|row| stored_text(&row[0])).transpose()
+    }
+
+    /// Whether the repair `repair_id` was applied, read without side effects: its receipt, or
+    /// `None`. Start-up uses it to finish an apply that committed before its unlock.
+    pub fn campaign_repair_receipt(&self, repair_id: &str) -> StoreResult<Option<CampaignLifecycleResult>> {
+        let connection = self.connect_read_only()?;
+        let (columns, rows) = named_rows(
+            &connection,
+            "SELECT * FROM campaign_operations WHERE operation_id = ?",
+            &[&repair_id],
+        )?;
+        let Some(values) = rows.into_iter().next() else { return Ok(None) };
+        let row = Named { columns: &columns, values };
+        if row.text("operation_kind")? != REPAIR_OPERATION_KIND {
+            return Err(crate::error::idempotency_conflict("Campaign operation result kind does not match"));
+        }
+        swap_hit(Some(crate::stored_construction::operation_result(&row)?))
+    }
+
+    /// Replace a saved campaign with its repaired archive in one `BEGIN IMMEDIATE` transaction,
+    /// as a lifecycle operation of kind `repair_campaign`: the repair extension installed if this
+    /// is the profile's first repair; the campaign's rows deleted and the archive's inserted as
+    /// recovery inserts them; the revision advanced past the copy's with the operation, its
+    /// transition and its revision row as the receipt; the history entry; then every verifier.
+    /// Any failure rolls back and the campaign stays exactly as it was. A swap that may have
+    /// committed is resolved from its receipt, or refused as uncertain; a repeated swap replays
+    /// its receipt.
+    pub fn swap_campaign(&self, swap: &CampaignSwap<'_>) -> StoreResult<CampaignLifecycleResult> {
+        self.ensure_session_schema()?;
+        let recovery = Recovery::new(swap.repair_id, swap.staged)?;
+        let (payload, payload_sha256) = swap.payload();
+        let connection = self.connect()?;
+        let mut commit_started = false;
+        let outcome = self.swap_transaction(
+            &connection,
+            &recovery,
+            swap,
+            (&payload, &payload_sha256),
+            &mut commit_started,
+        );
+        let error = match outcome {
+            Ok(result) => return Ok(result),
+            Err(error) => error,
+        };
+        if !connection.is_autocommit() {
+            let _ = connection.execute_batch("ROLLBACK");
+        }
+        drop(connection);
+        if !commit_started {
+            return Err(error);
+        }
+        match self.campaign_operation_hit(swap.repair_id, REPAIR_OPERATION_KIND, &payload_sha256) {
+            Ok(Some(OperationResult::Lifecycle(result))) => Ok(result),
+            _ => Err(swap_uncertain()),
+        }
+    }
+
+    fn swap_transaction(
+        &self,
+        connection: &Connection,
+        recovery: &Recovery<'_>,
+        swap: &CampaignSwap<'_>,
+        (payload, payload_sha256): (&Json, &str),
+        commit_started: &mut bool,
+    ) -> StoreResult<CampaignLifecycleResult> {
+        let campaign_id = swap.staged.campaign_id.as_str();
+        connection.execute_batch("BEGIN IMMEDIATE")?;
+        crate::verify::verify_exact_schema_identity(connection, Some(CAMPAIGN_SCHEMA_VERSION))?;
+        let replay =
+            campaign_operation_hit_on(connection, swap.repair_id, REPAIR_OPERATION_KIND, payload_sha256)?;
+        if let Some(replay) = swap_hit(replay)? {
+            connection.execute_batch("ROLLBACK")?;
+            return Ok(replay);
+        }
+        let Some((from_lifecycle, from_writer, revision)) = campaign_standing(connection, campaign_id)?
+        else {
+            return Err(swap_stale());
+        };
+        if revision != swap.expected_revision || swap.staged.captured_revision != swap.expected_revision {
+            return Err(swap_stale());
+        }
+        schema::ensure_repair_extension(connection)?;
+        connection.execute_batch("PRAGMA defer_foreign_keys = ON")?;
+        crate::purge::delete_campaign_rows(connection, campaign_id, None)?;
+        let plan = recovery.plan(connection)?;
+        let (inserted, reused) = recovery.insert_graph(connection)?;
+        if inserted != plan.inserted_count || reused != plan.reused_count {
+            return Err(schema_identity("Campaign repair swap plan drifted"));
+        }
+        let Some((to_lifecycle, to_writer, _)) = campaign_standing(connection, campaign_id)? else {
+            return Err(schema_identity("Campaign repair swap lost its campaign"));
+        };
+        // A revision past 64 bits cannot be stored.
+        let resulting_revision = swap
+            .expected_revision
+            .checked_add(1)
+            .ok_or_else(|| StoreError::Other("Python int too large to convert to SQLite INTEGER".into()))?;
+        let updated = connection.execute(
+            "UPDATE campaigns SET revision = ? WHERE campaign_id = ? AND revision = ?",
+            rusqlite::params![resulting_revision, campaign_id, swap.expected_revision],
+        )?;
+        if updated != 1 {
+            return Err(swap_stale());
+        }
+        // The basis is the repaired campaign's newest turn and current lock, as a lifecycle
+        // operation's is; a Draft before play has neither.
+        let turn = named_rows(
+            connection,
+            "SELECT turn_id FROM turns WHERE campaign_id = ? ORDER BY created_revision DESC, turn_id DESC LIMIT 1",
+            &[&campaign_id],
+        )?
+        .1
+        .first()
+        .map(|row| stored_text(&row[0]))
+        .transpose()?;
+        let lock = named_rows(
+            connection,
+            "SELECT current_lock_id FROM campaigns WHERE campaign_id = ?",
+            &[&campaign_id],
+        )?
+        .1
+        .first()
+        .and_then(|row| stored_text(&row[0]).ok());
+        let (basis_turn_id, basis_lock_id) = match (turn, lock) {
+            (Some(turn), Some(lock)) => (Some(turn), Some(lock)),
+            _ => (None, None),
+        };
+        let result: Json = object([
+            ("campaign_id", campaign_id.into()),
+            ("lifecycle", to_lifecycle.as_str().into()),
+            ("writer", to_writer.as_str().into()),
+            ("resulting_revision", resulting_revision.into()),
+            ("session_id", Json::Null),
+        ]);
+        let as_map = |value: &Json| value.as_object().cloned().unwrap_or_default();
+        let (payload_map, result_map) = (as_map(payload), as_map(&result));
+        insert_campaign_operation(
+            connection,
+            &NewOperation {
+                operation_id: swap.repair_id,
+                operation_kind: REPAIR_OPERATION_KIND,
+                campaign_id,
+                semantic_payload: &payload_map,
+                payload_sha256,
+                result: &result_map,
+                basis_turn_id: basis_turn_id.as_deref(),
+                basis_lock_id: basis_lock_id.as_deref(),
+                basis_revision: swap.expected_revision,
+                resulting_revision,
+            },
+        )?;
+        connection.execute(
+            "INSERT INTO campaign_lifecycle_transitions VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)",
+            rusqlite::params![
+                swap.repair_id,
+                campaign_id,
+                REPAIR_OPERATION_KIND,
+                swap.expected_revision,
+                resulting_revision,
+                from_lifecycle,
+                to_lifecycle,
+                from_writer,
+                to_writer
+            ],
+        )?;
+        connection.execute(
+            "INSERT INTO campaign_revisions \
+             (campaign_id, revision, action_id, activation_id, plan_id, handoff_id, \
+             construction_operation_id, lifecycle_operation_id) \
+             VALUES (?, ?, NULL, NULL, NULL, NULL, NULL, ?)",
+            rusqlite::params![campaign_id, resulting_revision, swap.repair_id],
+        )?;
+        let session_id = history_session(connection, campaign_id, &to_writer)?;
+        let message_id = format!("{}-history", swap.repair_id);
+        SessionEntry { session_id: &session_id, message_id: &message_id, entry: swap.entry }
+            .append_on(connection)?;
+        crate::verify::verify_exact_schema_identity(connection, Some(CAMPAIGN_SCHEMA_VERSION))?;
+        crate::stored::verify_stored_authority(connection)?;
+        crate::packages::verify_package_authority(connection)?;
+        crate::f5::verify_f5_campaign_authority(connection)?;
+        crate::continuity::verify_authority(connection)?;
+        let lifecycle = |text: &str| {
+            LifecycleState::parse(text).ok_or_else(|| schema_identity("Campaign lifecycle is invalid"))
+        };
+        let writer =
+            |text: &str| WriterRole::parse(text).ok_or_else(|| schema_identity("Campaign writer is invalid"));
+        let swapped = CampaignLifecycleResult {
+            campaign_id: campaign_id.to_owned(),
+            lifecycle: lifecycle(&to_lifecycle)?,
+            writer: writer(&to_writer)?,
+            resulting_revision,
+            session_id: None,
+        };
+        if let Some(fault) = &self.faults.before_repair_swap_commit {
+            fault()?;
+        }
+        *commit_started = true;
+        connection.execute_batch("COMMIT")?;
+        if let Some(fault) = &self.faults.after_repair_swap_commit {
+            fault()?;
+        }
+        Ok(swapped)
     }
 }
 

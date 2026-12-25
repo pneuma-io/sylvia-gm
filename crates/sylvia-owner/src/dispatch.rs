@@ -48,6 +48,7 @@ pub async fn dispatch(context: &DispatchContext, method: Method, params: &JsonMa
             builder::handle_start_campaign_repair(context, parse(params)?, parse(params)?).await
         }
         M::CancelCampaignRepair => builder::handle_cancel_campaign_repair(context, parse(params)?).await,
+        M::ApplyCampaignRepair => builder::handle_apply_campaign_repair(context, parse(params)?).await,
         M::CampaignIndex => answer(context, C::CampaignIndex, params).await,
         M::PlayerProjectionPage => answer(context, C::PlayerProjectionPage, params).await,
         M::PlayerProjectionUpdate => answer(context, C::PlayerProjectionUpdate, params).await,

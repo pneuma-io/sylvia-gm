@@ -271,6 +271,11 @@ impl ProviderSessionAdapter {
         if let Some(campaign_id) = campaign_id {
             let lock = self.turn_owner()?.current_package_lock(campaign_id).await?;
             owner.insert("package_lock_id".into(), lock.lock_id.into());
+            // A Builder repair replaced the campaign's records, so the GM's context starts again
+            // from them. A campaign never repaired keeps its identity byte for byte.
+            if let Some(repair) = self.turn_owner()?.latest_campaign_repair(campaign_id).await? {
+                owner.insert("repair_operation_id".into(), repair.into());
+            }
         }
         owner.insert("provider_id".into(), session.fields().provider_id.as_str().into());
         owner.insert("model_id".into(), session.fields().model_id.as_str().into());

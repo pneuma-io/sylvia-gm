@@ -4,8 +4,9 @@
 use crate::error::{schema_identity, StoreResult};
 use crate::rows::{stored_text, value_int};
 use crate::schema::{
-    all_rows, expected_campaign_extension_rows, expected_trigger_identity, migration_row, schema_identity_of,
-    trigger_identity_of, Known, CAMPAIGN_SCHEMA_VERSION, MIGRATION_5_NAME, PREDECESSOR_MIGRATION_5_SHA256,
+    all_rows, expected_campaign_extension_rows, expected_trigger_identity, has_repair_extension,
+    migration_row, repair_extension_row, schema_identity_of, trigger_identity_of, Known,
+    CAMPAIGN_SCHEMA_VERSION, MIGRATION_5_NAME, PREDECESSOR_MIGRATION_5_SHA256,
     PRE_BUILDER_CHAT_SCHEMA_VERSION, PRE_CONTINUITY_SCHEMA_VERSION, PRE_DRAFT_LIFECYCLE_SCHEMA_VERSION,
     PRE_EFFORT_SCHEMA_VERSION, PRE_OWNERSHIP_CAMPAIGN_SCHEMA_VERSION, PRE_REASONING_SCHEMA_VERSION,
     PURGE_EXTENSION_NAME, SCHEMA_VERSION, SESSION_SCHEMA_VERSION, STATE_OWNERSHIP_SCHEMA_VERSION,
@@ -202,6 +203,7 @@ fn check_identity(connection: &Connection, version: Option<i64>, flavor: Flavor)
     let mut required: Vec<&str> = REQUIRED_TABLES.to_vec();
     let mut has_recovery_extension = false;
     let mut has_purge = false;
+    let mut has_repair = false;
     let full = |required: &mut Vec<&str>, builder: bool, continuity: bool| {
         required.extend(SESSION_TABLES);
         required.extend(CAMPAIGN_TABLES);
@@ -225,6 +227,10 @@ fn check_identity(connection: &Connection, version: Option<i64>, flavor: Flavor)
         has_recovery_extension = true;
         has_purge = has_purge_extension(connection)?;
         match version {
+            CAMPAIGN_SCHEMA_VERSION if has_repair_extension(connection)? => {
+                has_repair = true;
+                Known::RepairEffort
+            }
             CAMPAIGN_SCHEMA_VERSION => Known::Effort,
             PRE_EFFORT_SCHEMA_VERSION => Known::Reasoning,
             _ => Known::DraftLifecycle,
@@ -327,7 +333,11 @@ fn check_identity(connection: &Connection, version: Option<i64>, flavor: Flavor)
              predecessor_sql_sha256 FROM authority_schema_extensions \
              ORDER BY extension_name",
         )?;
-        let wanted = expected_campaign_extension_rows(has_recovery_extension, has_purge);
+        let mut wanted = expected_campaign_extension_rows(has_recovery_extension, has_purge);
+        if has_repair {
+            wanted.push(repair_extension_row());
+            wanted.sort();
+        }
         let same = extension_rows.len() == wanted.len()
             && extension_rows.iter().zip(&wanted).all(|(row, expected)| {
                 row.len() == 4

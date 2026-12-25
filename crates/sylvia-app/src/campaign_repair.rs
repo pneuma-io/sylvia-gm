@@ -514,6 +514,8 @@ pub struct RepairLocation {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct RepairCheck {
     pub problems: Vec<RepairProblem>,
+    /// The SHA-256 of the archive the check packed, which names exactly what it checked.
+    pub archive_sha256: Option<String>,
 }
 
 impl RepairCheck {
@@ -561,6 +563,21 @@ fn coded(error: sylvia_store::StoreError) -> CodedError {
     }
 }
 
+/// A file's SHA-256, read in chunks.
+pub fn file_sha256(path: &Path) -> Result<String, RepairCopyError> {
+    let mut file = File::open(path)?;
+    let mut hasher = Sha256::new();
+    let mut buffer = vec![0u8; READ_CHUNK];
+    loop {
+        let read = std::io::Read::read(&mut file, &mut buffer)?;
+        if read == 0 {
+            break;
+        }
+        hasher.update(&buffer[..read]);
+    }
+    Ok(format!("{:x}", hasher.finalize()))
+}
+
 /// Pack `folder`, admit the archive into a disposable store under `scratch` and open it there
 /// the way the app opens a campaign. `scratch` is emptied first and removed when the check ends,
 /// whether it passes, finds problems or fails; one that can't go yet goes at the next check or
@@ -589,7 +606,7 @@ async fn check_in_scratch(
     std::fs::create_dir_all(scratch)?;
     let archive = scratch.join("repair.sylvia-gm-campaign");
     let packed = pack_repair_folder(folder, original, private_records, &archive)?;
-    let mut check = RepairCheck::default();
+    let mut check = RepairCheck { archive_sha256: Some(file_sha256(&archive)?), ..RepairCheck::default() };
     for file in &packed.unused_files {
         check.problems.push(pack_problem(
             "repair_file_unused",
@@ -778,12 +795,31 @@ pub fn drop_private_records(
     Ok(dropped)
 }
 
-/// Admission, then the desktop snapshot, the player view and the tool catalog.
+/// Admission, then the campaign library's read, then (for a campaign with a Ruleset) the desktop
+/// snapshot, the player view and the tool catalog.
 async fn open_checks(store: &StoreHandle, archive: &Path, packed: &PackedCopy) -> Result<(), RepairProblem> {
     let recovered = crate::authority::portable::recover_campaign(store, "campaign-repair-check", archive)
         .await
         .map_err(|error| problem(CheckStage::Admission, coded(error), packed))?;
     let campaign_id = recovered.campaign_id;
+    // A draft Builder is still making has no Ruleset, so no package lock: the app lists it and
+    // opens it in Builder's interview, never in the play view, so its check ends with the listing.
+    let has_ruleset = {
+        let campaign_id = campaign_id.clone();
+        store
+            .call(move |store| {
+                Ok(store
+                    .campaign_index()?
+                    .into_iter()
+                    .find(|record| record.campaign.campaign_id == campaign_id)
+                    .map(|record| record.package_lock.is_some()))
+            })
+            .await
+            .map_err(|error| problem(CheckStage::Open, coded(error), packed))?
+    };
+    if has_ruleset == Some(false) {
+        return Ok(());
+    }
     crate::authority::snapshots::desktop_snapshot(store, &campaign_id, false)
         .await
         .map_err(|error| problem(CheckStage::Open, coded(error), packed))?;

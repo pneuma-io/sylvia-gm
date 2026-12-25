@@ -7,9 +7,10 @@ mod common;
 use serde_json::json;
 use sylvia_base::Json;
 use sylvia_store::campaign_archive::{
-    self, EXPECTED_SCHEMA_EXTENSION_PROVENANCE, PURGE_SCHEMA_EXTENSION_PROVENANCE, SCHEMA_EXTENSION_FIELDS,
-    TABLES,
+    self, EXPECTED_SCHEMA_EXTENSION_PROVENANCE, PURGE_SCHEMA_EXTENSION_PROVENANCE,
+    REPAIR_SCHEMA_EXTENSION_PROVENANCE, SCHEMA_EXTENSION_FIELDS, TABLES,
 };
+use sylvia_store::schema;
 use sylvia_store::StoreError;
 
 fn record() -> Json {
@@ -79,4 +80,44 @@ fn migration_provenance_is_validated_as_python_validates_it() {
         }
     }
     assert!(failures.is_empty(), "{} cases differ:\n{}", failures.len(), failures.join("\n"));
+}
+
+/// The repair extension's row (not in the 0.4.1 record) is the schema's own row for it.
+#[test]
+fn the_repair_extension_row_is_the_schemas() {
+    let row = schema::repair_extension_row();
+    let pinned = REPAIR_SCHEMA_EXTENSION_PROVENANCE;
+    assert_eq!(row.to_vec(), vec![pinned.0, pinned.1, pinned.2, pinned.3]);
+}
+
+/// An archive from a repaired profile lists the repair row among its extensions, in sorted order,
+/// with or without the purge row; only the current schema can hold it.
+#[test]
+fn provenance_with_the_repair_extension_is_valid_only_for_the_current_schema() {
+    let cases = record()["provenance_cases"].as_array().unwrap().clone();
+    let case =
+        |name: &str| cases.iter().find(|case| case["name"] == name && case["enforce"] == true).unwrap();
+    let with_repair = |name: &str| {
+        let mut value = case(name)["value"].clone();
+        let rows = value["schema_extensions"].as_array_mut().unwrap();
+        rows.push(extension(&REPAIR_SCHEMA_EXTENSION_PROVENANCE));
+        rows.sort_by_key(|row| row["extension_name"].as_str().unwrap().to_owned());
+        value
+    };
+    for name in ["valid", "with_purge"] {
+        let value = with_repair(name);
+        assert!(campaign_archive::provenance_has_repair_extension(&value));
+        campaign_archive::validate_migration_provenance(&value, true, &json!(12))
+            .unwrap_or_else(|error| panic!("{name}: {error:?}"));
+    }
+    let refused = |value: &Json, version: i64| {
+        let error =
+            campaign_archive::validate_migration_provenance(value, true, &json!(version)).unwrap_err();
+        error.rejection().map(|coded| coded.code)
+    };
+    let older = with_repair("valid_11");
+    assert_eq!(refused(&older, 11).as_deref(), Some("portable_export_invalid_migration_provenance"));
+    let mut unsorted = with_repair("valid");
+    unsorted["schema_extensions"].as_array_mut().unwrap().rotate_left(1);
+    assert_eq!(refused(&unsorted, 12).as_deref(), Some("portable_export_invalid_migration_provenance"));
 }

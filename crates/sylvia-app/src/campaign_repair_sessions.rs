@@ -56,6 +56,8 @@ pub struct RepairRecord {
     /// The campaign revision the copy was taken at.
     pub captured_revision: i64,
     pub entry: RepairEntry,
+    /// The SHA-256 of the original export, which becomes the repair's backup.
+    pub original_sha256: String,
 }
 
 /// The `campaign_repair_context` evidence the repair chat starts with.
@@ -163,6 +165,9 @@ pub async fn start_campaign_repair(
     let original = folder.join(ORIGINAL);
     let exported =
         crate::authority::portable::export_campaign(store, nonce, campaign_id, &original, true).await?;
+    // The export is the backup if the repair is applied, so it is on disk before anything else.
+    sync_file(&original)?;
+    let original_sha256 = crate::campaign_repair::file_sha256(&original).map_err(copy_error)?;
     let workspace = workspace(storage_root, &session_id);
     crate::import_repair_sessions::check_private_path(storage_root, &workspace)?;
     unpack_campaign_archive(&original, &workspace, &folder.join(PRIVATE_RECORDS)).map_err(copy_error)?;
@@ -198,17 +203,62 @@ pub async fn start_campaign_repair(
         session_id,
         captured_revision: exported.captured_revision,
         entry,
+        original_sha256,
     };
     let encoded = serde_json::to_vec_pretty(&record).expect("a repair record is JSON");
     write_atomically(&campaign_folder(storage_root, campaign_id).join(RECORD), &encoded)?;
     Ok(record)
 }
 
-/// Write `data` beside `path` and rename it into place, so the record is whole or absent.
-fn write_atomically(path: &Path, data: &[u8]) -> std::io::Result<()> {
+/// Write `data` beside `path` and rename it into place, so the file is whole or absent.
+pub(crate) fn write_atomically(path: &Path, data: &[u8]) -> std::io::Result<()> {
     let staged = path.with_extension("json.tmp");
     std::fs::write(&staged, data)?;
-    std::fs::rename(&staged, path)
+    sync_file(&staged)?;
+    std::fs::rename(&staged, path)?;
+    sync_folder(path.parent().unwrap_or(path))
+}
+
+/// Flush a file's contents to disk. Windows flushes only through a handle that may write, so the
+/// file is opened for writing, without truncating it.
+pub(crate) fn sync_file(path: &Path) -> std::io::Result<()> {
+    std::fs::OpenOptions::new().write(true).open(path)?.sync_all()
+}
+
+/// Flush a folder's entries to disk, so a file renamed into it stays after a crash. Windows has no
+/// folder handle to flush; NTFS journals the rename itself.
+pub(crate) fn sync_folder(path: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    std::fs::File::open(path)?.sync_all()?;
+    #[cfg(not(unix))]
+    let _ = path;
+    Ok(())
+}
+
+/// The record file of `campaign_id`'s open repair.
+pub(crate) fn record_path(storage_root: &Path, campaign_id: &str) -> PathBuf {
+    campaign_folder(storage_root, campaign_id).join(RECORD)
+}
+
+/// Remove everything the campaign's repairs keep, backups included: for a campaign that is being
+/// deleted. A campaign with no repairs has nothing to remove.
+pub fn remove_campaign_repairs(storage_root: &Path, campaign_id: &str) -> std::io::Result<()> {
+    match std::fs::remove_dir_all(campaign_folder(storage_root, campaign_id)) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        other => other,
+    }
+}
+
+/// The campaigns with an open repair record.
+pub(crate) fn repairing_campaigns(storage_root: &Path) -> Vec<String> {
+    let Ok(entries) = std::fs::read_dir(storage_root.join(REPAIRS)) else { return Vec::new() };
+    let mut campaigns: Vec<String> = entries
+        .flatten()
+        .filter(|entry| entry.path().join(RECORD).is_file())
+        .filter_map(|entry| entry.file_name().to_str().map(str::to_owned))
+        .collect();
+    campaigns.sort();
+    campaigns
 }
 
 /// End the campaign's open repair without changing the campaign: remove the record, which unlocks

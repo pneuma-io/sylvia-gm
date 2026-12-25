@@ -1431,6 +1431,10 @@ impl TurnOwner for Recorded {
     ) -> BoxFuture<'a, CodedResult<PackageLockRecord>> {
         ready(lock_record(&self.next("current_package_lock", serde_json::json!([campaign_id]))))
     }
+    fn latest_campaign_repair<'a>(&'a self, _: &'a str) -> BoxFuture<'a, CodedResult<Option<String>>> {
+        // The recordings predate repairs: none of their campaigns has had one.
+        ready(None)
+    }
     fn record_admin_full_audit(&self, payload: JsonMap) -> CodedResult<()> {
         if self.lacks("record_admin_full_audit") {
             return Ok(()); // Python records nothing for an owner without the recorder.

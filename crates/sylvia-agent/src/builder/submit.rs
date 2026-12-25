@@ -8,7 +8,9 @@
 //! store through [`BlockingStore`], one store job per `AuthorityOwner` method, while the turn
 //! holds the owner's operation.
 
-use super::campaign_repair_tools::{campaign_repair_tools, ChangesRun, CheckRun, DropRun, RepairRuns};
+use super::campaign_repair_tools::{
+    campaign_repair_tools, ChangesRun, CheckRun, DropRun, ProposeRun, RepairRuns,
+};
 use super::character_tools::{
     ParticipantInput, ParticipantPublisher, ParticipantReader, SourceProfileResolver,
 };
@@ -42,6 +44,7 @@ use sylvia_app::campaign_plan_sources::{
     campaign_plan_sources, read_installed_setting, validate_retained_campaign_plan, CampaignPlanToolAuthority,
 };
 use sylvia_app::campaign_repair::{check_repair_folder, drop_private_records, repair_changes};
+use sylvia_app::campaign_repair_apply::write_proposal;
 use sylvia_app::campaign_repair_sessions::{
     check_scratch, repair_folder, RepairContext, ORIGINAL, PRIVATE_RECORDS,
 };
@@ -429,7 +432,8 @@ impl LibrarySources for LibraryReader {
 
 /// A campaign repair chat's `check_campaign_repair`, `propose_campaign_repair` and
 /// `drop_private_records`, run on its workspace against the repair's original export and its copy
-/// of the GM's private records; none for any other chat. One check runs at a
+/// of the GM's private records, with a passing proposal saved beside the backup; none for any
+/// other chat. One check runs at a
 /// time, since each uses the repair's scratch folder.
 fn campaign_repair_tools_for(
     turn: &Arc<TurnOwner>,
@@ -442,16 +446,16 @@ fn campaign_repair_tools_for(
         return Ok(Vec::new());
     };
     let folder = Arc::new(repair_folder(&turn.storage_root, &repair.campaign_id, &repair.repair_id));
+    let scratch = check_scratch(&turn.storage_root, &repair.repair_id, "chat");
     let checking: CheckRun = {
         let (turn, folder, running) = (Arc::clone(turn), Arc::clone(&folder), Arc::new(Mutex::new(())));
-        let repair_id = repair.repair_id.clone();
         Arc::new(move || {
             let _one = running.lock().unwrap_or_else(PoisonError::into_inner);
             turn.block_on(check_repair_folder(
                 &turn.workspace,
                 &folder.join(ORIGINAL),
                 &folder.join(PRIVATE_RECORDS),
-                &check_scratch(&turn.storage_root, &repair_id, "chat"),
+                &scratch,
             ))
             .map_err(|error| error.to_string())
         })
@@ -463,8 +467,12 @@ fn campaign_repair_tools_for(
                 .map_err(|error| error.to_string())
         })
     };
+    let propose: ProposeRun = {
+        let folder = Arc::clone(&folder);
+        Arc::new(move |proposal| write_proposal(&folder, proposal).map_err(|error| error.to_string()))
+    };
     let drop: DropRun = Arc::new(move |lines| drop_private_records(&folder.join(PRIVATE_RECORDS), lines));
-    campaign_repair_tools(RepairRuns { check: checking, changes, drop })
+    campaign_repair_tools(RepairRuns { check: checking, changes, drop, propose })
         .map_err(|error| DomainError::uncaught("RuntimeError", error.message))
 }
 

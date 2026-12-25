@@ -14,7 +14,7 @@ use crate::display_changes::WatchedConnection;
 use crate::error::{StoreError, StoreResult};
 use crate::json_text::json_string;
 use crate::rows::{named_rows, stored_text, value_int};
-use crate::schema::{self, Known, CAMPAIGN_SCHEMA_VERSION};
+use crate::schema::{self, CAMPAIGN_SCHEMA_VERSION};
 use rusqlite::types::Value;
 use rusqlite::Connection;
 use std::collections::HashSet;
@@ -417,7 +417,7 @@ impl AuthorityStore {
     fn assert_export_source_schema(connection: &Connection) -> StoreResult<()> {
         let version: i64 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
         if version != CAMPAIGN_SCHEMA_VERSION
-            || schema::schema_identity_of(connection)? != *Known::Effort.identity()
+            || !schema::is_current_identity(&schema::schema_identity_of(connection)?)
             || schema::trigger_identity_of(connection)? != *schema::expected_trigger_identity()
         {
             return Err(StoreError::Coded(

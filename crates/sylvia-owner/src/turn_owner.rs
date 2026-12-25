@@ -128,6 +128,15 @@ impl TurnOwner for OwnerReads {
         })
     }
 
+    fn latest_campaign_repair<'a>(
+        &'a self,
+        campaign_id: &'a str,
+    ) -> BoxFuture<'a, CodedResult<Option<String>>> {
+        Box::pin(async move {
+            turn_reads::latest_campaign_repair(self.store(), campaign_id).await.map_err(store_error)
+        })
+    }
+
     fn record_admin_full_audit(&self, payload: JsonMap) -> CodedResult<()> {
         OwnerReads::record_admin_full_audit(self, Json::Object(payload))
     }
