@@ -11508,6 +11508,7 @@ fn a_042_fight_with_a_strike_chosen_takes_the_rules_update() {
             {"subject": "state", "path": [LASTING, "pending_srd_movement"], "equals": null}
         ]),
     );
+    let rolls = [rolled(20, &[5, 15, 15]), rolled(4, &[3])].concat();
     let result = play_updating(
         "shipped-0.4.2",
         json!({
@@ -11516,7 +11517,7 @@ fn a_042_fight_with_a_strike_chosen_takes_the_rules_update() {
             "initial_state": [{"key": "entities", "value": {"neri": state}},
                               {"key": "state", "value": rift_state("shipped-0.4.2")}],
             "participants": [neri],
-            "rolls": [rolled(20, &[5, 15, 15]), rolled(4, &[3])].concat(),
+            "rolls": rolls,
             "steps": [chosen, update, resume, after]
         }),
         |_| BundledSources::from_repository_root(&repository()),
