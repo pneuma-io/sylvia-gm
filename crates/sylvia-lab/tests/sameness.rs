@@ -173,10 +173,11 @@ fn is_enemy_action(text: &str) -> bool {
 
 /// What only a control that may be used now has, or that says whether it may: none may while the
 /// desktop's Game Master answers.
-const OFFERS: [&str; 5] = ["available", "direct_actions_available", "map_preview", "preview", "reason"];
+const OFFERS: [&str; 7] =
+    ["available", "closed", "cost", "direct_actions_available", "map_preview", "preview", "reason"];
 
-/// The page's reads of what is offered now: the panels and their buttons.
-const OFFER_READS: [&str; 2] = ["campaign_panels", "player_action_availability"];
+/// The page's reads of what is offered now: the panels, and the answer for every control on them.
+const OFFER_READS: [&str; 3] = ["campaign_panels", "player_action_availability", "player_options"];
 
 /// Panels and controls without their [`OFFERS`].
 fn unoffered(reply: &Json) -> Json {
