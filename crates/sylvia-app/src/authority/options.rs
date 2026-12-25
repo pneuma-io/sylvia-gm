@@ -58,6 +58,9 @@ pub struct PlayerOptions {
     pub revision: i64,
     /// Why no control can be used now, whichever it is.
     pub closed: Option<&'static str>,
+    /// Whether each answer has counted everything the queued steps spend and give. False when one of
+    /// them can't be known before it runs; then only declared costs are counted.
+    pub queue_counted: bool,
     pub characters: Vec<CharacterOptions>,
     /// The controls that bind no character, once each.
     pub shared: Vec<PlayerOption>,
@@ -301,6 +304,7 @@ fn options_on(
         campaign_id: campaign_id.to_owned(),
         revision: campaign.revision,
         closed: reads.moment.closed(),
+        queue_counted: reads.moment.counts_the_queue(),
         characters: listed,
         shared,
     })

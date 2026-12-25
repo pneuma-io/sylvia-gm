@@ -1150,6 +1150,18 @@ impl PlayerActionChecker {
     /// The decision for these inputs. `open` names the inputs the player hasn't picked yet (an
     /// option's check): what reads one of them is left to the check on the pick.
     pub fn decide(&self, parameters: &JsonMap, seen: &Seen, open: &BTreeSet<String>) -> PlayerDecision {
+        self.decide_from(parameters, seen, open, true)
+    }
+
+    /// [`Self::decide`], leaving what the tool works out from where its creature stands to the run
+    /// when that place isn't `placed` (known).
+    pub(crate) fn decide_from(
+        &self,
+        parameters: &JsonMap,
+        seen: &Seen,
+        open: &BTreeSet<String>,
+        placed: bool,
+    ) -> PlayerDecision {
         if !self.0.policy.available {
             return PlayerDecision {
                 reason: Some("This Ruleset's player controls are unavailable".into()),
@@ -1157,7 +1169,7 @@ impl PlayerActionChecker {
             };
         }
         let (mut cost, mut unpaid) = (Vec::new(), false);
-        let reason = match self.run(parameters, seen, open, &mut cost, &mut unpaid) {
+        let reason = match self.run(parameters, seen, open, placed, &mut cost, &mut unpaid) {
             Ok(reason) => reason,
             Err(ControlError::Rejected(reason)) => Some(reason),
             // An invalid expression or missing state cannot enable a control or expose its inputs.
@@ -1220,6 +1232,49 @@ impl PlayerActionChecker {
         sylvia_engine::exec::spending::turn_counts(&ledger.resources, entity, &counts)
     }
 
+    /// Whether the tool takes its creature along a route.
+    pub(crate) fn moves(&self) -> bool {
+        self.0.policy.preflight_path.is_some()
+    }
+
+    /// The campaign's records once this tool has run for these inputs: what it spends and what it
+    /// gives. `None` when nobody can say before it runs, because it rolls dice or asks for a choice,
+    /// and when it refuses.
+    pub(crate) fn ran(&self, parameters: &JsonMap, seen: &Seen) -> Option<Seen> {
+        let inner = &*self.0;
+        let host = inner.host();
+        let tool = host.tool(&inner.tool_name)?;
+        let mut bridge = seen.bridge(&inner.package_id).ok()?;
+        let bound = runtime_parameters(tool, &dict_of(parameters), &bridge, false).ok()?;
+        let run = |dice: &mut Dice| {
+            execute_tool(
+                &inner.tool_name,
+                &bound,
+                &*host,
+                Some(&mut bridge),
+                Combat::Bridge,
+                None,
+                dice,
+                None,
+                Some(ProcedureExecutor { depth: 0, combat: Combat::Bridge }),
+                NestedMode::Package,
+            )
+        };
+        let (result, _) = Dice::new().use_roll_source(Box::new(sylvia_engine::dice::NoDice), run);
+        if !result.ok()?.success {
+            return None;
+        }
+        let mut after = seen.clone();
+        for change in bridge.mutations().ok()? {
+            after.state.insert(format!("{}.{}", change.namespace, change.key), change.value);
+        }
+        for change in bridge.participant_mutations().ok()? {
+            let participant = after.participants.get_mut(&change.participant_id)?.as_object_mut()?;
+            participant.insert("data".into(), Json::Object(change.data));
+        }
+        Some(after)
+    }
+
     /// The campaign's records once this tool's cost for these inputs is taken, or `None` when it
     /// takes nothing now: it costs nothing, can't be paid, or its own preconditions refuse it.
     pub fn paid(&self, parameters: &JsonMap, seen: &Seen, open: &BTreeSet<String>) -> Option<Seen> {
@@ -1261,6 +1316,7 @@ impl PlayerActionChecker {
         parameters: &JsonMap,
         seen: &Seen,
         open: &BTreeSet<String>,
+        placed: bool,
         cost: &mut Vec<Cost>,
         unpaid: &mut bool,
     ) -> Control<Option<String>> {
@@ -1303,8 +1359,10 @@ impl PlayerActionChecker {
                 }
             }
         }
-        let bound = runtime_parameters(tool, &dict_of(parameters), &bridge, false)?;
-        player_preflight(&host, &inner.policy, &bound, &mut bridge, false, open)?;
+        if placed {
+            let bound = runtime_parameters(tool, &dict_of(parameters), &bridge, false)?;
+            player_preflight(&host, &inner.policy, &bound, &mut bridge, false, open)?;
+        }
         Ok(None)
     }
 }

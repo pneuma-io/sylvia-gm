@@ -29,6 +29,7 @@ const MAP = [
   { id: 'hoist', intent: 'hoist', label: 'Hoist', bindings: actor },
 ];
 
+let MAP_ID = 'boat';
 /** @param {any} [extra] */
 function setup(extra = {}) {
   /** @type {any} */
@@ -55,6 +56,8 @@ function setup(extra = {}) {
         'panelFeatureReason',
         'wordsReason',
         'queuedAhead',
+        'queueAsked',
+        'characterActionMarkup',
       ],
     },
     inject: [
@@ -94,6 +97,8 @@ function setup(extra = {}) {
       campaign_id: projection.campaign_id,
       revision: projection.revision,
       closed: null,
+      queue_asked: api.queueAsked(),
+      queue_counted: more.counted !== false,
       characters: [{ id: 'hero', turn: more.turn || [], options: own.map(owned) }],
       shared: (more.shared || []).map(owned),
     };
@@ -185,6 +190,86 @@ test('answers for another revision still place a control, and it stays off until
   assert.equal(has(api.panelMarkup(sheet), 'dive'), false);
 });
 
+/** @param {any} projection @param {string[]} actions a queue of these map actions, none run yet */
+const waiting = (projection, actions) => ({
+  campaign_id: projection.campaign_id,
+  session_id: 'gm',
+  sequence_id: 'q',
+  version: actions.length,
+  status: 'ready',
+  steps: actions.map((id, index) => ({
+    step_id: `${id}-${index}`,
+    status: 'pending',
+    actor: 'hero',
+    label: id,
+    source: { kind: 'panel', surface_id: MAP_ID, action_id: id },
+    selection: { crew: 'hero' },
+  })),
+});
+
+test('an answer counts only for the queue it was asked about, so a second quick press finds the button off', () => {
+  const { api, sheet, answer, action, projection } = setup();
+  const vent = () => api.panelActionBlockedReason(sheet, action('vent'), 'hero');
+  answer([{ action: 'vent' }]);
+  assert.equal(vent(), '');
+  api.state.actionSequence = waiting(projection, ['hoist']);
+  assert.equal(vent(), 'Checking whether this action is available…', 'the answer is about the queue before the press');
+  assert.ok(has(api.panelMarkup(sheet), 'vent'), 'who has it doesn’t change');
+  answer([{ action: 'vent' }]);
+  assert.equal(vent(), '');
+  api.state.actionSequence = waiting(projection, ['hoist', 'hoist']);
+  assert.equal(vent(), 'Checking whether this action is available…');
+  api.state.actionSequence = null;
+  assert.equal(vent(), 'Checking whether this action is available…', 'nor once the queue has run');
+});
+
+test('the page adds up the queue only where the owner couldn’t count it', () => {
+  const { api, map, sheet, answer, action, projection } = setup();
+  action('hoist').cost = { economy: 'action' };
+  action('dive').cost = { economy: 'action' };
+  const dive = () => api.panelActionBlockedReason(sheet, action('dive'), 'hero');
+  MAP_ID = map.id;
+  api.state.actionSequence = waiting(projection, ['hoist']);
+  answer([{ action: 'dive', cost_declared: false }], { counted: false });
+  assert.match(dive(), /Your action is already queued/);
+  // The owner ran every queued step, one that gives another action among them.
+  answer([{ action: 'dive', cost_declared: false }]);
+  assert.equal(dive(), '');
+  answer([{ action: 'dive', cost_declared: false, available: false, reason: 'The tide is out.' }]);
+  assert.notEqual(dive(), '');
+});
+
+test('a sheet keeps its stance and weapon groups, and Inventory its Reload, where the rules say who has them', () => {
+  const { api, sheet, answer } = setup();
+  const own = [
+    { id: 'stance-low', intent: 'set_stance', label: 'Get Low', params: { stance: 'low' } },
+    { id: 'stance-high', intent: 'set_stance', label: 'Stand Tall', params: { stance: 'high' } },
+    { id: 'reload', intent: 'reload_weapon', label: 'Reload the Swivel Gun' },
+    { id: 'cycle', intent: 'cycle_weapon', label: 'Cycle the Bolt' },
+  ];
+  sheet.actions = [...sheet.actions, ...own.map((item) => ({ bindings: actor, available: true, ...item }))];
+  sheet.data.entities.hero.stance = 'low';
+  const drawn = (/** @type {any[]} */ granted) => {
+    answer(granted);
+    return { sheet: api.characterActionMarkup(sheet, 'hero'), inventory: api.characterActionMarkup(sheet, 'hero', true) };
+  };
+  const all = own.map(({ id }) => ({ action: id }));
+  const [said, hinted] = [drawn(all), drawn(all.map((item) => ({ ...item, granted: null })))];
+  for (const { sheet: html, inventory } of [said, hinted]) {
+    assert.match(html, /aria-label="Posture"/);
+    assert.match(html, /data-panel-action-id="stance-low"[^>]*aria-current="true"/);
+    assert.doesNotMatch(html, /data-panel-action-id="stance-high"[^>]*aria-current/);
+    for (const id of ['reload', 'cycle']) assert.ok(has(html, id) && has(inventory, id), id);
+    assert.equal(has(inventory, 'stance-low'), false);
+  }
+  drawn(all);
+  const whole = api.panelMarkup(sheet);
+  for (const { id } of own) assert.equal(whole.split(`data-panel-action-id="${id}"`).length - 1, 1, `${id} is drawn once`);
+  const some = drawn([{ action: 'stance-low' }, { action: 'cycle' }]);
+  for (const id of ['stance-high', 'reload']) assert.equal(has(some.sheet + some.inventory, id), false, id);
+  assert.ok(has(some.sheet, 'stance-low') && has(some.inventory, 'cycle'));
+});
+
 test('where the host has no Game Master, buttons that only send words are off and give its note', () => {
   const { api, sheet, map, answer, action } = setup();
   answer([{ action: 'vent' }, { action: 'sing', asks_gm: true }, { action: 'tar' }]);
@@ -260,7 +345,7 @@ test('the options are read with the panels, after the queue’s waiting steps, a
       queued: [{ source: { kind: 'panel', surface_id: 'boat', action_id: 'row' }, selection: { crew: 'hero' } }],
     },
   ]);
-  assert.equal(api.state.panelOptions, options);
+  assert.deepEqual(JSON.parse(JSON.stringify(api.state.panelOptions)), { queue_asked: api.queueAsked(), ...options });
   // Another answer at the same revision draws again.
   const draws = context.drawn.length;
   let give = (/** @type {any} */ _answer) => {};

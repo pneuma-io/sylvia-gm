@@ -308,8 +308,10 @@ and its tool's character input must have that kind.
 
 The panels draw these answers and hold no rules of their own: a character is shown the controls
 it has, each open or off with the reason the tool gives. The steps waiting in the player's
-queue count first, each at its tool's declared cost, so what they will spend is spent for the
-next button.
+queue count first: each runs on a copy of what the player knows, so what it spends and what it
+gives (movement, another action, a resource) both hold for the next button, and nothing is
+saved. A step that rolls dice, asks for a choice or hands the decision to someone else can't be
+known before it runs, so only its tool's declared cost counts.
 
 A campaign whose own version says nothing about who has a control takes the answer from the
 newest later version of the same ruleset this copy of the app has, installed or shipped with
