@@ -174,7 +174,7 @@ pub fn invalid_rows(data: &[u8], session_ids: &HashSet<String>) -> Vec<RecordDia
 fn read_line(line: &[u8]) -> Option<Json> {
     let text = json::decode_detected(line).ok()?;
     let policy = HookPolicy { refuse_duplicates: true, refuse_constants: false };
-    json::loads_hooked(&text, policy).ok().map(|read| read.value).filter(Json::is_object)
+    json::loads_hooked(&text, policy).ok().map(|read| read.value).filter(|value| value.as_object().is_some())
 }
 
 /// A row of `provider_private_records` in [`FIELDS`] order, for validation: a value that is

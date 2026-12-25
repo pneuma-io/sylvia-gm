@@ -122,7 +122,7 @@ async fn an_open_repair_locks_its_campaign_against_play() {
             .await
             .unwrap();
     assert_eq!(cancelled["campaign_id"], json!(campaign_id));
-    assert!(cancelled["repair"].is_object(), "{cancelled}");
+    assert!(cancelled["repair"].as_object().is_some(), "{cancelled}");
     assert!(!is_repairing(&root, &campaign_id));
     assert_eq!(refused(&context, Method::RenameCampaign, rename).await, None, "cancelled: unlocked again");
 }

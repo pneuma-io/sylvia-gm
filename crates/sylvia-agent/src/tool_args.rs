@@ -264,6 +264,20 @@ impl<'de> Deserialize<'de> for NonBlank {
     }
 }
 
+/// A list with at least one item.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct OneOrMore<T>(pub(crate) Vec<T>);
+
+impl<'de, T: Deserialize<'de>> Deserialize<'de> for OneOrMore<T> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let items = Vec::deserialize(deserializer)?;
+        if items.is_empty() {
+            return Err(rule("must not be empty"));
+        }
+        Ok(Self(items))
+    }
+}
+
 /// For `#[serde(deserialize_with = "nullable")]` on an `Option` field: the field must be
 /// present, and `null` reads as `None`. Without it serde reads a missing `Option` field as
 /// `None` too.
