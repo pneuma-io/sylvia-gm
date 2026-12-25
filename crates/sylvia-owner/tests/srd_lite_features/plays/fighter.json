@@ -234,6 +234,16 @@
       ]}
     ]
   },
+  "fighter.second_wind/two-classes": {
+    "hero": {"level": 3, "also": {"class": "rogue", "level": 5}, "pools": {"second_wind": [2, 2]}, "max_hp": 60, "state": {"hp": 10}},
+    "rolls": [[10, 7]],
+    "steps": [
+      {"do": [{"use_srd_second_wind": {"actor": "hero"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.hp", "above": 10, "book": "healed"}
+      ]}
+    ]
+  },
   "fighter.action_surge/attack-twice": {
     "hero": {"level": 2, "pools": {"action_surge": [1, 1]}},
     "fight": true,
@@ -366,6 +376,24 @@
         {"at": "did.0.status", "equals": "action_committed"},
         {"at": "did.1.status", "equals": "rejected", "book": "allowed"},
         {"at": "hero.resources.action_surge", "equals": 1}
+      ]}
+    ]
+  },
+  "fighter.action_surge/magic-action": {
+    "hero": {"level": 2, "also": {"class": "wizard", "level": 3, "knows": {"wizard": ["blur"]}}, "abilities": {"intelligence": 16}, "pools": {"action_surge": [1, 1], "spell_slot_1": [4, 4], "spell_slot_2": [2, 2]}},
+    "fight": true,
+    "rolls": [],
+    "steps": [
+      {"do": [{"take_dodge_action": {"actor": "hero"}}, {"use_srd_action_surge": {"actor": "hero"}}, {"cast_spell": {"spell": "blur", "caster": "hero", "caster_state": "hero", "spell_grant": "wizard", "slot_resource": "spell_slot_2", "verbal_component_available": true, "somatic_component_available": true}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "did.2.status", "equals": "rejected", "book": "allowed"},
+        {"at": "hero.surged_action", "equals": 1},
+        {"at": "hero.resources.spell_slot_2", "equals": 2}
+      ]},
+      {"do": [{"ends_the_turn": true}, {"ends_the_turn": true}, {"cast_spell": {"spell": "blur", "caster": "hero", "caster_state": "hero", "spell_grant": "wizard", "slot_resource": "spell_slot_2", "verbal_component_available": true, "somatic_component_available": true}}], "shows": [
+        {"at": "did.2.status", "equals": "action_committed"},
+        {"at": "hero.resources.spell_slot_2", "equals": 1}
       ]}
     ]
   }

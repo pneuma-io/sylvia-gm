@@ -36,6 +36,7 @@
 //! A hero holds what the class's starter does, unless `"holds": {"main_hand": "rapier", "off_hand": null}`
 //! says otherwise, and wears what it does, unless `wears` names other armor.
 //! `data` replaces what the starter chose: their feats and the spells those give, say.
+//! `"also": {"class": "rogue", "level": 5}` is a second class of theirs, with its own `knows`.
 //!
 //! A feature used on somebody is given them as `"target_state": "wolf-1"`, or, beside `press`,
 //! `"on": "wolf-1"`: the player chooses them on the map. A play's fight is with a wolf, `at` so many
@@ -127,22 +128,30 @@ const ALLY: &str = "ally";
 
 /// The hero of a play, or their ally: the class's starter at a level, with what the play says of them.
 fn cast(id: &str, class: &str, hero: &J) -> Result<(J, J), String> {
-    let level = hero["level"].as_i64().expect("the hero's level");
     let record = read_json("rulesets/srd-lite/package-record.json");
-    let subclass = record["participant_artifacts"][0]["schema"]["properties"]["subclasses"]["properties"]
-        [class]["enum"][0]
-        .clone();
+    let mut classes = vec![(class, hero)];
+    classes.extend(hero.get("also").map(|also| (also["class"].as_str().expect("the other class"), also)));
+    let level_in = |of: &J| of["level"].as_i64().expect("the hero's level");
     let (character, mut state) = try_starter_with(class, id, |data, state| {
-        data.insert("level".into(), json!(level));
-        data.insert("classes".into(), json!([{"id": class, "level": level}]));
-        if level >= 3 {
-            data.insert("subclasses".into(), json!({class: subclass}));
+        data.insert("level".into(), json!(classes.iter().map(|(_, of)| level_in(of)).sum::<i64>()));
+        let levels = classes.iter().map(|(class, of)| json!({"id": class, "level": level_in(of)}));
+        data.insert("classes".into(), levels.collect());
+        let known = &record["participant_artifacts"][0]["schema"]["properties"]["subclasses"]["properties"];
+        let chosen = classes.iter().filter(|(_, of)| level_in(of) >= 3);
+        let chosen: JsonMap =
+            chosen.map(|(class, _)| ((*class).to_owned(), known[class]["enum"][0].clone())).collect();
+        if !chosen.is_empty() {
+            data.insert("subclasses".into(), J::Object(chosen));
         }
-        train(class, level, data, &record);
+        for (class, of) in &classes {
+            train(class, level_in(of), data, &record);
+        }
         for (ability, score) in hero["abilities"].as_object().into_iter().flatten() {
             data["abilities"][ability] = score.clone();
         }
-        learn(class, hero, data, &record);
+        for (class, of) in &classes {
+            learn(class, of, data, &record);
+        }
         for (field, value) in hero["data"].as_object().into_iter().flatten() {
             data.insert(field.clone(), value.clone());
         }
@@ -431,6 +440,10 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
     // The play is of the book's hero, not of one who makes the numbers come out.
     if let Some(level) = case["inputs"].get(format!("{class}_level")) {
         assert_eq!(&hero["level"], level, "{id}: the hero's level");
+    }
+    if let Some(also) = hero.get("also") {
+        let level = &case["inputs"][format!("{}_level", also["class"].as_str().unwrap())];
+        assert_eq!(&also["level"], level, "{id}: the hero's level in the other class");
     }
     for (short, ability) in ABILITIES {
         if let Some(score) = case["inputs"].get(short) {

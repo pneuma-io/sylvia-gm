@@ -434,6 +434,10 @@
       ]}
     ]
   },
+  "cleric.channel_divinity/two-classes": {
+    "waits": "Both classes still spend from one pool (#1524).",
+    "steps": []
+  },
   "cleric.sear_undead/damage": {
     "hero": {"level": 5, "abilities": {"wisdom": 18}, "pools": {"channel_divinity": [2, 2]}},
     "fight": true,

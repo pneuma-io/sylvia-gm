@@ -359,5 +359,15 @@
         ]
       }
     ]
+  },
+  "sorcerer.font_of_magic/two-classes": {
+    "hero": {"level": 4, "also": {"class": "bard", "level": 3}},
+    "steps": [
+      {"do": [{"rest": "long"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.resource_maxima.sorcery_point", "book": "points"},
+        {"at": "hero.resources.sorcery_point", "book": "points"}
+      ]}
+    ]
   }
 }

@@ -299,5 +299,15 @@
         {"at": "hero.resources.focus_point", "book": "points"}
       ]}
     ]
+  },
+  "monk.monks_focus/two-classes": {
+    "hero": {"level": 4, "also": {"class": "rogue", "level": 3}},
+    "steps": [
+      {"do": [{"rest": "long"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.resource_maxima.focus_point", "book": "points"},
+        {"at": "hero.resources.focus_point", "book": "points"}
+      ]}
+    ]
   }
 }
