@@ -11286,14 +11286,15 @@ fn the_player_walks_round_a_crowd_or_is_told_it_is_too_far() {
 
 /// Patches of mud lie on each other over the whole field, so many that a way of eleven or 33 legs
 /// takes more than one move may use. The player and the Game Master are told so in plain words, and
-/// the turn goes on: from the same place, with nothing spent, the player walks straight over as many.
+/// the turn goes on: the player then walks straight over as many, a way that takes 139 of her 140 ft, so
+/// the refusal has spent none of them.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_move_that_cannot_be_worked_out_is_refused_in_plain_words() {
     let told = "There is no way there that Sylvia can work out. Choose a nearer place.";
     let refusal = json!({"subject": "receipt", "path": ["steps", 0, "error"], "equals": told});
     let walks = json!({"subject": "receipt", "path": ["steps", 0, "status"], "equals": "committed"});
-    neri_walks("beyond-working-out", 200, 200, false, &[([-20, 15], refusal), ([-15, -40], walks)]);
+    neri_walks("beyond-working-out", 140, 200, false, &[([-20, 15], refusal), ([50, -30], walks)]);
     let crowd = Crowd { mud: 100, ..Crowd::new(&OPEN_GROUND) };
     crowd.goes_to("beyond-working-out-crowd", [40.0, 0.0], json!([refused(1, told), committed(2)]), |_| ());
 }
