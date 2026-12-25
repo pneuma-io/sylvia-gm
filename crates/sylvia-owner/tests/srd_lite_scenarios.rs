@@ -10122,6 +10122,27 @@ fn thunderwave_pushes_who_fails_the_save() {
     thunderwave_against_the_wolf("thunderwave-push", vec![], 2, 20.0, Some("Pushed 10 feet away"));
 }
 
+/// Two creatures between the map's squares both fail the save: each goes ten feet from where it
+/// stood, and the card has a row for each.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn thunderwave_pushes_two_creatures_between_the_squares() {
+    let stands = |entity: usize, at: [f64; 3]| json!({"subject": "state", "path": [LASTING, "spatial_scene", "entities", entity, "position"], "equals": at});
+    NeriCast::new("thunderwave", "cast-direction", "spell_slot_1", json!({"orientation": [1, 0]}))
+        .stage(|scene| scene["entities"][1]["position"] = json!([5.5, 1, 0]))
+        .with_bram([7.0, -2.0, 0.0])
+        .dice([rolled(8, &[1, 2]), rolled(20, &[2, 2])].concat())
+        .passes(
+            "thunderwave-two-between-squares",
+            json!([
+                stands(1, [15.5, 1.0, 0.0]),
+                stands(2, [17.0, -7.0, 0.0]),
+                card_detail(2, json!("Pushed 10 feet away")),
+                card_detail(5, json!("Pushed 10 feet away"))
+            ]),
+        );
+}
+
 /// A creature that makes the save stays where it is.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
