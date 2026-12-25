@@ -731,7 +731,9 @@ pub fn prepare_tool_context<'a>(
             "precondition_evaluation",
         ))));
     }
-    if !failures.is_empty() {
+    // A look isn't told no while another condition couldn't be worked out: the answer isn't known.
+    let unknown = budget.attempting.get() && evaluation_error.is_some();
+    if !failures.is_empty() && !unknown {
         if evaluation_error.is_some() && failures.len() < 64 {
             failures.push(
                 "The Ruleset could not evaluate another precondition. If the declared inputs are complete, report a Ruleset defect."
@@ -803,6 +805,11 @@ fn settle(
     let Some(bridge) = ctx.state_bridge.as_deref_mut() else {
         return Ok(None);
     };
+    if ctx.budget.attempting.get()
+        && (ledger.ends_fight(&tool.name) || ledger.turn_start.contains_key(&tool.name))
+    {
+        return Err(ExecError::effect("call", "This effect is unavailable inside an attempt"));
+    }
     let mut wrote = false;
     if ledger.ends_fight(&tool.name) {
         for entity in bridge.entity_ids() {

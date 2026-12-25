@@ -63,6 +63,7 @@ pub const EFFECT_BODY_FIELDS: &[(&str, &[&str])] = &[
         &["scene", "snapshot", "recipe", "source", "targets", "point", "area", "path", "params", "delay_ms"],
     ),
     ("for_each", &["collection", "as", "do"]),
+    ("attempt", &["do", "on_refusal"]),
     ("sort", &["collection", "by", "direction"]),
     ("apply_ability_damage", &["target", "ability", "amount"]),
     ("count_successes", &["pool", "modifier", "threshold"]),
@@ -123,6 +124,7 @@ pub const NEUTRAL_EFFECT_HANDLERS: &[&str] = &[
     "advance_time",
     "aoe",
     "apply_condition",
+    "attempt",
     "call",
     "clock_create",
     "clock_tick",
@@ -418,7 +420,7 @@ impl Collector {
                         ),
                         _ => None,
                     };
-                    for branch in ["on_true", "on_false", "do", "consequence"] {
+                    for branch in ["on_true", "on_false", "do", "consequence", "on_refusal"] {
                         if let Some(nested) = body.get_str(branch) {
                             let scoped = branch == "do" && loop_name.is_some();
                             if scoped {

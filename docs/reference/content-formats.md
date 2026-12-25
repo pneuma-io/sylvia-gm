@@ -110,6 +110,36 @@ never stops inside one. `exclude_entity_ids` lists the bodies that don't fill th
 creature counts by its space alone. The cells of the answer are the places it may stop, in order.
 Its position in each is where it stands now, moved by whole cells.
 
+An `attempt` step is a look partway through an action. It asks whether the rules allow something and
+does something else when they don't, so what a creature does by itself can't stop its turn:
+
+```yaml
+- attempt:
+    do:
+    - call: check_the_way
+      params: {creature_id: '{_runner_id}', destination: '{_place}'}
+    - set: {field: _clear, value: true}
+    on_refusal:
+    - set: {field: _clear, value: false}
+- call: move_creature
+  params: {creature_id: '{_runner_id}', destination: '{_place}'}
+  condition: _clear == true
+```
+
+The `do` steps, and those of every tool they call, may use only what a check before an action may
+use: `set`, `require`, `call`, `condition`, `for_each`, `sort`, `list_push`, `list_pop`,
+`table_lookup`, `spatial_query` and another `attempt`. Rolls, damage, questions, clocks and moves
+come after the attempt. The ruleset check reports any other step written in `do`, and a call to a
+tool that always runs one; a tool that runs one only sometimes fails the action when it does.
+
+When a `require` or an opening condition refuses, everything the `do` steps set goes back and the
+steps of `on_refusal` run. `on_refusal` is optional. When nothing refuses, what they set stands. A
+mistake in the ruleset, a wrong input among them, fails the action as anywhere else, and so does a rule
+whose one condition refuses while another couldn't be worked out. A called rule's cost is neither
+checked nor paid, as in any call, and a rule that begins a turn or ends a fight can't be called there.
+The steps count towards the action's limit whether or not they stand, and so do their map questions,
+so try a fixed, small number of times.
+
 The runtime admission and Lite builder limits are 501,000 structural nodes. The additional
 1,000 nodes accommodate route declarations above the retained 499,980-node package; depth,
 member, byte and per-action execution limits are unchanged.
