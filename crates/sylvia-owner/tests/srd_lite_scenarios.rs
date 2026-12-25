@@ -8000,6 +8000,101 @@ fn a_failed_search_leaves_a_creature_hidden() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// The hider's own total decides, not the number the GM gives: 13 beats the 10 the wolf was given
+/// and not Pip's 18.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_search_must_beat_the_hiders_own_total() {
+    let result = the_wolf_searches_for_pip(
+        "search-hiders-total",
+        12,
+        json!([
+            committed(4),
+            {"subject": "tool_results", "path": [4, "result", "result", "context", "_d20_total"], "equals": 13},
+            {"subject": "tool_results", "path": [4, "result", "result", "context", "_d20_outcome"],
+             "equals": "failure"},
+            {"subject": "state", "path": [ENTITIES, "pip", "hidden"], "equals": true}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The wolf hides from Pip (Stealth 15 + 2 = 17). On her next turn she Searches for it with
+/// `search_die`: `card` is what the player reads, and `hidden` whether the wolf still is.
+fn pip_searches_for_the_wolf(id: &str, search_die: i64, card: J, hidden: bool) {
+    let (rogue, rogue_state) = pip();
+    let start = tool(
+        "start_combat_encounter_entities",
+        json!({"first_actor": "pip", "second_actor": "wolf-1", "first_surprised": false,
+               "second_surprised": false, "tie_winner": "first",
+               "combat_scenes": [field(vec![body("pip", [0.0, 0.0, 0.0], "humanoid"),
+                                            body("wolf-1", [30.0, 0.0, 0.0], "beast")])]}),
+    );
+    let hides = wolf_takes(
+        "hide_srd_action",
+        json!({"heavily_obscured": true, "cover": "none", "outside_enemy_line_of_sight": true,
+               "enemy_within_5_feet": false, "circumstantial_modifier": 0, "advantage": false,
+               "disadvantage": false}),
+    );
+    let searches = tool(
+        "search_srd_action",
+        json!({"actor": "pip", "skill": "perception", "target_state": "wolf-1", "target_number": 10,
+               "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}),
+    );
+    let result = play(json!({
+        "id": id, "description": "The ready rogue looks for a wolf that hid.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"pip": rogue_state}}],
+        "participants": [rogue], "rolls": [d20(15), d20(5), d20(15), d20(search_die)],
+        "steps": [
+            step("I wait.", vec![sturdy_wolf(), start, ends_the_turn(), hides, ends_the_turn()],
+                 json!([committed(3), holds("wolf-1", "hidden_check_total", json!(17))])),
+            step("Where did it go?", vec![searches], json!([
+                committed(0),
+                {"subject": "tool_results", "path": [0, "result", "result", "result_card", "summary"], "equals": card},
+                holds("wolf-1", "hidden", json!(hidden))
+            ]))
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A player's character finds the hidden wolf, and the card names it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_player_finds_a_hidden_enemy() {
+    let row = |label: &str, value: J| json!({"label": label, "value": value, "emphasis": label == "Outcome"});
+    pip_searches_for_the_wolf(
+        "search-player-finds",
+        20,
+        json!([
+            row("Outcome", json!("Success")),
+            row("DC", json!(17)),
+            row("Found", json!("Wolf")),
+            row("Actor", json!("Pip Venn")),
+            row("Ability", json!("Wisdom"))
+        ]),
+        false,
+    );
+}
+
+/// A player's failed Search says nothing of what is there: no creature, and no DC, which would be the
+/// hider's own total.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_players_failed_search_gives_nothing_away() {
+    let row = |label: &str, value: J| json!({"label": label, "value": value, "emphasis": label == "Outcome"});
+    pip_searches_for_the_wolf(
+        "search-player-fails",
+        2,
+        json!([
+            row("Outcome", json!("Failure")),
+            row("Actor", json!("Pip Venn")),
+            row("Ability", json!("Wisdom"))
+        ]),
+        true,
+    );
+}
+
 /// In an enemy's sight Hide is refused for that reason, and the Bonus Action isn't spent.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]

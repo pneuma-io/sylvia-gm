@@ -69353,6 +69353,13 @@ tools:
     - set:
         field: _success
         value: _d20_outcome == 'success'
+    - set:
+        field: _search_shown_dc
+        value: _target_number
+    - set:
+        field: _search_shown_dc
+        value: null
+      condition: _success == false and actor.creature_kind == 'character'
     - call: record_srd_search_observation
       params:
         actor_state: '{_actor_state_id}'
@@ -69486,7 +69493,8 @@ tools:
           emphasis: true
         - label: DC
           value:
-            path: context._target_number
+            path: context._search_shown_dc
+          optional: true
         - label: Found
           value:
             path: context._search_found_name
