@@ -1,0 +1,555 @@
+{
+ "about": "What a table knows when a character casts a spell as a campaign's first action. The spells come from the package; only a spell that needs a choice of its own is named here.",
+ "record": "rulesets/srd-lite/package-record.json",
+ "runtime": "rulesets/srd-lite/runtime/ruleset.yaml",
+ "starters": "app-data/campaign/srd-starters.json",
+ "starter": "wizard",
+ "kind": "player_character",
+ "campaign": {
+  "advancement": {
+   "method": "milestone",
+   "starting_level": 1,
+   "maximum_level": 20,
+   "recipients": "per_character"
+  }
+ },
+ "caster": "caster",
+ "companions": [
+  "friend"
+ ],
+ "setup": [
+  {
+   "action": "prepare_srd_creature",
+   "inputs": {
+    "creature_id": "bandit",
+    "name": "Bandit",
+    "source": "SRD 5.2.1 Bandit stat block.",
+    "armor_class": 12,
+    "hit_points": 11,
+    "speed": 30,
+    "size_rank": 2,
+    "challenge_rating_eighths": 1,
+    "initiative_modifier": 1,
+    "creature_type": "humanoid",
+    "strength_score": 11,
+    "dexterity_score": 12,
+    "constitution_score": 12,
+    "intelligence_score": 10,
+    "wisdom_score": 10,
+    "charisma_score": 10,
+    "strength_save": 0,
+    "dexterity_save": 1,
+    "constitution_save": 1,
+    "intelligence_save": 0,
+    "wisdom_save": 0,
+    "charisma_save": 0
+   }
+  }
+ ],
+ "spells": {
+  "definitions": "spells",
+  "casting": "spell_casting",
+  "sources": "spell_grants",
+  "playable": "srd_lite_implemented",
+  "lasts": [
+   "duration_rounds",
+   "effect_rounds",
+   "concentration"
+  ]
+ },
+ "clock_field": "lasting_tick",
+ "end_field": "expires_tick",
+ "openings": [
+  {
+   "steps": [
+    {
+     "action": "record_srd_lite_exploration_object",
+     "inputs": {
+      "object_id": "staff",
+      "fiction": "A plain walking staff.",
+      "extent": [
+       0.5,
+       0.5,
+       6
+      ],
+      "size_rank": 1
+     }
+    },
+    {
+     "action": "record_srd_hand_sized_form",
+     "inputs": {
+      "caster_state": "caster",
+      "form_id": "hand",
+      "fiction": "A pale hand.",
+      "kind": "image",
+      "extent": [
+       0.5,
+       0.5,
+       0.5
+      ]
+     }
+    }
+   ],
+   "casts": {
+    "any": [
+     {
+      "action": "cast_spell_outside_combat",
+      "names_spell": true
+     }
+    ],
+    "1_minute": [
+     {
+      "action": "begin_srd_spell_cast",
+      "names_spell": true
+     },
+     {
+      "action": "continue_srd_spell_cast",
+      "inputs": {
+       "elapsed_rounds": 10,
+       "uninterrupted": true,
+       "verbal_component_available": true,
+       "somatic_component_available": true,
+       "material_component_available": true
+      }
+     }
+    ]
+   }
+  },
+  {
+   "steps": [
+    {
+     "action": "start_combat_encounter_entities",
+     "inputs": {
+      "first_actor": "caster",
+      "second_actor": "bandit",
+      "first_surprised": false,
+      "second_surprised": true,
+      "tie_winner": "first",
+      "combat_scenes": [
+       {
+        "format": 1,
+        "map": {
+         "id": "field",
+         "revision": 1,
+         "bounds": {
+          "min": [
+           -60,
+           -60,
+           -10
+          ],
+          "max": [
+           60,
+           60,
+           60
+          ]
+         },
+         "grid": {
+          "cell_size": 5,
+          "unit": "ft",
+          "origin": [
+           -60,
+           -60
+          ]
+         },
+         "layers": [
+          {
+           "id": "ground",
+           "min_elevation": -10,
+           "max_elevation": 60
+          }
+         ]
+        },
+        "entities": [
+         {
+          "id": "caster",
+          "map_id": "field",
+          "position": [
+           0,
+           0,
+           0
+          ],
+          "footprint": {
+           "kind": "box",
+           "half_extents": [
+            0.4,
+            0.4
+           ]
+          },
+          "height": 6,
+          "facing": [
+           1,
+           0
+          ],
+          "active": true,
+          "movement": "blocking",
+          "visibility": "opaque",
+          "metadata": {
+           "participant_ref": "caster",
+           "plane": "material",
+           "lighting": "bright",
+           "creature_type": "humanoid",
+           "player": {
+            "label": "caster",
+            "kind": "creature"
+           }
+          }
+         },
+         {
+          "id": "friend",
+          "map_id": "field",
+          "position": [
+           0,
+           5,
+           0
+          ],
+          "footprint": {
+           "kind": "box",
+           "half_extents": [
+            0.4,
+            0.4
+           ]
+          },
+          "height": 6,
+          "facing": [
+           1,
+           0
+          ],
+          "active": true,
+          "movement": "blocking",
+          "visibility": "opaque",
+          "metadata": {
+           "participant_ref": "friend",
+           "plane": "material",
+           "lighting": "bright",
+           "creature_type": "humanoid",
+           "player": {
+            "label": "friend",
+            "kind": "creature"
+           }
+          }
+         },
+         {
+          "id": "bandit",
+          "map_id": "field",
+          "position": [
+           5,
+           0,
+           0
+          ],
+          "footprint": {
+           "kind": "box",
+           "half_extents": [
+            0.4,
+            0.4
+           ]
+          },
+          "height": 6,
+          "facing": [
+           1,
+           0
+          ],
+          "active": true,
+          "movement": "blocking",
+          "visibility": "opaque",
+          "metadata": {
+           "participant_ref": "bandit",
+           "plane": "material",
+           "lighting": "bright",
+           "creature_type": "humanoid",
+           "player": {
+            "label": "bandit",
+            "kind": "creature"
+           }
+          }
+         }
+        ],
+        "geometry": [
+         {
+          "id": "floor",
+          "map_id": "field",
+          "volume": {
+           "kind": "box",
+           "min": [
+            -60,
+            -60,
+            -1
+           ],
+           "max": [
+            60,
+            60,
+            0
+           ]
+          },
+          "active": true,
+          "movement": "blocking",
+          "visibility": "opaque",
+          "occupies_cells": true,
+          "destroyed": {
+           "active": false,
+           "movement": "passable",
+           "visibility": "clear"
+          },
+          "metadata": {
+           "material": "stone",
+           "plane": "material",
+           "ground": true
+          }
+         }
+        ],
+        "zones": [
+         {
+          "id": "daylight",
+          "map_id": "field",
+          "shape": {
+           "kind": "box",
+           "min": [
+            -60,
+            -60,
+            -10
+           ],
+           "max": [
+            60,
+            60,
+            60
+           ]
+          },
+          "metadata": {
+           "plane": "material",
+           "lighting": "bright"
+          }
+         }
+        ],
+        "terrain": []
+       }
+      ]
+     }
+    },
+    {
+     "action": "begin_combat_turn",
+     "inputs": {
+      "actor": "caster"
+     }
+    }
+   ],
+   "casts": {
+    "any": [
+     {
+      "action": "cast_spell",
+      "names_spell": true
+     }
+    ]
+   }
+  }
+ ],
+ "given": {
+  "verbal_component_available": true,
+  "somatic_component_available": true,
+  "material_component_available": true,
+  "all_targets_willing": true,
+  "target_willing": true,
+  "cover": "none",
+  "origin_distance": 5,
+  "origin_has_clear_path": true,
+  "caster_can_see_origin": true,
+  "all_targets_in_area": true
+ },
+ "aims": [
+  {},
+  {
+   "target": "caster"
+  },
+  {
+   "targets": [
+    "caster"
+   ]
+  },
+  {
+   "target": "friend"
+  },
+  {
+   "targets": [
+    "friend"
+   ]
+  },
+  {
+   "target": "bandit"
+  },
+  {
+   "targets": [
+    "bandit"
+   ]
+  }
+ ],
+ "choices": {
+  "blindness_deafness": {
+   "blinded_targets": [
+    "bandit"
+   ]
+  },
+  "enhance_ability": {
+   "strength_targets": [
+    "friend"
+   ]
+  },
+  "fire_shield": {
+   "actor_spell_choice": "warm"
+  },
+  "geas": {
+   "geas_command": "Guard the bridge.",
+   "geas_suicidal": false
+  },
+  "suggestion": {
+   "activity_words": [
+    "guard",
+    "the",
+    "bridge"
+   ],
+   "activity_achievable": true,
+   "activity_harmful": false
+  },
+  "guidance": {
+   "selected_skill": "arcana"
+  },
+  "protection_from_energy": {
+   "selected_damage_type": "fire"
+  },
+  "dragons_breath": {
+   "selected_damage_type": "fire"
+  },
+  "mage_hand": {
+   "utility_output_id": "hand",
+   "utility_form_id": "hand",
+   "utility_point": [
+    5,
+    5,
+    0
+   ],
+   "mage_hand_placement": "beside the lamp",
+   "mage_hand_caster_distance": 5,
+   "mage_hand_clear_path": true,
+   "minor_same_plane": true
+  },
+  "light": {
+   "illumination_object": "staff"
+  },
+  "alter_self": {
+   "transformation_option": "aquatic"
+  },
+  "polymorph": {
+   "transformation_form": "giant_rat"
+  },
+  "guardian_of_faith": {
+   "force_id": "guardian",
+   "summon_id": "guardian",
+   "created_actor_position": [
+    0,
+    20,
+    0
+   ],
+   "created_actor_height": 10,
+   "created_actor_lighting": "bright"
+  },
+  "summon_dragon": {
+   "created_actor_placement": "beside the caster",
+   "created_actor_distance": 5,
+   "created_actor_space_unoccupied": true,
+   "created_actor_clear_path": true,
+   "created_actor_space_visible": true,
+   "summon_id": "dragon",
+   "created_actor_position": [
+    0,
+    20,
+    0
+   ],
+   "selected_damage_type": "fire"
+  },
+  "arcane_eye": {
+   "information_position": [
+    0,
+    20,
+    5
+   ],
+   "information_lighting": "bright"
+  },
+  "cloud_of_daggers": {
+   "environment_origin": [
+    0,
+    20,
+    2.5
+   ]
+  },
+  "daylight": {
+   "illumination_position": [
+    0,
+    20,
+    0
+   ]
+  },
+  "fog_cloud": {
+   "environment_origin": [
+    0,
+    20,
+    0
+   ]
+  },
+  "insect_plague": {
+   "environment_origin": [
+    0,
+    40,
+    0
+   ]
+  },
+  "sleet_storm": {
+   "environment_origin": [
+    0,
+    20,
+    0
+   ]
+  },
+  "stinking_cloud": {
+   "environment_origin": [
+    0,
+    20,
+    0
+   ]
+  },
+  "wall_of_fire": {
+   "environment_origin": [
+    0,
+    20,
+    0
+   ],
+   "environment_fire_wall_shape": "line",
+   "environment_fire_wall_length": 20,
+   "environment_wall_axis": "east_west",
+   "environment_fire_wall_side": "north"
+  },
+  "wall_of_stone": {
+   "solid_wall_origin": [
+    0,
+    20,
+    5
+   ],
+   "solid_wall_axis": "east_west"
+  },
+  "web": {
+   "environment_origin": [
+    0,
+    20,
+    0
+   ],
+   "environment_web_layer": "floor",
+   "environment_web_anchor_ids": []
+  },
+  "zone_of_truth": {
+   "dialogue_position": [
+    0,
+    20,
+    0
+   ]
+  }
+ },
+ "left_out": {
+  "shield": "Its one round runs from a reaction, which only a fight offers, and a fight's own turns start the clock."
+ }
+}
