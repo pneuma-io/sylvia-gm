@@ -267,8 +267,8 @@ fn stand_in_reader() -> sylvia_agent::builder::character_tools::ParticipantReade
 /// The loader's room rule and departure D43: the Ruleset skill's scenario paragraph says scenarios
 /// run without the tool loader, each request listing the tools offered so far and which can be
 /// called. A section before [`ADVANCED`] says what a revision must keep for saved campaigns
-/// to update. 0.4.1's recorded skill text gets both, and its hash the new text's hash, wherever they
-/// appear.
+/// to update, and a sentence says how what a creature does by itself never stops its turn. 0.4.1's
+/// recorded skill text gets all three, and its hash the new text's hash, wherever they appear.
 fn with_later_skill_text(vectors: &mut Json) {
     const ADVANCED: &str =
         "For a deliberately small Ruleset or advanced low-level control, the guarded direct-runtime layout\n";
@@ -286,8 +286,14 @@ fn with_later_skill_text(vectors: &mut Json) {
         "tool offered so far and says which can be called. Use request expectations to check when narration\n",
         "is withheld or control returns to the player.\n",
     );
-    type Edits<'a> = [(&'a str, &'a str); 2];
-    let edits: Edits<'_> = [(OLD, NEW), (ADVANCED, &revising)];
+    const MANIFEST: &str = "manifest tool declarations, content roots, or generated content declarations.\n";
+    let by_itself = format!(
+        "{MANIFEST}{}{}",
+        "What a creature does by itself must never stop its turn: ask the rule first in an `attempt` step,\n",
+        "whose `do` steps may only look, then act, or take its `on_refusal` steps instead.\n",
+    );
+    type Edits<'a> = [(&'a str, &'a str); 3];
+    let edits: Edits<'_> = [(OLD, NEW), (ADVANCED, &revising), (MANIFEST, &by_itself)];
     fn hashes(value: &Json, edits: &Edits<'_>, found: &mut Vec<(String, String)>) {
         match value {
             Json::Object(map) => {
