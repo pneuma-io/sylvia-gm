@@ -346,7 +346,7 @@ impl Review {
             if extension(&found.path) == "json" { preview_lorebook(&source, &stem)? } else { None };
         let (digest, mut rows) = if let Some(lorebook) = lorebook {
             let mut row = serde_json::json!(lorebook.reply());
-            row["in_library"] = is_saved_from(storage_root, &lorebook.source_sha256)?.into();
+            row["in_library"] = is_saved_from(storage_root, &lorebook.source_sha256, "")?.into();
             self.hold(&lorebook.source_sha256, &lorebook.kept, work)?;
             (lorebook.source_sha256, vec![row])
         } else {

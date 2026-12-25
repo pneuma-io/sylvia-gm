@@ -235,6 +235,7 @@
     "result-cards.js",
     "rig-motion.js",
     "ruleset-browser.js",
+    "saved-characters.js",
     "session-activity.js",
     "session-render.js",
     "session-view.js",
