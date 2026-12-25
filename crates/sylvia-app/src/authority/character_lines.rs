@@ -65,7 +65,7 @@ pub(super) fn fill(
         let groups: BTreeMap<String, LineGroup> =
             serde_json::from_value(declared.clone()).unwrap_or_default();
         let Some(data) = surface.get_mut("data").and_then(Json::as_object_mut) else { continue };
-        let mut creatures = listed(data);
+        let mut creatures = listed(data.values());
         if groups.values().any(|group| group.who == Who::Creatures) {
             creatures.extend(on_maps.iter().cloned());
         }
@@ -150,8 +150,8 @@ fn owner_of<'a>(campaign: &'a CampaignState, creature: &str) -> Option<&'a str> 
 }
 
 /// The characters a panel may show: every id in the lists of its data. Only a participant's is used.
-fn listed(data: &JsonMap) -> BTreeSet<String> {
-    let lists = data.values().filter_map(Json::as_array);
+fn listed<'a>(data: impl Iterator<Item = &'a Json>) -> BTreeSet<String> {
+    let lists = data.filter_map(Json::as_array);
     lists.flatten().filter_map(|item| item["id"].as_str().map(str::to_owned)).collect()
 }
 
