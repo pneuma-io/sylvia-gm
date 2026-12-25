@@ -14,6 +14,7 @@
     sessionStillOpen,
     setInlineStatus,
   } = window.SylviaSessionActivity;
+  const { bodyName, creatureName } = window.SylviaCreatureNames;
   // Defined in scripts that load after this one: looked up when called.
   const { cancelRigRuns, playCommittedRigMotion } = lateBound('SylviaRigMotion', [
     'cancelRigRuns',
@@ -46,7 +47,6 @@
     disconnectTacticalObservers,
     renderTacticalGridPanel,
     tacticalActionSelection,
-    tacticalBodyName,
     tacticalActorChoice,
     tacticalCastChoice,
     tacticalCastChoices,
@@ -64,7 +64,6 @@
     'disconnectTacticalObservers',
     'renderTacticalGridPanel',
     'tacticalActionSelection',
-    'tacticalBodyName',
     'tacticalActorChoice',
     'tacticalCastChoice',
     'tacticalCastChoices',
@@ -535,14 +534,14 @@
         for (const member of surface.data?.participants || []) {
           choices.set(member.id, {
             id: member.id,
-            name: member.data?.name || surface.data?.entities?.[member.id]?.name || member.id,
+            name: creatureName(member.id) || member.id,
           });
         }
         for (const actor of state.panelProjection?.player_control?.actors || []) {
           if (surface.data?.entities?.[actor.id] && !choices.has(actor.id)) {
             choices.set(actor.id, {
               id: actor.id,
-              name: surface.data.entities[actor.id].name || actor.name || actor.id,
+              name: creatureName(actor.id) || actor.name || actor.id,
             });
           }
         }
@@ -1637,12 +1636,7 @@
       (/** @type {JsonRecord} */ item) => item.renderer === 'encounter',
     )?.data;
     const combat = encounter?.combat;
-    const nameOf = (/** @type {string} */ id) =>
-      encounter?.participants?.find((/** @type {JsonRecord} */ item) => item.id === id)?.data?.name ||
-      encounter?.entities?.[id]?.name ||
-      map.data?.entities?.find((/** @type {JsonRecord} */ item) => tacticalActorId(map, item.id) === id)?.display
-        ?.label ||
-      'this character';
+    const nameOf = (/** @type {string} */ id) => creatureName(id) || 'this character';
     if (combat?.encounter_active) {
       const current = combat.current_actor || combat.active_actor;
       if (current && current !== actorRef) return `Waiting for ${nameOf(actorRef)}’s turn.`;
@@ -2049,11 +2043,7 @@
         ['party', 'unit_list'].includes(item.renderer) && item.data?.entities?.[actorId],
     );
     const entity = source?.data.entities[actorId] || {};
-    const actingName =
-      source?.data.participants?.find((/** @type {JsonRecord} */ member) => member.id === actorId)?.data?.name ||
-      body.display?.label ||
-      entity.name ||
-      actorId;
+    const actingName = bodyName(body);
     return (
       `<div class="map-turn-strip" data-selected-actor="${escapeHtml(actorId)}">${actorTokenMarkup(actorId, actingName)}` +
       // Only the creature whose turn it is acts; on anyone else's turn the selection is just a selection.
@@ -2108,7 +2098,7 @@
     const selection = tacticalSelection(surface);
     const named = (/** @type {string} */ id) => {
       const entity = surface.data.entities.find((/** @type {JsonRecord} */ item) => item.id === id);
-      return tacticalBodyName(entity) || panelIdentifierLabel(id);
+      return bodyName(entity) || panelIdentifierLabel(id);
     };
     if (!selection.actor) return noActorReason(true);
     if (Object.values(action.bindings || {}).includes('targets') && selection.targets?.length)
@@ -2390,11 +2380,7 @@
     const combat = encounter?.combat;
     const id = combat?.encounter_active ? combat.current_actor || combat.active_actor : null;
     if (typeof id !== 'string' || !id) return null;
-    const name =
-      encounter?.participants?.find((/** @type {JsonRecord} */ item) => item.id === id)?.data?.name ||
-      encounter?.entities?.[id]?.name ||
-      null;
-    return { id, name };
+    return { id, name: creatureName(id) || null };
   }
   // The GM-controlled creature whose turn it is in a fight (an enemy or a companion), or null.
   function gmCreatureTurn() {
