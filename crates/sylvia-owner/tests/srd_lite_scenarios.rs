@@ -4081,6 +4081,29 @@ fn map_web_fills_the_chosen_point() {
         .passes("map-cast-web", json!([neri_area("spell", json!("web")), neri_area("active", json!(true))]));
 }
 
+/// A wolf that starts its turn in Web and fails its save is Restrained, and the saved condition
+/// names no caster, because Web passes none.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_wolf_restrained_by_web_saves_no_made_up_caster() {
+    let neri = NeriCast::new("web", "cast-point", "spell_slot_2", json!({"aim_point":[30,0,0]}))
+        .wolf_at(30.0)
+        .dice(rolled(20, &[1]));
+    let source = |field: &str, equals: J| json!({"subject":"state","path":[LASTING,"timed_condition_sources","tc01",field],"equals":equals});
+    let cast = neri.commits(json!([neri_area("active", json!(true))]));
+    let turn = step(
+        "I hold it there.",
+        vec![tool("end_combat_turn", json!({}))],
+        json!([
+            holds("wolf-1", "conditions", json!(["restrained"])),
+            source("spell_id", json!("web")),
+            source("source_caster_id", J::Null)
+        ]),
+    );
+    let result = neri.play_steps("web-restrains-the-wolf", vec![cast, turn]);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn map_cloud_of_daggers_fills_the_chosen_point() {
