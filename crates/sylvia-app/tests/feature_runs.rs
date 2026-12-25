@@ -457,8 +457,33 @@ fn a_tool_that_refuses_gaps_goes_on_when_it_reads_none() {
         night.call_in(&install(source), "go_together", &json!({"courier": "crate", "helper": "ann"}))
     };
     assert!(matches!(go(&source), Err(MechanicFailure::NotWorkedOut(_))));
-    let unread = go(&source.replacen(reads, "value: {bonus: _level, because: []}", 1)).expect("it goes on");
-    assert!(gap(&unread)["rule"].as_str().unwrap().ends_with("feature steady_hand"));
+    // Nothing of the result read, and a part of it that no feature's gap is in.
+    for others in ["value: {bonus: _level, because: []}", "value: {bonus: _level, because: _helped.said}"] {
+        let unread =
+            go(&source.replacen(reads, others, 1)).unwrap_or_else(|error| panic!("{others}: {error:?}"));
+        assert!(gap(&unread)["rule"].as_str().unwrap().ends_with("feature steady_hand"), "{others}");
+    }
+}
+
+/// What the tool gives a moment and can't work out counts once a feature the holder has reads it.
+#[test]
+fn a_tool_that_refuses_gaps_goes_on_when_no_feature_reads_what_it_gives() {
+    let family = "\n  errand:\n    parameters:";
+    let given = "after_dark: state.dark";
+    let errand = |source: String| {
+        assert!(source.contains(family) && source.contains(given));
+        searching(
+            &source.replace(family, "\n  errand:\n    failed_values: refuse\n    parameters:").replacen(
+                given,
+                "after_dark: 'definitions.rates[errand]'",
+                1,
+            ),
+        )
+    };
+    assert!(matches!(errand(SOURCE.to_owned()), Err(MechanicFailure::NotWorkedOut(_))));
+    let unread = errand(night_eyes("changes: {bonus: level // 3}")).expect("it goes on");
+    assert_eq!(errand_of(&unread)["because"], json!(["Night Eyes", "Old Hand"]));
+    assert_eq!(gap(&unread)["value"], "definitions.rates[errand]");
 }
 
 /// A change's text is a formula when it reads a name the answer has, and is the text itself

@@ -542,7 +542,7 @@ takes (a text for a `sum`), that answer says nothing at all and the other featur
 action goes ahead, and the gap is told like any value a rule can't work out: on the player's card, in
 the Game Master's result, and in the private record, which names the feature. A source that can't be
 read gives no features and is told the same way. A tool that says `failed_values: refuse` is refused
-for a feature's gap as for its own, once one of its steps reads the result.
+for a feature's gap as for its own, once one of its steps reads a change the feature would have made.
 
 The step rolls nothing and changes nothing, so a control's `preflight` may reach a moment too: the
 control then greys out for a character whose features don't allow it.
