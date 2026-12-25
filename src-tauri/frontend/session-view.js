@@ -257,6 +257,13 @@
   function updateLifecycleControls(indexEntry, snapshot) {
     const lifecycle = snapshot && ((snapshot.lifecycle && snapshot.lifecycle.value) || snapshot.lifecycle);
     const selected = Boolean(snapshot);
+    // What happened to one campaign isn't left standing under another.
+    for (const target of ['campaign-management', 'campaign-deletion']) {
+      const status = $(`${target}-status`);
+      const campaignId = state.activeCampaignId || '';
+      if ((status.dataset.campaignId || '') !== campaignId) setInlineStatus('', target);
+      status.dataset.campaignId = campaignId;
+    }
     const updateRules = $('campaign-rules-update');
     if (updateRules) {
       const id = `${snapshot?.campaign_id || ''}:${state.activeSessionRole || ''}`;
@@ -292,7 +299,7 @@
     $('trash-campaign-btn').disabled = !selected || !['active', 'archived'].includes(lifecycle);
     $('purge-campaign-btn').disabled = !selected || lifecycle !== 'tombstoned';
     $('settings-campaign-context').textContent = selected
-      ? `Selected: ${snapshot.display_name || snapshot.campaign_id} · ${lifecycle}`
+      ? `Selected: ${snapshot.display_name || snapshot.campaign_id} · ${lifecycle === 'tombstoned' ? 'in the Trash' : lifecycle}`
       : 'Select a campaign to export, rename, archive, or delete.';
   }
   function clearCampaignFrame() {

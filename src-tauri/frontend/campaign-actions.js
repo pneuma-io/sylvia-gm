@@ -921,7 +921,7 @@
         state.activeSessionId,
       );
       await refreshSelectedCampaign();
-      setInlineStatus('Campaign moved to Trash', 'campaign-management');
+      setInlineStatus('Campaign moved to Trash. You can find it under Trash on Home.', 'campaign-management');
     } catch {
       setInlineStatus('Trash rejected', 'campaign-management');
     }
@@ -1270,9 +1270,34 @@
   }
   async function recoverCampaignFile() {
     if (!state.bridge || !state.bridge.recover_campaign_file) return;
+    const recoveryId = `recover-file-${Date.now()}`;
     setCampaignDataStatus('Choose campaign archive…');
+    // The desktop host, or the browser's own file picker, says when a file is chosen and being read.
+    /** @typedef {{ recovery_id?: string, file_name?: string | null }} RecoveryReading */
+    let finished = false;
+    const reading = (/** @type {RecoveryReading | null | undefined} */ chosen) => {
+      if (finished || chosen?.recovery_id !== recoveryId) return;
+      setCampaignDataStatus(
+        `Reading ${chosen.file_name || 'the chosen file'}… A large campaign can take a few minutes. ` +
+          'Keep Sylvia open until it finishes.',
+      );
+    };
+    const chosenInBrowser = (/** @type {Event} */ event) =>
+      reading(/** @type {CustomEvent<RecoveryReading>} */ (event).detail);
+    window.addEventListener?.('campaign-recovery-reading', chosenInBrowser);
+    let unlisten = null;
     try {
-      const result = await state.bridge.recover_campaign_file(`recover-file-${Date.now()}`);
+      const listen = window.__TAURI__?.event?.listen;
+      if (listen)
+        unlisten = await listen('campaign-recovery-reading', (/** @type {{ payload?: RecoveryReading }} */ event) =>
+          reading(event.payload),
+        );
+    } catch {
+      /* The recovery still runs; only the in-progress line is unavailable. */
+    }
+    try {
+      const result = await state.bridge.recover_campaign_file(recoveryId);
+      finished = true;
       if (result.status === 'cancelled') {
         setCampaignDataStatus('Recovery cancelled');
         return;
@@ -1282,6 +1307,7 @@
       if (campaignId) await openCampaign(campaignId);
       setCampaignDataStatus(`Recovered ${result.file_name || 'campaign archive'}`);
     } catch (e) {
+      finished = true;
       // Read the owner's code from the raw rejection; the shown text drops it.
       const error = /** @type {{ message?: string } | null | undefined} */ (e);
       const collision = String(error?.message ?? e).includes('portable_recovery_campaign_collision');
@@ -1290,6 +1316,9 @@
           ? 'This campaign already exists here. Your current campaign is unchanged.'
           : uploadCommandError('Recovery', e),
       );
+    } finally {
+      window.removeEventListener?.('campaign-recovery-reading', chosenInBrowser);
+      if (typeof unlisten === 'function') unlisten();
     }
   }
   async function attachBuilderSources() {
