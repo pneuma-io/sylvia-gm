@@ -250,4 +250,16 @@ spends:
             assert_eq!(ruleset, before);
         }
     }
+
+    #[test]
+    fn a_feature_that_cant_be_read_is_no_use_of_the_tool_and_the_others_are() {
+        let broken = RUNTIME.replace(
+            "    flare:\n",
+            "    glare: {label: Glare, held_by: {level: 2}, use: {steps: [{log: {message: Glare!}}]}}\n    flare:\n",
+        );
+        assert_ne!(broken, RUNTIME);
+        let (mut with, mut without) = (data(&broken), data(RUNTIME));
+        assert_eq!(expand(&mut with), expand(&mut without));
+        assert_eq!(with.get_str("tools"), without.get_str("tools"));
+    }
 }
