@@ -3565,12 +3565,13 @@ fn no_question_after_a_roll_takes_the_roll_back() {
     let committed = || json!({"subject":"receipt","path":["status"],"equals":"committed"});
     let refused = |kept: J| json!({"kind":"set_choice_aside","refused":"roll_stands","expect":[kept]});
 
-    let play_test = |id: &str, asks: J, choice: &str, edit: fn(&mut J, &mut J), kept: J| {
+    // `d20s`: asked; set aside, carried out to the question and then with the first answer; answered.
+    let play_test = |id: &str, asks: J, choice: &str, d20s: usize, edit: fn(&mut J, &mut J), kept: J| {
         let (mut neri, mut state) = rift_member(0, "neri", None);
         edit(&mut neri, &mut state);
         let result = play(json!({"id":id,"description":"A D20 Test that asks once its die is known.",
         "covers":[],"participants":[neri],"initial_state":[{"key":"entities","value":{"neri":state}}],
-        "rolls":vec![json!({"sides":20,"value":5}); 4],
+        "rolls":vec![json!({"sides":20,"value":5}); d20s],
         "steps":[
             {"kind":"gm_turn","message":"I keep my nerve.","replies":[asks],
                 "expect":[asked(choice)]},
@@ -3587,12 +3588,10 @@ fn no_question_after_a_roll_takes_the_roll_back() {
                 "skill":"insight","target_number":15,"circumstantial_modifier":0,"advantage":false,
                 "disadvantage":false}),
         ),
-        "srd-native-d20-reroll",
-        |_, state| {
-            state["heroic_inspiration"] = json!(true);
-            state["heroic_inspiration_grant"] = json!({"owner":"neri","kind":"human_resourceful",
-                "source_sha256":"5ed6ad6c015cdbe7cb5c9f685c877d587455e5e40fa54664bb4b8b4f24637970"});
-        },
+        "srd-heroic-inspiration",
+        // The first answer rolls the d20 again.
+        5,
+        |_, state| state["heroic_inspiration"] = json!(true),
         entity_is("neri", &["heroic_inspiration"], json!(true)),
     );
     play_test(
@@ -3602,6 +3601,7 @@ fn no_question_after_a_roll_takes_the_roll_back() {
             json!({"target":"neri","ability":"wisdom","condition":"frightened","source_save_dc":15}),
         ),
         "disciplined-survivor",
+        4,
         |neri, state| {
             neri["data"]["classes"].as_array_mut().unwrap().push(json!({"id":"monk","level":14}));
             neri["data"]["level"] = json!(15);
