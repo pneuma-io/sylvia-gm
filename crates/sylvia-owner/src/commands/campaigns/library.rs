@@ -284,7 +284,7 @@ pub(crate) async fn handle_delete_reusable_library_entry(
             &expected_content_sha256,
             &confirmation,
         ),
-        "lorebook" => sylvia_app::lorebook_library::delete_lorebook(
+        "lorebook" => sylvia_app::character_deletion::delete_lorebook(
             &ctx.storage_root,
             &artifact_id,
             &expected_content_sha256,
