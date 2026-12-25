@@ -82545,6 +82545,65 @@ tools:
     - param_spell_cast_id_d28958f249bbf42c
     - param_spell_cast_owner_f05fc35da48cbe1f
     - param_time_stop_state_ffde41c75687f2dd
+  read_srd_player_sight:
+    description: Whether the player can see a creature. Every character counts as seen, and so does a creature
+      a character summoned, even when Hidden or Invisible. Another kind of creature the player controls needs
+      its source saved on the creature and read here.
+    effects:
+    - set:
+        field: _player_cannot_see
+        value: false
+    - set:
+        field: _player_sight_summoner
+        value: actor_state.summon_caster_state_id
+    - set:
+        field: _player_sight_summoner
+        value: actor_state.created_caster_state_id
+      condition: actor_state.created_caster_state_id != null
+    - set:
+        field: _player_side
+        value: actor_state.creature_kind == 'character'
+    - call: read_srd_player_side
+      params:
+        actor_state: '{_player_sight_summoner}'
+      export_context:
+        _player_side: _player_side
+      condition: _player_sight_summoner != null
+    - condition: _player_side != true
+      on_true:
+      - set:
+          field: _player_cannot_see
+          value: actor_state.hidden == true or 'invisible' in actor_state.conditions
+      - condition: lasting_state.spatial_scene != null
+        on_true:
+        - set:
+            field: _player_sight_bodies
+            value: lasting_state.spatial_scene.entities
+        - for_each:
+            collection: _player_sight_bodies
+            as: _player_sight_body
+            do:
+            - set:
+                field: _player_cannot_see
+                value: true
+              condition: _player_sight_body.active == true and _player_sight_body.metadata.participant_ref
+                == _actor_state_id and _player_sight_body.metadata.player == null
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_lasting_state_7bff8d20c3cf7d0f
+  read_srd_player_side:
+    effects:
+    - set:
+        field: _player_side
+        value: actor_state.creature_kind == 'character'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
   show_srd_end_turn_save:
     effects:
     - set:
@@ -347900,8 +347959,17 @@ tools:
     - set:
         field: _end_turn_creature
         value: actor.name
-    - condition: actor.creature_kind == 'monster' and _end_turn_card_title != null and (actor.hidden ==
-        true or 'invisible' in actor.conditions)
+    - set:
+        field: _player_cannot_see
+        value: false
+    - call: read_srd_player_sight
+      params:
+        actor_state: '{_actor_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _player_cannot_see: _player_cannot_see
+      condition: _end_turn_card_title != null
+    - condition: _player_cannot_see == true
       on_true:
       - for_each:
           collection: _end_turn_rows
