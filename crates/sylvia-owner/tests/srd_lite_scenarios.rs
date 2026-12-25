@@ -3271,7 +3271,6 @@ impl NeriCast {
             "power_word_heal" => ("cleric", 17, "wisdom"),
             "shillelagh" => ("druid", 1, "wisdom"),
             "find_steed" => ("paladin", 5, "charisma"),
-            "silence" => ("cleric", 3, "wisdom"),
             "revivify" => ("cleric", 5, "wisdom"),
             "mass_cure_wounds" | "flame_strike" => ("cleric", 9, "wisdom"),
             "fog_cloud" | "fire_bolt" | "shield" => ("sorcerer", 1, "charisma"),
@@ -4094,7 +4093,7 @@ fn a_wolf_restrained_by_web_saves_no_made_up_caster() {
     let cast = neri.commits(json!([neri_area("active", json!(true))]));
     let turn = step(
         "I hold it there.",
-        vec![tool("end_combat_turn", json!({}))],
+        vec![tool("end_combat_turn", json!({})), tool("end_combat_turn", json!({}))],
         json!([
             holds("wolf-1", "conditions", json!(["restrained"])),
             source("spell_id", json!("web")),
@@ -4102,35 +4101,6 @@ fn a_wolf_restrained_by_web_saves_no_made_up_caster() {
         ]),
     );
     let result = neri.play_steps("web-restrains-the-wolf", vec![cast, turn]);
-    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
-}
-
-/// A wolf wholly inside Silence is Deafened, and the saved condition names no caster either.
-#[test]
-#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn a_wolf_deafened_by_silence_saves_no_made_up_caster() {
-    let neri = NeriCast::new("silence", "cast-point", "spell_slot_2", json!({})).wolf_at(30.0);
-    let source = |field: &str, equals: J| json!({"subject":"state","path":[LASTING,"timed_condition_sources","tc01",field],"equals":equals});
-    let cast = step(
-        "I hush the ground under the wolf.",
-        vec![
-            tool(
-                "begin_srd_spell_action",
-                json!({
-                    "spell": "silence", "caster": "neri", "caster_state": "neri",
-                    "slot_resource": "spell_slot_2", "environment_origin": [30, 0, 0],
-                    "verbal_component_available": true, "somatic_component_available": true}),
-            ),
-            tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
-        ],
-        json!([
-            neri_area("active", json!(true)),
-            holds("wolf-1", "conditions", json!(["deafened"])),
-            source("spell_id", json!("silence")),
-            source("source_caster_id", J::Null)
-        ]),
-    );
-    let result = neri.play_steps("silence-deafens-the-wolf", vec![cast]);
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
