@@ -6767,6 +6767,58 @@ fn levelling(id: &str, description: &str, steps: Vec<J>) -> J {
     })
 }
 
+/// The Game Master's level-up call with the word only the rules may give: that the player has
+/// already agreed.
+fn answered_for_the_player(mut call: J) -> J {
+    call["arguments"]["confirmed_by_rules"] = json!(true);
+    call
+}
+
+/// The Game Master can't answer the level-up question for the player. The call that claims to is
+/// refused with nothing changed, and the plain call asks.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_game_master_cannot_answer_the_level_up_question() {
+    let bard = [NERI_BARD.as_slice(), &["bane"]].concat();
+    let mut asks = the_level_is_proposed(json!({"kind": "gm_turn", "message": "Bard again, please.",
+        "replies": [answered_for_the_player(neri_bard_2(&bard)), neri_bard_2(&bard)]}));
+    asks["expect"].as_array_mut().unwrap().push(
+        json!({"subject": "tool_results", "path": [0, "result", "code"], "equals": "mechanics_validation_failed"}),
+    );
+    let result = play(levelling(
+        "level-up-answered-by-the-gm",
+        "The Game Master claims the player has agreed to a level.",
+        vec![asks, the_level_applies(&bard)],
+    ));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A level can't lower a count the character has: not with the Game Master's claim that the rules
+/// said so, and not when the player agrees. The player reads why, and can still keep the level.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_game_masters_level_cannot_lower_a_count() {
+    let bard = [NERI_BARD.as_slice(), &["bane"]].concat();
+    let mut lowers = neri_bard_2(&bard);
+    lowers["arguments"]["build"][0]["resources"][1]["maximum"] = json!(1);
+    let refused = json!([
+        {"subject": "receipt", "path": ["refused"],
+         "equals": "A level-up cannot reduce an existing resource maximum"},
+        {"subject": "state", "path": [ENTITIES, "neri", "max_hp"], "equals": 9},
+        {"subject": "state", "path": [ENTITIES, "neri", "resource_maxima", "spell_slot_1"], "equals": 2},
+        {"subject": "level_up_offers", "path": [0, "next_level"], "equals": 2}
+    ]);
+    let asks = the_level_is_proposed(json!({"kind": "gm_turn", "message": "Bard again, please.",
+        "replies": [answered_for_the_player(lowers.clone()), lowers]}));
+    let agrees = json!({"kind": "resolve_choice", "option": "apply", "refused": true, "expect": refused});
+    let result = play(levelling(
+        "level-up-lowers-a-count",
+        "The Game Master proposes a level with fewer spell slots than the character has.",
+        vec![asks, agrees, the_level_is_declined()],
+    ));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// The cached Story card is a copy, and must disappear when this campaign leaves active play.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
