@@ -90,7 +90,7 @@ fn cast(id: &str, class: &str, hero: &J) -> Result<(J, J), String> {
         for (ability, score) in hero["abilities"].as_object().into_iter().flatten() {
             data["abilities"][ability] = score.clone();
         }
-        learn(class, level, data, &record);
+        learn(class, hero, data, &record);
         let grants = data.get("spellcasting_grants").and_then(J::as_array).into_iter().flatten();
         let mut prepared: Vec<J> =
             grants.flat_map(|grant| grant["spells"].as_array().unwrap()).cloned().collect();
@@ -131,7 +131,8 @@ fn train(class: &str, level: i64, data: &mut JsonMap, record: &J) {
 
 /// Gives a hero the spells the class and subclass have at this level: each source's own, then the
 /// first of its lists that fit, until it holds as many as the Ruleset asks for.
-fn learn(class: &str, level: i64, data: &mut JsonMap, record: &J) {
+fn learn(class: &str, hero: &J, data: &mut JsonMap, record: &J) {
+    let level = hero["level"].as_i64().unwrap();
     let tables = &record["participant_artifacts"][0]["initial_state_validation"]["definitions"];
     let sources = &tables["spell_grants"];
     let now = |table: &J| table[usize::try_from(level).unwrap() - 1].as_u64().unwrap();
@@ -151,11 +152,11 @@ fn learn(class: &str, level: i64, data: &mut JsonMap, record: &J) {
     let automatic = sources[class]["automatic_sources"].as_array().cloned().unwrap_or_default();
     // One of the subclass's lists, where it asks for a choice among them: a Circle's land.
     let of_ours = |policy: &J| policy["class_id"] == class && policy["subclass"] == subclass;
-    let picked = sources
-        .as_object()
-        .unwrap()
-        .iter()
-        .find(|(id, policy)| subclass.is_string() && of_ours(policy) && !automatic.contains(&json!(id)));
+    // The play may name it: `"source": "land_polar"`.
+    let named = |id: &str| hero["source"].as_str().is_none_or(|source| source == id);
+    let picked = sources.as_object().unwrap().iter().find(|(id, policy)| {
+        subclass.is_string() && of_ours(policy) && !automatic.contains(&json!(id)) && named(id)
+    });
     let picked = picked.map(|(id, _)| json!(id));
     let has_one = automatic.iter().any(|source| of_ours(&sources[source.as_str().unwrap()]));
     for source in automatic.iter().chain(picked.iter().filter(|_| !has_one)) {

@@ -144,5 +144,64 @@
         {"at": "ally.conditions", "equals": []}
       ]}
     ]
+  },
+  "barbarian.berserker.mindless_rage/new": {
+    "hero": {"level": 6},
+    "fight": true,
+    "rolls": [[20, 1]],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"resolve_srd_condition_saving_throw": {"target": "hero", "ability": "wisdom", "condition": "frightened", "source_save_dc": 25}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.conditions", "equals": [], "book": "frightened"}
+      ]}
+    ]
+  },
+  "barbarian.berserker.mindless_rage/charmed": {
+    "hero": {"level": 6},
+    "fight": true,
+    "rolls": [[20, 1]],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"resolve_srd_condition_saving_throw": {"target": "hero", "ability": "wisdom", "condition": "charmed", "source_save_dc": 25}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.conditions", "equals": [], "book": "charmed"}
+      ]}
+    ]
+  },
+  "barbarian.berserker.mindless_rage/stunned": {
+    "hero": {"level": 6},
+    "fight": true,
+    "rolls": [[20, 1]],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"resolve_srd_condition_saving_throw": {"target": "hero", "ability": "wisdom", "condition": "stunned", "source_save_dc": 25}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.conditions", "equals": ["stunned"], "book": "stunned"}
+      ]}
+    ]
+  },
+  "barbarian.berserker.mindless_rage/not-raging": {
+    "hero": {"level": 6},
+    "fight": true,
+    "rolls": [[20, 1]],
+    "steps": [
+      {"do": [{"resolve_srd_condition_saving_throw": {"target": "hero", "ability": "wisdom", "condition": "frightened", "source_save_dc": 25}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.conditions", "equals": ["frightened"], "book": "frightened"}
+      ]}
+    ]
+  },
+  "barbarian.berserker.mindless_rage/already": {
+    "hero": {"level": 6},
+    "fight": true,
+    "rolls": [[20, 1]],
+    "steps": [
+      {"do": [{"resolve_srd_condition_saving_throw": {"target": "hero", "ability": "wisdom", "condition": "frightened", "source_save_dc": 25}}, {"use_srd_rage": {"actor": "hero"}}], "shows": [
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "hero.conditions", "equals": [], "book": "frightened_during"}
+      ]},
+      {"do": [{"ends_the_fight": true}], "shows": [
+        {"at": "hero.rage_active", "equals": false},
+        {"at": "hero.conditions", "equals": [], "book": "frightened_after"}
+      ]}
+    ]
   }
 }

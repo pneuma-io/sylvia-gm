@@ -85,5 +85,51 @@
       {"at": "did.1.status", "equals": "rejected", "book": "allowed"},
       {"at": "hero.feature_uses.magical_cunning", "equals": 1}
     ]}]
+  },
+  "warlock.fiend_patron.fiendish_resilience/slashing": {
+    "hero": {"level": 10, "max_hp": 100, "state": {"hp": 100, "fiendish_resilience": "slashing"}},
+    "fight": true,
+    "rolls": [[20, 15], [4, 1]],
+    "steps": [
+      {"do": [{"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Bite", "attack_modifier": 20, "damage_expression": "1d4", "damage_modifier": 12, "damage_type": "slashing", "advantage": false, "disadvantage": false}}], "shows": [
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "hero.hp", "from": 100, "book": "taken"}
+      ]}
+    ]
+  },
+  "warlock.fiend_patron.fiendish_resilience/force": {
+    "hero": {"level": 10, "max_hp": 100, "state": {"hp": 100}},
+    "steps": [
+      {"do": [{"rest": "short"}, {"use": {"fiendish_resilience": {"resistance_to": "force"}}}], "shows": [
+        {"at": "did.1.status", "equals": "rejected", "book": "allowed"}
+      ]}
+    ]
+  },
+  "warlock.fiend_patron.fiendish_resilience/keeps": {
+    "hero": {"level": 10, "max_hp": 100, "state": {"hp": 100}},
+    "steps": [
+      {"do": [{"rest": "short"}, {"use": {"fiendish_resilience": {"resistance_to": "fire"}}}], "shows": [
+        {"at": "did.1.status", "equals": "action_committed"}
+      ]},
+      {"do": [{"rest": "short"}], "shows": [
+        {"at": "hero.damage_resistances", "equals": ["fire"], "book": "keeps_old_choice"}
+      ]}
+    ]
+  },
+  "warlock.fiend_patron.fiendish_resilience/short-rest": {
+    "hero": {"level": 10, "max_hp": 100, "state": {"hp": 100}},
+    "steps": [
+      {"do": [{"rest": "short"}, {"use": {"fiendish_resilience": {"resistance_to": "fire"}}}], "shows": [
+        {"at": "hero.damage_resistances", "equals": ["fire"]}
+      ]},
+      {"do": [{"rest": "short"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"}
+      ]},
+      {"press": "fiendish_resilience", "picks": {"resistance_to": "cold"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "hero.damage_resistances", "equals": ["cold"], "book": "resistance"},
+        {"at": "hero.fiendish_resilience", "equals": "cold", "book": "fire"}
+      ]}
+    ]
   }
 }

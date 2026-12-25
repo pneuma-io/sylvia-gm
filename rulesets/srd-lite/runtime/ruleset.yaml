@@ -12316,6 +12316,14 @@ definitions:
     ways: [heal, radiant, necrotic]
     labels: {heal: Restore Hit Points, radiant: Radiant damage, necrotic: Necrotic damage}
   srd_sensed_types: {celestial: Celestial, fiend: Fiend, undead: Undead}
+  srd_natures_ward:
+    none: []
+    land_arid: [fire]
+    land_polar: [cold]
+    land_temperate: [lightning]
+    land_tropical: [poison]
+  srd_mindless_rage: [charmed, frightened]
+  srd_resilience_types: [acid, bludgeoning, cold, fire, lightning, necrotic, piercing, poison, psychic, radiant, slashing, thunder]
   srd_feature_conditions:
     turn_undead: [incapacitated, frightened]
     intimidating_presence: [frightened]
@@ -44205,6 +44213,8 @@ state_kinds:
       exhaustion_level: {type: integer, minimum: 0, maximum: 6}
       experience_points: {}
       expertise_skills: {type: array, maxItems: 18, uniqueItems: true}
+      feature_condition_immunities: {type: array, items: {type: string}}
+      feature_resistances: {type: array, items: {type: string}}
       feature_uses: {type: object, additionalProperties: {type: integer}}
       features_in_effect:
         type: array
@@ -44285,6 +44295,7 @@ state_kinds:
           cast_id: {}
           concentration_sequence: {}
           created_time_stop_id: {}
+      fiendish_resilience: {type: string}
       fighter_level: {type: integer, minimum: 0, maximum: 20}
       fighting_actor_ids:
         type: array
@@ -45818,6 +45829,13 @@ character_features:
     turning:
       changes:
         radiant_dice: highest
+    guard:
+      changes:
+        resistances: list
+        condition_immunities: list
+    rage_begins:
+      changes:
+        conditions_ended: list
   uses: {tool: use_srd_feature, holder: actor_state, feature: feature}
   clock:
     now: if(state.lasting_tick == null, 0, floor(state.lasting_tick))
@@ -46899,6 +46917,53 @@ character_features:
         - set:
             field: _feature_rows
             value: _sensed_rows
+    natures_ward:
+      label: Nature's Ward
+      text: You are immune to the Poisoned condition and have Resistance to the damage type of your land.
+      held_by: {subclass: circle_of_land, level: 10}
+      answers:
+        at: guard
+        changes:
+          condition_immunities: "'poisoned'"
+          resistances: definitions.srd_natures_ward[if(lookup(actor.data.spellcasting_grants, 'source', 'land_arid', 'source', '') != '', 'land_arid', if(lookup(actor.data.spellcasting_grants, 'source', 'land_polar', 'source', '') != '',
+            'land_polar', if(lookup(actor.data.spellcasting_grants, 'source', 'land_temperate', 'source', '') != '', 'land_temperate', if(lookup(actor.data.spellcasting_grants, 'source', 'land_tropical', 'source', '') != '',
+            'land_tropical', 'none'))))]
+    mindless_rage:
+      label: Mindless Rage
+      text: While your Rage is active you are immune to the Charmed and Frightened conditions, and entering it
+        ends either on you.
+      held_by: {subclass: berserker, level: 6}
+      answers:
+      - at: guard
+        when: actor_state.rage_active == true
+        changes: {condition_immunities: definitions.srd_mindless_rage}
+      - at: rage_begins
+        changes: {conditions_ended: definitions.srd_mindless_rage}
+    fiendish_resilience:
+      label: Fiendish Resilience
+      text: As you finish a Short or Long Rest, choose a damage type other than Force. You have Resistance to it
+        until you choose another.
+      held_by: {subclass: fiend_patron, level: 10}
+      answers:
+        at: guard
+        when: actor_state.fiendish_resilience != null
+        changes: {resistances: actor_state.fiendish_resilience}
+      use:
+        picks:
+          resistance_to: {from: definitions.srd_resilience_types, label: value}
+        needs:
+          condition: actor_state.spell_preparation_open == true and actor_state.spell_preparation_tick == state.lasting_tick
+          reason: You choose this as you finish a Short or Long Rest.
+        steps:
+        - set:
+            field: actor_state.fiendish_resilience
+            value: resistance_to
+        - call: refresh_srd_feature_guards
+          params:
+            target_state: '{_actor_state_id}'
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Resistance to'", value: resistance_to}
 tools:
   prepare_srd_creature_space_route:
     pre_conditions:
@@ -57116,6 +57181,9 @@ tools:
     - param_actor_state_d3c054b169a46c77
   resolve_srd_superior_defense:
     effects:
+    - call: refresh_srd_feature_guards
+      params:
+        target_state: '{_target_state_id}'
     - set:
         field: _superior_defense_active
         value: false
@@ -76832,6 +76900,19 @@ tools:
         - set:
             field: state.srd_raging_creature_ids
             value: _rage_registered
+      - moment:
+          name: rage_begins
+          holder: actor_state
+        store_as: _features
+      - for_each:
+          collection: _features.conditions_ended
+          as: _rage_condition
+          do:
+          - call: end_srd_feature_condition
+            params:
+              target_state: '{_actor_state_id}'
+              condition: '{_rage_condition}'
+            condition: _rage_condition in actor_state.conditions
       - set:
           field: _rage_concentration_ended
           value: null
@@ -77560,6 +77641,7 @@ tools:
       - restore_intimidating_presence
       - divine_sense
       - divine_sense_again
+      - fiendish_resilience
     - name: target_state
       kind: creature
       resolve: entity
@@ -77578,6 +77660,11 @@ tools:
       type: enum
       enum_values: [heal, radiant, necrotic]
       description: What Divine Spark does to the creature.
+      required: false
+    - name: resistance_to
+      type: enum
+      enum_values: [acid, bludgeoning, cold, fire, lightning, necrotic, piercing, poison, psychic, radiant, slashing, thunder]
+      description: The damage type Fiendish Resilience guards against.
       required: false
     - name: slot_level
       type: integer
@@ -77627,6 +77714,138 @@ tools:
       required: false
       minimum: 1
       maximum: 4
+  end_srd_feature_condition:
+    description: Ends one condition a class feature ends, whatever put it on the creature.
+    effects:
+    - set:
+        field: target_state.timed_condition_unowned_frightened
+        value: false
+      condition: condition == 'frightened'
+    - call: remove_srd_timed_condition_effect
+      params:
+        target_state: '{_target_state_id}'
+        lasting_state: state
+        condition: '{condition}'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - param_condition_73ee8cf60214b543
+  refresh_srd_feature_guards:
+    description: Keeps the Resistances and condition immunities a character's class features give among its own,
+      and takes them away when the feature no longer gives them. What a feature added is remembered, so nothing
+      the character has from elsewhere is lost.
+    effects:
+    - moment:
+        name: guard
+        holder: target_state
+      store_as: _guard
+    - condition: len(_guard.resistances) > 0 or (target_state.feature_resistances != null and len(target_state.feature_resistances) > 0)
+      on_true:
+      - set:
+          field: _guard_own
+          value: []
+      - set:
+          field: _guard_own
+          value: target_state.feature_resistances
+        condition: target_state.feature_resistances != null
+      - set:
+          field: _guard_before
+          value: []
+      - set:
+          field: _guard_before
+          value: target_state.damage_resistances
+        condition: target_state.damage_resistances != null
+      - set:
+          field: _guard_now
+          value: []
+      - set:
+          field: _guard_added
+          value: []
+      - for_each:
+          collection: _guard_before
+          as: _guarded
+          do:
+          - list_push:
+              list: _guard_now
+              value: _guarded
+            condition: _guarded not in _guard_own
+      - for_each:
+          collection: _guard.resistances
+          as: _guarded
+          do:
+          - condition: _guarded not in _guard_now
+            on_true:
+            - list_push:
+                list: _guard_now
+                value: _guarded
+            - list_push:
+                list: _guard_added
+                value: _guarded
+      - condition: _guard_now != _guard_before or _guard_added != _guard_own
+        on_true:
+        - set:
+            field: target_state.damage_resistances
+            value: _guard_now
+        - set:
+            field: target_state.feature_resistances
+            value: _guard_added
+    - condition: len(_guard.condition_immunities) > 0 or (target_state.feature_condition_immunities != null and len(target_state.feature_condition_immunities) > 0)
+      on_true:
+      - set:
+          field: _guard_own
+          value: []
+      - set:
+          field: _guard_own
+          value: target_state.feature_condition_immunities
+        condition: target_state.feature_condition_immunities != null
+      - set:
+          field: _guard_before
+          value: []
+      - set:
+          field: _guard_before
+          value: target_state.condition_immunities
+        condition: target_state.condition_immunities != null
+      - set:
+          field: _guard_now
+          value: []
+      - set:
+          field: _guard_added
+          value: []
+      - for_each:
+          collection: _guard_before
+          as: _guarded
+          do:
+          - list_push:
+              list: _guard_now
+              value: _guarded
+            condition: _guarded not in _guard_own
+      - for_each:
+          collection: _guard.condition_immunities
+          as: _guarded
+          do:
+          - condition: _guarded not in _guard_now
+            on_true:
+            - list_push:
+                list: _guard_now
+                value: _guarded
+            - list_push:
+                list: _guard_added
+                value: _guarded
+      - condition: _guard_now != _guard_before or _guard_added != _guard_own
+        on_true:
+        - set:
+            field: target_state.condition_immunities
+            value: _guard_now
+        - set:
+            field: target_state.feature_condition_immunities
+            value: _guard_added
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
   save_srd_feature_area:
     description: 'The save of one creature against a class feature that reaches the holder''s enemies in an
       area. Reached are living creatures within reach feet, of the one type asked for if any, that aren''t on
@@ -106626,6 +106845,9 @@ tools:
     - param_spell_cast_owner_f05fc35da48cbe1f
   check_srd_target_condition_immunity:
     effects:
+    - call: refresh_srd_feature_guards
+      params:
+        target_state: '{_target_state_id}'
     - call: resolve_srd_timed_actor_defenses
       params:
         target_state: '{_target_state_id}'

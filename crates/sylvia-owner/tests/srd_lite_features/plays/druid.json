@@ -408,5 +408,69 @@
         ]
       }
     ]
+  },
+  "druid.circle_of_land.natures_ward/arid": {
+    "hero": {"level": 10, "max_hp": 100, "source": "land_arid", "state": {"hp": 100}},
+    "fight": true,
+    "rolls": [[20, 15], [4, 1]],
+    "steps": [
+      {"do": [{"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Bite", "attack_modifier": 20, "damage_expression": "1d4", "damage_modifier": 24, "damage_type": "fire", "advantage": false, "disadvantage": false}}], "shows": [
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "hero.hp", "from": 100, "book": "damage_taken"}
+      ]}
+    ]
+  },
+  "druid.circle_of_land.natures_ward/polar": {
+    "hero": {"level": 10, "max_hp": 100, "source": "land_polar", "state": {"hp": 100}},
+    "fight": true,
+    "rolls": [[20, 15], [4, 1]],
+    "steps": [
+      {"do": [{"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Bite", "attack_modifier": 20, "damage_expression": "1d4", "damage_modifier": 24, "damage_type": "fire", "advantage": false, "disadvantage": false}}], "shows": [
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "hero.hp", "from": 100, "book": "damage_taken"}
+      ]}
+    ]
+  },
+  "druid.circle_of_land.natures_ward/temperate": {
+    "hero": {"level": 10, "max_hp": 100, "source": "land_temperate", "state": {"hp": 100}},
+    "fight": true,
+    "rolls": [[20, 15], [4, 1]],
+    "steps": [
+      {"do": [{"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Bite", "attack_modifier": 20, "damage_expression": "1d4", "damage_modifier": 24, "damage_type": "lightning", "advantage": false, "disadvantage": false}}], "shows": [
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "hero.hp", "from": 100, "book": "damage_taken"}
+      ]}
+    ]
+  },
+  "druid.circle_of_land.natures_ward/tropical": {
+    "hero": {"level": 10, "max_hp": 100, "source": "land_tropical", "state": {"hp": 100}},
+    "fight": true,
+    "rolls": [[20, 15], [4, 1]],
+    "steps": [
+      {"do": [{"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Bite", "attack_modifier": 20, "damage_expression": "1d4", "damage_modifier": 24, "damage_type": "poison", "advantage": false, "disadvantage": false}}], "shows": [
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "hero.hp", "from": 100, "book": "damage_taken"}
+      ]}
+    ]
+  },
+  "druid.circle_of_land.natures_ward/poison-damage": {
+    "hero": {"level": 10, "max_hp": 100, "source": "land_temperate", "state": {"hp": 100}},
+    "fight": true,
+    "rolls": [[20, 15], [4, 1]],
+    "steps": [
+      {"do": [{"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Bite", "attack_modifier": 20, "damage_expression": "1d4", "damage_modifier": 9, "damage_type": "poison", "advantage": false, "disadvantage": false}}], "shows": [
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "hero.hp", "from": 100, "book": "damage_taken"}
+      ]}
+    ]
+  },
+  "druid.circle_of_land.natures_ward/poisoned": {
+    "hero": {"level": 10, "max_hp": 100, "source": "land_arid", "state": {"hp": 100}},
+    "rolls": [[20, 1]],
+    "steps": [
+      {"do": [{"resolve_srd_condition_saving_throw": {"target": "hero", "ability": "wisdom", "condition": "poisoned", "source_save_dc": 25}}], "shows": [
+        {"at": "hero.conditions", "equals": [], "book": "poisoned"}
+      ]}
+    ]
   }
 }

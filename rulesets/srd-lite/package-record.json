@@ -56350,7 +56350,8 @@
               "intimidating_presence",
               "restore_intimidating_presence",
               "divine_sense",
-              "divine_sense_again"
+              "divine_sense_again",
+              "fiendish_resilience"
             ],
             "type": "string",
             "x-sylvia-gm-role": "choice"
@@ -56359,6 +56360,25 @@
             "type": "string",
             "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-reference": "entity"
+          },
+          "resistance_to": {
+            "description": "The damage type Fiendish Resilience guards against.",
+            "enum": [
+              "acid",
+              "bludgeoning",
+              "cold",
+              "fire",
+              "lightning",
+              "necrotic",
+              "piercing",
+              "poison",
+              "psychic",
+              "radiant",
+              "slashing",
+              "thunder"
+            ],
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
           },
           "slot_level": {
             "description": "The level of the spell slot the feature expends.",
