@@ -557,8 +557,7 @@ impl LocalDiagnostics {
 
     /// `close()`: one final write, which holds shutdown until it ends, for [`CLOSE_WAIT`] at most.
     /// Past that the next start takes the lines from the unpublished snapshot (see `load`). If the
-    /// disk never took that either, it can't tell the stop from a crash and records
-    /// `owner_interrupted`.
+    /// disk never took that either, the next start records `owner_interrupted`, as after a crash.
     pub fn close(&self) {
         self.record("owner_stopped", Fields::default());
         {
