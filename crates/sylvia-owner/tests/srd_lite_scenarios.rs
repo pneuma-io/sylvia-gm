@@ -3235,7 +3235,7 @@ impl NeriCast {
             "lightning_bolt" | "fireball" => ("sorcerer", 5, "charisma"),
             "fly" | "vitriolic_sphere" | "ice_storm" => ("sorcerer", 7, "charisma"),
             "freezing_sphere" => ("sorcerer", 11, "charisma"),
-            "sunburst" => ("sorcerer", 15, "charisma"),
+            "sunburst" | "earthquake" => ("sorcerer", 15, "charisma"),
             _ => panic!("no class grants {spell} here"),
         };
         Self {
@@ -3750,6 +3750,45 @@ fn map_mass_cure_wounds_is_refused_for_a_creature_outside_its_sphere() {
 fn map_fly_grants_flight_to_the_chosen_creatures() {
     NeriCast::new("fly", "cast-group", "spell_slot_3", json!({"targets":["neri"]}))
         .passes("map-cast-fly", json!([card_row(5, "Neri Vale", json!("Fly Speed 60 feet; can hover"))]));
+}
+
+/// The ground an Earthquake shakes is Difficult Terrain: 10 ft over it take 20 of Neri's 30.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_move_over_earthquake_ground_costs_double() {
+    let shaken = NeriCast::new("earthquake", "cast-point", "spell_slot_8", json!({}))
+        .dice(rolled(20, &[18, 18]))
+        .stage(|scene| {
+            scene["map"]["bounds"] = json!({"min": [-120, -120, -2], "max": [120, 120, 20]});
+            scene["map"]["grid"]["origin"] = json!([-120, -120]);
+            scene["map"]["layers"][0]["min_elevation"] = json!(-2);
+            scene["geometry"] = json!([{"id": "ground", "map_id": "field", "active": true,
+                "movement": "blocking", "visibility": "opaque", "occupies_cells": false,
+                "volume": {"kind": "box", "min": [-120.0, -120.0, -1.0], "max": [120.0, 120.0, 0.0]},
+                "metadata": {"ground": true, "plane": "material"},
+                "destroyed": {"active": false, "movement": "passable", "visibility": "clear"}}]);
+        });
+    let casts = tool(
+        "cast_spell",
+        json!({"spell": "earthquake", "caster": "neri", "caster_state": "neri", "target": "neri",
+               "slot_resource": "spell_slot_8", "verbal_component_available": true,
+               "somatic_component_available": true, "material_component_available": true,
+               "material_item_ids": [], "earthquake_point": [0, 0, 0]}),
+    );
+    let walks = tool("move_srd_scene_creature", json!({"actor_state": "neri", "destination": [0, 10, 0]}));
+    let result = shaken.play(
+        "earthquake-ground",
+        step(
+            "I shake the ground and step aside.",
+            vec![casts, walks],
+            json!([
+                committed(0),
+                committed(1),
+                {"subject": "state", "path": [ENTITIES, "neri", "movement_remaining"], "equals": 10}
+            ]),
+        ),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
 /// Neri lifts herself and Bram from the map, and nobody has said whether either is willing:
@@ -12535,15 +12574,377 @@ fn a_wolf_takes_the_short_way_round_a_fallen_bard() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// The feet the one creature that moved went, and the movement that cost.
-fn movement(directory: &Path) -> (f64, f64) {
+/// The saved results of the actions that moved a creature, in order: its move, and what the Game
+/// Master finished of it after an Opportunity Attack.
+fn moves(directory: &Path) -> Vec<String> {
     let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
-    let result: String = connection
-        .query_row("SELECT result_json FROM actions WHERE tool_name = 'move_srd_scene_creature'", [], |row| {
-            row.get(0)
-        })
+    let mut saved = connection
+        .prepare(
+            "SELECT result_json FROM actions WHERE tool_name IN ('move_srd_scene_creature', \
+             'complete_srd_coordinate_movement') ORDER BY resulting_revision",
+        )
         .unwrap();
-    let context = &serde_json::from_str::<J>(&result).unwrap()["context"];
-    let feet = |name: &str| context[name].as_f64().unwrap_or_else(|| panic!("no {name} in {context}"));
+    let results = saved.query_map([], |row| row.get(0)).unwrap();
+    results.collect::<Result<_, _>>().unwrap()
+}
+
+/// The feet the one creature that moved went in all, and the movement that cost.
+fn movement(directory: &Path) -> (f64, f64) {
+    let results = moves(directory).into_iter().map(|result| serde_json::from_str::<J>(&result).unwrap());
+    let contexts: Vec<J> = results.map(|result| result["context"].clone()).collect();
+    let feet = |name: &str| {
+        let each = contexts.iter().map(|context| context[name].as_f64());
+        each.sum::<Option<f64>>().unwrap_or_else(|| panic!("no {name} in {contexts:?}"))
+    };
     (feet("_scene_movement_distance"), feet("_scene_movement_cost"))
+}
+
+/// "wolf-0", with `speed` feet of movement, and the wolves standing in its way.
+struct Crowd {
+    from: [f64; 2],
+    speed: i64,
+    others: Vec<[f64; 2]>,
+    walls: Vec<[f64; 4]>,
+    /// The mover is Invisible, and each of the others is hostile to it.
+    unseen: bool,
+    /// The one of the others that sees it and is hostile to it. It attacks once, as the mover leaves
+    /// its reach, and misses; the Game Master then finishes the move.
+    attacker: Option<usize>,
+    /// How far east and west the map goes.
+    reach: f64,
+    /// Patches of mud lying on each other over the whole field.
+    mud: usize,
+}
+
+/// So many patches of mud lying on each other over the whole field.
+fn mud(patches: usize) -> J {
+    let patch = |index| {
+        json!({"id": format!("mud-{index}"), "map_id": "field",
+               "shape": {"kind": "box", "min": [-60, -60, 0], "max": [60, 60, 1]},
+               "metadata": {"plane": "material", "difficult": true, "player": {"label": "Mud", "kind": "terrain"}}})
+    };
+    (0..patches).map(patch).collect()
+}
+
+impl Crowd {
+    fn new(others: &[[f64; 2]]) -> Self {
+        let others = others.to_vec();
+        Self {
+            from: [-40.0, 0.0],
+            speed: 750,
+            others,
+            walls: vec![],
+            unseen: false,
+            attacker: None,
+            reach: 60.0,
+            mud: 0,
+        }
+    }
+
+    /// Its turn comes, and it goes to `to`: the scenario's result, and what `saved` read in the
+    /// campaign.
+    fn goes_to(&self, id: &str, to: [f64; 2], expect: J, saved: impl FnOnce(&Path)) {
+        let (bard, bard_state) = rift_member(0, "neri", None);
+        let mut names = Vec::new();
+        let (mut gather, mut foes, mut bodies) = (Vec::new(), Vec::new(), Vec::new());
+        for (index, at) in std::iter::once(&self.from).chain(&self.others).enumerate() {
+            let name = format!("wolf-{index}");
+            let mut prepared = wolf();
+            prepared["arguments"]["creature_id"] = json!(name);
+            let mut stands = body(&name, [at[0], at[1], 0.0], "beast");
+            if index == 0 {
+                prepared["arguments"]["speed"] = json!(self.speed);
+                stands["metadata"]["invisible"] = json!(self.unseen);
+            } else if self.unseen || self.attacker == Some(index) {
+                foes.push(hostile(&name, "wolf-0"));
+            }
+            gather.push(prepared);
+            bodies.push(stands);
+            names.push(name);
+        }
+        let mut scene = field(bodies);
+        scene["map"]["bounds"]["min"][0] = json!(-self.reach);
+        scene["map"]["bounds"]["max"][0] = json!(self.reach);
+        scene["map"]["grid"]["origin"][0] = json!(-self.reach);
+        scene["geometry"] = J::Array(
+            (0..)
+                .zip(&self.walls)
+                .map(|(index, [left, near, right, far])| {
+                    yard_wall(&format!("wall-{index}"), [*left, *near, 0.0], [*right, *far, 10.0])
+                })
+                .collect(),
+        );
+        scene["zones"] = mud(self.mud);
+        let mut initiative = vec![20];
+        initiative.resize(names.len(), 2);
+        let mut steps = vec![step("They gather.", gather, json!([]))];
+        if !foes.is_empty() {
+            steps.push(step("They mean it harm.", foes, json!([])));
+        }
+        let mut replies = vec![
+            tool("start_group_combat_encounter", json!({"combatants": names, "combat_scenes": [scene]})),
+            tool(
+                "move_srd_scene_creature",
+                json!({"actor_state": "wolf-0", "destination": [to[0], to[1], 0]}),
+            ),
+        ];
+        if let Some(index) = self.attacker {
+            replies.extend(the_wolf_snaps(true));
+            replies[2]["arguments"]["reactor_state"] = json!(format!("wolf-{index}"));
+            initiative.push(1);
+        }
+        replies.push(ends_the_fight());
+        steps.push(step("It weaves through them.", replies, expect));
+        let result = play_then(
+            json!({"id": id, "description": "A creature crosses a crowd.", "covers": [],
+                   "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+                   "participants": [bard], "rolls": rolled(20, &initiative), "steps": steps}),
+            saved,
+        );
+        assert!(
+            passed(&result),
+            "If a change made a leg of a move dearer, this is where it shows: count the operations of a leg \
+             again before you change a number in `RouteAllowance` (expr/eval.rs), and say so on issue #1230, \
+             which owns them. {}",
+            serde_json::to_string_pretty(&result).unwrap()
+        );
+    }
+
+    /// It gets there on a route of `legs` legs, none of them free and none paid for twice: the feet
+    /// moved, the movement spent and the movement gone from its turn are all the route's length.
+    fn crosses_to(&self, id: &str, to: [f64; 2], legs: usize, shown: impl FnOnce(f64, f64)) {
+        let actions = if self.attacker.is_some() { 1..5 } else { 1..2 };
+        self.goes_to(id, to, actions.map(committed).collect(), |directory| {
+            passes_startup_check(directory);
+            let (moved, spent) = movement(directory);
+            let left = stored(directory, "entities")["wolf-0"]["movement_remaining"].as_f64().unwrap();
+            let route = walked(directory);
+            let mut at = self.from;
+            let feet: Vec<f64> = route
+                .iter()
+                .map(|next| {
+                    let leg = (next[0] - at[0]).hypot(next[1] - at[1]);
+                    at = *next;
+                    leg
+                })
+                .collect();
+            let length: f64 = feet.iter().sum();
+            assert_eq!((at, feet.len()), (to, legs), "{route:?}");
+            for (what, paid) in [("moved", moved), ("spent", spent), ("gone", self.speed as f64 - left)] {
+                assert!((paid - length).abs() < 1e-6, "{what} {paid} ft on a route of {length} ft");
+            }
+            shown(moved, left);
+        });
+    }
+}
+
+/// One of the campaign's saved states.
+fn stored(directory: &Path, key: &str) -> J {
+    let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+    let value: String = connection
+        .query_row("SELECT value_json FROM campaign_state WHERE state_key = ?1", [key], |row| row.get(0))
+        .unwrap();
+    serde_json::from_str(&value).unwrap()
+}
+
+/// Every place the one creature that moved went through, in order.
+fn walked(directory: &Path) -> Vec<[f64; 2]> {
+    let mut places = Vec::new();
+    for result in moves(directory) {
+        let result: J = serde_json::from_str(&result).unwrap();
+        let steps = result["spatial_evidence"].as_array().unwrap().iter();
+        let went = steps.filter_map(|step| step["query"]["patch"]["position"].as_array());
+        places.extend(went.map(|at| [at[0].as_f64().unwrap(), at[1].as_f64().unwrap()]));
+    }
+    places
+}
+
+/// The way past three wolves has a leg of 0.18 ft. A leg under half a foot costs its own length like
+/// any other: of a Speed of 40 ft the wolf moves 32 and has 8 left, as the player is shown it. The
+/// whole move was refused: "Parameter 'distance' must be at least 0.5".
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_route_with_a_very_short_leg_is_walked_and_paid_for() {
+    let three = [[5.0, 5.0], [0.0, -10.0], [0.0, 0.0]];
+    let crowd = Crowd { from: [-15.0, 0.0], speed: 40, ..Crowd::new(&three) };
+    crowd.crosses_to("crowd-short-leg", [15.0, 0.0], 4, |moved, left| {
+        assert_eq!((moved.round(), left.floor()), (32.0, 8.0));
+    });
+}
+
+/// Fifteen wolves on open ground, placed so that the way past them has 33 legs: the most found.
+const OPEN_GROUND: [[f64; 2]; 15] = [
+    [-18.75, -25.0],
+    [6.25, -8.75],
+    [16.25, 0.0],
+    [13.75, -25.0],
+    [-7.5, -25.0],
+    [33.75, -2.5],
+    [-10.0, -22.5],
+    [-3.75, -26.25],
+    [-3.75, -31.25],
+    [-10.0, -7.5],
+    [10.0, 32.5],
+    [15.0, 8.75],
+    [-18.75, -5.0],
+    [7.5, -5.0],
+    [-5.0, 1.25],
+];
+/// The same among four walls: 41 legs.
+const AMONG_WALLS: [[f64; 2]; 15] = [
+    [11.25, 27.5],
+    [8.75, 27.5],
+    [27.5, -40.0],
+    [35.0, -16.25],
+    [-20.0, -37.5],
+    [3.75, -23.75],
+    [-2.5, -2.5],
+    [22.5, -3.75],
+    [-12.5, 27.5],
+    [-17.5, 15.0],
+    [1.25, -16.25],
+    [12.5, 2.5],
+    [25.0, -37.5],
+    [-12.5, 32.5],
+    [-5.0, 20.0],
+];
+const WALLS: [[f64; 4]; 4] = [
+    [-20.0, -60.0, -19.0, 10.0],
+    [-7.0, -2.5, -6.0, 60.0],
+    [6.0, -60.0, 7.0, -2.5],
+    [19.0, 17.5, 20.0, 60.0],
+];
+
+/// The way with the most bends found past fifteen creatures. It was refused: too much work for one
+/// action, and a leg under half a foot couldn't be paid for.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_creature_crosses_the_worst_crowd_on_open_ground() {
+    Crowd::new(&OPEN_GROUND).crosses_to("crowd-open-ground", [40.0, 0.0], 33, |_, _| ());
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_creature_crosses_the_worst_crowd_among_walls() {
+    let crowd = Crowd { walls: WALLS.to_vec(), ..Crowd::new(&AMONG_WALLS) };
+    crowd.crosses_to("crowd-among-walls", [40.0, 0.0], 41, |_, _| ());
+}
+
+/// Each of them could react if it saw the mover, so every leg asks each of them.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_unseen_creature_crosses_the_worst_crowd_among_its_enemies() {
+    let crowd = Crowd { walls: WALLS.to_vec(), unseen: true, ..Crowd::new(&AMONG_WALLS) };
+    crowd.crosses_to("crowd-unseen", [40.0, 0.0], 41, |_, _| ());
+}
+
+/// One of them sees it, attacks as it leaves its reach half-way through, and misses. The Game Master
+/// finishes the move: the rest of the way is worked out again from where the creature stands, it gets
+/// there, and it has paid for the way it walked, once.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_creature_attacked_half_way_through_the_worst_crowd_still_gets_there() {
+    let crowd = Crowd { walls: WALLS.to_vec(), attacker: Some(7), ..Crowd::new(&AMONG_WALLS) };
+    crowd.crosses_to("crowd-attacked", [40.0, 0.0], 42, |_, _| ());
+}
+
+/// 750 ft is the furthest a turn goes: a Monk with Haste and Longstrider and every Dash there is.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_furthest_move_of_a_turn_crosses_a_crowd() {
+    let crowd = Crowd { from: [-370.0, 0.0], reach: 400.0, ..Crowd::new(&OPEN_GROUND) };
+    crowd.crosses_to("crowd-furthest", [375.0, 0.0], 3, |_, _| ());
+}
+
+/// Three wolves and a friend stand round the bard, on so many patches of mud, and the player presses
+/// each of `places` on the Combat map, with the answer it gives.
+fn neri_walks(id: &str, speed: i64, patches: usize, dashes: bool, places: &[([i64; 2], J)]) {
+    let (bard, mut bard_state) = rift_member(0, "neri", None);
+    bard_state["speed"] = json!(speed);
+    let (cleric, cleric_state) = rift_member(2, "oren", None);
+    let mut bodies =
+        vec![body("neri", [-15.0, -5.0, 0.0], "humanoid"), body("oren", [-20.0, 10.0, 0.0], "humanoid")];
+    let mut order = vec!["neri".to_owned(), "oren".to_owned()];
+    let mut replies = Vec::new();
+    for (name, at) in
+        [("wolf-1", [-15.0, 0.0, 0.0]), ("wolf-2", [-20.0, 0.0, 0.0]), ("wolf-3", [-10.0, 0.0, 0.0])]
+    {
+        let mut prepared = wolf();
+        prepared["arguments"]["creature_id"] = json!(name);
+        replies.push(prepared);
+        bodies.push(body(name, at, "beast"));
+        order.push(name.to_owned());
+    }
+    let mut scene = field(bodies);
+    scene["zones"] = mud(patches);
+    replies
+        .push(tool("start_group_combat_encounter", json!({"combatants": order, "combat_scenes": [scene]})));
+    if dashes {
+        replies.push(tool("dash_combat_action", json!({"actor": "neri"})));
+    }
+    let mut steps = vec![step("I look for a way round them.", replies, json!([]))];
+    for (index, (to, answer)) in places.iter().enumerate() {
+        steps.push(json!({
+            "kind": "action_sequence",
+            "steps": [{"step_id": format!("walk-{index}"),
+                       "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "move-walk"},
+                       "selection": {"map_revision": 1, "actor": "neri", "aim_point": [to[0], to[1], 0]}}],
+            "expect": [answer]}));
+    }
+    let result = play(json!({
+        "id": id, "description": "The player walks round a crowd.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state, "oren": cleric_state}}],
+        "participants": [bard, cleric], "rolls": rolled(20, &[20, 2, 2, 2, 2]), "steps": steps
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The way round them is longer than her Speed, and she is told so; after a Dash she walks it. Both
+/// were refused with "This action's availability could not be determined".
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_player_walks_round_a_crowd_or_is_told_it_is_too_far() {
+    let too_far = json!({"subject": "receipt", "path": ["steps", 0, "error"], "equals":
+        "Not enough movement to go round the creatures in between."});
+    let walks = json!({"subject": "receipt", "path": ["steps", 0, "status"], "equals": "committed"});
+    for (place, to) in [("near", [-20, 15]), ("far", [-20, 20])] {
+        neri_walks(&format!("round-the-crowd-{place}"), 30, 0, false, &[(to, too_far.clone())]);
+        neri_walks(&format!("round-the-crowd-{place}-dash"), 30, 0, true, &[(to, walks.clone())]);
+    }
+}
+
+/// Patches of mud lie on each other over the whole field, so many that a way of eleven or 33 legs
+/// takes more than one move may use. The player and the Game Master are told so in plain words, and
+/// the turn goes on: the player then walks straight over as many, a way that takes 139 of her 140 ft, so
+/// the refusal has spent none of them.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_move_that_cannot_be_worked_out_is_refused_in_plain_words() {
+    let told = "There is no way there that Sylvia can work out. Choose a nearer place.";
+    let refusal = json!({"subject": "receipt", "path": ["steps", 0, "error"], "equals": told});
+    let walks = json!({"subject": "receipt", "path": ["steps", 0, "status"], "equals": "committed"});
+    neri_walks("beyond-working-out", 140, 200, false, &[([-20, 15], refusal), ([50, -30], walks)]);
+    let crowd = Crowd { mud: 100, ..Crowd::new(&OPEN_GROUND) };
+    crowd.goes_to("beyond-working-out-crowd", [40.0, 0.0], json!([refused(1, told), committed(2)]), |_| ());
+    // The same words where there is no way at all: fifteen of them stand in a ring round the place.
+    let ring: [[f64; 2]; 15] = std::array::from_fn(|index| {
+        let turn = index as f64 * std::f64::consts::TAU / 15.0;
+        [40.0 + 10.5 * turn.cos(), 10.5 * turn.sin()]
+    });
+    let shut_in = Crowd::new(&ring);
+    shut_in.goes_to("no-way-at-all", [40.0, 0.0], json!([refused(1, told), committed(2)]), |_| ());
+}
+
+/// A way may only be priced if what is left is enough to walk it. The dearest way there is to walk,
+/// close under what its price may take, is walked to its end. Over one more patch it is refused
+/// before the first step.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_way_that_can_be_priced_can_be_walked() {
+    let told = "There is no way there that Sylvia can work out. Choose a nearer place.";
+    let crowd = |mud| Crowd { walls: WALLS.to_vec(), unseen: true, mud, ..Crowd::new(&AMONG_WALLS) };
+    crowd(10).goes_to("priced-and-walked", [40.0, 0.0], json!([committed(1)]), |directory| {
+        assert_eq!(walked(directory).len(), 41);
+    });
+    crowd(11).goes_to("too-dear-to-price", [40.0, 0.0], json!([refused(1, told), committed(2)]), |_| ());
 }

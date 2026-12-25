@@ -558,7 +558,8 @@ pub(crate) fn resolve_collection(
     })
 }
 
-/// The body's effects once per item, the item in `as`.
+/// The body's effects once per item, the item in `as`. A loop marked `along_route` that goes over the
+/// points of the route found prices or walks it, and may spend what its legs bring.
 pub(crate) fn handle_for_each(
     body: &Value,
     ctx: &mut ExecutionContext<'_>,
@@ -570,19 +571,25 @@ pub(crate) fn handle_for_each(
     let Some((mut list, _)) = resolve_collection(&get(map, "collection", text("")), ctx)? else {
         return Ok(());
     };
+    let route = get(map, "along_route", Value::Bool(false)).truthy()
+        && ctx.budget.route.set_out(&Value::List(list.clone()));
     // The list is walked by index, so items the body adds to it are visited too.
     let mut index = 0;
-    loop {
+    let mut walk = || loop {
         list = ctx.current_list(&list);
-        let Some(item) = list.get(index).cloned() else { break };
+        let Some(item) = list.get(index).cloned() else { return Ok(()) };
         ctx.vars.insert(name.clone(), item.clone());
         super::effects::protect_spatial_aggregate(&name, &get(map, "collection", text("")), &item, ctx);
         for effect in &effects {
             execute_effect(effect, ctx, host)?;
         }
         index += 1;
+    };
+    let walked = walk();
+    if route && !ctx.budget.route.arrive() {
+        return walked.and(Err(ExecError::no_way()));
     }
-    Ok(())
+    walked
 }
 
 /// The item's `by` field or attribute, or `0`.

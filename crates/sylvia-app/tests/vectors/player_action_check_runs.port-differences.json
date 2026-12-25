@@ -1,5 +1,5 @@
 {
-  "purpose": "Port difference rows 112 and 263. Row 112: SRD Lite's refusal of a willing move that ends in another creature's occupied space names the input that chose it (\"Check input 'destination'.\"). Row 263: a control its tool's own fixed pre-condition words turn off gives those words instead of the general ones. Each record here replaces 0.4.1's recorded one for its identity, on every platform.",
+  "purpose": "Port difference rows 112 and 263, and `docs/rust-port/differences/a-crowd-is-walked-through.md`. Row 112: SRD Lite's refusal of a willing move that ends in another creature's occupied space names the input that chose it (\"Check input 'destination'.\"). Row 263: a control its tool's own fixed pre-condition words turn off gives those words instead of the general ones. The third: a move whose way round is longer than the movement left is refused in plain words. Each record here replaces 0.4.1's recorded one for its identity, on every platform.",
   "rows": [
     112,
     263
@@ -16,6 +16,27 @@
     },
     "b24ae56053b95d7d812065b9e148c2858def80ff59b8b3b25b6e31bdbb07c603": {
       "reason": "The caster does not have this spell prepared or listed in its stat block."
+    },
+    "0d0c28a0769783a9aa3eee594ac2af75c05a6d658711c3a34bd37efb6a7321d8": {
+      "reason": "Not enough movement to go round the creatures in between."
+    },
+    "220c1f701275b995e70bc217236c7f748b10c3ef37322b82abb32bf5809b082d": {
+      "reason": "Not enough movement to go round the creatures in between."
+    },
+    "2824b8655d709c9ef2f22fd061c9ad567460da72ea3736afa9f57c30b0d677dd": {
+      "reason": "Not enough movement to go round the creatures in between."
+    },
+    "53615a4dc036881f8cf9e134f4df35af897b34ca1c2d41bcbc179a5f0a5c4f24": {
+      "reason": "Not enough movement to go round the creatures in between."
+    },
+    "9855afddbd148e0cbb3f76de4b39b95284196b70d31083796dcf6a434509fca4": {
+      "reason": "Not enough movement to go round the creatures in between."
+    },
+    "987ce69ac519dcf2747371b3e2918842806b6ebae14888b738bacc829474847e": {
+      "reason": "Not enough movement to go round the creatures in between."
+    },
+    "9901073014fb191d2191f388fbe1aa2bc8ecf8cff05aa8347c8e82fb8713a985": {
+      "reason": "Not enough movement to go round the creatures in between."
     }
   }
 }

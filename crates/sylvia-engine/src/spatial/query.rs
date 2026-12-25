@@ -28,6 +28,7 @@ impl QueryKind {
                 "metadata_filter",
                 "max_tests",
                 "edge_costs",
+                "thorough",
             ],
             Self::CircleOverlap => &[
                 "kind",
@@ -94,7 +95,7 @@ impl QueryKind {
     const fn optional_keys(self) -> &'static [&'static str] {
         match self {
             Self::CircleOverlap => &["origin"],
-            Self::CircleRoute => &["edge_costs"],
+            Self::CircleRoute => &["edge_costs", "thorough"],
             Self::Path => &["moving_entity_id", "metadata_filter"],
             Self::Exposure => &["metadata_filter"],
             Self::Sweep => &["metadata_filter", "exclude_entity_ids"],
@@ -444,6 +445,9 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialQue
                 edge_costs.push(json!({"start": start, "end": end, "cost": cost}));
             }
             put("edge_costs", Json::Array(edge_costs));
+            if let Some(thorough) = item.get("thorough") {
+                put("thorough", json!(boolean(thorough, code, "$.thorough")?));
+            }
         }
         QueryKind::BodyProximity | QueryKind::CircleOverlap => {
             let active = ids(admitted, "entities", true);

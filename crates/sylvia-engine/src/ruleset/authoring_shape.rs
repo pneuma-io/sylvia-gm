@@ -62,7 +62,7 @@ pub const EFFECT_BODY_FIELDS: &[(&str, &[&str])] = &[
         "play_effect",
         &["scene", "snapshot", "recipe", "source", "targets", "point", "area", "path", "params", "delay_ms"],
     ),
-    ("for_each", &["collection", "as", "do"]),
+    ("for_each", &["collection", "as", "do", "along_route"]),
     ("sort", &["collection", "by", "direction"]),
     ("apply_ability_damage", &["target", "ability", "amount"]),
     ("count_successes", &["pool", "modifier", "threshold"]),

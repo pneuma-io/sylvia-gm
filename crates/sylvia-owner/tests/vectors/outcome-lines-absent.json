@@ -1412,32 +1412,6 @@
             "map_id": "field"
           },
           "snapshot_id": "31318a62c152b0e5bc37f79562bca21116aee82fe3cc159870865d02bc231459"
-        },
-        {
-          "algorithm_version": "sylvia.spatial.supercover.v2",
-          "geometry_revision": 1,
-          "map_id": "field",
-          "operation": "circle_overlap",
-          "ordered_result_sha256": "a6b3cfddc0c99b7c49a9c63d018728242fdec4031f21e17ae7267d1317781293",
-          "query": {
-            "destination": [
-              5.0,
-              0.0,
-              0.0
-            ],
-            "fixed_entity_id": "neri",
-            "fixed_radius": 2.5,
-            "kind": "circle_overlap",
-            "map_id": "field",
-            "moving_entity_id": "wolf-1",
-            "moving_radius": 2.5,
-            "origin": [
-              5.0,
-              0.0,
-              0.0
-            ]
-          },
-          "snapshot_id": "31318a62c152b0e5bc37f79562bca21116aee82fe3cc159870865d02bc231459"
         }
       ],
       "status": "committed",
