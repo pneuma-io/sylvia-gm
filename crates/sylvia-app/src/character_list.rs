@@ -4,7 +4,7 @@
 //! while its files stay as they were. Whatever uses a character loads it, which checks all of it again.
 
 use crate::character_profiles::{
-    is_profile_id, library_names, library_root, load_character_profile, reported_in_catalog,
+    is_profile_id, library_names, library_root, load_character_profile, read_profile, reported_in_catalog,
     CharacterProfile, FILES,
 };
 use crate::reusable_library_deletion::is_link;
@@ -72,11 +72,16 @@ fn listed(
     known: &Known,
 ) -> DomainResult<(Option<Stamp>, Arc<ListedCharacter>)> {
     // Taken before reading, so a change meanwhile is seen the next time.
-    let stamp = stamp(&root.join(name));
+    let entry = root.join(name);
+    let stamp = stamp(&entry);
     if let Some((_, character)) = known.get(name).filter(|(before, _)| Some(*before) == stamp) {
         return Ok((stamp, Arc::clone(character)));
     }
-    let character = load_character_profile(storage_root, name, None)?;
+    // The stamp has already found a real folder, no link, with only the two files.
+    let character = match stamp {
+        Some(_) if is_profile_id(name) => read_profile(&entry, name)?,
+        _ => load_character_profile(storage_root, name, None)?,
+    };
     Ok((stamp, Arc::new(ListedCharacter::of(&character))))
 }
 
