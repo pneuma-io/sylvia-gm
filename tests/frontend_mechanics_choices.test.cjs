@@ -277,18 +277,25 @@ const card = (result, status = 'committed') => story()({ kind: 'tool_card', sequ
   safe_payload: { status, result } });
 
 test('a roll the player has seen stands: the card asks for an answer, until the rules refuse one', async () => {
-  const sandbox = { window: {}, document: { addEventListener() {} } };
+  const page = { card: '' };
+  const sandbox = { window: {}, document: { addEventListener() {},
+    querySelector: (selector) => (page.card.includes(selector.slice(1, -1)) ? {} : null) } };
   runFrontend(sandbox, { expose: { projectionQA: ['renderProjection', 'state'] } });
   const { renderProjection, state } = sandbox.window.projectionQA;
   const payload = { ...question, action_id: 'cast', basis_revision: 3, choice_sequence: 1, roll_stands: true };
-  const drawn = () => renderProjection({ kind: 'mechanics_choice', action_id: 'cast', safe_payload: payload });
+  const drawn = () =>
+    (page.card = renderProjection({ kind: 'mechanics_choice', action_id: 'cast', safe_payload: payload }));
+  const refused = () => sandbox.window.SylviaDom.friendlyCommandError('This adventure cannot be appended',
+    'Error: mechanics_choice_pending: Answer the open question first.');
   assert.doesNotMatch(drawn(), /set-mechanics-choice-aside|nothing is spent/);
+  assert.equal(refused(), 'This adventure cannot be appended: Answer the open question first.');
   assert.match(drawn(), /The dice are already rolled, so the roll stands\. Choose one of the answers to go on\./);
   assert.equal(drawn().match(/data-action="resolve-mechanics-choice"/g).length, 2, 'both answers are there');
   state.refusedQuestion = 'cast/0';
   assert.doesNotMatch(drawn(), /set-mechanics-choice-aside/, 'an earlier question of the action');
   state.refusedQuestion = 'cast/1';
   assert.match(drawn(), /data-action="set-mechanics-choice-aside"[^>]*>Set aside<\/button>/);
+  assert.equal(refused(), 'This adventure cannot be appended: Answer or set aside the open question first.');
 });
 
 test('every other open question can be set aside, and the card says what that does before the click', () => {
