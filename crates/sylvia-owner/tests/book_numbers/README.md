@@ -16,18 +16,18 @@ What the System Reference Document 5.2.1 says each class feature does, level 1 t
 | Bard | 16 | 101 | 73 | 28 | 0 | 13 | 73 | 0 |
 | Cleric | 16 | 131 | 95 | 36 | 0 | 13 | 89 | 0 |
 | Druid | 18 | 148 | 113 | 34 | 1 | 15 | 115 | 0 |
-| Fighter | 21 | 119 | 65 | 50 | 4 | 18 | 67 | 6 |
-| Monk | 26 | 127 | 90 | 35 | 2 | 23 | 126 | 16 |
-| Paladin | 22 | 102 | 68 | 34 | 0 | 19 | 103 | 26 |
-| Ranger | 22 | 91 | 62 | 28 | 1 | 19 | 83 | 21 |
-| Rogue | 23 | 149 | 70 | 70 | 9 | 20 | 94 | 8 |
-| Sorcerer | 15 | 90 | 67 | 23 | 0 | 12 | 88 | 11 |
-| Warlock | 14 | 97 | 73 | 24 | 0 | 11 | 123 | 32 |
-| Wizard | 15 | 88 | 62 | 23 | 3 | 12 | 76 | 12 |
-| **All classes** | 232 | 1408 | 955 | 432 | 21 | 196 | 1152 | 132 |
+| Fighter | 21 | 128 | 73 | 51 | 4 | 18 | 67 | 0 |
+| Monk | 26 | 147 | 108 | 37 | 2 | 23 | 126 | 0 |
+| Paladin | 22 | 140 | 97 | 43 | 0 | 19 | 103 | 0 |
+| Ranger | 22 | 115 | 81 | 33 | 1 | 19 | 83 | 0 |
+| Rogue | 23 | 162 | 81 | 72 | 9 | 20 | 94 | 0 |
+| Sorcerer | 15 | 118 | 93 | 25 | 0 | 12 | 88 | 0 |
+| Warlock | 14 | 158 | 129 | 29 | 0 | 11 | 123 | 0 |
+| Wizard | 15 | 100 | 72 | 25 | 3 | 12 | 76 | 0 |
+| **All classes** | 232 | 1613 | 1132 | 460 | 21 | 196 | 1152 | 0 |
 | General rules | 17 | 42 | 18 | 24 | 0 | – | – | – |
 
-A second reader listed every clause of 196 entries from the book and looked for a case that tests each one. The other 36 are entries every class repeats, such as Ability Score Improvement. The last column counts the clauses that had none and still have none. The check is a person's judgement, so passing every case doesn't prove a feature complete.
+A second reader listed every clause of 196 entries from the book and looked for a case that tests each one. The other 36 are entries every class repeats, such as Ability Score Improvement. Every clause that had no case now has one; the last column is counted by the author, not the second reader. The check is a person's judgement, so passing every case doesn't prove a feature complete.
 
 Source: System Reference Document 5.2.1, sha256 `8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87`.
 
