@@ -6185,7 +6185,20 @@ fn the_bard_among_beasts(
     steps: Vec<J>,
     rolls: Vec<J>,
 ) {
-    let (bard, bard_state) = rift_member(0, "neri", None);
+    the_bard_and_others(id, beasts, |_, _| {}, replies, steps, rolls);
+}
+
+/// [`the_bard_among_beasts`], once `change` has had the party (each member with their saved state) and
+/// the bodies on the map.
+fn the_bard_and_others(
+    id: &str,
+    beasts: &[(&str, &str, [f64; 3], bool)],
+    change: impl FnOnce(&mut Vec<(J, J)>, &mut Vec<J>),
+    replies: Vec<J>,
+    steps: Vec<J>,
+    rolls: Vec<J>,
+) {
+    let mut party = vec![rift_member(0, "neri", None)];
     let mut bodies = vec![body("neri", [0.0, 0.0, 0.0], "humanoid")];
     let mut start = Vec::new();
     for (beast, name, at, shown) in beasts {
@@ -6200,6 +6213,7 @@ fn the_bard_among_beasts(
         }
         bodies.push(placed);
     }
+    change(&mut party, &mut bodies);
     start.push(tool(
         "start_combat_encounter_entities",
         json!({"first_actor": "neri", "second_actor": beasts[0].0, "first_surprised": false,
@@ -6209,7 +6223,11 @@ fn the_bard_among_beasts(
     start.extend(replies);
     let mut played = vec![step("I face them.", start, json!([committed(fight)]))];
     played.extend(steps);
-    let (participants, entities) = (vec![bard], json!({"neri": bard_state}));
+    let entities: serde_json::Map<String, J> = party
+        .iter()
+        .map(|(member, state)| (member["id"].as_str().unwrap().to_owned(), state.clone()))
+        .collect();
+    let participants: Vec<J> = party.into_iter().map(|(member, _)| member).collect();
     let rolls = [rolled(20, &[15, 5]), rolls].concat();
     let result = play(json!({
         "id": id, "description": "What a move's preview says before the player takes it.", "covers": [],
@@ -6287,6 +6305,67 @@ fn a_move_preview_does_not_tell_that_a_reaction_is_spent() {
             ),
         ],
         rolled(20, &[1]),
+    );
+}
+
+/// A friend beside the bard isn't named, though he has a recorded attitude to the wolf and none to her;
+/// once he is hostile to her, he is.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_move_preview_names_no_friend() {
+    let away = [-20.0, 0.0, 0.0];
+    the_bard_and_others(
+        "move-preview-friend",
+        &[("wolf-1", "Wolf", [5.0, 0.0, 0.0], true)],
+        |party, bodies| {
+            party.push(rift_member(1, "bram", Some("companion")));
+            let mut bram = body("bram", [0.0, 5.0, 0.0], "humanoid");
+            bram["metadata"]["player"]["label"] = json!("Bram");
+            bodies.push(bram);
+        },
+        vec![hostile("bram", "wolf-1")],
+        vec![
+            neri_walks(away, true, move_rows(20.0, Some("Wolf may attack as you leave its reach"))),
+            step("Bram, what is wrong with you?", vec![hostile("bram", "neri")], json!([committed(0)])),
+            neri_walks(
+                away,
+                true,
+                move_rows(20.0, Some("Bram and Wolf may attack as you leave their reach")),
+            ),
+        ],
+        vec![],
+    );
+}
+
+/// The preview doesn't ask whether the enemy sees the mover, which the player isn't told: it says the
+/// wolf may attack the Invisible bard. The move does ask, so she walks away and the wolf does nothing.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_move_preview_does_not_tell_that_the_enemy_cannot_see_you() {
+    let away = [-20.0, 0.0, 0.0];
+    the_bard_and_others(
+        "move-preview-unseen",
+        &[("wolf-1", "Wolf", [5.0, 0.0, 0.0], true)],
+        |party, bodies| {
+            party[0].1["conditions"].as_array_mut().unwrap().push(json!("invisible"));
+            bodies[0]["metadata"]["invisible"] = json!(true);
+        },
+        vec![],
+        vec![
+            neri_walks(away, true, move_rows(20.0, Some("Wolf may attack as you leave its reach"))),
+            neri_walks(
+                away,
+                false,
+                json!([
+                    {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                    holds("wolf-1", "reaction_available", json!(true)),
+                    {"subject": "state", "path": [LASTING, "pending_srd_movement"], "equals": null},
+                    {"subject": "state", "path": [LASTING, "spatial_scene", "entities", 0, "position"],
+                     "equals": away}
+                ]),
+            ),
+        ],
+        vec![],
     );
 }
 
