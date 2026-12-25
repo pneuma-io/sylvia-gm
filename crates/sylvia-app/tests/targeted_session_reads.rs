@@ -70,17 +70,18 @@ fn content_kind(message: &SessionMessage) -> Option<&str> {
 
 #[test]
 fn targeted_session_reads_match_the_whole_session() {
-    // A queue written into this database by hand, with a message id the app never gives one.
-    let named_by_hand = "UPDATE agent_session_messages SET message_id = 'sequence-seq-1-1' \
-                         WHERE message_id = 'queue-1'";
+    // The queues of these databases were written by hand, with message ids the app never gives one.
+    let named_by_hand = "UPDATE agent_session_messages \
+                         SET message_id = 'sequence-' || json_extract(content_json, '$.sequence_id') || '-1' \
+                         WHERE message_id IN ('queue-1', 'queue-2')";
     let (mut sessions_read, mut latest_reads, mut found, mut with_sequence_ids) = (0, 0, 0, 0);
     let mut inputs = 0;
     for name in DATABASES {
         let file = database("session", name);
         let mut session_ids = {
             let connection = Connection::open(&file).unwrap();
-            if name == "player_reads/mismatch" {
-                assert_eq!(connection.execute(named_by_hand, []).unwrap(), 1);
+            if name.starts_with("player_reads/") {
+                assert!(connection.execute(named_by_hand, []).unwrap() > 0, "{name}");
             }
             let mut ids = rows(&connection, "SELECT session_id FROM agent_sessions ORDER BY session_id");
             ids.extend(rows(

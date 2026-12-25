@@ -387,8 +387,12 @@ impl SequenceOwner for AuthoritySequences<'_> {
         })
     }
 
-    fn campaign_panels<'a>(&'a self, campaign_id: &'a str) -> SequenceFuture<'a, JsonMap> {
-        Box::pin(super::campaign_panels::campaign_panels(self.store, campaign_id, None))
+    fn declared_panel<'a>(
+        &'a self,
+        campaign_id: &'a str,
+        surface_id: &'a Json,
+    ) -> SequenceFuture<'a, Option<JsonMap>> {
+        Box::pin(super::campaign_panels::declared_panel(self.store, campaign_id, surface_id))
     }
 
     fn player_action_in_owned_work<'a>(

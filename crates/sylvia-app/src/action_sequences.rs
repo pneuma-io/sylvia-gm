@@ -416,7 +416,12 @@ pub trait SequenceOwner: Sync {
         selection: &'a Json,
     ) -> SequenceFuture<'a, Option<JsonMap>>;
 
-    fn campaign_panels<'a>(&'a self, campaign_id: &'a str) -> SequenceFuture<'a, JsonMap>;
+    /// The declared panel with its data now.
+    fn declared_panel<'a>(
+        &'a self,
+        campaign_id: &'a str,
+        surface_id: &'a Json,
+    ) -> SequenceFuture<'a, Option<JsonMap>>;
 
     fn player_action_in_owned_work<'a>(
         &'a self,
@@ -1155,19 +1160,11 @@ async fn rebind_map<O: SequenceOwner>(owner: &O, now: &CampaignNow, step: &JsonM
     let mut selection = field(step, "selection")?.clone();
     if let Json::Object(map) = &mut selection {
         if map.contains_key("map_revision") && is(field(object(field(step, "source")?)?, "kind")?, "panel") {
-            let panels = owner.campaign_panels(&now.state.campaign_id).await?;
             let surface_id = field(object(field(step, "source")?)?, "surface_id")?;
-            let mut surface = None;
-            for item in field(&panels, "surfaces")?.as_array().into_iter().flatten() {
-                if same_value(field(object(item)?, "id")?, surface_id) {
-                    surface = Some(object(item)?);
-                    break;
-                }
-            }
-            let Some(surface) = surface else {
+            let Some(surface) = owner.declared_panel(&now.state.campaign_id, surface_id).await? else {
                 return Err(reject("The queued map control is no longer available"));
             };
-            let revision = field(object(field(surface, "data")?)?, "map_revision")?.clone();
+            let revision = field(object(field(&surface, "data")?)?, "map_revision")?.clone();
             map.insert("map_revision".into(), revision);
         }
     }

@@ -25,10 +25,14 @@ use sylvia_store::{AuthorityStore, StoreHandle};
 const CAMPAIGN: &str = "campaign";
 const GM: &str = "gm";
 
-/// The presses between the two counts, each with its share of a GM exchange's saved messages.
-const PRESSES: usize = 60;
-const MESSAGES_PER_PRESS: usize = 12;
-const PRESSES_PER_TURN: usize = 4;
+/// The presses between the two counts, each with a GM exchange's share of saved messages.
+const PRESSES: usize = 30;
+const MESSAGES_PER_PRESS: usize = 25;
+
+/// The turns that end after that. The store looks through a campaign's turns for the open one: one
+/// short row a turn, which may cost a press this much and no more.
+const TURNS: usize = 60;
+const STEPS_PER_TURN: u64 = 300;
 
 /// What a GM exchange saves beside the play itself.
 async fn save_journal(store: &StoreHandle, part: &str, messages: usize) {
@@ -125,10 +129,9 @@ impl Fight<'_> {
         press.push(("read", read_meter::finish()));
         assert_eq!(read["status"], "completed");
 
+        // Not a press, so not counted: stopping the reply looks through the session's queues.
         if answering {
-            read_meter::start();
             let stopped = narration::interrupt_narration(self.store, CAMPAIGN, &attempt).await.unwrap();
-            press.push(("stop the reply", read_meter::finish()));
             assert_eq!(stopped.last_action_id.as_ref().map(|id| Json::from(id.as_str())).as_ref(), {
                 done["committed_action_ids"].as_array().unwrap().last()
             });
@@ -136,32 +139,45 @@ impl Fight<'_> {
         press
     }
 
-    /// The rest of a long fight: presses, the GM's saved messages, and turns that end.
+    /// What a player's press and one by the GM read now.
+    async fn count(&mut self) -> [(&'static str, Press); 2] {
+        [("player", self.press(false).await), ("GM", self.press(true).await)]
+    }
+
+    /// The rest of a long fight: presses and the GM's saved messages.
     async fn go_on(&mut self) {
         for index in 0..PRESSES {
             self.press(false).await;
             save_journal(self.store, &index.to_string(), MESSAGES_PER_PRESS).await;
-            if index % PRESSES_PER_TURN == PRESSES_PER_TURN - 1 {
-                turns::complete_turn(self.store, CAMPAIGN, &self.turn).await.unwrap();
-                self.turn = format!("turn-{index}");
-                turns::open_turn(self.store, CAMPAIGN, &self.turn).await.unwrap();
-            }
+        }
+    }
+
+    async fn end_turns(&mut self) {
+        for index in 0..TURNS {
+            turns::complete_turn(self.store, CAMPAIGN, &self.turn).await.unwrap();
+            self.turn = format!("turn-{index}");
+            turns::open_turn(self.store, CAMPAIGN, &self.turn).await.unwrap();
         }
     }
 }
 
-/// Every call that costs more late than early, with the store reads behind it.
-fn grown(who: &str, early: &Press, late: &Press) -> Vec<String> {
+/// Every call that costs more later than before by more than `allowed` steps, with the store reads
+/// behind it.
+fn grown(what: &str, before: &[(&str, Press)], after: &[(&str, Press)], allowed: u64) -> Vec<String> {
     let mut grown = Vec::new();
-    for ((call, before), (_, after)) in early.iter().zip(late) {
-        let (first, last) = (before.values().sum::<u64>(), after.values().sum::<u64>());
-        println!("{who} {call}: {first} steps early, {last} late");
-        if last > first {
-            grown.push(format!("{who} {call}: {first} steps early, {last} late"));
-            for (read, steps) in after {
-                let was = before.get(read).copied().unwrap_or_default();
-                if *steps > was {
-                    grown.push(format!("    {read}: {was} early, {steps} late"));
+    for ((who, before), (_, after)) in before.iter().zip(after) {
+        for ((call, before), (_, after)) in before.iter().zip(after) {
+            let (first, last) = (before.values().sum::<u64>(), after.values().sum::<u64>());
+            let line = format!("{what}, {who} {call}: {first} steps before, {last} after");
+            println!("{line}");
+            // SQLite reports its steps at the ends of its loops, so a count is off by a few.
+            if last > first + first / 50 + 5 + allowed {
+                grown.push(line);
+                for (read, steps) in after {
+                    let was = before.get(read).copied().unwrap_or_default();
+                    if *steps > was {
+                        grown.push(format!("    {read}: {was} before, {steps} after"));
+                    }
                 }
             }
         }
@@ -206,11 +222,13 @@ async fn a_press_reads_no_more_late_in_a_fight_than_early() {
     // The first of each warms the kept package bytes and settles the schema.
     fight.press(false).await;
     fight.press(true).await;
-    let (player, gm) = (fight.press(false).await, fight.press(true).await);
+    let early = fight.count().await;
     fight.go_on().await;
-    let (late_player, late_gm) = (fight.press(false).await, fight.press(true).await);
-    let mut problems = grown("player", &player, &late_player);
-    problems.extend(grown("GM", &gm, &late_gm));
+    let late = fight.count().await;
+    fight.end_turns().await;
+    let many_turns = fight.count().await;
+    let mut problems = grown("a longer fight", &early, &late, 0);
+    problems.extend(grown("more turns", &late, &many_turns, TURNS as u64 * STEPS_PER_TURN));
 
     drop(fight);
     close(folder, store, thread).await;

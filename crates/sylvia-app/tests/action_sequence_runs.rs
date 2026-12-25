@@ -674,8 +674,16 @@ impl SequenceOwner for Scripted {
         })
     }
 
-    fn campaign_panels<'a>(&'a self, campaign_id: &'a str) -> SequenceFuture<'a, JsonMap> {
-        Box::pin(async move { Ok(object(&self.call("campaign_panels", json!([campaign_id]))?)) })
+    fn declared_panel<'a>(
+        &'a self,
+        campaign_id: &'a str,
+        surface_id: &'a Json,
+    ) -> SequenceFuture<'a, Option<JsonMap>> {
+        Box::pin(async move {
+            let panels = self.call("campaign_panels", json!([campaign_id]))?;
+            let surfaces = panels["surfaces"].as_array().unwrap();
+            Ok(surfaces.iter().find(|surface| surface["id"] == *surface_id).map(object))
+        })
     }
 
     fn player_action_in_owned_work<'a>(
