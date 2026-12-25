@@ -59,7 +59,31 @@ fn path(value: &Json) -> DomainResult<Vec<String>> {
     Ok(result)
 }
 
-const SCHEMA_FIELDS: &[&str] = &["key", "schema", "references", "required", "visibility"];
+const SCHEMA_FIELDS: &[&str] = &["key", "schema", "references", "required", "visibility", "starting_level"];
+
+/// Where a Ruleset keeps the level a campaign starts at: one of its declared starting-state keys,
+/// and the path to the number inside that key's value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StartingLevelPath {
+    pub key: String,
+    pub path: Vec<String>,
+}
+
+/// The one `starting_level` path among the declarations [`parse_state_schemas`] reads, or `None`
+/// when the Ruleset names none.
+pub fn parse_starting_level(value: &Json) -> DomainResult<Option<StartingLevelPath>> {
+    let mut found = None;
+    for item in value.as_array().into_iter().flatten() {
+        let Some(declared) = item.get("starting_level") else { continue };
+        let path = path(declared)?;
+        if path.iter().any(|part| part.starts_with('$')) || found.is_some() {
+            return Err(DomainError::value("Starting level requires one path without bindings"));
+        }
+        let key = validate_authority_identity_value(&item["key"], "Starting-state key", false)?.to_owned();
+        found = Some(StartingLevelPath { key, path });
+    }
+    Ok(found)
+}
 
 /// `parse_state_schemas(value)`: declarations whose keys and reference targets belong to their
 /// package namespace.

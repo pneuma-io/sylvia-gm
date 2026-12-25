@@ -12,8 +12,8 @@ use crate::inventory::inventory_holding_schema;
 use crate::json_read::{has_exact_keys, has_items};
 use crate::model_capability::validate_capability_tier_id;
 use crate::starting_state::{
-    parse_state_schemas, StateSchema, PRIVATE_STATE_FEATURE, REQUIRED_STARTING_STATE_FEATURE,
-    STARTING_STATE_FEATURE,
+    parse_starting_level, parse_state_schemas, StartingLevelPath, StateSchema, PRIVATE_STATE_FEATURE,
+    REQUIRED_STARTING_STATE_FEATURE, STARTING_STATE_FEATURE,
 };
 use serde_json::json;
 use std::collections::BTreeMap;
@@ -355,6 +355,8 @@ pub struct PackageManifest {
     pub participant_artifacts: Vec<ParticipantArtifactDeclaration>,
     pub content_declarations_path: Option<String>,
     pub state_schemas: Vec<StateSchema>,
+    /// Beside the schemas, not in one: naming the level changes no contract a saved campaign has.
+    pub starting_level: Option<StartingLevelPath>,
 }
 
 impl PackageManifest {
@@ -375,6 +377,16 @@ impl PackageManifest {
             .flatten()
             .filter_map(|(item, name)| Some((item.clone(), name.as_str()?.to_owned())))
             .collect()
+    }
+
+    /// The level a Plan's starting `mechanics` begin at, read where this Ruleset says it is.
+    pub fn plan_starting_level(&self, mechanics: &Json) -> Option<i64> {
+        let declared = self.starting_level.as_ref()?;
+        let state = mechanics.as_array()?.iter().find(|row| {
+            row["namespace"].as_str() == Some(&self.package_id) && row["key"].as_str() == Some(&declared.key)
+        })?;
+        let level = declared.path.iter().try_fold(&state["value"], |value, part| value.get(part))?;
+        level.as_i64().filter(|level| *level > 0)
     }
 }
 
@@ -1002,11 +1014,13 @@ pub fn manifest_from_record(
     }
     let requires = |feature: &str| feature_texts.contains(&feature);
     let mut state_schemas = Vec::new();
+    let mut starting_level = None;
     if let Some(declared) = record.get("state_schemas") {
         if role != PackageRole::Primary || !requires(STARTING_STATE_FEATURE) {
             return Err(value("Starting-state schemas require a Ruleset and declared host support"));
         }
         state_schemas = parse_state_schemas(declared)?;
+        starting_level = parse_starting_level(declared)?;
         if state_schemas.iter().any(|item| item.visibility == "engine") && !requires(PRIVATE_STATE_FEATURE) {
             return Err(value("Private state needs declared host support"));
         }
@@ -1265,6 +1279,7 @@ pub fn manifest_from_record(
         participant_artifacts,
         content_declarations_path,
         state_schemas,
+        starting_level,
     })
 }
 
@@ -1334,6 +1349,47 @@ mod tests {
         for bad in [json!("Hero"), json!(""), json!(3), json!("2nd")] {
             named(&mut record, bad.clone());
             assert!(manifest_from_record(&record, None).is_err(), "{bad}");
+        }
+    }
+
+    /// A Ruleset may say where its starting state keeps the level a campaign starts at. A Plan's own
+    /// state then says its level; naming the place changes no state schema, and a second or broken path
+    /// is refused.
+    #[test]
+    fn a_ruleset_may_say_where_a_plans_starting_level_is() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let read = |path: &str| -> Json {
+            serde_json::from_slice(&std::fs::read(root.join(path)).unwrap()).unwrap()
+        };
+        let mut record = read("rulesets/srd-lite/package-record.json");
+        let named = |record: &mut Json, path: Option<Json>| {
+            let state = record["state_schemas"][0].as_object_mut().unwrap();
+            state.remove("starting_level");
+            state.extend(path.map(|path| ("starting_level".to_owned(), path)));
+            record["content_sha256"] =
+                json!(super::super::content_root_for_record(record.as_object().unwrap()));
+            manifest_from_record(record, None)
+        };
+        let silent = named(&mut record, None).expect("no starting level");
+        let says = named(&mut record, Some(json!(["advancement", "starting_level"]))).expect("a path");
+        assert_eq!(says.state_schemas, silent.state_schemas);
+        for (plan, level) in [("last-cart-through", 2), ("a-debt-in-iron", 1), ("rift-awakening", 1)] {
+            let mechanics =
+                read(&format!("campaign-plans/{plan}/plan.json"))["initial_state"]["mechanics"].clone();
+            assert_eq!(says.plan_starting_level(&mechanics), Some(level), "{plan}");
+            assert_eq!(silent.plan_starting_level(&mechanics), None, "{plan}");
+        }
+        let state = |value: Json| json!([{"namespace": says.package_id, "key": "state", "value": value}]);
+        for unsaid in [json!([]), Json::Null, state(json!({})), state(json!({"advancement": 2}))] {
+            assert_eq!(says.plan_starting_level(&unsaid), None, "{unsaid}");
+        }
+        let word = state(json!({"advancement": {"starting_level": "two"}}));
+        assert_eq!(says.plan_starting_level(&word), None);
+        let other = json!([{"namespace": "example.other", "key": "state",
+                            "value": {"advancement": {"starting_level": 3}}}]);
+        assert_eq!(says.plan_starting_level(&other), None, "another package's state");
+        for bad in [json!("advancement"), json!([]), json!(["entities", "$hero"]), json!([1])] {
+            assert!(named(&mut record, Some(bad.clone())).is_err(), "{bad}");
         }
     }
 

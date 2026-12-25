@@ -842,6 +842,7 @@
     const requests = $('construction-no-requests').checked
       ? 'No additional requests'
       : $('construction-premise').value.trim();
+    const startingLevel = window.SylviaPlanBrowser?.startingLevel(selectedCampaignPlan()) || 0;
     return [
       `Ruleset: ${ruleset}`,
       ...($('construction-package').value
@@ -851,6 +852,7 @@
           ]
         : []),
       ...(isNoRuleset() ? [`Plan: ${$('construction-template').selectedOptions[0]?.textContent || ''}`] : []),
+      ...(startingLevel ? [`Starting level: ${startingLevel}`] : []),
       `Campaign: ${$('construction-name').value.trim()}`,
       ...(isNoRuleset()
         ? [`Player Character: ${noRulesetPartyName()}`, `Companions: ${chosenCompanionNames() || 'None'}`]
@@ -866,9 +868,16 @@
       .map((line) => `<div>${escapeHtml(line)}</div>`)
       .join('');
   }
+  /** The party step says the level the chosen Plan starts at, before a character is chosen. */
+  function renderStartingLevel() {
+    const level = window.SylviaPlanBrowser?.startingLevel(selectedCampaignPlan()) || 0;
+    $('construction-starting-level').hidden = !level;
+    $('construction-starting-level').textContent = level ? `This adventure starts at level ${level}.` : '';
+  }
   /** @param {number} page */
   function showConstructionStep(page) {
     applyNoRulesetPartyMode();
+    renderStartingLevel();
     const pages = constructionPages();
     $('construction-panel')
       .querySelectorAll('[data-construction-step]')

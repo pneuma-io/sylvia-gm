@@ -25,7 +25,8 @@ function catalog() {
     { kind: 'ruleset', ...RULESET, selection_id: RULESET.id, title: 'SRD Lite',
       compatible_settings: [{ ...SETTING, candidate_id: 'severed-copy', ruleset: RULESET }] },
     { kind: 'campaign_setting', ...SETTING, title: 'Severed Lands' },
-    ...plans.map((row) => ({ kind: 'campaign_plan', id: row.id, title: row.title, summary: row.pitch,
+    // The owner reads each Plan's level from its own starting state; it does for none here but the first scenario.
+    ...plans.map((row) => ({ kind: 'campaign_plan', id: row.id, ...(row.id === 'last-cart-through' && { starting_level: 2 }), title: row.title, summary: row.pitch,
       content_sha256: 'c'.repeat(64), browsing: row, ruleset: RULESET, campaign_setting: SETTING,
       starting_party: { player_character: { mode: row.character_mode },
         required_companions: [], custom_companions: { minimum: 0, maximum: 2 } } })),
@@ -412,6 +413,15 @@ test('New Campaign reaches Review in five pages with SRD Lite chosen and the hea
       assert.equal(await page.locator('#session-subtitle').innerText(), 'SRD Lite · Severed Lands');
       await page.locator(`[data-plan-choice="${CART}"]`).click();
       assert.match(await page.locator('[data-plan-detail]').innerText(), /Your own character/);
+      // Its details say the level it starts at. A Plan whose level nobody knows says nothing of one.
+      const details = async (id) => {
+        await page.locator(`[data-plan-choice="${id}"]`).click();
+        return (await page.locator('[data-plan-detail] .plan-browser-meta').first().innerText()).trim();
+      };
+      assert.equal(await details('hold-the-rope'), 'Combat scenario');
+      assert.equal(await details('the-honest-thief'), 'One-shot · Starts at level 2');
+      assert.equal(await details('rift-awakening'), 'Flagship · Levels 1–12 (milestones)');
+      assert.equal(await details('last-cart-through'), 'Combat scenario · Starts at level 2');
       assert.equal(await page.locator('#construction-name').isVisible(), true, 'the name is on the adventure page');
       assert.equal(await page.locator('#construction-name').inputValue(), 'Last Cart Through');
       assert.equal(await page.locator('#export-campaign-plan-btn').isVisible(), false,
@@ -431,6 +441,12 @@ test('New Campaign reaches Review in five pages with SRD Lite chosen and the hea
       assert.equal(await progress(page), 'Step 3 of 5');
       await page.waitForFunction(() => document.getElementById('rift-archetype').options.length > 1);
       assert.equal(await page.locator('#construction-next-btn').isDisabled(), true, 'a character is required');
+      for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 }, { width: 1920, height: 1080 }]) {
+        await page.setViewportSize(viewport);
+        await page.locator('#construction-starting-level').scrollIntoViewIfNeeded();
+        assert.equal(await page.locator('#construction-starting-level').innerText(), 'This adventure starts at level 2.');
+        await shot(page, `3-party-${viewport.width}x${viewport.height}`);
+      }
       await page.locator('#rift-archetype').selectOption('starter-ranger');
       assert.equal(await page.locator('#construction-next-btn').isEnabled(), true);
       await shot(page, '3-party');
@@ -451,6 +467,8 @@ test('New Campaign reaches Review in five pages with SRD Lite chosen and the hea
       assert.equal(await page.locator('#begin-construction-btn').isVisible(), true);
       assert.equal(await page.locator('#begin-construction-btn').isEnabled(), true);
       assert.match(await page.locator('#construction-review').innerText(), /Player Character: Kest Wren\nCompanions: None\n/);
+      assert.match(await page.locator('#construction-review').innerText(),
+        /\nPlan: Last Cart Through[^\n]*\nStarting level: 2\nCampaign: /);
       await shot(page, '5-review');
 
       // Back goes a page at a time and keeps the answers.

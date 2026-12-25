@@ -22,7 +22,9 @@ use sylvia_app::reusable_plans::reusable_campaign_plan_catalog;
 use sylvia_base::{text, Json, JsonMap};
 use sylvia_domain::authority::{PackageLockEntry, PackageRole};
 use sylvia_domain::campaign_plan::PackageBinding;
-use sylvia_domain::package_library::{campaign_setting_entries, CandidateStatus, PackageCandidate};
+use sylvia_domain::package_library::{
+    campaign_setting_entries, CandidateStatus, PackageCandidate, PackageManifest,
+};
 use sylvia_domain::{DomainError, DomainResult};
 use sylvia_store::{AuthorityStore, StoreError, StoreResult};
 
@@ -389,8 +391,9 @@ pub fn campaign_creation_catalog(
 }
 
 /// [`campaign_creation_catalog`] for the player's own page: each saved character also says whether it
-/// has a picture and whether it is the player's persona, and each Ruleset names the items it
-/// declares, so the page can name what a character carries.
+/// has a picture and whether it is the player's persona, each Ruleset names the items it
+/// declares, so the page can name what a character carries, and each Plan says the level it starts
+/// at. No model reads these rows.
 pub(crate) fn player_creation_catalog(
     storage_root: &Path,
     store_owner: &AuthorityStore,
@@ -402,6 +405,9 @@ pub(crate) fn player_creation_catalog(
         let names = declared_item_names(row, store_owner, bundled)?;
         if !names.is_empty() {
             row["item_names"] = serde_json::json!(names);
+        }
+        if let Some(level) = plan_starting_level(row, storage_root, store_owner, bundled)? {
+            row["starting_level"] = level.into();
         }
     }
     Ok(rows)
@@ -415,16 +421,48 @@ pub fn declared_item_names(
     store_owner: &AuthorityStore,
     bundled: &BundledPackages,
 ) -> StoreResult<BTreeMap<String, String>> {
-    let part = |key: &str| row.get(key).and_then(Json::as_str).unwrap_or_default();
-    let identity = (part("id"), part("version"), part("content_sha256"));
-    if part("kind") != "ruleset" {
+    if row["kind"].as_str() != Some("ruleset") {
         return Ok(BTreeMap::new());
     }
+    Ok(from_manifest(row, store_owner, bundled, PackageManifest::item_names)?.unwrap_or_default())
+}
+
+/// What `read` finds in the manifest of the package `binding` names, bundled or installed.
+fn from_manifest<T>(
+    binding: &Json,
+    store_owner: &AuthorityStore,
+    bundled: &BundledPackages,
+    read: impl Fn(&PackageManifest) -> T,
+) -> StoreResult<Option<T>> {
+    let part = |key: &str| binding[key].as_str().unwrap_or_default();
+    let identity = (part("id"), part("version"), part("content_sha256"));
     if let Some(manifest) = bundled.bundled_rift_manifest(identity)? {
-        return Ok(manifest.item_names());
+        return Ok(Some(read(manifest)));
     }
     let installed = store_owner.exact_package_manifest_shared(identity.0, identity.1, identity.2);
-    Ok(installed.map(|manifest| manifest.item_names()).unwrap_or_default())
+    Ok(installed.ok().map(|manifest| read(&manifest)))
+}
+
+/// The level a Plan row's adventure starts at, where its Ruleset says that level is kept. A Plan
+/// that sets none, or whose Ruleset doesn't say where it is, has none.
+pub fn plan_starting_level(
+    row: &Json,
+    storage_root: &Path,
+    store_owner: &AuthorityStore,
+    bundled: &BundledPackages,
+) -> StoreResult<Option<i64>> {
+    let (Some("campaign_plan"), Some(id)) = (row["kind"].as_str(), row["id"].as_str()) else {
+        return Ok(None);
+    };
+    let declared = |manifest: &PackageManifest| manifest.starting_level.is_some();
+    if from_manifest(&row["ruleset"], store_owner, bundled, declared)? != Some(true) {
+        return Ok(None);
+    }
+    // The catalog has just read and checked this Plan. One that went away since says no level.
+    let Ok(plan) = bundled.selected_campaign_plan(storage_root, id, None) else { return Ok(None) };
+    let mechanics = &plan.plan.payload["initial_state"]["mechanics"];
+    let level = |manifest: &PackageManifest| manifest.plan_starting_level(mechanics);
+    Ok(from_manifest(&row["ruleset"], store_owner, bundled, level)?.flatten())
 }
 
 /// `if application_owner.legacy_builder_contexts(): migrate_legacy_builder_chats(owner,

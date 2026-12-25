@@ -10,7 +10,8 @@
    * @property {string} title
    * @property {string} [summary]
    * @property {boolean} [reusable]
-   * @property {{ format?: string, acts?: number, protagonist?: string, recommended_level?: number }} [browsing]
+   * @property {{ format?: string, acts?: number, protagonist?: string, recommended_level?: string }} [browsing]
+   * @property {number} [starting_level]  where the owner could read it from the Plan
    * @property {{ player_character?: { mode?: string } }} [starting_party]
    */
   /**
@@ -46,6 +47,22 @@
   function characterLabel(plan) {
     if (plan.starting_party?.player_character?.mode !== 'fixed') return 'Your own character';
     return plan.browsing?.protagonist ? `Play as ${plan.browsing.protagonist}` : 'Fixed protagonist';
+  }
+
+  /**
+   * The level the adventure starts at: read from the Plan by the owner, else a public level that is one
+   * number. 0 when neither says.
+   * @param {CampaignPlan | null | undefined} plan
+   */
+  function startingLevel(plan) {
+    const level = Number(plan?.starting_level ?? plan?.browsing?.recommended_level);
+    return Number.isInteger(level) && level > 0 ? level : 0;
+  }
+
+  /** The levels a longer Plan spans, when its public level is more than one number. @param {CampaignPlan} plan */
+  function levelRange(plan) {
+    const range = plan.browsing?.recommended_level || '';
+    return range && !Number(range) ? `Levels ${range}` : '';
   }
 
   /**
@@ -143,7 +160,8 @@
         'p',
         [
           selected.browsing?.format,
-          selected.browsing?.recommended_level ? `Level ${selected.browsing.recommended_level}` : '',
+          startingLevel(selected) ? `Starts at level ${startingLevel(selected)}` : '',
+          levelRange(selected),
         ]
           .filter(Boolean)
           .join(' · '),
@@ -178,7 +196,7 @@
     };
   }
 
-  const api = { create, matchingPlans, characterLabel };
+  const api = { create, matchingPlans, characterLabel, startingLevel };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.SylviaPlanBrowser = api;
 })();
