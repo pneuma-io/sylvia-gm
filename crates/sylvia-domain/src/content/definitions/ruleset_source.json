@@ -1435,7 +1435,7 @@
         "type": "object",
         "minProperties": 1,
         "maxProperties": 16,
-        "description": "Where each tool input the player picks gets its values: from a list (from, with each value's label) or a bounded number (range). The owner runs the tool's preconditions for each value.",
+        "description": "Where each tool input the player picks gets its values: from a list (from, with each value's label), a bounded number (range) or the player's own words (text). The owner runs the tool's preconditions for each value.",
         "propertyNames": {
          "type": "string",
          "minLength": 1,
@@ -1455,6 +1455,29 @@
            "type": "string",
            "minLength": 1,
            "maxLength": 2000
+          },
+          "per": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 64,
+           "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+           "description": "Another input of the same control. The expressions here may read it by its name, and are worked out for each of its values; one that gives nothing for a value asks nothing there."
+          },
+          "text": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "max"
+           ],
+           "description": "Words the player writes, given to the tool as they are.",
+           "properties": {
+            "max": {
+             "type": "string",
+             "minLength": 1,
+             "maxLength": 2000,
+             "description": "The most characters."
+            }
+           }
           },
           "range": {
            "type": "object",

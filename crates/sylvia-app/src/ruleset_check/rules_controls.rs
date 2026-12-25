@@ -60,6 +60,15 @@ struct Choice {
     from: Option<String>,
     label: Option<String>,
     range: Option<Range>,
+    text: Option<Words>,
+    /// Another input of the control, which the expressions read by its name.
+    per: Option<String>,
+}
+
+/// The player's own words.
+#[derive(Debug, serde::Deserialize)]
+struct Words {
+    max: String,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -223,7 +232,7 @@ impl Control<'_> {
         };
         let at = format!("{}.granted_when", self.path);
         let text = granted.as_str().unwrap_or_default();
-        self.expression(text, &at, |scopes| &scopes.granted, GRANTED_WHEN_INVALID, "granted_when")
+        self.expression(text, &at, (|scopes| &scopes.granted, None), GRANTED_WHEN_INVALID, "granted_when")
     }
 
     /// The tool input the panel binds the character to has the kind of every character who can
@@ -249,18 +258,21 @@ impl Control<'_> {
     }
 
     /// The findings about one expression of the control: it doesn't parse, it reads a name outside
-    /// `scope`, or it reads a field its root's kind doesn't declare.
+    /// `scope` (with the input it depends on, if any), or it reads a field its root's kind doesn't
+    /// declare.
     fn expression(
         &self,
         text: &str,
         at: &str,
-        scope: impl Fn(&Scopes) -> &BTreeMap<&'static str, Root>,
+        (scope, per): (impl Fn(&Scopes) -> &BTreeMap<&'static str, Root>, Option<&str>),
         code: &str,
         what: &str,
     ) -> Vec<RulesetDiagnostic> {
         let mut found: Vec<RulesetDiagnostic> = Vec::new();
         for scopes in self.scopes {
-            for finding in self.expression_in(text, at, scope(scopes), code, what) {
+            let mut scope: BTreeMap<&str, Root> = scope(scopes).clone();
+            scope.extend(per.map(|input| (input, Root::Unchecked)));
+            for finding in self.expression_in(text, at, &scope, code, what) {
                 if !found.contains(&finding) {
                     found.push(finding);
                 }
@@ -274,7 +286,7 @@ impl Control<'_> {
         &self,
         text: &str,
         at: &str,
-        scope: &BTreeMap<&'static str, Root>,
+        scope: &BTreeMap<&str, Root>,
         code: &str,
         what: &str,
     ) -> Vec<RulesetDiagnostic> {
@@ -380,40 +392,61 @@ impl Control<'_> {
             )];
         }
         let mut found = Vec::new();
-        match (choice.from.as_deref(), &choice.range) {
-            (Some(from), None) => {
+        let per = choice.per.as_deref();
+        if let Some(other) = per {
+            let bound = self.action.bindings.contains_key(other);
+            let first = self.action.choices.get(other);
+            if !bound && !first.is_some_and(|first| first.per.is_none() && first.from.is_some()) {
+                found.push(invalid(
+                    format!(
+                        "{label}: the choice for '{input}' depends on '{other}', which the control binds nothing to and \
+                         gives no list of its own"
+                    ),
+                    "Name in per an input the control binds, or one with a choice from a list and no per.",
+                ));
+            }
+        }
+        if choice.label.is_some() && choice.from.is_none() {
+            found.push(invalid(
+                format!("{label}: the choice for '{input}' has a label and no list of values to name"),
+                "Remove label: only the values of a list (from) have one.",
+            ));
+        }
+        match (choice.from.as_deref(), &choice.range, &choice.text) {
+            (Some(from), None, None) => {
                 let values = format!("{at}.from");
-                found.extend(self.expression(from, &values, |s| &s.choice, CHOICE_INVALID, "choice's values"));
+                let scope = (|s: &Scopes| &s.choice, per);
+                found.extend(self.expression(from, &values, scope, CHOICE_INVALID, "choice's values"));
                 if let Some(label_text) = choice.label.as_deref() {
                     found.extend(self.expression(
                         label_text,
                         &format!("{at}.label"),
-                        |s| &s.label,
+                        (|s: &Scopes| &s.label, per),
                         CHOICE_INVALID,
                         "choice's label",
                     ));
                 }
             }
-            (None, Some(range)) => {
-                if choice.label.is_some() {
-                    found.push(invalid(
-                        format!("{label}: the choice for '{input}' is a range, which has no label for its values"),
-                        "Remove label: a range's values are numbers.",
-                    ));
-                }
+            (None, Some(range), None) => {
                 for (limit, limit_text) in [("min", &range.min), ("max", &range.max)] {
                     found.extend(self.expression(
                         limit_text,
                         &format!("{at}.range.{limit}"),
-                        |s| &s.choice,
+                        (|s: &Scopes| &s.choice, per),
                         CHOICE_INVALID,
                         "range limit",
                     ));
                 }
             }
+            (None, None, Some(words)) => {
+                let most = format!("{at}.text.max");
+                let scope = (|s: &Scopes| &s.choice, per);
+                found.extend(self.expression(&words.max, &most, scope, CHOICE_INVALID, "text's length"));
+            }
             _ => found.push(invalid(
-                format!("{label}: the choice for '{input}' gives both or neither of from and range"),
-                "Give from (the list of values, with label for each) or range (a number between min and max).",
+                format!("{label}: the choice for '{input}' needs one of from, range and text"),
+                "Give from (the list of values, with label for each), range (a number between min and max) or text \
+                 (the player's own words, at most max characters).",
             )),
         }
         found

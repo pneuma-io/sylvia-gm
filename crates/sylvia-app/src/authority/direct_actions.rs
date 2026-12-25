@@ -9,6 +9,7 @@
 //! checked again against the player-known map.
 
 use super::actions::{execute_action_in_work, ActionError, ActionExecution, ExecuteOptions};
+use super::picks;
 use super::queued_steps::{self, Queued};
 use crate::common::{rejected, rejected_with};
 use crate::package_mechanic::{PlayerActionChecker, Seen};
@@ -625,6 +626,8 @@ pub(super) fn bind_panel_control(
         Err(_) => return Err(no_rule()),
     };
     let Some(Json::Object(fixed)) = action.get("params") else { return Err(invalid()) };
+    let (selection, picked) = picks::taken(selection)?;
+    let selection = &selection;
     let renderer = Renderer::named(surface.get("renderer"));
     let surface_source = surface.get("source").unwrap_or(&Json::Null);
     let (state, participants) = (&snapshot.state.state, &snapshot.state.participants);
@@ -632,7 +635,7 @@ pub(super) fn bind_panel_control(
         Ok(crate::tactical_grid::resolve_surface_source(surface_source, state, participants)?)
     };
     let bindings = action.get("bindings").filter(|bindings| !bindings.is_null());
-    let parameters = match (bindings, renderer) {
+    let mut parameters = match (bindings, renderer) {
         (None, _) => {
             if sylvia_domain::json_read::is_set(selection) {
                 return Err(invalid());
@@ -744,7 +747,15 @@ pub(super) fn bind_panel_control(
         }
         _ => None,
     };
-    let label = sylvia_domain::json_read::python_text(action.get("label").unwrap_or(&panel_action_id));
+    let mut label = sylvia_domain::json_read::python_text(action.get("label").unwrap_or(&panel_action_id));
+    if !picked.is_empty() {
+        let character = binding_actor.as_ref().and_then(|input| parameters.get(input)).and_then(Json::as_str);
+        let names = super::options::character_names(&snapshot.state, &tool.package_id, character);
+        let called =
+            picks::filled(action, tool.check_player_action.as_ref(), &names, picked, &mut parameters)?;
+        // Two presses that differ only in a pick read differently in the queue.
+        label = format!("{label}: {}", called.join(", "));
+    }
     let actor_parameter = tool.player_controls.actor_parameter.clone().or(binding_actor);
     let mut control = ResolvedControl { tool, parameters, label, actor_parameter };
     fill_copied_inputs(&mut control);

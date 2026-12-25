@@ -1122,7 +1122,7 @@ impl Seen {
 }
 
 /// The names a control's own declaration reads, with their values.
-pub type ControlNames = BTreeMap<&'static str, Json>;
+pub type ControlNames = BTreeMap<String, Json>;
 
 impl PlayerActionChecker {
     /// An expression of the control's own declaration (who has it, where a choice's values come
@@ -1130,7 +1130,7 @@ impl PlayerActionChecker {
     /// doesn't evaluate: such an expression can't grant a control or offer a value.
     pub fn evaluate(&self, expression: &str, names: &ControlNames) -> Option<Json> {
         let host = self.0.host();
-        let vars = dict_of(&names.iter().map(|(name, value)| ((*name).to_owned(), value.clone())).collect());
+        let vars = dict_of(&names.iter().map(|(name, value)| (name.clone(), value.clone())).collect());
         let combat = vars.get("combat").cloned().unwrap_or_else(|| Value::dict(Dict::new()));
         let empty = Dict::new();
         let eval = sylvia_engine::expr::eval::EvalContext {
@@ -1191,7 +1191,7 @@ impl PlayerActionChecker {
         let host = self.0.host();
         let tool = host.tool(&self.0.tool_name)?;
         let combat = Value::dict(seen.bridge(&self.0.package_id).ok()?.combat().clone());
-        let names = ControlNames::from([("combat", json_safe(&combat).ok()?)]);
+        let names = ControlNames::from([("combat".to_owned(), json_safe(&combat).ok()?)]);
         let fails = |condition: &str| {
             roots_read(condition).is_some_and(|roots| roots.iter().all(|root| root == "combat"))
                 && self.evaluate(condition, &names) == Some(Json::Bool(false))

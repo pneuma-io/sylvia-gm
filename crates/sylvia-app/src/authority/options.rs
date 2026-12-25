@@ -22,12 +22,14 @@
 //! - A map's cast gives each spell the character can cast with it, with each slot, decided with
 //!   the target still to pick.
 //! - A choice from a list gives each value with its label and its own decision; a bounded number
-//!   gives its range, and the number picked is checked on the pick.
+//!   gives its range and the player's own words their length, checked on the pick
+//!   ([`super::picks`]). A choice that depends on another input is given for each of its values.
 
 use super::actions::{participant_context, ActionError};
 use super::content_reads::CatalogTool;
 use super::control_grants::{self, Grant, NewerRules};
 use super::direct_actions::{self, Failure, Moment, ShownCost};
+use super::picks::{self, Offer};
 use crate::action_sequences::ResolvedControl;
 use crate::bundled_packages::BundledPackages;
 use crate::package_mechanic::{ControlNames, PlayerActionChecker};
@@ -132,7 +134,20 @@ pub struct Cast {
 #[serde(rename_all = "snake_case")]
 pub enum Choice {
     Values(Vec<ChoiceValue>),
-    Range { min: Option<Json>, max: Option<Json> },
+    Range {
+        min: Option<Json>,
+        max: Option<Json>,
+    },
+    /// The player's own words, at most `max` characters.
+    Text {
+        max: i64,
+    },
+    /// One that depends on another `input`: what it offers for each of that input's values. A value
+    /// that isn't here asks nothing.
+    Per {
+        input: String,
+        values: BTreeMap<String, Choice>,
+    },
 }
 
 /// One value the player can pick, decided on its own.
@@ -346,11 +361,11 @@ pub(super) fn character_names(
     let root = |key: &str| campaign.state.get(&format!("{package_id}.{key}")).cloned().unwrap_or(Json::Null);
     let [record, entity] = CHARACTER_ROOTS;
     let [state, combat, _, _] = CHOICE_ROOTS;
-    let mut names = ControlNames::from([(state, root("state")), (combat, root("combat"))]);
+    let mut names = ControlNames::from([state, combat].map(|key| (key.to_owned(), root(key))));
     if let Some(character) = character {
         let participant = campaign.participants.iter().find(|item| item.participant_id() == character);
-        names.insert(record, participant.map_or(Json::Null, participant_context));
-        names.insert(entity, root("entities").get(character).cloned().unwrap_or(Json::Null));
+        names.insert(record.to_owned(), participant.map_or(Json::Null, participant_context));
+        names.insert(entity.to_owned(), root("entities").get(character).cloned().unwrap_or(Json::Null));
     }
     names
 }
@@ -524,9 +539,8 @@ fn option(
         Err(failure) => option.answer = Answer::no(direct_actions::availability_reason(failure)?),
         Ok(unpicked) => {
             for (input, declared) in control.choices() {
-                option
-                    .choices
-                    .insert(input.to_owned(), choice(reads, &unpicked, character, input, declared)?);
+                let offered = choice(reads, control, &unpicked, character, (input, declared))?;
+                option.choices.insert(input.to_owned(), offered);
             }
             if let (Some(spell), Some(slot), Some(character)) =
                 (control.input_from(SPELL_SOURCE), control.input_from(SLOT_SOURCE), character)
@@ -578,46 +592,89 @@ fn casts(
     Ok(casts)
 }
 
-/// One declared choice: each value from its list with its label and its own decision, or its
-/// range. A list or bound that doesn't evaluate offers nothing.
+/// One declared choice, worked out for a character: once, or once for each value of the input it
+/// depends on, which is another choice or a map's spell.
 fn choice(
     reads: &Reads<'_>,
+    control: &Control<'_>,
     unpicked: &Unpicked,
     character: Option<&str>,
-    input: &str,
-    declared: &Json,
+    (input, declared): (&str, &Json),
 ) -> Result<Choice, Failure> {
     let tool = &unpicked.control.tool;
     let Some(checker) = &tool.check_player_action else { return Ok(Choice::Values(Vec::new())) };
-    let mut names = character_names(reads.moment.campaign, &tool.package_id, character);
-    let evaluated = |within: &Json, key: &str, names: &ControlNames| {
-        within.get(key).and_then(Json::as_str).and_then(|expression| checker.evaluate(expression, names))
+    let names = character_names(reads.moment.campaign, &tool.package_id, character);
+    let Some(other) = picks::depends_on(declared) else {
+        return offer(reads, unpicked, input, picks::offered(checker, declared, &names));
     };
-    if let Some(range) = declared.get("range") {
-        return Ok(Choice::Range {
-            min: evaluated(range, "min", &names),
-            max: evaluated(range, "max", &names),
-        });
-    }
-    let Some(Json::Array(values)) = evaluated(declared, "from", &names) else {
-        return Ok(Choice::Values(Vec::new()));
-    };
-    let [_, _, _, value_name] = CHOICE_ROOTS;
-    let mut listed = Vec::new();
-    for value in values {
-        names.insert(value_name, value.clone());
-        let label = python_text(&evaluated(declared, "label", &names).unwrap_or_else(|| value.clone()));
-        let mut picked = unpicked.clone();
-        picked.open.remove(input);
-        picked.control.parameters.insert(input.to_owned(), value.clone());
-        // The pick settles its copies too.
-        direct_actions::fill_copied_inputs(&mut picked.control);
-        for (copy, source) in direct_actions::copied_inputs(&picked.control.tool) {
-            if source == input {
-                picked.open.remove(&copy);
+    let values = match control.choices().find(|(name, _)| *name == other) {
+        Some((_, first)) if picks::depends_on(first).is_none() => {
+            match picks::offered(checker, first, &names) {
+                Offer::Values(values) => values.into_iter().map(|(value, _)| value).collect(),
+                Offer::Range { .. } | Offer::Text(_) => Vec::new(),
             }
         }
-        listed.push(ChoiceValue { value, label, answer: decide(reads, picked)? });
+        Some(_) => Vec::new(),
+        None => spells(reads, control, other, character)?,
+    };
+    let mut each = BTreeMap::new();
+    for value in values {
+        let offered = picks::offered(checker, declared, &picks::with_value(&names, other, &value));
+        if !offered.is_nothing() {
+            let known = with_input(unpicked, other, &value);
+            each.insert(python_text(&value), offer(reads, &known, input, offered)?);
+        }
     }
-    Ok(Choice::Values(listed))
+    Ok(Choice::Per { input: other.to_owned(), values: each })
+}
+
+/// The spells a map's cast control offers the character, when `input` is the one that takes them.
+fn spells(
+    reads: &Reads<'_>,
+    control: &Control<'_>,
+    input: &str,
+    character: Option<&str>,
+) -> Result<Vec<Json>, Failure> {
+    let (true, Some(character)) = (control.input_from(SPELL_SOURCE) == Some(input), character) else {
+        return Ok(Vec::new());
+    };
+    let campaign = reads.moment.campaign;
+    let data = crate::tactical_grid::resolve_surface_source(
+        control.source,
+        &campaign.state,
+        &campaign.participants,
+    )?;
+    let castable = crate::tactical_grid::cast_choices(&data, character);
+    Ok(castable.as_array().into_iter().flatten().map(|choice| choice["spell"].clone()).collect())
+}
+
+/// `unpicked` with one input picked, and its copies with it.
+fn with_input(unpicked: &Unpicked, input: &str, value: &Json) -> Unpicked {
+    let mut picked = unpicked.clone();
+    picked.open.remove(input);
+    picked.control.parameters.insert(input.to_owned(), value.clone());
+    direct_actions::fill_copied_inputs(&mut picked.control);
+    for (copy, source) in direct_actions::copied_inputs(&picked.control.tool) {
+        if source == input {
+            picked.open.remove(&copy);
+        }
+    }
+    picked
+}
+
+/// What a choice offers, with each value of a list decided on its own.
+fn offer(reads: &Reads<'_>, unpicked: &Unpicked, input: &str, offered: Offer) -> Result<Choice, Failure> {
+    Ok(match offered {
+        Offer::Range { min, max } => Choice::Range { min, max },
+        Offer::Text(most) => Choice::Text { max: most },
+        Offer::Values(values) => Choice::Values(
+            values
+                .into_iter()
+                .map(|(value, label)| {
+                    let answer = decide(reads, with_input(unpicked, input, &value))?;
+                    Ok(ChoiceValue { value, label, answer })
+                })
+                .collect::<Result<_, Failure>>()?,
+        ),
+    })
 }

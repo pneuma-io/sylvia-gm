@@ -53,6 +53,10 @@ function setup(extra = {}) {
         'state',
         'panelMarkup',
         'panelActionBlockedReason',
+        'panelActionSelection',
+        'controlPicks',
+        'keepPick',
+        'pickRowsMarkup',
         'panelFeatureReason',
         'wordsReason',
         'queuedAhead',
@@ -187,7 +191,10 @@ test('answers for another revision still place a control, and it stays off until
   const { api, sheet, answer, action } = setup();
   answer([{ action: 'vent', available: false, reason: 'The boiler is cold.' }]);
   api.state.panelOptions.revision += 1;
-  assert.equal(api.panelActionBlockedReason(sheet, action('vent'), 'hero'), 'Checking whether this action is available…');
+  assert.equal(
+    api.panelActionBlockedReason(sheet, action('vent'), 'hero'),
+    'Checking whether this action is available…',
+  );
   assert.ok(has(api.panelMarkup(sheet), 'vent'));
   assert.equal(has(api.panelMarkup(sheet), 'dive'), false);
 });
@@ -412,4 +419,107 @@ test('the options are read with the panels, after the queue’s waiting steps, a
   assert.equal(await api.renderRulesetPanels(projection.campaign_id), true);
   assert.equal(api.state.panelOptions, null);
   assert.deepEqual(faults, ['panel_options_unread']);
+});
+
+// ---- What a control asks the player to pick ----
+/** @param {any} choices @param {any} [more] */
+function asking(choices, more = {}) {
+  const page = setup();
+  page.answer([{ action: 'dive', choices, ...more }]);
+  const { api, sheet, action } = page;
+  const dive = action('dive');
+  const picks = () => api.controlPicks(sheet, dive, 'hero', { actor: 'hero' });
+  return {
+    ...page,
+    picks,
+    rows: () => api.pickRowsMarkup(picks().picks, 'dive'),
+    reason: () => api.panelActionBlockedReason(sheet, dive, 'hero'),
+    // Values made in the page's own realm compare by what they say.
+    sent: () => JSON.parse(JSON.stringify(api.panelActionSelection(sheet, dive, 'hero'))),
+    pick: (/** @type {string} */ input, /** @type {string} */ written) => api.keepPick(picks(), input, written),
+  };
+}
+const REEF = { value: 'reef', label: 'The Reef', available: true };
+const WRECK = { value: 'wreck', label: 'The Wreck', available: true, cost: 'Costs 1 Air' };
+const TRENCH = { value: 'trench', label: 'The Trench', available: false, reason: 'Too deep.' };
+
+test('a list asks, shows an off value with its reason, and sends the value picked', () => {
+  const { rows, reason, sent, pick } = asking({ site: { values: [REEF, WRECK, TRENCH] } });
+  assert.match(rows(), /<span>site<\/span><select/);
+  assert.match(rows(), /<option value="2" disabled>The Trench · Too deep\.<\/option>/);
+  assert.match(rows(), /<option value="1">The Wreck · Costs 1 Air<\/option>/);
+  assert.equal(reason(), 'Choose the site first.');
+  assert.deepEqual(sent(), { actor: 'hero', choices: {} });
+  pick('site', '1');
+  assert.equal(reason(), '');
+  assert.match(rows(), /<option value="1" selected>/);
+  assert.deepEqual(sent(), { actor: 'hero', choices: { site: 'wreck' } });
+});
+
+test('a value that goes off after it was picked is not sent', () => {
+  const { answer, reason, sent, pick } = asking({ site: { values: [REEF, WRECK] } });
+  pick('site', '1');
+  answer([{ action: 'dive', choices: { site: { values: [REEF, { ...WRECK, available: false }] } } }]);
+  assert.equal(reason(), 'Choose the site first.');
+  assert.deepEqual(sent().choices, {});
+});
+
+test('one value draws nothing and is still sent; one that is off gives its reason', () => {
+  const one = asking({ site: { values: [REEF] }, depth: { range: { min: 3, max: 3 } } });
+  assert.equal(one.rows(), '');
+  assert.equal(one.reason(), '');
+  assert.deepEqual(one.sent().choices, { site: 'reef', depth: 3 });
+  const off = asking({ site: { values: [TRENCH] } });
+  assert.equal(off.rows(), '');
+  assert.equal(off.reason(), 'Too deep.');
+});
+
+test('a number starts at its least and is held to its bounds', () => {
+  const { rows, reason, sent, pick } = asking({ depth: { range: { min: 1, max: 4 } } });
+  assert.match(rows(), /type="number"[^>]*min="1" max="4" value="1"/);
+  assert.deepEqual(sent().choices, { depth: 1 });
+  for (const wrong of ['5', '0', '2.5', '']) {
+    pick('depth', wrong);
+    assert.equal(reason(), 'Choose from 1 to 4.', wrong);
+    assert.deepEqual(sent().choices, {}, wrong);
+  }
+  pick('depth', '4');
+  assert.equal(reason(), '');
+  assert.deepEqual(sent().choices, { depth: 4 });
+  const none = asking({ depth: { range: { min: 1, max: 0 } } });
+  assert.equal(none.reason(), 'There is nothing to choose now.');
+});
+
+test('words are trimmed, and asked for while there are none', () => {
+  const { rows, reason, sent, pick } = asking({ signal: { text: { max: 12 } } });
+  assert.match(rows(), /type="text"[^>]*maxlength="12"/);
+  assert.equal(reason(), 'Write the signal first.');
+  pick('signal', '  <b>Up</b> ');
+  assert.deepEqual(sent().choices, { signal: '<b>Up</b>' });
+  assert.match(rows(), /value="  &lt;b&gt;Up&lt;\/b&gt; "/);
+});
+
+test('an input that follows another is asked for that one’s value, and not where it asks nothing', () => {
+  const { rows, reason, sent, pick } = asking({
+    // The owner answers by name, so the one that follows can come first.
+    cave: { per: { input: 'site', values: { reef: { values: [REEF, WRECK] } } } },
+    site: { values: [REEF, WRECK] },
+  });
+  assert.doesNotMatch(rows(), /<span>cave/);
+  pick('site', '0');
+  assert.match(rows(), /<span>site<[\s\S]*<span>cave</);
+  assert.equal(reason(), 'Choose the cave first.');
+  pick('cave', '1');
+  assert.deepEqual(sent().choices, { site: 'reef', cave: 'wreck' });
+  pick('site', '1');
+  assert.equal(reason(), '');
+  assert.deepEqual(sent().choices, { site: 'wreck' });
+});
+
+test('the picks stay while the owner’s answer is being read again', () => {
+  const { api, projection, rows, reason, pick } = asking({ site: { values: [REEF, WRECK] } });
+  pick('site', '0');
+  api.state.panelOptions.revision = projection.revision - 1;
+  assert.match(rows(), /<option value="0" selected>The Reef/);
+  assert.equal(reason(), 'Checking whether this action is available…');
 });

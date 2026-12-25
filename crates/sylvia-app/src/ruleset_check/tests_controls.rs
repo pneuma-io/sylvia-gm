@@ -222,7 +222,7 @@ fn a_choice_with_both_a_list_and_a_range_is_found() {
         "        label: value\n        range:\n          min: '1'\n          max: '3'\n",
     ));
     let finding = only(&found, "control_choice_invalid");
-    assert!(finding.message.contains("both or neither"), "{finding:?}");
+    assert!(finding.message.contains("one of from, range and text"), "{finding:?}");
 }
 
 #[test]
