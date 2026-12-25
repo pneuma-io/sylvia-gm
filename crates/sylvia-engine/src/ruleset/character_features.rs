@@ -64,6 +64,8 @@ pub const LEVEL: &str = "level";
 pub const SAID: &str = "said";
 /// In `held_by`, a feature that must be in effect on the holder.
 pub const WHILE: &str = "while";
+/// In an answer of a feature that lasts, what was picked when it was used, by the input's name.
+pub const KEPT: &str = "kept";
 /// The holder's saved field with each limited feature's uses since its period began, by its id.
 pub const FEATURE_USES: &str = "feature_uses";
 /// The holder's saved field with a row for each feature in effect on them.
@@ -253,6 +255,10 @@ pub struct Use {
     pub spends: Vec<Json>,
     pub limit: Option<Limit>,
     pub lasts: Option<Lasts>,
+    /// Which of its `picks` and `chosen` it remembers for as long as it lasts, for its answers to
+    /// read as [`KEPT`].
+    #[serde(default, deserialize_with = "one_or_more")]
+    pub keeps: Vec<String>,
     /// The steps it takes, as a tool's effects.
     #[serde(default)]
     pub steps: Vec<Json>,

@@ -274,7 +274,10 @@ fn labels(options: &[J]) -> Vec<&str> {
 fn each_feature_has_its_own_control_and_only_who_has_it_is_offered_it() {
     run(async {
         let post = Post::new("features-offered").await;
-        assert_eq!(labels(&post.offered("ann", &json!([])).await), ["Flare", "Hooded Lamp", "Shine a Light"]);
+        assert_eq!(
+            labels(&post.offered("ann", &json!([])).await),
+            ["Flare", "Hooded Lamp", "Moth Shape", "Shine a Light"]
+        );
         assert_eq!(
             labels(&post.offered("bo", &json!([])).await),
             ["Quick Step", "Deep Breath", "Dash", "Share Oil"]

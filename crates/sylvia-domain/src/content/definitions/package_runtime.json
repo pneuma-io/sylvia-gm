@@ -1914,6 +1914,29 @@
             }
            }
           },
+          "keeps": {
+           "description": "Which of its picks and chosen it remembers while it lasts, for its answers to read as kept: one name, or a list of two or more.",
+           "anyOf": [
+            {
+             "type": "string",
+             "minLength": 1,
+             "maxLength": 64,
+             "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+            },
+            {
+             "type": "array",
+             "minItems": 2,
+             "maxItems": 8,
+             "uniqueItems": true,
+             "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+             }
+            }
+           ]
+          },
           "lasts": {
            "type": "object",
            "minProperties": 1,

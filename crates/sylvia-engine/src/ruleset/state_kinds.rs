@@ -1071,6 +1071,8 @@ pub enum Root {
     Kind(String),
     /// A participant's record: the host's fields and the sheet.
     ParticipantRecord,
+    /// A value with these fields and no others.
+    Of(Vec<String>),
     /// A value whose fields this check doesn't declare (`definitions`, a bound value).
     Unchecked,
 }
@@ -1155,7 +1157,7 @@ impl Declarations {
     /// The declaration of the field a name of `root` reads, when one describes it.
     pub fn shape_at(&self, root: &Root, field: &[String]) -> Option<&Shape> {
         match root {
-            Root::Unchecked => None,
+            Root::Unchecked | Root::Of(_) => None,
             Root::Kind(kind) => self.kinds.get(kind)?.at(field),
             Root::ParticipantRecord => match field.split_first()? {
                 (top, rest) if top == "data" => self.participant_data.as_ref()?.at(rest),
@@ -1187,6 +1189,12 @@ impl Declarations {
                     continue;
                 }
                 Some(Root::Unchecked) => continue,
+                Some(Root::Of(fields)) => {
+                    if field.is_empty() || fields.iter().any(|known| known == top) {
+                        continue;
+                    }
+                    (format!("'{root}', which has {},", fields.join(", ")), Found::Missing)
+                }
                 Some(Root::Kind(kind)) => {
                     if field.is_empty() || kept(kind).contains(&top) {
                         continue;

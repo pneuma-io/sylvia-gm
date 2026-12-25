@@ -625,6 +625,9 @@ A `use` holds any of these:
   used in, whoever's that is. What lasts turns ends when turns stop. Used while nobody takes turns,
   it lasts that many rounds on the clock, where `round` says how long one is. A number may be an
   expression as for `times`.
+- `keeps`: which of its `picks` and `chosen` it remembers for as long as it lasts, one name or a list
+  of them. Its own `answers` read them as `kept`, so a shape somebody takes speaks for the shape they
+  picked. Each is null when a step started the feature.
 - `steps`: what it does, written as a tool's `effects`. They read the used feature as `_feature`, its
   `id`, `label` and `level`, and run once it is paid for, counted and in effect.
 
@@ -685,6 +688,19 @@ character_features:
         spends: [{resource: oil, amount: measures}]
         steps:
         - set: {field: state.lit_by, value: street}
+    moth_shape:
+      label: Moth Shape
+      text: Become a moth you know for a while, and sneak as quietly as it flies.
+      held_by: {trade: lampwright, level: 3}
+      answers:
+        at: errand_roll
+        when: errand == 'sneak'
+        changes: {bonus: 'definitions.trades.lampwright.quiet[kept.moth]'}
+      use:
+        picks:
+          moth: {from: definitions.trades.lampwright.moths, label: "'The ' + value + ' moth'"}
+        lasts: {minutes: 10}
+        keeps: moth
 ```
 
 The engine checks that the holder has the feature and a use of it left, before anything `needs`
@@ -717,7 +733,10 @@ state_kinds:
             turn_of: {type: string}
             until_turn: {type: integer}
             through: {type: boolean}
+            kept: {type: object}
 ```
+
+`kept` is needed only where a feature has `keeps`.
 
 One control on a panel gives every one of these features its button. It says `per_feature: true` in
 place of `granted_when`, runs the tool in `uses` and binds that tool's `holder` to the character:
