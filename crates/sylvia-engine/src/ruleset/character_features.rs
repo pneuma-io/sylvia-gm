@@ -82,6 +82,9 @@ pub struct CharacterFeatures {
     /// The Ruleset's own periods a use can be limited to (a rest, a turn, a night).
     #[serde(default)]
     pub periods: BTreeMap<String, Period>,
+    /// The features whose declaration can't be read. They never speak, and the others do.
+    #[serde(skip)]
+    pub unread: Vec<Unread>,
 }
 
 /// The one tool that uses features, and the inputs that say whose and which.
@@ -117,6 +120,15 @@ pub struct Clock {
 pub struct Period {
     /// When a use comes back, in the player's words: "at the next bell".
     pub back: String,
+}
+
+/// A feature whose declaration can't be read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Unread {
+    pub feature: String,
+    /// Where in the feature, as `held_by[1]`; empty for the whole of it.
+    pub at: String,
+    pub problem: String,
 }
 
 /// A list on the holder whose rows say what they have.
@@ -321,21 +333,29 @@ impl<'de> Deserialize<'de> for HeldBy {
         let level = match declared.remove(LEVEL) {
             None => None,
             Some(level) => {
-                Some(level.as_i64().ok_or_else(|| D::Error::custom("held_by level is an integer"))?)
+                Some(level.as_i64().ok_or_else(|| D::Error::custom("its level isn't a whole number"))?)
             }
         };
         let during = match declared.remove(WHILE) {
             None => None,
             Some(Json::String(feature)) => Some(feature),
-            Some(_) => return Err(D::Error::custom("held_by while names a feature")),
+            Some(_) => return Err(D::Error::custom("its while isn't a feature's name")),
+        };
+        if declared.is_empty() && level.is_none() && during.is_some() {
+            return Ok(Self { row: None, during });
+        }
+        let named: Vec<&str> = declared.keys().map(String::as_str).collect();
+        let problem = match named.as_slice() {
+            [] => "it says a level and no source".to_owned(),
+            [source] => format!("what it needs of '{source}' isn't a text"),
+            several => format!("it names {} sources in one entry: {}", several.len(), several.join(", ")),
         };
         let mut sources = declared.into_iter();
         match (sources.next(), sources.next()) {
             (Some((source, Json::String(id))), None) => {
                 Ok(Self { row: Some(HeldRow { source, id, level }), during })
             }
-            (None, _) if during.is_some() && level.is_none() => Ok(Self { row: None, during }),
-            _ => Err(D::Error::custom("held_by names one source and the id held in it")),
+            _ => Err(D::Error::custom(problem)),
         }
     }
 }
@@ -363,15 +383,55 @@ pub fn entry_path(at: &str, index: usize, count: usize) -> String {
     }
 }
 
-/// The runtime's features, or `None` when it declares none. A declaration admission would refuse
-/// reads as absent.
+/// The runtime's features, or `None` when it declares none. A section admission would refuse reads
+/// as absent.
 pub fn declared(raw: &Data) -> Option<CharacterFeatures> {
-    declared_in(raw.get_str(SECTION)?)
+    read(raw.get_str(SECTION)?).ok()
 }
 
-/// [`declared`] from the section itself.
-pub fn declared_in(section: &Data) -> Option<CharacterFeatures> {
-    serde_json::from_value(section.to_loaded().to_json().ok()?).ok()
+/// The section, or why it can't be read. A feature that can't be read is left out on its own, in
+/// [`CharacterFeatures::unread`].
+pub fn read(section: &Data) -> Result<CharacterFeatures, String> {
+    let mut section = section.to_loaded().to_json().map_err(|error| error.0)?;
+    let features = match section.get_mut("features") {
+        Some(Json::Object(features)) => std::mem::take(features),
+        _ => return Err("features isn't an object".into()),
+    };
+    let mut declared: CharacterFeatures =
+        serde_json::from_value(section).map_err(|error| error.to_string())?;
+    for (name, feature) in features {
+        match read_feature(&feature) {
+            Ok(feature) => {
+                declared.features.insert(name, feature);
+            }
+            Err((at, problem)) => declared.unread.push(Unread { feature: name, at, problem }),
+        }
+    }
+    Ok(declared)
+}
+
+/// One feature, or where in it the reading stops and why.
+fn read_feature(declared: &Json) -> Result<Feature, (String, String)> {
+    fn entry<T: serde::de::DeserializeOwned>(entry: &Json) -> Option<String> {
+        T::deserialize(entry).err().map(|error| error.to_string())
+    }
+    for (key, problem) in [
+        ("held_by", entry::<HeldBy> as fn(&Json) -> Option<String>),
+        ("answers", entry::<Answer>),
+        ("use", entry::<Use>),
+    ] {
+        let entries = match declared.get(key) {
+            None => continue,
+            Some(Json::Array(entries)) => entries.as_slice(),
+            Some(one) => std::slice::from_ref(one),
+        };
+        for (index, entry) in entries.iter().enumerate() {
+            if let Some(problem) = problem(entry) {
+                return Err((entry_path(key, index, entries.len()), problem));
+            }
+        }
+    }
+    Feature::deserialize(declared).map_err(|error| (String::new(), error.to_string()))
 }
 
 /// The holder's fields the engine writes: the counts of limited uses, and what is in effect.
@@ -441,16 +501,37 @@ character_features:
 
     #[test]
     fn a_feature_is_held_through_one_source_at_a_time() {
-        let read = |held_by: &str| {
-            declared(&data(&RUNTIME.replace("{trade: lampwright, level: 3}", held_by))).is_some()
+        let unread = |held_by: &str| {
+            let features = declared(&data(&RUNTIME.replace("{trade: lampwright, level: 3}", held_by)))
+                .expect("the rest of the section reads");
+            assert!(features.features.contains_key("light_feet"), "{held_by}: the others stay");
+            assert_eq!(features.features.contains_key("night_eyes"), features.unread.is_empty());
+            features.unread.into_iter().map(|unread| (unread.feature, unread.at, unread.problem)).next()
         };
-        assert!(read("{trade: lampwright}"));
-        assert!(!read("{trade: lampwright, knack: lamps}"));
-        assert!(!read("{level: 3}"));
-        assert!(read("{while: light_feet}"));
-        assert!(read("{trade: lampwright, level: 3, while: light_feet}"));
-        assert!(!read("{level: 3, while: light_feet}"));
-        assert!(!read("{trade: lampwright, level: three}"));
+        let because = |at: &str, problem: &str| Some(("night_eyes".into(), at.into(), problem.into()));
+        assert_eq!(unread("{trade: lampwright}"), None);
+        assert_eq!(unread("{while: light_feet}"), None);
+        assert_eq!(unread("{trade: lampwright, level: 3, while: light_feet}"), None);
+        assert_eq!(
+            unread("{level: 3, while: light_feet}"),
+            because("held_by", "it says a level and no source")
+        );
+        assert_eq!(
+            unread("{trade: lampwright, knack: lamps}"),
+            because("held_by", "it names 2 sources in one entry: knack, trade")
+        );
+        assert_eq!(unread("{level: 3}"), because("held_by", "it says a level and no source"));
+        assert_eq!(
+            unread("[{knack: lamps}, {trade: lampwright, level: three}]"),
+            because("held_by[1]", "its level isn't a whole number")
+        );
+    }
+
+    #[test]
+    fn a_section_that_cant_be_read_says_why() {
+        let section = |text: &str| read(&data(text)).map(|_| ());
+        assert_eq!(section("{kind: courier}"), Err("features isn't an object".into()));
+        assert!(section("{kind: courier, features: {}}").is_err_and(|problem| problem.contains("sources")));
     }
 
     #[test]

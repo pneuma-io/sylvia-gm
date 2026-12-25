@@ -5,25 +5,26 @@
 //! speak, and nothing in play would say so. These rules find each such name before play, with the
 //! names that do exist. They also hold what a feature reads to the state the ruleset declares, a
 //! given value it compares to the values the moment gives, and each `moment` step to an input that
-//! can hold features. Nothing here names a ruleset, a class or a feature.
+//! can hold features, given values it can have. Nothing here names a ruleset, a class or a feature.
 
+use super::feature_types::{self, shown, Known, Names, Shown};
 use super::finding::finding;
-use super::PACKAGE_RECORD_PATH;
 use crate::package_runtime::PACKAGE_RUNTIME_PATH;
 use std::collections::{BTreeMap, BTreeSet};
 use sylvia_base::yaml::Data;
 use sylvia_base::Json;
 use sylvia_domain::error::RulesetDiagnostic;
-use sylvia_domain::package_library::{PackageManifest, ENGINE_FEATURE_CHARACTER_FEATURES};
+use sylvia_domain::package_library::PackageManifest;
 use sylvia_engine::expr::parse_expression;
 use sylvia_engine::expr::parser::{BinaryOp, Literal, Node};
 use sylvia_engine::ruleset::character_features::{
-    self, entry_path, Answer, CharacterFeatures, Feature, Given, GivenType, HeldRow, Moment, Source, LEVEL,
-    MOMENT_STEP, RECORD_ROOT, ROW, SAID, SECTION,
+    self, entry_path, Answer, CharacterFeatures, Feature, Given, GivenType, HeldRow, Moment, Source, Unread,
+    LEVEL, MOMENT_STEP, RECORD_ROOT, ROW, SAID, SECTION,
 };
 use sylvia_engine::ruleset::expression_names::{hyphenated_parts, TABLES};
 use sylvia_engine::ruleset::resources::ENTITY_ROOT;
 use sylvia_engine::ruleset::schema_validator::suggest;
+use sylvia_engine::ruleset::state_draft::FieldType;
 use sylvia_engine::ruleset::state_kinds::{Declarations, Root, COMBAT_KIND, STATE_KIND};
 
 const SECTION_INVALID: &str = "character_features_invalid";
@@ -48,7 +49,7 @@ pub(super) fn features(
 ) -> Vec<RulesetDiagnostic> {
     let id = manifest.package_id.as_str();
     let steps = raised(raw, runtime);
-    let Some(declared) = character_features::declared(raw) else {
+    let Some(section) = raw.get_str(SECTION) else {
         return steps
             .into_iter()
             .map(|step| {
@@ -64,6 +65,19 @@ pub(super) fn features(
             .chain(super::rules_feature_uses::undeclared_steps(id, raw))
             .collect();
     };
+    let declared = match character_features::read(section) {
+        Ok(declared) => declared,
+        Err(problem) => {
+            return vec![finding(
+            SECTION_INVALID,
+            id,
+            PACKAGE_RUNTIME_PATH,
+            Some(format!("$.{SECTION}")),
+            format!("{SECTION} can't be read: {problem}"),
+            "Declare kind, sources, moments and features as the package_runtime definition describes them.",
+        )]
+        }
+    };
     let undeclared = Declarations::default();
     let check = Check {
         id,
@@ -73,7 +87,7 @@ pub(super) fn features(
         definitions: raw.get_str(DEFINITIONS),
     };
     let mut found = check.holder_kind();
-    found.extend(needed(manifest));
+    found.extend(declared.unread.iter().map(|unread| check.unread(unread)));
     for (name, source) in &declared.sources {
         found.extend(check.source(name, source));
     }
@@ -89,27 +103,6 @@ pub(super) fn features(
     found.extend(check.never_raised(&steps));
     found.extend(check.uses(raw, runtime));
     found
-}
-
-/// The package says it needs an engine that knows the section: an older app then says the ruleset
-/// needs what it doesn't have, where it would otherwise call the runtime damaged.
-fn needed(manifest: &PackageManifest) -> Option<RulesetDiagnostic> {
-    let needs = manifest.compatibility.get("requires").and_then(Json::as_array);
-    let named = needs.is_some_and(|needs| {
-        needs.iter().any(|need| need.as_str() == Some(ENGINE_FEATURE_CHARACTER_FEATURES))
-    });
-    (!named).then(|| {
-        finding(
-            SECTION_INVALID,
-            &manifest.package_id,
-            PACKAGE_RECORD_PATH,
-            Some("$.compatibility.requires".into()),
-            format!(
-                "the runtime declares {SECTION}, and the package doesn't say it needs '{ENGINE_FEATURE_CHARACTER_FEATURES}'"
-            ),
-            "Add it to compatibility.requires.",
-        )
-    })
 }
 
 /// One `moment` step: where it is, the tool it is in (none for a procedure's), and its body.
@@ -177,6 +170,23 @@ impl Check<'_> {
         guidance: &str,
     ) -> RulesetDiagnostic {
         finding(code, self.id, PACKAGE_RUNTIME_PATH, Some(path), message, guidance)
+    }
+
+    /// A feature whose declaration can't be read, which no character would ever have.
+    fn unread(&self, Unread { feature, at, problem }: &Unread) -> RulesetDiagnostic {
+        let mut path = format!("$.{SECTION}.features.{feature}");
+        let mut what = feature.clone();
+        if !at.is_empty() {
+            path = format!("{path}.{at}");
+            what = format!("{feature}: {at} can't be read");
+        }
+        let guidance = if at.starts_with("held_by") {
+            "Write each entry as {<source>: <id>}, with the least level where one is needed, and one entry \
+             for each source."
+        } else {
+            "Declare the feature as the package_runtime definition describes it."
+        };
+        self.finding(FEATURE_INVALID, path, format!("{what}: {problem}"), guidance)
     }
 
     /// The kind that holds features is a declared entity kind.
@@ -264,12 +274,36 @@ impl Check<'_> {
         }
         let scope = self.holder_scope();
         found.extend(self.expression(SECTION_INVALID, &whose, &source.from, &format!("{at}.from"), &scope));
-        let mut of_row = scope;
+        let names = known(&scope);
+        let row = feature_types::row(&source.from, &names, self.declarations);
+        let mut of_row = scope.clone();
         of_row.insert(ROW, Root::Unchecked);
         let own = [("id", Some(&source.id)), (LEVEL, source.level.as_ref())];
         for (key, text) in own {
             if let Some(text) = text {
                 found.extend(self.expression(SECTION_INVALID, &whose, text, &format!("{at}.{key}"), &of_row));
+            }
+        }
+        let mut names = names;
+        names.extend(row.map(|row| (ROW, Known::Shape(row))));
+        let read = [
+            ("from", Some(&source.from), feature_types::LISTS, "reads the list of what the holder has"),
+            ("id", Some(&source.id), feature_types::TEXTS, "is a row's id, a text"),
+            (LEVEL, source.level.as_ref(), feature_types::NUMBERS, "is how far the holder is, a number"),
+        ];
+        for (key, text, fits, meaning) in read {
+            let Some(text) = text else { continue };
+            let written = Json::from(text.as_str());
+            let of = shown(&written, &names, self.declarations);
+            // A row's id is a text, whether or not its declaration is known.
+            let id = (key == LEVEL && text.trim() == source.id.trim()).then_some("the row's id, a text");
+            if let Some(is) = id.or_else(|| of.iter().find_map(|value| value.unfit(fits))) {
+                found.push(self.finding(
+                    SECTION_INVALID,
+                    format!("{at}.{key}"),
+                    format!("{whose}: {key} {meaning}, and {text:?} is {is}"),
+                    "Read a value of that type.",
+                ));
             }
         }
         if let Some(table) = &source.names {
@@ -417,6 +451,7 @@ impl Check<'_> {
                 ));
                 continue;
             }
+            found.extend(self.wrong_kind(feature, answer, (change, value), &at, &scope));
             let mut texts = Vec::new();
             expressions(value, &at, &mut texts);
             for (at, text) in texts {
@@ -430,6 +465,37 @@ impl Check<'_> {
             }
         }
         found
+    }
+
+    /// A change that is never what the moment takes, so the feature would say nothing.
+    fn wrong_kind(
+        &self,
+        feature: &str,
+        answer: &Answer,
+        (change, value): (&String, &Json),
+        at: &str,
+        scope: &BTreeMap<&str, Root>,
+    ) -> Option<RulesetDiagnostic> {
+        let moment = self.declared.moments.get(&answer.at)?;
+        let combine = *moment.changes.get(change)?;
+        let mut names = known(scope);
+        names.insert(LEVEL, Known::Types(vec![FieldType::Integer]));
+        for (name, given) in &moment.gives {
+            names.insert(name, Known::Types(feature_types::given(given).to_vec()));
+        }
+        let fits = feature_types::taken(combine);
+        let is = shown(value, &names, self.declarations).iter().find_map(|value| value.unfit(fits))?;
+        Some(self.finding(
+            FEATURE_INVALID,
+            at.to_owned(),
+            format!(
+                "{feature}: '{change}' takes {} at '{}' ({}), and this is {is}",
+                feature_types::words(fits[0]),
+                answer.at,
+                combine.name()
+            ),
+            "Give what the change takes, or correct how the moment combines it.",
+        ))
     }
 
     /// A change that is a word with hyphens and also a subtraction, because each part of it is a name
@@ -554,15 +620,73 @@ impl Check<'_> {
                 "Give only what the moment declares, or declare the value in the moment.",
             ));
         }
+        found.extend(self.given(step, moment, tool.map(|(_, definition)| *definition)));
         for missing in wanted.iter().filter(|name| !given.contains(name)) {
             found.push(self.finding(
                 STEP_INVALID,
                 format!("{}.gives", step.at),
                 format!("the step leaves out '{missing}', which moment '{name}' says it gives"),
-                "Give the value, or null when this tool has none.",
+                "Give the value. When this tool has none, give one of the same type that says so (0, false, or \
+                 a text the moment lists): a feature that adds to null, or measures it, can't be worked out.",
             ));
         }
         found
+    }
+
+    /// Each value a step gives that the moment says it never is: a feature that asks for one it knows
+    /// would not speak there.
+    fn given(&self, step: &Step<'_>, moment: &Moment, tool: Option<&Data>) -> Vec<RulesetDiagnostic> {
+        let Some(Data::Dict(gives)) = step.body.get_str("gives") else { return Vec::new() };
+        let inputs = match tool.and_then(|tool| tool.get_str("parameters")) {
+            Some(Data::List(inputs)) => inputs.as_slice(),
+            _ => &[],
+        };
+        let names = self.inputs(inputs);
+        let mut found = Vec::new();
+        for (name, value) in gives {
+            let Some((name, declared)) =
+                text(Some(name)).and_then(|name| Some((name, moment.gives.get(name)?)))
+            else {
+                continue;
+            };
+            let Ok(value) = value.to_loaded().to_json() else { continue };
+            let fits = feature_types::given(declared);
+            let wrong = shown(&value, &names, self.declarations)
+                .iter()
+                .find_map(|value| never_given(value, declared, fits, inputs));
+            found.extend(wrong.map(|wrong| {
+                self.finding(
+                    STEP_INVALID,
+                    format!("{}.gives.{name}", step.at),
+                    format!("the step gives '{name}' {wrong}"),
+                    "Give a value the moment declares, or declare this one in the moment.",
+                )
+            }));
+        }
+        found
+    }
+
+    /// What is known of the names a tool's steps read: its inputs, and the state they hold.
+    fn inputs<'d>(&self, inputs: &'d [Data]) -> Names<'d> {
+        let mut names = Names::new();
+        if !self.known {
+            return names;
+        }
+        names.insert(STATE_KIND, Known::State(Root::Kind(STATE_KIND.to_owned())));
+        names.insert(COMBAT_KIND, Known::State(Root::Kind(COMBAT_KIND.to_owned())));
+        for input in inputs {
+            let Some(name) = text(input.get_str("name")) else { continue };
+            let known = match (text(input.get_str("resolve")), text(input.get_str("kind"))) {
+                (Some("entity"), Some(kind)) => Known::State(Root::Kind(kind.to_owned())),
+                (Some(_), _) => continue,
+                (None, _) => {
+                    let kind = text(input.get_str("type")).unwrap_or_default();
+                    Known::Types(feature_types::of_input(kind).to_vec())
+                }
+            };
+            names.insert(name, known);
+        }
+        names
     }
 
     /// Each moment no step raises, with the features that therefore never speak.
@@ -594,6 +718,31 @@ impl Check<'_> {
             })
             .collect()
     }
+}
+
+/// What an expression is known to read by the roots of its scope.
+fn known<'a>(scope: &BTreeMap<&'a str, Root>) -> Names<'a> {
+    scope.iter().map(|(name, root)| (*name, Known::State(root.clone()))).collect()
+}
+
+/// Why a value a step gives is never what the moment declares, after "the step gives '...'".
+fn never_given(value: &Shown, declared: &Given, fits: &[FieldType], inputs: &[Data]) -> Option<String> {
+    if let Some(is) = value.unfit(fits) {
+        return Some(format!("{is}, and the moment declares {}", feature_types::words(fits[0])));
+    }
+    let Given::OneOf(values) = declared else { return None };
+    let values: Vec<&str> = values.iter().map(String::as_str).collect();
+    let listed = values.join(", ");
+    if let Some(given) = value.text.as_deref().filter(|given| !values.contains(given)) {
+        let near = meant(given, &values);
+        return Some(format!("the text '{given}', which it never is.{near} It is one of: {listed}"));
+    }
+    let input = inputs.iter().find(|input| text(input.get_str("name")) == value.name.as_deref())?;
+    let Some(Data::List(options)) = input.get_str("enum_values") else { return None };
+    let more =
+        options.iter().filter_map(|option| text(Some(option))).find(|option| !values.contains(option))?;
+    let near = meant(more, &values);
+    Some(format!("an input that can be '{more}', which it never is.{near} It is one of: {listed}"))
 }
 
 /// The texts of a change's value that are expressions, each with its path.

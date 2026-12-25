@@ -209,14 +209,14 @@ fn refused(tools: Json, value: &str) {
 
 #[test]
 fn a_tool_that_declares_it_is_refused_whole() {
-    let effects = json!([set("_out", "definitions.home_ports['Heron']")]);
+    let effects = json!([set("state.berth", "definitions.home_ports['Heron']")]);
     refused(
         json!({"hail": {"failed_values": "refuse", "parameters": [{"name": "mood"}], "effects": effects}}),
         "definitions.home_ports['Heron']",
     );
     // What it calls is part of it, and a strict tool stays strict when another calls it.
     let call = json!([{"call": "moor", "params": {}}, set("_out", "mood")]);
-    let moor = json!([set("_berth", "definitions.home_ports['Heron']")]);
+    let moor = json!([set("state.berth", "definitions.home_ports['Heron']")]);
     for (hail, inner) in [("refuse", Json::Null), ("", json!("refuse"))] {
         refused(
             json!({
@@ -225,6 +225,57 @@ fn a_tool_that_declares_it_is_refused_whole() {
             }),
             "moor: definitions.home_ports['Heron']",
         );
+    }
+}
+
+/// A value kept in one of the rule's own names refuses when a step reads that name, in the rule or in
+/// the one that called it, and not before.
+#[test]
+fn a_gap_nothing_reads_refuses_no_action() {
+    let gap = set("_berth", "definitions.home_ports['Heron']");
+    let strict = |effects: Json| json!({"failed_values": "refuse", "parameters": [{"name": "mood"}], "effects": effects});
+    let goes_ahead = |tools: Json| {
+        let (result, failed) = run_all(tools);
+        assert_eq!(out(&result), Value::str("calm"), "{:?}", result.error);
+        assert_eq!(failed.len(), 1, "still recorded: {failed:?}");
+    };
+    let read = "definitions.home_ports['Heron']";
+
+    goes_ahead(json!({"hail": strict(json!([gap, set("_out", "mood")]))}));
+    // Set again before it is read, or read by a formula that says what stands in for it.
+    goes_ahead(json!({"hail": strict(json!([gap, set("_berth", "mood"), set("_out", "_berth")]))}));
+    goes_ahead(json!({"hail": strict(json!([gap, set("_out", "value_or(_berth, mood)")]))}));
+
+    let readers = [
+        json!([gap, {"require": {"condition": "_berth == null", "error": "Taken."}}]),
+        json!([gap, set("_next", "_berth"), {"publish": {"fields": {"berth": "_next"}}}]),
+        json!([gap, {"for_each": {"collection": "_berth", "as": "_one", "do": []}}]),
+        json!([{"list_push": {"list": "_rows", "value": read}}, set("state.rows", "_rows")]),
+    ];
+    for effects in readers {
+        refused(json!({"hail": strict(effects)}), read);
+    }
+
+    // A called rule has names of its own; one it hands over is the caller's from then on.
+    let moor = json!({"effects": [gap]});
+    let own = json!([set("_berth", "mood"), {"call": "moor", "params": {}}, set("_out", "_berth")]);
+    goes_ahead(json!({"hail": strict(own), "moor": moor}));
+    let call = json!({"call": "moor", "params": {}, "export_context": {"_theirs": "_berth"}});
+    goes_ahead(json!({"hail": strict(json!([call, set("_out", "mood")])), "moor": moor}));
+    refused(json!({"hail": strict(json!([call, set("state.berth", "_theirs")])), "moor": moor}), read);
+}
+
+/// A blank in a sentence is told like any other gap, but the numbers are right, so nothing is refused.
+#[test]
+fn a_blank_in_the_wording_refuses_no_action() {
+    let wording =
+        [json!({"log": {"message": "{nickname} casts off."}}), json!({"narrate": "{nickname} waves."})];
+    for says in wording {
+        let effects = json!([says, set("_out", "1 + 1")]);
+        let tools = json!({"hail": {"failed_values": "refuse", "parameters": [{"name": "mood"}], "effects": effects}});
+        let (result, failed) = run_all(tools);
+        assert_eq!(out(&result), Value::Int(2));
+        assert_eq!(failed.iter().map(|one| one.value.as_str()).collect::<Vec<_>>(), ["{nickname}"]);
     }
 }
 

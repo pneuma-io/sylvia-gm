@@ -8088,6 +8088,27 @@ fn every_ready_made_character_passes_the_rules_check() {
     }
 }
 
+/// The same characters with references to their melee weapons only, as the schema allows. The check
+/// looks for the ranged ones too, finds none and needs none.
+#[test]
+fn every_ready_made_character_may_carry_melee_weapons_only() {
+    let starters = read_json("app-data/campaign/srd-starters.json");
+    for kind in starters.as_array().unwrap().iter().map(|c| c["id"].as_str().unwrap()) {
+        let (_, state) = starter_with(kind, kind, |_, state| {
+            state["weapon_sets"]["active_set"] = J::from("melee");
+            state["weapon_sets"]["ranged"] = json!({"main_hand": null, "off_hand": null});
+            let held = state["weapon_sets"]["melee"].clone();
+            let copy = |hand: &str| match held[hand].as_str() {
+                None | Some("shield") => J::Null,
+                Some(_) => J::from(1),
+            };
+            let melee = json!({"main_hand": copy("main_hand"), "off_hand": copy("off_hand")});
+            state.insert("weapon_copy_refs".into(), json!({"melee": melee}));
+        });
+        assert!(state["weapon_copy_refs"]["melee"].is_object(), "{kind}");
+    }
+}
+
 fn mara(path: &[&str], equals: J) -> J {
     let mut full = vec![json!(ENTITIES), json!("mara")];
     full.extend(path.iter().map(|part| json!(part)));

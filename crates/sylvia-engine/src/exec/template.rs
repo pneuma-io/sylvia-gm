@@ -36,6 +36,16 @@ pub fn resolve_template(template: &str, context: &ExecutionContext<'_>) -> Strin
     })
 }
 
+/// [`resolve_template`] for words someone reads: a log line, a narration, a question. A blank in them is
+/// recorded and told like any other, but a tool that declares `failed_values: refuse` isn't refused for
+/// it, because nothing but the wording is wrong.
+pub(crate) fn resolve_wording(text: &str, context: &ExecutionContext<'_>) -> String {
+    let failures = context.budget.failures.get();
+    let filled = resolve_template(text, context);
+    context.budget.failures.set(failures);
+    filled
+}
+
 /// `text` with each `{path}` it still holds taken out.
 pub(crate) fn without_placeholders(text: &str) -> String {
     fill(text, |_, _| {})

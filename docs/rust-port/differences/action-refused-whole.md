@@ -7,4 +7,5 @@
 A tool may declare `failed_values: refuse`. When a value in it, or in anything it calls, can't be worked
 out, the whole action is refused and nothing is saved. The player and the Game Master read "This rule
 couldn't be worked out, so nothing has changed.", and a private diagnostic names the rule, the value and
-the reason. Every other tool goes on with that value empty.
+the reason. A value that nothing reads refuses nothing, and neither does a blank in a sentence. Every
+other tool goes on with that value empty.

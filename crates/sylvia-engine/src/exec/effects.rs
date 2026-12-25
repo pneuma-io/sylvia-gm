@@ -5,7 +5,7 @@
 use super::context::{Combat, ExecutionContext, NestedMode};
 use super::error::{float_to_int, ExecError};
 use super::handlers;
-use super::template::{resolve_params, resolve_template};
+use super::template::{resolve_params, resolve_template, resolve_wording};
 use super::time;
 use super::tool::{execute_tool, ToolHost};
 use crate::expr::value::{Dict, Value};
@@ -110,7 +110,7 @@ pub(crate) fn execute_effect(
     if ctx.budget.preflight_only && !runs_in_preflight(effect_type) {
         return Err(ExecError::effect(name, "This effect is unavailable during a deterministic preflight"));
     }
-    let failed_before = ctx.budget.failed_values.borrow().len();
+    let (failed_before, failures) = (ctx.budget.failed_values.borrow().len(), ctx.budget.failures.get());
     use EffectKind as E;
     let result = match effect_type {
         E::Set => handle_set(&body, ctx),
@@ -161,7 +161,17 @@ pub(crate) fn execute_effect(
         E::PlayEffect => handle_play_effect(&body, ctx),
         E::Aoe => super::aoe::handle_aoe(&body, effect_map, ctx, host),
     };
-    if keeps_to_itself(effect_type, &body) {
+    if let Some(name) = kept_in(effect_type, &body) {
+        match effect_type {
+            // A new value takes the old one's place; a list keeps what it had.
+            E::Set if !ctx.budget.keeps(name, failures) => {
+                ctx.budget.empty_names.borrow_mut().remove(name);
+            }
+            E::ListPush => {
+                ctx.budget.keeps(name, failures);
+            }
+            _ => {}
+        }
         ctx.budget.failed_values.borrow_mut()[failed_before..]
             .iter_mut()
             .for_each(|failed| failed.felt = false);
@@ -169,16 +179,21 @@ pub(crate) fn execute_effect(
     result.map_err(|error| error.in_effect(name))
 }
 
-/// Whether a step only writes one of the action's own `_` names.
-fn keeps_to_itself(kind: EffectKind, body: &Value) -> bool {
+/// The one name a step writes, when it is one of the action's own `_` names.
+fn kept_in(kind: EffectKind, body: &Value) -> Option<&str> {
     use EffectKind as E;
     let target = match kind {
         E::Set => "field",
         E::ListPush | E::ListPop | E::Shuffle => "list",
-        _ => return false,
+        _ => return None,
     };
-    matches!(body, Value::Dict(map)
-        if matches!(map.get(target), Some(Value::Str(name)) if name.starts_with('_')))
+    match body {
+        Value::Dict(map) => match map.get(target) {
+            Some(Value::Str(name)) if name.starts_with('_') => Some(name),
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
 // ── Value resolution ──────────────────────────────────────────────────────────────────────
@@ -436,7 +451,7 @@ fn handle_require(body: &Value, ctx: &mut ExecutionContext<'_>) -> Result<(), Ex
         let Value::Dict(map) = body else { unreachable!() };
         let message = map
             .get("error")
-            .map_or_else(|| "Requirement not met".to_owned(), |error| resolve_template(&error.to_str(), ctx));
+            .map_or_else(|| "Requirement not met".to_owned(), |error| resolve_wording(&error.to_str(), ctx));
         return Err(ExecError::precondition(condition, message));
     }
     Ok(())
@@ -488,7 +503,7 @@ fn handle_log(body: &Value, ctx: &mut ExecutionContext<'_>) -> Result<(), ExecEr
     };
     let message = map.get("message").map_or_else(String::new, Value::to_str);
     let level = map.get("level").cloned().unwrap_or_else(|| Value::str("combat"));
-    let resolved = resolve_template(&message, ctx);
+    let resolved = resolve_wording(&message, ctx);
     let mut entry = Dict::new();
     entry.insert("message".into(), Value::str(resolved));
     entry.insert("level".into(), level);
@@ -510,7 +525,7 @@ fn handle_narrate(body: &Value, effect: &Dict, ctx: &mut ExecutionContext<'_>) -
         ),
         _ => return Err(ExecError::effect("narrate", "Invalid narrate format")),
     };
-    let text = resolve_template(&text.to_str(), ctx);
+    let text = resolve_wording(&text.to_str(), ctx);
     let tool = if ctx.current_tool.is_empty() { "unknown".to_owned() } else { ctx.current_tool.clone() };
     let mut directive = Dict::new();
     directive.insert("text".into(), Value::str(text));
@@ -786,18 +801,28 @@ fn handle_nested_call(
     let choice = ctx.choice;
     let procedure = ctx.procedure_executor.clone();
     let mode = ctx.nested_mode;
-    let result = execute_tool(
-        &tool_name,
-        &resolved,
-        host,
-        ctx.state_bridge.as_deref_mut(),
-        combat,
-        Some(budget),
-        &mut *ctx.dice,
-        choice,
-        procedure,
-        mode,
-    );
+    let (result, empty_names) = budget.with_own_names(|| {
+        execute_tool(
+            &tool_name,
+            &resolved,
+            host,
+            ctx.state_bridge.as_deref_mut(),
+            combat,
+            Some(budget),
+            &mut *ctx.dice,
+            choice,
+            procedure,
+            mode,
+        )
+    });
+    let hands_over = |empty: bool, name: &str| {
+        let mut names = budget.empty_names.borrow_mut();
+        if empty {
+            names.insert(name.to_owned());
+        } else {
+            names.remove(name);
+        }
+    };
     budget.leave_call().map_err(ExecError::from)?;
     let result = result?;
     if !result.success {
@@ -823,6 +848,7 @@ fn handle_nested_call(
             for (name, value) in &result.context {
                 if name.starts_with('_') {
                     ctx.vars.insert(name.clone(), super::context::deep_copy(value));
+                    hands_over(empty_names.contains(name), name);
                 }
             }
         } else if let Value::Dict(pairs) = export {
@@ -846,11 +872,13 @@ fn handle_nested_call(
                     ));
                 };
                 ctx.vars.insert(destination.clone(), super::context::deep_copy(value));
+                hands_over(empty_names.contains(&**source), destination);
             }
         }
     }
     if store_as.truthy() {
         ctx.vars.insert(store_as.to_str(), result.to_value());
+        hands_over(!empty_names.is_empty(), &store_as.to_str());
     }
     Ok(())
 }

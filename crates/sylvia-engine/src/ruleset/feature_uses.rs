@@ -82,13 +82,13 @@ fn items(value: Option<&Data>) -> Vec<Data> {
 }
 
 /// Writes each feature's `use` into the tool the section names. A section that names no tool, or
-/// one that doesn't exist, writes nothing: the Ruleset check reports it.
+/// one that doesn't exist, writes nothing, and neither does a feature that can't be read: the
+/// Ruleset check reports them.
 pub fn expand(ruleset: &mut Data) -> Origins {
     let mut origins = Origins::default();
     let Some(section) = ruleset.get_str(SECTION).cloned() else { return origins };
-    let Some(uses) = character_features::declared_in(&section).and_then(|declared| declared.uses) else {
-        return origins;
-    };
+    let Ok(declared) = character_features::read(&section) else { return origins };
+    let Some(uses) = &declared.uses else { return origins };
     let Some(Data::Dict(features)) = section.get_str("features") else { return origins };
     let Some(tool) = at(ruleset, "tools").and_then(|tools| at(tools, &uses.tool)) else { return origins };
     let [mut conditions, mut spends, mut effects] =
@@ -97,6 +97,9 @@ pub fn expand(ruleset: &mut Data) -> Origins {
     let mut pays = tool.get_str("spends").is_some();
     for (name, feature) in features {
         let (Data::Str(name), Some(used)) = (name, feature.get_str("use")) else { continue };
+        if !declared.features.contains_key(&**name) {
+            continue;
+        }
         let authored = |key: &str| format!("{SECTION}.features.{name}.use.{key}");
         let (chosen, other) =
             (format!("{} == '{name}'", uses.feature), format!("{} != '{name}'", uses.feature));
