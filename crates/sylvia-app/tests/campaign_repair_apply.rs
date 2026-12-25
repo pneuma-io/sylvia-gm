@@ -9,8 +9,9 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use sylvia_app::campaign_repair::{check_repair_folder, file_sha256};
 use sylvia_app::campaign_repair_apply::{
-    apply_campaign_repair, apply_campaign_repair_until, finish_applied_repairs, open_repair_state,
-    read_proposal, write_proposal, ApplyStep, OpenRepairState, RepairProposal, PROPOSAL, REPAIRED,
+    apply_campaign_repair, apply_campaign_repair_until, cancel_campaign_repair, finish_applied_repairs,
+    open_repair_state, read_proposal, write_proposal, ApplyStep, CancelOutcome, OpenRepairState,
+    RepairProposal, PROPOSAL, REPAIRED,
 };
 use sylvia_app::campaign_repair_sessions::{
     check_scratch, is_repairing, open_repair, repair_folder, start_campaign_repair, workspace, RepairEntry,
@@ -459,6 +460,69 @@ async fn an_apply_cut_short_after_its_swap_is_unlocked_at_start_up() {
         profile.assert_repaired_and_unlocked();
         assert_eq!(read_proposal(&profile.folder()).unwrap().unwrap().summary, "Fixed the campaign's name");
     }
+}
+
+/// Cancel pressed on a repair that was already applied, where only the unlock was missing: the
+/// campaign stays repaired and unlocks, and the player keeps the backup.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn cancelling_a_repair_that_was_applied_keeps_its_backup() {
+    let profile = Profile::new("cancel-after-swap").await;
+    let campaign_id = profile.record.campaign_id.clone();
+    apply_campaign_repair_until(profile.store(), &profile.root, &campaign_id, Some(ApplyStep::Swapped))
+        .await
+        .unwrap_err();
+    assert!(is_repairing(&profile.root, &campaign_id));
+    let outcome = cancel_campaign_repair(profile.store(), &profile.root, &campaign_id).await.unwrap();
+    assert_eq!(outcome, CancelOutcome::AlreadyApplied(profile.record.clone()));
+    profile.assert_repaired_and_unlocked();
+}
+
+/// Cancel after an apply that was cut short before its swap: the campaign is as it was.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn cancelling_an_apply_cut_short_before_its_swap_leaves_the_original() {
+    for (name, step) in [
+        ("cancel-checked", ApplyStep::Checked),
+        ("cancel-backed-up", ApplyStep::BackedUp),
+        ("cancel-packed", ApplyStep::Packed),
+    ] {
+        let profile = Profile::new(name).await;
+        let campaign_id = profile.record.campaign_id.clone();
+        apply_campaign_repair_until(profile.store(), &profile.root, &campaign_id, Some(step))
+            .await
+            .unwrap_err();
+        let outcome = cancel_campaign_repair(profile.store(), &profile.root, &campaign_id).await.unwrap();
+        assert_eq!(outcome, CancelOutcome::Cancelled(profile.record.clone()), "{name}");
+        assert_eq!(profile.revision(), profile.record.captured_revision, "{name}");
+        assert_eq!(profile.name(), "Story", "{name}");
+        assert!(!is_repairing(&profile.root, &campaign_id), "{name}");
+        assert!(!profile.folder().exists(), "{name}: the unused export goes");
+    }
+}
+
+/// Apply and Cancel pressed together: whichever is first finishes before the other looks, so a
+/// repaired campaign always has its backup.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn apply_and_cancel_pressed_together_take_turns() {
+    let profile = Profile::new("apply-then-cancel").await;
+    let campaign_id = profile.record.campaign_id.clone();
+    let (applied, cancelled) = tokio::join!(
+        apply_campaign_repair(profile.store(), &profile.root, &campaign_id),
+        cancel_campaign_repair(profile.store(), &profile.root, &campaign_id),
+    );
+    applied.unwrap();
+    assert_eq!(cancelled.unwrap(), CancelOutcome::NotOpen);
+    profile.assert_repaired_and_unlocked();
+
+    let profile = Profile::new("cancel-then-apply").await;
+    let campaign_id = profile.record.campaign_id.clone();
+    let (cancelled, applied) = tokio::join!(
+        cancel_campaign_repair(profile.store(), &profile.root, &campaign_id),
+        apply_campaign_repair(profile.store(), &profile.root, &campaign_id),
+    );
+    assert_eq!(cancelled.unwrap(), CancelOutcome::Cancelled(profile.record.clone()));
+    assert_eq!(code(&applied.unwrap_err()), "campaign_repair_not_open");
+    assert_eq!(profile.revision(), profile.record.captured_revision);
+    assert_eq!(profile.name(), "Story");
 }
 
 /// An unbound draft (a campaign Builder is still making: no Ruleset chosen, play not started) is

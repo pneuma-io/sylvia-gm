@@ -242,17 +242,14 @@ commits, so:
 Builder's `-chat` (section 4, "Check this copy"); like every check, it removes its folder when it
 ends.
 
-**Older Sylvia GM.** 0.4.2 doesn't know the repair extension:
+**Older Sylvia GM.** 0.4.2 doesn't know the repair extension. It refuses to start on a profile that
+has had a repair, and to import an export from one, changes nothing, and says that a newer Sylvia GM
+made it.
 
-- importing an export from a repaired profile is refused with "Portable campaign recovery failed
-  (portable_export_invalid_migration_provenance): Campaign file is invalid or unsupported. Try
-  another export.";
-- starting 0.4.2 on a profile that has had a repair fails its schema check ("Authority schema
-  structure does not match its version") before changing anything. The owner exits without a reply,
-  and the desktop shows "Sylvia GM - data folder unavailable": "Sylvia couldn't open its saved data
-  in this folder: <folder>. Nothing in it was changed. Sylvia needs a folder on a local drive that
-  it can write to, with some free space. Check the folder, then start Sylvia again." #949 replaces
-  both with "made by a newer Sylvia GM; update".
+**Taking turns.** Starting, applying and cancelling a campaign's repair take one lane
+(`repair_lane`), so a Cancel pressed during an apply waits for it instead of removing the backup it
+is about to need. Cancel reads the receipt first: a repair whose swap committed can't be cancelled,
+so Cancel only unlocks it and keeps the backup.
 
 ### Restoring the original
 

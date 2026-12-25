@@ -5,9 +5,10 @@
 use flate2::read::GzDecoder;
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use sylvia_app::campaign_repair_apply::{cancel_campaign_repair, CancelOutcome};
 use sylvia_app::campaign_repair_sessions::{
-    cancel_campaign_repair, check_scratch, clear_check_scratch, is_repairing, open_repair, repair_folder,
-    start_campaign_repair, workspace, RepairContext, RepairEntry, ORIGINAL,
+    check_scratch, clear_check_scratch, is_repairing, open_repair, repair_folder, start_campaign_repair,
+    workspace, RepairContext, RepairEntry, ORIGINAL,
 };
 use sylvia_store::{AuthorityStore, StoreHandle};
 
@@ -104,12 +105,22 @@ async fn a_repair_copies_the_campaign_into_a_builder_chat_and_locks_it() {
     assert_eq!(again, record);
 
     // Cancelling unlocks the campaign, unchanged, and removes the unused export.
-    assert_eq!(cancel_campaign_repair(&root, &campaign_id).unwrap(), Some(record));
+    assert_eq!(
+        cancel_campaign_repair(&store, &root, &campaign_id).await.unwrap(),
+        CancelOutcome::Cancelled(record)
+    );
     assert!(!is_repairing(&root, &campaign_id));
     assert!(!folder.exists());
     let after = sylvia_app::authority::snapshots::snapshot(&store, &campaign_id).await.unwrap();
     assert_eq!(format!("{after:?}"), format!("{before:?}"));
-    assert_eq!(cancel_campaign_repair(&root, &campaign_id).unwrap(), None);
+    assert_eq!(cancel_campaign_repair(&store, &root, &campaign_id).await.unwrap(), CancelOutcome::NotOpen);
+
+    // Two starts pressed together open one repair.
+    let start = |nonce: &'static str| {
+        start_campaign_repair(&store, &root, &campaign_id, RepairEntry::OpenFailed, nonce, "fixture", "model")
+    };
+    let (first, second) = tokio::join!(start("operation-first"), start("operation-second"));
+    assert_eq!(first.unwrap(), second.unwrap());
 }
 
 /// A check's scratch store lives in a short folder outside every campaign's repair folder (so

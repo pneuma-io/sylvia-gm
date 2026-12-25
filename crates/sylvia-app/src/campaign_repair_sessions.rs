@@ -22,6 +22,7 @@ use sylvia_base::hash::sha256_hex;
 use sylvia_base::Json;
 use sylvia_domain::session::{ContentKind, SessionMessageKind};
 use sylvia_domain::DomainError;
+use sylvia_store::lanes::LaneGuard;
 use sylvia_store::{StoreError, StoreHandle, StoreResult};
 
 const REPAIRS: &str = "campaign-repairs";
@@ -154,6 +155,7 @@ pub async fn start_campaign_repair(
     provider_id: &str,
     model_id: &str,
 ) -> StoreResult<RepairRecord> {
+    let _lane = repair_lane(store, campaign_id).await;
     if let Some(open) = open_repair(storage_root, campaign_id).map_err(copy_error)? {
         return Ok(open);
     }
@@ -261,19 +263,21 @@ pub(crate) fn repairing_campaigns(storage_root: &Path) -> Vec<String> {
     campaigns
 }
 
-/// End the campaign's open repair without changing the campaign: remove the record, which unlocks
-/// it, then the unused export and private records. The chat itself is left for the caller to
-/// archive. Returns the repair that was open, or `None` when there was none.
-pub fn cancel_campaign_repair(storage_root: &Path, campaign_id: &str) -> StoreResult<Option<RepairRecord>> {
-    let Some(open) = open_repair(storage_root, campaign_id).map_err(copy_error)? else {
-        return Ok(None);
-    };
-    std::fs::remove_file(campaign_folder(storage_root, campaign_id).join(RECORD))?;
-    let folder = repair_folder(storage_root, campaign_id, &open.repair_id);
-    if folder.exists() {
-        std::fs::remove_dir_all(&folder)?;
-    }
-    Ok(Some(open))
+/// Discard an open repair that was never applied: remove its record, which unlocks the campaign,
+/// then the unused export and private records. A file that can't go yet doesn't matter to the
+/// campaign, which is unlocked by then. [`crate::campaign_repair_apply::cancel_campaign_repair`]
+/// decides whether a repair may be discarded.
+pub(crate) fn discard_repair(storage_root: &Path, open: &RepairRecord) -> std::io::Result<()> {
+    std::fs::remove_file(record_path(storage_root, &open.campaign_id))?;
+    let _ = std::fs::remove_dir_all(repair_folder(storage_root, &open.campaign_id, &open.repair_id));
+    Ok(())
+}
+
+/// The lane that starting, applying and cancelling a campaign's repair take in turn, so that none
+/// of them removes or replaces files another is using. It isn't the campaign's own lane, which an
+/// apply takes inside it for the swap.
+pub(crate) async fn repair_lane(store: &StoreHandle, campaign_id: &str) -> LaneGuard {
+    store.lanes().owner.acquire(&format!("campaign-repair:{campaign_id}")).await
 }
 
 /// The refusal every campaign-changing command gets while the campaign is being repaired.

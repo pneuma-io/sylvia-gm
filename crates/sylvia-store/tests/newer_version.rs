@@ -27,6 +27,9 @@ const NEWER: &str =
     "This campaign file was made by a newer version of Sylvia GM. Update Sylvia GM to open it.";
 const INVALID: &str = "Campaign file is invalid or unsupported. Try another export.";
 
+/// A schema extension no build has yet, as a later Sylvia GM might add one.
+const LATER_EXTENSION: &str = "f9_from_a_later_sylvia_v1";
+
 fn story_archive() -> Vec<u8> {
     let vectors = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/vectors/archive_validation");
     let record: Json =
@@ -147,7 +150,7 @@ fn a_file_from_a_newer_sylvia_says_so() {
                 extensions(manifest).insert(
                     0,
                     json!({
-                        "extension_name": "f5_campaign_repair_v1",
+                        "extension_name": LATER_EXTENSION,
                         "extension_sha256": "a".repeat(64),
                         "predecessor_migration_name": "f5_portable_campaign_recovery_v1",
                         "predecessor_sql_sha256": "b".repeat(64),
@@ -185,7 +188,22 @@ fn a_file_that_is_only_wrong_keeps_its_refusal() {
         (
             "extension-renamed",
             Box::new(|manifest| {
-                extensions(manifest)[0]["extension_name"] = json!("f5_campaign_repair_v1");
+                extensions(manifest)[0]["extension_name"] = json!(LATER_EXTENSION);
+            }),
+        ),
+        (
+            // This build knows the repair extension, so a wrong record of it isn't a newer one.
+            "repair-extension-damaged",
+            Box::new(|manifest| {
+                extensions(manifest).insert(
+                    0,
+                    json!({
+                        "extension_name": sylvia_store::schema::REPAIR_EXTENSION_NAME,
+                        "extension_sha256": "a".repeat(64),
+                        "predecessor_migration_name": "f5_portable_campaign_recovery_v1",
+                        "predecessor_sql_sha256": "b".repeat(64),
+                    }),
+                );
             }),
         ),
         (
@@ -255,11 +273,35 @@ fn saved_data_with_an_unknown_schema_extension_is_newer() {
             "INSERT INTO authority_schema_extensions \
              (extension_name, extension_sha256, predecessor_migration_name, predecessor_sql_sha256) \
              VALUES (?, ?, ?, ?)",
-            ["f5_campaign_repair_v1", &"a".repeat(64), "f5_portable_campaign_recovery_v1", &"b".repeat(64)],
+            [LATER_EXTENSION, &"a".repeat(64), "f5_portable_campaign_recovery_v1", &"b".repeat(64)],
         )
         .unwrap();
     drop(connection);
     assert!(saved_data_is_newer(&database));
     assert!(AuthorityStore::open_for_application_owner(&database, None).is_err());
+    std::fs::remove_dir_all(database.parent().unwrap()).unwrap();
+}
+
+/// A profile that has had a Builder repair was written by this build, so a start-up it refuses for
+/// another reason doesn't tell the player to update.
+#[test]
+fn saved_data_with_a_builder_repair_is_not_newer() {
+    let database = saved_data("repaired");
+    let connection = rusqlite::Connection::open(&database).unwrap();
+    connection
+        .execute(
+            "INSERT INTO authority_schema_extensions \
+             (extension_name, extension_sha256, predecessor_migration_name, predecessor_sql_sha256) \
+             VALUES (?, ?, ?, ?)",
+            [
+                sylvia_store::schema::REPAIR_EXTENSION_NAME,
+                &"a".repeat(64),
+                "f5_portable_campaign_recovery_v1",
+                &"b".repeat(64),
+            ],
+        )
+        .unwrap();
+    drop(connection);
+    assert!(!saved_data_is_newer(&database));
     std::fs::remove_dir_all(database.parent().unwrap()).unwrap();
 }

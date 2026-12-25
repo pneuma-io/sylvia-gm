@@ -11,7 +11,10 @@ use crate::schema::{
     PRE_EFFORT_SCHEMA_VERSION, PRE_OWNERSHIP_CAMPAIGN_SCHEMA_VERSION, PRE_REASONING_SCHEMA_VERSION,
     PURGE_EXTENSION_NAME, SCHEMA_VERSION, SESSION_SCHEMA_VERSION, STATE_OWNERSHIP_SCHEMA_VERSION,
 };
-use crate::schema::{CAMPAIGN_IDENTITY_EXTENSION_NAME, LIFECYCLE_EXTENSION_NAME, RECOVERY_EXTENSION_NAME};
+use crate::schema::{
+    CAMPAIGN_IDENTITY_EXTENSION_NAME, LIFECYCLE_EXTENSION_NAME, RECOVERY_EXTENSION_NAME,
+    REPAIR_EXTENSION_NAME,
+};
 use rusqlite::types::Value;
 use rusqlite::Connection;
 use std::collections::BTreeSet;
@@ -151,6 +154,7 @@ pub fn saved_data_is_newer(database: &std::path::Path) -> bool {
         LIFECYCLE_EXTENSION_NAME,
         RECOVERY_EXTENSION_NAME,
         PURGE_EXTENSION_NAME,
+        REPAIR_EXTENSION_NAME,
     ];
     let read = || -> rusqlite::Result<bool> {
         let connection = Connection::open_with_flags(

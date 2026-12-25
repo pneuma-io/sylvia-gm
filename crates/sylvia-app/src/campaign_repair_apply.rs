@@ -18,8 +18,8 @@ use crate::campaign_repair::{
     check_repair_folder, file_sha256, pack_repair_folder, repair_changes, RepairCopyError,
 };
 use crate::campaign_repair_sessions::{
-    check_scratch, open_repair, record_path, repair_folder, repairing_campaigns, sync_file, sync_folder,
-    workspace, write_atomically, RepairRecord, ORIGINAL, PRIVATE_RECORDS,
+    check_scratch, discard_repair, open_repair, record_path, repair_folder, repair_lane, repairing_campaigns,
+    sync_file, sync_folder, workspace, write_atomically, RepairRecord, ORIGINAL, PRIVATE_RECORDS,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -108,15 +108,13 @@ fn changed_files(original: &Path, folder: &Path, private: &Path) -> Result<Vec<S
 }
 
 /// Unlock the campaign of an applied repair, then clear what only the apply needed. The backup
-/// and the proposal stay; the check removed its own scratch.
+/// and the proposal stay; the check removed its own scratch. Once the campaign is unlocked the
+/// repair is done, whether or not the rest can be cleared now.
 fn unlock(storage_root: &Path, record: &RepairRecord) -> std::io::Result<()> {
     std::fs::remove_file(record_path(storage_root, &record.campaign_id))?;
     let folder = repair_folder(storage_root, &record.campaign_id, &record.repair_id);
     for leftover in [REPAIRED, PRIVATE_RECORDS] {
-        match std::fs::remove_file(folder.join(leftover)) {
-            Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(error),
-            _ => {}
-        }
+        let _ = std::fs::remove_file(folder.join(leftover));
     }
     Ok(())
 }
@@ -181,6 +179,7 @@ pub async fn apply_campaign_repair_until(
     campaign_id: &str,
     stop: Option<ApplyStep>,
 ) -> StoreResult<AppliedRepair> {
+    let _repair = repair_lane(store, campaign_id).await;
     let Some(record) = open_repair(storage_root, campaign_id).map_err(copy_error)? else {
         return Err(refused("The campaign has no open repair", "campaign_repair_not_open"));
     };
@@ -256,6 +255,39 @@ pub async fn apply_campaign_repair_until(
     stop_after(stop, ApplyStep::Swapped)?;
     unlock(storage_root, &record)?;
     Ok(applied(&record, proposal, files, swapped.resulting_revision, false))
+}
+
+/// What cancelling a campaign's repair did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CancelOutcome {
+    /// No repair was open.
+    NotOpen,
+    /// The repair was discarded; the campaign is as it was before it.
+    Cancelled(RepairRecord),
+    /// The repair had already been applied and only the unlock was missing, so there was nothing
+    /// to cancel. The campaign is unlocked, and its backup is kept.
+    AlreadyApplied(RepairRecord),
+}
+
+/// End the campaign's open repair and unlock the campaign. A repair that was never applied is
+/// discarded with its unused export. One whose swap committed is only unlocked: its export is the
+/// player's backup by then. The chat is left for the caller to archive.
+pub async fn cancel_campaign_repair(
+    store: &StoreHandle,
+    storage_root: &Path,
+    campaign_id: &str,
+) -> StoreResult<CancelOutcome> {
+    let _repair = repair_lane(store, campaign_id).await;
+    let Some(record) = open_repair(storage_root, campaign_id).map_err(copy_error)? else {
+        return Ok(CancelOutcome::NotOpen);
+    };
+    let repair_id = record.repair_id.clone();
+    if store.call(move |store| store.campaign_repair_receipt(&repair_id)).await?.is_some() {
+        unlock(storage_root, &record)?;
+        return Ok(CancelOutcome::AlreadyApplied(record));
+    }
+    discard_repair(storage_root, &record)?;
+    Ok(CancelOutcome::Cancelled(record))
 }
 
 /// At start-up, unlock every campaign whose repair committed before its record was removed. A

@@ -13,7 +13,8 @@
 use crate::campaign_archive::{
     failure, limit, EXPECTED_SCHEMA_EXTENSION_PROVENANCE, FORMAT_ID,
     PRE_EFFORT_SOURCE_AUTHORITY_SCHEMA_VERSION, PRIVATE_FORMAT_VERSION, PRIVATE_MEMBER_NAME,
-    PRODUCT_GENERATION, PRODUCT_ID, PURGE_SCHEMA_EXTENSION_PROVENANCE, SOURCE_AUTHORITY_SCHEMA_VERSION,
+    PRODUCT_GENERATION, PRODUCT_ID, PURGE_SCHEMA_EXTENSION_PROVENANCE, REPAIR_SCHEMA_EXTENSION_PROVENANCE,
+    SOURCE_AUTHORITY_SCHEMA_VERSION,
 };
 use crate::error::{StoreError, StoreResult};
 use crate::json_text::json_string;
@@ -396,7 +397,11 @@ impl WriterClaims {
             return false;
         }
         let expected = EXPECTED_SCHEMA_EXTENSION_PROVENANCE.map(|row| row.0);
-        let known = |name: &str| expected.contains(&name) || name == PURGE_SCHEMA_EXTENSION_PROVENANCE.0;
+        let known = |name: &str| {
+            expected.contains(&name)
+                || name == PURGE_SCHEMA_EXTENSION_PROVENANCE.0
+                || name == REPAIR_SCHEMA_EXTENSION_PROVENANCE.0
+        };
         let has = |name: &str| self.extension_names.iter().any(|held| held == name);
         // Every extension this build expects, and at least one it has never heard of.
         let newer_extensions =

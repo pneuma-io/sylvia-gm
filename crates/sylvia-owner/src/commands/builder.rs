@@ -363,22 +363,31 @@ struct CancelledRepair {
     campaign_id: String,
     /// The repair that was open, or `None` when there was none.
     repair: Option<RepairRecord>,
+    /// The repair had already been applied, so the campaign is the repaired one and its backup is
+    /// kept; only the lock was removed.
+    already_applied: bool,
 }
 
-/// End the campaign's open repair without changing the campaign, and archive its chat. Cancelling
-/// a campaign with no open repair answers `repair: null`.
+/// End the campaign's open repair and archive its chat. A repair that wasn't applied leaves the
+/// campaign as it was; one that was already applied is only unlocked. Cancelling a campaign with
+/// no open repair answers `repair: null`.
 pub(crate) async fn handle_cancel_campaign_repair(
     ctx: &DispatchContext,
     p: CancelCampaignRepair,
 ) -> CodedResult<Json> {
-    let repair =
-        sylvia_app::campaign_repair_sessions::cancel_campaign_repair(&ctx.storage_root, &p.campaign_id)
-            .map_err(store_error)?;
+    use sylvia_app::campaign_repair_apply::{cancel_campaign_repair, CancelOutcome};
+    let outcome =
+        cancel_campaign_repair(&ctx.store, &ctx.storage_root, &p.campaign_id).await.map_err(store_error)?;
+    let already_applied = matches!(outcome, CancelOutcome::AlreadyApplied(_));
+    let repair = match outcome {
+        CancelOutcome::NotOpen => None,
+        CancelOutcome::Cancelled(open) | CancelOutcome::AlreadyApplied(open) => Some(open),
+    };
     if let Some(open) = &repair {
         let archive = BuilderChatSession { session_id: open.session_id.clone() };
         handle_archive_builder_chat(ctx, archive, true).await?;
     }
-    serde_json::to_value(CancelledRepair { campaign_id: p.campaign_id, repair })
+    serde_json::to_value(CancelledRepair { campaign_id: p.campaign_id, repair, already_applied })
         .map_err(|error| CodedError::new("internal_error", error.to_string()))
 }
 
