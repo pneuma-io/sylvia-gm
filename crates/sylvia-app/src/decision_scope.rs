@@ -153,12 +153,6 @@ fn is_player_value(value: Option<&Json>, control: &JsonMap) -> bool {
         .is_some_and(|values| values.iter().any(|item| same_value(item, value)))
 }
 
-/// Whether the player plays the character whose sheet is `data`, by the `participant_control` a
-/// Ruleset declares.
-pub(crate) fn player_controls(data: &JsonMap, control: &JsonMap) -> bool {
-    is_player_value(data.get(&python_text(field(control, "field"))), control)
-}
-
 fn control_value<'p>(participant: &'p Participant, control: &JsonMap) -> Option<&'p Json> {
     participant.data().get(&python_text(field(control, "field")))
 }
