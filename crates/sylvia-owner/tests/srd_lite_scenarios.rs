@@ -12131,6 +12131,7 @@ fn a_companion_level(message: &str, replies: Vec<J>, bard: &[&str], extra: &[&st
             {"subject": "state", "path": [ENTITIES, "neri", "expertise_skills"], "equals": ["performance", "persuasion"]}
         ]),
     )
+}
 
 /// Neri, saved by 0.4.2 before any fight, takes these rules. The wolf goes first and leaves her, and
 /// she strikes at it with her dagger.
