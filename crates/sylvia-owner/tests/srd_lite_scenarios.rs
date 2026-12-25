@@ -14835,6 +14835,108 @@ fn a_change_of_posture_that_cannot_be_is_refused() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// The wolf takes all of Bram's 20 Hit Points, and not enough more to kill him.
+fn bram_drops() -> J {
+    tool(
+        "apply_srd_damage",
+        json!({"target": "bram", "amount": 25, "adjustment": 0, "damage_type": "piercing"}),
+    )
+}
+
+/// Bram gets 5 Hit Points back.
+fn bram_is_healed() -> J {
+    tool("restore_hit_points", json!({"target": "bram", "amount": 5}))
+}
+
+/// Bram drops to 0 Hit Points and falls Prone. Healed, he is awake and still Prone, and on his turn
+/// standing up takes half his Speed.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_character_healed_from_0_hit_points_is_still_prone() {
+    let result = bram_faces_the_wolf(
+        "healed-and-prone",
+        vec![
+            step(
+                "The wolf goes for me.",
+                vec![ends_the_turn(), bram_drops()],
+                json!([
+                    committed(1),
+                    holds("bram", "hp", json!(0)),
+                    holds("bram", "conditions", json!(["unconscious", "prone"]))
+                ]),
+            ),
+            step(
+                "Someone pours a potion into me.",
+                vec![bram_is_healed()],
+                json!([committed(0), holds("bram", "conditions", json!(["prone"]))]),
+            ),
+            step(
+                "I get up.",
+                vec![ends_the_turn(), takes_a_stance("bram", "standing")],
+                json!([
+                    committed(1),
+                    result_row(1, 2, "Movement", "15 feet, then 15 left"),
+                    holds("bram", "conditions", json!([])),
+                    holds("bram", "movement_remaining", json!(15))
+                ]),
+            ),
+        ],
+        vec![],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A fight saved before that rule has a dying creature Unconscious and not Prone: healed, it is Prone
+/// all the same.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_creature_saved_at_0_hit_points_wakes_prone() {
+    let mut cast = NeriCast::new("fire_bolt", "cast-spell", "cantrip", json!({})).with_bram([5.0, 5.0, 0.0]);
+    cast.others[0].2["hp"] = json!(0);
+    cast.others[0].2["conditions"] = json!(["unconscious"]);
+    let result = cast.play_steps(
+        "saved-at-0-wakes-prone",
+        vec![step(
+            "I pour a potion into Bram.",
+            vec![bram_is_healed()],
+            json!([committed(0), holds("bram", "conditions", json!(["prone"]))]),
+        )],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// When a fight ends there is time to get up, and nobody starts the next one on the ground.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_end_of_a_fight_gets_a_prone_creature_up() {
+    let result = bram_faces_the_wolf(
+        "prone-at-the-end",
+        vec![step(
+            "I drop flat, and the wolf leaves.",
+            vec![takes_a_stance("bram", "prone"), ends_the_fight()],
+            json!([committed(0), committed(1), holds("bram", "conditions", json!([]))]),
+        )],
+        vec![],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Healed when no fight is on, a creature is on its feet at once.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_character_healed_after_the_fight_stands() {
+    let result = bram_faces_the_wolf(
+        "healed-after-the-fight",
+        vec![step(
+            "The wolf brings me down and leaves.",
+            vec![ends_the_turn(), bram_drops(), ends_the_fight(), bram_is_healed()],
+            json!([committed(2), committed(3), holds("bram", "conditions", json!([]))]),
+        )],
+        vec![],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// A creature held in a grapple has Speed 0: knocked Prone as well, it can't stand up.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]

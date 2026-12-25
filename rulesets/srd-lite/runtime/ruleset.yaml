@@ -63286,6 +63286,9 @@ tools:
         - apply_condition:
             target: target
             condition: unconscious
+        - call: lay_srd_creature_prone
+          params:
+            target: '{target}'
         - condition: target.superior_defense_expires_tick != null
           on_true:
           - set:
@@ -63583,6 +63586,14 @@ tools:
       - remove_condition:
           target: target
           condition: unconscious
+      - call: lay_srd_creature_prone
+        params:
+          target: '{target}'
+        condition: combat.encounter_active == true
+      - call: raise_srd_prone_creature
+        params:
+          target: '{target}'
+        condition: combat.encounter_active != true
       - set:
           field: target.death_successes
           value: 0
@@ -64971,6 +64982,9 @@ tools:
     - set:
         field: creature.fighting_actor_ids
         value: []
+    - call: raise_srd_prone_creature
+      params:
+        target: '{_creature_id}'
     metadata:
       category: internal
       visible_to_player: false
@@ -65791,6 +65805,40 @@ tools:
       - prone
     - param_lasting_state_f791c68f01bb49c8
     - param_known_spell_effect_c456f907323fe8b9
+  lay_srd_creature_prone:
+    description: Internal. A creature that falls Unconscious also falls Prone, and is still Prone when it wakes.
+    effects:
+    - condition: '''prone'' not in target.conditions and (target.condition_immunities == null or ''prone'' not
+        in target.condition_immunities)'
+      on_true:
+      - set:
+          field: target.timed_condition_unowned_prone
+          value: true
+      - apply_condition:
+          target: target
+          condition: prone
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_be55e922774f9bfc
+  raise_srd_prone_creature:
+    description: Internal. Outside a fight there is time to stand up, so a Prone creature that can stand does.
+    effects:
+    - condition: target.is_alive == true and target.hp > 0 and 'prone' in target.conditions and target.timed_control_cannot_stand
+        != true and not ('grappled' in target.conditions or 'incapacitated' in target.conditions or 'paralyzed'
+        in target.conditions or 'petrified' in target.conditions or 'restrained' in target.conditions or 'stunned'
+        in target.conditions or 'unconscious' in target.conditions)
+      on_true:
+      - call: remove_srd_condition
+        params:
+          target: '{target}'
+          condition: prone
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_be55e922774f9bfc
   read_srd_posture_cost:
     description: Internal. The feet a creature's turn pays to stand up, or nothing to drop Prone. Refuses a
       Speed of 0, and more feet than the turn has left.
@@ -270814,6 +270862,9 @@ tools:
         - apply_condition:
             target: target
             condition: unconscious
+        - call: lay_srd_creature_prone
+          params:
+            target: '{target}'
         - set:
             field: target.superior_defense_expires_tick
             value: null
@@ -279694,6 +279745,9 @@ tools:
         - apply_condition:
             target: target
             condition: unconscious
+        - call: lay_srd_creature_prone
+          params:
+            target: '{target}'
         - set:
             field: target.superior_defense_expires_tick
             value: null
@@ -279981,6 +280035,14 @@ tools:
       - remove_condition:
           target: target
           condition: unconscious
+      - call: lay_srd_creature_prone
+        params:
+          target: '{target}'
+        condition: combat.encounter_active == true
+      - call: raise_srd_prone_creature
+        params:
+          target: '{target}'
+        condition: combat.encounter_active != true
       - set:
           field: target.death_successes
           value: 0
@@ -285507,6 +285569,9 @@ tools:
         - apply_condition:
             target: target
             condition: unconscious
+        - call: lay_srd_creature_prone
+          params:
+            target: '{target}'
         - set:
             field: target.superior_defense_expires_tick
             value: null
@@ -286518,6 +286583,9 @@ tools:
         - apply_condition:
             target: target
             condition: unconscious
+        - call: lay_srd_creature_prone
+          params:
+            target: '{target}'
         - set:
             field: target.superior_defense_expires_tick
             value: null
@@ -289643,6 +289711,9 @@ tools:
         - apply_condition:
             target: target
             condition: unconscious
+        - call: lay_srd_creature_prone
+          params:
+            target: '{target}'
         - set:
             field: target.superior_defense_expires_tick
             value: null
@@ -291883,6 +291954,9 @@ tools:
         - apply_condition:
             target: target
             condition: unconscious
+        - call: lay_srd_creature_prone
+          params:
+            target: '{target}'
         - set:
             field: target.superior_defense_expires_tick
             value: null
@@ -302207,6 +302281,9 @@ tools:
         - apply_condition:
             target: target
             condition: unconscious
+        - call: lay_srd_creature_prone
+          params:
+            target: '{target}'
         - set:
             field: target.superior_defense_expires_tick
             value: null
@@ -303072,6 +303149,9 @@ tools:
         - apply_condition:
             target: target
             condition: unconscious
+        - call: lay_srd_creature_prone
+          params:
+            target: '{target}'
         - set:
             field: target.superior_defense_expires_tick
             value: null
