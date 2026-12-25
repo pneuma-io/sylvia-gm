@@ -281,28 +281,36 @@ pub fn plan(
     let mut short = Vec::new();
     for spend in spends {
         let mut alternatives = Vec::new();
-        let mut paid = None;
+        let mut paid: Option<Paid> = None;
         for payment in spend.payments() {
-            let (price, charge) = priced(payment, resources, params, counts, running)?;
+            let (price, pays) = priced(payment, resources, params, counts, running)?;
             alternatives.push(price);
             if paid.is_none() {
-                paid = charge;
+                paid = pays;
             }
         }
-        let (charge, takes) = paid.unzip();
-        let entry = Cost { alternatives, takes: takes.unwrap_or_default() };
-        match charge {
-            Some(charge) => charges.push(charge),
-            None => short.push(entry.clone()),
+        if let Some(Paid { charge, takes }) = paid {
+            charges.push(charge);
+            cost.push(Cost { alternatives, takes });
+        } else {
+            let entry = Cost { alternatives, takes: Vec::new() };
+            short.push(entry.clone());
+            cost.push(entry);
         }
-        cost.push(entry);
     }
     // Two entries may take from the same count (an action and a refill from it): each charge
     // was checked alone, so check them together.
     if short.is_empty() && after(&charges).values().any(|count| *count < 0) {
-        short = cost.clone();
+        short.clone_from(&cost);
     }
-    Ok(if short.is_empty() { Plan::Pay { cost, charges } } else { Plan::Unpaid { cost, short } })
+    if short.is_empty() {
+        return Ok(Plan::Pay { cost, charges });
+    }
+    // Nothing is taken when any of it can't be paid.
+    for entry in cost.iter_mut().chain(&mut short) {
+        entry.takes.clear();
+    }
+    Ok(Plan::Unpaid { cost, short })
 }
 
 /// Each count the charges touch, by its entity and field, as it holds once every charge is taken.
@@ -321,14 +329,20 @@ pub fn after(charges: &[Charge]) -> BTreeMap<(String, String), i64> {
     counts
 }
 
-/// One payment's price and, when the holder can pay it now, its charge and what that takes.
+/// A payment the holder can make now: its charge, and what that takes from what is held.
+struct Paid {
+    charge: Charge,
+    takes: Vec<Price>,
+}
+
+/// One payment's price and, when the holder can pay it now, how.
 fn priced(
     payment: &Payment,
     resources: &BTreeMap<String, Resource>,
     params: &Dict,
     counts: &dyn Counts,
     running: bool,
-) -> Result<(Price, Option<(Charge, Vec<Price>)>), ExecError> {
+) -> Result<(Price, Option<Paid>), ExecError> {
     let undeclared =
         |what: &str| ExecError::package_runtime(format!("Tool cost {what}: '{}'", payment.resource));
     let resource =
@@ -355,7 +369,8 @@ fn priced(
         takes.push(Price { amount, ..price.clone() });
     }
     if have >= amount {
-        return Ok((price, Some((Charge { entity, field, have, amount, refill: None }, takes))));
+        let charge = Charge { entity, field, have, amount, refill: None };
+        return Ok((price, Some(Paid { charge, takes })));
     }
     let refilled = resource.refill.iter().find_map(|refill| {
         let from = resources.get(&refill.from)?;
@@ -368,13 +383,13 @@ fn priced(
             Price { resource: refill.from.clone(), label: from.label.clone(), amount: spend, key: None };
         pays.then(|| (Refilled { field: from.field.clone(), have: available, spend, gives }, source))
     });
-    let charge = refilled.map(|(refilled, source)| {
+    let paid = refilled.map(|(refilled, source)| {
         if source.amount > 0 {
             takes.insert(0, source);
         }
-        (Charge { entity, field, have, amount, refill: Some(refilled) }, takes)
+        Paid { charge: Charge { entity, field, have, amount, refill: Some(refilled) }, takes }
     });
-    Ok((price, charge))
+    Ok((price, paid))
 }
 
 /// Takes the charges on the bridge: each count touched is written once, as it holds after every
@@ -623,6 +638,22 @@ mod tests {
         resources.get_mut("nerve").expect("nerve").refresh =
             Some(Refresh { at: "turn_start".into(), to: Amount::Number(1) });
         assert_eq!(taken(&brace(), &resources, &[("nerve", 0), ("stamina", 2)], false), None);
+    }
+
+    /// A cost that can't be paid whole takes nothing, also where one of its entries could be paid.
+    #[test]
+    fn a_cost_with_one_entry_unpaid_takes_nothing() {
+        let one = |resource: &str| Spend::Pay(pay(resource, Amount::Number(1)));
+        // Nothing pays the second; then each could be paid, but not both from the one stamina.
+        for spends in [[one("stamina"), one("nerve")], [one("stamina"), one("shots")]] {
+            let Ok(Plan::Unpaid { cost, short }) =
+                plan(&spends, &resources(), &params(), &counts(&[("stamina", 1)]), true)
+            else {
+                panic!("unpaid")
+            };
+            assert_eq!(cost.len(), 2);
+            assert!(cost.iter().chain(&short).all(|entry| entry.takes.is_empty()), "{cost:?}");
+        }
     }
 
     #[test]
