@@ -12312,6 +12312,20 @@ definition_row_schemas:
     - creature_type
     additionalProperties: false
 definitions:
+  srd_slot_choices:
+  - []
+  - [1]
+  - [2]
+  - [3]
+  - [4]
+  - [5]
+  - [6]
+  - [7]
+  - [8]
+  - [9]
+  srd_font_of_magic:
+    levels: [2, 3, 5, 7, 9]
+    points: [2, 3, 5, 6, 7]
   srd_level_save_proficiencies:
     rogue:
     - level: 15
@@ -45858,15 +45872,15 @@ character_features:
       use:
         picks:
           slot_level:
-            from: if(value_or(actor_state.resources.spell_slot_1, 0) > 0, [1], []) +
-              if(value_or(actor_state.resources.spell_slot_2, 0) > 0, [2], []) +
-              if(value_or(actor_state.resources.spell_slot_3, 0) > 0, [3], []) +
-              if(value_or(actor_state.resources.spell_slot_4, 0) > 0, [4], []) +
-              if(value_or(actor_state.resources.spell_slot_5, 0) > 0, [5], []) +
-              if(value_or(actor_state.resources.spell_slot_6, 0) > 0, [6], []) +
-              if(value_or(actor_state.resources.spell_slot_7, 0) > 0, [7], []) +
-              if(value_or(actor_state.resources.spell_slot_8, 0) > 0, [8], []) +
-              if(value_or(actor_state.resources.spell_slot_9, 0) > 0, [9], [])
+            from: definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_1, 0) > 0, 1, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_2, 0) > 0, 2, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_3, 0) > 0, 3, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_4, 0) > 0, 4, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_5, 0) > 0, 5, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_6, 0) > 0, 6, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_7, 0) > 0, 7, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_8, 0) > 0, 8, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_9, 0) > 0, 9, 0)]
             label: "'Level ' + text(value) + ' spell slot'"
         needs:
         - condition: actor_state.resources.bardic_inspiration < actor_state.resource_maxima.bardic_inspiration
@@ -45914,15 +45928,15 @@ character_features:
       use:
         picks:
           slot_level:
-            from: if(value_or(actor_state.resources.spell_slot_1, 0) > 0, [1], []) +
-              if(value_or(actor_state.resources.spell_slot_2, 0) > 0, [2], []) +
-              if(value_or(actor_state.resources.spell_slot_3, 0) > 0, [3], []) +
-              if(value_or(actor_state.resources.spell_slot_4, 0) > 0, [4], []) +
-              if(value_or(actor_state.resources.spell_slot_5, 0) > 0, [5], []) +
-              if(value_or(actor_state.resources.spell_slot_6, 0) > 0, [6], []) +
-              if(value_or(actor_state.resources.spell_slot_7, 0) > 0, [7], []) +
-              if(value_or(actor_state.resources.spell_slot_8, 0) > 0, [8], []) +
-              if(value_or(actor_state.resources.spell_slot_9, 0) > 0, [9], [])
+            from: definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_1, 0) > 0, 1, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_2, 0) > 0, 2, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_3, 0) > 0, 3, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_4, 0) > 0, 4, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_5, 0) > 0, 5, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_6, 0) > 0, 6, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_7, 0) > 0, 7, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_8, 0) > 0, 8, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_9, 0) > 0, 9, 0)]
             label: "'Level ' + text(value) + ' spell slot'"
         needs:
         - condition: actor_state.resources.wild_shape == 0
@@ -46241,15 +46255,15 @@ character_features:
       use:
         picks:
           slot_level:
-            from: if(value_or(actor_state.resources.spell_slot_1, 0) > 0, [1], []) +
-              if(value_or(actor_state.resources.spell_slot_2, 0) > 0, [2], []) +
-              if(value_or(actor_state.resources.spell_slot_3, 0) > 0, [3], []) +
-              if(value_or(actor_state.resources.spell_slot_4, 0) > 0, [4], []) +
-              if(value_or(actor_state.resources.spell_slot_5, 0) > 0, [5], []) +
-              if(value_or(actor_state.resources.spell_slot_6, 0) > 0, [6], []) +
-              if(value_or(actor_state.resources.spell_slot_7, 0) > 0, [7], []) +
-              if(value_or(actor_state.resources.spell_slot_8, 0) > 0, [8], []) +
-              if(value_or(actor_state.resources.spell_slot_9, 0) > 0, [9], [])
+            from: definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_1, 0) > 0, 1, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_2, 0) > 0, 2, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_3, 0) > 0, 3, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_4, 0) > 0, 4, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_5, 0) > 0, 5, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_6, 0) > 0, 6, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_7, 0) > 0, 7, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_8, 0) > 0, 8, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_9, 0) > 0, 9, 0)]
             label: "'Level ' + text(value) + ' spell slot'"
         needs:
         - condition: actor_state.resources.sorcery_point < actor_state.resource_maxima.sorcery_point
@@ -46290,20 +46304,20 @@ character_features:
       use:
         picks:
           created_slot:
-            from: "[1] + if(actor_state.resource_maxima.sorcery_point >= 3, [2], []) + if(actor_state.resource_maxima.sorcery_point >= 5, [3], []) + if(actor_state.resource_maxima.sorcery_point >= 7, [4], []) + if(actor_state.resource_maxima.sorcery_point >= 9, [5], [])"
-            label: "'Level ' + text(value) + ' for ' + text([2, 3, 5, 6, 7][value - 1]) + ' points'"
+            from: "definitions.srd_slot_choices[if(actor_state.resource_maxima.sorcery_point >= definitions.srd_font_of_magic.levels[0], 1, 0)] + definitions.srd_slot_choices[if(actor_state.resource_maxima.sorcery_point >= definitions.srd_font_of_magic.levels[1], 2, 0)] + definitions.srd_slot_choices[if(actor_state.resource_maxima.sorcery_point >= definitions.srd_font_of_magic.levels[2], 3, 0)] + definitions.srd_slot_choices[if(actor_state.resource_maxima.sorcery_point >= definitions.srd_font_of_magic.levels[3], 4, 0)] + definitions.srd_slot_choices[if(actor_state.resource_maxima.sorcery_point >= definitions.srd_font_of_magic.levels[4], 5, 0)]"
+            label: "'Level ' + text(value) + ' for ' + text(definitions.srd_font_of_magic.points[value - 1]) + ' points'"
         spends:
         - {resource: bonus_action, amount: 1}
         - {resource: action, amount: 1, when: actor_state.spell_slow == true}
         needs:
-        - condition: _feature.level >= [2, 3, 5, 7, 9][created_slot - 1]
+        - condition: _feature.level >= definitions.srd_font_of_magic.levels[created_slot - 1]
           reason: You can't make a slot of that level yet.
-        - condition: actor_state.resources.sorcery_point >= [2, 3, 5, 6, 7][created_slot - 1]
+        - condition: actor_state.resources.sorcery_point >= definitions.srd_font_of_magic.points[created_slot - 1]
           reason: That takes more Sorcery Points than you have.
         steps:
         - set:
             field: _points_spent
-            value: '[2, 3, 5, 6, 7][created_slot - 1]'
+            value: 'definitions.srd_font_of_magic.points[created_slot - 1]'
         - call: spend_srd_resource
           params:
             target: '{_actor_state_id}'
