@@ -592,7 +592,8 @@ impl LocalDiagnostics {
         Ok(Json::Object(result))
     }
 
-    /// The kept warnings and errors, newest first, each once.
+    /// The kept warnings and errors, newest first, each once with how often it happened in all.
+    /// The log has a record for each minute and run.
     pub fn faults(&self) -> Vec<KeptFault> {
         let mut faults: Vec<KeptFault> = Vec::new();
         for row in snapshot(&self.shared).1.iter().rev() {
@@ -609,9 +610,12 @@ impl LocalDiagnostics {
                 last_seen: number("last_seen"),
                 count: number("count") as i64,
             };
-            let counted = text("severity") != Some("info");
-            if counted && !faults.iter().any(|kept| kept.is_the_same(&fault)) {
-                faults.push(fault);
+            if text("severity") == Some("info") {
+                continue;
+            }
+            match faults.iter_mut().find(|kept| kept.is_the_same(&fault)) {
+                Some(kept) => kept.count = kept.count.saturating_add(fault.count),
+                None => faults.push(fault),
             }
         }
         faults
@@ -912,6 +916,39 @@ mod tests {
                 &json!(0.0)
             ]
         );
+    }
+
+    #[test]
+    fn an_error_is_counted_over_every_minute_and_run_that_is_kept() {
+        let root = folder("counted");
+        let failure = |code| Fields {
+            operation: Some("campaign_index"),
+            outcome: Some("error"),
+            error_code: Some(code),
+            error_type: Some("CommandRejected"),
+            ..Fields::default()
+        };
+        let at = |day: f64, minute: f64| 1_800_000_000.0 + day * 86_400.0 + minute * 60.0;
+        let run = |now: f64| LocalDiagnostics::with_clock(&root, fixed_clock(now));
+        // Once more than a week ago, then once a minute for nine minutes, each in a run of its own.
+        for now in std::iter::once(at(-8.0, 0.0)).chain((0..9).map(|minute| at(0.0, f64::from(minute)))) {
+            let run = run(now);
+            run.record("command_completed", failure("command_rejected"));
+            run.close();
+            let last = |text: &str| text.lines().last().map(str::to_owned).unwrap_or_default();
+            let stopped = [format!("{now:.0}"), "owner_stopped".into()];
+            written_when(&root, |text| stopped.iter().all(|said| last(text).contains(said)));
+        }
+        // Twice in the tenth minute, and another error once.
+        let run = run(at(0.0, 9.0));
+        for code in ["command_rejected", "command_rejected", "stale_revision"] {
+            run.record("command_completed", failure(code));
+        }
+        let faults = run.faults();
+        let counts: Vec<_> = faults.iter().map(|fault| (fault.error_code, fault.count)).collect();
+        assert_eq!(counts, [(Some("stale_revision"), 1), (Some("command_rejected"), 11)]);
+        assert_eq!(faults[1].last_seen, at(0.0, 9.0));
+        run.close();
     }
 
     #[test]

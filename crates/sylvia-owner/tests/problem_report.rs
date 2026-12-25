@@ -561,5 +561,13 @@ fn a_model_saved_in_0_4_2_is_named_once_its_server_lists_it() {
             assert!(report.contains(&format!("Model: {named}\n")), "{method}: {report}");
         }
         owner.close();
+        // The same list from a gateway elsewhere names nothing: its names can be an organisation's.
+        let listed = std::fs::read_to_string(&config).unwrap();
+        assert!(listed.contains("listed_models:") && listed.contains(&address), "{listed}");
+        std::fs::write(&config, listed.replace(&address, "https://gateway.example/v1")).unwrap();
+        let mut owner = Owner::start(&database);
+        let far = owner.report(json!({"campaign_id": CAMPAIGN, "session_id": SESSION}));
+        assert!(far.contains("Service: LM Studio (local)\nModel: a model you added\n"), "{method}: {far}");
+        owner.close();
     }
 }

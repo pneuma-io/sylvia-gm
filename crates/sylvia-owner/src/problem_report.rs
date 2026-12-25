@@ -19,6 +19,7 @@ use sylvia_base::Json;
 use sylvia_domain::authority::PackageRole;
 use sylvia_provider::config::presets::{preset, Preset};
 use sylvia_provider::config::provider_settings::model_was_listed;
+use sylvia_provider::endpoints::local_server;
 
 /// Where a player reports a problem.
 pub const ISSUE_PAGE: &str = "https://github.com/pneuma-io/sylvia-gm/issues/new";
@@ -85,13 +86,17 @@ impl Shown {
     /// A model's name as its service listed it, when the name can be told to be the service's own.
     /// A list may hold models made for one account, whose names hold that account's, so a service
     /// or a form of name not known here gives `None`.
-    fn listed_model(preset: &Preset, name: &str, accounts: &[String]) -> Option<Self> {
+    fn listed_model(preset: &Preset, address: &str, name: &str, accounts: &[String]) -> Option<Self> {
         let sign = |sign: char| sign.is_ascii_alphanumeric() || matches!(sign, '.' | '_' | '-' | ':');
         let mut parts = name.split(['/', ':', '-']);
         if parts.any(|part| part == "ft") || name.starts_with("tunedModels/") {
             return None;
         }
         if matches!(preset.mode, "local" | "custom") {
+            // A server anywhere else may name its models after the people who set it up.
+            if !local_server(address) {
+                return None;
+            }
             // The player's own server may list a file: nothing of its folders is shown, and no file
             // named after the computer's account.
             let last = name.rsplit(['/', '\\']).next().unwrap_or_default();
@@ -324,9 +329,10 @@ async fn model(context: &DispatchContext, session_id: Option<&str>) -> (Vec<Show
     let saved = settings["configured"].as_array().into_iter().flatten().find_map(|service| {
         let models = service["models"].as_array()?;
         let model = models.iter().find(|model| model["canonical_id"].as_str() == Some(&chosen))?;
-        Some((service["provider_id"].as_str()?, service["preset_id"].as_str()?, model["id"].as_str()?))
+        let of = |key: &str| service[key].as_str();
+        Some((of("provider_id")?, of("preset_id")?, of("base_url")?, model["id"].as_str()?))
     });
-    let Some((provider_id, preset_id, model_id)) = saved else {
+    let Some((provider_id, preset_id, address, model_id)) = saved else {
         return neither("no longer set up");
     };
     let preset = preset(preset_id);
@@ -349,7 +355,7 @@ async fn model(context: &DispatchContext, session_id: Option<&str>) -> (Vec<Show
         let listed = with_sources(|sources| model_was_listed(sources, &path, provider_id, model_id));
         preset
             .filter(|_| listed.unwrap_or(false))
-            .and_then(|preset| Shown::listed_model(preset, model_id, &computer_accounts()))
+            .and_then(|preset| Shown::listed_model(preset, address, model_id, &computer_accounts()))
     };
     (service, shipped.or_else(listed).unwrap_or_else(|| "a model you added".into()))
 }
@@ -438,8 +444,40 @@ mod tests {
     }
 
     fn listed_for(account: &str, service: &str, name: &str) -> Option<String> {
-        Shown::listed_model(preset(service).unwrap(), name, &[only_letters(account)])
-            .map(|shown| shown.to_string())
+        let service = preset(service).unwrap();
+        // The custom service has no address until the player gives one.
+        let address = if service.id == "custom" { "http://192.168.1.20:8000/v1" } else { service.base_url };
+        listed_at(address, account, service, name)
+    }
+
+    fn listed_at(address: &str, account: &str, service: &Preset, name: &str) -> Option<String> {
+        Shown::listed_model(service, address, name, &[only_letters(account)]).map(|shown| shown.to_string())
+    }
+
+    /// The names on a gateway can be an organisation's, whichever service it was set up as.
+    #[test]
+    fn a_server_that_is_not_the_players_own_names_no_model() {
+        let own = |service: &&Preset| matches!(service.mode, "local" | "custom");
+        for service in sylvia_provider::config::presets::presets().iter().filter(own) {
+            let listed = |address: &str| listed_at(address, "Juniper Oake", service, "mira-story-7b");
+            for near in [
+                "http://127.0.0.1:1234/v1",
+                "http://[::1]:80/v1",
+                "http://10.0.0.5/v1",
+                "http://nas.local/v1",
+            ] {
+                assert_eq!(listed(near).as_deref(), Some("mira-story-7b"), "{} {near}", service.id);
+            }
+            for far in [
+                "https://gateway.example/v1",
+                "https://8.8.8.8/v1",
+                "https://localhost.gateway.example/v1",
+                "https://localhost@gateway.example/v1",
+                "",
+            ] {
+                assert_eq!(listed(far), None, "{} {far}", service.id);
+            }
+        }
     }
 
     #[test]
