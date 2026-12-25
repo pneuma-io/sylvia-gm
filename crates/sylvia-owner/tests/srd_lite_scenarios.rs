@@ -7816,8 +7816,8 @@ fn a_declined_level_gives_no_second_hit_point_roll() {
     let proposed = offered_as(
         the_level_is_proposed(json!({"kind": "gm_turn",
             "message": "(OOC: Bard again. I'll roll my Hit Points.)", "replies": [neri_levels(picks)]})),
-        "Neri Vale reaches level 2 (Bard 2): 1d8 + 1 HP, rolled when you apply it; Expertise, Jack of All \
-         Trades; new spell: Bane.",
+        "Neri Vale reaches level 2 (Bard 2): 1d8 + 1 HP, rolled when you apply it; Jack of All Trades; \
+         Expertise: Performance, Persuasion; New Bard spells: Bane.",
     );
     let applies = json!({"kind": "resolve_choice", "option": "apply", "expect": [
         {"subject": "receipt", "path": ["status"], "equals": "committed"},
@@ -7943,8 +7943,8 @@ fn a_level_chosen_in_chat_applies_after_the_players_confirmation() {
                     the_level_is_proposed(json!({"kind": "gm_turn",
                     "message": "(OOC: I'll stay a bard. Expertise in Performance and Persuasion, and I'll learn Bane.)",
                     "replies": [neri_bard_2(&bard)]})),
-                    "Neri Vale reaches level 2 (Bard 2): +6 HP (15 total); Expertise, Jack of All Trades; new \
-                     spell: Bane.",
+                    "Neri Vale reaches level 2 (Bard 2): +6 HP (15 total); Jack of All Trades; Expertise: \
+                     Performance, Persuasion; New Bard spells: Bane.",
                 ),
                 the_level_applies(&bard),
             ],
@@ -12789,6 +12789,50 @@ fn a_companion_levels_from_the_refusal_alone() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// The question before a level names every pick it makes. A proposal that leaves one of the two
+/// languages open is refused and says so, whatever the Game Master wrote beside it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_question_before_a_rangers_level_names_every_pick() {
+    let (ranger, mut state) = starter("ranger", "kest");
+    state["advancement_target"] = json!(2);
+    let level = |languages: J| {
+        tool(
+            "level_up_character",
+            json!({"character": "kest", "character_state": "kest", "picks": {
+                "class": "ranger", "hit_points": "fixed", "fighting_style": "archery",
+                "choice": {"expertise": ["stealth"], "languages": languages},
+                "spell_learning": {"ranger_spells": ["fog_cloud"]}}}),
+        )
+    };
+    let still = |field: &str, equals: J| json!({"subject": "state", "path": [ENTITIES, "kest", field], "equals": equals});
+    let result = play(json!({
+        "id": "level-up-question-names-picks", "description": "The level-up question names every choice.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"kest": state}},
+                          {"key": "state", "value": rift_041_state()}],
+        "participants": [ranger], "rolls": [],
+        "steps": [
+            step("(OOC: Ranger again: Stealth, Elvish, Archery, Fog Cloud.)", vec![level(json!(["elvish"]))], json!([
+                {"subject": "tool_results", "path": [0, "result", "code"], "equals": "ruleset_precondition_failed"},
+                {"subject": "tool_results", "path": [0, "result", "reason"],
+                 "equals": "Deft Explorer languages: Choose 2 for Deft Explorer languages, not 1."},
+                still("max_hp", json!(12))])),
+            offered_as(
+                json!({"kind": "gm_turn", "message": "(OOC: And Sylvan.)",
+                       "replies": [level(json!(["elvish", "sylvan"]))],
+                       "expect": [{"subject": "receipt", "path": ["choice", "choice_id"], "equals": "srd-level-up"},
+                                  still("max_hp", json!(12))]}),
+                "Kest Wren reaches level 2 (Ranger 2): +8 HP (20 total); Deft Explorer; Fighting Style: Archery; \
+                 Expertise: Stealth; Deft Explorer languages: Elvish, Sylvan; New Ranger spells: Fog Cloud.",
+            ),
+            {"kind": "resolve_choice", "option": "apply", "expect": [
+                {"subject": "receipt", "path": ["status"], "equals": "committed"}, still("max_hp", json!(20))]}
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// A Game Master that calls the level-up tool of 0.4.2's rules from memory is told it isn't there, and the
 /// level applies with the one that is.
 #[test]
@@ -12847,6 +12891,22 @@ fn a_warlock_companion_chooses_a_cantrip_for_agonizing_blast_then_replaces_an_in
                           {"key": "state", "value": rift_041_state()}],
         "participants": [warlock, fighter], "rolls": [],
         "steps": [
+            // The invocation her sheet lacks is told before the level, as left for its own card.
+            offered_as(
+                proposes(
+                    "Veya's patron answers.",
+                    json!({
+                        "class": "warlock", "hit_points": "fixed",
+                        "option_learning": {"eldritch_invocations": [blast.0, "armor_of_shadows"]},
+                        "spell_learning": {"warlock_spells": ["bane"]}
+                    }),
+                ),
+                "Veya Quill reaches level 2 (Warlock 2): +6 HP (15 total); Magical Cunning; Eldritch Invocations \
+                 known already but missing from the sheet: 1 left for the \"Choices to make\" card; Eldritch \
+                 Invocations: Agonizing Blast (Eldritch Blast), Armor of Shadows; New Warlock spells: Bane.",
+            ),
+            {"kind": "resolve_choice", "option": "cancel", "expect": [
+                {"subject": "receipt", "path": ["status"], "equals": "committed"}]},
             proposes(
                 "Veya's patron answers her at last.",
                 json!({

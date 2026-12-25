@@ -111,10 +111,11 @@ impl Level<'_> {
     pub(crate) fn inputs(&self, parameters: &Dict, confirm: bool) -> Dict {
         let mut given = parameters.clone();
         let [_, _, picks] = ACTION_PARAMETERS;
-        let [chosen, asked] = ACTION_INPUTS;
+        let [chosen, asked, named] = ACTION_INPUTS;
         given.insert(picks.into(), Value::dict(self.checked.walk.pick.clone()));
         given.insert(chosen.into(), Value::dict(self.checked.walk.chosen.clone()));
         given.insert(asked.into(), Value::Bool(confirm));
+        given.insert(named.into(), Value::list(self.checked.walk.named.clone()));
         given
     }
 

@@ -49836,6 +49836,7 @@ tools:
         picks: '{picks}'
         chosen: '{chosen}'
         confirm: '{confirm}'
+        named: '{named}'
       export_context:
         _level_up_outcome: _level_up_outcome
         _applied_hp_gain: _applied_hp_gain
@@ -51940,9 +51941,6 @@ tools:
         field: _level_up_spells
         value: ''''''
     - set:
-        field: _level_up_spell_count
-        value: 0
-    - set:
         field: _level_up_prepared
         value: _build.prepared_spells
     - for_each:
@@ -51959,33 +51957,80 @@ tools:
               field: _level_up_spells
               value: definitions.srd_lite_spell_display_names[_level_up_spell]
             condition: _level_up_spells == ''
+          on_false: []
+    - set:
+        field: _level_up_offer
+        value: _level_up_summary
+    - set:
+        field: _level_up_told
+        value: []
+    - set:
+        field: _level_up_picked
+        value: []
+    - for_each:
+        collection: named
+        as: _level_up_named
+        do:
+        - set:
+            field: _level_up_told
+            value: joined(_level_up_told, one(_level_up_named.label))
+        - set:
+            field: _level_up_picked
+            value: joined(_level_up_picked, _level_up_named.options)
+    - set:
+        field: _level_up_new
+        value: ''''''
+    - for_each:
+        collection: _level_up_features
+        as: _level_up_feature
+        do:
+        - set:
+            field: _level_up_new
+            value: if(_level_up_new == '', _level_up_feature, _level_up_new + ', ' + _level_up_feature)
+          condition: not (_level_up_feature in _level_up_told)
+    - set:
+        field: _level_up_offer
+        value: _level_up_offer + '; ' + _level_up_new
+      condition: _level_up_new != ''
+    - for_each:
+        collection: named
+        as: _level_up_named
+        do:
+        - set:
+            field: _level_up_offer
+            value: '_level_up_offer + ''; '' + _level_up_named.label + '': '' + _level_up_named.text'
+          condition: _level_up_named.text != '' and _level_up_named.choice != 'class' and _level_up_named.choice != 'hit_points'
+        - set:
+            field: _level_up_offer
+            value: '_level_up_offer + ''; '' + _level_up_named.label + '': nothing left to choose'''
+          condition: _level_up_named.nothing_left == true
+        - set:
+            field: _level_up_offer
+            value: '_level_up_offer + ''; '' + _level_up_named.label + '': '' + text(_level_up_named.more) + '' left for the "Choices to make" card'''
+          condition: _level_up_named.choice == 'option_recorded' and _level_up_named.more > 0
+    - set:
+        field: _level_up_granted
+        value: ''''''
+    - set:
+        field: _level_up_spell_count
+        value: 0
+    - for_each:
+        collection: _level_up_prepared
+        as: _level_up_spell
+        do:
+        - condition: not (_level_up_spell in _level_up_prior_spells) and not (_level_up_spell in _level_up_picked) and _level_up_spell in definitions.srd_lite_spell_display_names
+          on_true:
+          - set:
+              field: _level_up_granted
+              value: if(_level_up_granted == '', definitions.srd_lite_spell_display_names[_level_up_spell], _level_up_granted + ', ' + definitions.srd_lite_spell_display_names[_level_up_spell])
           - set:
               field: _level_up_spell_count
               value: _level_up_spell_count + 1
           on_false: []
     - set:
-        field: _level_up_new
-        value: '_level_up_new + ''; new spell: '' + _level_up_spells'
-      condition: _level_up_spell_count == 1 and _level_up_new != ''
-    - set:
-        field: _level_up_new
-        value: '_level_up_new + ''; new spells: '' + _level_up_spells'
-      condition: _level_up_spell_count > 1 and _level_up_new != ''
-    - set:
-        field: _level_up_new
-        value: '''New spell: '' + _level_up_spells'
-      condition: _level_up_spell_count == 1 and _level_up_new == ''
-    - set:
-        field: _level_up_new
-        value: '''New spells: '' + _level_up_spells'
-      condition: _level_up_spell_count > 1 and _level_up_new == ''
-    - set:
         field: _level_up_offer
-        value: _level_up_summary
-    - set:
-        field: _level_up_offer
-        value: _level_up_summary + '; ' + _level_up_new
-      condition: _level_up_new != ''
+        value: '_level_up_offer + if(_level_up_spell_count == 1, ''; also a new spell: '', ''; also new spells: '') + _level_up_granted'
+      condition: _level_up_granted != ''
     - set:
         field: _level_up_spells_row
         value: if(_level_up_spells == '', null, _level_up_spells)
@@ -53420,6 +53465,37 @@ tools:
       required: false
       default: false
       description: Whether to ask the player before applying the level.
+    - name: named
+      type: array
+      required: false
+      default: []
+      items:
+        type: object
+        properties:
+          choice:
+            type: string
+          label:
+            type: string
+          options:
+            type: array
+            items:
+              type: string
+          text:
+            type: string
+          more:
+            type: integer
+            minimum: 0
+          nothing_left:
+            type: boolean
+        required:
+        - choice
+        - label
+        - options
+        - text
+        - more
+        - nothing_left
+        additionalProperties: false
+      description: The level's choices in the player's words, for the question.
   survey_srd_advancement:
     description: What character_building's advancement choices read (its facts) - the classes the next
       level may take, as read_srd_advancement_options offers them to the level-up card. It changes nothing.
@@ -56685,6 +56761,7 @@ tools:
         expertise: '{_expertise}'
         build: '{_builds}'
         confirm: '{confirm}'
+        named: '{named}'
       export_context:
         _level_up_outcome: _level_up_outcome
         _applied_hp_gain: _applied_hp_gain
@@ -56740,6 +56817,37 @@ tools:
       required: false
       default: false
       description: Whether to ask the player before applying the level.
+    - name: named
+      type: array
+      required: false
+      default: []
+      items:
+        type: object
+        properties:
+          choice:
+            type: string
+          label:
+            type: string
+          options:
+            type: array
+            items:
+              type: string
+          text:
+            type: string
+          more:
+            type: integer
+            minimum: 0
+          nothing_left:
+            type: boolean
+        required:
+        - choice
+        - label
+        - options
+        - text
+        - more
+        - nothing_left
+        additionalProperties: false
+      description: The level's choices in the player's words, for the question.
   list_srd_level_changes:
     description: 'Internal. What a level changed, as rows a player reads: the choices made, then every difference
       between the sheet and state before (sheet_before, state_before) and now. Exports _level_changes. Changes nothing.'

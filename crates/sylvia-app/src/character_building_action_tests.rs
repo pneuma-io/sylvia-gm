@@ -14,11 +14,17 @@ const ACTION: &str = "
     - {name: picks, type: object}
     effects:
     - set: {field: _answer, value: \"'take'\"}
+    - set: {field: _told, value: \"''\"}
+    - for_each:
+        collection: named
+        as: _row
+        do:
+        - set: {field: _told, value: \"_told + '; ' + _row.label + if(_row.nothing_left, ' has none', ': ' + _row.text)\"}
     - condition: confirm
       on_true:
       - request_choice:
           choice_id: take-rank
-          prompt: '{character.data.name} earns a rank.'
+          prompt: '{character.data.name} earns a rank{_told}.'
           options:
           - {id: take, label: Take it}
           - {id: keep, label: Not yet}
@@ -234,6 +240,54 @@ fn an_action_that_names_two_characters_or_none_in_play_is_refused() {
     assert!(refusal(run(&two))[0].contains("must name the same character"));
 }
 
+/// What the question can say: every choice by its label and the picked options by their names, an amount
+/// with each where the choice has them, a written answer as written, what a choice could still have
+/// taken, and a choice with nothing left.
+#[test]
+fn the_action_is_given_every_choice_in_the_players_words() {
+    let rules = rules();
+    let checked = |stage: Stage, character: &Character, picks: Json| {
+        let campaign = campaign();
+        let checked = rules.checked(stage, character, &picks, &campaign).unwrap_or_else(|f| panic!("{f:?}"));
+        to_json(&Dict::from_iter([("named".to_owned(), Value::list(checked.walk.named.clone()))])).unwrap()
+            ["named"]
+            .clone()
+    };
+    let row = |choice: &str, label: &str, options: &[&str], text: &str| {
+        json!({"choice": choice, "label": label, "options": options, "text": text, "more": 0,
+               "nothing_left": false})
+    };
+    let mut picks = creation_picks();
+    picks["talents"]["craft"] = json!(0);
+    assert_eq!(
+        checked(Stage::Creation, &rules.blank_character(), picks),
+        json!([
+            row("name", "Name", &[], "Ash of the Ford"),
+            row("attributes", "Attributes", &["grit", "wits", "nerve"], "Grit 3, Wits 1, Nerve 2"),
+            row("talents", "Talents", &["stealth", "lore"], "Stealth 2, Lore 1"),
+        ])
+    );
+    assert_eq!(
+        checked(Stage::Advancement, &created(), json!({"oath": "mend", "boon": "salve"})),
+        json!([
+            row("oath", "Oath sworn at this rank", &["mend"], "Mending oath"),
+            row("boon", "Boon", &["salve"], "Salve"),
+        ])
+    );
+    let built = rules
+        .build(None, Some(&creation_picks()), &[json!({"oath": "ward"}), json!({})], &campaign(), "seed")
+        .unwrap();
+    let mut third = built.last().unwrap().clone();
+    assert_eq!(
+        checked(Stage::Advancement, &third, json!({"drop": ["debt"]})),
+        json!([row("drop", "Burden to set down", &["debt"], "debt")])
+    );
+    third.state["burdens"] = json!([]);
+    let mut nothing = row("drop", "Burden to set down", &[], "");
+    nothing["nothing_left"] = json!(true);
+    assert_eq!(checked(Stage::Advancement, &third, json!({})), json!([nothing]));
+}
+
 /// The level the Game Master proposes asks the player, whoever plays the character; the level the
 /// player takes themselves doesn't.
 #[test]
@@ -244,7 +298,7 @@ fn only_a_level_the_player_did_not_ask_for_waits_for_their_answer() {
     let request = asked.choice.clone().expect("the player is asked");
     assert_eq!(
         (request.choice_id.as_str(), request.prompt.as_str()),
-        ("take-rank", "Ash of the Ford earns a rank.")
+        ("take-rank", "Ash of the Ford earns a rank; Oath sworn at this rank: Warding oath.")
     );
     assert!(asked.mutations.is_empty());
 

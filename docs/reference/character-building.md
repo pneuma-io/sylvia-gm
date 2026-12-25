@@ -233,11 +233,17 @@ take_rank:
   - {name: picks, type: object, description: 'The answer to each choice, by choice id.'}
   effects:
   - set: {field: _answer, value: "'take'"}
+  - set: {field: _told, value: "''"}
+  - for_each:
+      collection: named
+      as: _row
+      do:
+      - set: {field: _told, value: "_told + '; ' + _row.label + if(_row.nothing_left, ' has none', ': ' + _row.text)"}
   - condition: confirm
     on_true:
     - request_choice:
         choice_id: take-rank
-        prompt: '{character.data.name} earns a rank.'
+        prompt: '{character.data.name} earns a rank{_told}.'   # Ash earns a rank; Oath: Warding oath.
         options:
         - {id: take, label: Take it}
         - {id: keep, label: Not yet}
@@ -257,10 +263,18 @@ the choices on offer.
 - **Before the tool runs,** the engine checks the picks. Wrong or missing ones change nothing. The
   refusal says what is wrong, then lists every choice still open: its id, how many it takes, its
   options, and which answer opens it. A caller that sends `{}` can answer everything in its next call.
-- **While it runs,** the tool has the checked `picks` and two more inputs the engine gives it, which you
-  don't declare: `chosen`, and `confirm`. `confirm` is true when the Game Master proposes a level,
-  for a companion as for the character the player plays. Ask the player then: no level is taken
+- **While it runs,** the tool has the checked `picks` and three more inputs the engine gives it, which
+  you don't declare: `chosen`, `confirm` and `named`. `confirm` is true when the Game Master proposes a
+  level, for a companion as for the character the player plays. Ask the player then: no level is taken
   without their word.
+- **`named` is what that question says.** It has one row per choice, in the card's order, in the
+  player's words, so the question can name everything the level does. The words come from the checked
+  picks and your own labels, never from what the Game Master wrote. Each row has:
+  - `choice`, the choice's id, and `label`, as the card shows it.
+  - `options`, the ids of the options picked, and `text`, their names, as in "Stealth, Perception" or
+    "Grit 3, Wits 1". For a written answer, `text` is the answer. It is empty when nothing was picked.
+  - `more`, how many more the choice could have taken: above 0 when an optional choice is left open.
+  - `nothing_left`, true when nothing on offer could answer it, so the level goes ahead without it.
 - **After it,** the engine finishes the character as it does after every `apply`: text answers, `derive`,
   and the checks below. A saved value the rules compute differently is kept and told with the result,
   as the consequence `character_disagreement`. A tool that leaves the character as it was, because the

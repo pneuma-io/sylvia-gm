@@ -464,6 +464,11 @@ tools:
       params: {character: '{_character_id}', character_state: '{_character_state_id}', picks: '{picks}', chosen: '{chosen}'}
 ```
 
+When the Game Master proposes the promotion, the action asks the player first. The engine gives it
+`named`, one row per choice in the player's words (`choice`, `label`, `options`, `text`, `more`,
+`nothing_left`), so the question can say "Wren is promoted; Pay: A share; New knots: Bowline, Sheet
+bend."
+
 [Character building](character-building.md#the-action-that-takes-a-level) says what the engine checks
 before it, what it gives the tool, and how to ask the player first.
 

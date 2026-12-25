@@ -1263,9 +1263,15 @@ pub const ACTION_PARAMETERS: [&str; 3] = ["character", "character_state", PICKS]
 pub const PICKS: &str = "picks";
 
 /// What the engine gives the action besides its parameters: `chosen`, the option rows the picks
-/// chose, and `confirm`, true when the Game Master proposes the level, so that the tool asks the
-/// player first, and false when the player took it themselves.
-pub const ACTION_INPUTS: [&str; 2] = ["chosen", "confirm"];
+/// chose; `confirm`, true when the Game Master proposes the level, so that the tool asks the player
+/// first, and false when the player took it themselves; and `named`, the choices in the player's
+/// words ([`NAMED_FIELDS`]), for that question.
+pub const ACTION_INPUTS: [&str; 3] = ["chosen", "confirm", "named"];
+
+/// What each row of `named` holds, one row per choice in the card's order: the choice's id; its
+/// label; the ids of the options picked; their names as one text, empty when none was picked; how
+/// many more it could have taken; and whether nothing was left on offer to answer it.
+pub const NAMED_FIELDS: [&str; 6] = ["choice", "label", "options", "text", "more", "nothing_left"];
 
 /// The flows whose answers a public tool can carry out in play.
 const ACTION_FLOWS: [&str; 2] = ["advancement", "between_levels"];

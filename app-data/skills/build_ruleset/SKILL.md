@@ -172,6 +172,7 @@ campaign may skip a version: when you revise from an installed package, carry th
 
 When characters gain levels, declare `character_building.advancement`: its choices, the internal tool
 that applies them and the public `action` that takes a level. The player's level card is drawn from it.
+When the action asks the player first, have the question list every choice from its `named` input.
 List the actions that award a level in `awarded_by`. Give an option `needs` when it can only be picked
 with another, and `aside` for a few characters at its edge. Give a choice a `default` only where one
 answer is usual and loses nothing, never where the character keeps the pick. Give lasting picks a

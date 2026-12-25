@@ -821,6 +821,7 @@ impl Rules {
             pick: Dict::new(),
             chosen: Dict::new(),
             texts: Vec::new(),
+            named: Vec::new(),
         };
         let choices = self.flow(stage).map_or(&[][..], |flow| &flow.choices);
         let path = format!("{}.{}.choices", format::SECTION, stage.name());
@@ -962,6 +963,7 @@ impl Rules {
                     None => format!("{at}: nothing is left to choose for {label}."),
                 };
                 walk.findings.push(Finding::ruleset(UNANSWERABLE, Some(&key), reason));
+                walk.named.push(named_row(&offered_choice, &[], "", true));
                 return None;
             }
             walk.offered.push(offered_choice.clone());
@@ -986,6 +988,12 @@ impl Rules {
                     } else {
                         Value::list(chosen)
                     };
+                    walk.named.push(named_row(
+                        &offered_choice,
+                        &ids,
+                        &names_of(&offered_choice, &ids, &value),
+                        false,
+                    ));
                     if row.is_some() {
                         return Some((value, chosen));
                     }
@@ -994,6 +1002,7 @@ impl Rules {
                 }
                 Ok(Judged::Text(text)) => {
                     walk.answered.insert(key.clone());
+                    walk.named.push(named_row(&offered_choice, &[], &text, false));
                     if let Some(into) = &choice.into {
                         walk.texts.push((into.clone(), text));
                     }
@@ -1615,6 +1624,8 @@ struct Walk {
     chosen: Dict,
     /// `(into, answer)` for each answered text choice.
     texts: Vec<(String, String)>,
+    /// The choices in the player's words ([`format::NAMED_FIELDS`]), in the order they are asked.
+    named: Vec<Value>,
 }
 
 impl Walk {
@@ -1711,6 +1722,40 @@ fn named_options(options: &[OfferedOption], ids: &[String]) -> String {
         .map(|id| options.iter().find(|option| option.id == *id).map_or(id.as_str(), |option| &option.label))
         .collect();
     names.join(" and ")
+}
+
+/// The options `ids` as an answer names them: their labels in the order picked, each with its
+/// amount where `value` gives one.
+fn names_of(choice: &OfferedChoice, ids: &[String], value: &Value) -> String {
+    let name = |id: &String| {
+        let label = named_options(&choice.options, std::slice::from_ref(id));
+        match value {
+            Value::Dict(amounts) => match amounts.get(id.as_str()) {
+                Some(amount) => format!("{label} {}", render(amount)),
+                None => label,
+            },
+            _ => label,
+        }
+    };
+    ids.iter().map(name).collect::<Vec<_>>().join(", ")
+}
+
+/// One row of the action's `named` input. The label and the text are a Ruleset's or a player's
+/// words, so each is one line.
+fn named_row(choice: &OfferedChoice, ids: &[String], text: &str, nothing_left: bool) -> Value {
+    let more = match choice.count {
+        Some((_, max)) if !nothing_left => (max - ids.len() as i64).max(0),
+        _ => 0,
+    };
+    let values = [
+        Value::str(choice.id.as_str()),
+        Value::str(guide::line(&choice.label)),
+        Value::list(ids.iter().map(|id| Value::str(id.as_str())).collect()),
+        Value::str(guide::line(text)),
+        Value::Int(more),
+        Value::Bool(nothing_left),
+    ];
+    Value::dict(format::NAMED_FIELDS.iter().map(|field| (*field).into()).zip(values).collect())
 }
 
 fn allowed_of(choice: &OfferedChoice) -> Json {

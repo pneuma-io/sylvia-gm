@@ -366,8 +366,8 @@ fn named(option: &OfferedOption) -> String {
     out
 }
 
-/// `text` as one line a refusal may carry: no control characters, and at most 500 characters.
-fn line(text: &str) -> String {
+/// `text` as one line a refusal or a question may carry: no control characters, and at most 500 characters.
+pub(super) fn line(text: &str) -> String {
     let flat: String = text.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
     let flat = flat.trim();
     if flat.chars().count() <= 500 {
