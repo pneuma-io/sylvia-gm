@@ -2632,7 +2632,7 @@
   const finders = new WeakMap();
   /**
    * A long list of characters scrolls and has a box above it to find one; a short list has neither.
-   * Call it after the list is drawn.
+   * Call it after the list is drawn, and after a choice is hidden or shown.
    * @param {HTMLElement} list
    */
   function offerFinder(list) {
@@ -2662,7 +2662,8 @@
     for (const choice of list.querySelectorAll('.companion-choice')) {
       const text = [...choice.querySelectorAll('strong, small')].map((part) => part.textContent).join(' ');
       const matches = words.every((word) => text.toLowerCase().includes(word));
-      if (matches) found += 1;
+      // One hidden for another reason (the character the player plays) can't be found here.
+      if (matches && !(/** @type {HTMLElement} */ (choice).hidden)) found += 1;
       choice.toggleAttribute('data-missed', !matches && !choice.querySelector('input:checked'));
     }
     /** @type {HTMLElement} */ (finder.lastElementChild).hidden = found > 0;
