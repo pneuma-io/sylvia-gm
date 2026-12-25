@@ -676,17 +676,15 @@ async fn a_question_waits_for_the_player_who_stops_the_session() {
 /// Session before the reply was told.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_question_waits_when_the_reply_beside_it_is_stopped() {
-    let four = json!({"sides": 6, "value": 4});
     let result = play(
         "stopped-beside-a-question",
-        json!([four, four]),
+        json!([]),
         json!([
-            a_bet_is_asked_about(),
+            a_seat_is_asked_about(),
             {"kind": "gm_turn", "message": "Who runs this table?", "replies": [], "stopped": true,
              "expect": [coins(3)]},
             {"kind": "resume", "expect": [coins(3)]},
-            {"kind": "set_choice_aside", "expect": [
-                receipt(json!(["result", "set_aside", "action"]), json!("dropped")), coins(3)]},
+            the_crossing_is_dropped(),
         ]),
     )
     .await;
