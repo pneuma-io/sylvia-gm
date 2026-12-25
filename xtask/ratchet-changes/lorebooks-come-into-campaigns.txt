@@ -1,0 +1,8 @@
+# A lorebook entry is a campaign record, and those are JSON maps wherever records are chosen, saved and sent.
+json-maps crates/sylvia-agent +9
+json-maps crates/sylvia-app +20
+json-maps crates/sylvia-owner +1
+# The player's name is read from the start's party, which a ruleset's start keeps under its own name.
+ruleset-names crates/sylvia-app +1
+# The owner test starts a ready ruleset campaign with a lorebook, beside a No Ruleset one.
+ruleset-names crates/sylvia-owner +4

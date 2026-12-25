@@ -18,7 +18,7 @@ use sylvia_domain::campaign_plan::{PackageBinding, ValidatedCampaignPlan};
 use sylvia_domain::error::{DomainError, DomainResult};
 use sylvia_domain::interview_contribution::{parse_interview_contribution_bytes, InterviewContribution};
 use sylvia_domain::package_library::{
-    canonical_json_bytes, manifest_from_record, parse_campaign_setting_knowledge_bytes,
+    canonical_json_bytes, manifest_from_record, parse_campaign_setting_knowledge_bytes, PackageManifest,
     ParticipantArtifactDeclaration, CAMPAIGN_SETTING_KNOWLEDGE_PATH,
 };
 
@@ -420,6 +420,14 @@ impl BundledPackages {
             setting_knowledge_ids: knowledge.facts.iter().map(|fact| fact.identity.clone()).collect(),
         };
         Ok(self.authority.get_or_init(|| authority))
+    }
+
+    /// The manifest of a package this release ships with Rift, when `identity` is one.
+    pub fn bundled_rift_manifest(
+        &self,
+        identity: (&str, &str, &str),
+    ) -> DomainResult<Option<&PackageManifest>> {
+        Ok(self.rift()?.manifests.iter().find(|manifest| manifest.identity() == identity))
     }
 
     /// The participant schema of the bundled Rift Ruleset.
