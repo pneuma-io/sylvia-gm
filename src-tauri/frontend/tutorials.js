@@ -268,7 +268,7 @@
       steps: [
         step(
           'Choose an adventure',
-          'Ooh, which adventure shall we try? Last Cart Through has a broken wagon, a driver who needs help, and trouble nearby. It’s a compact place to start, but all four prepared adventures are yours to choose from.',
+          'Ooh, which adventure shall we try? Open the list to see them all. Choose one and a line about its story appears below, so look at as many as you like and pick whichever sounds like fun.',
           { target: '#ready-campaign-choice' },
         ),
         step(

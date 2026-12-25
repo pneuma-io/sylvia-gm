@@ -25,6 +25,17 @@ test('every lesson expression resolves to preserved, explicitly packaged artwork
   }
 });
 
+// The player chooses the adventure, so a lesson that describes one is wrong whenever another is chosen.
+test('no lesson names an adventure', () => {
+  const titles = JSON.parse(fs.readFileSync(path.join(__dirname, '../campaign-plans/catalogue.json'), 'utf8'))
+    .map(row => row.title);
+  assert.ok(titles.length > 0);
+  for (const [id, lesson] of Object.entries(lessons)) {
+    const words = JSON.stringify(lesson).toLowerCase();
+    assert.deepEqual(titles.filter(title => words.includes(title.toLowerCase())), [], id);
+  }
+});
+
 async function fixture(browser, { legacy, saved, existing = false, configured = false, brokenStorage = false } = {}) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
