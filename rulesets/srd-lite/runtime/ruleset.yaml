@@ -52980,6 +52980,9 @@ tools:
         message: One d{_rest_die} Hit Die was spent; Short Rest healing was applied.
     metadata:
       model_behavior: resolves_player_intent
+      player_controls:
+        confirmation: none
+        response: automatic
       category: recovery
       result_card:
         version: 1

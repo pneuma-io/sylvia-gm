@@ -8722,12 +8722,17 @@ fn the_party_rests_together() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// How SRD Lite says a press on this tool's control runs.
+fn declared_control(tool: &str) -> J {
+    let text = std::fs::read_to_string(repository().join("rulesets/srd-lite/runtime/ruleset.yaml")).unwrap();
+    let runtime = sylvia_base::yaml::safe_load(&text).unwrap().to_json().unwrap();
+    runtime["tools"][tool]["metadata"]["player_controls"].clone()
+}
+
 /// What the page shows before a rest runs: the `player_controls.preview` card SRD Lite declares for
 /// the party's rest, for a press on this `kind`.
 fn rest_question(kind: &str) -> JsonMap {
-    let text = std::fs::read_to_string(repository().join("rulesets/srd-lite/runtime/ruleset.yaml")).unwrap();
-    let runtime = sylvia_base::yaml::safe_load(&text).unwrap().to_json().unwrap();
-    let card = &runtime["tools"]["take_srd_party_rest"]["metadata"]["player_controls"]["preview"];
+    let card = &declared_control("take_srd_party_rest")["preview"];
     let parameters = JsonMap::from_iter([("kind".to_owned(), json!(kind))]);
     project_result_card(Some(card), &parameters, &JsonMap::new()).expect("the rest declares its card")
 }
@@ -8782,6 +8787,57 @@ fn a_rest_takes_the_hours_its_question_names() {
         });
         assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
     }
+}
+
+/// After a Short Rest, each press on Spend a Hit Die runs by itself, with no question: one die
+/// rolled, one die gone, and the healing in place before the player decides on the next.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn each_press_on_spend_a_hit_die_spends_one() {
+    let control = declared_control("take_srd_short_rest_hit_die");
+    assert_eq!(control, json!({"confirmation": "none", "response": "automatic"}));
+    let (fighter, mut state) = ready_member("last-cart-through", 0, "bram", None);
+    let dice = state["resources"]["hit_die"].as_i64().unwrap();
+    let bonus = state["constitution_modifier"].as_i64().unwrap();
+    assert_eq!(dice, 2);
+    state["hp"] = json!(1);
+    let press = |left: i64, hp: i64| {
+        let mut press = sheet_action("spend-hit-die", "bram");
+        press["expect"] = json!([
+            {"subject": "receipt", "path": ["status"], "equals": "committed"},
+            {"subject": "state", "path": [ENTITIES, "bram", "resources", "hit_die"], "equals": left},
+            {"subject": "state", "path": [ENTITIES, "bram", "hp"], "equals": hp}]);
+        press
+    };
+    // The page asks for this answer by itself, because the control runs on its press.
+    let answer = |words: &str, left: i64| {
+        json!({"kind": "player_action_response", "automatic": true,
+               "replies": [{"kind": "narration", "text": words}],
+               "expect": [{"subject": "state", "path": [ENTITIES, "bram", "resources", "hit_die"],
+                           "equals": left}]})
+    };
+    let scenario = json!({
+        "id": "hit-dice-one-by-one",
+        "description": "Bram takes a Short Rest and spends his Hit Dice one press at a time.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": state}}],
+        "participants": [fighter],
+        "rolls": [{"sides": 10, "value": 4}, {"sides": 10, "value": 3}],
+        "steps": [{
+            "kind": "gm_turn",
+            "message": "We take an hour.",
+            "replies": [
+                tool("take_srd_party_rest", json!({"kind": "short", "members": ["bram"]})),
+                {"kind": "narration", "text": "An hour passes."}
+            ],
+            "expect": [
+                {"subject": "tool_results", "path": [0, "result", "status"], "equals": "action_committed"}
+            ]
+        }, press(1, 5 + bonus), answer("The ache eases.", 1),
+           press(0, 8 + 2 * bonus), answer("He laces his boots.", 0)]
+    });
+    let result = play(scenario);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
 /// A whole-party milestone is one call: the two characters still owed it earn their target level,

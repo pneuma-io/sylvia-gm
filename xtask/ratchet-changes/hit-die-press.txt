@@ -1,0 +1,2 @@
+# The new scenario rests and spends Hit Dice with the ruleset's own controls.
+ruleset-names crates/sylvia-owner +9
