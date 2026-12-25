@@ -57,6 +57,7 @@
     preview_campaign_sequel: ['request'],
     append_campaign_sequel: ['request'],
     delete_reusable_library_entry: ['kind', 'artifactId', 'expectedContentSha256', 'confirmation'],
+    saved_lorebook: ['artifactId', 'contentSha256'],
     builder_chat_index: [],
     create_builder_chat: ['operationId', 'providerId?', 'modelId?', 'displayName?', 'reasoningEffort?', 'speed?'],
     rename_builder_chat: ['sessionId', 'displayName'],
@@ -231,7 +232,7 @@
     install_package: ['installId', 'archiveBase64'],
     install_package_file: ['installId'],
     preview_character_card_file: [],
-    confirm_character_card_import: ['sourceSha256', 'item?', 'characterNote?'],
+    confirm_character_card_import: ['sourceSha256', 'item?', 'characterNote?', 'lorebookName?'],
     start_import_repair: ['repairId', 'operationId', 'providerId?', 'modelId?', 'reasoningEffort?', 'speed?'],
     ingest_builder_sources: ['sessionId', 'ingestionId'],
     campaign_party_options: ['rulesetSelection', 'settingId', 'planId'],
@@ -261,6 +262,7 @@
       'playerCharacterId?',
       'playerCharacter?',
       'companionIds?',
+      'lorebooks?',
       'constructionIntent?',
     ],
     create_guided_campaign_draft: ['operationId', 'displayName', 'providerId', 'modelId'],
@@ -514,6 +516,7 @@
    * @property {string | null} [player_character_id]
    * @property {{ name: string, description: string } | null} [player_character] A typed No Ruleset Player Character (#571).
    * @property {string[] | null} [companion_ids]
+   * @property {{ lorebook_id?: string, character_id?: string, content_sha256: string }[] | null} [lorebooks]
    * @property {unknown} [construction_intent]
    */
 
@@ -863,6 +866,11 @@
           confirmation: command.confirmation,
         }),
       /**
+       * @param {string} artifactId
+       * @param {string} contentSha256
+       */
+      saved_lorebook: (artifactId, contentSha256) => invoke('saved_lorebook', { artifactId, contentSha256 }),
+      /**
        * @param {CampaignPartyOptionsCommand} command
        */
       campaign_party_options: (command) =>
@@ -1155,6 +1163,7 @@
           playerCharacterId: command.player_character_id,
           playerCharacter: command.player_character,
           companionIds: command.companion_ids,
+          lorebooks: command.lorebooks,
           constructionIntent: command.construction_intent,
         }),
       /**
@@ -1495,9 +1504,10 @@
        * @param {string} digest
        * @param {number | null} [item] which of a file's several characters
        * @param {string} [characterNote] the character's note as the player left it, when the file has one
+       * @param {string} [lorebookName] the lorebook's name, when the file is one
        */
-      confirm_character_card_import: (digest, item = null, characterNote = undefined) =>
-        invoke('confirm_character_card_import', { sourceSha256: digest, item, characterNote }),
+      confirm_character_card_import: (digest, item = null, characterNote = undefined, lorebookName = undefined) =>
+        invoke('confirm_character_card_import', { sourceSha256: digest, item, characterNote, lorebookName }),
       /**
        * @param {StartImportRepairCommand} command
        */

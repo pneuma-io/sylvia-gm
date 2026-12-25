@@ -557,6 +557,15 @@
                   >
                     Create New Companion
                   </button>
+                  <fieldset class="companion-picker no-ruleset-keep" id="campaign-lorebooks" hidden>
+                    <legend>Lorebooks <span>(optional)</span></legend>
+                    <p class="construction-summary">
+                      Reference for the Game Master. Your characters don’t know what is in it, and it never changes the
+                      rules.
+                    </p>
+                    <div id="campaign-lorebook-choices"></div>
+                    <p class="construction-summary" id="campaign-lorebooks-missing" hidden></p>
+                  </fieldset>
                   <div class="character-profile-picker" id="character-profile-picker" hidden>
                     <label for="character-profile-select">Bring in a character card</label>
                     <select id="character-profile-select" aria-describedby="character-profile-summary"></select>
@@ -2047,11 +2056,14 @@
                   </button>
                   <div class="settings-row">
                     <div>
-                      <strong>Character card</strong>
-                      <p>Bring in a character from another app. You preview it before anything is saved.</p>
+                      <strong>Characters and lorebooks</strong>
+                      <p>
+                        Bring in a character, your persona or a lorebook from another app. You preview it before
+                        anything is saved.
+                      </p>
                     </div>
                     <button class="btn btn-secondary" id="import-character-card-btn" type="button">
-                      Import Character Card
+                      Import Character or Lorebook
                     </button>
                   </div>
                   <p class="settings-help" id="character-card-outcome" role="status" aria-live="polite"></p>
@@ -2104,6 +2116,45 @@
                       </button>
                       <button class="btn btn-secondary" id="cancel-character-card-btn" type="button">Cancel</button>
                     </div>
+                  </section>
+                  <section
+                    id="lorebook-preview"
+                    class="character-card-preview"
+                    aria-labelledby="lorebook-preview-title"
+                    hidden
+                  >
+                    <h4 id="lorebook-preview-title">Lorebook</h4>
+                    <div class="character-card-preview-choice">
+                      <label for="lorebook-preview-name">Name</label>
+                      <input id="lorebook-preview-name" type="text" maxlength="160" autocomplete="off" />
+                    </div>
+                    <p id="lorebook-preview-counts" class="character-card-preview-status"></p>
+                    <p id="lorebook-preview-summary" hidden></p>
+                    <p>
+                      Choose it when you start a campaign. The Game Master finds entries by their title, keywords and
+                      wording. Timing and trigger settings are not used.
+                    </p>
+                    <p id="lorebook-preview-room" hidden></p>
+                    <p id="lorebook-preview-warnings" class="character-card-preview-status" hidden></p>
+                    <p id="lorebook-preview-left-out" class="character-card-preview-notices" hidden></p>
+                    <p id="lorebook-preview-patterns" class="character-card-preview-notices" hidden></p>
+                    <details id="lorebook-preview-details">
+                      <summary>Entries</summary>
+                      <ul id="lorebook-preview-entries" class="lorebook-entry-titles"></ul>
+                    </details>
+                    <div class="character-card-preview-actions">
+                      <button class="btn btn-primary" id="confirm-lorebook-btn" type="button">Save lorebook</button>
+                      <button class="btn btn-secondary" id="cancel-lorebook-btn" type="button">Cancel</button>
+                    </div>
+                  </section>
+                  <section
+                    id="lorebook-library"
+                    class="lorebook-library"
+                    aria-labelledby="lorebook-library-title"
+                    hidden
+                  >
+                    <h4 id="lorebook-library-title">Your lorebooks</h4>
+                    <ul id="lorebook-library-list"></ul>
                   </section>
                 </div>
               </section>
@@ -2495,6 +2546,7 @@
     <script src="settings-providers.js"></script>
     <script src="settings-models.js"></script>
     <script src="ruleset-browser.js"></script>
+    <script src="lorebooks.js"></script>
     <script src="campaign-index.js"></script>
     <script src="portraits.js"></script>
     <script src="game-panels.js"></script>
