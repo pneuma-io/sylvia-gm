@@ -208,7 +208,10 @@ fn owner_failure(error: AuthorityFailure) -> SessionFailure {
 /// records, so they go to the log as a code. The unwind saves the words the reply still held.
 fn ending_failure(error: AuthorityFailure) -> SessionFailure {
     let error = error.into_coded();
-    if !is_command_rejected(&error) && error.code != "idempotency_conflict" {
+    // The store reports a fault of its own (a full disk) under this code, without a class.
+    let fault = error.code == "internal_error";
+    let refused = is_command_rejected(&error) || error.code == "idempotency_conflict";
+    if fault || !refused {
         return failure(error);
     }
     sylvia_provider::log::warning_code(sylvia_provider::log::REPLY_NOT_ENDED);
