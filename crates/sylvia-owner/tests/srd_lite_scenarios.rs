@@ -3748,6 +3748,44 @@ fn map_fly_grants_flight_to_the_chosen_creatures() {
         .passes("map-cast-fly", json!([card_row(5, "Neri Vale", json!("Fly Speed 60 feet; can hover"))]));
 }
 
+/// Rubble lies on three squares beside Neri, given as the scene's own ground: each costs double. 15 ft
+/// that go 12.5 ft over it take 27.5 of her 30, the map says so before she goes, and 20 ft are too far.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_move_over_the_maps_difficult_squares_costs_double() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let mut scene =
+        field(vec![body("neri", [2.5, 2.5, 0.0], "humanoid"), body("wolf-1", [2.5, 42.5, 0.0], "beast")]);
+    scene["terrain"] = json!([[13, 12], [14, 12], [15, 12], [16, 12]]
+        .map(|cell| { json!({"cell": cell, "layer_id": "ground", "cost": 2}) }));
+    let walk = |to: f64, preview: bool, expect: J| {
+        json!({"kind": "player_action", "preview_only": preview, "expect": expect,
+               "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "move-walk"},
+               "selection": {"map_revision": 1, "actor": "neri", "aim_point": [to, 2.5, 0]}})
+    };
+    let result = play(json!({
+        "id": "rubble-costs-double", "description": "The player walks over rubble.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": rolled(20, &[15, 5]),
+        "steps": [
+            step("I step over the rubble.", vec![
+                wolf(),
+                tool("start_combat_encounter_entities", json!({
+                    "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                    "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]}))
+            ], json!([committed(1)])),
+            walk(17.5, true, json!([
+                {"subject": "receipt", "path": ["map_preview", "path_cost"], "equals": 27.5}])),
+            walk(17.5, false, json!([
+                {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                {"subject": "state", "path": [ENTITIES, "neri", "movement_remaining"], "equals": 2.5}]))
+        ]
+    }));
+    println!("RUBBLE {}", serde_json::to_string(&result).unwrap());
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// The ground an Earthquake shakes is Difficult Terrain: 10 ft over it take 20 of Neri's 30.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
