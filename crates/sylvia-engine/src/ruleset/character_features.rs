@@ -220,6 +220,15 @@ pub struct Feature {
     /// What using it takes and does; none for a feature nobody uses.
     #[serde(rename = "use")]
     pub used: Option<Use>,
+    /// How long it stays in effect on whoever a step puts it on, for one nobody uses.
+    lasts: Option<Lasts>,
+}
+
+impl Feature {
+    /// How long it stays in effect, once used or once a step starts it.
+    pub fn lasts(&self) -> Option<&Lasts> {
+        self.lasts.as_ref().or_else(|| self.used.as_ref()?.lasts.as_ref())
+    }
 }
 
 /// What using a feature takes and does.
@@ -434,7 +443,12 @@ fn read_feature(declared: &Json) -> Result<Feature, (String, String)> {
             }
         }
     }
-    Feature::deserialize(declared).map_err(|error| (String::new(), error.to_string()))
+    let feature = Feature::deserialize(declared).map_err(|error| (String::new(), error.to_string()))?;
+    if feature.lasts.is_some() && feature.used.is_some() {
+        let problem = "it has a use, so how long it lasts is said there";
+        return Err(("lasts".into(), problem.into()));
+    }
+    Ok(feature)
 }
 
 /// The holder's fields the engine writes: the counts of limited uses, and what is in effect.
@@ -445,8 +459,9 @@ pub fn engine_written(raw: &Data) -> Vec<(String, Vec<String>)> {
 
 /// The saved fields a section's holders need.
 pub fn saved_fields(declared: &CharacterFeatures) -> impl Iterator<Item = &'static str> {
-    let any = |has: fn(&Use) -> bool| declared.features.values().filter_map(|one| one.used.as_ref()).any(has);
-    [(FEATURE_USES, any(|used| used.limit.is_some())), (FEATURES_IN_EFFECT, any(|used| used.lasts.is_some()))]
+    let any = |has: fn(&Feature) -> bool| declared.features.values().any(has);
+    let limited = |one: &Feature| one.used.as_ref().is_some_and(|used| used.limit.is_some());
+    [(FEATURE_USES, any(limited)), (FEATURES_IN_EFFECT, any(|one| one.lasts().is_some()))]
         .into_iter()
         .filter_map(|(field, needed)| needed.then_some(field))
 }

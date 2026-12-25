@@ -51,6 +51,7 @@ impl Check<'_> {
         let steps = use_steps(raw);
         found.extend(steps.iter().filter_map(|step| self.use_step(step)));
         found.extend(self.never_begun(&steps));
+        found.extend(self.never_started(&steps));
         found
     }
 
@@ -156,7 +157,7 @@ impl Check<'_> {
                 .declared
                 .features
                 .iter()
-                .filter(|(_, feature)| feature.used.as_ref().is_some_and(|used| used.lasts.is_some()))
+                .filter(|(_, feature)| feature.lasts().is_some())
                 .map(|(name, _)| name.as_str())
                 .collect();
             if !lasting.contains(&during) {
@@ -168,12 +169,14 @@ impl Check<'_> {
                         meant(during, &lasting),
                         if lasting.is_empty() { "none".to_owned() } else { lasting.join(", ") }
                     ),
-                    "Name a feature whose use lasts, or give that feature's use a lasts.",
+                    "Name a feature that lasts, or say how long that one does.",
                 ));
             }
         }
+        let own = if feature.used.is_some() { format!("{at}.use") } else { at.clone() };
+        found.extend(self.lasts(name, feature, &own));
         let Some(used) = &feature.used else {
-            if feature.answers.is_empty() {
+            if feature.answers.is_empty() && feature.lasts().is_none() {
                 found.push(self.wrong(
                     at,
                     format!("{name}: it answers no moment and has no use, so it does nothing"),
@@ -191,7 +194,6 @@ impl Check<'_> {
             ));
         }
         found.extend(self.limit(name, used, &at));
-        found.extend(self.lasts(name, used, &at));
         found
     }
 
@@ -214,8 +216,8 @@ impl Check<'_> {
         found
     }
 
-    fn lasts(&self, name: &str, used: &Use, at: &str) -> Vec<RulesetDiagnostic> {
-        let Some(lasts) = &used.lasts else { return Vec::new() };
+    fn lasts(&self, name: &str, feature: &Feature, at: &str) -> Vec<RulesetDiagnostic> {
+        let Some(lasts) = feature.lasts() else { return Vec::new() };
         let clock = self.declared.clock.as_ref();
         let turns = clock.is_some_and(|clock| clock.turns.is_some());
         let whose = turns && clock.is_some_and(|clock| clock.turn_of.is_some());
@@ -313,6 +315,34 @@ impl Check<'_> {
                     format!("$.{SECTION}.periods.{period}"),
                     format!("no step begins the period '{period}', so a use limited to it never comes back"),
                     "Begin it with a period step where the rules reach it, or remove it.",
+                )
+            })
+            .collect()
+    }
+
+    /// Each lasting feature with no use that no step starts: it would never be in effect.
+    fn never_started(&self, steps: &[UseStep<'_>]) -> Vec<RulesetDiagnostic> {
+        let of = |step: &UseStep<'_>, key: &str| text(step.body.get_str(key)).unwrap_or_default().to_owned();
+        let started: Vec<String> = steps
+            .iter()
+            .filter(|step| !step.period)
+            .filter(|step| of(step, "action") == "start" || of(step, "action").contains('{'))
+            .map(|step| of(step, "feature"))
+            .collect();
+        if started.iter().any(|name| name.contains('{')) {
+            return Vec::new();
+        }
+        self.declared
+            .features
+            .iter()
+            .filter(|(name, feature)| {
+                feature.used.is_none() && feature.lasts().is_some() && !started.contains(name)
+            })
+            .map(|(name, _)| {
+                self.wrong(
+                    format!("$.{SECTION}.features.{name}.lasts"),
+                    format!("{name}: nobody uses it and no step starts it, so it is never in effect"),
+                    "Start it with a feature step where the rules reach it, or give it a use.",
                 )
             })
             .collect()
