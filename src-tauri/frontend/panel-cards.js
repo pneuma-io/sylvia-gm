@@ -15,6 +15,7 @@
     characterPickerMarkup,
     conditionPanelMarkup,
     displayIdentifier,
+    encounterRecord,
     entityTone,
     hpPanelMarkup,
     inspectableCharacters,
@@ -437,11 +438,13 @@
     });
     const drones = cards.filter((card) => card.drone);
     // Contacts: projected opposing bodies this roster already carries, read-only (no control or inspection).
-    // Only a projected side counts; a monster coloured hostile on the map without one is not a contact.
+    // Only a projected side counts; a monster coloured hostile on the map without one is not a contact, and
+    // one the Encounter panel lists is not repeated here.
     const contacts = Object.entries(entities)
       .filter(([id, entity]) => {
         if (!entity || typeof entity !== 'object') return false;
         if (participants.some((member) => member.id === id) || controlledActorIds?.has(id)) return false;
+        if (encounterRecord(id)) return false;
         const display = mapBodyForActor(id)?.display || { side: entity.side };
         return Boolean(display.side) && entityTone(id, display) === 'hostile';
       })

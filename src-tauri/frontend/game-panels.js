@@ -3714,6 +3714,7 @@
     confirmPlayerAction,
     currentPanelRenderContext,
     displayIdentifier,
+    encounterRecord,
     entityTone,
     creatureDefeated,
     existingPanelHost,

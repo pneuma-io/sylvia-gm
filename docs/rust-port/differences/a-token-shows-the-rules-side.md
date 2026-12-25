@@ -10,3 +10,6 @@ A map's source can name the rule that works out the sides (`sides`). The owner r
 the campaign when it reads the panels, and puts `ally`, `hostile` or `neutral` on each creature the map
 shows (`authority/map_sides.rs`). A Ruleset without the field shows what it showed before. See "Whose
 side a creature on a map is on" in `docs/reference/content-formats.md`.
+
+The Party panel's "Contacts" no longer repeats a creature that the Encounter panel lists. Before, any
+enemy whose body on the map said `hostile` was in both.
