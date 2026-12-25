@@ -98,8 +98,8 @@ fn input(name: &str, kind: &str) -> ExecParameter {
     }
 }
 
-/// Runs `effects` with rules to call that refuse, roll, take a number, cost stamina, begin a turn or
-/// can't tell whether they may run; the error, if any, and the bridge after it.
+/// Runs `effects` with rules to call that refuse, roll, take a number, cost stamina, begin a turn, end
+/// a fight or can't tell whether they may run; the error, if any, and the bridge after it.
 fn run(effects: Json) -> (Option<String>, MemoryStateBridge) {
     run_as(effects, &ExecutionBudget::default())
 }
@@ -133,6 +133,7 @@ fn run_all(effects: Json, looks: Json, budget: &ExecutionBudget) -> (Option<Stri
     dawn.parameters = vec![input("who", "string")];
     let mut wakes = tool("wakes", json!([{"call": "dawn", "params": {"who": "who"}}]));
     wakes.parameters = vec![input("who", "string")];
+    let dusk = tool("dusk", ring.clone());
     let mut doubtful = tool("doubtful", ring);
     doubtful.pre_conditions = Value::from_json(&json!([
         {"condition": "false", "error": "The gate is shut."},
@@ -149,13 +150,13 @@ fn run_all(effects: Json, looks: Json, budget: &ExecutionBudget) -> (Option<Stri
     let ledger = Ledger {
         resources: serde_json::from_value(stamina).expect("a resource"),
         turn_start: BTreeMap::from([("dawn".into(), TurnHolder { holder: "who".into(), kind: None })]),
-        fight_end: Vec::new(),
+        fight_end: vec!["dusk".into()],
     };
     let rules = [tool("main", effects), tool("refuses", refuses), tool("rolls", rolls)];
     let host = Host {
         tools: rules
             .into_iter()
-            .chain([counts, costs, dawn, wakes, doubtful, tires, tells, of_who("looks", looks)])
+            .chain([counts, costs, dawn, wakes, dusk, doubtful, tires, tells, of_who("looks", looks)])
             .map(|tool| (tool.name.clone(), tool))
             .collect(),
         ledger,
@@ -396,6 +397,18 @@ fn no_turn_begins_inside() {
     }
 }
 
+/// A rule that ends a fight gives everyone's turn back too.
+#[test]
+fn no_fight_ends_inside() {
+    let (error, bridge) = run(json!([{"dry_run": {
+        "do": [{"call": "dusk"}],
+        "on_refusal": [{"set": {"field": "state.bell", "value": "99"}}],
+    }}]));
+    assert!(error.is_some_and(|error| error.contains("unavailable inside a dry run")));
+    assert!(changed(&bridge).is_empty(), "{:?}", changed(&bridge));
+    assert_eq!(run(json!([{"call": "dusk"}])).0, None, "outside it the same rule runs");
+}
+
 /// An action keeps the answers of 128 map questions, those of its dry runs among them. One more fails it.
 #[test]
 fn an_action_asks_the_map_so_many_questions() {
@@ -466,6 +479,8 @@ fn a_dry_run_inside_another_leaves_its_limits_on() {
 }
 
 /// Otherwise a refused try could be rolled again, and a blow struck on the way would be taken back.
+/// What the map answers inside is kept, so a body can't be moved there either: the move would be
+/// taken back and its evidence would stay.
 #[test]
 fn the_steps_may_only_look() {
     for step in [
@@ -475,6 +490,8 @@ fn the_steps_may_only_look() {
         json!({"heal": {}}),
         json!({"request_choice": {}}),
         json!({"create_entity": {"id": "'stranger'", "value": {"stamina": 1}}}),
+        json!({"increment": {"field": "state.bell", "amount": 1}}),
+        json!({"decrement": {"field": "state.bell", "amount": 1}}),
         json!({"set_participant": {}}),
         json!({"clock_create": {}}),
         json!({"defer": {}}),

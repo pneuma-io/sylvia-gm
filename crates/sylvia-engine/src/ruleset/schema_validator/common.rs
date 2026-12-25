@@ -105,7 +105,7 @@ impl EffectKind {
     }
 
     /// Whether a look may run the step: a check before an action (a deterministic preflight), or the
-    /// `do` steps of a `dry_run`.
+    /// `do` steps of a `dry_run`. The latter keep the map's evidence, so none may move a body.
     pub fn only_looks(self) -> bool {
         matches!(
             self,
