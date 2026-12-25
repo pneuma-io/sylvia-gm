@@ -57,7 +57,9 @@ middle of its place does too; a wide body may still stand partly over an edge. T
 result adds `blocked_by`: `null` when a place was found and only then, else what keeps the body from
 the nearest one (`bounds`, `geometry`, `entity` or `surface`), `origin` when the point itself is
 inside a blocking object (off the map it is `bounds`), `reach` when no place is that near, or `places` with
-`candidate_limit`, when there are more than `max_candidates`. It names nothing. A lattice takes no `containing_zone_id` and no `reference_face`. Two more optional parts: `height`,
+`candidate_limit`, when there are more than `max_candidates`. It names nothing. A lattice takes no `containing_zone_id` and no `reference_face`. Three more optional parts: `from_inside`, `true` when a point
+inside a blocking object is no reason to stop: what the point is inside doesn't block the way out,
+everything else still does, and the place itself is clear of all of them; `height`,
 when what is placed is higher than the body itself (a mount with its rider), and
 `without_geometry`, up to 64 geometries to leave out as if they weren't there, as
 `exclude_entity_ids` does for bodies. An id the map doesn't hold is accepted, since a player's map

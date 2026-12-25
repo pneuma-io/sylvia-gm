@@ -200,6 +200,26 @@ fn two_walls_that_only_touch_at_a_corner_leave_no_way_between_them() {
 }
 
 #[test]
+fn a_point_inside_something_solid_can_be_led_out_but_not_through_the_next_wall() {
+    let pillar = solid("pillar", [16.0, 0.0, 0.0], [30.0, 100.0, 10.0]);
+    let wall = solid("wall", [14.9, 0.0, 0.0], [15.1, 100.0, 10.0]);
+    let origin = [22.0, 52.5, 0.0];
+    let mut out = lattice(5.0, &[]);
+    assert_eq!(why(&ask(&scene(&[MOVER], std::slice::from_ref(&pillar)), origin, out.clone())), "origin");
+    out["from_inside"] = json!(false);
+    assert_eq!(why(&ask(&scene(&[MOVER], std::slice::from_ref(&pillar)), origin, out.clone())), "origin");
+    out["from_inside"] = json!(true);
+    let led = ask(&scene(&[MOVER], std::slice::from_ref(&pillar)), origin, out.clone());
+    assert_eq!((place(&led), &led["distance"]), ([12.5, 52.5, 0.0], &json!(9.5)));
+    // A wall on that side leaves the other: 32.5 is a foot farther.
+    let mut far = out.clone();
+    far["reach"] = json!(11);
+    assert_eq!(place(&ask(&scene(&[MOVER], &[pillar, wall]), origin, far)), [32.5, 52.5, 0.0]);
+    // It changes nothing for a point that is free.
+    assert_eq!(place(&ask(&scene(&[MOVER], &[]), [50.0, 50.0, 0.0], out)), [52.5, 52.5, 0.0]);
+}
+
+#[test]
 fn the_whole_space_stays_on_the_map() {
     let scene = scene(&[MOVER], &[]);
     assert_eq!(place(&ask(&scene, [0.0, 0.0, 0.0], lattice(20.0, &[]))), [10.0, 10.0, 0.0]);
@@ -319,6 +339,7 @@ fn the_search_is_bounded_and_a_malformed_lattice_is_refused() {
     assert!(refused(&|query| query["lattice"]["reach"] = json!("far")));
     assert!(refused(&|query| query["lattice"]["extra"] = json!(1)));
     assert!(refused(&|query| query["lattice"]["height"] = json!(0)));
+    assert!(refused(&|query| query["lattice"]["from_inside"] = json!("yes")));
     assert!(refused(&|query| query["lattice"]["without_geometry"] = json!("wall")));
     assert!(refused(&|query| query["lattice"]["taken"] = json!([{"entity_id": "mover", "width": 5}])));
     assert!(refused(&|query| query["lattice"]["taken"] = json!([{"entity_id": "nobody", "width": 5}])));
@@ -420,6 +441,7 @@ fn a_ruleset_asks_with_templates_and_the_check_reports_a_malformed_lattice() {
         ("surface", json!("ground")),
         ("height", json!(0)),
         ("without_geometry", json!("wall")),
+        ("from_inside", json!("maybe")),
         ("extra", json!(1)),
     ] {
         let mut wrong = lattice(5.0, &[]);

@@ -85,6 +85,20 @@ struct Taken {
     upper: V3,
 }
 
+fn kind(solid: &SpatialObject) -> &'static str {
+    if solid.kind == ObjectKind::Geometry {
+        "geometry"
+    } else {
+        "entity"
+    }
+}
+
+/// Whether a line of this height between two points enters `solid`.
+fn on_line(solid: &SpatialObject, from: V3, to: V3, height: f64) -> bool {
+    let thin = Shape::bounds(ShapeKind::Box, from, from);
+    sweep_enters_solid(&thin, &solid.shape, from, to, [0.0; 2], height)
+}
+
 /// Everything a place is tested against.
 struct Tests<'s> {
     scene: &'s CompiledScene,
@@ -96,28 +110,33 @@ struct Tests<'s> {
     half_extents: [f64; 2],
     height: f64,
     solids: Vec<&'s SpatialObject>,
+    /// The solids a way must not cross: all of them, but for those a query `from_inside` starts in.
+    walls: Vec<&'s SpatialObject>,
     taken: Vec<Taken>,
     /// The surfaces a place must lie on; empty when any place will do.
     surfaces: Vec<&'s SpatialObject>,
 }
 
 impl Tests<'_> {
-    /// The first solid that a body of this height meets between two points, with its own
-    /// outline or, for `line`, with no width.
-    fn meets(&self, from: V3, to: V3, line: bool) -> Option<&'static str> {
-        let thin = Shape::bounds(ShapeKind::Box, from, from);
-        let (shape, half) = if line { (&thin, [0.0; 2]) } else { (&self.mover.shape, self.half_extents) };
+    /// The first solid that the body meets at `place`, with its own outline.
+    fn fills(&self, place: V3) -> Option<&'static str> {
+        let (shape, half) = (&self.mover.shape, self.half_extents);
         self.solids
             .iter()
-            .find(|solid| sweep_enters_solid(shape, &solid.shape, from, to, half, self.height))
-            .map(|solid| if solid.kind == ObjectKind::Geometry { "geometry" } else { "entity" })
+            .find(|solid| sweep_enters_solid(shape, &solid.shape, place, place, half, self.height))
+            .map(|solid| kind(solid))
+    }
+
+    /// The first solid on a line as high as the body between two points.
+    fn crosses(&self, from: V3, to: V3) -> Option<&'static str> {
+        self.walls.iter().find(|solid| on_line(solid, from, to, self.height)).map(|solid| kind(solid))
     }
 
     /// The solid across the way straight to `place`. A way with a solid close on both sides
     /// leads through where two of them touch, so it is no way.
     fn across(&self, place: V3) -> Option<&'static str> {
         let start = self.start;
-        if let Some(solid) = self.meets(start, place, true) {
+        if let Some(solid) = self.crosses(start, place) {
             return Some(solid);
         }
         let way = [place[0] - start[0], place[1] - start[1]];
@@ -130,7 +149,7 @@ impl Tests<'_> {
         let beside = |side: f64| {
             let moved =
                 |point: V3, on: f64| [point[0] + on * x - side * y, point[1] + on * y + side * x, point[2]];
-            self.meets(moved(start, 2.0), moved(place, 0.0), true)
+            self.crosses(moved(start, 2.0), moved(place, 0.0))
         };
         beside(1.0).and_then(|solid| beside(-1.0).map(|_| solid))
     }
@@ -147,7 +166,7 @@ impl Tests<'_> {
         if outside {
             return Some("bounds");
         }
-        if let Some(solid) = self.across(place).or_else(|| self.meets(place, place, false)) {
+        if let Some(solid) = self.across(place).or_else(|| self.fills(place)) {
             return Some(solid);
         }
         let lower = [place[0] - half, place[1] - half, place[2]];
@@ -249,6 +268,7 @@ pub(crate) fn resolve_lattice(scene: &CompiledScene, query: &JsonMap) -> JsonMap
         half_extents: [0, 1].map(|i| (upper[i] - lower[i]) / 2.0),
         height: lattice.get("height").map_or(upper[2] - lower[2], number),
         solids: solids.collect(),
+        walls: Vec::new(),
         taken: taken
             .iter()
             .map(|(item, half)| {
@@ -265,16 +285,19 @@ pub(crate) fn resolve_lattice(scene: &CompiledScene, query: &JsonMap) -> JsonMap
     if (0..3).any(|i| origin[i] < scene.lower[i] - TOUCH || top[i] > scene.upper[i] + TOUCH) {
         return answer(true, "no_placement", 0, Some("bounds"));
     }
-    if tests.meets(origin, origin, true).is_some() {
+    let (inside, walls): (Vec<&SpatialObject>, Vec<&SpatialObject>) =
+        tests.solids.iter().copied().partition(|solid| on_line(solid, origin, origin, tests.height));
+    if !inside.is_empty() && lattice.get("from_inside") != Some(&Json::Bool(true)) {
         return answer(true, "no_placement", 0, Some("origin"));
     }
+    tests.walls = walls;
     // A point where solids meet is on every side of them; the one named says which is meant.
     if let Some(toward) = lattice.get("toward").map(pair) {
         let far = dist(&toward, &origin[..2]);
         if far > 4.0 * HAIR {
             let near = |i: usize| origin[i] + (toward[i] - origin[i]) / far * 4.0 * HAIR;
             let start = [near(0), near(1), origin[2]];
-            if tests.meets(start, start, true).is_none() {
+            if tests.crosses(start, start).is_none() {
                 tests.start = start;
             }
         }

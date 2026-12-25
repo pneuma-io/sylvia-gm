@@ -170,7 +170,9 @@ fn lattice_ok(lattice: &Data) -> bool {
     let Data::Dict(pairs) = lattice else { return false };
     let mut expected = vec!["step", "offset", "width", "reach", "taken"];
     expected.extend(
-        ["toward", "surface", "height", "without_geometry"].iter().filter(|name| contains(pairs, name)),
+        ["toward", "surface", "height", "without_geometry", "from_inside"]
+            .iter()
+            .filter(|name| contains(pairs, name)),
     );
     let part = |name: &str| lattice.get_str(name);
     keys_equal(pairs, &expected)
@@ -179,6 +181,7 @@ fn lattice_ok(lattice: &Data) -> bool {
         && coordinate(part("offset"), 2, false)
         && (part("toward").is_none() || coordinate(part("toward"), 2, false))
         && part("surface").is_none_or(metadata_filter_ok)
+        && (part("from_inside").is_none() || bool_or_template(part("from_inside")))
         && (part("height").is_none() || positive_number_or_template(part("height")))
         && part("without_geometry")
             .is_none_or(|ids| template(Some(ids)) || matches!(ids, Data::List(ids) if ids.len() <= 64))

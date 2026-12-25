@@ -310,7 +310,7 @@ fn lattice(value: &Json, moving: &str, active: &[String]) -> Admit<Json> {
     let given = value.as_object();
     let mut expected = vec!["step", "offset", "width", "reach", "taken"];
     expected.extend(
-        ["toward", "surface", "height", "without_geometry"]
+        ["toward", "surface", "height", "without_geometry", "from_inside"]
             .iter()
             .filter(|key| given.is_some_and(|given| given.contains_key(**key))),
     );
@@ -349,6 +349,10 @@ fn lattice(value: &Json, moving: &str, active: &[String]) -> Admit<Json> {
         let path = format!("{path}.without_geometry");
         let ids = array(ids, 0, 64, code, &path)?.iter().map(|id| identity(id, code, &path));
         normalized.insert("without_geometry".into(), json!(ids.collect::<Admit<Vec<String>>>()?));
+    }
+    if let Some(inside) = item.get("from_inside") {
+        let inside = boolean(inside, code, &format!("{path}.from_inside"))?;
+        normalized.insert("from_inside".into(), json!(inside));
     }
     Ok(Json::Object(normalized))
 }
