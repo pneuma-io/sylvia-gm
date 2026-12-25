@@ -4276,6 +4276,55 @@ fn a_chosen_reaction_can_be_let_go_before_the_roll() {
     );
 }
 
+/// Neri chooses to strike with her fist, then with her staff before the roll: the staff strikes,
+/// with Shillelagh's Wisdom and d8 (5 + 1; a fist deals 1 - 1).
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_chosen_reaction_can_change_weapon_before_the_roll() {
+    beside_the_wolf_with_shillelagh(
+        "reaction-other-weapon",
+        [rolled(20, &[9]), rolled(8, &[5])].concat(),
+        [
+            vec![
+                answers_the_leaving_wolf("neri", true, json!({"weapon": "unarmed_strike"})),
+                answers_the_leaving_wolf("neri", true, json!({"weapon": "quarterstaff"})),
+            ],
+            strikes_and_the_wolf_goes_on().to_vec(),
+            vec![ends_the_turn(), ends_the_fight()],
+        ]
+        .concat(),
+        json!([committed(3), committed(4), committed(5), committed(6), committed(7), wolf_hp_is(5)]),
+    );
+}
+
+/// Neri calls her steed in the middle of a fight: it stands after her in the turn order and has its
+/// Reaction before its first turn.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_creature_called_into_a_fight_has_its_reaction() {
+    let neri = NeriCast::new("find_steed", "cast-spell", "spell_slot_2", json!({}));
+    let calls = tool(
+        "cast_spell",
+        json!({"spell": "find_steed", "caster": "neri", "caster_state": "neri", "slot_resource": "spell_slot_2",
+               "verbal_component_available": true, "somatic_component_available": true,
+               "created_individual_id": "steed-1", "created_creature_type": "celestial",
+               "created_actor_placement": "Beside Neri.", "created_actor_distance": 5,
+               "created_actor_space_unoccupied": true, "created_actor_space_visible": true,
+               "created_actor_clear_path": true}),
+    );
+    let steps = vec![step(
+        "I call my steed.",
+        vec![calls],
+        json!([
+            committed(0),
+            holds("steed-1", "reaction_available", json!(true)),
+            {"subject": "state", "path": ["sylvia.srd-lite.bg3.combat", "order", 1, "entity_id"], "equals": "steed-1"}
+        ]),
+    )];
+    let result = neri.play_on("reaction-called-in", steps);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// Bram has made up his mind about the wolf only. Asked how he feels about Neri, he is indifferent.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
@@ -11408,6 +11457,68 @@ fn a_042_character_strikes_before_their_first_turn() {
     let result = play_updating(
         "shipped-0.4.2",
         scenario,
+        |_| BundledSources::from_repository_root(&repository()),
+        passes_startup_check,
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A 0.4.2 fight takes these rules after Neri has said yes to a strike and before the roll, in the
+/// stage those rules save it in. The strike rolls (15 + 4 meets AC 12, 3 + 2 damage), and the wolf
+/// goes on its way.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_042_fight_with_a_strike_chosen_takes_the_rules_update() {
+    let (neri, mut state) = rift_member(0, "neri", None);
+    state["reaction_available"] = json!(true);
+    let mut chosen = step(
+        "I watch the wolf.",
+        vec![
+            wolf(),
+            tool(
+                "start_combat_encounter_entities",
+                json!({"first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                       "second_surprised": false, "tie_winner": "first",
+                       "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                                    body("wolf-1", [5.0, 0.0, 0.0], "beast")])]}),
+            ),
+            hostile("neri", "wolf-1"),
+            wolf_moves_to(30.0),
+            answers_the_leaving_wolf(
+                "neri",
+                true,
+                json!({"weapon": "dagger", "attack_ability": "dexterity"}),
+            ),
+        ],
+        json!([
+            committed(4),
+            {"subject": "state", "path": [LASTING, "pending_srd_movement", "stage"], "equals": "attack"}
+        ]),
+    );
+    chosen["replies"].as_array_mut().unwrap().pop();
+    chosen["stopped"] = json!(true);
+    let [update, resume] = takes_the_update();
+    let after = step(
+        "I strike as it goes.",
+        [strikes_and_the_wolf_goes_on().to_vec(), vec![ends_the_fight()]].concat(),
+        json!([
+            committed(0),
+            committed(1),
+            wolf_hp_is(6),
+            {"subject": "state", "path": [LASTING, "pending_srd_movement"], "equals": null}
+        ]),
+    );
+    let result = play_updating(
+        "shipped-0.4.2",
+        json!({
+            "id": "update-042-strike-chosen", "covers": [],
+            "description": "A 0.4.2 fight takes the rules update with a strike chosen.",
+            "initial_state": [{"key": "entities", "value": {"neri": state}},
+                              {"key": "state", "value": rift_state("shipped-0.4.2")}],
+            "participants": [neri],
+            "rolls": [rolled(20, &[5, 15, 15]), rolled(4, &[3])].concat(),
+            "steps": [chosen, update, resume, after]
+        }),
         |_| BundledSources::from_repository_root(&repository()),
         passes_startup_check,
     );
