@@ -18,7 +18,7 @@ use sylvia_domain::package_library::{PackageManifest, ENGINE_FEATURE_CHARACTER_F
 use sylvia_engine::expr::parse_expression;
 use sylvia_engine::expr::parser::{BinaryOp, Literal, Node};
 use sylvia_engine::ruleset::character_features::{
-    self, entry_path, Answer, CharacterFeatures, Feature, Given, GivenType, HeldBy, Moment, Source, LEVEL,
+    self, entry_path, Answer, CharacterFeatures, Feature, Given, GivenType, HeldRow, Moment, Source, LEVEL,
     MOMENT_STEP, RECORD_ROOT, ROW, SAID, SECTION,
 };
 use sylvia_engine::ruleset::resources::ENTITY_ROOT;
@@ -29,7 +29,7 @@ const SECTION_INVALID: &str = "character_features_invalid";
 const FEATURE_INVALID: &str = "feature_invalid";
 const STEP_INVALID: &str = "moment_step_invalid";
 const NEVER_RAISED: &str = "moment_never_raised";
-const DEFINITIONS: &str = "definitions";
+pub(super) const DEFINITIONS: &str = "definitions";
 
 /// The names an answer reads besides what its moment gives, which no given value may take.
 const OWN_ROOTS: [&str; 7] = [RECORD_ROOT, ENTITY_ROOT, LEVEL, ROW, DEFINITIONS, STATE_KIND, COMBAT_KIND];
@@ -57,6 +57,7 @@ pub(super) fn features(
                     "Declare the moment under character_features, or remove the step.",
                 )
             })
+            .chain(super::rules_feature_uses::undeclared_steps(id, raw))
             .collect();
     };
     let undeclared = Declarations::default();
@@ -82,6 +83,7 @@ pub(super) fn features(
         found.extend(check.step(step, runtime));
     }
     found.extend(check.never_raised(&steps));
+    found.extend(check.uses(raw, runtime));
     found
 }
 
@@ -153,17 +155,23 @@ fn steps_in<'a>(value: &'a Data, at: &str, tool: Option<&'a str>, steps: &mut Ve
     }
 }
 
-struct Check<'a> {
+pub(super) struct Check<'a> {
     id: &'a str,
-    declared: &'a CharacterFeatures,
+    pub(super) declared: &'a CharacterFeatures,
     /// Whether the runtime declares its state kinds, so what a feature reads can be checked.
-    known: bool,
-    declarations: &'a Declarations,
+    pub(super) known: bool,
+    pub(super) declarations: &'a Declarations,
     definitions: Option<&'a Data>,
 }
 
 impl Check<'_> {
-    fn finding(&self, code: &str, path: String, message: String, guidance: &str) -> RulesetDiagnostic {
+    pub(super) fn finding(
+        &self,
+        code: &str,
+        path: String,
+        message: String,
+        guidance: &str,
+    ) -> RulesetDiagnostic {
         finding(code, self.id, PACKAGE_RUNTIME_PATH, Some(path), message, guidance)
     }
 
@@ -184,7 +192,7 @@ impl Check<'_> {
     }
 
     /// The roots every expression of the section may read, and how the state check reads each.
-    fn holder_scope(&self) -> BTreeMap<&str, Root> {
+    pub(super) fn holder_scope(&self) -> BTreeMap<&str, Root> {
         let (record, entity) = match (self.known, self.declarations.kinds.contains_key(&self.declared.kind)) {
             (true, true) => (Root::ParticipantRecord, Root::Kind(self.declared.kind.clone())),
             (true, false) => (Root::ParticipantRecord, Root::Unchecked),
@@ -194,7 +202,7 @@ impl Check<'_> {
     }
 
     /// An expression that parses and reads only `scope`, and only fields that are declared.
-    fn expression(
+    pub(super) fn expression(
         &self,
         code: &str,
         whose: &str,
@@ -310,7 +318,7 @@ impl Check<'_> {
         let mut found = Vec::new();
         for (index, by) in feature.held_by.iter().enumerate() {
             let at = entry_path(&format!("{at}.held_by"), index, feature.held_by.len());
-            found.extend(self.held_by(name, by, &at));
+            found.extend(by.row.as_ref().and_then(|row| self.held_by(name, row, &at)));
         }
         for (index, answer) in feature.answers.iter().enumerate() {
             let at = entry_path(&format!("{at}.answers"), index, feature.answers.len());
@@ -319,7 +327,7 @@ impl Check<'_> {
         found
     }
 
-    fn held_by(&self, feature: &str, by: &HeldBy, at: &str) -> Option<RulesetDiagnostic> {
+    fn held_by(&self, feature: &str, by: &HeldRow, at: &str) -> Option<RulesetDiagnostic> {
         let sources: Vec<&str> = self.declared.sources.keys().map(String::as_str).collect();
         let Some(source) = self.declared.sources.get(&by.source) else {
             return Some(self.finding(
@@ -604,7 +612,7 @@ fn comparisons(node: &Node, out: &mut BTreeSet<(String, String)>) {
 }
 
 /// " Did you mean '...'?" when one of `names` is close to `name`.
-fn meant(name: &str, names: &[&str]) -> String {
+pub(super) fn meant(name: &str, names: &[&str]) -> String {
     let options: Vec<Data> = names.iter().map(|name| Data::Str((*name).to_owned())).collect();
     match suggest(&Data::Str(name.to_owned()), &options) {
         Ok(Some(near)) => format!(" Did you mean '{near}'?"),
@@ -612,7 +620,7 @@ fn meant(name: &str, names: &[&str]) -> String {
     }
 }
 
-fn text(value: Option<&Data>) -> Option<&str> {
+pub(super) fn text(value: Option<&Data>) -> Option<&str> {
     match value {
         Some(Data::Str(text)) => Some(text),
         _ => None,

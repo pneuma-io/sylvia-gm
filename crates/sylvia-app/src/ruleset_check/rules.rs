@@ -6,7 +6,7 @@ use crate::action_guarantees::package_problems_at;
 use crate::package_library::validate_admitted_package_runtimes;
 use crate::package_runtime::{
     load_authored_runtime_yaml, runtime_dot_less_write_diagnostics, runtime_unparsed_expression_diagnostics,
-    PACKAGE_RUNTIME_PATH,
+    with_feature_uses, PACKAGE_RUNTIME_PATH,
 };
 use serde_json::json;
 use sylvia_base::yaml::Data;
@@ -82,21 +82,25 @@ impl Package<'_> {
         let id = self.manifest.package_id.as_str();
         // A runtime admission can't read has admission's finding alone.
         let Some(raw) = load_authored_runtime_yaml(bytes) else { return Vec::new() };
+        // Every rule about tools reads the features' uses in the tool that uses them; what it finds
+        // is given at the author's own words.
+        let (raw, origins) = with_feature_uses(&raw);
+        let raw = &*raw;
         let mut found = Vec::new();
-        found.extend(effect_fields(id, &raw));
-        let resolved = match &raw {
+        found.extend(effect_fields(id, raw));
+        let resolved = match raw {
             Data::Dict(pairs) => resolve_parameter_declarations(pairs).ok().map(Data::Dict),
             _ => None,
         };
         found.extend(configuration(id, resolved.as_ref()));
-        found.extend(executable(id, &raw));
+        found.extend(executable(id, raw));
         found.extend(runtime_dot_less_write_diagnostics(id, bytes));
         found.extend(runtime_unparsed_expression_diagnostics(id, bytes));
         found.extend(resolved.as_ref().map(|resolved| names(id, resolved)).unwrap_or_default());
         found.extend(resolved.as_ref().map(|resolved| export_names(id, resolved)).unwrap_or_default());
         found.extend(resolved.as_ref().map(|resolved| call_inputs(id, resolved)).unwrap_or_default());
         found.extend(resolved.as_ref().map(|resolved| character_building(id, resolved)).unwrap_or_default());
-        found.extend(guarantees_missing(id, &raw));
+        found.extend(guarantees_missing(id, raw));
         found.extend(package_problems_at(id, &self.manifest.tools, bytes).into_iter().map(|problem| {
             finding(
                 "action_guarantees_invalid",
@@ -114,10 +118,10 @@ impl Package<'_> {
         found.extend(contract_inputs(id, tools));
         found.extend(card_engine_fields(id, &runtime_tools));
         let (state_found, writes) =
-            resolved.as_ref().map(|resolved| state(id, &raw, resolved, self.manifest)).unwrap_or_default();
+            resolved.as_ref().map(|resolved| state(id, raw, resolved, self.manifest)).unwrap_or_default();
         found.extend(state_found);
         let record: Json = serde_json::from_str(&self.manifest.canonical_json).unwrap_or(Json::Null);
-        let declarations = Declarations::read(&raw, &super::state_draft::declared(&record));
+        let declarations = Declarations::read(raw, &super::state_draft::declared(&record));
         found.extend(super::rules_controls::controls(
             id,
             self.manifest,
@@ -129,17 +133,20 @@ impl Package<'_> {
         found.extend(super::rules_resources::resources(
             id,
             self.manifest,
-            &raw,
+            raw,
             declarations.as_ref(),
             &writes,
             &runtime_tools,
         ));
         found.extend(super::rules_features::features(
             self.manifest,
-            &raw,
+            raw,
             declarations.as_ref(),
             &runtime_tools,
         ));
+        for finding in &mut found {
+            finding.path = finding.path.take().map(|path| origins.restored(&path));
+        }
         found
     }
 }

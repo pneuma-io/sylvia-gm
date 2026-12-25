@@ -28,6 +28,8 @@ fn runs_in_preflight(kind: EffectKind) -> bool {
             | E::TableLookup
             | E::SpatialQuery
             | E::Moment
+            | E::Feature
+            | E::Period
     )
 }
 
@@ -116,6 +118,8 @@ pub(crate) fn execute_effect(
         E::Condition => handle_conditional(&body, ctx, host),
         E::Log => handle_log(&body, ctx),
         E::Moment => super::moments::handle_moment(&body, effect_map, ctx, host.features()),
+        E::Feature => super::feature_use::handle_feature(&body, ctx, host.features()),
+        E::Period => super::feature_use::handle_period(&body, ctx, host.features()),
         E::Narrate => handle_narrate(&body, effect_map, ctx),
         E::Publish => handle_publish(&body, ctx),
         E::CreateEntity => handle_create_entity(&body, ctx),

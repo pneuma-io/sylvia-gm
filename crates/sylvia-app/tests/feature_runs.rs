@@ -16,7 +16,7 @@ use sylvia_base::JsonMap;
 use sylvia_domain::authority::{MechanicContext, MechanicOutcome};
 use sylvia_domain::package_archive::admit_package_archive;
 use sylvia_domain::package_library::ToolDeclaration;
-use sylvia_engine::ruleset::character_features;
+use sylvia_engine::ruleset::character_features::{self, CharacterFeatures};
 
 const NAMESPACE: &str = "example.lantern-post";
 const SOURCE: &str = include_str!("lantern_post/ruleset-source.yaml");
@@ -52,6 +52,8 @@ struct Night {
     state: Json,
     entities: Json,
     sheets: Json,
+    /// Whether couriers are taking turns, and whose it is.
+    combat: Json,
 }
 
 impl Night {
@@ -61,7 +63,54 @@ impl Night {
             state: json!({"dark": true}),
             entities: json!({"ann": {"oil": 3, "knacks": knacks}, "crate": {}}),
             sheets: json!({"ann": {"name": "Ann", "trades": trades}}),
+            combat: json!({}),
         }
+    }
+
+    /// The same night after it is saved, closed and opened again.
+    fn reopened(&self) -> Self {
+        let again = |value: &Json| serde_json::from_str(&value.to_string()).expect("it reads back");
+        Self {
+            state: again(&self.state),
+            entities: again(&self.entities),
+            sheets: again(&self.sheets),
+            combat: again(&self.combat),
+        }
+    }
+
+    /// The night after Ann uses a feature of hers.
+    fn uses(&self, feature: &str) -> Self {
+        self.after("use_knack", &json!({"courier": "ann", "feature": feature}))
+    }
+
+    /// Why Ann can't use a feature: what the Game Master is told, then what the player's own check
+    /// says.
+    fn refusal(&self, feature: &str) -> String {
+        let inputs = json!({"courier": "ann", "feature": feature});
+        let player = self.check("use_knack", &inputs).reason.expect("the player's check refuses too");
+        match self.call("use_knack", &inputs) {
+            Err(MechanicFailure::Rejected(refused)) => format!("{refused:?} / {player}"),
+            other => panic!("Ann can't use {feature}: {other:?}"),
+        }
+    }
+
+    fn passes(&self, inputs: &Json) -> Self {
+        let mut inputs = inputs.clone();
+        inputs["courier"] = json!("ann");
+        self.after("pass_time", &inputs)
+    }
+
+    /// Whether a courier's features say `label` on an errand.
+    fn says(&self, courier: &str, label: &str) -> bool {
+        let errand = self.after("run_errand", &json!({"courier": courier, "errand": "sneak"}));
+        errand.state["errand"]["because"].as_array().unwrap().contains(&json!(label))
+    }
+
+    /// The night on a courier's turn, or between turns that are still being taken.
+    fn on_turn_of(&self, courier: Option<&str>) -> Self {
+        let mut night = self.clone();
+        night.combat = json!({"turns_running": true, "walking": courier});
+        night
     }
 
     fn by_day(mut self) -> Self {
@@ -73,6 +122,7 @@ impl Night {
         let mut roots = JsonMap::new();
         roots.insert(format!("{NAMESPACE}.state"), self.state.clone());
         roots.insert(format!("{NAMESPACE}.entities"), self.entities.clone());
+        roots.insert(format!("{NAMESPACE}.combat"), self.combat.clone());
         roots
     }
 
@@ -116,6 +166,7 @@ impl Night {
             match mutation.key.as_str() {
                 "state" => next.state = mutation.value,
                 "entities" => next.entities = mutation.value,
+                "combat" => next.combat = mutation.value,
                 other => panic!("unexpected root {other}"),
             }
         }
@@ -139,6 +190,14 @@ impl Night {
                 &BTreeSet::new(),
             )
     }
+}
+
+/// Lantern Post's features, as its runtime declares them.
+fn declared() -> CharacterFeatures {
+    let runtime = std::str::from_utf8(&installed().runtime).expect("text");
+    let runtime =
+        sylvia_base::yaml::safe_load(runtime).expect("YAML").to_data().expect("data").expect("a value");
+    character_features::declared(&runtime).expect("Lantern Post declares features")
 }
 
 fn lampwright(rank: i64) -> Json {
@@ -266,11 +325,7 @@ fn features_come_from_the_saved_state_alone() {
     let night = Night::of(&lampwright(3), &json!(["light_feet"]));
     let played = night.after("run_errand", &json!({"courier": "ann", "errand": "sneak"}));
     assert_eq!(played.entities, night.entities, "raising a moment writes nothing on the holder");
-    let reopened = Night {
-        state: serde_json::from_str(&played.state.to_string()).unwrap(),
-        entities: serde_json::from_str(&played.entities.to_string()).unwrap(),
-        sheets: serde_json::from_str(&played.sheets.to_string()).unwrap(),
-    };
+    let reopened = played.reopened();
     assert_eq!(reopened.errand("sneak")["because"], json!(["Night Eyes", "Light Feet"]));
     // A knack learned in play speaks at the next moment, with nothing else to update.
     let learned = reopened.after("learn_knack", &json!({"courier": "ann", "knack": "steady_hand"}));
@@ -294,15 +349,14 @@ fn a_change_of_the_wrong_type_stops_the_action() {
 /// a feature added to the ruleset is played by this test without a line written for it.
 #[test]
 fn every_declared_feature_speaks_when_its_holder_reaches_its_moment() {
-    let runtime = sylvia_base::yaml::safe_load(std::str::from_utf8(&installed().runtime).unwrap())
-        .unwrap()
-        .to_data()
-        .unwrap()
-        .unwrap();
-    let declared = character_features::declared(&runtime).expect("Lantern Post declares features");
+    let declared = declared();
     assert!(!declared.features.is_empty());
-    for (name, feature) in &declared.features {
-        for by in &feature.held_by {
+    for (name, feature) in declared.features.iter().filter(|(_, feature)| !feature.answers.is_empty()) {
+        for held in &feature.held_by {
+            // One held only while another is in effect is its holder's who uses that one.
+            let first = held.during.as_ref().map(|during| &declared.features[during]);
+            let by =
+                held.row.as_ref().or(first.and_then(|first| first.held_by[0].row.as_ref())).expect("a row");
             let (trades, knacks) = match by.source.as_str() {
                 "trade" => (json!([{"id": by.id, "rank": by.level.unwrap_or(1)}]), json!([])),
                 "knack" => (json!([]), json!([by.id])),
@@ -311,12 +365,168 @@ fn every_declared_feature_speaks_when_its_holder_reaches_its_moment() {
             };
             let mut night = Night::of(&trades, &knacks);
             night.sheets["ann"]["guilds"] = json!({"lampwright": by.id});
+            night = night.on_turn_of(Some("ann"));
+            if let Some(during) = &held.during {
+                night = night.uses(during);
+            }
             let heard = ["deliver", "search", "sneak"].iter().any(|errand| {
                 let because = night.errand(errand)["because"].clone();
                 because.as_array().unwrap().contains(&json!(feature.label))
             });
             assert!(heard, "{name} speaks when held by {by:?}");
         }
+    }
+}
+
+#[test]
+fn a_use_does_what_it_says_and_costs_what_it_says() {
+    let night = Night::of(&lampwright(2), &json!([]));
+    let lit = night.uses("flare");
+    assert_eq!((&lit.state["lit_by"], &lit.entities["ann"]["oil"]), (&json!("ann"), &json!(2)));
+    // It has no limit but what it costs, and leaves nothing behind on Ann.
+    assert_eq!(lit.entities["ann"].get("feature_uses"), None);
+
+    let mut dry = night.clone();
+    dry.entities["ann"]["oil"] = json!(0);
+    assert!(dry.refusal("flare").contains("Oil"), "{}", dry.refusal("flare"));
+    assert!(night.by_day().refusal("flare").contains("It isn't dark yet."));
+}
+
+#[test]
+fn only_one_who_has_a_feature_can_use_it() {
+    let refused = Night::of(&lampwright(1), &json!([])).refusal("flare");
+    assert!(refused.contains("doesn't have Flare") && refused.contains("You don't have Flare."), "{refused}");
+    assert!(Night::of(&runner(9), &json!([])).refusal("flare").contains("doesn't have Flare"));
+}
+
+#[test]
+fn a_limited_use_is_spent_until_its_own_period_begins() {
+    // Rank 3 lights the lamp twice a night.
+    let night = Night::of(&lampwright(3), &json!([]));
+    let twice = night.uses("hooded_lamp").reopened().uses("hooded_lamp").reopened();
+    assert_eq!(twice.entities["ann"]["feature_uses"], json!({"hooded_lamp": 2}));
+    let refused = twice.refusal("hooded_lamp");
+    assert!(
+        refused.contains("Every use of Hooded Lamp is spent. They come back when the next night falls."),
+        "{refused}"
+    );
+    // Another period brings nothing back.
+    let belled = twice.passes(&json!({"bell": true}));
+    assert_eq!(belled.entities["ann"]["feature_uses"], json!({"hooded_lamp": 2}));
+    let again = twice.passes(&json!({"nightfall": true}));
+    assert_eq!(again.entities["ann"]["feature_uses"], json!({}));
+    again.uses("hooded_lamp");
+    // One use given back is one use, and only one that was spent can be.
+    let refilled = twice.after("tend_lamp", &json!({"courier": "ann", "does": "refill"}));
+    assert_eq!(refilled.entities["ann"]["feature_uses"], json!({"hooded_lamp": 1}));
+    assert!(night.call("tend_lamp", &json!({"courier": "ann", "does": "refill"})).is_err());
+}
+
+#[test]
+fn a_lasting_use_is_in_effect_until_its_time_is_up() {
+    // Ten minutes for each rank, two ticks a minute.
+    let lit = Night::of(&lampwright(3), &json!([])).uses("hooded_lamp").reopened();
+    assert_eq!(
+        lit.entities["ann"]["features_in_effect"],
+        json!([{"feature": "hooded_lamp", "from": "ann", "until": 60}])
+    );
+    assert!(lit.says("ann", "Lamplight"));
+    assert!(lit.passes(&json!({"ticks": 59})).reopened().says("ann", "Lamplight"));
+    let out = lit.passes(&json!({"ticks": 60}));
+    assert!(!out.says("ann", "Lamplight"));
+    // Lighting it again replaces the row that is over.
+    let relit = out.uses("hooded_lamp");
+    assert_eq!(
+        relit.entities["ann"]["features_in_effect"],
+        json!([{"feature": "hooded_lamp", "from": "ann", "until": 120}])
+    );
+    // It can be ended early.
+    let doused = lit.after("tend_lamp", &json!({"courier": "ann", "does": "put_out"}));
+    assert_eq!(doused.entities["ann"]["features_in_effect"], json!([]));
+    assert!(!doused.says("ann", "Lamplight"));
+}
+
+#[test]
+fn a_feature_can_be_in_effect_on_another() {
+    let mut night = Night::of(&lampwright(3), &json!([]));
+    night.entities["ben"] = json!({"oil": 0, "knacks": []});
+    night.sheets["ben"] = json!({"name": "Ben", "trades": []});
+    assert!(!night.says("ben", "Lamplight"));
+    let shared = night.after("tend_lamp", &json!({"courier": "ann", "friend": "ben", "does": "share"}));
+    // As long as Ann's would last, and hers, not his.
+    assert_eq!(
+        shared.entities["ben"]["features_in_effect"],
+        json!([{"feature": "hooded_lamp", "from": "ann", "until": 60}])
+    );
+    assert!(shared.says("ben", "Lamplight") && !shared.says("ann", "Lamplight"));
+}
+
+#[test]
+fn a_use_that_lasts_turns_ends_with_them() {
+    let mut night = Night::of(&runner(3), &json!([])).on_turn_of(Some("ann"));
+    night.entities["ann"]["turns"] = json!(4);
+    let quick = night.uses("quick_step").reopened();
+    assert_eq!(
+        quick.entities["ann"]["features_in_effect"],
+        json!([{"feature": "quick_step", "from": "ann", "turn_of": "ann", "until_turn": 5}])
+    );
+    assert_eq!(quick.errand("search")["bonus"], 2);
+    let next_turn = quick.passes(&json!({"new_turn": true}));
+    assert_eq!(next_turn.errand("search")["bonus"], 0, "her next turn has started");
+    let mut over = quick.clone();
+    over.combat = json!({});
+    assert_eq!(over.errand("search")["bonus"], 0, "nobody is taking turns");
+    // A feature held only during another still asks for its own level.
+    let new = Night::of(&runner(2), &json!([])).on_turn_of(Some("ann"));
+    assert_eq!(new.uses("quick_step").errand("search")["bonus"], 0);
+}
+
+#[test]
+fn a_use_can_last_to_the_end_of_a_turn() {
+    let mut night = Night::of(&runner(2), &json!([])).on_turn_of(Some("ann"));
+    night.entities["ann"]["turns"] = json!(4);
+    // To the end of her next turn: through her own, the others' and her next.
+    let deep = night.uses("deep_breath").reopened();
+    assert_eq!(
+        deep.entities["ann"]["features_in_effect"],
+        json!([{"feature": "deep_breath", "from": "ann", "turn_of": "ann", "until_turn": 5, "through": true}])
+    );
+    let after = |night: &Night, walking: &str, turns: i64| {
+        let mut later = night.on_turn_of(Some(walking));
+        later.entities["ann"]["turns"] = json!(turns);
+        later
+    };
+    for (walking, turns, held) in [("ann", 4, true), ("ben", 4, true), ("ann", 5, true), ("ben", 5, false)] {
+        assert_eq!(after(&deep, walking, turns).says("ann", "Held Breath"), held, "{walking} {turns}");
+    }
+    // To the end of this turn.
+    let dashing = night.uses("dash");
+    assert!(dashing.says("ann", "At a Run"));
+    assert!(!after(&dashing, "ben", 4).says("ann", "At a Run"));
+    // Another's turn is this turn too, when she acts in it.
+    night.entities["ben"] = json!({"turns": 7});
+    let answering = night.on_turn_of(Some("ben")).uses("dash");
+    assert!(answering.says("ann", "At a Run"));
+    assert!(!after(&answering, "ann", 5).says("ann", "At a Run"));
+}
+
+/// Every feature with a use is used once by one who has it, found from the declarations.
+#[test]
+fn every_declared_use_can_be_used() {
+    let declared = declared();
+    let used: Vec<_> = declared.features.iter().filter(|(_, feature)| feature.used.is_some()).collect();
+    assert!(!used.is_empty());
+    for (name, feature) in used {
+        let by = feature.held_by[0].row.as_ref().expect("a row");
+        let night = Night::of(&json!([{"id": by.id, "rank": by.level.unwrap_or(1)}]), &json!([]))
+            .on_turn_of(Some("ann"));
+        assert_eq!(
+            night.check("use_knack", &json!({"courier": "ann", "feature": name})).reason,
+            None,
+            "{name} is offered"
+        );
+        let after = night.uses(name);
+        assert_ne!(after, night, "{name} does something");
     }
 }
 

@@ -26,11 +26,32 @@ state_kinds:
           help: {type: array, items: {type: string}}
           because: {type: array, items: {type: string}}
       over_the_wall: {type: string}
+      lit_by: {type: string}
+      ticks: {type: integer}
+  combat:
+    type: object
+    properties:
+      walking: {type: string}
   courier:
     type: object
     properties:
       oil: {type: integer}
       knacks: {type: array, items: {type: string}}
+      turns: {type: integer}
+      feature_uses: {type: object, additionalProperties: {type: integer}}
+      features_in_effect:
+        type: array
+        items:
+          type: object
+          properties:
+            feature: {type: string}
+            from: {type: string}
+            until: {type: integer}
+            turn_of: {type: string}
+            until_turn: {type: integer}
+            through: {type: boolean}
+resources:
+  oil: {label: Oil, kind: courier, field: oil, granted_by: [learn_knack]}
 character_features:
   kind: courier
   sources:
@@ -48,6 +69,11 @@ character_features:
         least: highest
         oil: lowest
         help: list
+  uses: {tool: use_knack, holder: courier, feature: feature}
+  clock: {now: state.ticks, minute: 2, turns: turns, turn_of: combat.walking}
+  periods:
+    bell: {back: at the next bell}
+    night: {back: when the next night falls}
   features:
     night_eyes:
       label: Night Eyes
@@ -75,6 +101,52 @@ character_features:
       label: The Watch's Ear
       held_by: {guild: night_watch, level: 4}
       answers: {at: errand_roll, when: errand == 'search', changes: {help: "'The night watch'"}}
+    flare:
+      label: Flare
+      held_by: {trade: lampwright, level: 2}
+      use:
+        needs: {condition: state.dark, reason: It isn't dark yet.}
+        spends: [{resource: oil, amount: 1}]
+        steps:
+        - set: {field: state.lit_by, value: _courier_id}
+    hooded_lamp:
+      label: Hooded Lamp
+      held_by: {trade: lampwright}
+      use:
+        limit: {times: 1 + level // 3, per: night}
+        lasts: {minutes: 10 * level}
+    lamplight:
+      label: Lamplight
+      held_by: {while: hooded_lamp}
+      answers: {at: errand_roll, changes: {help: "'A steady light'"}}
+    quick_step:
+      label: Quick Step
+      held_by: {trade: runner}
+      use:
+        limit: {times: 1, per: bell}
+        lasts: {turns: 1}
+    deep_breath:
+      label: Deep Breath
+      held_by: {trade: runner}
+      use:
+        lasts: {turn_ends: 1}
+    held_breath:
+      label: Held Breath
+      held_by: {while: deep_breath}
+      answers: {at: errand_roll, changes: {least: 4}}
+    dash:
+      label: Dash
+      held_by: {trade: runner, level: 2}
+      use:
+        lasts: {this_turn: true}
+    at_a_run:
+      label: At a Run
+      held_by: {while: dash}
+      answers: {at: errand_roll, changes: {oil: 0}}
+    long_stride:
+      label: Long Stride
+      held_by: {trade: runner, level: 3, while: quick_step}
+      answers: {at: errand_roll, changes: {bonus: 2}}
 action_guarantees:
   format: 1
 mechanic_families:
@@ -154,6 +226,51 @@ mechanic_families:
         field: state.errand
         value: {bonus: _helped.bonus + _level, because: _helped.said}
     narrative: {}
+  knack_use:
+    parameters:
+    - {name: courier, type: entity_id, source: choice, resolve: entity, kind: courier}
+    - {name: feature, type: enum, enum_values: [flare, hooded_lamp, quick_step, deep_breath, dash], source: choice}
+    pre_conditions: []
+    effects: []
+    narrative: {}
+  hour:
+    parameters:
+    - {name: courier, type: entity_id, source: choice, resolve: entity, kind: courier}
+    - {name: ticks, type: integer, source: choice, required: false, default: 0}
+    - {name: new_turn, type: boolean, source: choice, required: false, default: false}
+    - {name: bell, type: boolean, source: choice, required: false, default: false}
+    - {name: nightfall, type: boolean, source: choice, required: false, default: false}
+    pre_conditions: []
+    effects:
+    - set: {field: state.ticks, value: 'if(state.ticks == null, 0, state.ticks) + ticks'}
+    - condition: new_turn
+      on_true:
+      - set: {field: courier.turns, value: 'if(courier.turns == null, 0, courier.turns) + 1'}
+      - set: {field: combat.walking, value: _courier_id}
+    - condition: bell
+      on_true:
+      - period: {name: bell, holder: courier}
+    - condition: nightfall
+      on_true:
+      - period: {name: night, holder: courier}
+    narrative: {}
+  lamp:
+    parameters:
+    - {name: courier, type: entity_id, source: choice, resolve: entity, kind: courier}
+    - {name: does, type: enum, enum_values: [share, put_out, refill], source: choice}
+    - {name: friend, type: entity_id, source: choice, resolve: entity, kind: courier, required: false}
+    pre_conditions: []
+    effects:
+    - condition: does == 'share'
+      on_true:
+      - feature: {action: start, holder: friend, from: courier, feature: hooded_lamp}
+    - condition: does == 'put_out'
+      on_true:
+      - feature: {action: end, holder: courier, feature: hooded_lamp}
+    - condition: does == 'refill'
+      on_true:
+      - feature: {action: give_back, holder: courier, feature: hooded_lamp}
+    narrative: {}
 public_actions:
 - name: light_or_douse
   family: nightfall
@@ -215,6 +332,42 @@ public_actions:
   gameplay_resolution: engine_family
   deterministic_part: null
   gm_part: null
+- name: use_knack
+  family: knack_use
+  description: Use what a courier can do.
+  configure: {}
+  capability: example.lantern-post.errands
+  state_predicates: []
+  turn_statuses: [open]
+  writers: [dm]
+  reference_availability: included
+  gameplay_resolution: engine_family
+  deterministic_part: null
+  gm_part: null
+- name: pass_time
+  family: hour
+  description: Let time pass for a courier.
+  configure: {}
+  capability: example.lantern-post.errands
+  state_predicates: []
+  turn_statuses: [open]
+  writers: [dm]
+  reference_availability: included
+  gameplay_resolution: engine_family
+  deterministic_part: null
+  gm_part: null
+- name: tend_lamp
+  family: lamp
+  description: Share a lit lamp or put it out or refill it.
+  configure: {}
+  capability: example.lantern-post.errands
+  state_predicates: []
+  turn_statuses: [open]
+  writers: [dm]
+  reference_availability: included
+  gameplay_resolution: engine_family
+  deterministic_part: null
+  gm_part: null
 private_mechanics:
 - name: check_footing
   family: footing
@@ -251,6 +404,20 @@ participant_artifacts:
     properties:
       oil: {type: integer}
       knacks: {type: array, items: {type: string}}
+      turns: {type: integer}
+      feature_uses: {type: object, additionalProperties: {type: integer}}
+      features_in_effect:
+        type: array
+        items:
+          type: object
+          properties:
+            feature: {type: string}
+            from: {type: string}
+            until: {type: integer}
+            turn_of: {type: string}
+            until_turn: {type: integer}
+            through: {type: boolean}
+          additionalProperties: false
     additionalProperties: false
   initial_state_calculations: []
 operating_guide: null

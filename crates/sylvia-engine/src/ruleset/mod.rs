@@ -6,6 +6,7 @@ pub mod character_building;
 pub mod character_features;
 pub mod data_ops;
 pub mod expression_names;
+pub mod feature_uses;
 pub mod model;
 pub mod parameter_declarations;
 pub mod resources;

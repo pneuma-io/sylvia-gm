@@ -685,6 +685,13 @@ pub fn prepare_tool_context<'a>(
     }
     let mut ctx = build_context(tool, &merged, bridge, host, combat, budget, dice, choice, procedure, mode);
     inject_distance_vars(tool, &merged, &mut ctx);
+    // Who has a feature comes before anything the use of it needs.
+    if let Some(refused) = super::feature_use::check(tool_name, host.features(), &mut ctx)? {
+        let mut result = failure_with_context(&ctx, refused.error.clone(), "precondition")?;
+        result.failure_reasons = vec![refused.error];
+        result.player_reason = Some(refused.reason);
+        return Ok(Prepared::Result(Box::new(result)));
+    }
     let mut failures: Vec<String> = Vec::new();
     let mut player_reason: Option<String> = None;
     let mut evaluation_error: Option<String> = None;
@@ -886,6 +893,9 @@ pub fn execute_tool(
             spending::charge(bridge, &charges)?;
         }
         refresh_entity_snapshots(&mut ctx)?;
+    }
+    if mode != NestedMode::Preflight {
+        super::feature_use::begin(tool_name, host.features(), &mut ctx)?;
     }
     let effects = host.tool(tool_name).expect("prepared tools exist").effects.clone();
     match execute_effects(&effects, &mut ctx, host) {

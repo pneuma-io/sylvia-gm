@@ -509,6 +509,99 @@ read of a field no kind declares, a step whose holder can't hold features or tha
 than the moment says, a moment no tool reaches, and a tool that reads something from the result that
 the moment doesn't give back.
 
+### Features that are used
+
+A feature the player or the Game Master uses has a `use`. One tool uses them all, so a new one adds
+no tool. The section names that tool and says how the ruleset tells time:
+
+- `uses` names the `tool`, its input for the `holder` who uses the feature, and its input for which
+  `feature`: an enum of exactly the ids that have a `use`.
+- `clock` is for uses that last. `now` reads the time, a whole number that only grows, over `state`
+  and `combat`; `minute` is how much of it a minute is; `turns` is the holder's field that counts
+  the turns they have started; `turn_of` reads whose turn it is, an entity's id or null.
+- `periods` names the stretches of play a use can be limited to (a rest, a night, a turn). `back` is
+  when a use returns, in the player's words.
+
+A `use` holds any of these:
+
+- `needs`: what must be true, each a `condition` over the tool's inputs with the player's `reason`,
+  and the Game Master's `error` where that differs.
+- `spends`: what it costs, written as a tool's `spends`. The one who uses it pays.
+- `limit`: how many `times` `per` period. `times` is a number, or an expression over `actor`,
+  `actor_state`, `level` and `definitions`.
+- `lasts`: `{minutes: 10}` on the clock; `{turns: 1}`, to the start of the holder's turn that many
+  turns on; `{turn_ends: 1}`, to that turn's end; or `{this_turn: true}`, to the end of the turn it is
+  used in, whoever's that is. What lasts turns ends when turns stop. A number may be an expression as
+  for `times`.
+- `steps`: what it does, written as a tool's `effects`. They read the used feature as `_feature`, its
+  `id` and `level`, and run once it is paid for, counted and in effect.
+
+`held_by` may add `while`, a feature that must be in effect on the holder: `{while: hooded_lamp}`, or
+`{trade: runner, level: 3, while: quick_step}`.
+
+```yaml
+character_features:
+  uses: {tool: use_knack, holder: courier, feature: feature}
+  clock: {now: state.ticks, minute: 2, turns: turns}
+  periods:
+    night: {back: when the next night falls}
+  features:
+    flare:
+      label: Flare
+      held_by: {trade: lampwright, level: 2}
+      use:
+        needs: {condition: state.dark, reason: It isn't dark yet.}
+        spends: [{resource: oil, amount: 1}]
+        steps:
+        - set: {field: state.lit_by, value: _courier_id}
+    hooded_lamp:
+      label: Hooded Lamp
+      held_by: {trade: lampwright}
+      use:
+        limit: {times: 1 + level // 3, per: night}
+        lasts: {minutes: 10 * level}
+    lamplight:
+      label: Lamplight
+      held_by: {while: hooded_lamp}
+      answers: {at: errand_roll, changes: {bonus: 1}}
+```
+
+The engine checks that the holder has the feature and a use of it left, before anything `needs`
+names, and says so when they don't. Two steps move what it keeps:
+
+- `period: {name, holder}` begins a period for a holder: their uses limited to it come back. Every
+  period has a step that begins it.
+- `feature: {action, holder, feature}` does one of three things. `start` puts a feature in effect on
+  the holder without using it, `end` ends it, and `give_back` returns `uses` of it, 1 unless it says
+  another number and never more than were spent. `from` names whose feature it is, when that isn't
+  the holder: a creature is under one use of a feature by each creature at a time.
+
+What was used and what is in effect are saved on the holder, in two fields its kind declares when a
+feature needs them. Only the engine writes them.
+
+```yaml
+state_kinds:
+  courier:
+    properties:
+      feature_uses: {type: object, additionalProperties: {type: integer}}
+      features_in_effect:
+        type: array
+        items:
+          type: object
+          properties:
+            feature: {type: string}
+            from: {type: string}
+            until: {type: integer}
+            turn_of: {type: string}
+            until_turn: {type: integer}
+            through: {type: boolean}
+```
+
+The ruleset check reads a use as part of the tool that runs it, and reports a mistake at the
+feature. It also reports a feature the tool's input leaves out, a limit whose period doesn't exist
+or never begins, a length of time the clock can't tell, a `while` that names a feature that never
+lasts, a feature that does nothing, and a missing saved field.
+
 ## Rich unbound profiles
 
 V1 and v2 have distinct published definitions. A v1 source keeps its original

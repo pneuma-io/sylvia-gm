@@ -290,6 +290,10 @@ fn names_unknown(ruleset: &Data, any_private: bool) -> Vec<UnknownName> {
         if !any_private {
             scope.remove(ANY_PRIVATE);
         }
+        let uses = features.as_ref().and_then(|features| features.uses.as_ref());
+        if uses.is_some_and(|uses| uses.tool == *name) {
+            scope.insert(crate::exec::feature_use::USED.to_owned());
+        }
         let results = moment_results(tool, features.as_ref());
         let mut reads = Reads { scope: &scope, results: &results, found: &mut found };
         if let Some(Data::List(conditions)) = tool.get_str("pre_conditions") {

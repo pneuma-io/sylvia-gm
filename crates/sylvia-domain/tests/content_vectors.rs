@@ -132,13 +132,14 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "package_runtime",
-            "d6a86cdde58d940936062b4d0c43c5a531351fee7b79f0d9300453c1c8c6594a",
+            "484e9b53ce680eea41aa531ac1804c678ac70fa914f6206c30dc2cbfe26e6d79",
             "VD11: a runtime may declare action_guarantees (#291); VD16: the play_effect step (#917); \
              VD18: a runtime may declare character_building (#1158); VD19: state kinds and a parameter's kind (#1152); \
              VD20: a precondition's reason (#1152); \
              VD21: resources and what a tool spends (#1152); VD22: when a payment applies, a list of refills (#1152); \
              VD23: the turn starts (#1152); VD24: a tool may say it costs nothing (#1152); \
-             what characters have (docs/rust-port/differences/features-are-declared-as-data.md)",
+             what characters have (docs/rust-port/differences/features-are-declared-as-data.md); \
+             features that are used (docs/rust-port/differences/features-can-be-used.md)",
         ),
         (
             "package_archive",
@@ -168,7 +169,8 @@ fn catalogue_matches_python_bytes() {
              VD23: a source may declare the action guarantees, among them the turn starts (#1152); \
              VD24: a tool may say it costs nothing (#1152); \
              what a version changes for the player (docs/rust-port/differences/update-says-what-changes.md); \
-             what characters have (docs/rust-port/differences/features-are-declared-as-data.md)",
+             what characters have (docs/rust-port/differences/features-are-declared-as-data.md); \
+             features that are used (docs/rust-port/differences/features-can-be-used.md)",
         ),
     ];
     for (name, expected) in hashes {

@@ -9,6 +9,7 @@ pub mod context;
 pub mod effect_events;
 pub mod effects;
 pub mod error;
+pub mod feature_use;
 pub mod handlers;
 pub mod moments;
 pub mod procedures;

@@ -17,8 +17,8 @@ use super::error::ExecError;
 use crate::expr::value::{numeric, numeric_cmp, Dict, Value};
 use crate::expr::{ops, EvalError};
 use crate::ruleset::character_features::{
-    self, CharacterFeatures, Combine, HeldBy, Moment, Source, LEVEL, MOMENT_STEP, RECORD_ROOT, ROW, SAID,
-    SECTION,
+    self, CharacterFeatures, Combine, Feature, HeldRow, Moment, Source, LEVEL, MOMENT_STEP, RECORD_ROOT, ROW,
+    SAID, SECTION,
 };
 use crate::ruleset::resources::ENTITY_ROOT;
 use crate::ruleset::runtime_tables::RuntimeTables;
@@ -46,10 +46,17 @@ impl Features {
         }
         Self { declared, at }
     }
+
+    pub fn declared(&self) -> &CharacterFeatures {
+        &self.declared
+    }
 }
 
 /// What a holder has through one source: each row's id and level.
 type Held = Vec<(String, Option<i64>)>;
+
+/// What a holder has through each source read so far.
+pub(crate) type HeldBySource<'a> = BTreeMap<&'a str, Held>;
 
 /// The `moment` step: `{name, holder, gives}`, its result kept in the step's private `store_as`.
 pub(crate) fn handle_moment(
@@ -92,16 +99,26 @@ pub(crate) fn handle_moment(
             };
             given.insert(name.clone(), value);
         }
-        let vars = holder_roots(&holder, ctx.state_bridge.as_deref())?;
-        let params = std::mem::replace(&mut ctx.params, given);
-        let own = std::mem::replace(&mut ctx.vars, vars);
-        let answered = answer(features, answers, ctx, &mut result);
-        ctx.params = params;
-        ctx.vars = own;
-        answered?;
+        as_holder(&holder, given, ctx, |ctx| answer(features, answers, ctx, &mut result))?;
     }
     ctx.vars.insert(store_as, result.into_value());
     Ok(())
+}
+
+/// Runs `reads` with the names an answer has: what it is given, and the holder.
+pub(crate) fn as_holder<'c, T>(
+    holder: &str,
+    given: Dict,
+    ctx: &mut ExecutionContext<'c>,
+    reads: impl FnOnce(&mut ExecutionContext<'c>) -> Result<T, ExecError>,
+) -> Result<T, ExecError> {
+    let vars = holder_roots(holder, ctx.state_bridge.as_deref())?;
+    let params = std::mem::replace(&mut ctx.params, given);
+    let own = std::mem::replace(&mut ctx.vars, vars);
+    let read = reads(ctx);
+    ctx.params = params;
+    ctx.vars = own;
+    read
 }
 
 /// The holder as an answer reads them: their entity, and their record when they have one.
@@ -123,23 +140,11 @@ fn answer(
     ctx: &mut ExecutionContext<'_>,
     result: &mut Combined<'_>,
 ) -> Result<(), ExecError> {
-    let mut held: BTreeMap<&str, Held> = BTreeMap::new();
+    let mut held = HeldBySource::new();
     for (feature, answer) in answers {
         let feature = &features.declared.features[*feature];
         let answer = &feature.answers[*answer];
-        let mut level = None;
-        for by in &feature.held_by {
-            let Some(source) = features.declared.sources.get(&by.source) else { continue };
-            if !held.contains_key(by.source.as_str()) {
-                let rows = rows_held(source, ctx)?;
-                held.insert(&by.source, rows);
-            }
-            level = meets(by, &held[by.source.as_str()]);
-            if level.is_some() {
-                break;
-            }
-        }
-        let Some(level) = level else { continue };
+        let Some(level) = level_held(&features.declared, feature, &mut held, ctx)? else { continue };
         ctx.vars.insert(LEVEL.into(), Value::Int(level));
         if let Some(when) = &answer.when {
             if !ctx.with_eval(|eval| crate::expr::evaluate_condition(when, eval))? {
@@ -156,6 +161,34 @@ fn answer(
         }
     }
     Ok(())
+}
+
+/// The level at which the holder has `feature`, by the first of its ways they meet; `None` when they
+/// don't have it. The context holds the holder ([`as_holder`]).
+pub(crate) fn level_held<'a>(
+    declared: &'a CharacterFeatures,
+    feature: &'a Feature,
+    held: &mut HeldBySource<'a>,
+    ctx: &mut ExecutionContext<'_>,
+) -> Result<Option<i64>, ExecError> {
+    for by in &feature.held_by {
+        if let Some(during) = &by.during {
+            if !super::feature_use::in_effect(declared, during, ctx)? {
+                continue;
+            }
+        }
+        let Some(row) = &by.row else { return Ok(Some(0)) };
+        let Some(source) = declared.sources.get(&row.source) else { continue };
+        if !held.contains_key(row.source.as_str()) {
+            let rows = rows_held(source, ctx)?;
+            held.insert(&row.source, rows);
+        }
+        let level = meets(row, &held[row.source.as_str()]);
+        if level.is_some() {
+            return Ok(level);
+        }
+    }
+    Ok(None)
 }
 
 /// A declared value: each text in it is an expression, and one that works out to nothing is null. A
@@ -178,8 +211,8 @@ fn evaluated(declared: &Value, ctx: &ExecutionContext<'_>) -> Result<Value, Exec
     }
 }
 
-/// The level at which the holder meets `by`: 0 when the source has none. `None` when they don't.
-fn meets(by: &HeldBy, held: &Held) -> Option<i64> {
+/// The level at which the holder has the row `by` names: 0 when the source has none. `None` when they don't.
+fn meets(by: &HeldRow, held: &Held) -> Option<i64> {
     held.iter()
         .filter(|(id, _)| *id == by.id)
         .map(|(_, level)| level.unwrap_or(0))

@@ -21,6 +21,7 @@ mod finding;
 pub mod locate;
 mod rules;
 pub mod rules_controls;
+mod rules_feature_uses;
 mod rules_features;
 mod rules_item_names;
 mod rules_resources;
@@ -238,6 +239,11 @@ pub const RULES: &[Rule] = &[
         code: "moment_step_invalid",
         requires: "a moment step raises a declared moment, for an input that can hold features, and gives it exactly \
                    what it declares",
+    },
+    Rule {
+        code: "feature_use_invalid",
+        requires: "a feature that can be used names its use tool's input, a period some step begins and a time the \
+                   clock tells, does something, and is counted in fields its holder's kind declares",
     },
     Rule { code: "moment_never_raised", requires: "a tool raises every declared moment" },
     Rule {

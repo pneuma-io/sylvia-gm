@@ -29,6 +29,12 @@
 //!       store_as: _features          # _features.bonus, _features.reroll_ones, _features.said
 //! ```
 //!
+//! A feature the player uses (a button, a call of the Game Master's) has a `use`: what it needs and
+//! costs, how often, how long it stays in effect, and the steps it takes. The section names the one
+//! tool that uses them, and `ruleset/feature_uses.rs` writes each feature's conditions, cost and
+//! steps into that tool when the Ruleset is read, so a use is checked, paid and refused as any
+//! other action is.
+//!
 //! This module reads the declarations into types. Their findings are the Ruleset check's
 //! (`sylvia-app` `ruleset_check/rules_features.rs`); admission has checked their shapes
 //! (`package_runtime.json`).
@@ -52,6 +58,12 @@ pub const ROW: &str = "row";
 pub const LEVEL: &str = "level";
 /// The result's list of the features that spoke, by label.
 pub const SAID: &str = "said";
+/// In `held_by`, a feature that must be in effect on the holder.
+pub const WHILE: &str = "while";
+/// The holder's saved field with each limited feature's uses since its period began, by its id.
+pub const FEATURE_USES: &str = "feature_uses";
+/// The holder's saved field with a row for each feature in effect on them.
+pub const FEATURES_IN_EFFECT: &str = "features_in_effect";
 
 /// The whole section.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -63,6 +75,46 @@ pub struct CharacterFeatures {
     pub moments: BTreeMap<String, Moment>,
     /// In the author's order, the order they are combined and named in.
     pub features: IndexMap<String, Feature>,
+    /// The tool that uses a feature.
+    pub uses: Option<Uses>,
+    /// How the Ruleset tells time, for features that stay in effect.
+    pub clock: Option<Clock>,
+    /// The Ruleset's own periods a use can be limited to (a rest, a turn, a night).
+    #[serde(default)]
+    pub periods: BTreeMap<String, Period>,
+}
+
+/// The one tool that uses features, and the inputs that say whose and which.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Uses {
+    pub tool: String,
+    /// The input naming who uses it, an entity of the section's kind.
+    pub holder: String,
+    /// The input naming the feature, by its id.
+    pub feature: String,
+}
+
+/// The Ruleset's time.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Clock {
+    /// The time now, a whole number that only grows, over `state` and `combat`.
+    pub now: Option<String>,
+    /// How much of it a minute is.
+    pub minute: Option<i64>,
+    /// The holder's field that counts the turns they have started.
+    pub turns: Option<String>,
+    /// Whose turn it is, an entity's id or null, over `state` and `combat`.
+    pub turn_of: Option<String>,
+}
+
+/// A stretch of play a use can be limited to.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Period {
+    /// When a use comes back, in the player's words: "at the next bell".
+    pub back: String,
 }
 
 /// A list on the holder whose rows say what they have.
@@ -146,13 +198,102 @@ pub struct Feature {
     /// Who has it. Of several, the first the holder meets gives the feature its level.
     #[serde(deserialize_with = "one_or_more")]
     pub held_by: Vec<HeldBy>,
-    #[serde(deserialize_with = "one_or_more")]
+    #[serde(default, deserialize_with = "one_or_more")]
     pub answers: Vec<Answer>,
+    /// What using it takes and does; none for a feature nobody uses.
+    #[serde(rename = "use")]
+    pub used: Option<Use>,
 }
 
-/// One way to have a feature, written `{<source>: <id>, level: <at least>}`.
+/// What using a feature takes and does.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Use {
+    /// What must hold for it to be used, over the tool's inputs.
+    #[serde(default, deserialize_with = "one_or_more")]
+    pub needs: Vec<Need>,
+    /// What it costs, as a tool's `spends` without the holder, who is the one using it.
+    #[serde(default)]
+    pub spends: Vec<Json>,
+    pub limit: Option<Limit>,
+    pub lasts: Option<Lasts>,
+    /// The steps it takes, as a tool's effects.
+    #[serde(default)]
+    pub steps: Vec<Json>,
+}
+
+/// A condition of a use, with the Game Master's words and the player's.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Need {
+    pub condition: String,
+    /// The Game Master's words; the player's, when left out.
+    pub error: Option<String>,
+    pub reason: String,
+}
+
+/// How often it can be used.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Limit {
+    pub times: Count,
+    /// One of the section's periods.
+    pub per: String,
+}
+
+/// How long it stays in effect, written `{minutes: 10}`, `{turns: 1}`, `{turn_ends: 1}` or
+/// `{this_turn: true}`. The last three are over at once when turns stop.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Lasts {
+    /// On the clock.
+    Minutes(Count),
+    /// To the start of the user's turn that many turns on.
+    Turns(Count),
+    /// To the end of the user's turn that many turns on.
+    TurnEnds(Count),
+    /// To the end of the turn it is used in, whoever's that is.
+    ThisTurn(Always),
+}
+
+/// `true`, the one value of a key that only says something is so.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(try_from = "bool")]
+pub struct Always;
+
+impl TryFrom<bool> for Always {
+    type Error = &'static str;
+
+    fn try_from(said: bool) -> Result<Self, Self::Error> {
+        if said {
+            Ok(Self)
+        } else {
+            Err("write true, or leave it out")
+        }
+    }
+}
+
+/// A whole number, or an expression over `actor`, `actor_state`, `level` and `definitions`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(untagged)]
+pub enum Count {
+    Number(i64),
+    Expression(String),
+}
+
+/// One way to have a feature, written `{<source>: <id>, level: <at least>}`, `{while: <feature>}`
+/// or both.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HeldBy {
+    /// The row that gives it; none when being under a feature's effect is enough.
+    pub row: Option<HeldRow>,
+    /// A feature that must be in effect on the holder.
+    pub during: Option<String>,
+}
+
+/// A row of a source, by its id.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HeldRow {
     pub source: String,
     pub id: String,
     /// The least level that gives it; without one, having the row does.
@@ -180,9 +321,17 @@ impl<'de> Deserialize<'de> for HeldBy {
                 Some(level.as_i64().ok_or_else(|| D::Error::custom("held_by level is an integer"))?)
             }
         };
+        let during = match declared.remove(WHILE) {
+            None => None,
+            Some(Json::String(feature)) => Some(feature),
+            Some(_) => return Err(D::Error::custom("held_by while names a feature")),
+        };
         let mut sources = declared.into_iter();
         match (sources.next(), sources.next()) {
-            (Some((source, Json::String(id))), None) => Ok(Self { source, id, level }),
+            (Some((source, Json::String(id))), None) => {
+                Ok(Self { row: Some(HeldRow { source, id, level }), during })
+            }
+            (None, _) if during.is_some() && level.is_none() => Ok(Self { row: None, during }),
             _ => Err(D::Error::custom("held_by names one source and the id held in it")),
         }
     }
@@ -222,6 +371,20 @@ pub fn declared_in(section: &Data) -> Option<CharacterFeatures> {
     serde_json::from_value(section.to_loaded().to_json().ok()?).ok()
 }
 
+/// The holder's fields the engine writes: the counts of limited uses, and what is in effect.
+pub fn engine_written(raw: &Data) -> Vec<(String, Vec<String>)> {
+    let Some(declared) = declared(raw) else { return Vec::new() };
+    saved_fields(&declared).map(|field| (declared.kind.clone(), vec![field.to_owned()])).collect()
+}
+
+/// The saved fields a section's holders need.
+pub fn saved_fields(declared: &CharacterFeatures) -> impl Iterator<Item = &'static str> {
+    let any = |has: fn(&Use) -> bool| declared.features.values().filter_map(|one| one.used.as_ref()).any(has);
+    [(FEATURE_USES, any(|used| used.limit.is_some())), (FEATURES_IN_EFFECT, any(|used| used.lasts.is_some()))]
+        .into_iter()
+        .filter_map(|(field, needed)| needed.then_some(field))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -253,6 +416,10 @@ character_features:
       - {at: errand_roll, changes: {reroll_ones: true}}
 ";
 
+    fn by(source: &str, id: &str, level: Option<i64>) -> HeldBy {
+        HeldBy { row: Some(HeldRow { source: source.into(), id: id.into(), level }), during: None }
+    }
+
     #[test]
     fn the_declarations_read_into_types() {
         let features = declared(&data(RUNTIME)).expect("features");
@@ -261,16 +428,10 @@ character_features:
         assert_eq!(moment.gives["after_dark"], Given::Type(GivenType::Boolean));
         assert_eq!(moment.changes["bonus"], Combine::Sum);
         let night_eyes = &features.features["night_eyes"];
-        assert_eq!(
-            night_eyes.held_by,
-            [HeldBy { source: "trade".into(), id: "lampwright".into(), level: Some(3) }]
-        );
+        assert_eq!(night_eyes.held_by, [by("trade", "lampwright", Some(3))]);
         assert_eq!(night_eyes.answers[0].when.as_deref(), Some("after_dark"));
         let light_feet = &features.features["light_feet"];
-        assert_eq!(
-            light_feet.held_by[1],
-            HeldBy { source: "knack".into(), id: "light_feet".into(), level: None }
-        );
+        assert_eq!(light_feet.held_by[1], by("knack", "light_feet", None));
         assert_eq!(light_feet.answers.len(), 2);
         assert_eq!(features.features.keys().collect::<Vec<_>>(), ["night_eyes", "light_feet"]);
     }
@@ -283,6 +444,9 @@ character_features:
         assert!(read("{trade: lampwright}"));
         assert!(!read("{trade: lampwright, knack: lamps}"));
         assert!(!read("{level: 3}"));
+        assert!(read("{while: light_feet}"));
+        assert!(read("{trade: lampwright, level: 3, while: light_feet}"));
+        assert!(!read("{level: 3, while: light_feet}"));
         assert!(!read("{trade: lampwright, level: three}"));
     }
 

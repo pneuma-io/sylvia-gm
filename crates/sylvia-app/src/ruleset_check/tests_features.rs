@@ -13,6 +13,7 @@ const SECTION_INVALID: &str = "character_features_invalid";
 const FEATURE_INVALID: &str = "feature_invalid";
 const STEP_INVALID: &str = "moment_step_invalid";
 const NEVER_RAISED: &str = "moment_never_raised";
+const USE_INVALID: &str = "feature_use_invalid";
 
 /// Lantern Post's findings with `find` replaced once by `replace`.
 fn findings_with(find: &str, replace: &str) -> Vec<RulesetDiagnostic> {
@@ -50,6 +51,12 @@ fn only(found: &[RulesetDiagnostic], code: &str, path: &str, says: &[&str]) {
     for part in says {
         assert!(finding.message.contains(part), "{part:?} in {:?}", finding.message);
     }
+}
+
+/// The findings of rule `code` alone, where a mistake has others follow from it.
+fn of(code: &str, mut found: Vec<RulesetDiagnostic>) -> Vec<RulesetDiagnostic> {
+    found.retain(|finding| finding.code == code);
+    found
 }
 
 #[test]
@@ -239,12 +246,14 @@ fn a_step_gives_exactly_what_its_moment_declares() {
 
 #[test]
 fn a_moment_nothing_raises_names_the_features_it_silences() {
-    let source = SOURCE.replacen(
-        "  features:\n    night_eyes:",
-        "    dawn: {changes: {bonus: sum}}\n  features:\n    early_riser:\n      label: Early Riser\n      \
-         held_by: {trade: runner}\n      answers: {at: dawn, changes: {bonus: 1}}\n    night_eyes:",
-        1,
-    );
+    let source = SOURCE
+        .replacen("        help: list\n", "        help: list\n    dawn: {changes: {bonus: sum}}\n", 1)
+        .replacen(
+            "    night_eyes:\n",
+            "    early_riser:\n      label: Early Riser\n      held_by: {trade: runner}\n      \
+             answers: {at: dawn, changes: {bonus: 1}}\n    night_eyes:\n",
+            1,
+        );
     only(
         &findings(&source),
         NEVER_RAISED,
@@ -270,5 +279,184 @@ fn a_misspelt_read_of_a_moments_result_is_found() {
         "runtime_expression_name_unknown",
         "$.tools.run_errand.effects[2].set.value.bonus",
         &["'_features.bonsu'", "gives back no 'bonsu'", "reroll_ones"],
+    );
+}
+
+/// Lantern Post's hooded lamp: what limits it and how long it lasts.
+const LIMITED: &str = "limit: {times: 1 + level // 3, per: night}";
+const LASTING: &str = "lasts: {minutes: 10 * level}";
+const LAMP: &str = "$.character_features.features.hooded_lamp.use";
+
+#[test]
+fn features_are_used_by_a_tool_that_takes_who_and_which() {
+    let uses = "uses: {tool: use_knack, holder: courier, feature: feature}";
+    let at = "$.character_features.uses";
+    let wrong = |replace: &str, path: &str, says: &[&str]| {
+        only(&of(USE_INVALID, findings_with(uses, replace)), USE_INVALID, path, says);
+    };
+    wrong(
+        "uses: {tool: use_knak, holder: courier, feature: feature}",
+        &format!("{at}.tool"),
+        &["Did you mean 'use_knack'?"],
+    );
+    wrong(
+        "uses: {tool: use_knack, holder: feature, feature: feature}",
+        &format!("{at}.holder"),
+        &["'feature'", "of kind 'courier'"],
+    );
+    let found = findings_with(&format!("  {uses}\n"), "");
+    assert!(
+        found.iter().any(|finding| finding.code == USE_INVALID
+            && finding.message.contains("no tool uses features")
+            && finding.message.contains("flare, hooded_lamp, quick_step, deep_breath, dash")),
+        "{found:#?}"
+    );
+}
+
+#[test]
+fn the_tool_that_uses_features_lists_exactly_those_with_a_use() {
+    only(
+        &findings_with(
+            "[flare, hooded_lamp, quick_step, deep_breath, dash]",
+            "[flare, hooded_lamp, night_eyes, deep_breath, dash]",
+        ),
+        USE_INVALID,
+        "$.tools.use_knack.parameters",
+        &["leaves out: quick_step", "have none: night_eyes"],
+    );
+}
+
+#[test]
+fn a_limit_names_a_period_that_begins() {
+    only(
+        &findings_with(LIMITED, "limit: {times: 1, per: nigth}"),
+        USE_INVALID,
+        &format!("{LAMP}.limit.per"),
+        &["Did you mean 'night'?", "bell, night"],
+    );
+    only(
+        &findings_with(LIMITED, "limit: {times: 1 + levle // 3, per: night}"),
+        USE_INVALID,
+        &format!("{LAMP}.limit.times"),
+        &["'levle'", "Did you mean 'level'?"],
+    );
+    let found =
+        findings_with("- period: {name: night, holder: courier}", "- period: {name: bell, holder: courier}");
+    only(&found, USE_INVALID, "$.character_features.periods.night", &["no step begins the period 'night'"]);
+}
+
+#[test]
+fn what_lasts_needs_a_clock_that_tells_its_time() {
+    let clock = "clock: {now: state.ticks, minute: 2, turns: turns, turn_of: combat.walking}";
+    only(
+        &findings_with(clock, "clock: {now: state.ticks, turns: turns, turn_of: combat.walking}"),
+        USE_INVALID,
+        &format!("{LAMP}.lasts"),
+        &["now and minute"],
+    );
+    let lasts = |clock_with: &str| -> Vec<String> {
+        let found = findings_with(clock, clock_with);
+        assert!(found.iter().all(|finding| finding.message.contains("so nothing says when this ends")));
+        let features = "$.character_features.features.";
+        let named = found.iter().map(|finding| finding.path.as_deref().unwrap().replace(features, ""));
+        named.collect()
+    };
+    // Counting turns tells when one starts; when one ends takes knowing whose it is.
+    assert_eq!(
+        lasts("clock: {now: state.ticks, minute: 2, turns: turns}"),
+        ["deep_breath.use.lasts", "dash.use.lasts"]
+    );
+    only(
+        &findings_with(
+            clock,
+            "clock: {now: state.ticks, minute: 2, turns: strides, turn_of: combat.walking}",
+        ),
+        USE_INVALID,
+        "$.character_features.clock.turns",
+        &["'strides'"],
+    );
+    only(
+        &findings_with(clock, "clock: {now: state.tiks, minute: 2, turns: turns, turn_of: combat.walking}"),
+        "state_field_undeclared",
+        "$.character_features.clock.now",
+        &["state.tiks"],
+    );
+}
+
+#[test]
+fn a_feature_that_does_nothing_is_found() {
+    only(
+        &findings_with(&format!("        {LASTING}\n"), "")
+            .into_iter()
+            .filter(|finding| finding.path.as_deref() == Some(LAMP))
+            .collect::<Vec<_>>(),
+        USE_INVALID,
+        LAMP,
+        &["takes no steps and lasts no time"],
+    );
+}
+
+#[test]
+fn a_feature_held_during_another_names_one_that_lasts() {
+    only(
+        &findings_with("held_by: {while: hooded_lamp}", "held_by: {while: flare}"),
+        USE_INVALID,
+        "$.character_features.features.lamplight.held_by",
+        &["'flare' is never in effect", "These last: hooded_lamp, quick_step, deep_breath, dash"],
+    );
+}
+
+#[test]
+fn the_holders_kind_declares_what_the_engine_saves() {
+    only(
+        &of(USE_INVALID, findings_with(
+            "      turns: {type: integer}\n      feature_uses: {type: object, additionalProperties: {type: integer}}\n",
+            "      turns: {type: integer}\n",
+        )),
+        USE_INVALID,
+        "$.state_kinds.courier",
+        &["declares no 'feature_uses'"],
+    );
+}
+
+#[test]
+fn a_step_about_a_feature_names_one() {
+    only(
+        &findings_with(
+            "{action: end, holder: courier, feature: hooded_lamp}",
+            "{action: end, holder: courier, feature: hooded_lmap}",
+        ),
+        USE_INVALID,
+        "$.tools.tend_lamp.effects[1].on_true[0].feature.feature",
+        &["Did you mean 'hooded_lamp'?"],
+    );
+}
+
+/// What a use takes and does is checked as the tool's own, and a finding in it is given at the
+/// feature, where its author wrote it.
+#[test]
+fn a_mistake_in_a_use_is_found_where_it_was_written() {
+    let flare = "$.character_features.features.flare.use";
+    let at = |find: &str, replace: &str, path: &str| {
+        let found = findings_with(find, replace);
+        assert!(
+            found.iter().any(|finding| finding.path.as_deref() == Some(path) && finding.line.is_some()),
+            "{path} in {found:#?}"
+        );
+        assert!(
+            found.iter().all(|finding| !finding.path.as_deref().unwrap_or("").contains("use_knack")),
+            "{found:#?}"
+        );
+    };
+    at(
+        "needs: {condition: state.dark,",
+        "needs: {condition: state.drak,",
+        &format!("{flare}.needs.condition"),
+    );
+    at("spends: [{resource: oil,", "spends: [{resource: oyl,", &format!("{flare}.spends[0].resource"));
+    at(
+        "field: state.lit_by, value: _courier_id",
+        "field: state.lit_yb, value: _courier_id",
+        &format!("{flare}.steps[0].set.field"),
     );
 }

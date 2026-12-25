@@ -1405,6 +1405,87 @@
        }
       }
      },
+     "uses": {
+      "type": "object",
+      "required": [
+       "tool",
+       "holder",
+       "feature"
+      ],
+      "additionalProperties": false,
+      "description": "The one tool that uses features. Each feature's use is written into it when the ruleset is read.",
+      "properties": {
+       "tool": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$",
+        "description": "The tool's name."
+       },
+       "holder": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$",
+        "description": "Its input for who uses the feature: an entity of the section's kind."
+       },
+       "feature": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$",
+        "description": "Its input for which feature: an enum of the ids that have a use."
+       }
+      }
+     },
+     "clock": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "description": "How the ruleset tells time, for uses that last.",
+      "properties": {
+       "now": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500,
+        "description": "The time now, a whole number that only grows, over state and combat. Null is 0."
+       },
+       "minute": {
+        "type": "integer",
+        "minimum": 1,
+        "description": "How much of that number a minute is."
+       },
+       "turns": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$",
+        "description": "The holder's field that counts the turns they have started."
+       },
+       "turn_of": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500,
+        "description": "Whose turn it is, an entity's id or null, over state and combat."
+       }
+      }
+     },
+     "periods": {
+      "type": "object",
+      "maxProperties": 32,
+      "propertyNames": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9_]*$"
+      },
+      "description": "The stretches of play a use can be limited to, each begun by a period step.",
+      "additionalProperties": {
+       "type": "object",
+       "required": [
+        "back"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "back": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 80,
+         "description": "When a use comes back, in the player's words: \"at the next bell\"."
+        }
+       }
+      }
+     },
      "features": {
       "type": "object",
       "maxProperties": 1024,
@@ -1417,8 +1498,7 @@
        "type": "object",
        "required": [
         "label",
-        "held_by",
-        "answers"
+        "held_by"
        ],
        "additionalProperties": false,
        "properties": {
@@ -1434,12 +1514,16 @@
           {
            "type": "object",
            "minProperties": 1,
-           "maxProperties": 2,
-           "description": "One source and the id held in it, and with level the least level that gives the feature.",
+           "maxProperties": 3,
+           "description": "One source and the id held in it, and with level the least level that gives the feature. With while, a feature that must be in effect on the holder, which may also stand alone.",
            "properties": {
             "level": {
              "type": "integer",
              "minimum": 0
+            },
+            "while": {
+             "type": "string",
+             "pattern": "^[a-z][a-z0-9_]*$"
             }
            },
            "propertyNames": {
@@ -1459,12 +1543,16 @@
            "items": {
             "type": "object",
             "minProperties": 1,
-            "maxProperties": 2,
-            "description": "One source and the id held in it, and with level the least level that gives the feature.",
+            "maxProperties": 3,
+            "description": "One source and the id held in it, and with level the least level that gives the feature. With while, a feature that must be in effect on the holder, which may also stand alone.",
             "properties": {
              "level": {
               "type": "integer",
               "minimum": 0
+             },
+             "while": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
              }
             },
             "propertyNames": {
@@ -1552,8 +1640,200 @@
            }
           }
          ]
+        },
+        "use": {
+         "type": "object",
+         "minProperties": 1,
+         "additionalProperties": false,
+         "description": "What using it takes and does. The engine checks that the holder has it.",
+         "properties": {
+          "needs": {
+           "anyOf": [
+            {
+             "type": "object",
+             "required": [
+              "condition",
+              "reason"
+             ],
+             "additionalProperties": false,
+             "description": "A condition that must hold, over the tool's inputs, with the words that say why not.",
+             "properties": {
+              "condition": {
+               "type": "string",
+               "minLength": 1,
+               "maxLength": 500,
+               "description": "Over the tool's inputs, state, combat and definitions."
+              },
+              "error": {
+               "type": "string",
+               "minLength": 1,
+               "maxLength": 500,
+               "description": "The Game Master's words; the player's, when left out."
+              },
+              "reason": {
+               "type": "string",
+               "minLength": 1,
+               "maxLength": 500,
+               "description": "The player's words."
+              }
+             }
+            },
+            {
+             "type": "array",
+             "minItems": 2,
+             "maxItems": 16,
+             "items": {
+              "type": "object",
+              "required": [
+               "condition",
+               "reason"
+              ],
+              "additionalProperties": false,
+              "description": "A condition that must hold, over the tool's inputs, with the words that say why not.",
+              "properties": {
+               "condition": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500,
+                "description": "Over the tool's inputs, state, combat and definitions."
+               },
+               "error": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500,
+                "description": "The Game Master's words; the player's, when left out."
+               },
+               "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500,
+                "description": "The player's words."
+               }
+              }
+             }
+            }
+           ]
+          },
+          "spends": {
+           "type": "array",
+           "minItems": 1,
+           "maxItems": 8,
+           "items": {
+            "type": "object",
+            "minProperties": 1
+           },
+           "description": "What it costs, as a tool's spends. The holder pays unless a payment names another."
+          },
+          "limit": {
+           "type": "object",
+           "required": [
+            "times",
+            "per"
+           ],
+           "additionalProperties": false,
+           "description": "How often it can be used.",
+           "properties": {
+            "times": {
+             "description": "How many uses, or an expression over actor, actor_state, level and definitions.",
+             "anyOf": [
+              {
+               "type": "integer",
+               "minimum": 1
+              },
+              {
+               "type": "string",
+               "minLength": 1,
+               "maxLength": 500
+              }
+             ]
+            },
+            "per": {
+             "type": "string",
+             "pattern": "^[a-z][a-z0-9_]*$",
+             "description": "One of the section's periods."
+            }
+           }
+          },
+          "lasts": {
+           "type": "object",
+           "minProperties": 1,
+           "maxProperties": 1,
+           "additionalProperties": false,
+           "description": "How long it stays in effect on the holder. Every one but minutes is over at once when turns stop.",
+           "properties": {
+            "minutes": {
+             "description": "Minutes on the clock, or an expression as for times.",
+             "anyOf": [
+              {
+               "type": "integer",
+               "minimum": 1
+              },
+              {
+               "type": "string",
+               "minLength": 1,
+               "maxLength": 500
+              }
+             ]
+            },
+            "turns": {
+             "description": "To the start of the holder's turn that many turns on.",
+             "anyOf": [
+              {
+               "type": "integer",
+               "minimum": 1
+              },
+              {
+               "type": "string",
+               "minLength": 1,
+               "maxLength": 500
+              }
+             ]
+            },
+            "turn_ends": {
+             "description": "To the end of the holder's turn that many turns on.",
+             "anyOf": [
+              {
+               "type": "integer",
+               "minimum": 1
+              },
+              {
+               "type": "string",
+               "minLength": 1,
+               "maxLength": 500
+              }
+             ]
+            },
+            "this_turn": {
+             "const": true,
+             "description": "To the end of the turn it is used in, whoever's that is."
+            }
+           }
+          },
+          "steps": {
+           "type": "array",
+           "minItems": 1,
+           "maxItems": 64,
+           "items": {
+            "type": "object",
+            "minProperties": 1
+           },
+           "description": "The steps it takes, as a tool's effects. They run after it is counted and in effect."
+          }
+         }
         }
-       }
+       },
+       "anyOf": [
+        {
+         "required": [
+          "answers"
+         ]
+        },
+        {
+         "required": [
+          "use"
+         ]
+        }
+       ]
       }
      }
     }
