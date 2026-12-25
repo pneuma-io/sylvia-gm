@@ -649,7 +649,7 @@ fn a_zip_that_is_not_plain_is_refused_whole() {
     }
     let empty = folders.put("empty.zip", zip(&[("notes.txt", b"Nothing.".to_vec())]));
     let done = review(&ImportReviews::default(), &folders, &[empty], false);
-    assert_eq!(done.unread[0]["reason"], "There is no character, persona or lorebook in this ZIP.");
+    assert_eq!(done.unread[0]["reason"], "There is no character, persona, lorebook or chat in this ZIP.");
 }
 
 /// A ZIP says how much it unpacks to, and no file gives more than it said: both are held to the limits.

@@ -101,6 +101,7 @@ const SylviaGMFrontend = (() => {
   } = window.SylviaRulesetBrowser;
   const { initSavedCharacterControls } = window.SylviaSavedCharacters;
   const { initLorebookControls } = window.SylviaLorebooks;
+  const { initStoryControls } = window.SylviaStories;
   const { initWorldImport } = window.SylviaWorldImport;
   const { openBuilderChat, refreshCampaignIndex, refreshNavigationIndexes, showHome } = window.SylviaCampaignIndex;
   const { gamePanels, panelWindowBridge } = window.SylviaGamePanels;
@@ -466,6 +467,7 @@ const SylviaGMFrontend = (() => {
       void installSelectedPackage();
     });
     initSavedCharacterControls();
+    initStoryControls();
     initLorebookControls();
     $('repair-import-btn').addEventListener('click', () => {
       void startImportRepair();

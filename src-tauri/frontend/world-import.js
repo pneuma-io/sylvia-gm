@@ -8,22 +8,25 @@
   const { entryCount, entryCounts, entryMark, listed, refreshLorebookLibrary } = window.SylviaLorebooks;
   // Defined in scripts that load after this one: looked up when called.
   const { renderCharacterProfiles } = lateBound('SylviaCampaignConstruction', ['renderCharacterProfiles']);
+  const { messageCount, messageNode, renderStories, speakers } = window.SylviaStories;
   const { renderSavedCharacters } = lateBound('SylviaSavedCharacters', ['renderSavedCharacters']);
   // ---- End of imports ----
 
   /**
-   * One character, persona or lorebook found, as the owner answers it, and what the player did with it.
+   * One character, persona, lorebook or chat found, as the owner answers it, and what the player did with it.
    * @typedef {JsonRecord & {
-   *   kind: 'character' | 'persona' | 'lorebook', name: string, file: string, app?: string, source_sha256: string,
+   *   kind: 'character' | 'persona' | 'lorebook' | 'chat', name: string, file: string, app?: string, source_sha256: string,
    *   item?: number, in_library: boolean, ticked: boolean, saved?: JsonRecord, failed?: string
    * }} FoundItem
    */
-  /** @typedef {{ left_alone: number, pictures: number, archives: number, copies: number, sillytavern: boolean }} Counts */
+  /** @typedef {{ left_alone: number, pictures: number, archives: number, copies: number, chats: number,
+   *   sillytavern: boolean }} Counts */
 
   const KINDS = /** @type {const} */ ({
     character: ['Character', 'character', 'characters'],
     persona: ['Persona', 'persona', 'personas'],
     lorebook: ['Lorebook', 'lorebook', 'lorebooks'],
+    chat: ['Chat', 'chat', 'chats'],
   });
   const KIND_ORDER = Object.keys(KINDS);
 
@@ -80,7 +83,7 @@
     node('folder').hidden = browser && !('webkitdirectory' in document.createElement('input'));
     node('where').textContent = browser
       ? 'Your files are read on the computer running Sylvia and never changed. You can choose several at once. ' +
-        'From a folder, only JSON, PNG and ZIP files are sent.'
+        'From a folder, only JSON, JSONL, PNG and ZIP files are sent.'
       : 'Your files are read on this computer and never changed.';
     showPage('choose');
     setStatus('');
@@ -134,8 +137,9 @@
   }
   /** @param {JsonRecord} item @returns {FoundItem} */
   function asFound(item) {
-    // One already saved, or without a name, waits for the player to tick it.
-    return /** @type {FoundItem} */ ({ ...item, ticked: !item.in_library && Boolean(item.name) });
+    // One already saved, without a name, or a chat that was only in the folder waits for the player to tick it.
+    const wanted = item.kind !== 'chat' || item.chosen;
+    return /** @type {FoundItem} */ ({ ...item, ticked: wanted && !item.in_library && Boolean(item.name) });
   }
 
   // ---- The list ----
@@ -167,8 +171,11 @@
   function leftAlone(counts) {
     return [
       counts.sillytavern
-        ? 'From SillyTavern’s own folder, Sylvia reads the characters and lorebooks. To bring in your personas, open ' +
+        ? 'From SillyTavern’s own folder, Sylvia reads the characters, lorebooks and chats. To bring in your personas, open ' +
           'Persona Management in SillyTavern, choose Backup, then choose that file here.'
+        : '',
+      counts.chats
+        ? `${counted(counts.chats, 'chat is', 'chats are')} too many for one list. To see some, choose one character’s folder in “chats”.`
         : '',
       counts.archives
         ? `${counted(counts.archives, 'ZIP inside another was', 'ZIPs inside another were')} not opened. Unpack that ZIP, then choose the folder.`
@@ -189,7 +196,9 @@
   function rowMarkup(item, index) {
     const name = item.name || 'No name';
     const about = [KINDS[item.kind][0], item.app, item.file].filter(Boolean).join(' · ');
-    const face = item.kind === 'lorebook' ? '' : window.SylviaGamePanels.characterFace(name, item.portrait);
+    const face = ['lorebook', 'chat'].includes(item.kind)
+      ? ''
+      : window.SylviaGamePanels.characterFace(name, item.portrait);
     return (
       `<li data-found="${index}"${item.saved ? ' data-saved' : ''}><div class="world-import-row">` +
       `<input type="checkbox" aria-label="Bring in ${escapeHtml(name)}"${item.ticked ? ' checked' : ''}` +
@@ -285,9 +294,13 @@
   }
 
   // ---- One item's details ----
+  /** @param {string} text */
+  function quiet(text) {
+    return text ? `<p class="world-import-quiet">${escapeHtml(text)}</p>` : '';
+  }
   /** @param {string} label @param {string[]} [items] */
   function listLine(label, items) {
-    return items?.length ? `<p class="world-import-quiet">${escapeHtml(`${label}: ${items.join('; ')}.`)}</p>` : '';
+    return quiet(items?.length ? `${label}: ${items.join('; ')}.` : '');
   }
   /** @param {string} [text] */
   function line(text) {
@@ -295,13 +308,16 @@
   }
   /** @param {FoundItem} item */
   function detailsMarkup(item) {
-    const report = item.kind === 'lorebook' ? item : item.conversion_preview || {};
+    const report = item.conversion_preview || item;
     const warnings = (report.warnings || []).join(' ');
     return (
       `<label for="world-import-name">Name</label>` +
       `<input id="world-import-name" type="text" maxlength="160" autocomplete="off" value="${escapeHtml(item.name)}">` +
       (warnings ? `<p class="world-import-warning">${escapeHtml(warnings)}</p>` : '') +
-      (item.kind === 'lorebook' ? lorebookMarkup(item) : characterMarkup(item, report))
+      { lorebook: lorebookMarkup, chat: chatMarkup, character: characterMarkup, persona: characterMarkup }[item.kind](
+        item,
+        report,
+      )
     );
   }
   /** @param {FoundItem} item @param {JsonRecord} report */
@@ -344,6 +360,29 @@
       listLine('Left out', report.left_out) +
       '<p class="world-import-quiet">Instructions and scripts in the file stay inactive. Nothing is downloaded.</p>' +
       `<details><summary>Import details</summary><pre>${escapeHtml(kept.join('\n'))}</pre></details>`
+    );
+  }
+  /** @param {FoundItem} item */
+  function chatMarkup(item) {
+    const left = [
+      item.other_versions && counted(item.other_versions, 'reply you didn’t choose', 'replies you didn’t choose'),
+      item.attachments && counted(item.attachments, 'picture or file', 'pictures and files'),
+    ].filter(Boolean);
+    const more = item.damaged_count > item.damaged_lines.length ? ' and more' : '';
+    const damaged = item.damaged_count
+      ? `${counted(item.damaged_count, 'line of the file', 'lines of the file')} couldn’t be read: ` +
+        `${item.damaged_lines.join(', ')}${more}.`
+      : '';
+    const asides = item.hidden_count + item.note_count;
+    const opening = document.createElement('ol');
+    opening.append(...item.opening.map(messageNode));
+    return (
+      `<p><strong>${escapeHtml([messageCount(item.message_count), speakers(item)].filter(Boolean).join(' · '))}</strong></p>` +
+      line('Read it whenever you like in Settings, under “Your stories”. It is not given to a model.') +
+      quiet(asides ? `${counted(asides, 'hidden message or note', 'hidden messages and notes')} shown in grey.` : '') +
+      listLine('Left out', left) +
+      quiet(damaged) +
+      `<details><summary>How it begins</summary><ol class="story-messages">${opening.innerHTML}</ol></details>`
     );
   }
   /** @param {FoundItem} item */
@@ -399,9 +438,8 @@
           item: item.item ?? null,
           name: item.name.trim(),
           character_note: item.character_note,
-          lorebook: item.kind === 'lorebook',
         });
-        item.saved = result.profile || result.lorebook;
+        item.saved = result.profile || result.lorebook || result.chat;
         if (!item.saved?.id) throw new Error('It was not saved');
         item.failed = undefined;
         item.ticked = false;
@@ -421,6 +459,7 @@
       await refreshLorebookLibrary();
       renderCharacterProfiles();
       renderSavedCharacters();
+      renderStories();
     } catch {
       // The items are saved: the lists read them the next time they are opened.
     }

@@ -86,7 +86,7 @@ pub async fn open_import_review(window: WebviewWindow, folder: bool) -> Result<V
     let chosen = if folder {
         dialog.pick_folder().await.map(|folder| vec![folder])
     } else {
-        dialog.add_filter(CHARACTER_FILES, &["json", "png", "zip"]).pick_files().await
+        dialog.add_filter(CHARACTER_FILES, &["json", "jsonl", "png", "zip"]).pick_files().await
     };
     let Some(chosen) = chosen else {
         return Ok(json!({"status":"cancelled"}));

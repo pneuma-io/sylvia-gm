@@ -170,9 +170,9 @@
       <dialog id="world-import-dialog" class="world-import app-dialog" aria-labelledby="world-import-title">
         <h2 id="world-import-title">Bring your world into Sylvia</h2>
         <section id="world-import-choose">
-          <p>Characters, portraits, lorebooks and personas from SillyTavern and Marinara Engine.</p>
+          <p>Characters, portraits, personas, lorebooks and chats from SillyTavern and Marinara Engine.</p>
           <p id="world-import-where"></p>
-          <p>Nothing is saved until you have seen it and ticked it. Chats aren’t brought in.</p>
+          <p>Nothing is saved until you have seen it and ticked it.</p>
           <div class="world-import-actions">
             <button class="btn btn-primary" id="world-import-files" type="button">Choose files</button>
             <button class="btn btn-secondary" id="world-import-folder" type="button">Choose a folder</button>
@@ -195,6 +195,7 @@
                 <option value="character">Characters</option>
                 <option value="persona">Personas</option>
                 <option value="lorebook">Lorebooks</option>
+                <option value="chat">Chats</option>
               </select>
               <button class="btn btn-secondary btn-sm" id="world-import-all" type="button">Untick all</button>
             </div>
@@ -226,6 +227,19 @@
         <div class="world-import-progress">
           <p id="world-import-status" role="status" aria-live="polite"></p>
           <button class="btn btn-secondary btn-sm" id="world-import-stop" type="button" hidden>Stop</button>
+        </div>
+      </dialog>
+
+      <dialog id="story-dialog" class="story-dialog app-dialog" aria-labelledby="story-title">
+        <h2 id="story-title"></h2>
+        <p id="story-speakers"></p>
+        <ol id="story-messages" class="story-messages" tabindex="0" aria-label="Messages"></ol>
+        <p id="story-status" role="status"></p>
+        <div class="story-pages">
+          <button class="btn btn-secondary btn-sm" id="story-earlier" type="button">Earlier</button>
+          <span id="story-place" role="status"></span>
+          <button class="btn btn-secondary btn-sm" id="story-later" type="button">Later</button>
+          <button class="btn btn-primary" id="story-close" type="button">Close</button>
         </div>
       </dialog>
 
@@ -2151,6 +2165,10 @@
                     <h4 id="lorebook-library-title">Your lorebooks</h4>
                     <ul id="lorebook-library-list"></ul>
                   </section>
+                  <section id="story-library" class="lorebook-library" aria-labelledby="story-library-title" hidden>
+                    <h4 id="story-library-title">Your stories</h4>
+                    <ul id="story-library-list"></ul>
+                  </section>
                 </div>
               </section>
               <section class="settings-section" aria-labelledby="ruleset-browser-title">
@@ -2543,6 +2561,7 @@
     <script src="ruleset-browser.js"></script>
     <script src="saved-characters.js"></script>
     <script src="lorebooks.js"></script>
+    <script src="stories.js"></script>
     <script src="world-import.js"></script>
     <script src="campaign-index.js"></script>
     <script src="portraits.js"></script>

@@ -7319,6 +7319,47 @@ dialog.world-import .world-import-warning {
   overflow-wrap: anywhere;
 }
 
+/* A chat from another app, to read. */
+.story-dialog {
+  width: min(760px, 94vw);
+}
+.story-messages {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+.story-dialog .story-messages {
+  max-height: 56vh;
+  overflow-y: auto;
+}
+.story-messages li {
+  padding: 8px 0;
+}
+.story-messages li + li {
+  border-top: 1px solid var(--border-color);
+}
+.story-messages p {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+}
+.story-messages [data-voice='narrator'] p {
+  font-style: italic;
+}
+.story-messages .story-aside {
+  color: var(--text-dim);
+}
+.story-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.story-pages #story-place {
+  flex: 1 1 auto;
+  text-align: center;
+}
+
 .prepared-equipment {
   margin: 0 0 16px;
 }

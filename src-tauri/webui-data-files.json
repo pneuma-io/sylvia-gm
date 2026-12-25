@@ -243,6 +243,7 @@
     "settings-providers.js",
     "shell.js",
     "shot-playback.js",
+    "stories.js",
     "support-report.js",
     "tactical-map.js",
     "tile-faces.js",
