@@ -1944,7 +1944,7 @@ fn a_combat_map_attack_uses_the_measured_distance_and_sight() {
                 {"kind": "narration", "text": "The wolf circles, wary. Your move, Neri."}
             ], "expect": []},
             {"kind": "player_action",
-             "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "attack-melee-dexterity"},
+             "source": melee_attack_control(),
              "selection": {"map_revision": 1, "actor": "neri", "target": "wolf-1"},
              "preview_only": true,
              "expect": [
@@ -2360,8 +2360,7 @@ fn a_queued_combat_map_attack_measures_when_it_runs() {
             ], "expect": []},
             {"kind": "action_sequence",
              "steps": [{"step_id": "attack",
-                        "source": {"kind": "panel", "surface_id": "srd-coordinate-map",
-                                   "action_id": "attack-melee-dexterity"},
+                        "source": melee_attack_control(),
                         "selection": {"map_revision": 1, "actor": "neri", "target": "wolf-1"}}],
              "expect": [
                  {"subject": "receipt", "path": ["status"], "equals": "completed"},
@@ -2402,7 +2401,7 @@ fn a_confirmed_combat_map_attack_commits() {
                 {"kind": "narration", "text": "The wolf circles, wary. Your move, Neri."}
             ], "expect": []},
             {"kind": "player_action",
-             "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "attack-melee-dexterity"},
+             "source": melee_attack_control(),
              "selection": {"map_revision": 1, "actor": "neri", "target": "wolf-1"},
              "confirm": true,
              "expect": [{"subject": "receipt", "path": ["status"], "equals": "committed"},
@@ -2410,6 +2409,11 @@ fn a_confirmed_combat_map_attack_commits() {
         ]
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The Combat map's Melee (Dex) attack, as the page names a control it sends.
+fn melee_attack_control() -> J {
+    json!({"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "attack-melee-dexterity"})
 }
 
 /// The player bard's fight with a wolf beside her, then `after` (the GM's further calls), then
@@ -2432,8 +2436,7 @@ fn queued_attacks_after(id: &str, after: Vec<J>, attacks: usize, rolls: Vec<J>, 
     let steps: Vec<J> = (0..attacks)
         .map(|index| {
             json!({"step_id": format!("attack-{index}"),
-                            "source": {"kind": "panel", "surface_id": "srd-coordinate-map",
-                                       "action_id": "attack-melee-dexterity"},
+                            "source": melee_attack_control(),
                             "selection": {"map_revision": 1, "actor": "neri", "target": "wolf-1"}})
         })
         .collect();
