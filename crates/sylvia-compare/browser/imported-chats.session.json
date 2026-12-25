@@ -1,0 +1,114 @@
+{
+  "name": "imported-chats",
+  "description": "tests/imported_chats.cjs against the Rust host and owner: a chat from each app is brought in through Home, then read page by page and deleted in Settings, without a key, markup or a request to a model. The test makes every file it brings in.",
+  "webui": true,
+  "standin": true,
+  "standin_narration": "journey",
+  "steps": [
+    {
+      "http": {
+        "method": "GET",
+        "path": "/app.html",
+        "headers": [
+          ["Sec-Fetch-Site", "none"],
+          ["Sec-Fetch-Mode", "navigate"],
+          ["Sec-Fetch-Dest", "document"]
+        ]
+      },
+      "save_cookie": true
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/api/command",
+        "headers": [
+          ["Origin", "${origin}"],
+          ["X-Sylvia-WebUI", "1"],
+          ["Content-Type", "application/json"],
+          ["Cookie", "${cookie}"]
+        ],
+        "json": {
+          "id": "c31",
+          "method": "save_provider_settings",
+          "params": {
+            "provider_id": "standin",
+            "preset_id": "custom",
+            "display_name": "Synthetic offline test",
+            "base_url": "${standin_url}",
+            "credential": "${standin_key}",
+            "model_id": "${standin_model}",
+            "model_name": "Synthetic offline test",
+            "context_window": 4000000,
+            "configured_context_window": 1000000,
+            "max_output_tokens": 4096,
+            "transport": "chat_completions"
+          }
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/api/command",
+        "headers": [
+          ["Origin", "${origin}"],
+          ["X-Sylvia-WebUI", "1"],
+          ["Content-Type", "application/json"],
+          ["Cookie", "${cookie}"]
+        ],
+        "json": {
+          "id": "c32",
+          "method": "model_choices"
+        }
+      },
+      "save": {
+        "provider_id": "/json/result/0/provider_id",
+        "model_id": "/json/result/0/model_id"
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/api/command",
+        "headers": [
+          ["Origin", "${origin}"],
+          ["X-Sylvia-WebUI", "1"],
+          ["Content-Type", "application/json"],
+          ["Cookie", "${cookie}"]
+        ],
+        "json": {
+          "id": "c33",
+          "method": "set_default_model",
+          "params": {
+            "provider_id": "${provider_id}",
+            "model_id": "${model_id}"
+          }
+        }
+      }
+    },
+    {
+      "id": "browser",
+      "run": {
+        "argv": ["node", "--test", "tests/imported_chats.cjs"],
+        "env": {
+          "SYLVIA_TEST_WEBUI_ORIGIN": "${origin}",
+          "SYLVIA_WEBUI_QA_OUTPUT": "${work}/browser-screenshots"
+        }
+      },
+      "timeout_s": 600
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/api/stop",
+        "headers": [
+          ["Origin", "${origin}"],
+          ["X-Sylvia-WebUI", "1"],
+          ["Content-Type", "application/json"],
+          ["Cookie", "${cookie}"]
+        ],
+        "json": {}
+      }
+    }
+  ]
+}
