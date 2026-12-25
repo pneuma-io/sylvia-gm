@@ -154,25 +154,24 @@ fn calls_of(calls: Option<&Json>) -> Vec<(Option<&str>, Option<&str>, Option<Jso
     calls.iter().map(|call| (call["id"].as_str(), call["function"]["name"].as_str(), one(call))).collect()
 }
 
-/// Whether the journal holds one of this request's tool exchanges a second time: the same calls,
-/// under a key that isn't one of the conversation's, following another message. A model that uses a
-/// call id again makes another call, or makes it again after the same message; neither is a repeat.
-fn repeats_an_exchange(entries: &[JsonMap], conversation: &[Tagged], keys: &[String]) -> bool {
+/// Whether the journal holds one of this request's tool exchanges twice: the same calls under a key
+/// of the conversation, and under a key that isn't one of the conversation's and follows another
+/// message. A model that uses a call id again makes another call, or makes it again after the same
+/// message; neither is a repeat.
+fn repeats_an_exchange(entries: &[JsonMap], keys: &HashSet<&String>) -> bool {
     let follows = |key: &str| {
         let after = key.rsplit_once('@').map_or("", |(_, anchor)| anchor);
         after.split('#').next().unwrap_or_default().to_owned()
     };
-    entries.iter().any(|entry| {
-        let Some(saved) = entry_text(entry, "k").filter(|key| key.starts_with("calls:")) else {
-            return false;
-        };
-        let calls = calls_of(entry_message(entry).get("tool_calls"));
-        !keys.iter().any(|key| key == saved)
-            && conversation.iter().zip(keys).any(|(message, key)| {
-                key.starts_with("calls:")
-                    && follows(key) != follows(saved)
-                    && calls_of(message.message.get("tool_calls")) == calls
-            })
+    let (current, others): (Vec<_>, Vec<_>) = entries
+        .iter()
+        .filter_map(|entry| entry_text(entry, "k").map(|key| (key, entry_message(entry).get("tool_calls"))))
+        .filter(|(key, _)| key.starts_with("calls:"))
+        .partition(|(key, _)| keys.contains(&(*key).to_owned()));
+    others.iter().any(|(key, calls)| {
+        current
+            .iter()
+            .any(|(kept, asked)| follows(kept) != follows(key) && calls_of(*asked) == calls_of(*calls))
     })
 }
 
@@ -531,7 +530,7 @@ impl ContextLedger {
             journaled.clear();
             reset = Some("identity_missing".into());
         }
-        if repeats_an_exchange(&state.entries, &conversation, &keys) {
+        if repeats_an_exchange(&state.entries, &key_set) {
             // A journal saved when a response's calls were journaled again after it ended.
             state = JournalState::fresh(&epoch, Json::from(journal_int(&state.generation)? + 1));
             journaled.clear();
