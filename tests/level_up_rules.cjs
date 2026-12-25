@@ -159,30 +159,48 @@ const RECOMMENDED = cardFor({
   spell_learning: { bard_spells: ['healing_word'] },
 }).picks;
 
+/** The choice of the bard's level that `recommendedFor` can leave to the player. */
+const YOURS = choicesFor({ class: 'bard' }).at(-1);
+
 /**
- * The owner's answer to `character_offer` with `recommended`: each of `levels` with its choices.
- * `left` is the level that needs the player.
+ * The owner's answer to `character_offer` with `recommended`: each of `levels` with its choices. At
+ * level `yours` the new spell is the player's: the levels stop there until `given`, their answers by
+ * level, has it. `left` is the level that can't be taken yet.
  */
-function recommendedFor(levels, { left = null, ...extra } = {}) {
+function recommendedFor(levels, { left = null, yours = null, given = {}, ...extra } = {}) {
+  const spells = given[yours]?.spell_learning?.bard_spells || [];
+  const stop = yours !== null && !spells.length ? yours : Infinity;
+  const { spell_learning: _, ...rest } = RECOMMENDED;
+  const choicesAt = (level) => [
+    { key: 'class', label: 'Class', options: [`Bard ${level}`], from: 'default' },
+    { key: 'subclass', label: 'Subclass', options: ['College of Lore'], from: 'only' },
+    { key: 'choice.expertise', label: 'Expertise', options: ['Performance', 'Persuasion'], from: 'recommended' },
+  ];
+  const spellsAt = (level) => {
+    const names = YOURS.options.filter((item) => spells.includes(item.id)).map((item) => item.label);
+    return level === yours
+      ? { key: 'spell_learning.bard_spells', label: YOURS.label, options: names, from: 'player' }
+      : { key: 'spell_learning.bard_spells', label: YOURS.label, options: ['Healing Word'], from: 'recommended' };
+  };
+  if (stop < Infinity)
+    left = { next_level: stop, picks: rest, choices: choicesAt(stop), yours: [YOURS], refused: null };
   return {
     character: 'neri',
     name: 'Neri Vale',
     campaign_revision: 7,
-    levels: levels.map((level) => ({
-      next_level: level,
-      picks: RECOMMENDED,
-      choices: [
-        { label: 'Class', options: [`Bard ${level}`], from: 'default' },
-        { label: 'Subclass', options: ['College of Lore'], from: 'only' },
-        { label: 'Expertise', options: ['Performance', 'Persuasion'], from: 'recommended' },
-        { label: 'New Bard spells', options: ['Healing Word'], from: 'recommended' },
-      ],
-      gives: [
-        { label: 'Character', value: extra.name || 'Neri Vale' },
-        { label: 'Level', value: level },
-        { label: 'Maximum HP', value: 3 + 6 * level },
-      ],
-    })),
+    levels: levels
+      .filter((level) => level < stop)
+      .map((level) => ({
+        next_level: level,
+        picks: level === yours ? { ...rest, spell_learning: { bard_spells: spells } } : RECOMMENDED,
+        choices: [...choicesAt(level), spellsAt(level)],
+        yours: level === yours ? [YOURS] : [],
+        gives: [
+          { label: 'Character', value: extra.name || 'Neri Vale' },
+          { label: 'Level', value: level },
+          { label: 'Maximum HP', value: 3 + 6 * level },
+        ],
+      })),
     left,
     ...extra,
   };

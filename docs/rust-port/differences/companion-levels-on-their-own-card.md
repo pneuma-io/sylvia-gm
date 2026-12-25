@@ -6,7 +6,7 @@
 
 Everyone in the party with a level waiting has a card in the story, for any ruleset that declares its level-ups. The
 player's own come first; a companion's is folded until the player opens it. It then lists every level waiting for that
-companion with the choices the ruleset recommends, each pick by name, and one press takes them all. "Choose myself"
-gives the player's own card instead, one level at a time. Sylvia doesn't have to propose anything. She still may, and
+companion with the choices the ruleset recommends, each pick by name, and one press takes them all. A pick the ruleset
+recommends nothing for is asked on the same card. "Choose myself" gives the player's own card instead, one level at a time. Sylvia doesn't have to propose anything. She still may, and
 the player still confirms it. An adventure that starts above level 1 opens once the player's own starting levels are
 taken; the companions' can wait.

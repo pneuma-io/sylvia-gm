@@ -120,49 +120,53 @@ fn readable(
 }
 
 /// Every level waiting for `character`, each with the choices the Ruleset recommends and what they
-/// give; none when it recommends nothing. `left` is the first level that can't be answered that way:
-/// its number, the answers there are, and the choices left to the player.
+/// give; none when it recommends nothing. `given` holds the player's own answers, by level. `yours` are
+/// a level's choices that are the player's, open or answered. `left` is the first level that can't be
+/// taken yet: an answer of theirs is missing, or the action would refuse it.
 pub async fn recommended_levels(
     store: &StoreHandle,
     campaign_id: &str,
     character: &str,
+    given: Json,
 ) -> Result<JsonMap, ActionError> {
     let _operation = store.operation()?;
     let (campaign_id, character) = (campaign_id.to_owned(), character.to_owned());
     store
         .call(move |store| {
             let state = store.campaign_head(&campaign_id)?.state;
-            Ok(readable(store, &state, &character).map(|(tool, _)| recommended_on(&tool, &state, &character)))
+            let held = readable(store, &state, &character);
+            Ok(held.map(|(tool, _)| recommended_on(&tool, &state, &character, &given)))
         })
         .await?
         .map_err(ActionError::from)
 }
 
-fn recommended_on(tool: &CatalogTool, state: &CampaignState, character: &str) -> JsonMap {
+fn recommended_on(tool: &CatalogTool, state: &CampaignState, character: &str, given: &Json) -> JsonMap {
     let mut levels = Vec::new();
     let mut left = Json::Null;
     let mut copy = read_context(state, JsonMap::new(), true);
     let mut reached = None;
     let recommends = tool.execute.level_rules().is_some_and(Rules::recommends);
-    while let Some(level) = recommended_level(tool, &copy, character).filter(|_| recommends) {
+    while let Some(level) = recommended_level(tool, &copy, character, given).filter(|_| recommends) {
         // An action that leaves the character on the same level ends the list.
         if !level.card.offer.open || level.card.offer.next_level <= reached {
             break;
         }
         reached = level.card.offer.next_level;
-        let Recommendation { card, choices, open } = level;
+        let Recommendation { card, choices, yours } = level;
         copy.parameters = action_parameters(character, &card.picks);
         let taken = if card.ready { Some(gives(tool, &copy)) } else { None };
         match taken {
             Some(Ok((gives, outcome))) => {
                 levels.push(json!({
-                    "next_level": reached, "picks": card.picks, "choices": choices, "gives": gives,
+                    "next_level": reached, "picks": card.picks, "choices": choices, "yours": yours,
+                    "gives": gives,
                 }));
                 copy = applied(&tool.package_id, &copy, &outcome);
             }
             refused => {
                 left = json!({
-                    "next_level": reached, "picks": card.picks, "choices": choices, "open": open,
+                    "next_level": reached, "picks": card.picks, "choices": choices, "yours": yours,
                     "refused": refused.and_then(Result::err),
                 });
                 break;
@@ -178,11 +182,23 @@ fn recommended_on(tool: &CatalogTool, state: &CampaignState, character: &str) ->
     answer
 }
 
-/// `character`'s next level in `copy`, answered with what the Ruleset recommends.
-fn recommended_level(tool: &CatalogTool, copy: &MechanicContext, character: &str) -> Option<Recommendation> {
+/// `character`'s next level in `copy`: the player's own answers in `given`, and what the Ruleset
+/// recommends for the rest.
+fn recommended_level(
+    tool: &CatalogTool,
+    copy: &MechanicContext,
+    character: &str,
+    given: &Json,
+) -> Option<Recommendation> {
     let rules: &Rules = tool.execute.level_rules()?;
     let held = rules.character_of(character, &copy.state, &copy.participants).ok()?;
-    Some(rules.recommend(Stage::Advancement, &held, &json!({}), &campaign_of(&tool.package_id, &copy.state)))
+    let campaign = campaign_of(&tool.package_id, &copy.state);
+    let level = rules.recommend(Stage::Advancement, &held, &json!({}), &campaign);
+    let own = level.card.offer.next_level.and_then(|next| given.get(next.to_string()));
+    Some(match own {
+        Some(picks) => rules.recommend(Stage::Advancement, &held, picks, &campaign),
+        None => level,
+    })
 }
 
 /// Whether the rules give this character a level now, or once what holds it is over.

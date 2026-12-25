@@ -1033,7 +1033,8 @@
         }),
       /**
        * The level-up card of `character` with the answers so far or, when `recommended`, every level
-       * waiting for them with the choices the rules recommend.
+       * waiting for them with the choices the rules recommend. `picks` then holds the player's own
+       * answers by level.
        * @param {string} campaignId
        * @param {string} character
        * @param {Record<string, unknown>} picks

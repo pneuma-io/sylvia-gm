@@ -36,9 +36,10 @@
    * One card's answers on this page. `card` is the owner's last word on them; `asked` counts the
    * questions, so an answer to an older one is dropped. A companion's card opens on `plan`, every
    * waiting level with the choices the Ruleset recommends (read at campaign revision `planFor`),
-   * until the player chooses `own`.
+   * until the player chooses `own`. `given` holds what they answered on that plan, by level, and
+   * `planAsked` counts the times it was read.
    * @typedef {{ picks: JsonRecord, card: JsonRecord, asked: number, waiting: boolean, taking: boolean, error: string,
-   *   plan: JsonRecord | null, planFor: number | null, own: boolean }} Draft
+   *   plan: JsonRecord | null, planFor: number | null, planAsked: number, given: JsonRecord, own: boolean }} Draft
    */
 
   // More options than this, with nothing to say about each, read better as chips than as rows.
@@ -73,6 +74,8 @@
         error: '',
         plan: null,
         planFor: null,
+        planAsked: 0,
+        given: {},
         own: ownLevel(offer),
       };
       state.levelUpDrafts.set(key, draft);
@@ -148,6 +151,7 @@
   function control(name, choice, value) {
     return (
       ` data-lu-${name}="${escapeHtml(choiceKey(choice))}"` +
+      (choice.level == null ? '' : ` data-lu-level="${escapeHtml(choice.level)}"`) +
       (value === undefined ? '' : ` data-lu-value="${escapeHtml(value)}"`)
     );
   }
@@ -157,7 +161,7 @@
     if (!locked.length) return '';
     const what = locked.length === 1 ? '1 option' : `${locked.length} options`;
     return (
-      `<details class="lu-locked" data-disclosure-key="${escapeHtml(`level-up-locked-${card.character}-${choiceKey(choice)}`)}">` +
+      `<details class="lu-locked" data-disclosure-key="${escapeHtml(`level-up-locked-${card.character}-${choice.level ?? ''}-${choiceKey(choice)}`)}">` +
       `<summary>${escapeHtml(`${what} ${card.name} can't take now`)}</summary><ul>` +
       locked
         .map(
@@ -276,6 +280,7 @@
     return (
       `<div class="lu-section"><div class="lu-section-head"><b>${escapeHtml(choice.label)}</b>` +
       `<span class="lu-state ${missing ? 'need' : 'done'}">${escapeHtml(progress)}</span></div>` +
+      `${choice.level == null ? '' : '<p class="lu-note">Choose this one yourself.</p>'}` +
       `${body}${lockedMarkup(card, choice)}</div>`
     );
   }
@@ -292,15 +297,16 @@
   /**
    * @param {string} sessionId @param {JsonRecord} offer @param {string} kicker @param {string} aside
    * @param {string} body @param {{ busy: boolean, choicePending: boolean }} [held] kept for a redraw
+   * @param {number} [reached] the level the card goes up to, when that isn't the next one
    */
-  function shell(sessionId, offer, kicker, aside, body, held) {
+  function shell(sessionId, offer, kicker, aside, body, held, reached) {
     return (
       `<section class="level-up-card" data-chronology-key="${escapeHtml(`level-up-${offer.character}-${offer.next_level}`)}" ` +
       `data-level-up-card="${escapeHtml(offer.character)}" data-level-up-key="${escapeHtml(draftKey(sessionId, offer))}" ` +
       (held ? `data-busy="${held.busy}" data-choice-pending="${held.choicePending}" ` : '') +
       `aria-label="${escapeHtml(`Level up ${offer.name}`)}">` +
       `<div class="level-up-kicker">✦ ${escapeHtml(kicker)}</div>` +
-      `<div class="level-up-head"><h3>${escapeHtml(offer.name)}: level ${escapeHtml(offer.level)} → ${escapeHtml(offer.next_level)}</h3>` +
+      `<div class="level-up-head"><h3>${escapeHtml(offer.name)}: level ${escapeHtml(offer.level)} → ${escapeHtml(reached ?? offer.next_level)}</h3>` +
       `<span>${escapeHtml(aside)}</span></div>${body}</section>`
     );
   }
@@ -341,20 +347,37 @@
   function listed(names) {
     return Array.isArray(names) ? names.join(', ') : '';
   }
-  /** One recommended level: each choice with what is picked, and what the level gives. @param {JsonRecord} card @param {JsonRecord} level */
-  function recommendedLevelMarkup(card, level) {
+  /** A level's choices that are the player's to answer, each knowing its level. @param {JsonRecord} level */
+  function yoursOf(level) {
+    return records(level.yours).map((choice) => ({ ...choice, level: level.next_level }));
+  }
+  /** Where the options picked for a choice come from, when the Ruleset didn't recommend them. @param {JsonRecord} choice */
+  function onlyLeft(choice) {
+    if (choice.from !== 'only') return '';
+    const several = Array.isArray(choice.options) && choice.options.length > 1;
+    return ` <small>${several ? 'These are the only ones left' : 'This is the only one left'}</small>`;
+  }
+  /**
+   * One recommended level: each choice with what is picked, the ones left to the player, and what the
+   * level gives.
+   * @param {JsonRecord} card @param {JsonRecord} level @param {JsonRecord} given the player's answers
+   */
+  function recommendedLevelMarkup(card, level, given) {
     const rows = records(level.gives).filter((row) => row.value !== card.name);
     const key = escapeHtml(`level-up-gives-${card.character}-${level.next_level}`);
     return (
       `<div class="lu-section lu-gives"><div class="lu-section-head"><b>Level ${escapeHtml(level.next_level)}</b></div><dl>` +
       records(level.choices)
+        .filter((choice) => choice.from !== 'player')
         .map(
           (choice) =>
-            `<dt>${escapeHtml(choice.label)}</dt><dd>${escapeHtml(listed(choice.options))}` +
-            `${choice.from === 'only' ? ' <small>Nothing else to choose</small>' : ''}</dd>`,
+            `<dt>${escapeHtml(choice.label)}</dt><dd>${escapeHtml(listed(choice.options))}${onlyLeft(choice)}</dd>`,
         )
         .join('') +
       '</dl>' +
+      yoursOf(level)
+        .map((choice) => choiceMarkup(card, choice, answerOf(given, choice), !answered(level, choice)))
+        .join('') +
       (rows.length
         ? `<details class="lu-locked" data-disclosure-key="${key}"><summary>What this level gives</summary><dl>` +
           rows.map((row) => `<dt>${escapeHtml(row.label)}</dt><dd>${escapeHtml(row.value)}</dd>`).join('') +
@@ -363,13 +386,25 @@
       '</div>'
     );
   }
-  /** Why the recommended levels stop before the last one earned. @param {JsonRecord} card @param {JsonRecord} left */
-  function leftMarkup(card, left) {
+  /** Whether a level has a whole answer to one of the player's choices. @param {JsonRecord} level @param {JsonRecord} choice */
+  function answered(level, choice) {
+    return records(level.choices).some((item) => item.from === 'player' && item.key === choiceKey(choice));
+  }
+  /** The level the plan stops at: what it has, and what it still needs. @param {Draft} draft @param {JsonRecord} left */
+  function leftMarkup(draft, left) {
     if (!left.next_level) return '';
-    const why = left.refused
-      ? `can't be taken like this: ${left.refused}`
-      : `needs a choice from you: ${listed(left.open)}. ${card.name}'s next card asks for it.`;
-    return `<p class="lu-note">Level ${escapeHtml(`${left.next_level} ${why}`)}</p>`;
+    const refused = left.refused
+      ? `<p class="lu-note">Level ${escapeHtml(`${left.next_level} can't be taken like this: ${left.refused}`)}</p>`
+      : '';
+    return recommendedLevelMarkup(draft.card, left, record(draft.given[left.next_level])) + refused;
+  }
+  /**
+   * Whether a plan has something to show: a level it answers, or one that only waits for the player.
+   * @param {JsonRecord | null} plan
+   */
+  function planned(plan) {
+    const left = record(plan?.left);
+    return records(plan?.levels).length > 0 || (records(left.yours).length > 0 && !left.refused);
   }
   /**
    * A companion's waiting levels with the recommended choices, all taken by one button.
@@ -377,15 +412,23 @@
    */
   function recommendedMarkup(draft, plan, held) {
     const levels = records(plan.levels);
+    const left = record(plan.left);
+    const waits = yoursOf(left).some((choice) => !answered(left, choice));
+    const reason = !levels.length
+      ? 'Make each needed choice first.'
+      : waits
+        ? `This applies at once. Level ${left.next_level} waits for your choice.`
+        : 'This applies at once.';
     return (
-      `<p class="lu-note"><b>Recommended</b> choices for ${escapeHtml(plan.name)}. Nothing is taken until you press the button.</p>` +
-      levels.map((level) => recommendedLevelMarkup(draft.card, level)).join('') +
-      leftMarkup(draft.card, record(plan.left)) +
+      '<p class="lu-note">These are the choices the rules recommend. Nothing is taken until you press the button.</p>' +
+      levels.map((level) => recommendedLevelMarkup(draft.card, level, record(draft.given[level.next_level]))).join('') +
+      leftMarkup(draft, left) +
       footerMarkup(
-        held || 'This applies at once.',
+        held || reason,
         '<button type="button" class="btn btn-secondary" data-level-up-own>Choose myself</button>' +
-          `<button type="button" class="btn btn-primary" data-level-up-take${held ? ' disabled' : ''}>` +
-          `Level up to ${escapeHtml(levels.at(-1)?.next_level)}</button>`,
+          `<button type="button" class="btn btn-primary" data-level-up-take` +
+          `${held || draft.waiting || !levels.length ? ' disabled' : ''}>` +
+          `Level up to ${escapeHtml(levels.at(-1)?.next_level ?? left.next_level)}</button>`,
       )
     );
   }
@@ -422,7 +465,9 @@
       const body = draft.plan
         ? recommendedMarkup(draft, draft.plan, held)
         : '<p class="lu-note" role="status">Reading the recommended choices…</p>';
-      return shell(sessionId, card, kicker, '', error + folded(offer, body), { busy, choicePending });
+      const reached = records(draft.plan?.levels).at(-1)?.next_level;
+      const aside = draft.plan ? 'Recommended choices' : '';
+      return shell(sessionId, card, kicker, aside, error + folded(offer, body), { busy, choicePending }, reached);
     }
     const reason =
       held ||
@@ -431,7 +476,7 @@
           ? 'This applies at once. The adventure starts after your last starting level.'
           : 'This applies at once.'
         : card.refused || card.reason || 'Make each needed choice first.');
-    const recommended = records(draft.plan?.levels).length
+    const recommended = planned(draft.plan)
       ? '<button type="button" class="btn btn-secondary" data-level-up-recommended>Recommended choices</button>'
       : '';
     const filled = records(record(draft.plan?.left).choices).some((choice) => choice.from !== 'default');
@@ -552,7 +597,16 @@
       item.open = disclosed.includes(item.dataset.disclosureKey);
     });
     if (place) {
-      const names = ['luPick', 'luText', 'luSlot', 'luValue', 'levelUpTake', 'levelUpOwn', 'levelUpRecommended'];
+      const names = [
+        'luPick',
+        'luText',
+        'luSlot',
+        'luValue',
+        'luLevel',
+        'levelUpTake',
+        'levelUpOwn',
+        'levelUpRecommended',
+      ];
       const summaries = Array.from(card.querySelectorAll('summary'));
       // A button that is gone leaves the keyboard on the companion's card.
       const again =
@@ -615,12 +669,14 @@
    * @param {CardElement} container @param {string} key @param {Draft} draft
    */
   async function askRecommended(container, key, draft) {
-    const asked = draft.planFor;
+    const question = ++draft.planAsked;
+    draft.waiting = true;
     try {
-      const plan = await state.bridge.character_offer(state.activeCampaignId, draft.card.character, {}, true);
-      if (draft.planFor !== asked) return;
-      draft.plan = plan;
-      if (!records(plan.levels).length) {
+      const plan = await readPlan(draft);
+      if (question !== draft.planAsked) return;
+      draft.waiting = false;
+      showPlan(draft, plan);
+      if (!planned(plan)) {
         draft.own = true;
         const left = record(plan.left);
         // Its own answers, when the player gave some, stay.
@@ -630,22 +686,41 @@
         }
       }
     } catch (error) {
+      if (question !== draft.planAsked) return;
+      draft.waiting = false;
       draft.own = true;
       draft.error = friendlyCommandError('Sylvia could not read the recommended choices', error);
     } finally {
-      redraw(container, key);
+      if (question === draft.planAsked) redraw(container, key);
     }
+  }
+  /** @param {Draft} draft @returns {Promise<JsonRecord>} every waiting level, with the player's answers on them */
+  function readPlan(draft) {
+    return state.bridge.character_offer(state.activeCampaignId, draft.card.character, draft.given, true);
+  }
+  /** Show `plan`, and keep the player's answers that still stand in it. @param {Draft} draft @param {JsonRecord} plan */
+  function showPlan(draft, plan) {
+    draft.plan = plan;
+    /** @type {JsonRecord} */
+    const given = {};
+    for (const level of [...records(plan.levels), record(plan.left)]) {
+      for (const choice of yoursOf(level)) {
+        const answer = answerOf(record(level.picks), choice);
+        if (answer !== undefined) given[level.next_level] = withAnswer(record(given[level.next_level]), choice, answer);
+      }
+    }
+    draft.given = given;
   }
   /**
    * Whether the rules still recommend what the card shows; if not, the card shows what they do now.
    * @param {Draft} draft
    */
   async function planStands(draft) {
-    const plan = await state.bridge.character_offer(state.activeCampaignId, draft.card.character, {}, true);
+    const plan = await readPlan(draft);
     const stands = JSON.stringify(plan.levels) === JSON.stringify(draft.plan?.levels);
-    draft.plan = plan;
+    showPlan(draft, plan);
     if (!stands) {
-      draft.own = !records(plan.levels).length;
+      draft.own = !planned(plan);
       draft.error = 'The game has moved on, so these choices have changed. Look them over, then press again.';
     }
     return stands;
@@ -747,8 +822,29 @@
       const offer = offerOf(card);
       /** @type {Draft | undefined} */
       const draft = state.levelUpDrafts.get(key);
-      const answered = (/** @type {string} */ name) =>
-        records(draft?.card.choices).find((choice) => choiceKey(choice) === name);
+      // Where a control's answer goes: the card's own choice, or the player's on a recommended level.
+      const placeOf = (/** @type {{ dataset: Record<string, string> }} */ field, /** @type {string} */ name) => {
+        if (!draft) return undefined;
+        const level = field.dataset.luLevel;
+        const plan = [...records(draft.plan?.levels), record(draft.plan?.left)];
+        const choices = level
+          ? records(plan.find((item) => String(item.next_level) === level)?.yours)
+          : records(draft.card.choices);
+        const choice = choices.find((item) => choiceKey(item) === name);
+        if (!choice) return undefined;
+        const picks = level ? record(draft.given[level]) : draft.picks;
+        return {
+          choice,
+          answer: answerOf(picks, choice),
+          put: (/** @type {unknown} */ answer) => {
+            const next = withAnswer(picks, choice, answer);
+            if (level) draft.given = { ...draft.given, [level]: next };
+            else draft.picks = next;
+            draft.waiting = true;
+          },
+          ask: () => void (level ? askRecommended(container, key, draft) : ask(container, key, draft)),
+        };
+      };
       replaceClickHandler(card, (/** @type {MouseEvent} */ event) => {
         const target = /** @type {CardElement | null} */ (
           /** @type {HTMLElement} */ (event.target).closest(
@@ -776,40 +872,35 @@
           redraw(container, key);
           return;
         }
-        const choice = answered(target.dataset.luPick);
-        if (!choice) return;
-        const answer = pressed(choice, answerOf(draft.picks, choice), target.dataset.luValue);
-        draft.picks = withAnswer(draft.picks, choice, answer);
+        const place = placeOf(target, target.dataset.luPick);
+        if (!place) return;
+        place.put(pressed(place.choice, place.answer, target.dataset.luValue));
         draft.error = '';
-        void ask(container, key, draft);
+        place.ask();
         redraw(container, key);
       });
       card.onchange = (event) => {
         const field = /** @type {HTMLSelectElement} */ (event.target);
-        const choice = field.dataset.luSlot ? answered(field.dataset.luSlot) : undefined;
-        if (!draft || draft.taking || !choice) return;
-        const slots = without(record(answerOf(draft.picks, choice)), String(field.dataset.luValue));
-        const value = field.value === '' ? undefined : choice.values[Number(field.value)];
-        draft.picks = withAnswer(
-          draft.picks,
-          choice,
-          value === undefined ? slots : { ...slots, [String(field.dataset.luValue)]: value },
-        );
-        void ask(container, key, draft);
+        const place = field.dataset.luSlot ? placeOf(/** @type {any} */ (field), field.dataset.luSlot) : undefined;
+        if (!draft || draft.taking || !place) return;
+        const slots = without(record(place.answer), String(field.dataset.luValue));
+        const value = field.value === '' ? undefined : place.choice.values[Number(field.value)];
+        place.put(value === undefined ? slots : { ...slots, [String(field.dataset.luValue)]: value });
+        place.ask();
         redraw(container, key);
       };
       card.oninput = (event) => {
         const field = /** @type {HTMLInputElement} */ (event.target);
-        const choice = field.dataset.luText ? answered(field.dataset.luText) : undefined;
-        if (!draft || draft.taking || !choice) return;
-        draft.picks = withAnswer(draft.picks, choice, field.value);
+        const place = field.dataset.luText ? placeOf(/** @type {any} */ (field), field.dataset.luText) : undefined;
+        if (!draft || draft.taking || !place) return;
+        place.put(field.value);
         // An answer still under way is about the text before this key.
-        const typed = ++draft.asked;
-        draft.waiting = true;
+        const counted = field.dataset.luLevel ? 'planAsked' : 'asked';
+        const typed = ++draft[counted];
         const button = /** @type {any} */ (card.querySelector('[data-level-up-take]'));
         if (button) button.disabled = true;
         setTimeout(() => {
-          if (draft.asked === typed) void ask(container, key, draft);
+          if (draft[counted] === typed) place.ask();
         }, TYPING_PAUSE_MS);
       };
       if (!draft || !offer?.open || draft.taking) return;

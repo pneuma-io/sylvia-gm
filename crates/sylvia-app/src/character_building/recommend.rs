@@ -3,7 +3,8 @@
 //! A choice may name the options it recommends, best first (`recommended`). [`Rules::recommend`]
 //! answers every choice a level needs from them: the first ones the character can still take, or every
 //! option when no more are left than the level needs. A choice with a `default` keeps it. A choice
-//! without enough recommended options stays open, for the player. Nothing is applied here.
+//! without enough recommended options is the player's: it stays open until they answer it. Nothing is
+//! applied here.
 
 use super::{Character, Json, OfferedChoice, OfferedOption, Rules, Stage};
 use crate::character_building::card::Card;
@@ -16,6 +17,8 @@ use sylvia_engine::ruleset::character_building::Choice;
 /// One choice of a recommendation, in player words.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct RecommendedChoice {
+    /// [`OfferedChoice::key`].
+    pub key: String,
     pub label: String,
     pub options: Vec<String>,
     pub from: AnswerFrom,
@@ -31,6 +34,8 @@ pub enum AnswerFrom {
     Recommended,
     /// These were the only options left.
     Only,
+    /// The player.
+    Player,
 }
 
 /// A level's card answered with what the Ruleset recommends.
@@ -38,8 +43,8 @@ pub enum AnswerFrom {
 pub struct Recommendation {
     pub card: Card,
     pub choices: Vec<RecommendedChoice>,
-    /// The labels of the choices left to the player.
-    pub open: Vec<String>,
+    /// The choices that are the player's: the ones left open, and the ones they answered.
+    pub yours: Vec<OfferedChoice>,
 }
 
 impl Rules {
@@ -51,7 +56,8 @@ impl Rules {
         self.declaration().advancement.as_ref().is_some_and(|advancement| any(&advancement.flow.choices))
     }
 
-    /// The card for `character` with `picks`, and the recommended answers to everything they leave out.
+    /// The card for `character` with the player's `picks`, and the recommended answers to everything
+    /// they leave out.
     pub fn recommend(
         &self,
         stage: Stage,
@@ -66,7 +72,10 @@ impl Rules {
             let mut open = card.offer.choices.iter().filter(|choice| card.missing.contains(&choice.key()));
             let answer = open.find_map(|choice| {
                 let key = Some(choice.key()).filter(|key| !given.contains_key(key))?;
-                let (answer, from) = recommended_answer(choice)?;
+                let (answer, from) = match choice.answer(picks) {
+                    Some(answer) => (answer.clone(), AnswerFrom::Player),
+                    None => recommended_answer(choice)?,
+                };
                 Some((with_answer(&card.picks, choice, answer), key, from))
             });
             let Some((picks, key, from)) = answer else { break };
@@ -74,18 +83,25 @@ impl Rules {
             card = self.card(stage, character, &picks, campaign);
         }
         let answered = |choice: &&OfferedChoice| !card.missing.contains(&choice.key());
+        let from = |choice: &OfferedChoice| match given.get(&choice.key()) {
+            Some(from) => *from,
+            None if choice.answer(picks).is_some() => AnswerFrom::Player,
+            None => AnswerFrom::Default,
+        };
         let choices = card.offer.choices.iter().filter(answered);
         let choices = choices
             .map(|choice| RecommendedChoice {
+                key: choice.key(),
                 label: choice.label.clone(),
                 options: names(choice, choice.answer(&card.picks)),
-                from: given.get(&choice.key()).copied().unwrap_or(AnswerFrom::Default),
+                from: from(choice),
             })
             .filter(|choice| !choice.options.is_empty())
             .collect();
-        let open = card.offer.choices.iter().filter(|choice| !answered(choice));
-        let open = open.map(|choice| choice.label.clone()).collect();
-        Recommendation { choices, open, card }
+        let yours = card.offer.choices.iter();
+        let yours = yours.filter(|choice| !answered(choice) || from(choice) == AnswerFrom::Player);
+        let yours = yours.cloned().collect();
+        Recommendation { choices, yours, card }
     }
 }
 

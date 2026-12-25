@@ -47,6 +47,9 @@ gains 6 goes to 10 of 15.
   says why. If the game moved on and the choices changed, the card shows the new ones first and takes
   nothing. "Choose myself" gives the card the player's own character has. Three companions four levels
   behind take six presses: open and take, for each.
+- A choice the Ruleset recommends nothing for is the player's. It is drawn on that level with "Choose
+  this one yourself", and the rest of the level is filled in. The levels after it follow once it is
+  made, so it adds no more than its own presses. The levels before it can be taken without it.
 - An adventure that starts above the party's level opens after the player's own starting levels. The
   companions' can be taken before or after that.
 - If the award isn't in the loaded history (an older page, or an earned level from campaign
@@ -61,7 +64,7 @@ gains 6 goes to 10 of 15.
 | --- | --- | --- |
 | Open | The level is earned and not taken. | The choice sections, each marked Done or Needed. **Level up** is off until every needed choice is made. |
 | Ready | Every choice is made. | What the level gives, with a range where a die is still to be rolled. **Level up** is on. |
-| Recommended | A companion's card is open and the Ruleset recommends choices. | Each waiting level with its picks and what it gives, "Choose myself" and **Level up**. |
+| Recommended | A companion's card is open and the Ruleset recommends choices. | "Recommended choices" in the heading, each waiting level with its picks and what it gives, the choices left to the player, "Choose myself" and **Level up**. |
 | Taking | The button was pressed. | "Taking the level…" |
 | Taken | The level is saved. | The result card, titled "Level 2 reached", with a "New" row. If another level is due, a new card opens: one level at a time. |
 | Refused | The rules refused the press, or the campaign changed under the card. | The reason, on the card. The choices are kept and nothing has changed. |
