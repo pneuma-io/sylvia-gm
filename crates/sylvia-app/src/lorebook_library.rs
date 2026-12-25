@@ -268,7 +268,8 @@ pub fn character_lorebook(
 
 /// Where a campaign start keeps the lorebooks the player chose for it.
 pub const LOREBOOKS_INPUT_KEY: &str = "lorebooks";
-/// Lore records one campaign may start with, from all its lorebooks.
+/// Lore records a campaign may start with when it has several lorebooks. One alone always
+/// starts: the import holds it to [`MAX_LOREBOOK_BYTES`], and its long entries may make more records.
 pub const MAX_CAMPAIGN_LORE: usize = 4_000;
 
 /// One lorebook chosen for a campaign: from the library, or the one inside a saved character.
@@ -344,6 +345,7 @@ pub fn campaign_lore(
     player: Option<&str>,
 ) -> DomainResult<Vec<LoreRecord>> {
     let mut records = Vec::new();
+    let mut lorebooks = 0;
     for (index, choice) in chosen.iter().enumerate() {
         if chosen[..index].contains(choice) {
             continue;
@@ -352,7 +354,8 @@ pub fn campaign_lore(
         let names = Names { player, character: character.as_deref() };
         let key = format!("{:?}{:?}{}", choice.lorebook_id, choice.character_id, choice.content_sha256);
         records.extend(lorebook.records(&sha256_hex(key.as_bytes())[..12], names));
-        if records.len() > MAX_CAMPAIGN_LORE {
+        lorebooks += 1;
+        if lorebooks > 1 && records.len() > MAX_CAMPAIGN_LORE {
             return Err(DomainError::command_rejected_with(
                 format!(
                     "These lorebooks have more than {MAX_CAMPAIGN_LORE} entries together, the most a campaign holds. \
