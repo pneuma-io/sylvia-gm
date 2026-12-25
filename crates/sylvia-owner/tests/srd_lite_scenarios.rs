@@ -3446,7 +3446,8 @@ impl NeriCast {
 /// Reaction, and no die has been rolled.
 fn heals_prone_bram() -> NeriCast {
     let mut cast = NeriCast::new("power_word_heal", "cast-spell", "spell_slot_9", json!({"target":"bram"}))
-        .with_bram([5.0, 0.0, 0.0]);
+        .with_bram([5.0, 0.0, 0.0])
+        .edit(|state| state["action"] = json!(1));
     let bram = &mut cast.others[0].2;
     bram["conditions"] = json!(["prone"]);
     bram["hp"] = json!(3);
@@ -3459,8 +3460,10 @@ fn entity_is(id: &str, path: &[&str], equals: J) -> J {
     json!({"subject":"state","path":path,"equals":equals})
 }
 
+/// Whether Neri still has her Action. Her state has to start with one written down: a creature that
+/// never spent any holds no number.
 fn action_is_free(free: bool) -> J {
-    json!({"subject":"state","path":[COMBAT,"action_available"],"equals":free})
+    entity_is("neri", &["action"], json!(i64::from(free)))
 }
 
 /// A question asked before any roll is set aside, though it could have been answered: the cast is
@@ -3521,6 +3524,7 @@ fn a_missed_spell_attack_is_not_taken_back_by_setting_its_question_aside() {
                 .to_vec(),
         )
         .edit(|state| {
+            state["action"] = json!(1);
             state["reaction_available"] = json!(true);
             state["bardic_inspiration_die"] = json!({"sides":6,"source":"neri","expires_tick":600});
         });
