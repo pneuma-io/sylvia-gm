@@ -7,6 +7,9 @@
 })(typeof window !== 'undefined' ? window : globalThis, function () {
   'use strict';
 
+  /** A changed character marks all of the player's saved data as a newer version's. */
+  const NEEDS_THIS_VERSION = "After this update, your saved campaigns can't be opened in Sylvia 0.4.2.";
+
   /**
    * @typedef {object} RulesCandidate
    * @property {string} candidate_id
@@ -144,8 +147,7 @@
           [
             ...corrections.filter((item) => !item.applied).map((item) => `${item.name}: ${item.reason} ${item.why}`),
             ...left.map(
-              ({ name }) =>
-                `${name}: The new rules couldn't bring this character up to date. The update still goes ahead, and ${name} plays on as before. The Builder can put it right.`,
+              ({ name }) => `${name}: The new rules couldn't bring this character up to date. Use Report a problem.`,
             ),
           ],
         ],
@@ -245,6 +247,7 @@
         if (result.added_panels?.length) text(box, 'p', `New sidebar panels: ${result.added_panels.join(', ')}.`);
         text(box, 'p', 'Your progress, existing windows, arrangement and applicable views stay in place.');
         text(box, 'p', result.recovery);
+        if (changesValues(result)) text(box, 'p', NEEDS_THIS_VERSION);
         if (result.conflicts?.length) {
           text(box, 'h4', 'Update blocked');
           const list = doc.createElement('ul');
