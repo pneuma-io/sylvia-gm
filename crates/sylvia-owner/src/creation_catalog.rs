@@ -16,6 +16,7 @@ use sylvia_app::campaign_library_selection::participant_catalog_payload;
 use sylvia_app::campaign_plan_sources::{campaign_plan_sources, validate_retained_campaign_plan};
 use sylvia_app::character_profiles::character_profile_catalog;
 use sylvia_app::interview_content::ARCHIVED_RULESET_IDS;
+use sylvia_app::lorebook_library::lorebook_catalog;
 use sylvia_app::reusable_participants::{compatible_reusable_participants, ReusableParticipant};
 use sylvia_app::reusable_plans::reusable_campaign_plan_catalog;
 use sylvia_base::{text, Json, JsonMap};
@@ -475,6 +476,7 @@ fn catalog(
                 let mut item = profile.catalog_payload();
                 if with_looks {
                     profile.looks().add_to(&mut item);
+                    profile.add_lorebooks_to(&mut item);
                 }
                 items.push(object(&item)?);
             }
@@ -483,6 +485,24 @@ fn catalog(
             record_invalid(&mut unavailable, "character_profile", "character-profile-library", &error)
         }
         Err(error) => return Err(error),
+    }
+
+    // Only the player's own list has the lorebooks: a model is given an entry in play, or none.
+    if with_looks {
+        let mut on_lorebook = |identity: &str, error: &DomainError| {
+            record_invalid(&mut unavailable, "lorebook", identity, error);
+        };
+        match lorebook_catalog(storage_root, &mut on_lorebook) {
+            Ok(lorebooks) => {
+                for lorebook in lorebooks {
+                    items.push(object(&lorebook.catalog_payload())?);
+                }
+            }
+            Err(error) if caught(&error) => {
+                record_invalid(&mut unavailable, "lorebook", "lorebook-library", &error)
+            }
+            Err(error) => return Err(error),
+        }
     }
 
     let validate = |payload: &Json, markdown: &str| {
