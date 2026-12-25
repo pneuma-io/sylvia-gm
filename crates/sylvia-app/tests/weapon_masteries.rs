@@ -296,9 +296,9 @@ fn a_choice_that_is_neither_on_nor_off_is_refused() {
 }
 
 /// Put another creature beside the one attacked: it's prepared, joins the fight and stands on the
-/// map as that one does, at `at`. `toward` is its attitude to the hero, if it's known, who can't see
-/// it when it's `unseen`.
-fn joined_by(opening: &J, first: &str, id: &str, at: &J, toward: Option<&str>, unseen: bool) -> J {
+/// map as that one does, at `at`. `toward` is its attitude to the hero, if it's known. `is` changes
+/// what the map records of it; null takes a record away.
+fn joined_by(opening: &J, first: &str, id: &str, at: &J, toward: Option<&str>, is: &J) -> J {
     let mut steps = opening.as_array().expect("steps").clone();
     let mut prepared = steps.iter().find(|step| step["inputs"]["creature_id"] == first).expect("one").clone();
     prepared["inputs"]["creature_id"] = json!(id);
@@ -310,9 +310,8 @@ fn joined_by(opening: &J, first: &str, id: &str, at: &J, toward: Option<&str>, u
     body["id"] = json!(id);
     body["position"] = at.clone();
     body["metadata"]["participant_ref"] = json!(id);
-    if unseen {
-        body["metadata"]["invisible"] = json!(true);
-    }
+    extend(&mut body["metadata"], is);
+    body["metadata"].as_object_mut().expect("metadata").retain(|_, recorded| !recorded.is_null());
     bodies.push(body);
     if let Some(attitude) = toward {
         let known =
@@ -335,11 +334,11 @@ fn goes_on(game: &mut Game, used: &Use, route: &J, case: &J) -> Result<(), Strin
     let toward =
         if case["unknown"] == true { None } else { Some(case["toward"].as_str().unwrap_or("hostile")) };
     let plain = (game.table["opening"].clone(), game.table["sheet"].clone());
-    let mut joined = joined_by(&plain.0, &first, &beside, at, toward, false);
+    let mut joined = joined_by(&plain.0, &first, &beside, at, toward, &J::Null);
     let mut creatures = vec![first.clone(), beside];
     if !case["third_at"].is_null() {
         let third = text(&rule["third"]).to_owned();
-        joined = joined_by(&joined, &first, &third, &case["third_at"], toward, case["unseen"] == true);
+        joined = joined_by(&joined, &first, &third, &case["third_at"], toward, &case["third_is"]);
         creatures.push(third);
     }
     game.table["opening"] = joined;

@@ -1439,7 +1439,6 @@
      -5,
      0
     ],
-    "unseen": true,
     "attacks": [
      {
       "d20": [
@@ -1451,7 +1450,59 @@
        "second"
       ]
      }
-    ]
+    ],
+    "third_is": {
+     "invisible": true
+    }
+   },
+   {
+    "name": "one the map doesn't show the player is neither attacked nor named",
+    "third_at": [
+     "$nearer",
+     -5,
+     0
+    ],
+    "attacks": [
+     {
+      "d20": [
+       15,
+       15
+      ],
+      "hurt": [
+       "brute",
+       "second"
+      ]
+     }
+    ],
+    "third_is": {
+     "player": null
+    }
+   },
+   {
+    "name": "the Game Master can name one the map doesn't show",
+    "third_at": [
+     "$nearer",
+     -5,
+     0
+    ],
+    "attacks": [
+     {
+      "with": {
+       "weapon_mastery_choice": "third"
+      },
+      "d20": [
+       15,
+       15
+      ],
+      "hurt": [
+       "brute",
+       "third"
+      ]
+     }
+    ],
+    "third_is": {
+     "player": null
+    }
    },
    {
     "name": "a negative ability modifier counts on both",
