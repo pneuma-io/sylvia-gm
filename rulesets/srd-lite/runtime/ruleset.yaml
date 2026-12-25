@@ -46180,7 +46180,8 @@ tools:
     - require:
         condition: lasting_state.pending_srd_movement == null or lasting_state.pending_srd_movement.stage
           == 'resuming'
-        error: 'A move is waiting: the GM settles its Opportunity Attack, then finishes or cancels it.'
+        error: 'A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels
+          it.'
     - call: qualify_srd_creature_space_endpoint
       params:
         actor_state: '{_actor_state_id}'
@@ -62787,14 +62788,14 @@ tools:
     effects:
     - condition: lasting_state.pending_srd_movement != null
       on_true:
+      - call: check_srd_saved_movement_is_over
+        params:
+          lasting_state: '{_lasting_state_id}'
       - call: end_srd_halted_saved_movement
         params:
           lasting_state: '{_lasting_state_id}'
         export_context:
           _halted_movement_note: _halted_movement_note
-    - require:
-        condition: lasting_state.pending_srd_movement == null
-        error: 'A move is waiting: the GM settles its Opportunity Attack, then finishes or cancels it.'
     - call: end_all_srd_rages
       params:
         lasting_state: '{_lasting_state_id}'
@@ -63962,7 +63963,8 @@ tools:
     - condition: actor_state.speed >= 0
       error: Combat Speed cannot be negative.
     - condition: lasting_state.pending_srd_movement == null
-      error: 'A move is waiting: the GM settles its Opportunity Attack, then finishes or cancels it.'
+      error: 'A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels
+        it.'
     spends:
     - resource: haste_action
       amount: 1
@@ -70792,7 +70794,8 @@ tools:
     - param_use_haste_action
     pre_conditions:
     - condition: lasting_state.pending_srd_movement == null
-      error: 'A move is waiting: the GM settles its Opportunity Attack, then finishes or cancels it.'
+      error: 'A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels
+        it.'
   resolve_combat_attack_followup:
     description: Resolve the optional second attack after a primary Light-weapon attack. Use only attack_sequence
       light_bonus or light_nick with a different Light weapon; the Ruleset checks the remaining Bonus
@@ -74486,14 +74489,14 @@ tools:
     effects:
     - condition: lasting_state.pending_srd_movement != null
       on_true:
+      - call: check_srd_saved_movement_is_over
+        params:
+          lasting_state: '{_lasting_state_id}'
       - call: end_srd_halted_saved_movement
         params:
           lasting_state: '{_lasting_state_id}'
         export_context:
           _halted_movement_note: _halted_movement_note
-    - require:
-        condition: lasting_state.pending_srd_movement == null
-        error: 'A move is waiting: the GM settles its Opportunity Attack, then finishes or cancels it.'
     - require:
         condition: combat.otherworldly_steed_phase_steed == null
         error: Pause the actual Steed phase before ending the riding caster's turn.
@@ -74540,6 +74543,8 @@ tools:
       player_controls:
         confirmation: required
         response: automatic
+        preflight:
+        - check_srd_saved_movement_is_over
         checks:
         - condition: combat.phase == "turn_active"
           reason: Only on your turn in combat.
@@ -84516,7 +84521,8 @@ tools:
     - condition: spell != 'fire_shield' or actor_spell_choice == 'warm' or actor_spell_choice == 'chill'
       error: Choose a warm or chill Fire Shield. Check input 'actor_spell_choice'.
     - condition: lasting_state.pending_srd_movement == null
-      error: 'A move is waiting: the GM settles its Opportunity Attack, then finishes or cancels it.'
+      error: 'A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels
+        it.'
     spends:
     - resource: action
       amount: 1
@@ -365159,7 +365165,8 @@ tools:
     - param_lasting_state_7bff8d20c3cf7d0f
     pre_conditions:
     - condition: lasting_state.pending_srd_movement == null
-      error: 'A move is waiting: the GM settles its Opportunity Attack, then finishes or cancels it.'
+      error: 'A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels
+        it.'
   activate_srd_weapon_set:
     description: Switch a prepared weapon set freely on this creature's own turn. Switching never restores
       an Action, attack, Light/Nick use or other resource.
@@ -365231,7 +365238,8 @@ tools:
     - param_lasting_state_7bff8d20c3cf7d0f
     pre_conditions:
     - condition: lasting_state.pending_srd_movement == null
-      error: 'A move is waiting: the GM settles its Opportunity Attack, then finishes or cancels it.'
+      error: 'A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels
+        it.'
   describe_srd_attack_routes:
     description: For a refusal, what would reach a target this far away, in a few words. The distance,
       melee reach and movement left, each prepared weapon with its modes, and the Unarmed Strike.
@@ -366225,7 +366233,8 @@ tools:
     - param_lasting_state_7bff8d20c3cf7d0f
     pre_conditions:
     - condition: lasting_state.pending_srd_movement == null
-      error: 'A move is waiting: the GM settles its Opportunity Attack, then finishes or cancels it.'
+      error: 'A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels
+        it.'
     - condition: actor_state != null
       error: Name the character whose shield changes. Check input 'actor_state'.
       reason: Choose whose shield to change.
@@ -369198,6 +369207,37 @@ tools:
     - name: creature_state
       kind: creature
       resolve: entity
+  check_srd_saved_movement_is_over:
+    description: Refuse while a saved movement waits that can still go on. The rest of a movement whose creature
+      can no longer move is over.
+    effects:
+    - set:
+        field: _saved_movement_waits
+        value: lasting_state.pending_srd_movement != null
+    - condition: _saved_movement_waits == true and lasting_state.pending_srd_movement.stage == 'resume'
+      on_true:
+      - call: read_srd_creature_can_move
+        params:
+          creature_state: '{lasting_state.pending_srd_movement.actor}'
+        export_context:
+          _creature_can_move: _creature_can_move
+      - set:
+          field: _saved_movement_waits
+          value: _creature_can_move == true
+    - require:
+        condition: _saved_movement_waits != true
+        error: 'A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels
+          it.'
+    metadata:
+      category: internal
+      visible_to_player: false
+      costs_action: false
+    parameters:
+    - name: lasting_state
+      kind: state
+      resolve: entity
+      required: false
+      default: state
   end_srd_halted_saved_movement:
     description: End a saved movement whose creature can no longer move. The distance walked stays. A
       movement that can still continue is left for the Game Master.

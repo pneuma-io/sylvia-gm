@@ -11111,7 +11111,7 @@ fn a_move_that_can_go_on_waits_for_the_gm() {
         json!([
             committed(8),
             {"subject": "tool_results", "path": [9, "result", "reason"],
-             "equals": "A move is waiting: the GM settles its Opportunity Attack, then finishes or cancels it."},
+             "equals": "A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels it."},
             committed(10),
             committed(11),
             {"subject": "state", "path": NO_SAVED_MOVE, "equals": null}
@@ -12310,6 +12310,93 @@ fn a_players_move_in_a_later_message_is_attacked_and_finished() {
         ),
     ];
     the_player_backs_away("player-move-later", None, steps, rolled(20, &[1]));
+}
+
+/// What the map says of its End turn button: whether it can be pressed, and if not, why.
+fn end_turn_button(directory: &Path) -> (J, J) {
+    use sylvia_app::authority::{campaign_reads::CampaignReads, direct_actions::player_action_availability};
+    use sylvia_store::{AuthorityStore, StoreHandle};
+
+    let database = directory.join("campaign.sqlite3");
+    let (store, _thread) =
+        StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&database, None)).unwrap();
+    let id = "scenario-campaign";
+    let answer =
+        tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async {
+            let revision = CampaignReads::new(store.clone()).campaign_head(id).await.unwrap().state.revision;
+            let asked = json!([{"source": the_maps("end-turn"), "selection": null}]);
+            player_action_availability(&store, id, revision, &asked).await.unwrap()
+        });
+    (answer["results"][0]["available"].clone(), answer["results"][0]["reason"].clone())
+}
+
+/// The Combat map's `action`.
+fn the_maps(action: &str) -> J {
+    json!({"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": action})
+}
+
+/// The player presses the Combat map's `action`, and `expect` holds.
+fn presses(action: &str, selection: J, expect: J) -> J {
+    json!({"kind": "action_sequence", "expect": [expect],
+           "steps": [{"step_id": action, "source": the_maps(action), "selection": selection}]})
+}
+
+/// The player walks the bard out of the wolf's reach from the map, and the wolf attacks. Then `after`.
+fn the_player_walks_away_from_the_map(
+    hp: Option<i64>,
+    rolls: Vec<J>,
+    after: Vec<J>,
+    id: &str,
+    button: (J, J),
+) {
+    let (bard, mut bard_state) = rift_member(0, "neri", None);
+    if let Some(hp) = hp {
+        bard_state["hp"] = json!(hp);
+    }
+    let mut snaps = the_wolf_snaps(true);
+    snaps.pop();
+    let walks = json!({"map_revision": 1, "actor": "neri", "aim_point": [-20, 0, 0]});
+    let committed = json!({"subject": "receipt", "path": ["steps", 0, "status"], "equals": "committed"});
+    let mut steps = vec![
+        step("I face the wolf.", the_players_fight_starts(), json!([])),
+        presses("move-walk", walks, committed),
+        step("I hope it lets me go.", snaps, json!([])),
+    ];
+    steps.extend(after);
+    let result = play_then(
+        json!({
+            "id": id, "description": "The player walks out of a wolf's reach from the map.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+            "participants": [bard], "rolls": [rolled(20, &[15, 5]), rolls].concat(), "steps": steps
+        }),
+        |directory| assert_eq!(end_turn_button(directory), button),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The wolf missed, so the rest of the player's own move waits for the Game Master. Until then End
+/// turn is off on the map, and says why.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn end_turn_is_off_while_the_players_move_can_go_on() {
+    let waits =
+        "A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels it.";
+    let told = json!({"subject": "receipt", "path": ["steps", 0, "error"], "equals": waits});
+    let press = presses("end-turn", J::Null, told);
+    let button = (json!(false), json!(waits));
+    the_player_walks_away_from_the_map(None, rolled(20, &[1]), vec![press], "map-move-waits", button);
+}
+
+/// The Game Master finishes the move, or the bite drops the bard and the move ends by itself: End turn
+/// is on.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn end_turn_is_on_once_the_players_move_has_ended() {
+    let on = (json!(true), J::Null);
+    let finished = step("On I go.", vec![the_waiting_move(true)], json!([]));
+    the_player_walks_away_from_the_map(None, rolled(20, &[1]), vec![finished], "map-move-done", on.clone());
+    let bite = [rolled(20, &[18]), rolled(4, &[1, 1])].concat();
+    the_player_walks_away_from_the_map(Some(1), bite, vec![], "map-move-dropped", on);
 }
 
 /// Two wolves shut the straight way, and the bard is down on the short way past them. Another wolf

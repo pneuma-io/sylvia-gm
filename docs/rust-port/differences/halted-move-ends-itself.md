@@ -14,7 +14,10 @@ and the fight's end look once more, so a creature stopped later, or a campaign s
 waiting, goes on too.
 
 A move that can still go on is still the Game Master's to finish or cancel. The refusal now says so:
-"A move is waiting: the GM settles its Opportunity Attack, then finishes or cancels it."
+"A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels it."
 
-`read_srd_creature_can_move` is the one statement of whether a creature can move, and
-`end_srd_halted_saved_movement` ends the move. Both are in `rulesets/srd-lite/runtime/ruleset.yaml`.
+`read_srd_creature_can_move` is the one statement of whether a creature can move,
+`check_srd_saved_movement_is_over` says whether a waiting move still holds up the turn's end and the
+fight's end, and `end_srd_halted_saved_movement` ends the move. All three are in
+`rulesets/srd-lite/runtime/ruleset.yaml`. The map's End turn button asks the second, so it is off
+while the player's own move waits, and on once the move is over.
