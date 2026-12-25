@@ -40341,6 +40341,7 @@ state_kinds:
         type: [object, 'null']
         properties:
           actor_can_see_target: {}
+          attack_ability: {type: [string, 'null']}
           attack_distance: {}
           attack_modifier: {}
           attack_reach: {}

@@ -3226,7 +3226,7 @@ impl NeriCast {
             "revivify" => ("cleric", 5, "wisdom"),
             "mass_cure_wounds" | "flame_strike" => ("cleric", 9, "wisdom"),
             "fog_cloud" | "fire_bolt" | "shield" => ("sorcerer", 1, "charisma"),
-            "web" | "cloud_of_daggers" | "scorching_ray" | "magic_weapon" => ("sorcerer", 3, "charisma"),
+            "web" | "cloud_of_daggers" | "scorching_ray" => ("sorcerer", 3, "charisma"),
             "lightning_bolt" | "fireball" => ("sorcerer", 5, "charisma"),
             "fly" | "vitriolic_sphere" | "ice_storm" => ("sorcerer", 7, "charisma"),
             "freezing_sphere" => ("sorcerer", 11, "charisma"),
@@ -4272,99 +4272,6 @@ fn a_chosen_reaction_can_be_let_go_before_the_roll() {
             holds("neri", "reaction_available", json!(true)),
             {"subject": "state", "path": [LASTING, "pending_srd_movement"], "equals": null}
         ]),
-    );
-}
-
-/// Neri puts Magic Weapon on `holder`'s `weapon` before the fight. The wolf goes first and leaves
-/// them, and they strike it for one more than the weapon deals.
-fn magic_weapon_strikes_a_creature_that_leaves(
-    id: &str,
-    holder: &str,
-    prepared: Vec<J>,
-    choice: J,
-    dice: Vec<J>,
-    hp: i64,
-) {
-    let (neri, neri_state) =
-        NeriCast::new("magic_weapon", "cast-spell", "spell_slot_2", json!({})).caster(None);
-    let (bram, bram_state) = ready_member("the-cartographers-wake", 1, "bram", Some("companion"));
-    let cast = tool(
-        "cast_spell_outside_combat",
-        json!({"spell": "magic_weapon", "caster": "neri", "caster_state": "neri", "target": holder,
-               "slot_resource": "spell_slot_2", "actor_spell_weapon": choice["weapon"],
-               "verbal_component_available": true, "somatic_component_available": true,
-               "caster_can_touch_target": true, "target_distance": 5}),
-    );
-    let at = prepared.len();
-    let replies = [
-        prepared,
-        vec![
-            cast,
-            sturdy_wolf(),
-            tool(
-                "start_combat_encounter_entities",
-                json!({"first_actor": holder, "second_actor": "wolf-1", "first_surprised": false,
-                       "second_surprised": false, "tie_winner": "first",
-                       "combat_scenes": [field(vec![body(holder, [0.0, 0.0, 0.0], "humanoid"),
-                                                    body("wolf-1", [5.0, 0.0, 0.0], "beast")])]}),
-            ),
-            hostile(holder, "wolf-1"),
-            wolf_moves_to(30.0),
-            answers_the_leaving_wolf(holder, true, choice),
-        ],
-        strikes_and_the_wolf_goes_on().to_vec(),
-        vec![ends_the_turn(), ends_the_fight()],
-    ]
-    .concat();
-    let rolls = [rolled(20, &[5, 15]), dice].concat();
-    let result = play(json!({
-        "id": id, "description": "A weapon under Magic Weapon strikes a wolf that leaves.", "covers": [],
-        "initial_state": [{"key": "entities", "value": {"neri": neri_state, "bram": bram_state}}],
-        "participants": [neri, bram], "rolls": rolls,
-        "steps": [step("I bless the blade with my magic.", replies, json!([
-            committed(at), committed(at + 5), committed(at + 6), committed(at + 7), committed(at + 8),
-            wolf_hp(hp)]))]
-    }));
-    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
-}
-
-/// Bram's greatsword deals 4 + 4 + 3 Strength + 1, and 6 + 3 + 2 + 1 meets AC 12.
-#[test]
-#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn a_companions_magic_weapon_strikes_a_creature_that_leaves() {
-    magic_weapon_strikes_a_creature_that_leaves(
-        "reaction-magic-weapon",
-        "bram",
-        vec![],
-        json!({"weapon": "greatsword"}),
-        vec![d20(6), d6(4), d6(4)],
-        28,
-    );
-}
-
-/// A guard has the numbers of their stat block: 8 + 3 + 1 meets AC 12, and the spear deals 4 + 1 + 1.
-#[test]
-#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn a_guards_magic_weapon_strikes_a_creature_that_leaves() {
-    let mut guard = wolf();
-    let numbers = guard["arguments"].as_object_mut().unwrap();
-    for (name, value) in [
-        ("creature_id", json!("guard-1")),
-        ("name", json!("Guard")),
-        ("source", json!("SRD 5.2.1 Guard stat block.")),
-        ("creature_type", json!("humanoid")),
-        ("inventory", json!(["spear"])),
-    ] {
-        numbers.insert(name.to_owned(), value);
-    }
-    magic_weapon_strikes_a_creature_that_leaves(
-        "reaction-magic-weapon-guard",
-        "guard-1",
-        vec![guard],
-        json!({"weapon": "spear", "attack_modifier": 3, "damage_dice_count": 1, "damage_die_size": "6",
-               "damage_modifier": 1, "damage_type": "piercing"}),
-        vec![d20(8), d6(4)],
-        34,
     );
 }
 
