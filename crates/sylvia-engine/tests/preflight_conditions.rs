@@ -4,7 +4,9 @@
 use serde_json::{json, Value as Json};
 use std::collections::HashMap;
 use sylvia_engine::exec::context::NestedMode;
-use sylvia_engine::exec::{execute_tool, Combat, ExecTool, MemoryStateBridge, StateBridge, ToolHost, ToolResult};
+use sylvia_engine::exec::{
+    execute_tool, Combat, ExecTool, MemoryStateBridge, StateBridge, ToolHost, ToolResult,
+};
 use sylvia_engine::expr::value::{Dict, Value};
 use sylvia_engine::expr::ExecutionBudget;
 use sylvia_engine::Dice;
