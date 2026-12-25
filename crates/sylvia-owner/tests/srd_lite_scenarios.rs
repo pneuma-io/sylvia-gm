@@ -4106,6 +4106,85 @@ fn the_players_character_strikes_before_their_first_turn_and_once_a_round() {
     bram_has_one_reaction_a_round("reaction-player", "player_character");
 }
 
+/// Every rule that takes a creature's Reaction asks only whether it is there: any Reaction the rules
+/// have works for whoever holds one.
+#[test]
+fn every_rule_that_takes_a_reaction_asks_whether_it_is_there() {
+    /// Whether an effect at any depth of `value` spends the acting creature's own Reaction.
+    fn takes_it(value: &J) -> bool {
+        match value {
+            J::Object(map) => {
+                map.get("set").is_some_and(|set| {
+                    set["value"] == json!(false) && set["field"] == json!("actor_state.reaction_available")
+                }) || map.values().any(takes_it)
+            }
+            J::Array(items) => items.iter().any(takes_it),
+            _ => false,
+        }
+    }
+    let text =
+        std::fs::read_to_string(repository().join("rulesets/srd-lite/runtime/ruleset.yaml")).unwrap();
+    let rules = sylvia_base::yaml::safe_load(&text).unwrap().to_json().unwrap();
+    let taking: Vec<(&String, &J)> =
+        rules["tools"].as_object().unwrap().iter().filter(|(_, rule)| takes_it(rule)).collect();
+    assert!(!taking.is_empty());
+    for (name, rule) in taking {
+        let asks = [&rule["pre_conditions"], &rule["effects"]].into_iter().any(|steps| {
+            steps.as_array().is_some_and(|steps| {
+                steps.iter().any(|step| {
+                    [&step["condition"], &step["require"]["condition"]].into_iter().any(|condition| {
+                        condition.as_str().is_some_and(|text| text.contains(".reaction_available == true"))
+                    })
+                })
+            })
+        });
+        assert!(asks, "{name}");
+    }
+}
+
+/// However a fight starts, the player's character, a companion and an enemy each have their Reaction
+/// before anyone has had a turn, so every Reaction the rules have is theirs to take.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn everyone_in_a_new_fight_has_their_reaction() {
+    let (pip, pip_state) = ready_member("the-cartographers-wake", 0, "pip", Some("player_character"));
+    let (bram, bram_state) = ready_member("the-cartographers-wake", 1, "bram", Some("companion"));
+    assert!([&pip_state, &bram_state].iter().all(|state| state.get("reaction_available").is_none()));
+    let scene = || {
+        field(vec![
+            body("pip", [0.0, 0.0, 0.0], "humanoid"),
+            body("bram", [30.0, 0.0, 0.0], "humanoid"),
+            body("wolf-1", [60.0, 0.0, 0.0], "beast"),
+        ])
+    };
+    let two = |other: &str| {
+        tool(
+            "start_combat_encounter_entities",
+            json!({"first_actor": "pip", "second_actor": other, "first_surprised": false,
+                   "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene()]}),
+        )
+    };
+    let group = tool(
+        "start_group_combat_encounter",
+        json!({"combatants": ["pip", "bram", "wolf-1"], "combat_scenes": [scene()]}),
+    );
+    for (id, start, rolls, there) in [
+        ("reaction-group", group, vec![d20(18), d20(10), d20(2)], vec!["pip", "bram", "wolf-1"]),
+        ("reaction-enemy", two("wolf-1"), vec![d20(15), d20(5)], vec!["pip", "wolf-1"]),
+        ("reaction-duel", two("bram"), vec![d20(15), d20(5)], vec!["pip", "bram"]),
+    ] {
+        let mut expected = vec![committed(0), committed(1)];
+        expected.extend(there.into_iter().map(|actor| holds(actor, "reaction_available", json!(true))));
+        let result = play(json!({
+            "id": id, "description": "A fight starts and nobody has had a turn.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {"pip": pip_state, "bram": bram_state}}],
+            "participants": [pip, bram], "rolls": rolls,
+            "steps": [step("I draw my blade.", vec![sturdy_wolf(), start], J::Array(expected))]
+        }));
+        assert!(passed(&result), "{id}: {}", serde_json::to_string_pretty(&result).unwrap());
+    }
+}
+
 /// Neri wins Initiative and looses three rays at Bram, who has never been in a fight.
 /// The first hits for 3 + 3, and the other two miss his AC of 17.
 #[test]
