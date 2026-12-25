@@ -12634,17 +12634,20 @@ fn a_042_clerics_missing_divine_order_is_recorded_once() {
                         refused(0, "Divine Order missing from this sheet: 1. Give no more than that, from: Protector, Thaumaturge."),
                         refused(1, "Give the options by name, from: Protector, Thaumaturge."),
                         committed(2),
-                        refused(3, on_the_sheet),
-                        holds("oren", "class_options", J::Null)])),
+                        refused(3, on_the_sheet)])),
                 {"kind": "gm_turn", "message": "Dawn, and the next level.", "replies": [level],
                  "expect": [{"subject": "receipt", "path": ["choice", "choice_id"], "equals": "srd-level-up"}]},
-                {"kind": "resolve_choice", "option": "apply", "expect": [holds("oren", "class_options", J::Null)]},
+                {"kind": "resolve_choice", "option": "apply", "expect": [
+                    {"subject": "receipt", "path": ["status"], "equals": "committed"}]},
                 step("(OOC: Thaumaturge, then?)", vec![records(json!(["Thaumaturge"]))],
                     json!([refused(0, on_the_sheet)]))
             ]
         }),
         |_| BundledSources::from_repository_root(&repository()),
-        passes_startup_check,
+        |directory| {
+            passes_startup_check(directory);
+            assert_eq!(saved_sheet(directory, "oren")["cleric_order"], "protector");
+        },
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
