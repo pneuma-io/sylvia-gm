@@ -1,0 +1,2 @@
+# Seven scenarios for goods that change hands: ammunition bought, sold and shot, darts, and a spare sword.
+ruleset-names crates/sylvia-owner +38

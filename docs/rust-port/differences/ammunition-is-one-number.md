@@ -1,0 +1,16 @@
+# Ammunition is one number
+
+- Part: Playing
+- Why: A crossbow bought in play with its bolts was refused every time: "This ranged weapon requires one
+  available piece of its declared ammunition." Arrows bought or sold didn't change the shots left, the pack's
+  arrow count never went down, and a spare of the sword in hand couldn't be sold.
+- Test: `a_crossbow_bought_with_its_bolts_shoots`, `a_pack_whose_bolts_nobody_counted_shoots_too`,
+  `the_last_arrow_shot_leaves_the_pack`, `an_older_packs_arrow_count_becomes_the_shots_left`,
+  `arrows_bought_and_sold_change_the_shots_left`, `darts_bought_in_play_are_thrown` and
+  `a_spare_of_the_sword_in_hand_is_sold` in `crates/sylvia-owner/tests/srd_lite_scenarios.rs`.
+
+What the pack counts is what the weapon can shoot. Buying ammunition adds shots, selling it takes them away,
+and each shot takes one from the pack. The last one leaves the pack.
+
+A campaign saved before this keeps the shots its character had left. If the pack said more, its count is put
+right at the next shot or trade.

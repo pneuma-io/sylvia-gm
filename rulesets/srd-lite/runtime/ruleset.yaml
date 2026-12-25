@@ -39564,6 +39564,7 @@ definitions:
   - {id: ep, value_cp: 50, given_as_change: false}
   - {id: sp, value_cp: 10, given_as_change: true}
   - {id: cp, value_cp: 1, given_as_change: true}
+  srd_ammunition: [arrow, bolt, bullet, dart, needle, sling_bullet]
   srd_weapon_cost_cp:
     battleaxe: 1000
     blowgun: 1000
@@ -56727,6 +56728,24 @@ tools:
     - require:
         condition: inventory == null or (gave == null and received == null)
         error: Send either inventory or gave and received, not both. gave and received change the pack themselves.
+    - for_each:
+        collection: definitions.srd_ammunition
+        as: _pack_shot
+        do:
+        - call: match_srd_pack_to_ammunition
+          params:
+            actor_state: '{_actor_state_id}'
+            item: '{_pack_shot}'
+    - set:
+        field: _pack_before
+        value: []
+    - set:
+        field: _pack_before
+        value: actor_state.inventory
+      condition: actor_state.inventory != null
+    - set:
+        field: _pack_counts_before
+        value: actor_state.inventory_quantities
     - condition: gave != null or received != null
       on_true:
       - call: exchange_srd_carried_items
@@ -56795,6 +56814,39 @@ tools:
       - call: reconcile_srd_saved_weapon_inventory
         params:
           actor_state: '{_actor_state_id}'
+    - for_each:
+        collection: definitions.srd_ammunition
+        as: _pack_shot
+        do:
+        - set:
+            field: _pack_change
+            value: 0
+        - condition: _pack_shot in _pack_before
+          on_true:
+          - set:
+              field: _pack_change
+              value: -1
+          - set:
+              field: _pack_change
+              value: 0 - _pack_counts_before[_pack_shot]
+            condition: _pack_counts_before != null and _pack_shot in _pack_counts_before
+        - condition: actor_state.inventory != null and _pack_shot in actor_state.inventory
+          on_true:
+          - set:
+              field: _pack_change
+              value: _pack_change + if(actor_state.inventory_quantities != null and _pack_shot in actor_state.inventory_quantities,
+                actor_state.inventory_quantities[_pack_shot], 1)
+        - condition: _pack_change != 0
+          on_true:
+          - call: add_srd_ammunition
+            params:
+              actor_state: '{_actor_state_id}'
+              item: '{_pack_shot}'
+              change: '{_pack_change}'
+          - call: match_srd_pack_to_ammunition
+            params:
+              actor_state: '{_actor_state_id}'
+              item: '{_pack_shot}'
     metadata:
       category: internal
       visible_to_player: false
@@ -57150,6 +57202,16 @@ tools:
           - list_push:
               list: _trade_kept
               value: _trade_item
+    - for_each:
+        collection: _trade_weapons
+        as: _trade_item
+        do:
+        - condition: _trade_item in _trade_kept and _trade_item in actor_state.inventory
+          on_true:
+          - call: recount_srd_weapon_copies
+            params:
+              actor_state: '{_actor_state_id}'
+              weapon: '{_trade_item}'
     - call: set_srd_carried_inventory
       params:
         actor_state: '{_actor_state_id}'
@@ -57208,6 +57270,135 @@ tools:
       required: false
       items:
         type: object
+  read_srd_ammunition:
+    description: How many shots of this ammunition, or how many darts, a creature has left. One whose shots
+      nobody has counted yet has as many as its pack holds.
+    effects:
+    - set:
+        field: _shots_left
+        value: null
+    - set:
+        field: _shots_left
+        value: actor_state.ammunition[item]
+      condition: item != 'dart' and actor_state.ammunition != null and item in actor_state.ammunition
+    - set:
+        field: _shots_left
+        value: actor_state.resources.darts
+      condition: item == 'dart' and actor_state.resources != null
+    - condition: _shots_left == null
+      on_true:
+      - set:
+          field: _shots_left
+          value: if(actor_state.inventory != null and item in actor_state.inventory, 1, 0)
+      - set:
+          field: _shots_left
+          value: actor_state.inventory_quantities[item]
+        condition: _shots_left == 1 and actor_state.inventory_quantities != null and item in actor_state.inventory_quantities
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: item
+      type: string
+  count_srd_ammunition:
+    description: Write down how many shots of this ammunition, or how many darts, a creature has when nobody
+      has counted them yet.
+    effects:
+    - call: read_srd_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: '{item}'
+      export_context:
+        _shots_left: _shots_left
+    - condition: item == 'dart'
+      on_true:
+      - set:
+          field: actor_state.resources
+          value: {}
+        condition: actor_state.resources == null
+      - set:
+          field: actor_state.resources.darts
+          value: _shots_left
+      on_false:
+      - set:
+          field: actor_state.ammunition
+          value: {}
+        condition: actor_state.ammunition == null
+      - set:
+          field: actor_state.ammunition.{item}
+          value: _shots_left
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: item
+      type: string
+  add_srd_ammunition:
+    description: Change the shots of this ammunition, or the darts, that a creature has counted. One that
+      never counted them is left alone; its first shot counts what the pack holds.
+    effects:
+    - condition: item == 'dart' and actor_state.resources != null and actor_state.resources.darts != null
+      on_true:
+      - set:
+          field: actor_state.resources.darts
+          value: max(0, actor_state.resources.darts + change)
+    - condition: item != 'dart' and actor_state.ammunition != null and item in actor_state.ammunition
+      on_true:
+      - set:
+          field: actor_state.ammunition.{item}
+          value: max(0, actor_state.ammunition[item] + change)
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: item
+      type: string
+    - name: change
+      type: integer
+  match_srd_pack_to_ammunition:
+    description: Make the pack's count of this ammunition the shots left. The last one shot leaves the pack;
+      ammunition picked up again comes back to it.
+    effects:
+    - condition: actor_state.inventory != null and actor_state.ammunition != null and item in actor_state.ammunition
+        and (item in actor_state.inventory or picked_up == true)
+      on_true:
+      - set:
+          field: actor_state.inventory_quantities
+          value: {}
+        condition: actor_state.inventory_quantities == null
+      - set:
+          field: actor_state.inventory_quantities.{item}
+          value: actor_state.ammunition[item]
+      - set:
+          field: _matched_pack
+          value: without(actor_state.inventory, one(item))
+      - condition: actor_state.ammunition[item] > 0 and item not in actor_state.inventory
+        on_true:
+        - list_push:
+            list: _matched_pack
+            value: item
+        - set:
+            field: actor_state.inventory
+            value: _matched_pack
+      - condition: actor_state.ammunition[item] == 0 and item in actor_state.inventory
+        on_true:
+        - set:
+            field: actor_state.inventory
+            value: _matched_pack
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: item
+      type: string
+    - name: picked_up
+      type: boolean
+      required: false
+      default: false
   recount_srd_weapon_copies:
     description: Match a weapon's copies to its count after a trade. The newest copies that no weapon set
       holds leave first.
@@ -61245,6 +61436,10 @@ tools:
       - set:
           field: _is_alive_after
           value: target.is_alive
+    - call: observe_srd_attack_mark_zero
+      params:
+        target_state: '{target}'
+      condition: target.hp == 0 and target.has_attack_rider_sources == true
     - set:
         field: _conditions_after
         value: target.conditions
@@ -65230,6 +65425,7 @@ tools:
               _conjure_minor_amount: _conjure_minor_amount
               _conjure_minor_type: _conjure_minor_type
               _conjure_minor_roll: _conjure_minor_roll
+              _mark_damage_text: _mark_damage_text
     - log:
         message: The Reaction attack resolves immediately before the provoking creature leaves reach.
     - set:
@@ -65423,6 +65619,10 @@ tools:
         - label: Sneak Attack ally
           value:
             path: context._sneak_attack_ally_name
+          optional: true
+        - label: Added damage
+          value:
+            path: context._mark_damage_text
           optional: true
         - label: Damage modifier
           value:
@@ -65934,6 +66134,9 @@ tools:
     - require:
         condition: use_martial_arts_die == false or _martial_arts_available == true
         error: The Martial Arts die requires a Monk without armor or a shield, wielding only Monk weapons.
+    - set:
+        field: _mark_damage_text
+        value: null
     - set:
         field: _unarmed_damage_roll
         value: null
@@ -66934,6 +67137,7 @@ tools:
         _unarmed_success: _unarmed_success
         _unarmed_target_armor_class: _unarmed_target_armor_class
         _unarmed_damage_roll: _unarmed_damage_roll
+        _mark_damage_text: _mark_damage_text
         _martial_arts_die: _martial_arts_die
         _unarmed_damage_type: _unarmed_damage_type
         _stunning_outcome: _stunning_outcome
@@ -67065,6 +67269,10 @@ tools:
         - label: Damage dice
           value:
             path: context._unarmed_damage_roll.results
+          optional: true
+        - label: Added damage
+          value:
+            path: context._mark_damage_text
           optional: true
         - label: Damage type
           value:
@@ -67256,6 +67464,7 @@ tools:
         _unarmed_success: _unarmed_success
         _unarmed_target_armor_class: _unarmed_target_armor_class
         _unarmed_damage_roll: _unarmed_damage_roll
+        _mark_damage_text: _mark_damage_text
         _martial_arts_die: _martial_arts_die
         _unarmed_damage_type: _unarmed_damage_type
         _stunning_outcome: _stunning_outcome
@@ -67394,6 +67603,10 @@ tools:
         - label: Damage dice
           value:
             path: context._unarmed_damage_roll.results
+          optional: true
+        - label: Added damage
+          value:
+            path: context._mark_damage_text
           optional: true
         - label: Damage type
           value:
@@ -70050,8 +70263,9 @@ tools:
       error: Expended ammunition cannot be recovered during an active combat turn.
     - condition: elapsed_minutes >= 1
       error: Recovering ammunition requires at least one minute.
-    - condition: actor_state.ammunition != null and actor_state.ammunition_expended != null and actor_state.ammunition[ammunition_type]
-        != null and actor_state.ammunition_expended[ammunition_type] > 0
+    - condition: actor_state.ammunition != null and actor_state.ammunition_expended != null and ammunition_type
+        in actor_state.ammunition and ammunition_type in actor_state.ammunition_expended and actor_state.ammunition_expended[ammunition_type]
+        > 0
       error: The creature has no tracked expended ammunition of this type.
     effects:
     - set:
@@ -70069,6 +70283,11 @@ tools:
     - set:
         field: '{_actor_state_id}.ammunition_expended.{ammunition_type}'
         value: 0
+    - call: match_srd_pack_to_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: '{ammunition_type}'
+        picked_up: true
     - set:
         field: _ammunition_after
         value: _ammunition_before + _ammunition_recovered
@@ -70677,6 +70896,10 @@ tools:
           value:
             path: context._sneak_attack_ally_name
           optional: true
+        - label: Added damage
+          value:
+            path: context._mark_damage_text
+          optional: true
         - label: Damage modifier
           value:
             path: context._damage_modifier
@@ -70919,9 +71142,20 @@ tools:
         condition: _equipped_two_handed == false or 'versatile' in _equipped_weapon_info.properties or
           'two_handed' in _equipped_weapon_info.properties or 'two_handed_unless_mounted' in _equipped_weapon_info.properties
         error: This weapon has no two-handed attack mode.
+    - call: count_srd_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: '{_equipped_weapon_info.ammunition_type}'
+      condition: '''ammunition'' in _equipped_weapon_info.properties'
+    - call: count_srd_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: dart
+      condition: _equipped_weapon == 'dart'
     - require:
         condition: '''ammunition'' not in _equipped_weapon_info.properties or (actor_state.ammunition
-          != null and actor_state.ammunition[_equipped_weapon_info.ammunition_type] >= 1)'
+          != null and _equipped_weapon_info.ammunition_type in actor_state.ammunition and actor_state.ammunition[_equipped_weapon_info.ammunition_type]
+          >= 1)'
         error: This ranged weapon requires one available piece of its declared ammunition.
     - require:
         condition: _equipped_weapon != 'dart' or (actor_state.resources != null and actor_state.resources.darts
@@ -71130,6 +71364,11 @@ tools:
     - increment:
         field: '{_actor_state_id}.ammunition_expended.{_equipped_weapon_info.ammunition_type}'
         amount: 1
+      condition: '''ammunition'' in _equipped_weapon_info.properties'
+    - call: match_srd_pack_to_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: '{_equipped_weapon_info.ammunition_type}'
       condition: '''ammunition'' in _equipped_weapon_info.properties'
     - decrement:
         field: '{_actor_state_id}.resources.darts'
@@ -71640,6 +71879,7 @@ tools:
             _conjure_minor_amount: _conjure_minor_amount
             _conjure_minor_type: _conjure_minor_type
             _conjure_minor_roll: _conjure_minor_roll
+            _mark_damage_text: _mark_damage_text
           params:
             target: '{_target_id}'
             amount: '{_size_final_hit_damage}'
@@ -71813,6 +72053,7 @@ tools:
                 _conjure_minor_amount: _conjure_minor_amount
                 _conjure_minor_type: _conjure_minor_type
                 _conjure_minor_roll: _conjure_minor_roll
+                _mark_damage_text: _mark_damage_text
               params:
                 target: '{_target_id}'
                 amount: '{_size_final_hit_damage}'
@@ -71902,6 +72143,7 @@ tools:
                 _conjure_minor_amount: _conjure_minor_amount
                 _conjure_minor_type: _conjure_minor_type
                 _conjure_minor_roll: _conjure_minor_roll
+                _mark_damage_text: _mark_damage_text
               params:
                 target: '{_target_id}'
                 amount: '{_size_final_hit_damage}'
@@ -72201,6 +72443,10 @@ tools:
           value:
             path: context._sneak_attack_ally_name
           optional: true
+        - label: Added damage
+          value:
+            path: context._mark_damage_text
+          optional: true
         - label: Damage modifier
           value:
             path: context._damage_modifier
@@ -72438,6 +72684,9 @@ tools:
     - set:
         field: _lite_weapon_target_sees
         value: _scene_can_see
+    - set:
+        field: _mark_damage_text
+        value: null
     - set:
         field: _visual_original_form_damage_roll
         value: null
@@ -72985,6 +73234,7 @@ tools:
                   _conjure_minor_amount: _conjure_minor_amount
                   _conjure_minor_type: _conjure_minor_type
                   _conjure_minor_roll: _conjure_minor_roll
+                  _mark_damage_text: _mark_damage_text
                   _form_extra_damage_roll: _form_extra_damage_roll
                   _form_extra_damage_amount: _form_extra_damage_amount
                   _form_primary_damage_amount: _form_primary_damage_amount
@@ -73133,6 +73383,7 @@ tools:
                               _conjure_minor_amount: _conjure_minor_amount
                               _conjure_minor_type: _conjure_minor_type
                               _conjure_minor_roll: _conjure_minor_roll
+                              _mark_damage_text: _mark_damage_text
                             params:
                               target: '{_target_id}'
                               amount: '{_actor_call_expression_1}'
@@ -73231,6 +73482,7 @@ tools:
                               _conjure_minor_amount: _conjure_minor_amount
                               _conjure_minor_type: _conjure_minor_type
                               _conjure_minor_roll: _conjure_minor_roll
+                              _mark_damage_text: _mark_damage_text
                             params:
                               target: '{_target_id}'
                               amount: '{_actor_call_expression_1}'
@@ -73332,6 +73584,7 @@ tools:
                               _conjure_minor_amount: _conjure_minor_amount
                               _conjure_minor_type: _conjure_minor_type
                               _conjure_minor_roll: _conjure_minor_roll
+                              _mark_damage_text: _mark_damage_text
                             params:
                               target: '{_target_id}'
                               amount: '{_actor_call_expression_1}'
@@ -73430,6 +73683,7 @@ tools:
                               _conjure_minor_amount: _conjure_minor_amount
                               _conjure_minor_type: _conjure_minor_type
                               _conjure_minor_roll: _conjure_minor_roll
+                              _mark_damage_text: _mark_damage_text
                             params:
                               target: '{_target_id}'
                               amount: '{_actor_call_expression_1}'
@@ -73495,6 +73749,7 @@ tools:
                   _conjure_minor_amount: _conjure_minor_amount
                   _conjure_minor_type: _conjure_minor_type
                   _conjure_minor_roll: _conjure_minor_roll
+                  _mark_damage_text: _mark_damage_text
                   _form_extra_damage_roll: _form_extra_damage_roll
                   _form_extra_damage_amount: _form_extra_damage_amount
                   _form_primary_damage_amount: _form_primary_damage_amount
@@ -73643,6 +73898,7 @@ tools:
                               _conjure_minor_amount: _conjure_minor_amount
                               _conjure_minor_type: _conjure_minor_type
                               _conjure_minor_roll: _conjure_minor_roll
+                              _mark_damage_text: _mark_damage_text
                             params:
                               target: '{_target_id}'
                               amount: 1
@@ -73741,6 +73997,7 @@ tools:
                               _conjure_minor_amount: _conjure_minor_amount
                               _conjure_minor_type: _conjure_minor_type
                               _conjure_minor_roll: _conjure_minor_roll
+                              _mark_damage_text: _mark_damage_text
                             params:
                               target: '{_target_id}'
                               amount: 1
@@ -73842,6 +74099,7 @@ tools:
                               _conjure_minor_amount: _conjure_minor_amount
                               _conjure_minor_type: _conjure_minor_type
                               _conjure_minor_roll: _conjure_minor_roll
+                              _mark_damage_text: _mark_damage_text
                             params:
                               target: '{_target_id}'
                               amount: 1
@@ -73940,6 +74198,7 @@ tools:
                               _conjure_minor_amount: _conjure_minor_amount
                               _conjure_minor_type: _conjure_minor_type
                               _conjure_minor_roll: _conjure_minor_roll
+                              _mark_damage_text: _mark_damage_text
                             params:
                               target: '{_target_id}'
                               amount: 1
@@ -74216,6 +74475,10 @@ tools:
         - label: Damage dice
           value:
             path: context._damage_roll.results
+          optional: true
+        - label: Added damage
+          value:
+            path: context._mark_damage_text
           optional: true
         - label: Damage modifier
           value:
@@ -82935,6 +83198,32 @@ tools:
       visible_to_player: false
     parameters:
     - name: text
+  record_srd_added_damage_text:
+    effects:
+    - set:
+        field: _added_damage_name
+        value: spell
+    - set:
+        field: _added_damage_name
+        value: definitions.srd_lite_spell_display_names[spell]
+      condition: spell in definitions.srd_lite_spell_display_names
+    - call: record_srd_result_text
+      params:
+        text: '{_added_damage_name} dice {dice}; {amount} {damage_type}.'
+      export_context:
+        _recorded_result_text: _recorded_result_text
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: spell
+    - name: dice
+      type: array
+      items:
+        type: integer
+    - name: amount
+      type: integer
+    - name: damage_type
   record_srd_spell_target_result:
     effects:
     - set:
@@ -96049,6 +96338,9 @@ tools:
       - call: initialize_srd_lite_constants_edf6727b634f
         export_context: '*'
       - set:
+          field: _mark_damage_text
+          value: null
+      - set:
           field: _card_hp_before
           value: target.hp
       - set:
@@ -97094,6 +97386,7 @@ tools:
                   _conjure_minor_amount: _conjure_minor_amount
                   _conjure_minor_type: _conjure_minor_type
                   _conjure_minor_roll: _conjure_minor_roll
+                  _mark_damage_text: _mark_damage_text
               - call: install_srd_starry_wisp_light
                 params:
                   caster_state: '{_caster_state_id}'
@@ -97146,6 +97439,12 @@ tools:
             export_context:
               _card_damage_roll_text: _recorded_result_text
             condition: _spell_damage != null
+          - call: record_srd_result_text
+            params:
+              text: '{_card_damage_roll_text} {_mark_damage_text}'
+            export_context:
+              _card_damage_roll_text: _recorded_result_text
+            condition: _mark_damage_text != null
           - call: record_srd_spell_target_result
             params:
               target: '{_target_id}'
@@ -97480,8 +97779,8 @@ tools:
               missing: actual_spell_level == null
               value: actual_spell_level
             - key: '''spell_cast_owner'''
-              missing: spell_cast_owner == null
-              value: spell_cast_owner
+              missing: _spell_cast_owner_id == null
+              value: _spell_cast_owner_id
         - for_each:
             collection: _retained_nullable_capture_rows
             as: _retained_nullable_capture_row
@@ -97695,6 +97994,7 @@ tools:
         _conjure_minor_amount: _conjure_minor_amount
         _conjure_minor_type: _conjure_minor_type
         _conjure_minor_roll: _conjure_minor_roll
+        _mark_damage_text: _mark_damage_text
     narrative:
       on_success: One ray's damage is applied in official defense order.
       on_failure: The ray damage cannot be applied.
@@ -97713,6 +98013,9 @@ tools:
     - param_minor_elementals_damage_type_9c99a3aafb5abaaa
   resolve_spell_multi_attack_target:
     effects:
+    - set:
+        field: _mark_damage_text
+        value: null
     - set:
         field: _spell_target_armor_class
         value: null
@@ -98507,6 +98810,7 @@ tools:
                 _spell_concentration_save_dc: _concentration_save_dc
                 _spell_concentration_save_outcome: _concentration_save_outcome
                 _spell_concentration_save_roll: _concentration_save_roll
+                _mark_damage_text: _mark_damage_text
       on_false:
       - set:
           field: _spell_target_armor_class
@@ -98582,6 +98886,12 @@ tools:
         export_context:
           _card_damage_roll_text: _recorded_result_text
         condition: _spell_damage != null
+      - call: record_srd_result_text
+        params:
+          text: '{_card_damage_roll_text} {_mark_damage_text}'
+        export_context:
+          _card_damage_roll_text: _recorded_result_text
+        condition: _mark_damage_text != null
       - call: record_srd_spell_target_result
         params:
           target: '{_target_id}'
@@ -103314,6 +103624,7 @@ tools:
         _unarmed_success: _unarmed_success
         _unarmed_target_armor_class: _unarmed_target_armor_class
         _unarmed_damage_roll: _unarmed_damage_roll
+        _mark_damage_text: _mark_damage_text
         _martial_arts_die: _martial_arts_die
         _unarmed_damage_type: _unarmed_damage_type
         _stunning_outcome: _stunning_outcome
@@ -103480,6 +103791,10 @@ tools:
         - label: Damage dice
           value:
             path: context._unarmed_damage_roll.results
+          optional: true
+        - label: Added damage
+          value:
+            path: context._mark_damage_text
           optional: true
         - label: Focus spent
           value:
@@ -111548,9 +111863,20 @@ tools:
         condition: _equipped_two_handed == false or 'versatile' in _equipped_weapon_info.properties or
           'two_handed' in _equipped_weapon_info.properties or 'two_handed_unless_mounted' in _equipped_weapon_info.properties
         error: This weapon has no two-handed attack mode.
+    - call: count_srd_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: '{_equipped_weapon_info.ammunition_type}'
+      condition: '''ammunition'' in _equipped_weapon_info.properties'
+    - call: count_srd_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: dart
+      condition: _equipped_weapon == 'dart'
     - require:
         condition: '''ammunition'' not in _equipped_weapon_info.properties or (actor_state.ammunition
-          != null and actor_state.ammunition[_equipped_weapon_info.ammunition_type] >= 1)'
+          != null and _equipped_weapon_info.ammunition_type in actor_state.ammunition and actor_state.ammunition[_equipped_weapon_info.ammunition_type]
+          >= 1)'
         error: This ranged weapon requires one available piece of its declared ammunition.
     - require:
         condition: _equipped_weapon != 'dart' or (actor_state.resources != null and actor_state.resources.darts
@@ -111728,6 +112054,11 @@ tools:
     - increment:
         field: '{_actor_state_id}.ammunition_expended.{_equipped_weapon_info.ammunition_type}'
         amount: 1
+      condition: '''ammunition'' in _equipped_weapon_info.properties'
+    - call: match_srd_pack_to_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: '{_equipped_weapon_info.ammunition_type}'
       condition: '''ammunition'' in _equipped_weapon_info.properties'
     - decrement:
         field: '{_actor_state_id}.resources.darts'
@@ -116549,10 +116880,12 @@ tools:
         collection: _hit_rider_receipts
         as: _hit_card_component
         do:
-        - call: record_srd_result_text
+        - call: record_srd_added_damage_text
           params:
-            text: Dice {_hit_card_component.roll.results}; incoming {_hit_card_component.amount} {_hit_card_component.damage_type};
-              received for this damage type {_hit_card_component.effective_type_amount}.
+            spell: '{_hit_card_component.spell}'
+            dice: '{_hit_card_component.roll.results}'
+            amount: '{_hit_card_component.amount}'
+            damage_type: '{_hit_card_component.damage_type}'
           export_context:
             _recorded_result_text: _recorded_result_text
         - list_push:
@@ -134962,6 +135295,7 @@ tools:
         _conjure_minor_amount: _conjure_minor_amount
         _conjure_minor_type: _conjure_minor_type
         _conjure_minor_roll: _conjure_minor_roll
+        _mark_damage_text: _mark_damage_text
     - set:
         field: _hp_lost
         value: max(0, _hp_before - _hp_after)
@@ -139679,6 +140013,9 @@ tools:
   complete_srd_spell_attack_hit:
     effects:
     - set:
+        field: _mark_damage_text
+        value: null
+    - set:
         field: _visual_original_spell_damage
         value: null
     - set:
@@ -140314,6 +140651,7 @@ tools:
                 _conjure_minor_amount: _conjure_minor_amount
                 _conjure_minor_type: _conjure_minor_type
                 _conjure_minor_roll: _conjure_minor_roll
+                _mark_damage_text: _mark_damage_text
             - call: install_srd_starry_wisp_light
               params:
                 caster_state: '{_caster_state_id}'
@@ -140366,6 +140704,12 @@ tools:
           export_context:
             _card_damage_roll_text: _recorded_result_text
           condition: _spell_damage != null
+        - call: record_srd_result_text
+          params:
+            text: '{_card_damage_roll_text} {_mark_damage_text}'
+          export_context:
+            _card_damage_roll_text: _recorded_result_text
+          condition: _mark_damage_text != null
         - call: record_srd_spell_target_result
           params:
             target: '{_target_id}'
@@ -140688,8 +141032,8 @@ tools:
               missing: actual_spell_level == null
               value: actual_spell_level
             - key: '''spell_cast_owner'''
-              missing: spell_cast_owner == null
-              value: spell_cast_owner
+              missing: _spell_cast_owner_id == null
+              value: _spell_cast_owner_id
             - key: '''pending_action_id'''
               missing: pending_action_id == null
               value: pending_action_id
@@ -144473,6 +144817,7 @@ tools:
         _steed_slam_original_roll: _steed_slam_original_roll
         _steed_slam_display_modifier: _steed_slam_display_modifier
         _visual_original_form_damage_roll: _visual_original_form_damage_roll
+        _mark_damage_text: _mark_damage_text
     - set:
         field: _lite_form_attack_modifier
         value: null
@@ -144577,6 +144922,10 @@ tools:
         - label: Damage dice
           value:
             path: context._damage_roll.results
+          optional: true
+        - label: Added damage
+          value:
+            path: context._mark_damage_text
           optional: true
         - label: Hit Points lost
           value:
@@ -156732,6 +157081,7 @@ tools:
         _conjure_minor_amount: _conjure_minor_amount
         _conjure_minor_type: _conjure_minor_type
         _conjure_minor_roll: _conjure_minor_roll
+        _mark_damage_text: _mark_damage_text
     - set:
         field: _hp_lost
         value: max(0, _hp_before - _hp_after)
@@ -156851,6 +157201,7 @@ tools:
         _steed_slam_original_roll: _steed_slam_original_roll
         _steed_slam_display_modifier: _steed_slam_display_modifier
         _visual_original_form_damage_roll: _visual_original_form_damage_roll
+        _mark_damage_text: _mark_damage_text
     - set:
         field: _lite_form_attack_modifier
         value: null
@@ -156929,6 +157280,10 @@ tools:
         - label: Damage dice
           value:
             path: context._damage_roll.results
+          optional: true
+        - label: Added damage
+          value:
+            path: context._mark_damage_text
           optional: true
         - label: Hit Points lost
           value:
@@ -241530,6 +241885,171 @@ tools:
     - param_attacker_state_2bddc090a7763f44
     - param_target_state_cb03a83d0b3e524f
     - param_critical_hit_c66e922090478bac
+  resolve_srd_attack_mark_damage:
+    effects:
+    - set:
+        field: _mark_incoming_damage
+        value: 0
+    - set:
+        field: _mark_effective_damage
+        value: 0
+    - set:
+        field: _mark_effective_components
+        value: []
+    - set:
+        field: _mark_remaining_penalty
+        value: roll_penalty
+    - set:
+        field: _mark_damage_text
+        value: null
+    - set:
+        field: _rider_components
+        value: []
+    - call: roll_srd_attack_mark_components
+      params:
+        attacker_state: '{_attacker_state_id}'
+        target_state: '{_target_state_id}'
+        critical_hit: '{critical_hit}'
+      export_context:
+        _rider_components: _rider_components
+      condition: attacker_state.has_attack_rider_owned_sources == true
+    - condition: len(_rider_components) > 0
+      on_true:
+      - call: resolve_srd_superior_defense
+        params:
+          target_state: '{_target_state_id}'
+        export_context:
+          _superior_defense_active: _superior_defense_active
+      - set:
+          field: _actor_defense_damage_immunities
+          value: []
+      - call: resolve_srd_timed_actor_defenses
+        params:
+          target_state: '{_target_state_id}'
+          lasting_state: state
+        export_context:
+          _actor_defense_damage_immunities: _actor_defense_damage_immunities
+        condition: target_state.has_timed_actor_defenses == true
+      - set:
+          field: _ward_bond_effective
+          value: false
+      - set:
+          field: _ward_life_effective
+          value: false
+      - call: resolve_srd_spell_ward_benefits
+        params:
+          target_state: '{_target_state_id}'
+        export_context:
+          _ward_bond_effective: _ward_bond_effective
+          _ward_life_effective: _ward_life_effective
+        condition: lasting_state.has_spell_wards == true
+      - set:
+          field: _hallow_resistances
+          value: []
+      - set:
+          field: _hallow_vulnerabilities
+          value: []
+      - call: resolve_srd_hallow_benefits
+        params:
+          target_state: '{_target_state_id}'
+        export_context:
+          _hallow_resistances: _hallow_resistances
+          _hallow_vulnerabilities: _hallow_vulnerabilities
+        condition: lasting_state.has_hallow_sources == true
+      - for_each:
+          collection: _rider_components
+          as: _mark_component
+          do:
+          - set:
+              field: _mark_type
+              value: _mark_component.damage_type
+          - set:
+              field: _mark_amount
+              value: max(0, _mark_component.amount - _mark_remaining_penalty)
+          - set:
+              field: _mark_remaining_penalty
+              value: max(0, _mark_remaining_penalty - _mark_component.amount)
+          - set:
+              field: _mark_received
+              value: _mark_amount
+          - set:
+              field: _mark_received
+              value: 0
+            condition: _mark_type in target_state.damage_immunities or _mark_type in _actor_defense_damage_immunities
+          - set:
+              field: _mark_resisted
+              value: false
+          - condition: _mark_received > 0 and target_state.concentration_resistance_source_ids != null
+            on_true:
+            - call: resolve_srd_concentration_damage_resistance
+              params:
+                target_state: '{_target_state_id}'
+                lasting_state: state
+                damage_type: '{_mark_type}'
+              export_context:
+                _mark_resisted: _lasting_damage_resistance
+                _mark_reduction_source_id: _lasting_damage_reduction_source_id
+                _mark_reduction_die: _lasting_damage_reduction_die
+            - call: apply_srd_once_per_turn_damage_reduction
+              params:
+                target_state: '{_target_state_id}'
+                lasting_state: state
+                damage_amount: '{_mark_received}'
+                reduction_die: '{_mark_reduction_die}'
+              export_context:
+                _mark_received: _damage_after_reduction
+              condition: _mark_reduction_source_id != null
+          - set:
+              field: _mark_received
+              value: _mark_received // 2
+            condition: _mark_resisted == true or _mark_type in target_state.damage_resistances or (_superior_defense_active
+              == true and _mark_type != 'force') or (target_state.timed_damage_resistances != null and _mark_type
+              in target_state.timed_damage_resistances) or 'petrified' in target_state.conditions or _ward_bond_effective
+              == true or (_ward_life_effective == true and _mark_type == 'necrotic') or _mark_type in _hallow_resistances
+          - set:
+              field: _mark_received
+              value: _mark_received * 2
+            condition: _mark_type in target_state.damage_vulnerabilities or _mark_type in _hallow_vulnerabilities
+          - set:
+              field: _mark_incoming_damage
+              value: _mark_incoming_damage + _mark_amount
+          - set:
+              field: _mark_effective_damage
+              value: _mark_effective_damage + _mark_received
+          - list_push:
+              list: _mark_effective_components
+              value:
+                damage_type: _mark_type
+                amount: _mark_received
+          - call: record_srd_added_damage_text
+            params:
+              spell: '{_mark_component.spell}'
+              dice: '{_mark_component.roll.results}'
+              amount: '{_mark_amount}'
+              damage_type: '{_mark_type}'
+            export_context:
+              _mark_component_text: _recorded_result_text
+          - call: record_srd_result_text
+            params:
+              text: '{_mark_damage_text} {_mark_component_text}'
+            export_context:
+              _mark_component_text: _recorded_result_text
+            condition: _mark_damage_text != null
+          - set:
+              field: _mark_damage_text
+              value: _mark_component_text
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_attacker_state_2bddc090a7763f44
+    - param_target_state_cb03a83d0b3e524f
+    - param_critical_hit_c66e922090478bac
+    - param_lasting_state_f791c68f01bb49c8
+    - name: roll_penalty
+      type: integer
+      minimum: 0
+      default: 0
   check_srd_attack_rider_d20:
     effects:
     - call: initialize_srd_lite_constants_73ddd7ad409a
@@ -266359,6 +266879,10 @@ tools:
         field: _is_alive_after
         value: target.is_alive
       condition: _tp_received_object != true
+    - call: observe_srd_attack_mark_zero
+      params:
+        target_state: '{_target_id}'
+      condition: target.hp == 0 and target.has_attack_rider_sources == true
     - set:
         field: _conditions_after
         value: target.conditions
@@ -275232,6 +275756,10 @@ tools:
         field: _is_alive_after
         value: target.is_alive
       condition: _tp_received_object != true
+    - call: observe_srd_attack_mark_zero
+      params:
+        target_state: '{target}'
+      condition: target.hp == 0 and target.has_attack_rider_sources == true
     - set:
         field: _conditions_after
         value: target.conditions
@@ -280179,6 +280707,12 @@ tools:
   execute_srd_qualified_scalar_packet:
     effects:
     - set:
+        field: _mark_damage_text
+        value: null
+    - set:
+        field: _mark_effective_components
+        value: []
+    - set:
         field: _concentration_save_total
         value: null
     - set:
@@ -280459,6 +280993,34 @@ tools:
               field: _source_observed_type_damage
               value: _source_observed_type_damage + _minor_effective_damage
             condition: _conjure_minor_type == observe_damage_type
+      - condition: actual_attack_hit == true and source_state_id != null and len(source_state_id) > 0
+        on_true:
+        - call: resolve_srd_attack_mark_damage
+          params:
+            attacker_state: '{source_state_id}'
+            target_state: '{target}'
+            critical_hit: '{critical_hit}'
+            roll_penalty: '{_attack_component_remaining_penalty}'
+          export_context:
+            _mark_incoming_damage: _mark_incoming_damage
+            _mark_effective_damage: _mark_effective_damage
+            _mark_effective_components: _mark_effective_components
+            _mark_damage_text: _mark_damage_text
+            _attack_component_remaining_penalty: _mark_remaining_penalty
+        - set:
+            field: _incoming_damage
+            value: _incoming_damage + _mark_incoming_damage
+        - set:
+            field: _effective_damage
+            value: _effective_damage + _mark_effective_damage
+        - for_each:
+            collection: _mark_effective_components
+            as: _mark_effective_component
+            do:
+            - set:
+                field: _source_observed_type_damage
+                value: _source_observed_type_damage + _mark_effective_component.amount
+              condition: _mark_effective_component.damage_type == observe_damage_type
       - condition: (_incoming_damage > 0 or unallocated_roll_penalty > 0 or game_damage_roll == true)
           and lasting_state.has_affliction_damage_curses == true and source_state_id != null and len(source_state_id)
           > 0
@@ -280630,6 +281192,16 @@ tools:
                   value:
                     damage_type: _conjure_minor_type
                     amount: _minor_effective_damage
+          - for_each:
+              collection: _mark_effective_components
+              as: _mark_effective_component
+              do:
+              - set:
+                  field: _bond_base_damage
+                  value: _bond_base_damage - _mark_effective_component.amount
+              - list_push:
+                  list: _bond_damage_components
+                  value: _mark_effective_component
           - condition: (_incoming_damage > 0 or unallocated_roll_penalty > 0 or game_damage_roll == true)
               and lasting_state.has_affliction_damage_curses == true and source_state_id != null and len(source_state_id)
               > 0
@@ -281017,6 +281589,10 @@ tools:
         field: _is_alive_after
         value: target.is_alive
       condition: _tp_received_object != true
+    - call: observe_srd_attack_mark_zero
+      params:
+        target_state: '{target}'
+      condition: target.hp == 0 and target.has_attack_rider_sources == true
     - condition: render_damage_snapshot == true
       on_true:
       - set:
@@ -281103,6 +281679,12 @@ tools:
     - param_disintegrate_spell_packet_548915a4e98fc654
   execute_srd_qualified_composite_packet:
     effects:
+    - set:
+        field: _mark_damage_text
+        value: null
+    - set:
+        field: _mark_effective_components
+        value: []
     - set:
         field: _source_observed_type_damage
         value: 0
@@ -281480,6 +282062,34 @@ tools:
               field: _source_observed_type_damage
               value: _source_observed_type_damage + _minor_effective_damage
             condition: _conjure_minor_type == observe_damage_type
+      - condition: actual_attack_hit == true and source_state_id != null and len(source_state_id) > 0
+        on_true:
+        - call: resolve_srd_attack_mark_damage
+          params:
+            attacker_state: '{source_state_id}'
+            target_state: '{target}'
+            critical_hit: '{critical_hit}'
+            roll_penalty: '{_attack_component_remaining_penalty}'
+          export_context:
+            _mark_incoming_damage: _mark_incoming_damage
+            _mark_effective_damage: _mark_effective_damage
+            _mark_effective_components: _mark_effective_components
+            _mark_damage_text: _mark_damage_text
+            _attack_component_remaining_penalty: _mark_remaining_penalty
+        - set:
+            field: _incoming_damage
+            value: _incoming_damage + _mark_incoming_damage
+        - set:
+            field: _effective_damage
+            value: _effective_damage + _mark_effective_damage
+        - for_each:
+            collection: _mark_effective_components
+            as: _mark_effective_component
+            do:
+            - set:
+                field: _source_observed_type_damage
+                value: _source_observed_type_damage + _mark_effective_component.amount
+              condition: _mark_effective_component.damage_type == observe_damage_type
       - condition: (_incoming_damage > 0 or unallocated_roll_penalty > 0 or game_damage_roll == true)
           and lasting_state.has_affliction_damage_curses == true and source_state_id != null and len(source_state_id)
           > 0
@@ -281654,6 +282264,13 @@ tools:
                   damage_type: _conjure_minor_type
                   amount: _minor_effective_damage
               condition: _conjure_minor_qualifies == true
+          - for_each:
+              collection: _mark_effective_components
+              as: _mark_effective_component
+              do:
+              - list_push:
+                  list: _bond_damage_components
+                  value: _mark_effective_component
           - condition: (_incoming_damage > 0 or unallocated_roll_penalty > 0 or game_damage_roll == true)
               and lasting_state.has_affliction_damage_curses == true and source_state_id != null and len(source_state_id)
               > 0
@@ -281970,6 +282587,10 @@ tools:
         field: _is_alive_after
         value: target.is_alive
       condition: _tp_received_object != true
+    - call: observe_srd_attack_mark_zero
+      params:
+        target_state: '{target}'
+      condition: target.hp == 0 and target.has_attack_rider_sources == true
     - condition: render_damage_snapshot == true
       on_true:
       - set:
@@ -285091,6 +285712,10 @@ tools:
         field: _is_alive_after
         value: target.is_alive
       condition: _tp_received_object != true
+    - call: observe_srd_attack_mark_zero
+      params:
+        target_state: '{target}'
+      condition: target.hp == 0 and target.has_attack_rider_sources == true
     - set:
         field: _conditions_after
         value: target.conditions
@@ -287492,6 +288117,10 @@ tools:
         field: _is_alive_after
         value: target.is_alive
       condition: _tp_received_object != true
+    - call: observe_srd_attack_mark_zero
+      params:
+        target_state: '{target}'
+      condition: target.hp == 0 and target.has_attack_rider_sources == true
     - set:
         field: _conditions_after
         value: target.conditions
@@ -297444,10 +298073,6 @@ tools:
           - call: finish_srd_summoned_creature_at_zero
             params:
               summon_state: '{_target_id}'
-          - call: observe_srd_attack_mark_zero
-            params:
-              target_state: '{_target_id}'
-            condition: target.hp == 0 and target.has_attack_rider_sources == true
           - condition: lasting_state.has_clone_bodies == true
             on_true:
             - call: observe_srd_contingency_damage
@@ -297474,10 +298099,6 @@ tools:
         - call: record_srd_actual_death
           params:
             target_state: '{_target_id}'
-        - call: observe_srd_attack_mark_zero
-          params:
-            target_state: '{_target_id}'
-          condition: target.hp == 0 and target.has_attack_rider_sources == true
         - condition: lasting_state.has_clone_bodies == true
           on_true:
           - call: observe_srd_contingency_damage
@@ -297500,10 +298121,6 @@ tools:
         - call: record_srd_actual_death
           params:
             target_state: '{_target_id}'
-        - call: observe_srd_attack_mark_zero
-          params:
-            target_state: '{_target_id}'
-          condition: target.hp == 0 and target.has_attack_rider_sources == true
         - condition: lasting_state.has_clone_bodies == true
           on_true:
           - call: observe_srd_contingency_damage
@@ -297556,10 +298173,6 @@ tools:
           - call: record_srd_actual_death
             params:
               target_state: '{_target_id}'
-          - call: observe_srd_attack_mark_zero
-            params:
-              target_state: '{_target_id}'
-            condition: target.hp == 0 and target.has_attack_rider_sources == true
           - condition: lasting_state.has_clone_bodies == true
             on_true:
             - call: observe_srd_contingency_damage
@@ -297653,6 +298266,10 @@ tools:
         field: _is_alive_after
         value: target.is_alive
       condition: _tp_received_object != true
+    - call: observe_srd_attack_mark_zero
+      params:
+        target_state: '{_target_id}'
+      condition: target.hp == 0 and target.has_attack_rider_sources == true
     - set:
         field: _conditions_after
         value: target.conditions
@@ -298310,10 +298927,6 @@ tools:
           - call: finish_srd_summoned_creature_at_zero
             params:
               summon_state: '{_target_id}'
-          - call: observe_srd_attack_mark_zero
-            params:
-              target_state: '{_target_id}'
-            condition: target.hp == 0 and target.has_attack_rider_sources == true
           - condition: lasting_state.has_clone_bodies == true
             on_true:
             - call: observe_srd_contingency_damage
@@ -298346,10 +298959,6 @@ tools:
         - call: record_srd_actual_death
           params:
             target_state: '{_target_id}'
-        - call: observe_srd_attack_mark_zero
-          params:
-            target_state: '{_target_id}'
-          condition: target.hp == 0 and target.has_attack_rider_sources == true
         - condition: lasting_state.has_clone_bodies == true
           on_true:
           - call: observe_srd_contingency_damage
@@ -298377,10 +298986,6 @@ tools:
         - call: record_srd_actual_death
           params:
             target_state: '{_target_id}'
-        - call: observe_srd_attack_mark_zero
-          params:
-            target_state: '{_target_id}'
-          condition: target.hp == 0 and target.has_attack_rider_sources == true
         - condition: lasting_state.has_clone_bodies == true
           on_true:
           - call: observe_srd_contingency_damage
@@ -298438,10 +299043,6 @@ tools:
           - call: record_srd_actual_death
             params:
               target_state: '{_target_id}'
-          - call: observe_srd_attack_mark_zero
-            params:
-              target_state: '{_target_id}'
-            condition: target.hp == 0 and target.has_attack_rider_sources == true
           - condition: lasting_state.has_clone_bodies == true
             on_true:
             - call: observe_srd_contingency_damage
@@ -298543,6 +299144,10 @@ tools:
         field: _is_alive_after
         value: target.is_alive
       condition: _tp_received_object != true
+    - call: observe_srd_attack_mark_zero
+      params:
+        target_state: '{_target_id}'
+      condition: target.hp == 0 and target.has_attack_rider_sources == true
     - set:
         field: _conditions_after
         value: target.conditions
@@ -307958,9 +308563,20 @@ tools:
         condition: _equipped_two_handed == false or 'versatile' in _equipped_weapon_info.properties or
           'two_handed' in _equipped_weapon_info.properties or 'two_handed_unless_mounted' in _equipped_weapon_info.properties
         error: This weapon has no two-handed attack mode.
+    - call: count_srd_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: '{_equipped_weapon_info.ammunition_type}'
+      condition: '''ammunition'' in _equipped_weapon_info.properties'
+    - call: count_srd_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: dart
+      condition: _equipped_weapon == 'dart'
     - require:
         condition: '''ammunition'' not in _equipped_weapon_info.properties or (actor_state.ammunition
-          != null and actor_state.ammunition[_equipped_weapon_info.ammunition_type] >= 1)'
+          != null and _equipped_weapon_info.ammunition_type in actor_state.ammunition and actor_state.ammunition[_equipped_weapon_info.ammunition_type]
+          >= 1)'
         error: This ranged weapon requires one available piece of its declared ammunition.
     - require:
         condition: _equipped_weapon != 'dart' or (actor_state.resources != null and actor_state.resources.darts
@@ -308194,6 +308810,11 @@ tools:
     - increment:
         field: '{_actor_state_id}.ammunition_expended.{_equipped_weapon_info.ammunition_type}'
         amount: 1
+      condition: '''ammunition'' in _equipped_weapon_info.properties'
+    - call: match_srd_pack_to_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: '{_equipped_weapon_info.ammunition_type}'
       condition: '''ammunition'' in _equipped_weapon_info.properties'
     - decrement:
         field: '{_actor_state_id}.resources.darts'
@@ -308891,6 +309512,7 @@ tools:
                   _conjure_minor_amount: _conjure_minor_amount
                   _conjure_minor_type: _conjure_minor_type
                   _conjure_minor_roll: _conjure_minor_roll
+                  _mark_damage_text: _mark_damage_text
                   _true_strike_extra_faces: _true_strike_extra_faces
                   _true_strike_extra_raw: _true_strike_extra_raw
                   _true_strike_radiant_amount: _true_strike_radiant_amount
@@ -308909,6 +309531,7 @@ tools:
                   _conjure_minor_amount: _conjure_minor_amount
                   _conjure_minor_type: _conjure_minor_type
                   _conjure_minor_roll: _conjure_minor_roll
+                  _mark_damage_text: _mark_damage_text
                 params:
                   target: '{_target_id}'
                   amount: '{_size_final_hit_damage}'
@@ -309046,6 +309669,7 @@ tools:
                   _conjure_minor_amount: _conjure_minor_amount
                   _conjure_minor_type: _conjure_minor_type
                   _conjure_minor_roll: _conjure_minor_roll
+                  _mark_damage_text: _mark_damage_text
                   _true_strike_extra_faces: _true_strike_extra_faces
                   _true_strike_extra_raw: _true_strike_extra_raw
                   _true_strike_radiant_amount: _true_strike_radiant_amount
@@ -309064,6 +309688,7 @@ tools:
                   _conjure_minor_amount: _conjure_minor_amount
                   _conjure_minor_type: _conjure_minor_type
                   _conjure_minor_roll: _conjure_minor_roll
+                  _mark_damage_text: _mark_damage_text
                 params:
                   target: '{_target_id}'
                   amount: '{_size_final_hit_damage}'
@@ -345046,6 +345671,9 @@ tools:
               field: '{_unarmed_saved_row.key}'
               value: _unarmed_saved_row.value
     - set:
+        field: _mark_damage_text
+        value: null
+    - set:
         field: _hit_rider_receipts
         value: []
     - set:
@@ -345111,6 +345739,7 @@ tools:
             _conjure_minor_amount: _conjure_minor_amount
             _conjure_minor_type: _conjure_minor_type
             _conjure_minor_roll: _conjure_minor_roll
+            _mark_damage_text: _mark_damage_text
       - call: clear_srd_help
         params:
           helper_state: '{actor_state.help_source}'
@@ -365415,13 +366044,25 @@ tools:
       - require:
           condition: attack_mode != 'thrown' or 'thrown' in _held_info.properties
           error: The weapon in your hand can't be thrown.
+      - set:
+          field: _held_shot
+          value: '''dart'''
+      - set:
+          field: _held_shot
+          value: _held_info.ammunition_type
+        condition: '''ammunition'' in _held_info.properties'
+      - call: read_srd_ammunition
+        params:
+          actor_state: '{_actor_state_id}'
+          item: '{_held_shot}'
+        export_context:
+          _held_shots: _shots_left
+        condition: _held_weapon_id == 'dart' or 'ammunition' in _held_info.properties
       - require:
-          condition: '''ammunition'' not in _held_info.properties or (actor_state.ammunition != null and
-            actor_state.ammunition[_held_info.ammunition_type] >= 1)'
+          condition: '''ammunition'' not in _held_info.properties or _held_shots >= 1'
           error: No ammunition left for the weapon in your hand.
       - require:
-          condition: _held_weapon_id != 'dart' or (actor_state.resources != null and actor_state.resources.darts
-            != null and actor_state.resources.darts >= 1)
+          condition: _held_weapon_id != 'dart' or _held_shots >= 1
           error: No darts left.
       - require:
           condition: attack_ability != 'strength' or _held_info.kind == 'melee' or 'finesse' in _held_info.properties
@@ -369927,6 +370568,9 @@ tools:
     pre_conditions: []
     effects:
     - set:
+        field: _mark_damage_text
+        value: null
+    - set:
         field: _lite_ray_event
         value: lasting_state.pending_srd_actions[pending_action_id]
     - set:
@@ -370240,6 +370884,7 @@ tools:
               _spell_concentration_save_dc: _concentration_save_dc
               _spell_concentration_save_outcome: _concentration_save_outcome
               _spell_concentration_save_roll: _concentration_save_roll
+              _mark_damage_text: _mark_damage_text
     - set:
         field: _card_hp_lost
         value: max(0, _card_hp_before - target.hp)
@@ -370287,6 +370932,12 @@ tools:
       export_context:
         _card_damage_roll_text: _recorded_result_text
       condition: _spell_damage != null
+    - call: record_srd_result_text
+      params:
+        text: '{_card_damage_roll_text} {_mark_damage_text}'
+      export_context:
+        _card_damage_roll_text: _recorded_result_text
+      condition: _mark_damage_text != null
     - call: record_srd_spell_target_result
       params:
         target: '{_target_id}'
