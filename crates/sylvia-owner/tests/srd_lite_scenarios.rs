@@ -288,7 +288,10 @@ fn without_known_gaps(mut result: JsonMap, gaps: &[&Gaps]) -> JsonMap {
     let known = |failure: &J| {
         let text = |key: &str| failure[key].as_str().unwrap_or_default();
         text("code") == "value_not_worked_out"
-            && gaps.iter().filter_map(|gaps| gaps.get(text("rule"))).any(|values| values.contains(text("value")))
+            && gaps
+                .iter()
+                .filter_map(|gaps| gaps.get(text("rule")))
+                .any(|values| values.contains(text("value")))
     };
     let Some(failures) = result.get("failures").and_then(J::as_array) else { return result };
     if steps_passed && failures.iter().all(known) {
