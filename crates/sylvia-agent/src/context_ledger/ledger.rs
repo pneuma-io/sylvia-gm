@@ -1284,29 +1284,59 @@ mod tests {
         assert_eq!(frame.prefix_len(), 3);
     }
 
-    /// A campaign's earlier reply, read back with other spacing than the ledger first sent it in:
-    /// the history stays as it was sent, and the reply isn't sent a second time.
+    /// A campaign's earlier replies, read back with other spacing than the ledger first sent them
+    /// in: each request keeps every byte of the one before it, in the same session and in one
+    /// reopened from its saved records, and no reply is sent a second time.
     #[test]
     fn a_reply_read_back_in_other_words_is_not_sent_again() {
-        let said = |role: &str, text: &str, identity: &str| {
+        let said = |role: &str, text: &str, identity: String| {
             let message = object(vec![("role", json!(role)), ("content", json!(text))]);
             Tagged::with(message, LEDGER_KEY, json!(identity))
         };
-        let mut ledger = ledger("chat_completions");
-        let mut plan = |reply: &str, asks: &[&str]| {
-            let mut canonical =
-                vec![said("user", "I wait.", "user:1"), said("assistant", reply, "narration:1")];
-            let identities = ["user:2", "user:3"];
-            canonical.extend(asks.iter().zip(identities).map(|(ask, identity)| said("user", ask, identity)));
-            let frame = ledger.plan(&canonical, "context", &Vec::new, None, false, false).unwrap();
-            ledger.commit(&frame);
-            frame.wire
+        // Everything said before turn `turn`, each reply's two passages joined by `between`.
+        let before = |turn: usize, between: &str| {
+            let mut canonical = Vec::new();
+            for earlier in 1..turn {
+                canonical.push(said("user", &format!("I wait {earlier}."), format!("user:{earlier}")));
+                let reply = format!("The wolf lunges {earlier}.{between}It misses {earlier}.");
+                canonical.push(said("assistant", &reply, format!("narration:{earlier}")));
+            }
+            canonical.push(said("user", &format!("I wait {turn}."), format!("user:{turn}")));
+            canonical
         };
-        let first = plan("The wolf lunges.It misses.", &["I step back."]);
-        let next = plan("The wolf lunges.\n\nIt misses.", &["I step back.", "I run."]);
-        assert_eq!(next[..first.len()], first[..], "what was sent stays as it was");
-        assert_eq!(next.len(), first.len() + 1, "only the player's new words follow it");
-        assert_eq!(next[first.len()]["role"], json!("user"));
+        let bytes = |wire: &[JsonMap]| -> Vec<String> {
+            wire.iter().map(|message| serde_json::to_string(message).unwrap()).collect()
+        };
+        let mut saved: Vec<Json> = Vec::new();
+        let mut sent: Vec<Vec<String>> = Vec::new();
+        let mut send = |ledger: &mut ContextLedger, turn: usize, between: &str| {
+            let records = saved.clone();
+            let history = || records.clone();
+            let frame = ledger.plan(&before(turn, between), "context", &history, None, false, false).unwrap();
+            ledger.commit(&frame);
+            // As the store gives a record back: its canonical text, read again.
+            let record = Json::Object(frame.record.clone().expect("each turn adds to the journal"));
+            saved.push(serde_json::from_str(&canonical_json(&record)).unwrap());
+            sent.push(bytes(&frame.wire));
+        };
+        let mut first = ledger("chat_completions");
+        for turn in 1..=4 {
+            send(&mut first, turn, "");
+        }
+        let mut reopened = ledger("chat_completions");
+        send(&mut reopened, 5, "\n\n");
+        send(&mut reopened, 6, "\n\n");
+        for (turn, pair) in (2..).zip(sent.windows(2)) {
+            let (earlier, later) = (&pair[0], &pair[1]);
+            assert_eq!(later[..earlier.len()], earlier[..], "turn {turn} keeps what was sent");
+        }
+        let last = sent.last().unwrap();
+        let times = |text: &str| last.iter().filter(|message| message.contains(text)).count();
+        for turn in 1..=5 {
+            assert_eq!(times(&format!("The wolf lunges {turn}.")), 1, "reply {turn} is sent once");
+        }
+        assert_eq!(times("The wolf lunges 3.It misses 3."), 1, "sent before: as it was sent");
+        assert_eq!(times("The wolf lunges 5.\\n\\nIt misses 5."), 1, "first sent now: two passages");
     }
 
     #[test]
