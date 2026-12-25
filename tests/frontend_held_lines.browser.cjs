@@ -157,7 +157,7 @@ test('a charm that may be used on its user is aimed there by one click, and warn
     await page.waitForFunction(() => window.composed.length > 0);
     const [[{ selection }]] = await composed(page);
     assert.deepEqual([selection.actor, selection.target, selection.spell], ['hero', 'hero', 'glow']);
-    // A charm that doesn't say so keeps the old meaning of the click: act with this character.
+    // A charm that doesn't say so isn't aimed at its user by that click.
     const again = await open(browser);
     const other = again.panel(map.id);
     await other.locator('[data-tactical-action="charm"][data-cast-spell="sting"]').first().click();

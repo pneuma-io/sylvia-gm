@@ -359,10 +359,9 @@ A caution is worked out on the campaign as the queued steps leave it. One that r
 still to pick, or can't be worked out, isn't shown.
 
 A spell in `castable_spells` says that its caster can be its target with `targeting.self: true`.
-While it is readied, a click on the caster's own token aims it there; without it that click means
-"act with this character".
-Without it, and with any other action that takes a `target`, a click on the acting character's own token
-answers "This can't target your own character. Choose another target."
+While it is readied, a click on the caster's own token aims it there. Without it,
+and with any other action that takes a `target`, that click changes nothing and answers "This can't
+target your own character. Choose another target."
 
 The ruleset check reports a status that doesn't parse or reads what it may not
 (`control_status_invalid`), and a caution without a condition or words, with a `per` that isn't an
