@@ -1075,7 +1075,11 @@
       notOffered(surface, action, actorId) ||
       (action.checks_required &&
         state.panelActionChecks.get(panelActionCheckKey(surface, action, actorId))?.available === false);
-    const button = (/** @type {JsonRecord} */ action, /** @type {string} */ cls, label = controlName(surface, action, actorId) || action.id) =>
+    const button = (
+      /** @type {JsonRecord} */ action,
+      /** @type {string} */ cls,
+      label = controlName(surface, action, actorId) || action.id,
+    ) =>
       `<button type="button" class="${cls} ruleset-panel-action" data-panel-action-id="${escapeHtml(action.id)}" ` +
       `data-panel-actor-id="${escapeHtml(actorId)}" ` +
       `${action.params?.stance != null && action.params.stance === entity.stance ? 'aria-current="true" ' : ''}` +

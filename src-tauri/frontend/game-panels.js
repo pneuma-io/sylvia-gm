@@ -1036,7 +1036,14 @@
     if (!found) return { granted: own || !(actionBindsActor(action) || messageAction(action)) ? false : null };
     if (options.revision === state.panelProjection.revision && options.queue_asked === queueAsked()) return found;
     const { granted, asks_gm, cost_declared, label } = found;
-    return { granted, asks_gm, cost_declared, label, available: false, reason: 'Checking whether this action is available…' };
+    return {
+      granted,
+      asks_gm,
+      cost_declared,
+      label,
+      available: false,
+      reason: 'Checking whether this action is available…',
+    };
   }
   /**
    * What a control is called for a character now: the Ruleset's name for it at this moment, or the
