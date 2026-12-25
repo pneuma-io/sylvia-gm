@@ -3226,11 +3226,12 @@ impl NeriCast {
             "find_steed" => ("paladin", 5, "charisma"),
             "revivify" => ("cleric", 5, "wisdom"),
             "mass_cure_wounds" | "flame_strike" => ("cleric", 9, "wisdom"),
+            "cone_of_cold" => ("sorcerer", 9, "charisma"),
             "fog_cloud" | "fire_bolt" | "shield" | "thunderwave" | "burning_hands" => {
                 ("sorcerer", 1, "charisma")
             }
-            "web" | "cloud_of_daggers" | "scorching_ray" => ("sorcerer", 3, "charisma"),
-            "lightning_bolt" | "fireball" => ("sorcerer", 5, "charisma"),
+            "web" | "cloud_of_daggers" | "scorching_ray" | "dragons_breath" => ("sorcerer", 3, "charisma"),
+            "lightning_bolt" | "fireball" | "fear" => ("sorcerer", 5, "charisma"),
             "fly" | "vitriolic_sphere" | "ice_storm" => ("sorcerer", 7, "charisma"),
             "freezing_sphere" => ("sorcerer", 11, "charisma"),
             "sunburst" => ("sorcerer", 15, "charisma"),
@@ -3975,27 +3976,70 @@ fn map_lightning_bolt_runs_along_the_chosen_direction() {
         );
 }
 
-/// An area that starts at its caster leaves her out, whichever way she turns it: only the wolf is hit.
+/// Four ways to turn an area that aren't along the map's grid, each with the wolf in its path.
+type Turn = (&'static str, fn(&mut J), [i64; 3]);
+const TURNS: [Turn; 4] = [
+    ("slantwise", |scene| scene["entities"][1]["position"] = json!([10, 5, 0]), [2, 1, 0]),
+    ("steep", |scene| scene["entities"][1]["position"] = json!([5, 10, 0]), [1, 2, 0]),
+    ("corner", |scene| scene["entities"][1]["position"] = json!([10, 10, 0]), [1, 1, 0]),
+    ("back", |scene| scene["entities"][1]["position"] = json!([-10, -5, 0]), [-2, -1, 0]),
+];
+
+/// An area that starts at its caster leaves her out, whichever way she turns it: only the wolf is hit,
+/// and only the wolf rolls a save. The wolf makes its save.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn an_area_that_starts_at_its_caster_leaves_her_out() {
     let hp = rift_member(0, "neri", None).1["hp"].clone();
-    let turns: [(&str, fn(&mut J), J); 4] = [
-        ("slantwise", |scene| scene["entities"][1]["position"] = json!([10, 5, 0]), json!([2, 1])),
-        ("steep", |scene| scene["entities"][1]["position"] = json!([5, 10, 0]), json!([1, 2])),
-        ("corner", |scene| scene["entities"][1]["position"] = json!([10, 10, 0]), json!([1, 1])),
-        ("back", |scene| scene["entities"][1]["position"] = json!([-10, -5, 0]), json!([-2, -1])),
+    let spells: [(&str, &str, Vec<J>, i64); 5] = [
+        ("thunderwave", "spell_slot_1", rolled(8, &[1, 2]), 10),
+        ("burning_hands", "spell_slot_1", rolled(6, &[1; 3]), 10),
+        ("lightning_bolt", "spell_slot_3", rolled(6, &[1; 8]), 7),
+        ("fear", "spell_slot_3", vec![], 11),
+        ("cone_of_cold", "spell_slot_5", rolled(8, &[1; 8]), 7),
     ];
-    let spells: [(&str, i64, &[i64], i64); 2] =
-        [("thunderwave", 8, &[1, 2], 10), ("burning_hands", 6, &[1, 1, 1], 10)];
-    for (spell, sides, dice, left) in spells {
-        for (turn, stage, orientation) in &turns {
-            let id = format!("caster-left-out-{spell}-{turn}");
-            NeriCast::new(spell, "cast-direction", "spell_slot_1", json!({"orientation": orientation}))
-                .stage(*stage)
-                .dice([rolled(sides, dice), rolled(20, &[19])].concat())
-                .passes(&id, json!([wolf_hp_is(left), holds("neri", "hp", hp.clone())]));
+    for (spell, slot, damage, left) in spells {
+        for (turn, stage, [x, y, _]) in TURNS {
+            NeriCast::new(spell, "cast-direction", slot, json!({"orientation": [x, y]}))
+                .stage(stage)
+                .dice([damage.clone(), rolled(20, &[19])].concat())
+                .passes(
+                    &format!("caster-left-out-{spell}-{turn}"),
+                    json!([wolf_hp_is(left), holds("neri", "hp", hp.clone())]),
+                );
         }
+    }
+}
+
+/// So does Dragon's Breath, which Neri casts on herself and breathes the same turn.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn dragons_breath_leaves_out_the_one_who_breathes_it() {
+    let hp = rift_member(0, "neri", None).1["hp"].clone();
+    for (turn, stage, direction) in TURNS {
+        let calls = vec![
+            tool(
+                "begin_srd_spell_action",
+                json!({"spell": "dragons_breath", "caster": "neri", "caster_state": "neri", "target": "neri",
+                    "slot_resource": "spell_slot_2", "selected_damage_type": "fire",
+                    "verbal_component_available": true, "somatic_component_available": true,
+                    "material_component_available": true}),
+            ),
+            tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+            tool("use_srd_dragon_breath", json!({"breather_state": "neri", "breath_direction": direction})),
+        ];
+        let result = NeriCast::new("dragons_breath", "", "spell_slot_2", json!({}))
+            .stage(stage)
+            .dice([rolled(6, &[1; 3]), rolled(20, &[19])].concat())
+            .play_steps(
+                &format!("caster-left-out-dragons-breath-{turn}"),
+                vec![step(
+                    "I breathe fire at the wolf.",
+                    calls,
+                    json!([committed(1), committed(2), wolf_hp_is(10), holds("neri", "hp", hp.clone())]),
+                )],
+            );
+        assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
     }
 }
 
