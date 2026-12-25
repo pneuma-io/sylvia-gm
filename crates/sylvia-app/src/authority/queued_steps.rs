@@ -17,7 +17,6 @@
 //! - after the turn's queued end, nothing more can be queued.
 
 use super::content_reads::{admitted_on, CatalogTool};
-use super::direct_actions::NOT_NOW;
 use crate::common::{rejected, rejected_with};
 use crate::package_mechanic::{PlayerActionChecker, Seen};
 use std::collections::{BTreeMap, BTreeSet};
@@ -26,6 +25,9 @@ use sylvia_domain::json_read::python_text;
 use sylvia_domain::DomainError;
 use sylvia_engine::exec::spending::Cost;
 use sylvia_store::catalog_reads::CatalogBasis;
+
+/// What the player reads when the rules withdraw a tool and none of its conditions says why.
+pub(super) const NOT_NOW: &str = "This action isn't available right now";
 
 /// The queue as the next option meets it.
 pub(super) struct Queued {

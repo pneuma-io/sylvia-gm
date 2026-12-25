@@ -227,7 +227,7 @@ fn a_choice_with_both_a_list_and_a_range_is_found() {
 
 #[test]
 fn a_choice_reads_the_input_it_depends_on_and_no_other() {
-    let by_flag = "'4 if flag == \"red\" else 2'";
+    let by_flag = "'if(flag == \"red\", 4, 2)'";
     let with = |max: &str, per: &str| {
         let height = format!("          max: {max}\n{per}");
         findings_after(replaced("          max: actor_state.rank\n", &height))
@@ -241,6 +241,9 @@ fn a_choice_reads_the_input_it_depends_on_and_no_other() {
         assert_eq!(finding.path.as_deref(), Some("$.ui_surfaces[0].actions[0].choices.height"));
         assert!(finding.message.contains(&format!("'{other}'")), "{finding:?}");
     }
+    // An input called like something every choice reads would hide it.
+    let found = with("'2'", "        per: state\n");
+    assert!(found.iter().any(|finding| finding.message.contains("reads as something else")), "{found:?}");
 }
 
 #[test]

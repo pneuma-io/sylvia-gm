@@ -10,7 +10,7 @@
 
 use super::actions::{execute_action_in_work, ActionError, ActionExecution, ExecuteOptions};
 use super::picks;
-use super::queued_steps::{self, Queued};
+use super::queued_steps::{self, Queued, NOT_NOW};
 use crate::common::{rejected, rejected_with};
 use crate::package_mechanic::{PlayerActionChecker, Seen};
 use crate::player_actions::{Confirmation, ResponsePolicy};
@@ -753,13 +753,15 @@ pub(super) fn bind_panel_control(
         _ => None,
     };
     let mut label = sylvia_domain::json_read::python_text(action.get("label").unwrap_or(&panel_action_id));
-    if !picked.is_empty() {
+    if action.contains_key("choices") || !picked.is_empty() {
         let character = binding_actor.as_ref().and_then(|input| parameters.get(input)).and_then(Json::as_str);
         let names = super::options::character_names(&snapshot.state, &tool.package_id, character);
         let called =
             picks::filled(action, tool.check_player_action.as_ref(), &names, picked, &mut parameters)?;
         // Two presses that differ only in a pick read differently in the queue.
-        label = format!("{label}: {}", called.join(", "));
+        if !called.is_empty() {
+            label = format!("{label}: {}", called.join(", "));
+        }
     }
     let actor_parameter = tool.player_controls.actor_parameter.clone().or(binding_actor);
     let mut control = ResolvedControl { tool, parameters, label, actor_parameter };
@@ -796,9 +798,6 @@ pub(super) fn fill_copied_inputs(control: &mut ResolvedControl) {
 pub(super) fn no_rule() -> Failure {
     rejected_with("This Ruleset has no rule for this action", "panel_action_unavailable")
 }
-
-/// What the player reads when the rules withdraw a tool and none of its conditions says why.
-pub(super) const NOT_NOW: &str = "This action isn't available right now";
 
 /// Why a panel action's rule can't be used now, in the player's words: the game isn't in play,
 /// the Ruleset's feature is off, or the Ruleset's own check of the action names what is missing.
