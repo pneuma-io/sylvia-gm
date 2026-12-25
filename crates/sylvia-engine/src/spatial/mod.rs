@@ -8,6 +8,7 @@ mod clearance;
 mod convex;
 mod engine;
 mod kind;
+mod lattice;
 mod mutation;
 mod placement;
 pub mod player_known;

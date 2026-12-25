@@ -68,6 +68,7 @@ impl QueryKind {
                 "max_candidates",
                 "containing_zone_id",
                 "reference_face",
+                "lattice",
             ],
             Self::Ray => &["kind", "map_id", "origin", "destination", "include", "max_intersections"],
             Self::Exposure => {
@@ -98,7 +99,7 @@ impl QueryKind {
             Self::Path => &["moving_entity_id", "metadata_filter"],
             Self::Exposure => &["metadata_filter"],
             Self::Sweep => &["metadata_filter", "exclude_entity_ids"],
-            Self::Placement => &["containing_zone_id", "reference_face"],
+            Self::Placement => &["containing_zone_id", "reference_face", "lattice"],
             Self::BodyProximity => &["points", "start"],
             Self::Ray | Self::CrossedZones | Self::Area => &[],
         }
@@ -301,6 +302,45 @@ fn exclusions(value: &Json, active: &[String], message: &'static str) -> Admit<V
         return reject(message, QUERY_INVALID, "$.exclude_entity_ids");
     }
     Ok(names)
+}
+
+/// A placement's `lattice`: the points it may choose from and the space each needs.
+fn lattice(value: &Json, moving: &str, active: &[String]) -> Admit<Json> {
+    let (code, path) = (QUERY_INVALID, "$.lattice");
+    let given = value.as_object();
+    let mut expected = vec!["step", "offset", "width", "reach", "taken"];
+    expected.extend(
+        ["toward", "surface"].iter().filter(|key| given.is_some_and(|given| given.contains_key(**key))),
+    );
+    let item = object(value, &expected, code, path)?;
+    let mut normalized = JsonMap::new();
+    for name in ["step", "width"] {
+        normalized
+            .insert(name.to_owned(), number(&item[name], Some(POSITIVE), code, &format!("{path}.{name}"))?);
+    }
+    normalized.insert("reach".into(), number(&item["reach"], Some(0.0), code, &format!("{path}.reach"))?);
+    normalized
+        .insert("offset".into(), json!(coordinate(&item["offset"], 2, code, &format!("{path}.offset"))?));
+    let mut taken: Vec<(String, Json)> = Vec::new();
+    for (index, raw) in array(&item["taken"], 0, 64, code, &format!("{path}.taken"))?.iter().enumerate() {
+        let path = format!("{path}.taken[{index}]");
+        let space = object(raw, &["entity_id", "width"], code, &path)?;
+        let id = identity(&space["entity_id"], code, &format!("{path}.entity_id"))?;
+        if id == moving || !active.contains(&id) || taken.iter().any(|(seen, _)| *seen == id) {
+            return reject("Taken spaces must name distinct active entities", code, path);
+        }
+        let width = number(&space["width"], Some(POSITIVE), code, &format!("{path}.width"))?;
+        taken.push((id.clone(), json!({"entity_id": id, "width": width})));
+    }
+    taken.sort_by(|a, b| a.0.cmp(&b.0));
+    normalized.insert("taken".into(), taken.into_iter().map(|(_, space)| space).collect());
+    if let Some(toward) = item.get("toward") {
+        normalized.insert("toward".into(), json!(coordinate(toward, 2, code, &format!("{path}.toward"))?));
+    }
+    if let Some(surface) = item.get("surface") {
+        normalized.insert("surface".into(), metadata_selector(surface, code, &format!("{path}.surface"))?);
+    }
+    Ok(Json::Object(normalized))
 }
 
 /// An effect's area against one admitted scene, admitted and normalized as a query's area is:
@@ -559,6 +599,12 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialQue
                 json!({"key": selector["key"], "value": selector["value"], "missing_matches": missing}),
             );
             put("max_candidates", json!(max_candidates));
+            if item.contains_key("lattice") {
+                if item.contains_key("containing_zone_id") || item.contains_key("reference_face") {
+                    return reject("A lattice takes no zone and no reference face", code, "$.lattice");
+                }
+                put("lattice", lattice(&item["lattice"], &moving, &active)?);
+            }
             if item.contains_key("containing_zone_id") {
                 let zone_id = identity(&item["containing_zone_id"], code, "$.containing_zone_id")?;
                 let zones = admitted["zones"].as_array().expect("admitted zones");

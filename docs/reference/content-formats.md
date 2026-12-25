@@ -41,6 +41,20 @@ queries and explicitly selected snapshots keep their exact snapshot identity. Th
 Equivalent finite numeric encodings, including signed zero, share overlap proof keys
 after admission. Admitted inputs, recorded queries and returned provenance remain intact.
 
+A `placement` query takes an optional `lattice`, which limits it to points a fixed step apart:
+`{step, offset, width, reach, taken}`. Places are `offset` plus whole steps, no farther than
+`reach` from `origin` on each axis. `width` is the side of the square space that must be free
+about a place, and `taken` lists up to 64 bodies, each `{entity_id, width}`, with the space each
+fills about where it stands. The nearest free place wins; equally near ones go by how near they
+are to an optional `toward` point, then by the higher first and second coordinate. A place is
+free when its space is on the map and overlaps no taken space, the body is clear of blocking
+objects, and the way straight from `origin` crosses none. With an optional `surface` metadata
+selector, a point that lies on the top of such a geometry keeps its place on that level. The
+result adds `blocked_by`: `null` when a place was found, else what keeps the body from the nearest
+one (`bounds`, `geometry`, `entity` or `surface`), or `origin` when the point itself is inside a
+blocking object. It names nothing. More places than `max_candidates` is `candidate_limit`. A
+lattice takes no `containing_zone_id` and no `reference_face`.
+
 `spatial_circle_route.v1` adds the neutral `circle_route` query. Packages supply the
 moving entity and radius, destination, metadata selector, and up to 64 active entity
 circles with explicit radii and passage-blocking flags. The engine selects a deterministic

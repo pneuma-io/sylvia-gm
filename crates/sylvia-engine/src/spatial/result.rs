@@ -154,6 +154,11 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialRes
     if points {
         expected.extend(["entry_point", "exit_point"]);
     }
+    // A placement on a lattice says what kept the mover from the nearest place.
+    let lattice = kind == QueryKind::Placement && payload.contains_key("blocked_by");
+    if lattice {
+        expected.push("blocked_by");
+    }
     let root = Json::Object(payload.clone());
     let item = object(&root, &expected, code, "$")?;
     if item["map_id"].as_str() != Some(scene.map_id.as_str()) {
@@ -426,6 +431,17 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialRes
             put("distance", distance.unwrap_or(Json::Null));
             put("reason", json!(reason));
             put("examined", json!(examined));
+            if lattice {
+                let blocked_by = &item["blocked_by"];
+                if !blocked_by.is_null() {
+                    let blockers = ["origin", "bounds", "geometry", "entity", "surface"];
+                    choice(blocked_by, &blockers, code, "$.blocked_by")?;
+                    if found {
+                        return reject("Placement result is inconsistent", code, "$.blocked_by");
+                    }
+                }
+                put("blocked_by", blocked_by.clone());
+            }
         }
         QueryKind::Path => {
             let cells =
