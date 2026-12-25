@@ -3224,6 +3224,8 @@ impl NeriCast {
             "beacon_of_hope" => ("cleric", 5, "wisdom"),
             "freedom_of_movement" => ("cleric", 7, "wisdom"),
             "power_word_heal" => ("cleric", 17, "wisdom"),
+            "zone_of_truth" => ("cleric", 3, "wisdom"),
+            "arcane_eye" => ("wizard", 7, "intelligence"),
             "true_strike" => ("sorcerer", 1, "charisma"),
             "shillelagh" => ("druid", 1, "wisdom"),
             "find_steed" => ("paladin", 5, "charisma"),
@@ -3447,6 +3449,48 @@ fn a_prone_friend_who_has_not_acted_stands_after_power_word_heal() {
         {"subject": "state", "path": [ENTITIES, "bram", "reaction_available"], "equals": false}]});
     let result = cast.play_steps("power-word-heal-stand", vec![asked, stands]);
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Zone of Truth fills a place and Arcane Eye floats at one. Neither has a creature to name, and
+/// each was refused for the want of one.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_spell_cast_at_a_place_needs_no_target() {
+    for (spell, slot, place, holds) in [
+        (
+            "zone_of_truth",
+            "spell_slot_2",
+            json!({"dialogue_position": [0, 20, 0]}),
+            json!({"subject": "state", "path": [LASTING, "has_truth_zones"], "equals": true}),
+        ),
+        (
+            "arcane_eye",
+            "spell_slot_4",
+            json!({"information_position": [0, 20, 5], "information_lighting": "bright"}),
+            json!({"subject": "state", "path": [ENTITIES, "neri", "concentration_spell_id"], "equals": "arcane_eye"}),
+        ),
+    ] {
+        let mut call = json!({"spell": spell, "caster": "neri", "caster_state": "neri", "slot_resource": slot,
+            "verbal_component_available": true, "somatic_component_available": true,
+            "material_component_available": true});
+        call.as_object_mut().unwrap().extend(place.as_object().unwrap().clone());
+        let turn = step(
+            "I cast it over there.",
+            vec![
+                tool("begin_srd_spell_action", call),
+                tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+            ],
+            json!([
+                committed(0),
+                committed(1),
+                holds,
+                {"subject": "state", "path": [ENTITIES, "neri", "resources", slot], "equals": 1}
+            ]),
+        );
+        let result =
+            NeriCast::new(spell, "", slot, json!({})).play_steps(&format!("{spell}-no-target"), vec![turn]);
+        assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    }
 }
 
 fn neri_hp_is(hp: i64) -> J {

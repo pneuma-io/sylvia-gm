@@ -1,2 +1,2 @@
 # Two scenarios: three spells cast from their cards on a friend, and the friend stands up afterwards.
-ruleset-names crates/sylvia-owner +9
+ruleset-names crates/sylvia-owner +14
