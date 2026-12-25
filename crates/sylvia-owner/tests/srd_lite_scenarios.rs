@@ -14706,6 +14706,159 @@ fn the_players_fight_starts() -> Vec<J> {
     ]
 }
 
+/// The ready fighter's fight with the sturdy wolf 5 feet away, on his turn, then `steps`.
+fn bram_faces_the_wolf(id: &str, steps: Vec<J>, rolls: Vec<J>) -> JsonMap {
+    let (fighter, fighter_state) =
+        ready_member("the-cartographers-wake", 1, "bram", Some("player_character"));
+    let scene =
+        field(vec![body("bram", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [5.0, 0.0, 0.0], "beast")]);
+    let start = tool(
+        "start_combat_encounter_entities",
+        json!({"first_actor": "bram", "second_actor": "wolf-1", "first_surprised": false,
+               "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]}),
+    );
+    let mut all = vec![step("I face the wolf.", vec![sturdy_wolf(), start], json!([committed(1)]))];
+    all.extend(steps);
+    let mut all_rolls = vec![d20(20), d20(3)];
+    all_rolls.extend(rolls);
+    play(json!({
+        "id": id, "description": "A creature drops Prone and stands up in a fight.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": fighter_state}}],
+        "participants": [fighter], "rolls": all_rolls, "steps": all
+    }))
+}
+
+fn takes_a_stance(actor: &str, stance: &str) -> J {
+    tool("change_srd_posture", json!({"actor": actor, "stance": stance}))
+}
+
+/// `actor`'s conditions and the feet its turn has left.
+fn on_the_ground(actor: &str, conditions: J, feet: i64) -> [J; 2] {
+    [holds(actor, "conditions", conditions), holds(actor, "movement_remaining", json!(feet))]
+}
+
+/// The Combat map's two buttons: dropping Prone is free, a Prone creature crawls at double cost, and
+/// standing up takes the half of its Speed the button showed first.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_player_drops_prone_crawls_and_stands_up() {
+    let press = |action: &str, more: J| {
+        let mut step = json!({"kind": "player_action", "selection": {"actor": "bram"}, "confirm": true,
+            "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": action}});
+        step.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        step
+    };
+    let done = |conditions: J, feet: i64| {
+        let mut expect = vec![json!({"subject": "receipt", "path": ["status"], "equals": "committed"})];
+        expect.extend(on_the_ground("bram", conditions, feet));
+        json!({"expect": expect})
+    };
+    let result = bram_faces_the_wolf(
+        "prone-by-the-buttons",
+        vec![
+            press("drop-prone", done(json!(["prone"]), 30)),
+            step(
+                "I crawl around it.",
+                vec![bram_walks_to(0.0, 5)],
+                J::Array(on_the_ground("bram", json!(["prone"]), 20).to_vec()),
+            ),
+            press(
+                "stand-up",
+                json!({"preview_only": true, "expect": [
+                {"subject": "receipt", "path": ["preview", "summary"],
+                 "equals": [{"label": "Movement", "value": "15 feet, then 5 left", "emphasis": false}]}]}),
+            ),
+            press("stand-up", done(json!([]), 5)),
+        ],
+        vec![],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A creature the GM runs stands up by the same action: the wolf, shoved Prone, pays half its Speed.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_enemy_knocked_prone_stands_up_on_its_turn() {
+    let mut expect = vec![
+        committed(0),
+        refused(1, "In a fight, a creature does this on its own turn. Check input 'actor'."),
+        committed(3),
+        result_row(3, 1, "Now", "Standing"),
+        result_row(3, 2, "Movement", "20 feet, then 20 left"),
+    ];
+    expect.extend(on_the_ground("wolf-1", json!([]), 20));
+    let result = bram_faces_the_wolf(
+        "prone-enemy-stands",
+        vec![step(
+            "I trip the wolf.",
+            vec![
+                bram_strikes("shove_prone"),
+                takes_a_stance("wolf-1", "standing"),
+                ends_the_turn(),
+                takes_a_stance("wolf-1", "standing"),
+            ],
+            J::Array(expect),
+        )],
+        vec![d20(2)],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Standing up needs somebody Prone with half their Speed left, and dropping Prone somebody standing.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_change_of_posture_that_cannot_be_is_refused() {
+    let result = bram_faces_the_wolf(
+        "prone-refused",
+        vec![step(
+            "I hop up and down.",
+            vec![
+                takes_a_stance("bram", "standing"),
+                bram_walks_to(0.0, 20.0),
+                takes_a_stance("bram", "prone"),
+                takes_a_stance("bram", "standing"),
+                takes_a_stance("bram", "prone"),
+            ],
+            json!([
+                refused(0, "The creature isn't Prone. Check input 'stance'."),
+                committed(1),
+                committed(2),
+                refused(3, "Standing up takes 15 feet, half the Speed. This turn has 10 left."),
+                refused(4, "The creature is already Prone. Check input 'stance'."),
+                holds("bram", "conditions", json!(["prone"]))
+            ]),
+        )],
+        vec![],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A creature held in a grapple has Speed 0: knocked Prone as well, it can't stand up.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_held_creature_cannot_stand_up() {
+    let result = bram_faces_the_wolf(
+        "prone-held",
+        vec![step(
+            "I pin the wolf.",
+            vec![
+                bram_strikes("grapple"),
+                tool("use_srd_action_surge", json!({"actor": "bram"})),
+                bram_strikes("shove_prone"),
+                ends_the_turn(),
+                takes_a_stance("wolf-1", "standing"),
+            ],
+            json!([
+                committed(2),
+                refused(4, "The creature's Speed is 0 while this condition persists."),
+                holds("wolf-1", "conditions", json!(["grappled", "prone"]))
+            ]),
+        )],
+        vec![d20(2), d20(2)],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// The GM moves the player's own bard 20 ft out of the wolf's reach.
 fn the_players_bard_backs_away() -> J {
     tool("move_srd_scene_creature", json!({"actor_state": "neri", "destination": [-20, 0, 0]}))

@@ -65672,6 +65672,176 @@ tools:
     - param_attack_name_d37a22bd90dbc093
     - param_use_multiattack_3718c83b5bc75b9c
     - param_use_haste_action
+  change_srd_posture:
+    description: Stand up from Prone for half the creature's Speed, or drop Prone for free. In a fight, only
+      on the creature's own turn.
+    pre_conditions:
+    - condition: lasting_state.pending_srd_movement == null and (lasting_state.pending_srd_action_stack ==
+        null or len(lasting_state.pending_srd_action_stack) == 0)
+      error: Complete the pending action first.
+      reason: Finish what is already under way first.
+    - condition: combat.encounter_active != true or (combat.turn_active == true and combat.active_actor ==
+        _actor_id)
+      error: In a fight, a creature does this on its own turn. Check input 'actor'.
+      reason: Only on your turn.
+    - condition: actor_state.is_alive == true and actor_state.hp > 0
+      error: This creature can't move.
+      reason: You can't move.
+    - condition: stance == 'prone' or 'prone' in actor_state.conditions
+      error: The creature isn't Prone. Check input 'stance'.
+      reason: You're already standing.
+    - condition: stance == 'standing' or 'prone' not in actor_state.conditions
+      error: The creature is already Prone. Check input 'stance'.
+      reason: You're already Prone.
+    - condition: not ('grappled' in actor_state.conditions or 'paralyzed' in actor_state.conditions or 'petrified'
+        in actor_state.conditions or 'restrained' in actor_state.conditions or 'stunned' in actor_state.conditions
+        or 'unconscious' in actor_state.conditions)
+      error: The creature's Speed is 0 while this condition persists.
+      reason: Your Speed is 0.
+    - condition: stance == 'prone' or actor_state.timed_control_cannot_stand != true
+      error: A spell keeps this creature from standing up. End the spell first.
+      reason: A spell keeps you down.
+    - condition: stance == 'standing' or actor_state.flying_aloft != true
+      error: The creature is in the air. It lands first.
+      reason: You're in the air. Land first.
+    - condition: stance == 'standing' or actor_state.condition_immunities == null or 'prone' not in actor_state.condition_immunities
+      error: This creature can't be Prone.
+      reason: You can't be Prone.
+    effects:
+    - call: read_srd_posture_cost
+      params:
+        actor_state: '{_actor_state_id}'
+        stance: '{stance}'
+      export_context:
+        _posture_cost: _posture_cost
+        _posture_cost_text: _posture_cost_text
+    - condition: combat.encounter_active == true and _posture_cost > 0
+      on_true:
+      - set:
+          field: actor_state.movement_spent
+          value: actor_state.movement_spent + _posture_cost
+      - set:
+          field: actor_state.movement_remaining
+          value: actor_state.movement_remaining - _posture_cost
+    - condition: stance == 'standing'
+      on_true:
+      - call: remove_srd_condition
+        params:
+          target: '{_actor_state_id}'
+          condition: prone
+      - set:
+          field: _posture_name
+          value: '''Standing'''
+      on_false:
+      - call: apply_srd_condition
+        params:
+          target: '{_actor_state_id}'
+          condition: prone
+          known_spell_effect: '{known_spell_effect}'
+      - set:
+          field: _posture_name
+          value: '''Prone'''
+    narrative:
+      on_success: The creature changes its posture.
+      on_failure: The creature stays as it is.
+    metadata:
+      model_behavior: resolves_player_intent
+      category: movement
+      player_controls:
+        confirmation: required
+        response: on_request
+        actor_parameter: actor
+        checks:
+        - condition: combat.phase == "turn_active"
+          reason: Only on your turn in combat.
+        - condition: combat.active_actor_kind == "character"
+          reason: It isn't your turn.
+        preflight:
+        - read_srd_posture_cost
+        preview:
+          version: 1
+          footprint: compact
+          title: Posture
+          summary:
+          - label: Movement
+            value:
+              path: context._posture_cost_text
+      result_card:
+        version: 1
+        footprint: inline
+        title: Posture
+        summary:
+        - label: Creature
+          value:
+            path: context.actor_state.name
+          optional: true
+        - label: Now
+          value:
+            path: context._posture_name
+        - label: Movement
+          value:
+            path: context._posture_cost_text
+    parameters:
+    - param_actor_b9101c0b733d24e3
+    - param_actor_state_2caa955d2fa500f3
+    - name: stance
+      type: enum
+      enum_values:
+      - standing
+      - prone
+    - param_lasting_state_f791c68f01bb49c8
+    - param_known_spell_effect_c456f907323fe8b9
+  read_srd_posture_cost:
+    description: Internal. The feet a creature's turn pays to stand up, or nothing to drop Prone. Refuses a
+      Speed of 0, and more feet than the turn has left.
+    effects:
+    - set:
+        field: _posture_cost
+        value: 0
+    - set:
+        field: _posture_cost_text
+        value: '''Free'''
+    - condition: combat.encounter_active == true
+      on_true:
+      - set:
+          field: combat.movement_mode
+          value: '''walk'''
+      - call: refresh_srd_movement_budget
+        params:
+          actor_state: '{_actor_state_id}'
+        export_context:
+          _movement_speed: _movement_speed
+      - require:
+          condition: _movement_speed > 0
+          error: No standing up or dropping Prone at Speed 0.
+      - condition: stance == 'standing'
+        on_true:
+        - set:
+            field: _posture_cost
+            value: floor(_movement_speed * 0.5)
+        - set:
+            field: _posture_left
+            value: actor_state.movement_remaining - _posture_cost
+        - require:
+            condition: _posture_left >= 0
+            error: Standing up takes {_posture_cost} feet, half the Speed. This turn has {actor_state.movement_remaining}
+              left.
+        - call: format_srd_information_projection
+          params:
+            message: '{_posture_cost} feet, then {_posture_left} left'
+          export_context:
+            _posture_cost_text: _info_projection_message
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: stance
+      type: enum
+      enum_values:
+      - standing
+      - prone
+    - param_lasting_state_f791c68f01bb49c8
   spend_combat_movement:
     description: Spend a positive distance of normal or Difficult Terrain movement before or after the
       turn's action. Use this only when the active creature actually moves a declared distance; never
