@@ -3961,6 +3961,26 @@
     // A panel window is given the main window's answers, which say which queue they were asked about.
     return options.revision >= revision ? { queue_asked: asked, ...options } : null;
   }
+  /** @type {string | null} */
+  let answersBehind = null;
+  /**
+   * Read the answers for panels already drawn at `revision`, and draw those panels again with them.
+   * One read for each saved state: the draws of a long reply neither repeat it nor drop it.
+   * @param {string} campaignId @param {number} revision
+   */
+  async function readAnswersBehind(campaignId, revision) {
+    const wanted = JSON.stringify([campaignId, revision]);
+    if (answersBehind === wanted) return;
+    answersBehind = wanted;
+    const answers = await readPanelOptions(campaignId, revision);
+    if (answersBehind === wanted) answersBehind = null;
+    const drawn = state.panelProjection;
+    // The end of the run reads its own, and a newer state has its own read on the way.
+    if (!answers || !state.sequencePending || drawn?.campaign_id !== campaignId || drawn.revision !== revision) return;
+    state.panelOptions = answers;
+    state.panelProjectionKey = null;
+    renderRulesetPanelProjection(drawn);
+  }
   /**
    * @param {string} campaignId @param {boolean} [force] @param {string | null} [loadId]
    * @param {Promise<JsonRecord> | null} [read] a panel read already made, drawn in place of a new one
@@ -3994,8 +4014,8 @@
       state.actionSequence = sequence;
       if (state.panelProjection?.campaign_id === campaignId && projection.revision < state.panelProjection.revision)
         return;
-      // While the queue runs every control is off, and what its last step changed is drawn at once:
-      // the answers are read when the run ends, which always draws the panels again.
+      // While the queue runs, and through the reply that tells it, every control is off: what a step
+      // changed is drawn at once, over the answers of before it, and the new answers follow.
       const options = !projection
         ? null
         : state.sequencePending && state.panelOptions?.campaign_id === campaignId
@@ -4033,6 +4053,8 @@
       state.panelProjectionKey = key;
       state.panelOptions = options;
       renderRulesetPanelProjection(projection);
+      if (projection && options && options.revision < projection.revision)
+        void readAnswersBehind(campaignId, projection.revision);
       return true;
     } catch {
       if (
