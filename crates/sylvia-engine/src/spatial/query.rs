@@ -39,9 +39,16 @@ impl QueryKind {
                 "fixed_radius",
                 "origin",
             ],
-            Self::BodyProximity => {
-                &["kind", "map_id", "moving_entity_id", "fixed_entity_id", "destination", "radius", "points"]
-            }
+            Self::BodyProximity => &[
+                "kind",
+                "map_id",
+                "moving_entity_id",
+                "fixed_entity_id",
+                "destination",
+                "radius",
+                "points",
+                "start",
+            ],
             Self::Sweep => &[
                 "kind",
                 "map_id",
@@ -92,7 +99,7 @@ impl QueryKind {
             Self::Exposure => &["metadata_filter"],
             Self::Sweep => &["metadata_filter", "exclude_entity_ids"],
             Self::Placement => &["containing_zone_id", "reference_face"],
-            Self::BodyProximity => &["points"],
+            Self::BodyProximity => &["points", "start"],
             Self::Ray | Self::CrossedZones | Self::Area => &[],
         }
     }
@@ -464,6 +471,13 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialQue
             if kind == QueryKind::BodyProximity {
                 put("radius", number(&item["radius"], Some(0.0), code, "$.radius")?);
                 // `points: true` asks for the entry and exit points as well; false is the default.
+                if item.contains_key("start") {
+                    let start = coordinate(&item["start"], 3, code, "$.start")?;
+                    if !bounds.inside(&floats(&start)) {
+                        return reject("Start is outside map bounds", OUT_OF_BOUNDS, "$.start");
+                    }
+                    put("start", json!(start));
+                }
                 if item.contains_key("points") && boolean(&item["points"], code, "$.points")? {
                     put("points", json!(true));
                 }
