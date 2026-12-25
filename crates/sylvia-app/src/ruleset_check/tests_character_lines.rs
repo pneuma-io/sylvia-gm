@@ -113,7 +113,7 @@ fn a_rule_for_a_maps_sides_that_cant_run_is_found() {
     for (find, replace, says) in [
         ("rule: ring_bell", "rule: ring_bells", "which the runtime doesn't have"),
         ("ally: _ours", "allies: _ours", "can't be read"),
-        ("parameters: []", "parameters: [{name: rope, type: string}]", "needs the input 'rope'"),
+        ("parameters: []", "parameters: [{name: rope, type: string, source: choice, required: true}]", "needs the input 'rope'"),
     ] {
         let found = findings_with(find, replace);
         assert_eq!(found.len(), 1, "one finding for {replace:?}: {found:#?}");

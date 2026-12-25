@@ -128,9 +128,9 @@ mechanic_families:
         as: _boat
         do:
         - list_push: {list: _ours, value: _boat.rower}
-          condition: _boat.ours == true
+          condition: _boat.side == 'ally' or (_boat.side == '' and _boat.crew)
         - list_push: {list: _theirs, value: _boat.rower}
-          condition: _boat.ours == false
+          condition: _boat.side == 'hostile' or (_boat.side == '' and _boat.racing and not _boat.crew)
     narrative: {}
 public_actions:
 - {name: pull_oar, family: pull, description: Pull the oar., configure: {}, capability: example.rowing.crew,
@@ -302,22 +302,30 @@ fn declare_copy(record: &mut JsonMap, tool: &str, input: &str, source: &str) {
         json!({"kind": "copy", "source": source});
 }
 
-/// The water, with who each body is and the side it was drawn with.
+/// The water, with who each body is and the side its map records, if any.
 fn water() -> J {
-    let body = |id: &str, x: f64, side: &str| {
-        json!({"id": format!("boat-{id}"), "map_id": "bay", "position": [x, 0, 0],
+    let body = |id: &str, x: f64, side: Option<&str>| {
+        let mut body = json!({"id": format!("boat-{id}"), "map_id": "bay", "position": [x, 0, 0],
                "footprint": {"kind": "circle", "radius": 1}, "height": 2, "facing": [1, 0], "active": true,
                "movement": "blocking", "visibility": "clear",
-               "metadata": {"rower": id, "player": {"label": id, "kind": "boat", "side": side}}})
+               "metadata": {"rower": id, "player": {"label": id, "kind": "boat"}}});
+        if let Some(side) = side {
+            body["metadata"]["player"]["side"] = json!(side);
+        }
+        body
     };
     // A swimmer the player hasn't seen has nothing to show.
-    let mut unseen = body("unseen", 15.0, "hostile");
+    let mut unseen = body("unseen", 15.0, Some("hostile"));
     unseen["metadata"].as_object_mut().unwrap().remove("player");
     json!({"format": 1,
            "map": {"id": "bay", "revision": 1, "bounds": {"min": [-20, -20, 0], "max": [20, 20, 5]},
                    "grid": {"cell_size": 5, "unit": "ft", "origin": [-20, -20]},
                    "layers": [{"id": "sea", "min_elevation": 0, "max_elevation": 5}]},
-           "entities": [body("ann", 0.0, "hostile"), body("cy", 5.0, "ally"), body("di", 10.0, "hostile"), unseen],
+           "entities": [
+               body("ann", -15.0, None), body("cy", -10.0, None), body("di", -5.0, None),
+               body("el", 0.0, Some("ally")), body("fay", 5.0, Some("hostile")), body("gus", 10.0, Some("rowdy")),
+               unseen,
+           ],
            "geometry": [], "zones": [], "terrain": []})
 }
 
@@ -335,8 +343,13 @@ async fn crew(directory: &Path) -> (StoreHandle, StoreThread) {
                     "songs": ["The Long Haul"]},
             "bo": {"strokes": 0, "max_strokes": 2, "rank": 1, "nerve": 0},
         }}, {"key": "state", "value": {"water": water(), "boats": [
-            {"rower": "ann", "ours": true}, {"rower": "cy", "ours": false}, {"rower": "di", "ours": null},
-            {"rower": "unseen", "ours": false},
+            {"rower": "ann", "side": "", "crew": true, "racing": true},
+            {"rower": "cy", "side": "", "crew": false, "racing": true},
+            {"rower": "di", "side": "", "crew": false, "racing": false},
+            {"rower": "el", "side": "ally", "crew": false, "racing": true},
+            {"rower": "fay", "side": "hostile", "crew": true, "racing": true},
+            {"rower": "gus", "side": "neutral", "crew": false, "racing": true},
+            {"rower": "unseen", "side": "hostile", "crew": false, "racing": true},
         ]}}],
     });
     let (store, thread) = open(&directory.join("crew.sqlite3")).await;
@@ -477,26 +490,39 @@ fn a_panel_shows_each_characters_lines_worked_out() {
     });
 }
 
-/// A map shows the side the ruleset's own rule gives a creature, whatever side its body was drawn with.
-/// One the rule puts on neither side is neutral, and one the player hasn't seen isn't mentioned at all.
+/// A map shows the side the ruleset's own rule gives a creature: with no side recorded, one in the race
+/// (cy) is hostile, one of the crew (ann) an ally and one only looking on (di) neutral. The rule's word
+/// stands over the map's (gus), and one the player hasn't seen isn't mentioned at all. The page test
+/// `frontend_map_sides.browser.cjs` draws the saved surface; UPDATE_MAP_SIDES=1 saves it again.
 #[test]
 fn a_map_shows_the_sides_the_rules_work_out() {
     runtime().block_on(async {
         let directory = scratch("options-sides");
         let (store, thread) = crew(directory.path()).await;
         let panels = json!(campaign_panels(&store, CAMPAIGN, None).await.unwrap());
-        let map = panels["surfaces"].as_array().unwrap().iter().find(|surface| surface["id"] == "water");
-        let shown: Vec<(J, J)> = map.unwrap()["data"]["entities"]
+        let map = panels["surfaces"].as_array().unwrap().iter().find(|surface| surface["id"] == "water").unwrap();
+        let shown: Vec<(J, J)> = map["data"]["entities"]
             .as_array()
             .unwrap()
             .iter()
             .map(|body| (body["actor_ref"].clone(), body["display"]["side"].clone()))
             .collect();
-        assert_eq!(
-            shown,
-            [("ann", "ally"), ("cy", "hostile"), ("di", "neutral")].map(|(id, side)| (json!(id), json!(side)))
-        );
+        let sides = [
+            ("ann", "ally"),
+            ("cy", "hostile"),
+            ("di", "neutral"),
+            ("el", "ally"),
+            ("fay", "hostile"),
+            ("gus", "neutral"),
+        ];
+        assert_eq!(shown, sides.map(|(id, side)| (json!(id), json!(side))));
         assert!(!panels.to_string().contains("unseen"), "{panels:#}");
+        let saved = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/map_sides_surface.json");
+        if std::env::var_os("UPDATE_MAP_SIDES").is_some() {
+            std::fs::write(&saved, format!("{map:#}\n")).unwrap();
+        }
+        let drawn: J = serde_json::from_str(&std::fs::read_to_string(&saved).unwrap()).unwrap();
+        assert_eq!(map, &drawn, "the surface the page test draws");
         close(store, thread).await;
     });
 }
