@@ -7,8 +7,8 @@
 //! - `repair.json`, the open repair's [`RepairRecord`]. While it exists the campaign is locked
 //!   against play ([`is_repairing`]); it is written last when a repair starts and removed first
 //!   when one is cancelled.
-//! - `<repair_id>/original.sylvia-gm-campaign`, the export the copy was made from, with saved
-//!   thinking, never edited.
+//! - `<repair_id>/original.sylvia-gm-campaign`, the campaign exactly as it was saved, damage
+//!   included, which the copy was made from; never edited.
 //! - `<repair_id>/provider-private.jsonl`, the GM's private records from that export, kept out of
 //!   Builder's workspace.
 //!
@@ -142,8 +142,8 @@ pub fn workspace(storage_root: &Path, session_id: &str) -> PathBuf {
     storage_root.join("builder-chats").join(session_id)
 }
 
-/// Start a repair of `campaign_id`, or return the open one: export the campaign with its saved
-/// thinking, unpack it into a new Builder chat's workspace, give the chat its context, and write
+/// Start a repair of `campaign_id`, or return the open one: copy the campaign exactly as it
+/// is saved, unpack it into a new Builder chat's workspace, give the chat its context, and write
 /// the repair record that locks the campaign. `nonce` makes the repair's identity unique to this
 /// request; the owner passes its operation id.
 pub async fn start_campaign_repair(
@@ -165,8 +165,8 @@ pub async fn start_campaign_repair(
     let folder = repair_folder(storage_root, campaign_id, &repair_id);
     std::fs::create_dir_all(&folder)?;
     let original = folder.join(ORIGINAL);
-    let exported =
-        crate::authority::portable::export_campaign(store, nonce, campaign_id, &original, true).await?;
+    // Exactly as saved: the campaign that needs a repair is one the ordinary export refuses.
+    let exported = crate::authority::portable::export_campaign_exact(store, campaign_id, &original).await?;
     // The export is the backup if the repair is applied, so it is on disk before anything else.
     sync_file(&original)?;
     let original_sha256 = crate::campaign_repair::file_sha256(&original).map_err(copy_error)?;

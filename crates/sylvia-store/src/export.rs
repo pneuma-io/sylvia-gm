@@ -83,10 +83,10 @@ pub struct ExportCapture {
 }
 
 /// One table's `WHERE` clause and its parameters.
-type Predicate = (String, Vec<String>);
+pub(crate) type Predicate = (String, Vec<String>);
 
 /// Each archived relation's rows of one campaign, in archive table order.
-fn export_relation_predicates(campaign_id: &str) -> Vec<(&'static str, Predicate)> {
+pub(crate) fn export_relation_predicates(campaign_id: &str) -> Vec<(&'static str, Predicate)> {
     let one = || vec![campaign_id.to_owned()];
     let two = || vec![campaign_id.to_owned(), campaign_id.to_owned()];
     let selected_candidates = "SELECT candidate_id FROM package_activations \

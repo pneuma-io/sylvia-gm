@@ -938,7 +938,8 @@ fn campaign_standing(
     )?
     .1;
     let Some(row) = rows.first() else { return Ok(None) };
-    let revision = value_int(&row[2]).ok_or_else(|| crate::error::value_error("invalid revision"))?;
+    // The revision the repair's copy was taken at, which reads one the row has lost.
+    let revision = crate::exact_export::saved_revision(connection, campaign_id)?.unwrap_or(0);
     Ok(Some((stored_text(&row[0])?, stored_text(&row[1])?, revision)))
 }
 

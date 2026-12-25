@@ -3,10 +3,11 @@
 //! - Unpacking: a portable export becomes the repair folder Builder edits
 //!   ([`unpack_campaign_archive`]): `manifest.json`, one `authority/<table>.jsonl` per table with
 //!   its JSON columns nested where that is lossless, and each package's files under `packages/` to
-//!   read. The GM's private records go to a file outside the folder.
+//!   read. The GM's private records go to a file outside the folder, and the GM's own provider
+//!   records and request journal, saved among a chat's messages, show there as stubs.
 //! - Packing: the folder back into a portable archive ([`pack_repair_folder`]), every row in its
-//!   table's canonical form, its derived manifest fields recomputed and its package blobs taken
-//!   from the original export. An unchanged folder made from a valid archive packs into that
+//!   table's canonical form, its derived manifest fields recomputed, its package blobs taken
+//!   from the original export and the stubbed messages put back from it. An unchanged folder made from a valid archive packs into that
 //!   archive's exact bytes.
 //! - Checking: the packed copy admitted into a disposable store and opened there as the app opens
 //!   a campaign ([`check_repair_folder`]). A refusal that names the saved record it is about
@@ -26,6 +27,7 @@ use sylvia_domain::package_archive::zipfile_write::{StreamingZipWriter, ZipMembe
 use sylvia_domain::package_library::{canonical_json_bytes, validate_portable_path};
 use sylvia_store::archive_row::{remade_manifest_bytes, ArchiveMember, ArchiveRow};
 use sylvia_store::campaign_archive::{CapturedRows, PRIVATE_MEMBER_NAME, TABLES};
+use sylvia_store::export::EXPORT_STUBBED_EVIDENCE_KINDS;
 use sylvia_store::{private_records, AuthorityStore, StoreHandle};
 
 const MANIFEST: &str = "manifest.json";
@@ -165,8 +167,11 @@ fn nested_if_lossless(text: &str) -> Option<Json> {
 /// unsorted rows.
 fn folder_line(raw: &[u8]) -> (Option<ArchiveRow>, Vec<u8>) {
     let Some(row) = ArchiveRow::parse_line(raw) else { return (None, raw.to_vec()) };
-    if row.line() != raw {
-        return (Some(row), raw.to_vec());
+    let canonical = row.line() == raw;
+    let row = without_withheld(row);
+    if !canonical {
+        let line = if withheld_kind(&row).is_some() { row.line() } else { raw.to_vec() };
+        return (Some(row), line);
     }
     let nested = row.clone().map_columns(|column, value| match &value {
         Json::String(text) if column.ends_with("_json") => nested_if_lossless(text).unwrap_or(value),
@@ -174,6 +179,92 @@ fn folder_line(raw: &[u8]) -> (Option<ArchiveRow>, Vec<u8>) {
     });
     let line = nested.line();
     (Some(row), line)
+}
+
+/// The table and column that hold a chat's saved messages.
+const MESSAGES: &str = "agent_session_messages";
+const CONTENT: &str = "content_json";
+
+/// What the folder shows in place of the GM's own provider records and request journal: the kind,
+/// as an export for sharing shows it. Builder may run on another provider, so they stay in the
+/// original copy, like the private records file.
+fn withheld_stub(kind: &str) -> Json {
+    serde_json::json!({"kind": kind, "omitted_from_export": true})
+}
+
+/// The withheld kind a message's saved content is, and whether that content reads. Content that
+/// doesn't read is withheld when it mentions a withheld kind, since it may be one.
+fn withheld_kind(row: &ArchiveRow) -> Option<(&'static str, bool)> {
+    if row.table().name != MESSAGES || row.column("kind").and_then(Json::as_str) != Some("evidence") {
+        return None;
+    }
+    let text = row.column(CONTENT)?.as_str()?;
+    match json::loads(text) {
+        Ok(content) => {
+            let kind = content.get("kind").and_then(Json::as_str)?;
+            EXPORT_STUBBED_EVIDENCE_KINDS.into_iter().find(|name| *name == kind).map(|kind| (kind, true))
+        }
+        Err(_) => EXPORT_STUBBED_EVIDENCE_KINDS
+            .into_iter()
+            .find(|kind| text.contains(&format!("\"{kind}\"")))
+            .map(|kind| (kind, false)),
+    }
+}
+
+/// `row` as the folder may show it: withheld content replaced by its stub.
+fn without_withheld(row: ArchiveRow) -> ArchiveRow {
+    let Some((kind, _)) = withheld_kind(&row) else { return row };
+    let stub = String::from_utf8(canonical_json_bytes(&withheld_stub(kind))).expect("JSON is UTF-8");
+    row.map_columns(|column, value| if column == CONTENT { Json::String(stub.clone()) } else { value })
+}
+
+/// The withheld content of the original copy, by session and message id. Content that didn't read
+/// is not here, so the repair keeps its stub: the campaign loses a damaged journal, not a turn.
+struct Withheld(BTreeMap<(String, String), String>);
+
+impl Withheld {
+    fn message(row: &ArchiveRow) -> Option<(String, String)> {
+        let text = |name: &str| row.column(name).and_then(Json::as_str).map(str::to_owned);
+        Some((text("session_id")?, text("message_id")?))
+    }
+
+    fn read(original: &Path) -> Result<Self, RepairCopyError> {
+        Ok(Self(
+            original_rows(original)?
+                .into_iter()
+                .filter(|(row, _)| matches!(withheld_kind(row), Some((_, true))))
+                .filter_map(|(row, _)| {
+                    let content = row.column(CONTENT).and_then(Json::as_str)?.to_owned();
+                    Some((Self::message(&row)?, content))
+                })
+                .collect(),
+        ))
+    }
+
+    /// `row` with its withheld content back, when the folder still holds the stub for it.
+    fn put_back(&self, row: ArchiveRow) -> ArchiveRow {
+        let content = withheld_kind(&row)
+            .filter(|(kind, _)| {
+                let stub = canonical_json_bytes(&withheld_stub(kind));
+                row.column(CONTENT).and_then(Json::as_str).is_some_and(|text| text.as_bytes() == stub)
+            })
+            .and_then(|_| self.0.get(&Self::message(&row)?));
+        match content {
+            Some(content) => {
+                let content = content.clone();
+                row.map_columns(
+                    |column, value| {
+                        if column == CONTENT {
+                            Json::String(content.clone())
+                        } else {
+                            value
+                        }
+                    },
+                )
+            }
+            None => row,
+        }
+    }
 }
 
 /// The `package_manifest_files` columns that place a package file in the folder.
@@ -277,7 +368,7 @@ fn is_hex64(text: &str) -> bool {
 /// written in the table's canonical form, its nested JSON columns encoded back into their text, so
 /// Builder's spacing and key order never matter. A line that doesn't read as a row is kept byte for
 /// byte, for admission to refuse where it is.
-fn archive_line(raw: &[u8]) -> (Option<ArchiveRow>, Vec<u8>) {
+fn archive_line(raw: &[u8], withheld: &Withheld) -> (Option<ArchiveRow>, Vec<u8>) {
     let Some(row) = ArchiveRow::parse_line(raw) else { return (None, raw.to_vec()) };
     let encoded = row
         .map_columns(|column, value| {
@@ -288,6 +379,7 @@ fn archive_line(raw: &[u8]) -> (Option<ArchiveRow>, Vec<u8>) {
             }
         })
         .in_table_order();
+    let encoded = withheld.put_back(encoded);
     let line = encoded.line();
     (Some(encoded), line)
 }
@@ -392,7 +484,8 @@ struct FolderRows {
     authority: Vec<u8>,
 }
 
-fn folder_rows(folder: &Path) -> Result<FolderRows, RepairCopyError> {
+fn folder_rows(folder: &Path, original: &Path) -> Result<FolderRows, RepairCopyError> {
+    let withheld = Withheld::read(original)?;
     let (mut lines, mut rows, mut authority) = (Vec::new(), Vec::new(), Vec::new());
     let files = TABLES
         .iter()
@@ -410,7 +503,7 @@ fn folder_rows(folder: &Path) -> Result<FolderRows, RepairCopyError> {
             if raw.is_empty() {
                 continue;
             }
-            let (parsed, line) = archive_line(raw);
+            let (parsed, line) = archive_line(raw, &withheld);
             lines.push(PackedLine {
                 file: file.clone(),
                 line: index as u64 + 1,
@@ -435,7 +528,7 @@ pub fn pack_repair_folder(
     private_records: &Path,
     target: &Path,
 ) -> Result<PackedCopy, RepairCopyError> {
-    let FolderRows { lines, rows, authority } = folder_rows(folder)?;
+    let FolderRows { lines, rows, authority } = folder_rows(folder, original)?;
     let mut packed = PackedCopy { unused_files: unused_files(folder)?, lines, ..PackedCopy::default() };
     let blob_rows: Vec<BlobRow> = rows
         .iter()
@@ -630,7 +723,7 @@ async fn check_in_scratch(
     thread.join();
     match result {
         Err(found) if found.code == PRIVATE_RECORDS_INVALID && private_records.is_file() => {
-            let rows = private_problems(folder, private_records, &found)?;
+            let rows = private_problems(folder, original, private_records, &found)?;
             check.problems.extend(if rows.is_empty() { vec![found] } else { rows });
         }
         Err(found) => check.problems.push(found),
@@ -703,8 +796,11 @@ fn package_edits(folder: &Path, original: &Path) -> Result<Vec<RepairProblem>, R
 }
 
 /// The sessions the folder's `agent_sessions` rows hold.
-fn folder_sessions(folder: &Path) -> Result<std::collections::HashSet<String>, RepairCopyError> {
-    Ok(folder_rows(folder)?
+fn folder_sessions(
+    folder: &Path,
+    original: &Path,
+) -> Result<std::collections::HashSet<String>, RepairCopyError> {
+    Ok(folder_rows(folder, original)?
         .rows
         .iter()
         .filter(|row| row.table().name == "agent_sessions")
@@ -716,10 +812,11 @@ fn folder_sessions(folder: &Path) -> Result<std::collections::HashSet<String>, R
 /// own problem with the same refusal.
 fn private_problems(
     folder: &Path,
+    original: &Path,
     private_records: &Path,
     found: &RepairProblem,
 ) -> Result<Vec<RepairProblem>, RepairCopyError> {
-    let sessions = folder_sessions(folder)?;
+    let sessions = folder_sessions(folder, original)?;
     let rows = private_records::invalid_rows(&std::fs::read(private_records)?, &sessions);
     Ok(rows
         .into_iter()
@@ -943,7 +1040,7 @@ pub fn repair_changes(
     let before = original_rows(original)?;
     let mut unmatched: BTreeMap<(&'static str, String), &(ArchiveRow, Vec<u8>)> =
         before.iter().map(|pair| (identity(&pair.0), pair)).collect();
-    let after = folder_rows(folder)?.rows;
+    let after = folder_rows(folder, original)?.rows;
     let mut changes = Vec::new();
     let mut rewritten = 0;
     for row in &after {

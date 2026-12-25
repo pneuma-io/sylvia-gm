@@ -72,8 +72,12 @@ exists for, since it's what a bug in an update or the compatibility code would c
 
 Starting a repair:
 
-1. Sylvia exports the campaign as Export does, **including saved thinking** so that the swap loses
-   nothing. The export goes to `campaign-repairs/<campaign_id>/<repair_id>/original.sylvia-gm-campaign`,
+1. Sylvia copies the campaign's rows **exactly as they are saved**, saved thinking and the GM's own
+   provider records included, so that the swap loses nothing. Export itself can't be used: it
+   checks what it wrote, so it refuses the damaged campaign that needs the repair, and it leaves
+   some records out. The copy has an export's form, refuses nothing, lists any value that isn't
+   readable text byte for byte beside the rows, and leaves out a package file whose saved bytes are
+   missing or damaged, which the check then names. It goes to `campaign-repairs/<campaign_id>/<repair_id>/original.sylvia-gm-campaign`,
    which is owner-private, sits outside the chat workspace and is never edited.
 2. It unpacks that file into the new Builder chat's workspace (section 6 gives the layout).
 3. It writes the repair record `campaign-repairs/<campaign_id>/repair.json`: the repair id, the
@@ -128,6 +132,10 @@ beside the original export, outside Builder's workspace, for two reasons:
 - Continuations are signed provider data, so a hand edit can't repair one anyway.
 
 The pack step reattaches the file, so the swap loses nothing.
+
+The GM's native provider records and request journal are saved among a chat's messages, so they are
+rows of the copy. The folder shows each as the stub an export for sharing holds, and the pack puts
+the original back. One that is itself damaged stays a stub in the repaired campaign.
 
 If the check finds a problem in those records, it lists every damaged row, not just the first, by
 its line and its key (session, attempt, order) where the row reads, and offers one remedy:
