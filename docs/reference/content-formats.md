@@ -37,7 +37,8 @@ Within an action, an identical explicit-origin overlap can reuse its first proof
 the fixed position and both body heights are unchanged. Current body admission runs
 before reuse, and the result retains the original snapshot identity. Default-origin
 queries and explicitly selected snapshots keep their exact snapshot identity. The
-128-record evidence cap and shared operation budget remain in force.
+128-record evidence cap and shared operation budget remain in force (a `circle_route` found
+brings more for its own legs, below).
 Equivalent finite numeric encodings, including signed zero, share overlap proof keys
 after admission. Admitted inputs, recorded queries and returned provenance remain intact.
 
@@ -53,6 +54,20 @@ endpoints also avoid passable creatures: a corner inside one moves straight out 
 creature it goes round until it is clear. A goal where the body cannot stand is no way at
 once, without a search. Search is bounded to 16 blocking circles and
 16,384 edge tests; exhaustion is reported, and no continuous-space shortest-path claim is made.
+With `thorough: true` a search that runs out is tried once more, with as many tests again and
+tangents only for pairs so close that the 16 lines alone would close their gap; `tests` is then
+the second try's. It also answers at once when the blocking circles alone part the goal from the
+mover. Every other answer is the same with and without it.
+A route found brings its action more to work with. Each leg, for up to 48 legs, brings 8 evidence
+records and 3,000 operations, and 260 operations more for each zone on the map; all legs together
+bring at most 48 x 3,000 = 144,000. The operations can only be spent in a `for_each` over that
+route's `points`. Until something on the map has moved, such loops may take at most three sevenths of
+what 1,500 operations a leg leave of the 144,000 (35,357 for 41 legs): a route priced within that can
+be walked with the rest, so a check answers as the move does. A straight way with nothing in it is a route of one leg. So one action runs at
+most 20,000 + 144,000 = 164,000 operations and stores at most 128 + 48 x 8 = 512 records, and one
+that never asked for a route 20,000 and 128 as ever. An action that asked for a route and goes past
+either limit is refused with "There is no way there that Sylvia can work out. Choose a nearer
+place." A Ruleset can't set any of these.
 For elevation changes, polygon supports use both endpoint elevations and include blockers
 whose body heights overlap the intervening elevation range. Every sloped leg uses the
 same continuous three-dimensional clearance checks and Euclidean distance as direct moves.

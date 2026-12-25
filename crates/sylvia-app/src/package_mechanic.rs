@@ -786,6 +786,10 @@ impl StateBridge for PlayerViewBridge {
         Ok(Value::from_json(&self.inner.spatial_mut().snapshot(scene_path, &scene)?))
     }
 
+    fn spatial_zones(&mut self, scene_path: &str) -> u64 {
+        self.inner.spatial_mut().zones(scene_path)
+    }
+
     fn spatial_query(
         &mut self,
         scene_path: &str,

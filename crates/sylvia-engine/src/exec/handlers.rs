@@ -570,19 +570,24 @@ pub(crate) fn handle_for_each(
     let Some((mut list, _)) = resolve_collection(&get(map, "collection", text("")), ctx)? else {
         return Ok(());
     };
+    let route = ctx.budget.route.set_out(&Value::List(list.clone()));
     // The list is walked by index, so items the body adds to it are visited too.
     let mut index = 0;
-    loop {
+    let mut walk = || loop {
         list = ctx.current_list(&list);
-        let Some(item) = list.get(index).cloned() else { break };
+        let Some(item) = list.get(index).cloned() else { return Ok(()) };
         ctx.vars.insert(name.clone(), item.clone());
         super::effects::protect_spatial_aggregate(&name, &get(map, "collection", text("")), &item, ctx);
         for effect in &effects {
             execute_effect(effect, ctx, host)?;
         }
         index += 1;
+    };
+    let walked = walk();
+    if route && !ctx.budget.route.arrive() {
+        return walked.and(Err(ExecError::no_way()));
     }
-    Ok(())
+    walked
 }
 
 /// The item's `by` field or attribute, or `0`.

@@ -1,2 +1,2 @@
-# Five plays of the move's preview, on SRD Lite's own map button, creatures and refusals.
+# Seven plays of the move's preview, on SRD Lite's own map button, creatures and refusals.
 ruleset-names crates/sylvia-owner +14

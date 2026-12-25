@@ -61,7 +61,13 @@ pub(crate) fn execute_effect(
     ctx: &mut ExecutionContext<'_>,
     host: &dyn ToolHost,
 ) -> Result<(), ExecError> {
-    ctx.budget.consume_operation().map_err(|error| ExecError::effect("budget", error.message))?;
+    ctx.budget.consume_operation().map_err(|error| {
+        if ctx.budget.route.is_sought() {
+            ExecError::no_way()
+        } else {
+            ExecError::effect("budget", error.message)
+        }
+    })?;
     let Value::Dict(effect_map) = effect else {
         return Err(ExecError::Python {
             class: "AttributeError",
@@ -603,7 +609,7 @@ fn private_store_as(effect: &Dict, handler: &str) -> Result<String, ExecError> {
 /// A failure in a spatial handler becomes its effect's error; its own refusals pass.
 fn in_spatial_handler(error: ExecError, handler: &str) -> ExecError {
     match error {
-        ExecError::Effect { .. } => error,
+        ExecError::Effect { .. } | ExecError::PreCondition { .. } => error,
         error if error.passes_through() => error,
         other => ExecError::effect(handler, other.message()),
     }
@@ -645,6 +651,17 @@ fn handle_spatial_query(
             .spatial_query(scene, operation, &query, &snapshot)
     }
     .map_err(|error| in_spatial_handler(error, "spatial_query"))?;
+    if &**operation == "circle_route" {
+        ctx.budget.route.seek();
+        if let Value::Dict(route) = &result {
+            if let Some(points) =
+                route.get("points").filter(|_| route.get("found") == Some(&Value::Bool(true)))
+            {
+                let zones = ctx.state_bridge.as_deref_mut().expect("checked above").spatial_zones(scene);
+                ctx.budget.route.found(points, zones);
+            }
+        }
+    }
     ctx.vars.insert(store_as.clone(), result);
     ctx.state_bridge.as_deref_mut().expect("checked above").register_spatial_private_variable(&store_as);
     Ok(())
@@ -710,6 +727,7 @@ fn handle_spatial_mutation(
         .expect("checked above")
         .spatial_mutation(scene, &request)
         .map_err(|error| in_spatial_handler(error, "spatial_mutation"))?;
+    ctx.budget.route.moves();
     // The bridge wrote the advanced scene to package state itself; the context's entity
     // snapshots are not refreshed.
     ctx.vars.insert(store_as.clone(), result);
