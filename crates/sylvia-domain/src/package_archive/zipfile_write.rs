@@ -202,6 +202,15 @@ impl From<std::io::Error> for ZipWriteError {
     }
 }
 
+impl std::fmt::Display for ZipWriteError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Io(error) => error.fmt(formatter),
+            Self::Runtime(detail) => formatter.write_str(detail),
+        }
+    }
+}
+
 /// A stored member written through [`StreamingZipWriter`].
 struct StreamedMember {
     member: ZipMember,
