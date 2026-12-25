@@ -709,8 +709,11 @@ an error's words is told but refuses nothing.
 
 A character's creation rules can't declare it. A value they can't work out is null, and the character is
 refused only if a `require` then fails. The player reads that requirement's own sentence, and the
-refusal's diagnostic names the value in `actual`. When no `require` fails the character is made, and
-nothing records the value.
+refusal's diagnostic names the value in `actual`. When no `require` fails the character is made. A
+campaign that starts with them keeps a private note: the value and the reason, each `require` that read
+it and passed, and the exact rules. The player and the Game Master are never given the note. When an
+action is later refused for a value it can't work out, the note is added to that refusal's diagnostic,
+because the value may be missing since the character was made.
 
 A condition, a requirement or a cost that can't be worked out has always refused the whole action, in
 every tool, because the engine can't know which way to go on.

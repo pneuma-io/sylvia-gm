@@ -6,10 +6,11 @@
 //! result differs from 0.4.1's (`differences.md`, merge results in creation calculations).
 
 use crate::character_rules::{
-    prepare_character_rules, runtime_json, validate_character_rules, verify_character_rules,
+    creation_gaps, prepare_character_rules, runtime_json, validate_character_rules, verify_character_rules,
 };
 use crate::common::canonical;
 use sylvia_base::{json, Json, JsonMap};
+use sylvia_domain::authority::Participant;
 use sylvia_domain::error::{DomainError, DomainResult, RulesetDiagnostic};
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::canonical_json_bytes;
@@ -648,4 +649,33 @@ pub fn verify_placed_character(
         None,
     )?;
     Ok(())
+}
+
+/// The field of a campaign's `character_file` record that holds [`creation_note`].
+pub const CREATION_NOTE: &str = "creation_not_worked_out";
+
+/// The private note a campaign keeps with a character whose creation rules met a value they couldn't
+/// work out and refused nothing for it: each value and its reason, the requirements that read one,
+/// and the rules it was made with. Neither the player's page nor the Game Master is given it.
+pub fn creation_note(
+    participant: &Participant,
+    state: &Json,
+    declaration: &ParticipantArtifactDeclaration,
+    setting_data: Option<&Json>,
+) -> DomainResult<Option<Json>> {
+    if declaration.entity_state_schema.is_none() {
+        return Ok(None);
+    }
+    let validation = declaration.initial_state_validation.clone().map(Json::Object);
+    let data = Json::Object(participant.data().clone());
+    let gaps = creation_gaps(&data, state, validation.as_ref(), setting_data)?;
+    Ok(gaps.map(|mut note| {
+        let rules = serde_json::json!({
+            "package_id": participant.package_id(),
+            "version": participant.package_version(),
+            "content_sha256": participant.package_sha256(),
+        });
+        note.insert("rules".into(), rules);
+        Json::Object(note)
+    }))
 }

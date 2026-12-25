@@ -11,6 +11,8 @@
 //! [`ActionError::Store`], whose coded refusals carry their class.
 
 use crate::common::rejected_with;
+use crate::initial_character_state::CREATION_NOTE;
+use serde_json::json;
 use sylvia_base::{CodedError, Json, JsonMap};
 use sylvia_domain::authority::{
     canonical_payload_is_safe, mechanic_outcome_is_safe, validate_authority_identity, ActionCommand,
@@ -703,6 +705,33 @@ fn holder(command: &ActionCommand, path: &str) -> Option<(String, String)> {
     }
 }
 
+/// Keeps a private diagnostic with a refusal for a value that couldn't be worked out, when a character
+/// of the party was made with one: what is empty now may go back to how the character was made.
+fn note_how_characters_were_made(
+    store: &AuthorityStore,
+    narration: &sylvia_store::narration::NarrationState,
+    command: &ActionCommand,
+) {
+    // A campaign may have no record of its start, and the refusal stands either way.
+    let Ok(basis) = store.campaign_construction_basis(&command.campaign_id) else { return };
+    let party = basis.canonical_input.get("selected_party").and_then(Json::as_array);
+    let characters: Vec<Json> = party
+        .into_iter()
+        .flatten()
+        .filter_map(|one| {
+            let note = one["character_file"].get(CREATION_NOTE)?;
+            Some(json!({"participant_id": one["participant_id"], "note": note}))
+        })
+        .collect();
+    if !characters.is_empty() {
+        let mut diagnostic = JsonMap::new();
+        diagnostic.insert("kind".into(), CREATION_NOTE.into());
+        diagnostic.insert("tool_name".into(), command.tool_name.as_str().into());
+        diagnostic.insert("characters".into(), characters.into());
+        narration.record_mechanics_diagnostic(diagnostic);
+    }
+}
+
 /// The mechanic run: a `RulesetPreconditionRejected` is raised, and so is a refusal for a value that
 /// couldn't be worked out, with a kept diagnostic for each; any other failure, an unsafe
 /// outcome or one that writes outside the package's state is a Ruleset defect, recorded in the
@@ -735,12 +764,14 @@ fn run_mechanic(
             for failed in failed {
                 narration.record_mechanics_diagnostic(not_worked_out(failed, true));
             }
+            note_how_characters_were_made(store, narration, command);
             return Err(DomainError::ruleset_precondition_rejected(NOTHING_CHANGED, &[])?.into());
         }
         Err(MechanicFailure::Failed { message, cause, .. }) => {
             if let Some(refusal) = input_refusal(&message, cause.as_deref(), command) {
                 return Err(refusal.into());
             }
+            note_how_characters_were_made(store, narration, command);
             return defect(message, cause);
         }
     };

@@ -91,6 +91,8 @@ pub struct ExecutionBudget {
     /// The running rule's own names whose value couldn't be worked out, or the part of one that
     /// couldn't (`ship.berth`). A list with such an item counts as a whole.
     pub empty_names: RefCell<BTreeSet<String>>,
+    /// The requirements that read a value that couldn't be worked out and passed all the same.
+    pub met_on_a_gap: RefCell<Vec<String>>,
     /// Whether a tool that declares `failed_values: refuse` refused the run.
     pub refused_failed_value: Cell<bool>,
 }
@@ -130,6 +132,7 @@ impl Default for ExecutionBudget {
             failed_values: RefCell::default(),
             failures: Cell::new(0),
             empty_names: RefCell::default(),
+            met_on_a_gap: RefCell::default(),
             refused_failed_value: Cell::new(false),
         }
     }
