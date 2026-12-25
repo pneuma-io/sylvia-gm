@@ -29,7 +29,7 @@ const ACTION: &str = "
       - call: advance_wanderer
         params: {character: '{_character_id}', character_state: '{_character_state_id}', picks: '{picks}', chosen: '{chosen}'}
       on_false: []
-    - publish: {fields: {answer: _answer, rank: character_state.rank}}
+    - publish: {fields: {answer: _answer, rank: character_state.rank, character_state: character_state}}
 ";
 
 /// The practice Ruleset, playable: its rank action, and whose wanderers are the player's.
@@ -176,13 +176,13 @@ fn what_a_list_of_one_opens_is_told_in_the_same_refusal() {
     - id: herbs
       label: Herbs
       pick: many
-      when: pick.pack != null and pick.pack.road[0] == 'satchel'
+      when: pick.pack != null and definitions.packs[pick.pack.road[0]].holds_herbs
       count: {min: '2', max: '2'}
       options: {from: definitions.herbs, label: option.name}
     - id: spare
       label: Spare herb
       pick: one
-      when: pick.pack != null and pick.pack.road[0] == 'satchel'
+      when: pick.pack != null and definitions.packs[pick.pack.road[0]].holds_herbs
       options:
         from: definitions.herbs
         label: option.name
@@ -192,7 +192,7 @@ fn what_a_list_of_one_opens_is_told_in_the_same_refusal() {
 ";
     let tables = "definitions:
   pack_rows: [{id: road}]
-  packs: {rope: {name: Rope}, satchel: {name: Satchel}}
+  packs: {rope: {name: Rope, holds_herbs: false}, satchel: {name: Satchel, holds_herbs: true}}
   herbs: {mint: {name: Mint}, rue: {name: Rue}, sage: {name: Sage}}
 ";
     let runtime = playable().replace("    - id: drop\n", packs).replace("definitions:\n", tables);
