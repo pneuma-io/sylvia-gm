@@ -5,7 +5,6 @@
   // ---- Imports ----
   const { lateBound, state } = window.SylviaState;
   const { $, escapeHtml, friendlyCommandError } = window.SylviaDom;
-  const { setCharacterCardOutcome } = window.SylviaRulesetBrowser;
   // Defined in scripts that load after this one: looked up when called.
   const { askInApp, characterFace, characterSummary, offerFinder } = lateBound('SylviaGamePanels', [
     'askInApp',
@@ -17,6 +16,7 @@
     'SylviaCampaignConstruction',
     ['checkPartyIsSaved', 'renderCharacterProfiles', 'updateCampaignLorebooks'],
   );
+  const { setLibraryStatus } = lateBound('SylviaLorebooks', ['setLibraryStatus']);
   const { dropOwnCard } = lateBound('SylviaOnePrompt', ['dropOwnCard']);
   // ---- End of imports ----
 
@@ -69,10 +69,10 @@
       dropOwnCard(card.id);
       renderCharacterProfiles();
       updateCampaignLorebooks();
-      setCharacterCardOutcome(`Deleted ${card.name}.`);
+      setLibraryStatus(`Deleted ${card.name}.`);
       await checkPartyIsSaved();
     } catch (error) {
-      setCharacterCardOutcome(friendlyCommandError('This character could not be deleted', error));
+      setLibraryStatus(friendlyCommandError('This character could not be deleted', error));
     }
   }
   function initSavedCharacterControls() {
