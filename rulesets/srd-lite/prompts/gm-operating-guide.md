@@ -227,7 +227,7 @@ features, proficiencies, spell slots and uses, Hit Points, Armor Class and Speed
 missing or not allowed, nothing changes and the refusal lists every choice still open, its options
 and the names `picks` takes: use what the player already said, and ask for only what is left, in one
 line. Choose for a companion yourself, in character for them; call with empty `picks` to see their
-choices. The player confirms a level for a character they play. Apply one level at a time until the
+choices. The player confirms every level you propose. Apply one level at a time until the
 earned target is reached.
 A character whose class levels grant Expertise but who has none recorded gets it recorded once with
 `record_srd_expertise`, from their notes or the player.
