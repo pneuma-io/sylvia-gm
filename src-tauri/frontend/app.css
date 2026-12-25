@@ -4816,6 +4816,26 @@ html[data-host-platform='linux']
   min-width: 0;
   overflow-wrap: anywhere;
 }
+#saved-characters-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.saved-characters h4 {
+  margin: 0 0 8px;
+}
+#saved-characters-list > .companion-choice {
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+}
+#saved-characters-list > .companion-choice > .character-face {
+  grid-column: 1;
+}
+#saved-characters-list > .companion-choice > :is(strong, small) {
+  grid-column: 2;
+}
+#saved-characters-list > .companion-choice > button {
+  grid-area: 1 / 3 / span 3;
+}
 .companion-choice [data-delete-reusable-companion] {
   grid-column: 2;
   justify-self: start;
@@ -7968,7 +7988,7 @@ html[data-host-platform='linux']
 /* Compact readonly previews fit the map's bounded preview area without chronology animation. */
 .ruleset-map-panel .tactical-preview .result-card {
   margin: 0;
-  padding: 3px 4px;
+  padding: 0 4px;
   border: 0;
   background: transparent;
   box-shadow: none;
@@ -7977,6 +7997,9 @@ html[data-host-platform='linux']
 }
 .ruleset-map-panel .tactical-preview .result-card-top {
   gap: 2px;
+}
+.ruleset-map-panel .tactical-preview .result-card-facts {
+  margin-top: 0;
 }
 .ruleset-map-panel .tactical-preview .story-header {
   font-size: 0.7rem;
@@ -10666,7 +10689,8 @@ dialog.app-dialog .tutorial-entry {
   border-color: var(--border-accent);
 }
 
-/* Squad roster: card faces that inspect; a horizontal strip when the group is short. */
+/* Squad roster: card faces that inspect. Short, it is a strip: as many cards side by side as fit, and as many
+   rows as the party needs, so nobody is ever off to the side. */
 .ruleset-roster-panel .ruleset-panel-content {
   container-type: size;
 }
@@ -10824,17 +10848,12 @@ dialog.app-dialog .tutorial-entry {
 }
 @container (max-height: 229px) {
   .squad-list {
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(205px, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(min(205px, 100%), 1fr));
     align-content: safe center;
+    align-items: start;
     gap: 8px;
     height: 100%;
-    overflow-x: auto;
-    overflow-y: hidden;
-  }
-  .squad-list {
-    align-items: start;
-    overflow-y: auto;
+    overflow: hidden auto;
   }
   .squad-list .roster-group-label,
   .squad-list .squad-drone,
@@ -11323,16 +11342,20 @@ dialog.app-dialog .tutorial-entry {
 }
 /* A party card is narrow. Beside the card face, the party role ran over the name and the vitals with a long
    name or a wider font (Linux desktops usually give DejaVu Sans), so the role takes its own line under the
-   face, lined up with the name. In the name row the name comes first and the class and level take what is
-   left; a name too long for the card is cut with an ellipsis. */
+   face, lined up with the name. The class and level follow the name, on a line of their own where the card has
+   no room for both; a name too long for the card is cut with an ellipsis. */
 .ruleset-roster-panel .panel-unit-heading .sq-name strong {
   flex: 0 1 auto;
   min-width: 3em;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.ruleset-roster-panel .sq-name {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
 .sq-name small {
-  flex: 1 1 0;
+  flex: 1 1 auto;
   min-width: 0;
 }
 .ruleset-roster-panel .squad-card .panel-unit-heading {
@@ -11353,7 +11376,22 @@ dialog.app-dialog .tutorial-entry {
 }
 /* The compact roster strip has no height for another line: there the role sits on the Details row, to its
    right, and Details moves up beside it, at the card's left edge. The role starts a font-relative distance
-   after Details, so the two keep apart at any text size (Linux desktops draw these labels wider). */
+   after Details, so the two keep apart at any text size (Linux desktops draw these labels wider). In a
+   wide strip the class and level stay beside the name. A short name is whole at any font; a longer one
+   leaves room for them and is cut. */
+@container (max-height: 229px) and (min-width: 844px) {
+  .ruleset-roster-panel .sq-name {
+    flex-wrap: nowrap;
+    column-gap: 3px;
+  }
+  .ruleset-roster-panel .panel-unit-heading .sq-name strong {
+    flex: 0 0 auto;
+    max-width: max(5.6em, 100% - 5em);
+  }
+  .sq-name small {
+    flex: 1 1 0;
+  }
+}
 @container (max-height: 229px) {
   .squad-list .squad-card .panel-unit-heading > .panel-unit-role {
     flex: 0 0 100%;

@@ -1655,7 +1655,8 @@ the ledger resets. Builder and participant requests do not use it.
 - **Declared resets.** A new working-context checkpoint or a changed context owner (campaign,
   session, package lock, model context, route) starts a new epoch. A journaled player or narration
   identity missing from canonical history (rewind, restore, edit) starts a new generation, as does
-  saved journal evidence that fails validation. Working-context compaction is decided from the
+  saved journal evidence that fails validation, or that holds one tool exchange twice
+  (`exchange_repeated`). Working-context compaction is decided from the
   canonical request and its tools, as 0.4.1's previous assembly decided it, so the ledger never
   compacts where that rule sends. The wire decides only a rebase: when
   that rule says send and the wire's excess over the fixed term passes 0.85
