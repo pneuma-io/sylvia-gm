@@ -788,7 +788,7 @@
   }
   // The map's own squares that cost more than their length to cross. Each patch of them carries its name
   // once, on its first row; the rules price the route.
-  const SLOW_GROUND = 'Slow ground';
+  const DIFFICULT_TERRAIN = 'Difficult terrain';
   /** @param {unknown} terrain */
   function tacticalTerrainMarkup(terrain) {
     /** @type {JsonRecord[]} */
@@ -819,7 +819,7 @@
       }
       return (
         `<span class="tactical-terrain-name" style="left:${left * 32}px;top:${top * 32}px;` +
-        `width:${width * 32}px">${SLOW_GROUND}</span>`
+        `width:${width * 32}px">${DIFFICULT_TERRAIN}</span>`
       );
     });
     const squares = items.map(
@@ -835,7 +835,7 @@
     const unit = data.map.grid.unit === 'ft' ? 'foot' : data.map.grid.unit;
     return [...new Set(items.map((item) => item.cost).filter((cost) => cost > 1))].map(
       (cost) =>
-        `<li class="tactical-zone-key tactical-terrain-key"><strong>${SLOW_GROUND}</strong>` +
+        `<li class="tactical-zone-key tactical-terrain-key"><strong>${DIFFICULT_TERRAIN}</strong>` +
         `<span>each ${escapeHtml(unit)} costs ${escapeHtml(cost)}</span></li>`,
     );
   }
@@ -847,7 +847,8 @@
       if (!zone.shape || !['box', 'cylinder'].includes(zone.shape.kind)) return;
       const display = zone.display;
       if (!display || typeof display.label !== 'string' || !display.label.trim()) return;
-      const details = [display.state, display.height_label].filter(
+      const difficult = zone.difficult === true ? DIFFICULT_TERRAIN.toLowerCase() : '';
+      const details = [display.state, display.height_label, difficult].filter(
         (value) => typeof value === 'string' && value.trim(),
       );
       const key = JSON.stringify([display.label, ...details]);
