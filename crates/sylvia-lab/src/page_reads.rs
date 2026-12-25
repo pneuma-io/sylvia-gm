@@ -42,12 +42,14 @@ pub(crate) fn display_changes(
     campaign_id: &str,
 ) -> CodedResult<Json> {
     let changes = sylvia_store::display_changes::display_changes();
+    let work = &host.store.lanes().work;
     Ok(json!({
         "epoch": changes.epoch,
         "messages": changes.messages,
         "campaign": changes.campaign,
         "gated": changes.gated,
         "held": host.store.narration().presentation(campaign_id).is_some(),
+        "busy": work.count(campaign_id) != 0 || work.ensure_not_transitioning(campaign_id).is_err(),
         "live": {
             "run": response.map_or(json!("idle"), |response| json!({"active": response.attempt_id()})),
             "activity_progress": null,

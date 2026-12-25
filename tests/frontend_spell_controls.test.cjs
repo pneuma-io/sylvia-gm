@@ -523,26 +523,118 @@ test('a panel read begun before a newer one never replaces it, even when it answ
   assert.equal(context.drawn[0], live);
 });
 
-test('a finished reply rechecks controls if the owner still held them at the final read', async () => {
+/**
+ * A chat after its reply, with an owner that may still hold the campaign for work of its own: `held` turns
+ * every button off, and the count moves whenever it changes. `busy` is false where they are off for another
+ * reason, such as another creature's turn. `wait` lets that many half seconds pass.
+ */
+function afterReply() {
   const { api, context, projection } = setup();
+  const owner = { held: false, busy: true, count: 1, reads: 0, asked: 0, fails: false, beginsAfterRead: false };
+  /** @type {(() => void)[]} */
+  let timers = [];
   context.drawn = [];
-  context.setTimeout = (/** @type {() => void} */ callback) => callback();
-  let reads = 0;
-  const busy = { ...projection, direct_actions_available: false };
-  const live = { ...projection, direct_actions_available: true };
-  api.state.bridge = { campaign_panels: async () => (++reads === 1 ? busy : live) };
-  await api.renderRulesetPanels(projection.campaign_id);
-  assert.equal(reads, 2);
-  assert.equal(context.drawn.at(-1), live);
-  // A real refusal remains off. There is no polling loop.
-  reads = 0;
-  api.state.bridge.campaign_panels = async () => {
-    reads++;
-    return busy;
+  context.setTimeout = (/** @type {() => void} */ callback) => timers.push(callback);
+  Object.assign(api.state, { activeCampaignId: projection.campaign_id, activeSessionId: 'gm' });
+  api.state.bridge = {
+    campaign_panels: async () => {
+      owner.reads++;
+      const read = { ...projection, direct_actions_available: !owner.held };
+      if (owner.beginsAfterRead) Object.assign(owner, { beginsAfterRead: false, held: true, count: owner.count + 1 });
+      return read;
+    },
+    display_changes: async () => {
+      owner.asked++;
+      if (owner.fails) throw new Error('The owner did not answer');
+      return { epoch: 1, campaign: owner.count, gated: 0, messages: 0, busy: owner.held && owner.busy };
+    },
   };
-  await api.renderRulesetPanels(projection.campaign_id);
-  assert.equal(reads, 2);
-  assert.equal(context.drawn.at(-1), busy);
+  return {
+    api,
+    context,
+    owner,
+    finish: () => api.renderRulesetPanels(projection.campaign_id),
+    hold: (/** @type {boolean} */ held) => Object.assign(owner, { held, count: owner.count + 1 }),
+    on: () => context.drawn.at(-1).direct_actions_available,
+    wait: async (/** @type {number} */ times) => {
+      for (let n = 0; n < times; n++) {
+        const due = timers;
+        timers = [];
+        due.forEach((callback) => callback());
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+    },
+    waiting: () => timers.length > 0,
+  };
+}
+
+for (const [time, halfSeconds] of /** @type {[string, number][]} */ ([
+  ['ten seconds', 20],
+  ['a minute', 120],
+]))
+  test(`buttons the owner still holds for ${time} after a reply come back by themselves`, async () => {
+    const chat = afterReply();
+    chat.hold(true);
+    await chat.finish();
+    assert.equal(chat.on(), false);
+    await chat.wait(halfSeconds);
+    assert.equal(chat.on(), false);
+    assert.equal(chat.owner.reads, 1, 'the panels are not read again while nothing moved');
+    // Asking can fail for a moment without ending the wait.
+    chat.owner.fails = true;
+    await chat.wait(3);
+    chat.owner.fails = false;
+    chat.hold(false);
+    await chat.wait(2);
+    assert.equal(chat.on(), true);
+    assert.equal(chat.owner.reads, 2);
+    // With the buttons on and nothing moved, it stops asking.
+    await chat.wait(3);
+    const { asked } = chat.owner;
+    await chat.wait(20);
+    assert.equal(chat.owner.asked, asked);
+    assert.equal(chat.waiting(), false);
+  });
+
+test('work that begins just after the panels were read cannot leave a button off for good', async () => {
+  const chat = afterReply();
+  chat.owner.beginsAfterRead = true;
+  await chat.finish();
+  await chat.wait(2);
+  assert.equal(chat.on(), false);
+  chat.hold(false);
+  await chat.wait(2);
+  assert.equal(chat.on(), true);
+});
+
+test('buttons that are off for a reason that lasts are not asked about without end', async () => {
+  const chat = afterReply();
+  chat.owner.busy = false;
+  chat.hold(true);
+  await chat.finish();
+  await chat.wait(3);
+  assert.deepEqual([chat.on(), chat.waiting(), chat.owner.reads], [false, false, 1]);
+});
+
+test('the wait for the buttons asks nothing during a reply, goes on after it and ends with the chat', async () => {
+  const chat = afterReply();
+  chat.hold(true);
+  await chat.finish();
+  await chat.wait(2);
+  const { asked, reads } = chat.owner;
+  chat.api.state.sessionActivities.set('gm', { sessionId: 'gm', phase: 'working' });
+  chat.hold(true);
+  await chat.wait(10);
+  assert.deepEqual([chat.owner.asked, chat.owner.reads], [asked, reads]);
+  chat.api.state.sessionActivities.delete('gm');
+  await chat.wait(1);
+  assert.equal(chat.owner.reads, reads + 1);
+  chat.api.state.activeCampaignId = null;
+  await chat.wait(2);
+  assert.equal(chat.waiting(), false);
+  chat.hold(false);
+  await chat.wait(5);
+  assert.equal(chat.owner.reads, reads + 1);
 });
 
 test('a queued Character panel action on its creature’s own turn says what the turn has spent', () => {
@@ -686,7 +778,12 @@ test('a ranged attack is off while another weapon set is in hand, unless a switc
     session_id: api.state.activeSessionId,
     status: 'ready',
     steps: [
-      { step_id: 'switch', status: 'pending', actor: 'hero', source: { kind: 'panel', surface_id: inventory.id, action_id: use } },
+      {
+        step_id: 'switch',
+        status: 'pending',
+        actor: 'hero',
+        source: { kind: 'panel', surface_id: inventory.id, action_id: use },
+      },
     ],
   };
   assert.notEqual(api.panelActionBlockedReason(map, ranged), reason);
