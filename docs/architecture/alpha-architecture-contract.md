@@ -260,6 +260,15 @@ history. Acceptance durably supersedes the previous Retry opportunity, so stale 
 reopening cannot revive it. Optional Retry without new input retains the existing recovery path.
 UI admission follows that owner state rather than blocking solely because a retry basis exists.
 
+A pressed action goes on from an unfinished turn in the same way, however that turn ended. The
+action is already committed, so nothing is asked first: the owner's response to it supersedes the
+Retry opportunity, answers the action itself, and ends no other actor's turn. The page never holds
+such a response back.
+
+The reply that goes on ends the unfinished turn with whatever it saved last: the unfinished turn's own
+last action when it committed nothing after it, else its last words. An owner's refusal to record an
+ending is never shown as its own sentence; it leaves a `reply_not_ended` line in the runtime log.
+
 Stop Session ends the turn (#779). In the same transaction that completes the open TURN, it
 settles each stopped attempt on it that followed a committed action. That attempt is resolved by
 its own identity at the action's last event, so no Retry is offered for it. A continuation
@@ -501,9 +510,20 @@ disposition, without a player-facing response; its narration argument is no long
 that supplies it is refused with nothing changed, so the update cannot revise what the player has
 read. Only when the Ruleset refuses a change that scene tells is the argument offered again, for a
 passage shown after the scene that says the change didn't happen. Anything carried out after those
-words makes them an ordinary beat again, and the close is owed as before. The turn stays open until that
-disposition succeeds: a refused update is corrected inside the turn, so a message the player
-queued meanwhile runs only after the corrected disposition. Stop during the update leaves the
+words makes them an ordinary beat again, and the close is owed as before. The turn stays open while
+the disposition is corrected: a refused update is corrected inside the turn, so a message the player
+queued meanwhile runs only after it. When the corrections run out, the reply still ends, since the
+player has read all of it, and the turn stays with the player. `reply_records_unsaved` evidence keeps
+what wasn't saved, and the page shows it as a note computed from that evidence, never as story. The
+next reply's GM is told the scene again so that its disposition records it; the `reply_records_saved`
+evidence of that disposition removes the note.
+
+An out-of-character message still gets its answer when the shown words have none: the disposition may
+carry it, and when it doesn't, the GM is asked for the answer alone, shown in an OOC block after the
+scene. Leaving it out never refuses the disposition of a shown scene. A provider that fails at that
+request leaves the reply finished without the answer (`ooc_answer_not_given` in the runtime log). One
+function decides what words a disposition may bring (`words_check` in `provider_turn/decisions.rs`),
+so no reply is refused both for words it has and for words it lacks. Stop during the update leaves the
 shown scene in the story, and the next exchange's disposition records what this one did not.
 
 The same Campaign File interface accepts structured character bookkeeping separately from narrative
@@ -1655,7 +1675,8 @@ the ledger resets. Builder and participant requests do not use it.
 - **Declared resets.** A new working-context checkpoint or a changed context owner (campaign,
   session, package lock, model context, route) starts a new epoch. A journaled player or narration
   identity missing from canonical history (rewind, restore, edit) starts a new generation, as does
-  saved journal evidence that fails validation. Working-context compaction is decided from the
+  saved journal evidence that fails validation, or that holds one tool exchange twice
+  (`exchange_repeated`). Working-context compaction is decided from the
   canonical request and its tools, as 0.4.1's previous assembly decided it, so the ledger never
   compacts where that rule sends. The wire decides only a rebase: when
   that rule says send and the wire's excess over the fixed term passes 0.85

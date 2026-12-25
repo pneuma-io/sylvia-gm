@@ -1285,6 +1285,7 @@ impl ClaudeProvider {
         let mut blocks: Vec<(Json, JsonMap)> = Vec::new();
         let mut input_usage = JsonMap::new();
         let mut streamed_text = false;
+        let mut own_words = false;
         let mut resolved_model: Option<Json> = None;
         // In Builder research a step may hold several model requests, Claude Code answering its
         // own WebSearch calls inside the step.
@@ -1645,6 +1646,8 @@ impl ClaudeProvider {
                 }
                 Some("assistant") if !parent => {
                     let message = get_or_empty(&whole, "message")?;
+                    // Words the program wrote itself, not the model. Its result repeats them.
+                    own_words = is_text(get(&message, "model")?, transcript::CLI_INSERTED_MODEL);
                     let content = get(&message, "content")?.cloned().unwrap_or(Json::Array(Vec::new()));
                     for block in crate::json_value::list_items(Some(&content))
                         .map_err(|_| Fault::Malformed("TypeError"))?
@@ -1685,6 +1688,11 @@ impl ClaudeProvider {
                             "Claude could not admit the requested operation under its native permissions.",
                         )
                         .into());
+                    }
+                    if !streamed_text && own_words {
+                        return Err(
+                            invalid("Claude Code ended the step without a reply from the model.").into()
+                        );
                     }
                     if !streamed_text {
                         if let Some(Json::String(result)) = event.get("result") {
@@ -2438,6 +2446,22 @@ mod tests {
         assert_eq!(error.kind, ErrorKind::Authentication);
         let error = runtime_failure(&failed("API Error: (ECONNRESET)", Json::from(429)));
         assert_eq!(error.kind, ErrorKind::RateLimit);
+    }
+
+    #[test]
+    fn a_refused_request_is_not_a_refused_sign_in() {
+        for (said, status, why) in [
+            (r#"API Error: 403 {"error":{"type":"permission_error"}}"#, 403, RequestRefused::NotAllowed),
+            ("API Error: 403 Forbidden", 403, RequestRefused::Unsaid),
+            ("API Error: 402", 402, RequestRefused::Spending),
+        ] {
+            let error = runtime_failure(&failed(said, Json::from(status)));
+            assert_eq!((error.kind, error.request_refused), (ErrorKind::Provider, Some(why)), "{said}");
+        }
+        for (said, status) in [("no", 401), ("API Error: 403 OAuth token revoked", 403)] {
+            let error = runtime_failure(&failed(said, Json::from(status)));
+            assert_eq!((error.kind, error.request_refused), (ErrorKind::Authentication, None), "{said}");
+        }
     }
 
     #[test]

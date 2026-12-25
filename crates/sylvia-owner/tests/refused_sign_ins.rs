@@ -266,6 +266,40 @@ async fn a_refused_connection_is_marked_until_it_answers() {
     }
 }
 
+/// A request the service refused while the key is good: the reply says why, and nothing is marked. A mark
+/// that was there stays until the connection answers.
+#[tokio::test]
+async fn a_refused_request_marks_no_connection() {
+    let bodies = [
+        (r#"{"error": {"metadata": {"reasons": ["x"], "flagged_input": "secret"}}}"#, "its content check"),
+        (r#"{"error": {"type": "permission_error"}}"#, "isn’t allowed to use this model"),
+        (r#"{"error": {"metadata": {"limit_source": "key"}}}"#, "its spending limit is reached"),
+        (r#"{"error": {"message": "forbidden"}}"#, "no reason that Sylvia knows"),
+    ];
+    for (id, _, _) in CONNECTIONS {
+        let owner = Owner::new();
+        let providers = owner.start();
+        let refused = |body: &str| {
+            ProviderError::new(ErrorKind::Authentication, "told by the service")
+                .refused_with(403, body.as_bytes())
+        };
+        for streamed in [true, false] {
+            for (body, why) in bodies {
+                let said = owner.meet(&providers, id, streamed, Some(refused(body))).await.unwrap();
+                assert!(
+                    said.starts_with("The service refused this request: ") && said.contains(why),
+                    "{said}"
+                );
+                assert!(!said.contains("new key") && !said.contains("Sign in again"), "{said}");
+                assert!(owner.marked().is_empty(), "{id}: {said}");
+            }
+        }
+        owner.ask(&providers, id, true, Some(ErrorKind::Authentication)).await;
+        owner.meet(&providers, id, true, Some(refused(bodies[0].0))).await;
+        assert_eq!(owner.marked(), [id], "the key is still refused");
+    }
+}
+
 #[tokio::test]
 async fn an_account_nobody_is_signed_in_to_is_not_told_it_was_refused() {
     for (id, account) in [("chatgpt_subscription", "ChatGPT"), ("claude_runtime", "Claude")] {

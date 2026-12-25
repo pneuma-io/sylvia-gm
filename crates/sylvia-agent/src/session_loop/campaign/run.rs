@@ -304,48 +304,43 @@ impl CampaignSessionLoop {
         } else if request.player_action_id.is_some() || request.automatic_response {
             return Err(failure(rejected("Player action response context requires its application event")));
         }
+        let pressed_action = request.input_kind == SessionInputKind::PlayerActionResponse;
         if request.redirect_interruption_id.is_none()
-            && !application_event
+            && (!application_event || pressed_action)
             && request.campaign_ending_choice.is_none()
         {
-            // Plain input never leaves an interrupted turn behind it (architecture contract 8.3).
+            // New input never leaves an interrupted turn behind it (architecture contract 8.3).
             if let Some((interruption, redirectable)) =
                 owner.unresolved_session_interruption(&context).await.map_err(owner_failure)?
             {
-                if !redirectable && !request.discard_interruption {
+                if pressed_action {
+                    // The action is already saved, so there is nothing left to ask the player: its
+                    // response goes on from the unfinished turn, when it is the action's own.
+                    if interruption.turn_id == request.turn_id {
+                        request.redirect_interruption_id = Some(interruption.interruption_id);
+                    }
+                } else if !redirectable && !request.discard_interruption {
                     return Err(failure(rejected("Retry or resolve the interrupted turn first")));
+                } else {
+                    request.redirect_interruption_id = Some(interruption.interruption_id);
                 }
-                request.redirect_interruption_id = Some(interruption.interruption_id);
             }
         }
+        let mut content = self.dm_input_content(&request, application_event, initial_high_water).await?;
         let mut redirection = None;
         if let Some(interruption_id) = request.redirect_interruption_id.clone() {
-            if application_event {
+            if application_event && !pressed_action {
                 return Err(failure(rejected("Only player input can redirect stopped narration")));
             }
             let interrupted =
                 owner.narration_interruption(&campaign_id, &interruption_id).await.map_err(owner_failure)?;
             let previous_input = resolve_interruption_basis(&context, &interrupted).map_err(failure)?;
-            let mut content = object(vec![("text", json!(request.user_text))]);
-            if let Some(ooc) = &request.ooc_text {
-                content.insert("ooc_text".into(), json!(ooc));
+            if let Some(start) = previous_input.content().get("canonical_start_sequence") {
+                content.insert("canonical_start_sequence".into(), start.clone());
             }
-            let start = previous_input.content().get("canonical_start_sequence").cloned();
-            content.insert(
-                "canonical_start_sequence".into(),
-                start.unwrap_or_else(|| json!(initial_high_water)),
-            );
-            for (key, value) in [
-                ("input_id", json!(request.attempt_id)),
-                ("attempt_id", json!(request.attempt_id)),
-                ("turn_id", json!(request.turn_id)),
-                ("input_kind", json!(request.input_kind.as_str())),
-                ("redirect_interruption_id", json!(interruption_id)),
-                ("redirected_from_message_id", json!(previous_input.message_id())),
-            ] {
-                content.insert(key.into(), value);
-            }
-            if request.discard_interruption {
+            content.insert("redirect_interruption_id".into(), json!(interruption_id));
+            content.insert("redirected_from_message_id".into(), json!(previous_input.message_id()));
+            if pressed_action || request.discard_interruption {
                 content.insert("discarded_interruption".into(), json!(true));
             }
             let redirected = owner
@@ -354,7 +349,12 @@ impl CampaignSessionLoop {
                 .map_err(owner_failure)?;
             redirection = Some(redirected);
         } else {
-            self.append_dm_input(&request, application_event, initial_high_water).await?;
+            let kind =
+                if application_event { SessionMessageKind::Evidence } else { SessionMessageKind::User };
+            owner
+                .append_agent_message(&request.session_id, &request.message_id, kind, &content)
+                .await
+                .map_err(failure)?;
         }
         let history = owner.session_context(&request.session_id).await.map_err(failure)?;
         let mut provider_input = SessionProviderInput::new(
@@ -364,9 +364,16 @@ impl CampaignSessionLoop {
             Arc::new(ProviderControl::new()),
         );
         provider_input.basis_message_id = Some(request.message_id.clone());
-        // Leaving a failed turn behind the message also ends a GM-controlled actor's turn there.
-        provider_input.leave_gm_actor_turn = redirection.is_some() && request.discard_interruption;
-        let last_action_id = redirection.as_ref().and_then(|redirected| redirected.last_action_id.clone());
+        // Leaving a failed turn behind the message also ends a GM-controlled actor's turn there. A
+        // pressed action leaves the fight where the action put it: after End turn, the turn now
+        // belongs to an actor the GM has yet to play.
+        provider_input.leave_gm_actor_turn =
+            redirection.is_some() && request.discard_interruption && !pressed_action;
+        // The response to a pressed action answers that action, not the unfinished turn's last one.
+        let last_action_id = redirection
+            .as_ref()
+            .filter(|_| !pressed_action)
+            .and_then(|redirected| redirected.last_action_id.clone());
         if let Some(action_id) = &last_action_id {
             provider_input.recovery_kind = Some("post_mechanics_narration".into());
             let receipt = owner.saved_action_receipt(&campaign_id, action_id).await.map_err(owner_failure)?;
@@ -456,13 +463,13 @@ impl CampaignSessionLoop {
         }));
     }
 
-    /// The exact ordinary player input or application response request.
-    async fn append_dm_input(
+    /// What is saved of the exact ordinary player input or application response request.
+    async fn dm_input_content(
         &self,
         request: &SessionRunRequest,
         application_event: bool,
         initial_high_water: i64,
-    ) -> Result<(), SessionFailure> {
+    ) -> Result<JsonMap, SessionFailure> {
         let owner = self.owner.as_ref();
         let kind = request.input_kind.as_str();
         let mut content = JsonMap::new();
@@ -508,13 +515,7 @@ impl CampaignSessionLoop {
         ] {
             content.insert(key.into(), value);
         }
-        let message_kind =
-            if application_event { SessionMessageKind::Evidence } else { SessionMessageKind::User };
-        owner
-            .append_agent_message(&request.session_id, &request.message_id, message_kind, &content)
-            .await
-            .map_err(failure)?;
-        Ok(())
+        Ok(content)
     }
 
     /// The campaign's canonical events after `initial_high_water`.
@@ -606,8 +607,8 @@ impl CampaignSessionLoop {
             let _ = control.cancel();
         });
         let last_action_id = match redirection {
-            Some(redirected) => redirected.last_action_id.clone(),
-            None => request.player_action_id.clone(),
+            Some(redirected) if request.player_action_id.is_none() => redirected.last_action_id.clone(),
+            _ => request.player_action_id.clone(),
         };
         owner
             .start_narration_attempt(NarrationAttemptStart {
@@ -655,7 +656,7 @@ impl CampaignSessionLoop {
         owner
             .complete_narration_attempt(&active.campaign_id, &active.attempt_id)
             .await
-            .map_err(owner_failure)?;
+            .map_err(ending_failure)?;
         self.record_gm_turn_activity(request.ids(), request.input_kind == SessionInputKind::CampaignStart)
             .await?;
         let canonical = self.canonical_since(&active.campaign_id, initial_high_water).await?;

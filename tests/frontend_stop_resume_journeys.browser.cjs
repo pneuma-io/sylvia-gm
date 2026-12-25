@@ -174,6 +174,19 @@ test('a refused key says so on every try, and its button opens that connection t
     });
   });
 
+test('a request the service refused while the key is good asks for no new key, and Settings marks nothing',
+  { timeout: TEST_TIMEOUT_MS }, async () => {
+    await journey(async (played) => {
+      const { owner, page } = played;
+      owner.connections = [connection('claude_runtime', 'Claude', 'subscription'), connection('second', 'Second', 'api')];
+      const says = 'The service refused this request: its content check stopped it. Reword your message, or choose ' +
+        'another model for this chat. Saved work is kept.';
+      await failsOnEveryTry(played, { marker: '[refused]', picture: 'request-refused', says, boxSays: says });
+      assert.equal(await page.getByRole('button', { name: 'Open Settings', exact: true }).count(), 0);
+      assert.doesNotMatch(await page.locator('.retry-card').innerText(), /key/);
+    });
+  });
+
 test('Settings marks a saved account that nobody is signed in to, before anything is asked of it',
   { timeout: TEST_TIMEOUT_MS }, async () => {
     await journey(async ({ owner, page }) => {

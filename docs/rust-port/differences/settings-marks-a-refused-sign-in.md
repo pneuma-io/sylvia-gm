@@ -10,6 +10,11 @@ also has `signed_out_mark`, the words for when it says nobody is signed in. The 
 outlives a restart, and goes when the connection answers, a new key is saved, the account is signed
 out or the connection is removed. The connection test does the same for a saved key.
 
+One request the service refused while the key is good marks nothing, and leaves a mark that is there. The
+connection test and the list of models tell the two apart in the same way ([a failed reply says why](a-failed-reply-says-why.md)),
+so a 403 without a reason doesn't fail the test's key check, and a key that may not list the models is
+still tested with the model.
+
 Models shows the mark with one button that leads to the sign-in or the key. Opening Models also asks
 each saved subscription's own program whether anyone is signed in, and marks one that says no.
 Signing in again after a refusal signs the refused account out first.

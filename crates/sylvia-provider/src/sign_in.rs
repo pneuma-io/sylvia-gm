@@ -101,7 +101,9 @@ impl RequestRefused {
     pub fn because(self) -> &'static str {
         match self {
             Self::Content => "its content check stopped it",
-            Self::NotAllowed => "this connection isn’t allowed to use this model or one of its features",
+            Self::NotAllowed => {
+                "this connection’s sign-in or key isn’t allowed to use this model or one of its features"
+            }
             Self::Spending => "this connection’s credits are used up, or its spending limit is reached",
             Self::Region => "it isn’t available where you are",
             Self::Unsaid => "it gave no reason that Sylvia knows",

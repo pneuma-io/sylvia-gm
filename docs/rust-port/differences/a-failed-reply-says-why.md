@@ -9,7 +9,8 @@
   allowance says when it resets on the player's clock, or where to look, on every try" in
   `tests/frontend_stop_resume_journeys.browser.cjs`; "every kind of provider failure says why the turn ended
   and what to do" and "a used-up allowance says when it resets, on the player's clock" in
-  `tests/frontend_saved_sessions.test.cjs`; `chatgpt_retry` and `claude_retry` in `sylvia-provider`.
+  `tests/frontend_saved_sessions.test.cjs`; `refused_requests`, `chatgpt_retry` and `claude_retry` in
+  `sylvia-provider`.
 
 A failed Retry shows the provider's failure as a failed message does. The story's Retry card adds the reason
 and the way out for each kind of failure, from the category saved with the turn's end, so both are there
@@ -19,6 +20,18 @@ A refused sign-in, a refused key and an account nobody is signed in to each have
 the turn's end as `sign_in` together with the connection's id, and the box's **Open Settings** button opens
 that connection. The words are only in `crates/sylvia-provider/src/sign_in.rs`, which Settings reads too. A
 turn saved without them keeps the general sentence.
+
+Only an answer that means the key or the sign-in itself isn't accepted says so. A service may also refuse one
+request while the key is good: its content check, a model the key may not use, a spending limit, a place it
+isn't offered. That turn says "The service refused this request" with the kind of reason, saved as
+`request_refused`; it has no **Open Settings** button, and nothing is marked in Settings. What the service
+wrote is never shown. `Refusal::of` in `sign_in.rs` tells the two apart:
+
+- a name the service gives the reason (`error.code`, `error.type`, Google's `reason`, OpenRouter's
+  `metadata`) decides first;
+- without one, 401 is the key's fault and 402 is about money;
+- 403 without a name Sylvia knows is not taken for the key's fault: the words are "it gave no reason that
+  Sylvia knows", and that the connection can be checked in Settings if every request is refused.
 
 When the provider says the account's allowance is used up, the window says so and names the reset time the
 provider gave: Codex's `account/rateLimits/updated`, or Claude Code's `rate_limit_event`. It is saved with

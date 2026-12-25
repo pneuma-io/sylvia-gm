@@ -7,8 +7,8 @@
 //
 // Its GM follows the markers of JourneyGM in tests/stop_resume_owner_fixture.py: a message
 // containing [hold] waits until Stop, [fail] fails once with a provider error, [late] waits until
-// the test calls release(); [signin], [key], [limit] and [limit-told] fail every time with a refused sign-in, a refused key, a
-// used-up allowance, and one whose reset is told; any other message is answered at once. gate() delays
+// the test calls release(); [signin], [key], [refused], [limit] and [limit-told] fail every time with a refused sign-in, a
+// refused key, a request refused while the key is good, a used-up allowance, and one whose reset is told; any other message is answered at once. gate() delays
 // one chosen read so a test can make a response arrive late. It has no timers, so tests wait on state,
 // not time.
 'use strict';
@@ -31,6 +31,11 @@ const refused = (provider_id, words) => {
 const LASTING = {
   '[signin]': () => refused('claude_runtime', 'Claude refused this sign-in. Sign in again in Settings'),
   '[key]': () => refused('second', 'The service refused this connection’s key. Enter a new key in Settings'),
+  '[refused]': () => {
+    const says = 'The service refused this request: its content check stopped it. Reword your message, or choose ' +
+      'another model for this chat. Saved work is kept.';
+    return { sentence: says, end: { failure_category: 'invalid_request', request_refused: { says } } };
+  },
   '[limit]': () => ({ sentence: "Your allowance with this provider is used up. The provider didn't say when it " +
     'resets; your account page with the provider can show it.' + PLAY_ON,
     end: { failure_category: 'rate_limit', allowance_used: { resets_at: null } } }),
@@ -40,7 +45,7 @@ const LASTING = {
 };
 const lasting = text => Object.entries(LASTING).find(([marker]) => text.includes(marker))?.[1]();
 
-const reply = text => 'The Game Master answers: ' + text.replace(/\[(hold|fail|late|signin|limit|limit-told)\]/g, '').trim();
+const reply = text => 'The Game Master answers: ' + text.replace(/\[(hold|fail|late|signin|key|refused|limit|limit-told)\]/g, '').trim();
 const slug = text => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 class Rejection extends Error {}
