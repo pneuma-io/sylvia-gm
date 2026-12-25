@@ -302,6 +302,23 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 1366, height: 76
         assert.equal(await page.locator('#rift-archetype').inputValue(), '');
         assert.equal(await page.locator('#rift-companions input:checked').count(), 0);
 
+        // A character picked but not saved, then another adventure: opened again from Home, still nothing to warn about.
+        await page.locator('#rift-archetype').selectOption('starter-ranger');
+        await page.locator('#construction-back-btn').click();
+        await page.waitForFunction(() => document.getElementById('construction-progress').textContent === 'Step 2 of 5');
+        await pick('the-honest-thief');
+        await next(page);
+        await page.evaluate(() => window.newCampaignTest.showHome());
+        await page.locator('#campaign-shelves [data-home-campaign-id="draft-2"]').click();
+        await page.locator('#construction-panel:not([hidden])').waitFor();
+        await page.waitForFunction(() => window.newCampaignTest.state.campaignPartyOptions?.template_id === 'the-honest-thief');
+        assert.equal(await progress(page), 'Step 3 of 5');
+        assert.equal(await visible(page, REPAIR), false, await page.locator(REPAIR).innerText());
+        await page.locator('#construction-back-btn').click();
+        await page.waitForFunction(() => document.getElementById('construction-progress').textContent === 'Step 2 of 5');
+        await pick(CART);
+        await next(page);
+
         // Negative: a party this campaign did save, and its new Plan doesn't have, still asks to be chosen again.
         await page.locator('#rift-archetype').selectOption('starter-ranger');
         await next(page);

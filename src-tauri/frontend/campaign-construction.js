@@ -1305,6 +1305,13 @@
         if (currentStep === 'participants') {
           clearPendingPartySelection(localStorage, campaignId, sessionId);
         }
+        // A party picked for another adventure, and never saved, stays behind with it.
+        if (
+          currentStep === 'plan' &&
+          !loadPendingPartySelection(localStorage, campaignId, sessionId, selectedPartySourceIdentity())
+        ) {
+          clearPendingPartySelection(localStorage, campaignId, sessionId);
+        }
         await loadContribution(result.current_step);
         if (!stillSelected()) return;
         if (currentStep.endsWith('_contribution') && contributionNeedsAdaptive(currentStep, captured)) {
