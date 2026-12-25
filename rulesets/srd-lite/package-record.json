@@ -58969,6 +58969,11 @@
               "shield_inventory_item": "shield",
               "shield_label": "Shield",
               "shield_set": "melee",
+              "weapon_marks": [
+                "+1",
+                "+2",
+                "+3"
+              ],
               "weapons": [
                 {
                   "hands": 1,

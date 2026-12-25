@@ -75,3 +75,37 @@ test('Legacy Stance receipt displays Character without rewriting the native rece
  const {api}=setup('hex'),card={version:1,title:'Stance',summary:[{label:'Actor',value:'Hex',emphasis:false}],details:[],actions:[]};
  assert.match(api.rulesetCardMarkup(card,''),/>Character<\/span>/);assert.equal(card.summary[0].label,'Actor');
 });
+// A magic weapon is one copy of its base weapon, named in the creature's saved `magic_items`.
+function armed(entity){
+ const {api,loadout}=setup('vesper');
+ Object.assign(loadout.data.entities.vesper,entity);
+ loadout.data.equipment={weapon_marks:['+1','+2','+3'],sets:[{id:'melee',label:'Melee',prepare_action:'prepare-melee',switch_action:'activate-melee'}],
+  weapons:[{id:'longsword',label:'Longsword',hands:1,versatile:true,sets:['melee']},{id:'greatsword',label:'Greatsword',hands:2,sets:['melee']},
+   {id:'longbow',label:'Longbow',hands:2,sets:['ranged']}]};
+ loadout.actions=[{id:'prepare-melee',label:'Equip melee',intent:'prepare',bindings:{actor_state:'actor',loadout:'declared_action'},params:{}}];
+ const html=api.renderInventoryPanel(loadout.data,loadout);
+ const main=html.slice(html.indexOf('data-equipment-slot="main_hand"'),html.indexOf('data-equipment-slot="off_hand"')>0?html.indexOf('data-equipment-slot="off_hand"'):undefined);
+ return {html,options:[...main.matchAll(/<option value="([^"]*)"[^>]*>([^<]*)<\/option>/g)].map(match=>[match[2],match[1].replaceAll('&quot;','"')]).slice(1),
+  chips:[...html.matchAll(/<span class="panel-inventory-item"[^>]*>([^<]*)<\/span>/g)].map(match=>match[1])};
+}
+test('A magic copy of a weapon is offered and listed by its own name, beside the plain ones',()=>{
+ const {options,chips}=armed({inventory:['longsword','rope'],inventory_quantities:{longsword:3,rope:1},
+  inventory_weapon_copies:{longsword:{minimum:1,maximum:3,removed:[]}},
+  magic_items:[{item:'weapon_plus_1',name:'+1 Longsword',weapon:'longsword',copy:2,counted:''}]});
+ assert.deepEqual(options,[['Longsword','["longsword",1]'],['+1 Longsword','["longsword",2]'],['Longsword (2nd)','["longsword",3]']]);
+ assert.deepEqual(chips,['Longsword × 2','+1 Longsword','Rope']);
+});
+test('A pack that holds only the magic copy lists no plain one',()=>{
+ const {options,chips}=armed({inventory:['longsword'],inventory_quantities:{longsword:1},
+  magic_items:[{item:'weapon_plus_1',name:'+1 Longsword',weapon:'longsword',copy:1,counted:''}]});
+ assert.deepEqual(options,[['+1 Longsword','["longsword",1]']]);assert.deepEqual(chips,['+1 Longsword']);
+});
+test('A magic weapon an older save holds only as a name can be chosen, in either spelling',()=>{
+ const {options}=armed({inventory:['+1 longsword','Greatsword +2','+1 shield','+1 longsword of fire','Longbow +1'],inventory_quantities:{},magic_items:undefined});
+ assert.deepEqual(options,[['+1 Longsword','["+1 longsword",null]'],['+2 Greatsword','["Greatsword +2",null]']]);
+});
+test('A magic item name is shown as text',()=>{
+ const {html}=armed({inventory:['longsword'],inventory_quantities:{longsword:1},
+  magic_items:[{item:'x',name:'<img src=x onerror=1>',weapon:'longsword',copy:1,counted:''}]});
+ assert.doesNotMatch(html,/<img/);assert.match(html,/&lt;img src=x/);
+});

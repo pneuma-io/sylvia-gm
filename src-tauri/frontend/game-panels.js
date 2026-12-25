@@ -2366,20 +2366,35 @@
     return refs.off_hand || (saved.main_hand === saved.off_hand && !weapon?.versatile && weapon?.hands !== 2 ? 2 : 1);
   }
   /**
-   * The weapons a set holds, main hand first. A weapon held in both hands is saved in each and is one weapon here;
-   * two copies of the same weapon are two.
+   * The magic item one carried copy of a weapon is, or null. The Ruleset saves them as `magic_items`.
+   * @param {JsonRecord} entity @param {string} weapon @param {number} serial
+   * @returns {JsonRecord | null}
+   */
+  function magicCopy(entity, weapon, serial) {
+    const items = Array.isArray(entity.magic_items) ? entity.magic_items : [];
+    return items.find((/** @type {JsonRecord} */ item) => item?.weapon === weapon && item.copy === serial) || null;
+  }
+  /**
+   * The weapons a set holds by the names a player reads, main hand first. A weapon held in both hands is saved in
+   * each and is one weapon here; two copies of the same weapon are two.
    * @param {JsonRecord} entity @param {string} setId
    */
   function heldWeapons(entity, setId) {
     const saved = entity.weapon_sets?.[setId] || {};
     const refs = entity.weapon_copy_refs?.[setId] || {};
     const held = [saved.main_hand, saved.off_hand].filter(Boolean);
-    if (held.length < 2 || held[0] !== held[1]) return held;
+    const names = [
+      [saved.main_hand, refs.main_hand],
+      [saved.off_hand, refs.off_hand],
+    ]
+      .filter(([weapon]) => weapon)
+      .map(([weapon, copy]) => magicCopy(entity, weapon, copy)?.name || panelIdentifierLabel(weapon));
+    if (held.length < 2 || held[0] !== held[1]) return names;
     const weapon = (state.panelProjection?.surfaces || [])
       .flatMap((/** @type {JsonRecord} */ surface) => surface.data?.equipment?.weapons || [])
       .find((/** @type {JsonRecord} */ item) => item.id === held[0]);
     const onlyOne = !refs.off_hand && carriedCount(entity, held[0]) === 1;
-    return onlyOne || offHandCopy(saved, refs, weapon) === (refs.main_hand || 1) ? [held[0]] : held;
+    return onlyOne || offHandCopy(saved, refs, weapon) === (refs.main_hand || 1) ? [names[0]] : names;
   }
   // The active weapon set as "Set: main / off", or a plain note when no set or no held item is selected.
   /** @param {JsonRecord | undefined} entity */
@@ -2387,7 +2402,7 @@
     const sets = entity?.weapon_sets;
     if (!sets || typeof sets !== 'object') return '';
     const active = sets.active_set;
-    const held = active ? heldWeapons(entity, active).map(panelIdentifierLabel) : [];
+    const held = active ? heldWeapons(entity, active) : [];
     if (!active || !held.length) return '<div class="weapon-set-line panel-unit-meta">No weapon set in hand</div>';
     return `<div class="weapon-set-line"><span>${escapeHtml(panelIdentifierLabel(active))}</span> ${escapeHtml(held.join(' / '))}</div>`;
   }
@@ -3727,6 +3742,7 @@
     mapStatusMarkup,
     mapTokenDecorations,
     messageAction,
+    magicCopy,
     offHandCopy,
     panelActionAvailable,
     panelActionBlockedReason,
