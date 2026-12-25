@@ -325,10 +325,13 @@ impl RulesetTestProvider {
         let (name, arguments) = if reply.get("kind").and_then(Json::as_str) == Some("tool") {
             let tool = reply.get("tool").and_then(Json::as_str).unwrap_or_default();
             let matches = aliases_of(tool);
-            if matches.len() != 1 {
+            // `from_memory` (Sylvia's own scenarios): the call names a tool this request doesn't offer.
+            let from_memory = reply.get("from_memory") == Some(&Json::Bool(true)) && matches.is_empty();
+            if matches.len() != 1 && !from_memory {
                 return Err(self.fail("The scripted operation is not uniquely available at this request."));
             }
-            (matches[0].clone(), reply.get("arguments").cloned().unwrap_or(Json::Null))
+            let name = matches.first().cloned().unwrap_or_else(|| tool.to_owned());
+            (name, reply.get("arguments").cloned().unwrap_or(Json::Null))
         } else {
             // Complete narration through the exposed disposition tool when the normal loop
             // uses it.
