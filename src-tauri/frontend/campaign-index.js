@@ -688,8 +688,15 @@
       // Each finished step moved the draft on, so the list is read again before the draft is archived.
       await refreshCampaignIndex();
       await setCampaignArchived(campaignId, true);
-      if (state.activeCampaignId === campaignId)
-        setInlineStatus($('archive-action-status').textContent || 'The draft could not be discarded.', 'construction');
+      if (state.activeCampaignId === campaignId) {
+        // Said here, where the player is, and not again on Home later.
+        archiveStatus('archive-action-status', '');
+        setInlineStatus(
+          'The draft wasn’t discarded and is still saved. If Builder is working on it, wait or stop it, ' +
+            'then press Discard draft again.',
+          'construction',
+        );
+      }
     } finally {
       buttons.forEach((button) => (button.disabled = false));
     }

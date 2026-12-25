@@ -302,7 +302,8 @@
       );
       return !item || item.campaign_ready === false;
     });
-    if (missingRequired) return 'A required Companion is unavailable or incomplete';
+    if (missingRequired)
+      return 'A companion who comes with this adventure isn’t ready to play. Go back and choose another adventure.';
     if (count < minimum) return `Choose at least ${companionsWanted} to continue.`;
     return count > maximum ? `Choose no more than ${maximum} companion${maximum === 1 ? '' : 's'} to continue.` : null;
   }
@@ -2116,6 +2117,8 @@
     // Previous choices must stay unavailable until this Interview's library and answers are ready.
     panel.hidden = true;
     hideOnePrompt();
+    // Ready to Begin gives the campaign its first turn. From then on it isn't a draft to discard.
+    $('discard-construction-btn').hidden = Boolean(selectedIndexEntry()?.turn_id);
     $('player-input').disabled = true;
     $('send-btn').disabled = true;
     $('builder-input-options').hidden = true;

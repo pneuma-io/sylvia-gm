@@ -307,6 +307,8 @@
         ...(lorebooks ? { lorebooks } : {}),
         construction_intent: constructionIntent,
       });
+      // The campaign is made now, so there is no draft left to discard if the Game Master can't start.
+      if (stillSelected()) $('discard-construction-btn').hidden = true;
       // A saved Interview is already open. Reloading it here would put the review
       // screen back while the GM starts, and could take focus from another chat.
       if (!stillSelected()) return;

@@ -97,8 +97,20 @@ async function openHome(browser, viewport = { width: 1920, height: 1032 },
       ? [...answers, { message_id: `state-${revision}`, sequence: sequence + 1, kind: 'evidence',
         content: { ...interviewState, construction_revision: revision } }]
       : chats[sessionId] || [];
-    const sessionFor = (sessionId) => ({ session_id: sessionId, role: 'builder',
+    const sessionFor = (sessionId) => ({ session_id: sessionId, role: sessionId.endsWith('-dm') ? 'dm' : 'builder',
       campaign_id: sessionId === interview() ? draft : null, status: 'active' });
+    // A Story longer than any window, as a played campaign's Game Master chat saves it.
+    const story = (name) => Array.from({ length: 12 }, (_, index) => ({ message_id: `${name}-${index + 1}`,
+      sequence: index + 1, kind: 'talk', content: { text: `${name}, part ${index + 1}. `
+        + 'The carts roll on and the lanterns swing in the wind along the river road. '.repeat(8) } }));
+    window.addPlayedCampaign = () => {
+      chats['played-dm'] = story('Played');
+      state.campaigns.push({ campaign_id: 'played', display_name: 'A played campaign', lifecycle: 'active',
+        availability: 'available', playable: true, writer: 'dm', revision: 3, turn_id: 'turn-3', turn_status: 'open',
+        ruleset_label: 'SRD Lite', campaign_setting_label: 'Severed Lands', session_id: 'played-dm',
+        sessions: [{ session_id: 'played-dm', role: 'dm', status: 'active', provider_id: 'synthetic',
+          model_id: 'synthetic-model' }] });
+    };
     const entry = () => ({ campaign_id: draft, display_name: 'New campaign interview', lifecycle: 'active',
       availability: 'draft', revision: 0, ruleset_label: 'Not selected', campaign_setting_label: 'Not selected',
       sessions: [{ session_id: interview(), role: 'builder', status: 'active' }] });
@@ -197,12 +209,19 @@ async function openHome(browser, viewport = { width: 1920, height: 1032 },
         },
         start_guided_campaign: async (command) => {
           window.calls.push(['start', command.player_character_id, command.companion_ids]);
+          draftEntry.turn_id = 'turn-construction';
           return { campaign_id: draft, builder_session_id: interview() };
         },
         finalize_campaign_construction: async (...args) => {
           window.calls.push(['handoff', args[1], args[2], args[3]?.reasoning_effort]);
-          throw new Error('The scripted owner stops at the handoff');
+          if (!window.opensStory) throw new Error('The scripted owner stops at the handoff');
+          chats['begun-dm'] = story('Opening');
+          Object.assign(draftEntry, { availability: 'available', playable: true, writer: 'dm', session_id: 'begun-dm',
+            sessions: [{ session_id: 'begun-dm', role: 'dm', status: 'active', provider_id: 'synthetic',
+              model_id: 'synthetic-model' }] });
+          return { handoff: { dm_session_id: 'begun-dm' }, dm_turn_id: 'turn-1', dm_attempt_id: 'attempt-1' };
         },
+        start_dm_session: async () => ({}),
       },
     });
     const model = document.getElementById('chat-model-choice');
@@ -347,7 +366,10 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 1366, height: 76
         const discard = page.getByRole('button', { name: 'Discard draft', exact: true });
         await page.evaluate(() => { window.archiveFails = true; });
         await discard.click();
-        await page.waitForFunction(() => /Archive failed/.test(document.getElementById('construction-status').textContent));
+        await page.waitForFunction(() => /wasn’t discarded/.test(document.getElementById('construction-status').textContent));
+        assert.equal(await page.locator('#construction-status').innerText(), 'The draft wasn’t discarded and is still '
+          + 'saved. If Builder is working on it, wait or stop it, then press Discard draft again.');
+        await shot(page, `draft-not-discarded-${size}`);
         assert.equal(await page.locator('#construction-panel').isVisible(), true);
         await page.evaluate(() => { window.archiveFails = false; });
         await discard.click();
@@ -502,6 +524,73 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 1366, height: 76
       }
     });
 
+// Story takes its place back however the form is left: scrolled away from, it offers its newest reply.
+for (const viewport of [{ width: 1920, height: 1080 }, { width: 1366, height: 768 }, { width: 390, height: 844 }])
+  test(`a Story opened after the form follows and jumps to its newest reply, at ${viewport.width}x${viewport.height}`,
+    { timeout: TEST_TIMEOUT_MS }, async () => {
+      const browser = await launch();
+      try {
+        const { page, errors } = await openHome(browser, viewport);
+        const size = `${viewport.width}x${viewport.height}`;
+        await page.evaluate(() => { window.opensStory = true; window.addPlayedCampaign(); window.newCampaignTest.showHome(); });
+        const jump = page.locator('#story-jump-btn');
+        const atLatest = () => page.waitForFunction(() => {
+          const story = document.getElementById('chronology');
+          return story.scrollHeight - story.scrollTop - story.clientHeight < 2;
+        });
+        const readsBack = async (name) => {
+          await page.waitForFunction((name) => document.getElementById('chronology').textContent
+            .includes(`${name}, part 12.`), name);
+          assert.equal(await page.locator('#construction-panel').isVisible(), false);
+          await atLatest();
+          assert.equal(await jump.isVisible(), false, `${name}: nothing to jump to at the newest reply`);
+          await page.locator('#chronology').hover();
+          await page.mouse.wheel(0, -900);
+          await jump.waitFor({ state: 'visible' });
+          await shot(page, `story-after-form-${name.toLowerCase()}-${size}`);
+          await jump.click();
+          await atLatest();
+          await jump.waitFor({ state: 'hidden' });
+        };
+        const form = async () => {
+          await page.locator('#home-new-campaign-btn').click();
+          await page.locator('#construction-panel:not([hidden])').waitFor();
+          await page.waitForFunction(() => document.getElementById('construction-package').value !== '');
+        };
+        // Kept for later, then a played campaign from Home.
+        await form();
+        await page.getByRole('button', { name: 'Keep for later', exact: true }).click();
+        await page.locator('#campaign-shelves [data-home-campaign-id="played"]').click();
+        await readsBack('Played');
+        // Straight from the form's last step into the Story it begins.
+        await page.evaluate(() => window.secondDraft());
+        await form();
+        await next(page);
+        await page.locator(`[data-plan-choice="${CART}"]`).click();
+        await next(page);
+        await page.waitForFunction(() => document.getElementById('rift-archetype').options.length > 1);
+        await page.locator('#rift-archetype').selectOption('starter-ranger');
+        await next(page);
+        await next(page);
+        await page.locator('#begin-construction-btn').click();
+        await page.locator('#chat-start-confirm').click();
+        await readsBack('Opening');
+        // A form left hidden in Story's place would not count as one either.
+        await page.evaluate(() => {
+          const left = document.createElement('div');
+          left.dataset.storyForm = '';
+          left.hidden = true;
+          document.getElementById('chronology').append(left);
+        });
+        await page.locator('#chronology').hover();
+        await page.mouse.wheel(0, -900);
+        await jump.waitFor({ state: 'visible' });
+        assert.deepEqual(errors, []);
+      } finally {
+        await browser.close();
+      }
+    });
+
 test('a character made in Builder from the party step comes back chosen and previewed, and Begin asks for no second model',
   { timeout: TEST_TIMEOUT_MS }, async () => {
     const browser = await launch();
@@ -585,6 +674,22 @@ test('a character made in Builder from the party step comes back chosen and prev
       assert.equal(calls[0][1], 'builder-participant-wren');
       assert.equal(calls[0][2].length, 2);
       assert.deepEqual(calls[1], ['handoff', 'synthetic', 'synthetic-model', 'mode_default']);
+
+      // The campaign is made but its Game Master didn't start: there is no draft to discard, now or reopened.
+      const [keep, discard] = [page.locator('#cancel-construction-btn'), page.locator('#discard-construction-btn')];
+      await page.waitForFunction(() => /Game Master could not start/.test(
+        document.getElementById('construction-status').textContent));
+      assert.deepEqual([await keep.isVisible(), await discard.isVisible()], [true, false]);
+      await shot(page, 'b7-made-not-begun');
+      await keep.click();
+      await page.locator('#campaign-shelves [data-home-campaign-id="draft-1"]').click();
+      await page.locator('#construction-panel:not([hidden])').waitFor();
+      assert.deepEqual([await keep.isVisible(), await discard.isVisible()], [true, false]);
+      // Negative: the next campaign is a draft again.
+      await page.evaluate(() => window.secondDraft());
+      await page.locator('#home-new-campaign-btn').click();
+      await page.locator('#construction-panel:not([hidden])').waitFor();
+      assert.equal(await discard.isVisible(), true);
       assert.deepEqual(errors, []);
     } finally {
       await browser.close();

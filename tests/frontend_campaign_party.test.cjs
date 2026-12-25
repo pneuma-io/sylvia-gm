@@ -945,7 +945,7 @@ test('an unavailable required character offers Plan completion instead of anothe
   await h.refreshCampaignPartyOptions();
   assert.equal(h.node('complete-required-characters-btn').hidden, false);
   h.node('rift-archetype').value = 'marek';
-  assert.equal(h.campaignPartySelectionProblem(), 'A required Companion is unavailable or incomplete');
+  assert.equal(h.campaignPartySelectionProblem(), 'A companion who comes with this adventure isn’t ready to play. Go back and choose another adventure.');
 
   template.companions[0].campaign_ready = true;
   await h.refreshCampaignPartyOptions();

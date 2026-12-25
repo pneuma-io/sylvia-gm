@@ -7,4 +7,5 @@
   `tests/frontend_new_campaign.browser.cjs`, at three window sizes.
 
 A line right above the buttons now says, for example, "Choose a Player Character and at least one companion to
-continue.", and goes when nothing is missing. The numbers are the adventure's own.
+continue.", and goes when nothing is missing. The numbers are the adventure's own. An adventure whose own companion
+can't be played says so there, and to choose another adventure.

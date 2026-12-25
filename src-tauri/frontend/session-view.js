@@ -589,12 +589,14 @@
     follow.content = container.scrollHeight;
     updateStoryJump(container);
   }
-  // Whether a form (marked `data-story-form`) fills Story's place. A form has no newest reply to
-  // follow or jump to: it scrolls only where the player takes it.
+  // Whether a form (marked `data-story-form`) is showing in Story's place. A form has no newest reply
+  // to follow or jump to: it scrolls only where the player takes it. A hidden one changes nothing.
   /** @param {Element} container */
   function chronologyHoldsForm(container) {
     return Array.from(container.children).some(
-      (child) => /** @type {HTMLElement} */ (child).dataset?.storyForm !== undefined,
+      (child) =>
+        /** @type {HTMLElement} */ (child).dataset?.storyForm !== undefined &&
+        !(/** @type {HTMLElement} */ (child).hidden),
     );
   }
   // "Jump to latest" shows while the newest reply is out of view and Story isn't following it.
