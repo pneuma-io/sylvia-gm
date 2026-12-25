@@ -135,10 +135,7 @@ fn faults(versions: &[VersionCorrections], characters: &BTreeMap<String, Shipped
                 let newest = applies && settled.insert((name, value.place as u8, &value.field));
                 let right = match (&value.now, &value.add) {
                     (Some(now), _) => holds == Some(now),
-                    (None, Some(Json::Number(add))) => holds.and_then(Json::as_f64) >= add.as_f64(),
-                    (None, Some(add)) => {
-                        holds.and_then(Json::as_array).is_some_and(|list| list.contains(add))
-                    }
+                    (None, Some(add)) => holds.and_then(Json::as_f64) >= add.as_f64(),
                     (None, None) => true,
                 };
                 if newest && !right {
@@ -183,7 +180,7 @@ fn a_corrected_character_is_shipped_with_the_right_values() {
     }
     let mut more = version("cook", "ropes", Json::Null, Json::Null);
     let value = &mut more.corrections[0].values[0];
-    (value.was, value.now, value.add) = (None, None, Some(json!(2)));
+    (value.was, value.now, value.add) = (None, None, Some(2.into()));
     let cook = |ropes: Json| {
         BTreeMap::from([("cook".to_owned(), Shipped { sheet: json!({"ropes": ropes}), state: json!({}) })])
     };
@@ -191,9 +188,6 @@ fn a_corrected_character_is_shipped_with_the_right_values() {
         faults(std::slice::from_ref(&more), &cook(json!(3))).is_empty(),
         "two of them are the added ones"
     );
-    assert_eq!(faults(std::slice::from_ref(&more), &cook(json!(1))).len(), 1);
-    more.corrections[0].values[0].add = Some(json!("hemp"));
-    assert!(faults(std::slice::from_ref(&more), &cook(json!(["hemp"]))).is_empty());
-    assert_eq!(faults(&[more], &cook(json!([]))).len(), 1);
+    assert_eq!(faults(&[more], &cook(json!(1))).len(), 1);
     assert!(characters.len() > rows(&read("app-data/campaign/srd-starters.json")).len());
 }

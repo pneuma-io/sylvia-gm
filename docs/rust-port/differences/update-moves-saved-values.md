@@ -8,4 +8,6 @@
 A Ruleset may name one tool of its own as `after_update` in `character_building`. Taking a rules update runs it once
 for each of the campaign's characters, whoever made them, and saves what it changes together with the new rules. The
 review names the characters: "The new rules also bring these characters up to date: Tess Rowan, Bram Vale." A character the tool
-fails on keeps every value and is named, and the update goes on. Taking another update later moves nothing twice.
+fails on keeps every value and is named, and the update goes on: "Oda plays on as before. Ask the Builder to fix the
+ruleset; taking its next version tries again." For the rules Sylvia ships it says "Use Report a problem." instead.
+Taking another update later moves nothing twice.

@@ -334,12 +334,8 @@
           "maxLength": 200
          },
          "add": {
-          "type": [
-           "string",
-           "number"
-          ],
-          "maxLength": 200,
-          "description": "Instead of was and now, for something the character should have had as well: a number is added to the one the character has by now, a text is put on a list that lacks it. A missing value counts as 0 or as an empty list."
+          "type": "number",
+          "description": "Instead of was and now, for a count the character should have had more of: it is added to the one the character has by now. A missing value counts as 0; to leave a character without any alone, put a keep line with while before it."
          },
          "keep": {
           "const": true,

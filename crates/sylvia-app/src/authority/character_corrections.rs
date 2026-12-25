@@ -160,10 +160,15 @@ impl Records {
         value_at(self.record(&record)?, &path)
     }
 
-    /// What `add` changes in one member's `field`: a missing or null value is 0 or an empty list, and
-    /// what it is kept in is made with it. `None` for a member without the record, or with something
-    /// else there.
-    fn added(&self, participant_id: &str, place: Place, field: &str, add: &Json) -> Option<Added> {
+    /// What `add` changes in one member's `field`: a missing or null value is 0, and what it is kept in
+    /// is made with it. `None` for a member without the record, or with something else there.
+    fn added(
+        &self,
+        participant_id: &str,
+        place: Place,
+        field: &str,
+        add: &Number,
+    ) -> Option<ValueCorrection> {
         let (record, path) = self.locate(participant_id, place, field)?;
         let kept = self.record(&record)?;
         let own = path.len() - field_path(field).len();
@@ -173,14 +178,11 @@ impl Records {
         value_at(kept, &path[..missing - 1])?.as_object()?;
         let was = value_at(kept, &path[..missing]).cloned();
         let now = with_added(value_at(kept, &path), add)?;
-        if was.as_ref() == Some(&now) {
-            return Some(Added::There);
-        }
         let now = path[missing..]
             .iter()
             .rev()
             .fold(now, |inner, name| Json::Object(JsonMap::from_iter([(name.clone(), inner)])));
-        Some(Added::Change(ValueCorrection { record, path: path[..missing].to_vec(), was, now: Some(now) }))
+        Some(ValueCorrection { record, path: path[..missing].to_vec(), was, now: Some(now) })
     }
 
     /// Whether one member holds everything `value`'s `while` asks for.
@@ -298,12 +300,6 @@ enum Decision {
     Change(Vec<ValueCorrection>),
 }
 
-enum Added {
-    /// The list names it already.
-    There,
-    Change(ValueCorrection),
-}
-
 /// Put `change` with `changes`. Two values added to one thing that wasn't there make it together.
 fn put_added(changes: &mut Vec<ValueCorrection>, change: ValueCorrection) {
     let made = changes.iter_mut().find(|made| (&made.record, &made.path) == (&change.record, &change.path));
@@ -324,23 +320,15 @@ fn join(into: &mut Json, more: Json) {
     }
 }
 
-/// `held` with `add`: a number more, or a text on the list that lacks it. `None` when `held` is
-/// something else.
-fn with_added(held: Option<&Json>, add: &Json) -> Option<Json> {
-    match (add, held.filter(|held| !held.is_null())) {
-        (Json::Number(_), None) => Some(add.clone()),
-        (Json::Number(more), Some(Json::Number(held))) => {
-            let whole = held.as_i64().zip(more.as_i64()).and_then(|(held, more)| held.checked_add(more));
-            let sum = whole.map(Number::from).or_else(|| Number::from_f64(held.as_f64()? + more.as_f64()?));
-            sum.map(Json::Number)
-        }
-        (Json::String(_), None) => Some(Json::Array(vec![add.clone()])),
-        (Json::String(_), Some(Json::Array(items))) => {
-            let new = (!items.contains(add)).then(|| add.clone());
-            Some(items.iter().cloned().chain(new).collect())
-        }
-        _ => None,
-    }
+/// `held` with `add` more. `None` when `held` is something else than a number.
+fn with_added(held: Option<&Json>, add: &Number) -> Option<Json> {
+    let held = match held {
+        None | Some(Json::Null) => return Some(Json::Number(add.clone())),
+        Some(held) => held.as_number()?,
+    };
+    let whole = held.as_i64().zip(add.as_i64()).and_then(|(held, more)| held.checked_add(more));
+    let sum = whole.map(Number::from).or_else(|| Number::from_f64(held.as_f64()? + add.as_f64()?));
+    sum.map(Json::Number)
 }
 
 /// Every place the correction names and the member has must be as one of its values says, and all of
@@ -359,10 +347,12 @@ fn decide(records: &Records, member_id: &str, correction: &CharacterCorrection) 
             correction.values[at..].iter().filter(same).find(|value| records.applies(member_id, value));
         if let Some(add) = holds.and_then(|value| value.add.as_ref()) {
             match records.added(member_id, value.place, &value.field, add) {
-                Some(Added::Change(change)) => put_added(&mut changes, change),
-                Some(Added::There) => {}
+                Some(change) => put_added(&mut changes, change),
                 None => return Decision::Leave(UNDESCRIBED),
             }
+            continue;
+        }
+        if holds.is_some_and(|value| value.keep) {
             continue;
         }
         let Some(held) = held else {
@@ -372,7 +362,6 @@ fn decide(records: &Records, member_id: &str, correction: &CharacterCorrection) 
             continue;
         };
         match holds {
-            Some(PlacedValue { keep: true, .. }) => {}
             Some(PlacedValue { was: Some(was), now: Some(now), .. }) if held == was => {
                 let Some((record, path)) = records.locate(member_id, value.place, &value.field) else {
                     continue;

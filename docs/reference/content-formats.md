@@ -290,10 +290,10 @@ player_changes:
     - {in: state, field: stowed.ropes, was: 1, now: 2}
     - {in: state, field: ropes, keep: true, while: {stowed.ropes: 1}}
   - characters: [stormy-crossing/cook]
-    reason: The cook's six candles were left out of their pack.
+    reason: The cook's six candles weren't counted with the ones they bought.
     values:
+    - {in: state, field: candles, keep: true, while: {candles: null}}
     - {in: state, field: candles, add: 6}
-    - {in: state, field: gear, add: candle}
 ```
 
 - **`characters`** names shipped characters by their files' ids: a Campaign Plan's id, a slash and its
@@ -310,17 +310,17 @@ player_changes:
   tell. A place the character doesn't have, such as the ropes of a storm that isn't blowing, is passed over.
 - **`while`** is for a value an effect is changing: up to four fields of the same record and what each must
   hold, where null also means the field is missing. In the example, a borrowed rope counts on top. When
-  several lines are about one place, the first whose `while` holds is the one that applies. The first value
-  of all has no `while`.
+  several lines are about one place, the first whose `while` holds is the one that applies. The place of
+  the first value of all needs a line without `while`.
 - **`keep: true`**, instead of `was` and `now`, says the value belongs to an effect while the `while` fields
   hold, so it stays. In the example a storm sets `ropes` to whatever it likes and puts the sailor's own in
   `stowed`. Name the copy that comes back when the effect ends, as `stowed.ropes: 1` does. A character
   whose copy is missing or different is then left alone, instead of being right only until the effect ends.
-- **`add`**, instead of `was` and `now`, is for something the character should have had as well, when play
-  has changed the value since and no `was` fits everyone. A number is added to the one the character has by
-  now, and a text is put on a list that lacks it. A missing value counts as 0 or as an empty list, and the
-  thing it is kept in is made when that is missing too. If the character has something else there, such as
-  a text where you add a number, nothing about that character changes and the player is told.
+- **`add`**, instead of `was` and `now`, is for a count the character should have had more of, when play has
+  changed it since and no `was` fits everyone. The number is added to the one the character has by now. A
+  missing value counts as 0, and the thing it is kept in is made when that is missing too. To leave a
+  character without any alone, put a `keep` line first, as the cook's candles do. If the character has
+  something else there, such as a text, nothing about that character changes and the player is told.
 - **`reason`** is one plain line the player reads in the preview, with the character's name. No model is
   given it.
 - **Limits:** at most 10 corrections in a version, 40 characters and 10 values in a correction, and 200

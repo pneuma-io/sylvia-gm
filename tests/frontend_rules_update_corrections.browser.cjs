@@ -88,7 +88,9 @@ test('the review and the finished update say which characters are corrected', as
     const moved = { ...preview, corrections: undefined };
     moved.saved_values = { updated: ['Pim', 'Tess'], left: [{ name: 'Oda', fault: 'state.ropes: no value' }] };
     const update = 'The new rules also bring these characters up to date: Pim, Tess.\n';
-    const kept = "Left as it is\nOda: The new rules couldn't bring this character up to date. Use Report a problem.";
+    const couldnt =
+      "Left as it is\nOda: The new rules couldn't bring this character up to date. Oda plays on as before. ";
+    const kept = `${couldnt}Ask the Builder to fix the ruleset; taking its next version tries again.`;
     const step = await review(page, moved);
     assert.ok((await words('review')).includes(update + kept));
     assert.equal((await words('review')).includes('state.ropes'), false);
@@ -97,6 +99,10 @@ test('the review and the finished update say which characters are corrected', as
     await step('adopt').click();
     await step('done').waitFor({ state: 'visible' });
     assert.equal(await words('done'), update + kept);
+
+    moved.saved_values.came_with_sylvia = true;
+    await review(page, moved);
+    assert.ok((await words('review')).includes(`${update}${couldnt}Use Report a problem.`));
 
     const plain = await review(page, { ...preview, corrections: undefined });
     assert.equal(await page.locator('[data-rules="review"] h4').count(), 1);

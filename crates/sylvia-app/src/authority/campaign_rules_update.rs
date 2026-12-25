@@ -1881,6 +1881,30 @@ pub async fn preview_campaign_rules_update(
     store.call(move |store| Ok(preview_on(store, &campaign, &candidate))).await?
 }
 
+/// Whether the rules `candidate_id` brings are the ones this Sylvia ships, unchanged. A Ruleset the
+/// Builder made or revised has other contents.
+pub async fn rules_came_with_sylvia(
+    store: &StoreHandle,
+    bundled: &Arc<BundledPackages>,
+    candidate_id: &str,
+) -> Outcome<bool> {
+    let _operation = store.operation()?;
+    let (bundled, id) = (Arc::clone(bundled), candidate_id.to_owned());
+    let shipped = move |store: &AuthorityStore| -> Outcome<bool> {
+        let candidate = store.package_candidate(&id)?;
+        for entry in candidate.package_lock().entries() {
+            let Some(raw) = bundled.bundled_ruleset_update_archive(entry.package_id())? else { continue };
+            let identity =
+                (entry.package_id().to_owned(), entry.version().to_owned(), entry.sha256().to_owned());
+            if archive_records(&raw)?.iter().any(|record| record_identity(record) == identity) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    };
+    store.call(move |store| Ok(shipped(store))).await?
+}
+
 /// What an adoption names.
 #[derive(Debug, Clone)]
 pub struct RulesUpdateAdoption<'a> {

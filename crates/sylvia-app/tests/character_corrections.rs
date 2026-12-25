@@ -110,7 +110,7 @@ state_kinds:
       borrowed: {type: boolean}
       lent: {type: integer}
       candles: {type: integer, minimum: 0}
-      gear: {type: array, items: {type: string}}
+      matches: {type: integer, minimum: 0}
       chest: {type: object, additionalProperties: {type: integer}}
       stowed: {type: object, properties: {ropes: {type: integer}}, additionalProperties: false}
       pledged: {type: object, properties: {ropes: {type: integer}}, additionalProperties: false}
@@ -479,18 +479,18 @@ async fn a_value_an_effect_is_changing_is_corrected_under_it() {
     voyage.reopen().await;
 }
 
-/// Something the character should have had as well is added to whatever play has made of it, once: a
-/// missing count, list or chest starts empty, and what the list already names isn't put there twice.
+/// What a character should have had more of is added to whatever play has made of it, once: a missing
+/// count or chest starts empty, and a character without any matches is left without, as the line says.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn what_a_character_should_have_had_is_added_to_what_they_have() {
     let party = [
-        sailor(COOK, starter("cook"), 1, json!({"ropes": 1, "candles": 2, "gear": ["knife"]})),
+        sailor(COOK, starter("cook"), 1, json!({"ropes": 1, "candles": 2, "matches": 3})),
         sailor(MATE, starter("cook"), 1, json!({"ropes": 1})),
         sailor(
             GUEST,
             starter("cook"),
             1,
-            json!({"ropes": 1, "candles": 0, "gear": ["candle", "knife"], "chest": {"candles": 2}}),
+            json!({"ropes": 1, "candles": 0, "matches": 0, "chest": {"candles": 2}}),
         ),
         sailor("participant-owl", starter("cook"), 1, json!({"ropes": 1, "candles": 3, "chest": "locked"})),
     ];
@@ -498,25 +498,23 @@ async fn what_a_character_should_have_had_is_added_to_what_they_have() {
     voyage.act("tie_rope", COOK).await;
     let reason = "Cooks start with six candles, which the first version left out.";
     let candles = json!({"characters": ["cook"], "reason": reason, "values": [
+        {"in": "state", "field": "matches", "keep": true, "while": {"matches": null}},
+        {"in": "state", "field": "matches", "keep": true, "while": {"matches": 0}},
+        {"in": "state", "field": "matches", "add": 20},
         {"in": "state", "field": "candles", "add": 6},
-        {"in": "state", "field": "gear", "add": "candle"},
         {"in": "state", "field": "chest.candles", "add": 1},
-        {"in": "state", "field": "chest.matches", "add": 9},
+        {"in": "state", "field": "chest.wicks", "add": 9},
     ]});
     let first = entry("1.1.0", &json!([candles]));
     let next = voyage.install("1.1.0", &json!([first])).await;
     let listed = voyage.update(&next).await;
     let applied: Vec<&Json> = listed.as_array().unwrap().iter().map(|item| &item["applied"]).collect();
     assert_eq!(json!(applied), json!([true, true, true, false]), "{listed}");
-    let chest = json!({"candles": 1, "matches": 9});
+    let chest = json!({"candles": 1, "wicks": 9});
     let after = [
-        (COOK, json!({"ropes": 2, "candles": 8, "gear": ["knife", "candle"], "chest": chest})),
-        (MATE, json!({"ropes": 1, "candles": 6, "gear": ["candle"], "chest": chest})),
-        (
-            GUEST,
-            json!({"ropes": 1, "candles": 6, "gear": ["candle", "knife"],
-                       "chest": {"candles": 3, "matches": 9}}),
-        ),
+        (COOK, json!({"ropes": 2, "candles": 8, "matches": 23, "chest": chest})),
+        (MATE, json!({"ropes": 1, "candles": 6, "chest": chest})),
+        (GUEST, json!({"ropes": 1, "candles": 6, "matches": 0, "chest": {"candles": 3, "wicks": 9}})),
         ("participant-owl", json!({"ropes": 1, "candles": 3, "chest": "locked"})),
     ];
     for (id, state) in &after {
@@ -528,7 +526,7 @@ async fn what_a_character_should_have_had_is_added_to_what_they_have() {
     assert!(!voyage.preview(&later).await.contains_key("corrections"));
     voyage.update(&later).await;
     voyage.reopen().await;
-    let kept = json!({"ropes": 1, "candles": 8, "gear": ["knife", "candle"], "chest": chest});
+    let kept = json!({"ropes": 1, "candles": 8, "matches": 23, "chest": chest});
     assert_eq!(voyage.member(COOK).await.1, kept);
 }
 

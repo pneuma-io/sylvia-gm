@@ -42,6 +42,7 @@
    * @typedef {object} SavedValues
    * @property {string[]} updated
    * @property {{ name: string }[]} left
+   * @property {boolean} [came_with_sylvia]  the rules are the ones Sylvia ships, so no Builder can fix them
    */
   /**
    * The owner's preview of one candidate; `confirmation` hashes the rest.
@@ -133,7 +134,7 @@
      */
     function listCorrections(box, preview, done) {
       const corrections = preview.corrections || [];
-      const { updated = [], left = [] } = preview.saved_values || {};
+      const { updated = [], left = [], came_with_sylvia: shipped = false } = preview.saved_values || {};
       if (updated.length)
         text(box, 'p', `The new rules also bring these characters up to date: ${updated.join(', ')}.`);
       /** @type {[string, string[]][]} */
@@ -147,7 +148,11 @@
           [
             ...corrections.filter((item) => !item.applied).map((item) => `${item.name}: ${item.reason} ${item.why}`),
             ...left.map(
-              ({ name }) => `${name}: The new rules couldn't bring this character up to date. Use Report a problem.`,
+              ({ name }) =>
+                `${name}: The new rules couldn't bring this character up to date. ${name} plays on as before. ` +
+                (shipped
+                  ? 'Use Report a problem.'
+                  : 'Ask the Builder to fix the ruleset; taking its next version tries again.'),
             ),
           ],
         ],
