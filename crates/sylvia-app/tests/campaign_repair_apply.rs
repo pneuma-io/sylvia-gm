@@ -111,6 +111,7 @@ impl Profile {
             &folder.join(ORIGINAL),
             &folder.join(PRIVATE_RECORDS),
             &check_scratch(&self.root, &self.record.repair_id, "chat"),
+            None,
         )
         .await
         .unwrap();
@@ -314,6 +315,7 @@ async fn a_second_repair_installs_nothing_new_and_advances_again() {
         &folder.join(ORIGINAL),
         &folder.join(PRIVATE_RECORDS),
         &check_scratch(&profile.root, &second.repair_id, "chat"),
+        None,
     )
     .await
     .unwrap();
@@ -567,6 +569,7 @@ async fn an_unbound_draft_is_repaired_like_any_campaign() {
         &folder.join(ORIGINAL),
         &folder.join(PRIVATE_RECORDS),
         &check_scratch(&root, &record.repair_id, "chat"),
+        None,
     )
     .await
     .unwrap();

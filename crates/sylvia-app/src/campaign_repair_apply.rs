@@ -21,7 +21,7 @@ use crate::campaign_repair::{
 use crate::campaign_repair_sessions::{
     check_open_repair, check_scratch, copy_error, discard_repair, open_repair, record_path, repair_folder,
     repair_lane, repairing_campaigns, sync_file, sync_folder, workspace, write_atomically, RepairContext,
-    RepairRecord, ORIGINAL, PRIVATE_RECORDS,
+    RepairEntry, RepairRecord, ORIGINAL, PRIVATE_RECORDS,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -192,7 +192,7 @@ pub async fn apply_campaign_repair_until(
     let private = folder.join(PRIVATE_RECORDS);
     let copy = workspace(storage_root, &record.session_id);
     let scratch = check_scratch(storage_root, &record.repair_id, APPLY_CHECK);
-    check_proposed(store, &copy, &folder, &scratch, &proposal).await?;
+    check_proposed(store, &record.entry, &copy, &folder, &scratch, &proposal).await?;
     stop_after(stop, ApplyStep::Checked)?;
     // Backup first: the original export is the backup, already in its final place.
     if file_sha256(&original).map_err(copy_error)? != record.original_sha256 {
@@ -244,12 +244,13 @@ fn outdated() -> StoreError {
 /// Rerun the whole check on the repair copy, and confirm it is the copy Builder proposed.
 pub(crate) async fn check_proposed(
     store: &StoreHandle,
+    entry: &RepairEntry,
     copy: &Path,
     folder: &Path,
     scratch: &Path,
     proposal: &RepairProposal,
 ) -> StoreResult<()> {
-    let check = check_open_repair(store, copy, folder, scratch).await?;
+    let check = check_open_repair(store, entry, copy, folder, scratch).await?;
     if !check.passes() {
         return Err(refused(
             "The repair copy no longer passes Sylvia's checks",

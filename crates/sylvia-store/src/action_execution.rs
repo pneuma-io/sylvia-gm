@@ -9,6 +9,7 @@ use crate::json_text::load_payload;
 use crate::rows::{named_rows, stored_text, Named};
 use crate::schema::CAMPAIGN_SCHEMA_VERSION;
 use rusqlite::types::Value;
+use sylvia_base::CodedError;
 use sylvia_domain::authority::{
     ActionReceipt, ActionStatus, CampaignRecord, MechanicOutcome, PackageLock, Participant, TurnStatus,
 };
@@ -109,6 +110,26 @@ impl AuthorityStore {
         package_sha256: &str,
         outcome: &MechanicOutcome,
     ) -> StoreResult<bool> {
+        let refusal = self.mechanic_mutations_refusal(
+            campaign_id,
+            package_id,
+            package_version,
+            package_sha256,
+            outcome,
+        )?;
+        Ok(refusal.is_none())
+    }
+
+    /// Why this package's captured mutations can't be saved, by the rule
+    /// [`mechanic_mutations_are_owned`](Self::mechanic_mutations_are_owned) answers yes or no to.
+    pub fn mechanic_mutations_refusal(
+        &self,
+        campaign_id: &str,
+        package_id: &str,
+        package_version: &str,
+        package_sha256: &str,
+        outcome: &MechanicOutcome,
+    ) -> StoreResult<Option<CodedError>> {
         if !outcome.mutations.is_empty() || !outcome.participant_mutations.is_empty() {
             let connection = self.connect()?;
             connection.execute_batch("BEGIN IMMEDIATE")?;
@@ -129,9 +150,9 @@ impl AuthorityStore {
             .try_for_each(|mutation| owner_for_mutation(&connection, &actor, &mutation.namespace).map(drop))
             .and_then(|()| validate_participant_mutations(&connection, &actor, outcome));
         match checked {
-            Ok(()) => Ok(true),
+            Ok(()) => Ok(None),
             // `except CommandRejected: return False`, which takes its subclasses too.
-            Err(StoreError::Coded(error)) if is_command_rejected(error.error_type) => Ok(false),
+            Err(StoreError::Coded(error)) if is_command_rejected(error.error_type) => Ok(Some(error)),
             Err(error) => Err(error),
         }
     }

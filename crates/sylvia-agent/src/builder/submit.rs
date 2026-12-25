@@ -461,11 +461,11 @@ fn campaign_repair_tools_for(
     let scratch = check_scratch(&turn.storage_root, &repair.repair_id, "chat");
     let checking: CheckRun = {
         let (turn, folder, running) = (Arc::clone(turn), Arc::clone(&folder), Arc::new(Mutex::new(())));
-        let still_open = Arc::clone(&still_open);
+        let (still_open, entry) = (Arc::clone(&still_open), repair.entry.clone());
         Arc::new(move || {
             still_open()?;
             let _one = running.lock().unwrap_or_else(PoisonError::into_inner);
-            turn.block_on(check_open_repair(turn.handle(), &turn.workspace, &folder, &scratch))
+            turn.block_on(check_open_repair(turn.handle(), &entry, &turn.workspace, &folder, &scratch))
                 .map_err(|error| error.to_string())
         })
     };

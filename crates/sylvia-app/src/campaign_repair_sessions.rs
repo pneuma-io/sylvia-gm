@@ -218,17 +218,39 @@ pub async fn collect_package_files(store: &StoreHandle, workspace: &Path, folder
     Ok(())
 }
 
+/// The package snapshot of the rules update that refused the campaign, exported for the check.
+/// `None` for a repair that didn't start from an update, and for a snapshot deleted since, which
+/// can no longer be adopted.
+async fn refused_update(store: &StoreHandle, entry: &RepairEntry) -> StoreResult<Option<Vec<u8>>> {
+    let RepairEntry::RulesUpdate { snapshot } = entry else { return Ok(None) };
+    let installed = store.call(|store| store.package_candidates()).await?;
+    if !installed.iter().any(|candidate| candidate.candidate_id() == snapshot) {
+        return Ok(None);
+    }
+    let mut archive = Vec::new();
+    crate::authority::portable::export_package_candidate(store, snapshot, &mut archive).await?;
+    Ok(Some(archive))
+}
+
 /// The whole check on an open repair's copy, with every package file this Sylvia can supply.
 pub async fn check_open_repair(
     store: &StoreHandle,
+    entry: &RepairEntry,
     workspace: &Path,
     folder: &Path,
     scratch: &Path,
 ) -> StoreResult<RepairCheck> {
     collect_package_files(store, workspace, folder).await?;
-    check_repair_folder(workspace, &folder.join(ORIGINAL), &folder.join(PRIVATE_RECORDS), scratch)
-        .await
-        .map_err(copy_error)
+    let update = refused_update(store, entry).await?;
+    check_repair_folder(
+        workspace,
+        &folder.join(ORIGINAL),
+        &folder.join(PRIVATE_RECORDS),
+        scratch,
+        update.as_deref(),
+    )
+    .await
+    .map_err(copy_error)
 }
 
 /// The repair chat's workspace, as every Builder chat's.

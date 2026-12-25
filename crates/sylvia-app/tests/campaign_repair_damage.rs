@@ -137,6 +137,7 @@ impl Profile {
             &folder.join(ORIGINAL),
             &folder.join(PRIVATE_RECORDS),
             &check_scratch(&self.root, &record.repair_id, "chat"),
+            None,
         )
         .await
         .unwrap()

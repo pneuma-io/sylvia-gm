@@ -654,6 +654,8 @@ pub enum CheckStage {
     Admission,
     /// Opening the admitted campaign as the app does.
     Open,
+    /// Fitting what is saved to the rules update that refused the campaign.
+    Update,
 }
 
 /// One problem the check found. `record` is the saved record the refusal named, when the check
@@ -747,7 +749,8 @@ pub fn file_sha256(path: &Path) -> Result<String, RepairCopyError> {
 }
 
 /// Pack `folder`, admit the archive into a disposable store under `scratch` and open it there
-/// the way the app opens a campaign. `scratch` is emptied first and removed when the check ends,
+/// the way the app opens a campaign. `update` is the package snapshot, as an exported archive, of
+/// the rules update that refused the campaign: what is saved has to fit it too. `scratch` is emptied first and removed when the check ends,
 /// whether it passes, finds problems or fails; one that can't go yet goes at the next check or
 /// start-up.
 pub async fn check_repair_folder(
@@ -755,8 +758,9 @@ pub async fn check_repair_folder(
     original: &Path,
     private_records: &Path,
     scratch: &Path,
+    update: Option<&[u8]>,
 ) -> Result<RepairCheck, RepairCopyError> {
-    let checked = check_in_scratch(folder, original, private_records, scratch).await;
+    let checked = check_in_scratch(folder, original, private_records, scratch, update).await;
     // The verdict stands whether or not the scratch folder can go now.
     let _ = std::fs::remove_dir_all(scratch);
     checked
@@ -767,6 +771,7 @@ async fn check_in_scratch(
     original: &Path,
     private_records: &Path,
     scratch: &Path,
+    update: Option<&[u8]>,
 ) -> Result<RepairCheck, RepairCopyError> {
     if scratch.exists() {
         std::fs::remove_dir_all(scratch)?;
@@ -796,7 +801,7 @@ async fn check_in_scratch(
     let (store, thread) =
         StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&opened, None))
             .map_err(unreadable)?;
-    let result = open_checks(&store, &archive, &packed).await;
+    let result = open_checks(&store, &archive, &packed, update).await;
     drop(store);
     thread.join();
     match result {
@@ -805,7 +810,7 @@ async fn check_in_scratch(
             check.problems.extend(if rows.is_empty() { vec![found] } else { rows });
         }
         Err(found) => check.problems.push(found),
-        Ok(()) => {}
+        Ok(found) => check.problems.extend(found),
     }
     Ok(check)
 }
@@ -970,8 +975,15 @@ pub fn drop_private_records(
 }
 
 /// Admission, then the campaign library's read, then (for a campaign with a Ruleset) the desktop
-/// snapshot, the player view and the tool catalog.
-async fn open_checks(store: &StoreHandle, archive: &Path, packed: &PackedCopy) -> Result<(), RepairProblem> {
+/// snapshot, the player view, the tool catalog, what a Game Master's turn reads, and everything
+/// saved against the Ruleset's declarations. A copy that can't be opened stops at its first
+/// refusal; one that opens has every saved thing its packages don't accept named together.
+async fn open_checks(
+    store: &StoreHandle,
+    archive: &Path,
+    packed: &PackedCopy,
+    update: Option<&[u8]>,
+) -> Result<Vec<RepairProblem>, RepairProblem> {
     let recovered = crate::authority::portable::recover_campaign(store, "campaign-repair-check", archive)
         .await
         .map_err(|error| problem(CheckStage::Admission, coded(error), packed))?;
@@ -992,7 +1004,7 @@ async fn open_checks(store: &StoreHandle, archive: &Path, packed: &PackedCopy) -
             .map_err(|error| problem(CheckStage::Open, coded(error), packed))?
     };
     if has_ruleset == Some(false) {
-        return Ok(());
+        return Ok(Vec::new());
     }
     crate::authority::snapshots::desktop_snapshot(store, &campaign_id, false)
         .await
@@ -1003,7 +1015,70 @@ async fn open_checks(store: &StoreHandle, archive: &Path, packed: &PackedCopy) -
     crate::authority::content_reads::catalog(store, &campaign_id, false)
         .await
         .map_err(|error| problem(CheckStage::Open, coded(error), packed))?;
+    game_master_reads(store, &campaign_id)
+        .await
+        .map_err(|error| problem(CheckStage::Open, coded(error), packed))?;
+    let mut problems = saved_problems(store, &campaign_id, None, packed).await?;
+    if let Some(update) = update {
+        let update = update.to_vec();
+        let candidate = store
+            .call(move |store| {
+                crate::package_library::install_package_archive(store, &update, "campaign-repair-update")
+            })
+            .await
+            .map_err(|error| problem(CheckStage::Update, coded(error), packed))?;
+        for found in saved_problems(store, &campaign_id, Some(candidate.candidate_id()), packed).await? {
+            // What the campaign's own packages refuse too is already listed.
+            if !problems.iter().any(|own| own.record == found.record && own.message == found.message) {
+                problems.push(found);
+            }
+        }
+    }
+    Ok(problems)
+}
+
+/// What every Game Master's turn in the campaign reads before the model is asked: the sessions'
+/// messages, the campaign's state, whose decision it is, the player's unanswered actions, the
+/// story so far and the Ruleset's guide.
+async fn game_master_reads(store: &StoreHandle, campaign_id: &str) -> sylvia_store::StoreResult<()> {
+    use crate::authority::{content_reads, player_reads, snapshots};
+    let id = campaign_id.to_owned();
+    store.call(move |store| store.campaign_session_contexts(&id, &[]).map(drop)).await?;
+    snapshots::model_context_snapshot(store, campaign_id).await?;
+    content_reads::model_context_owner(store, campaign_id).await?;
+    player_reads::player_action_context(store, campaign_id).await?;
+    player_reads::canonical_replay(store, store.narration(), campaign_id, 0).await?;
+    content_reads::ruleset_gm_operating_guide(store, campaign_id).await?;
     Ok(())
+}
+
+/// Each saved character, rules value or Plan the campaign's own packages don't accept or, given
+/// one, that the update's don't.
+async fn saved_problems(
+    store: &StoreHandle,
+    campaign_id: &str,
+    update: Option<&str>,
+    packed: &PackedCopy,
+) -> Result<Vec<RepairProblem>, RepairProblem> {
+    let (stage, code) = match update {
+        None => (CheckStage::Open, "repair_saved_data_invalid"),
+        Some(_) => (CheckStage::Update, "repair_update_conflict"),
+    };
+    let conflicts = crate::authority::campaign_rules_update::saved_data_conflicts(store, campaign_id, update)
+        .await
+        .map_err(|error| problem(stage, error.into_coded(), packed))?;
+    Ok(conflicts
+        .into_iter()
+        .map(|conflict| {
+            let message = match conflict.detail {
+                Some(detail) => format!("{}: {detail}", conflict.path),
+                None => format!("{}: {}", conflict.path, conflict.message),
+            };
+            let mut error = CodedError::new(code, message);
+            error.record = conflict.record.map(Box::new);
+            problem(stage, error, packed)
+        })
+        .collect())
 }
 
 /// How one row differs between the original export and the repaired copy.

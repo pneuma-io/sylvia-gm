@@ -299,7 +299,7 @@ async fn a_refused_campaign_file_is_offered_repaired_and_imported() {
     std::fs::write(copy.join(state), healthy).unwrap();
     let files = repair.folder(&root);
     let (original, records) = (files.join(ORIGINAL), files.join(PRIVATE_RECORDS));
-    let check = check_repair_folder(&copy, &original, &records, &root.join("check")).await.unwrap();
+    let check = check_repair_folder(&copy, &original, &records, &root.join("check"), None).await.unwrap();
     assert!(check.passes(), "{check:#?}");
     let proposal = RepairProposal {
         summary: "Put the state back".into(),
