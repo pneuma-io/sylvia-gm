@@ -5,8 +5,68 @@
 //!   common-controls 6 dependency the helper's task dialog needs.
 //! - Test binaries embed `tests/common-controls-6.manifest`, so the update status window's task
 //!   dialog can be tested (`tests/progress_dialog.rs`).
+//!
+//! It also collects the sentences of Sylvia's own source for the problem report
+//! (`build_sentences.rs`).
+
+#[path = "build_sentences.rs"]
+mod sentences;
+
+/// The crates whose errors reach the owner's replies, and the desktop host.
+const SPOKEN: [&str; 10] = [
+    "crates/sylvia-agent/src",
+    "crates/sylvia-app/src",
+    "crates/sylvia-base/src",
+    "crates/sylvia-commands/src",
+    "crates/sylvia-domain/src",
+    "crates/sylvia-engine/src",
+    "crates/sylvia-owner/src",
+    "crates/sylvia-provider/src",
+    "crates/sylvia-store/src",
+    "src-tauri/src",
+];
+
+fn collect_sentences() {
+    let crate_dir = std::path::PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").expect("set by cargo"));
+    let root = crate_dir.join("../..");
+    let mut found = sentences::Collected::default();
+    println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-changed=build_sentences.rs");
+    for folder in SPOKEN {
+        let folder = root.join(folder);
+        println!("cargo:rerun-if-changed={}", folder.display());
+        let mut files = Vec::new();
+        rust_files(&folder, &mut files);
+        files.sort();
+        for path in files {
+            let name = path.strip_prefix(&root).expect("under the root").to_string_lossy().replace('\\', "/");
+            // A module of tests in a file of its own.
+            if name
+                .split(['/', '.'])
+                .any(|part| part == "tests" || part.starts_with("tests_") || part.ends_with("_tests"))
+            {
+                continue;
+            }
+            found.read(&name, &std::fs::read_to_string(&path).expect("a readable source file"));
+        }
+    }
+    let out = std::path::PathBuf::from(std::env::var("OUT_DIR").expect("set by cargo"));
+    std::fs::write(out.join("sentences.rs"), found.to_rust()).expect("the build folder is writable");
+}
+
+fn rust_files(folder: &std::path::Path, files: &mut Vec<std::path::PathBuf>) {
+    for entry in std::fs::read_dir(folder).expect("a source folder") {
+        let path = entry.expect("a source file").path();
+        if path.is_dir() {
+            rust_files(&path, files);
+        } else if path.extension().is_some_and(|extension| extension == "rs") {
+            files.push(path);
+        }
+    }
+}
 
 fn main() {
+    collect_sentences();
     println!("cargo:rerun-if-changed=tests/common-controls-6.manifest");
     println!("cargo:rerun-if-changed=sylvia-gm-owner.manifest");
     if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {

@@ -8,6 +8,7 @@ use super::provider_config::{
 use crate::commands::params::{params, protocol, rejected, resolve_strict};
 use crate::dispatch_types::DispatchContext;
 use std::path::PathBuf;
+use std::sync::PoisonError;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_provider::config::discovery::{
     detect_local_providers, discover_provider_models, network_clients, Discover,
@@ -71,7 +72,13 @@ pub(crate) async fn handle_discover_provider_models(
         discover_provider_models(sources, &path, &request, network_clients().as_ref(), &now_isoformat)
             .await
             .map_err(config_error)?;
-    reply(&found)
+    let found = reply(&found)?;
+    if let Some(service) = params.get("preset_id").and_then(Json::as_str) {
+        let names = found["models"].as_array().into_iter().flatten().filter_map(|row| row["id"].as_str());
+        let mut listed = ctx.listed_models.lock().unwrap_or_else(PoisonError::into_inner);
+        listed.extend(names.map(|name| (service.to_owned(), name.to_owned())));
+    }
+    Ok(found)
 }
 
 /// One bounded agent-compatibility probe.
@@ -104,6 +111,10 @@ pub(crate) async fn handle_save_provider_settings(
     params: &JsonMap,
 ) -> CodedResult<Json> {
     let providers = &ctx.providers;
+    let named = |key: &str| params.get(key).and_then(Json::as_str).unwrap_or_default().trim().to_owned();
+    let chosen = (named("preset_id"), named("model_id"));
+    let listed_by_service =
+        ctx.listed_models.lock().unwrap_or_else(PoisonError::into_inner).contains(&chosen);
     let request = SaveProvider {
         provider_id: setting(params, "provider_id")?,
         preset_id: setting(params, "preset_id")?,
@@ -129,6 +140,7 @@ pub(crate) async fn handle_save_provider_settings(
         headers: setting(params, "headers")?,
         supports_streaming: setting(params, "supports_streaming")?,
         supports_tools: setting(params, "supports_tools")?,
+        listed_by_service,
         ..SaveProvider::default()
     };
     let path = config_path(ctx);

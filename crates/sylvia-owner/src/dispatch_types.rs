@@ -25,6 +25,8 @@ pub struct DispatchContext {
     /// Narration and provider-work leases, shared with the session loop's lifecycle hooks.
     pub leases: crate::leases::Leases,
     pub providers: Arc<dyn ProviderResolver>,
+    /// The model names each service listed to this owner, by service.
+    pub(crate) listed_models: Arc<std::sync::Mutex<std::collections::BTreeSet<(String, String)>>>,
     /// The GM turn's session loop over this owner's reads, with the leases as its hooks.
     pub campaign_loop: Arc<CampaignSessionLoop>,
     /// Writes a `provider_warning` record to local diagnostics.
@@ -54,6 +56,7 @@ impl DispatchContext {
         let campaign_loop = Arc::new(CampaignSessionLoop::new(Arc::new(owner), leases.loop_hooks()));
         Self {
             providers: Arc::new(crate::providers::OwnerProviders::new(&storage_root)),
+            listed_models: Arc::default(),
             host: CommandHost {
                 owner_id,
                 store,

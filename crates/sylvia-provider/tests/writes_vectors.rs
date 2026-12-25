@@ -95,6 +95,7 @@ fn save_request(params: &J) -> SaveProvider {
         declared_context_observed_at: get("declared_context_observed_at"),
         runtime_context_observed_at: get("runtime_context_observed_at"),
         configured_context_observed_at: get("configured_context_observed_at"),
+        listed_by_service: false,
     }
 }
 

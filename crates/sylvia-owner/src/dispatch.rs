@@ -270,6 +270,8 @@ pub async fn dispatch(context: &DispatchContext, method: Method, params: &JsonMa
         | M::CancelLocalReport
         | M::LoadDesktopDrafts
         | M::PreviewLocalReport
+        | M::ProblemReport
+        | M::OpenIssuePage
         | M::RecordLocalFault
         | M::SaveDesktopDrafts
         | M::SaveLocalReport

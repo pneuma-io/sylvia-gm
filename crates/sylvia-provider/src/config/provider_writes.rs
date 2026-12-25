@@ -11,7 +11,7 @@ use super::protection::unprotect_credentials;
 use super::provider_settings::{
     capacity_from_model_row, capacity_pairs, capacity_source, capacity_timestamp, chat_defaults,
     configured_model_exists, dict, is_profile_id, mapping_get, model_integer, native_setting,
-    provider_preset_id, require_configured_model, text, ConfigSources,
+    provider_preset_id, require_configured_model, text, ConfigSources, LISTED_MODELS,
 };
 use super::typed::given;
 use super::user_settings::{read_user_settings, write_user_settings};
@@ -279,6 +279,8 @@ pub struct SaveProvider {
     pub declared_context_observed_at: Data,
     pub runtime_context_observed_at: Data,
     pub configured_context_observed_at: Data,
+    /// The name came from a list the service itself gave this copy of Sylvia.
+    pub listed_by_service: bool,
 }
 
 impl Default for SaveProvider {
@@ -312,6 +314,7 @@ impl Default for SaveProvider {
             declared_context_observed_at: none(),
             runtime_context_observed_at: none(),
             configured_context_observed_at: none(),
+            listed_by_service: false,
         }
     }
 }
@@ -598,7 +601,16 @@ pub fn save_provider_settings(
     if !replaced {
         updated_models.push(replacement);
     }
-    let entry = dict(vec![
+    let mut listed = match existing.get_str(LISTED_MODELS) {
+        Some(Data::List(listed)) if provider_preset_id(&profile_id, Some(&existing)) == preset_key => {
+            listed.clone()
+        }
+        _ => Vec::new(),
+    };
+    if request.listed_by_service && !listed.iter().any(|name| name.as_str() == Some(&upstream_model_id)) {
+        listed.push(text(&upstream_model_id));
+    }
+    let mut entry = dict(vec![
         ("enabled", Data::Bool(true)),
         ("preset_id", text(preset_key)),
         ("mode", text(preset.mode)),
@@ -608,6 +620,9 @@ pub fn save_provider_settings(
         ("headers", headers_data(&stored_headers)),
         ("models", Data::List(updated_models)),
     ]);
+    if !listed.is_empty() {
+        set(&mut entry, LISTED_MODELS, Data::List(listed));
+    }
     set(get_mut(&mut document, "providers").expect("set above"), &profile_id, entry);
     write_user_settings(sources.seal, config_path, &document)?;
     Ok(dict(vec![
