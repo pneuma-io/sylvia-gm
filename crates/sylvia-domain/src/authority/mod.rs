@@ -563,11 +563,23 @@ pub struct MechanicsChoiceOption {
 }
 
 /// A rules-neutral post-result choice emitted by one deterministic mechanic.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Eq)]
 pub struct MechanicsChoiceRequest {
     pub choice_id: String,
     pub prompt: String,
     pub options: Vec<MechanicsChoiceOption>,
+    /// The option that means "no", when the Ruleset raises the question as an offer inside an
+    /// action that goes on without it. Setting such a question aside carries on with this option;
+    /// setting any other question aside drops the whole action that asked.
+    pub decline: Option<String>,
+}
+
+/// The question the player saw: its identity, words and options. `decline` is left out, so a
+/// question saved before its Ruleset declared one is still the same question.
+impl PartialEq for MechanicsChoiceRequest {
+    fn eq(&self, other: &Self) -> bool {
+        self.choice_id == other.choice_id && self.prompt == other.prompt && self.options == other.options
+    }
 }
 
 /// One authorized answer retained while the same deterministic action continues.
@@ -577,6 +589,8 @@ pub struct MechanicsChoiceAnswer {
     pub request: MechanicsChoiceRequest,
     pub option_id: String,
     pub session_id: Option<String>,
+    /// The player set the offer aside; `option_id` is its `decline`, not an answer they gave.
+    pub set_aside: bool,
 }
 
 /// The sole owner-authorized input injected when a pending mechanic resumes.
@@ -617,6 +631,20 @@ pub struct ResolveMechanicsChoiceCommand {
     pub session_id: Option<String>,
     /// `choice_sequence`, `0` by default.
     pub choice_sequence: i64,
+}
+
+/// The player sets a pending mechanics choice aside instead of answering it. Plain data; the owner
+/// checks it when it carries it out.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SetMechanicsChoiceAsideCommand {
+    pub campaign_id: String,
+    pub action_id: String,
+    /// This request's own identity: the same one again returns what it already did.
+    pub request_id: String,
+    pub owner_id: String,
+    pub choice_id: String,
+    pub choice_sequence: i64,
+    pub session_id: Option<String>,
 }
 
 /// One requested mechanic execution.
@@ -705,7 +733,8 @@ fn map_is_safe(map: &JsonMap) -> bool {
 
 /// Validates every successful mechanic output before any canonical write.
 pub fn mechanic_outcome_is_safe(outcome: &MechanicOutcome) -> bool {
-    if outcome.result.contains_key("mechanics_choice_answers") {
+    // Sylvia's own records of how a question was settled; a Ruleset can't write them.
+    if ["mechanics_choice_answers", "set_aside"].iter().any(|key| outcome.result.contains_key(*key)) {
         return false;
     }
     if !map_is_safe(&outcome.result) {
@@ -729,6 +758,9 @@ pub fn mechanic_outcome_is_safe(outcome: &MechanicOutcome) -> bool {
             if !option_ids.insert(option.option_id.as_str()) {
                 return false;
             }
+        }
+        if choice.decline.as_deref().is_some_and(|decline| !option_ids.contains(decline)) {
+            return false;
         }
         if !outcome.mutations.is_empty()
             || !outcome.consequences.is_empty()

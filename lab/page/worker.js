@@ -14,6 +14,7 @@ const PLAYS = new Set([
   'execute_panel_action',
   'execute_player_action',
   'resolve_mechanics_choice',
+  'set_mechanics_choice_aside',
   'submit_session_input',
 ]);
 

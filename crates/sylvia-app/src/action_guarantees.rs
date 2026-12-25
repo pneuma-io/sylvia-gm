@@ -27,10 +27,11 @@
 //! Every run goes through `PackageMechanic::run`: the same mechanic, state copies and dice as an
 //! ordinary call. Its seed adds a salt naming the run, so the ordinary call's dice are unchanged.
 
-use crate::package_mechanic::{MechanicFailure, PackageMechanic};
+use crate::package_mechanic::{MechanicFailure, PackageMechanic, PART_NOT_WORKED_OUT};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{MechanicContext, MechanicOutcome};
 use sylvia_domain::error::DomainError;
+use sylvia_engine::dice::RolledDie;
 use sylvia_engine::ruleset::action_guarantees::{ActionGuarantees, Boundary, Exit, Lifetime, PendingKind};
 
 /// The most steps one open state takes at a boundary, and the most states one boundary finishes;
@@ -69,20 +70,24 @@ impl Steps {
 /// The consequence kind of a guarantee gap.
 pub const GAP: &str = "action_guarantee_gap";
 
-/// Run `mechanic`'s tool against `context` with the runtime's guarantees.
+/// Run `mechanic`'s tool against `context` with the runtime's guarantees. `rolled` takes the dice of
+/// the steps it resolves first and of the tool itself.
 pub(crate) fn execute(
     mechanic: &PackageMechanic,
     context: &MechanicContext,
+    rolled: &mut Vec<RolledDie>,
 ) -> Result<MechanicOutcome, MechanicFailure> {
     let name = mechanic.tool_name();
-    let Some(guarantees) = mechanic.guarantees() else { return mechanic.run(name, context, None, false) };
+    let Some(guarantees) = mechanic.guarantees() else {
+        return mechanic.run_noting(name, context, None, false, rolled);
+    };
     let mut working = context.clone();
     let mut resolved = Vec::new();
     let mut steps = Steps::default();
     if let Some(boundary) = guarantees.boundary(name) {
-        resolve_open(mechanic, &guarantees, boundary, &mut working, &mut steps, &mut resolved)?;
+        resolve_open(mechanic, &guarantees, boundary, &mut working, &mut steps, &mut resolved, rolled)?;
     }
-    let outcome = mechanic.run(name, &working, None, false)?;
+    let outcome = mechanic.run_noting(name, &working, None, false, rolled)?;
     let mut gaps = Vec::new();
     let mut after_boundary = Vec::new();
     let mut left_open = Vec::new();
@@ -343,6 +348,7 @@ fn resolve_open(
     working: &mut MechanicContext,
     steps: &mut Steps,
     resolved: &mut Vec<(String, MechanicOutcome)>,
+    rolled: &mut Vec<RolledDie>,
 ) -> Result<(), MechanicFailure> {
     let namespace = mechanic.namespace();
     let ends = match boundary {
@@ -373,7 +379,7 @@ fn resolve_open(
         for ((kind, id), exit) in finishes.chain(ends_it) {
             let context = exit_context(working, exit, id);
             let salt = step_salt("boundary", kind, id, steps.taken(kind, id));
-            match mechanic.run(&exit.tool, &context, Some(&salt), false) {
+            match mechanic.run_noting(&exit.tool, &context, Some(&salt), false, rolled) {
                 Ok(outcome) if outcome.choice.is_some() => {
                     return Err(rejected(&format!(
                         "The open {} needs a player's choice before {ends} can end; resolve it first.",
@@ -454,6 +460,9 @@ fn merged(
             merged.participant_mutations.push(mutation.clone());
         }
         merged.consequences.extend(step.consequences.iter().cloned());
+        if let Some(words) = step.result.get(PART_NOT_WORKED_OUT) {
+            merged.result.insert(PART_NOT_WORKED_OUT.into(), words.clone());
+        }
         if let Some(tool) = tool {
             let mut entry = JsonMap::new();
             entry.insert("tool".into(), tool.as_str().into());
