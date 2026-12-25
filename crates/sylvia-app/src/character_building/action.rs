@@ -1,4 +1,5 @@
-//! A level taken in a campaign, by the Ruleset's own action (`advancement.action`).
+//! A flow's answers carried out in a campaign by the Ruleset's own action: a level taken
+//! (`advancement.action`), or a choice made outside one (`between_levels.action`).
 //!
 //! The action runs as any other: on the campaign's state, with the campaign's dice, in the
 //! ordinary transaction. The engine does the two things a Ruleset can't. Before the action it
@@ -28,6 +29,7 @@ pub(crate) enum NotTaken {
 /// A level whose picks passed, until its action has run.
 pub(crate) struct Level<'a> {
     rules: &'a Rules,
+    stage: Stage,
     id: String,
     before: Character,
     campaign: Json,
@@ -62,6 +64,7 @@ impl Rules {
     /// Check the picks in `parameters` for the character they name, in the campaign as it stands.
     pub(crate) fn begin_level(
         &self,
+        stage: Stage,
         parameters: &JsonMap,
         state: &JsonMap,
         participants: &JsonMap,
@@ -70,7 +73,7 @@ impl Rules {
         let [character, character_state, picks] = ACTION_PARAMETERS;
         let id = |name: &str| parameters.get(name).and_then(Json::as_str);
         let (Some(id), Some(state_id)) = (id(character), id(character_state)) else {
-            return refuse("Name the character who takes the level.");
+            return refuse("Name the character.");
         };
         if id != state_id {
             return refuse("Input 'character' and input 'character_state' must name the same character.");
@@ -82,17 +85,11 @@ impl Rules {
         let campaign = campaign_of(&self.package_id, state);
         let empty = json!({});
         let picks = parameters.get(picks).unwrap_or(&empty);
-        match self.checked(Stage::Advancement, &before, picks, &campaign) {
-            Ok(checked) => Ok(Level { rules: self, id: id.to_owned(), before, campaign, checked }),
+        match self.checked(stage, &before, picks, &campaign) {
+            Ok(checked) => Ok(Level { rules: self, stage, id: id.to_owned(), before, campaign, checked }),
             Err(findings) => match findings.iter().find(|finding| finding.is_ruleset_defect()) {
                 Some(defect) => Err(NotTaken::Defect(format!("{}: {}", defect.code, defect.reason))),
-                None => Err(NotTaken::Refused(self.guide(
-                    Stage::Advancement,
-                    &before,
-                    picks,
-                    &campaign,
-                    &findings,
-                ))),
+                None => Err(NotTaken::Refused(self.guide(stage, &before, picks, &campaign, &findings))),
             },
         }
     }
@@ -138,7 +135,7 @@ impl Level<'_> {
         }
         let (next, disagreements) = self
             .rules
-            .finish(Stage::Advancement, &self.before, next, &self.checked.walk, &self.campaign)
+            .finish(self.stage, &self.before, next, &self.checked.walk, &self.campaign)
             .map_err(|refusal: Refusal| {
                 refusal
                     .findings

@@ -20,6 +20,11 @@
 //!     apply: <tool>
 //!     action: <public tool>          # optional: what the card and the Game Master call
 //!     awarded_by: [<public tool>]    # optional: the tools that award a level
+//!   between_levels:                  # optional: choices open outside a level
+//!     facts: <tool>
+//!     choices: [...]
+//!     apply: <tool>
+//!     action: <public tool>          # optional: what the card and the Game Master call
 //!   derive: [{set: {field, value}, condition}]   # computed state, after every apply
 //! ```
 //!
@@ -201,6 +206,15 @@ pub struct Advancement {
     pub awarded_by: Vec<String>,
 }
 
+/// Choices a character has open outside a level: one an earlier version of the rules never asked for,
+/// say. The flow's `facts` say what is open now, and with nothing on offer there is no card.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BetweenLevels {
+    pub flow: Flow,
+    /// The public tool that records the answers in play, with the inputs of [`Advancement::action`].
+    pub action: Option<String>,
+}
+
 /// One computed state field.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Calculation {
@@ -214,10 +228,32 @@ pub struct CharacterBuilding {
     pub participant_kind: String,
     pub creation: Option<Flow>,
     pub advancement: Option<Advancement>,
+    pub between_levels: Option<BetweenLevels>,
     pub derive: Vec<Calculation>,
 }
 
 impl CharacterBuilding {
+    /// Every flow, by its key in the section.
+    pub fn flows(&self) -> impl Iterator<Item = (&'static str, &Flow)> {
+        let creation = self.creation.as_ref().map(|flow| ("creation", flow));
+        let advancement = self.advancement.as_ref().map(|advancement| ("advancement", &advancement.flow));
+        let between = self.between_levels.as_ref().map(|between| ("between_levels", &between.flow));
+        [creation, advancement, between].into_iter().flatten()
+    }
+
+    /// The public tools that carry a flow's answers out in play, each with its flow and that flow's key.
+    fn actions(&self) -> impl Iterator<Item = (&'static str, &str, &Flow)> {
+        let advancement = self
+            .advancement
+            .as_ref()
+            .and_then(|advancement| Some(("advancement", advancement.action.as_deref()?, &advancement.flow)));
+        let between = self
+            .between_levels
+            .as_ref()
+            .and_then(|between| Some(("between_levels", between.action.as_deref()?, &between.flow)));
+        [advancement, between].into_iter().flatten()
+    }
+
     /// Every choice of every flow, depth first, with its flow name.
     pub fn all_choices(&self) -> Vec<(&'static str, &Choice)> {
         fn walk<'a>(flow: &'static str, choices: &'a [Choice], out: &mut Vec<(&'static str, &'a Choice)>) {
@@ -227,11 +263,8 @@ impl CharacterBuilding {
             }
         }
         let mut out = Vec::new();
-        if let Some(creation) = &self.creation {
-            walk("creation", &creation.choices, &mut out);
-        }
-        if let Some(advancement) = &self.advancement {
-            walk("advancement", &advancement.flow.choices, &mut out);
+        for (name, flow) in self.flows() {
+            walk(name, &flow.choices, &mut out);
         }
         out
     }
@@ -602,6 +635,18 @@ impl Reader {
         let default = self.expression(map, "default", path, false);
         let recommended = self.expression(map, "recommended", path, false);
         let last_resort = self.expression(map, "last_resort", path, false);
+        if path.starts_with(".between_levels.") {
+            for key in ["default", "recommended", "last_resort"] {
+                if map.get(key).is_some_and(|value| !value.is_null()) {
+                    self.report(
+                        "character_building_field",
+                        &format!("{path}.{key}"),
+                        format!("A choice outside a level doesn't take '{key}': the player is told nothing was picked for them."),
+                        format!("Remove '{key}'."),
+                    );
+                }
+            }
+        }
         let pick = pick?;
         let expects = |key: &str| match key {
             "options" => pick != Pick::Text,
@@ -968,7 +1013,7 @@ pub fn parse(section: &Json, tools: &[String]) -> Result<CharacterBuilding, Vec<
     let Some(map) = reader.object(section, "", "'character_building'") else {
         return Err(reader.findings);
     };
-    reader.known_keys(map, "", &["participant_kind", "creation", "advancement", "derive"]);
+    reader.known_keys(map, "", &["participant_kind", "creation", "advancement", "between_levels", "derive"]);
     let participant_kind = reader.text(map, "participant_kind", "", true);
     let creation = match map.get("creation") {
         None | Some(Json::Null) => None,
@@ -1014,6 +1059,15 @@ pub fn parse(section: &Json, tools: &[String]) -> Result<CharacterBuilding, Vec<
             })
         }),
     };
+    let between_levels = match map.get("between_levels") {
+        None | Some(Json::Null) => None,
+        Some(value) => reader.object(value, ".between_levels", "'between_levels'").and_then(|between| {
+            reader.known_keys(between, ".between_levels", &["facts", "choices", "apply", "action"]);
+            let flow = reader.flow(between, ".between_levels");
+            let action = reader.text(between, "action", ".between_levels", false);
+            Some(BetweenLevels { flow: flow?, action })
+        }),
+    };
     if map.get("creation").is_none() && map.get("advancement").is_none() {
         reader.report(
             "character_building_empty",
@@ -1027,18 +1081,15 @@ pub fn parse(section: &Json, tools: &[String]) -> Result<CharacterBuilding, Vec<
         participant_kind: participant_kind.unwrap_or_default(),
         creation,
         advancement,
+        between_levels,
         derive,
     };
-    for (flow, path) in [
-        (building.creation.as_ref(), ".creation"),
-        (building.advancement.as_ref().map(|advancement| &advancement.flow), ".advancement"),
-    ] {
-        let Some(flow) = flow else { continue };
+    for (path, flow) in building.flows() {
         for (key, tool) in [("apply", Some(&flow.apply)), ("facts", flow.facts.as_ref())] {
             match tool {
                 Some(tool) if !tools.contains(tool) => reader.report(
                     "character_building_apply_tool",
-                    &format!("{path}.{key}"),
+                    &format!(".{path}.{key}"),
                     format!("No tool '{tool}' is declared."),
                     "Name an internal tool of this Ruleset that takes character and character_state.",
                 ),
@@ -1046,11 +1097,11 @@ pub fn parse(section: &Json, tools: &[String]) -> Result<CharacterBuilding, Vec<
             }
         }
     }
-    if let Some(action) = building.advancement.as_ref().and_then(|advancement| advancement.action.as_ref()) {
-        if !tools.contains(action) {
+    for (path, action, _) in building.actions() {
+        if !tools.iter().any(|tool| tool == action) {
             reader.report(
                 "character_building_action",
-                ".advancement.action",
+                &format!(".{path}.action"),
                 format!("No tool '{action}' is declared."),
                 "Name a public tool of this Ruleset that takes character, character_state and picks, and calls the apply tool.",
             );
@@ -1203,7 +1254,7 @@ pub const APPLY_PARAMETERS: [&str; 2] = ["character", "character_state"];
 /// choice id, and the option rows they picked.
 pub const APPLY_INPUTS: [&str; 2] = ["picks", "chosen"];
 
-/// The inputs `advancement.action` takes, all required and no others: the character, its state,
+/// The inputs a flow's `action` takes, all required and no others: the character, its state,
 /// and the player's answers by choice id.
 pub const ACTION_PARAMETERS: [&str; 3] = ["character", "character_state", PICKS];
 
@@ -1216,28 +1267,31 @@ pub const PICKS: &str = "picks";
 /// player first, and false when the player took it themselves.
 pub const ACTION_INPUTS: [&str; 2] = ["chosen", "confirm"];
 
-/// The tool a Ruleset's `character_building.advancement` names as its `action`, as written.
-pub fn action_tool(ruleset: &sylvia_base::yaml::Data) -> Option<String> {
-    level_action(ruleset.get_str(SECTION)?).map(str::to_owned)
+/// The flows whose answers a public tool can carry out in play.
+const ACTION_FLOWS: [&str; 2] = ["advancement", "between_levels"];
+
+/// The tools a Ruleset's `character_building` flows name as their `action`, as written, each with its
+/// flow's key.
+pub fn action_tools(ruleset: &sylvia_base::yaml::Data) -> Vec<(&'static str, String)> {
+    ruleset.get_str(SECTION).map_or_else(Vec::new, flow_actions)
 }
 
-/// [`action_tool`], from the `character_building` section itself.
-pub fn level_action(section: &sylvia_base::yaml::Data) -> Option<&str> {
-    match section.get_str("advancement")?.get_str("action") {
-        Some(sylvia_base::yaml::Data::Str(name)) => Some(name),
+/// [`action_tools`], from the `character_building` section itself.
+pub fn flow_actions(section: &sylvia_base::yaml::Data) -> Vec<(&'static str, String)> {
+    let named = |flow: &'static str| match section.get_str(flow)?.get_str("action") {
+        Some(sylvia_base::yaml::Data::Str(name)) => Some((flow, name.clone())),
         _ => None,
-    }
+    };
+    ACTION_FLOWS.into_iter().filter_map(named).collect()
 }
 
 /// The tools a Ruleset's `character_building` flows name as their `apply` tool, as written.
 pub fn apply_tools(ruleset: &sylvia_base::yaml::Data) -> Vec<String> {
     use sylvia_base::yaml::Data;
     let Some(section) = ruleset.get_str(SECTION) else { return Vec::new() };
-    let creation = section.get_str("creation");
-    let advancement = section.get_str("advancement");
-    [creation, advancement]
+    ["creation", "advancement", "between_levels"]
         .into_iter()
-        .flatten()
+        .filter_map(|flow| section.get_str(flow))
         .filter_map(|flow| match flow.get_str("apply") {
             Some(Data::Str(name)) => Some(name.clone()),
             _ => None,
@@ -1277,12 +1331,7 @@ pub fn check(ruleset: &sylvia_base::yaml::Data) -> Vec<Finding> {
         Err(findings) => return findings,
     };
     let mut findings = Vec::new();
-    let flows = [
-        (building.creation.as_ref(), "creation"),
-        (building.advancement.as_ref().map(|advancement| &advancement.flow), "advancement"),
-    ];
-    for (flow, name) in flows {
-        let Some(flow) = flow else { continue };
+    for (name, flow) in building.flows() {
         for (key, tool_name) in [("apply", Some(&flow.apply)), ("facts", flow.facts.as_ref())] {
             let Some(tool_name) = tool_name else { continue };
             findings.extend(tool_parameters(ruleset, tools, tool_name, &format!(".{name}.{key}")));
@@ -1290,28 +1339,34 @@ pub fn check(ruleset: &sylvia_base::yaml::Data) -> Vec<Finding> {
         // Only the apply tool reads the picks; the facts tool runs before there are any.
         findings.extend(apply_tool_literal_ids(ruleset, &flow.apply));
     }
-    if let Some((advancement, action)) = building
-        .advancement
-        .as_ref()
-        .and_then(|advancement| Some((advancement, advancement.action.as_ref()?)))
-    {
-        findings.extend(action_shape(ruleset, tools, action, &advancement.flow));
+    let mut taken: Vec<&str> = Vec::new();
+    for (path, action, flow) in building.actions() {
+        findings.extend(action_shape(ruleset, tools, action, path, flow));
+        if taken.contains(&action) {
+            findings.push(Finding::new(
+                "character_building_action",
+                &format!(".{path}.action"),
+                format!("The tool '{action}' is the action of another flow too, so its answers would be checked against that flow's choices."),
+                "Give each flow an action of its own.",
+            ));
+        }
+        taken.push(action);
     }
     findings
 }
 
-/// The findings for an `advancement.action` that isn't one: inputs other than
-/// [`ACTION_PARAMETERS`], or a level that never reaches the apply tool with the checked answers.
+/// The findings for a flow's `action` that isn't one: inputs other than [`ACTION_PARAMETERS`], or
+/// answers that never reach the apply tool.
 fn action_shape(
     ruleset: &sylvia_base::yaml::Data,
     tools: &[(sylvia_base::yaml::Data, sylvia_base::yaml::Data)],
     name: &str,
+    path: &str,
     flow: &Flow,
 ) -> Vec<Finding> {
     use sylvia_base::yaml::Data;
-    let path = ".advancement.action";
     let report = |message: String, guidance: String| {
-        Finding::new("character_building_action", path, message, guidance)
+        Finding::new("character_building_action", &format!(".{path}.action"), message, guidance)
     };
     if *name == flow.apply || flow.facts.as_deref() == Some(name) {
         return vec![report(
@@ -1341,7 +1396,7 @@ fn action_shape(
     {
         findings.push(report(
             format!(
-                "The tool '{name}' takes {}. A level is taken from the character and the player's answers, and nothing else.",
+                "The tool '{name}' takes {}. It is given the character and the player's answers, and nothing else.",
                 if names.is_empty() { "no inputs".into() } else { names.join(", ") }
             ),
             "Give it exactly these parameters, all required: character (resolve: participant), character_state (resolve: entity) and picks (type: object).".into(),
@@ -1353,7 +1408,7 @@ fn action_shape(
         .and_then(|(_, tool)| tool.get_str("effects"));
     if !body.is_some_and(|effects| calls_with(effects, &flow.apply, &APPLY_INPUTS)) {
         findings.push(report(
-            format!("The tool '{name}' never calls '{}' with the checked answers, so no level would be taken.", flow.apply),
+            format!("The tool '{name}' never calls '{}' with the checked answers, so they would change nothing.", flow.apply),
             format!(
                 "Call it from the action's effects: call: {}, params: {{character: '{{_character_id}}', character_state: '{{_character_state_id}}', picks: '{{picks}}', chosen: '{{chosen}}'}}.",
                 flow.apply
@@ -1584,6 +1639,40 @@ tools:
                 "{to}: {found:?}"
             );
         }
+    }
+
+    /// `between_levels` is a flow with an action of its own, held to the same shape as the level's.
+    #[test]
+    fn choices_between_levels_are_a_flow_with_an_action_of_their_own() {
+        let mut section = minimal();
+        section["between_levels"] = json!({
+            "facts": "apply_creation",
+            "choices": [{"id": "gift", "label": "Gift", "pick": "many", "count": {"min": "0", "max": "1"},
+                         "options": {"from": "facts.gifts", "label": "option.name"}}],
+            "apply": "apply_creation", "action": "apply_level"
+        });
+        let building = parse(&section, &tools()).unwrap();
+        assert_eq!(building.flows().map(|(name, _)| name).last(), Some("between_levels"));
+        assert_eq!(building.between_levels.as_ref().unwrap().action.as_deref(), Some("apply_level"));
+        let gift = building.all_choices().pop().unwrap();
+        assert_eq!((gift.0, gift.1.id.as_str()), ("between_levels", "gift"));
+        for (key, value, code) in [
+            ("action", "nothing", "character_building_action"),
+            ("apply", "nothing", "character_building_apply_tool"),
+            ("awarded_by", "apply_level", "character_building_unknown_key"),
+        ] {
+            let mut wrong = section.clone();
+            wrong["between_levels"][key] = json!(value);
+            let found = parse(&wrong, &tools()).unwrap_err();
+            assert!(
+                found.iter().any(|found| found.code == code
+                    && found.path == format!("character_building.between_levels.{key}")),
+                "{key}: {found:?}"
+            );
+        }
+        section["between_levels"]["choices"][0]["default"] = json!("'ring'");
+        let found = parse(&section, &tools()).unwrap_err();
+        assert_eq!(found[0].path, "character_building.between_levels.choices[0].default");
     }
 
     /// What only the player's card reads: where a choice starts, an option's edge, and the tools whose

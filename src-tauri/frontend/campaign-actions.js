@@ -461,7 +461,9 @@
   }
   /** The offers a start waits for: the levels of the characters the player plays. @param {unknown} offers @returns {JsonRecord[]} */
   function startingOffers(offers) {
-    return Array.isArray(offers) ? offers.filter((offer) => offer?.open === true && offer.played !== false) : [];
+    const starts = (/** @type {JsonRecord | null} */ offer) =>
+      offer?.open === true && offer.played !== false && offer.stage !== 'between_levels';
+    return Array.isArray(offers) ? offers.filter(starts) : [];
   }
   /**
    * The level-up offer this start waits for, saving the start, or null: the rules offer a level for

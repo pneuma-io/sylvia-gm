@@ -498,6 +498,30 @@ The ruleset check reports a key in the wrong place and an expression that doesn'
 the wrong kind of value is reported when the choice is offered.
 [Character building](character-building.md#the-level-up-card) has the whole of the card.
 
+## A choice an older version never asked for
+
+A new version of a Ruleset may ask for something at a level that characters are already past. Without
+more, a sailor of rank 3 would never be asked for the knots rank 2 now teaches. `between_levels`
+(optional) offers it outside a level, on a card of its own that the player may leave alone:
+
+```yaml
+character_building:
+  between_levels:
+    facts: count_missing_knots         # publishes missing: 2 for this sailor
+    choices:
+    - id: knots
+      label: Knots learned already
+      pick: many
+      when: facts.missing > 0
+      count: {min: '0', max: facts.missing}
+      options: {from: definitions.knots, label: option.name}
+    apply: learn_knots
+    action: name_knots                 # public; the same inputs as a level's action
+```
+
+[Character building](character-building.md#choices-outside-a-level) says when the card shows and what
+the engine checks.
+
 ## What a panel says about each character
 
 A panel that shows characters can have lines worked out for each of them, such as a skill with its

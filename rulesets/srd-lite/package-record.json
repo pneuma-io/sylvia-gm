@@ -49080,22 +49080,16 @@
             "x-sylvia-gm-reference": "entity",
             "x-sylvia-gm-role": "choice"
           },
-          "options": {
-            "description": "The options the character already has, by name, such as Eldritch Mind or Agonizing Blast (Eldritch Blast).",
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 10,
-            "minItems": 1,
-            "type": "array",
-            "uniqueItems": true,
+          "picks": {
+            "description": "The answer to each choice, by choice id: an option id, a list of option ids, or a mapping where the refusal says so. Leave it empty ({}) to be told every choice and what it allows.",
+            "type": "object",
             "x-sylvia-gm-role": "choice"
           }
         },
         "required": [
           "character",
           "character_state",
-          "options"
+          "picks"
         ],
         "type": "object"
       },

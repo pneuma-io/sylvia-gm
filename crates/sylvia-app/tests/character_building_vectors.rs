@@ -970,6 +970,7 @@ fn sorted_spells(levels: &J) -> Vec<String> {
         .filter_map(J::as_str)
         .map(str::to_owned)
         .collect()
+}
 
 /// The options `character` holds of `set`: in its list of class options, and in the sheet field the
 /// set names instead.

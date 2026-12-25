@@ -126,11 +126,11 @@ fn list(items: Vec<JsonMap>) -> Json {
 fn row_74(python: &Json) -> Json {
     const SKILL: (&str, &str) = (
         "4efb46ab4919d3942b63c91ab8d5a940b5eb38afc4ead2e01e091e187665c5c2",
-        "37e73b1f06af56a79c381e3d48dc968329e9c036f63ce58093016b572b638507",
+        "f82cb487424335f1d9d46fa1340c0304cb87fbc94fed4e5907c704cac7113caa",
     );
     const PROMPT: (&str, &str) = (
         "8a1ebb75c80d936009abde42e32711ba367be71f652be60851e11116f3209b72",
-        "1d91f1657cd848c314ac8436a1594397b0d1e6f42ca180d130321032d12d95ef",
+        "729a45a15f57e32b579d6fc57181d56cff68fcad4c77e03b8de7495f78f3b5fb",
     );
     let mut value = python.clone();
     if value == json!(["ok", SKILL.0]) {
@@ -138,7 +138,7 @@ fn row_74(python: &Json) -> Json {
     }
     if value["sha256"] == PROMPT.0 && value["length"] == 19_018 {
         value["sha256"] = json!(PROMPT.1);
-        value["length"] = json!(22_646);
+        value["length"] = json!(22_801);
     }
     value
 }

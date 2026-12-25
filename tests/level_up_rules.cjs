@@ -232,4 +232,49 @@ const oldRulesOffer = (extra = {}) => ({
   ...extra,
 });
 
-module.exports = { cardFor, choice, oldRulesOffer, option, RECOMMENDED, recommendedFor, waitingOffer };
+/** The card of a druid whose Wild Shape forms an earlier version never asked for; `known` are saved already. */
+function betweenLevelsCard(picks = {}, known = []) {
+  const options = [
+    option('riding_horse', 'Riding Horse'),
+    option('rat', 'Rat'),
+    option('spider', 'Spider'),
+    option('wolf', 'Wolf'),
+    option('weasel', 'Weasel'),
+  ].filter((form) => !known.includes(form.id));
+  const most = 4 - known.length;
+  const given = picks.class_options?.wild_shape_forms;
+  const forms = (given || []).filter((id) => options.some((form) => form.id === id)).slice(0, most);
+  return {
+    stage: 'between_levels',
+    open: true,
+    reason: null,
+    waiting: false,
+    level: null,
+    next_level: null,
+    earned_level: null,
+    maximum_level: null,
+    character: 'sela',
+    name: 'Sela Marsh',
+    played: true,
+    campaign_revision: 7,
+    awarded_by: null,
+    choices: [
+      choice('class_options', 'Wild Shape forms', 'many', options, { row: 'wild_shape_forms', count: [0, most] }),
+    ],
+    picks: given ? { class_options: { wild_shape_forms: forms } } : {},
+    missing: [],
+    ready: forms.length > 0,
+    ...(forms.length ? { gives: [{ label: 'Options', value: 'Wolf' }] } : {}),
+  };
+}
+
+module.exports = {
+  betweenLevelsCard,
+  cardFor,
+  choice,
+  oldRulesOffer,
+  option,
+  RECOMMENDED,
+  recommendedFor,
+  waitingOffer,
+};

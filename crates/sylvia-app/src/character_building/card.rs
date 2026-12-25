@@ -50,6 +50,9 @@ impl Rules {
         }
         let picks = Json::Object(picks);
         let mut walk = walk.expect("the answers are read at least once");
+        if super::closes(stage, &walk, &mut offer) {
+            return Card { offer, picks, missing: Vec::new(), ready: false };
+        }
         let mut findings = std::mem::take(&mut walk.findings);
         findings.extend(super::misplaced(&walk, &picks));
         let missing: Vec<String> = walk
@@ -60,10 +63,19 @@ impl Rules {
             .collect();
         let broken = offer.findings.iter().any(super::Finding::refuses);
         if broken {
-            offer.reason = Some("These rules have a mistake, so this level can't be taken.".into());
+            offer.reason = Some(mistaken(stage).into());
         }
+        let decided = stage != Stage::BetweenLevels || walk.undecided().is_empty();
         offer.choices = walk.offered;
-        Card { offer, picks, ready: findings.is_empty() && !broken, missing }
+        Card { offer, picks, ready: findings.is_empty() && decided && !broken, missing }
+    }
+}
+
+/// What the player reads when the Ruleset itself is at fault.
+pub(crate) fn mistaken(stage: Stage) -> &'static str {
+    match stage {
+        Stage::BetweenLevels => "These rules have a mistake, so this can't be chosen now.",
+        Stage::Creation | Stage::Advancement => "These rules have a mistake, so this level can't be taken.",
     }
 }
 

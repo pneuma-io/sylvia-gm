@@ -117,6 +117,9 @@ card is made from it, when it shows, and what an author can set.
   history. `character_offer` is one card with its answers.
 - The button is a direct player action with the source `{kind: "level_up"}` and the selection
   `{character, picks}`.
+- "Choices to make" is the same card for what `character_building.between_levels` still asks a character
+  outside a level. Its selection also carries `between_levels: true`, and a waiting level's card comes
+  first.
 - SRD Lite's tables are the `srd_advancement_*` definitions: one row per class and class level, the
   subclasses, the feats and the option sets. The spells come from `definitions.spell_grants` and the
   `srd_advancement_spell_*` tables.

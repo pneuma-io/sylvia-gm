@@ -49,6 +49,9 @@ impl Rules {
         };
         let picks = if picks.is_object() { picks.clone() } else { json!({}) };
         let base = self.walk_open(stage, scope.clone(), &picks, &mut Vec::new());
+        if stage == Stage::BetweenLevels && base.offered.is_empty() {
+            return findings.iter().map(|finding| line(&finding.reason)).collect();
+        }
         let named = |key: &str| base.offered.iter().find(|choice| choice.key() == key);
         let label = |key: &str| named(key).map_or_else(|| key.to_owned(), |choice| choice.label.clone());
         let wrong: Vec<&Finding> =

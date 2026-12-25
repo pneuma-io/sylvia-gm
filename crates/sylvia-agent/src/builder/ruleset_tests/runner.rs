@@ -38,6 +38,7 @@ use sylvia_app::authority::owner_close::close_owner;
 use sylvia_app::authority::sequence_owner::AuthoritySequences;
 use sylvia_app::authority::{content_reads, direct_actions, player_reads, snapshots, turn_reads, turns};
 use sylvia_app::bundled_packages::BundledPackages;
+use sylvia_app::character_building::Stage;
 use sylvia_app::knowledge_search;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::authority::{
@@ -866,7 +867,8 @@ async fn play_action(
 }
 
 /// One `level_up_card` step (Sylvia's own scenarios): the player opens the level-up card of
-/// `character` and answers it with `picks`. The receipt is the card as the page then shows it.
+/// `character` and answers it with `picks`; with `between_levels: true`, the card of the choices open to
+/// them outside a level. The receipt is the card as the page then shows it.
 async fn read_level_up_card(
     store: &StoreHandle,
     step: &JsonMap,
@@ -875,8 +877,13 @@ async fn read_level_up_card(
     played.tool_results = Vec::new();
     let character = required(step, "character")?.as_str().unwrap_or_default();
     let picks = step.get("picks").cloned().unwrap_or_else(|| Json::Object(JsonMap::new()));
+    let stage = match step.get("between_levels") {
+        Some(Json::Bool(true)) => Stage::BetweenLevels,
+        _ => Stage::Advancement,
+    };
     let card =
-        sylvia_app::authority::advancement::character_offer(store, CAMPAIGN_ID, character, picks).await?;
+        sylvia_app::authority::advancement::character_offer(store, CAMPAIGN_ID, character, stage, picks)
+            .await?;
     played.receipt = Some(card);
     Ok(())
 }

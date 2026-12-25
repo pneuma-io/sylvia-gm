@@ -60,6 +60,8 @@ const FIGHT: &str = "combat";
 pub enum Stage {
     Creation,
     Advancement,
+    /// Choices open outside a level (`between_levels`).
+    BetweenLevels,
 }
 
 impl Stage {
@@ -67,6 +69,7 @@ impl Stage {
         match self {
             Self::Creation => "creation",
             Self::Advancement => "advancement",
+            Self::BetweenLevels => "between_levels",
         }
     }
 }
@@ -507,13 +510,19 @@ impl Rules {
         let Some(mut walk) = walk else {
             if findings.is_empty() {
                 findings.push(Finding::ruleset("closed", None, offer.reason.unwrap_or_default()));
-                findings[0].code =
-                    if stage == Stage::Advancement { "advancement_closed" } else { "creation_closed" };
+                findings[0].code = match stage {
+                    Stage::Creation => "creation_closed",
+                    Stage::Advancement => "advancement_closed",
+                    Stage::BetweenLevels => "between_levels_closed",
+                };
             }
             return Err(findings);
         };
         findings.append(&mut walk.findings);
         findings.extend(misplaced(&walk, picks));
+        if findings.is_empty() && stage == Stage::BetweenLevels {
+            findings.extend(walk.undecided());
+        }
         if findings.is_empty() {
             Ok(Checked { walk, offer })
         } else {
@@ -653,6 +662,7 @@ impl Rules {
         match stage {
             Stage::Creation => self.building.creation.as_ref(),
             Stage::Advancement => self.building.advancement.as_ref().map(|advancement| &advancement.flow),
+            Stage::BetweenLevels => self.building.between_levels.as_ref().map(|between| &between.flow),
         }
     }
 
@@ -668,6 +678,9 @@ impl Rules {
         let (scope, mut offer) = self.open(stage, character, campaign);
         let Some(scope) = scope else { return (None, offer) };
         let walk = self.walk_open(stage, scope, picks, &mut offer.findings);
+        if closes(stage, &walk, &mut offer) {
+            return (None, offer);
+        }
         (Some(walk), offer)
     }
 
@@ -690,6 +703,7 @@ impl Rules {
             offer.reason = Some(match stage {
                 Stage::Creation => "These rules don't say how to make a character.".into(),
                 Stage::Advancement => "These rules have no advancement rules.".into(),
+                Stage::BetweenLevels => NOTHING_TO_CHOOSE.into(),
             });
             return (None, offer);
         };
@@ -1494,6 +1508,19 @@ impl Rules {
     }
 }
 
+/// Why choices outside a level aren't open.
+const NOTHING_TO_CHOOSE: &str = "There's nothing to choose for this character now.";
+
+/// Closes `offer` when it is for choices outside a level and `walk` found none to make.
+fn closes(stage: Stage, walk: &Walk, offer: &mut Offer) -> bool {
+    let nothing = stage == Stage::BetweenLevels && walk.offered.is_empty();
+    if nothing {
+        offer.open = false;
+        offer.reason = Some(NOTHING_TO_CHOOSE.into());
+    }
+    nothing
+}
+
 /// What is wrong with `picks` as a whole: a choice on offer without an answer, and answers to
 /// choices that aren't on offer. What is wrong with one answer is the walk's own finding.
 fn misplaced(walk: &Walk, picks: &Json) -> Vec<Finding> {
@@ -1601,6 +1628,26 @@ impl Walk {
 
     fn pick_json(&self) -> Result<Json, String> {
         to_json(&self.pick)
+    }
+
+    /// Every choice on offer as still to make, when no answer picks anything: a level goes ahead on
+    /// optional choices left alone, and outside one there would be nothing to record.
+    fn undecided(&self) -> Vec<Finding> {
+        fn picks_something(answer: &Value) -> bool {
+            match answer {
+                Value::Dict(rows) => rows.values().any(picks_something),
+                Value::List(items) => !items.is_empty(),
+                _ => true,
+            }
+        }
+        if !self.texts.is_empty() || self.pick.values().any(picks_something) {
+            return Vec::new();
+        }
+        let missing = |choice: &OfferedChoice| {
+            let reason = format!("Choose {}.", choice.label);
+            Finding::player("choice_missing", &choice.key(), Json::Null, allowed_of(choice), reason)
+        };
+        self.offered.iter().map(missing).collect()
     }
 }
 

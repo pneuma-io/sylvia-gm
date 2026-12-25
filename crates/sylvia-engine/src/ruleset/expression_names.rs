@@ -279,7 +279,7 @@ fn names_unknown(ruleset: &Data, any_private: bool) -> Vec<UnknownName> {
     for apply in super::character_building::apply_tools(ruleset) {
         passed.entry(apply).or_default().extend(super::character_building::APPLY_INPUTS.map(String::from));
     }
-    if let Some(action) = super::character_building::action_tool(ruleset) {
+    for (_, action) in super::character_building::action_tools(ruleset) {
         passed.entry(action).or_default().extend(super::character_building::ACTION_INPUTS.map(String::from));
     }
     let mut written = BTreeMap::new();

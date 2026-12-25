@@ -233,8 +233,9 @@ them; call with empty `picks` to see what is open. The player confirms every lev
 one level at a time until the earned target is reached.
 A character whose class levels grant Expertise but who has none recorded gets it recorded once with
 `record_srd_expertise`, from their notes or the player.
-A character whose notes name an Eldritch Invocation or a Metamagic option the sheet doesn't list
-gets it recorded with `record_srd_class_options`.
+An option the sheet lacks, such as an Eldritch Invocation in a character's notes or a Druid's Wild Shape
+forms, is the player's to pick on their "Choices to make" card; if they tell you, call
+`record_srd_class_options`.
 
 The engine commits the level, class, ability/proficiency choices, HP maximum and resource
 changes together. It does not heal the character or restore spent uses;

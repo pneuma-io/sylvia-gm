@@ -5,7 +5,7 @@
 //! state, the previewer through the player-known scene boundary.
 
 use crate::character_building::action::{self, NotTaken};
-use crate::character_building::{Rules, Unavailable};
+use crate::character_building::{Rules, Stage, Unavailable};
 use crate::package_runtime::{parse_runtime, validate_runtime_declaration, PackageRuntimeFailure};
 use crate::player_actions::{PlayerControls, SpatialOperation};
 use crate::result_cards::{project_activity_label, project_result_card};
@@ -310,7 +310,7 @@ struct Inner {
     /// The runtime's `action_guarantees`, read on first use.
     guarantees: OnceLock<Option<Arc<ActionGuarantees>>>,
     /// The character rules, when this tool is the one that takes a level by them.
-    level_rules: Option<Arc<Rules>>,
+    character_rules: Option<(Arc<Rules>, Stage)>,
 }
 
 /// One exact package declaration compiled into a data-only closure. Cloning shares it; two
@@ -352,16 +352,15 @@ pub fn materialize_package_mechanic(
     }
     let runtime = parse_runtime(package_id, runtime_bytes)?;
     validate_runtime_declaration(&runtime, declaration)?;
-    let level_rules = if takes_levels(&runtime, &declaration.name) {
-        match Rules::of_package(package_id, runtime_bytes, participants) {
-            Ok(rules) => Some(Arc::new(rules)),
+    let character_rules = match carries_out(&runtime, &declaration.name) {
+        Some(stage) => match Rules::of_package(package_id, runtime_bytes, participants) {
+            Ok(rules) => Some((Arc::new(rules), stage)),
             Err(Unavailable::NoCharacterBuilding) => None,
             Err(Unavailable::Invalid(errors)) => {
                 return Err(crate::package_runtime::rejection(&errors.join("; ")))
             }
-        }
-    } else {
-        None
+        },
+        None => None,
     };
     Ok(PackageMechanic(Arc::new(Inner {
         package_id: package_id.to_owned(),
@@ -372,18 +371,16 @@ pub fn materialize_package_mechanic(
         runtime,
         host: OnceLock::new(),
         guarantees: OnceLock::new(),
-        level_rules,
+        character_rules,
     })))
 }
 
-/// Whether `tool` is the runtime's `character_building.advancement.action`.
-fn takes_levels(runtime: &RuntimeTables, tool: &str) -> bool {
-    use sylvia_engine::ruleset::character_building::SECTION;
-    let action = runtime
-        .section(SECTION)
-        .and_then(|section| section.get_str("advancement"))
-        .and_then(|advancement| advancement.get_str("action"));
-    matches!(action, Some(Data::Str(name)) if name == tool)
+/// The flow of the runtime's `character_building` that names `tool` as its `action`.
+fn carries_out(runtime: &RuntimeTables, tool: &str) -> Option<Stage> {
+    use sylvia_engine::ruleset::character_building::{flow_actions, SECTION};
+    let actions = flow_actions(runtime.section(SECTION)?);
+    let (flow, _) = actions.iter().find(|(_, action)| action == tool)?;
+    [Stage::Advancement, Stage::BetweenLevels].into_iter().find(|stage| stage.name() == *flow)
 }
 
 /// A runtime's `action_guarantees`, if it declares any. Package admission validated the section,
@@ -410,7 +407,12 @@ impl PackageMechanic {
 
     /// The package's character rules, when this tool is the action that takes a level by them.
     pub(crate) fn level_rules(&self) -> Option<&Rules> {
-        self.0.level_rules.as_deref()
+        self.rules_of(Stage::Advancement)
+    }
+
+    /// The package's character rules, when this tool is the action that carries out `stage`.
+    pub(crate) fn rules_of(&self, stage: Stage) -> Option<&Rules> {
+        self.0.character_rules.as_ref().filter(|(_, own)| *own == stage).map(|(rules, _)| &**rules)
     }
 
     /// The runtime's `action_guarantees`, if it declares any. Package admission validated the
@@ -471,12 +473,12 @@ impl PackageMechanic {
         basis.insert("parameters".into(), parameters_json.clone());
         let digest = sylvia_base::hash::sha256(canonical_json_bytes(&Json::Object(basis)));
         let seed = u64::from_be_bytes(digest[..8].try_into().expect("eight bytes"));
-        // A level's picks are checked before its action runs, and the character is finished after.
-        let level = match self.level_rules().filter(|_| name == inner.tool_name) {
+        // The picks are checked before the action runs, and the character is finished after.
+        let level = match inner.character_rules.as_ref().filter(|_| name == inner.tool_name) {
             None => None,
-            Some(rules) => {
+            Some((rules, stage)) => {
                 let given = object(parameters_json.clone());
-                match rules.begin_level(&given, &context.state, &context.participants) {
+                match rules.begin_level(*stage, &given, &context.state, &context.participants) {
                     Ok(level) => Some(level),
                     Err(NotTaken::Refused(lines)) => {
                         let first = lines.first().map_or("", String::as_str);

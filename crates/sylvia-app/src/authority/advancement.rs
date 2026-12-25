@@ -17,6 +17,10 @@
 //! what the Ruleset recommends and worked out on a copy, one after the other. The player sees all of
 //! it before pressing, and the page then takes the levels one by one with exactly those answers.
 //!
+//! A character with a choice open outside a level (`character_building.between_levels`) has a card of
+//! the same kind for it, `stage: "between_levels"`, once no level of theirs is open. Leaving it alone
+//! changes nothing; its button runs that flow's own action.
+//!
 //! A campaign on rules from before that declaration has no card. When one of its characters has a
 //! level due, its offer says only that (`old_rules`), so the page can point to the rules update; the
 //! Game Master takes the level from what the player says, as those rules have it.
@@ -26,7 +30,7 @@ use super::content_reads::CatalogTool;
 use super::direct_actions::{Failure, ResolvedControl};
 use crate::action_guarantees::applied;
 use crate::character_building::action::campaign_of;
-use crate::character_building::card::Card;
+use crate::character_building::card::{mistaken, Card};
 use crate::character_building::recommend::Recommendation;
 use crate::character_building::{Rules, Stage};
 use crate::common::rejected;
@@ -42,7 +46,7 @@ use sylvia_store::{AuthorityStore, StoreHandle, StoreResult};
 /// The old rules' own read of a character's next level: the export of their options tool.
 const OLD_RULES_EXPORT: &str = "_advancement_options";
 
-/// The level-up cards of a campaign, in participant order.
+/// The cards of a campaign, in participant order: each member's level, or their choices outside one.
 pub type LevelUpOffers = Vec<JsonMap>;
 
 /// Everyone's next earned level, as the card first shows it, in participant order.
@@ -58,27 +62,35 @@ pub(crate) fn offers_on(store: &AuthorityStore, campaign_id: &str) -> StoreResul
     let state = store.campaign_head(campaign_id)?.state;
     let declared = super::content_reads::decision_scope_declaration(store, &state)?;
     let players = crate::decision_scope::player_viewer_ids(&state, declared.as_ref());
-    let Some(tool) = level_action(store, campaign_id)? else {
+    let Some(level) = action_for(store, campaign_id, Stage::Advancement)? else {
         return old_rules_offers(store, &state, declared.as_ref(), &players);
     };
+    let between = action_for(store, campaign_id, Stage::BetweenLevels)?;
     let mut offers = Vec::new();
     for participant in &state.participants {
         let id = participant.participant_id();
-        if participant.package_id() != tool.package_id {
-            continue;
-        }
-        if let Some(card) = card_of(&tool, &state, id, &json!({})).filter(due) {
-            offers.push(shown(&tool, &state, id, players.contains(id), &card));
+        let cards = std::iter::once((&level, Stage::Advancement))
+            .chain(between.iter().map(|tool| (tool, Stage::BetweenLevels)))
+            .filter(|(tool, _)| participant.package_id() == tool.package_id)
+            .filter_map(|(tool, stage)| Some((tool, card_of(tool, stage, &state, id, &json!({}))?)))
+            .filter(|(_, card)| due(card));
+        for (tool, card) in cards {
+            offers.push(shown(tool, &state, id, players.contains(id), &card));
+            // A level asks for what is missing too, so an open one goes first.
+            if card.offer.open {
+                break;
+            }
         }
     }
     Ok((offers, true))
 }
 
-/// `character`'s level-up card with the answers so far.
+/// `character`'s card for `stage` with the answers so far.
 pub async fn character_offer(
     store: &StoreHandle,
     campaign_id: &str,
     character: &str,
+    stage: Stage,
     picks: Json,
 ) -> Result<JsonMap, ActionError> {
     let _operation = store.operation()?;
@@ -86,7 +98,7 @@ pub async fn character_offer(
     store
         .call(move |store| {
             let state = store.campaign_head(&campaign_id)?.state;
-            Ok(offer_on(store, &state, &character, &picks))
+            Ok(offer_on(store, &state, &character, stage, &picks))
         })
         .await?
         .map_err(ActionError::from)
@@ -96,24 +108,26 @@ fn offer_on(
     store: &AuthorityStore,
     state: &CampaignState,
     character: &str,
+    stage: Stage,
     picks: &Json,
 ) -> Result<JsonMap, Failure> {
-    let (tool, played) = readable(store, state, character)?;
-    let card = card_of(&tool, state, character, picks).ok_or_else(unavailable)?;
+    let (tool, played) = readable(store, state, character, stage)?;
+    let card = card_of(&tool, stage, state, character, picks).ok_or_else(unavailable)?;
     Ok(shown(&tool, state, character, played, &card))
 }
 
-/// The action that takes `character`'s levels, and whether the player plays them. The player reads
-/// another character's sheet through a card only while a level is theirs to choose.
+/// The action behind `character`'s card for `stage`, and whether the player plays them. The player reads
+/// another character's sheet through a card only while something on it is theirs to choose.
 fn readable(
     store: &AuthorityStore,
     state: &CampaignState,
     character: &str,
+    stage: Stage,
 ) -> Result<(CatalogTool, bool), Failure> {
-    let tool = level_action(store, &state.campaign_id)?.ok_or_else(unavailable)?;
+    let tool = action_for(store, &state.campaign_id, stage)?.ok_or_else(unavailable)?;
     let declared = super::content_reads::decision_scope_declaration(store, state)?;
     let played = crate::decision_scope::player_viewer_ids(state, declared.as_ref()).contains(character);
-    if !played && !card_of(&tool, state, character, &json!({})).as_ref().is_some_and(due) {
+    if !played && !card_of(&tool, stage, state, character, &json!({})).as_ref().is_some_and(due) {
         return Err(unavailable());
     }
     Ok((tool, played))
@@ -134,7 +148,7 @@ pub async fn recommended_levels(
     store
         .call(move |store| {
             let state = store.campaign_head(&campaign_id)?.state;
-            let held = readable(store, &state, &character);
+            let held = readable(store, &state, &character, Stage::Advancement);
             Ok(held.map(|(tool, _)| recommended_on(&tool, &state, &character, &given)))
         })
         .await?
@@ -155,7 +169,7 @@ fn recommended_on(tool: &CatalogTool, state: &CampaignState, character: &str, gi
         reached = level.card.offer.next_level;
         let Recommendation { card, choices, yours } = level;
         copy.parameters = action_parameters(character, &card.picks);
-        let taken = if card.ready { Some(gives(tool, &copy)) } else { None };
+        let taken = if card.ready { Some(gives(tool, Stage::Advancement, &copy)) } else { None };
         match taken {
             Some(Ok((gives, outcome))) => {
                 levels.push(json!({
@@ -201,29 +215,37 @@ fn recommended_level(
     })
 }
 
-/// Whether the rules give this character a level now, or once what holds it is over.
+/// Whether the rules give this character something to choose now, or once what holds it is over.
 fn due(card: &Card) -> bool {
     card.offer.open || card.offer.waiting
 }
 
-/// The card's button: the Ruleset's action, for the character and the picks in `selection`. The
-/// action checks the picks itself, as it does for the Game Master.
+/// The card's button: the Ruleset's action, for the character and the picks in `selection`, which says
+/// `between_levels` for a choice outside a level. The action checks the picks itself, as it does for
+/// the Game Master.
 pub(super) fn resolve_level_up(
     store: &AuthorityStore,
     state: &CampaignState,
     selection: &Json,
 ) -> Result<ResolvedControl, Failure> {
-    let (Some(character), Some(picks @ Json::Object(_)), Some(2)) = (
+    let stage = match selection.get("between_levels") {
+        None => Stage::Advancement,
+        Some(_) => Stage::BetweenLevels,
+    };
+    let keys = if stage == Stage::BetweenLevels { 3 } else { 2 };
+    let named = selection.get("between_levels").is_none_or(|named| *named == json!(true));
+    let (Some(character), Some(picks @ Json::Object(_)), true) = (
         selection.get("character").and_then(Json::as_str),
         selection.get("picks"),
-        selection.as_object().map(JsonMap::len),
+        named && selection.as_object().is_some_and(|selection| selection.len() == keys),
     ) else {
         return Err(rejected("The level-up card sent something other than a character and picks"));
     };
-    let tool = level_action(store, &state.campaign_id)?.ok_or_else(unavailable)?;
+    let tool = action_for(store, &state.campaign_id, stage)?.ok_or_else(unavailable)?;
+    let label = if stage == Stage::BetweenLevels { "Choose" } else { "Level up" };
     let parameters = action_parameters(character, picks);
     let actor_parameter = Some(ACTION_PARAMETERS[0].into());
-    Ok(ResolvedControl { tool, parameters, label: "Level up".into(), actor_parameter })
+    Ok(ResolvedControl { tool, parameters, label: label.into(), actor_parameter })
 }
 
 /// The action's inputs for `character` and these picks.
@@ -237,12 +259,12 @@ fn action_parameters(character: &str, picks: &Json) -> JsonMap {
 }
 
 fn unavailable() -> Failure {
-    rejected("This level-up card is unavailable")
+    rejected("This card is unavailable")
 }
 
-/// The campaign's primary Ruleset's action that takes a level, if it names one.
-fn level_action(store: &AuthorityStore, campaign_id: &str) -> StoreResult<Option<CatalogTool>> {
-    primary_tool(store, campaign_id, |tool| tool.execute.level_rules().is_some())
+/// The campaign's primary Ruleset's action that carries out `stage`, if it names one.
+fn action_for(store: &AuthorityStore, campaign_id: &str, stage: Stage) -> StoreResult<Option<CatalogTool>> {
+    primary_tool(store, campaign_id, |tool| tool.execute.rules_of(stage).is_some())
 }
 
 /// The first tool of an active campaign's primary package that `wanted` picks.
@@ -266,11 +288,17 @@ fn primary_tool(
     Ok(None)
 }
 
-/// `character`'s card; `None` when these rules don't give them levels.
-fn card_of(tool: &CatalogTool, state: &CampaignState, character: &str, picks: &Json) -> Option<Card> {
-    let rules: &Rules = tool.execute.level_rules()?;
+/// `character`'s card for `stage`; `None` when these rules don't build that kind of character.
+fn card_of(
+    tool: &CatalogTool,
+    stage: Stage,
+    state: &CampaignState,
+    character: &str,
+    picks: &Json,
+) -> Option<Card> {
+    let rules: &Rules = tool.execute.rules_of(stage)?;
     let held = rules.character_of(character, &state.state, &participants(state)).ok()?;
-    Some(rules.card(Stage::Advancement, &held, picks, &campaign_of(&tool.package_id, &state.state)))
+    Some(rules.card(stage, &held, picks, &campaign_of(&tool.package_id, &state.state)))
 }
 
 fn participants(state: &CampaignState) -> JsonMap {
@@ -292,7 +320,11 @@ fn shown(tool: &CatalogTool, state: &CampaignState, character: &str, played: boo
     offer.insert("played".into(), played.into());
     offer.insert("campaign_revision".into(), state.revision.into());
     if card.ready {
-        match gives(tool, &read_context(state, action_parameters(character, &card.picks), true)) {
+        match gives(
+            tool,
+            card.offer.stage,
+            &read_context(state, action_parameters(character, &card.picks), true),
+        ) {
             Ok((gives, _)) => {
                 offer.insert("gives".into(), Json::Array(gives));
             }
@@ -311,9 +343,13 @@ fn shown(tool: &CatalogTool, state: &CampaignState, character: &str, played: boo
     offer
 }
 
-/// What the level gives: every row of the action's result card, from a run of `context` on a copy,
+/// What the answers give: every row of the action's result card, from a run of `context` on a copy,
 /// and that run with every die at its lowest. `Err` is why the action would refuse.
-fn gives(tool: &CatalogTool, context: &MechanicContext) -> Result<(Vec<Json>, MechanicOutcome), String> {
+fn gives(
+    tool: &CatalogTool,
+    stage: Stage,
+    context: &MechanicContext,
+) -> Result<(Vec<Json>, MechanicOutcome), String> {
     let run = |rolls| -> Result<(Vec<Json>, MechanicOutcome), String> {
         match tool.execute.run(&tool.name, context, Some("level_up_card"), rolls) {
             Ok(outcome) => {
@@ -323,9 +359,7 @@ fn gives(tool: &CatalogTool, context: &MechanicContext) -> Result<(Vec<Json>, Me
                 Ok((rows.cloned().collect(), outcome))
             }
             Err(MechanicFailure::Rejected(error)) => Err(error.message().to_owned()),
-            Err(MechanicFailure::Failed { .. }) => {
-                Err("These rules have a mistake, so this level can't be taken.".to_owned())
-            }
+            Err(MechanicFailure::Failed { .. }) => Err(mistaken(stage).to_owned()),
         }
     };
     let ((low, outcome), (high, _)) = (run(Rolls::Lowest)?, run(Rolls::Highest)?);

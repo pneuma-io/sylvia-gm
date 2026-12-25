@@ -54,6 +54,10 @@ fn participants() -> Vec<ParticipantArtifactDeclaration> {
 }
 
 fn action(runtime: &str) -> PackageMechanic {
+    public_tool(runtime, "take_rank")
+}
+
+fn public_tool(runtime: &str, name: &str) -> PackageMechanic {
     let input = json!({
         "type": "object", "additionalProperties": false,
         "required": ["character", "character_state", "picks"],
@@ -64,7 +68,7 @@ fn action(runtime: &str) -> PackageMechanic {
         }
     });
     let declaration = ToolDeclaration {
-        name: "take_rank".into(),
+        name: name.into(),
         capability: "practice.ranks".into(),
         input_schema: input.as_object().cloned().unwrap(),
         state_predicates: Vec::new(),
@@ -271,4 +275,105 @@ fn a_disagreement_is_told_with_the_result() {
     let told: Vec<_> =
         outcome.consequences.iter().filter(|entry| entry["kind"] == "character_disagreement").collect();
     assert_eq!(told.len(), 1, "{:?}", outcome.consequences);
+}
+
+const KEEPSAKES: &str = "
+  survey_keepsakes:
+    parameters: [{name: character, resolve: participant}, {name: character_state, resolve: entity}]
+    effects:
+    - publish: {fields: {missing: 'if(character_state.keepsakes == null, 2, 2 - len(character_state.keepsakes))'}}
+  keep_keepsakes:
+    parameters: [{name: character, resolve: participant}, {name: character_state, resolve: entity}]
+    effects:
+    - set: {field: _kept, value: []}
+    - set: {field: _kept, value: character_state.keepsakes, condition: character_state.keepsakes != null}
+    - set: {field: '{_character_state_id}.keepsakes', value: 'joined(_kept, picks.keepsake)'}
+  name_keepsakes:
+    parameters:
+    - {name: character, resolve: participant}
+    - {name: character_state, resolve: entity}
+    - {name: picks, type: object}
+    effects:
+    - call: keep_keepsakes
+      params: {character: '{_character_id}', character_state: '{_character_state_id}', picks: '{picks}', chosen: '{chosen}'}
+    - publish: {fields: {character_state: character_state}}
+";
+
+/// The playable practice Ruleset, whose wanderers carry two keepsakes that earlier versions never asked for.
+fn with_keepsakes() -> String {
+    let runtime = playable();
+    let declared = "  between_levels:
+    facts: survey_keepsakes
+    choices:
+    - id: keepsake
+      label: Keepsakes
+      pick: many
+      when: facts.missing > 0
+      count: {min: '0', max: facts.missing}
+      options: {from: definitions.keepsakes, label: option.name}
+    apply: keep_keepsakes
+    action: name_keepsakes
+  derive:
+";
+    let tables = "definitions:
+  keepsakes: {ring: {name: Ring}, map: {name: Old map}, whistle: {name: Whistle}}
+";
+    let changed = runtime.replacen("  derive:\n", declared, 1).replacen("definitions:\n", tables, 1);
+    assert_eq!(
+        changed.len(),
+        runtime.len() + declared.len() + tables.len() - "  derive:\ndefinitions:\n".len()
+    );
+    format!("{changed}{KEEPSAKES}")
+}
+
+/// A choice an earlier version never asked for is made outside a level, by the Ruleset's own action: some now
+/// and the rest later, never more than are missing, and then there is nothing to choose. The level goes on
+/// as before.
+#[test]
+fn a_choice_outside_a_level_is_recorded_by_its_own_action() {
+    let runtime = with_keepsakes();
+    let name = |context: &MechanicContext| {
+        public_tool(&runtime, "name_keepsakes").run("name_keepsakes", context, None, Rolls::Campaign)
+    };
+    let asks = |most: i64| {
+        [
+            "Still to choose: Keepsakes.".to_owned(),
+            "Give every answer together in input 'picks', keyed by choice id. The open choices are:"
+                .to_owned(),
+            format!("keepsake: optional, a list of at most {most} of ring, map (Old map), whistle."),
+        ]
+    };
+    assert_eq!(refusal(name(&in_play(json!({})))), asks(2));
+    assert_eq!(refusal(name(&in_play(json!({"keepsake": []})))).first(), asks(2).first());
+    let over = refusal(name(&in_play(json!({"keepsake": ["ring", "map", "whistle"]}))));
+    assert!(over[0].starts_with("Keepsakes: "), "{over:?}");
+
+    let state = ash(&name(&in_play(json!({"keepsake": ["map"]}))).unwrap());
+    assert_eq!((&state["keepsakes"], &state["rank"]), (&json!(["map"]), &json!(1)));
+    let mut later = in_play(json!({"keepsake": ["ring"]}));
+    later.state[&format!("{NAMESPACE}.entities")]["ash"] = state;
+    let state = ash(&name(&later).unwrap());
+    assert_eq!(state["keepsakes"], json!(["map", "ring"]));
+    later.state[&format!("{NAMESPACE}.entities")]["ash"] = state;
+    assert_eq!(refusal(name(&later))[0], "There's nothing to choose for this character now.");
+
+    let level = action(&runtime).run("take_rank", &in_play(json!({"oath": "ward"})), None, Rolls::Campaign);
+    assert_eq!(ash(&level.unwrap())["rank"], json!(2));
+}
+
+/// The card for it is ready once something is picked, and closed when nothing is missing.
+#[test]
+fn the_card_for_a_choice_outside_a_level_waits_for_an_answer() {
+    let rules = Rules::load(NAMESPACE, with_keepsakes().as_bytes(), None).unwrap();
+    let card =
+        |character: &Character, picks: Json| rules.card(Stage::BetweenLevels, character, &picks, &campaign());
+    let wanderer = created();
+    let first = card(&wanderer, json!({}));
+    assert_eq!((first.offer.open, first.ready, first.offer.choices.len()), (true, false, 1));
+    assert_eq!((first.offer.next_level, &first.missing), (None, &Vec::new()));
+    assert!(card(&wanderer, json!({"keepsake": ["map"]})).ready);
+    let mut whole = wanderer;
+    whole.state["keepsakes"] = json!(["map", "ring"]);
+    let closed = card(&whole, json!({}));
+    assert_eq!((closed.offer.open, closed.ready, closed.offer.choices.len()), (false, false, 0));
 }

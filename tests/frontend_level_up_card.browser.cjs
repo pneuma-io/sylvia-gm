@@ -7,7 +7,14 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 const { loadTolerant, TEST_TIMEOUT_MS } = require('./browser_timeouts.cjs');
 const { frontendFile } = require('./frontend_sources.cjs');
-const { cardFor, oldRulesOffer, RECOMMENDED, recommendedFor, waitingOffer } = require('./level_up_rules.cjs');
+const {
+  betweenLevelsCard,
+  cardFor,
+  oldRulesOffer,
+  RECOMMENDED,
+  recommendedFor,
+  waitingOffer,
+} = require('./level_up_rules.cjs');
 
 // The one-line spell summaries a character panel carries from the Ruleset.
 const SPELL_SUMMARIES = {
@@ -41,6 +48,7 @@ async function page(browser, width) {
   await page.addStyleTag({ path: path.resolve(__dirname, '../src-tauri/frontend/app.css') });
   // The owner's two answers: the card for the answers so far, and the action.
   await page.exposeFunction('ownerCard', (picks, extra) => cardFor(picks, extra));
+  await page.exposeFunction('ownerBetweenLevels', (picks, known) => betweenLevelsCard(picks, known));
   await page.addScriptTag({
     content: `
     const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
@@ -56,7 +64,9 @@ async function page(browser, width) {
       state: { activeSessionId: 'gm-1', activeCampaignId: 'campaign-1', levelUpDrafts: new Map(),
         displayHistory: { context: { level_up_offers: [${JSON.stringify(cardFor())}] } },
         bridge: {
-          character_offer: (campaign, character, picks, recommended) => recommended
+          character_offer: (campaign, character, picks, recommended, betweenLevels) => betweenLevels
+            ? window.ownerBetweenLevels(JSON.parse(JSON.stringify(picks)), window.known || [])
+            : recommended
             ? window.planWith ? window.planWith(JSON.parse(JSON.stringify(picks))) : structuredClone(window.plan)
             : window.ownerCard(JSON.parse(JSON.stringify(picks)), window.companion || {}),
           preview_player_action: async () => ({ confirmation_required: false, confirmation: 'token' }),
@@ -394,3 +404,87 @@ test('a companion takes every waiting level in one press, as listed', { timeout:
     await browser.close();
   }
 });
+
+test(
+  'picks an earlier version never asked for wait on a small card of their own',
+  { timeout: TEST_TIMEOUT_MS },
+  async () => {
+    const browser = await chromium.launch({
+      headless: true,
+      channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined),
+    });
+    const shots = process.env.SYLVIA_LEVEL_UP_SCREENSHOTS;
+    const shot = (locator, name) =>
+      shots ? locator.screenshot({ path: path.join(shots, `${name}.png`), animations: 'disabled' }) : null;
+    try {
+      const { page: desktop, errors } = await page(browser, 1100);
+      const card = desktop.locator('[data-level-up-card="sela"]');
+      const fold = card.locator('.lu-companion > summary');
+      const save = card.getByRole('button', { name: 'Save these choices' });
+      await desktop.evaluate((offer) => window.show(offer), betweenLevelsCard());
+
+      // Folded at the end of the story, saying whose and what; nothing is filled in.
+      assert.equal(await card.getAttribute('aria-label'), 'Choices to make for Sela Marsh');
+      assert.equal((await card.locator('.level-up-kicker').innerText()).trim().toLowerCase(), '✦ choices to make');
+      assert.equal(await card.locator('h3').innerText(), 'Sela Marsh');
+      assert.equal(await fold.innerText(), 'Choose Wild Shape forms');
+      assert.equal(await save.isVisible(), false);
+      assert.equal(
+        await desktop.evaluate(() => document.querySelector('#chronology').lastElementChild.dataset.levelUpCard),
+        'sela',
+      );
+      await shot(card, 'choices-to-make-folded');
+      await fold.click();
+      await card.getByText('Choose now, or play on and come back to this later.').waitFor();
+      await card.getByText('0 of 4').waitFor();
+      assert.equal(await save.isDisabled(), true);
+      assert.equal(await card.locator('.lu-chip.selected').count(), 0);
+      await shot(card, 'choices-to-make');
+
+      // Part of them can be saved now.
+      await card.getByRole('button', { name: 'Riding Horse' }).click();
+      await card.getByRole('button', { name: 'Wolf' }).click();
+      await card.getByText('This applies at once. You can choose the rest later.').waitFor();
+      await card.getByText('2 of 4').waitFor();
+      assert.equal(await card.getByText('What this level gives').count(), 0);
+      await desktop.waitForFunction(() => !document.querySelector('[data-level-up-take]').disabled);
+      await save.click();
+      await card.waitFor({ state: 'detached' });
+      const [command] = await desktop.evaluate(() => window.calls);
+      assert.deepEqual(command.source, { kind: 'level_up' });
+      assert.deepEqual(command.selection, {
+        character: 'sela',
+        picks: { class_options: { wild_shape_forms: ['riding_horse', 'wolf'] } },
+        between_levels: true,
+      });
+      assert.equal(await desktop.evaluate(() => window.status), "Sela Marsh's choices are saved");
+
+      // The rest, for a companion, on the same card. A refusal stays on it.
+      await desktop.evaluate(
+        (offer) => {
+          window.known = ['riding_horse', 'wolf'];
+          window.refusal = new Error('Another change came first.');
+          window.show({ ...offer, played: false });
+        },
+        betweenLevelsCard({}, ['riding_horse', 'wolf']),
+      );
+      await fold.click();
+      await card.getByText('0 of 2').waitFor();
+      for (const name of ['Rat', 'Spider']) await card.getByRole('button', { name }).click();
+      await card.getByText('This applies at once.', { exact: true }).waitFor();
+      await desktop.waitForFunction(() => !document.querySelector('[data-level-up-take]').disabled);
+      await save.click();
+      await card.getByText('Your choices were not saved: Another change came first.').waitFor();
+      assert.deepEqual(errors, []);
+
+      const { page: phone } = await page(browser, 390);
+      await phone.evaluate((offer) => window.show(offer), betweenLevelsCard());
+      const narrow = phone.locator('[data-level-up-card="sela"]');
+      await narrow.locator('.lu-companion > summary').click();
+      assert.equal(await narrow.evaluate((item) => item.scrollWidth <= item.clientWidth), true);
+      await shot(narrow, 'choices-to-make-phone');
+    } finally {
+      await browser.close();
+    }
+  },
+);

@@ -15,15 +15,15 @@ use super::effects::validate_effects;
 
 // ── Tools ──────────────────────────────────────────────────────────────────────
 
-/// `level_action` is the tool that takes a level (`character_building.advancement.action`).
+/// `checked_actions` are the tools whose `picks` the engine checks (a `character_building` flow's `action`).
 pub(super) fn validate_tools(
     tools: &[(Data, Data)],
-    level_action: Option<&str>,
+    checked_actions: &[&str],
 ) -> EngineResult<Vec<RulesetProblem>> {
     let mut problems = Vec::new();
     for (tool_name, tool_def) in tools {
         // Its answers are checked against the choices on offer, so they may be an open object.
-        let is_action = matches!(tool_name, Data::Str(name) if Some(name.as_str()) == level_action);
+        let is_action = matches!(tool_name, Data::Str(name) if checked_actions.contains(&name.as_str()));
         let checked_input = is_action.then_some(PICKS);
         problems.extend(at(
             format!("$.tools.{}", to_str(tool_name)),

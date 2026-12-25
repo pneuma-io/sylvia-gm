@@ -40,12 +40,17 @@ character_building:
     apply: advance_wanderer
     action: take_rank                 # optional: the public tool that takes a level in play
     awarded_by: [award_marks]         # optional: the public tools whose result announces a level
+  between_levels:                     # optional: choices open outside a level
+    facts: survey_keepsakes
+    choices: [...]
+    apply: keep_keepsakes
+    action: name_keepsakes            # optional: the public tool that records them in play
   derive:                             # optional: state computed after every apply
   - set: {field: max_vigor, value: '4 + character.data.attributes.grit * 2 + state.rank'}
 ```
 
-A Ruleset may declare creation, advancement or both. Each one is a **flow**: optional `facts`,
-then `choices`, then `apply`.
+A Ruleset may declare creation, advancement or both, and `between_levels` beside them. Each one is a
+**flow**: optional `facts`, then `choices`, then `apply`.
 
 - **`level`, `maximum_level`** are expressions that give whole numbers. `possible` in the
   try-everything check counts every level from the starting one to `maximum_level`.
@@ -295,6 +300,39 @@ due, a companion as much as a character the player plays. You write no card: it 
 
 A campaign on rules without an `action` has no card. The story then says that a level is due and
 points to the rules update.
+
+## Choices outside a level
+
+`between_levels` asks a character for something no level is asking for: most often a choice your newer
+rules have and an older version never asked about. Its `facts` tool says what is open for this
+character now, and each choice's `when`, `each` or `count` reads that:
+
+```yaml
+between_levels:
+  facts: survey_keepsakes             # publishes missing: how many keepsakes this wanderer has yet to name
+  choices:
+  - id: keepsake
+    label: Keepsakes
+    pick: many
+    when: facts.missing > 0
+    count: {min: '0', max: facts.missing}
+    options: {from: definitions.keepsakes, label: option.name}
+  apply: keep_keepsakes
+  action: name_keepsakes
+```
+
+- **The player gets a card** for every party member with a choice on offer, their own character or a
+  companion. It says "Choices to make" and stays folded at the end of the story. Nothing on it is filled
+  in, no one has to answer it, and play goes on. While that character has a level to take, only the
+  level's card shows.
+- **Give `count` a `min` of `'0'`** when part of the answer is worth recording. The button works once
+  anything is picked, and the card comes back for the rest.
+- **When nothing is on offer** there is no card, and the action refuses.
+- **The action** has the same three parameters as [the one that takes a level](#the-action-that-takes-a-level)
+  and is held to the same rules, and the two flows can't share one. The Game Master calls it when the
+  player answers in the story instead.
+- **No `default`, `recommended` or `last_resort`** here: the ruleset check reports them. The player sees that
+  nothing was picked for them. If your rules can work the answer out by themselves, don't ask for it.
 
 ## What refuses, and whose fault it is
 

@@ -41579,6 +41579,25 @@ character_building:
     apply: advance_srd_character
     action: level_up_character
     awarded_by: [award_srd_advancement, award_srd_party_advancement]
+  between_levels:
+    facts: survey_srd_open_choices
+    choices:
+    - id: class_options
+      label: Class options
+      label_from: item.label
+      pick: many
+      each:
+        from: facts.sets
+        id: item.id
+      count:
+        min: '0'
+        max: item.missing
+      options:
+        from: item.options
+        label: option.name
+        needs: if(option.need == null or option.need_held == true, null, one(option.need))
+    apply: take_srd_open_choices
+    action: record_srd_class_options
 state_kinds:
   anchor:
     type: object
@@ -49732,153 +49751,41 @@ tools:
           - stealth
           - survival
   record_srd_class_options:
-    description: Record class options a character already has from earlier levels when the sheet doesn't list them,
-      such as an Eldritch Invocation, a Metamagic option or a Divine Order written only in the character's notes.
-      Take them from the notes, or ask the player. It adds no more than the character's class levels give. A level-up records
-      the options it brings by itself.
-    pre_conditions:
-    - condition: _character_id == _character_state_id
-      error: Character profile and mechanical state must identify the same character.
+    description: 'Record what a character''s class levels already gave them when the sheet doesn''t have it, such
+      as an Eldritch Invocation, a Metamagic option, a Divine Order or a Druid''s Wild Shape forms. The player has a
+      card for this; call it when they tell you instead, or when the character''s notes say it. Give the choices
+      as picks, or {} to be told what is missing and what may be given. It adds no more than the levels give, and
+      a level-up asks for what it brings by itself.'
     effects:
-    - call: read_srd_class_options
+    - call: take_srd_open_choices
       params:
         character: '{_character_id}'
         character_state: '{_character_state_id}'
+        picks: '{picks}'
+        chosen: '{chosen}'
       export_context:
-        _held_options: _held_options
-    - set:
-        field: _co_picks
-        value: options
-    - set:
-        field: _co_added
-        value: []
-    - set:
-        field: _co_names
-        value: null
-    - set:
-        field: _co_open
-        value: null
-    - set:
-        field: _co_missing
-        value: 0
-    - set:
-        field: _co_classes
-        value: character.data.classes
-    - for_each:
-        collection: _co_classes
-        as: _co_class
-        do:
-        - set:
-            field: _co_offered
-            value:
-            - id: _co_class.id
-              class_level: _co_class.level + 1
-              choices: []
-        - call: survey_srd_class_options
-          params:
-            character: '{_character_id}'
-            offered: '{_co_offered}'
-            held: '{_held_options}'
-          export_context:
-            _co_survey: _class_options
-        - set:
-            field: _co_sets
-            value: _co_survey.option_learning
-        - for_each:
-            collection: _co_sets
-            as: _co_set
-            do:
-            - condition: _co_set.tellable > 0
-              on_true:
-              - set:
-                  field: _co_missing
-                  value: _co_missing + _co_set.tellable
-              - set:
-                  field: _co_count
-                  value: 0
-              - set:
-                  field: _co_options
-                  value: _co_set.recordable
-              - for_each:
-                  collection: _co_options
-                  as: _co_option
-                  do:
-                  - set:
-                      field: _co_open
-                      value: if(_co_open == null, _co_option.name, _co_open + ', ' + _co_option.name)
-                  - condition: _co_option.name in _co_picks
-                    on_true:
-                    - require:
-                        condition: _co_option.need == null or _co_option.need_held == true or _co_option.need_name
-                          in _co_picks
-                        error: '{_co_option.name} needs {_co_option.need_name}, which isn''t on the sheet.'
-                    - set:
-                        field: _co_count
-                        value: _co_count + 1
-                    - set:
-                        field: _co_names
-                        value: if(_co_names == null, _co_option.name, _co_names + ', ' + _co_option.name)
-                    - list_push:
-                        list: _co_added
-                        value:
-                          class_id: _co_class.id
-                          set: _co_set.id
-                          id: _co_option.id
-                          name: _co_option.name
-                      store_as: _co_added
-                    on_false: []
-              - require:
-                  condition: _co_count <= _co_set.tellable
-                  error: '{_co_set.label} missing from this sheet: {_co_set.tellable}. Give no more than that, from:
-                    {_co_open}.'
-              on_false: []
-    - require:
-        condition: _co_missing > 0
-        error: Every option this character's class levels give is already on the sheet. A level-up adds the ones
-          it brings.
-    - require:
-        condition: len(_co_added) == len(_co_picks)
-        error: 'Give the options by name, from: {_co_open}.'
-    - set:
-        field: _co_all
-        value: joined(_held_options, _co_added)
-    - call: split_srd_class_options
-      params:
-        options: '{_co_all}'
-      export_context:
-        _co_listed: _listed_options
-        _co_sheet: _sheet_picks
-    - set:
-        field: '{_character_state_id}.class_options'
-        value: _co_listed
-      condition: len(_co_listed) > 0 or character_state.class_options != null
-    - set_participant:
-        participant: _character_id
-        field: cleric_order
-        value: _co_sheet.cleric_order
-      condition: _co_sheet.cleric_order != null
-    - set_participant:
-        participant: _character_id
-        field: druid_order
-        value: _co_sheet.druid_order
-      condition: _co_sheet.druid_order != null
+        _open_names: _open_names
+    - publish:
+        fields:
+          name: character.data.name
+          options: _open_names
     narrative:
-      on_success: The options are recorded.
-      on_failure: The options cannot be recorded.
+      on_success: The choices are recorded.
+      on_failure: The choices cannot be recorded.
     metadata:
       category: advancement
       model_behavior: optional
       result_card:
         version: 1
         footprint: compact
-        title: Class options recorded
+        title: Choices recorded
         summary:
         - label: Character
           value:
-            path: context.character.data.name
+            path: context.name
         - label: Options
           value:
-            path: context._co_names
+            path: context.options
         details: []
     parameters:
     - name: character
@@ -49887,15 +49794,10 @@ tools:
       kind: creature
       resolve: entity
       description: The same character ID, selecting its live mechanical state.
-    - name: options
-      type: array
-      min_items: 1
-      max_items: 10
-      unique_items: true
-      description: The options the character already has, by name, such as Eldritch Mind or Agonizing Blast (Eldritch
-        Blast).
-      items:
-        type: string
+    - name: picks
+      type: object
+      description: 'The answer to each choice, by choice id: an option id, a list of option ids, or a mapping where
+        the refusal says so. Leave it empty ({}) to be told every choice and what it allows.'
   level_up_character:
     description: 'Take one earned or queued starting level for a character. Give the choices as picks: each choice''s
       id with its answer. Call it with the picks the player has made. If one is missing or not allowed, nothing
@@ -54523,6 +54425,162 @@ tools:
       items:
         type: object
       max_items: 200
+  survey_srd_open_choices:
+    description: What character_building's choices between levels read (its facts) - for each set of class
+      options the character's levels gave and the sheet doesn't have, how many are missing and which it could have
+      taken. It changes nothing.
+    effects:
+    - call: read_srd_class_options
+      params:
+        character: '{_character_id}'
+        character_state: '{_character_state_id}'
+      export_context:
+        _held_options: _held_options
+    - set:
+        field: _open_sets
+        value: []
+    - set:
+        field: _open_classes
+        value: character.data.classes
+    - for_each:
+        collection: _open_classes
+        as: _open_class
+        do:
+        - set:
+            field: _open_offered
+            value:
+            - id: _open_class.id
+              class_level: _open_class.level + 1
+              choices: []
+        - call: survey_srd_class_options
+          params:
+            character: '{_character_id}'
+            offered: '{_open_offered}'
+            held: '{_held_options}'
+          export_context:
+            _open_survey: _class_options
+        - set:
+            field: _open_rows
+            value: _open_survey.option_learning
+        - for_each:
+            collection: _open_rows
+            as: _open_row
+            do:
+            - list_push:
+                list: _open_sets
+                value:
+                  id: _open_row.id
+                  class_id: _open_class.id
+                  label: _open_row.label
+                  missing: _open_row.tellable
+                  options: _open_row.recordable
+              store_as: _open_sets
+              condition: _open_row.tellable > 0 and len(_open_row.recordable) > 0
+    - publish:
+        fields:
+          sets: _open_sets
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: character
+      resolve: participant
+    - name: character_state
+      kind: creature
+      resolve: entity
+  take_srd_open_choices:
+    description: Put the class options picked between levels where every rule that reads them looks (the apply tool
+      of character_building's choices between levels). Exports _open_names.
+    effects:
+    - call: read_srd_class_options
+      params:
+        character: '{_character_id}'
+        character_state: '{_character_state_id}'
+      export_context:
+        _held_options: _held_options
+    - set:
+        field: _open_names
+        value: ''''''
+    - set:
+        field: _open_added
+        value: []
+    - set:
+        field: _open_picked
+        value: chosen.class_options
+    - set:
+        field: _open_classes
+        value: character.data.classes
+    - for_each:
+        collection: _open_classes
+        as: _open_class
+        do:
+        - set:
+            field: _open_sets
+            value: null
+        - set:
+            field: _open_sets
+            value: definitions.srd_class_option_sets[_open_class.id]
+          condition: _open_class.id in definitions.srd_class_option_sets
+        - for_each:
+            collection: _open_sets
+            as: _open_set
+            do:
+            - set:
+                field: _open_rows
+                value: null
+            - set:
+                field: _open_rows
+                value: _open_picked[_open_set.id]
+              condition: _open_set.id in _open_picked
+            - for_each:
+                collection: _open_rows
+                as: _open_row
+                do:
+                - list_push:
+                    list: _open_added
+                    value:
+                      class_id: _open_class.id
+                      set: _open_set.id
+                      id: _open_row.id
+                      name: _open_row.name
+                  store_as: _open_added
+                - set:
+                    field: _open_names
+                    value: if(_open_names == '', _open_row.name, _open_names + ', ' + _open_row.name)
+              condition: _open_rows != null
+          condition: _open_sets != null
+    - set:
+        field: _open_all
+        value: joined(_held_options, _open_added)
+    - call: split_srd_class_options
+      params:
+        options: '{_open_all}'
+      export_context:
+        _open_listed: _listed_options
+        _open_sheet: _sheet_picks
+    - set:
+        field: '{_character_state_id}.class_options'
+        value: _open_listed
+      condition: len(_open_listed) > 0 or character_state.class_options != null
+    - set_participant:
+        participant: _character_id
+        field: cleric_order
+        value: _open_sheet.cleric_order
+      condition: _open_sheet.cleric_order != null
+    - set_participant:
+        participant: _character_id
+        field: druid_order
+        value: _open_sheet.druid_order
+      condition: _open_sheet.druid_order != null
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: character
+      resolve: participant
+    - name: character_state
+      kind: creature
+      resolve: entity
   survey_srd_spell_choices:
     description: The spell questions one class's next level asks, one row each - spells that may be replaced,
       spells to learn or prepare, and new spellbook entries. It changes nothing. Exports _spell_choices.

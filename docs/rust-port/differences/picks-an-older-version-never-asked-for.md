@@ -1,0 +1,11 @@
+# Picks an earlier version never asked for are offered on a card
+
+- Part: Playing
+- Why: a Druid made in 0.4.2 was never asked which Wild Shape forms they know, a level 18 Wizard which spells they mastered, and some characters' sheets lack an Eldritch Invocation or a Divine Order their level gave. Until now the player had to know to tell Sylvia.
+- Test: `srd_lite_scenarios` `a_042_druid_chooses_their_wild_shape_forms_on_the_card`, `a_042_companions_missing_picks_have_a_card`; `character_building_tests` `a_choice_outside_a_level_is_recorded_by_its_own_action`; `tests/frontend_level_up_card.browser.cjs`
+
+After the rules update a small card "Choices to make" stands at the end of the story for each party
+member with a pick missing, the player's own or a companion's. It lists only what that character could
+have taken. Nothing on it is filled in. The player can save some picks now and the rest later, or play on
+and leave it. Telling Sylvia instead works as before. The card is gone once nothing is missing, and a level that is
+due goes first, since it asks for the missing pick too.
