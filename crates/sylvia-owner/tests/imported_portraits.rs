@@ -1,5 +1,5 @@
 //! An imported character's picture and an imported persona through the player's commands: in the New
-//! Campaign list, and in a No Ruleset campaign's party. Every text here was written for this test,
+//! Campaign list, in a No Ruleset campaign's party and in a campaign with a ruleset. Every text here was written for this test,
 //! and the picture shows nothing.
 
 use serde_json::json;
@@ -8,13 +8,20 @@ use std::sync::Arc;
 use sylvia_app::authority::guided::{
     create_guided_campaign_draft, finalize_campaign_construction, FinalizeConstruction,
 };
+use sylvia_app::authority::knowledge::{read_campaign_reference, search_campaign_knowledge, KnowledgeSearch};
 use sylvia_app::authority::snapshots::snapshot;
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
+use sylvia_app::reusable_participants::save_reusable_participant;
 use sylvia_base::{b64, Json, JsonMap};
+use sylvia_domain::authority::{PackageLockEntry, PackageRole};
 use sylvia_owner::creation_catalog::campaign_creation_catalog;
 use sylvia_owner::dispatch::{dispatch, DispatchContext};
 use sylvia_owner::method::Method;
-use sylvia_store::{AuthorityStore, StoreHandle};
+use sylvia_owner::preinstall::preinstall_bundled;
+use sylvia_store::{AuthorityStore, StoreHandle, StoreThread};
+
+#[path = "support/rift.rs"]
+mod rift;
 
 fn png() -> Vec<u8> {
     let chunk = |kind: &[u8], data: &[u8]| {
@@ -42,9 +49,17 @@ async fn import(context: &DispatchContext, folder: &std::path::Path, file: &str,
     call(context, "confirm_character_card_import", json!({"source_sha256": digest})).await["profile"].clone()
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn an_imported_party_shows_its_pictures_in_a_no_ruleset_campaign() {
-    let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("imported-portraits");
+struct Opened {
+    folder: PathBuf,
+    store: StoreHandle,
+    thread: StoreThread,
+    bundled: Arc<BundledPackages>,
+    context: DispatchContext,
+}
+
+/// An empty Sylvia of its own, without shipped portraits.
+fn open(name: &str) -> Opened {
+    let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).unwrap();
     let database = folder.join("authority.sqlite3");
@@ -61,14 +76,45 @@ async fn an_imported_party_shows_its_pictures_in_a_no_ruleset_campaign() {
     }));
     let context =
         DispatchContext::new("owner-portraits".into(), folder.clone(), store.clone(), Arc::clone(&bundled));
+    Opened { folder, store, thread, bundled, context }
+}
 
-    let avatar = format!("data:image/png;base64,{}", b64::b64encode(&png()));
-    let persona = json!({"type": "marinara_persona", "version": 1, "data": {
+fn persona(avatar: &str) -> Json {
+    json!({"type": "marinara_persona", "version": 1, "data": {
         "name": "Wren", "personaVersion": "1.0", "description": "A courier with a limp.", "avatar": avatar,
-    }});
+    }})
+}
+
+/// The player deletes a library entry for good.
+async fn delete(context: &DispatchContext, kind: &str, id: &str, content_sha256: &str) {
+    let asked = json!({"kind": kind, "artifact_id": id, "expected_content_sha256": content_sha256,
+        "confirmation": format!("permanently delete {id}")});
+    let answer = call(context, "delete_reusable_library_entry", asked).await;
+    assert_eq!(answer["deleted"], true, "{id}");
+}
+
+/// What the Game Master reads about the party member at `source` and `path`, which must say nothing of the
+/// picture `art`; nor may a search find it.
+async fn gm_reads(store: &StoreHandle, campaign: &str, source: &str, path: &str, art: &str) -> String {
+    let read = read_campaign_reference(store, campaign, &json!(source), &json!(path), None).await.unwrap();
+    let digest = art.strip_prefix("imported-").expect("an imported picture");
+    let text = Json::Object(read).to_string();
+    for picture in [digest, r#"picture\""#, "card://"] {
+        assert!(!text.contains(picture), "{path} tells the Game Master of the picture: {text}");
+    }
+    let search = KnowledgeSearch { query: json!(digest), sources: None, limit: json!(8), offset: json!(0) };
+    let found = search_campaign_knowledge(store, campaign, &search).await.unwrap();
+    assert_eq!(found["matches"], json!([]));
+    text
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_imported_party_shows_its_pictures_in_a_no_ruleset_campaign() {
+    let Opened { folder, store, thread, bundled, context } = open("imported-portraits");
+    let avatar = format!("data:image/png;base64,{}", b64::b64encode(&png()));
     let companion =
         json!({"spec": "chara_card_v2", "data": {"name": "Old Bram", "description": "Mends nets."}});
-    let wren = import(&context, &folder, "wren.json", persona).await;
+    let wren = import(&context, &folder, "wren.json", persona(&avatar)).await;
     let bram = import(&context, &folder, "bram.json", companion).await;
 
     // The player's list says who has a picture and who is their own; Builder's list doesn't.
@@ -150,14 +196,14 @@ async fn an_imported_party_shows_its_pictures_in_a_no_ruleset_campaign() {
     assert!(!shown.to_string().contains("base64"), "ids only: {shown}");
     let image = call(&context, "portrait_image", json!({"art_id": art})).await;
     assert_eq!(image["image"], json!(avatar));
+    let card =
+        gm_reads(&store, &draft.campaign_id, "campaign_state", "pc-wren/card", art.as_str().unwrap()).await;
+    assert!(card.contains("A courier with a limp."), "{card}");
 
     // Both are deleted from the library: the campaign still shows her, until it is deleted too.
     for character in [&wren, &bram] {
-        let asked = json!({"kind": "character_profile", "artifact_id": character["id"],
-            "expected_content_sha256": character["content_sha256"],
-            "confirmation": format!("permanently delete {}", character["id"].as_str().unwrap())});
-        let answer = call(&context, "delete_reusable_library_entry", asked).await;
-        assert_eq!(answer["deleted"], true, "{}", character["name"]);
+        let text = |key: &str| character[key].as_str().unwrap();
+        delete(&context, "character_profile", text("id"), text("content_sha256")).await;
     }
     let listed = call(&context, "campaign_creation_catalog", json!({})).await;
     assert!(!listed.to_string().contains("character-profile-"), "{listed}");
@@ -175,6 +221,84 @@ async fn an_imported_party_shows_its_pictures_in_a_no_ruleset_campaign() {
     let purge = json!({"operation_id": "lantern-purge", "campaign_id": draft.campaign_id,
         "expected_revision": trashed["resulting_revision"],
         "confirmation": format!("permanently purge {}", draft.campaign_id)});
+    call(&context, "purge_campaign", purge).await;
+    assert_eq!(originals(), 0);
+
+    drop(context);
+    drop(store);
+    tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_campaign_with_a_ruleset_keeps_its_picture_whatever_leaves_the_library() {
+    let Opened { folder, store, thread, bundled, context } = open("imported-portraits-ruleset");
+    let installing = Arc::clone(&bundled);
+    store.call(move |store| preinstall_bundled(store, &installing)).await.unwrap();
+    let avatar = format!("data:image/png;base64,{}", b64::b64encode(&png()));
+    let wren = import(&context, &folder, "wren.json", persona(&avatar)).await;
+
+    // Her Character File for the ruleset, from a shipped starter's numbers.
+    let authority = bundled.bundled_rift_authority().unwrap();
+    let ruleset = &authority.ruleset;
+    let package = PackageLockEntry::new(
+        &ruleset.package_id,
+        &ruleset.version,
+        &ruleset.content_sha256,
+        PackageRole::Primary,
+        0,
+        Vec::new(),
+        Vec::new(),
+    )
+    .unwrap();
+    let starters = std::fs::read_to_string(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../app-data/campaign/srd-starters.json"),
+    );
+    let starter = &serde_json::from_str::<Json>(&starters.unwrap()).unwrap()[0];
+    let source = json!({"artifact_id": wren["id"], "content_sha256": wren["content_sha256"], "name": "Wren"});
+    let file = save_reusable_participant(
+        &folder,
+        "wren-file",
+        "player_character",
+        starter["summary"].as_str().unwrap(),
+        &starter["authored_profile"],
+        &starter["participant"],
+        &starter["entity_state"],
+        &package,
+        &bundled.bundled_rift_participant_declaration().unwrap(),
+        &authority.setting,
+        None,
+        None,
+        Some(&source),
+    )
+    .unwrap();
+
+    let campaign = rift::start_guided_rift(&context, &file.artifact_id).await;
+    let look = || call(&context, "campaign_portraits", json!({"campaign_id": campaign}));
+    let originals = || std::fs::read_dir(folder.join("character-card-imports")).unwrap().count();
+    let shown = look().await;
+    let art = shown["art"].as_object().unwrap().keys().find(|art| art.starts_with("imported-"));
+    let art = art.unwrap_or_else(|| panic!("the campaign shows her picture: {shown}")).clone();
+    let state = snapshot(&store, &campaign).await.unwrap().state;
+    let read = gm_reads(&store, &campaign, "participant", state.participants[0].participant_id(), &art).await;
+    assert!(read.contains(&file.artifact_id), "her Character File: {read}");
+
+    delete(&context, "player_character", &file.artifact_id, &file.content_sha256).await;
+    assert_eq!(look().await, shown, "her Character File is gone");
+    let text = |key: &str| wren[key].as_str().unwrap();
+    delete(&context, "character_profile", text("id"), text("content_sha256")).await;
+    assert_eq!(look().await, shown, "the saved character is gone too");
+    assert_eq!(call(&context, "portrait_image", json!({"art_id": art})).await["image"], json!(avatar));
+    assert_eq!(originals(), 1, "only the file with the picture the campaign shows");
+
+    let state = snapshot(&store, &campaign).await.unwrap().state;
+    let trash = json!({"operation_id": "rift-trash", "campaign_id": campaign,
+        "expected_revision": state.revision, "designated_session_id": "session-portraits-rift"});
+    let trashed = call(&context, "trash_campaign", trash).await;
+    assert_eq!(originals(), 1, "a campaign in the trash can come back");
+    let purge = json!({"operation_id": "rift-purge", "campaign_id": campaign,
+        "expected_revision": trashed["resulting_revision"],
+        "confirmation": format!("permanently purge {campaign}")});
     call(&context, "purge_campaign", purge).await;
     assert_eq!(originals(), 0);
 
