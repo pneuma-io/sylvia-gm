@@ -112,6 +112,7 @@ pub(crate) fn execute_effect(
         return Err(ExecError::effect(name, "This effect is unavailable during a deterministic preflight"));
     }
     let failed_before = ctx.budget.failed_values.borrow().len();
+    let failures = ctx.budget.failures.get();
     use EffectKind as E;
     let result = match effect_type {
         E::Set => handle_set(&body, ctx),
@@ -167,6 +168,10 @@ pub(crate) fn execute_effect(
         ctx.budget.failed_values.borrow_mut()[failed_before..]
             .iter_mut()
             .for_each(|failed| failed.felt = false);
+    }
+    // The innermost refused step says it for the steps around it.
+    if matches!(result, Err(ExecError::PreCondition { .. })) && ctx.budget.refused_on_a_gap.get().is_none() {
+        ctx.budget.refused_on_a_gap.set(Some(ctx.budget.failures.get() != failures));
     }
     result.map_err(|error| error.in_effect(name))
 }

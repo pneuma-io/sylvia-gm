@@ -578,7 +578,7 @@ impl PackageMechanic {
         };
         if !result.success {
             if budget.refused_failed_value.get() {
-                return Err(MechanicFailure::NotWorkedOut(budget.failed_values.into_inner()));
+                return Err(MechanicFailure::NotWorkedOut(budget.every_failed_value()));
             }
             let kind = result.failure_kind.as_deref();
             if kind == Some("precondition") {
@@ -730,7 +730,7 @@ impl PackageMechanic {
             }
             consequences.push(object(json_safe(&Value::dict(consequence))?));
         }
-        let mut failed = budget.failed_values.into_inner();
+        let mut failed = budget.every_failed_value();
         if shipped {
             for failed in &mut failed {
                 failed.felt &= !shipped_rules::is_listed(&failed.rule, &failed.value);

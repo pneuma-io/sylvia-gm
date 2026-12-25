@@ -231,6 +231,41 @@ fn a_tool_that_declares_it_is_refused_whole() {
 /// A value kept in one of the rule's own names refuses when a step reads that name, in the rule or in
 /// the one that called it, and not before.
 #[test]
+fn a_gap_in_steps_taken_back_refuses_no_action_and_tells_no_one() {
+    let unknown_port = "definitions.home_ports['Heron']";
+    let no = json!({"require": {"condition": "mood == 'wild'", "error": "The sea is calm."}});
+    let tries = |steps: Json| {
+        let mut params = Dict::new();
+        params.insert("mood".into(), Value::str("calm"));
+        let budget = ExecutionBudget::default();
+        let effects = json!([{"attempt": {"do": steps, "on_refusal": [set("_out", "mood")]}}]);
+        let tools = json!({
+            "hail": {"failed_values": "refuse", "parameters": [{"name": "mood"}], "effects": effects},
+            "moor": {"parameters": [{"name": "mood"}], "effects": [set("_berth", unknown_port), no]},
+        });
+        let (host, combat) = (harbour(&tools), Combat::own(Dict::new()));
+        let (mut dice, mode) = (Dice::new(), NestedMode::Package);
+        let result =
+            execute_tool("hail", &params, &host, None, combat, Some(&budget), &mut dice, None, None, mode)
+                .expect("the tool runs to a result");
+        (result, budget.every_failed_value())
+    };
+    let call = json!({"call": "moor", "params": {"mood": "mood"}});
+    for steps in [json!([set("combat.berth", unknown_port), no]), json!([call])] {
+        let (result, failed) = tries(steps);
+        assert_eq!(out(&result), Value::str("calm"));
+        let [only] = &failed[..] else { panic!("one failure, not {failed:?}") };
+        assert_eq!((only.value.as_str(), only.felt), (unknown_port, false));
+    }
+    // A gap that is why the steps were refused has decided what happens.
+    let on_the_gap =
+        json!({"require": {"condition": format!("{unknown_port} == 'Saltmouth'"), "error": "No berth."}});
+    let (result, failed) = tries(json!([on_the_gap]));
+    assert!(!result.success);
+    assert_eq!(failed.iter().map(|one| one.felt).collect::<Vec<_>>(), [true]);
+}
+
+#[test]
 fn a_gap_nothing_reads_refuses_no_action() {
     let gap = set("_berth", "definitions.home_ports['Heron']");
     let strict = |effects: Json| json!({"failed_values": "refuse", "parameters": [{"name": "mood"}], "effects": effects});

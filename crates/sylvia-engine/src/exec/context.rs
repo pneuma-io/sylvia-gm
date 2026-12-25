@@ -182,6 +182,8 @@ pub struct HeldContext {
     extras: Extras,
     lists: usize,
     empty_names: BTreeSet<String>,
+    failed_values: usize,
+    failures: u64,
     own_combat: Option<Dict>,
     bridge: Option<Held>,
 }
@@ -204,6 +206,8 @@ impl<'a> ExecutionContext<'a> {
             extras: self.extras.clone(),
             lists: self.list_history.len(),
             empty_names: self.budget.empty_names.borrow().clone(),
+            failed_values: self.budget.failed_values.borrow().len(),
+            failures: self.budget.failures.get(),
             own_combat,
             bridge,
         })
@@ -217,6 +221,7 @@ impl<'a> ExecutionContext<'a> {
         self.extras = held.extras;
         self.list_history.truncate(held.lists);
         *self.budget.empty_names.borrow_mut() = held.empty_names;
+        self.budget.undo_failures(held.failed_values, held.failures);
         if let (Combat::Own(map), Some(own)) = (&self.combat, held.own_combat) {
             *locked(map) = own;
         }
