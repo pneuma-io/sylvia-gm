@@ -35,6 +35,7 @@ state_kinds:
   rower:
     type: object
     properties:
+      name: {type: string}
       strokes: {type: integer}
       max_strokes: {type: integer}
       rank: {type: integer}
@@ -76,6 +77,13 @@ mechanic_families:
     effects:
     - log: {message: A flag is raised.}
     narrative: {}
+    metadata:
+      player_controls:
+        cautions:
+        - {per: flag, when: flag == 'blue' and rower.strokes < 1, text: '{rower.name} has no stroke left to turn the boat.'}
+        - {when: rower.nerve < 2, text: 'A signal takes a steady hand.'}
+        - {per: flag, when: rower.no_such_field > 1, text: Never shown.}
+        - {when: flag == 'blue', text: Never shown either.}
   call:
     parameters:
     - {name: rower, type: entity_id, source: choice, resolve: entity, kind: rower}
@@ -231,6 +239,9 @@ ui_surfaces:
     params: {}
     bindings: {rower: actor}
     granted_when: actor_state.rank >= 2
+    status:
+      text: ('Calling the stroke for ' + actor_state.name)
+      confirm: ('Hand the stroke over, ' + actor_state.name + '?')
   - id: hail-the-shore
     label: Hail the shore
     intent: hail_the_shore
@@ -320,9 +331,9 @@ async fn crew_on(directory: &Path, source: &str) -> (StoreHandle, StoreThread) {
     let scenario = json!({
         "participants": [rower("ann", "Ann"), rower("bo", "Bo")],
         "initial_state": [{"key": "entities", "value": {
-            "ann": {"strokes": 1, "max_strokes": 2, "rank": 2, "nerve": 1,
+            "ann": {"name": "Ann", "strokes": 1, "max_strokes": 2, "rank": 2, "nerve": 1,
                     "songs": ["The Long Haul"]},
-            "bo": {"strokes": 0, "max_strokes": 2, "rank": 1, "nerve": 0},
+            "bo": {"name": "Bo", "strokes": 0, "max_strokes": 2, "rank": 1, "nerve": 0},
         }}],
     });
     let (store, thread) = open(&directory.join("crew.sqlite3")).await;
@@ -646,6 +657,45 @@ fn a_copied_input_follows_the_input_it_copies() {
             .map(|value| value["reason"].clone())
             .collect();
         assert_eq!(reasons, vec![J::Null, json!("Nobody repeats that word.")]);
+        close(store, thread).await;
+    });
+}
+
+/// A control with a status keeps a line on the character that has it, in the ruleset's words.
+#[test]
+fn a_status_control_gives_its_line_and_its_question() {
+    runtime().block_on(async {
+        let directory = scratch("options-status");
+        let (store, thread) = crew(directory.path()).await;
+        let options = json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &json!([])).await.unwrap());
+        assert_eq!(
+            option(character(&options, "ann"), "call-the-stroke").unwrap()["status"],
+            json!({"text": "Calling the stroke for Ann", "confirm": "Hand the stroke over, Ann?"})
+        );
+        assert!(option(character(&options, "ann"), "pull-oar").unwrap().get("status").is_none());
+        close(store, thread).await;
+    });
+}
+
+/// What the player should read before a control is used comes with the option, for the value it is
+/// about, counts the queued steps and turns nothing off.
+#[test]
+fn a_caution_is_read_after_the_queued_steps_and_refuses_nothing() {
+    runtime().block_on(async {
+        let directory = scratch("options-cautions");
+        let (store, thread) = crew(directory.path()).await;
+        let pull = json!([{"source": {"kind": "panel", "surface_id": "crew", "action_id": "pull-oar"},
+                           "selection": {"actor": "ann"}}]);
+        let hand = json!({"input": null, "value": null, "text": "A signal takes a steady hand."});
+        let blue =
+            json!({"input": "flag", "value": "blue", "text": "Ann has no stroke left to turn the boat."});
+        for (queued, shown) in [(json!([]), json!([hand])), (pull, json!([hand, blue]))] {
+            let options = json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &queued).await.unwrap());
+            let signal = option(character(&options, "ann"), "raise-signal").unwrap();
+            assert_eq!(signal["cautions"], shown);
+            assert_eq!(signal["available"], true, "{signal:#}");
+            assert_eq!(signal["choices"]["flag"]["values"][0]["available"], true, "{signal:#}");
+        }
         close(store, thread).await;
     });
 }

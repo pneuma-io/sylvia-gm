@@ -117,8 +117,9 @@ const MAX_SURFACE_ACTIONS: usize = 24;
 const ACTION_COST_KEYS: &[&str] = &["economy", "resource", "item", "when", "class"];
 const ACTION_ECONOMIES: &[&str] = &["action", "bonus_action", "reaction", "movement", "none"];
 const ACTION_WHEN: &[&str] = &["own_turn", "in_combat", "outside_combat", "any"];
-/// What a rules action may declare about who has it and where its choices come from.
-const CONTROL_DECLARATION_KEYS: &[&str] = &["granted_when", "choices"];
+/// What a rules action may declare about who has it, where its choices come from and the line it
+/// keeps on its character.
+const CONTROL_DECLARATION_KEYS: &[&str] = &["granted_when", "choices", "status"];
 
 fn validate_action_cost(cost: &Json) -> DomainResult<()> {
     let cost = object(cost, "UI surface action cost")?;
@@ -1441,6 +1442,10 @@ mod tests {
             json!({"id": "hail", "label": "Hail", "say": "I hail.", "granted_when": "true"})
         ));
         assert!(!crew_admitted(json!({"id": "hail", "label": "Hail", "say": "I hail.", "choices": {}})));
+        assert!(crew_admitted(control(
+            json!({"status": {"text": "'On watch'", "confirm": "'Stand down?'"}})
+        )));
+        assert!(!crew_admitted(control(json!({"status": {"confirm": "'Stand down?'"}}))));
         assert!(!crew_admitted(control(json!({"granted_when": ""}))));
         assert!(!crew_admitted(control(json!({"granted_when": 1}))));
         assert!(!crew_admitted(control(

@@ -5,7 +5,7 @@
 //! state, the previewer through the player-known scene boundary.
 
 use crate::package_runtime::{parse_runtime, validate_runtime_declaration, PackageRuntimeFailure};
-use crate::player_actions::{PlayerControls, SpatialOperation};
+use crate::player_actions::{ControlCaution, PlayerControls, SpatialOperation};
 use crate::result_cards::{project_activity_label, project_result_card};
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -20,6 +20,7 @@ use sylvia_engine::exec::bridge::{json_safe, mutable_json, nested_get};
 use sylvia_engine::exec::context::{deep_copy, ChoiceControl, NestedMode, ProcedureExecutor};
 use sylvia_engine::exec::procedures::ExecProcedure;
 use sylvia_engine::exec::spending::{BridgeCounts, Cost, Ledger, TurnCount};
+use sylvia_engine::exec::template::resolve_template;
 use sylvia_engine::exec::tool::{holder_count, prepare_tool_context, reads_open, Prepared, ToolResult};
 use sylvia_engine::exec::ExecutionContext;
 use sylvia_engine::exec::{
@@ -1218,6 +1219,59 @@ impl PlayerActionChecker {
             let failed = self.0.policy.checks.iter().find(|check| fails(&check.condition));
             failed.map(|check| check.reason.clone())
         })
+    }
+
+    /// The Ruleset's lines before this tool is used with these inputs: the declared ones for `per`
+    /// that hold now. One that reads an input still to pick, or can't be worked out, says nothing.
+    pub(crate) fn cautions(
+        &self,
+        per: Option<&str>,
+        parameters: &JsonMap,
+        seen: &Seen,
+        open: &BTreeSet<String>,
+    ) -> Vec<String> {
+        let declared: Vec<&ControlCaution> =
+            self.0.policy.cautions.iter().filter(|caution| caution.per.as_deref() == per).collect();
+        if declared.is_empty() {
+            return Vec::new();
+        }
+        self.worked_out(&declared, parameters, seen, open).unwrap_or_default()
+    }
+
+    fn worked_out(
+        &self,
+        declared: &[&ControlCaution],
+        parameters: &JsonMap,
+        seen: &Seen,
+        open: &BTreeSet<String>,
+    ) -> Control<Vec<String>> {
+        let inner = &*self.0;
+        let host = inner.host();
+        let tool = host.tool(&inner.tool_name).ok_or(ControlError::Other)?;
+        let mut bridge = seen.bridge(&inner.package_id)?;
+        let bound = runtime_parameters(tool, &dict_of(parameters), &bridge, false)?;
+        let budget = ExecutionBudget { open_inputs: open.clone(), ..ExecutionBudget::default() };
+        let mut dice = Dice::new();
+        let prepared = prepare_tool_context(
+            &inner.tool_name,
+            &bound,
+            &*host,
+            Some(&mut bridge),
+            Combat::Bridge,
+            &budget,
+            &mut dice,
+            None,
+            None,
+            NestedMode::Preflight,
+        )?;
+        let Prepared::Context(mut ctx) = prepared else { return Ok(Vec::new()) };
+        prepare_player_control_values(&inner.policy, &mut ctx)?;
+        let holds = |caution: &&&ControlCaution| {
+            !reads_open(&caution.when, open) && condition_holds(&caution.when, &ctx).unwrap_or(false)
+        };
+        let words = declared.iter().filter(holds).map(|caution| resolve_template(&caution.text, &ctx));
+        // A placeholder that couldn't be filled stays in braces.
+        Ok(words.filter(|words| !words.contains(['{', '}']) && !names_an_internal_id(words)).collect())
     }
 
     /// Whether the Ruleset says what this tool costs; an empty `spends` says it costs nothing.

@@ -727,8 +727,11 @@ fn project_castable_spells(value: &Json, actor_ref: Option<&Json>) -> Json {
         if let Some(aim) = choice.get("targeting") {
             if !text(aim.get("action"))
                 || aim.as_object().is_none_or(|fields| {
-                    fields.keys().any(|key| !matches!(key.as_str(), "action" | "shape" | "size" | "limits"))
+                    fields
+                        .keys()
+                        .any(|key| !matches!(key.as_str(), "action" | "shape" | "size" | "limits" | "self"))
                 })
+                || aim.get("self").is_some_and(|own| !own.is_boolean())
                 || aim.get("limits").is_some_and(|limits| {
                     slots.iter().any(|slot| {
                         !limits

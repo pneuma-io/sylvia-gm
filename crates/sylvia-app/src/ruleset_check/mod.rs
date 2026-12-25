@@ -167,6 +167,14 @@ pub const RULES: &[Rule] = &[
         requires: "each choice names an input of the tool filled no other way, and gives a list (from) or a range",
     },
     Rule {
+        code: "control_status_invalid",
+        requires: "the words of a control's status parse and read only what a choice may read",
+    },
+    Rule {
+        code: "control_caution_invalid",
+        requires: "a tool's caution has a condition that parses and words, and its per names an input of the tool",
+    },
+    Rule {
         code: "precondition_reason_missing",
         requires: "every precondition of a tool a control runs has a reason in the player's words",
     },
