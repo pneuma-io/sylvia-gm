@@ -9,7 +9,7 @@
 use crate::bundled_packages::BundledPackages;
 use crate::campaign_starting_world::materialize_starting_world;
 use crate::common::{rejected, rejected_with};
-use crate::initial_character_state::verify_initial_character_state;
+use crate::initial_character_state::{creation_note, verify_initial_character_state, CREATION_NOTE};
 use crate::reusable_participants::ReusableParticipant;
 use crate::setting_character_requirements::validate_setting_character_data;
 use serde_json::json;
@@ -261,7 +261,11 @@ fn selected_record<'a>(collection: &'a [Json], identity: &str, label: &str) -> D
 }
 
 /// An exact Character File source, kept out of the setup catalog.
-fn character_file_record(source: &Json) -> DomainResult<Json> {
+fn character_file_record(
+    source: &Json,
+    made: &Participant,
+    declaration: &ParticipantArtifactDeclaration,
+) -> DomainResult<Json> {
     let source_id = get(source, "id").unwrap_or(null());
     let authored_profile = get(source, "authored_profile").unwrap_or(null());
     let sparse = json!("sparse");
@@ -279,12 +283,17 @@ fn character_file_record(source: &Json) -> DomainResult<Json> {
     {
         return Err(invalid());
     }
-    Ok(json!({
+    let mut record = json!({
         "source_id": source_id,
         "profile_status": profile_status,
         "authored_profile": authored_profile,
         "setting_data": get(source, "setting_data").cloned().unwrap_or_else(|| json!({})),
-    }))
+    });
+    let state = member(source, "entity_state")?;
+    if let Some(note) = creation_note(made, state, declaration, setting_data_of(source))? {
+        record[CREATION_NOTE] = note;
+    }
+    Ok(record)
 }
 
 /// Keep an incomplete legacy Character File out of a newly constructed campaign.
@@ -652,7 +661,7 @@ pub fn materialize_rift_selection(
         "party_role": "player_character",
         "name": player_name,
         "summary": python_text(member(archetype, "summary")?),
-        "character_file": character_file_record(archetype)?,
+        "character_file": character_file_record(archetype, &participants[0], declaration)?,
     })];
     for (made, companion) in participants[1..].iter().zip(&selected_companions) {
         let mut row = json!({
@@ -660,7 +669,7 @@ pub fn materialize_rift_selection(
             "party_role": "companion",
             "name": python_text(member(companion, "name")?),
             "summary": python_text(member(companion, "summary")?),
-            "character_file": character_file_record(companion)?,
+            "character_file": character_file_record(companion, made, declaration)?,
         });
         if required_ids.contains(&python_text(member(companion, "id")?)) {
             row["required"] = Json::Bool(true);

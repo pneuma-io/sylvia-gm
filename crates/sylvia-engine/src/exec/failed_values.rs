@@ -3,13 +3,15 @@
 //! whole instead: a value of its own or of anything it calls that can't be worked out ends the run,
 //! which writes nothing.
 
-use super::context::ExecutionContext;
+use super::context::{holds, ExecutionContext};
+use crate::expr::eval::within;
 pub use crate::expr::eval::FailedValue;
 use crate::expr::parser::Node;
 use crate::expr::ExecutionBudget;
 use crate::expr::Value;
 use crate::ruleset::expression_names::{engine_gives, field_roots, hyphenated_parts, TABLES};
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 /// How many different ones an action records.
 const RECORDED: usize = 64;
@@ -30,6 +32,23 @@ pub fn described(failed: &[FailedValue]) -> String {
     failed.iter().map(one).collect::<Vec<_>>().join("; ")
 }
 
+/// Where in `value`, which is at `path`, `list` itself is: the path of each field that holds it, or of
+/// the list it is in.
+fn parts_holding(value: &Value, list: &Arc<Vec<Value>>, path: &str, parts: &mut Vec<String>) {
+    match value {
+        Value::Dict(map) => {
+            map.iter().for_each(|(key, item)| parts_holding(item, list, &format!("{path}.{key}"), parts));
+        }
+        Value::Object(object) => {
+            for (key, item) in &object.fields {
+                parts_holding(item, list, &format!("{path}.{key}"), parts);
+            }
+        }
+        _ if holds(value, list) => parts.push(path.to_owned()),
+        _ => {}
+    }
+}
+
 impl ExecutionContext<'_> {
     /// Records a value that couldn't be worked out, once for each rule and value.
     pub(crate) fn record_failed_value(&self, value: &str, reason: impl Into<String>) {
@@ -44,6 +63,59 @@ impl ExecutionContext<'_> {
                 felt: true,
             });
         }
+    }
+
+    /// Gives the action's own `name` a value. Every step that does goes through here, so a name that
+    /// was empty is good again.
+    pub(crate) fn give(&mut self, name: impl Into<String>, value: Value) {
+        let name = name.into();
+        self.budget.given(&name);
+        self.vars.insert(name, value);
+    }
+
+    /// The action's own `name` asks for `source`, which the called `rule` never set: it is empty and
+    /// recorded, and counts once something reads it.
+    pub(crate) fn give_unset(&mut self, name: &str, source: &str, rule: &str) {
+        let (failures, recorded) = (self.budget.failures.get(), self.budget.failed_values.borrow().len());
+        self.record_failed_value(source, format!("'{rule}' never set it"));
+        self.budget.puts_off(failures);
+        self.budget.failed_values.borrow_mut()[recorded..].iter_mut().for_each(|failed| failed.felt = false);
+        self.give(name, Value::None);
+        self.mark_empty([name.to_owned()]);
+    }
+
+    /// `parts` of the action's own names couldn't be worked out: each counts once something reads it.
+    pub(crate) fn mark_empty(&self, parts: impl IntoIterator<Item = String>) {
+        self.budget.empty_names.borrow_mut().extend(parts);
+    }
+
+    /// `list`, which an action's own name holds, has an item that couldn't be worked out. Every name
+    /// that holds the same list is marked, and what the action has already published counts at once.
+    pub(crate) fn mark_list(&self, list: &Arc<Vec<Value>>) {
+        let mut parts = Vec::new();
+        for map in [&self.params, &self.vars, &self.entities] {
+            map.iter().for_each(|(name, value)| parts_holding(value, list, name, &mut parts));
+        }
+        self.mark_empty(parts);
+        let mut shown = Vec::new();
+        if let Some(published) = &self.extras.published_result {
+            parts_holding(published, list, "", &mut shown);
+        }
+        if !shown.is_empty() {
+            self.budget.failures.set(self.budget.failures.get() + 1);
+        }
+    }
+
+    /// The caller's `name` now holds what a called rule left in `source`, empty parts and all.
+    pub(crate) fn hand_over(&self, left_empty: &BTreeSet<String>, source: &str, name: &str) {
+        let parts = left_empty.iter().filter(|empty| within(empty, source));
+        self.mark_empty(parts.map(|empty| format!("{name}{}", &empty[source.len()..])));
+    }
+
+    /// `name` now holds a called rule's result, whose `narrative_hooks` are that rule's narrative names.
+    pub(crate) fn hand_over_narrative(&self, left_empty: &BTreeSet<String>, name: &str) {
+        let hooks = left_empty.iter().filter_map(|empty| empty.strip_prefix("_narrative_"));
+        self.mark_empty(hooks.map(|hook| format!("{name}.narrative_hooks.{hook}")));
     }
 
     /// What a value that couldn't be worked out stands as: empty, unless the run says otherwise.

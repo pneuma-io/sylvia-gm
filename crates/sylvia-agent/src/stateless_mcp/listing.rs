@@ -24,7 +24,7 @@ use serde_json::{json, Value as Json};
 use std::collections::BTreeSet;
 use std::sync::OnceLock;
 use sylvia_base::{CodedError, CodedResult, JsonMap};
-use sylvia_domain::authority::{CampaignDisplaySnapshot, TurnStatus};
+use sylvia_domain::authority::{CampaignDisplaySnapshot, PendingMechanicsAction, TurnStatus};
 use sylvia_domain::json_read::{is_set, python_text};
 use sylvia_provider::factory::PORT_PENDING;
 
@@ -36,6 +36,9 @@ pub const NARRATE_TOOL_NAME: &str = "narrate";
 pub const NARRATE_CAPABILITY: &str = "narrative_state.narrate";
 /// The application's own tools' package.
 pub const REFERENCE_PACKAGE_ID: &str = "sylvia.application";
+/// The category of the operation that sets the rules' open question aside. While it is listed, a
+/// question is open, and the rules take no other operation.
+pub const OPEN_QUESTION_CATEGORY: &str = "open_question";
 
 fn texts() -> &'static Json {
     static TEXTS: OnceLock<Json> = OnceLock::new();
@@ -374,6 +377,22 @@ fn application_tool(
     tool
 }
 
+/// The operation that sets the rules' open question aside, listed only while there is one. The
+/// question is on the player's card, so the description says what the card asks.
+fn set_question_aside_tool(question: &PendingMechanicsAction) -> ModelMechanicsTool {
+    let texts = exported(&["set_question_aside"]);
+    let text = |key: &str| texts[key].as_str().expect("an exported text");
+    let options: Vec<&str> = question.choice.options.iter().map(|option| option.label.as_str()).collect();
+    let asked = json!({"question": question.choice.prompt, "answers": options});
+    application_tool(
+        text("name"),
+        &format!("{} {asked}", text("description")),
+        exported_map(&["set_question_aside", "input_schema"]),
+        "open_question.set_aside",
+        OPEN_QUESTION_CATEGORY,
+    )
+}
+
 /// The `narrate` tool: its block list is the Campaign File update's response argument, which the
 /// provider tool list adds (`provider_session::tools::model_tool_schema`).
 pub(crate) fn narrate_tool() -> ModelMechanicsTool {
@@ -525,6 +544,9 @@ pub(crate) async fn server_list_tools_fixed(
             ));
             if has_ruleset && crate::context_ledger::offers_narrate() {
                 projected.push(narrate_tool());
+            }
+            if let Some(question) = owner.open_question(campaign_id).await? {
+                projected.push(set_question_aside_tool(&question));
             }
         }
     }

@@ -14,15 +14,15 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, OnceLock};
 use sylvia_base::yaml::Data;
 use sylvia_base::{Json, JsonMap};
-use sylvia_domain::authority::{MechanicContext, MechanicOutcome};
+use sylvia_domain::authority::{MechanicContext, MechanicOutcome, MechanicsChoiceRequest};
 use sylvia_domain::error::DomainError;
 use sylvia_domain::package_library::{canonical_json_bytes, ToolDeclaration};
-use sylvia_engine::dice::Dice;
+use sylvia_engine::dice::{Dice, RolledDie};
 use sylvia_engine::exec::bridge::{json_safe, mutable_json, nested_get};
 use sylvia_engine::exec::context::{deep_copy, ChoiceControl, NestedMode, ProcedureExecutor};
 use sylvia_engine::exec::procedures::ExecProcedure;
-use sylvia_engine::exec::spending::{Cost, Ledger};
-use sylvia_engine::exec::tool::{prepare_tool_context, reads_open, Prepared, ToolResult};
+use sylvia_engine::exec::spending::{BridgeCounts, Cost, Ledger, TurnCount};
+use sylvia_engine::exec::tool::{holder_count, prepare_tool_context, reads_open, Prepared, ToolResult};
 use sylvia_engine::exec::ExecutionContext;
 use sylvia_engine::exec::{
     execute_tool, Combat, ExecError, ExecTool, FailedValue, MemoryStateBridge, StateBridge, ToolHost,
@@ -30,7 +30,7 @@ use sylvia_engine::exec::{
 use sylvia_engine::expr::value::{Dict, Value};
 use sylvia_engine::expr::ExecutionBudget;
 use sylvia_engine::ruleset::action_guarantees::ActionGuarantees;
-use sylvia_engine::ruleset::expression_names::{step_names, tool_names};
+use sylvia_engine::ruleset::expression_names::{roots_read, step_names, tool_names};
 use sylvia_engine::ruleset::runtime_tables::RuntimeTables;
 
 /// The kind of a consequence that records one value a rule couldn't work out: `rule`, `value` as
@@ -416,7 +416,29 @@ impl PackageMechanic {
     /// Run the tool once against `context`, with the host's action guarantees when its runtime
     /// declares them (`crate::action_guarantees`).
     pub fn execute(&self, context: &MechanicContext) -> Result<MechanicOutcome, MechanicFailure> {
-        crate::action_guarantees::execute(self, context)
+        self.execute_noting(context, &mut Vec::new())
+    }
+
+    /// [`Self::execute`], with every die the action rolls added to `rolled`.
+    pub(crate) fn execute_noting(
+        &self,
+        context: &MechanicContext,
+        rolled: &mut Vec<RolledDie>,
+    ) -> Result<MechanicOutcome, MechanicFailure> {
+        crate::action_guarantees::execute(self, context, rolled)
+    }
+
+    /// The dice an action had rolled when it stopped to ask `context`'s question, which is still
+    /// open: `context` holds the answers given before it. The action runs again and changes
+    /// nothing; `None` when it now comes to another question.
+    pub(crate) fn dice_before(
+        &self,
+        context: &MechanicContext,
+        question: &MechanicsChoiceRequest,
+    ) -> Option<Vec<RolledDie>> {
+        let mut rolled = Vec::new();
+        let outcome = self.execute_noting(context, &mut rolled).ok()?;
+        (outcome.choice.as_ref() == Some(question)).then_some(rolled)
     }
 
     pub(crate) fn tool_name(&self) -> &str {
@@ -425,6 +447,11 @@ impl PackageMechanic {
 
     pub(crate) fn namespace(&self) -> &str {
         &self.0.package_id
+    }
+
+    /// Whether the runtime declares this tool as an end of the turn.
+    pub(crate) fn ends_turn(&self) -> bool {
+        self.guarantees().is_some_and(|declared| declared.boundaries.turn_end.contains(&self.0.tool_name))
     }
 
     /// The runtime's `action_guarantees`, if it declares any. Package admission validated the
@@ -446,6 +473,18 @@ impl PackageMechanic {
         context: &MechanicContext,
         salt: Option<&str>,
         isolated: bool,
+    ) -> Result<MechanicOutcome, MechanicFailure> {
+        self.run_noting(name, context, salt, isolated, &mut Vec::new())
+    }
+
+    /// [`Self::run`], with every die it rolls added to `rolled`.
+    pub(crate) fn run_noting(
+        &self,
+        name: &str,
+        context: &MechanicContext,
+        salt: Option<&str>,
+        isolated: bool,
+        rolled: &mut Vec<RolledDie>,
     ) -> Result<MechanicOutcome, MechanicFailure> {
         let inner = &*self.0;
         let host = inner.host.get_or_init(|| PackageHost::shared(&inner.runtime)).clone();
@@ -514,6 +553,7 @@ impl PackageMechanic {
         } else {
             execute(&mut dice)
         };
+        rolled.extend_from_slice(dice.rolled());
         let result = match executed {
             Ok(result) => result,
             Err(ExecError::Suspended(request)) => {
@@ -1161,6 +1201,8 @@ pub fn materialize_player_action_previewer(
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PlayerDecision {
     pub reason: Option<String>,
+    /// Whether the reason is a cost the holder can't pay.
+    pub unpaid: bool,
     pub cost: Vec<Cost>,
 }
 
@@ -1170,6 +1212,13 @@ pub struct PlayerDecision {
 pub struct Seen {
     pub state: JsonMap,
     pub participants: JsonMap,
+}
+
+impl Seen {
+    /// A copy of the records as `package`'s tools read them.
+    fn bridge(&self, package: &str) -> Result<MemoryStateBridge, ExecError> {
+        MemoryStateBridge::new(package, &dict_of(&self.state), Some(&dict_of(&self.participants)))
+    }
 }
 
 /// The names a control's own declaration reads, with their values.
@@ -1201,20 +1250,168 @@ impl PlayerActionChecker {
     /// The decision for these inputs. `open` names the inputs the player hasn't picked yet (an
     /// option's check): what reads one of them is left to the check on the pick.
     pub fn decide(&self, parameters: &JsonMap, seen: &Seen, open: &BTreeSet<String>) -> PlayerDecision {
+        self.decide_from(parameters, seen, open, true)
+    }
+
+    /// [`Self::decide`], leaving what the tool works out from where its creature stands to the run
+    /// when that place isn't `placed` (known).
+    pub(crate) fn decide_from(
+        &self,
+        parameters: &JsonMap,
+        seen: &Seen,
+        open: &BTreeSet<String>,
+        placed: bool,
+    ) -> PlayerDecision {
         if !self.0.policy.available {
             return PlayerDecision {
                 reason: Some("This Ruleset's player controls are unavailable".into()),
-                cost: Vec::new(),
+                ..PlayerDecision::default()
             };
         }
-        let mut cost = Vec::new();
-        let reason = match self.run(parameters, seen, open, &mut cost) {
+        let (mut cost, mut unpaid) = (Vec::new(), false);
+        let reason = match self.run(parameters, seen, open, placed, &mut cost, &mut unpaid) {
             Ok(reason) => reason,
             Err(ControlError::Rejected(reason)) => Some(reason),
             // An invalid expression or missing state cannot enable a control or expose its inputs.
-            Err(ControlError::Other) => Some("This action's availability could not be determined".into()),
+            Err(ControlError::Other) => Some(UNDETERMINED.into()),
         };
-        PlayerDecision { reason, cost }
+        let reason = match reason {
+            Some(general) if [GENERAL, UNDETERMINED].contains(&general.as_str()) => {
+                Some(self.refused_by_the_fight(seen).unwrap_or(general))
+            }
+            reason => reason,
+        };
+        PlayerDecision { reason, unpaid, cost }
+    }
+
+    /// The Ruleset's words for the first condition it declares that the fight alone already fails.
+    /// They stand in for general words where a tool couldn't be read far enough to say why: one that
+    /// takes its creature from the turn has none to take while nobody has one.
+    fn refused_by_the_fight(&self, seen: &Seen) -> Option<String> {
+        let host = self.0.host();
+        let tool = host.tool(&self.0.tool_name)?;
+        let combat = Value::dict(seen.bridge(&self.0.package_id).ok()?.combat().clone());
+        let names = ControlNames::from([("combat", json_safe(&combat).ok()?)]);
+        let fails = |condition: &str| {
+            roots_read(condition).is_some_and(|roots| roots.iter().all(|root| root == "combat"))
+                && self.evaluate(condition, &names) == Some(Json::Bool(false))
+        };
+        let declared = match &tool.pre_conditions {
+            Value::List(items) | Value::Tuple(items) => items.as_slice(),
+            _ => &[],
+        };
+        let of_tool = declared.iter().find_map(|condition| {
+            let Value::Dict(map) = condition else { return None };
+            let text = |key: &str| map.get(key).map(Value::to_str);
+            if !fails(&text("condition")?) {
+                return None;
+            }
+            // An `error` is written for the Game Master: one in the package format's own word isn't
+            // the player's.
+            let error = || text("error").filter(|words| !words.contains("package"));
+            let words = text("reason").or_else(error)?;
+            let words = without_input_hint(&words);
+            let fixed = !words.is_empty() && !words.contains(['{', '}']) && !names_an_internal_id(words);
+            fixed.then(|| words.to_owned())
+        });
+        of_tool.or_else(|| {
+            let failed = self.0.policy.checks.iter().find(|check| fails(&check.condition));
+            failed.map(|check| check.reason.clone())
+        })
+    }
+
+    /// Whether the Ruleset says what this tool costs; an empty `spends` says it costs nothing.
+    pub fn declares_cost(&self) -> bool {
+        self.0.host().tool(&self.0.tool_name).is_some_and(|tool| tool.spends.is_some())
+    }
+
+    /// What the Ruleset's turn gives `entity`, and what is left of it.
+    pub fn turn_counts(&self, entity: &str, seen: &Seen) -> Vec<TurnCount> {
+        let host = self.0.host();
+        let (Some(ledger), Ok(bridge)) = (host.ledger(), seen.bridge(&self.0.package_id)) else {
+            return Vec::new();
+        };
+        let counts = BridgeCounts { bridge: &bridge, evaluate: holder_count(&*host) };
+        sylvia_engine::exec::spending::turn_counts(&ledger.resources, entity, &counts)
+    }
+
+    /// Whether the tool takes its creature along a route.
+    pub(crate) fn moves(&self) -> bool {
+        self.0.policy.preflight_path.is_some()
+    }
+
+    /// The campaign's records once this tool has run for these inputs: what it spends and what it
+    /// gives. `None` when nobody can say before it runs, because it rolls dice or asks for a choice,
+    /// and when it refuses.
+    pub(crate) fn ran(&self, parameters: &JsonMap, seen: &Seen) -> Option<Seen> {
+        let inner = &*self.0;
+        let host = inner.host();
+        let tool = host.tool(&inner.tool_name)?;
+        let mut bridge = seen.bridge(&inner.package_id).ok()?;
+        let bound = runtime_parameters(tool, &dict_of(parameters), &bridge, false).ok()?;
+        let run = |dice: &mut Dice| {
+            execute_tool(
+                &inner.tool_name,
+                &bound,
+                &*host,
+                Some(&mut bridge),
+                Combat::Bridge,
+                None,
+                dice,
+                None,
+                Some(ProcedureExecutor { depth: 0, combat: Combat::Bridge }),
+                NestedMode::Package,
+            )
+        };
+        let (result, _) = Dice::new().use_roll_source(Box::new(sylvia_engine::dice::NoDice), run);
+        if !result.ok()?.success {
+            return None;
+        }
+        let mut after = seen.clone();
+        for change in bridge.mutations().ok()? {
+            after.state.insert(format!("{}.{}", change.namespace, change.key), change.value);
+        }
+        for change in bridge.participant_mutations().ok()? {
+            let participant = after.participants.get_mut(&change.participant_id)?.as_object_mut()?;
+            participant.insert("data".into(), Json::Object(change.data));
+        }
+        Some(after)
+    }
+
+    /// The campaign's records once this tool's cost for these inputs is taken, or `None` when it
+    /// takes nothing now: it costs nothing, can't be paid, or its own preconditions refuse it.
+    pub fn paid(&self, parameters: &JsonMap, seen: &Seen, open: &BTreeSet<String>) -> Option<Seen> {
+        let inner = &*self.0;
+        let host = inner.host();
+        let tool = host.tool(&inner.tool_name)?;
+        let mut bridge = seen.bridge(&inner.package_id).ok()?;
+        let bound = runtime_parameters(tool, &dict_of(parameters), &bridge, false).ok()?;
+        let budget = ExecutionBudget { open_inputs: open.clone(), ..ExecutionBudget::default() };
+        let mut dice = Dice::new();
+        let prepared = prepare_tool_context(
+            &inner.tool_name,
+            &bound,
+            &*host,
+            Some(&mut bridge),
+            Combat::Bridge,
+            &budget,
+            &mut dice,
+            None,
+            None,
+            NestedMode::Preflight,
+        );
+        let Ok(Prepared::Context(ctx)) = prepared else { return None };
+        let counts = sylvia_engine::exec::spending::after(&ctx.extras.charges);
+        let mut after = seen.clone();
+        let entities = after.state.get_mut(&format!("{}.entities", inner.package_id))?;
+        for ((entity, field), count) in counts {
+            let mut at = entities.get_mut(&entity)?;
+            for part in field.split('.') {
+                at = at.as_object_mut()?.entry(part).or_insert_with(|| serde_json::json!({}));
+            }
+            *at = count.into();
+        }
+        Some(after)
     }
 
     fn run(
@@ -1222,16 +1419,14 @@ impl PlayerActionChecker {
         parameters: &JsonMap,
         seen: &Seen,
         open: &BTreeSet<String>,
+        placed: bool,
         cost: &mut Vec<Cost>,
+        unpaid: &mut bool,
     ) -> Control<Option<String>> {
         let inner = &*self.0;
         let host = inner.host();
         let tool = host.tool(&inner.tool_name).ok_or(ControlError::Other)?;
-        let mut bridge = MemoryStateBridge::new(
-            &inner.package_id,
-            &dict_of(&seen.state),
-            Some(&dict_of(&seen.participants)),
-        )?;
+        let mut bridge = seen.bridge(&inner.package_id)?;
         let bound = runtime_parameters(tool, &dict_of(parameters), &bridge, false)?;
         let budget = ExecutionBudget { open_inputs: open.clone(), ..ExecutionBudget::default() };
         let mut dice = Dice::new();
@@ -1251,6 +1446,7 @@ impl PlayerActionChecker {
             let mut ctx = match prepared {
                 Prepared::Result(result) => {
                     cost.clone_from(&result.cost);
+                    *unpaid = !result.cost.is_empty();
                     return Ok(Some(unmet_reason(&result, &tool.pre_conditions)));
                 }
                 Prepared::Context(ctx) => ctx,
@@ -1266,11 +1462,17 @@ impl PlayerActionChecker {
                 }
             }
         }
-        let bound = runtime_parameters(tool, &dict_of(parameters), &bridge, false)?;
-        player_preflight(&host, &inner.policy, &bound, &mut bridge, false, open)?;
+        if placed {
+            let bound = runtime_parameters(tool, &dict_of(parameters), &bridge, false)?;
+            player_preflight(&host, &inner.policy, &bound, &mut bridge, false, open)?;
+        }
         Ok(None)
     }
 }
+
+/// What the player reads when neither the Ruleset's words nor a cost say why.
+const GENERAL: &str = "This action's prerequisites are not currently met";
+const UNDETERMINED: &str = "This action's availability could not be determined";
 
 /// Why a control is off when its tool refuses before running: the first failed pre-condition's
 /// `reason`, the words its author wrote for the player, when it declares one; a cost that can't be
@@ -1279,7 +1481,6 @@ impl PlayerActionChecker {
 /// naming an id, and any other failure (an input the player didn't choose, an unavailable tool)
 /// give general words instead, since those can carry what the player isn't meant to see.
 fn unmet_reason(result: &ToolResult, conditions: &Value) -> String {
-    const GENERAL: &str = "This action's prerequisites are not currently met";
     let reason = match (result.failure_kind.as_deref(), result.error.as_deref()) {
         // A cost the holder can't pay: the engine's own words, made from the cost's labels.
         (Some("precondition"), Some(reason)) if !result.cost.is_empty() => return reason.into(),
@@ -1470,8 +1671,6 @@ pub fn take_player_facing_lines(result: &mut Json) -> Vec<String> {
 mod tests {
     use super::*;
     use std::sync::Arc;
-
-    const GENERAL: &str = "This action's prerequisites are not currently met";
 
     fn rules(errors: &[&str]) -> Value {
         Value::List(Arc::new(

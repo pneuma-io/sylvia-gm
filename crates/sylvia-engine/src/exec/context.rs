@@ -119,7 +119,7 @@ pub fn deep_copy(value: &Value) -> Value {
     }
 }
 
-fn holds(value: &Value, old: &Arc<Vec<Value>>) -> bool {
+pub(super) fn holds(value: &Value, old: &Arc<Vec<Value>>) -> bool {
     match value {
         Value::List(items) => Arc::ptr_eq(items, old) || items.iter().any(|item| holds(item, old)),
         Value::Tuple(items) => items.iter().any(|item| holds(item, old)),
@@ -256,6 +256,7 @@ impl<'a> ExecutionContext<'a> {
     pub fn resolve_field(&self, path: &str) -> Value {
         let parts: Vec<&str> = path.split('.').collect();
         let root = parts[0];
+        self.budget.reads(path);
         let walk =
             |start: Value, rest: &[&str]| rest.iter().fold(start, |current, part| traverse(&current, part));
         if self.params.contains_key(root) {
@@ -263,7 +264,6 @@ impl<'a> ExecutionContext<'a> {
             return walk(start, &parts[1..]);
         }
         if let Some(value) = self.vars.get(root) {
-            self.budget.reads(root);
             return walk(value.clone(), &parts[1..]);
         }
         if root == "combat" && parts.len() > 1 {

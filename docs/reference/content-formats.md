@@ -308,6 +308,20 @@ and its tool's character input must have that kind.
              "height": {"range": {"min": "1", "max": "actor_state.rank"}}}}
 ```
 
+The panels draw these answers and hold no rules of their own: a character is shown the controls
+it has, each open or off with the reason the tool gives. The steps waiting in the player's
+queue count first: each runs on a copy of what the player knows, so what it spends and what it
+gives (movement, another action, a resource) both hold for the next button, and nothing is
+saved. A step that rolls dice, asks for a choice or hands the decision to someone else can't be
+known before it runs, so only its tool's declared cost counts.
+
+A campaign whose own version says nothing about who has a control takes the answer from the
+newest later version of the same ruleset this copy of the app has, installed or shipped with
+it, for the same panel and control, worked out on the campaign's own character. A shipped
+version is only read; nothing is installed. It answers only who has the control; what it costs and whether
+it can be used stay with the campaign's version. When no version answers, or the expression can't
+be worked out for that character, who has it isn't known, and the control stays on show.
+
 The ruleset check reports a missing or malformed `granted_when`, a required input no
 params, binding or choice fills, a malformed choice, a missing `reason`, and a character
 input of the wrong kind, each with its file, line and what to change. A package without
@@ -686,12 +700,32 @@ An action that must be right or not happen at all, such as one that writes a cha
 says `failed_values: refuse` beside its `effects`. Then a value that can't be worked out, in that tool
 or in anything it calls, refuses the whole action. Nothing is saved, the player and the Game Master are
 told that the rule couldn't be worked out and nothing has changed, and the private record names the
-value. A value kept in one of the action's own `_` names counts once something reads that name: one
-that nothing reads refuses nothing. A `{name}` with no value in a log line, a narration, a question or
+value. A value kept in one of the action's own `_` names counts once a step or a formula reads that
+name, or another name the value has reached: one that nothing reads refuses nothing. In a record only
+the field that failed counts, read by its name (`_ship.berth`); read as `_ship['crew']`, or from a copy of
+the record, any field counts. A list with one such item counts as a whole. A name given a good value
+since, by any step, is good, and so is a list that a loop's own body has emptied before anything reads it. A `{name}` with no value in a log line, a narration, a question or
 an error's words is told but refuses nothing.
 
+A call may ask the rule it calls for one of that rule's names (`export_context`). When the called rule
+went a way that never set the name, it comes back empty, and that is a value that couldn't be worked out
+like any other: recorded with both rules' names, and it refuses a `failed_values: refuse` action once
+something reads it. When a name may rightly be left unset, set it to `null` at the start of the called
+rule. The Ruleset check warns when nothing in the called rule ever sets the name. Here a crossing asks
+for the toll, which `take_toll` sets only for a passenger who pays:
+
+```yaml
+call: take_toll
+export_context: {_paid: _toll}
+```
+
 A character's creation rules can't declare it. A value they can't work out is null, and the character is
-refused only if a `require` then fails; the refusal's diagnostic names the value.
+refused only if a `require` then fails. The player reads that requirement's own sentence, and the
+refusal's diagnostic names the value in `actual`. When no `require` fails the character is made. A
+campaign that starts with them keeps a private note: the value and the reason, each `require` that read
+it and passed, and the exact rules. The player and the Game Master are never given the note. When an
+action is later refused for a value it can't work out, the note is added to that refusal's diagnostic,
+because the value may be missing since the character was made.
 
 A condition, a requirement or a cost that can't be worked out has always refused the whole action, in
 every tool, because the engine can't know which way to go on.
@@ -710,7 +744,9 @@ nothing else:
 
 Where a value may rightly be missing, say so with `value_or(value, otherwise)`: it gives `value`, or
 `otherwise` when the value is null, was never set, or is under a key or position that isn't there.
-`otherwise` is worked out only then. Any other mistake in `value` is still a mistake. For example, a
+`otherwise` is worked out only then. Any other mistake in `value` is still a mistake. Only the
+value itself may be missing: in `value_or(if(_berth == 3, 5, null), 0)`, a `_berth` that couldn't be worked
+out still counts, because the choice was made with it. For example, a
 sailor's home port, when the ship's papers list one:
 
 ```yaml
@@ -734,6 +770,30 @@ exact multiset `partitions` and `completions`, and a `shuffle` effect. Searches 
 the shared execution budget. A shuffle samples a private order independent of public
 action IDs, commits that order, and cannot precede a pending `request_choice` in the
 same action. Retry and reopen use committed state rather than sampling again.
+
+A `request_choice` that offers the player something inside an action that goes on either way, such as
+"Spend a guard and lose only 1 health?" during an enemy's blow, declares the option that means "no":
+
+```yaml
+request_choice:
+  choice_id: raise-guard
+  prompt: Spend a guard and lose only 1 health?
+  options:
+  - id: guard
+    label: Spend it
+  - id: take
+    label: Take the blow
+  decline: take
+```
+
+`decline` names one of the listed option IDs. When the player sets the question aside, the action goes
+on with that option. Without `decline`, a question set aside means the action that asked did not happen,
+which is right for a question about the player's own action. Declare it wherever that would undo someone
+else's.
+
+Declare it too on every question asked after dice were rolled that has a "no", such as "Reroll?". A roll
+the player has seen is never taken back, so without `decline` such a question can only be answered. With
+it, a question set aside lets the roll stand.
 
 `public_results.v1` supplies `publish: {fields: {...}}`. It selects the action's public
 result context while nested mechanics may retain private calculations. Hidden shuffles

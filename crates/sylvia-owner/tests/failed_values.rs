@@ -215,6 +215,59 @@ async fn a_rule_may_ask_whether_a_row_is_there() {
     tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
 }
 
+/// Writes the ferry's record of its start, with one crew member and the note kept with them.
+fn keep_a_start_with(folder: &Path, note: &J) {
+    let party = json!({"selected_party": [
+        {"participant_id": "deckhand", "character_file": {"creation_not_worked_out": note}},
+        {"participant_id": "cook", "character_file": {}},
+    ]});
+    let receipt = json!({"builder_session": {"session_id": "builder"}});
+    let saved = rusqlite::Connection::open(folder.join("ferry.sqlite3")).unwrap();
+    saved
+        .execute(
+            "INSERT INTO campaign_operations SELECT 'start', 'confirm_new_campaign', campaign_id, ?1, '', '{}', \
+             (SELECT turn_id FROM turns WHERE turns.campaign_id = campaigns.campaign_id LIMIT 1), \
+             current_lock_id, 0, 0 FROM campaigns WHERE campaign_id = ?2",
+            [receipt.to_string().as_str(), CAMPAIGN],
+        )
+        .unwrap();
+    saved
+        .execute(
+            "INSERT INTO campaign_constructions (campaign_id, confirmation_operation_id, authority_turn_id, \
+             authority_lock_id, confirmation_revision, lane, canonical_input_json, begin_operation_id, \
+             begin_revision) SELECT campaign_id, operation_id, basis_turn_id, basis_lock_id, 0, 'quick_start', \
+             ?1, operation_id, 1 FROM campaign_operations WHERE operation_id = 'start'",
+            [party.to_string()],
+        )
+        .unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_refusal_names_who_was_made_with_a_value_missing() {
+    let folder = Scratch::new("made-with-a-gap");
+    let (store, thread) = ferry(&folder.0).await;
+    let note = json!({
+        "values": [{"value": "definitions.harbours[participant.port]", "reason": "no such row"}],
+        "requirements": ["_berth == null or _berth > 0"],
+        "rules": {"package_id": PACKAGE, "version": "1.0.0", "content_sha256": null},
+    });
+    keep_a_start_with(&folder.0, &note);
+    let error = call(&store, "swear_in").await.expect_err("the oath is refused");
+    let kept = store.narration().mechanics_diagnostics();
+    assert_eq!(
+        kept.last().expect("a record"),
+        &json!({
+            "kind": "creation_not_worked_out",
+            "tool_name": "swear_in",
+            "characters": [{"participant_id": "deckhand", "note": note}],
+        })
+    );
+    // The player and the Game Master are told of the refusal only.
+    assert!(!format!("{error:?}").contains("harbours"), "{error:?}");
+    drop(store);
+    tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
+}
+
 /// A Ruleset test that meets either one fails and names the value, whatever the test expects.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_ruleset_test_that_meets_one_fails_and_names_it() {
