@@ -687,6 +687,13 @@
       await navigate(lessons[id].route);
       if (selectedGeneration === generation && active) render(true);
     }
+    /** With a campaign open, the guided start has no adventure left to choose, however the player got there. */
+    function moveOnToPlay() {
+      if (!['starter', 'ready'].includes(journey) || !context().campaign) return;
+      if (!active && resumeId === journey) resumeId = 'play';
+      journey = 'play';
+      persist();
+    }
     function complete() {
       const finishing = /** @type {ActiveLesson} */ (active);
       const id = finishing.id;
@@ -698,8 +705,9 @@
       if (journey === 'connect' && connectionDone && context().modelReady) {
         journey = firstAdventure();
         progress.connect = { status: 'completed', index: lessons.connect.steps.length - 1 };
-      } else if (['starter', 'ready'].includes(journey) && id === journey && context().campaign) journey = 'play';
-      else if (journey === 'play' && id === 'play') journey = null;
+      }
+      moveOnToPlay();
+      if (journey === 'play' && id === 'play') journey = null;
       resumeId = journey;
       persist();
       node('tutorial-finished-title').textContent = lessons[id].title;
@@ -992,6 +1000,7 @@
       else schedule();
     }
     function updateOffers() {
+      moveOnToPlay();
       const ctx = context();
       for (const button of doc.querySelectorAll('[data-tutorial-offer]')) {
         const required = button.dataset.tutorialRequire;

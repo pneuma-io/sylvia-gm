@@ -4,13 +4,16 @@
 - Why: nothing told a new player which adventure to begin with, and the Home guide led only to the
   four Ready campaigns.
 - Test: `tests/frontend_new_campaign.browser.cjs` (`a new player starts the adventure Home offers
-  without writing anything` and the four after it); `crates/sylvia-app/tests/starter_plans.rs`.
+  without writing anything` and the four after it); `tests/frontend_tutorials.browser.cjs`;
+  `crates/sylvia-app/tests/starter_plans.rs`; `tests/starter_line_stays_with_the_player.cjs`, which plays a
+  marked adventure and searches every model request for its line.
 
 A Campaign Plan may declare `"starter": {"pitch": "..."}`, one line of up to 160 characters. With no
 campaign yet, Home shows up to three such adventures, Sylvia's own before the player's. Start opens
 New Campaign with the rules, world, adventure and name chosen. The adventure list puts them first,
 marked "Good first adventure", and "Help me start playing" leads to them. With no such Plan, Home and
-the guide are as before.
+the guide are as before. Once a campaign is open, the guided start goes on to the first scene, whichever
+way the player started it.
 
 In New Campaign, a line above the character list says how many ready-made characters are in it. A
 No Ruleset Plan opened from its card now opens with No Ruleset chosen.

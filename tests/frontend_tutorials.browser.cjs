@@ -383,6 +383,61 @@ test('optional tutorial suite in the shipped shell', { timeout: 120000 }, async 
       assert.deepEqual(errors, []);
       await context.close();
     });
+    // The guided start leads to an adventure; the player may take another way into a campaign.
+    for (const way of ['the Ready campaigns lesson', 'no lesson']) {
+      await t.test(`after a campaign started through ${way}, the guided start goes on to the first scene`, async () => {
+        const { page, context, errors } = await fixture(browser, { configured: true });
+        await page.evaluate(() => {
+          const { state } = window.tutorialTest;
+          const campaign = { campaign_id: 'copy', display_name: 'My copy', lifecycle: 'active', availability: 'ready',
+            sessions: [{ session_id: 'copy-dm', role: 'dm', status: 'active', provider_id: 'fixture', model_id: 'fixture' }] };
+          let started = false;
+          Object.assign(state.bridge, {
+            campaign_creation_catalog: async () => [{ kind: 'campaign_plan', id: 'lantern', title: 'The Lantern Errand',
+              summary: 'A lantern goes up a hill.', starter: { pitch: 'Carry one lantern up one hill.' } }],
+            start_ready_campaign: async () => {
+              window.commandCalls.push('start');
+              started = true;
+              return { campaign_id: 'copy', dm_session_id: 'copy-dm', dm_turn_id: 'turn', dm_attempt_id: 'attempt' };
+            },
+            campaign_index: async () => (started ? [campaign] : []),
+            builder_chat_index: async () => [],
+            snapshot: async () => ({ campaign_id: 'copy', revision: 0, lifecycle: 'active', display_name: 'My copy' }),
+            session_context: async () => ({ session: campaign.sessions[0], messages: [] }),
+            session_history_page: async () => ({ messages: [], latest_sequence: 0 }),
+          });
+        });
+        const heading = (text) => page.waitForFunction(
+          (wanted) => document.getElementById('tutorial-title').textContent === wanted, text);
+        await page.locator('#tutorial-welcome-play').click();
+        await heading('Pick your adventure');
+        await pause(page);
+        if (way === 'no lesson') {
+          await session(page);
+          await page.waitForFunction(() => JSON.parse(localStorage.getItem('sylvia-gm-tutorials-v1')).journey === 'play');
+          await page.evaluate(() => window.tutorialTest.showHome());
+          assert.equal(await page.locator('#tutorial-resume-btn').innerText(), 'Resume: Play with your Game Master');
+          await start(page, 'home');
+          while (await page.locator('#home-tutorial').isVisible()) await next(page);
+        } else {
+          await page.evaluate(() => window.tutorialTest.controller().hub());
+          await page.locator('.tutorial-lesson', { hasText: 'Start a ready campaign' }).click();
+          await next(page); await next(page); await next(page);
+          await page.locator('#ready-campaign-start').click();
+          await page.locator('#chat-start-confirm').click();
+          await page.locator('#tutorial-finished').waitFor({ state: 'visible' });
+          assert.deepEqual(await page.evaluate(() => window.commandCalls), ['start']);
+          assert.equal(await page.evaluate(() => window.tutorialTest.state.activeCampaignId), 'copy');
+          await screenshot(page, 'ready-campaign-finished');
+        }
+        assert.match(await page.locator('#tutorial-finished-copy').innerText(), /Our campaign has its own saved home now/);
+        assert.equal(await page.locator('#tutorial-continue-btn').innerText(), 'Play your first scene');
+        await page.locator('#tutorial-continue-btn').click();
+        await heading('Read the scene');
+        assert.deepEqual(errors, []);
+        await context.close();
+      });
+    }
     await t.test('connection handoff preserves the guided journey without creating a campaign', async () => {
       const { page, context, errors } = await fixture(browser);
       await page.locator('#tutorial-welcome-play').click();
