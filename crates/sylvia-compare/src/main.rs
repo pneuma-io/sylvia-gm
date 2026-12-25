@@ -11,14 +11,16 @@
 //! sylvia-compare check  --session FILE --reference RECORDING --owner PROGRAM [--arg A]... [--env K=V]...
 //!                       [--work FOLDER] [--limit N] [--owner-version V]
 //! sylvia-compare diff   --session FILE REFERENCE CANDIDATE [--limit N] [--owner-version V]
+//! sylvia-compare groups --session FOLDER --reference FOLDER CANDIDATE... [--limit N] [--owner-version V]
 //! ```
 //!
 //! `record` writes `FOLDER/<session name>.recording.json` and leaves the owner's data in
 //! `FOLDER/<session name>.work`. `check` records into a scratch folder and compares with the
-//! reference; it exits 1 when they differ. See `docs/rust-port/comparison-tool.md`.
+//! reference; it exits 1 when they differ. `groups` compares the recordings several checks left
+//! and lists what changed across them; it judges nothing and exits 0. See `docs/rust-port/comparison-tool.md`.
 //!
 //! `--owner-version` is the product version the owner under test reports. `record` takes the
-//! recordings' (`diff::REFERENCE_VERSION`); `check`, `browse` and `diff` default to this build's.
+//! recordings' (`diff::REFERENCE_VERSION`); `check`, `browse`, `diff` and `groups` default to this build's.
 //! A session names it as `${owner_version}`, and `check` maps it back to the reference's version
 //! under the keys that carry it (`diff::map_product_version`). `record` given another version (a
 //! re-recording) maps it back the same way before it writes the recording.
@@ -36,7 +38,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use sylvia_base::json::{self, Dump};
 use sylvia_base::Json;
-use sylvia_compare::diff;
+use sylvia_compare::{diff, kinds};
 
 fn main() -> ExitCode {
     // Started by a WebUI host as its owner (a `scripted_owner` session): see scripted_owner.rs.
@@ -100,13 +102,16 @@ fn parse(arguments: &[String]) -> Result<Options, String> {
 
 fn run(arguments: &[String]) -> Result<ExitCode, String> {
     let Some(command) = arguments.first() else {
-        return Err("expected record, check or diff (see docs/rust-port/comparison-tool.md)".into());
+        return Err("expected record, check, diff or groups (see docs/rust-port/comparison-tool.md)".into());
     };
     let mut options = parse(&arguments[1..])?;
     options.owner.version = options.owner_version.clone().unwrap_or_else(|| {
         if command == "record" { diff::REFERENCE_VERSION } else { env!("CARGO_PKG_VERSION") }.to_owned()
     });
     let session_path = options.session.clone().ok_or("--session is required")?;
+    if command == "groups" {
+        return groups(&options, &session_path);
+    }
     let session = session::load(&session_path)?;
     let rules = diff::Rules::defaults().merged(session.rules.clone());
     match command.as_str() {
@@ -234,6 +239,7 @@ fn report(
         );
     }
     let candidate = &candidate;
+    let rulesets = kinds::ruleset_lines(reference, candidate);
     let dropped = |recording: &Json| diff::drop_row_8_headers(&mut recording.clone(), rules);
     let (from_reference, from_candidate) = (dropped(reference)?, dropped(candidate)?);
     if from_reference.headers + from_candidate.headers > 0 {
@@ -267,17 +273,18 @@ fn report(
     }
     let reference = diff::normalise(reference, rules)?;
     let candidate = diff::normalise(candidate, rules)?;
-    // Count far past what is printed, so the number is the real amount of work left.
-    let differences = diff::compare(&reference, &candidate, COUNT_LIMIT);
-    if differences.is_empty() {
+    if diff::compare(&reference, &candidate, 1).is_empty() {
         println!("{name}: same ({})", summary(&candidate));
         return Ok(ExitCode::SUCCESS);
     }
     if let Some(stopped) = candidate.get("stopped").and_then(Json::as_str) {
         println!("{name}: STOPPED EARLY, {stopped}");
     }
+    // Count far past what is printed, so the number is the real amount of work left.
+    let matched = kinds::Matched::new(&reference, &candidate, COUNT_LIMIT)?;
+    let differences = &matched.differences;
     let mut sections = std::collections::BTreeMap::<String, usize>::new();
-    for difference in &differences {
+    for difference in differences {
         let section = difference.pointer.split('/').nth(1).unwrap_or("").to_owned();
         *sections.entry(section).or_default() += 1;
     }
@@ -287,13 +294,51 @@ fn report(
         differences.len().to_string()
     };
     println!("{name}: DIFFERENT, {more} differences {sections:?}");
-    for difference in differences.iter().take(limit) {
+    let kinds = matched.kinds()?;
+    let mut counts = std::collections::BTreeMap::<kinds::Kind, usize>::new();
+    for kind in &kinds {
+        *counts.entry(*kind).or_default() += 1;
+    }
+    let counts: Vec<String> = counts.iter().map(|(kind, count)| format!("{count} {}", kind.name())).collect();
+    println!("{name}: {}", counts.join(", "));
+    for ruleset in rulesets {
+        println!("{name}: a campaign plays on {ruleset}");
+    }
+    // The most visible first, so a short list never leaves them out for stored rules.
+    let mut sorted: Vec<_> = kinds.iter().zip(differences).collect();
+    sorted.sort_by_key(|(kind, _)| **kind);
+    for (kind, difference) in sorted.into_iter().take(limit) {
         println!(
-            "  {}\n    reference: {}\n    candidate: {}",
-            difference.pointer, difference.reference, difference.candidate
+            "  {}\n    kind: {}\n    reference: {}\n    candidate: {}",
+            difference.pointer,
+            kind.name(),
+            difference.reference,
+            difference.candidate
         );
     }
     Ok(ExitCode::from(1))
+}
+
+/// Compare each candidate recording with its session's reference again, and print the changes
+/// they share. `sessions` is the folder of session files.
+fn groups(options: &Options, sessions: &Path) -> Result<ExitCode, String> {
+    let references = options.reference.as_ref().ok_or("--reference is required")?;
+    let mut groups = kinds::Groups::default();
+    for path in &options.positional {
+        let mut candidate = read_recording(path)?;
+        let name = candidate["session"].as_str().ok_or(format!("{} names no session", path.display()))?;
+        let session = session::load(&sessions.join(format!("{name}.session.json")))?;
+        let reference = read_recording(&references.join(format!("{name}.recording.json")))?;
+        let rules = diff::Rules::defaults().merged(session.rules);
+        diff::map_product_version(&mut candidate, &options.owner.version, diff::REFERENCE_VERSION)?;
+        let rulesets = kinds::ruleset_lines(&reference, &candidate);
+        let reference = diff::normalise(&reference, &rules)?;
+        let candidate = diff::normalise(&candidate, &rules)?;
+        let matched = kinds::Matched::new(&reference, &candidate, COUNT_LIMIT)?;
+        groups.add(&session.name, rulesets, &matched)?;
+    }
+    print!("{}", groups.render(options.limit));
+    Ok(ExitCode::SUCCESS)
 }
 
 fn read_recording(path: &Path) -> Result<Json, String> {

@@ -4,6 +4,7 @@
 //!   test can compare a database with a recorded one the same way the sessions do.
 //! - [`diff`]: normalise two recordings under declared rules and list where they differ.
 //! - [`journal_chain`]: whether a recorded database's context-ledger journal links up.
+//! - [`kinds`]: say what kind of change each difference is, and group them across sessions.
 //!
 //! The `sylvia-compare` executable (`main.rs`) builds on these.
 
@@ -12,3 +13,4 @@
 pub mod dbdump;
 pub mod diff;
 pub mod journal_chain;
+pub mod kinds;
