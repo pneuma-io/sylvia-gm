@@ -285,11 +285,11 @@ pub async fn campaign_panels(
 pub(super) async fn declared_panel(
     store: &StoreHandle,
     campaign_id: &str,
-    surface_id: &Json,
+    panel_id: &Json,
 ) -> Result<Option<JsonMap>, ActionError> {
     let _operation = store.operation()?;
     store.lanes().work.ensure_not_transitioning(campaign_id)?;
-    let (campaign, surface_id) = (campaign_id.to_owned(), surface_id.clone());
+    let (campaign, panel_id) = (campaign_id.to_owned(), panel_id.clone());
     let answer: StoreResult<Result<Option<JsonMap>, ActionError>> = store
         .call(move |store| {
             let state = store.campaign_now(&campaign)?.state;
@@ -297,7 +297,7 @@ pub(super) async fn declared_panel(
             Ok(declared_surfaces(store, &state, &lock).map(|(_, surfaces)| {
                 surfaces
                     .into_iter()
-                    .find(|surface| surface.get("id").is_some_and(|id| same_value(id, &surface_id)))
+                    .find(|surface| surface.get("id").is_some_and(|id| same_value(id, &panel_id)))
             }))
         })
         .await;

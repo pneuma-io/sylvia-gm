@@ -1,4 +1,4 @@
-//! A press reads as much of the saved campaign late in a long fight as early in it (#1295).
+//! A press reads as much of the saved campaign late in a long fight as early in it.
 //!
 //! The same press runs near the start of a campaign and after many more turns, presses and session
 //! messages. `sylvia_store::read_meter` counts SQLite's own steps in each, so a read of the whole
