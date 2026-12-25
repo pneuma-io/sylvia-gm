@@ -24,4 +24,6 @@ up again, the pack still says how many there were at first. Nothing wrote down t
 back, once.
 
 The pack's count is put right when a fight starts, or at the next shot or trade. A ready-made character who can
-shoot arrows the pack never listed finds them there then.
+shoot arrows the pack never listed finds them there then. Two such characters exist (#1551).
+Arrows one of them bought before the update can still be lost: their save looks like that of a character who shot
+as many and bought none.
