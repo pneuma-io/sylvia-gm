@@ -387,6 +387,11 @@ definitions:
   knacks:
     light_feet: {label: Light Feet}
     steady_hand: {label: Steady Hand}
+model_decision_boundary:
+  active_actor: {namespace: example.lantern-post, key: combat.leading}
+  actor_entities: {namespace: example.lantern-post, key: entities}
+  participant_control: {field: control, player_values: [player]}
+  default_owner: gm
 participant_artifacts:
 - kind: courier
   schema_id: example.lantern-post.courier.v1
@@ -395,6 +400,7 @@ participant_artifacts:
     type: object
     properties:
       name: {type: string}
+      control: {type: string, enum: [player]}
       trades:
         type: array
         items:
