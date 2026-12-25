@@ -137,13 +137,14 @@ impl Payment {
     /// The expression its amount is worked out from; `None` for a number or an input's name.
     pub fn amount_expression(&self) -> Option<&str> {
         match &self.amount {
-            Amount::Text(text) if !is_name(text) => Some(text),
+            Amount::Text(text) if !names_an_input(text) => Some(text),
             _ => None,
         }
     }
 }
 
-fn is_name(text: &str) -> bool {
+/// Whether a payment's `amount` is an input's name, and no expression.
+pub fn names_an_input(text: &str) -> bool {
     text.starts_with(|first: char| first.is_ascii_lowercase())
         && text.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
 }

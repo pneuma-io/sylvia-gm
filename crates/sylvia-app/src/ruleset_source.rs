@@ -23,6 +23,7 @@ use sylvia_domain::package_library::{
     ENGINE_FEATURE_EFFECTS, ENGINE_FEATURE_PANEL_WORKSPACES, ENGINE_FEATURE_SHOT_EFFECTS,
     ENGINE_FEATURE_SPATIAL_CLEARANCE, ENGINE_FEATURE_SPATIAL_MUTATION,
     ENGINE_FEATURE_SPATIAL_PATH_MOVING_ENTITY, ENGINE_FEATURE_TACTICAL_GRID,
+    ENGINE_FEATURE_WORKED_OUT_VALUES,
 };
 use sylvia_domain::panel_layout::PANEL_LAYOUT_PATH;
 use sylvia_domain::player_changes::{check_player_changes, PLAYER_CHANGES_PATH};
@@ -706,6 +707,14 @@ fn required_engine_features(value: &Py) -> BTreeSet<String> {
                 if item.contains("play_effect") {
                     add(ENGINE_FEATURE_EFFECTS);
                     add(ENGINE_FEATURE_TACTICAL_GRID);
+                }
+                let formula = item.get("amount").is_some_and(|amount| {
+                    amount
+                        .as_str()
+                        .is_some_and(|text| !sylvia_engine::ruleset::resources::names_an_input(text))
+                });
+                if item.contains("works_out") || (item.contains("resource") && formula) {
+                    add(ENGINE_FEATURE_WORKED_OUT_VALUES);
                 }
                 if item.contains("occupies_cells") {
                     add(ENGINE_FEATURE_SPATIAL_CLEARANCE);

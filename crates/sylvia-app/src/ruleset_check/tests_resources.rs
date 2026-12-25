@@ -509,6 +509,20 @@ fn a_spend_may_read_what_the_tool_works_out() {
     assert_eq!(finding.path.as_deref(), Some("$.tools.invoke_charm.works_out[0].value"));
 }
 
+/// An app that can't work a value out is told so, and doesn't play on with the wrong cost.
+#[test]
+fn a_ruleset_that_works_values_out_says_so() {
+    let requires = |source: &str| {
+        let compiled = compile_ruleset_source(source.as_bytes()).expect("Tidewatch compiles");
+        compiled.required_engine_features.iter().any(|name| name == "worked_out_values.v1")
+    };
+    assert!(!requires(SOURCE));
+    assert!(requires(&replaced("amount: effort,", "amount: effort - 1,")(SOURCE)));
+    let named =
+        "    works_out:\n    - {name: _strain, value: effort}\n    spends:\n    - {resource: charm_use";
+    assert!(requires(&replaced("    spends:\n    - {resource: charm_use", named)(SOURCE)));
+}
+
 #[test]
 fn a_spend_may_cost_an_integer_the_engine_measures() {
     assert_eq!(findings_with_a_measured_cost("integer"), Vec::new());

@@ -415,7 +415,8 @@ in which something applies but can't be paid is unpaid.
 A tool that reads the same value in several places works it out once: `works_out` is a list of
 `{name, value}`, each `name` starting with `_` and each `value` an expression over the inputs and
 the names before it. They're worked out before anything else, and the pre-conditions, the cost and
-the effects read them.
+the effects read them. A Ruleset that uses `works_out` or an `amount` with an expression requires
+`worked_out_values.v1`.
 
 ```yaml
 stow:

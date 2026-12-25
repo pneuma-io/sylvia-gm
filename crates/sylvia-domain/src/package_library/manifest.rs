@@ -29,6 +29,7 @@ pub const ENGINE_FEATURE_SHOT_EFFECTS: &str = "shot_effects.v1";
 pub const ENGINE_FEATURE_EFFECTS: &str = "effects.v1";
 pub const ENGINE_FEATURE_PANEL_WORKSPACES: &str = "panel_workspaces.v1";
 pub const ENGINE_FEATURE_TACTICAL_GRID: &str = "tactical_grid.v1";
+pub const ENGINE_FEATURE_WORKED_OUT_VALUES: &str = "worked_out_values.v1";
 
 pub const SUPPORTED_ENGINE_FEATURES: &[&str] = &[
     "spatial_circle_overlap.v1",
@@ -46,6 +47,7 @@ pub const SUPPORTED_ENGINE_FEATURES: &[&str] = &[
     ENGINE_FEATURE_EFFECTS,
     ENGINE_FEATURE_PANEL_WORKSPACES,
     ENGINE_FEATURE_TACTICAL_GRID,
+    ENGINE_FEATURE_WORKED_OUT_VALUES,
     STARTING_STATE_FEATURE,
     REQUIRED_STARTING_STATE_FEATURE,
     "participant_mutation.v1",
