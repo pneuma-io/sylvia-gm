@@ -5,6 +5,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { chromium } = require('playwright');
 
@@ -224,5 +225,55 @@ test('lorebooks from other apps are brought in, read, chosen with a party and pl
     throw error;
   } finally {
     await browser.close();
+  }
+});
+
+test('a folder chosen in the browser is one list, and its other files stay in the browser', async () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'sylvia-folder-'));
+  const put = (/** @type {string} */ name, /** @type {string} */ content) => {
+    fs.mkdirSync(path.dirname(path.join(folder, name)), { recursive: true });
+    fs.writeFileSync(path.join(folder, name), content);
+  };
+  put('people/Hanna Reed.json', JSON.stringify(card('Hanna Reed', { description: 'Keeps the lamp at the ferry.' })));
+  put('Night Tides.json', JSON.stringify({ ...saltmarsh, name: 'Night Tides' }));
+  put('app/secrets.json', JSON.stringify({ api_key_other: KEY }));
+  put('notes.txt', 'Nothing.');
+  const browser = await chromium.launch({
+    headless: true,
+    channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined),
+  });
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+    page.setDefaultTimeout(30000);
+    await page.goto(origin + '/app.html');
+    await page.locator('#connecting-overlay').waitFor({ state: 'hidden' });
+    const welcome = page.locator('#tutorial-welcome-explore');
+    if (await welcome.isVisible()) await welcome.click();
+    await page.locator('#home-world-import-btn').click();
+    await shot(page, '10-choose-folder');
+    /** @type {string[]} */
+    const sent = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/api/upload/')) sent.push(request.postDataBuffer()?.toString('latin1') || '');
+    });
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.locator('#world-import-folder').click(),
+    ]);
+    await chooser.setFiles(folder);
+    await page.locator('#world-import-review').waitFor();
+    const rows = page.locator('#world-import-rows > li strong');
+    assert.deepEqual(await rows.allTextContents(), ['Hanna Reed', 'Night Tides']);
+    assert.match(await page.locator('#world-import-left').innerText(), /2 other files left alone/);
+    await shot(page, '11-browser-folder');
+    assert.equal(sent.length, 1);
+    assert.match(sent[0], /Hanna Reed\.json/);
+    assert.equal(/secrets\.json|notes\.txt|api_key_other/.test(sent[0]), false);
+    await page.locator('#world-import-bring-in').click();
+    await page.getByText('1 character and 1 lorebook are in Sylvia.').waitFor();
+    await shot(page, '12-browser-folder-done');
+  } finally {
+    await browser.close();
+    fs.rmSync(folder, { recursive: true, force: true });
   }
 });

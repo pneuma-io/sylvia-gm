@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-function harness({ files = [{ name: 'selected.txt' }], failure, reply } = {}) {
+function harness({ files = [{ name: 'selected.txt' }], failure, reply, results = [] } = {}) {
   const calls = [], inputs = [];
   const document = {
     addEventListener() {},
@@ -31,7 +31,7 @@ function harness({ files = [{ name: 'selected.txt' }], failure, reply } = {}) {
     async fetch(url, options) {
       calls.push({ url, options });
       if (failure) throw failure;
-      return reply || { ok: true, async json() { return { ok: true, result: { status: 'done' } }; } };
+      return reply || { ok: true, async json() { return { ok: true, result: results.shift() || { status: 'done' } }; } };
     },
   };
   vm.runInNewContext(fs.readFileSync(require.resolve('../src-tauri/frontend/webui-bridge.js'), 'utf8'), context);
@@ -102,3 +102,45 @@ for (const code of ['outcome_unknown', 'webui_unavailable', 'command_rejected'])
     assert.equal(h.calls.length, 1);
   });
 }
+
+test('a chosen folder sends its names, then only the files Sylvia wants, a group at a time', async () => {
+  const files = ['secrets.json', 'tamsin.png', 'notes.txt', 'corin.json'].map((name) => ({
+    name, size: 5, webkitRelativePath: `mine/${name}`,
+  }));
+  const h = harness({ files, results: [
+    { status: 'reading', review_id: 'review-1', items: [], wanted: [[1], [3]] },
+    { status: 'reading', items: [{ name: 'Tamsin Rook' }] },
+    { status: 'ready', items: [] },
+    { status: 'closed' },
+  ] });
+  const listed = await h.invoke('open_import_review', { folder: true });
+  assert.equal(h.inputs[0].webkitdirectory, true);
+  assert.equal(listed.review_id, 'review-1');
+  assert.equal('wanted' in listed, false);
+  const asked = JSON.parse(h.calls[0].options.body);
+  assert.equal(asked.method, 'list_import_folder');
+  assert.deepEqual(asked.params, { names: files.map((file) => file.webkitRelativePath), sizes: [5, 5, 5, 5] });
+  assert.equal((await h.invoke('read_import_review', { reviewId: 'review-1' })).items[0].name, 'Tamsin Rook');
+  await h.invoke('read_import_review', { reviewId: 'review-1' });
+  for (const [call, index] of [[h.calls[1], 1], [h.calls[2], 3]]) {
+    assert.equal(call.url, '/api/upload/import');
+    const [params, file, ...more] = call.options.body.fields;
+    assert.deepEqual(JSON.parse(params[1]), { reviewId: 'review-1', files: [index] });
+    assert.equal(file[1], files[index]);
+    assert.equal(more.length, 0);
+  }
+  // Nothing is left to send: the next request goes to the review itself.
+  await h.invoke('read_import_review', { reviewId: 'review-1' });
+  assert.equal(h.calls[3].url, '/api/command');
+});
+
+test('a folder that is not chosen, or holds nothing to send, sends no file', async () => {
+  const none = harness({ files: [] });
+  assert.equal((await none.invoke('open_import_review', { folder: true })).status, 'cancelled');
+  assert.equal(none.calls.length, 0);
+  const h = harness({ files: [{ name: 'notes.txt', size: 5, webkitRelativePath: 'mine/notes.txt' }], results: [
+    { status: 'ready', review_id: 'review-2', items: [], wanted: [] },
+  ] });
+  assert.equal((await h.invoke('open_import_review', { folder: true })).status, 'ready');
+  assert.equal(h.calls.length, 1);
+});

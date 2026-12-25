@@ -141,6 +141,10 @@ pub async fn dispatch(context: &DispatchContext, method: Method, params: &JsonMa
                 .await
         }
         M::OpenImportReview => import_review::handle_open_import_review(context, parse(params)?).await,
+        M::ListImportFolder => import_review::handle_list_import_folder(context, parse(params)?).await,
+        M::AddImportReviewFiles => {
+            import_review::handle_add_import_review_files(context, parse(params)?).await
+        }
         M::ReadImportReview => import_review::handle_read_import_review(context, parse(params)?).await,
         M::SaveImportReviewItem => {
             import_review::handle_save_import_review_item(context, parse(params)?).await

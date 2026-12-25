@@ -4,6 +4,8 @@
 //! - [`ImportReviews::open`]: the files listed, those in a ZIP too, and counted against the limits. None
 //!   is read yet.
 //! - [`ImportReviews::read_on`]: the next few read, by the reader a single file goes through.
+//! - [`ImportReviews::list_folder`] and [`ImportReviews::receive`]: the same for a folder chosen in a
+//!   browser, which sends its names first and then only the files the review wants.
 //! - [`ImportReviews::save`]: one item saved from the held copy, so what the player reviewed is what
 //!   comes in, whatever has happened to their file since.
 //! - [`ImportReviews::close`]: the held copies removed. The next start removes what a killed app left.
@@ -25,7 +27,7 @@ use crate::lorebook_library::{is_saved_from, preview_lorebook};
 use crate::plan_bundle::TemporaryDirectory;
 use crate::reusable_library_deletion::is_link_or_reparse;
 use crate::workspace_files::os_error;
-use std::collections::{HashSet, VecDeque};
+use std::collections::{BTreeMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use sylvia_base::hash::sha256_hex;
@@ -56,6 +58,9 @@ const KEY_FILES: [(&str, &str); 2] = [
     ),
 ];
 const CLOSED: &str = "This list is closed. Choose the files again.";
+const TOO_LARGE_TO_SEND: &str = "This file is too large to send from a browser.";
+const ZIP_TOO_LARGE_TO_SEND: &str =
+    "This ZIP is too large to send from a browser. Unpack it and choose the folder.";
 
 fn refused(message: impl Into<String>) -> DomainError {
     DomainError::value(message)
@@ -65,13 +70,28 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+fn too_many() -> DomainError {
+    refused(format!(
+        "This folder holds more than {MAX_LISTED} files and folders. Choose the one your characters are in."
+    ))
+}
+
+/// Where a file's bytes are.
+enum Source {
+    /// At its own path.
+    Disk,
+    /// In a ZIP, by its number there.
+    Zip(Arc<Zip>, usize),
+    /// In the copy a browser sent.
+    Sent(PathBuf),
+}
+
 /// One file to read.
 struct Found {
-    /// Its path, or its name inside `zip`.
+    /// Its path, or its name inside its ZIP or the browser's folder.
     path: PathBuf,
     size: u64,
-    /// The ZIP it is in, and its number there.
-    zip: Option<(Arc<Zip>, usize)>,
+    source: Source,
     /// Whether the player chose this very file: it then always gets an answer of its own.
     chosen: bool,
     /// Whether it is in SillyTavern's own data folder.
@@ -96,6 +116,8 @@ struct Counts {
 #[derive(Default)]
 struct Listing {
     files: Vec<Found>,
+    /// The files and bytes of the same review listed before.
+    before: (usize, u64),
     unread: Vec<Json>,
     counts: Counts,
     looked_at: usize,
@@ -140,7 +162,7 @@ impl Listing {
             "Sylvia reads .json, .png and .zip files. Export it again from its app as one of those."
         } else {
             let size = std::fs::metadata(&path).map_or(0, |found| found.len());
-            self.files.push(Found { path, size, zip: None, chosen: true, sillytavern: false });
+            self.files.push(Found { path, size, source: Source::Disk, chosen: true, sillytavern: false });
             return;
         };
         self.unread.push(unread(&path, reason));
@@ -153,7 +175,8 @@ impl Listing {
             Err(error) => return self.unread.push(unread(path, error.message())),
         };
         let before = self.files.len();
-        for (index, (file, place)) in zip.files().iter().zip(places(zip.files())).enumerate() {
+        let places = places(zip.files().iter().map(|file| file.filename.as_str()));
+        for (index, (file, place)) in zip.files().iter().zip(places).enumerate() {
             let inside = PathBuf::from(&file.filename);
             let sillytavern = place == Place::SillyTavern;
             self.counts.sillytavern |= sillytavern;
@@ -165,11 +188,11 @@ impl Listing {
             } else if extension(&inside) == "zip" {
                 self.counts.archives += 1;
             } else if readable(&inside) {
-                let zip = Some((Arc::clone(&zip), index));
+                let source = Source::Zip(Arc::clone(&zip), index);
                 self.files.push(Found {
                     path: inside,
                     size: file.file_size,
-                    zip,
+                    source,
                     chosen: false,
                     sillytavern,
                 });
@@ -216,9 +239,7 @@ impl Listing {
         paths.sort();
         self.looked_at += paths.len();
         if self.looked_at > MAX_LISTED {
-            return Err(refused(format!(
-                "This folder holds more than {MAX_LISTED} files and folders. Choose the one your characters are in."
-            )));
+            return Err(too_many());
         }
         let mut folders = Vec::new();
         for path in paths {
@@ -233,7 +254,13 @@ impl Listing {
             } else if extension(&path) == "zip" {
                 self.add_zip(&path, false);
             } else if readable(&path) {
-                self.files.push(Found { path, size: found.len(), zip: None, chosen: false, sillytavern });
+                self.files.push(Found {
+                    path,
+                    size: found.len(),
+                    source: Source::Disk,
+                    chosen: false,
+                    sillytavern,
+                });
             } else {
                 self.counts.left_alone += 1;
             }
@@ -241,16 +268,20 @@ impl Listing {
         Ok(folders)
     }
 
+    /// The files and bytes this comes to, with those before it.
+    fn sum(&self) -> (usize, u64) {
+        // A file over the limit for one is refused by itself, and isn't held.
+        let sizes = self.files.iter().map(|file| file.size).filter(|size| *size <= MAX_CARD_BYTES as u64);
+        (self.before.0 + self.files.len(), self.before.1 + sizes.sum::<u64>())
+    }
+
     fn within_limits(&self, free_bytes: u64) -> DomainResult<()> {
-        if self.files.len() > MAX_FILES {
+        let (files, total) = self.sum();
+        if files > MAX_FILES {
             return Err(refused(format!(
-                "That is {} JSON and PNG files, and Sylvia reads up to {MAX_FILES} at a time. Choose a smaller folder.",
-                self.files.len()
+                "That is {files} JSON and PNG files, and Sylvia reads up to {MAX_FILES} at a time. Choose a smaller folder."
             )));
         }
-        // A file over the limit for one is refused by itself, and isn't held.
-        let total: u64 =
-            self.files.iter().map(|file| file.size).filter(|size| *size <= MAX_CARD_BYTES as u64).sum();
         let size = |bytes: u64| size_text(usize::try_from(bytes).unwrap_or(usize::MAX));
         if total > MAX_TOTAL_BYTES {
             return Err(refused(format!(
@@ -273,6 +304,10 @@ impl Listing {
 /// What is still to read, and what was seen.
 struct Work {
     waiting: VecDeque<Found>,
+    /// The files a browser is still to send, by their place in the list it gave.
+    awaited: BTreeMap<usize, Found>,
+    /// All the review's files, and their bytes.
+    sum: (usize, u64),
     /// The files that can't be read, until the page has been told.
     unread: Vec<Json>,
     counts: Counts,
@@ -282,7 +317,6 @@ struct Work {
 struct Review {
     /// The held copies, each under its checksum. Removed with the review.
     folder: TemporaryDirectory,
-    files: usize,
     work: Mutex<Work>,
 }
 
@@ -295,10 +329,11 @@ impl Review {
     fn read(&self, storage_root: &Path, found: &Found, work: &mut Work) -> DomainResult<Vec<Json>> {
         let gone =
             || refused("Sylvia couldn't open this file. Check that it is still there, then choose it again.");
-        let source = match &found.zip {
-            Some((zip, index)) => zip.read(*index)?,
-            None if is_link_or_reparse(&found.path).unwrap_or(true) => return Err(gone()),
-            None => read_capped(&found.path).map_err(|_| gone())?,
+        let source = match &found.source {
+            Source::Zip(zip, index) => zip.read(*index)?,
+            Source::Sent(copy) => read_capped(copy).map_err(|_| gone())?,
+            Source::Disk if is_link_or_reparse(&found.path).unwrap_or(true) => return Err(gone()),
+            Source::Disk => read_capped(&found.path).map_err(|_| gone())?,
         };
         let stem = found.path.file_stem().map(|stem| stem.to_string_lossy().into_owned()).unwrap_or_default();
         let lorebook =
@@ -361,13 +396,43 @@ impl Review {
         })
     }
 
+    /// What a ZIP the browser sent holds, added to the review if it still fits.
+    fn take_zip(&self, copy: &Path, sent: &Found, work: &mut Work, free_bytes: u64) {
+        let (files, bytes) = work.sum;
+        // Its files take the place of the ZIP itself.
+        let before = (files - 1, bytes - sent.size);
+        let mut listing = Listing { before, counts: work.counts, ..Listing::default() };
+        listing.add_zip(copy, false);
+        if let Err(error) = listing.within_limits(free_bytes) {
+            listing = Listing { before, counts: work.counts, ..Listing::default() };
+            listing.unread.push(unread(&sent.path, error.message()));
+        }
+        work.sum = listing.sum();
+        work.counts = listing.counts;
+        work.waiting.extend(listing.files);
+        work.unread.extend(listing.unread);
+    }
+
+    /// The next file read into `items`. `None` when none is waiting, else its size.
+    fn read_next(&self, storage_root: &Path, work: &mut Work, items: &mut Vec<Json>) -> Option<usize> {
+        let found = work.waiting.pop_front()?;
+        match self.read(storage_root, &found, work) {
+            Ok(rows) => items.extend(rows),
+            Err(error) if !found.chosen && error.message() == NOT_A_CHARACTER => work.counts.left_alone += 1,
+            Err(error) if !found.chosen && error.message() == PICTURE_ONLY => work.counts.pictures += 1,
+            Err(error) => work.unread.push(unread(&found.path, error.message())),
+        }
+        Some(usize::try_from(found.size).unwrap_or(BATCH_BYTES))
+    }
+
     /// The reply for what has been read so far.
     fn reply(&self, items: Vec<Json>, work: &mut Work) -> Json {
+        let (files, left) = (work.sum.0, work.waiting.len() + work.awaited.len());
         let mut reply = serde_json::json!({
-            "status": if work.waiting.is_empty() { "ready" } else { "reading" },
+            "status": if left == 0 { "ready" } else { "reading" },
             "review_id": self.id(),
-            "files": self.files,
-            "read": self.files - work.waiting.len(),
+            "files": files,
+            "read": files - left,
             "items": items,
             "unread": std::mem::take(&mut work.unread),
         });
@@ -383,6 +448,27 @@ fn app_of(preview: &CardPreview) -> Option<&'static str> {
         SILLYTAVERN_PERSONA => Some("SillyTavern"),
         _ => None,
     }
+}
+
+/// A review of what was listed, when it is within the limits.
+fn begin(storage_root: &Path, listing: Listing, free_bytes: u64) -> DomainResult<Review> {
+    listing.within_limits(free_bytes)?;
+    let held = storage_root.join(HELD);
+    if lexists(&held) && (is_link_or_reparse(&held)? || !held.is_dir()) {
+        return Err(refused("Unsafe import storage"));
+    }
+    std::fs::create_dir_all(&held).map_err(|error| os_error(&error, &held))?;
+    Ok(Review {
+        folder: TemporaryDirectory::new(&held, "review-")?,
+        work: Mutex::new(Work {
+            sum: listing.sum(),
+            waiting: listing.files.into(),
+            awaited: BTreeMap::new(),
+            unread: listing.unread,
+            counts: listing.counts,
+            held: HashSet::new(),
+        }),
+    })
 }
 
 /// The review the player has open: one at a time, and a new one closes the last.
@@ -422,25 +508,99 @@ impl ImportReviews {
                 listing.add_chosen(path.clone());
             }
         }
-        listing.within_limits(free_bytes)?;
-        let held = storage_root.join(HELD);
-        if lexists(&held) && (is_link_or_reparse(&held)? || !held.is_dir()) {
-            return Err(refused("Unsafe import storage"));
-        }
-        std::fs::create_dir_all(&held).map_err(|error| os_error(&error, &held))?;
-        let review = Review {
-            folder: TemporaryDirectory::new(&held, "review-")?,
-            files: listing.files.len(),
-            work: Mutex::new(Work {
-                waiting: listing.files.into(),
-                unread: listing.unread,
-                counts: listing.counts,
-                held: HashSet::new(),
-            }),
-        };
+        let review = begin(storage_root, listing, free_bytes)?;
         let reply = review.reply(Vec::new(), &mut locked(&review.work));
         *open = Some(Arc::new(review));
         Ok(reply)
+    }
+
+    /// The names and sizes in a folder the player chose in a browser, by the rules a folder on the
+    /// disk goes through. The reply's `wanted` has the places of the files to send, in groups of up to
+    /// `most_bytes`, for [`Self::receive`]. No other file has to leave the browser.
+    pub fn list_folder(
+        &self,
+        storage_root: &Path,
+        names: &[(String, u64)],
+        most_bytes: u64,
+        free_bytes: u64,
+    ) -> DomainResult<Json> {
+        let mut open = locked(&self.open);
+        *open = None;
+        if names.len() > MAX_LISTED {
+            return Err(too_many());
+        }
+        let mut listing = Listing::default();
+        let mut asked = Vec::new();
+        for (index, ((name, size), place)) in
+            names.iter().zip(places(names.iter().map(|(name, _)| name.as_str()))).enumerate()
+        {
+            let path = PathBuf::from(name);
+            let sillytavern = place == Place::SillyTavern;
+            listing.counts.sillytavern |= sillytavern;
+            if place == Place::Aside || !(readable(&path) || extension(&path) == "zip") {
+                listing.counts.left_alone += 1;
+            } else if *size > most_bytes {
+                let zip = extension(&path) == "zip";
+                listing
+                    .unread
+                    .push(unread(&path, if zip { ZIP_TOO_LARGE_TO_SEND } else { TOO_LARGE_TO_SEND }));
+            } else {
+                asked.push(index);
+                listing.files.push(Found {
+                    path,
+                    size: *size,
+                    source: Source::Disk,
+                    chosen: false,
+                    sillytavern,
+                });
+            }
+        }
+        let review = begin(storage_root, listing, free_bytes)?;
+        let mut work = locked(&review.work);
+        // None of them is on this disk: each waits until it is sent.
+        let waiting = std::mem::take(&mut work.waiting);
+        work.awaited = asked.into_iter().zip(waiting).collect();
+        let mut wanted: Vec<Vec<usize>> = Vec::new();
+        let mut room = 0;
+        for (index, found) in &work.awaited {
+            match wanted.last_mut().filter(|group| group.len() < BATCH_FILES && found.size <= room) {
+                Some(group) => group.push(*index),
+                None => {
+                    room = most_bytes;
+                    wanted.push(vec![*index]);
+                }
+            }
+            room -= found.size;
+        }
+        let mut reply = review.reply(Vec::new(), &mut work);
+        reply["wanted"] = serde_json::json!(wanted);
+        drop(work);
+        *open = Some(Arc::new(review));
+        Ok(reply)
+    }
+
+    /// Files a browser sent for the review, each with its place in the list, read before the answer:
+    /// the copies are gone after it.
+    pub fn receive(
+        &self,
+        storage_root: &Path,
+        review_id: &str,
+        sent: Vec<(usize, PathBuf)>,
+        free_bytes: u64,
+    ) -> DomainResult<Json> {
+        let review = self.review(review_id)?;
+        let mut work = locked(&review.work);
+        let mut items = Vec::new();
+        for (index, copy) in sent {
+            let found = work.awaited.remove(&index).ok_or_else(|| refused(CLOSED))?;
+            if extension(&found.path) == "zip" {
+                review.take_zip(&copy, &found, &mut work, free_bytes);
+            } else {
+                work.waiting.push_back(Found { source: Source::Sent(copy), ..found });
+            }
+            while review.read_next(storage_root, &mut work, &mut items).is_some() {}
+        }
+        Ok(review.reply(items, &mut work))
     }
 
     fn review(&self, review_id: &str) -> DomainResult<Arc<Review>> {
@@ -454,17 +614,9 @@ impl ImportReviews {
         let mut work = locked(&review.work);
         let (mut items, mut files, mut bytes) = (Vec::new(), 0, 0);
         while files < BATCH_FILES && bytes < BATCH_BYTES {
-            let Some(found) = work.waiting.pop_front() else { break };
+            let Some(read) = review.read_next(storage_root, &mut work, &mut items) else { break };
             files += 1;
-            bytes += usize::try_from(found.size).unwrap_or(BATCH_BYTES);
-            match review.read(storage_root, &found, &mut work) {
-                Ok(rows) => items.extend(rows),
-                Err(error) if !found.chosen && error.message() == NOT_A_CHARACTER => {
-                    work.counts.left_alone += 1;
-                }
-                Err(error) if !found.chosen && error.message() == PICTURE_ONLY => work.counts.pictures += 1,
-                Err(error) => work.unread.push(unread(&found.path, error.message())),
-            }
+            bytes += read;
         }
         Ok(review.reply(items, &mut work))
     }

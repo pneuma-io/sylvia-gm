@@ -58,7 +58,7 @@ async fn a_page_that_sends_everything_brings_in_no_keys() {
     let bundled = Arc::new(BundledPackages::new(BundledSources::from_repository_root(&root)));
     let context = DispatchContext::new("owner-import".into(), storage.clone(), store.clone(), bundled);
 
-    let bram = json!({"spec": "chara_card_v2", "data": {"name": "Old Bram", "description": "Mends nets.",
+    let bram_card = json!({"spec": "chara_card_v2", "data": {"name": "Old Bram", "description": "Mends nets.",
         "extensions": {"depth_prompt": {"prompt": "Bram never sings.", "depth": 4}}}});
     let marsh =
         json!({"name": "Saltmarsh", "entries": {"0": {"uid": 0, "content": "It rings at low tide."}}});
@@ -66,7 +66,7 @@ async fn a_page_that_sends_everything_brings_in_no_keys() {
     let settings = json!({"name": SECRET, "description": SECRET, "entries": {"0": {"content": SECRET}}});
     let mut paths = Vec::new();
     for (name, content) in [
-        ("bram.json", &bram),
+        ("bram.json", &bram_card),
         ("marsh.json", &marsh),
         ("secrets.json", &secrets),
         ("SETTINGS.JSON", &settings),
@@ -123,6 +123,18 @@ async fn a_page_that_sends_everything_brings_in_no_keys() {
     let listed = call(&context, "campaign_creation_catalog", json!({})).await;
     let ours = listed.as_array().unwrap().iter().filter(|item| item["name"] == "As I named it").count();
     assert_eq!(ours, 2);
+
+    // A folder from a browser: its names first, then only what the review wants of it.
+    let names = ["mine/secrets.json", "mine/bram.json", "mine/holiday.txt"];
+    let listed = call(&context, "list_import_folder", json!({"names": names, "sizes": [9, 9, 9]})).await;
+    assert_eq!(listed["wanted"], json!([[1]]));
+    let copy = folder.join("bram.json");
+    std::fs::write(&copy, bram_card.to_string()).unwrap();
+    let sent = json!({"review_id": listed["review_id"], "source_paths": [copy], "files": [1]});
+    let read = call(&context, "add_import_review_files", sent.clone()).await;
+    assert_eq!((&read["status"], &read["items"][0]["name"]), (&json!("ready"), &json!("Old Bram")));
+    assert_eq!(read["items"][0]["in_library"], true, "the same file was brought in above");
+    ask(&context, "add_import_review_files", sent).await.unwrap_err();
 
     drop(context);
     drop(store);

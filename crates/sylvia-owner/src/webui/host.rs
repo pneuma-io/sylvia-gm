@@ -1019,7 +1019,12 @@ impl LocalWebUI {
         let result = if matches!(kind, "builder" | "import") {
             let mut owner_params = JsonMap::new();
             owner_params.insert("source_paths".into(), Json::Array(paths.iter().map(path_text).collect()));
-            let method = if kind == "import" {
+            let method = if let Some(review_id) = params.get("reviewId").filter(|_| kind == "import") {
+                // More of a folder the page has listed.
+                owner_params.insert("review_id".into(), review_id.clone());
+                owner_params.insert("files".into(), params.get("files").cloned().unwrap_or(Json::Null));
+                "add_import_review_files"
+            } else if kind == "import" {
                 // The uploaded copies are gone once this request is answered.
                 owner_params.insert("read_now".into(), true.into());
                 "open_import_review"

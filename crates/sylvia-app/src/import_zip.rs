@@ -26,7 +26,7 @@ pub(crate) struct Zip {
     archive: ZipArchive<'static>,
 }
 
-/// Where a file is, among the others in its ZIP.
+/// Where a file is, among the others in its ZIP or in a folder a browser listed.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Place {
     /// Anywhere: its name says whether to read it.
@@ -86,17 +86,15 @@ impl Zip {
     }
 }
 
-/// `path`'s folders, the outermost first, each with its closing `/`. The ZIP itself is the first.
+/// `path`'s folders, the outermost first, each with its closing `/`. What holds them all is the first.
 fn folders(path: &str) -> impl Iterator<Item = &str> {
     std::iter::once("").chain(path.match_indices('/').map(|(at, _)| &path[..=at]))
 }
 
 /// Where each file is, by the rules a folder on the disk goes through.
-pub(crate) fn places(files: &[ZipInfo]) -> Vec<Place> {
-    let paths: Vec<String> = files
-        .iter()
-        .map(|file| file.filename.replace('\\', "/").trim_start_matches("./").to_owned())
-        .collect();
+pub(crate) fn places<'a>(names: impl Iterator<Item = &'a str>) -> Vec<Place> {
+    let paths: Vec<String> =
+        names.map(|name| name.replace('\\', "/").trim_start_matches("./").to_owned()).collect();
     let all: HashSet<&str> = paths.iter().flat_map(|path| folders(path)).collect();
     let names: HashSet<&str> = paths.iter().map(String::as_str).collect();
     let holds = |folder: &str, part: &str| all.contains(format!("{folder}{part}/").as_str());

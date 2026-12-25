@@ -143,6 +143,8 @@ methods! {
     ConfirmCharacterCardImport = "confirm_character_card_import" [webui diagnostics],
     PreviewCharacterCardFile = "preview_character_card_file" [diagnostics],
     OpenImportReview = "open_import_review" [diagnostics],
+    ListImportFolder = "list_import_folder" [webui diagnostics],
+    AddImportReviewFiles = "add_import_review_files" [diagnostics],
     ReadImportReview = "read_import_review" [webui diagnostics],
     SaveImportReviewItem = "save_import_review_item" [webui diagnostics],
     CloseImportReview = "close_import_review" [webui diagnostics],

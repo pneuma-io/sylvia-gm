@@ -162,7 +162,59 @@ fn review(reviews: &ImportReviews, folders: &Folders, paths: &[PathBuf], folder:
     done
 }
 
+/// The folder reviewed as a browser sends it: its names, then the files the review wants, each from a
+/// copy that is gone after the answer. With the names of the files that were sent.
+fn sent_by_a_browser(reviews: &ImportReviews, folders: &Folders, most: u64) -> (Reviewed, Vec<String>) {
+    let files: Vec<(String, Vec<u8>)> = tree(&folders.files())
+        .into_iter()
+        .map(|(path, (bytes, _))| {
+            let name = path.strip_prefix(&folders.0).unwrap().to_string_lossy().replace('\\', "/");
+            (name, bytes)
+        })
+        .collect();
+    let names: Vec<(String, u64)> =
+        files.iter().map(|(name, bytes)| (name.clone(), bytes.len() as u64)).collect();
+    let mut reply = reviews.list_folder(&folders.storage(), &names, most, ROOM).unwrap();
+    let id = reply["review_id"].as_str().unwrap().to_owned();
+    let (mut rows, mut sent) = (Vec::new(), Vec::new());
+    let mut unread = reply["unread"].as_array().unwrap().clone();
+    for group in reply["wanted"].as_array().unwrap().clone() {
+        assert_eq!(reply["status"], "reading");
+        let copies = folders.0.join("sent");
+        let mut arrived = Vec::new();
+        for index in group.as_array().unwrap() {
+            let index = usize::try_from(index.as_u64().unwrap()).unwrap();
+            let (name, bytes) = &files[index];
+            let copy = copies.join(index.to_string()).join(name.rsplit('/').next().unwrap());
+            std::fs::create_dir_all(copy.parent().unwrap()).unwrap();
+            std::fs::write(&copy, bytes).unwrap();
+            arrived.push((index, copy));
+            sent.push(name.clone());
+        }
+        assert!(arrived.iter().map(|(index, _)| names[*index].1).sum::<u64>() <= most);
+        reply = reviews.receive(&folders.storage(), &id, arrived, ROOM).unwrap();
+        std::fs::remove_dir_all(&copies).unwrap();
+        rows.extend(reply["items"].as_array().unwrap().clone());
+        unread.extend(reply["unread"].as_array().unwrap().clone());
+    }
+    assert_eq!((&reply["status"], &reply["read"]), (&json!("ready"), &reply["files"]));
+    (Reviewed { id, rows, unread, counts: reply["counts"].clone() }, sent)
+}
+
 impl Reviewed {
+    /// What was found and what wasn't, in no order.
+    fn sorted(&self) -> (Vec<String>, Vec<String>, &Json) {
+        let mut rows: Vec<String> = self
+            .rows
+            .iter()
+            .map(|row| format!("{} {} {} {}", row["kind"], row["name"], row["app"], digest(row)))
+            .collect();
+        let mut unread: Vec<String> = self.unread.iter().map(Json::to_string).collect();
+        rows.sort_unstable();
+        unread.sort_unstable();
+        (rows, unread, &self.counts)
+    }
+
     fn named(&self, name: &str) -> &Json {
         self.rows
             .iter()
@@ -243,6 +295,27 @@ fn a_folder_of_everything_becomes_one_list_and_changes_nothing() {
     assert_eq!(tree(&folders.files()), before);
     let closed = reviews.read_on(&folders.storage(), &done.id).unwrap_err();
     assert_eq!(closed.message(), "This list is closed. Choose the files again.");
+
+    // A browser that sends the folder gets the same list, and never sends the files of keys.
+    let (browsed, sent) = sent_by_a_browser(&reviews, &folders, 2_000);
+    assert_eq!(browsed.sorted(), done.sorted());
+    assert!(sent.iter().all(|name| !name.to_lowercase().ends_with("secrets.json")), "{sent:?}");
+    assert!(sent.iter().all(|name| !name.to_lowercase().ends_with("settings.json")), "{sent:?}");
+    assert!(sent.iter().all(|name| !name.ends_with(".txt")), "{sent:?}");
+    let unasked = reviews.receive(&folders.storage(), &browsed.id, vec![(0, folders.files())], ROOM);
+    assert_eq!(unasked.unwrap_err().message(), "This list is closed. Choose the files again.");
+}
+
+#[test]
+fn a_browser_is_told_which_file_is_too_large_to_send() {
+    let folders = Folders::new("send");
+    folders.put_json("tamsin.json", &card("Tamsin Rook"));
+    folders.put("large.zip", vec![0; 3_000]);
+    let (browsed, sent) = sent_by_a_browser(&ImportReviews::default(), &folders, 2_000);
+    assert_eq!(browsed.names(), ["Tamsin Rook"]);
+    assert_eq!(sent, ["files/tamsin.json"]);
+    let reason = "This ZIP is too large to send from a browser. Unpack it and choose the folder.";
+    assert_eq!(browsed.unread, [json!({"file": "large.zip", "reason": reason})]);
 }
 
 #[test]
@@ -391,6 +464,14 @@ fn only_characters_and_worlds_are_read_in_sillytaverns_folder() {
         assert_eq!(done.counts["sillytavern"], true);
         assert!(done.unread.is_empty());
     }
+    // A browser is asked for those two files, of everything in the program's folder.
+    let (browsed, sent) = sent_by_a_browser(&ImportReviews::default(), &folders, 2_000);
+    assert_eq!(browsed.names(), ["Tamsin Rook", "Saltmarsh"]);
+    assert_eq!(browsed.counts["sillytavern"], true);
+    assert_eq!(
+        sent,
+        [format!("files/{user}/characters/Tamsin.json"), format!("files/{user}/worlds/Saltmarsh.json")]
+    );
 }
 
 #[test]

@@ -89,6 +89,15 @@ impl Param for Vec<String> {
     }
 }
 
+/// A list of counts or places.
+impl Param for Vec<i64> {
+    fn read(value: Option<&Json>, key: &str) -> CodedResult<Self> {
+        let malformed = || protocol(&format!("{key} must be a list of nonnegative integers"));
+        let list = value.and_then(Json::as_array).ok_or_else(malformed)?;
+        list.iter().map(|value| i64::read(Some(value), key).map_err(|_| malformed())).collect()
+    }
+}
+
 /// Text a player may have emptied. Absent or `null` is `None`; empty stays empty.
 pub struct Text(pub String);
 

@@ -75,9 +75,11 @@
     if (!node('dialog').open) node('dialog').showModal();
     if (work || reviewId) return;
     const browser = document.body.classList.contains('webui');
-    node('folder').hidden = browser;
+    // Browsers on some phones can't choose a folder.
+    node('folder').hidden = browser && !('webkitdirectory' in document.createElement('input'));
     node('where').textContent = browser
-      ? 'Your files are read on the computer running Sylvia and never changed. You can choose several at once.'
+      ? 'Your files are read on the computer running Sylvia and never changed. You can choose several at once. ' +
+        'From a folder, only JSON, PNG and ZIP files are sent.'
       : 'Your files are read on this computer and never changed.';
     showPage('choose');
     setStatus('');
