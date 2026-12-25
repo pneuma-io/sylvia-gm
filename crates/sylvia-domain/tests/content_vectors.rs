@@ -176,6 +176,7 @@ fn catalogue_matches_python_bytes() {
              what a version changes for the player (docs/rust-port/differences/update-says-what-changes.md); \
              what characters have (docs/rust-port/differences/features-are-declared-as-data.md); \
              features that are used (docs/rust-port/differences/features-can-be-used.md); \
+             a control asks for its picks (docs/rust-port/differences/a-button-asks-for-its-picks.md); \
              a tool may be refused whole (docs/rust-port/differences/action-refused-whole.md)",
         ),
     ];
