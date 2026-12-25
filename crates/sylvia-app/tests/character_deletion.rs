@@ -8,8 +8,10 @@ use sylvia_app::character_card_import::{
     confirm_card_preview, confirm_lorebook_preview, imported_portrait, stage_card_preview,
 };
 use sylvia_app::character_chat::{chat_projection, create_chat, CreateChat};
-use sylvia_app::character_deletion::{delete_character_profile, picture_original, release_import_original};
-use sylvia_app::lorebook_library::{delete_lorebook, started_with_lore};
+use sylvia_app::character_deletion::{
+    delete_character_profile, delete_lorebook, picture_original, release_import_original,
+};
+use sylvia_app::lorebook_library::started_with_lore;
 use sylvia_app::reusable_participants::kept_picture;
 use sylvia_base::{b64, Json, JsonMap};
 
