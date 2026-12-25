@@ -37,10 +37,19 @@
    * @typedef {{ display_name?: string, session?: IndexSession }} BuilderChat
    * @typedef {HTMLElement & { dataset: Record<string, string> }} DataButton
    */
-  const { hideConstructionPanel, keepUnsavedConstruction, updateCampaignReturnControl } = lateBound(
-    'SylviaCampaignConstruction',
-    ['hideConstructionPanel', 'keepUnsavedConstruction', 'updateCampaignReturnControl'],
-  );
+  const {
+    forgetUnsavedConstructions,
+    hideConstructionPanel,
+    keepUnsavedConstruction,
+    unsavedConstructions,
+    updateCampaignReturnControl,
+  } = lateBound('SylviaCampaignConstruction', [
+    'forgetUnsavedConstructions',
+    'hideConstructionPanel',
+    'keepUnsavedConstruction',
+    'unsavedConstructions',
+    'updateCampaignReturnControl',
+  ]);
   const { refreshSessionInputAdmission } = lateBound('SylviaCampaignActions', ['refreshSessionInputAdmission']);
   const {
     persistDisconnectedActivities,
@@ -933,10 +942,18 @@
     renderHome();
     let pending = (state.campaignIndexRefresh = (async () => {
       try {
+        // Kept before the list was asked for, so a draft made meanwhile is never taken for a deleted one.
+        const kept = Object.keys(unsavedConstructions());
         const projection = await state.bridge.campaign_index();
         if (requestId !== state.campaignIndexRequestId) return;
         state.campaigns = Array.isArray(projection) ? projection : [];
         state.campaignIndexStatus = 'ready';
+        // A draft deleted for good, or begun, has no form for its words to come back to.
+        const drafts = state.campaigns.filter(
+          (/** @type {IndexCampaign} */ campaign) => campaign.availability !== 'available',
+        );
+        const ids = drafts.map((/** @type {IndexCampaign} */ campaign) => campaign.campaign_id);
+        if (Array.isArray(projection)) forgetUnsavedConstructions(kept.filter((id) => !ids.includes(id)));
       } catch (e) {
         if (requestId !== state.campaignIndexRequestId) return;
         state.campaignIndexStatus = 'error';

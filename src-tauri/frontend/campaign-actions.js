@@ -955,6 +955,9 @@
         state.activeSnapshot.revision,
         `permanently purge ${campaignId}`,
       );
+      // Its New Campaign form goes back to its own place in the page, with nothing kept from it.
+      if (state.constructionDraftId === campaignId) state.constructionDraftId = null;
+      hideConstructionPanel(false);
       state.activeCampaignId = null;
       state.activeSessionId = null;
       state.activeSessionRole = null;

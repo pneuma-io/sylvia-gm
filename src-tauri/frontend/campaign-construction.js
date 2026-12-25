@@ -1277,9 +1277,6 @@
     // A form still being filled in from the saved draft, or a one-prompt build's own screen, has nothing typed here.
     if (!open || !campaignId || state.constructionRestoreInProgress || !$('one-prompt-panel').hidden) return true;
     const kept = unsavedConstructions();
-    // A campaign that has begun has no form to come back to.
-    for (const campaign of state.campaigns)
-      if (campaign.availability === 'available') delete kept[campaign.campaign_id];
     kept[campaignId] = {
       revision: state.constructionRevision,
       answers: unsavedAnswers(),
@@ -1290,6 +1287,18 @@
       return true;
     } catch {
       return false;
+    }
+  }
+  /** Remove what is kept for these campaigns. @param {string[]} campaignIds */
+  function forgetUnsavedConstructions(campaignIds) {
+    if (!campaignIds.length) return;
+    const kept = unsavedConstructions();
+    for (const campaignId of campaignIds) delete kept[campaignId];
+    try {
+      if (Object.keys(kept).length) localStorage.setItem(UNSAVED_ANSWERS_KEY, JSON.stringify(kept));
+      else localStorage.removeItem(UNSAVED_ANSWERS_KEY);
+    } catch {
+      // Storage that can't be written is tried again when the campaigns are next read.
     }
   }
   /** Put them back in the form. They stay unsaved until Continue. @param {JsonRecord} answers */
@@ -2582,6 +2591,7 @@
     exportSelectedCampaignPlan,
     hideConstructionPanel,
     initStarterCharacterControls,
+    forgetUnsavedConstructions,
     keepUnsavedConstruction,
     latestCampaignInterviewState,
     persistSelectedPendingParty,
@@ -2598,6 +2608,7 @@
     showConstructionPanel,
     showConstructionStepId,
     startCreationSubflow,
+    unsavedConstructions,
     updateCampaignPartyActionAvailability,
     updateCampaignReturnControl,
     updateCharacterProfileControls,
