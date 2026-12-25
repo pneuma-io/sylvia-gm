@@ -17,6 +17,15 @@ fn json_list(values: &[&str]) -> String {
     json::dumps(&Json::Array(values.iter().map(|value| Json::from(*value)).collect()), Dump::DEFAULT)
 }
 
+/// The first text after every text that begins with `prefix`: `prefix` with its last character
+/// raised.
+fn after_prefix(prefix: &str) -> String {
+    let mut characters: Vec<char> = prefix.chars().collect();
+    let raised = characters.pop().and_then(|last| char::from_u32(u32::from(last) + 1));
+    characters.extend(raised);
+    characters.into_iter().collect()
+}
+
 impl AuthorityStore {
     /// Every session of the campaign with its messages, or, when `evidence_kinds` is given, only
     /// its evidence messages of those kinds.
@@ -77,11 +86,11 @@ impl AuthorityStore {
             &connection,
             "SELECT * FROM agent_session_messages AS unsaved WHERE session_id = \
              (SELECT session_id FROM agent_sessions WHERE campaign_id = ?1 AND role = 'dm' \
-             ORDER BY rowid DESC LIMIT 1) AND message_id >= ?2 AND message_id < ?2 || 'z' \
+             ORDER BY rowid DESC LIMIT 1) AND message_id >= ?2 AND message_id < ?4 \
              AND NOT EXISTS (SELECT 1 FROM agent_session_messages AS saved \
              WHERE saved.session_id = unsaved.session_id \
              AND saved.message_id = ?3 || substr(unsaved.message_id, length(?2) + 1)) ORDER BY sequence",
-            &[&campaign_id, &RECORDS_UNSAVED_ID, &RECORDS_SAVED_ID],
+            &[&campaign_id, &RECORDS_UNSAVED_ID, &RECORDS_SAVED_ID, &after_prefix(RECORDS_UNSAVED_ID)],
         )?;
         let mut unsaved = Vec::new();
         for values in rows {

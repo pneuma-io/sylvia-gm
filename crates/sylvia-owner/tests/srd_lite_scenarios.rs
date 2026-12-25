@@ -5829,6 +5829,28 @@ fn a_question_out_of_character_is_answered_after_the_shown_scene() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// The GM calls a tool when it is asked for that answer alone. The call isn't carried out, and it is
+/// asked again: a request that carried the call would hold it without a result, which the scripted
+/// model service refuses, as it refuses it in every scenario.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_question_out_of_character_is_asked_again_after_a_tool_call() {
+    let mut called = wordless_disposition();
+    called["not_offered"] = json!(true);
+    called["expect_request"] = json!({"shown": fight_then_closing(), "new_contains": [ANSWER_ASKED]});
+    let result = play(asked_out_of_character(
+        CLOSING,
+        "closing-first-ooc-call",
+        vec![wordless_disposition(), called, answers_the_question(fight_then_closing())],
+        json!([
+            {"subject": "tool_results", "path": [7, "result", "status"], "equals": "campaign_file_unchanged"},
+            {"subject": "control", "path": ["owner"], "equals": "player"}
+        ]),
+        vec![the_story_is(fight_then(&[CLOSING, ANSWERED]))],
+    ));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// The model service fails while the GM is asked for that answer. The player has the whole reply and
 /// its records are saved, so it stays finished: nothing offers to tell it again.
 #[test]

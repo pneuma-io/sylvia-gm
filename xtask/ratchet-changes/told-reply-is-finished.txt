@@ -4,6 +4,6 @@ json-maps crates/sylvia-agent +8
 # The note about unsaved records is a player projection, whose payload is a JSON map.
 json-maps crates/sylvia-app +1
 # Played fights: an action pressed after a failed reply, and a told reply whose records are refused.
-ruleset-names crates/sylvia-owner +12
+ruleset-names crates/sylvia-owner +13
 # The page test queues actions by the panel and action ids a button carries.
 ruleset-names tests +1
