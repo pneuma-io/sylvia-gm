@@ -43,12 +43,15 @@ use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::authority::{
     owned_payload, Participant, ParticipantFields, PlayerProjectionKind, StateValue, WriterRole,
 };
-use sylvia_domain::session::{SessionMessage, SessionMessageKind, SessionStatus};
+use sylvia_domain::session::{
+    LabelledEntry, LabelledEntryContent, SessionMessage, SessionMessageKind, SessionStatus,
+};
 use sylvia_domain::DomainError;
 use sylvia_engine::dice::{install_roll_source, RollSource};
 use sylvia_engine::error::{EngineError, EngineResult};
 use sylvia_provider::config::env::Environment;
 use sylvia_provider::Provider;
+use sylvia_store::labelled_entries::SessionEntry;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle};
 
 /// What a scenario raised: `ScenarioScriptError(message)`, or any other exception by its
@@ -968,6 +971,26 @@ async fn play_set_aside(store: &StoreHandle, index: usize, played: &mut Played) 
     Ok(())
 }
 
+/// One `repair` step (Sylvia's own scenarios): the entry a Builder repair of the campaign leaves in the
+/// session, with the step's `summary`.
+async fn save_repair(store: &StoreHandle, index: usize, step: &JsonMap) -> Result<(), ScenarioError> {
+    let entry = LabelledEntryContent::new(LabelledEntry::BuilderRepair {
+        summary: required(step, "summary")?.as_str().unwrap_or_default().to_owned(),
+        backup_id: format!("scenario-backup-{index}"),
+        changed_files: Vec::new(),
+    });
+    store
+        .call(move |store| {
+            store.append_labelled_entry(&SessionEntry {
+                session_id: SESSION_ID,
+                message_id: &format!("scenario-repair-{index}"),
+                entry: &entry,
+            })
+        })
+        .await?;
+    Ok(())
+}
+
 /// One `saved_queue` step (Sylvia's own scenarios): the player's queue of actions read again, as the
 /// page reads it after a question is settled. The receipt is the queue.
 async fn read_saved_queue(store: &StoreHandle, played: &mut Played) -> Result<(), ScenarioError> {
@@ -1129,6 +1152,7 @@ async fn play_step(
         Some("resume") => play_resume(context, played).await,
         Some("resolve_choice") => play_choice(store, index, step, played).await,
         Some("set_choice_aside") => play_set_aside(store, index, played).await,
+        Some("repair") => save_repair(store, index, step).await,
         _ => Ok(()),
     };
     refused_as_expected(step, outcome, provider)?;
