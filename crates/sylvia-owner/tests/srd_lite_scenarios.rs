@@ -12365,8 +12365,8 @@ fn a_042_warlock_puts_the_invocation_from_their_notes_on_the_sheet() {
                 step("Two at once? (OOC: Eldritch Mind and Pact of the Blade.)",
                     vec![levels(json!(["eldritch_mind", "pact_of_the_blade"]))],
                     json!([{"subject": "tool_results", "path": [0, "result", "status"], "equals": "rejected"}])),
-                step("(OOC: Eldritch Mind.)", vec![levels(json!(["eldritch_mind"]))],
-                    json!([{"subject": "receipt", "path": ["choice", "choice_id"], "equals": "srd-level-up"}])),
+                {"kind": "gm_turn", "message": "(OOC: Eldritch Mind.)", "replies": [levels(json!(["eldritch_mind"]))],
+                 "expect": [{"subject": "receipt", "path": ["choice", "choice_id"], "equals": "srd-level-up"}]},
                 {"kind": "resolve_choice", "option": "apply", "expect": [held(json!([
                     option("eldritch_mind", "Eldritch Mind"),
                     option("armor_of_shadows", "Armor of Shadows"),
