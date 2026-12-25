@@ -16,7 +16,7 @@ use sylvia_domain::authority::{MechanicContext, MechanicOutcome};
 use sylvia_domain::error::DomainError;
 use sylvia_domain::package_library::{canonical_json_bytes, ToolDeclaration};
 use sylvia_engine::dice::Dice;
-use sylvia_engine::exec::bridge::{json_safe, mutable_json, nested_get};
+use sylvia_engine::exec::bridge::{json_safe, mutable_json, nested_get, Held};
 use sylvia_engine::exec::context::{deep_copy, ChoiceControl, NestedMode, ProcedureExecutor};
 use sylvia_engine::exec::procedures::ExecProcedure;
 use sylvia_engine::exec::spending::{Cost, Ledger};
@@ -824,6 +824,19 @@ impl StateBridge for PlayerViewBridge {
         Ok(Value::from_json(&result))
     }
 
+    fn hold(&self) -> Option<Held> {
+        let mut held = self.inner.hold()?;
+        held.shown_combat = Some(self.combat.clone());
+        Some(held)
+    }
+
+    fn put_back(&mut self, mut held: Held) {
+        if let Some(combat) = held.shown_combat.take() {
+            self.combat = combat;
+        }
+        self.inner.put_back(held);
+    }
+
     fn register_spatial_private_variable(&mut self, name: &str) {
         self.inner.spatial_mut().register_private(name);
     }
@@ -1403,6 +1416,7 @@ pub fn take_player_facing_lines(result: &mut Json) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
     use std::sync::Arc;
 
     const GENERAL: &str = "This action's prerequisites are not currently met";
@@ -1454,5 +1468,65 @@ mod tests {
         );
         let retreat = "Finish the forced retreat (begin_srd_reaction_retreat) before ending the turn.";
         assert_eq!(refused(Some("precondition"), retreat, &[retreat]), GENERAL);
+    }
+
+    /// What a player's own preview reads after steps are taken back: where the body stands, the fight,
+    /// and a map that answers again.
+    #[test]
+    fn a_players_view_goes_back_with_the_steps_taken_back() {
+        let runner = json!({
+            "id": "runner", "map_id": "field", "position": [2.5, 2.5, 0.0],
+            "footprint": {"kind": "box", "half_extents": [0.4, 0.4]}, "height": 1.8, "facing": [1, 0],
+            "active": true, "movement": "blocking", "visibility": "opaque",
+            "metadata": {"player": {"label": "Runner", "kind": "unit"}},
+        });
+        let scene = json!({
+            "format": 1,
+            "map": {
+                "id": "field", "revision": 0, "bounds": {"min": [0, 0, 0], "max": [20, 20, 10]},
+                "grid": {"cell_size": 1, "unit": "m", "origin": [0, 0]},
+                "layers": [{"id": "ground", "min_elevation": 0, "max_elevation": 10}],
+            },
+            "geometry": [], "entities": [runner], "zones": [], "terrain": [],
+        });
+        let roots = json!({
+            "views.state": {"scene": scene}, "views.entities": {}, "views.combat": {"round": 1},
+        });
+        let Value::Dict(roots) = Value::from_json(&roots) else { unreachable!("an object") };
+        let memory = MemoryStateBridge::new("views", &roots, None).expect("a bridge");
+        let mut view = PlayerViewBridge::new(memory).expect("a view");
+        let step = |to: f64| {
+            Value::from_json(&json!({
+                "map_id": "field", "expected_revision": 0, "target": {"kind": "entity", "id": "runner"},
+                "patch": {"position": [to, 2.5, 0.0]},
+            }))
+        };
+        let clear_way = |view: &mut PlayerViewBridge| {
+            let ahead = Value::from_json(&json!({
+                "map_id": "field", "moving_entity_id": "runner", "destination": [12.5, 2.5, 0.0],
+                "include_entities": true,
+            }));
+            let result = view.spatial_query("state.scene", "sweep", &ahead, &Value::None).expect("an answer");
+            json_safe(&nested_get(&result, "distance")).expect("a number")
+        };
+        let stands = |view: &PlayerViewBridge| {
+            let Value::List(bodies) = view.read_field("state", "scene.entities").expect("the bodies") else {
+                panic!("a list of bodies")
+            };
+            json_safe(&nested_get(&bodies[0], "position")).expect("a place")
+        };
+
+        let first = clear_way(&mut view);
+        let held = view.hold().expect("it can go back");
+        view.spatial_mutation("state.scene", &step(8.5)).expect("a step");
+        view.combat_mut().insert("round".into(), Value::Int(7));
+        assert_ne!(clear_way(&mut view), first, "the step counts until it is taken back");
+        view.put_back(held);
+
+        assert_eq!(stands(&view), json!([2.5, 2.5, 0.0]));
+        assert_eq!(view.combat()["round"], Value::Int(1));
+        assert_eq!(clear_way(&mut view), first, "the map answers as it did");
+        view.spatial_mutation("state.scene", &step(5.5)).expect("another step from the same place");
+        assert_eq!(stands(&view), json!([5.5, 2.5, 0.0]));
     }
 }
