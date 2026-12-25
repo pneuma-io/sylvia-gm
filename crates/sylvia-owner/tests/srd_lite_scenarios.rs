@@ -8514,6 +8514,27 @@ fn rage_lasts_while_she_attacks_and_ends_when_she_stops() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// A Rage lasts to the end of her next turn: she enters it and doesn't attack, and still rages. On
+/// that next turn a Bonus Action alone extends it, spending no use; after a turn with neither, it ends.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn rage_outlasts_the_turn_it_starts_and_a_bonus_action_extends_it() {
+    let raging =
+        |active: bool| json!([mara(&["rage_active"], json!(active)), mara(&["resources", "rage"], json!(1))]);
+    let turn = |replies: Vec<J>| [replies, vec![ends_the_turn(), ends_the_turn()]].concat();
+    let result = barbarian_fight(
+        "rage-extended",
+        |_| {},
+        vec![
+            step("I rage and wait for the wolf.", turn(vec![rage()]), raging(true)),
+            step("I roar and hold my ground.", turn(vec![rage()]), raging(true)),
+            step("I hold back and watch it.", turn(vec![]), raging(false)),
+        ],
+        vec![],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// Outside a fight a Rage gives Advantage on a Strength check (both d20s roll, the higher kept; no
 /// Bonus Action is spent), and advancing time ends it.
 #[test]

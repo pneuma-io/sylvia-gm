@@ -177,11 +177,11 @@ on the map the engine finds the ally. For Cunning Action, use `spend_srd_bonus_a
 `dash`, `disengage` or `hide` (Hide needs your ruling on cover and sight). Do not use
 `spend_srd_resource` for either.
 
-A Barbarian enters Rage with `use_srd_rage`, a Bonus Action; on a later turn the same call
-extends it. The engine applies Rage's resistance, damage bonus and Strength Advantage, ends any
-Concentration and refuses spells. A Rage ends at the end of the Barbarian's turn unless it attacked
-or forced an enemy's saving throw that turn, and it ends when the fight ends or you advance time
-outside one. A Paladin's Lay on Hands is `use_srd_lay_on_hands`: name the creature touched and the
+A Barbarian enters Rage with `use_srd_rage`, a Bonus Action. The engine applies Rage's resistance,
+damage bonus and Strength Advantage, ends any Concentration and refuses spells. A Rage lasts until
+the end of the Barbarian's next turn. On that turn an attack roll against an enemy, forcing an
+enemy's saving throw, or the same Bonus Action call extends it by another round, spending no use.
+It ends when the fight ends or you advance time outside one. A Paladin's Lay on Hands is `use_srd_lay_on_hands`: name the creature touched and the
 Hit Points to restore, or `cure_poison`.
 
 An Attack action can grant multiple primary attacks through the character's class levels. Use the
