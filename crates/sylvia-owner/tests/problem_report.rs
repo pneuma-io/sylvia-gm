@@ -276,7 +276,7 @@ fn assert_every_line_is_allowed(report: &str) {
         r"Version: \d+\.\d+\.\d+ (source|packaged)",
         r"System: (windows \d+ \d+ \d+|linux|macos|other)",
         r"Ruleset: (none|no campaign was open|could not be read|a ruleset you added( [\d.]+)?)",
-        r"Service: (none chosen|no longer set up|could not be read|a custom service \(custom address\)|OpenAI API \(hosted\))",
+        r"Service: (none chosen|no longer set up|could not be read|a custom service \(custom address\)|LM Studio \(local\)|OpenAI API \(hosted\))",
         r"Model: (none chosen|no longer set up|could not be read|a model you added|plain-7b\.Q4_K_M\.gguf|gpt-6-sol)",
         r"",
         r"No errors in the last seven days\.",
@@ -435,4 +435,102 @@ fn a_shipped_model_is_named_and_a_quiet_app_says_so() {
     assert_eq!(telling_words(&report), [""; 0], "{report}");
     assert_every_line_is_allowed(&report);
     owner.close();
+}
+
+/// The settings 0.4.2 wrote for a server on the player's own computer: nothing in them says which
+/// names the server listed and which the player typed.
+fn settings_from_0_4_2(address: &str) -> String {
+    let mut settings = format!(
+        "providers:
+  attic:
+    enabled: true
+    preset_id: lm_studio
+    mode: local
+    name: {SERVICE}
+    base_url: {address}
+    api_key: ''
+    headers: {{}}
+    models:
+"
+    );
+    for model in [MODEL, OWN_MODEL, TYPED_MODEL] {
+        settings.push_str(&format!(
+            "    - id: {model}
+      name: {model}
+      declared_context_window: null
+      declared_context_source: unknown
+      runtime_context_window: null
+      runtime_context_source: unknown
+      configured_context_window: 200000
+      effective_context_window: 200000
+      effective_context_source: user_configured
+      declared_context_observed_at: null
+      runtime_context_observed_at: null
+      configured_context_observed_at: '2026-12-21T09:00:00+00:00'
+      context_observed_at: '2026-12-21T09:00:00+00:00'
+      configured_runtime_mismatch: false
+      configured_declared_mismatch: false
+      context_window: 200000
+      context_window_source: user_configured
+      max_output_tokens: 4096
+      declared_max_output_tokens: null
+      configured_output_tokens: null
+      output_allowance_source: application_default
+      documented_source: null
+      documented_at: null
+      builder_output_tokens: 4096
+      transport: chat_completions
+      supports_streaming: null
+      supports_tools: null
+"
+        ));
+    }
+    settings
+}
+
+/// A player who comes from 0.4.2 need not save a model again: its server's list names it when it
+/// next arrives, with their next message to the Game Master, or when they open the connection or
+/// test the model in Settings.
+#[test]
+fn a_model_saved_in_0_4_2_is_named_once_its_server_lists_it() {
+    let folder = scratch("from-0-4-2");
+    let database = folder.0.join("authority.sqlite3");
+    seed_campaign(&database);
+    let address = refusing_model_server();
+    let config = folder.0.join("config.yaml");
+    let connection = json!({"provider_id": "attic", "preset_id": "lm_studio", "base_url": address,
+                            "credential": "", "model_id": MODEL, "transport": "chat_completions"});
+    let message = json!({"session_id": SESSION, "attempt_id": "attempt-1", "message_id": "message-1",
+                         "turn_id": "scenario-turn-0", "user_text": PLAYER_SAID});
+    let mut opened = connection.clone();
+    opened.as_object_mut().unwrap().retain(|key, _| !matches!(key.as_str(), "model_id" | "transport"));
+    for (method, params) in [
+        ("submit_session_input", message),
+        ("discover_provider_models", opened),
+        ("validate_provider_model", connection),
+    ] {
+        std::fs::write(&config, settings_from_0_4_2(&address)).unwrap();
+        let mut owner = Owner::start(&database);
+        let open = json!({"campaign_id": CAMPAIGN, "session_id": SESSION});
+        let before = owner.report(open.clone());
+        assert!(before.contains("Service: LM Studio (local)\nModel: a model you added\n"), "{before}");
+        owner.ask(method, params);
+        let after = owner.report(open);
+        assert!(
+            after.contains("Service: LM Studio (local)\nModel: plain-7b.Q4_K_M.gguf\n"),
+            "{method}: {after}"
+        );
+        assert_eq!(telling_words(&after), [""; 0], "{after}");
+        assert_every_line_is_allowed(&after);
+        owner.close();
+        // It is kept, and only for names the server listed.
+        let mut owner = Owner::start(&database);
+        for (model, named) in [(MODEL, "plain-7b.Q4_K_M.gguf"), (TYPED_MODEL, "a model you added")] {
+            let default = json!({"provider_id": "attic", "model_id": format!("attic/{model}")});
+            assert_eq!(owner.ask("set_default_model", default)["ok"], true);
+            let report = owner.report(json!({}));
+            assert!(report.contains(&format!("Model: {named}\n")), "{method}: {report}");
+        }
+        owner.close();
+    }
 }

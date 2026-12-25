@@ -149,6 +149,11 @@ const G: &str = "short";
         assert!(found.codes.contains("stale_revision") && found.classes.contains("StaleRevision"));
         let table = found.to_rust();
         assert!(table.contains(r#"text: "The name [...] holds \"{\" too", source: "x.rs:5""#), "{table}");
+        // The same source checked out with Windows' line endings.
+        assert!(!source.contains('\r'));
+        let mut windows = Collected::default();
+        windows.read("x.rs", &source.replace('\n', "\r\n"));
+        assert_eq!(windows.to_rust(), table);
     }
 
     #[test]

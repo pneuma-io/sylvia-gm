@@ -28,6 +28,10 @@ const MOST_ERRORS: usize = 20;
 /// The most letters of a model's name from a service the player runs.
 const MODEL_NAME: usize = 80;
 
+/// The fewest letters of an account's name a model's name is compared with. The two of `al` or `pc`
+/// stand in most models' names.
+const SHORTEST_ACCOUNT: usize = 3;
+
 /// Services that list their models to anyone, without a key, so a name in the list is no account's
 /// own. Each was asked without one before it was put here.
 const LISTS_TO_ANYONE: [&str; 4] = ["featherless", "opencode_go", "opencode_zen", "openrouter"];
@@ -75,7 +79,9 @@ impl Shown {
             let last = name.rsplit(['/', '\\']).next().unwrap_or_default();
             let plain = !last.is_empty() && last.chars().all(sign) && !name.starts_with("accounts/");
             let letters = only_letters(last);
-            let named_after = accounts.iter().any(|account| letters.contains(account.as_str()));
+            let named_after = accounts
+                .iter()
+                .any(|account| account.chars().count() >= SHORTEST_ACCOUNT && letters.contains(account));
             return (plain && !named_after)
                 .then(|| Self(Cow::Owned(last.chars().take(MODEL_NAME).collect())));
         }
@@ -233,7 +239,7 @@ fn computer_accounts() -> Vec<String> {
         .into_iter()
         .filter_map(set)
         .filter_map(|home| home.split(['/', '\\']).rfind(|folder| !folder.is_empty()).map(str::to_owned));
-    names.chain(homes).map(|name| only_letters(&name)).filter(|name| !name.is_empty()).collect()
+    names.chain(homes).map(|name| only_letters(&name)).collect()
 }
 
 fn system() -> Vec<Shown> {
@@ -395,7 +401,11 @@ mod tests {
     }
 
     fn listed(service: &str, name: &str) -> Option<String> {
-        Shown::listed_model(preset(service).unwrap(), name, &[only_letters("Juniper Oake")])
+        listed_for("Juniper Oake", service, name)
+    }
+
+    fn listed_for(account: &str, service: &str, name: &str) -> Option<String> {
+        Shown::listed_model(preset(service).unwrap(), name, &[only_letters(account)])
             .map(|shown| shown.to_string())
     }
 
@@ -412,6 +422,10 @@ mod tests {
             }
         }
         assert_eq!(listed("custom", &"a".repeat(200)), Some("a".repeat(80)));
+        // An account of two letters hides nothing; one of three does.
+        assert_eq!(listed_for("Al", "ollama", "small-7b").as_deref(), Some("small-7b"));
+        assert_eq!(listed_for("", "ollama", "small-7b").as_deref(), Some("small-7b"));
+        assert_eq!(listed_for("Ida", "ollama", "ida-7b"), None);
     }
 
     #[test]
@@ -435,7 +449,8 @@ mod tests {
 
     /// Every service this release offers, and so any it adds, against each form of name known to
     /// hold an account's, and two that no service uses. What still shows: a file on the player's own
-    /// server that they named after anything but the computer's account.
+    /// server that they named after anything but the computer's account, or after an account of one
+    /// or two letters.
     #[test]
     fn no_service_shows_a_name_that_holds_an_accounts() {
         for service in sylvia_provider::config::presets::presets() {

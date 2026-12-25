@@ -638,6 +638,43 @@ pub fn save_provider_settings(
     ]))
 }
 
+/// Keeps, on a saved connection to this service, which of its saved models the service's own list
+/// names. Settings saved before Sylvia kept this learn it from the next list that arrives.
+///
+/// A list is of use without the note, so a file that can't be read or written changes nothing.
+pub(super) fn note_listed_models(
+    sources: ConfigSources<'_>,
+    config_path: &Path,
+    provider_id: &str,
+    service: &str,
+    listed: &[String],
+) {
+    let _guard = CONFIG_LOCK.acquire();
+    let Ok(mut document) = read_user_settings(sources.seal, config_path) else { return };
+    let provider = mapping_get(document.get_str("providers"), provider_id);
+    if provider_preset_id(provider_id, provider) != service {
+        return;
+    }
+    let Some(Data::List(models)) = mapping_get(provider, "models") else { return };
+    let mut noted = match mapping_get(provider, LISTED_MODELS) {
+        Some(Data::List(noted)) => noted.clone(),
+        _ => Vec::new(),
+    };
+    let before = noted.len();
+    for id in models.iter().filter_map(|model| model.as_dict().and(model.get_str("id"))?.as_str()) {
+        let known = noted.iter().any(|name| name.as_str() == Some(id));
+        if !known && listed.iter().any(|name| name == id) {
+            noted.push(text(id));
+        }
+    }
+    if noted.len() == before {
+        return;
+    }
+    let providers = get_mut(&mut document, "providers").expect("read above");
+    set(get_mut(providers, provider_id).expect("read above"), LISTED_MODELS, Data::List(noted));
+    let _ = write_user_settings(sources.seal, config_path, &document);
+}
+
 /// Save the default model.
 pub fn set_default_model_settings(
     sources: ConfigSources<'_>,

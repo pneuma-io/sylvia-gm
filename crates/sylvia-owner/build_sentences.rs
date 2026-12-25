@@ -25,7 +25,9 @@ const LONGEST: usize = 600;
 impl Collected {
     /// Adds one Rust file's literals. `name` is its path from the repository's root.
     pub(super) fn read(&mut self, name: &str, source: &str) {
-        for (line, text) in literals(source) {
+        // A checkout may end its lines `\r\n`; the compiler reads those as `\n` too, so the table
+        // is the same on every system.
+        for (line, text) in literals(&source.replace("\r\n", "\n")) {
             if is_code(&text) {
                 self.codes.insert(text);
             } else if is_class(&text) {
