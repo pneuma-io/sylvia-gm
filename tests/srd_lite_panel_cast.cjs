@@ -110,8 +110,13 @@ async function combat(page) {
   return encounter?.data?.combat || null;
 }
 
-/** @param {import('playwright').Page} page @param {string} text */
-async function say(page, text) {
+/**
+ * Sends the player's words; the stand-in GM acts on their call markers. Starting the fight may hand the
+ * first turn to the wolf, which the markers can't know: `wolfMayAct` then accepts the GM's "needs the
+ * player" stop. Whether it did: the next message then ends the wolf's turn, with no call of its own.
+ * @param {import('playwright').Page} page @param {string} text @param {boolean} [wolfMayAct]
+ */
+async function say(page, text, wolfMayAct = false) {
   await page.waitForFunction(() => !document.getElementById('player-input').disabled);
   await page.locator('#player-input').fill(text);
   const done = page.waitForResponse(
@@ -122,8 +127,16 @@ async function say(page, text) {
   );
   await page.locator('#send-btn').click();
   const answer = await (await done).json();
-  assert.equal(answer.ok, true, JSON.stringify(answer).slice(0, 600));
+  const waiting = wolfMayAct && answer.error?.code === 'provider_turn_needs_player';
+  if (waiting) {
+    await page
+      .locator('button')
+      .filter({ hasText: /^Stop here$/ })
+      .first()
+      .click();
+  } else assert.equal(answer.ok, true, JSON.stringify(answer).slice(0, 600));
   await settled(page);
+  return waiting;
 }
 
 // The reply has ended and the page has drawn the panels it reads afterwards.
@@ -140,13 +153,17 @@ async function shot(page, name) {
   await page.screenshot({ path: path.join(shots, `${name}.png`) });
 }
 
-/** Neri's turn, the wolf's turns ended by the GM. @param {import('playwright').Page} page */
-async function neriTurn(page) {
+/**
+ * Neri's turn, the wolf's turns ended by the GM.
+ * @param {import('playwright').Page} page @param {boolean} [waiting] what `say` gave: the wolf's turn is stopped
+ */
+async function neriTurn(page, waiting = false) {
   for (let tries = 0; tries < 4; tries += 1) {
     const state = await combat(page);
     assert.ok(state?.encounter_active, 'the fight is on');
     if ((state.current_actor || state.active_actor) === neri) return state;
-    await say(page, `The wolf circles. ${endTurnMarker}`);
+    await say(page, waiting ? 'The wolf hangs back.' : `The wolf circles. ${endTurnMarker}`);
+    waiting = false;
   }
   assert.fail('Neri never got the turn');
 }
@@ -267,8 +284,8 @@ test('casting from the Character panel and moving then attacking from the map, o
     neri = panels?.player_control?.focused_actor_id || panels?.player_control?.actors?.[0]?.id || '';
     assert.ok(neri, 'the player controls Neri');
 
-    await say(page, `I ready myself as the wolf steps out of the rift. ${wolfMarker} ${fightMarker()}`);
-    await neriTurn(page);
+    const opening = `I ready myself as the wolf steps out of the rift. ${wolfMarker} ${fightMarker()}`;
+    await neriTurn(page, await say(page, opening, true));
     if (shots) {
       fs.mkdirSync(shots, { recursive: true });
       const panels = await command(page, 'campaign_panels', { campaign_id: campaignId });
