@@ -116,6 +116,12 @@ pub trait StateBridge {
     fn spatial_mutation(&mut self, _scene_path: &str, _request: &Value) -> Result<Value, ExecError> {
         Err(ExecError::Python { class: "AttributeError", message: "spatial_mutation".into() })
     }
+    /// What it holds now, for [`StateBridge::put_back`]; `None` when it can't go back.
+    fn hold(&self) -> Option<Held> {
+        None
+    }
+    /// Goes back to what it held then.
+    fn put_back(&mut self, _held: Held) {}
     fn register_spatial_private_variable(&mut self, _name: &str) {}
     fn register_state_parameter(&mut self, _name: &str, _source: &str) {}
     fn register_spatial_aggregate(&mut self, _name: &str, _source: &Value) {}
@@ -229,6 +235,15 @@ pub fn nested_set(value: &mut Dict, path: &str, replacement: Value) -> Result<()
     }
     current.insert(parts[parts.len() - 1].to_owned(), replacement);
     Ok(())
+}
+
+/// What a bridge held when an `attempt` step began.
+pub struct Held {
+    state: Dict,
+    entities: Dict,
+    combat: Dict,
+    participants: Dict,
+    spatial: super::spatial_bridge::HeldSpatial,
 }
 
 #[derive(Debug)]
@@ -538,6 +553,24 @@ impl StateBridge for MemoryStateBridge {
         let field = scene_path.strip_prefix("state.").unwrap_or(scene_path);
         self.write_field("state", field, Value::from_json(&Json::Object(advanced)))?;
         Ok(Value::from_json(&result))
+    }
+
+    fn hold(&self) -> Option<Held> {
+        Some(Held {
+            state: self.state.clone(),
+            entities: self.entities.clone(),
+            combat: self.combat.clone(),
+            participants: self.participants.clone(),
+            spatial: self.spatial.hold(),
+        })
+    }
+
+    fn put_back(&mut self, held: Held) {
+        self.state = held.state;
+        self.entities = held.entities;
+        self.combat = held.combat;
+        self.participants = held.participants;
+        self.spatial.put_back(held.spatial);
     }
 
     fn register_spatial_private_variable(&mut self, name: &str) {

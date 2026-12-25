@@ -1,6 +1,6 @@
 //! The mutable context one tool invocation carries.
 
-use super::bridge::StateBridge;
+use super::bridge::{Held, StateBridge};
 use crate::dice::Dice;
 use crate::expr::eval::traverse;
 use crate::expr::value::{Dict, Value};
@@ -190,7 +190,54 @@ fn repoint(value: &mut Value, old: &Arc<Vec<Value>>, new: &Arc<Vec<Value>>) {
     }
 }
 
+/// What an action had when an `attempt` step began.
+pub struct HeldContext {
+    params: Dict,
+    vars: Dict,
+    entities: Dict,
+    extras: Extras,
+    lists: usize,
+    own_combat: Option<Dict>,
+    bridge: Option<Held>,
+}
+
 impl<'a> ExecutionContext<'a> {
+    /// What the action has now; `None` when its saved state can't go back.
+    pub(super) fn hold(&self) -> Option<HeldContext> {
+        let bridge = match &self.state_bridge {
+            Some(bridge) => Some(bridge.hold()?),
+            None => None,
+        };
+        let own_combat = match &self.combat {
+            Combat::Own(map) => Some(locked(map).clone()),
+            Combat::Bridge => None,
+        };
+        Some(HeldContext {
+            params: self.params.clone(),
+            vars: self.vars.clone(),
+            entities: self.entities.clone(),
+            extras: self.extras.clone(),
+            lists: self.list_history.len(),
+            own_combat,
+            bridge,
+        })
+    }
+
+    /// Goes back to what the action had then. Dice stay rolled.
+    pub(super) fn put_back(&mut self, held: HeldContext) {
+        self.params = held.params;
+        self.vars = held.vars;
+        self.entities = held.entities;
+        self.extras = held.extras;
+        self.list_history.truncate(held.lists);
+        if let (Combat::Own(map), Some(own)) = (&self.combat, held.own_combat) {
+            *locked(map) = own;
+        }
+        if let (Some(bridge), Some(held)) = (self.state_bridge.as_deref_mut(), held.bridge) {
+            bridge.put_back(held);
+        }
+    }
+
     /// A list changed in place: the new contents replace `old` everywhere the context holds it,
     /// so every alias of that list sees the change.
     pub fn replace_list(&mut self, old: &Arc<Vec<Value>>, items: Vec<Value>) -> Arc<Vec<Value>> {

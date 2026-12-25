@@ -720,6 +720,12 @@ never ends in one, never enters a blocking one, and goes straight on through one
 leaving out the cells inside it. `exclude_entity_ids` names the bodies that don't fill their cells,
 as those creatures' own bodies should not.
 
+The `attempt` effect runs its `do` effects as part of the same action. When a requirement refuses one
+of them, at any depth of nested calls, the saved roots, participants, spatial evidence, recorded shots
+and effects, parameters and context return to what they were when it began, and its `on_refusal`
+effects run. Consumed dice and operations are not returned. Suspended choices and execution faults
+pass through it, and it is unavailable in a deterministic preflight.
+
 The declarative `spatial_mutation` effect changes one exact geometry or entity object through a
 closed, kind-specific patch. It requires the map identity and expected revision, rejects stale,
 missing, duplicate, cross-map, or open-field targets before mutation, and atomically writes the new

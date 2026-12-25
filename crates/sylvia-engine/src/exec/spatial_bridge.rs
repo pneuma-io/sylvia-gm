@@ -71,6 +71,21 @@ pub struct SpatialBridge {
     effects_unavailable: bool,
 }
 
+/// What the spatial part held when an `attempt` step began. Its engines follow the scene in package
+/// state, so they need no copy.
+pub struct HeldSpatial {
+    recorded: HashSet<(String, String)>,
+    private: HashSet<String>,
+    evidence: usize,
+    query_results: HashMap<(String, String, bool, Vec<u8>), JsonMap>,
+    state_parameters: IndexMap<String, String>,
+    aggregates: IndexMap<String, Vec<String>>,
+    shots: usize,
+    shots_unavailable: bool,
+    effects: usize,
+    effects_unavailable: bool,
+}
+
 impl std::fmt::Debug for SpatialBridge {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
@@ -99,6 +114,36 @@ impl SpatialBridge {
             }
         }
         Ok(&mut self.engines[scene_path])
+    }
+
+    pub(super) fn hold(&self) -> HeldSpatial {
+        HeldSpatial {
+            recorded: self.recorded.clone(),
+            private: self.private.clone(),
+            evidence: self.evidence.len(),
+            query_results: self.query_results.clone(),
+            state_parameters: self.state_parameters.clone(),
+            aggregates: self.aggregates.clone(),
+            shots: self.shots.len(),
+            shots_unavailable: self.shots_unavailable,
+            effects: self.effects.len(),
+            effects_unavailable: self.effects_unavailable,
+        }
+    }
+
+    /// Goes back to what it held then: what was shown and proved since is gone with the steps that
+    /// asked for it.
+    pub(super) fn put_back(&mut self, held: HeldSpatial) {
+        self.recorded = held.recorded;
+        self.private = held.private;
+        self.evidence.truncate(held.evidence);
+        self.query_results = held.query_results;
+        self.state_parameters = held.state_parameters;
+        self.aggregates = held.aggregates;
+        self.shots.truncate(held.shots);
+        self.shots_unavailable = held.shots_unavailable;
+        self.effects.truncate(held.effects);
+        self.effects_unavailable = held.effects_unavailable;
     }
 
     fn record_evidence(&mut self, operation: &str, query: &Json, result: &JsonMap) -> Result<(), ExecError> {
