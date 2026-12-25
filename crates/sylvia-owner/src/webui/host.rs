@@ -43,11 +43,11 @@ fn unsized_body() -> Body {
 const UNHANDLED_TEXT: &str = "500 Internal Server Error\n\nServer got itself in trouble";
 type Outcome = Result<Json, WebUIError>;
 
-/// The headers the guard adds to every response it handles.
 /// On the reply after a campaign was put to one side because its saved data is damaged: the page
 /// then reads the campaign list again and says why there was a pause.
 const SET_ASIDE_HEADER: &str = "X-Sylvia-Campaigns-Set-Aside";
 
+/// The headers the guard adds to every response it handles.
 const SECURITY_HEADERS: &[(&str, &str)] = &[
     ("Cache-Control", "no-store"),
     ("X-Content-Type-Options", "nosniff"),

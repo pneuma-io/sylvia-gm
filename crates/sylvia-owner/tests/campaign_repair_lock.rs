@@ -375,6 +375,62 @@ async fn kept_versions_are_listed_put_back_and_deleted() {
     assert_eq!(listed["backups"][0]["replaced_by"]["kind"], json!("restore"));
 }
 
+/// What the page is told of a repair as it goes: the campaign list names the chat and says when a
+/// version was proposed, the repair chat's review shows what changes, and once it is applied the
+/// list says an earlier version is kept.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_page_follows_a_repair_from_its_start_to_the_version_it_kept() {
+    use sylvia_app::campaign_repair_apply::{write_proposal, RepairProposal};
+    use sylvia_app::campaign_repair_sessions::{check_open_repair, check_scratch, repair_folder, workspace};
+
+    let (root, store, campaign_id, context) = story_owner("campaign-repair-page").await;
+    let listed = || async {
+        let index = dispatch(&context, Method::CampaignIndex, &JsonMap::new()).await.unwrap();
+        let entries = index.as_array().unwrap();
+        entries.iter().find(|entry| entry["campaign_id"] == json!(campaign_id)).unwrap().clone()
+    };
+    let before = listed().await;
+    assert_eq!((before.get("repair"), before.get("repair_backups")), (None, None));
+
+    let menu = RepairEntry::Menu { description: "The name is wrong".into() };
+    let record =
+        start_campaign_repair(&store, &root, &campaign_id, menu, "operation-page", "fixture", "model")
+            .await
+            .unwrap();
+    let open = json!({"session_id": record.session_id, "state": "open", "proposed": false});
+    assert_eq!(listed().await["repair"], open);
+    let chat = params(json!({"session_id": record.session_id}));
+    let review = dispatch(&context, Method::CampaignRepairReview, &chat).await.unwrap();
+    assert_eq!(review, json!({"campaign_id": campaign_id, "open": true, "state": "open", "proposal": null}));
+
+    let copy = workspace(&root, &record.session_id);
+    let campaigns = copy.join("authority/campaigns.jsonl");
+    let text = std::fs::read_to_string(&campaigns).unwrap();
+    let renamed = text.replacen("\"display_name\":\"Story\"", "\"display_name\":\"Repaired\"", 1);
+    std::fs::write(&campaigns, renamed).unwrap();
+    let folder = repair_folder(&root, &campaign_id, &record.repair_id);
+    let scratch = check_scratch(&root, &record.repair_id, "chat");
+    let check = check_open_repair(&store, &record.entry, &copy, &folder, &scratch).await.unwrap();
+    assert!(check.passes(), "{check:#?}");
+    let proposal =
+        RepairProposal { summary: "Named it".into(), archive_sha256: check.archive_sha256.unwrap() };
+    write_proposal(&folder, &proposal).unwrap();
+    assert_eq!(listed().await["repair"]["proposed"], json!(true));
+    let review = dispatch(&context, Method::CampaignRepairReview, &chat).await.unwrap();
+    assert_eq!(review["proposal"]["summary"], json!("Named it"));
+    assert_eq!(
+        review["proposal"]["changes"],
+        json!([{"what": "The campaign itself", "details": ["display name: “Story” → “Repaired”"]}])
+    );
+
+    let campaign = params(json!({"campaign_id": campaign_id}));
+    dispatch(&context, Method::ApplyCampaignRepair, &campaign).await.unwrap();
+    let after = listed().await;
+    assert_eq!((after.get("repair"), &after["repair_backups"]), (None, &json!(true)));
+    let review = dispatch(&context, Method::CampaignRepairReview, &chat).await.unwrap();
+    assert_eq!(review["open"], json!(false), "{review}");
+}
+
 #[test]
 fn every_campaign_changing_command_is_marked() {
     let writes: Vec<&str> = [

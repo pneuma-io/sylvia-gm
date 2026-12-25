@@ -1,6 +1,10 @@
 //! What a repair changes, in the words the player reviews before applying it
 //! (`docs/design/campaign-repair.md` section 4, "Review, swap and backup"). It is worked out from
 //! the original copy and Builder's, so Builder can't misreport it.
+//!
+//! The values before and after are shown only for what the player knows anyway: the campaign's own
+//! settings and the characters of the party. Any other record may hold what the Game Master keeps
+//! from the player, so the list says that it changes and in how many places, never what it holds.
 
 use crate::campaign_repair::{changed_rows, repair_changes, RepairCopyError};
 use serde::Serialize;
@@ -45,7 +49,7 @@ pub fn repair_review(
         .filter_map(|(before, after)| {
             let row = after.as_ref().or(before.as_ref())?;
             let details = match (before, after) {
-                (Some(before), Some(after)) => changed_details(before, after),
+                (Some(before), Some(after)) => changed_details(before, after, names.known(row)),
                 (None, _) => vec!["added".to_owned()],
                 (_, None) => vec!["removed".to_owned()],
             };
@@ -69,13 +73,13 @@ pub fn repair_review(
     Ok(RepairReview { changes, notes })
 }
 
-/// The names of the campaign's characters, by which their other records are told apart.
+/// The names of the party's characters, by which their other records are told apart.
 struct Names(Vec<(String, String)>);
 
 impl Names {
     fn of<'a>(rows: impl Iterator<Item = &'a ArchiveRow>) -> Self {
         Self(
-            rows.filter(|row| row.table().name == "participants")
+            rows.filter(|row| row.table().name == "participants" && in_the_party(row))
                 .filter_map(|row| {
                     let id = row.column("participant_id")?.as_str()?.to_owned();
                     let data = json::loads(row.column("data_json")?.as_str()?).ok()?;
@@ -89,6 +93,18 @@ impl Names {
         self.0.iter().find(|(id, _)| key.contains(id.as_str())).map(|(_, name)| name.as_str())
     }
 
+    /// Whether the player knows what the record holds.
+    fn known(&self, row: &ArchiveRow) -> bool {
+        match row.table().name {
+            "campaigns" | "campaign_locks" => true,
+            "participants" => in_the_party(row),
+            "campaign_state" => {
+                row.column("state_key").and_then(Json::as_str).is_some_and(|key| self.named(key).is_some())
+            }
+            _ => false,
+        }
+    }
+
     /// What the player knows the record as.
     fn of_record(&self, row: &ArchiveRow) -> String {
         let text = |column: &str| row.column(column).and_then(Json::as_str).unwrap_or_default();
@@ -97,15 +113,16 @@ impl Names {
             "campaigns" => "The campaign itself".to_owned(),
             "participants" => {
                 let id = text("participant_id");
-                self.named(id).unwrap_or("A character").to_owned()
-            }
-            "campaign_state" => {
-                let key = text("state_key");
-                match self.named(key) {
-                    Some(name) => format!("{name}, saved state"),
-                    None => format!("Saved state: {}", words(key)),
+                match self.named(id) {
+                    Some(name) => name.to_owned(),
+                    None if in_the_party(row) => "A character of the party".to_owned(),
+                    None => "Another character".to_owned(),
                 }
             }
+            "campaign_state" => match self.named(text("state_key")) {
+                Some(name) => format!("{name}, saved state"),
+                None => "Another part of the saved game".to_owned(),
+            },
             "agent_session_messages" => format!("Message {}", number("sequence")),
             "canonical_events" => format!("Story event {}", number("sequence")),
             "campaign_continuity_records" => format!("Story record {}", number("sequence")),
@@ -129,6 +146,12 @@ impl Names {
             _ => "The campaign's record of its own changes".to_owned(),
         }
     }
+}
+
+/// The player's own character and the companions, whose sheets the player sees.
+fn in_the_party(participant: &ArchiveRow) -> bool {
+    let kind = participant.column("kind").and_then(Json::as_str);
+    matches!(kind, Some("player_character" | "companion"))
 }
 
 /// `hit_points` as "hit points".
@@ -159,8 +182,10 @@ fn is_checksum(column: &str) -> bool {
     column.ends_with("sha256") || column.ends_with("hash")
 }
 
-fn changed_details(before: &ArchiveRow, after: &ArchiveRow) -> Vec<String> {
+/// What differs, one line each; `known` says whether the player may read the values.
+fn changed_details(before: &ArchiveRow, after: &ArchiveRow, known: bool) -> Vec<String> {
     let mut lines = Vec::new();
+    let mut now_reads = false;
     let mut checksums = false;
     let gone = before.columns().map(|(name, _)| name).filter(|name| after.column(name).is_none());
     for name in after.columns().map(|(name, _)| name).chain(gone) {
@@ -178,10 +203,19 @@ fn changed_details(before: &ArchiveRow, after: &ArchiveRow) -> Vec<String> {
         match (label, read(old), read(new)) {
             (Some(_), Some(old), Some(new)) => differences(&mut Vec::new(), &old, &new, &mut lines),
             (Some(_), None, Some(_)) if old.is_string() => {
-                lines.push("couldn't be read before, and now can".to_owned());
+                now_reads = true;
             }
             _ => lines.push(format!("{}: {} → {}", words(label.unwrap_or(name)), shown(old), shown(new))),
         }
+    }
+    if !known && !lines.is_empty() {
+        lines = vec![match lines.len() {
+            1 => "changed in 1 place".to_owned(),
+            count => format!("changed in {count} places"),
+        }];
+    }
+    if now_reads {
+        lines.insert(0, "couldn't be read before, and now can".to_owned());
     }
     if lines.is_empty() {
         // Only the checksums, or the order of what the record holds.
@@ -235,20 +269,45 @@ mod tests {
         ArchiveRow::parse_line(line.as_bytes()).expect("a row of a known table")
     }
 
-    fn participant(data: &Json) -> ArchiveRow {
+    fn participant(kind: &str, data: &Json) -> ArchiveRow {
         row(&serde_json::json!({"table": "participants", "row": {
-            "campaign_id": "c", "participant_id": "hero-1", "data_json": data.to_string(),
+            "campaign_id": "c", "participant_id": "hero-1", "kind": kind, "data_json": data.to_string(),
             "schema_sha256": "a"}})
         .to_string())
     }
 
     #[test]
     fn a_change_names_the_character_and_shows_the_value_before_and_after() {
-        let before =
-            participant(&serde_json::json!({"name": "Mira", "hit_points": "twelve", "items": [1, 2]}));
-        let after = participant(&serde_json::json!({"name": "Mira", "hit_points": 12, "items": [1, 3]}));
+        let before = participant(
+            "player_character",
+            &serde_json::json!({"name": "Mira", "hit_points": "twelve", "items": [1, 2]}),
+        );
+        let after = participant(
+            "player_character",
+            &serde_json::json!({"name": "Mira", "hit_points": 12, "items": [1, 3]}),
+        );
         assert_eq!(Names::of([&after].into_iter()).of_record(&after), "Mira");
-        assert_eq!(changed_details(&before, &after), ["hit points: “twelve” → 12", "items, item 2: 2 → 3"]);
+        assert_eq!(
+            changed_details(&before, &after, true),
+            ["hit points: “twelve” → 12", "items, item 2: 2 → 3"]
+        );
+    }
+
+    #[test]
+    fn what_the_game_master_keeps_from_the_player_is_counted_and_never_shown() {
+        let traitor = |role: &str| {
+            participant("npc", &serde_json::json!({"name": "Orsolya", "secret": role, "level": "2"}))
+        };
+        let (before, after) = (traitor("a spy"), traitor("the spy"));
+        let names = Names::of([&after].into_iter());
+        assert!(!names.known(&after));
+        assert_eq!(names.of_record(&after), "Another character");
+        assert_eq!(changed_details(&before, &after, names.known(&after)), ["changed in 1 place"]);
+        let state = row(&serde_json::json!({"table": "campaign_state", "row": {"campaign_id": "c",
+            "namespace": "n", "state_key": "the_traitor", "value_json": "{}"}})
+        .to_string());
+        assert!(!names.known(&state));
+        assert_eq!(names.of_record(&state), "Another part of the saved game");
     }
 
     #[test]
@@ -259,13 +318,12 @@ mod tests {
             .to_string())
         };
         let (before, after) = (state("{", "campaign_state"), state("{}", "campaign_state"));
-        assert_eq!(changed_details(&before, &after), ["couldn't be read before, and now can"]);
-        assert_eq!(Names(Vec::new()).of_record(&after), "Saved state: party gold");
+        assert_eq!(changed_details(&before, &after, false), ["couldn't be read before, and now can"]);
         let lock = |hash: &str| {
             row(&serde_json::json!({"table": "campaigns", "row": {"campaign_id": "c", "lock_hash": hash}})
                 .to_string())
         };
-        assert_eq!(changed_details(&lock("a"), &lock("b")), ["its checksum was corrected"]);
+        assert_eq!(changed_details(&lock("a"), &lock("b"), true), ["its checksum was corrected"]);
     }
 
     #[test]
@@ -273,8 +331,9 @@ mod tests {
         let long = Json::String("é".repeat(200));
         assert_eq!(shown(&long).chars().count(), MOST_CHARACTERS + 3);
         let numbers = |start: i64| Json::Array((0..30).map(|index| Json::from(start + index)).collect());
-        let (before, after) = (participant(&numbers(0)), participant(&numbers(100)));
-        let details = changed_details(&before, &after);
+        let (before, after) =
+            (participant("player_character", &numbers(0)), participant("player_character", &numbers(100)));
+        let details = changed_details(&before, &after, true);
         assert_eq!(details.len(), MOST_DETAILS + 1);
         assert_eq!(details.last().unwrap(), "and 10 more");
     }

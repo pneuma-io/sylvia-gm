@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 function harness({ files = [{ name: 'selected.txt' }], failure, reply } = {}) {
-  const calls = [], inputs = [];
+  const calls = [], inputs = [], events = [];
   const document = {
     addEventListener() {},
     body: { appendChild() {} },
@@ -26,7 +26,8 @@ function harness({ files = [{ name: 'selected.txt' }], failure, reply } = {}) {
     append(name, value) { this.fields.push([name, value]); }
   }
   const context = {
-    window: {}, document, TypeError, FormData: SelectedFormData,
+    window: { dispatchEvent(event) { events.push(event.type); } }, document,
+    CustomEvent: class { constructor(type) { this.type = type; } }, TypeError, FormData: SelectedFormData,
     crypto: { randomUUID: () => 'one-request' },
     async fetch(url, options) {
       calls.push({ url, options });
@@ -35,7 +36,7 @@ function harness({ files = [{ name: 'selected.txt' }], failure, reply } = {}) {
     },
   };
   vm.runInNewContext(fs.readFileSync(require.resolve('../src-tauri/frontend/webui-bridge.js'), 'utf8'), context);
-  return { invoke: context.window.__sylviaBrowserInvoke, calls, inputs };
+  return { invoke: context.window.__sylviaBrowserInvoke, calls, inputs, events };
 }
 
 test('lost upload response explains uncertain saved work without retry or false cancellation', async () => {
@@ -73,6 +74,20 @@ test('selected upload preserves bytes, operation inputs and same-origin transpor
   assert.equal(options.body.fields[1][1], files[0]);
   assert.equal(options.body.fields[2][1], files[1]);
   assert.equal(h.calls.length, 1);
+});
+
+test('a reply that a campaign was put to one side tells the page, whether the command worked or not', async () => {
+  const headers = { get: (name) => (name === 'X-Sylvia-Campaigns-Set-Aside' ? '1' : null) };
+  const worked = harness({ reply: { ok: true, headers, async json() { return { ok: true, result: 'kept' }; } } });
+  assert.equal(await worked.invoke('campaign_index'), 'kept');
+  assert.deepEqual(worked.events, ['campaigns-set-aside']);
+  const refused = harness({ reply: { ok: false, status: 400, headers,
+    async json() { return { ok: false, error: { code: 'campaign_damaged', message: 'damaged' } }; } } });
+  await assert.rejects(refused.invoke('snapshot'), /damaged/);
+  assert.deepEqual(refused.events, ['campaigns-set-aside']);
+  const quiet = harness();
+  await quiet.invoke('campaign_index');
+  assert.deepEqual(quiet.events, []);
 });
 
 test('owner rejection stays distinct from a lost upload response', async () => {

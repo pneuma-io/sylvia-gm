@@ -220,7 +220,9 @@ When `propose_campaign_repair` passes, the chat shows a **review card**:
 - Builder's summary, in its own words.
 - Sylvia's change list, worked out from the copy itself (Builder can't misreport it), in plain
   words: "Character state, Mira: hit points "twelve" → 12", "Package lock: SRD Lite now pinned to
-  0.3.32 (was a missing version)", "History: message 212 completed (was cut off)".
+  0.3.32 (was a missing version)", "Message 212: changed in 1 place". The values before and after are
+  shown only for the campaign's settings and the party's characters. Every other record may hold what
+  the Game Master keeps from the player, so the list only says that it changes and in how many places.
 - **Repair campaign** and **Not yet**.
 
 **Repair campaign** asks the owner to apply the repair. The owner reruns the whole check (it
