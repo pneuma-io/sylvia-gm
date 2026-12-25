@@ -170,7 +170,7 @@ pub(super) fn controls(
             } else {
                 viewers.iter().map(|kind| Scopes::new(Some(kind), declarations.is_some())).collect()
             };
-            let control = Control { id, action: &action, path: &path, read, scopes: &scopes, uses };
+            let control = Control { id, action: &action, path: &path, read, scopes: &scopes, features };
             found.extend(if action.per_feature { control.per_feature() } else { control.granted_when() });
             if action.per_feature {
                 given.push(action.chosen());
@@ -269,11 +269,15 @@ struct Control<'a> {
     read: &'a Declarations,
     /// One scope for each entity kind of the characters who can see the control.
     scopes: &'a [Scopes],
-    /// The tool that uses the ruleset's features.
-    uses: Option<&'a Uses>,
+    features: Option<&'a CharacterFeatures>,
 }
 
 impl Control<'_> {
+    /// The tool that uses the ruleset's features.
+    fn uses(&self) -> Option<&Uses> {
+        self.features?.uses.as_ref()
+    }
+
     fn label(&self) -> String {
         format!("control '{}'", self.action.id)
     }
@@ -288,7 +292,7 @@ impl Control<'_> {
             vec![self.finding(PER_FEATURE_INVALID, at, format!("{} {message}", self.label()), guidance)]
         };
         let action = self.action;
-        let Some(uses) = self.uses else {
+        let Some(uses) = self.uses() else {
             return invalid(
                 self.path,
                 "stands for every feature, and the runtime names no tool that uses them".into(),
@@ -347,8 +351,40 @@ impl Control<'_> {
             )];
         };
         let at = format!("{}.granted_when", self.path);
+        if let Some(answers) = granted.get("answers") {
+            return self.answer(answers, &format!("{at}.answers"));
+        }
         let text = granted.as_str().unwrap_or_default();
         self.expression(text, &at, (|scopes| &scopes.granted, None), GRANTED_WHEN_INVALID, "granted_when")
+    }
+
+    /// The answer a control asks for is one some feature gives.
+    fn answer(&self, answers: &Json, at: &str) -> Vec<RulesetDiagnostic> {
+        let asked = answers.as_object().and_then(|answers| answers.iter().next());
+        let Some((moment, change)) = asked.and_then(|(moment, change)| Some((moment, change.as_str()?)))
+        else {
+            return Vec::new();
+        };
+        let declared = self.features.and_then(|features| features.moments.get(moment));
+        let given = || self.features.into_iter().flat_map(|features| features.features.values());
+        let (message, guidance) = match declared {
+            None => (
+                format!("asks for an answer at '{moment}', and no such moment is declared"),
+                "Name a moment under character_features.moments.",
+            ),
+            Some(moment) if !moment.changes.contains_key(change) => (
+                format!("asks for the change '{change}', which its moment doesn't take"),
+                "Name one of the moment's changes.",
+            ),
+            Some(_) if !given().any(|feature| feature.answers_with(moment, change)) => (
+                format!(
+                    "asks for the change '{change}' at '{moment}', which no feature makes, so nobody has it"
+                ),
+                "Declare the feature that gives it, or leave the control out.",
+            ),
+            Some(_) => return Vec::new(),
+        };
+        vec![self.finding(GRANTED_WHEN_INVALID, at, format!("{} {message}", self.label()), guidance)]
     }
 
     /// The tool input the panel binds the character to has the kind of every character who can
@@ -452,7 +488,7 @@ impl Control<'_> {
         let properties = tool.input_schema.get("properties");
         let required = tool.input_schema.get("required").and_then(Json::as_array).into_iter().flatten();
         // A control for every feature has the feature filled in when it becomes one for each.
-        let each = self.uses.filter(|_| action.per_feature).map(|uses| uses.feature.as_str());
+        let each = self.uses().filter(|_| action.per_feature).map(|uses| uses.feature.as_str());
         let mut found: Vec<RulesetDiagnostic> = required
             .filter_map(Json::as_str)
             .filter(|input| Some(*input) != each)
