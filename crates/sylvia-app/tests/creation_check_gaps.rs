@@ -1,5 +1,6 @@
 //! A character's creation check with a value it can't work out: only a requirement refuses the
-//! character, and the diagnostic then names the value for the ruleset's author.
+//! character. The player then reads the requirement's own sentence and never a formula; the diagnostic's
+//! `actual` names the value for the ruleset's author.
 
 use serde_json::json;
 use sylvia_app::character_rules::verify_character_rules;
@@ -37,5 +38,9 @@ fn a_requirement_that_needs_the_gap_refuses_and_names_it() {
     };
     assert_eq!(code, "character_initial_state_rule_rejected");
     assert_eq!(message, "No berth is left.");
-    assert!(diagnostics[0].message.contains(BERTH), "{:?}", diagnostics[0].message);
+    // The player's card shows each diagnostic's message.
+    let shown: Vec<_> = diagnostics.iter().map(|one| one.message.as_str()).collect();
+    assert_eq!(shown, ["No berth is left."]);
+    let not_worked_out = diagnostics[0].actual.as_deref().expect("the value that failed");
+    assert!(not_worked_out.contains(BERTH), "{not_worked_out}");
 }
