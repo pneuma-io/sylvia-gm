@@ -1284,7 +1284,12 @@
     /** @type {JsonRecord} */
     const answers = {};
     let moved = false;
+    // A list that has nothing selected, not even its empty entry, couldn't show the saved Ruleset or Setting: it is no
+    // longer installed. What the form then has for the adventure and its party isn't the player's choice either.
+    const selected = (/** @type {string} */ id) => $(id).selectedOptions.length > 0;
+    const unshown = !selected('construction-package') || (!isNoRuleset() && !selected('construction-setting'));
     for (const stepId of steps.filter((id) => id !== 'review')) {
+      if (unshown && (SOURCE_STEPS.includes(stepId) || stepId === 'participants')) continue;
       // Another adventure asks its own questions.
       if (moved && stepId.endsWith('_contribution')) continue;
       // Characters still loading, or in need of repair, aren't the player's choice of a party.
@@ -1334,10 +1339,12 @@
   }
   /** Put them back in the form over the saved ones. They stay unsaved until Continue. @param {JsonRecord} answers */
   function restoreUnsavedAnswers(answers) {
+    const ruleset = answers.ruleset?.candidate_id;
+    // A Ruleset removed since it was chosen takes what was chosen for it along. The player's own words stay.
+    if (ruleset && !resolveCampaignCreationOptions(state.campaignCreationCatalog, ruleset).rulesetChoice)
+      for (const stepId of [...SOURCE_STEPS, 'participants']) delete answers[stepId];
     for (const stepId of constructionStepIds.filter((id) => answers[id])) {
       const value = answers[stepId];
-      const installed = resolveCampaignCreationOptions(state.campaignCreationCatalog, value.candidate_id).rulesetChoice;
-      if (stepId === 'ruleset' && value.candidate_id && !installed) continue;
       // The characters of a Ruleset's adventure aren't listed yet; its party is chosen when they are.
       if (stepId === 'participants' && !isNoRuleset()) {
         restoreCampaignLorebooks(value);
