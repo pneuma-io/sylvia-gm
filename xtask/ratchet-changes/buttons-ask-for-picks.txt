@@ -1,0 +1,4 @@
+# What a press picks is plain data by input name until the control's own choices have checked it.
+json-maps crates/sylvia-app +7
+# The browser test draws two buttons with picks on the shipped sheet and the shipped inventory.
+ruleset-names tests +6
