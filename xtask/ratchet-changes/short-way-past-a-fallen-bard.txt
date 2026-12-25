@@ -1,0 +1,2 @@
+# A scenario on SRD Lite plays issue #1230's positions: a wolf's short way past a fallen bard.
+ruleset-names crates/sylvia-owner +6

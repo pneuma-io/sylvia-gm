@@ -48,12 +48,7 @@ impl Table {
         let runtime = std::fs::read(repository(&text("runtime"))).expect("the runtime reads");
         let rules = Rules::load(&text("package"), &runtime, Some(&declaration))
             .unwrap_or_else(|unavailable| panic!("character_building doesn't load: {unavailable:#?}"));
-        Self {
-            rules,
-            declaration,
-            starters: read_json(&text("starters")),
-            campaign: J::Object(campaign.clone()),
-        }
+        Self { rules, declaration, starters: read_json(&text("starters")), campaign: campaign.clone() }
     }
 
     /// A starting character as a campaign holds it, with the sheet fields in `changed` replaced.
