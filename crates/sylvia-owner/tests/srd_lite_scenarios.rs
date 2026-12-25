@@ -3896,9 +3896,14 @@ fn map_fly_is_refused_beyond_its_creature_count() {
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn map_web_fills_the_chosen_point() {
-    NeriCast::new("web", "cast-point", "spell_slot_2", json!({"aim_point":[30,0,0]}))
-        .wolf_at(30.0)
-        .passes("map-cast-web", json!([neri_area("spell", json!("web")), neri_area("active", json!(true))]));
+    NeriCast::new("web", "cast-point", "spell_slot_2", json!({"aim_point":[30,0,0]})).wolf_at(30.0).passes(
+        "map-cast-web",
+        json!([
+            neri_area("spell", json!("web")),
+            neri_area("active", json!(true)),
+            neri_area("volume", json!({"kind": "box", "min": [20, -10, 0], "max": [40, 10, 20]}))
+        ]),
+    );
 }
 
 #[test]
