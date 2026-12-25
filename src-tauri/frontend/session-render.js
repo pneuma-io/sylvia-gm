@@ -2238,7 +2238,8 @@
       );
     }
     if (kind === 'unsaved_records') {
-      return `<div class="story-card" role="status"${key}>${escapeHtml(p.text || '')}</div>`;
+      const report = reportMarkup(problem(p.text || ''));
+      return `<div class="story-card" role="status"${key}>${escapeHtml(p.text || '')}${report}</div>`;
     }
     if (kind === 'retry') {
       const working = activityIsWorking(activity);

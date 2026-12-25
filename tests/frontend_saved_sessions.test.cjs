@@ -4314,6 +4314,7 @@ test('what a finished reply left unsaved is a note under the story, with play op
   await h.openCampaign('campaign', 'gm');
   const story = () => h.node('chronology').dataset.chronologyHtml;
   assert.equal(story().split('This reply is finished').length, 2);
+  assert.match(story(), /save all of it\.<button type="button" class="report-problem"/);
   assert.doesNotMatch(story(), /reply_records|Manual Retry/);
   assert.equal(h.state.sessionActivities.get('gm').retryBasis ?? null, null);
   assert.equal(h.node('player-input').disabled, false);
