@@ -207,6 +207,7 @@ const SylviaGMFrontend = (() => {
     },
     { capture: true },
   );
+  /** @type {ReturnType<typeof window.SylviaCharacterChat.create> | null} */
   let characterChat = null;
 
   // The main window's bridge to the desktop host (or the local WebUI): host-commands.js.
