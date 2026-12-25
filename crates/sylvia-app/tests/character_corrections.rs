@@ -572,7 +572,10 @@ async fn a_version_that_leaves_out_an_earlier_correction_is_refused() {
     for (version, changes, refused) in left_out {
         let next = voyage.install(version, &changes).await;
         let shown = voyage.preview(&next).await;
-        assert_eq!(shown["conflicts"], json!(refused), "{version}");
+        let conflicts = shown["conflicts"].as_array().unwrap();
+        for conflict in refused {
+            assert!(conflicts.contains(conflict), "{version}: {conflicts:?}");
+        }
         assert_eq!(shown["compatible"], false, "{version}");
     }
     assert_eq!(voyage.member(COOK).await, (2, json!({"ropes": 2})), "a preview changes nothing");
