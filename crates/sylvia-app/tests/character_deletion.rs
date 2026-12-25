@@ -4,6 +4,7 @@
 
 use serde_json::json;
 use std::path::{Path, PathBuf};
+use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_app::character_card_import::{
     confirm_card_preview, confirm_lorebook_preview, imported_portrait, stage_card_preview,
 };
@@ -12,8 +13,11 @@ use sylvia_app::character_deletion::{
     delete_character_profile, delete_lorebook, picture_original, release_import_original,
 };
 use sylvia_app::lorebook_library::started_with_lore;
-use sylvia_app::reusable_participants::kept_picture;
+use sylvia_app::reusable_participants::{
+    delete_reusable_participant, kept_picture, save_reusable_participant, ReusableParticipant,
+};
 use sylvia_base::{b64, Json, JsonMap};
+use sylvia_domain::authority::{PackageLockEntry, PackageRole};
 
 struct Folder(PathBuf);
 impl Drop for Folder {
@@ -228,6 +232,73 @@ fn a_picture_stays_while_a_campaign_or_a_character_file_shows_it() {
     release(false);
     assert_eq!(imported_portrait(&folder.storage(), &art), None);
     assert_eq!(folder.files(), Vec::<String>::new());
+}
+
+/// Repairing or adapting a Character File saves a new one, and so does copying it.
+#[test]
+fn a_file_made_from_a_character_file_after_the_character_is_deleted_has_its_picture() {
+    let folder = Folder::new("later-file");
+    let saved = folder.import(&tamsin(), None);
+    let art = format!("imported-{}", saved["import_source_sha256"].as_str().unwrap());
+    let source =
+        json!({"artifact_id": saved["id"], "content_sha256": saved["content_sha256"], "name": "Tamsin Rook"});
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let bundled = BundledPackages::new(BundledSources::from_repository_root(&root));
+    let authority = bundled.bundled_rift_authority().unwrap();
+    let ruleset = &authority.ruleset;
+    let package = PackageLockEntry::new(
+        &ruleset.package_id,
+        &ruleset.version,
+        &ruleset.content_sha256,
+        PackageRole::Primary,
+        0,
+        Vec::new(),
+        Vec::new(),
+    )
+    .unwrap();
+    let declaration = bundled.bundled_rift_participant_declaration().unwrap();
+    let starters = std::fs::read_to_string(root.join("app-data/campaign/srd-starters.json")).unwrap();
+    let starter = &serde_json::from_str::<Json>(&starters).unwrap()[0];
+    let make = |operation: &str, source: &Json| {
+        save_reusable_participant(
+            &folder.storage(),
+            operation,
+            "player_character",
+            starter["summary"].as_str().unwrap(),
+            &starter["authored_profile"],
+            &starter["participant"],
+            &starter["entity_state"],
+            &package,
+            &declaration,
+            &authority.setting,
+            None,
+            None,
+            Some(source),
+        )
+        .unwrap()
+    };
+    let remove = |file: &ReusableParticipant| {
+        let said = format!("permanently delete {}", file.artifact_id);
+        delete_reusable_participant(&folder.storage(), &file.artifact_id, &file.content_sha256, &said)
+            .unwrap();
+        release_import_original(&folder.storage(), picture_original(&art).unwrap(), false).unwrap();
+    };
+
+    let first = make("first", &source);
+    assert_eq!(kept_picture(&folder.storage(), &first.artifact_id), None, "the character still has it");
+    assert!(folder.delete(&saved, false));
+    let later = make("later", &source);
+    assert_eq!(kept_picture(&folder.storage(), &later.artifact_id).as_deref(), Some(art.as_str()));
+    // Made from another character, whose picture nobody keeps.
+    let other = json!({"artifact_id": format!("character-profile-{}-{}", "c".repeat(24), "d".repeat(16)),
+        "content_sha256": "d".repeat(64), "name": "Someone Else"});
+    let stranger = make("stranger", &other);
+    assert_eq!(kept_picture(&folder.storage(), &stranger.artifact_id), None);
+
+    remove(&first);
+    assert!(imported_portrait(&folder.storage(), &art).is_some(), "the later file still shows it");
+    remove(&later);
+    assert_eq!(imported_portrait(&folder.storage(), &art), None);
 }
 
 #[test]
