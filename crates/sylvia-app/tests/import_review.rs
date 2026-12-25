@@ -406,7 +406,7 @@ fn a_picture_left_out_stays_with_the_character_until_they_are_brought_in_with_it
     let bring_in = |without_picture: bool| {
         let decided = Decided { without_picture, ..Decided::default() };
         let row = done.named("Tamsin Rook");
-        let saved = reviews.save(&storage, &done.id, digest(row), false, decided).unwrap();
+        let saved = reviews.save(&storage, &done.id, digest(row), decided).unwrap();
         let character = load_character_profile(&storage, saved["profile"]["id"].as_str().unwrap(), None);
         character.unwrap()
     };
