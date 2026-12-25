@@ -22,6 +22,7 @@ use sylvia_app::package_materialization::materialize_package_archive;
 use sylvia_app::ruleset_source::compile_ruleset_source;
 use sylvia_base::JsonMap;
 use sylvia_domain::authority::{ActionCommand, ActionStatus, WriterRole};
+use sylvia_domain::session::{SessionRecord, SessionRecordFields, SessionStatus};
 use sylvia_store::{AuthorityStore, StoreHandle, StoreThread};
 
 const CAMPAIGN: &str = "longboat";
@@ -778,6 +779,17 @@ fn a_queued_step_is_named_with_its_picks() {
     runtime().block_on(async {
         let directory = scratch("options-named");
         let (store, thread) = crew(directory.path()).await;
+        let session = SessionRecord::new(SessionRecordFields {
+            session_id: "crew-session".into(),
+            campaign_id: Some(CAMPAIGN.into()),
+            role: WriterRole::Dm,
+            provider_id: "stand-in".into(),
+            model_id: "stand-in".into(),
+            status: SessionStatus::Active,
+            ..SessionRecordFields::default()
+        })
+        .unwrap();
+        store.call(move |store| store.create_agent_session(&session)).await.unwrap();
         let revision = snapshots::snapshot(&store, CAMPAIGN).await.unwrap().state.revision;
         let mut steps = vec![
             toll("ann", json!({"peal": "alarm", "times": 2, "words": "Fog ahead"})),
@@ -787,7 +799,7 @@ fn a_queued_step_is_named_with_its_picks() {
         for (index, step) in steps.iter_mut().enumerate() {
             step["step_id"] = json!(format!("step-{index}"));
         }
-        let owner = AuthoritySequences::new(store.clone(), OWNER);
+        let owner = AuthoritySequences::new(&store, OWNER);
         let request = ComposeRequest {
             campaign_id: CAMPAIGN.into(),
             session_id: "crew-session".into(),
