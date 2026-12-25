@@ -927,3 +927,19 @@ fn a_journal_that_repeats_an_exchange_starts_again() {
         assert_eq!(sent_calls(&after, "call-1"), 2, "{transport}");
     }
 }
+
+/// A model that used one call id twice after the same message, in a reply that then failed: the retry
+/// carries only the first of the calls, and the journal goes on as it was.
+#[test]
+fn a_call_id_used_twice_in_a_failed_reply_is_not_a_repeat() {
+    for (transport, mut route) in routes() {
+        let turn = exchange("user:message-1", "call-1");
+        let once: Vec<Tagged> = canonical(0).into_iter().chain(turn.clone()).collect();
+        let twice: Vec<Tagged> = once.iter().chain(&turn[1..]).cloned().collect();
+        let failed = route.request_with("context-1", &twice, &catalog());
+        assert_eq!(sent_calls(&failed, "call-1"), 2, "{transport}");
+        let retried = route.request_with("context-1", &once, &catalog());
+        assert_eq!(reset_of(&retried), None, "{transport}");
+        assert_eq!(sent_calls(&retried, "call-1"), 2, "{transport}");
+    }
+}

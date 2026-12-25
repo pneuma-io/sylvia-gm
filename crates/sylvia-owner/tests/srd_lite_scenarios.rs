@@ -9247,8 +9247,8 @@ fn a_players_move_in_a_later_message_is_attacked_and_finished() {
 }
 
 /// The steps of a fight in which the player attacks from the Combat map and the GM's response makes
-/// game calls of its own before it narrates, and that fight's scenario. Every reply comes from
-/// `connection`.
+/// game calls of its own before it narrates, and that fight's scenario. `connection` is the one every
+/// reply comes from.
 fn a_response_that_makes_calls(id: &str, connection: &str, after: Vec<J>) -> J {
     let (bard, bard_state) = rift_member(0, "neri", None);
     let mut steps = vec![

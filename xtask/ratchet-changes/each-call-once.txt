@@ -1,0 +1,10 @@
+# Two long SRD Lite scenarios of a fight with the wolf: the calls of a response to a map attack are
+# sent once in the next turn's request, on every connection.
+ruleset-names crates/sylvia-owner +11
+# `prepare_request`, the Claude connection's own function, called in a test. A ruleset uses the word.
+ruleset-names crates/sylvia-provider +1
+# A repaired history's result, and the lookup of the calls a request already answers: both are the
+# chat messages the connections take, which are untyped maps.
+json-maps crates/sylvia-provider +3
+# The journal's entries, read to see whether one exchange is in it twice.
+json-maps crates/sylvia-agent +1

@@ -144,20 +144,36 @@ fn entry_text<'a>(entry: &'a JsonMap, key: &str) -> Option<&'a str> {
     entry.get(key).and_then(Json::as_str)
 }
 
-/// Whether the journal holds a tool exchange twice: under a key this request's conversation still
-/// has, and under one it no longer has. A provider that uses a call id again for a later call is
-/// not a repeat: both of its keys are still in the conversation.
-fn repeats_an_exchange(entries: &[JsonMap], keys: &HashSet<&String>) -> bool {
-    let calls = |current: bool| {
-        entries
-            .iter()
-            .filter_map(|entry| entry_text(entry, "k"))
-            .filter(move |key| keys.contains(&(*key).to_owned()) == current)
-            .filter(|key| key.starts_with("calls:"))
-            .map(|key| key.split('@').next().unwrap_or(key))
+/// A message's `tool_calls`, compared by what they ask for rather than how it is written.
+fn calls_of(calls: Option<&Json>) -> Vec<(Option<&str>, Option<&str>, Option<Json>)> {
+    let Some(Json::Array(calls)) = calls else { return Vec::new() };
+    let one = |call: &'_ Json| {
+        let arguments = call["function"]["arguments"].as_str();
+        arguments.map(|text| serde_json::from_str(text).unwrap_or_else(|_| text.into()))
     };
-    let current: HashSet<&str> = calls(true).collect();
-    calls(false).any(|key| current.contains(key))
+    calls.iter().map(|call| (call["id"].as_str(), call["function"]["name"].as_str(), one(call))).collect()
+}
+
+/// Whether the journal holds one of this request's tool exchanges a second time: the same calls,
+/// under a key that isn't one of the conversation's, following another message. A model that uses a
+/// call id again makes another call, or makes it again after the same message; neither is a repeat.
+fn repeats_an_exchange(entries: &[JsonMap], conversation: &[Tagged], keys: &[String]) -> bool {
+    let follows = |key: &str| {
+        let after = key.rsplit_once('@').map_or("", |(_, anchor)| anchor);
+        after.split('#').next().unwrap_or_default().to_owned()
+    };
+    entries.iter().any(|entry| {
+        let Some(saved) = entry_text(entry, "k").filter(|key| key.starts_with("calls:")) else {
+            return false;
+        };
+        let calls = calls_of(entry_message(entry).get("tool_calls"));
+        !keys.iter().any(|key| key == saved)
+            && conversation.iter().zip(keys).any(|(message, key)| {
+                key.starts_with("calls:")
+                    && follows(key) != follows(saved)
+                    && calls_of(message.message.get("tool_calls")) == calls
+            })
+    })
 }
 
 fn entry_message(entry: &JsonMap) -> &JsonMap {
@@ -515,7 +531,7 @@ impl ContextLedger {
             journaled.clear();
             reset = Some("identity_missing".into());
         }
-        if repeats_an_exchange(&state.entries, &key_set) {
+        if repeats_an_exchange(&state.entries, &conversation, &keys) {
             // A journal saved when a response's calls were journaled again after it ended.
             state = JournalState::fresh(&epoch, Json::from(journal_int(&state.generation)? + 1));
             journaled.clear();
