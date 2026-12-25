@@ -572,7 +572,8 @@ fn execute_on(
         inner.pending_tools.retain(|(known, _)| *known != key);
         inner.pending_tools.push((key.clone(), projection));
     });
-    let outcome = run_mechanic(store, narration, command, package, &tool, &context);
+    let mut rolled = Vec::new();
+    let outcome = run_mechanic(store, narration, command, package, &tool, &context, &mut rolled);
     narration.with(|inner| inner.pending_tools.retain(|(known, _)| *known != key));
     let (mut outcome, status) = outcome.map_err(|failure| match failure {
         ExecuteFailure::Domain(error) => measured(error),
@@ -599,6 +600,7 @@ fn execute_on(
                 initiating_session_id: command.initiating_session_id.as_deref(),
                 choice,
                 player_action_origin,
+                after_roll: !rolled.is_empty(),
             })?;
         return Ok(Decided::Awaiting(awaiting_receipt(&pending)));
     }
@@ -699,7 +701,7 @@ fn holder(command: &ActionCommand, path: &str) -> Option<(String, String)> {
 
 /// The mechanic run: a `RulesetPreconditionRejected` is raised; any other failure, an unsafe
 /// outcome or one that writes outside the package's state is a Ruleset defect, recorded in the
-/// admin audit, and commits the safe failure outcome.
+/// admin audit, and commits the safe failure outcome. The dice it rolls are added to `rolled`.
 fn run_mechanic(
     store: &AuthorityStore,
     narration: &sylvia_store::narration::NarrationState,
@@ -707,6 +709,7 @@ fn run_mechanic(
     package: &PackageLockEntry,
     tool: &super::content_reads::CatalogTool,
     context: &MechanicContext,
+    rolled: &mut Vec<sylvia_engine::dice::RolledDie>,
 ) -> Result<(MechanicOutcome, ActionStatus), ExecuteFailure> {
     use crate::package_mechanic::MechanicFailure;
     let defect =
@@ -720,7 +723,7 @@ fn run_mechanic(
             narration.record_admin_full_audit(Json::Object(audit))?;
             Ok((safe_tool_failure_outcome(), ActionStatus::Failed))
         };
-    let outcome = match tool.execute.execute(context) {
+    let outcome = match tool.execute.execute_noting(context, rolled) {
         Ok(outcome) => outcome,
         Err(MechanicFailure::Rejected(error)) => return Err(error.into()),
         Err(MechanicFailure::Failed { message, cause, .. }) => {
@@ -1000,13 +1003,45 @@ fn resolve_on(
     resolution: MechanicsChoiceResolution,
     set_aside: Option<JsonMap>,
 ) -> Result<Decided, ExecuteFailure> {
+    Ok(match answered_on(store, pending, command, synthetic, basis, package, resolution, set_aside)? {
+        Answered::Asks { answer, next, after_roll } => {
+            Decided::Awaiting(store.advance_mechanics_choice(pending, &answer, &next, after_roll)?)
+        }
+        Answered::Settles(commit) => Decided::Commit(commit),
+    })
+}
+
+/// What an answer leads to, with nothing saved yet.
+enum Answered {
+    /// The action's next question. `after_roll`: it has rolled dice by then.
+    Asks {
+        answer: Box<MechanicsChoiceAnswer>,
+        next: Box<sylvia_domain::authority::MechanicsChoiceRequest>,
+        after_roll: bool,
+    },
+    Settles(Box<sylvia_store::actions::CommitAction>),
+}
+
+/// [`resolve_on`]'s answer carried out in memory; its arguments are the same.
+#[expect(clippy::too_many_arguments, reason = "the pending action and what its owner read for it")]
+fn answered_on(
+    store: &AuthorityStore,
+    pending: &PendingMechanicsAction,
+    command: &ResolveMechanicsChoiceCommand,
+    synthetic: &ActionCommand,
+    basis: &sylvia_store::action_execution::ActionBasis,
+    package: &PackageLockEntry,
+    resolution: MechanicsChoiceResolution,
+    set_aside: Option<JsonMap>,
+) -> Result<Answered, ExecuteFailure> {
     let Resumed { tool, context, derived_facts } =
         resumed_on(store, pending, synthetic, basis, package, Some(resolution.clone()))?;
     use crate::package_mechanic::MechanicFailure;
     let refused_as =
         |reason: &str| ExecuteFailure::Domain(rejected_with(reason, "mechanics_choice_resolution_failed"));
     let failed = || refused_as(CHOICE_NOT_CARRIED_OUT);
-    let outcome = match tool.execute.execute(&context) {
+    let mut rolled = Vec::new();
+    let mut outcome = match tool.execute.execute_noting(&context, &mut rolled) {
         Ok(outcome) => outcome,
         // The Ruleset's own reason, where it gave one; the page ends the sentence.
         Err(MechanicFailure::Rejected(error)) => {
@@ -1032,7 +1067,7 @@ fn resolve_on(
         Ok(true) => {}
         Ok(false) | Err(_) => return Err(failed()),
     }
-    if let Some(next) = &outcome.choice {
+    if let Some(next) = outcome.choice.take() {
         let answer = MechanicsChoiceAnswer {
             resolution_id: command.resolution_id.clone(),
             request: pending.choice.clone(),
@@ -1040,7 +1075,11 @@ fn resolve_on(
             session_id: command.session_id.clone(),
             set_aside: set_aside.is_some(),
         };
-        return Ok(Decided::Awaiting(store.advance_mechanics_choice(pending, &answer, next)?));
+        return Ok(Answered::Asks {
+            answer: Box::new(answer),
+            next: Box::new(next),
+            after_roll: !rolled.is_empty(),
+        });
     }
     // The pending choice's own origin, or the preparation click's.
     let origin = match &pending.player_action_origin {
@@ -1051,7 +1090,7 @@ fn resolve_on(
     if !derived_facts.is_empty() {
         outcome.result.insert("derived_facts".into(), Json::Array(derived_facts));
     }
-    Ok(Decided::Commit(Box::new(sylvia_store::actions::CommitAction {
+    Ok(Answered::Settles(Box::new(sylvia_store::actions::CommitAction {
         campaign_id: pending.campaign_id.clone(),
         action_id: pending.action_id.clone(),
         idempotency_key: "pending-choice-resolution".into(),

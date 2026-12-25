@@ -6,14 +6,20 @@
 //! action that asked it, and that action has not happened. An offer whose "no" is refused as well
 //! drops the action too, so the player always gets past the question.
 //!
+//! A roll the player has seen is never taken back. Once the action has rolled dice, dropping it
+//! would be a free second roll, so it is refused while the rules take any answer; when they take
+//! none, the action is dropped after all. Where the question sits decides this, whatever its Ruleset
+//! calls it: the action is carried out again up to its question, and either rolled by then or not.
+//!
 //! An action writes nothing until its questions are settled, so a dropped action has nothing to
 //! give back: no slot, use or movement was spent, and its dice count for nothing. The saved result
 //! keeps the question, the dice and what became of the action under `set_aside`, which the story
 //! shows as its own entry and never as an answer.
 
 use super::{
-    admit, choice_work, continued, earlier_answers, locked_package, owner_lane, refused, resolve_on,
-    resumed_on, ActionError, ActionExecution, Decided, ExecuteFailure, ResolveMechanicsChoiceCommand,
+    admit, answered_on, choice_work, continued, earlier_answers, locked_package, owner_lane, refused,
+    resolve_on, resumed_on, ActionError, ActionExecution, Answered, Decided, ExecuteFailure,
+    ResolveMechanicsChoiceCommand,
 };
 use crate::authority::common::campaign_work;
 use crate::authority::direct_actions::append_references;
@@ -35,6 +41,10 @@ use sylvia_store::{AuthorityStore, StoreError, StoreHandle, StoreResult};
 const DROPPED_REASON: &str = "The player set this action's question aside, so the action has not happened. Nothing \
      was spent, nothing changed and its dice no longer count. Go on from here. Start this action again only if the \
      player asks for it or play cannot go on without it.";
+
+/// What the player reads after "The question was not set aside: ", and the Game Master as the reason.
+const ROLL_STANDS: &str =
+    "The dice are already rolled, so the roll stands. Choose one of the answers to go on";
 
 /// End the campaign's open question without an answer. The receipt is the action's: committed when
 /// an offer was declined, failed when the action was dropped, or awaiting the next question the
@@ -215,23 +225,7 @@ fn declined(
         }
         let synthetic = continued(pending, &command.owner_id, basis.campaign.revision);
         admit(&synthetic, &basis.campaign, basis.turn_status)?;
-        let resolve = ResolveMechanicsChoiceCommand {
-            campaign_id: pending.campaign_id.clone(),
-            action_id: pending.action_id.clone(),
-            resolution_id: command.request_id.clone(),
-            owner_id: command.owner_id.clone(),
-            expected_revision: pending.basis_revision,
-            choice_id: pending.choice.choice_id.clone(),
-            option_id: decline.clone(),
-            session_id: pending.initiating_session_id.clone(),
-            choice_sequence: command.choice_sequence,
-        };
-        let resolution = MechanicsChoiceResolution {
-            choice_id: pending.choice.choice_id.clone(),
-            option_id: decline.clone(),
-            expected_request: pending.choice.clone(),
-            prior_answers: pending.prior_answers.clone(),
-        };
+        let (resolve, resolution) = with_option(command, pending, &decline);
         let record = record(command, pending, "declined", None, None);
         let decided =
             resolve_on(store, pending, &resolve, &synthetic, basis, &package, resolution, Some(record))?;
@@ -250,7 +244,74 @@ fn declined(
     }
 }
 
+/// `option` as the answer to the open question.
+fn with_option(
+    command: &SetMechanicsChoiceAsideCommand,
+    pending: &PendingMechanicsAction,
+    option: &str,
+) -> (ResolveMechanicsChoiceCommand, MechanicsChoiceResolution) {
+    let resolve = ResolveMechanicsChoiceCommand {
+        campaign_id: pending.campaign_id.clone(),
+        action_id: pending.action_id.clone(),
+        resolution_id: command.request_id.clone(),
+        owner_id: command.owner_id.clone(),
+        expected_revision: pending.basis_revision,
+        choice_id: pending.choice.choice_id.clone(),
+        option_id: option.to_owned(),
+        session_id: pending.initiating_session_id.clone(),
+        choice_sequence: command.choice_sequence,
+    };
+    let resolution = MechanicsChoiceResolution {
+        choice_id: pending.choice.choice_id.clone(),
+        option_id: option.to_owned(),
+        expected_request: pending.choice.clone(),
+        prior_answers: pending.prior_answers.clone(),
+    };
+    (resolve, resolution)
+}
+
+/// Whether the rules and the save take at least one answer to the open question, whether that
+/// settles the action or brings its next question. Nothing is saved.
+fn an_answer_works(
+    store: &AuthorityStore,
+    command: &SetMechanicsChoiceAsideCommand,
+    pending: &PendingMechanicsAction,
+    basis: &ActionBasis,
+) -> Result<bool, ExecuteFailure> {
+    let Ok(package) = locked_package(&pending.package_id, &basis.package_lock) else { return Ok(false) };
+    if package.version() != pending.package_version
+        || package.sha256() != pending.package_sha256
+        || !store.question_still_fits(pending, basis.campaign.revision)?
+    {
+        return Ok(false);
+    }
+    let synthetic = continued(pending, &command.owner_id, basis.campaign.revision);
+    if admit(&synthetic, &basis.campaign, basis.turn_status).is_err() {
+        return Ok(false);
+    }
+    for option in &pending.choice.options {
+        let (resolve, resolution) = with_option(command, pending, &option.option_id);
+        let tried = match answered_on(store, pending, &resolve, &synthetic, basis, &package, resolution, None)
+        {
+            Ok(Answered::Asks { .. }) => return Ok(true),
+            Ok(Answered::Settles(commit)) => store.try_commit_action(&commit).map_err(ExecuteFailure::from),
+            Err(error) => Err(error),
+        };
+        match tried {
+            Ok(()) => return Ok(true),
+            // This answer is refused; another may not be.
+            Err(ExecuteFailure::Domain(_) | ExecuteFailure::Store(StoreError::Coded(_))) => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(false)
+}
+
 /// The action that asked, saved as one that did not happen.
+///
+/// A roll the player has seen is never taken back this way: once the action has rolled dice, it is
+/// dropped only when no answer to its question works. Otherwise the question stays, and an answer is
+/// the way on.
 fn dropped(
     store: &AuthorityStore,
     command: &SetMechanicsChoiceAsideCommand,
@@ -259,6 +320,10 @@ fn dropped(
     refusal: Option<String>,
 ) -> Result<ActionExecution, ExecuteFailure> {
     let dice = dice_before(store, command, pending, basis);
+    let rolled = dice.as_ref().is_some_and(|dice| !dice.is_empty());
+    if rolled && an_answer_works(store, command, pending, basis)? {
+        return Err(ExecuteFailure::Domain(rejected_with(ROLL_STANDS, "roll_stands")));
+    }
     let outcome = MechanicOutcome {
         result: map(json!({"status": "failed", "code": SET_ASIDE_CODE, "reason": DROPPED_REASON})),
         ..MechanicOutcome::default()
