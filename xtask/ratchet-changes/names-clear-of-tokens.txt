@@ -1,0 +1,2 @@
+# The test of names on the map gives a creature its size as the page reads it (occupied_space).
+ruleset-names tests +1
