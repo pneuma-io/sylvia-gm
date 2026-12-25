@@ -68,6 +68,12 @@ async function open(browser, viewport, size) {
 const show = (page, projection) => page.evaluate((next) => window.views.renderRulesetPanelProjection(next), projection);
 const marked = (page) => page.locator('[data-view-mode][aria-pressed="true"]').evaluateAll((buttons) => buttons.map((button) => button.dataset.viewMode));
 const width = (page) => page.locator('#right-sidebar').evaluate((panel) => Math.round(panel.getBoundingClientRect().width));
+// The window reports its new size before the page is told of it; an animation frame runs after the page's own resize work.
+const resizeTo = async (page, size) => {
+  await page.setViewportSize(size);
+  await page.waitForFunction((width) => window.innerWidth === width, size.width);
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+};
 const launch = () => chromium.launch({ headless: true, args: ['--disable-gpu'],
   channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
 
@@ -105,11 +111,10 @@ test('the view the player chose stays marked when the window changes size', { ti
     const split = () => page.evaluate(() => document.getElementById('right-sidebar').getBoundingClientRect().width
       / document.getElementById('play-columns').getBoundingClientRect().width);
     for (const view of ['balanced', 'story']) for (const [from, to] of [[small, large], [large, small]]) {
-      await page.setViewportSize(from);
+      await resizeTo(page, from);
       await page.locator(`[data-view-mode="${view}"]`).click();
-      await page.setViewportSize(to);
+      await resizeTo(page, to);
       const at = `${view} chosen at ${from.width}, now ${to.width}`;
-      await page.waitForFunction((width) => window.innerWidth === width, to.width);
       assert.deepEqual(await marked(page), [view], at);
       // It is that view, not only its mark: pressing it again moves nothing.
       const kept = await split();
@@ -117,14 +122,13 @@ test('the view the player chose stays marked when the window changes size', { ti
       assert.ok(Math.abs(await split() - kept) < 0.005, at);
     }
     // A divider dragged near a view keeps that view marked, and its own width where the window has room for it.
-    await page.setViewportSize(small);
+    await resizeTo(page, small);
     await page.locator('[data-view-mode="balanced"]').click();
     await page.locator('#sidebar-resize-handle').focus();
     await page.keyboard.press('ArrowLeft');
     const dragged = await width(page);
     assert.deepEqual(await marked(page), ['balanced']);
-    await page.setViewportSize(large);
-    await page.waitForFunction((next) => window.innerWidth === next, large.width);
+    await resizeTo(page, large);
     assert.deepEqual(await marked(page), ['balanced']);
     assert.equal(await width(page), dragged);
     assert.deepEqual(errors, []);
