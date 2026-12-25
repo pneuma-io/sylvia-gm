@@ -140,6 +140,7 @@ async fn a_campaign_a_rules_update_refused_is_repaired_and_takes_it() {
     let [problem] = check.problems.as_slice() else { panic!("one problem: {check:#?}") };
     assert_eq!((problem.stage, problem.code.as_str()), (CheckStage::Update, "repair_update_conflict"));
     assert_eq!(place(problem), ("authority/campaign_state.jsonl", Some("value_json"), Some("$")));
+    assert_eq!(check.stages.last(), Some(&CheckStage::Update));
     // The rules it has now accept it, so only the update makes it a problem.
     let menu = RepairEntry::Menu { description: "The counter looks odd".into() };
     assert!(profile.check(&record, &menu).await.passes());

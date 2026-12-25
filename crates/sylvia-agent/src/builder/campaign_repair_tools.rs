@@ -189,6 +189,7 @@ mod tests {
                 }),
             }],
             archive_sha256: Some("b".repeat(64)),
+            stages: vec![CheckStage::Pack, CheckStage::Admission],
         }
     }
 
