@@ -3,20 +3,23 @@
 //! Such a reply is over as soon as the question is on the page, so its last round has calls and no
 //! saved results. In later requests each of those calls is followed by what became of it, read from
 //! the saved campaign: what the player answered and what came of it, that the action was dropped, or
-//! that the question is still open.
+//! that the question is still open. The last is read again for each request of the same reply.
 
 use super::context::ProviderSessionAdapter;
+use super::tagged::Tagged;
 use crate::provider_turn::tool_batch::for_the_model;
 use serde_json::{json, Value as Json};
 use std::collections::{HashMap, HashSet};
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{CodedResult, JsonMap};
-use sylvia_domain::authority::{ActionStatus, CanonicalEventType};
+use sylvia_domain::authority::{ActionStatus, CanonicalEventType, PendingMechanicsAction};
 use sylvia_domain::session::{ContentKind, SessionMessage, SessionMessageKind};
+use sylvia_store::actions::SettledAction;
 
 /// A model call's basis message and inference.
 pub(super) type InferenceKey = (String, String);
 
+const AWAITING: &str = "awaiting_choice";
 const STILL_OPEN: &str =
     "The rules asked the player this question and the reply ended there. The player has not answered yet.";
 const NOT_KEPT: &str =
@@ -72,7 +75,84 @@ fn actions_started<'a>(
         .collect()
 }
 
+/// What became of the actions behind a campaign's questions, read from the save.
+struct Outcomes {
+    settled: Vec<SettledAction>,
+    open: Option<PendingMechanicsAction>,
+}
+
+impl Outcomes {
+    /// `action_id` as the result of the call that started it.
+    fn result_of(&self, action_id: Option<&str>) -> Json {
+        let settled = self.settled.iter().find(|action| Some(action.receipt.action_id.as_str()) == action_id);
+        if let Some(action) = settled {
+            let committed = action.receipt.status == ActionStatus::Committed;
+            let event = if committed {
+                CanonicalEventType::ActionCommitted
+            } else {
+                CanonicalEventType::ActionFailed
+            };
+            let mut result = json!({
+                "status": event.as_str(),
+                "action_id": action.receipt.action_id,
+                "result": for_the_model(&Json::Object(action.receipt.result.clone()), committed),
+            });
+            if let Some((question, answer)) = &action.answer {
+                result["player_answer"] = json!({"question": question, "answer": answer});
+            }
+            return result;
+        }
+        match self.open.as_ref().filter(|question| Some(question.action_id.as_str()) == action_id) {
+            Some(question) => json!({
+                "status": AWAITING,
+                "action_id": question.action_id,
+                "question": question.choice.prompt,
+                "instruction": STILL_OPEN,
+            }),
+            None => json!({"status": "result_not_kept", "instruction": NOT_KEPT}),
+        }
+    }
+}
+
+/// The action of a result that says its question is still open.
+fn still_open(message: &JsonMap) -> Option<String> {
+    let content = text(message, "content").filter(|_| text(message, "role") == Some("tool"))?;
+    let result: JsonMap = serde_json::from_str(content).ok()?;
+    let open = text(&result, "status") == Some(AWAITING) && text(&result, "instruction") == Some(STILL_OPEN);
+    text(&result, "action_id").filter(|_| open).map(str::to_owned)
+}
+
 impl ProviderSessionAdapter {
+    async fn outcomes(&self, campaign_id: &str, mut action_ids: Vec<String>) -> CodedResult<Outcomes> {
+        action_ids.sort_unstable();
+        let owner = self.turn_owner()?;
+        let open = owner.open_question(campaign_id).await?;
+        Ok(Outcomes { settled: owner.settled_actions(campaign_id, action_ids).await?, open })
+    }
+
+    /// Reads again every result in `messages` that says its question is still open: a question can be
+    /// settled while the reply they were gathered for goes on, and the history keeps what it is sent.
+    pub(super) async fn read_open_questions_again(
+        &self,
+        campaign_id: &str,
+        messages: &mut [Tagged],
+    ) -> CodedResult<()> {
+        let open: Vec<(usize, String)> = messages
+            .iter()
+            .enumerate()
+            .filter_map(|(index, message)| Some((index, still_open(&message.message)?)))
+            .collect();
+        if open.is_empty() {
+            return Ok(());
+        }
+        let outcomes = self.outcomes(campaign_id, open.iter().map(|(_, id)| id.clone()).collect()).await?;
+        for (index, action_id) in open {
+            let result = json::dumps(&outcomes.result_of(Some(&action_id)), Dump::CANONICAL);
+            messages[index].message.insert("content".into(), result.into());
+        }
+        Ok(())
+    }
+
     /// `rounds` as the segments a later request carries: the assistant's calls, then a result for each.
     pub(super) async fn answered_rounds(
         &self,
@@ -83,48 +163,16 @@ impl ProviderSessionAdapter {
         if rounds.is_empty() {
             return Ok(Vec::new());
         }
-        let owner = self.turn_owner()?;
         let started = actions_started(messages, &rounds);
-        let mut action_ids: Vec<String> = started.values().map(|id| (*id).to_owned()).collect();
-        action_ids.sort_unstable();
-        let settled = owner.settled_actions(campaign_id, action_ids).await?;
-        let open = owner.open_question(campaign_id).await?;
-        let outcome = |action_id: Option<&str>| {
-            if let Some(action) =
-                settled.iter().find(|action| Some(action.receipt.action_id.as_str()) == action_id)
-            {
-                let committed = action.receipt.status == ActionStatus::Committed;
-                let event = if committed {
-                    CanonicalEventType::ActionCommitted
-                } else {
-                    CanonicalEventType::ActionFailed
-                };
-                let mut result = json!({
-                    "status": event.as_str(),
-                    "action_id": action.receipt.action_id,
-                    "result": for_the_model(&Json::Object(action.receipt.result.clone()), committed),
-                });
-                if let Some((question, answer)) = &action.answer {
-                    result["player_answer"] = json!({"question": question, "answer": answer});
-                }
-                return result;
-            }
-            match open.as_ref().filter(|question| Some(question.action_id.as_str()) == action_id) {
-                Some(question) => json!({
-                    "status": "awaiting_choice",
-                    "question": question.choice.prompt,
-                    "instruction": STILL_OPEN,
-                }),
-                None => json!({"status": "result_not_kept", "instruction": NOT_KEPT}),
-            }
-        };
+        let outcomes =
+            self.outcomes(campaign_id, started.values().map(|id| (*id).to_owned()).collect()).await?;
         let mut segments = Vec::with_capacity(rounds.len());
         for UnansweredRound { key: (basis, inference), sequence, assistant } in rounds {
             let calls = assistant.get("tool_calls").and_then(Json::as_array).cloned().unwrap_or_default();
             let mut segment = vec![assistant];
             for call in &calls {
                 let id = call["id"].as_str().unwrap_or_default();
-                let result = outcome(started.get(&(inference.as_str(), id)).copied());
+                let result = outcomes.result_of(started.get(&(inference.as_str(), id)).copied());
                 let result = json!({
                     "role": "tool",
                     "tool_call_id": id,

@@ -760,19 +760,27 @@ async fn the_game_master_remembers_a_message_that_led_to_a_question() {
     }
 }
 
-/// The same with the question set aside: the Game Master reads what the player had asked for and that it
-/// did not happen.
+/// The same with the question set aside, on its card or in words: the Game Master reads what the player
+/// had asked for and that it did not happen, and no request after that calls the question open. In words,
+/// it is settled in the middle of a reply that was given it as open.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn the_game_master_remembers_a_message_whose_question_was_set_aside() {
     let dropped = ["I take the ferry.", "\"code\":\"question_set_aside\"", "the action has not happened"];
-    let steps = json!([
-        a_seat_is_asked_about(),
-        the_crossing_is_dropped(),
-        talks_on("I'd rather walk.", &dropped),
-        {"kind": "reopen"},
-        talks_on("I follow the river.", &dropped),
-    ]);
-    let (result, requests) = play_and_read("remembered-aside", json!([]), steps, requests_sent).await;
-    assert_eq!(result["status"], "passed", "{result:#}");
-    assert_told_once("remembered-aside", &requests, &["I take the ferry.", "the action has not happened"]);
+    let in_words = json!({"kind": "gm_turn", "message": "OOC: no, skip that.", "expect": [], "replies": [
+        sets_it_aside(),
+        {"kind": "narration", "text": "The ferry leaves.", "expect_request": {"contains": dropped}}]});
+    for (name, aside) in [("remembered-aside", the_crossing_is_dropped()), ("remembered-in-words", in_words)]
+    {
+        let steps = json!([
+            a_seat_is_asked_about(),
+            aside,
+            talks_on("I'd rather walk.", &dropped),
+            {"kind": "reopen"},
+            talks_on("I follow the river.", &dropped),
+        ]);
+        let (result, requests) = play_and_read(name, json!([]), steps, requests_sent).await;
+        assert_eq!(result["status"], "passed", "{name}: {result:#}");
+        assert_told_once(name, &requests, &["I take the ferry.", dropped[1], "I'd rather walk."]);
+        assert!(!J::from(requests).to_string().contains("has not answered yet"), "{name}");
+    }
 }
