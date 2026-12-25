@@ -856,6 +856,7 @@
       .forEach((/** @type {HTMLElement} */ section) => {
         section.hidden = true;
       });
+    const before = state.constructionStep;
     state.constructionStep = Math.max(0, Math.min(page, pages.length - 1));
     const shown = pages[state.constructionStep];
     shown.forEach((section) => {
@@ -876,6 +877,8 @@
     updateCampaignPartyActionAvailability();
     // The one-prompt box shows on a new No Ruleset Interview's first step.
     updateOnePromptStart();
+    // Each page opens at its heading, wherever the one before was scrolled to.
+    if (state.constructionStep !== before) $('chronology').scrollTop = 0;
     const focusable = shown[0].querySelector('select:not([hidden]), input:not([hidden]), textarea:not([hidden])');
     if (focusable) focusable.focus();
   }

@@ -436,6 +436,7 @@
       'wheel',
       (/** @type {Event} */ event) => {
         gesture();
+        if (chronologyHoldsForm(container)) return;
         // Upward wheel at the bottom: the player is leaving, even before the scroll lands.
         if (/** @type {WheelEvent} */ (event).deltaY < 0 && container.scrollTop > 0) follow.latest = false;
       },
@@ -460,6 +461,10 @@
       'scroll',
       () => {
         if (!container.clientHeight) return;
+        if (chronologyHoldsForm(container)) {
+          settleChronology(container);
+          return;
+        }
         // Story's own writes (pinning to the newest reply, keeping a reader's card in place) are
         // not the player's choice, and neither is the browser clamping the view when Story's box
         // changes size. In a steady box, a scroll is the player's; while the text grows or
@@ -552,6 +557,13 @@
   function settleChronology(container) {
     const follow = chronologyFollow(container);
     if (!container.clientHeight) return;
+    if (chronologyHoldsForm(container)) {
+      // The Story that takes the form's place opens at its newest reply.
+      follow.latest = true;
+      follow.anchor = null;
+      updateStoryJump(container);
+      return;
+    }
     follow.resize?.observe(container);
     for (const card of Array.from(container.children)) follow.resize?.observe(card);
     if (follow.latest && !storySelecting(container, follow)) {
@@ -577,6 +589,14 @@
     follow.content = container.scrollHeight;
     updateStoryJump(container);
   }
+  // Whether a form (marked `data-story-form`) fills Story's place. A form has no newest reply to
+  // follow or jump to: it scrolls only where the player takes it.
+  /** @param {Element} container */
+  function chronologyHoldsForm(container) {
+    return Array.from(container.children).some(
+      (child) => /** @type {HTMLElement} */ (child).dataset?.storyForm !== undefined,
+    );
+  }
   // "Jump to latest" shows while the newest reply is out of view and Story isn't following it.
   /** @param {Element} container */
   function updateStoryJump(container) {
@@ -586,6 +606,7 @@
     const away = Boolean(
       follow &&
       container.clientHeight &&
+      !chronologyHoldsForm(container) &&
       (!follow.latest || storySelecting(container, follow)) &&
       container.scrollHeight - container.scrollTop - container.clientHeight > STORY_LATEST_SLACK,
     );

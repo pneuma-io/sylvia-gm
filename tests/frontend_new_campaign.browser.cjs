@@ -371,6 +371,64 @@ test('New Campaign reaches Review in five pages with SRD Lite chosen and the hea
     }
   });
 
+// The form stands in the Story's place, and none of it is a newest reply.
+for (const viewport of [{ width: 1920, height: 1080 }, { width: 1366, height: 768 }, { width: 390, height: 844 }])
+  test(`a step taller than the window scrolls as a form, with no Jump to latest over it, at ${viewport.width}x${viewport.height}`,
+    { timeout: TEST_TIMEOUT_MS }, async () => {
+      const browser = await launch();
+      try {
+        const { page, errors } = await openHome(browser, viewport);
+        const form = () => page.evaluate(() => {
+          const story = document.getElementById('chronology');
+          const heading = story.querySelector('.construction-fields:not([hidden]) > strong').getBoundingClientRect();
+          const view = story.getBoundingClientRect();
+          return { top: Math.round(story.scrollTop), left: Math.round(story.scrollHeight - story.scrollTop - story.clientHeight),
+            heading: heading.top >= view.top && heading.bottom <= view.bottom,
+            jump: document.getElementById('story-jump-btn').getClientRects().length > 0 };
+        });
+        // Scroll as a player does, and wait until the page has answered it.
+        const wheel = async (distance) => {
+          await page.locator('#chronology').hover({ position: { x: 12, y: 12 } });
+          const { top } = await form();
+          await page.mouse.wheel(0, distance);
+          await page.waitForFunction((from) => document.getElementById('chronology').scrollTop !== from, top);
+          await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+        };
+        await page.locator('#home-new-campaign-btn').click();
+        await page.locator('#construction-panel:not([hidden])').waitFor();
+        await page.waitForFunction(() => document.getElementById('construction-package').value !== '');
+        await next(page);
+        await page.locator('[data-plan-choice="last-cart-through"]').click();
+        for (const step of ['Step 2 of 5', 'Step 3 of 5']) {
+          assert.equal(await progress(page), step);
+          if (step === 'Step 3 of 5') {
+            await page.waitForFunction(() => document.getElementById('rift-archetype').options.length > 1);
+            assert.ok((await form()).heading, `the party step opens at its heading: ${JSON.stringify(await form())}`);
+          }
+          await page.evaluate(() => { document.getElementById('chronology').scrollTop = 0; });
+          await wheel(60);
+          const after = await form();
+          assert.ok(after.left > 48, `${step} is taller than the window: ${JSON.stringify(after)}`);
+          assert.equal(after.jump, false, `${step}: ${JSON.stringify(after)}`);
+          if (step === 'Step 2 of 5') await next(page);
+        }
+        // Scrolled to its end, the form stays where the player put it when its own content changes.
+        await wheel(5000);
+        await wheel(-120);
+        const { top } = await form();
+        await page.locator('#rift-archetype').evaluate((select) => {
+          select.value = 'starter-ranger';
+          select.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        await page.locator('#starter-character-preview').waitFor();
+        assert.equal((await form()).jump, false);
+        assert.ok((await form()).left > 120, `the form isn't pulled to its end (it was at ${top}): ${JSON.stringify(await form())}`);
+        assert.deepEqual(errors, []);
+      } finally {
+        await browser.close();
+      }
+    });
+
 test('a character made in Builder from the party step comes back chosen and previewed, and Begin asks for no second model',
   { timeout: TEST_TIMEOUT_MS }, async () => {
     const browser = await launch();
