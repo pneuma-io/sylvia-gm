@@ -542,7 +542,7 @@ takes (a text for a `sum`), that answer says nothing at all and the other featur
 action goes ahead, and the gap is told like any value a rule can't work out: on the player's card, in
 the Game Master's result, and in the private record, which names the feature. A source that can't be
 read gives no features and is told the same way. A tool that says `failed_values: refuse` is refused
-for a feature's gap as for its own.
+for a feature's gap as for its own, once one of its steps reads the result.
 
 The step rolls nothing and changes nothing, so a control's `preflight` may reach a moment too: the
 control then greys out for a character whose features don't allow it.
@@ -776,9 +776,14 @@ record and the test still do.) A `{name}` with no value leaves nothing in the te
 
 An action that must be right or not happen at all, such as one that writes a character's new level,
 says `failed_values: refuse` beside its `effects`. Then a value that can't be worked out, in that tool
-or in anything it calls, refuses the whole action. Nothing is saved, the player and the Game Master
-are told that the rule couldn't be worked out and nothing has changed, and the private record names
-the value. A character's creation rules always work this way: a character they can't check isn't made.
+or in anything it calls, refuses the whole action. Nothing is saved, the player and the Game Master are
+told that the rule couldn't be worked out and nothing has changed, and the private record names the
+value. A value kept in one of the action's own `_` names counts once something reads that name: one
+that nothing reads refuses nothing. A `{name}` with no value in a log line, a narration, a question or
+an error's words is told but refuses nothing.
+
+A character's creation rules can't declare it. A value they can't work out is null, and the character is
+refused only if a `require` then fails; the refusal's diagnostic names the value.
 
 A condition, a requirement or a cost that can't be worked out has always refused the whole action, in
 every tool, because the engine can't know which way to go on.

@@ -80,6 +80,7 @@ pub(crate) fn handle_moment(
         _ => return Err(refused("holder names the tool's input".into())),
     };
     let mut result = Combined::new(moment);
+    let failures = ctx.budget.failures.get();
     let answers = features.at.get(&name).map(Vec::as_slice).unwrap_or_default();
     if let (Some(holder), false) = (holder, answers.is_empty()) {
         let mut given = Dict::new();
@@ -107,6 +108,10 @@ pub(crate) fn handle_moment(
         let answered = answer(features, answers, ctx, &mut result);
         (ctx.params, ctx.vars, ctx.entities, ctx.names, ctx.current_tool) = own;
         answered?;
+    }
+    // Told at once, because a feature is silent; a tool that refuses gaps is refused when it reads this.
+    if !ctx.budget.keeps(&store_as, failures) {
+        ctx.budget.empty_names.borrow_mut().remove(&store_as);
     }
     ctx.vars.insert(store_as, result.into_value());
     Ok(())

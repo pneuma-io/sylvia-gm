@@ -50,6 +50,8 @@ sylvia-agent = { path = "crates/sylvia-agent" }
 # float_roundtrip: parse floats exactly, as Python does.
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+# The field a tool argument struct refused, for the refusal the model reads (#916).
+serde_path_to_error = "0.1"
 thiserror = "2"
 sha2 = "0.10"
 hmac = "0.12"

@@ -263,6 +263,7 @@ impl<'a> ExecutionContext<'a> {
             return walk(start, &parts[1..]);
         }
         if let Some(value) = self.vars.get(root) {
+            self.budget.reads(root);
             return walk(value.clone(), &parts[1..]);
         }
         if root == "combat" && parts.len() > 1 {
