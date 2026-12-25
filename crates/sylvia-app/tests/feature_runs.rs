@@ -721,7 +721,9 @@ fn an_effect_with_no_use_is_started_on_another_and_ended_by_them() {
     let better = dazzled.after("tend_lamp", &json!({"courier": "ben", "does": "rub_eyes"}));
     assert_eq!(better.entities["ben"]["features_in_effect"], json!([]));
     // It is no use of a feature, so nobody can ask for it.
-    assert!(night.refusal("dazzled").contains("can't be used"), "{}", night.refusal("dazzled"));
+    // It is no feature to use: the tool's list of them hasn't it.
+    let used = night.call("use_knack", &json!({"courier": "ann", "feature": "dazzled"}));
+    assert!(format!("{used:?}").contains("'feature' must be one of"), "{used:?}");
 }
 
 #[test]
