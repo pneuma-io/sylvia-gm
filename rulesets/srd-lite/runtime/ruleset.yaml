@@ -39564,6 +39564,7 @@ definitions:
   - {id: ep, value_cp: 50, given_as_change: false}
   - {id: sp, value_cp: 10, given_as_change: true}
   - {id: cp, value_cp: 1, given_as_change: true}
+  srd_ammunition: [arrow, bolt, bullet, needle, sling_bullet]
   srd_weapon_cost_cp:
     battleaxe: 1000
     blowgun: 1000
@@ -56943,6 +56944,14 @@ tools:
             field: _trade_quantity
             value: _trade_entry.quantity
         - set:
+            field: _trade_shots
+            value: 0 - _trade_quantity
+        - call: settle_srd_ammunition
+          params:
+            actor_state: '{_actor_state_id}'
+            item: '{_trade_item}'
+            change: '{_trade_shots}'
+        - set:
             field: _trade_have
             value: 0
         - condition: _trade_item in _trade_pack
@@ -57084,6 +57093,11 @@ tools:
                   condition: _trade_amount == null
                   error: 'Correct received: {_trade_item} names an amount already. Write {_trade_coin.id} with
                     the number of coins as its quantity.'
+        - call: settle_srd_ammunition
+          params:
+            actor_state: '{_actor_state_id}'
+            item: '{_trade_item}'
+            change: '{_trade_entry.quantity}'
         - set:
             field: _trade_have
             value: 0
@@ -57131,6 +57145,16 @@ tools:
           - list_push:
               list: _trade_kept
               value: _trade_item
+    - for_each:
+        collection: _trade_weapons
+        as: _trade_item
+        do:
+        - condition: _trade_item in _trade_kept and _trade_item in actor_state.inventory
+          on_true:
+          - call: recount_srd_weapon_copies
+            params:
+              actor_state: '{_actor_state_id}'
+              weapon: '{_trade_item}'
     - call: set_srd_carried_inventory
       params:
         actor_state: '{_actor_state_id}'
@@ -57189,6 +57213,76 @@ tools:
       required: false
       items:
         type: object
+  read_srd_ammunition:
+    description: How many shots of this ammunition, or how many darts, a creature has left. One whose shots
+      nobody has counted yet has as many as its pack holds.
+    effects:
+    - set:
+        field: _shots_left
+        value: null
+    - set:
+        field: _shots_left
+        value: actor_state.ammunition[item]
+      condition: item != 'dart' and actor_state.ammunition != null and item in actor_state.ammunition
+    - set:
+        field: _shots_left
+        value: actor_state.resources.darts
+      condition: item == 'dart' and actor_state.resources != null
+    - condition: _shots_left == null
+      on_true:
+      - set:
+          field: _shots_left
+          value: if(actor_state.inventory != null and item in actor_state.inventory, 1, 0)
+      - set:
+          field: _shots_left
+          value: actor_state.inventory_quantities[item]
+        condition: _shots_left == 1 and actor_state.inventory_quantities != null and item in actor_state.inventory_quantities
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: item
+      type: string
+  settle_srd_ammunition:
+    description: Count a creature's shots of this ammunition, or its darts, and add what it gained or lost.
+    effects:
+    - condition: item in definitions.srd_ammunition or item == 'dart'
+      on_true:
+      - call: read_srd_ammunition
+        params:
+          actor_state: '{_actor_state_id}'
+          item: '{item}'
+        export_context:
+          _shots_left: _shots_left
+      - condition: item == 'dart'
+        on_true:
+        - set:
+            field: actor_state.resources
+            value: {}
+          condition: actor_state.resources == null
+        - set:
+            field: actor_state.resources.darts
+            value: max(0, _shots_left + change)
+        on_false:
+        - set:
+            field: actor_state.ammunition
+            value: {}
+          condition: actor_state.ammunition == null
+        - set:
+            field: actor_state.ammunition.{item}
+            value: max(0, _shots_left + change)
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: item
+      type: string
+    - name: change
+      type: integer
+      required: false
+      default: 0
   recount_srd_weapon_copies:
     description: Match a weapon's copies to its count after a trade. The newest copies that no weapon set
       holds leave first.
@@ -69971,8 +70065,9 @@ tools:
       error: Expended ammunition cannot be recovered during an active combat turn.
     - condition: elapsed_minutes >= 1
       error: Recovering ammunition requires at least one minute.
-    - condition: actor_state.ammunition != null and actor_state.ammunition_expended != null and actor_state.ammunition[ammunition_type]
-        != null and actor_state.ammunition_expended[ammunition_type] > 0
+    - condition: actor_state.ammunition != null and actor_state.ammunition_expended != null and ammunition_type
+        in actor_state.ammunition and ammunition_type in actor_state.ammunition_expended and actor_state.ammunition_expended[ammunition_type]
+        > 0
       error: The creature has no tracked expended ammunition of this type.
     effects:
     - set:
@@ -70840,9 +70935,20 @@ tools:
         condition: _equipped_two_handed == false or 'versatile' in _equipped_weapon_info.properties or
           'two_handed' in _equipped_weapon_info.properties or 'two_handed_unless_mounted' in _equipped_weapon_info.properties
         error: This weapon has no two-handed attack mode.
+    - call: settle_srd_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: '{_equipped_weapon_info.ammunition_type}'
+      condition: '''ammunition'' in _equipped_weapon_info.properties'
+    - call: settle_srd_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: dart
+      condition: _equipped_weapon == 'dart'
     - require:
         condition: '''ammunition'' not in _equipped_weapon_info.properties or (actor_state.ammunition
-          != null and actor_state.ammunition[_equipped_weapon_info.ammunition_type] >= 1)'
+          != null and _equipped_weapon_info.ammunition_type in actor_state.ammunition and actor_state.ammunition[_equipped_weapon_info.ammunition_type]
+          >= 1)'
         error: This ranged weapon requires one available piece of its declared ammunition.
     - require:
         condition: _equipped_weapon != 'dart' or (actor_state.resources != null and actor_state.resources.darts
@@ -111469,9 +111575,20 @@ tools:
         condition: _equipped_two_handed == false or 'versatile' in _equipped_weapon_info.properties or
           'two_handed' in _equipped_weapon_info.properties or 'two_handed_unless_mounted' in _equipped_weapon_info.properties
         error: This weapon has no two-handed attack mode.
+    - call: settle_srd_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: '{_equipped_weapon_info.ammunition_type}'
+      condition: '''ammunition'' in _equipped_weapon_info.properties'
+    - call: settle_srd_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: dart
+      condition: _equipped_weapon == 'dart'
     - require:
         condition: '''ammunition'' not in _equipped_weapon_info.properties or (actor_state.ammunition
-          != null and actor_state.ammunition[_equipped_weapon_info.ammunition_type] >= 1)'
+          != null and _equipped_weapon_info.ammunition_type in actor_state.ammunition and actor_state.ammunition[_equipped_weapon_info.ammunition_type]
+          >= 1)'
         error: This ranged weapon requires one available piece of its declared ammunition.
     - require:
         condition: _equipped_weapon != 'dart' or (actor_state.resources != null and actor_state.resources.darts
@@ -307879,9 +307996,20 @@ tools:
         condition: _equipped_two_handed == false or 'versatile' in _equipped_weapon_info.properties or
           'two_handed' in _equipped_weapon_info.properties or 'two_handed_unless_mounted' in _equipped_weapon_info.properties
         error: This weapon has no two-handed attack mode.
+    - call: settle_srd_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: '{_equipped_weapon_info.ammunition_type}'
+      condition: '''ammunition'' in _equipped_weapon_info.properties'
+    - call: settle_srd_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: dart
+      condition: _equipped_weapon == 'dart'
     - require:
         condition: '''ammunition'' not in _equipped_weapon_info.properties or (actor_state.ammunition
-          != null and actor_state.ammunition[_equipped_weapon_info.ammunition_type] >= 1)'
+          != null and _equipped_weapon_info.ammunition_type in actor_state.ammunition and actor_state.ammunition[_equipped_weapon_info.ammunition_type]
+          >= 1)'
         error: This ranged weapon requires one available piece of its declared ammunition.
     - require:
         condition: _equipped_weapon != 'dart' or (actor_state.resources != null and actor_state.resources.darts
@@ -365334,13 +365462,21 @@ tools:
       - require:
           condition: attack_mode != 'thrown' or 'thrown' in _held_info.properties
           error: The weapon in your hand can't be thrown.
+      - set:
+          field: _held_shot
+          value: if(_held_weapon_id == 'dart', 'dart', _held_info.ammunition_type)
+      - call: read_srd_ammunition
+        params:
+          actor_state: '{_actor_state_id}'
+          item: '{_held_shot}'
+        export_context:
+          _held_shots: _shots_left
+        condition: _held_weapon_id == 'dart' or 'ammunition' in _held_info.properties
       - require:
-          condition: '''ammunition'' not in _held_info.properties or (actor_state.ammunition != null and
-            actor_state.ammunition[_held_info.ammunition_type] >= 1)'
+          condition: '''ammunition'' not in _held_info.properties or _held_shots >= 1'
           error: No ammunition left for the weapon in your hand.
       - require:
-          condition: _held_weapon_id != 'dart' or (actor_state.resources != null and actor_state.resources.darts
-            != null and actor_state.resources.darts >= 1)
+          condition: _held_weapon_id != 'dart' or _held_shots >= 1
           error: No darts left.
       - require:
           condition: attack_ability != 'strength' or _held_info.kind == 'melee' or 'finesse' in _held_info.properties
