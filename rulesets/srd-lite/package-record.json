@@ -18,6 +18,7 @@
     "host_contract": 1,
     "requires": [
       "campaign_starting_events.v1",
+      "character_features.v1",
       "character_rule_results.v1",
       "entity_creation.v1",
       "participant_mutation.v1",
@@ -35,7 +36,7 @@
   },
   "content_declarations": "content/content-declarations.json",
   "content_kind": "ruleset",
-  "content_sha256": "5e68819eb0f6f4d62ff5d5ff9874528e4ce5b6971284efb05ae6c071cb5e4b69",
+  "content_sha256": "2efdc4bb49339600b30db1556f4619a4ad89bc5a97de61a97a04da838959dbdf",
   "dependencies": [
     {
       "content_sha256": "a5af232e51e11302b02874c85a289031380c5c03ea967851f63f3f99a79d7ef3",
@@ -67,9 +68,9 @@
       "sha256": "4dceabcd2e0baeac281f7124bb7e1b30bfb6c907e1a15ef05fc997fe28601445"
     },
     {
-      "bytes": 2426,
+      "bytes": 2543,
       "path": "LITE-ANCESTRY-ADAPTATIONS.md",
-      "sha256": "e5f80f788f71c32ff0190c94bf41081cbeea3c879dfd9524162ebcecf0aed317"
+      "sha256": "60281b2fa803e5fe44730ffd0ffc13cd36ec1dddac150134dd0dd2a9e7e9b217"
     },
     {
       "bytes": 1066,
@@ -97,9 +98,9 @@
       "sha256": "43df1803786de700f1f389d14db9a365cd3555c16516f29aa14bac2e2ac1a444"
     },
     {
-      "bytes": 130789,
+      "bytes": 131547,
       "path": "content/character-creation-state.json",
-      "sha256": "016eefbb5cf6eaf3a898a74cf84aef5f7c2d4d7046cd54329766c811983316c1"
+      "sha256": "7924577e87bab290121b4599bd58f78fe4751c071abc84f848290feeaabd8be4"
     },
     {
       "bytes": 7155,
@@ -192,9 +193,9 @@
       "sha256": "09b98a065358f9834cc677c93871aad0fe048fd2d637871948400482084e0d98"
     },
     {
-      "bytes": 28986,
+      "bytes": 29550,
       "path": "prompts/gm-operating-guide.md",
-      "sha256": "0851f8e44ade6349dd79a39d676ce8f8fcaa092cf325c3ae9e1ef69a67bcc655"
+      "sha256": "d55414b3eb486e33c792e2fcb89ae85324cb372035c63c56a3e11e754f8415dd"
     },
     {
       "bytes": 753326,
@@ -212,9 +213,9 @@
       "sha256": "e99cb13cdf36dca41c67b9041bf91a536c8b49c730bb27a8909eb4385a8908e3"
     },
     {
-      "bytes": 15028255,
+      "bytes": 14585712,
       "path": "runtime/ruleset.yaml",
-      "sha256": "315bdaac45bf19a3a91bd0ecb0462a0a47c5b9d34d793f3ac97e9e0072caf751"
+      "sha256": "27af2156df4354272355514da9cd9c73e2f167e3a2aba517b9cb1a0bc2bd11ef"
     },
     {
       "bytes": 59661,
@@ -222,9 +223,9 @@
       "sha256": "363223a289fb2aef7928e0ca2c283b854d2ff5c7c35a3bafe20abb943153211c"
     },
     {
-      "bytes": 293729,
+      "bytes": 272882,
       "path": "support/private-tool-descriptions.json",
-      "sha256": "219afde4e46725fcedcb63a17de687c498ffda8a9f4991259663919f58c50679"
+      "sha256": "5fddaa29bc741a0f0dd07cd035943d844803694cd3188a355490a25b85270ab8"
     }
   ],
   "id": "sylvia.srd-lite.bg3",
@@ -10982,29 +10983,29 @@
             "wizard": []
           },
           "srd_species_ids": {
-            "dragonborn": "dragonborn",
             "Dragonborn": "dragonborn",
-            "dwarf": "dwarf",
-            "Dwarf": "dwarf",
-            "elf": "elf",
-            "Elf": "elf",
-            "gnome": "gnome",
-            "Gnome": "gnome",
-            "goliath": "goliath",
-            "Goliath": "goliath",
-            "halfling": "halfling",
-            "Halfling": "halfling",
-            "human": "human",
-            "Human": "human",
-            "orc": "orc",
-            "Orc": "orc",
-            "tiefling": "tiefling",
-            "Tiefling": "tiefling",
             "Drow": "elf",
-            "High Elf": "elf",
-            "Wood Elf": "elf",
+            "Dwarf": "dwarf",
+            "Elf": "elf",
             "Forest Gnome": "gnome",
-            "Rock Gnome": "gnome"
+            "Gnome": "gnome",
+            "Goliath": "goliath",
+            "Halfling": "halfling",
+            "High Elf": "elf",
+            "Human": "human",
+            "Orc": "orc",
+            "Rock Gnome": "gnome",
+            "Tiefling": "tiefling",
+            "Wood Elf": "elf",
+            "dragonborn": "dragonborn",
+            "dwarf": "dwarf",
+            "elf": "elf",
+            "gnome": "gnome",
+            "goliath": "goliath",
+            "halfling": "halfling",
+            "human": "human",
+            "orc": "orc",
+            "tiefling": "tiefling"
           },
           "srd_species_lineages": {
             "elf": [

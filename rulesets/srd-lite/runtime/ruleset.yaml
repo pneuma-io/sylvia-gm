@@ -45715,6 +45715,49 @@ resources:
     - start_srd_control_behavior_turn
     - start_srd_control_order_turn
     - take_srd_turn_start_action
+character_features:
+  kind: creature
+  sources:
+    class:
+      from: actor.data.classes
+      id: row.id
+      level: row.level
+      names: srd_advancement_class_names
+    subclass:
+      from: actor.data.classes
+      id: actor.data.subclasses[row.id]
+      level: row.level
+  moments:
+    test:
+      gives:
+        kind: [ability_check, saving_throw, attack_roll]
+        ability: [strength, dexterity, constitution, intelligence, wisdom, charisma]
+        skill: text
+        tool: text
+      changes:
+        advantage: any
+    initiative_roll:
+      changes:
+        advantage: any
+  features:
+    danger_sense:
+      label: Danger Sense
+      held_by: {class: barbarian, level: 2}
+      answers:
+        at: test
+        when: kind == 'saving_throw' and ability == 'dexterity' and not ('incapacitated' in actor_state.conditions
+          or 'paralyzed' in actor_state.conditions or 'petrified' in actor_state.conditions or 'stunned'
+          in actor_state.conditions or 'unconscious' in actor_state.conditions)
+        changes: {advantage: true}
+    remarkable_athlete:
+      label: Remarkable Athlete
+      held_by: {subclass: champion, level: 3}
+      answers:
+      - at: test
+        when: kind == 'ability_check' and ability == 'strength' and skill == 'athletics'
+        changes: {advantage: true}
+      - at: initiative_roll
+        changes: {advantage: true}
 tools:
   prepare_srd_creature_space_route:
     pre_conditions:
@@ -58105,6 +58148,26 @@ tools:
           and save_avoids_condition in actor_state.timed_condition_save_advantages) or actor_state.spell_foresight
           == true or (actor_state.spell_d20_advantages != null and actor_state.spell_d20_advantages[ability].kinds[kind]
           == true)
+    - moment:
+        name: test
+        holder: actor_state
+        gives:
+          kind: kind
+          ability: ability
+          skill: skill
+          tool: tool
+      store_as: _features
+    - set:
+        field: _effective_advantage
+        value: true
+      condition: _features.advantage == true
+    - set:
+        field: _features_said
+        value: null
+    - set:
+        field: _features_said
+        value: _features.said
+      condition: len(_features.said) > 0
     - condition: actor_state != null and actor_state.rage_active == true and ability == 'strength' and (kind
         == 'ability_check' or kind == 'saving_throw')
       on_true:
@@ -58637,6 +58700,10 @@ tools:
           value:
             path: context._d20_test.results
           optional: true
+        - label: Advantage from
+          value:
+            path: context._features_said
+          optional: true
         - label: Luck
           value:
             path: context._luck_note
@@ -58782,6 +58849,7 @@ tools:
         use_glibness: '{use_glibness}'
         finding_target: '{_rider_native_finding_id}'
       export_context:
+        _features_said: _features_said
         _luck_note: _luck_note
         _heroic_note: _heroic_note
         _d20_test: _d20_test
@@ -59011,6 +59079,10 @@ tools:
           value:
             path: context._d20_test.results
           optional: true
+        - label: Advantage from
+          value:
+            path: context._features_said
+          optional: true
         - label: Luck
           value:
             path: context._luck_note
@@ -59115,6 +59187,7 @@ tools:
         forego_save: false
         save_avoids_condition: '{condition}'
       export_context:
+        _features_said: _features_said
         _luck_note: _luck_note
         _heroic_note: _heroic_note
         _d20_test: _d20_test
@@ -59335,6 +59408,10 @@ tools:
         - label: D20 results
           value:
             path: context._d20_test.results
+          optional: true
+        - label: Advantage from
+          value:
+            path: context._features_said
           optional: true
         - label: Luck
           value:
@@ -63851,6 +63928,7 @@ tools:
         disadvantage: '{disadvantage}'
         forego_save: false
       export_context:
+        _features_said: _features_said
         _luck_note: _luck_note
         _heroic_note: _heroic_note
         _d20_total: _adjusted_total
@@ -67612,6 +67690,7 @@ tools:
         disadvantage: '{disadvantage}'
         forego_save: false
       export_context:
+        _features_said: _features_said
         _luck_note: _luck_note
         _heroic_note: _heroic_note
         _escape_outcome: _outcome
@@ -67695,6 +67774,10 @@ tools:
         - label: D20 results
           value:
             path: context._d20_test.results
+        - label: Advantage from
+          value:
+            path: context._features_said
+          optional: true
         - label: Luck
           value:
             path: context._luck_note
@@ -68666,6 +68749,10 @@ tools:
           value:
             path: context._d20_test.results
           optional: true
+        - label: Advantage from
+          value:
+            path: context._features_said
+          optional: true
         - label: Luck
           value:
             path: context._luck_note
@@ -68838,6 +68925,7 @@ tools:
         disadvantage: '{disadvantage}'
         forego_save: false
       export_context:
+        _features_said: _features_said
         _luck_note: _luck_note
         _heroic_note: _heroic_note
         _d20_total: _adjusted_total
@@ -69070,6 +69158,10 @@ tools:
           value:
             path: context._d20_test.results
           optional: true
+        - label: Advantage from
+          value:
+            path: context._features_said
+          optional: true
         - label: Luck
           value:
             path: context._luck_note
@@ -69266,6 +69358,7 @@ tools:
         forego_save: false
         finding_target: '{_rider_native_finding_id}'
       export_context:
+        _features_said: _features_said
         _luck_note: _luck_note
         _heroic_note: _heroic_note
         _d20_total: _adjusted_total
@@ -69506,6 +69599,10 @@ tools:
           value:
             path: context._d20_test.results
           optional: true
+        - label: Advantage from
+          value:
+            path: context._features_said
+          optional: true
         - label: Luck
           value:
             path: context._luck_note
@@ -69670,6 +69767,7 @@ tools:
         disadvantage: '{disadvantage}'
         forego_save: false
       export_context:
+        _features_said: _features_said
         _luck_note: _luck_note
         _heroic_note: _heroic_note
         _d20_total: _adjusted_total
@@ -69901,6 +69999,10 @@ tools:
         - label: D20 results
           value:
             path: context._d20_test.results
+          optional: true
+        - label: Advantage from
+          value:
+            path: context._features_said
           optional: true
         - label: Luck
           value:
@@ -154885,6 +154987,14 @@ tools:
           field: _illumination_initiative_advantage
           value: false
         condition: _illumination_suppressed == true
+    - moment:
+        name: initiative_roll
+        holder: actor_state
+      store_as: _features
+    - set:
+        field: _illumination_initiative_advantage
+        value: true
+      condition: _features.advantage == true
     metadata:
       category: internal
       visible_to_player: false
@@ -327574,6 +327684,19 @@ tools:
           and save_avoids_condition in actor_state.timed_condition_save_advantages) or actor_state.spell_foresight
           == true or (actor_state.spell_d20_advantages != null and actor_state.spell_d20_advantages[ability].kinds[kind]
           == true)
+    - moment:
+        name: test
+        holder: actor_state
+        gives:
+          kind: kind
+          ability: ability
+          skill: skill
+          tool: tool
+      store_as: _features
+    - set:
+        field: _effective_advantage
+        value: true
+      condition: _features.advantage == true
     - condition: actor_state != null and actor_state.rage_active == true and ability == 'strength' and (kind
         == 'ability_check' or kind == 'saving_throw')
       on_true:

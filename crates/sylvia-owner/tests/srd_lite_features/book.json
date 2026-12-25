@@ -1,0 +1,25 @@
+{
+  "danger_sense": {
+    "book": "SRD 5.2.1, Barbarian, level 2: Danger Sense. You have Advantage on Dexterity saving throws unless you have the Incapacitated condition.",
+    "holder": {"class": "barbarian", "level": 2},
+    "rolls": [
+      {"save": "dexterity", "advantage": true},
+      {"save": "dexterity", "conditions": ["incapacitated"], "advantage": false},
+      {"save": "dexterity", "conditions": ["prone"], "advantage": true},
+      {"save": "strength", "advantage": false},
+      {"check": "dexterity", "skill": "acrobatics", "advantage": false},
+      {"initiative": true, "advantage": false}
+    ]
+  },
+  "remarkable_athlete": {
+    "book": "SRD 5.2.1, Fighter, Champion, level 3: Remarkable Athlete. You have Advantage on Initiative rolls and Strength (Athletics) checks. (The move after a Critical Hit isn't in the game yet.)",
+    "holder": {"class": "fighter", "subclass": "champion", "level": 3},
+    "rolls": [
+      {"check": "strength", "skill": "athletics", "advantage": true},
+      {"check": "dexterity", "skill": "acrobatics", "advantage": false},
+      {"check": "strength", "advantage": false},
+      {"save": "strength", "advantage": false},
+      {"initiative": true, "advantage": true}
+    ]
+  }
+}
