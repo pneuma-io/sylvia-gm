@@ -69,6 +69,14 @@ pub fn receipt(receipt: &MechanicsExecutionReceipt) -> JsonMap {
     }
 }
 
+/// What ending a question gave: the action's receipt, or its next question.
+pub fn execution(execution: &sylvia_app::authority::actions::ActionExecution) -> JsonMap {
+    match execution {
+        sylvia_app::authority::actions::ActionExecution::Receipt(receipt) => action_receipt(receipt),
+        sylvia_app::authority::actions::ActionExecution::AwaitingChoice(receipt) => awaiting_choice(receipt),
+    }
+}
+
 /// A player action's answer: its receipt, its saved choice, or the preview mapping.
 pub fn player_action(answer: &PlayerActionAnswer) -> JsonMap {
     match answer {

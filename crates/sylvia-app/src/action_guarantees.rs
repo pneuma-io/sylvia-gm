@@ -30,6 +30,7 @@ use crate::package_mechanic::{MechanicFailure, PackageMechanic};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{MechanicContext, MechanicOutcome};
 use sylvia_domain::error::DomainError;
+use sylvia_engine::dice::RolledDie;
 use sylvia_engine::ruleset::action_guarantees::{ActionGuarantees, Boundary, Exit, Lifetime, PendingKind};
 
 /// The most states one boundary resolves; more means a boundary exit that leaves its state open.
@@ -38,19 +39,23 @@ const MAX_RESOLUTIONS: usize = 32;
 /// The consequence kind of a guarantee gap.
 pub const GAP: &str = "action_guarantee_gap";
 
-/// Run `mechanic`'s tool against `context` with the runtime's guarantees.
+/// Run `mechanic`'s tool against `context` with the runtime's guarantees. `rolled` takes the dice of
+/// the steps it resolves first and of the tool itself.
 pub(crate) fn execute(
     mechanic: &PackageMechanic,
     context: &MechanicContext,
+    rolled: &mut Vec<RolledDie>,
 ) -> Result<MechanicOutcome, MechanicFailure> {
     let name = mechanic.tool_name();
-    let Some(guarantees) = mechanic.guarantees() else { return mechanic.run(name, context, None, false) };
+    let Some(guarantees) = mechanic.guarantees() else {
+        return mechanic.run_noting(name, context, None, false, rolled);
+    };
     let mut working = context.clone();
     let mut resolved = Vec::new();
     if let Some(boundary) = guarantees.boundary(name) {
-        resolve_open(mechanic, &guarantees, boundary, &mut working, &mut resolved)?;
+        resolve_open(mechanic, &guarantees, boundary, &mut working, &mut resolved, rolled)?;
     }
-    let outcome = mechanic.run(name, &working, None, false)?;
+    let outcome = mechanic.run_noting(name, &working, None, false, rolled)?;
     let mut gaps = Vec::new();
     let mut after_boundary = Vec::new();
     let mut left_open = Vec::new();
@@ -269,6 +274,7 @@ fn resolve_open(
     boundary: Boundary,
     working: &mut MechanicContext,
     resolved: &mut Vec<(String, MechanicOutcome)>,
+    rolled: &mut Vec<RolledDie>,
 ) -> Result<(), MechanicFailure> {
     let namespace = mechanic.namespace();
     let ends = match boundary {
@@ -295,7 +301,8 @@ fn resolve_open(
         let mut done = false;
         for exit in exits {
             let context = exit_context(working, exit, &id);
-            match mechanic.run(&exit.tool, &context, Some(&salt("boundary", kind, &id)), false) {
+            match mechanic.run_noting(&exit.tool, &context, Some(&salt("boundary", kind, &id)), false, rolled)
+            {
                 Ok(outcome) if outcome.choice.is_some() => {
                     return Err(rejected(&format!(
                         "The open {} needs a player's choice before {ends} can end; resolve it first.",

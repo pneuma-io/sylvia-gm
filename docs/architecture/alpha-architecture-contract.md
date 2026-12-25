@@ -332,6 +332,16 @@ with private spatial-query evidence omitted. This neither fabricates provider to
 executes the action again. Ruleset-defined response triggers and response-only retry use this saved
 mechanics result.
 
+The player can always set an open mechanics choice aside instead of answering it, from its card or in words to the Game Master
+(`set_mechanics_choice_aside`; `set_question_aside` is the Game Master's operation, offered only while
+a question is open). What becomes of the action follows from what the Ruleset declares on the
+question. One with a `decline` option is an offer raised inside an action that goes on without it: that
+option is taken. Any other question belongs to the action that asked, which is saved as one that did
+not happen: it had written nothing, so nothing was spent. An offer whose "no" the rules refuse drops its
+action too. The saved result keeps the question, what became of the action and the dice that no longer
+count under `set_aside`, and the Story shows them as an entry of its own, never as an answer. An automatic
+step whose question was set aside is not repeated by the app; the Game Master may take it.
+
 A tool's `metadata.player_controls` chooses `confirmation: none|required` and
 `response: on_request|automatic`; absent policy defaults to immediate execution and an explicit
 response request. Its optional `preview` uses the shared card declaration with selected parameters,

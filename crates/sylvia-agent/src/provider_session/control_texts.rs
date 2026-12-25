@@ -32,17 +32,29 @@ fn text_or_null(value: Option<&str>) -> Json {
 /// The Ruleset-required lifecycle operations beside the current inference, or `None` when there are
 /// none.
 pub fn engine_turn_control_message(aliases: &IndexMap<String, ModelMechanicsTool>) -> Option<JsonMap> {
-    let required: Vec<Json> = aliases
+    let required = engine_steps(aliases);
+    if required.is_empty() {
+        return None;
+    }
+    Some(control("engine_turn_control", &compact(&json!({"required_before_narration": required}))))
+}
+
+/// The automatic step the player's question set aside, now the GM's to take or leave; `None` when
+/// this round does not offer it.
+pub fn automatic_step_left_message(aliases: &IndexMap<String, ModelMechanicsTool>) -> Option<JsonMap> {
+    let steps = engine_steps(aliases);
+    (!steps.is_empty()).then(|| control("automatic_step_left", &compact(&json!({"steps": steps}))))
+}
+
+/// The automatic steps this round's list has.
+fn engine_steps(aliases: &IndexMap<String, ModelMechanicsTool>) -> Vec<Json> {
+    aliases
         .iter()
         .filter(|(_, tool)| tool.model_behavior == ModelToolBehavior::RequiredEngineTransition)
         .map(|(alias, tool)| {
             json!({"provider_tool_name": alias, "operation": tool.name, "description": tool.description})
         })
-        .collect();
-    if required.is_empty() {
-        return None;
-    }
-    Some(control("engine_turn_control", &compact(&json!({"required_before_narration": required}))))
+        .collect()
 }
 
 /// Required starting choices, kept apart from story narration and player speech.

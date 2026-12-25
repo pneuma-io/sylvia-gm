@@ -2261,6 +2261,7 @@ pub fn recorded_execution(value: &J) -> ActionExecution {
                         label: text(option, "label"),
                     })
                     .collect(),
+                decline: None,
             },
             choice_sequence: value["choice_sequence"].as_i64().unwrap(),
         }),

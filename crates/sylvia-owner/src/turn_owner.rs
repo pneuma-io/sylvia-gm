@@ -15,7 +15,7 @@ use sylvia_agent::stateless_mcp::listing::CatalogEntry;
 use sylvia_agent::stateless_mcp::AuthorityFailure;
 use sylvia_app::action_sequences::{self, ComposeRequest, ExecuteRequest};
 use sylvia_app::actor_decisions::ActorDecisionRequest;
-use sylvia_app::authority::actions::{self, ActionError, ActionExecution};
+use sylvia_app::authority::actions::{self, set_aside, ActionError, ActionExecution};
 use sylvia_app::authority::actor_decisions as authority_actor_decisions;
 use sylvia_app::authority::narration_attempts::{self as narration, NarrationStart};
 use sylvia_app::authority::narration_attempts::{RetryNarration, RetryStream};
@@ -27,7 +27,7 @@ use sylvia_base::{CodedResult, Json, JsonMap};
 use sylvia_domain::authority::ModelDecisionBoundary;
 use sylvia_domain::authority::{
     ActionCommand, ActionReceipt, CanonicalEvent, CanonicalReplay, ManualRetryResult, NarrationInterruption,
-    ProseChannel, RetryNarrationInput,
+    PendingMechanicsAction, ProseChannel, RetryNarrationInput,
 };
 use sylvia_domain::package_library::PackageLockRecord;
 use sylvia_domain::provider_records::ProviderPrivateRecord;
@@ -340,6 +340,42 @@ impl TurnOwner for OwnerReads {
                 .await
                 .map_err(authority_failure)
         })
+    }
+
+    fn open_question<'a>(
+        &'a self,
+        campaign_id: &'a str,
+    ) -> BoxFuture<'a, CodedResult<Option<PendingMechanicsAction>>> {
+        Box::pin(async move {
+            let campaign_id = campaign_id.to_owned();
+            self.store()
+                .call(move |store| store.pending_mechanics_action(&campaign_id))
+                .await
+                .map_err(store_error)
+        })
+    }
+
+    fn set_question_aside<'a>(
+        &'a self,
+        session_id: &'a str,
+        request_id: &'a str,
+        question: &'a PendingMechanicsAction,
+    ) -> BoxFuture<'a, Result<ActionExecution, AuthorityFailure>> {
+        Box::pin(async move {
+            set_aside::set_open_question_aside(
+                self.store(),
+                self.owner_id(),
+                session_id,
+                request_id,
+                question,
+            )
+            .await
+            .map_err(authority_failure)
+        })
+    }
+
+    fn dropped_last<'a>(&'a self, campaign_id: &'a str) -> BoxFuture<'a, CodedResult<Option<String>>> {
+        Box::pin(async move { set_aside::dropped_last(self.store(), campaign_id).await.map_err(store_error) })
     }
 
     fn search_campaign_knowledge<'a>(

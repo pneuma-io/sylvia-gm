@@ -47,6 +47,7 @@ pub async fn dispatch(context: &DispatchContext, method: Method, params: &JsonMa
         M::Catalog => campaigns::opening::handle_catalog(context, parse(params)?).await,
         M::ExecuteAction => answer(context, C::ExecuteAction, params).await,
         M::ResolveMechanicsChoice => answer(context, C::ResolveMechanicsChoice, params).await,
+        M::SetMechanicsChoiceAside => answer(context, C::SetMechanicsChoiceAside, params).await,
         M::ExecutePlayerAction => answer(context, C::ExecutePlayerAction, params).await,
         M::PreviewPlayerAction => answer(context, C::PreviewPlayerAction, params).await,
         M::CampaignPanels => answer(context, C::CampaignPanels, params).await,

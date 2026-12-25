@@ -217,6 +217,7 @@ fn receipt(record: &Json) -> PlayerActionAnswer {
                         label: text(&option["label"]),
                     })
                     .collect(),
+                decline: None,
             },
             choice_sequence: record["choice_sequence"].as_i64().unwrap(),
         }),
@@ -470,6 +471,7 @@ impl SequenceOwner for Scripted {
             Ok((!hit.is_null()).then(|| IdempotencyHit {
                 payload_hash: text(&hit["payload_hash"]),
                 receipt: action_receipt(&hit["receipt"]),
+                asked_first: false,
             }))
         })
     }

@@ -49,6 +49,9 @@ pub(crate) fn pending_from_row(row: &Named<'_>) -> StoreResult<PendingMechanicsA
         for key in ["choice_id", "prompt", "options"] {
             request.insert(key.into(), descriptor.get(key)?.clone());
         }
+        if let Some(decline) = descriptor.get("decline") {
+            request.insert("decline".into(), decline.clone());
+        }
         let choice = choice_from_payload(&Json::Object(request)).ok()?;
         let answers = answers_from_payload(descriptor.get("prior_answers").unwrap_or(&Json::Null)).ok()?;
         Some((choice, answers))
@@ -86,7 +89,7 @@ pub(crate) fn pending_from_row(row: &Named<'_>) -> StoreResult<PendingMechanicsA
     })
 }
 
-fn table_exists(connection: &Connection, name: &str) -> StoreResult<bool> {
+pub(crate) fn table_exists(connection: &Connection, name: &str) -> StoreResult<bool> {
     Ok(!named_rows(connection, "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", &[&name])?
         .1
         .is_empty())

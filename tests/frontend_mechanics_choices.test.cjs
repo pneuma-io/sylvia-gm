@@ -2,7 +2,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
-const { section } = require('./frontend_sources.cjs');
+const { runFrontend, section } = require('./frontend_sources.cjs');
 
 test('successive choices carry their sequence and narrate only after commit', async () => {
   const code = section('  function wireMechanicsChoiceControls(', '  function renderProjection(');
@@ -202,4 +202,108 @@ test('a choice whose repaint throws still gives its buttons back', async () => {
   assert.deepEqual(buttons.map((button) => button.disabled), [true, true], 'held while the choice is sent');
   await assert.rejects(pending, /Story could not be drawn/);
   assert.deepEqual(buttons.map((button) => button.disabled), [false, false]);
+});
+
+// Setting a question aside: the card's own button beside its answers.
+async function setAsideWith(reply) {
+  const code = section('  function wireMechanicsChoiceControls(', '  function renderProjection(');
+  const sent = [], statuses = [], responses = [], events = [];
+  const dataset = { actionId: 'cast', basisRevision: '3', choiceId: 'keep-or-take', choiceSequence: '1' };
+  const answer = { dataset: { ...dataset, action: 'resolve-mechanics-choice', optionId: 'keep' }, disabled: false };
+  const aside = { dataset: { ...dataset, action: 'set-mechanics-choice-aside' }, disabled: false };
+  const context = {
+    state: { activeCampaignId: 'campaign', activeSessionId: 'session', bridge: {
+      resolve_mechanics_choice: async () => assert.fail('setting aside is never sent as an answer'),
+      set_mechanics_choice_aside: async (command) => {
+        assert.deepEqual([answer.disabled, aside.disabled], [true, true], 'held while it is sent');
+        sent.push(command);
+        return reply();
+      },
+    } },
+    replaceClickHandler: (node, callback) => { node.click = callback; },
+    readSavedQueue: async () => {},
+    renderPlayerProjection: async () => { events.push('render'); },
+    respondToPlayerAction: async (...args) => { responses.push(args); events.push('narrate'); },
+    setInlineStatus: (message) => statuses.push(message),
+    friendlyCommandError: (fallback, error) => fallback + ': ' + error.message,
+  };
+  vm.runInNewContext(code, context);
+  context.wireMechanicsChoiceControls({ querySelectorAll: () => [answer, aside] });
+  await aside.click();
+  assert.deepEqual([answer.disabled, aside.disabled], [false, false], 'given back');
+  return { sent, statuses, responses, events };
+}
+
+test('a question set aside is sent as one, naming the question the player saw', async () => {
+  const { sent } = await setAsideWith(() => ({ status: 'failed' }));
+  // The page's own objects come from another realm, so they are compared as JSON.
+  assert.deepEqual(JSON.parse(JSON.stringify(sent)), [{ campaignId: 'campaign', actionId: 'cast',
+    choiceId: 'keep-or-take', choiceSequence: 1, sessionId: 'session', requestId: 'aside-cast-1' }]);
+});
+
+test('an action that did not happen starts no reply, and one that went on does', async () => {
+  const dropped = await setAsideWith(() => ({ status: 'failed' }));
+  assert.deepEqual(dropped.events, ['render']);
+  assert.deepEqual(dropped.statuses, []);
+  const next = await setAsideWith(() => ({ status: 'awaiting_choice' }));
+  assert.deepEqual(next.events, ['render']);
+  const wentOn = await setAsideWith(() => ({ status: 'committed' }));
+  assert.deepEqual(wentOn.events, ['render', 'narrate']);
+  assert.deepEqual(wentOn.responses, [['campaign', 'session', 'cast']]);
+});
+
+test('a question that could not be set aside says so, and a lost reply is not called a refusal', async () => {
+  const refused = await setAsideWith(() => { throw new Error('This question has already been settled'); });
+  assert.deepEqual(refused.statuses,
+    ['The question was not set aside: This question has already been settled. The saved result is shown.']);
+  const lost = await setAsideWith(() => {
+    throw Object.assign(new Error('The local connection was interrupted.'), { code: 'outcome_unknown' }); });
+  assert.match(lost.statuses[0], /did not confirm that the question was set aside/);
+  assert.doesNotMatch(lost.statuses[0], /was not set aside/);
+  for (const result of [refused, lost]) assert.deepEqual(result.responses, []);
+});
+
+function story() {
+  const sandbox = { window: {}, document: { addEventListener() {} } };
+  runFrontend(sandbox, { expose: { projectionQA: ['renderProjection'] } });
+  return sandbox.window.projectionQA.renderProjection;
+}
+const question = { choice_id: 'keep-or-take', prompt: 'Keep the <b>old</b> ward?',
+  options: [{ option_id: 'keep', label: 'Keep <i>it</i>' }, { option_id: 'take', label: 'Take the new one' }] };
+const card = (result, status = 'committed') => story()({ kind: 'tool_card', sequence: 4, action_id: 'cast',
+  safe_payload: { status, result } });
+
+test('every open question can be set aside, and the card says what that does before the click', () => {
+  const payload = { ...question, action_id: 'cast', basis_revision: 3, choice_sequence: 0 };
+  const own = story()({ kind: 'mechanics_choice', action_id: 'cast', safe_payload: payload });
+  assert.match(own, /data-action="set-mechanics-choice-aside"[^>]*>Set aside<\/button>/);
+  assert.match(own, /The action that asked does not happen, and nothing is spent\./);
+  const offer = story()({ kind: 'mechanics_choice', action_id: 'cast',
+    safe_payload: { ...payload, goes_on_with: 'Take <u>the</u> blow' } });
+  assert.match(offer, /Go on without this offer, as with “Take &lt;u&gt;the&lt;\/u&gt; blow”\./);
+  assert.doesNotMatch(offer, /does not happen/);
+});
+
+test('the entry of a question whose action did not happen shows the dice that no longer count', () => {
+  const html = card({ status: 'failed', code: 'question_set_aside', reason: 'for the Game Master',
+    set_aside: { request_id: 'r', action: 'dropped', question, dice: [{ sides: 4, value: 3 }, { sides: 20, value: 17 }] } },
+  'failed');
+  assert.match(html, /Question set aside/);
+  assert.match(html, /Keep the &lt;b&gt;old&lt;\/b&gt; ward\?/, 'the question is text, never markup');
+  assert.match(html, /did not happen, and nothing was spent/);
+  assert.match(html, /Rolled, and no longer counts: d4: 3, d20: 17\./);
+  assert.doesNotMatch(html, /for the Game Master|Keep &lt;i&gt;|Take the new one/, 'never told as an answer');
+});
+
+test('an offer declined is told beside what the action did, and each one of several is', () => {
+  const offer = { ...question, decline: 'keep' };
+  const result = { set_aside: { request_id: 'r2', action: 'declined', question: offer },
+    mechanics_choice_answers: [
+      { resolution_id: 'r1', request: { ...offer, prompt: 'Spend a guard?' }, option_id: 'keep', set_aside: true },
+      { resolution_id: 'r0', request: { ...offer, prompt: 'Answered in the ordinary way?' }, option_id: 'take' }] };
+  const html = card(result);
+  assert.equal(html.match(/class="story-card labelled-entry question-set-aside"/g).length, 2);
+  assert.match(html, /Spend a guard\?/);
+  assert.match(html, /The action went on without this offer, as with “Keep &lt;i&gt;it&lt;\/i&gt;”\./);
+  assert.doesNotMatch(html, /Answered in the ordinary way/);
 });
