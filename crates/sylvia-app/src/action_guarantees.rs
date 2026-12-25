@@ -26,7 +26,7 @@
 //! Every run goes through `PackageMechanic::run`: the same mechanic, state copies and dice as an
 //! ordinary call. Its seed adds a salt naming the run, so the ordinary call's dice are unchanged.
 
-use crate::package_mechanic::{MechanicFailure, PackageMechanic};
+use crate::package_mechanic::{MechanicFailure, PackageMechanic, PART_NOT_WORKED_OUT};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{MechanicContext, MechanicOutcome};
 use sylvia_domain::error::DomainError;
@@ -390,6 +390,9 @@ fn merged(
             merged.participant_mutations.push(mutation.clone());
         }
         merged.consequences.extend(step.consequences.iter().cloned());
+        if let Some(words) = step.result.get(PART_NOT_WORKED_OUT) {
+            merged.result.insert(PART_NOT_WORKED_OUT.into(), words.clone());
+        }
         if let Some(tool) = tool {
             let mut entry = JsonMap::new();
             entry.insert("tool".into(), tool.as_str().into());

@@ -22,6 +22,7 @@ use crate::session_loop::{
     ProviderControl, SessionFailure, SessionInputKind, SessionProvider, SessionProviderInput,
     SessionRunRequest,
 };
+use serde_json::json;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 use sylvia_app::action_sequences::{
@@ -39,6 +40,7 @@ use sylvia_app::authority::sequence_owner::AuthoritySequences;
 use sylvia_app::authority::{content_reads, direct_actions, player_reads, snapshots, turn_reads, turns};
 use sylvia_app::bundled_packages::BundledPackages;
 use sylvia_app::knowledge_search;
+use sylvia_app::package_mechanic::VALUE_NOT_WORKED_OUT;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::authority::{
     owned_payload, Participant, ParticipantFields, PlayerProjectionKind, StateValue, WriterRole,
@@ -333,22 +335,61 @@ fn rank_references(query: &str, references: &[KnowledgeReference]) -> CodedResul
 
 /// A finished scenario: `{"id", "status", "steps"}`, with `"failures"` when the scenario itself
 /// raised.
-fn scenario_result(scenario: &JsonMap, status: &str, steps: Vec<Json>, failure: Option<String>) -> JsonMap {
+fn scenario_result(
+    scenario: &JsonMap,
+    steps: Vec<Json>,
+    outcome: Result<Playthrough, ScenarioError>,
+) -> JsonMap {
+    let (status, failures) = match outcome {
+        Ok(played) if played.to_the_end && played.not_worked_out.is_empty() => ("passed", Vec::new()),
+        Ok(played) => ("failed", played.not_worked_out),
+        Err(error) => ("failed", vec![json!({"message": failure_message(&error)})]),
+    };
     let mut result = JsonMap::new();
     result.insert("id".into(), scenario.get("id").cloned().unwrap_or(Json::Null));
     result.insert("status".into(), status.into());
     result.insert("steps".into(), Json::Array(steps));
-    if let Some(message) = failure {
-        let mut failure = JsonMap::new();
-        failure.insert("message".into(), Json::String(message));
-        result.insert("failures".into(), Json::Array(vec![Json::Object(failure)]));
+    if !failures.is_empty() {
+        result.insert("failures".into(), Json::Array(failures));
     }
     result
 }
 
+/// How a scenario that raised nothing itself went.
+struct Playthrough {
+    /// Every step passed.
+    to_the_end: bool,
+    /// The values its actions couldn't work out, one failure each.
+    not_worked_out: Vec<Json>,
+}
+
+/// The values the scenario's actions couldn't work out, each rule's value once, as failures the
+/// ruleset's author can act on.
+async fn values_not_worked_out(store: &StoreHandle) -> Result<Vec<Json>, ScenarioError> {
+    let mut failures: Vec<Json> = Vec::new();
+    let saved = snapshots::snapshot(store, CAMPAIGN_ID).await?.consequences;
+    let refused = store.narration().mechanics_diagnostics();
+    let records = saved.into_iter().map(|record| Json::from(record.payload)).chain(refused);
+    for payload in records.filter(|payload| payload["kind"] == VALUE_NOT_WORKED_OUT) {
+        let text = |key: &str| payload.get(key).and_then(Json::as_str).unwrap_or_default();
+        let (rule, value, reason) = (text("rule"), text("value"), text("reason"));
+        if failures.iter().any(|known| known["rule"] == rule && known["value"] == value) {
+            continue;
+        }
+        let message = format!(
+            "{rule}: the value {value:?} couldn't be worked out ({reason}). Correct it, or, if it may be empty \
+             here, write value_or(..., null), or unset_names: empty on a set step that keeps many names."
+        );
+        let failure = json!({"code": VALUE_NOT_WORKED_OUT, "rule": rule, "value": value, "message": message});
+        failures.push(failure);
+    }
+    Ok(failures)
+}
+
 /// `run_scenario(archive, scenario, directory)`: the worker-only entry. Its fresh database in
 /// `directory` and the process-local dice cannot touch live campaigns. Never fails: what the
-/// scenario raised is its failed result, with `"failures": [{"message"}]`.
+/// scenario raised is its failed result, with `"failures": [{"message"}]`. A scenario whose steps all
+/// pass still fails when an action had a value its rule couldn't work out, one failure for each.
 ///
 /// Every store handle is dropped and the store thread joined before it returns, so the caller
 /// can remove `directory`.
@@ -388,12 +429,13 @@ pub async fn run_scenario_through_updates(
     // the owner's mechanics on any thread included, reads the script until the owner is closed.
     // The worker runs one scenario at a time, so a source already held is the port's own fault.
     let Ok(dice) = install_roll_source(Box::new(rolls.clone())) else {
-        let error = ScenarioError::raised("RollSourceAlreadyInstalled");
-        return scenario_result(scenario, "failed", steps, Some(failure_message(&error)));
+        return scenario_result(scenario, steps, Err(ScenarioError::raised("RollSourceAlreadyInstalled")));
     };
     let context = ScenarioContext { archive, scenario, owner, updates, rolls: &rolls };
     let mut played = Played { receipt: None, tool_results: Vec::new(), updates: 0 };
     let mut from = 0;
+    // A refused value's record is gone once its owner closes, so each span's are kept here.
+    let mut not_worked_out: Vec<Json> = Vec::new();
     let outcome = loop {
         let until = reopening(scenario, from);
         let path = directory.join("campaign.sqlite3");
@@ -417,19 +459,24 @@ pub async fn run_scenario_through_updates(
             // The store panicked: the scenario fails.
             Err(_) => Err(ScenarioError::raised("Exception")),
         };
+        let outcome = outcome.map(|ended| {
+            for failure in ended.not_worked_out {
+                if !not_worked_out.contains(&failure) {
+                    not_worked_out.push(failure);
+                }
+            }
+            ended.to_the_end
+        });
         match (until, &outcome) {
-            (Some(until), Ok("passed")) => {
+            (Some(until), Ok(true)) => {
                 steps.push(Json::Object(step_entry(until, Vec::new(), JsonMap::new())));
                 from = until + 1;
             }
-            _ => break outcome,
+            _ => break outcome.map(|to_the_end| Playthrough { to_the_end, not_worked_out }),
         }
     };
     drop(dice);
-    match outcome {
-        Ok(status) => scenario_result(scenario, status, steps, None),
-        Err(error) => scenario_result(scenario, "failed", steps, Some(failure_message(&error))),
-    }
+    scenario_result(scenario, steps, outcome)
 }
 
 /// The next `reopen` step at or after `from` (Sylvia's own scenarios): the player closes Sylvia
@@ -451,14 +498,14 @@ struct ScenarioContext<'a> {
 
 /// The scenario inside its owner: the campaign and its session, then each step from the first of
 /// `span` up to its second, where the campaign is closed. A later span goes on from what is saved.
-/// `Ok` is the scenario's status (a failed step ends it); `Err` is what the scenario itself raised.
+/// `Ok` is how the span went (a failed step ends it); `Err` is what the scenario itself raised.
 async fn play(
     context: &ScenarioContext<'_>,
     store: &StoreHandle,
     (from, until): (usize, Option<usize>),
     played: &mut Played,
     steps: &mut Vec<Json>,
-) -> Result<&'static str, ScenarioError> {
+) -> Result<Playthrough, ScenarioError> {
     let ScenarioContext { archive, scenario, owner, updates, rolls } = *context;
     store.narration().set_disconnect_grace(1.0)?;
     if from == 0 {
@@ -510,13 +557,16 @@ async fn play(
         let failed = entry.get("status").is_some_and(|status| status == "failed");
         steps.push(Json::Object(entry));
         if failed {
-            return Ok("failed");
+            return Ok(Playthrough {
+                to_the_end: false,
+                not_worked_out: values_not_worked_out(store).await?,
+            });
         }
     }
     if until.is_none() {
         rolls.assert_finished()?;
     }
-    Ok("passed")
+    Ok(Playthrough { to_the_end: true, not_worked_out: values_not_worked_out(store).await? })
 }
 
 /// What one step leaves for the next: the latest receipt and the turn's tool results.
