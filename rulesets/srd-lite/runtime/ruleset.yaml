@@ -78652,7 +78652,7 @@ tools:
             key: plane
             value: '{plane}'
             missing_matches: '{_flight_missing_plane}'
-          max_steps: 10000
+          max_steps: 200000
       store_as: _flight_way
     - set:
         field: _flight_spent
