@@ -868,6 +868,7 @@
     };
     state.tacticalViews[surfaceId] = view;
     view.zoom = Number.isFinite(view.zoom) ? Math.max(0.5, Math.min(2, view.zoom)) : 1;
+    if (surface && continuous) placeGroundClickAgain(surface, view, selection, dimensions);
     const previewState = surface
       ? tacticalPreviewState(surface, view)
       : {
@@ -1229,6 +1230,39 @@
       `;width:${width * scale}px;height:${depth * scale}px;` +
       `border-radius:${footprint.kind === 'circle' ? '50%' : '3px'};transform:translate(-50%, -50%)${interaction}`
     );
+  }
+  // Where a click on open ground puts the chosen point. A creature stands in the middle of the squares it
+  // fills: the middle of one, or the corner between four when it is two squares wide. A round area is
+  // centred on a corner.
+  /** @param {JsonRecord} surface @param {number[]} clicked @param {Dimensions} dimensions */
+  function tacticalGroundPoint(surface, clicked, dimensions) {
+    const { cellSize, lower, upper } = dimensions;
+    const grid = surface.data.map.grid?.origin;
+    const origin = Array.isArray(grid) && grid.length >= 2 && grid.slice(0, 2).every(Number.isFinite) ? grid : lower;
+    const { actor } = tacticalSelection(surface);
+    const space = surface.data.entities.find((/** @type {JsonRecord} */ item) => item.id === actor)?.occupied_space;
+    const round = ['sphere', 'cylinder'].includes(selectedCastAim(surface)?.shape);
+    const wide = space?.status === 'declared' ? Math.max(1, Math.round(space.diameter / cellSize)) : 1;
+    const squares = round ? 0 : wide;
+    const place = (/** @type {number} */ axis) => {
+      const at = (clicked[axis] - origin[axis]) / cellSize;
+      const middle = squares % 2 ? Math.floor(at) + 0.5 : Math.round(at);
+      const first = (lower[axis] - origin[axis]) / cellSize + squares / 2;
+      const last = (upper[axis] - origin[axis]) / cellSize - squares / 2;
+      const point = origin[axis] + Math.max(first, Math.min(last, middle)) * cellSize;
+      return Math.max(lower[axis], Math.min(upper[axis], point));
+    };
+    return [place(0), place(1), clicked[2]];
+  }
+  // The same click, once another action is readied: a corner chosen for an area is no place to stand.
+  /** @param {JsonRecord} surface @param {JsonRecord} view @param {JsonRecord} selection @param {Dimensions} dimensions */
+  function placeGroundClickAgain(surface, view, selection, dimensions) {
+    const { clicked, point } = view.groundClick || {};
+    if (!point || JSON.stringify(selection.aim_point) !== JSON.stringify(point)) return;
+    const now = tacticalGroundPoint(surface, clicked, dimensions);
+    if (JSON.stringify(now) === JSON.stringify(point)) return;
+    view.groundClick = { clicked, point: now };
+    updateTacticalSelection(surface, { aim_point: now });
   }
   // Coordinate fields provide precise and keyboard-accessible 3D intent without grid snapping.
   /** @param {JsonRecord} data @param {JsonRecord} selection */
@@ -1876,34 +1910,16 @@
           const actor = surface.data.entities.find(
             (/** @type {JsonRecord} */ item) => item.id === tacticalSelection(surface).actor,
           );
-          // A ground click lands on the nearest grid point at the acting character's own height, so a
-          // move covers whole squares and never inherits a target's aim height.
-          const gridOrigin = surface.data.map.grid?.origin;
-          const origin =
-            Array.isArray(gridOrigin) && gridOrigin.length >= 2 && gridOrigin.slice(0, 2).every(Number.isFinite)
-              ? gridOrigin
-              : dimensions.lower;
-          const snap = (/** @type {number} */ value, /** @type {number} */ axis) =>
-            Math.min(
-              dimensions.upper[axis],
-              Math.max(
-                dimensions.lower[axis],
-                origin[axis] + Math.round((value - origin[axis]) / dimensions.cellSize) * dimensions.cellSize,
-              ),
-            );
-          selectPoint([
-            snap(
-              dimensions.lower[0] +
-                ((event.clientX - rect.left) / rect.width) * (dimensions.upper[0] - dimensions.lower[0]),
-              0,
-            ),
-            snap(
-              dimensions.lower[1] +
-                ((event.clientY - rect.top) / rect.height) * (dimensions.upper[1] - dimensions.lower[1]),
-              1,
-            ),
+          const clicked = [
+            dimensions.lower[0] +
+              ((event.clientX - rect.left) / rect.width) * (dimensions.upper[0] - dimensions.lower[0]),
+            dimensions.lower[1] +
+              ((event.clientY - rect.top) / rect.height) * (dimensions.upper[1] - dimensions.lower[1]),
+            // At the acting character's own height, never a target's aim height.
             actor?.position[2] ?? dimensions.lower[2],
-          ]);
+          ];
+          view.groundClick = { clicked, point: tacticalGroundPoint(surface, clicked, dimensions) };
+          selectPoint(view.groundClick.point);
         });
       }
       panel.querySelectorAll('[data-tactical-cell]').forEach((button) => {
