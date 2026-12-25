@@ -24,6 +24,7 @@ use crate::dispatch;
 use crate::dispatch_types::{DispatchContext, DispatchResult, Failure};
 use crate::display_reads::DisplayReads;
 use crate::method::Method;
+use crate::problem_report::{problem_report, Open, ISSUE_PAGE};
 use crate::protocol::{self, Frame};
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
@@ -86,6 +87,8 @@ fn answered_unconfirmed(method: Method) -> bool {
             | Method::PortraitImage
             | Method::CancelDisplayLoad
             | Method::RecordLocalFault
+            | Method::ProblemReport
+            | Method::OpenIssuePage
     )
 }
 
@@ -106,6 +109,8 @@ fn answered_reserved(method: Method) -> bool {
             | Method::CancelDisplayLoad
             | Method::CampaignIndex
             | Method::BuilderChatIndex
+            | Method::ProblemReport
+            | Method::OpenIssuePage
     )
 }
 
@@ -377,10 +382,11 @@ fn warm_package_runtimes(
     bundled: &Arc<sylvia_app::bundled_packages::BundledPackages>,
 ) {
     use sylvia_app::package_runtime::WarmupPriority;
-    use sylvia_app::runtime_warmup::{read_runtime, runtimes_to_warm, warm};
+    use sylvia_app::runtime_warmup::{newer_bundled, read_runtime, runtimes_to_warm, warm};
     let (store, bundled) = (store.clone(), Arc::clone(bundled));
     tokio::spawn(async move {
-        let Ok(packages) = store.call(move |store| runtimes_to_warm(store, &bundled)).await else {
+        let listed = Arc::clone(&bundled);
+        let Ok(packages) = store.call(move |store| runtimes_to_warm(store, &listed)).await else {
             return;
         };
         let mut runtimes = Vec::new();
@@ -395,6 +401,9 @@ fn warm_package_runtimes(
                 let priority = crate::background_priority::lower_current_thread()
                     .map(|lowered| Arc::new(lowered) as Arc<dyn WarmupPriority>);
                 warm(&runtimes, priority.as_ref());
+                // An older campaign's options also read the newer rules this app ships.
+                let newer = newer_bundled(&runtimes, &bundled);
+                warm(&newer, priority.as_ref());
             });
         }
     });
@@ -706,6 +715,7 @@ async fn serve(
                             outcome: Some("error"),
                             error_code: Some("command_rejected"),
                             error_type: Some(error.error_type.unwrap_or("CommandRejected")),
+                            message: Some(&error.message),
                             ..Fields::default()
                         },
                     );
@@ -914,6 +924,17 @@ async fn execute_request(
             })
         }
         Some(Method::SaveLocalReport) => save_local_report(owner, params),
+        Some(Method::ProblemReport) => {
+            let text = |key: &str| params.get(key).and_then(Json::as_str);
+            let open = Open {
+                campaign_id: text("campaign_id"),
+                session_id: text("session_id"),
+                message: text("message"),
+            };
+            let report = problem_report(&owner.diagnostics, &owner.context, open).await;
+            Ok(serde_json::json!({"text": report.text(), "issue_page": ISSUE_PAGE}))
+        }
+        Some(Method::OpenIssuePage) => open_issue_page().await,
         Some(method) => {
             // A task of its own, so a handler's panic is an internal error, not a dead owner.
             let mut context = owner.context.clone();
@@ -947,6 +968,7 @@ async fn execute_request(
             outcome: Some(if error.is_some() { "error" } else { "ok" }),
             error_code,
             error_type,
+            message: reply["error"]["message"].as_str().filter(|_| error.is_some()),
             duration_ms: Some(duration_ms),
             count_delta: None,
         },
@@ -1018,6 +1040,12 @@ fn drafts(owner: &Owner, request: Drafts<'_>) -> DispatchResult {
         Drafts::Save(drafts) => store.save(drafts).map_err(Failure::from),
         Drafts::Unsupported => Err(Failure::protocol("Unsupported draft storage request")),
     }
+}
+
+/// Opens the project's issue page in the player's browser: that address and no other.
+async fn open_issue_page() -> DispatchResult {
+    let opened = blocking(|| sylvia_provider::config::host_browser::open_in_browser(ISSUE_PAGE)).await;
+    Ok(serde_json::json!({"opened": matches!(opened, Some(Ok(true))), "issue_page": ISSUE_PAGE}))
 }
 
 /// The destination must be an absolute file path.

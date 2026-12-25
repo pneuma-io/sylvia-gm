@@ -169,3 +169,22 @@ test('a turn end shows the card of each roll it finished, in the order they happ
   assert.doesNotMatch(own, /Again/, "a finished step's card has no buttons");
   assert.equal(markup({ activity_label: 'End turn' }), '', 'a turn end that finished nothing shows nothing');
 });
+
+test('an action whose rule was partly left out says so, on its card or on a line of its own', () => {
+  const sentence = 'Part of this rule couldn’t be worked out. The action went ahead.';
+  const told = (card) => ({ status: 'committed', result: { status: 'committed',
+    part_not_worked_out: 'For the Game Master.', ...(card ? { result_card: { version: 1, details: [], actions: [],
+      footprint: 'compact', ...card } } : {}) } });
+  const attack = toolResultMarkup(told({ title: 'Attack', summary: [row('Outcome', 'Hit', true)] }), '');
+  assert.match(attack, /<p class="result-card-note">/);
+  assert.equal(attack.split(sentence).length, 2, 'once');
+  assert.match(attack, />Hit</);
+  assert.ok(toolResultMarkup(told(), '').includes(sentence), 'an action with no card still says it');
+  for (const html of [attack, toolResultMarkup(told(), '')])
+    assert.doesNotMatch(html, /For the Game Master/);
+  // It keeps its own card: merged, the sentence would seem to be about every creature.
+  const quiet = rest('Neri Vale', 6);
+  const partly = rest('Oren Reed', 0);
+  partly.result.part_not_worked_out = 'For the Game Master.';
+  assert.deepEqual(merge([quiet, partly]), ['<card>', '<card>']);
+});
