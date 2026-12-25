@@ -55,6 +55,7 @@ effect_kinds! {
     ApplyAbilityDamage = "apply_ability_damage",
     ApplyCondition = "apply_condition",
     ApplyDamage = "apply_damage",
+    Attempt = "attempt",
     Call = "call",
     ClockCreate = "clock_create",
     ClockTick = "clock_tick",
@@ -135,7 +136,7 @@ pub const VALID_TRIGGERS: &[&str] = &[
     "on_death",
 ];
 
-pub(super) const BRANCHES: [&str; 4] = ["on_true", "on_false", "do", "consequence"];
+pub(super) const BRANCHES: [&str; 5] = ["on_true", "on_false", "do", "consequence", "on_refusal"];
 
 pub(super) fn is_effect_key(key: &Data) -> bool {
     matches!(key, Data::Str(text) if VALID_EFFECT_KEYS.contains(&text.as_str()))

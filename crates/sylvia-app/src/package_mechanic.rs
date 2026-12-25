@@ -18,7 +18,7 @@ use sylvia_domain::authority::{MechanicContext, MechanicOutcome, MechanicsChoice
 use sylvia_domain::error::DomainError;
 use sylvia_domain::package_library::{canonical_json_bytes, ToolDeclaration};
 use sylvia_engine::dice::{Dice, RolledDie};
-use sylvia_engine::exec::bridge::{json_safe, mutable_json, nested_get};
+use sylvia_engine::exec::bridge::{json_safe, mutable_json, nested_get, Held};
 use sylvia_engine::exec::context::{deep_copy, ChoiceControl, NestedMode, ProcedureExecutor};
 use sylvia_engine::exec::moments::Features;
 use sylvia_engine::exec::procedures::ExecProcedure;
@@ -934,6 +934,14 @@ impl StateBridge for PlayerViewBridge {
         let field = scene_path.strip_prefix("state.").unwrap_or(scene_path);
         self.write_field("state", field, Value::from_json(&Json::Object(advanced)))?;
         Ok(Value::from_json(&result))
+    }
+
+    fn hold(&self) -> Option<Held> {
+        self.inner.hold()
+    }
+
+    fn put_back(&mut self, held: Held) {
+        self.inner.put_back(held);
     }
 
     fn register_spatial_private_variable(&mut self, name: &str) {

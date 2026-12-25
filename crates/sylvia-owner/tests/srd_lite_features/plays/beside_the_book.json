@@ -498,5 +498,171 @@
     ]
    }
   ]
+ },
+ "turn_undead/through-hard-ground": {
+  "situation": "A spell's Difficult Terrain lies across a turned Zombie's way: each foot in it costs two, so it gets less far.",
+  "class": "cleric",
+  "hero": {
+   "level": 2,
+   "abilities": {
+    "wisdom": 16
+   },
+   "pools": {
+    "channel_divinity": [
+     2,
+     2
+    ]
+   }
+  },
+  "fight": true,
+  "wolf": {
+   "name": "Zombie",
+   "creature_type": "undead",
+   "wisdom_save": 0
+  },
+  "at": 10,
+  "field": {
+   "hard": [
+    {
+     "min": [
+      20,
+      -100,
+      0
+     ],
+     "max": [
+      30,
+      100,
+      20
+     ]
+    }
+   ]
+  },
+  "rolls": [
+   [
+    20,
+    2
+   ]
+  ],
+  "steps": [
+   {
+    "do": [
+     {
+      "use": "turn_undead"
+     },
+     {
+      "ends_the_turn": true
+     }
+    ],
+    "shows": [
+     {
+      "at": "did.0.status",
+      "equals": "action_committed"
+     },
+     {
+      "at": "did.1.status",
+      "equals": "action_committed"
+     },
+     {
+      "at": "map.entities.1.position",
+      "equals": [
+       40.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "at": "wolf.movement_remaining",
+      "equals": 0
+     },
+     {
+      "at": "combat.active_actor",
+      "equals": "wolf-1"
+     }
+    ]
+   }
+  ]
+ },
+ "turn_undead/round-a-wall": {
+  "situation": "A wall stands behind a turned Zombie: it runs round the end of it.",
+  "class": "cleric",
+  "hero": {
+   "level": 2,
+   "abilities": {
+    "wisdom": 16
+   },
+   "pools": {
+    "channel_divinity": [
+     2,
+     2
+    ]
+   }
+  },
+  "fight": true,
+  "wolf": {
+   "name": "Zombie",
+   "creature_type": "undead",
+   "wisdom_save": 0
+  },
+  "at": 10,
+  "field": {
+   "walls": [
+    {
+     "min": [
+      20,
+      -30,
+      0
+     ],
+     "max": [
+      31,
+      14.5,
+      20
+     ]
+    }
+   ]
+  },
+  "rolls": [
+   [
+    20,
+    2
+   ]
+  ],
+  "steps": [
+   {
+    "do": [
+     {
+      "use": "turn_undead"
+     },
+     {
+      "ends_the_turn": true
+     }
+    ],
+    "shows": [
+     {
+      "at": "did.0.status",
+      "equals": "action_committed"
+     },
+     {
+      "at": "did.1.status",
+      "equals": "action_committed"
+     },
+     {
+      "at": "map.entities.1.position",
+      "equals": [
+       30.0,
+       30.0,
+       0.0
+      ]
+     },
+     {
+      "at": "wolf.movement_remaining",
+      "equals": 0
+     },
+     {
+      "at": "combat.active_actor",
+      "equals": "wolf-1"
+     }
+    ]
+   }
+  ]
  }
 }

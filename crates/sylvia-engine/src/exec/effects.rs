@@ -119,6 +119,7 @@ pub(crate) fn execute_effect(
         E::Decrement => handle_modify_field(&body, ctx, -1),
         E::Require => handle_require(&body, ctx),
         E::Condition => handle_conditional(&body, ctx, host),
+        E::Attempt => handle_attempt(&body, ctx, host),
         E::Log => handle_log(&body, ctx),
         E::Moment => super::moments::handle_moment(&body, effect_map, ctx, host.features()),
         E::Feature => super::feature_use::handle_feature(&body, ctx, host.features()),
@@ -383,6 +384,27 @@ fn handle_conditional(
         execute_effect(&effect, ctx, host)?;
     }
     Ok(())
+}
+
+/// Runs `do`. When a rule refuses one of its steps, nothing they did stands and `on_refusal` runs
+/// instead. A question to the player and a mistake in the ruleset pass through.
+fn handle_attempt(
+    body: &Value,
+    ctx: &mut ExecutionContext<'_>,
+    host: &dyn ToolHost,
+) -> Result<(), ExecError> {
+    let map = body_dict(body, "attempt", "body must be a dict")?;
+    let steps = |name: &str| map.get(name).cloned().unwrap_or_else(|| Value::list(Vec::new()));
+    let Some(held) = ctx.hold() else {
+        return Err(ExecError::effect("attempt", "This run can't take a step back"));
+    };
+    match execute_effects(&steps("do"), ctx, host) {
+        Err(ExecError::PreCondition { .. }) => {
+            ctx.put_back(held);
+            execute_effects(&steps("on_refusal"), ctx, host)
+        }
+        other => other,
+    }
 }
 
 /// Appends to a context list variable in place, creating it when absent: every alias of

@@ -51,7 +51,8 @@
 //! chosen and always prepared.
 //!
 //! `plays/beside_the_book.json` holds plays of what the book has no number for, each with its
-//! `class` and `situation`. `"field"` there is the size of the map.
+//! `class` and `situation`. `"field"` there is the map: its size, `min` to `max`, its `walls`, and the
+//! `hard` ground a spell leaves, each a box of the same two corners.
 
 use super::*;
 
@@ -481,10 +482,24 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
         // Wide enough for what is just out of a feature's reach.
         scene["map"]["bounds"] = json!({"min": [-100, -100, 0], "max": [100, 100, 20]});
         scene["map"]["grid"]["origin"] = json!([-100, -100]);
-        if let Some(bounds) = play_of_it.get("field") {
-            scene["map"]["bounds"] = bounds.clone();
-            scene["map"]["grid"]["origin"] = json!([bounds["min"][0], bounds["min"][1]]);
+        let ground = &play_of_it["field"];
+        if ground["min"].is_array() {
+            scene["map"]["bounds"] = json!({"min": ground["min"], "max": ground["max"]});
+            scene["map"]["grid"]["origin"] = json!([ground["min"][0], ground["min"][1]]);
         }
+        let boxes = |of: &str| ground[of].as_array().cloned().unwrap_or_default();
+        let shape = |at: &J| json!({"kind": "box", "min": at["min"], "max": at["max"]});
+        let hard = boxes("hard").into_iter().enumerate().map(|(index, at)| {
+            json!({"id": format!("hard-{index}"), "map_id": "field", "shape": shape(&at),
+                   "metadata": {"difficult": true, "plane": "material"}})
+        });
+        scene["zones"] = hard.collect();
+        let walls = boxes("walls").into_iter().enumerate().map(|(index, at)| {
+            json!({"id": format!("wall-{index}"), "map_id": "field", "volume": shape(&at), "active": true,
+                   "movement": "blocking", "visibility": "opaque", "metadata": {"plane": "material"},
+                   "destroyed": {"active": false, "movement": "passable", "visibility": "clear"}})
+        });
+        scene["geometry"] = walls.collect();
         before.push(tool(
             "start_combat_encounter_entities",
             json!({"first_actor": HERO, "second_actor": other, "first_surprised": false,

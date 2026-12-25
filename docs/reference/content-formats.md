@@ -110,6 +110,24 @@ never stops inside one. `exclude_entity_ids` lists the bodies that don't fill th
 creature counts by its space alone. The cells of the answer are the places it may stop, in order.
 Its position in each is where it stands now, moved by whole cells.
 
+An `attempt` step runs steps that a rule may refuse. When one is refused, by a `require` or by a rule
+the steps call, nothing they did stands and the steps of `on_refusal` run instead, so what
+happens by itself on a creature's turn can't stop the turn:
+
+```yaml
+- attempt:
+    do:
+    - call: move_creature
+      params: {creature_id: '{_runner_id}', destination: '{_place}'}
+    on_refusal:
+    - set: {field: _ran, value: false}
+```
+
+`on_refusal` is optional. The steps of `do` go back whole: saved fields, the map, what the player
+would have been shown, and every name they set. Dice stay rolled. A question to the player waits for
+its answer as anywhere else, and a mistake in the ruleset still fails the action. The steps count
+towards the action's limit whether or not they stand.
+
 The runtime admission and Lite builder limits are 501,000 structural nodes. The additional
 1,000 nodes accommodate route declarations above the retained 499,980-node package; depth,
 member, byte and per-action execution limits are unchanged.
