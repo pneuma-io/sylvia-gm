@@ -41,20 +41,6 @@
 
 use super::*;
 
-const CLASSES: [&str; 12] = [
-    "barbarian",
-    "bard",
-    "cleric",
-    "druid",
-    "fighter",
-    "monk",
-    "paladin",
-    "ranger",
-    "rogue",
-    "sorcerer",
-    "warlock",
-    "wizard",
-];
 const ABILITIES: [(&str, &str); 6] = [
     ("str", "strength"),
     ("dex", "dexterity"),
@@ -465,41 +451,57 @@ fn every_play_is_of_a_case_in_the_book() {
     }
 }
 
-/// Every case with a play comes out as the book says. The cases without one are listed, with the
-/// three counts, by `--nocapture`.
-#[test]
-#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn every_played_case_comes_out_as_the_book_says() {
+/// Every case of a class with a play comes out as the book says. The cases without one are listed,
+/// with the three counts, by `--nocapture`.
+fn comes_out_as_the_book_says(class: &str) {
     let (mut wrong, mut not_played) = (Vec::new(), Vec::new());
     let mut counts = std::collections::BTreeMap::<&str, (usize, usize)>::new();
-    for class in CLASSES {
-        let plays = plays_of(class);
-        let book = read_json(&format!("crates/sylvia-owner/tests/book_numbers/{class}.json"));
-        for feature in book["features"].as_array().unwrap() {
-            let count = counts.entry(group(feature)).or_default();
-            for case in feature["cases"].as_array().unwrap() {
-                let id = case["id"].as_str().unwrap();
-                count.1 += 1;
-                let Some(one) = plays.get(id) else {
-                    not_played.push(id.to_owned());
-                    continue;
-                };
-                // No rule reads what the case is about, so there is nothing to play.
-                if let Some(why) = one["told"].as_str() {
-                    not_played.push(format!("{id} (told, not played: {why})"));
-                    continue;
-                }
-                match played(class, case, one) {
-                    Ok(None) => count.0 += 1,
-                    Ok(Some(against)) => wrong.push(against),
-                    Err(missing) => not_played.push(missing),
-                }
+    let plays = plays_of(class);
+    let book = read_json(&format!("crates/sylvia-owner/tests/book_numbers/{class}.json"));
+    for feature in book["features"].as_array().unwrap() {
+        let count = counts.entry(group(feature)).or_default();
+        for case in feature["cases"].as_array().unwrap() {
+            let id = case["id"].as_str().unwrap();
+            count.1 += 1;
+            let Some(one) = plays.get(id) else {
+                not_played.push(id.to_owned());
+                continue;
+            };
+            // No rule reads what the case is about, so there is nothing to play.
+            if let Some(why) = one["told"].as_str() {
+                not_played.push(format!("{id} (told, not played: {why})"));
+                continue;
+            }
+            match played(class, case, one) {
+                Ok(None) => count.0 += 1,
+                Ok(Some(against)) => wrong.push(against),
+                Err(missing) => not_played.push(missing),
             }
         }
     }
-    println!("not played yet:\n{}", not_played.join("\n"));
+    println!("{class}, not played yet:\n{}", not_played.join("\n"));
     for (group, (played, of)) in counts {
-        println!("{group}: {played} of {of} cases played and right");
+        println!("{class} {group}: {played} of {of} cases played and right");
     }
     assert!(wrong.is_empty(), "{} cases went against the book:\n{}", wrong.len(), wrong.join("\n"));
+}
+
+/// One test for each class, so they run side by side.
+macro_rules! classes_play_the_book {
+    ($($class:ident)*) => {
+        const CLASSES: &[&str] = &[$(stringify!($class)),*];
+        mod plays_the_book {
+            $(
+                #[test]
+                #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+                fn $class() {
+                    super::comes_out_as_the_book_says(stringify!($class));
+                }
+            )*
+        }
+    };
+}
+
+classes_play_the_book! {
+    barbarian bard cleric druid fighter monk paladin ranger rogue sorcerer warlock wizard
 }
