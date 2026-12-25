@@ -9,7 +9,16 @@
 mod table_play;
 
 use serde_json::{json, Value as J};
-use table_play::{extend, read_json, rows, text, Game, Lowest, People, Saved};
+use table_play::{extend, read_json, rows, text, Game, People, Saved};
+
+/// The lowest roll every time, so a creature asked for a save fails it.
+struct Lowest;
+
+impl sylvia_engine::dice::RollSource for Lowest {
+    fn randint(&mut self, a: i128, _b: i128) -> sylvia_engine::EngineResult<i128> {
+        Ok(a)
+    }
+}
 
 impl Game {
     /// Cast `spell` first thing, in the first opening that allows it: what the campaign holds
