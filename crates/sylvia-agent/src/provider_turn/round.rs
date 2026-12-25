@@ -5,12 +5,13 @@ use super::decisions as d;
 use super::state::{ProviderTurnState, ShownRefusal, ToolCallAssembly};
 use crate::json_map::truthy;
 use crate::provider_session::context::{ProviderSessionAdapter, SessionProviderInput};
-use crate::provider_session::control_texts::engine_turn_control_message;
+use crate::provider_session::control_texts::{automatic_step_left_message, engine_turn_control_message};
 use crate::provider_session::tagged::Tagged;
 use crate::provider_session::tools::{
     guidance_value, provider_tools, ToolAliases, CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT,
 };
 use crate::refusals::rejected_with;
+use crate::stateless_mcp::listing::OPEN_QUESTION_CATEGORY;
 use crate::stateless_mcp::{action_sequence_model_tools, ModelMechanicsTool};
 use indexmap::{IndexMap, IndexSet};
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
@@ -39,18 +40,27 @@ pub enum ResponseArgument {
     /// The closing scene is shown and the rules refused a change it tells: the update may add a
     /// passage after it.
     FollowOn,
+    /// The closing scene is shown and the player's out-of-character message has no answer yet: the
+    /// update may add one after the scene.
+    Answer,
     /// The closing scene is shown: the update can't revise what the player has read.
     Withheld,
 }
 
 impl ResponseArgument {
+    /// What the update may add after a shown closing scene: what [`d::words_check`] accepts there.
+    pub fn after_the_scene(refusal: ShownRefusal, answer_owed: bool) -> Self {
+        match refusal {
+            ShownRefusal::Untold => Self::FollowOn,
+            _ if answer_owed => Self::Answer,
+            _ => Self::Withheld,
+        }
+    }
+
     pub fn of(state: &ProviderTurnState) -> Self {
         let locals = &state.locals;
         if locals.closing_words_shown {
-            return match locals.shown_refusal {
-                ShownRefusal::Untold => Self::FollowOn,
-                _ => Self::Withheld,
-            };
+            return Self::after_the_scene(locals.shown_refusal, d::ooc_answer_is_owed(state));
         }
         if locals.buffered_narration.is_some() || locals.buffered_raw_response_blocks.is_some() {
             return Self::Optional;
@@ -81,9 +91,13 @@ pub fn require_checked_campaign_file_narration(
                 ResponseArgument::Withheld => {
                     properties.shift_remove(CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT);
                 }
-                ResponseArgument::FollowOn => {
+                ResponseArgument::FollowOn | ResponseArgument::Answer => {
+                    let description = match response {
+                        ResponseArgument::Answer => "campaign_file_ooc_answer_description",
+                        _ => "campaign_file_follow_on_description",
+                    };
                     if let Some(argument) = properties.get_mut(CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT) {
-                        argument["description"] = guidance_value("campaign_file_follow_on_description");
+                        argument["description"] = guidance_value(description);
                     }
                 }
                 ResponseArgument::Required | ResponseArgument::Optional => {}
@@ -134,11 +148,18 @@ pub async fn prepare_round_catalog(
             }
         }
     }
-    if state.locals.participant_ooc_only {
-        state
-            .locals
-            .current_catalog
-            .retain(|tool| matches!(tool.category.as_str(), "reference" | "narrative_state"));
+    let question_open =
+        state.locals.current_catalog.iter().any(|tool| tool.category == OPEN_QUESTION_CATEGORY);
+    state.locals.open_question = if question_open {
+        let campaign_id = state.locals.campaign_id.clone();
+        owner.open_question(&campaign_id).await?
+    } else {
+        None
+    };
+    if state.locals.participant_ooc_only || question_open {
+        state.locals.current_catalog.retain(|tool| {
+            matches!(tool.category.as_str(), "reference" | "narrative_state" | OPEN_QUESTION_CATEGORY)
+        });
     }
     if input.control.cancelled() {
         return Err(cancelled());
@@ -150,6 +171,12 @@ pub async fn prepare_round_catalog(
         .filter(|tool| tool.model_behavior == ModelToolBehavior::RequiredEngineTransition)
         .cloned()
         .collect();
+    state.obligations.automatic_step_left_to_gm = if required.is_empty() {
+        false
+    } else {
+        let dropped = owner.dropped_last(&state.locals.campaign_id).await?;
+        dropped.is_some_and(|dropped| required.iter().any(|tool| tool.name == dropped))
+    };
     state.locals.required_transitions = required;
     if !state.locals.required_transitions.is_empty()
         && state.locals.provider_round == 0
@@ -244,7 +271,9 @@ pub async fn prepare_provider_round(
     assign_tools(state, &model_catalog)?;
     state.locals.decision_boundary = None;
     let campaign_id = state.locals.campaign_id.clone();
-    if !state.locals.participant_ooc_only {
+    // An open question is the player's, whoever's turn it is: the reply is only words until then.
+    let question_open = state.locals.open_question.is_some();
+    if !state.locals.participant_ooc_only && !question_open {
         let boundary = if d::exchange_has_committed_work(state) {
             owner.model_decision_boundary(&campaign_id).await?
         } else {
@@ -252,7 +281,7 @@ pub async fn prepare_provider_round(
         };
         state.locals.decision_boundary = boundary;
     }
-    if d::saved_gm_boundary_should_be_read(state) {
+    if !question_open && d::saved_gm_boundary_should_be_read(state) {
         // An already active private game must resume its GM decision before narration.
         let (_, private_boundary) = owner.model_context_snapshot(&campaign_id).await?;
         if let Some(private_boundary) =
@@ -409,11 +438,14 @@ pub async fn prepare_provider_round(
     adapter.provider().set_audit_context(&audit);
     let inference = state.locals.messages.clone();
     state.locals.inference_messages = inference;
-    if d::engine_transition_needs_review(state) {
-        if let Some(control) = engine_turn_control_message(&state.locals.aliases) {
-            state.locals.inference_messages.push(Tagged::plain(control));
-        }
-    }
+    let control = if d::engine_transition_needs_review(state) {
+        engine_turn_control_message(&state.locals.aliases)
+    } else if state.obligations.automatic_step_left_to_gm {
+        automatic_step_left_message(&state.locals.aliases)
+    } else {
+        None
+    };
+    state.locals.inference_messages.extend(control.map(Tagged::plain));
     Ok(())
 }
 
@@ -456,7 +488,8 @@ pub async fn stream_provider_round(
     use crate::session_loop::ProviderEvent;
     use sylvia_base::json::{self, Dump};
 
-    if !state.locals.pending_narration_facts.is_empty() {
+    let answering = state.locals.answering_ooc;
+    if !state.locals.pending_narration_facts.is_empty() && !answering {
         let facts =
             Json::Array(state.locals.pending_narration_facts.clone().into_iter().map(Json::Object).collect());
         let data = json::dumps(&facts, Dump::CANONICAL);
@@ -489,7 +522,10 @@ pub async fn stream_provider_round(
     }
     let controls = std::mem::take(&mut state.locals.current_application_controls);
     state.locals.inference_messages.extend(controls.into_iter().map(Tagged::plain));
-    if d::campaign_file_needs_narration(state) {
+    if answering {
+        // The controls below ask for the scene, and the player has it.
+        state.locals.decision_boundary = None;
+    } else if d::campaign_file_needs_narration(state) {
         let message = campaign_file_updated_narration_message(
             state.locals.opening_footing.as_ref(),
             state.locals.current_player_action.as_deref(),

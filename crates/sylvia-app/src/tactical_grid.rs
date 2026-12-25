@@ -704,6 +704,11 @@ fn cast_choice<'a>(selection: &JsonMap, entities: &'a [Json], action_id: &str) -
     choice["slots"].as_array()?.iter().any(|item| item == slot).then_some(choice)
 }
 
+/// The spells an actor can cast from a map's resolved source.
+pub(crate) fn cast_choices(source: &Json, actor: &str) -> Json {
+    project_castable_spells(&source["castable_spells"], Some(&actor.into()))
+}
+
 /// A package's `castable_spells` declaration for one actor (`{"actors": {actor_ref: [choice]}}`),
 /// each choice `{spell, label, slots}`: a non-empty spell id, a label and at least one slot, all
 /// text of at most 256 bytes. Its optional `targeting` names the cast's action, and either the
