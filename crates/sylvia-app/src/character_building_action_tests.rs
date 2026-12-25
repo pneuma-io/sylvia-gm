@@ -32,19 +32,12 @@ const ACTION: &str = "
     - publish: {fields: {answer: _answer, rank: character_state.rank, character_state: character_state}}
 ";
 
-/// The practice Ruleset, playable: its rank action, and whose wanderers are the player's.
+/// The practice Ruleset, playable: with its rank action.
 fn playable() -> String {
     let runtime =
         RUNTIME.replace("    apply: advance_wanderer", "    apply: advance_wanderer\n    action: take_rank");
     assert_ne!(runtime, RUNTIME);
-    format!(
-        "{runtime}{ACTION}model_decision_boundary:
-  active_actor: {{namespace: {NAMESPACE}, key: combat.active_actor}}
-  actor_entities: {{namespace: {NAMESPACE}, key: entities}}
-  participant_control: {{field: role, player_values: [hero]}}
-  default_owner: gm
-"
-    )
+    format!("{runtime}{ACTION}")
 }
 
 fn participants() -> Vec<ParticipantArtifactDeclaration> {
@@ -89,10 +82,9 @@ fn action(runtime: &str) -> PackageMechanic {
     .unwrap()
 }
 
-/// The practice wanderer in play as `ash`, whom the player plays when `role` is `hero`.
-fn in_play(role: &str, picks: Json) -> MechanicContext {
-    let mut wanderer = created();
-    wanderer.data["role"] = json!(role);
+/// The practice wanderer in play as `ash`, whose next rank the player takes themselves.
+fn in_play(picks: Json) -> MechanicContext {
+    let wanderer = created();
     MechanicContext {
         campaign_id: "campaign".into(),
         turn_id: "turn".into(),
@@ -114,7 +106,7 @@ fn in_play(role: &str, picks: Json) -> MechanicContext {
         .cloned()
         .unwrap(),
         choice_resolution: None,
-        by_player: false,
+        by_player: true,
     }
 }
 
@@ -137,7 +129,7 @@ fn refusal(result: Result<MechanicOutcome, MechanicFailure>) -> Vec<String> {
 
 #[test]
 fn a_level_taken_with_the_right_picks_is_the_one_the_path_builds() {
-    let context = in_play("ally", json!({"oath": "ward"}));
+    let context = in_play(json!({"oath": "ward"}));
     let outcome = run(&context).unwrap();
     let state = ash(&outcome);
     assert_eq!((&state["rank"], &state["oaths"]), (&json!(2), &json!(["ward"])));
@@ -151,7 +143,7 @@ fn a_level_taken_with_the_right_picks_is_the_one_the_path_builds() {
 /// and what an option opens.
 #[test]
 fn a_level_without_picks_is_refused_with_every_open_choice_at_once() {
-    let lines = refusal(run(&in_play("ally", json!({}))));
+    let lines = refusal(run(&in_play(json!({}))));
     assert_eq!(
         lines,
         [
@@ -196,7 +188,7 @@ fn what_a_list_of_one_opens_is_told_in_the_same_refusal() {
   herbs: {mint: {name: Mint}, rue: {name: Rue}, sage: {name: Sage}}
 ";
     let runtime = playable().replace("    - id: drop\n", packs).replace("definitions:\n", tables);
-    let context = in_play("ally", json!({"oath": "ward"}));
+    let context = in_play(json!({"oath": "ward"}));
     let lines = refusal(action(&runtime).run("take_rank", &context, None, Rolls::Campaign));
     assert_eq!(
         lines[lines.len() - 4..],
@@ -212,7 +204,7 @@ fn what_a_list_of_one_opens_is_told_in_the_same_refusal() {
 
 #[test]
 fn a_wrong_pick_is_refused_with_what_it_was_and_every_choice_still_open() {
-    let lines = refusal(run(&in_play("ally", json!({"oath": "mend", "boon": "bulwark", "steed": "roan"}))));
+    let lines = refusal(run(&in_play(json!({"oath": "mend", "boon": "bulwark", "steed": "roan"}))));
     assert_eq!(lines[0], "Boon: Bulwark belongs to another oath.");
     assert!(lines.contains(&"boon, given \"bulwark\": Bulwark belongs to another oath.".into()), "{lines:?}");
     assert!(lines.iter().any(|line| line.starts_with("steed, given \"roan\": ")), "{lines:?}");
@@ -224,25 +216,26 @@ fn a_wrong_pick_is_refused_with_what_it_was_and_every_choice_still_open() {
 /// A level that isn't due says why in the rules' own words.
 #[test]
 fn a_level_that_is_not_due_says_so() {
-    let mut context = in_play("ally", json!({"oath": "ward"}));
+    let mut context = in_play(json!({"oath": "ward"}));
     context.state[&format!("{NAMESPACE}.entities")]["ash"]["marks"] = json!(1);
     assert_eq!(refusal(run(&context)), ["Rank 2 needs more marks than this wanderer has (1)."]);
 }
 
 #[test]
 fn an_action_that_names_two_characters_or_none_in_play_is_refused() {
-    let mut two = in_play("ally", json!({"oath": "ward"}));
+    let mut two = in_play(json!({"oath": "ward"}));
     two.participants.insert("bram".into(), two.participants["ash"].clone());
     two.state[&format!("{NAMESPACE}.entities")]["bram"] = json!({"rank": 1, "marks": 20});
     two.parameters["character"] = json!("bram");
     assert!(refusal(run(&two))[0].contains("must name the same character"));
 }
 
-/// The level the Game Master proposes asks the player, for a companion as for the character they
-/// play; the player's own request doesn't.
+/// The level the Game Master proposes asks the player, whoever plays the character; the level the
+/// player takes themselves doesn't.
 #[test]
 fn only_a_level_the_player_did_not_ask_for_waits_for_their_answer() {
-    let mut context = in_play("hero", json!({"oath": "ward"}));
+    let mut context = in_play(json!({"oath": "ward"}));
+    context.by_player = false;
     let asked = run(&context).unwrap();
     let request = asked.choice.clone().expect("the player is asked");
     assert_eq!(
@@ -265,8 +258,6 @@ fn only_a_level_the_player_did_not_ask_for_waits_for_their_answer() {
     // Kept at the rank they have: nothing is written, not even what is worked out.
     assert!(answered("keep").mutations.is_empty());
 
-    assert!(run(&in_play("ally", json!({"oath": "ward"}))).unwrap().choice.is_some());
-
     context.by_player = true;
     assert_eq!(ash(&run(&context).unwrap())["rank"], json!(2));
 }
@@ -274,7 +265,7 @@ fn only_a_level_the_player_did_not_ask_for_waits_for_their_answer() {
 /// A saved value the rules work out differently stays, and the result says so once.
 #[test]
 fn a_disagreement_is_told_with_the_result() {
-    let mut context = in_play("ally", json!({"oath": "ward"}));
+    let mut context = in_play(json!({"oath": "ward"}));
     context.state[&format!("{NAMESPACE}.entities")]["ash"]["max_vigor"] = json!(40);
     let outcome = run(&context).unwrap();
     let told: Vec<_> =
