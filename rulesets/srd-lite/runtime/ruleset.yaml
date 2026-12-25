@@ -57419,6 +57419,47 @@ tools:
       type: boolean
       required: false
       default: false
+  settle_srd_carried_ammunition:
+    description: Make a creature's pack count the shots it has left, for every kind of ammunition somebody has
+      counted. An older campaign's pack can say more than that, or not list the ammunition at all. A pack
+      that is right is left as it is.
+    effects:
+    - condition: actor_state.inventory != null and actor_state.ammunition != null
+      on_true:
+      - for_each:
+          collection: definitions.srd_ammunition
+          as: _settled_kind
+          do:
+          - condition: _settled_kind in actor_state.ammunition
+            on_true:
+            - set:
+                field: _settled_pack
+                value: 0
+            - condition: _settled_kind in actor_state.inventory
+              on_true:
+              - set:
+                  field: _settled_pack
+                  value: -1
+              - set:
+                  field: _settled_pack
+                  value: actor_state.inventory_quantities[_settled_kind]
+                condition: actor_state.inventory_quantities != null and _settled_kind in actor_state.inventory_quantities
+            - condition: _settled_pack != actor_state.ammunition[_settled_kind]
+              on_true:
+              - call: count_srd_ammunition
+                params:
+                  actor_state: '{_actor_state_id}'
+                  item: '{_settled_kind}'
+              - call: match_srd_pack_to_ammunition
+                params:
+                  actor_state: '{_actor_state_id}'
+                  item: '{_settled_kind}'
+                  picked_up: true
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
   recount_srd_weapon_copies:
     description: Match a weapon's copies to its count after a trade. The newest copies that no weapon set
       holds leave first.
@@ -61955,6 +61996,9 @@ tools:
               != true and _setup_body.metadata.creature_type != null and _setup_body.metadata.plane !=
               null and _setup_body.metadata.plane != ''
             error: Every combatant needs one active creature body bound to its actual actor and plane.
+        - call: settle_srd_carried_ammunition
+          params:
+            actor_state: '{_setup_actor}'
     - set:
         field: _initiative_combatants
         value:
@@ -62439,6 +62483,9 @@ tools:
               != true and _setup_body.metadata.creature_type != null and _setup_body.metadata.plane !=
               null and _setup_body.metadata.plane != ''
             error: Every combatant needs one active creature body bound to its actual actor and plane.
+        - call: settle_srd_carried_ammunition
+          params:
+            actor_state: '{_setup_actor}'
     - set:
         field: _initiative_combatants
         value: combatants

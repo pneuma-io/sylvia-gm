@@ -11118,6 +11118,33 @@ fn a_trade_keeps_the_arrows_bought_before_the_update() {
     }
 }
 
+/// Nobody goes into a fight with a wrong count: an older pack says twenty and five are left, or the pack
+/// of a ready-made character lists no arrows at all. The fight starts, and the pack says what he can shoot.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_fight_starts_with_the_packs_arrows_counted() {
+    let (bram, older) = bram_who_shot(5, 20, 15);
+    let (_, mut unlisted) = bram_who_shot(20, 20, 0);
+    unlisted["inventory"].as_array_mut().unwrap().retain(|item| item != "arrow");
+    unlisted["inventory_quantities"].as_object_mut().unwrap().remove("arrow");
+    for (state, left) in [(older, 5), (unlisted, 20)] {
+        let mut carried = state["inventory"].as_array().unwrap().clone();
+        if !carried.contains(&json!("arrow")) {
+            carried.push(json!("arrow"));
+        }
+        let mut counted = arrows_left(left).as_array().unwrap().clone();
+        counted.push(json!({"subject": "state", "path": [ENTITIES, "bram", "inventory"], "equals": carried}));
+        let mut fight = aims_at_the_wolf("shortbow");
+        fight["expect"] = J::Array(counted);
+        let result = play(json!({
+            "id": format!("a-fight-starts-with-{left}-arrows"), "description": "Bram faces a wolf.",
+            "covers": [], "initial_state": [{"key": "entities", "value": {"bram": state}}],
+            "participants": [bram.clone()], "rolls": fight_rolls(&[]), "steps": [fight]
+        }));
+        assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    }
+}
+
 /// Arrows bought on top of the ones he had, then some sold.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
