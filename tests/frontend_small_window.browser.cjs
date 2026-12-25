@@ -275,6 +275,7 @@ for (const [name, answers] of [
         const ui2 = controls(again);
         await ui2.campaign('Ashfall Ferry').click();
         await card(again).getByText(UNREAD).waitFor();
+        await card(again).getByRole('heading', { name: "This model's context window couldn't be read" }).waitFor();
         assert.equal(measured(owner), before + 1, 'asked once');
         await again.waitForTimeout(500);
         await assertBothWaysOn(again);
@@ -394,7 +395,7 @@ test(
   { timeout: TEST_TIMEOUT_MS },
   async () => {
     const owner = new SmallWindowOwner();
-    await journey(owner, async (page) => {
+    await journey(owner, async (page, ui) => {
       await startReadyCampaign(page);
       await card(page).waitFor();
       const press = (id) => page.evaluate((button) => document.getElementById(button).click(), id);
@@ -418,6 +419,10 @@ test(
       await card(page).waitFor();
       await assertBothWaysOn(page);
       assert.equal(starts(owner).length, 0);
+      await card(page).getByRole('button', { name: 'Start anyway' }).click();
+      await ui.story.getByText(OPENING).waitFor();
+      assert.equal(starts(owner).length, 1);
+      assert.equal(await savedStart(page), null);
     });
   },
 );

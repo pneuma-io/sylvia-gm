@@ -2813,7 +2813,7 @@
    */
   function smallWindowCardMarkup(smallWindow) {
     const title = smallWindow.unread
-      ? "This model's size couldn't be read"
+      ? "This model's context window couldn't be read"
       : 'This model is too small for this campaign';
     return (
       '<section class="level-up-card" data-chronology-key="small-window" data-small-window-card ' +

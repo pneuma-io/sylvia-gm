@@ -462,6 +462,35 @@ async fn a_window_that_cannot_be_read_now_is_not_named() {
     .await;
 }
 
+/// A campaign whose opening waits can go to the Trash and come back: it is measured again, and
+/// its opening starts on the turn it left.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_waiting_opening_starts_after_the_trash_and_back() {
+    let server = ModelServer::start(usize::MAX);
+    with_campaign("trash", &server, Some(16_000), |game| async move {
+        assert_eq!(game.size().await["too_large"], true);
+        let revision = game.index().await[0]["revision"].clone();
+        game.call(
+            "trash_campaign",
+            json!({"operation_id": "to-trash", "campaign_id": game.campaign, "expected_revision": revision,
+                "designated_session_id": game.session}),
+        )
+        .await
+        .unwrap();
+        let revision = game.index().await[0]["revision"].clone();
+        game.call(
+            "restore_trashed_campaign",
+            json!({"operation_id": "from-trash", "campaign_id": game.campaign, "expected_revision": revision}),
+        )
+        .await
+        .unwrap();
+        assert_eq!(game.size().await["too_large"], true);
+        assert_eq!(game.index().await[0]["turn_id"], game.turn.as_str(), "the same turn is open");
+        game.open().await.unwrap();
+    })
+    .await;
+}
+
 /// While a model's server keeps Sylvia waiting for its window, everything else is answered.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn nothing_waits_behind_a_server_that_does_not_answer() {
