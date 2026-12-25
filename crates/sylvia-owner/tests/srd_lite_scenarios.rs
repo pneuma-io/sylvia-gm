@@ -12214,24 +12214,106 @@ fn a_spot_in_a_dark_zone_stays_dark() {
 }
 
 /// A spot outside every zone is as light as the nearest creature stands: beside a wolf in magical
-/// darkness, Neri can't see it.
+/// darkness, Neri can't see it. The words are the same when the player doesn't know the wolf is there.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_spot_beside_a_creature_in_the_dark_is_dark() {
-    let neri = NeriCast::new("misty_step", "", "spell_slot_2", json!({})).wolf_at(25.0).stage(|scene| {
+    let known: fn(&mut J) = |scene| {
         scene["entities"][1]["metadata"]["lighting"] = json!("magical_darkness");
-    });
-    casts_on_a_bare_map(
-        "misty-step-dark-creature",
-        &neri,
-        vec![],
-        json!({"travel_destination": [25.0, 5.0, 0.0]}),
-        json!([
-            {"subject": "tool_results", "path": [0, "result", "code"], "equals": "ruleset_precondition_failed"},
-            neri_stands_at([0.0, 0.0, 0.0]),
-            slots_left("spell_slot_2", 2)
-        ]),
+    };
+    let unknown: fn(&mut J) = |scene| {
+        scene["entities"][1]["metadata"]["lighting"] = json!("magical_darkness");
+        scene["entities"][1]["metadata"].as_object_mut().unwrap().remove("player");
+    };
+    for (id, stage) in [("misty-step-dark-creature", known), ("misty-step-unknown-creature", unknown)] {
+        casts_on_a_bare_map(
+            id,
+            &NeriCast::new("misty_step", "", "spell_slot_2", json!({})).wolf_at(25.0).stage(stage),
+            vec![],
+            json!({"travel_destination": [25.0, 5.0, 0.0]}),
+            json!([
+                refused(0, "Misty Step needs a destination you can actually see."),
+                neri_stands_at([0.0, 0.0, 0.0]),
+                slots_left("spell_slot_2", 2)
+            ]),
+        );
+    }
+}
+
+/// A fight that 0.4.2 saved on a map with no floor takes the rules update. Until a turn ends, a Wall of
+/// Fire there is refused in plain words; after that it stands. The player's map never shows the floor.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_042_fight_on_a_bare_map_has_its_floor_after_a_turn() {
+    let neri = NeriCast::new("wall_of_fire", "", "spell_slot_4", json!({}));
+    let (bard, state) = neri.caster(None);
+    let bodies = vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [10.0, 0.0, 0.0], "beast")];
+    let fight = tool(
+        "start_combat_encounter_entities",
+        json!({"first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+               "second_surprised": false, "tie_winner": "first", "combat_scenes": [field(bodies)]}),
     );
+    let cast = tool(
+        "begin_srd_spell_action",
+        json!({"spell": "wall_of_fire", "caster": "neri", "caster_state": "neri", "slot_resource": "spell_slot_4",
+               "verbal_component_available": true, "somatic_component_available": true,
+               "material_component_available": true, "environment_origin": [0.0, 20.0, 0.0]}),
+    );
+    let result = play_updating(
+        "shipped-0.4.2",
+        json!({
+            "id": "update-042-bare-map", "description": "A saved fight takes the rules update.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {"neri": state}},
+                              {"key": "state", "value": rift_state("shipped-0.4.2")}],
+            "participants": [bard], "rolls": rolled(20, &[15, 5]),
+            "steps": [
+                step("I face the wolf.", vec![wolf(), fight], json!([committed(1)])),
+                {"kind": "rules_update", "expect": [
+                    {"subject": "receipt", "path": ["preview", "compatible"], "equals": true},
+                    {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"},
+                    {"subject": "receipt", "path": ["state_kept"], "equals": true}]},
+                {"kind": "resume", "expect": []},
+                step("I raise a wall of fire.", vec![
+                    cast.clone(),
+                    tool("end_combat_turn", json!({})),
+                    tool("end_combat_turn", json!({})),
+                    cast,
+                    tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+                ], json!([
+                    refused(0, "Choose a spot on the ground, on the map. Check input 'environment_origin'."),
+                    committed(1),
+                    committed(2),
+                    committed(4),
+                    holds("neri", "concentration_spell_id", json!("wall_of_fire")),
+                    slots_left("spell_slot_4", 1)
+                ]))
+            ]
+        }),
+        |_| BundledSources::from_repository_root(&repository()),
+        |directory| {
+            passes_startup_check(directory);
+            let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+            let state: String = connection
+                .query_row("SELECT value_json FROM campaign_state WHERE state_key = 'state'", [], |row| {
+                    row.get(0)
+                })
+                .unwrap();
+            let state: J = serde_json::from_str(&state).unwrap();
+            let floor = |scene: &J| {
+                scene["geometry"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .filter(|piece| piece["id"] == "map-floor")
+                    .count()
+            };
+            assert_eq!(floor(&state["spatial_scene"]), 1);
+            let shown = sylvia_app::tactical_grid::player_known_spatial_scene(&state["spatial_scene"], false)
+                .unwrap();
+            assert_eq!(floor(&J::Object(shown)), 0, "the player's map draws no floor");
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
 /// Summon Dragon calls its dragon to a clear spot on a map with no lit zone.

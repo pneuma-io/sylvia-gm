@@ -2,12 +2,13 @@
 
 - Part: Rulesets, packages and other content
 - Why: a fight's map often has no floor piece and no lit zone, and nothing asked the Game Master for one. Wall of Fire failed with "Ray endpoint is outside map bounds" (#1400), and Misty Step and Summon Dragon were refused for want of "actual ambient lighting in a containing scene zone" (#1399).
-- Test: `first_spell_clock` `a_bare_map_takes_every_spell_a_drawn_one_does`; `srd_lite_scenarios` `misty_step_reaches_a_spot_no_lit_zone_holds`, `a_spot_in_a_dark_zone_stays_dark`, `a_spot_beside_a_creature_in_the_dark_is_dark`, `summon_dragon_reaches_a_spot_no_lit_zone_holds`, `wall_of_fire_stands_on_a_map_with_no_floor_drawn`, `wall_of_stone_stands_once_the_floor_is_recorded_as_stone`, `a_fall_lands_on_a_map_with_no_floor_drawn`, `a_second_fight_on_the_same_map_keeps_its_floor`
+- Test: `first_spell_clock` `a_bare_map_takes_every_spell_a_drawn_one_does`; `srd_lite_scenarios` `misty_step_reaches_a_spot_no_lit_zone_holds`, `a_spot_in_a_dark_zone_stays_dark`, `a_spot_beside_a_creature_in_the_dark_is_dark`, `summon_dragon_reaches_a_spot_no_lit_zone_holds`, `wall_of_fire_stands_on_a_map_with_no_floor_drawn`, `wall_of_stone_stands_once_the_floor_is_recorded_as_stone`, `a_fall_lands_on_a_map_with_no_floor_drawn`, `a_second_fight_on_the_same_map_keeps_its_floor`, `a_042_fight_on_a_bare_map_has_its_floor_after_a_turn`
 
 - **The floor.** A map drawn with no ground gets one when its fight starts: a plain floor across the
   whole map, under its lowest creature. Spells, falls and anything else that looks for the ground find
   it. A map with a piece of ground of its own is left as it is drawn, so a pit stays a pit. A fight
   saved by an earlier version gets its floor when the next turn ends.
+  The player's map doesn't draw the floor.
 - **What it is made of.** The floor has no material until the Game Master records one, and stone can
   now be recorded as well as dirt, sand and clay. Wall of Stone's refusal says that it needs stone.
 - **The light.** A spot in no lit zone is as light as the nearest creature stands, first of those outside
