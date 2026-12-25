@@ -8,6 +8,7 @@
   const { entryCount, entryCounts, entryMark, listed, refreshLorebookLibrary } = window.SylviaLorebooks;
   // Defined in scripts that load after this one: looked up when called.
   const { renderCharacterProfiles } = lateBound('SylviaCampaignConstruction', ['renderCharacterProfiles']);
+  const { renderSavedCharacters } = lateBound('SylviaSavedCharacters', ['renderSavedCharacters']);
   // ---- End of imports ----
 
   /**
@@ -417,6 +418,7 @@
     try {
       await refreshLorebookLibrary();
       renderCharacterProfiles();
+      renderSavedCharacters();
     } catch {
       // The items are saved: the lists read them the next time they are opened.
     }

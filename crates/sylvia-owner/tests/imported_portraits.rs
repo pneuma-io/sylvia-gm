@@ -8,6 +8,7 @@ use std::sync::Arc;
 use sylvia_app::authority::guided::{
     create_guided_campaign_draft, finalize_campaign_construction, FinalizeConstruction,
 };
+use sylvia_app::authority::snapshots::snapshot;
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_base::{b64, Json, JsonMap};
 use sylvia_owner::creation_catalog::campaign_creation_catalog;
@@ -126,7 +127,7 @@ async fn an_imported_party_shows_its_pictures_in_a_no_ruleset_campaign() {
     call(&context, "start_guided_campaign", with(start)).await;
     // The handoff itself: the command around it also needs a connected model.
     let plan = folder.join("campaigns").join(&draft.campaign_id).join("campaign-plan.md");
-    finalize_campaign_construction(
+    let (_, _, handoff) = finalize_campaign_construction(
         &store,
         &FinalizeConstruction {
             campaign_id: &draft.campaign_id,
@@ -149,6 +150,33 @@ async fn an_imported_party_shows_its_pictures_in_a_no_ruleset_campaign() {
     assert!(!shown.to_string().contains("base64"), "ids only: {shown}");
     let image = call(&context, "portrait_image", json!({"art_id": art})).await;
     assert_eq!(image["image"], json!(avatar));
+
+    // Both are deleted from the library: the campaign still shows her, until it is deleted too.
+    for character in [&wren, &bram] {
+        let asked = json!({"kind": "character_profile", "artifact_id": character["id"],
+            "expected_content_sha256": character["content_sha256"],
+            "confirmation": format!("permanently delete {}", character["id"].as_str().unwrap())});
+        let answer = call(&context, "delete_reusable_library_entry", asked).await;
+        assert_eq!(answer["deleted"], true, "{}", character["name"]);
+    }
+    let listed = call(&context, "campaign_creation_catalog", json!({})).await;
+    assert!(!listed.to_string().contains("character-profile-"), "{listed}");
+    let campaign = json!({"campaign_id": draft.campaign_id});
+    assert_eq!(call(&context, "campaign_portraits", campaign).await, shown);
+    assert_eq!(call(&context, "portrait_image", json!({"art_id": art})).await["image"], json!(avatar));
+    let originals = || std::fs::read_dir(folder.join("character-card-imports")).unwrap().count();
+    assert_eq!(originals(), 1, "only the file with the picture the campaign shows");
+
+    let revision = snapshot(&store, &draft.campaign_id).await.unwrap().state.revision;
+    let trash = json!({"operation_id": "lantern-trash", "campaign_id": draft.campaign_id,
+        "expected_revision": revision, "designated_session_id": handoff.fields().dm_session_id});
+    let trashed = call(&context, "trash_campaign", trash).await;
+    assert_eq!(originals(), 1, "a campaign in the trash can come back");
+    let purge = json!({"operation_id": "lantern-purge", "campaign_id": draft.campaign_id,
+        "expected_revision": trashed["resulting_revision"],
+        "confirmation": format!("permanently purge {}", draft.campaign_id)});
+    call(&context, "purge_campaign", purge).await;
+    assert_eq!(originals(), 0);
 
     drop(context);
     drop(store);
