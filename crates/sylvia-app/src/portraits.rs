@@ -22,7 +22,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::sync::Arc;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::{Json, JsonMap};
+use sylvia_base::Json;
+use sylvia_domain::authority::records::CampaignConstructionBasis;
 use sylvia_store::snapshots::DisplayQuery;
 use sylvia_store::{AuthorityStore, StoreHandle, StoreResult};
 
@@ -494,14 +495,13 @@ fn file_picture(storage_root: &Path, file: &str) -> Option<String> {
 pub async fn party_pictures(store: &StoreHandle, campaign_id: &str) -> Vec<String> {
     let campaign = campaign_id.to_owned();
     let basis = store.call(move |store| store.campaign_construction_basis(&campaign)).await;
-    let input = basis.map(|basis| basis.canonical_input).unwrap_or_default();
-    recorded_pictures(&input).into_values().collect()
+    basis.map(|basis| recorded_pictures(&basis).into_values().collect()).unwrap_or_default()
 }
 
 /// The imported pictures in how a campaign was made, by the member's id in the campaign. A No Ruleset
 /// party holds its cards whole; the others hold the art id ([`record_pictures`]).
-fn recorded_pictures(input: &JsonMap) -> BTreeMap<String, String> {
-    let party = |key| input.get(key).and_then(Json::as_array).into_iter().flatten();
+fn recorded_pictures(basis: &CampaignConstructionBasis) -> BTreeMap<String, String> {
+    let party = |key| basis.canonical_input.get(key).and_then(Json::as_array).into_iter().flatten();
     let cards = party(PARTY_INPUT_KEY).filter_map(|member| {
         let card = member.pointer("/card/profile")?;
         Some((member["record_id"].as_str()?, PlayerLooks::of(|key| card.get(key)).portrait?))
@@ -567,7 +567,7 @@ fn cast_on(store: &AuthorityStore, campaign_id: &str) -> StoreResult<Cast> {
                 }
             }
         }
-        imported = recorded_pictures(input);
+        imported = recorded_pictures(&basis);
     }
     let private =
         crate::authority::snapshots::engine_private_keys(store, &state.package_lock).unwrap_or_default();
