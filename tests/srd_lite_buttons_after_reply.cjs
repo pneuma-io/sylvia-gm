@@ -101,7 +101,8 @@ test('the panel buttons come back by themselves after every reply, also while th
       );
       await page.locator('#send-btn').click();
       const response = await answered;
-      sessionId = response.request().postDataJSON().params.session_id;
+      sessionId = response.request().postDataJSON().params.sessionId;
+      assert.ok(sessionId, 'the message names its chat');
       const answer = await response.json();
       assert.ok(answer.ok, JSON.stringify(answer).slice(0, 600));
       const ended = Date.now();
