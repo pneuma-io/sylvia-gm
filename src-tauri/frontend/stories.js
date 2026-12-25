@@ -35,7 +35,8 @@
     item.dataset.voice = message.voice;
     item.classList.toggle('story-aside', Boolean(message.hidden) || message.voice === 'note');
     const who = document.createElement('strong');
-    who.textContent = { narrator: 'Narrator', note: 'Note' }[message.voice] || message.name || 'No name';
+    const unnamed = message.voice === 'narrator' ? 'Narrator' : message.voice === 'note' ? 'Note' : '';
+    who.textContent = unnamed || message.name || 'No name';
     if (message.hidden) {
       const mark = document.createElement('small');
       mark.textContent = ' hidden in your chat';

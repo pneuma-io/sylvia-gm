@@ -30,6 +30,7 @@ async function app({ viewport = { width: 1280, height: 860 }, chats = [CHAT] } =
   await page.evaluate((chats) => {
     document.getElementById('connecting-overlay')?.remove();
     document.querySelectorAll('dialog[open]').forEach((dialog) => dialog.close());
+    document.getElementById('session-frame').style.display = 'flex';
     window.calls = [];
     window.library = chats;
     const state = window.SylviaState.state;
