@@ -48,7 +48,16 @@ function withAFriend() {
   return shown;
 }
 
-async function open(browser, shown = projection) {
+/** The same fight under rules that say of no spell whether it can go to its caster. */
+function unmarked() {
+  const shown = structuredClone(projection);
+  const { entities } = shown.surfaces.find(({ id }) => id === map.id).data;
+  for (const { targeting } of entities.find(({ id }) => id === 'hero').castable_spells) delete targeting.self;
+  return shown;
+}
+
+/** @param refuses what the rules answer for a cast on this creature, or nothing */
+async function open(browser, shown = projection, refuses = null) {
   const page = loadTolerant(await browser.newPage({ viewport: { width: 1920, height: 1080 } }));
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -60,7 +69,7 @@ async function open(browser, shown = projection) {
     await route.fulfill({ body, contentType: TYPES[path.extname(file)] || 'text/html' });
   });
   await page.goto('https://sylvia-lamp.test/app.html');
-  await page.evaluate(({ projection, options }) => {
+  await page.evaluate(({ projection, options, refuses }) => {
     const api = window.lampQA;
     document.getElementById('connecting-overlay').classList.add('hidden');
     document.getElementById('session-frame').style.display = 'flex';
@@ -79,7 +88,8 @@ async function open(browser, shown = projection) {
             expected_revision: projection.revision, steps: command.steps.map((step) => ({ ...step, status: 'pending', label: 'Put out' })) };
         },
         player_action_availability: async (command) => ({ campaign_id: projection.campaign_id,
-          revision: command.expected_revision, results: command.requests.map(() => ({ available: true })) }),
+          revision: command.expected_revision, results: command.requests.map(({ selection }) => (refuses && selection?.target === refuses.target
+            ? { available: false, reason: refuses.reason } : { available: true })) }),
       } });
     api.ensureSessionActivity({ sessionId: 'gm', sessionRole: 'dm', campaignId: projection.campaign_id });
     api.state.panelProjection = projection;
@@ -87,7 +97,7 @@ async function open(browser, shown = projection) {
       queue_asked: api.queueAsked(), queue_counted: true, characters: [{ id: 'hero', turn: [], options }], shared: [] };
     api.wireControls(); api.initSidebarResize(); api.showSessionView();
     api.renderRulesetPanelProjection(projection); api.renderSidebarState();
-  }, { projection: shown, options: OPTIONS });
+  }, { projection: shown, options: OPTIONS, refuses });
   return { page, errors, panel: (id) => page.locator(`.ruleset-panel[data-panel-id="${id}"]`) };
 }
 const launch = () => chromium.launch({ headless: true, args: ['--disable-gpu'],
@@ -167,6 +177,38 @@ test('a charm that may be used on its user is aimed there by one click, and warn
     await token.click();
     assert.equal(await other.locator('.tactical-entity.target').count(), 0);
     assert.deepEqual([...errors, ...again.errors], []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('rules that mark no spell for its caster answer the click themselves', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await launch();
+  try {
+    const REFUSED = 'Nobody may sting themselves.';
+    for (const refuses of [null, { target: 'hero', reason: REFUSED }]) {
+      const { page, errors, panel } = await open(browser, unmarked(), refuses);
+      const board = panel(map.id);
+      const aimed = () => board.locator('.tactical-entity.target').evaluateAll((nodes) => nodes.map((node) => node.dataset.tacticalEntity));
+      await board.locator('[data-tactical-action="charm"][data-cast-spell="sting"]').first().click();
+      assert.equal(await board.locator('[data-tactical-self]').count(), 0, 'nothing is offered that the rules don’t say');
+      await board.locator(`[data-tactical-entity="${OTHER}"]`).first().click();
+      await board.locator('[data-tactical-entity="hero"]').first().click();
+      assert.deepEqual(await aimed(), ['hero'], 'the click is taken, not the older target');
+      assert.equal(await page.getByText('can’t target your own character').count(), 0, 'the page doesn’t answer for the rules');
+      const queue = board.locator('.map-commit-strip [data-panel-action-id="charm"]');
+      if (refuses) {
+        await board.locator('.map-commit-strip').getByText(REFUSED).waitFor();
+        assert.ok(await queue.evaluate((button) => button.disabled || button.getAttribute('aria-disabled') === 'true'));
+        if (shots) await board.screenshot({ path: path.join(shots, 'the-rules-refuse-yourself.png') });
+      } else {
+        await board.locator('.map-commit-strip [data-panel-action-id="charm"]:not([disabled]):not([aria-disabled="true"])').click();
+        await page.waitForFunction(() => window.composed.length > 0);
+        assert.equal((await composed(page)).at(-1).at(-1).selection.target, 'hero');
+      }
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
   } finally {
     await browser.close();
   }

@@ -413,6 +413,16 @@
     )?.targeting;
     return aim && aim.action === view?.previewActionId ? aim : null;
   }
+  // Whether the Ruleset says the readied spell may be cast on its caster. Null when it says so of none of the
+  // caster's spells: then the page doesn't know, and only the rules can answer.
+  /** @param {JsonRecord} surface @returns {boolean | null} */
+  function spellTakesItsCaster(surface) {
+    if (selectedCastAim(surface)?.self) return true;
+    const { actor } = tacticalSelection(surface);
+    const caster = surface.data.entities.find((/** @type {JsonRecord} */ item) => item.id === actor);
+    const says = (/** @type {JsonRecord} */ item) => typeof item?.targeting?.self === 'boolean';
+    return Array.isArray(caster?.castable_spells) && caster.castable_spells.some(says) ? false : null;
+  }
   /** @param {JsonRecord} surface @param {JsonRecord} selection */
   function castDirection(surface, selection) {
     const actor = surface.data.entities.find((/** @type {JsonRecord} */ item) => item.id === selection.actor);
@@ -1839,18 +1849,18 @@
           const entityId = button.dataset.tacticalEntity;
           const hasScope = Boolean(projection.player_control);
           const aim = selectedCastAim(surface);
-          const needsTarget = Object.values(tacticalPreviewState(surface, view).action?.bindings || {}).includes(
-            'target',
-          );
+          const inputs = Object.values(tacticalPreviewState(surface, view).action?.bindings || {});
+          const aimsSpell = inputs.includes('target') && inputs.includes('spell') && tacticalCastChoice(surface);
           const own = selection.actor === entityId;
-          if (needsTarget && own && !aim?.self) {
+          if (aimsSpell && own && spellTakesItsCaster(surface) === false) {
             // This click aims at nobody: the target already chosen stays, and the player is told what to do.
             panelStatus('This can’t target your own character. Choose another target.');
             return;
           }
           if (
-            // A readied spell that wants a target takes the creature clicked, one the player controls too.
-            !(aim && needsTarget) &&
+            // A readied spell that wants a target takes the creature clicked, one the player controls too; the
+            // rules answer for it.
+            !aimsSpell &&
             !aim?.limits &&
             !aim?.shape &&
             tacticalControlsActor(surface, entityId) &&

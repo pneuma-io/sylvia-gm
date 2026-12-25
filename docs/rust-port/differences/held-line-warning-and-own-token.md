@@ -16,8 +16,10 @@ declares none of them shows what it showed before. See "A line a character keeps
 first" in `docs/reference/content-formats.md`.
 
 On the map, a readied spell that may be cast on its caster has a "Cast on yourself" button beside "Select a
-target", as well as the click on the character's own token. A click there with a spell or attack that
-can't be aimed that way keeps the target already chosen and says "This can't target your own character. Choose
-another target."
+target", as well as the click on the character's own token. When the Ruleset marks
+its spells this way and the readied one isn't marked, a click there keeps the target already chosen and says "This
+can't target your own character. Choose another target." With rules that mark none (SRD Lite before its next
+version, a campaign still on it, or any other Ruleset that doesn't), the map has no such button; the click aims the
+spell at the character and the rules answer, with the cast or with their own refusal.
 Once a cast is queued or done its target is let go, and a spell readied after an attack doesn't take the
 attack's target over; before, the old target stayed chosen with Queue lit (#1537).
