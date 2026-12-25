@@ -23,13 +23,10 @@ use super::spending;
 use super::template::{resolve_template, resolve_value};
 use crate::expr::value::{Dict, Value};
 use crate::ruleset::character_features::{
-    CharacterFeatures, Count, Lasts, FEATURES_IN_EFFECT, FEATURE_USES, LEVEL,
+    CharacterFeatures, Count, Lasts, FEATURES_IN_EFFECT, FEATURE_USES, LEVEL, USED,
 };
 use crate::ruleset::resources::ENTITY_ROOT;
 
-/// The variable the tool that uses features reads the used one by: its `id`, its `label` and the
-/// `level` the holder has it at.
-pub const USED: &str = "_feature";
 const FEATURE_STEP: &str = "feature";
 const PERIOD_STEP: &str = "period";
 const FEATURE: &str = "feature";
