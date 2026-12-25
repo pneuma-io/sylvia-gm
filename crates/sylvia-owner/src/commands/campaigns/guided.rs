@@ -666,7 +666,7 @@ fn guided_start_selection_input(payload: &JsonMap) -> Json {
                 Json::Object(mut member) => {
                     member.remove("participant_id");
                     // A start interrupted before pictures were recorded resumes too.
-                    if let Some(Json::Object(file)) = member.get_mut("character_file") {
+                    if let Some(file) = member.get_mut("character_file").and_then(Json::as_object_mut) {
                         file.shift_remove(sylvia_app::portraits::PICTURE_INPUT_KEY);
                     }
                     Json::Object(member)
