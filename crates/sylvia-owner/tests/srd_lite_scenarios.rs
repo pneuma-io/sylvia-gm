@@ -3223,6 +3223,7 @@ impl NeriCast {
             "hunters_mark" => ("ranger", 1, "wisdom"),
             "true_strike" => ("sorcerer", 1, "charisma"),
             "shillelagh" => ("druid", 1, "wisdom"),
+            "find_steed" => ("paladin", 5, "charisma"),
             "revivify" => ("cleric", 5, "wisdom"),
             "mass_cure_wounds" | "flame_strike" => ("cleric", 9, "wisdom"),
             "fog_cloud" | "fire_bolt" | "shield" => ("sorcerer", 1, "charisma"),
@@ -4273,6 +4274,68 @@ fn a_chosen_reaction_can_be_let_go_before_the_roll() {
             {"subject": "state", "path": [LASTING, "pending_srd_movement"], "equals": null}
         ]),
     );
+}
+
+/// Bram has made up his mind about the wolf only. Asked how he feels about Neri, he is indifferent.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_feeling_about_one_creature_says_nothing_about_another() {
+    let (neri, neri_state) = rift_member(0, "neri", None);
+    let (bram, bram_state) = rift_member(1, "bram", Some("companion"));
+    let result = play(json!({
+        "id": "attitude-other", "description": "A companion's feeling toward the player is read.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": neri_state, "bram": bram_state}}],
+        "participants": [neri, bram], "rolls": [],
+        "steps": [step("Bram, what do you make of me?", vec![
+            wolf(),
+            hostile("bram", "wolf-1"),
+            tool("read_srd_creature_attitude", json!({"actor_state": "bram", "toward_state": "neri"})),
+        ], json!([committed(2),
+            {"subject": "tool_results", "path": [2, "result", "result", "result_card", "summary"],
+             "equals": [{"label": "Attitude", "value": "indifferent"}]}]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Neri's steed carries her friends. Bram has made up his mind about the wolf only, so he is told
+/// why he may not mount; as her friend, he mounts.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_summoned_steed_carries_only_its_casters_friends() {
+    let (neri, neri_state) =
+        NeriCast::new("find_steed", "cast-spell", "spell_slot_2", json!({})).caster(None);
+    let (bram, bram_state) = rift_member(1, "bram", Some("companion"));
+    let mounts = || {
+        tool(
+            "mount_srd_otherworldly_steed",
+            json!({"rider_state": "bram", "steed_state": "steed-1", "mount_placement": "Beside the gate.",
+                   "mount_current_plane": "material", "mount_same_plane": true, "mount_distance_feet": 5,
+                   "mount_clear_path": true, "mount_space_unoccupied": true}),
+        )
+    };
+    let result = play(json!({
+        "id": "steed-friend", "description": "A companion mounts the player's summoned steed.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": neri_state, "bram": bram_state}}],
+        "participants": [neri, bram], "rolls": [],
+        "steps": [step("I call my steed for Bram.", vec![
+            wolf(),
+            hostile("bram", "wolf-1"),
+            tool("cast_spell_outside_combat", json!({
+                "spell": "find_steed", "caster": "neri", "caster_state": "neri", "slot_resource": "spell_slot_2",
+                "verbal_component_available": true, "somatic_component_available": true,
+                "created_individual_id": "steed-1", "created_creature_type": "celestial",
+                "created_actor_placement": "Beside the gate.", "created_actor_distance": 5,
+                "created_actor_space_unoccupied": true, "created_actor_space_visible": true,
+                "created_actor_clear_path": true})),
+            mounts(),
+            tool("record_srd_creature_relationship", json!({
+                "actor_state": "bram", "toward_state": "neri", "attitude": "friendly"})),
+            mounts(),
+        ], json!([committed(2),
+            refused(3, "This loyal steed accepts its actual caster or an actual friendly ally."),
+            committed(5)]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
 /// Neri wins Initiative and looses three rays at Bram, who has never been in a fight.
