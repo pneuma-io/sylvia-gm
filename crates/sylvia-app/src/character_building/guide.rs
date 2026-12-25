@@ -4,7 +4,8 @@
 //!
 //! A choice's answer can open further choices, so each option of an open choice that something
 //! else depends on is tried, and what it opens is listed under it (`if class is fighter`). Choices
-//! that several options open alike are listed once.
+//! that several options open alike are listed once. An answer that can rule out an option of another
+//! open choice is named, since the lists can't show it.
 
 use super::{format, Character, Finding, OfferedChoice, OfferedOption, Rules, Stage, Walk};
 use serde_json::json;
@@ -87,6 +88,11 @@ impl Rules {
             }
             lines.extend(more);
         }
+        for (choice, other) in self.answered_together(stage, &open) {
+            if lines.len() < MOST_LINES {
+                lines.push(line(&format!("What {choice} allows depends on the answer to {other}.")));
+            }
+        }
         if !told {
             lines.push(line(
                 "More choices follow from the ones above. Answer those first to see what they open.",
@@ -112,9 +118,8 @@ impl Rules {
         (open, search.found <= MOST_LINES)
     }
 
-    /// The ids of the `one` choices that another choice depends on: it is asked under it, or reads
-    /// its answer.
-    fn leading_choices(&self, stage: Stage) -> Vec<String> {
+    /// The flow's choices, those under another included.
+    fn flat_choices(&self, stage: Stage) -> Vec<&Choice> {
         fn all<'a>(choices: &'a [Choice], out: &mut Vec<&'a Choice>) {
             for choice in choices {
                 out.push(choice);
@@ -123,33 +128,73 @@ impl Rules {
         }
         let mut choices = Vec::new();
         all(self.flow(stage).map_or(&[][..], |flow| &flow.choices), &mut choices);
+        choices
+    }
+
+    /// The ids of the choices whose answer another choice depends on: it is asked under a `one`, or
+    /// reads it. A `many` leads only to a choice that its answer opens (`when`, `each`).
+    fn leading_choices(&self, stage: Stage) -> Vec<String> {
+        let choices = self.flat_choices(stage);
+        let opened_by = |id: &str, choice: &Choice| {
+            choice.when.iter().any(|when| mentions(when, id))
+                || choice.each.iter().any(|each| mentions(&each.from, id))
+        };
         let read_by = |id: &str, choice: &Choice| {
-            let mentions = |text: &String| {
-                [format!("pick.{id}"), format!("chosen.{id}")].iter().any(|name| {
-                    text.match_indices(name.as_str()).any(|(at, _)| {
-                        !text[at + name.len()..]
-                            .starts_with(|next: char| next.is_ascii_alphanumeric() || next == '_')
-                    })
-                })
-            };
-            [&choice.when, &choice.points, &choice.values].into_iter().flatten().any(mentions)
-                || choice.each.iter().any(|each| mentions(&each.from))
-                || choice.count.iter().any(|count| mentions(&count.min) || mentions(&count.max))
+            [&choice.points, &choice.values].into_iter().flatten().any(|text| mentions(text, id))
+                || choice.count.iter().any(|count| mentions(&count.min, id) || mentions(&count.max, id))
                 || choice.options.iter().any(|options| {
-                    mentions(&options.from)
-                        || options.requires.iter().any(|requirement| mentions(&requirement.condition))
+                    mentions(&options.from, id)
+                        || options.requires.iter().any(|required| mentions(&required.condition, id))
                 })
         };
         choices
             .iter()
-            .filter(|choice| choice.pick == format::Pick::One && choice.each.is_none())
             .filter(|choice| {
-                !choice.then.is_empty()
-                    || choices.iter().any(|other| other.id != choice.id && read_by(&choice.id, other))
+                let mut others = choices.iter().filter(|other| other.id != choice.id);
+                match choice.pick {
+                    format::Pick::One if choice.each.is_none() => {
+                        !choice.then.is_empty()
+                            || others.any(|other| opened_by(&choice.id, other) || read_by(&choice.id, other))
+                    }
+                    format::Pick::Many => others.any(|other| opened_by(&choice.id, other)),
+                    _ => false,
+                }
             })
             .map(|choice| choice.id.clone())
             .collect()
     }
+
+    /// Each open choice that refuses an option because of the answer to another open `many`, and
+    /// that other.
+    fn answered_together(&self, stage: Stage, open: &[Open]) -> Vec<(String, String)> {
+        let asked = |id: &str| open.iter().any(|open| open.choice.id == id && !open.choice.optional());
+        let choices = self.flat_choices(stage);
+        let several: Vec<&str> = choices
+            .iter()
+            .filter(|choice| choice.pick == format::Pick::Many && asked(&choice.id))
+            .map(|choice| choice.id.as_str())
+            .collect();
+        let mut out = Vec::new();
+        for choice in choices.iter().filter(|choice| asked(&choice.id)) {
+            let requires = choice.options.iter().flat_map(|options| &options.requires);
+            let conditions: Vec<&String> = requires.map(|required| &required.condition).collect();
+            for other in several.iter().filter(|other| **other != choice.id) {
+                if conditions.iter().any(|condition| mentions(condition, other)) {
+                    out.push((choice.id.clone(), (*other).to_owned()));
+                }
+            }
+        }
+        out
+    }
+}
+
+/// Whether an expression reads the answer to `id`, as `pick.<id>` or `chosen.<id>`.
+fn mentions(text: &str, id: &str) -> bool {
+    [format!("pick.{id}"), format!("chosen.{id}")].iter().any(|name| {
+        text.match_indices(name.as_str()).any(|(at, _)| {
+            !text[at + name.len()..].starts_with(|next: char| next.is_ascii_alphanumeric() || next == '_')
+        })
+    })
 }
 
 /// The search for what each option opens.
@@ -176,7 +221,9 @@ impl Search<'_> {
         for choice in choices {
             self.found += 1;
             out.push(Open { under: Vec::new(), choice: (*choice).clone() });
-            if choice.row.is_some() || !self.leads.contains(&choice.id) {
+            // A list of several isn't tried: its answers are too many to go through.
+            let single = choice.pick == "one" || choice.count == Some((1, 1));
+            if !single || !self.leads.contains(&choice.id) {
                 continue;
             }
             // What each option opens, options that open the same things together.
@@ -193,7 +240,17 @@ impl Search<'_> {
                     break;
                 }
                 let mut with = picks.clone();
-                with[choice.id.as_str()] = Json::from(option.id.as_str());
+                let id = Json::from(option.id.as_str());
+                let answer = if choice.pick == "one" { id } else { json!([id]) };
+                match &choice.row {
+                    None => with[choice.id.as_str()] = answer,
+                    Some(row) => {
+                        if !with[choice.id.as_str()].is_object() {
+                            with[choice.id.as_str()] = json!({});
+                        }
+                        with[choice.id.as_str()][row.as_str()] = answer;
+                    }
+                }
                 let next = self.rules.walk_open(self.stage, self.scope.clone(), &with, &mut Vec::new());
                 let opened: Vec<&OfferedChoice> = next
                     .offered
@@ -212,7 +269,7 @@ impl Search<'_> {
                             self.found = self.found.saturating_sub(1).max(before);
                         }
                         None => {
-                            let mut under = vec![(choice.id.clone(), vec![option.id.clone()])];
+                            let mut under = vec![(choice.key(), vec![option.id.clone()])];
                             under.extend(open.under);
                             followers.push(Open { under, choice: open.choice });
                         }

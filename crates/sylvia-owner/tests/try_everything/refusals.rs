@@ -71,6 +71,14 @@ fn options(list: &str) -> Vec<(&str, i64)> {
 
 /// The first answer each line allows, preferring an option the character `holds`.
 fn answers(lines: &[String], holds: impl Fn(&str) -> bool) -> J {
+    // Two lists the refusal says to answer with each other in mind: nothing goes into both.
+    let together: Vec<(&str, &str)> = lines
+        .iter()
+        .filter_map(|line| {
+            let rest = line.strip_prefix("What ")?.strip_suffix('.')?;
+            rest.split_once(" allows depends on the answer to ")
+        })
+        .collect();
     let lines: Vec<Told<'_>> = lines.iter().filter_map(|line| told(line)).collect();
     let mut picks = json!({});
     loop {
@@ -79,7 +87,9 @@ fn answers(lines: &[String], holds: impl Fn(&str) -> bool) -> J {
                 && !line.how.starts_with("optional")
                 && ["one of ", "a list of ", "a mapping "].iter().any(|how| line.how.starts_with(how))
                 && line.under.iter().all(|(choice, options)| {
-                    picks[*choice].as_str().is_some_and(|picked| options.contains(&picked))
+                    let picked = answered(&picks, choice);
+                    let one = picked.and_then(|picked| picked.as_str().or(picked[0].as_str()));
+                    one.is_some_and(|picked| options.contains(&picked))
                 })
         });
         let Some(line) = open else { return picks };
@@ -97,6 +107,15 @@ fn answers(lines: &[String], holds: impl Fn(&str) -> bool) -> J {
             };
             let list = list.unwrap_or(more.how);
             offered.extend(options(list));
+        }
+        for (choice, other) in &together {
+            let taken = match line.key.split('.').next() {
+                Some(key) if key == *choice => &picks[*other],
+                Some(key) if key == *other => &picks[*choice],
+                _ => continue,
+            };
+            let taken = taken.to_string();
+            offered.retain(|(id, _)| !taken.contains(&format!("\"{id}\"")));
         }
         let answer = if line.how.starts_with("one of ") {
             let held = offered.iter().find(|(id, _)| holds(id)).or(offered.first());
@@ -145,12 +164,16 @@ fn a_reader_answers_from_the_lines_alone() {
         "If class is fighter, swap.one: optional, a list of at most 1 of shield, spear.",
         "If class is fighter, mastery.first: a list of 2 of club,",
         "If class is fighter, mastery.first, more: dagger, sling.",
+        "If class is fighter and mastery.first is club, polish: one of oil, wax.",
+        "If class is fighter, spare: a list of 1 of dagger, sling.",
+        "What spare allows depends on the answer to mastery.",
         "If class is fighter and hit_points is fixed, increase: a mapping from option to points that spends exactly 2, over strength at most 1, wisdom at most 2.",
     ]
     .map(str::to_owned);
     assert_eq!(
         answers(&lines, |id| id == "fighter"),
         json!({"class": "fighter", "hit_points": "fixed", "mastery": {"first": ["club", "dagger"]},
+               "polish": "oil", "spare": ["sling"],
                "increase": {"strength": 1, "wisdom": 1}})
     );
 }
