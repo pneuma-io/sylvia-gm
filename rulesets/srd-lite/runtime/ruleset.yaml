@@ -44214,6 +44214,7 @@ state_kinds:
       experience_points: {}
       expertise_skills: {type: array, maxItems: 18, uniqueItems: true}
       feature_condition_immunities: {type: array, items: {type: string}}
+      feature_climbs: {type: boolean}
       feature_resistances: {type: array, items: {type: string}}
       feature_uses: {type: object, additionalProperties: {type: integer}}
       features_in_effect:
@@ -45823,6 +45824,8 @@ character_features:
         divine_sense: any
         invisible: any
         fly_speed: highest
+        climbs: any
+        jump_score: highest
     pact_rite:
       changes:
         slots_back: highest
@@ -46928,6 +46931,13 @@ character_features:
           resistances: definitions.srd_natures_ward[if(lookup(actor.data.spellcasting_grants, 'source', 'land_arid', 'source', '') != '', 'land_arid', if(lookup(actor.data.spellcasting_grants, 'source', 'land_polar', 'source', '') != '',
             'land_polar', if(lookup(actor.data.spellcasting_grants, 'source', 'land_temperate', 'source', '') != '', 'land_temperate', if(lookup(actor.data.spellcasting_grants, 'source', 'land_tropical', 'source', '') != '',
             'land_tropical', 'none'))))]
+    second_story_work:
+      label: Second-Story Work
+      text: You have a Climb Speed equal to your Speed, and your jumps go by your Dexterity where that is better.
+      held_by: {subclass: thief, level: 3}
+      answers:
+        at: body
+        changes: {climbs: true, jump_score: actor.data.abilities.dexterity}
     mindless_rage:
       label: Mindless Rage
       text: While your Rage is active you are immune to the Charmed and Frightened conditions, and entering it
@@ -47288,8 +47298,8 @@ tools:
         error: Ceiling movement requires Spider Climb.
       condition: movement_kind == 'ceiling'
     - require:
-        condition: actor_state.spell_spider_climb == true or (actor_state.climb_speed != null and actor_state.climb_speed
-          > 0)
+        condition: actor_state.spell_spider_climb == true or actor_state.feature_climbs == true or (actor_state.climb_speed
+          != null and actor_state.climb_speed > 0)
         error: This mode requires a Climb Speed; ordinary climbing requires separately accounting for its
           extra movement cost.
       condition: movement_kind == 'climb'
@@ -47342,7 +47352,7 @@ tools:
         field: _movement_cost
         value: distance * 2
       condition: difficult_terrain == true and (movement_kind != 'long_jump' and movement_kind != 'high_jump')
-        and actor_state.spell_freedom_of_movement != true
+        and actor_state.spell_freedom_of_movement != true and movement_kind != 'climb'
     - set:
         field: _movement_cost
         value: actor_state.spell_jump_cost
@@ -55361,6 +55371,10 @@ tools:
             field: _movement_speed
             value: actor_state.climb_speed
           condition: actor_state.climb_speed != null
+        - set:
+            field: _movement_speed
+            value: max(_movement_speed, actor_state.speed)
+          condition: actor_state.feature_climbs == true and combat.movement_mode == 'climb'
         - set:
             field: _movement_speed
             value: max(_movement_speed, actor_state.speed)
@@ -96983,6 +96997,16 @@ tools:
         name: body
         holder: target_state
       store_as: _features
+    - condition: _features.climbs == true and target_state.feature_climbs != true
+      on_true:
+      - set:
+          field: target_state.feature_climbs
+          value: true
+    - condition: _features.climbs != true and target_state.feature_climbs == true
+      on_true:
+      - set:
+          field: target_state.feature_climbs
+          value: false
     - condition: _features.fly_speed != null
       on_true:
       - set:
@@ -106130,12 +106154,23 @@ tools:
     - param_distance_77a7d4d0c3782f76
   derive_srd_jump_distance:
     effects:
+    - moment:
+        name: body
+        holder: actor_state
+      store_as: _jumper
     - set:
-        field: _jump_maximum
+        field: _jump_score
         value: actor.data.abilities.strength
     - set:
+        field: _jump_score
+        value: max(_jump_score, _jumper.jump_score)
+      condition: _jumper.jump_score != null
+    - set:
         field: _jump_maximum
-        value: max(0, 3 + (actor.data.abilities.strength - 10) // 2)
+        value: _jump_score
+    - set:
+        field: _jump_maximum
+        value: max(0, 3 + (_jump_score - 10) // 2)
       condition: movement_kind == 'high_jump'
     - set:
         field: _jump_maximum
@@ -133535,6 +133570,10 @@ tools:
           field: _movement_speed
           value: actor_state.climb_speed
         condition: actor_state.climb_speed != null
+      - set:
+          field: _movement_speed
+          value: max(_movement_speed, actor_state.speed)
+        condition: actor_state.feature_climbs == true and mode == 'climb'
       - set:
           field: _movement_speed
           value: max(_movement_speed, actor_state.speed)
@@ -336062,6 +336101,10 @@ tools:
         - set:
             field: _movement_speed
             value: max(_movement_speed, actor_state.speed)
+          condition: actor_state.feature_climbs == true and combat.movement_mode == 'climb'
+        - set:
+            field: _movement_speed
+            value: max(_movement_speed, actor_state.speed)
           condition: actor_state.spell_spider_climb == true
       - set:
           field: _movement_speed
@@ -354986,6 +355029,10 @@ tools:
           field: _movement_speed
           value: actor_state.climb_speed
         condition: actor_state.climb_speed != null
+      - set:
+          field: _movement_speed
+          value: max(_movement_speed, actor_state.speed)
+        condition: actor_state.feature_climbs == true and mode == 'climb'
       - set:
           field: _movement_speed
           value: max(_movement_speed, actor_state.speed)
