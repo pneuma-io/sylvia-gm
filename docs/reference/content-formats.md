@@ -53,7 +53,11 @@ selector, a point that lies on the top of such a geometry keeps its place on tha
 result adds `blocked_by`: `null` when a place was found, else what keeps the body from the nearest
 one (`bounds`, `geometry`, `entity` or `surface`), or `origin` when the point itself is inside a
 blocking object. It names nothing. More places than `max_candidates` is `candidate_limit`. A
-lattice takes no `containing_zone_id` and no `reference_face`.
+lattice takes no `containing_zone_id` and no `reference_face`. Two more optional parts: `height`,
+when what is placed is higher than the body itself (a mount with its rider), and
+`without_geometry`, up to 64 geometries to leave out as if they weren't there, as
+`exclude_entity_ids` does for bodies: a preview and the action it shows can then choose the same
+place without telling what only the action knows.
 
 `spatial_circle_route.v1` adds the neutral `circle_route` query. Packages supply the
 moving entity and radius, destination, metadata selector, and up to 64 active entity

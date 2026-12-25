@@ -7,4 +7,5 @@
 
 A `placement` query takes an optional `lattice`: the step between places, the space each needs, the spaces already
 taken and how far to look. The answer is the nearest free place, or what keeps the body from it: the edge of the map,
-a wall, another body, or the end of the floor it would stand on. A query without a `lattice` answers as before.
+a wall, another body, or the end of the floor it would stand on. It may give the height of what is placed, and geometry to leave out. A query
+without a `lattice` answers as before: a ruleset that doesn't ask for one has nothing to change.

@@ -310,7 +310,9 @@ fn lattice(value: &Json, moving: &str, active: &[String]) -> Admit<Json> {
     let given = value.as_object();
     let mut expected = vec!["step", "offset", "width", "reach", "taken"];
     expected.extend(
-        ["toward", "surface"].iter().filter(|key| given.is_some_and(|given| given.contains_key(**key))),
+        ["toward", "surface", "height", "without_geometry"]
+            .iter()
+            .filter(|key| given.is_some_and(|given| given.contains_key(**key))),
     );
     let item = object(value, &expected, code, path)?;
     let mut normalized = JsonMap::new();
@@ -339,6 +341,14 @@ fn lattice(value: &Json, moving: &str, active: &[String]) -> Admit<Json> {
     }
     if let Some(surface) = item.get("surface") {
         normalized.insert("surface".into(), metadata_selector(surface, code, &format!("{path}.surface"))?);
+    }
+    if let Some(height) = item.get("height") {
+        normalized.insert("height".into(), number(height, Some(POSITIVE), code, &format!("{path}.height"))?);
+    }
+    if let Some(ids) = item.get("without_geometry") {
+        let path = format!("{path}.without_geometry");
+        let ids = array(ids, 0, 64, code, &path)?.iter().map(|id| identity(id, code, &path));
+        normalized.insert("without_geometry".into(), json!(ids.collect::<Admit<Vec<String>>>()?));
     }
     Ok(Json::Object(normalized))
 }

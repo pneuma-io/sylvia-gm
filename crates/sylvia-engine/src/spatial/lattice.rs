@@ -98,7 +98,7 @@ struct Tests<'s> {
 }
 
 impl Tests<'_> {
-    /// The first solid that a body as high as the mover meets between two points, with its own
+    /// The first solid that a body of this height meets between two points, with its own
     /// outline or, for `line`, with no width.
     fn meets(&self, from: V3, to: V3, line: bool) -> Option<&'static str> {
         let thin = Shape::bounds(ShapeKind::Box, from, from);
@@ -188,9 +188,14 @@ pub(crate) fn resolve_lattice(scene: &CompiledScene, query: &JsonMap) -> JsonMap
         .chain(taken.iter().map(|(item, _)| item.id.as_str()))
         .chain([mover.id.as_str()])
         .collect();
+    let without: Vec<&str> =
+        lattice["without_geometry"].as_array().into_iter().flatten().filter_map(Json::as_str).collect();
+    let there =
+        |item: &SpatialObject| item.kind != ObjectKind::Geometry || !without.contains(&item.id.as_str());
     let solids = scene.objects.iter().filter(|item| {
         item.active
             && item.blocks_movement
+            && there(item)
             && (item.kind != ObjectKind::Entity || !left_out.contains(&item.id.as_str()))
             && matches_metadata(item, Some(&query["metadata_filter"]))
     });
@@ -204,6 +209,7 @@ pub(crate) fn resolve_lattice(scene: &CompiledScene, query: &JsonMap) -> JsonMap
                 item.kind == ObjectKind::Geometry
                     && item.active
                     && item.blocks_movement
+                    && there(item)
                     && matches_metadata(item, Some(selector))
             })
             .collect(),
@@ -215,7 +221,7 @@ pub(crate) fn resolve_lattice(scene: &CompiledScene, query: &JsonMap) -> JsonMap
         origin,
         half_width: number(&lattice["width"]) / 2.0,
         half_extents: [0, 1].map(|i| (upper[i] - lower[i]) / 2.0),
-        height: upper[2] - lower[2],
+        height: lattice.get("height").map_or(upper[2] - lower[2], number),
         solids: solids.collect(),
         taken: taken
             .iter()

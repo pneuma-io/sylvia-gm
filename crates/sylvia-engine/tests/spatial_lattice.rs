@@ -202,6 +202,26 @@ fn fifteen_bodies_on_one_point_each_get_a_place_of_their_own_in_120_looks() {
 }
 
 #[test]
+fn a_place_is_as_high_as_asked_and_leaves_out_the_geometry_named() {
+    // A beam 8 above the square nearest the point: room for the body, not for one 10 high.
+    let beam = solid("beam", [50.0, 50.0, 8.0], [55.0, 55.0, 9.0]);
+    let wall = solid("wall", [45.0, 45.0, 0.0], [55.0, 50.0, 10.0]);
+    let scene = scene(&[MOVER], &[beam, wall]);
+    let origin = [52.0, 51.0, 0.0];
+    let mut query = lattice(5.0, &[]);
+    assert_eq!(place(&ask(&scene, origin, query.clone())), [52.5, 52.5, 0.0]);
+    query["height"] = json!(10);
+    assert_eq!(place(&ask(&scene, origin, query.clone())), [47.5, 52.5, 0.0]);
+    query["without_geometry"] = json!(["beam"]);
+    assert_eq!(place(&ask(&scene, origin, query.clone())), [52.5, 52.5, 0.0]);
+    // A point inside a wall that is left out is as good as any other.
+    let inside = [52.0, 48.0, 0.0];
+    assert_eq!(why(&ask(&scene, inside, query.clone())), "origin");
+    query["without_geometry"] = json!(["beam", "wall"]);
+    assert_eq!(place(&ask(&scene, inside, query)), [52.5, 47.5, 0.0]);
+}
+
+#[test]
 fn the_search_is_bounded_and_a_malformed_lattice_is_refused() {
     let scene = scene(&[MOVER, ("beside", [52.5, 52.5, 0.0])], &[]);
     let mut wide = lattice(5.0, &[]);
@@ -224,6 +244,8 @@ fn the_search_is_bounded_and_a_malformed_lattice_is_refused() {
     assert!(refused(&|query| query["lattice"]["width"] = json!(-5)));
     assert!(refused(&|query| query["lattice"]["reach"] = json!("far")));
     assert!(refused(&|query| query["lattice"]["extra"] = json!(1)));
+    assert!(refused(&|query| query["lattice"]["height"] = json!(0)));
+    assert!(refused(&|query| query["lattice"]["without_geometry"] = json!("wall")));
     assert!(refused(&|query| query["lattice"]["taken"] = json!([{"entity_id": "mover", "width": 5}])));
     assert!(refused(&|query| query["lattice"]["taken"] = json!([{"entity_id": "nobody", "width": 5}])));
     assert!(refused(&|query| {
