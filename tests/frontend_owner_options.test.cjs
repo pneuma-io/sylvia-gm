@@ -64,6 +64,7 @@ function setup(extra = {}) {
         'characterActionMarkup',
         'dispatchPanelWindowRequest',
         'ensureSessionActivity',
+        'queueProjection',
       ],
     },
     inject: [
@@ -292,6 +293,67 @@ test('a control a queued step brings back is open, stays in its place and can be
   assert.doesNotMatch(api.characterActionMarkup(sheet, 'hero'), folded());
   await press();
   assert.deepEqual(JSON.parse(JSON.stringify(composed)), [['hoist', 'reload']]);
+});
+
+test('a panel window opens the controls the main window opens while steps are queued', () => {
+  const main = setup();
+  MAP_ID = main.map.id;
+  Object.assign(main.api.state, { bridge: { compose_action_sequence() {}, action_sequence() {} } });
+  main.api.state.actionSequence = waiting(main.projection, ['hoist']);
+  main.answer([{ action: 'vent' }, { action: 'dive', available: false, reason: 'The tide is out.' }]);
+  // The window has the panels and the answers the main window drew, and no queue of its own.
+  const child = setup();
+  child.context.window.__sylviaPanelContext = { window_id: 'sheet' };
+  const draw = () => {
+    const sent = JSON.stringify([main.api.queueProjection(main.projection), main.api.state.panelOptions]);
+    const [projection, options] = JSON.parse(sent);
+    Object.assign(child.api.state, { panelProjection: projection, panelOptions: options, actionSequence: null });
+    const sheet = projection.surfaces.find((/** @type {any} */ surface) => surface.id === child.sheet.id);
+    return (/** @type {string} */ id) => child.api.panelActionBlockedReason(sheet, child.action(id), 'hero');
+  };
+  let reason = draw();
+  assert.equal(reason('vent'), '');
+  assert.equal(reason('dive'), 'The tide is out.');
+  // The next press in the main window: its answers are still about the queue before it.
+  main.api.state.actionSequence = waiting(main.projection, ['hoist', 'hoist']);
+  reason = draw();
+  assert.equal(reason('vent'), 'Checking whether this action is available…');
+  main.answer([{ action: 'vent' }]);
+  assert.equal(draw()('vent'), '');
+  main.api.state.actionSequence = null;
+  assert.equal(draw()('vent'), 'Checking whether this action is available…');
+  main.answer([{ action: 'vent' }]);
+  assert.equal(draw()('vent'), '');
+});
+
+test('what a panel window asks about one target counts the whole queued steps', async () => {
+  const { api, map, projection } = setup();
+  Object.assign(api.state, { view: 'session', campaigns: [] });
+  api.ensureSessionActivity({ sessionId: 'gm', sessionRole: 'dm', campaignId: projection.campaign_id });
+  /** @type {any[]} */
+  const asked = [];
+  api.state.bridge = {
+    player_action_availability: async (/** @type {any} */ command) => asked.push(JSON.parse(JSON.stringify(command))),
+  };
+  const scope = { campaign_id: projection.campaign_id, session_id: 'gm', current: () => true, owns: () => true };
+  const requests = [{ source: { kind: 'panel', surface_id: map.id, action_id: 'tar' }, selection: { crew: 'hero' } }];
+  const ask = (/** @type {any} */ queued) =>
+    api.dispatchPanelWindowRequest(
+      'player_action_availability',
+      { campaign_id: projection.campaign_id, expected_revision: 1, requests, queued },
+      scope,
+    );
+  const source = { kind: 'panel', surface_id: map.id, action_id: 'hoist' };
+  MAP_ID = map.id;
+  api.state.actionSequence = waiting(projection, ['hoist']);
+  // The window sees the step without its creature.
+  await ask([{ source, selection: {} }]);
+  api.state.actionSequence = null;
+  await ask([{ source, selection: {} }]);
+  assert.deepEqual(
+    asked.map(({ queued }) => queued),
+    [[{ source, selection: { crew: 'hero' } }], undefined],
+  );
 });
 
 test('a sheet keeps its stance and weapon groups, and Inventory its Reload, where the rules say who has them', () => {
