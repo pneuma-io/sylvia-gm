@@ -1,0 +1,2 @@
+# `cargo xtask srd-lite` says which SRD Lite file, record or shipped character it reads or finds stale.
+ruleset-names xtask +6

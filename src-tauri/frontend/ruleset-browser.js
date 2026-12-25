@@ -13,6 +13,11 @@
     'refreshBuilderChats',
   ]);
   const { panelIdentifierLabel } = lateBound('SylviaGamePanels', ['panelIdentifierLabel']);
+  const { refreshLorebookLibrary, renderLorebookLibrary, showLorebookPreview } = lateBound('SylviaLorebooks', [
+    'refreshLorebookLibrary',
+    'renderLorebookLibrary',
+    'showLorebookPreview',
+  ]);
   const {
     renderCharacterProfiles,
     resolveCampaignCreationOptions,
@@ -87,7 +92,13 @@
   /** @param {boolean} busy */
   function setCharacterCardBusy(busy) {
     state.characterCardBusy = busy;
-    for (const id of ['import-character-card-btn', 'confirm-character-card-btn', 'cancel-character-card-btn'])
+    for (const id of [
+      'import-character-card-btn',
+      'confirm-character-card-btn',
+      'cancel-character-card-btn',
+      'confirm-lorebook-btn',
+      'cancel-lorebook-btn',
+    ])
       $(id).disabled = busy;
   }
   /** The previewed file's characters: more than one only when it holds several personas. */
@@ -129,9 +140,19 @@
       result.summary || (persona ? 'This persona has no description.' : 'This character has no description.');
     $('character-card-preview-note').hidden = result.character_note === undefined;
     $('character-card-preview-note-text').value = result.character_note || '';
-    $('character-card-preview-next').textContent = persona
-      ? 'Sylvia offers this character first when you choose who to play. Adapt it before play in a campaign with a ruleset.'
-      : 'Sylvia keeps a copy of your card. Adapt this character to your chosen ruleset before play.';
+    const lore =
+      (report.imported || []).some((/** @type {string} */ part) => part.startsWith('character_book:')) ||
+      (report.left_out || []).some(
+        (/** @type {string} */ part) => part.startsWith('Lorebook (') && part.includes('too large'),
+      );
+    $('character-card-preview-next').textContent = [
+      persona
+        ? 'Sylvia offers this character first when you choose who to play. Adapt it before play in a campaign with a ruleset.'
+        : 'Sylvia keeps a copy of your card. Adapt this character to your chosen ruleset before play.',
+      lore ? 'Its lorebook comes too: New Campaign offers it with your party.' : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
     $('confirm-character-card-btn').textContent = persona ? 'Save persona' : 'Save Universal character card';
     const details = [];
     for (const key of ['imported', 'transformed', 'preserved_only', 'unsupported', 'omitted']) {
@@ -154,7 +175,7 @@
     $('character-card-preview-notices').textContent = notices
       .map((notice) =>
         notice === 'foreign prompt precedence, macros, scripts, automatic lore activation, external asset loading'
-          ? 'Imported instructions, scripts and lore stay inactive. External assets are not loaded.'
+          ? 'Imported instructions and scripts stay inactive. External assets are not loaded.'
           : notice,
       )
       .join('; ');
@@ -168,7 +189,9 @@
   async function previewSelectedCharacterCard() {
     if (state.characterCardBusy || !state.bridge?.preview_character_card_file) return;
     state.pendingCharacterCard = null;
+    state.pendingLorebook = null;
     $('character-card-preview').hidden = true;
+    $('lorebook-preview').hidden = true;
     $('character-card-outcome').textContent = '';
     setCharacterCardBusy(true);
     try {
@@ -176,11 +199,15 @@
       if (result.status === 'cancelled') return;
       if (result.status !== 'preview' || !/^[0-9a-f]{64}$/.test(result.source_sha256))
         throw new Error('Invalid character-card preview');
+      if (result.kind === 'lorebook') {
+        showLorebookPreview(result);
+        return;
+      }
       state.pendingCharacterCard = result;
       renderCharacterCardChoice();
       renderCharacterCardPreview();
     } catch (error) {
-      setCharacterCardOutcome(friendlyCommandError('Character-card preview failed', error));
+      setCharacterCardOutcome(friendlyCommandError('This file could not be read', error));
     } finally {
       setCharacterCardBusy(false);
     }
@@ -215,6 +242,7 @@
       if (state.bridge.campaign_creation_catalog) {
         state.campaignCreationCatalog = await state.bridge.campaign_creation_catalog();
         renderCharacterProfiles();
+        renderLorebookLibrary();
       }
     } catch (error) {
       setCharacterCardOutcome(friendlyCommandError('Character-card import failed', error));
@@ -339,6 +367,8 @@
   }
   /** @param {string | null} [preferredCandidateId] */
   async function refreshRulesetBrowser(preferredCandidateId = null) {
+    // The player's lorebooks are on the same page; without the library, those already read stay listed.
+    void refreshLorebookLibrary().catch(renderLorebookLibrary);
     if (!state.bridge || typeof state.bridge.package_candidates !== 'function') return;
     resetRulesetBrowser('Loading installed rulesets…');
     const candidateSelect = $('ruleset-candidate-select');
@@ -582,6 +612,8 @@
     refreshRulesetBrowser,
     rulesetPackageName,
     selectRulesetPackage,
+    setCharacterCardBusy,
+    setCharacterCardOutcome,
     startImportRepair,
     updateRulesetCompareButton,
   };

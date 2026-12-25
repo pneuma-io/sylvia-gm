@@ -135,6 +135,7 @@ async fn an_imported_party_shows_its_pictures_in_a_no_ruleset_campaign() {
             plan_artifact_text: &std::fs::read_to_string(plan).unwrap(),
             structured_plan: None,
             world: None,
+            lore: &[],
         },
     )
     .await

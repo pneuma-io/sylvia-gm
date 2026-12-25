@@ -865,6 +865,12 @@ pub async fn finalize_campaign_construction(
             && message.content_kind() == Some(ContentKind::CampaignInterviewState)
     });
     if !guided {
+        if !finalize.lore.is_empty() {
+            return Err(rejected_with(
+                "Lorebooks are chosen in New Campaign. Start this campaign from there.",
+                "command_rejected",
+            ));
+        }
         let settled = super::construction_handoff::Settled {
             finalize,
             basis: &basis,
@@ -969,6 +975,14 @@ pub async fn finalize_campaign_construction(
             |(record_id, kind, payload)| sylvia_store::continuity::InitialRecord { record_id, kind, payload },
         ));
     }
+    // The lorebooks the player chose, in either kind of campaign.
+    initial_records.extend(finalize.lore.iter().map(|(record_id, kind, payload)| {
+        sylvia_store::continuity::InitialRecord {
+            record_id: record_id.clone(),
+            kind,
+            payload: payload.clone(),
+        }
+    }));
     let (dm_provider_id, dm_model_id) = (finalize.dm_provider_id.to_owned(), finalize.dm_model_id.to_owned());
     let candidate_id = basis.package_candidate_id.clone();
     let begin_revision = basis.begin_revision;

@@ -78,6 +78,26 @@ pub fn list_content_definitions() -> Vec<JsonMap> {
         .collect()
 }
 
+/// Fields only Sylvia writes, which an author is not told about: the format, where they are, their
+/// names.
+const WRITTEN_BY_SYLVIA: [(&str, &str, &[&str]); 1] = [(
+    "character_profile_v2",
+    "/properties/import_source/properties",
+    &["linked_lorebook", "lorebook_entry_count"],
+)];
+
+/// The definition's schema as an author reads it.
+fn author_schema(definition: &ContentDefinition) -> Json {
+    let mut schema = definition.schema.clone();
+    for (_, place, fields) in WRITTEN_BY_SYLVIA.iter().filter(|(name, ..)| *name == definition.name) {
+        let declared = schema.pointer_mut(place).and_then(Json::as_object_mut).expect("declared fields");
+        for field in *fields {
+            declared.shift_remove(*field).expect("a declared field");
+        }
+    }
+    schema
+}
+
 /// `get_content_definition(name)`: schema, example, a derived invalid example and the
 /// procedural requirements.
 pub fn get_content_definition(name: &str) -> DomainResult<JsonMap> {
@@ -87,7 +107,7 @@ pub fn get_content_definition(name: &str) -> DomainResult<JsonMap> {
     let mut result = JsonMap::new();
     result.insert("name".into(), Json::from(definition.name));
     result.insert("file".into(), Json::from(definition.file.as_str()));
-    result.insert("schema".into(), definition.schema.clone());
+    result.insert("schema".into(), author_schema(definition));
     result.insert("example".into(), definition.example.clone());
     result.insert("invalid_example".into(), Json::Object(invalid_example));
     result.insert(
