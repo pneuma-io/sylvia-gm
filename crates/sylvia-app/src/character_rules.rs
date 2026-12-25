@@ -29,18 +29,19 @@ const FAILED: &str = "character_initial_state_validation_failed";
 const NOT_VALIDATED: &str = "The Ruleset could not validate the character's declared choices.";
 
 fn reject(code: &str, message: &str) -> DomainError {
-    reject_for(code, message, message)
+    reject_for(code, message, None)
 }
 
-/// A refusal with `message` for the player and `detail` for the ruleset's author.
-fn reject_for(code: &str, message: &str, detail: &str) -> DomainError {
+/// A refusal with `message`, which the player's card shows, and the values that couldn't be worked out.
+fn reject_for(code: &str, message: &str, not_worked_out: Option<String>) -> DomainError {
     DomainError::command_rejected_with(
         message,
         code,
         vec![RulesetDiagnostic {
             code: code.into(),
             phase: "character_initial_state".into(),
-            message: detail.into(),
+            message: message.into(),
+            actual: not_worked_out,
             path: Some("initial_state_validation".into()),
             guidance: Some(
                 "Correct the indicated character choice or the Ruleset's validation declaration.".into(),
@@ -305,11 +306,11 @@ impl PreparedCharacterRules {
             nested_mode: NestedMode::Package,
             names: Some(self.names.clone()),
         };
-        // A gap refuses nobody by itself: only a requirement does. The refusal then names it, for the
-        // ruleset's author.
+        // A gap refuses nobody by itself: only a requirement does. The diagnostic then names it, for the
+        // ruleset's author; the player reads the requirement's own sentence.
         let refused = |code: &str, message: &str| match &budget.failed_values.borrow()[..] {
             [] => reject(code, message),
-            failed => reject_for(code, message, &format!("{message} {}", described(failed))),
+            failed => reject_for(code, message, Some(described(failed))),
         };
         match execute_effects(&effects, &mut context, &host) {
             Ok(()) => {}

@@ -265,6 +265,122 @@ fn a_gap_nothing_reads_refuses_no_action() {
     refused(json!({"hail": strict(json!([call, set("state.berth", "_theirs")])), "moor": moor}), read);
 }
 
+/// Whatever step or formula reads a failed value, a strict action saves nothing made of it.
+#[test]
+fn every_kind_of_read_refuses_a_strict_action() {
+    let read = "definitions.home_ports['Heron']";
+    let gap = set("_berth", read);
+    let rows = json!({"set": {"field": "_rows", "value": []}});
+    let push = json!({"list_push": {"list": "_rows", "value": read}});
+    let saves = |name: &str| set("state.saved", name);
+    let readers = [
+        (
+            "another name for the grown list",
+            json!([
+            rows, {"list_push": {"list": "_rows", "value": read}, "store_as": "_all"}, saves("_all")]),
+        ),
+        (
+            "an item taken off it",
+            json!([
+            rows, push, {"list_pop": {"list": "_rows"}, "store_as": "_one"}, saves("_one")]),
+        ),
+        ("two names for one list", json!([rows, set("_copy", "_rows"), push, saves("_copy")])),
+        (
+            "a record that holds the list",
+            json!([rows, {"set": {"field": "_copy", "value": {"rows": "_rows", "age": 3}}}, push, saves("_copy.rows")]),
+        ),
+        ("a name written with a placeholder", json!([set("_{mood}", read), saves("_calm")])),
+        ("a comparison inside value_or", json!([gap, saves("value_or(_berth == 3, true)")])),
+        ("a denial inside value_or", json!([gap, saves("value_or(_berth != 3, false)")])),
+        ("a list with a gap, inside value_or", json!([rows, push, saves("value_or(_rows, 0)")])),
+        (
+            "a loop its body makes longer",
+            json!([
+            {"set": {"field": "_rows", "value": ["mood"]}},
+            {"for_each": {"collection": "_rows", "as": "_one", "do": [
+                {"condition": "_one == mood", "on_true": [push]}, saves("_one")]}}]),
+        ),
+        (
+            "a list that was already published",
+            json!([
+            rows, {"publish": {"fields": {"rows": "_rows"}}}, push]),
+        ),
+        (
+            "the part of a record that failed",
+            json!([
+            {"set": {"field": "_ship", "value": {"berth": read, "crew": 3}}}, saves("_ship.berth")]),
+        ),
+        (
+            "a record with such a part",
+            json!([
+            {"set": {"field": "_ship", "value": {"berth": read, "crew": 3}}}, saves("_ship")]),
+        ),
+        (
+            "a called rule's result",
+            json!([
+            {"call": "moor", "params": {}, "store_as": "_moored"}, saves("_moored.context._berth")]),
+        ),
+    ];
+    for (kind, effects) in readers {
+        let tools = json!({
+            "hail": {"failed_values": "refuse", "parameters": [{"name": "mood"}], "effects": effects},
+            "moor": {"effects": [gap]},
+        });
+        let (result, failed) = run_all(tools);
+        assert!(!result.success, "{kind} is a read");
+        assert_eq!(failed.iter().map(|one| one.value.as_str()).collect::<Vec<_>>(), [read], "{kind}");
+    }
+}
+
+/// A name that has since been given a good value is good, whatever step gave it, and so is every part of
+/// a record but the one that failed.
+#[test]
+fn a_strict_action_goes_ahead_once_the_name_has_a_good_value() {
+    let read = "definitions.home_ports['Heron']";
+    let gap = set("_berth", read);
+    let givers = [
+        ("a die", json!({"dice": {"expression": "1d6"}, "store_as": "_berth"})),
+        (
+            "a table",
+            json!({"table_lookup": {"table": "definitions.home_ports", "key": "Gull"}, "store_as": "_berth"}),
+        ),
+        (
+            "a loop",
+            json!({"for_each": {"collection": "_ports", "as": "_berth", "do": [set("state.saved", "_berth")]}}),
+        ),
+        ("a push", json!({"list_push": {"list": "_ports", "value": "mood"}, "store_as": "_berth"})),
+        ("a pop", json!({"list_pop": {"list": "_ports"}, "store_as": "_berth"})),
+        ("a call's result", json!({"call": "moor", "params": {}, "store_as": "_berth"})),
+        ("a call's export", json!({"call": "moor", "params": {}, "export_context": {"_berth": "_quay"}})),
+        ("another set", set("_berth", "mood")),
+    ];
+    for (kind, gives) in givers {
+        let effects = json!([{"set": {"field": "_ports", "value": ["mood"]}}, gap, gives, set("state.saved", "_berth"), set("_out", "mood")]);
+        let tools = json!({
+            "hail": {"failed_values": "refuse", "parameters": [{"name": "mood"}], "effects": effects},
+            "moor": {"effects": [set("_quay", "3")]},
+        });
+        let (result, failed) = run_all(tools);
+        assert_eq!(result.error, None, "{kind} gives a good value");
+        assert_eq!(out(&result), Value::str("calm"));
+        assert_eq!(failed.len(), 1, "{kind}: still recorded");
+    }
+
+    let whole = [
+        json!([{"set": {"field": "_ship", "value": {"berth": read, "crew": 3}}}, set("state.saved", "_ship.crew")]),
+        json!([{"call": "moor", "params": {}, "store_as": "_moored"}, set("state.saved", "_moored.success")]),
+    ];
+    for mut effects in whole {
+        effects.as_array_mut().unwrap().push(set("_out", "mood"));
+        let tools = json!({
+            "hail": {"failed_values": "refuse", "parameters": [{"name": "mood"}], "effects": effects},
+            "moor": {"effects": [gap]},
+        });
+        let (result, _) = run_all(tools);
+        assert_eq!(out(&result), Value::str("calm"), "{:?}", result.error);
+    }
+}
+
 /// A blank in a sentence is told like any other gap, but the numbers are right, so nothing is refused.
 #[test]
 fn a_blank_in_the_wording_refuses_no_action() {

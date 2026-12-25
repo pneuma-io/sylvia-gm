@@ -16,11 +16,11 @@
 
 use super::bridge::StateBridge;
 use super::context::{Combat, ExecutionContext, NestedMode};
-use super::effects::{refresh_entity_snapshots, resolve_value};
+use super::effects::refresh_entity_snapshots;
 use super::error::ExecError;
 use super::moments::{as_holder, level_held, not_worked_out, Features, HeldBySource};
 use super::spending;
-use super::template::resolve_template;
+use super::template::{resolve_template, resolve_value};
 use super::tool::{build_context, ToolHost};
 use crate::dice::Dice;
 use crate::expr::value::{Dict, Value};
@@ -98,10 +98,7 @@ pub(crate) fn check(
         }
     }
     let of = [("id", Value::str(id)), ("label", Value::str(label.as_str())), (LEVEL, Value::Int(level))];
-    ctx.vars.insert(
-        USED.into(),
-        Value::dict(of.map(|(key, value)| (key.to_owned(), value)).into_iter().collect()),
-    );
+    ctx.give(USED, Value::dict(of.map(|(key, value)| (key.to_owned(), value)).into_iter().collect()));
     Ok(None)
 }
 

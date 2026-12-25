@@ -9,12 +9,12 @@
 //! Raising a moment changes nothing and rolls nothing, so a check of an action the player hasn't
 //! taken yet raises the same moments as the action.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::bridge::StateBridge;
 use super::context::ExecutionContext;
-use super::effects::resolve_value;
 use super::error::ExecError;
+use super::template::resolve_value;
 use crate::expr::value::{numeric, numeric_cmp, Dict, Value};
 use crate::expr::{ops, EvalError};
 use crate::ruleset::character_features::{
@@ -57,8 +57,8 @@ impl Features {
 /// What a holder has through one source: each row's id and level.
 type Held = Vec<(String, Option<i64>)>;
 
-/// What a holder has through each source read so far.
-pub(crate) type HeldBySource<'a> = BTreeMap<&'a str, Held>;
+/// What a holder has through each source read so far, and whether that couldn't all be worked out.
+pub(crate) type HeldBySource<'a> = BTreeMap<&'a str, (Held, bool)>;
 
 /// The `moment` step: `{name, holder, gives}`, its result kept in the step's private `store_as`.
 pub(crate) fn handle_moment(
@@ -87,28 +87,35 @@ pub(crate) fn handle_moment(
         _ => return Err(refused("holder names the tool's input".into())),
     };
     let mut result = Combined::new(moment);
-    let failures = ctx.budget.failures.get();
+    let mut gaps = BTreeSet::new();
     let answers = features.at.get(&name).map(Vec::as_slice).unwrap_or_default();
     if let (Some(holder), false) = (holder, answers.is_empty()) {
         let mut given = Dict::new();
+        let mut empty = Vec::new();
         let gives = match body.get("gives") {
             Some(Value::Dict(gives)) => Some(gives),
             _ => None,
         };
         for name in moment.gives.keys() {
+            let failures = ctx.budget.failures.get();
             let value = match gives.and_then(|gives| gives.get(name)) {
                 Some(value) => resolve_value(value, ctx)?,
                 None => Value::None,
             };
+            if ctx.budget.puts_off(failures) {
+                empty.push(name.clone());
+            }
             given.insert(name.clone(), value);
         }
-        as_holder(&holder, given, ctx, |ctx| answer(features, answers, ctx, &mut result))?;
+        gaps = as_holder(&holder, given, ctx, |ctx| {
+            ctx.mark_empty(empty);
+            answer(features, answers, ctx, &mut result)
+        })?;
     }
-    // Told at once, because a feature is silent; a tool that refuses gaps is refused when it reads this.
-    if !ctx.budget.keeps(&store_as, failures) {
-        ctx.budget.empty_names.borrow_mut().remove(&store_as);
-    }
-    ctx.vars.insert(store_as, result.into_value());
+    // A gap is told at once, because a feature is silent. A tool that refuses gaps is refused when it
+    // reads a change that a feature it couldn't work out might have made.
+    ctx.give(store_as.as_str(), result.into_value());
+    ctx.mark_empty(gaps.iter().map(|change| format!("{store_as}.{change}")));
     Ok(())
 }
 
@@ -129,7 +136,8 @@ pub(crate) fn as_holder<'c, T>(
         ctx.names.take(),
         ctx.current_tool.clone(),
     );
-    let read = reads(ctx);
+    let budget = ctx.budget;
+    let (read, _) = budget.with_own_names(|| reads(ctx));
     (ctx.params, ctx.vars, ctx.entities, ctx.names, ctx.current_tool) = own;
     read
 }
@@ -147,6 +155,7 @@ fn holder_roots(holder: &str, bridge: Option<&(dyn StateBridge + 'static)>) -> R
 
 /// Each of `answers` whose feature the holder has, or is under when it is one that lasts, and whose
 /// condition holds, into `result`. The context holds only the holder and what the moment gives.
+/// Returns the changes that lack a word from a feature that couldn't be worked out.
 ///
 /// An answer that can't be worked out says nothing, the others speak, and the action goes on. It is
 /// recorded like any value a rule can't work out (`failed_values.rs`), under the feature's name.
@@ -155,13 +164,15 @@ fn answer(
     answers: &[(usize, usize)],
     ctx: &mut ExecutionContext<'_>,
     result: &mut Combined<'_>,
-) -> Result<(), ExecError> {
+) -> Result<BTreeSet<String>, ExecError> {
     let tool = ctx.current_tool.clone();
+    let mut gaps = BTreeSet::new();
     let mut held = HeldBySource::new();
     for (feature, answer) in answers {
         let (name, feature) = features.declared.features.get_index(*feature).expect("a declared feature");
         let answer = &feature.answers[*answer];
         ctx.current_tool.clone_from(&tool);
+        let failures = ctx.budget.failures.get();
         let level = level_held(&features.declared, feature, &mut held, ctx)?;
         // One that lasts speaks for whoever it is in effect on, whether or not it is their own.
         let level = match &feature.used {
@@ -170,40 +181,38 @@ fn answer(
             }
             _ => level,
         };
+        if ctx.budget.puts_off(failures) {
+            gaps.extend(answer.changes.keys().cloned());
+        }
         let Some(level) = level else { continue };
         ctx.vars.insert(LEVEL.into(), Value::Int(level));
         ctx.current_tool = format!("{tool}, feature {name}");
-        if let Some(when) = &answer.when {
-            match ctx.with_eval(|eval| crate::expr::evaluate_condition(when, eval)) {
-                Ok(true) => {}
-                Ok(false) => continue,
-                Err(error) => {
-                    not_worked_out(when, error, ctx)?;
-                    continue;
-                }
-            }
+        let failures = ctx.budget.failures.get();
+        let changes = worked_out(answer, result.moment, ctx)?;
+        if ctx.budget.puts_off(failures) {
+            gaps.extend(answer.changes.keys().cloned());
         }
-        if let Some(changes) = worked_out(answer, result.moment, ctx)? {
-            let mut spoke = false;
-            for (change, value) in changes {
-                spoke |= result.add(change, value)?;
-            }
-            if spoke {
-                result.said(&feature.label);
-            }
+        let mut spoke = false;
+        for (change, value) in changes {
+            spoke |= result.add(change, value)?;
+        }
+        if spoke {
+            result.said(&feature.label);
         }
     }
-    Ok(())
+    Ok(gaps)
 }
 
 /// The level at which the holder has `feature`, by the first of its ways they meet; `None` when they
-/// don't have it. The context holds the holder ([`as_holder`]).
+/// don't have it, which counts as a failure when one of the sources asked couldn't all be worked out.
+/// The context holds the holder ([`as_holder`]).
 pub(crate) fn level_held<'a>(
     declared: &'a CharacterFeatures,
     feature: &'a Feature,
     held: &mut HeldBySource<'a>,
     ctx: &mut ExecutionContext<'_>,
 ) -> Result<Option<i64>, ExecError> {
+    let mut unknown = false;
     for by in &feature.held_by {
         if let Some(during) = &by.during {
             if !super::feature_use::in_effect(declared, during, ctx)? {
@@ -215,26 +224,39 @@ pub(crate) fn level_held<'a>(
         if !held.contains_key(row.source.as_str()) {
             let rule = ctx.current_tool.clone();
             ctx.current_tool = format!("{rule}, source {}", row.source);
+            let failures = ctx.budget.failures.get();
             let rows = rows_held(source, ctx)?;
             ctx.current_tool = rule;
-            held.insert(&row.source, rows);
+            held.insert(&row.source, (rows, ctx.budget.puts_off(failures)));
         }
-        let level = meets(row, &held[row.source.as_str()]);
+        let (rows, failed) = &held[row.source.as_str()];
+        unknown |= failed;
+        let level = meets(row, rows);
         if level.is_some() {
             return Ok(level);
         }
     }
+    if unknown {
+        ctx.budget.failures.set(ctx.budget.failures.get() + 1);
+    }
     Ok(None)
 }
 
-/// What an answer changes; `None`, recorded, when one of its changes can't be worked out or isn't
-/// something the moment takes.
+/// What an answer changes: nothing when its condition doesn't hold, or when the condition or one of its
+/// changes can't be worked out or isn't something the moment takes, which is recorded.
 fn worked_out<'a>(
     answer: &'a Answer,
     moment: &Moment,
     ctx: &ExecutionContext<'_>,
-) -> Result<Option<Vec<(&'a str, Value)>>, ExecError> {
+) -> Result<Vec<(&'a str, Value)>, ExecError> {
     let before = ctx.budget.failures.get();
+    if let Some(when) = &answer.when {
+        match ctx.with_eval(|eval| crate::expr::evaluate_condition(when, eval)) {
+            Ok(true) => {}
+            Ok(false) => return Ok(Vec::new()),
+            Err(error) => return not_worked_out(when, error, ctx).map(|()| Vec::new()),
+        }
+    }
     let mut changes = Vec::with_capacity(answer.changes.len());
     for (change, declared) in &answer.changes {
         let value = resolve_value(&Value::from_json(declared), ctx)?;
@@ -244,7 +266,10 @@ fn worked_out<'a>(
         }
         changes.push((change.as_str(), value));
     }
-    Ok((ctx.budget.failures.get() == before).then_some(changes))
+    if ctx.budget.failures.get() != before {
+        changes.clear();
+    }
+    Ok(changes)
 }
 
 /// Why the moment can't take `value` for `change`. Null is no change, whatever the moment takes.

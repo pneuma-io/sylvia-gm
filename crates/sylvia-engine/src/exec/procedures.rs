@@ -150,7 +150,7 @@ fn inject_flags(ctx: &mut ExecutionContext<'_>) {
     if let Ok(Value::Dict(flags)) = bridge.read_field("_campaign", "flags") {
         for (name, value) in flags.iter() {
             if value.truthy() {
-                ctx.vars.insert(format!("_flag_{name}"), Value::Bool(true));
+                ctx.give(format!("_flag_{name}"), Value::Bool(true));
             }
         }
     }
@@ -212,6 +212,8 @@ pub fn trigger_procedure(
         ..result.clone()
     };
     for procedure in matching {
+        // Each has names of its own; the result keeps the narrative ones.
+        budget.empty_names.borrow_mut().retain(|empty| empty.starts_with("_narrative_"));
         if procedure.condition.truthy() {
             let (condition_combat, _) = combat_or_new(&combat, bridge.as_deref());
             let mut ctx =
