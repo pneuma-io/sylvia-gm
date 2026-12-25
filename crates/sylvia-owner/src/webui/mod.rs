@@ -25,7 +25,7 @@ pub const COOKIE: &str = "sylvia_webui";
 pub const REMOTE_COOKIE: &str = "__Host-sylvia_webui";
 pub const REMOTE_SESSION_SECONDS: u64 = 12 * 60 * 60;
 /// `OWNER_EXIT_TIMEOUT`, in seconds.
-pub const OWNER_EXIT_TIMEOUT: u64 = 15;
+pub const OWNER_EXIT_TIMEOUT: u64 = 25;
 
 /// `EXPORTS`: the path-taking export commands the host answers with a download instead.
 pub const EXPORTS: &[(&str, &str, &str)] = &[
