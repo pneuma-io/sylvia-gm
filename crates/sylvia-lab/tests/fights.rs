@@ -4,6 +4,7 @@
 
 use serde_json::json;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_lab::fight::{Fight, Rule, Test};
 use sylvia_lab::make::{make, SAVED};
@@ -35,7 +36,9 @@ impl Case {
             .bundled_ruleset_update_archive(&fight.package)
             .unwrap()
             .expect("a bundled Ruleset");
-        let name = format!("sylvia-lab-fights-{}", std::process::id());
+        static CASES: AtomicU32 = AtomicU32::new(0);
+        let case = CASES.fetch_add(1, Ordering::Relaxed);
+        let name = format!("sylvia-lab-fights-{}-{case}", std::process::id());
         let scratch = Scratch(std::env::temp_dir().join(name));
         Self { folder, fight, archive, scratch }
     }
@@ -102,4 +105,35 @@ fn every_enemy_acts_in_every_round() {
         let why = case.plays(&lost).unwrap_err();
         assert!(why.contains("{lost}") && why.contains("a field nobody keeps"), "{name}: {why}");
     }
+}
+
+/// The wolves' fight, where a hero beside a wolf walks away from it: the wolf snaps at them once, and
+/// their move goes on. (Every step of a Reaction is the enemy's to play, so a rule that asks for one
+/// again and again would hold the fight there.)
+#[test]
+fn a_wolf_snaps_once_at_a_hero_who_walks_away() {
+    let case = Case::read(repository().join("lab/fights/wolves"));
+    let (mut fight, _) = with_idle_heroes(&case.fight, 3.0);
+    let walks_away = json!({
+        "about": "a hero beside a wolf walks away from it",
+        "each": ["foe", "hero"],
+        "when": [
+            {"value": "{phase}", "is": "turn_active"},
+            {"value": "{turn_of}", "is": "{hero}"},
+            {"value": "{hero_hp}", "above": 0},
+            {"value": "{movement}", "above": 20},
+            {"value": {"gap": ["{foe_at}", "{hero_at}"]}, "at_most": 5}
+        ],
+        "tool": "move_srd_scene_creature",
+        "places": {"from": "{hero_at}", "toward": [0, 25, 0], "within": "{movement}", "spacing": 5},
+        "parameters": {"actor_state": "{hero}", "destination": "{place}", "mode": "walk"}
+    });
+    let ends_a_turn = fight.turns.len() - 1;
+    fight.turns.insert(ends_a_turn, serde_json::from_value(walks_away).unwrap());
+    let calls = case.plays(&fight).unwrap();
+    println!("{calls:?}");
+    let snaps: Vec<&[String]> =
+        calls.windows(2).filter(|pair| pair[0] == "prepare_srd_coordinate_opportunity").collect();
+    assert!(!snaps.is_empty(), "a hero left a wolf's reach: {calls:?}");
+    assert!(snaps.iter().all(|pair| pair[1] == "resolve_opportunity_attack"), "{calls:?}");
 }
