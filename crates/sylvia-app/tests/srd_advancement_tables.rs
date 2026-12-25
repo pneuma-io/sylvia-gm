@@ -6,7 +6,7 @@
 //!   SRD 5.2.1 (4, 8, 12, 16 and 19, plus Fighter 6 and 14 and Rogue 10): a two-point Ability
 //!   Score Improvement budget, at level 19 too (Epic Boon gives an Epic Boon "or another feat of
 //!   your choice", so the Ability Score Improvement feat), and Barbarian 20's Primal Champion
-//!   (Strength and Constitution, 4 each);
+//!   (Strength and Constitution, 4 each) and Monk 20's Body and Mind (Dexterity and Wisdom, 4 each);
 //! - each row's attacks per action go up where a feature that gives more attacks is granted;
 //! - the Fighting Style levels match `srd_fighting_style_grants`;
 //! - every class has a hit die and a multiclass requirement;
@@ -57,7 +57,7 @@ fn the_advancement_tables_agree_with_the_level_up_rules() {
             let slot = if feat { format!("{class}_feat_{level}") } else { String::new() };
             assert_eq!(row["feat_slot"], slot.as_str(), "{class} {level} feat slot");
             let budget = match (class.as_str(), level) {
-                ("barbarian", 20) => 8,
+                ("barbarian" | "monk", 20) => 8,
                 _ if feat => 2,
                 _ => 0,
             };

@@ -21,6 +21,7 @@
     mapActingActorId,
     mapBodyForActor,
     messageAction,
+    offHandCopy,
     panelActionAvailable,
     panelActionBlockedReason,
     panelActionCheckKey,
@@ -659,7 +660,7 @@
         ? `<div class="character-loadout"><strong>Ready weapon</strong>${weaponCardMarkup(entity)}`
         : `<div class="character-loadout"><strong>Ready equipment</strong>${weaponReadinessMarkup(entity || {})}` +
           (entity?.weapon?.id ? `<h4>${escapeHtml(panelIdentifierLabel(entity.weapon.id))}</h4>` : '')) +
-      weaponSetMarkup(entity?.weapon_sets) +
+      weaponSetMarkup(entity) +
       (!compact && entity?.resources
         ? `<div class="character-resources">${heldResources(entity)
             .map(([key, value]) => `<span>${escapeHtml(panelIdentifierLabel(key))}<b>${escapeHtml(value)}</b></span>`)
@@ -915,7 +916,7 @@
             )
             .join('')}</div>`
         : '') +
-      `<div class="character-loadout grim-gear">${weaponSetMarkup(entity?.weapon_sets)}</div>` +
+      `<div class="character-loadout grim-gear">${weaponSetMarkup(entity)}</div>` +
       featureTilesMarkup(surface, actorId, otherResources) +
       characterFeaturesMarkup(surface, actorId) +
       preparedSpellAskMarkup(entity, mapSpells, spellCards.length > 0, word, categories, summaries) +
@@ -1176,7 +1177,7 @@
       hero +
       conditionPanelMarkup(entity) +
       weaponSection +
-      weaponSetMarkup(entity?.weapon_sets) +
+      weaponSetMarkup(entity) +
       resources +
       characterFeaturesMarkup(surface, actorId) +
       (otherReady.length || otherRefused.length
@@ -1325,9 +1326,7 @@
         savedSignature,
         main_hand: saved.main_hand || '',
         main_copy: refs.main_hand || 1,
-        off_copy:
-          refs.off_hand ||
-          (saved.main_hand === saved.off_hand && !savedMain?.versatile && savedMain?.hands !== 2 ? 2 : 1),
+        off_copy: offHandCopy(saved, refs, savedMain),
         off_hand: saved.off_hand || (set.id === policy.shield_set ? entity.worn_shield?.inventory_item || '' : ''),
       };
       const draft = (priorDraft?.savedSignature === savedSignature ? priorDraft : null) || fresh;
@@ -1465,6 +1464,15 @@
     const label = panelIdentifierLabel(id);
     return /^[a-z][a-z0-9]*$/.test(label) ? label[0].toUpperCase() + label.slice(1) : label;
   }
+  /**
+   * How a carried item reads, wherever a pack is listed. A declared name with a place for the count reads as an
+   * amount, as a purse of coins does.
+   * @param {string} name @param {number | null} quantity
+   */
+  function carriedItemText(name, quantity) {
+    if (name.includes('{count}')) return { amount: true, text: name.replace('{count}', String(quantity ?? 1)) };
+    return { amount: false, text: quantity !== null && quantity > 1 ? `${name} × ${quantity}` : name };
+  }
   // What a carried item is doing, as data attributes a panel look can draw: held in the active weapon set's hands or
   // worn, or one of the equipment policy's weapons. Presentation only; the chip's text is unchanged.
   /** @param {JsonRecord} item @param {JsonRecord} entity @param {JsonRecord} surface */
@@ -1574,13 +1582,10 @@
               const stacked = typeof item === 'string' ? entity?.inventory_quantities?.[item] : item?.quantity;
               const quantity = Number.isFinite(stacked) ? stacked : null;
               const name = String(item?.name || inventoryItemLabel(id, data?.item_names));
-              // A declared name with a place for the count reads as an amount, as a purse of coins does.
-              const amount = name.includes('{count}');
-              const label = name.replace('{count}', String(quantity ?? 1));
-              const count = !amount && quantity !== null && quantity > 1 ? ` × ${quantity}` : '';
+              const { amount, text } = carriedItemText(name, quantity);
               return (
                 `<span class="panel-inventory-item"${inventoryItemMarks(item, entity, surface)}${amount ? ' data-inventory-counted=""' : ''}>` +
-                `${escapeHtml(label)}${count}</span>`
+                `${escapeHtml(text)}</span>`
               );
             })
             .join('')}</div></div>`
@@ -1641,7 +1646,9 @@
 
   // ---- Public API ----
   window.SylviaPanelCards = {
+    carriedItemText,
     inventoryEquipmentSelection,
+    inventoryItemLabel,
     personalResourceMarkup,
     projectedSpellSummaries,
     renderCharacterPanel,

@@ -1,0 +1,2 @@
+# Two scenarios play gear a character's page names and coins received under an amount's name.
+ruleset-names crates/sylvia-owner +8
