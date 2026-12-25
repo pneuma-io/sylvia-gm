@@ -12263,3 +12263,140 @@ fn movement(directory: &Path) -> (f64, f64) {
     let feet = |name: &str| context[name].as_f64().unwrap_or_else(|| panic!("no {name} in {context}"));
     (feet("_scene_movement_distance"), feet("_scene_movement_cost"))
 }
+
+/// `body`, round, `radius` feet from its middle to its edge.
+fn round_body(id: &str, at: [f64; 3], creature_type: &str, radius: f64) -> J {
+    let mut round = body(id, at, creature_type);
+    round["footprint"] = json!({"kind": "circle", "radius": radius});
+    round
+}
+
+/// A round barrel: scenery, so it stays round.
+fn barrel(at: [f64; 3]) -> J {
+    let mut barrel = round_body("barrel", at, "object", 1.0);
+    barrel["metadata"] = json!({"plane": "material", "is_object": true,
+                                "player": {"label": "Barrel", "kind": "object"}});
+    barrel
+}
+
+fn footprint(entity: usize, equals: J) -> J {
+    json!({"subject": "state", "path": [LASTING, "spatial_scene", "entities", entity, "footprint"], "equals": equals})
+}
+
+fn square(half: f64) -> J {
+    json!({"kind": "box", "half_extents": [half, half]})
+}
+
+/// A creature drawn round fights as a square of the same width, so it moves on a map with water, where a
+/// round body can't. Where that square would reach into a neighbour or a wall, it's the largest square
+/// inside the circle, so nobody overlaps and everybody can move. A round object stays round.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_round_creature_fights_as_a_square_of_the_same_width() {
+    let solid = |id: &str, movement: &str, metadata: J, min: [f64; 3], max: [f64; 3]| {
+        json!({"id": id, "map_id": "field", "active": true, "movement": movement, "visibility": "clear",
+               "occupies_cells": false, "metadata": metadata,
+               "volume": {"kind": "box", "min": min, "max": max},
+               "destroyed": {"active": false, "movement": "passable", "visibility": "clear"}})
+    };
+    let water = json!({"plane": "material", "srd_water": {"kind": "water_body", "flow": "standing",
+                       "body_category": "unknown", "terrain_flow_direction": [0, 0, 0]}});
+    let pool = solid("pool", "passable", water, [30.0, -20.0, -20.0], [50.0, 20.0, 0.0]);
+    let plain = json!({"plane": "material"});
+    let wall = solid("wall", "blocking", plain, [1.5, 1.5, 0.0], [10.0, 10.0, 10.0]);
+    let inside = 2.0 * 0.7071;
+    let away = [-50.0, 0.0, 0.0];
+    // The wolf's place and what else stands there, half of Bram's width, and where each of them walks.
+    for (id, wolf_at, geometry, bram, walk, prowl) in [
+        ("round-apart", away, vec![pool.clone()], 2.0, [0, -10, 0], [-50, 10, 0]),
+        ("round-beside", [3.6, 3.6, 0.0], vec![pool.clone()], inside, [0, -2, 0], [4, 4, 0]),
+        ("round-by-a-wall", away, vec![pool, wall], inside, [-10, 0, 0], [-50, 10, 0]),
+    ] {
+        let (fighter, state) = rift_member(1, "bram", None);
+        // The campaign knows its map has water.
+        let mut lasting = rift_041_state();
+        lasting["has_srd_water_body"] = json!(true);
+        let mut scene = field(vec![
+            round_body("bram", [0.0, 0.0, 0.0], "humanoid", 2.0),
+            round_body("wolf-1", wolf_at, "beast", 2.0),
+            barrel([0.0, -30.0, 0.0]),
+        ]);
+        scene["map"]["bounds"]["min"] = json!([-60, -60, -20]);
+        scene["map"]["layers"][0]["min_elevation"] = json!(-20);
+        scene["geometry"] = J::Array(geometry);
+        let start = tool(
+            "start_combat_encounter_entities",
+            json!({"first_actor": "bram", "second_actor": "wolf-1", "first_surprised": false,
+                   "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]}),
+        );
+        let goes = |actor: &str, to: [i64; 3]| {
+            tool("move_srd_scene_creature", json!({"actor_state": actor, "destination": to}))
+        };
+        let result = play(json!({
+            "id": id, "description": "Creatures drawn round, on a map with a pool.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {"bram": state}}, {"key": "state", "value": lasting}],
+            "participants": [fighter], "rolls": [d20(15), d20(5)],
+            "steps": [
+                step("I face the wolf.", vec![wolf(), start], json!([
+                    committed(1), footprint(0, square(bram)), footprint(1, square(2.0)),
+                    footprint(2, json!({"kind": "circle", "radius": 1.0}))
+                ])),
+                step("I walk.", vec![goes("bram", walk)], json!([committed(0), stands(0, json!(walk))])),
+                step("I wait.", vec![ends_the_turn(), goes("wolf-1", prowl)], json!([stands(1, json!(prowl))]))
+            ]
+        }));
+        assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    }
+}
+
+fn stands(entity: usize, at: J) -> J {
+    json!({"subject": "state", "path": [LASTING, "spatial_scene", "entities", entity, "position"], "equals": at})
+}
+
+/// A fight 0.4.2 saved with round creatures goes on after the update, and they are square from the next
+/// turn. Nobody is moved.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_042_fight_with_round_creatures_goes_on() {
+    let (fighter, state) = rift_member(1, "bram", None);
+    let scene = field(vec![
+        round_body("bram", [0.0, 0.0, 0.0], "humanoid", 2.0),
+        round_body("wolf-1", [-50.0, 0.0, 0.0], "beast", 2.0),
+        barrel([0.0, -30.0, 0.0]),
+    ]);
+    let round = |radius: f64| json!({"kind": "circle", "radius": radius});
+    let [update, resume] = takes_the_update();
+    let start = tool(
+        "start_combat_encounter_entities",
+        json!({"first_actor": "bram", "second_actor": "wolf-1", "first_surprised": false,
+               "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]}),
+    );
+    let walk = tool("move_srd_scene_creature", json!({"actor_state": "bram", "destination": [0, 10, 0]}));
+    let scenario = json!({
+        "id": "round-saved-by-0-4-2", "covers": [],
+        "description": "A 0.4.2 campaign takes the rules update in a fight between round creatures.",
+        "initial_state": [{"key": "entities", "value": {"bram": state}},
+                          {"key": "state", "value": rift_state("shipped-0.4.2")}],
+        "participants": [fighter], "rolls": [d20(15), d20(5)],
+        "steps": [
+            step("I face the wolf.", vec![wolf(), start], json!([
+                committed(1), footprint(0, round(2.0)), footprint(1, round(2.0))
+            ])),
+            update,
+            resume,
+            step("I wait.", vec![
+                ends_the_turn(), tool("take_dodge_action", json!({"actor": "wolf-1"})), ends_the_turn(),
+            ], json!([
+                committed(0), footprint(0, square(2.0)), footprint(1, square(2.0)), footprint(2, round(1.0)),
+                stands(0, json!([0.0, 0.0, 0.0])), stands(1, json!([-50.0, 0.0, 0.0]))
+            ])),
+            step("I walk on.", vec![walk], json!([
+                committed(0),
+                stands(0, json!([0, 10, 0]))
+            ]))
+        ]
+    });
+    let live = |_: &Path| BundledSources::from_repository_root(&repository());
+    let result = play_updating("shipped-0.4.2", scenario, live, passes_startup_check);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
