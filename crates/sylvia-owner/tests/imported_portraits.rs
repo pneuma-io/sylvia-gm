@@ -17,7 +17,7 @@ use sylvia_owner::creation_catalog::campaign_creation_catalog;
 use sylvia_owner::dispatch::{dispatch, DispatchContext};
 use sylvia_owner::method::Method;
 use sylvia_owner::preinstall::preinstall_bundled;
-use sylvia_store::{AuthorityStore, StoreHandle};
+use sylvia_store::{AuthorityStore, StoreHandle, StoreThread};
 
 #[path = "support/rift.rs"]
 mod rift;
@@ -51,7 +51,7 @@ async fn import(context: &DispatchContext, folder: &std::path::Path, file: &str,
 struct Opened {
     folder: PathBuf,
     store: StoreHandle,
-    thread: std::thread::JoinHandle<()>,
+    thread: StoreThread,
     bundled: Arc<BundledPackages>,
     context: DispatchContext,
 }
