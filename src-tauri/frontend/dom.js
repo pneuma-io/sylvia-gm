@@ -335,14 +335,6 @@
   }
 
   /**
-   * A rules refusal's report: "Not done" is often right, so it waits in the details.
-   * @param {Problem} shown
-   */
-  function refusalDetailsMarkup(shown) {
-    return `<details class="refusal-details"><summary>Details</summary>${reportMarkup(shown)}</details>`;
-  }
-
-  /**
    * Puts a message on its line, and beside an error the way to report it.
    * @param {HTMLElement} line
    * @param {string | Problem} message
@@ -383,7 +375,6 @@
     ownerErrorText,
     Problem,
     problem,
-    refusalDetailsMarkup,
     reportedProblem,
     reportMarkup,
     say,

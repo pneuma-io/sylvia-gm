@@ -4,7 +4,7 @@
   'use strict';
   // ---- Imports ----
   const { controllers, lateBound, state } = window.SylviaState;
-  const { escapeHtml, friendlyCommandError, problem, refusalDetailsMarkup, reportMarkup } = window.SylviaDom;
+  const { escapeHtml, friendlyCommandError, problem, reportMarkup } = window.SylviaDom;
   const {
     selectedActivity,
     selectedActivityMatches,
@@ -531,7 +531,7 @@
           (decisionPause(queue) && steps.some((step) => step.status === 'pending'))));
     const dropNote = view ? view.note || '' : droppedNote();
     return `<section class="action-sequence" aria-label="Queued actions" tabindex="-1" data-sequence-id="${escapeHtml(queue?.sequence_id || '')}">
-      ${dropNote ? `<p class="sequence-dropped" role="status">${escapeHtml(dropNote)}</p>${refusalDetailsMarkup(problem(dropNote, dropNote))}` : ''}
+      ${dropNote ? `<p class="sequence-dropped" role="status">${escapeHtml(dropNote)}${reportMarkup(problem(dropNote, dropNote))}</p>` : ''}
       ${!steps.length ? '<p class="sequence-empty">Nothing queued. Choose an action on the map or a panel.</p>' : ''}
       <div class="sequence-heading"${steps.length ? '' : ' hidden'}><span class="sequence-count" aria-label="${pending} queued actions">${pending}</span><span>queued</span>${
         steps.some((step) => step.status === 'executing')

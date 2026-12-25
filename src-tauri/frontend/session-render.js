@@ -12,7 +12,6 @@
     problem,
     renderNarrationMarkdown,
     say,
-    refusalDetailsMarkup,
     reportMarkup,
   } = window.SylviaDom;
   const {
@@ -1452,7 +1451,7 @@
           outcome.refused.steps,
           `${(panelPlayerReason(outcome.refused.reason) || 'Sylvia’s rules did not accept this queued action').replace(/([^.!?])$/, '$1.')} ` +
             (outcome.status === 'stale' ? 'The queued actions were not run.' : 'This step was not saved.'),
-          refusalDetailsMarkup(problem('Not done', outcome.refused.reason)),
+          reportMarkup(problem('Not done', outcome.refused.reason)),
         ),
       );
     if (outcome.unconfirmed.length)

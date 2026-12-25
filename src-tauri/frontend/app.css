@@ -8235,9 +8235,6 @@ html[data-host-platform='linux']
   white-space: nowrap;
   cursor: pointer;
 }
-.refusal-details .report-problem {
-  margin-left: 0;
-}
 .report-problem::before {
   content: attr(aria-label);
 }

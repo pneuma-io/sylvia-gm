@@ -1351,9 +1351,7 @@ test('bookkeeping classification preserves failure and authored result cards', a
         routine_activity: 'character_update' } }];
     await h.openCampaign('campaign', 'gm');
     const html = h.node('chronology').dataset.chronologyHtml;
-    // A refusal's report link waits in details of its own.
-    assert.doesNotMatch(html.replace(/<details class="refusal-details">.*?<\/details>/g, ''),
-      /agent-operation|Operation |<summary>Details/);
+    assert.doesNotMatch(html, /agent-operation|Operation |<summary>Details/);
     if (result.result_card) {
       assert.match(html, /story-card/);
       assert.match(html, /Inventory outcome/);

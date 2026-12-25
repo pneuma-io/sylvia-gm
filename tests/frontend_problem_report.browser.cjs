@@ -89,7 +89,7 @@ async function picture(page, name) {
   const folder = process.env.SYLVIA_REPORT_EVIDENCE;
   if (!folder) return;
   fs.mkdirSync(folder, { recursive: true });
-  await page.screenshot({ path: path.join(folder, `${name}.png`) });
+  await page.screenshot({ animations: 'disabled', path: path.join(folder, `${name}.png`) });
 }
 
 for (const [width, size] of Object.entries(SIZES)) {
@@ -123,7 +123,7 @@ for (const [width, size] of Object.entries(SIZES)) {
     assert.deepEqual(f.errors, []);
   });
 
-  test(`a failure carries the link beside its words, a refusal in its details (${width})`, async (t) => {
+  test(`a failure and a refusal carry the link beside their words (${width})`, async (t) => {
     const f = await open(t, { size });
     await f.page.evaluate(() => {
       const api = window.reportTest;
@@ -143,15 +143,12 @@ for (const [width, size] of Object.entries(SIZES)) {
     assert.equal(await line.textContent(), 'Message could not be sent: The provider did not answer in time.');
     const link = (place) => f.page.locator(place).getByRole('button', { name: 'Report a problem' });
     assert.equal(await link('#failed-card').isVisible(), true);
-    assert.equal(await link('#refused-card').isVisible(), false);
+    assert.equal(await link('#refused-card').isVisible(), true);
     assert.equal(await link('[data-action-outcome="unconfirmed"]').isVisible(), true);
-    assert.equal(await link('[data-action-outcome="refused"]').isVisible(), false);
+    assert.equal(await link('[data-action-outcome="refused"]').isVisible(), true);
     // What the owner said and the page did not show stays out of the page.
     assert.equal((await f.page.content()).includes('PRIVATE'), false);
     await picture(f.page, `errors-${width}`);
-    await f.page.locator('#refused-card summary').click();
-    await f.page.locator('[data-action-outcome="refused"] summary').click();
-    await picture(f.page, `errors-details-open-${width}`);
     await link('#refused-card').click();
     await f.page.waitForFunction(() => document.getElementById('problem-report-text').textContent);
     await f.press('Close');
