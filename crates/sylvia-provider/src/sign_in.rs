@@ -86,6 +86,8 @@ pub struct SignInNeeded {
 pub enum RequestRefused {
     /// The service's check of what is written.
     Content,
+    /// The same check, of a campaign's opening: the player has written nothing that could be reworded.
+    OpeningContent,
     /// The account or its key may not use this model or a feature of it.
     NotAllowed,
     /// The credits are used up, or a spending limit is reached.
@@ -100,7 +102,7 @@ impl RequestRefused {
     /// What follows "refused this request:".
     pub fn because(self) -> &'static str {
         match self {
-            Self::Content => "its content check stopped it",
+            Self::Content | Self::OpeningContent => "its content check stopped it",
             Self::NotAllowed => {
                 "this connection’s sign-in or key isn’t allowed to use this model or one of its features"
             }
@@ -114,6 +116,9 @@ impl RequestRefused {
     pub fn after_a_reply(self) -> String {
         let next = match self {
             Self::Content => "Reword your message, or choose another model for this chat.",
+            Self::OpeningContent => {
+                "Choose another model for this chat, then retry, or start a different campaign."
+            }
             Self::NotAllowed => {
                 "Choose another model for this chat, or allow this one on your account page with the service."
             }
@@ -158,7 +163,8 @@ pub enum Refusal {
 /// - Key: Anthropic and OpenRouter (`authentication_error`, `authentication`), OpenAI and those that
 ///   answer as it does (`invalid_api_key`), Alibaba (`InvalidApiKey`), Google (`API_KEY_INVALID`).
 /// - Request: Anthropic (`permission_error`, `billing_error`), Groq (`permissions_error`), OpenAI
-///   (`unsupported_country_region_territory`, `misalignment_policy_violation`, the quota names),
+///   (`unsupported_country_region_territory`, `misalignment_policy_violation`, `credit_balance_exhausted`,
+///   the spend and usage limits),
 ///   OpenRouter (`content_policy_violation`, `payment_required`), Alibaba (the dotted names), Google
 ///   (`API_KEY_SERVICE_BLOCKED`, `BILLING_DISABLED`).
 fn named(name: &str) -> Option<Refusal> {
@@ -182,6 +188,10 @@ fn named(name: &str) -> Option<Refusal> {
         | "payment_required"
         | "insufficient_quota"
         | "credit_balance_exhausted"
+        | "organization_spend_limit_exceeded"
+        | "project_spend_limit_exceeded"
+        | "api_key_spend_limit_exceeded"
+        | "organization_usage_limit_exceeded"
         | "allocationquota.freetieronly" => Spending,
         "unsupported_country_region_territory" => Region,
         _ => return None,
@@ -194,20 +204,27 @@ fn named(name: &str) -> Option<Refusal> {
 const KEY_MESSAGES: [&str; 3] =
     ["Incorrect API key provided", "API key not valid", "Your API key was reported as leaked"];
 
+/// A name that at 429 means used-up credits to one service and too many tokens in a minute to another
+/// (Alibaba). It can't tell a refusal from a pause, so the request waits and goes again. OpenAI gives it
+/// only as the wider `type`, with the exact reason in `code`.
+const CREDITS_OR_PACE: &str = "insufficient_quota";
+
 impl Refusal {
     /// What an answer with this status and body says of the key; `None` when it isn't a refusal.
     ///
     /// The kind of reason comes first, then the status: 401 is about the key and 402 about money. 403
-    /// alone says neither, so it is never taken for the key's fault.
+    /// alone says neither, so it is never taken for the key's fault. 429 asks to slow down, unless it names
+    /// money that has run out: waiting doesn't bring that back.
     pub fn of(status: u16, body: &[u8]) -> Option<Self> {
-        if !matches!(status, 400..=403) {
+        if !matches!(status, 400..=403 | 429) {
             return None;
         }
-        let given =
-            sylvia_base::json::loads(&String::from_utf8_lossy(body)).ok().as_ref().and_then(Self::given_by);
+        let read = sylvia_base::json::loads(&String::from_utf8_lossy(body)).ok();
+        let given = read.as_ref().and_then(|body| Self::given_by(body, status));
         match (status, given) {
             // A malformed request says 400 as well: only a named key makes it a refusal.
             (400, given) => given.filter(|refusal| *refusal == Self::Key),
+            (429, given) => given.filter(|refusal| *refusal == Self::Request(RequestRefused::Spending)),
             (_, Some(refusal)) => Some(refusal),
             (401, None) => Some(Self::Key),
             (402, None) => Some(Self::Request(RequestRefused::Spending)),
@@ -216,10 +233,15 @@ impl Refusal {
     }
 
     /// The kind of reason a body gives by name.
-    fn given_by(body: &Json) -> Option<Self> {
+    fn given_by(body: &Json, status: u16) -> Option<Self> {
         let error = body.get("error").unwrap_or(body);
-        let name = |of: &Json, key: &str| of.get(key).and_then(Json::as_str).and_then(named);
-        if let Some(more) = error.get("metadata") {
+        let slow_down = status == 429;
+        let name = |of: &Json, key: &str| {
+            let given = of.get(key).and_then(Json::as_str)?;
+            (!slow_down || given != CREDITS_OR_PACE).then(|| named(given)).flatten()
+        };
+        // At 429 these fields may describe the pace as well.
+        if let Some(more) = error.get("metadata").filter(|_| !slow_down) {
             // OpenRouter: a moderation, a guardrail and a budget each bring their own field.
             let has = |key: &str| more.get(key).is_some_and(|value| !value.is_null());
             if ["reasons", "flagged_input", "patterns"].into_iter().any(has) {
@@ -282,6 +304,16 @@ mod tests {
                 Refusal::Request(Region),
             ),
             (403, json!({"error": {"code": "misalignment_policy_violation"}}), Refusal::Request(Content)),
+            (
+                429,
+                json!({"error": {"type": "insufficient_quota", "code": "credit_balance_exhausted"}}),
+                Refusal::Request(Spending),
+            ),
+            (
+                429,
+                json!({"error": {"type": "insufficient_quota", "code": "project_spend_limit_exceeded"}}),
+                Refusal::Request(Spending),
+            ),
             // OpenRouter
             (
                 403,
@@ -337,6 +369,15 @@ mod tests {
             json!({"error": {"type": "invalid_request_error", "code": "content_filter"}}).to_string();
         for (status, body) in [(400, invalid.as_bytes()), (404, b"{}"), (429, b"{}"), (500, b"{}")] {
             assert_eq!(Refusal::of(status, body), None, "{status}");
+        }
+        for body in [
+            json!({"error": {"type": "rate_limit_error", "code": "slow_down"}}),
+            // Too many tokens in a minute, at Alibaba
+            json!({"error": {"type": "insufficient_quota", "code": "insufficient_quota"}}),
+            json!({"error": {"code": 429, "metadata": {"limit_source": "key"}}}),
+            json!({"error": {"type": "permission_error"}}),
+        ] {
+            assert_eq!(Refusal::of(429, body.to_string().as_bytes()), None, "{body}");
         }
     }
 

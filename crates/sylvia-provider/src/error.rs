@@ -382,6 +382,15 @@ impl ProviderError {
         Self { request_refused: Some(why), ..self }
     }
 
+    /// The same error as the end of a campaign's opening, which the player wrote nothing of.
+    #[must_use]
+    pub fn in_an_opening(mut self) -> Self {
+        if self.request_refused == Some(RequestRefused::Content) {
+            self.request_refused = Some(RequestRefused::OpeningContent);
+        }
+        self
+    }
+
     /// `ProviderContinuationRequiredError(message, continuation_token=..., native_parts=...)`.
     pub fn continuation_required(
         message: impl Into<String>,

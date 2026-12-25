@@ -49,6 +49,7 @@ use sylvia_domain::DomainError;
 use sylvia_engine::dice::{install_roll_source, RollSource};
 use sylvia_engine::error::{EngineError, EngineResult};
 use sylvia_provider::config::env::Environment;
+use sylvia_provider::reply::provider_error_reply;
 use sylvia_provider::Provider;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle};
 
@@ -665,9 +666,11 @@ async fn play_turn(
         .with_turn_owner(Arc::clone(context.turn_owner), Arc::new(rank_references)),
     );
     if flag(step, "retry") {
-        return play_retry(context, index, &scripted, &adapter, played).await;
+        return play_retry(context, index, &scripted, &adapter, flag(step, "fails"), played).await;
     }
-    let user_text = if responding {
+    // `opening` (Sylvia's own scenarios): the campaign's opening, which the player wrote nothing of.
+    let opening = flag(step, "opening");
+    let user_text = if responding || opening {
         String::new()
     } else {
         required(step, "message")?.as_str().unwrap_or_default().to_owned()
@@ -679,8 +682,11 @@ async fn play_turn(
         format!("scenario-message-{index}"),
         user_text,
     );
-    request.input_kind =
-        if responding { SessionInputKind::PlayerActionResponse } else { SessionInputKind::User };
+    request.input_kind = match (responding, opening) {
+        (true, _) => SessionInputKind::PlayerActionResponse,
+        (_, true) => SessionInputKind::CampaignStart,
+        _ => SessionInputKind::User,
+    };
     request.player_action_id = player_action_id;
     request.automatic_response = automatic;
     // `ooc` (Sylvia's own scenarios): what the player writes out of character beside the message.
@@ -719,7 +725,7 @@ async fn play_turn(
             return Err(ScenarioError::Script("The turn ended before the saved script did.".into()));
         }
         played.tool_results = plain::with_engine_results(scripted.tool_results(), &[]);
-        played.receipt = Some(retry_offer(context.store).await?);
+        played.receipt = Some(retry_offer(context.store, None).await?);
         return Ok(());
     }
     let outcome = context.session_loop.run(request, observed).await;
@@ -740,15 +746,16 @@ async fn play_turn(
         played.receipt = Some(receipt);
         return Ok(());
     }
-    // `fails` (Sylvia's own scenarios): the script's `fail` reply ends the turn interrupted. The
-    // receipt is `{retry_offered}`.
+    // `fails` (Sylvia's own scenarios): the script's `fail` or `refuse` reply ends the turn
+    // interrupted. The receipt is `{retry_offered}`, with what the window says (`said`) when the model
+    // service ended it.
     if flag(step, "fails") {
-        if outcome.is_ok() {
+        let Err(failed) = outcome else {
             return Err(ScenarioError::Script("The turn finished; the script expected it to fail.".into()));
-        }
+        };
         scripted.assert_finished()?;
         played.tool_results = plain::with_engine_results(scripted.tool_results(), &[]);
-        played.receipt = Some(retry_offer(context.store).await?);
+        played.receipt = Some(retry_offer(context.store, Some(&failed)).await?);
         return Ok(());
     }
     let result = outcome?;
@@ -779,11 +786,14 @@ async fn stop_session(context: &StepContext<'_>, as_041: bool) -> Result<(), Sce
 }
 
 /// `{retry_offered}`: whether the player's view offers "Narration interrupted—Retry".
-async fn retry_offer(store: &StoreHandle) -> Result<JsonMap, ScenarioError> {
+async fn retry_offer(store: &StoreHandle, failed: Option<&SessionFailure>) -> Result<JsonMap, ScenarioError> {
     let projected = player_projection(store, CAMPAIGN_ID).await?;
     let offered = projected.iter().any(|item| item.kind == PlayerProjectionKind::Retry);
     let mut receipt = JsonMap::new();
     receipt.insert("retry_offered".into(), offered.into());
+    if let Some(SessionFailure::Turn(TurnFailure::Provider(error))) = failed {
+        receipt.insert("said".into(), provider_error_reply(error, None).message.into());
+    }
     Ok(receipt)
 }
 
@@ -796,18 +806,20 @@ async fn play_resume(context: &StepContext<'_>, played: &mut Played) -> Result<(
         stop_session(context, false).await?;
     }
     context.store.call(|store| store.resume_agent_session(SESSION_ID)).await?;
-    played.receipt = Some(retry_offer(context.store).await?);
+    played.receipt = Some(retry_offer(context.store, None).await?);
     Ok(())
 }
 
 /// A `retry` turn (Sylvia's own scenarios): the player's Retry of the session's latest
 /// interruption, as the owner's `manual_retry_session` runs it, with the step's replies as the
-/// provider. A refused Retry is the receipt `{refused}`, not a failed step.
+/// provider. A refused Retry is the receipt `{refused}`, not a failed step; one the step `fails` has a
+/// failed turn's.
 async fn play_retry(
     context: &StepContext<'_>,
     index: usize,
     scripted: &Arc<RulesetTestProvider>,
     adapter: &Arc<ProviderSessionAdapter>,
+    fails: bool,
     played: &mut Played,
 ) -> Result<(), ScenarioError> {
     let interruption = context
@@ -843,6 +855,10 @@ async fn play_retry(
         }
         Err(SessionFailure::Turn(TurnFailure::Coded(error))) => {
             receipt.insert("refused".into(), error.message.into());
+        }
+        Err(failed) if fails => {
+            scripted.assert_finished()?;
+            receipt = retry_offer(context.store, Some(&failed)).await?;
         }
         Err(failure) => return Err(failure.into()),
     }

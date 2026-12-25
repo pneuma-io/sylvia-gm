@@ -10,11 +10,12 @@
   `tests/frontend_stop_resume_journeys.browser.cjs`; "every kind of provider failure says why the turn ended
   and what to do" and "a used-up allowance says when it resets, on the player's clock" in
   `tests/frontend_saved_sessions.test.cjs`; `refused_requests`, `chatgpt_retry` and `claude_retry` in
-  `sylvia-provider`.
+  `sylvia-provider`; `an_opening_stopped_by_a_content_check_is_never_told_to_be_reworded` in
+  `crates/sylvia-owner/tests/failed_step.rs`.
 
 A failed Retry shows the provider's failure as a failed message does. The story's Retry card adds the reason
 and the way out for each kind of failure, from the category saved with the turn's end, so both are there
-after a restart. The turn's activity line gives the same reason.
+after a restart. For a turn that no longer fits the model it adds nothing: those words are the owner's. The turn's activity line gives the same reason.
 
 A refused sign-in, a refused key and an account nobody is signed in to each have their own words, saved with
 the turn's end as `sign_in` together with the connection's id, and the box's **Open Settings** button opens
@@ -25,13 +26,17 @@ Only an answer that means the key or the sign-in itself isn't accepted says so. 
 request while the key is good: its content check, a model the key may not use, a spending limit, a place it
 isn't offered. That turn says "The service refused this request" with the kind of reason, saved as
 `request_refused`; it has no **Open Settings** button, and nothing is marked in Settings. What the service
-wrote is never shown. `Refusal::of` in `sign_in.rs` tells the two apart:
+wrote is never shown. A campaign's opening that the content check stops isn't told to be reworded, because
+the player wrote nothing: it can be tried with another model, or another campaign started. `Refusal::of` in `sign_in.rs` tells the two apart:
 
 - a name the service gives the reason (`error.code`, `error.type`, Google's `reason`, OpenRouter's
   `metadata`) decides first;
 - without one, 401 is the key's fault and 402 is about money;
 - OpenRouter's 402 for money held back by requests that have just run is a short pause: the request waits as
   long as the service asks, and goes again;
+- 429 is a pause, and the request waits and goes again, unless its `code` names credits or a spending limit
+  that has run out (OpenAI's `credit_balance_exhausted`, `project_spend_limit_exceeded` and the like).
+  `insufficient_quota` alone stays a pause, because Alibaba uses that name for too many tokens in a minute;
 - 403 without a name Sylvia knows is not taken for the key's fault: the words are "it gave no reason that
   Sylvia knows", and that the connection can be checked in Settings if every request is refused.
 

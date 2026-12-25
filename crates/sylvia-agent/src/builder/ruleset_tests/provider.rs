@@ -358,6 +358,12 @@ impl RulesetTestProvider {
         if reply.get("kind").and_then(Json::as_str) == Some("fail") {
             return Err(ProviderError::new(ErrorKind::Unavailable, "The model service is unavailable."));
         }
+        // `refuse` (Sylvia's own scenarios): the model service refuses this request, with this `body` at 403.
+        if reply.get("kind").and_then(Json::as_str) == Some("refuse") {
+            let body = reply.get("body").map(ToString::to_string).unwrap_or_default();
+            let refused = ProviderError::new(ErrorKind::Authentication, "The model service refused.");
+            return Err(refused.refused_with(403, body.as_bytes(), None));
+        }
         let aliases_of = |tool: &str| -> Vec<String> {
             exposed
                 .iter()

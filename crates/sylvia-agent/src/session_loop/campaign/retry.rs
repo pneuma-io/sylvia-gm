@@ -494,6 +494,9 @@ impl CampaignSessionLoop {
         progress: &RetryProgress,
     ) -> SessionFailure {
         let owner = self.owner.as_ref();
+        let opening =
+            progress.basis.as_ref().is_some_and(|basis| content_is(basis, "kind", "campaign_start"));
+        let error = told_for(error, opening);
         let stop_was_requested = self.state().stop_requested.contains(session_id);
         let was_cancelled = failure_cancelled.unwrap_or(stop_was_requested);
         let category = failure_category(&error, was_cancelled);

@@ -1,6 +1,7 @@
-//! An action the rules could not carry out, played through the production session loop with a scripted
-//! Game Master (`run_scenario`, the owner's `scenario_owner`) on a small made-up Ruleset: the story
-//! knows the player's own press from the Game Master's step.
+//! What the player is told of a step that failed, and of an opening the model service refused, played
+//! through the production session loop with a scripted Game Master (`run_scenario`, the owner's
+//! `scenario_owner`) on a small made-up Ruleset: the story knows the player's own press from the Game
+//! Master's step, and an opening is never told to be reworded.
 
 use serde_json::{json, Value as J};
 use std::path::PathBuf;
@@ -10,7 +11,7 @@ use sylvia_app::package_materialization::materialize_package_archive;
 use sylvia_app::ruleset_source::compile_ruleset_source;
 use sylvia_domain::authority::PlayerProjectionKind;
 use sylvia_owner::ruleset_test_worker::scenario_owner;
-use sylvia_store::{AuthorityStore, StoreHandle};
+use sylvia_store::{AuthorityStore, StoreHandle, StoreThread};
 
 /// A scratch folder, removed afterwards.
 struct Scratch(PathBuf);
@@ -81,6 +82,17 @@ fn archive() -> Vec<u8> {
     materialize_package_archive(&[compiled.draft]).unwrap().archive
 }
 
+/// The played campaign, opened again as the window opens it.
+async fn reopened(scratch: &Scratch) -> (StoreHandle, StoreThread) {
+    let database = scratch.0.join("campaign.sqlite3");
+    tokio::task::spawn_blocking(move || {
+        StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&database, None))
+    })
+    .await
+    .unwrap()
+    .unwrap()
+}
+
 /// The Game Master's own step fails and the turn goes on; then the player presses for the same action
 /// and it fails again. The campaign is as it was, and only the second is the player's to hear about.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -110,13 +122,7 @@ async fn the_story_knows_the_players_failed_action_from_the_game_masters_step() 
         J::Object(run_scenario(&archive(), scenario.as_object().unwrap(), &scratch.0, &scenario_owner).await);
     assert_eq!(result["status"], "passed", "{result:#}");
 
-    let database = scratch.0.join("campaign.sqlite3");
-    let (store, thread) = tokio::task::spawn_blocking(move || {
-        StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&database, None))
-    })
-    .await
-    .unwrap()
-    .unwrap();
+    let (store, thread) = reopened(&scratch).await;
     let story = player_projection(&store, "scenario-campaign").await.unwrap();
     let failed: Vec<bool> = story
         .iter()
@@ -129,4 +135,63 @@ async fn the_story_knows_the_players_failed_action_from_the_game_masters_step() 
     assert_eq!(failed, [false, true], "{story:?}");
     drop(store);
     let _ = tokio::task::spawn_blocking(move || thread.join()).await;
+}
+
+/// The model service's content check stops a campaign's opening, then the player's Retry, then a second
+/// Retry. The player wrote nothing that could be reworded: the message line and the story both say what
+/// can be done instead, every time. A message of the player's own keeps its words.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_opening_stopped_by_a_content_check_is_never_told_to_be_reworded() {
+    const OPENING: &str = "The service refused this request: its content check stopped it. Choose another \
+        model for this chat, then retry, or start a different campaign. Saved work is kept.";
+    const MESSAGE: &str = "The service refused this request: its content check stopped it. Reword your \
+        message, or choose another model for this chat. Saved work is kept.";
+    let refused = |mut step: J, told: &str| {
+        let more = json!({
+            "fails": true,
+            "replies": [{"kind": "refuse",
+                         "body": {"error": {"code": "misalignment_policy_violation", "message": "x"}}}],
+            "expect": [{"subject": "receipt", "path": ["said"], "equals": told},
+                       {"subject": "receipt", "path": ["retry_offered"], "equals": true}]
+        });
+        step.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        step
+    };
+    let retry = || json!({"kind": "gm_turn", "retry": true});
+    let opening = json!({"kind": "gm_turn", "opening": true});
+    let spoken = json!({"kind": "gm_turn", "message": "What does the winch do?"});
+    let opening = vec![refused(opening, OPENING), refused(retry(), OPENING), refused(retry(), OPENING)];
+    let spoken = vec![refused(spoken, MESSAGE), refused(retry(), MESSAGE)];
+    for (name, steps, told) in [("opening", opening, OPENING), ("message", spoken, MESSAGE)] {
+        let scratch = Scratch::new(&format!("refused-{name}"));
+        let tries = steps.len();
+        let scenario = json!({
+            "id": "refused", "description": "The model service's content check.", "covers": [],
+            "participants": [{"id": "ann", "kind": "hand", "schema_id": "example.winch.hand.v1",
+                              "data": {"name": "Ann", "control": "player"}}],
+            "rolls": [],
+            "initial_state": [{"key": "state", "value": {"load": "a full cart"}},
+                              {"key": "entities", "value": {"ann": {}}}],
+            "steps": steps
+        });
+        let result = J::Object(
+            run_scenario(&archive(), scenario.as_object().unwrap(), &scratch.0, &scenario_owner).await,
+        );
+        assert_eq!(result["status"], "passed", "{result:#}");
+
+        let (store, thread) = reopened(&scratch).await;
+        let saved: Vec<J> = store
+            .session_context("scenario-session")
+            .await
+            .unwrap()
+            .messages
+            .iter()
+            .map(|message| J::Object(message.content().clone()))
+            .filter(|content| content["kind"] == "session_attempt_terminal")
+            .map(|content| content["request_refused"]["says"].clone())
+            .collect();
+        assert_eq!(saved, vec![json!(told); tries], "{name}");
+        drop(store);
+        let _ = tokio::task::spawn_blocking(move || thread.join()).await;
+    }
 }

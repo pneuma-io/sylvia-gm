@@ -688,6 +688,7 @@ impl CampaignSessionLoop {
             }
             other => other,
         };
+        let error = told_for(error, request.input_kind == SessionInputKind::CampaignStart);
         if !narration_started {
             return Err(error);
         }

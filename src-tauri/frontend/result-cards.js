@@ -586,7 +586,8 @@
   /**
    * A result in the story of a campaign. An action that was not carried out is the Game Master's to
    * put right, so it says nothing here, unless the player pressed for it: then it says what was not
-   * done. A result with a card of its own shows that card.
+   * done, by the label of the button they pressed (`pressed_label`) when it is known. A result with a
+   * card of its own shows that card.
    * @param {ToolContent | null | undefined} content
    * @param {string} key
    */
@@ -601,10 +602,7 @@
       return toolResultMarkup(content, key);
     if (!content?.player_action) return '';
     if (content.status !== 'failed') return toolResultMarkup(content, key);
-    const words = String(content.tool_name || '')
-      .replace(/[_-]+/g, ' ')
-      .trim();
-    const action = words ? `“${words.charAt(0).toUpperCase()}${words.slice(1)}”` : 'Your action';
+    const action = content.pressed_label ? `“${content.pressed_label}”` : 'Your action';
     return applicationResultMarkup(
       { feedback: true, summary: `${action} wasn’t done: the rules couldn’t carry it out. Nothing has changed.` },
       key,

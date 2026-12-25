@@ -1397,23 +1397,33 @@ test('a step that was not carried out speaks only when the player pressed for it
   }
 });
 
-test('an action the player pressed and the rules could not carry out says which, and that nothing changed', async () => {
-  for (const player_action of [true, undefined]) {
+test('an action the player pressed and the rules could not carry out is named by its button, and nothing changed', async () => {
+  const press = (label) => ({ sequence: 1, message_id: 'press', kind: 'evidence',
+    content: queueSnapshot('failed', [queueStep(label, 'failed', { operation_id: 'pressed-1',
+      source: { action_id: 'haul' }, tool: 'haul_the_load' })]) });
+  const nothingChanged = 'wasn’t done: the rules couldn’t carry it out. Nothing has changed.';
+  for (const [saved, told] of [
+    [[press('Haul <all>')], `“Haul &lt;all&gt;” ${nothingChanged}`],
+    // Saved without its label, the step has the action's id there
+    [[press('haul')], `Your action ${nothingChanged}`],
+    [[], `Your action ${nothingChanged}`],
+    // The Game Master's own step
+    [[], null],
+  ]) {
     const h = harness();
     configureGM(h);
-    const payload = { status: 'failed', tool_name: 'haul_the_load',
+    const payload = { status: 'failed', tool_name: 'haul_the_load', action_id: 'pressed-1',
       result: { status: 'failed', code: 'tool_execution_failed', reason: 'PRIVATE DEFECT' } };
-    h.state.bridge.session_context = async () => ({ messages: [
-      { sequence: 1, message_id: 'step', kind: 'canonical_reference', canonical_sequence: 28,
+    h.state.bridge.session_context = async () => ({ messages: [...saved,
+      { sequence: 2, message_id: 'step', kind: 'canonical_reference', canonical_sequence: 28,
         content: { event_type: 'tool_result', safe_payload: payload } },
     ] });
     h.state.bridge.player_projection = async () => [{ kind: 'tool_card', sequence: 28,
-      safe_payload: { ...payload, ...(player_action ? { player_action } : {}) } }];
+      safe_payload: { ...payload, ...(told ? { player_action: true } : {}) } }];
     await h.openCampaign('campaign', 'gm');
     const html = h.node('chronology').dataset.chronologyHtml;
-    assert.doesNotMatch(html, /PRIVATE DEFECT|Try again/);
-    if (player_action)
-      assert.match(html, /“Haul the load” wasn’t done: the rules couldn’t carry it out\. Nothing has changed\./);
+    assert.doesNotMatch(html, /PRIVATE DEFECT|Try again|Haul the load|haul_the_load/);
+    if (told) assert.ok(html.includes(told), html);
     else assert.doesNotMatch(html, /inline-feedback|wasn’t done/);
   }
 });
@@ -2685,7 +2695,10 @@ test('every kind of provider failure says why the turn ended and what to do', ()
   const names = source.match(/impl ErrorCategory \{[^]*?\n\}/)[0].match(/=> "(\w+)"/g).map((name) => name.slice(4, -1));
   assert.ok(names.includes('auth_failure') && names.length >= 7, String(names));
   const plain = h.retryCardContent({}, 'interruption', null).message;
-  for (const failure_category of names) {
+  // What the player is told of a full window is the owner's own; the box adds nothing to it.
+  const { message: full } = h.retryCardContent({ failure_category: 'context_overflow' }, 'interruption', null);
+  assert.equal(full, plain);
+  for (const failure_category of names.filter((name) => name !== 'context_overflow')) {
     const { message, buttons } = h.retryCardContent({ failure_category }, 'interruption', null);
     assert.ok(message.startsWith(`${plain} `) && /[Rr]etry/.test(message.slice(plain.length)), failure_category);
     assert.match(buttons, /data-action="manual-retry"/);

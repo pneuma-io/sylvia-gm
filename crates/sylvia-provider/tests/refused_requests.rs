@@ -69,6 +69,20 @@ fn answers() -> Vec<(&'static str, u16, Value, &'static str)> {
             REGION,
         ),
         (
+            "responses",
+            429,
+            json!({"error": {"type": "insufficient_quota", "code": "credit_balance_exhausted",
+                             "message": WRITTEN}}),
+            SPENDING,
+        ),
+        (
+            "chat_completions",
+            429,
+            json!({"error": {"type": "insufficient_quota", "code": "organization_spend_limit_exceeded",
+                             "message": WRITTEN}}),
+            SPENDING,
+        ),
+        (
             "anthropic_messages",
             403,
             json!({"type": "error", "error": {"type": "permission_error", "message": WRITTEN}}),
@@ -107,13 +121,21 @@ async fn a_refusal_without_a_known_reason_is_not_the_keys_fault() {
 }
 
 /// OpenRouter holds back money for requests that run or have just finished, and says when to try again: the
-/// reply waits that long and comes.
+/// reply waits that long and comes. So it does where a service uses the name of a used-up quota for too many
+/// tokens in a minute.
 #[tokio::test(start_paused = true)]
-async fn a_short_pause_for_money_is_waited_for() {
-    let body = json!({"error": {"code": 402, "message": WRITTEN, "metadata": {
+async fn a_short_pause_is_waited_for() {
+    let held_back = json!({"error": {"code": 402, "message": WRITTEN, "metadata": {
         "reason": "in_flight_budget_exhausted", "limit_source": "openrouter_in_flight_budget"}}});
+    let too_fast = json!({"error": {"type": "insufficient_quota", "code": "insufficient_quota",
+        "message": WRITTEN}});
+    waits_and_answers(402, &held_back).await;
+    waits_and_answers(429, &too_fast).await;
+}
+
+async fn waits_and_answers(status: u16, body: &Value) {
     let pause = || ScriptedReply::Respond {
-        status: 402,
+        status,
         headers: vec![("content-type".into(), "application/json".into()), ("retry-after".into(), "7".into())],
         pieces: vec![Piece::Bytes(body.to_string().into_bytes())],
     };

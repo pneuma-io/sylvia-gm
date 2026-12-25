@@ -1373,6 +1373,22 @@
   const narrationNotices = new Map();
   const narrationNoticeKey = (/** @type {string} */ sessionId, /** @type {string} */ actionId) =>
     JSON.stringify([sessionId, actionId]);
+  /**
+   * The labels of the buttons the player pressed, by the id each pressed action was carried out under.
+   * A step that was saved without its button's label carries the action's id there, which is no name.
+   * @param {JsonRecord[]} messages
+   * @returns {Map<string, string>}
+   */
+  function pressedLabels(messages) {
+    const labels = new Map();
+    for (const { kind, content } of messages) {
+      if (kind !== 'evidence' || content?.kind !== 'action_sequence' || !Array.isArray(content.steps)) continue;
+      for (const step of content.steps)
+        if (step.operation_id && step.label && step.label !== step.source?.action_id)
+          labels.set(step.operation_id, String(step.label));
+    }
+    return labels;
+  }
   // Turn saved queue snapshots into durable Story outcomes. Commits accumulate through a run and
   // are reported once when it stops; a failed/stale run reports the owner's reason; a step still
   // `executing` in the newest snapshot is unconfirmed. Nothing here sends or repeats an action.
@@ -1627,7 +1643,10 @@
         )
         .map((message) => [message.content.attempt_id, message.content]),
     );
+    const pressed = pressedLabels(messages);
     projections = (Array.isArray(projections) ? projections : []).map((projection) => {
+      const pressed_label = projection.safe_payload?.player_action && pressed.get(projection.safe_payload.action_id);
+      if (pressed_label) return { ...projection, safe_payload: { ...projection.safe_payload, pressed_label } };
       if (projection.kind !== 'retry') return projection;
       const terminal =
         terminalsByAttempt.get(projection.safe_payload && projection.safe_payload.failed_attempt_id) || {};
@@ -2101,9 +2120,6 @@
       'Sign in again or check the key in Settings, then retry.',
     rate_limit:
       'The provider reported a rate or usage limit. Wait a little or choose another model for this chat, then retry.',
-    context_overflow:
-      'The turn holds more than this model can take in at once. ' +
-      'Choose a model with a larger context window for this chat, then retry.',
     output_limit: 'The model’s reply reached its length limit. Retry, or choose another model for this chat.',
     provider_unavailable:
       'The provider couldn’t be reached or couldn’t finish the reply. ' +

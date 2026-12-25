@@ -368,6 +368,16 @@ fn terminal_detail(error: &SessionFailure) -> Option<(&'static str, Json)> {
     }
 }
 
+/// `error` as an opening that failed is told, when it is one's: the player wrote nothing of it.
+fn told_for(error: SessionFailure, opening: bool) -> SessionFailure {
+    match error {
+        SessionFailure::Turn(TurnFailure::Provider(error)) if opening => {
+            SessionFailure::Turn(TurnFailure::Provider(error.in_an_opening()))
+        }
+        other => other,
+    }
+}
+
 /// `"Application authority owner is closed"`: the owner's `RuntimeError` once it has shut down.
 fn owner_closed(error: &CodedError) -> bool {
     error.message == "Application authority owner is closed"
