@@ -19,7 +19,7 @@ use crate::card_shape::{
 };
 use crate::character_card_import::{
     confirmation, is_hex64, lexists, preview_characters, preview_item, preview_reply, read_capped,
-    save_decided, save_named_lorebook, write_synced, CardPreview, Decided,
+    save_decided, save_named_lorebook, write_synced, CardPreview, Decided, HELD,
 };
 use crate::character_chat::grouped;
 use crate::character_profiles::is_saved_by;
@@ -46,8 +46,6 @@ const SPARE_BYTES: u64 = 200 * 1024 * 1024;
 /// How much one [`ImportReviews::read_on`] reads before it answers.
 const BATCH_FILES: usize = 20;
 const BATCH_BYTES: usize = 16 * 1024 * 1024;
-/// Where the held copies are, one folder for each review.
-const HELD: &str = "import-reviews";
 
 /// Files that hold an app's keys, wherever they are, and what a player who chose one is told.
 const KEY_FILES: [(&str, &str); 2] = [
@@ -662,14 +660,4 @@ impl ImportReviews {
             *open = None;
         }
     }
-}
-
-/// The held file with this checksum, for a picture the player is looking at in an open review.
-pub(crate) fn held_file(storage_root: &Path, digest: &str) -> Option<Vec<u8>> {
-    let held = storage_root.join(HELD);
-    let source = std::fs::read_dir(held)
-        .ok()?
-        .flatten()
-        .find_map(|review| read_capped(&review.path().join(digest)).ok())?;
-    (sha256_hex(&source) == digest).then_some(source)
 }

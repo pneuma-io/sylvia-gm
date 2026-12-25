@@ -19,7 +19,6 @@ use crate::character_profiles::{
     validate_character_profile, PlayerLooks, IMPORTED_ART, LINKED_LOREBOOK, LOREBOOK_ENTRIES,
     MAX_PROFILE_BYTES, PORTRAIT_URI,
 };
-use crate::import_review::held_file;
 use crate::lorebook::is_lorebook;
 use crate::lorebook_library::{is_saved_from, preview_lorebook, save_lorebook};
 use crate::reusable_library_deletion::{is_link_or_reparse, validate_owned_files};
@@ -43,6 +42,8 @@ pub(crate) const KEY_LEFT_OUT: &str =
     out of its own copy. Your file still has it, so take it out before you share the file.";
 /// One staging or confirmation at a time in this process.
 static PREVIEW_LOCK: Mutex<()> = Mutex::new(());
+/// Where an open review holds copies of its files, one folder for each review.
+pub(crate) const HELD: &str = "import-reviews";
 /// The kept files, by checksum.
 pub(crate) const ORIGINALS: &str = "character-card-imports";
 /// Held from keeping a file until its character or lorebook is saved, and while an unneeded one is removed.
@@ -601,6 +602,16 @@ pub fn imported_portrait(storage_root: &Path, art_id: &str) -> Option<String> {
         .ok()
         .or_else(|| held_file(storage_root, digest))?;
     Some(picture_in_file(&source)?.ok()?.data_url())
+}
+
+/// The held file with this checksum, for a picture the player is looking at in an open review.
+fn held_file(storage_root: &Path, digest: &str) -> Option<Vec<u8>> {
+    let held = storage_root.join(HELD);
+    let source = std::fs::read_dir(held)
+        .ok()?
+        .flatten()
+        .find_map(|review| read_capped(&review.path().join(digest)).ok())?;
+    (sha256_hex(&source) == digest).then_some(source)
 }
 
 /// A new file written and fsynced.

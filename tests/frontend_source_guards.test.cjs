@@ -3,7 +3,8 @@
 // Only checks with no behavioural test elsewhere are kept (the network graph names no
 // intrusion mechanics; identities are escaped before they reach a selector; the desktop bridge
 // carries the selection without another route to the data; the desktop host passes a
-// submission's out-of-character note on to the owner).
+// submission's out-of-character note on to the owner; what one page script takes from another
+// is there, which the type check can't see).
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -49,4 +50,25 @@ test('the desktop host passes a submission\'s out-of-character note on to the ow
   const submit = between(hostSource(), 'async fn submit_session_input(', '#[tauri::command]');
   assert.ok(submit.includes('ooc_text: Option<String>'));
   assert.ok(submit.includes('"ooc_text": ooc_text'));
+});
+
+test('everything one page script takes from another is offered by it', () => {
+  const offered = new Map(
+    [...script.matchAll(/window\.(Sylvia\w+) = (?:Object\.freeze\()?\{([\s\S]*?)\}\)?;/g)].map((found) => [found[1], new Set(found[2].match(/[\w$]+/g))]),
+  );
+  const taken = [
+    ...script.matchAll(/const \{([^}]*)\} = window\.(Sylvia\w+);/g),
+    ...script.matchAll(/lateBound\(\s*'(Sylvia\w+)',\s*\[([^\]]*)\]/g),
+  ].map(([, first, second]) => (first.startsWith('Sylvia') ? [first, second] : [second, first]));
+  assert.ok(taken.length > 50, 'the page scripts were read');
+  const missing = taken.flatMap(([from, names]) =>
+    offered.has(from)
+      ? names
+          .split(',')
+          .map((name) => name.replace(/:.*/s, '').replace(/['\s]/g, ''))
+          .filter((name) => name && !offered.get(from).has(name))
+          .map((name) => `${from}.${name}`)
+      : [],
+  );
+  assert.deepEqual(missing, []);
 });
