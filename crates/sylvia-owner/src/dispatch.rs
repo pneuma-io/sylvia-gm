@@ -49,6 +49,9 @@ pub async fn dispatch(context: &DispatchContext, method: Method, params: &JsonMa
         }
         M::CancelCampaignRepair => builder::handle_cancel_campaign_repair(context, parse(params)?).await,
         M::ApplyCampaignRepair => builder::handle_apply_campaign_repair(context, parse(params)?).await,
+        M::ListRepairBackups => builder::handle_list_repair_backups(context, parse(params)?).await,
+        M::RestoreRepairBackup => builder::handle_restore_repair_backup(context, parse(params)?).await,
+        M::DeleteRepairBackup => builder::handle_delete_repair_backup(context, parse(params)?).await,
         M::CampaignFileRepairOffer => {
             builder::handle_campaign_file_repair_offer(context, parse(params)?).await
         }

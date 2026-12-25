@@ -17,7 +17,7 @@
 
 use crate::campaign_repair::{
     check_repair_folder, lacking_package_files, unpack_campaign_archive, RepairCheck, RepairCopyError,
-    PACKAGE_FILES,
+    COPY_FOLDERS, MANIFEST, PACKAGE_FILES,
 };
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -26,12 +26,19 @@ use sylvia_base::Json;
 use sylvia_domain::session::{ContentKind, SessionMessageKind};
 use sylvia_domain::DomainError;
 use sylvia_store::lanes::LaneGuard;
+use sylvia_store::work::TransitionGuard;
 use sylvia_store::{StoreError, StoreHandle, StoreResult};
 
-const REPAIRS: &str = "campaign-repairs";
+pub(crate) const REPAIRS: &str = "campaign-repairs";
 const RECORD: &str = "repair.json";
 /// The export a repair copy was made from, inside its repair's folder.
 pub const ORIGINAL: &str = "original.sylvia-gm-campaign";
+/// The campaign as it was when a repair of one of its backups started, inside that repair's folder:
+/// the version such a repair replaces. A restore keeps the version it replaces under the same name.
+pub const CURRENT: &str = "current.sylvia-gm-campaign";
+/// The chat a repair is being started in, kept until its record is written, so a start that was cut
+/// short can be cleared.
+pub(crate) const STARTING: &str = "starting-chat";
 /// The GM's private records from that export, beside it.
 pub const PRIVATE_RECORDS: &str = "provider-private.jsonl";
 /// The one reason every refused command gives while a repair is open.
@@ -47,6 +54,9 @@ pub enum RepairEntry {
     RulesUpdate { snapshot: String },
     /// The campaign menu, with the player's description of what's wrong.
     Menu { description: String },
+    /// A version one of the campaign's repairs kept, which was damaged: Builder works on a copy of
+    /// that version, and the campaign stays as it is until the player applies the repair.
+    Backup { backup_id: String },
     /// A campaign file wouldn't import (`campaign_file_repair`): its name, and the refusal.
     ImportFailed { file_name: String, message: String },
 }
@@ -62,8 +72,23 @@ pub struct RepairRecord {
     /// The campaign revision the copy was taken at.
     pub captured_revision: i64,
     pub entry: RepairEntry,
-    /// The SHA-256 of the original export, which becomes the repair's backup.
+    /// The SHA-256 of [`ORIGINAL`], the copy Builder works from.
     pub original_sha256: String,
+    /// The campaign's revision in that copy: `captured_revision`, except in a backup's.
+    pub copy_revision: i64,
+    /// The SHA-256 of [`CURRENT`], when the copy is a backup's and not the campaign as it is.
+    pub current_sha256: Option<String>,
+}
+
+impl RepairRecord {
+    /// The file in the repair's folder that holds the campaign as it was when the repair started,
+    /// which becomes the backup, and its SHA-256.
+    pub(crate) fn backup(&self) -> (&'static str, &str) {
+        match &self.current_sha256 {
+            Some(sha256) => (CURRENT, sha256),
+            None => (ORIGINAL, &self.original_sha256),
+        }
+    }
 }
 
 /// The `campaign_repair_context` evidence the repair chat starts with.
@@ -123,7 +148,7 @@ impl RepairContext {
     }
 }
 
-fn campaign_folder(storage_root: &Path, campaign_id: &str) -> PathBuf {
+pub(crate) fn campaign_folder(storage_root: &Path, campaign_id: &str) -> PathBuf {
     storage_root.join(REPAIRS).join(campaign_id)
 }
 
@@ -279,6 +304,9 @@ pub async fn start_campaign_repair(
     let repair_id = format!("repair-{}", &digest[..24]);
     let session_id = format!("session-builder-{}", &digest[24..48]);
     let folder = repair_folder(storage_root, campaign_id, &repair_id);
+    // A turn still running could change the campaign after its copy is taken.
+    let _still = hold_still(store, campaign_id).await?;
+    crate::campaign_repair_backups::settle_backups(store, storage_root, campaign_id).await?;
     let started = copy_and_lock(
         store,
         storage_root,
@@ -294,6 +322,18 @@ pub async fn start_campaign_repair(
         forget_start(store, storage_root, &folder, &session_id).await;
     }
     started
+}
+
+/// Hold off new work in the campaign, or refuse while any is running.
+pub(crate) async fn hold_still(store: &StoreHandle, campaign_id: &str) -> StoreResult<TransitionGuard> {
+    store.lanes().work.reserve_transition(campaign_id).await.map_err(|_| {
+        DomainError::command_rejected_with(
+            "Something is still running in this campaign. Wait for it to finish, or stop it, then try again",
+            "campaign_work_in_progress",
+            Vec::new(),
+        )
+        .into()
+    })
 }
 
 /// Clear what a repair that couldn't start left: its folder, its chat and the chat's workspace.
@@ -317,12 +357,29 @@ async fn copy_and_lock(
 ) -> StoreResult<RepairRecord> {
     let folder = repair_folder(storage_root, campaign_id, repair_id);
     std::fs::create_dir_all(&folder)?;
+    write_atomically(&folder.join(STARTING), session_id.as_bytes())?;
     let original = folder.join(ORIGINAL);
+    let chosen = match &entry {
+        RepairEntry::Backup { backup_id } => {
+            Some(crate::campaign_repair_backups::backup_copy(storage_root, campaign_id, backup_id)?)
+        }
+        _ => None,
+    };
+    let saved = if chosen.is_some() { folder.join(CURRENT) } else { original.clone() };
     // Exactly as saved: the campaign that needs a repair is one the ordinary export refuses.
-    let exported = crate::authority::portable::export_campaign_exact(store, campaign_id, &original).await?;
+    let exported = crate::authority::portable::export_campaign_exact(store, campaign_id, &saved).await?;
     // The export is the backup if the repair is applied, so it is on disk before anything else.
-    sync_file(&original)?;
-    let original_sha256 = crate::campaign_repair::file_sha256(&original).map_err(copy_error)?;
+    sync_file(&saved)?;
+    let saved_sha256 = crate::campaign_repair::file_sha256(&saved).map_err(copy_error)?;
+    let (original_sha256, copy_revision, current_sha256) = match chosen {
+        None => (saved_sha256, exported.captured_revision, None),
+        Some((file, backup)) => {
+            std::fs::copy(&file, &original)?;
+            sync_file(&original)?;
+            let sha256 = crate::campaign_repair::file_sha256(&original).map_err(copy_error)?;
+            (sha256, backup.revision, Some(saved_sha256))
+        }
+    };
     let context = RepairContext {
         kind: ContentKind::CampaignRepairContext.as_str().to_owned(),
         repair_id: repair_id.to_owned(),
@@ -339,9 +396,13 @@ async fn copy_and_lock(
         captured_revision: exported.captured_revision,
         entry,
         original_sha256,
+        copy_revision,
+        current_sha256,
     };
     let encoded = serde_json::to_vec_pretty(&record).expect("a repair record is JSON");
     write_atomically(&campaign_folder(storage_root, campaign_id).join(RECORD), &encoded)?;
+    // The record names the chat from here on.
+    let _ = std::fs::remove_file(folder.join(STARTING));
     Ok(record)
 }
 
@@ -397,13 +458,24 @@ pub(crate) fn repairing_campaigns(storage_root: &Path) -> Vec<String> {
 }
 
 /// Discard an open repair that was never applied: remove its record, which unlocks the campaign,
-/// then the unused export and private records. A file that can't go yet doesn't matter to the
+/// then the unused export and private records, and the copy in its chat. A file that can't go yet doesn't matter to the
 /// campaign, which is unlocked by then. [`crate::campaign_repair_apply::cancel_campaign_repair`]
 /// decides whether a repair may be discarded.
 pub(crate) fn discard_repair(storage_root: &Path, open: &RepairRecord) -> std::io::Result<()> {
     std::fs::remove_file(record_path(storage_root, &open.campaign_id))?;
     let _ = std::fs::remove_dir_all(repair_folder(storage_root, &open.campaign_id, &open.repair_id));
+    clear_copy(storage_root, &open.session_id);
     Ok(())
+}
+
+/// Remove the campaign's copy from a repair chat's workspace once the repair is over. The chat and
+/// any file Builder made beside the copy stay.
+pub(crate) fn clear_copy(storage_root: &Path, session_id: &str) {
+    let workspace = workspace(storage_root, session_id);
+    for folder in COPY_FOLDERS {
+        let _ = std::fs::remove_dir_all(workspace.join(folder));
+    }
+    let _ = std::fs::remove_file(workspace.join(MANIFEST));
 }
 
 /// The lane that starting, applying and cancelling a campaign's repair take in turn, so that none

@@ -25,8 +25,10 @@ Sections 1 to 5 describe what the player gets. Sections 6 to 10 are for the revi
   plain-words account plus Sylvia's own list of the changed fields. Confirming saves the original
   as a backup, swaps in the repaired copy and adds "Repaired with Builder: <summary>" to the
   campaign history. The GM and the player both see that entry.
-- **The original can always be restored.** The campaign menu lists its repair backups, and
-  restoring one is the same swap in reverse. Before a restore, the current version is backed up too.
+- **The original is always kept.** The campaign menu lists the versions its repairs replaced. One
+  that opens can be put back, by the same swap in reverse, and the current version is backed up
+  first. One that was damaged when it was saved can't be played, so Builder can try repairing it
+  again instead.
 
 ## 2. What exists today
 
@@ -212,13 +214,14 @@ doesn't trust Builder's earlier run, and the archive it packs must be the one th
    apply checks it still matches and flushes the file and its folder to disk before anything else
    changes.
 2. **Swap.** One store transaction (`AuthorityStore::swap_campaign`):
-   - confirms the campaign's revision still equals the one the copy was taken at (else
-     `campaign_repair_stale`);
+   - confirms the campaign's revision still equals the one it had when the version being replaced
+     was copied (else `campaign_repair_stale`);
    - installs the `f5_campaign_repair_v1` schema extension the first time any repair runs on this
      profile (below);
    - deletes the campaign's rows (the purge's row deletion, without its package reclamation) and
      inserts the repaired archive's rows (the recovery's insertion);
-   - advances the revision from N to N+1, recording the repair as a lifecycle operation of kind
+   - advances the revision from the copy's N to N+1 (a backup's N can be lower than the revision of
+     the campaign it replaces, since a campaign holds one row for each of its revisions), recording the repair as a lifecycle operation of kind
      `repair_campaign` (its row in `campaign_operations` is the **receipt**, and its payload names
      the backup), a lifecycle transition and a `campaign_revisions` row whose cause is that
      operation;
@@ -280,23 +283,55 @@ so Cancel only unlocks it and keeps the backup.
 
 ### Restoring the original
 
-The campaign menu's **Repair backups** lists each backup with its date, summary and size on disk.
-Backups accumulate until deleted, so the size is shown. **Restore**
-backs up the current version first, then applies the same swap from the chosen backup. The
-backup's file is checked like any import, and the history gets "Restored from the backup made
-before a Builder repair". Backups stay until the player deletes them from that list, or purges the
-campaign.
+The campaign menu's **Repair backups** lists the versions that repairs and restores replaced, newest
+first. Each says when it was made, what replaced it ("before the repair: <summary>", "before you went
+back to the version of <date>"), its size on disk, and what can be done with it. Backups stay until the
+player deletes them there or purges the campaign. Deleting one asks first and says it can't be undone;
+the campaign and its other backups stay as they are.
+
+**Most backups are damaged.** The version a repair replaces is usually the damaged one, and swapping
+that in would turn a campaign that works into one that can't be opened. So a backup goes back only if it
+passes the check a repaired copy must pass (admission, then opening it), run in a disposable store each
+time the list is shown and again at the press. One function answers both (`check_backup`), so what is
+offered is what is accepted:
+
+- **Ready**: **Restore** is offered. A backup that passed when it was listed and fails at the press is
+  refused with the sentence below, and the campaign stays as it is.
+- **Damaged**: **Repair this version again** is offered instead, with "This version was damaged when it
+  was saved, so it can't be played as it is. Builder can try repairing it again. Your campaign stays as
+  it is until you apply the repair."
+- **Unchecked**: the check itself couldn't run, on a full disk say. Neither is said of it.
+
+**Restore** copies the campaign as it is into a new backup, then swaps the chosen one in and writes the
+history entry "Restored from the backup made before a Builder repair", in the one transaction of any
+repair. It is refused while Builder is repairing the campaign or a reply is still being written in it.
+
+**Repair this version again** (`RepairEntry::Backup`) is a repair whose copy is the backup rather than
+the campaign. The campaign is locked and copied when it starts, that copy (`current.sylvia-gm-campaign`)
+is what becomes the new backup when the repair is applied, and until then the campaign isn't touched.
+The backup it started from stays in the list. Nothing of a damaged backup is sent to a model before the
+player starts such a repair.
+
+**A backup's folder** holds the copy and `backup.json`: when it was made, what replaced it, the copy's
+file name, hash and revision. The record is written as `pending-backup.json` before the swap and renamed
+after the commit, which needs no disk space. A folder without `backup.json` is a repair or restore that
+was cut short. Start-up, the list, and every start and restore settle those from the swap's receipt
+(`settle_backups`): one whose swap committed becomes a backup, and one whose swap didn't is removed. That
+happens before any further swap, which could take the receipt away with the rows it replaces.
+
+**The page after a restore.** A restore can lower the campaign's revision, and the page ignores panels
+older than the ones it has. So the screens must load the campaign afresh after a restore.
 
 ### What an abandoned or failed repair leaves
 
 - **Cancel repair** (on the campaign or in the chat), or archiving or deleting the repair chat,
-  deletes the repair record and the unused original export. The campaign unlocks unchanged. An
-  archived chat and its edited files remain as an ordinary Builder chat, whose repair tools say the
-  repair is over if it is restored. While Builder is working in the chat, Cancel, Archive and Apply
+  deletes the repair record, the unused original export and the copy in the chat's workspace. The
+  campaign unlocks unchanged. An archived chat remains as an ordinary Builder chat, whose repair
+  tools say the repair is over if it is restored. While Builder is working in the chat, Cancel, Archive and Apply
   change nothing and say to stop it first. If Sylvia closes between the two steps, start-up ends any
   repair whose chat is archived or gone.
 - A start that fails part-way, on a full disk for example, removes its copy and its chat and leaves
-  the campaign unlocked.
+  the campaign unlocked. If Sylvia closes part-way through a start, start-up does the same.
 - A check that never passes changes nothing. The player can cancel at any time.
 - A swap that fails rolls back. The campaign stays locked with the repair still open, so the player
   can try again or cancel.

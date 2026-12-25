@@ -18,9 +18,12 @@ use crate::campaign_file_repair::{active_builder_chats, discard_campaign_file_re
 use crate::campaign_repair::{
     file_sha256, pack_repair_folder, repair_changes, RepairCopyError, PACKAGE_FILES,
 };
+use crate::campaign_repair_backups::{
+    keep_backup, prepare_backup, settle_all_backups, BackupRecord, ReplacedBy,
+};
 use crate::campaign_repair_sessions::{
-    check_open_repair, check_scratch, copy_error, discard_repair, open_repair, record_path, repair_folder,
-    repair_lane, repairing_campaigns, sync_file, sync_folder, workspace, write_atomically, RepairContext,
+    check_open_repair, check_scratch, clear_copy, copy_error, discard_repair, open_repair, record_path,
+    repair_folder, repair_lane, repairing_campaigns, sync_file, workspace, write_atomically, RepairContext,
     RepairEntry, RepairRecord, ORIGINAL, PRIVATE_RECORDS,
 };
 use serde::{Deserialize, Serialize};
@@ -102,16 +105,22 @@ fn changed_files(original: &Path, folder: &Path, private: &Path) -> Result<Vec<S
     Ok(files.into_iter().collect())
 }
 
-/// Unlock the campaign of an applied repair, then clear what only the apply needed. The backup
+/// Keep an applied repair's backup and unlock its campaign, then clear what only the apply needed. The backup
 /// and the proposal stay; the check removed its own scratch. Once the campaign is unlocked the
 /// repair is done, whether or not the rest can be cleared now.
 fn unlock(storage_root: &Path, record: &RepairRecord) -> std::io::Result<()> {
+    keep_backup(&repair_folder(storage_root, &record.campaign_id, &record.repair_id))?;
     std::fs::remove_file(record_path(storage_root, &record.campaign_id))?;
     let folder = repair_folder(storage_root, &record.campaign_id, &record.repair_id);
     for leftover in [REPAIRED, PRIVATE_RECORDS] {
         let _ = std::fs::remove_file(folder.join(leftover));
     }
+    // A repair of a backup worked on a copy of it; the backup itself is still in its own folder.
+    if record.backup().0 != ORIGINAL {
+        let _ = std::fs::remove_file(folder.join(ORIGINAL));
+    }
     let _ = std::fs::remove_dir_all(folder.join(PACKAGE_FILES));
+    clear_copy(storage_root, &record.session_id);
     Ok(())
 }
 
@@ -194,20 +203,37 @@ pub async fn apply_campaign_repair_until(
     let scratch = check_scratch(storage_root, &record.repair_id, APPLY_CHECK);
     check_proposed(store, &record.entry, &copy, &folder, &scratch, &proposal).await?;
     stop_after(stop, ApplyStep::Checked)?;
-    // Backup first: the original export is the backup, already in its final place.
-    if file_sha256(&original).map_err(copy_error)? != record.original_sha256 {
+    // Backup first: the export of the campaign as it is, already in its final place.
+    let (backup_file, backup_sha256) = record.backup();
+    let backup = folder.join(backup_file);
+    if file_sha256(&backup).map_err(copy_error)? != backup_sha256 {
         return Err(refused(
             "The repair's backup isn't the export it was made from",
             "campaign_repair_backup_changed",
         ));
     }
-    sync_file(&original)?;
-    sync_folder(&folder)?;
+    sync_file(&backup)?;
+    prepare_backup(
+        &folder,
+        &BackupRecord {
+            made_at: crate::character_chat::now_isoformat(),
+            replaced_by: ReplacedBy::Repair { summary: proposal.summary.clone() },
+            file: backup_file.to_owned(),
+            sha256: backup_sha256.to_owned(),
+            revision: record.captured_revision,
+        },
+    )?;
     stop_after(stop, ApplyStep::BackedUp)?;
     let repaired = pack_proposed(&copy, &folder, &proposal)?;
     stop_after(stop, ApplyStep::Packed)?;
     let files = changed_files(&original, &copy, &private).map_err(copy_error)?;
     let staged = Arc::new(stage_campaign_archive_blocking(repaired.clone()).await?);
+    if staged.captured_revision != record.copy_revision {
+        return Err(refused(
+            "The repair copy names a revision of the campaign that isn't the one it was made from",
+            "campaign_repair_stale",
+        ));
+    }
     let entry = LabelledEntryContent::new(LabelledEntry::BuilderRepair {
         summary: proposal.summary.clone(),
         backup_id: record.repair_id.clone(),
@@ -307,11 +333,12 @@ pub async fn cancel_campaign_repair(
     Ok(CancelOutcome::Cancelled(record))
 }
 
-/// End the repair `context` names, without applying it: what archiving or deleting its chat means.
-/// A repair that is already over is left as it is.
+/// End the repair `context` names, without applying it: what archiving or deleting its chat,
+/// `session_id`, means. A repair that is already over is left as it is.
 pub async fn end_repair(
     store: &StoreHandle,
     storage_root: &Path,
+    session_id: &str,
     context: &RepairContext,
 ) -> StoreResult<()> {
     if !context.is_open(storage_root) {
@@ -319,13 +346,18 @@ pub async fn end_repair(
     }
     match &context.campaign_id {
         Some(campaign_id) => cancel_campaign_repair(store, storage_root, campaign_id).await.map(|_| ()),
-        None => discard_campaign_file_repair(store, storage_root, &context.repair_id).await,
+        None => {
+            discard_campaign_file_repair(store, storage_root, &context.repair_id).await?;
+            clear_copy(storage_root, session_id);
+            Ok(())
+        }
     }
 }
 
 /// At start-up, unlock every campaign whose repair committed before its record was removed, and
 /// every one whose repair chat is archived or gone, which ends the repair unapplied. Any other
-/// repair stays open. Returns the campaigns unlocked.
+/// repair stays open. Then finish or clear what a start or a restore cut short left. Returns the
+/// campaigns unlocked.
 pub async fn finish_applied_repairs(store: &StoreHandle, storage_root: &Path) -> StoreResult<Vec<String>> {
     let mut finished = Vec::new();
     let mut chats: Option<Vec<String>> = None;
@@ -347,6 +379,7 @@ pub async fn finish_applied_repairs(store: &StoreHandle, storage_root: &Path) ->
         }
         chats = Some(active);
     }
+    settle_all_backups(store, storage_root).await;
     Ok(finished)
 }
 

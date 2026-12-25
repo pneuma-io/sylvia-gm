@@ -32,7 +32,9 @@ use sylvia_store::campaign_archive::{CapturedRows, PRIVATE_MEMBER_NAME, TABLES};
 use sylvia_store::export::EXPORT_STUBBED_EVIDENCE_KINDS;
 use sylvia_store::{private_records, AuthorityStore, StoreHandle};
 
-const MANIFEST: &str = "manifest.json";
+pub(crate) const MANIFEST: &str = "manifest.json";
+/// The folders a repair's copy of a campaign is unpacked into, beside [`MANIFEST`].
+pub(crate) const COPY_FOLDERS: [&str; 2] = ["authority", "packages"];
 const AUTHORITY: &str = "authority.jsonl";
 const BLOB_PREFIX: &str = "blobs/";
 /// Rows the unpack could not place in a table, kept in archive order and packed last.
@@ -1031,6 +1033,34 @@ pub fn drop_private_records(
     std::fs::write(&staged, &kept)?;
     std::fs::rename(&staged, private_records)?;
     Ok(dropped)
+}
+
+/// Whether the campaign archive `archive` is admitted and opens as it is, by the checks a repaired
+/// copy must pass, in a disposable store under `scratch`. What its rules would refuse in a rules
+/// update doesn't count: the campaign was played with it. An error is the check's own.
+pub(crate) async fn archive_opens(archive: &Path, scratch: &Path) -> Result<bool, RepairCopyError> {
+    let opened = opens_in_scratch(archive, scratch).await;
+    let _ = std::fs::remove_dir_all(scratch);
+    opened
+}
+
+async fn opens_in_scratch(archive: &Path, scratch: &Path) -> Result<bool, RepairCopyError> {
+    if scratch.exists() {
+        std::fs::remove_dir_all(scratch)?;
+    }
+    std::fs::create_dir_all(scratch)?;
+    let database = scratch.join("authority.sqlite3");
+    let (store, thread) =
+        StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&database, None))
+            .map_err(unreadable)?;
+    let result = open_checks(&store, archive, &PackedCopy::default(), None).await;
+    drop(store);
+    thread.join();
+    match result {
+        Ok(_) => Ok(true),
+        Err(found) if found.code == "internal_error" => Err(unreadable(found.message)),
+        Err(_) => Ok(false),
+    }
 }
 
 /// Admission, then the campaign library's read, then (for a campaign with a Ruleset) the desktop

@@ -313,6 +313,68 @@ async fn a_refused_campaign_file_is_offered_repaired_and_imported() {
     dispatch(&context, Method::Snapshot, &opened).await.unwrap();
 }
 
+/// The commands behind the list of kept versions: list, put back and delete. The campaign opens after
+/// a restore, and one being repaired refuses it with the lock's own reason.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn kept_versions_are_listed_put_back_and_deleted() {
+    use sylvia_app::campaign_repair_apply::{write_proposal, RepairProposal};
+    use sylvia_app::campaign_repair_sessions::{check_open_repair, check_scratch, repair_folder, workspace};
+
+    let (root, store, campaign_id, context) = story_owner("campaign-repair-backups").await;
+    let start = |nonce: &'static str| {
+        let menu = RepairEntry::Menu { description: "The name is wrong".into() };
+        start_campaign_repair(&store, &root, &campaign_id, menu, nonce, "fixture", "model")
+    };
+    let record = start("operation-first").await.unwrap();
+    let copy = workspace(&root, &record.session_id);
+    let campaigns = copy.join("authority/campaigns.jsonl");
+    let text = std::fs::read_to_string(&campaigns).unwrap();
+    let renamed = text.replacen("\"display_name\":\"Story\"", "\"display_name\":\"Repaired\"", 1);
+    assert_ne!(renamed, text);
+    std::fs::write(&campaigns, renamed).unwrap();
+    let folder = repair_folder(&root, &campaign_id, &record.repair_id);
+    let scratch = check_scratch(&root, &record.repair_id, "chat");
+    let check = check_open_repair(&store, &record.entry, &copy, &folder, &scratch).await.unwrap();
+    assert!(check.passes(), "{check:#?}");
+    let proposal =
+        RepairProposal { summary: "Named it".into(), archive_sha256: check.archive_sha256.unwrap() };
+    write_proposal(&folder, &proposal).unwrap();
+    let campaign = params(json!({"campaign_id": campaign_id}));
+    dispatch(&context, Method::ApplyCampaignRepair, &campaign).await.unwrap();
+
+    let listed = dispatch(&context, Method::ListRepairBackups, &campaign).await.unwrap();
+    let backup = &listed["backups"][0];
+    assert_eq!(listed["backups"].as_array().unwrap().len(), 1);
+    assert_eq!(backup["backup_id"], json!(record.repair_id));
+    assert_eq!(backup["state"], json!("ready"));
+    assert_eq!(backup["replaced_by"], json!({"kind": "repair", "summary": "Named it"}));
+
+    let restore = json!({"campaign_id": campaign_id, "backup_id": record.repair_id,
+        "operation_id": "operation-restore"});
+    start("operation-second").await.unwrap();
+    assert_eq!(
+        refused(&context, Method::RestoreRepairBackup, restore.clone()).await.as_deref(),
+        Some("campaign_repair_open")
+    );
+    dispatch(&context, Method::CancelCampaignRepair, &campaign).await.unwrap();
+    let restored = dispatch(&context, Method::RestoreRepairBackup, &params(restore)).await.unwrap();
+    assert_eq!(restored["already_restored"], json!(false));
+    let snapshot = dispatch(&context, Method::Snapshot, &campaign).await.unwrap().to_string();
+    assert!(snapshot.contains("\"Story\"") && !snapshot.contains("\"Repaired\""));
+
+    let delete = params(json!({"campaign_id": campaign_id, "backup_id": record.repair_id}));
+    dispatch(&context, Method::DeleteRepairBackup, &delete).await.unwrap();
+    let again = dispatch(&context, Method::DeleteRepairBackup, &delete).await;
+    assert!(
+        matches!(&again, Err(Failure::Rejected(error)) if error.code == "campaign_backup_missing"),
+        "{again:?}"
+    );
+    let listed = dispatch(&context, Method::ListRepairBackups, &campaign).await.unwrap();
+    assert_eq!(listed["backups"].as_array().unwrap().len(), 1);
+    assert_eq!(listed["backups"][0]["backup_id"], restored["new_backup_id"]);
+    assert_eq!(listed["backups"][0]["replaced_by"]["kind"], json!("restore"));
+}
+
 #[test]
 fn every_campaign_changing_command_is_marked() {
     let writes: Vec<&str> = [
@@ -325,6 +387,7 @@ fn every_campaign_changing_command_is_marked() {
         Method::ManualRetrySession,
         Method::RenameCampaign,
         Method::PurgeCampaign,
+        Method::RestoreRepairBackup,
     ]
     .into_iter()
     .filter(|method| !method.writes())

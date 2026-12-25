@@ -220,6 +220,7 @@ pub async fn apply_campaign_file_repair(
         crate::authority::portable::recover_campaign(store, &context.repair_id, &repaired).await?;
     // The campaign is saved: whether the folder can go now doesn't matter to it.
     let _ = remove_folder(&folder);
+    crate::campaign_repair_sessions::clear_copy(storage_root, session_id);
     Ok(AppliedFileRepair {
         repair_id: context.repair_id,
         session_id: session_id.to_owned(),

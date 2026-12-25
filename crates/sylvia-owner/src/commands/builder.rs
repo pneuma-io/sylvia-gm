@@ -160,7 +160,7 @@ pub(crate) async fn handle_delete_builder_chat(
 ) -> CodedResult<Json> {
     let repair = repair_of(ctx, &p.session_id).await;
     let chat = ctx.store.delete_builder_chat(&p.session_id, &p.confirmation).await.map_err(store_error)?;
-    end_repair_of(ctx, repair).await?;
+    end_repair_of(ctx, &p.session_id, repair).await?;
     Ok(builder_chat_value(&chat))
 }
 
@@ -175,9 +175,13 @@ async fn repair_of(ctx: &DispatchContext, session_id: &str) -> Option<RepairCont
 }
 
 /// End the repair of a chat that was just archived or deleted, unless it is over already.
-async fn end_repair_of(ctx: &DispatchContext, repair: Option<RepairContext>) -> CodedResult<()> {
+async fn end_repair_of(
+    ctx: &DispatchContext,
+    session_id: &str,
+    repair: Option<RepairContext>,
+) -> CodedResult<()> {
     let Some(repair) = repair else { return Ok(()) };
-    sylvia_app::campaign_repair_apply::end_repair(&ctx.store, &ctx.storage_root, &repair)
+    sylvia_app::campaign_repair_apply::end_repair(&ctx.store, &ctx.storage_root, session_id, &repair)
         .await
         .map_err(store_error)
 }
@@ -191,7 +195,7 @@ pub(crate) async fn handle_archive_builder_chat(
 ) -> CodedResult<Json> {
     let repair = if archived { repair_of(ctx, &p.session_id).await } else { None };
     let chat = set_archived(ctx, p.session_id, archived).await?;
-    end_repair_of(ctx, repair).await?;
+    end_repair_of(ctx, &p.session_id, repair).await?;
     Ok(chat)
 }
 
@@ -518,6 +522,65 @@ pub(crate) async fn handle_cancel_campaign_repair(
     };
     serde_json::to_value(CancelledRepair { campaign_id: p.campaign_id, repair, already_applied })
         .map_err(|error| CodedError::new("internal_error", error.to_string()))
+}
+
+params! {
+    pub(crate) struct ListRepairBackups { campaign_id: String }
+}
+
+/// The versions the campaign's repairs and restores kept, newest first, under `backups`: when each
+/// was made, what replaced it, its size, and whether it can be put back as it is.
+pub(crate) async fn handle_list_repair_backups(
+    ctx: &DispatchContext,
+    p: ListRepairBackups,
+) -> CodedResult<Json> {
+    let backups =
+        sylvia_app::campaign_repair_backups::list_backups(&ctx.store, &ctx.storage_root, &p.campaign_id)
+            .await
+            .map_err(store_error)?;
+    Ok(serde_json::json!({"campaign_id": p.campaign_id, "backups": backups}))
+}
+
+params! {
+    pub(crate) struct RestoreRepairBackup { campaign_id: String, backup_id: String, operation_id: String }
+}
+
+/// Put a kept version back as the campaign, keeping the version it replaces. One that no longer
+/// passes the checks is refused in the player's words and the campaign stays as it is.
+pub(crate) async fn handle_restore_repair_backup(
+    ctx: &DispatchContext,
+    p: RestoreRepairBackup,
+) -> CodedResult<Json> {
+    let restored = sylvia_app::campaign_repair_backups::restore_backup(
+        &ctx.store,
+        &ctx.storage_root,
+        &p.campaign_id,
+        &p.backup_id,
+        &p.operation_id,
+    )
+    .await
+    .map_err(store_error)?;
+    serde_json::to_value(restored).map_err(|error| CodedError::new("internal_error", error.to_string()))
+}
+
+params! {
+    pub(crate) struct DeleteRepairBackup { campaign_id: String, backup_id: String }
+}
+
+/// Delete a kept version for good. The page asks first; the campaign and its other versions stay.
+pub(crate) async fn handle_delete_repair_backup(
+    ctx: &DispatchContext,
+    p: DeleteRepairBackup,
+) -> CodedResult<Json> {
+    sylvia_app::campaign_repair_backups::delete_backup(
+        &ctx.store,
+        &ctx.storage_root,
+        &p.campaign_id,
+        &p.backup_id,
+    )
+    .await
+    .map_err(store_error)?;
+    Ok(serde_json::json!({"campaign_id": p.campaign_id, "backup_id": p.backup_id}))
 }
 
 /// Refuse a campaign-changing command ([`crate::method::Method::writes`]) while Builder is

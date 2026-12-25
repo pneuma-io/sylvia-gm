@@ -855,8 +855,8 @@ impl AuthorityStore {
 }
 
 /// `swap_campaign`'s arguments: the repair, whose id is the swap's operation id; the repaired
-/// archive staged as for recovery; the revision Builder's copy was taken at; the backup the
-/// original was kept as; and the history entry the swap writes into the campaign's own chat.
+/// archive staged as for recovery; the revision the campaign being replaced must still be at; the
+/// backup that version was kept as; and the history entry the swap writes into the campaign's own chat.
 pub struct CampaignSwap<'a> {
     pub repair_id: &'a str,
     pub staged: &'a StagedCampaignArchive,
@@ -907,7 +907,7 @@ impl CampaignSwap<'_> {
             ("operation_id", self.repair_id.into()),
             ("operation_kind", REPAIR_OPERATION_KIND.into()),
             ("campaign_id", self.staged.campaign_id.as_str().into()),
-            ("expected_revision", self.expected_revision.into()),
+            ("expected_revision", self.staged.captured_revision.into()),
             ("backup_id", self.backup_id.into()),
             ("archive_sha256", self.staged.archive_sha256.as_str().into()),
             ("archive_byte_count", self.staged.byte_count.into()),
@@ -982,7 +982,8 @@ impl AuthorityStore {
     /// as a lifecycle operation of kind `repair_campaign`: the repair extension installed if this
     /// is the profile's first repair; the campaign's rows deleted and the archive's inserted as
     /// recovery inserts them; the revision advanced past the copy's with the operation, its
-    /// transition and its revision row as the receipt; the history entry; then every verifier.
+    /// transition and its revision row as the receipt; the history entry; then every verifier. The copy
+    /// may be an older version than the one it replaces, a backup's say, whose own revision goes on.
     /// Any failure rolls back and the campaign stays exactly as it was. A swap that may have
     /// committed is resolved from its receipt, or refused as uncertain; a repeated swap replays
     /// its receipt.
@@ -1037,9 +1038,11 @@ impl AuthorityStore {
         else {
             return Err(swap_stale());
         };
-        if revision != swap.expected_revision || swap.staged.captured_revision != swap.expected_revision {
+        if revision != swap.expected_revision {
             return Err(swap_stale());
         }
+        // The history goes on from the version swapped in, whose revisions are the ones it holds.
+        let basis_revision = swap.staged.captured_revision;
         schema::ensure_repair_extension(connection)?;
         connection.execute_batch("PRAGMA defer_foreign_keys = ON")?;
         crate::purge::delete_campaign_rows(connection, campaign_id, None)?;
@@ -1057,13 +1060,12 @@ impl AuthorityStore {
         let from_lifecycle = from_lifecycle.unwrap_or(to_lifecycle);
         let from_writer = from_writer.unwrap_or(to_writer);
         // A revision past 64 bits cannot be stored.
-        let resulting_revision = swap
-            .expected_revision
+        let resulting_revision = basis_revision
             .checked_add(1)
             .ok_or_else(|| StoreError::Other("Python int too large to convert to SQLite INTEGER".into()))?;
         let updated = connection.execute(
             "UPDATE campaigns SET revision = ? WHERE campaign_id = ? AND revision = ?",
-            rusqlite::params![resulting_revision, campaign_id, swap.expected_revision],
+            rusqlite::params![resulting_revision, campaign_id, basis_revision],
         )?;
         if updated != 1 {
             return Err(swap_stale());
@@ -1111,7 +1113,7 @@ impl AuthorityStore {
                 result: &result_map,
                 basis_turn_id: basis_turn_id.as_deref(),
                 basis_lock_id: basis_lock_id.as_deref(),
-                basis_revision: swap.expected_revision,
+                basis_revision,
                 resulting_revision,
             },
         )?;
@@ -1121,7 +1123,7 @@ impl AuthorityStore {
                 swap.repair_id,
                 campaign_id,
                 REPAIR_OPERATION_KIND,
-                swap.expected_revision,
+                basis_revision,
                 resulting_revision,
                 from_lifecycle.as_str(),
                 to_lifecycle.as_str(),
