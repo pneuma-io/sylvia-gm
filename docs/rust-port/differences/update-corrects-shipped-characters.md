@@ -11,5 +11,7 @@ a character is left as it was. A character is corrected everywhere its value is 
 state the correction doesn't describe is left alone and named. Taking the update writes the corrected values and the new rules together. A
 character the player made, imported or copied is never changed.
 
+A version that leaves out a correction the campaign's own version has can't be taken as an update.
+
 A campaign remembers what an update corrected, so its history still adds up. A saved value that differs from
 the history for any other reason still keeps the campaign from opening.

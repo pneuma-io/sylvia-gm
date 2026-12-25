@@ -547,6 +547,42 @@ async fn a_skipped_version_s_correction_is_taken_first() {
     voyage.reopen().await;
 }
 
+/// A version can't leave out a correction the one before it had, or the whole file: a campaign that
+/// skipped the earlier version would never get it. The refusal names what is missing, and a version
+/// that brings it forward is taken.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_version_that_leaves_out_an_earlier_correction_is_refused() {
+    let party = [sailor(COOK, starter("cook"), 1, json!({"ropes": 1}))];
+    let mut voyage = Voyage::sail("left-out", "stormy-crossing", &party).await;
+    let first = entry("1.1.0", &json!([ropes(&["cook"], 1)]));
+    let next = voyage.install("1.1.0", &json!([first])).await;
+    voyage.update(&next).await;
+
+    let bare = entry("1.1.0", &Json::Null);
+    let file = json!({"path": format!("{RULES}.files"), "message": "Existing content is removed."});
+    let correction = json!({"path": format!("{RULES}.ui/character-corrections.json"),
+                            "message": "An earlier version's correction to the game's own characters is removed."});
+    let later = |version: &str| entry(version, &json!([ropes(&["cook"], 2)]));
+    let left_out = [
+        ("1.2.0", json!([entry("1.2.0", &Json::Null), bare]), vec![&file, &correction]),
+        ("1.3.0", json!([later("1.3.0"), bare]), vec![&correction]),
+        ("1.4.0", json!([later("1.4.0")]), vec![&correction]),
+        ("1.5.0", json!([later("1.5.0"), entry("1.1.0", &json!([ropes(&["mate"], 1)]))]), vec![&correction]),
+    ];
+    for (version, changes, refused) in left_out {
+        let next = voyage.install(version, &changes).await;
+        let shown = voyage.preview(&next).await;
+        assert_eq!(shown["conflicts"], json!(refused), "{version}");
+        assert_eq!(shown["compatible"], false, "{version}");
+    }
+    assert_eq!(voyage.member(COOK).await, (2, json!({"ropes": 2})), "a preview changes nothing");
+
+    let kept = voyage.install("1.6.0", &json!([later("1.6.0"), first])).await;
+    assert_eq!(voyage.update(&kept).await, json!([told(COOK, "1.6.0", None)]));
+    assert_eq!(voyage.member(COOK).await, (3, json!({"ropes": 3})));
+    voyage.reopen().await;
+}
+
 /// The preview the player confirmed is what is applied: a value that changed since needs a new one.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_correction_nobody_confirmed_is_never_applied() {

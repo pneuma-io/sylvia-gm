@@ -227,7 +227,8 @@ passes it; a dropped field isn't, because a saved object is passed on whole. A v
 new type leaves out, so list every value the old rules took.
 
 The lines about what a version changes for the player (`player_changes`, below) may be added, changed
-or dropped. Corrections to shipped characters may be added, but not dropped.
+or dropped. Corrections to shipped characters may be added; a version that leaves out one the campaign's
+own version has stops the update.
 
 To retire a choice, don't remove it from its list:
 
@@ -318,8 +319,10 @@ player_changes:
 The corrections compile to `ui/character-corrections.json`, by version, and the update takes the ones of
 the versions the campaign hasn't had. Everything an update corrects is saved together with the new rules. A
 corrected value the new rules or the character's own schema refuse is left as it was, and the player is told.
-Unlike the lines, the file can't be dropped once a version has it: keep the entries in later versions. The
-Ruleset check reports a mistake as `character_corrections_invalid`.
+Unlike the lines, a correction can't be dropped once a version has it: keep every entry in later versions,
+with its characters and fields. A campaign on the earlier version refuses a new one without them. A campaign
+that skipped the earlier version can't notice, and would never be corrected. The Ruleset check reports a
+mistake as `character_corrections_invalid`.
 
 Once a campaign has a corrected value, Sylvia 0.4.2 and earlier can't open that player's saved campaigns.
 They say the saved data is from a newer version.

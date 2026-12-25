@@ -18,7 +18,7 @@ pub const CHARACTER_CORRECTIONS_PATH: &str = "ui/character-corrections.json";
 pub const CHARACTER_CORRECTIONS_BYTE_LIMIT: usize = 1024 * 1024;
 
 /// Where a character keeps a value.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Place {
     /// The participant's record.

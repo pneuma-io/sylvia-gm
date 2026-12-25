@@ -7,7 +7,7 @@
 use super::actions::ActionError;
 use crate::bundled_starter_characters::starter_file_prefixes;
 use crate::campaign_library_selection::character_state_reference;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{CampaignState, Participant};
 use sylvia_domain::character_corrections::{
@@ -26,6 +26,40 @@ const UNDESCRIBED: &str = "Something else is changing this value on this charact
 const DOES_NOT_FIT: &str =
     "The corrected value doesn't fit this campaign's saved character, so it stays as it is.";
 
+/// The corrections `manifest` lists, the newest version's first. `None` when the file can't be read.
+fn listed(store: &AuthorityStore, manifest: &PackageManifest) -> Option<Vec<VersionCorrections>> {
+    if !manifest.files.iter().any(|file| file.path() == CHARACTER_CORRECTIONS_PATH) {
+        return Some(Vec::new());
+    }
+    let (id, version, sha256) = manifest.identity();
+    let limit = CHARACTER_CORRECTIONS_BYTE_LIMIT as i64;
+    let bytes = store.package_file_bytes(id, version, sha256, CHARACTER_CORRECTIONS_PATH, limit).ok()??;
+    parse_character_corrections(&bytes).ok()
+}
+
+/// Whether every value `prior` corrects, `incoming` still corrects at the same version. A campaign
+/// that takes `incoming` without having had `prior` gets the correction from `incoming` alone.
+pub(super) fn keeps_corrections(
+    store: &AuthorityStore,
+    prior: &PackageManifest,
+    incoming: &PackageManifest,
+) -> bool {
+    let corrected = |manifest: &PackageManifest| -> BTreeSet<(String, String, Place, String)> {
+        let versions = listed(store, manifest).unwrap_or_default();
+        let each = versions.iter().flat_map(|entry| {
+            entry.corrections.iter().flat_map(move |correction| {
+                correction.characters.iter().flat_map(move |character| {
+                    correction.values.iter().map(move |value| {
+                        (entry.version.clone(), character.clone(), value.place, value.field.clone())
+                    })
+                })
+            })
+        });
+        each.collect()
+    };
+    corrected(prior).is_subset(&corrected(incoming))
+}
+
 /// The corrections `incoming` has for the versions a campaign hasn't had, oldest first. `None` when
 /// the file can't be read.
 pub(super) fn corrections_due(
@@ -33,13 +67,7 @@ pub(super) fn corrections_due(
     incoming: &PackageManifest,
     not_had: &[VersionChanges],
 ) -> Option<Vec<VersionCorrections>> {
-    if !incoming.files.iter().any(|file| file.path() == CHARACTER_CORRECTIONS_PATH) {
-        return Some(Vec::new());
-    }
-    let (id, version, sha256) = incoming.identity();
-    let limit = CHARACTER_CORRECTIONS_BYTE_LIMIT as i64;
-    let bytes = store.package_file_bytes(id, version, sha256, CHARACTER_CORRECTIONS_PATH, limit).ok()??;
-    let mut due = parse_character_corrections(&bytes).ok()?;
+    let mut due = listed(store, incoming)?;
     due.retain(|entry| not_had.iter().any(|told| told.version == entry.version));
     due.reverse();
     Some(due)

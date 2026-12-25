@@ -11,7 +11,7 @@
 
 use super::actions::ActionError;
 use super::activation::Reviewed;
-use super::character_corrections::{correct_party, corrections_due, Corrected, Fits};
+use super::character_corrections::{correct_party, corrections_due, keeps_corrections, Corrected, Fits};
 use crate::bundled_packages::BundledPackages;
 use crate::common::rejected_with;
 use crate::interview_content::ARCHIVED_RULESET_IDS;
@@ -1651,12 +1651,18 @@ fn review(
         }
         if ruleset.as_ref() == Some(package_id) {
             told = player_changes(store, prior, incoming);
+            let corrections = format!("{package_id}.{CHARACTER_CORRECTIONS_PATH}");
             match corrections_due(store, incoming, &told) {
-                Some(due) => corrected = Some(correct_party(store, state, prior, &due, &records)?),
-                None => report.report(
-                    &format!("{package_id}.{CHARACTER_CORRECTIONS_PATH}"),
-                    "The corrections to the game's own characters can't be read.",
+                Some(due) if keeps_corrections(store, prior, incoming) => {
+                    corrected = Some(correct_party(store, state, prior, &due, &records)?);
+                }
+                Some(_) => report.report(
+                    &corrections,
+                    "An earlier version's correction to the game's own characters is removed.",
                 ),
+                None => {
+                    report.report(&corrections, "The corrections to the game's own characters can't be read.")
+                }
             }
         }
         for surface in &incoming.ui_surfaces {
