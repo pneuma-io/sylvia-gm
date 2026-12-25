@@ -1342,8 +1342,9 @@ impl PlayerActionChecker {
 
     /// The features `character` has and can use, by id; none when the Ruleset can't work it out.
     pub fn features_held(&self, character: &str, seen: &Seen) -> BTreeSet<String> {
-        let held =
-            |mut bridge| sylvia_engine::exec::feature_use::held(&*self.0.host(), &mut bridge, character).ok();
+        let held = |mut bridge| {
+            sylvia_engine::exec::features_held::held(&*self.0.host(), &mut bridge, character).ok()
+        };
         seen.bridge(&self.0.package_id).ok().and_then(held).unwrap_or_default()
     }
 

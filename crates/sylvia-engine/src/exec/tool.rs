@@ -2,9 +2,10 @@
 
 use super::bridge::StateBridge;
 use super::context::{ChoiceControl, Combat, ExecutionContext, Extras, NestedMode, ProcedureExecutor};
-use super::effects::{execute_effects, refresh_entity_snapshots};
+use super::effects::execute_effects;
 use super::error::ExecError;
 use super::failed_values;
+use super::snapshots::refresh_entity_snapshots;
 use super::spending::{self, BridgeCounts, Ledger, Plan};
 use super::template::resolve_wording;
 use crate::dice::Dice;

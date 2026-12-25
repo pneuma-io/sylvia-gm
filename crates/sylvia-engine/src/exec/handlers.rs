@@ -3,10 +3,9 @@
 //! shuffles and package choices.
 
 use super::context::{ExecutionContext, ListRef};
-use super::effects::{
-    assign_field, execute_effect, iterate, refresh_entity_snapshots, resolve_entity_ref, resolve_int, to_int,
-};
+use super::effects::{assign_field, execute_effect, iterate, resolve_entity_ref, resolve_int, to_int};
 use super::error::ExecError;
+use super::snapshots::refresh_entity_snapshots;
 use super::template::{resolve_template, resolve_value, resolve_wording, without_placeholders};
 use super::tool::ToolHost;
 use crate::dice::RollResult;
