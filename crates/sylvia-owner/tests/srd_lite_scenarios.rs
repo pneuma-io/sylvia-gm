@@ -187,9 +187,12 @@ fn trace(directory: &Path) -> Vec<String> {
             combat["active_actor_prepared_spells"]
         ));
     }
-    let mut messages = connection
+    // A scenario refused before its campaign was made has no messages; its result says why.
+    let Ok(mut messages) = connection
         .prepare("SELECT kind, content_json FROM agent_session_messages ORDER BY session_id, sequence")
-        .unwrap();
+    else {
+        return lines;
+    };
     for row in messages.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))).unwrap()
     {
         let (kind, content) = row.unwrap();
