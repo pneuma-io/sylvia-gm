@@ -114,3 +114,15 @@ fn a_runtime_may_say_when_a_payment_applies_and_list_its_refills() {
     assert!(!admits(wax.clone(), json!("")));
     assert!(!admits(wax, json!(true)));
 }
+
+/// It admits a tool's `failed_values: refuse`, and no other word there.
+#[test]
+fn a_tool_may_be_refused_whole_for_a_value_it_cant_work_out() {
+    let mut runtime = json!({
+        "sylvia_gm_runtime": {"format": 1, "state_namespace": "test.ns"},
+        "tools": {"polish": {"failed_values": "refuse"}}
+    });
+    assert!(validate_content_shape("package_runtime", &runtime, None).is_ok());
+    runtime["tools"]["polish"]["failed_values"] = json!("ignore");
+    assert!(validate_content_shape("package_runtime", &runtime, None).is_err());
+}

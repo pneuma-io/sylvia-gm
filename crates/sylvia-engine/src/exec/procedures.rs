@@ -340,7 +340,6 @@ fn context_for<'a>(
         list_history: Vec::new(),
         procedure_executor: None,
         nested_mode: NestedMode::Procedure,
-        expression_failure: host.expression_failure(),
-        unfilled_placeholders: std::cell::RefCell::default(),
+        names: host.procedure_names(name),
     }
 }

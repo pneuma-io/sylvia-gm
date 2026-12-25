@@ -55,6 +55,7 @@ impl Host {
             effects: Value::from_json(&effects),
             range: Value::None,
             spends: None,
+            refuses_failed_values: false,
         };
         Self { tools: HashMap::from([("keep_or_reroll".to_owned(), tool)]), nothing: Value::None }
     }

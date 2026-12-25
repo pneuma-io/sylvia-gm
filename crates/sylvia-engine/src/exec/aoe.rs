@@ -193,10 +193,17 @@ fn apply_filter(
             saved.insert("_aoe_target".into(), previous.clone());
         }
         ctx.vars.insert("_aoe_target".into(), Value::str(id.as_str()));
-        // A filter that cannot be evaluated (or is not text) skips the entity.
+        // A filter that cannot be evaluated is recorded, and like one that is not text skips the
+        // entity.
         let passes = match filter {
             Value::Str(expression) => {
-                ctx.with_eval(|eval| crate::expr::evaluate_condition(expression, eval)).unwrap_or(false)
+                match ctx.with_eval(|eval| crate::expr::evaluate_condition(expression, eval)) {
+                    Ok(passes) => passes,
+                    Err(error) => {
+                        ctx.record_failed_value(expression, ExecError::from(error).message());
+                        false
+                    }
+                }
             }
             _ => false,
         };
