@@ -363,11 +363,14 @@ While it is readied, a click on the caster's own token aims it there, and the
 map offers "Cast on yourself". `self: false`, or no `self` on a spell while another of the same
 character's spells has one, says that it can't: that click changes nothing and answers "This can't target
 your own character. Choose another target." When none of the character's spells has a `self`, the page
-doesn't know: the click aims the spell there and the rules answer, as for any other target.
+doesn't know: the click aims the spell there and the rules answer, as for any other target. So say it of
+every spell that takes one target, or of none.
 
 The ruleset check reports a status that doesn't parse or reads what it may not
 (`control_status_invalid`), and a caution without a condition or words, with a `per` that isn't an
-input, or that reads an input still to pick (`control_caution_invalid`).
+input, or that reads an input still to pick (`control_caution_invalid`). Once one spell has a `self`, it
+reports every one-target `targeting` the runtime writes without one (`cast_self_mark_missing`); Builder's
+`check_ruleset_draft` lists those under `warnings` and accepts the draft.
 
 ## What a carried item is called
 

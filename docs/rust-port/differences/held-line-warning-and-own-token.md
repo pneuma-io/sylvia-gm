@@ -23,3 +23,7 @@ version, a campaign still on it, or any other Ruleset that doesn't), the map has
 spell at the character and the rules answer, with the cast or with their own refusal.
 Once a cast is queued or done its target is let go, and a spell readied after an attack doesn't take the
 attack's target over; before, the old target stayed chosen with Queue lit (#1537).
+
+Once one spell is marked, the ruleset check reports every spell that takes one target and isn't, marked yes or no
+(`cast_self_mark_missing`). Builder's draft check lists the same under `warnings` and still accepts the draft; a
+draft without any gets the reply it always got. The Builder's skill says so in one sentence (162 bytes).
