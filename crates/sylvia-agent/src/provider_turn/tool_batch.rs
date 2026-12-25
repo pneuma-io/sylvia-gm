@@ -24,8 +24,8 @@ use crate::provider_session::arguments::{
     derive_mechanics_parameters, missing_required_arguments, normalize_state_references, DerivationError,
 };
 use crate::provider_session::campaign_file::{
-    campaign_file_arguments_establish_changes, current_referenced_entities, project_response_blocks,
-    unsupported_response_speaker_ids, validated_raw_response_blocks,
+    campaign_file_arguments_establish_changes, changed_collections, current_referenced_entities,
+    project_response_blocks, unsupported_response_speaker_ids, validated_raw_response_blocks,
 };
 use crate::provider_session::context::{
     is_command_rejected, persisted_selected_party_roles, ProviderSessionAdapter,
@@ -40,8 +40,8 @@ use crate::provider_session::tools::{
     PREPARATION_INTENT_ARGUMENT,
 };
 use crate::provider_turn::decisions::{
-    committed_tool_resolves_player_boundary, is_narrate, round_closes_the_response,
-    tool_call_needs_fresh_catalog,
+    committed_tool_resolves_player_boundary, disposition_words_check, is_narrate, ooc_answer_is_owed,
+    round_closes_the_response, tool_call_needs_fresh_catalog, WordsCheck,
 };
 use crate::provider_turn::round::current_combat_state;
 use crate::session_loop::{ProviderActionFeedback, ProviderEvent, SessionProviderInput};
@@ -451,11 +451,11 @@ async fn run_campaign_file_tool(
     // Words written beside the call are the GM's own notes, never the response: the
     // response is the call's blocks, or narration held from a reply without calls.
     prepare_campaign_file_revision(adapter, state).await?;
+    if campaign_file_arguments_establish_changes(&state.locals.parameters) {
+        state.locals.unsaved = changed_collections(&state.locals.parameters);
+    }
     let shown_refusal = state.locals.shown_refusal;
-    if state.locals.closing_words_shown
-        && state.locals.revised_narration_supplied
-        && shown_refusal != ShownRefusal::Untold
-    {
+    if disposition_words_check(state) == WordsCheck::SceneShown {
         // The closing scene is already the player's story: the disposition records it and can't
         // replace it. Only a change in it that the rules refused leaves something to add.
         return refuse(
@@ -628,6 +628,12 @@ async fn run_narrate(adapter: &ProviderSessionAdapter, state: &mut ProviderTurnS
         "narrate_shown"
     };
     let mut instruction = batch_instruction(key).to_owned();
+    if key == "narrate_shown_closing"
+        && ooc_answer_is_owed(state)
+        && !state.locals.beat_blocks.iter().any(super::decisions::is_ooc)
+    {
+        instruction = format!("{instruction} {}", batch_instruction("narrate_closing_owes_answer"));
+    }
     if state.locals.presented.is_some() {
         // One form per beat: the blocks are the beat's words, and words beside the calls are not
         // shown.
