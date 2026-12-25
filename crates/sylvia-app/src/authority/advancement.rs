@@ -94,7 +94,7 @@ fn offer_on(
     picks: &Json,
 ) -> Result<JsonMap, Failure> {
     let tool = players_level_action(store, state, character)?;
-    let card = card_of(&tool, state, character, picks).ok_or_else(|| unavailable())?;
+    let card = card_of(&tool, state, character, picks).ok_or_else(unavailable)?;
     Ok(shown(&tool, state, character, &card))
 }
 
