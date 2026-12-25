@@ -16,7 +16,8 @@
 //!   about what it holds now;
 //! - after the turn's queued end, nothing more can be queued.
 
-use super::content_reads::CatalogTool;
+use super::content_reads::{admitted_on, CatalogTool};
+use super::direct_actions::NOT_NOW;
 use crate::common::{rejected, rejected_with};
 use crate::package_mechanic::{PlayerActionChecker, Seen};
 use std::collections::{BTreeMap, BTreeSet};
@@ -24,9 +25,12 @@ use sylvia_base::Json;
 use sylvia_domain::json_read::python_text;
 use sylvia_domain::DomainError;
 use sylvia_engine::exec::spending::Cost;
+use sylvia_store::catalog_reads::CatalogBasis;
 
 /// The queue as the next option meets it.
 pub(super) struct Queued {
+    /// The campaign's tools, and what its turn admits.
+    basis: CatalogBasis,
     /// The campaign's records once every queued step has run, as far as that can be known.
     after: Seen,
     /// Each creature with a step of its own, and what those leave uncertain about it.
@@ -73,13 +77,23 @@ impl Resolved<'_> {
 
 impl Queued {
     /// A queue with nothing in it yet.
-    pub(super) fn empty(now: &Seen) -> Self {
-        Self { after: now.clone(), creatures: BTreeMap::new(), counted: true, turn_end: None }
+    pub(super) fn empty(now: &Seen, basis: CatalogBasis) -> Self {
+        Self { basis, after: now.clone(), creatures: BTreeMap::new(), counted: true, turn_end: None }
     }
 
     /// The campaign's records behind the steps taken so far.
     pub(super) fn after(&self) -> &Seen {
         &self.after
+    }
+
+    pub(super) fn basis(&self) -> &CatalogBasis {
+        &self.basis
+    }
+
+    /// Whether the Ruleset has `tool` to use once the steps taken so far have run: one it doesn't
+    /// offer now can wait behind a step that brings it.
+    pub(super) fn offers(&self, tool: &CatalogTool) -> bool {
+        admitted_on(&self.basis, &self.after.state, &tool.name)
     }
 
     /// Whether an answer has counted every queued step, and not only what each is declared to cost.
@@ -131,7 +145,7 @@ impl Queued {
     }
 
     /// The answer for `option` behind the queue. `now` is the campaign as it stands: a refusal it
-    /// already gives keeps its own words, and one only the queue brings says so.
+    /// already gives keeps its words, and any other says that it comes after the queue.
     pub(super) fn decide<E: From<DomainError>>(
         &self,
         option: &Resolved<'_>,
@@ -142,11 +156,20 @@ impl Queued {
         let creature =
             option.actor().and_then(|actor| self.creatures.get(&actor)).copied().unwrap_or_default();
         let then = checker.decide_from(option.parameters, &self.after, open, !creature.place);
-        let Some(reason) = then.reason else { return Ok(then.cost) };
-        let after_the_queue =
-            || Err(rejected(format!("{} after the steps already queued.", reason.trim_end_matches('.'))));
+        let reason = match then.reason {
+            Some(reason) => reason,
+            None if self.offers(option.tool) => return Ok(then.cost),
+            None => NOT_NOW.to_owned(),
+        };
+        let after_the_queue = || {
+            Err(rejected(match reason.trim_end_matches('.') {
+                whole if whole.contains(". ") => format!("After the steps already queued: {reason}"),
+                one => format!("{one} after the steps already queued."),
+            }))
+        };
         match checker.decide_from(option.parameters, now, open, !creature.place).reason {
             None => after_the_queue(),
+            Some(refused) if !creature.held && refused != reason => after_the_queue(),
             Some(refused) if !creature.held => Err(rejected_with(&refused, "player_action_unavailable")),
             Some(_) if then.unpaid => after_the_queue(),
             Some(_) => Ok(then.cost),

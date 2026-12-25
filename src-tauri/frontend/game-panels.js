@@ -485,10 +485,12 @@
       throw new Error('Finish the pending panel action before starting another.');
     }
     if (method === 'queue_panel_action') {
-      const action = state.panelProjection?.surfaces
-        .find((/** @type {JsonRecord} */ surface) => surface.id === args.surface_id)
-        ?.actions?.find((/** @type {JsonRecord} */ action) => action.id === args.panel_action_id);
-      if (!action || action.available === false) throw new Error('This declared panel action is unavailable.');
+      const surface = state.panelProjection?.surfaces.find(
+        (/** @type {JsonRecord} */ surface) => surface.id === args.surface_id,
+      );
+      const action = surface?.actions?.find((/** @type {JsonRecord} */ action) => action.id === args.panel_action_id);
+      if (!action || notOffered(surface, action, args.selection?.actor || null))
+        throw new Error('This declared panel action is unavailable.');
       return appendQueuedAction(
         {
           operation_id: args.operation_id,
@@ -1038,6 +1040,11 @@
   /** @param {JsonRecord} surface @param {JsonRecord} action @param {string | null} [partyActorId] */
   function controlOffered(surface, action, partyActorId = null) {
     return ownerOption(surface, action, optionActorId(surface, partyActorId)).granted !== false;
+  }
+  // Whether a control's tool is off offer: not when the owner says the steps already queued bring it back.
+  /** @param {JsonRecord} surface @param {JsonRecord} action @param {string | null} actorId */
+  function notOffered(surface, action, actorId) {
+    return action.available === false && ownerOption(surface, action, actorId).available !== true;
   }
   // The owner's reason a control can't be used now, or ''.
   /** @param {JsonRecord} answer */
@@ -3921,6 +3928,7 @@
     mapTokenDecorations,
     messageAction,
     offHandCopy,
+    notOffered,
     ownerOption,
     panelActionAvailable,
     panelActionBlockedReason,

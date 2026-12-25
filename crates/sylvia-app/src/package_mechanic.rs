@@ -1206,7 +1206,10 @@ impl PlayerActionChecker {
             if !fails(&text("condition")?) {
                 return None;
             }
-            let words = text("reason").or_else(|| text("error"))?;
+            // An `error` is written for the Game Master: one in the package format's own word isn't
+            // the player's.
+            let error = || text("error").filter(|words| !words.contains("package"));
+            let words = text("reason").or_else(error)?;
             let words = without_input_hint(&words);
             let fixed = !words.is_empty() && !words.contains(['{', '}']) && !names_an_internal_id(words);
             fixed.then(|| words.to_owned())

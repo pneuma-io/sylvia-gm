@@ -177,47 +177,56 @@ fn is_scene(map: &JsonMap) -> bool {
     format_is_one && SCENE_SECTIONS.iter().all(|key| map.contains_key(*key))
 }
 
-/// Who each body of the scenes in `state` is, but `mover`, taken out of them, by body: the others
-/// then stand where they stood and nothing they might do is known. [`name_bodies`] puts them back.
-pub fn bodies_only(state: &mut JsonMap, mover: &str) -> BTreeMap<String, Json> {
-    let mut names = BTreeMap::new();
-    each_body(state, &mut |id, metadata| {
-        if metadata.get(PARTICIPANT).is_some_and(|who| who != mover) {
-            names.extend(metadata.remove(PARTICIPANT).map(|who| (id.to_owned(), who)));
-        }
-    });
+/// What [`bodies_only`] took: by body and by the name it stood under.
+pub type BodyNames = BTreeMap<(String, String), Json>;
+
+/// Takes out of the scenes in `state` who every body is but `mover`: the others then stand where
+/// they stood, and nothing they might do is known. A name is any value of a body's metadata that
+/// names a saved record (a creature), whatever the Ruleset calls it. [`name_bodies`] puts them back.
+pub fn bodies_only(state: &mut JsonMap, mover: &str) -> BodyNames {
+    let records = state.values().filter_map(Json::as_object).flatten();
+    let others: HashSet<String> = records
+        .filter(|(id, record)| record.as_object().is_some() && *id != mover)
+        .map(|(id, _)| id.clone())
+        .collect();
+    let mut names = BodyNames::new();
+    let mut take = |body: &str, metadata: &mut Json| {
+        let Some(metadata) = metadata.as_object_mut() else { return };
+        metadata.retain(|key, value| {
+            let named = value.as_str().is_some_and(|id| others.contains(id));
+            if named {
+                names.insert((body.to_owned(), key.clone()), value.take());
+            }
+            !named
+        });
+    };
+    state.values_mut().for_each(|value| each_body(value, &mut take));
     names
 }
 
 /// Puts back what [`bodies_only`] took.
-pub fn name_bodies(state: &mut JsonMap, names: &BTreeMap<String, Json>) {
-    each_body(state, &mut |id, metadata| {
-        if let Some(who) = names.get(id) {
-            metadata.insert(PARTICIPANT.into(), who.clone());
+pub fn name_bodies(state: &mut JsonMap, names: &BodyNames) {
+    let mut put = |body: &str, metadata: &mut Json| {
+        let Some(metadata) = metadata.as_object_mut() else { return };
+        for ((_, key), name) in names.iter().filter(|((id, _), _)| id == body) {
+            metadata.insert(key.clone(), name.clone());
         }
-    });
+    };
+    state.values_mut().for_each(|value| each_body(value, &mut put));
 }
 
-const PARTICIPANT: &str = "participant_ref";
-
-fn each_body(state: &mut JsonMap, visit: &mut impl FnMut(&str, &mut JsonMap)) {
-    if !is_scene(state) {
-        for value in state.values_mut() {
-            match value {
-                Json::Object(map) => each_body(map, visit),
-                Json::Array(items) => {
-                    items.iter_mut().filter_map(Json::as_object_mut).for_each(|map| each_body(map, visit));
-                }
-                _ => {}
+/// `visit` with each body of the scenes in `value`: its id and its metadata.
+fn each_body(value: &mut Json, visit: &mut impl FnMut(&str, &mut Json)) {
+    if value.as_object().is_some_and(is_scene) {
+        for body in value["entities"].as_array_mut().into_iter().flatten() {
+            let id = body["id"].as_str().unwrap_or_default().to_owned();
+            if let Some(metadata) = body.get_mut("metadata") {
+                visit(&id, metadata);
             }
         }
-        return;
-    }
-    let bodies = state.get_mut("entities").and_then(Json::as_array_mut).into_iter().flatten();
-    for body in bodies.filter_map(Json::as_object_mut) {
-        let id = body.get("id").and_then(Json::as_str).unwrap_or_default().to_owned();
-        if let Some(metadata) = body.get_mut("metadata").and_then(Json::as_object_mut) {
-            visit(&id, metadata);
-        }
+    } else if let Some(items) = value.as_array_mut() {
+        items.iter_mut().for_each(|item| each_body(item, visit));
+    } else if let Some(fields) = value.as_object_mut() {
+        fields.values_mut().for_each(|field| each_body(field, visit));
     }
 }

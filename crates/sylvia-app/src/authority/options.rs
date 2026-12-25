@@ -484,7 +484,7 @@ fn decide(reads: &Reads<'_>, unpicked: Unpicked) -> Result<Answer, Failure> {
     if let Some(closed) = reads.moment.closed() {
         return Ok(Answer::no(closed.to_owned()));
     }
-    let decided = if callable {
+    let decided = if callable || reads.moment.offers_after_the_queue(&control.tool) {
         direct_actions::decide_after_queue(&control, &reads.moment, &open)
     } else {
         let (moment, basis) = (&reads.moment, &reads.basis);

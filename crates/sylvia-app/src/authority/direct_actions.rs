@@ -574,8 +574,7 @@ fn segment_failure(error: crate::tactical_grid::TacticalGridError) -> Failure {
     }
 }
 
-/// A current panel declaration, binding only its advertised selection fields.
-#[expect(clippy::too_many_lines, reason = "one sequence of steps, not yet split into smaller functions")]
+/// [`bind_panel_control`], refusing a control whose rule the game can't use right now.
 pub(super) fn resolve_panel_control(
     store: &AuthorityStore,
     snapshot: &CampaignSnapshot,
@@ -583,6 +582,23 @@ pub(super) fn resolve_panel_control(
     selection: &Json,
     known_map: bool,
 ) -> Result<ResolvedControl, Failure> {
+    let (control, callable) = bind_panel_control(store, snapshot, source, selection, known_map)?;
+    if callable {
+        return Ok(control);
+    }
+    let basis = store.package_catalog_basis(&snapshot.state.campaign_id)?;
+    Err(not_callable_reason(&basis, &snapshot.state, None, &control, &BTreeSet::new())?)
+}
+
+/// A current panel declaration, binding only its advertised selection fields.
+#[expect(clippy::too_many_lines, reason = "one sequence of steps, not yet split into smaller functions")]
+pub(super) fn bind_panel_control(
+    store: &AuthorityStore,
+    snapshot: &CampaignSnapshot,
+    source: &Json,
+    selection: &Json,
+    known_map: bool,
+) -> Result<(ResolvedControl, bool), Failure> {
     let campaign_id = snapshot.state.campaign_id.as_str();
     let panel = panel_of(source);
     let panel_action_id = source.get("action_id").cloned().unwrap_or(Json::Null);
@@ -738,10 +754,7 @@ pub(super) fn resolve_panel_control(
     let actor_parameter = tool.player_controls.actor_parameter.clone().or(binding_actor);
     let mut control = ResolvedControl { tool, parameters, label, actor_parameter };
     fill_copied_inputs(&mut control);
-    if !callable_now {
-        return Err(not_callable_reason(&basis, &snapshot.state, None, &control, &BTreeSet::new())?);
-    }
-    Ok(control)
+    Ok((control, callable_now))
 }
 
 /// The inputs a tool declares as a copy of another one (`x-sylvia-gm-derived`), each with the
@@ -773,6 +786,9 @@ pub(super) fn fill_copied_inputs(control: &mut ResolvedControl) {
 pub(super) fn no_rule() -> Failure {
     rejected_with("This Ruleset has no rule for this action", "panel_action_unavailable")
 }
+
+/// What the player reads when the rules withdraw a tool and none of its conditions says why.
+pub(super) const NOT_NOW: &str = "This action isn't available right now";
 
 /// Why a panel action's rule can't be used now, in the player's words: the game isn't in play,
 /// the Ruleset's feature is off, or the Ruleset's own check of the action names what is missing.
@@ -825,7 +841,7 @@ pub(super) fn not_callable_reason(
     };
     match decided {
         Err(reason) => Ok(reason),
-        Ok(_) => Ok(refuse("This action isn't available right now")),
+        Ok(_) => Ok(refuse(NOT_NOW)),
     }
 }
 
@@ -875,8 +891,8 @@ pub(super) fn player_action_preview(
     let Some(previewer) = &tool.preview_player_action else { return Ok(None) };
     // A refusal, type, value or key error gives no preview.
     let parameters = if panel {
-        match resolve_panel_control(store, snapshot, source, selection, true) {
-            Ok(control) => control.parameters,
+        match bind_panel_control(store, snapshot, source, selection, true) {
+            Ok((control, _)) => control.parameters,
             Err(Failure::Domain(error))
                 if matches!(
                     error.python_class(),
@@ -1141,7 +1157,7 @@ fn queued(
     now: &Seen,
     steps: &[Json],
 ) -> Result<Queued, Failure> {
-    let mut queue = Queued::empty(now);
+    let mut queue = Queued::empty(now, store.package_catalog_basis(&snapshot.state.campaign_id)?);
     let mut campaign = snapshot.state.clone();
     let surfaces = player_surfaces(store, &snapshot.state.campaign_id)?;
     for step in steps {
@@ -1149,7 +1165,9 @@ fn queued(
         if source["kind"] != "panel" {
             continue;
         }
-        let Ok(control) = resolve_panel_control(store, snapshot, source, selection, true) else {
+        let bound = bind_panel_control(store, snapshot, source, selection, true);
+        let Some((control, _)) = bound.ok().filter(|(control, now)| *now || queue.offers(&control.tool))
+        else {
             queue.add_unknown();
             continue;
         };
@@ -1161,14 +1179,14 @@ fn queued(
             None
         } else {
             campaign.state.clone_from(&queue.after().state);
-            ran_on_copy(store, &mut campaign, &control, queue.after())?
+            ran_on_copy(store, &mut campaign, &control, &queue)?
         };
         queue.add(&as_queued(&control), switches, &open_facts(&control), ran);
     }
     Ok(queue)
 }
 
-/// The records `control` leaves once it has run on `seen`, which `campaign` holds too; `None` when
+/// The records `control` leaves once it has run behind `queue`, whose records `campaign` holds; `None` when
 /// that can't be known before it runs, or when the next decision is then someone else's. A move
 /// someone may react to is taken past them as bodies in the way and no more, so no answer behind it
 /// tells the player who may.
@@ -1176,8 +1194,9 @@ fn ran_on_copy(
     store: &AuthorityStore,
     campaign: &mut sylvia_domain::authority::CampaignState,
     control: &ResolvedControl,
-    seen: &Seen,
+    queue: &Queued,
 ) -> Result<Option<Seen>, Failure> {
+    let seen = queue.after();
     let Ok(control) = with_measured_facts(control.clone(), campaign) else { return Ok(None) };
     if !open_facts(&control).is_empty() {
         return Ok(None);
@@ -1187,7 +1206,7 @@ fn ran_on_copy(
     let mut stays_the_players = |after: &Seen| -> Result<bool, Failure> {
         campaign.state.clone_from(&after.state);
         Ok(player_control_scope(store, campaign)? == turn
-            && !super::content_reads::waits_for_a_decision(store, &campaign.campaign_id, &after.state)?)
+            && !super::content_reads::waits_for_a_decision(store, queue.basis(), after)?)
     };
     let Some(after) = step.ran(seen) else { return Ok(None) };
     if stays_the_players(&after)? {
@@ -1248,7 +1267,18 @@ fn check_one(
     sylvia_domain::player_actions::player_control_origin(source, expected_revision, selection, None)?;
     let kind = sylvia_domain::json_read::member(source, "kind")?;
     let control = if kind == &Json::from("panel") {
-        resolve_panel_control(store, snapshot, source, selection, true)?
+        let (control, callable) = bind_panel_control(store, snapshot, source, selection, true)?;
+        if !callable && !moment.offers_after_the_queue(&control.tool) {
+            let basis = store.package_catalog_basis(&snapshot.state.campaign_id)?;
+            return Err(not_callable_reason(
+                &basis,
+                &snapshot.state,
+                moment.seen(),
+                &control,
+                &BTreeSet::new(),
+            )?);
+        }
+        control
     } else {
         resolve_card_control(store, snapshot, source, selection)?
     };
@@ -1368,6 +1398,11 @@ impl<'a> Moment<'a> {
     /// Whether an answer has counted every step queued ahead of it, what each spends and gives.
     pub(super) fn counts_the_queue(&self) -> bool {
         self.queued.as_ref().is_none_or(Queued::counted)
+    }
+
+    /// Whether the steps queued ahead leave the game where the Ruleset has `tool` to use.
+    pub(super) fn offers_after_the_queue(&self, tool: &super::content_reads::CatalogTool) -> bool {
+        self.queued.as_ref().is_some_and(|queue| queue.offers(tool))
     }
 
     /// Why no control can be used now, if none can.
