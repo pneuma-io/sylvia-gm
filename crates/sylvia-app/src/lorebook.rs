@@ -166,11 +166,24 @@ fn as_card_entry(mut entry: Json) -> Json {
     entry
 }
 
+/// How many of a card's lorebook `entries` have a text to use.
+pub fn entries_with_text(entries: &Json) -> usize {
+    let texts = entries.as_array().into_iter().flatten().filter_map(|entry| entry["content"].as_str());
+    texts.filter(|text| !text::strip(text).is_empty()).count()
+}
+
 /// `/words/flags`, the way both apps write a pattern among the keywords.
 fn is_pattern(keyword: &str) -> bool {
     keyword.strip_prefix('/').and_then(|rest| rest.rsplit_once('/')).is_some_and(|(pattern, flags)| {
         !pattern.is_empty() && flags.chars().all(|flag| flag.is_ascii_lowercase())
     })
+}
+
+/// Whether a keyword is written as a pattern without the slashes, in an entry marked `use_regex`.
+/// The mark alone says nothing: SillyTavern puts it on every entry of a card. So only what no one
+/// writes in a word counts, and "Mr. Rook" and "Captain (retired)" are words.
+fn looks_like_a_pattern(keyword: &str) -> bool {
+    ["\\", "|", "^", "[", "*", ".+", "(?", ")?"].iter().any(|mark| keyword.contains(mark))
 }
 
 fn entry_of(fields: &JsonMap, index: usize) -> Entry {
@@ -189,9 +202,10 @@ fn entry_of(fields: &JsonMap, index: usize) -> Entry {
             }
         }
     }
-    let all_patterns = flag("use_regex") == Some(true);
-    let (patterns, keywords): (Vec<String>, Vec<String>) =
-        keywords.into_iter().partition(|keyword| all_patterns || is_pattern(keyword));
+    let marked = flag("use_regex") == Some(true);
+    let (patterns, keywords): (Vec<String>, Vec<String>) = keywords
+        .into_iter()
+        .partition(|keyword| is_pattern(keyword) || marked && looks_like_a_pattern(keyword));
     let title = [words("name"), words("comment")]
         .into_iter()
         .chain(keywords.first().map(String::as_str))
