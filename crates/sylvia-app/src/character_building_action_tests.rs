@@ -238,8 +238,8 @@ fn an_action_that_names_two_characters_or_none_in_play_is_refused() {
     assert!(refusal(run(&two))[0].contains("must name the same character"));
 }
 
-/// The Game Master's level for a character the player plays asks the player; the player's own
-/// request, and a companion's level, don't.
+/// The level the Game Master proposes asks the player, for a companion as for the character they
+/// play; the player's own request doesn't.
 #[test]
 fn only_a_level_the_player_did_not_ask_for_waits_for_their_answer() {
     let mut context = in_play("hero", json!({"oath": "ward"}));
@@ -265,6 +265,8 @@ fn only_a_level_the_player_did_not_ask_for_waits_for_their_answer() {
     // Kept at the rank they have: nothing is written, not even what is worked out.
     assert!(answered("keep").mutations.is_empty());
 
+    assert!(run(&in_play("ally", json!({"oath": "ward"}))).unwrap().choice.is_some());
+
     context.by_player = true;
     assert_eq!(ash(&run(&context).unwrap())["rank"], json!(2));
 }
@@ -280,12 +282,3 @@ fn a_disagreement_is_told_with_the_result() {
     assert_eq!(told.len(), 1, "{:?}", outcome.consequences);
 }
 
-/// A Ruleset that doesn't say whose characters are whose asks for each of them.
-#[test]
-fn without_a_control_declaration_every_level_is_confirmed() {
-    let runtime = playable();
-    let runtime = runtime.split("model_decision_boundary:").next().unwrap();
-    let outcome =
-        action(runtime).run("take_rank", &in_play("ally", json!({"oath": "ward"})), None, false).unwrap();
-    assert!(outcome.choice.is_some());
-}
