@@ -245,6 +245,20 @@ fn a_gap_nothing_reads_refuses_no_action() {
     // Set again before it is read, or read by a formula that says what stands in for it.
     goes_ahead(json!({"hail": strict(json!([gap, set("_berth", "mood"), set("_out", "_berth")]))}));
     goes_ahead(json!({"hail": strict(json!([gap, set("_out", "value_or(_berth, mood)")]))}));
+    // The same through a choice made with good values, and through another `value_or`.
+    for value in ["value_or(if(mood == 'calm', _berth, 1), mood)", "value_or(value_or(_berth, null), mood)"] {
+        goes_ahead(json!({"hail": strict(json!([gap, set("_out", value)]))}));
+    }
+    // A loop whose body empties the very list it grew has nothing left to read.
+    let grown = json!([
+        {"set": {"field": "_rows", "value": ["mood"]}},
+        {"for_each": {"collection": "_rows", "as": "_one", "do": [
+            {"list_push": {"list": "_rows", "value": "definitions.home_ports['Heron']"}},
+            {"set": {"field": "_rows", "value": []}},
+        ]}},
+        set("_out", "mood"),
+    ]);
+    goes_ahead(json!({"hail": strict(grown)}));
 
     let readers = [
         json!([gap, {"require": {"condition": "_berth == null", "error": "Taken."}}]),
@@ -293,6 +307,14 @@ fn every_kind_of_read_refuses_a_strict_action() {
         ("a comparison inside value_or", json!([gap, saves("value_or(_berth == 3, true)")])),
         ("a denial inside value_or", json!([gap, saves("value_or(_berth != 3, false)")])),
         ("a list with a gap, inside value_or", json!([rows, push, saves("value_or(_rows, 0)")])),
+        (
+            "a choice made with it, inside value_or",
+            json!([gap, saves("value_or(if(_berth == 3, 5, null), 0)")]),
+        ),
+        (
+            "a choice made with a list with a gap, inside value_or",
+            json!([rows, push, saves("value_or(if(len(_rows) > 0, null, 5), 0)")]),
+        ),
         (
             "a loop its body makes longer",
             json!([
