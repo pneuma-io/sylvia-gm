@@ -172,7 +172,8 @@ fn is_enemy_action(text: &str) -> bool {
 
 /// What only a control that may be used now has, or that says whether it may: none may while the
 /// desktop's Game Master answers.
-const OFFERS: [&str; 5] = ["available", "direct_actions_available", "map_preview", "preview", "reason"];
+const OFFERS: [&str; 6] =
+    ["available", "cost", "direct_actions_available", "map_preview", "preview", "reason"];
 
 /// Panels and controls without their [`OFFERS`].
 fn unoffered(reply: &Json) -> Json {
