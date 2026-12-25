@@ -3542,6 +3542,11 @@ impl NeriCast {
 
     /// Play `id`: the fight starts, then `cast`.
     fn play(&self, id: &str, cast: J) -> JsonMap {
+        self.play_steps(id, vec![cast])
+    }
+
+    /// Play `id`: the fight starts, then `then`, in order.
+    fn play_steps(&self, id: &str, then: Vec<J>) -> JsonMap {
         let (bard, bard_state) = self.caster();
         let mut entities = json!({"neri": bard_state});
         let mut bodies =
