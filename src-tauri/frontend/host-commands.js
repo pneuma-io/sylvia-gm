@@ -115,7 +115,7 @@
       'selection?',
       'confirmation?',
     ],
-    character_offer: ['campaignId', 'character', 'picks?'],
+    character_offer: ['campaignId', 'character', 'picks?', 'recommended?'],
     preview_player_action: ['campaignId', 'sessionId', 'operationId', 'expectedRevision', 'source', 'selection?'],
     resolve_mechanics_choice: [
       'campaignId',
@@ -1032,12 +1032,16 @@
           confirmation: command.confirmation || null,
         }),
       /**
-       * The level-up card of `character` with the answers so far.
+       * The level-up card of `character` with the answers so far or, when `recommended`, every level
+       * waiting for them with the choices the rules recommend. `picks` then holds the player's own
+       * answers by level.
        * @param {string} campaignId
        * @param {string} character
        * @param {Record<string, unknown>} picks
+       * @param {boolean} [recommended]
        */
-      character_offer: (campaignId, character, picks) => invoke('character_offer', { campaignId, character, picks }),
+      character_offer: (campaignId, character, picks, recommended) =>
+        invoke('character_offer', { campaignId, character, picks, recommended }),
       /**
        * @param {PreviewPlayerActionCommand} command
        */

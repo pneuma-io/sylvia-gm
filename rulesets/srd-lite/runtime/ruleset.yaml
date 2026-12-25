@@ -20521,6 +20521,141 @@ definitions:
     rogue: rogue_weapons
   srd_class_style_swaps:
   - fighter
+  # The options a companion's level card starts with, best first: each class's, by the id of the choice.
+  srd_recommended_choices:
+    barbarian:
+      feat: [ability_score_improvement]
+      increase: [strength, constitution, dexterity, wisdom, charisma, intelligence]
+      primal_knowledge: [perception, athletics, persuasion, stealth, insight, survival, investigation,
+        intimidation, deception, acrobatics, history, arcana, medicine, nature, religion, animal_handling,
+        sleight_of_hand, performance]
+    bard:
+      feat: [ability_score_improvement]
+      increase: [charisma, constitution, dexterity, wisdom, intelligence, strength]
+      spells: [vicious_mockery, starry_wisp, light, true_strike, foresight, meteor_swarm, power_word_kill,
+        power_word_heal, power_word_stun, sunburst, befuddlement, finger_of_death, fire_storm, heal,
+        chain_lightning, hold_monster, mass_cure_wounds, flame_strike, cone_of_cold, freedom_of_movement,
+        mass_healing_word, fear, dispel_magic, stinking_cloud, fireball, hold_person, aid, shatter,
+        lesser_restoration, cloud_of_daggers, blindness_deafness, enhance_ability, healing_word,
+        dissonant_whispers, cure_wounds, thunderwave, bane, sleep, greater_restoration, polymorph,
+        charm_monster, revivify, longstrider]
+      expertise: [performance, persuasion, perception, deception, insight, stealth, athletics, survival,
+        investigation, intimidation, acrobatics, history, arcana, medicine, nature, religion, animal_handling,
+        sleight_of_hand]
+      bonus_proficiencies: [perception, athletics, persuasion, stealth, insight, survival, investigation,
+        intimidation, deception, acrobatics, history, arcana, medicine, nature, religion, animal_handling,
+        sleight_of_hand, performance]
+      multiclass_skill: [perception, athletics, persuasion, stealth, insight, survival, investigation,
+        intimidation, deception, acrobatics, history, arcana, medicine, nature, religion, animal_handling,
+        sleight_of_hand, performance]
+      multiclass_instrument: [musical_instrument_lute, musical_instrument_flute, musical_instrument_drum,
+        musical_instrument_lyre]
+    cleric:
+      feat: [ability_score_improvement]
+      increase: [wisdom, constitution, dexterity, charisma, intelligence, strength]
+      spells: [sacred_flame, guidance, spare_the_dying, light, power_word_heal, sunburst, fire_storm, heal,
+        harm, flame_strike, mass_cure_wounds, insect_plague, guardian_of_faith, death_ward,
+        freedom_of_movement, aura_of_life, mass_healing_word, beacon_of_hope, protection_from_energy,
+        dispel_magic, aid, hold_person, lesser_restoration, blindness_deafness, enhance_ability, bless,
+        cure_wounds, guiding_bolt, shield_of_faith, healing_word, inflict_wounds, bane, greater_restoration,
+        revivify, daylight, protection_from_evil_and_good]
+      spells_left: [thaumaturgy]
+      divine_order: [protector]
+    druid:
+      feat: [ability_score_improvement]
+      increase: [wisdom, constitution, dexterity, charisma, intelligence, strength]
+      spells: [starry_wisp, poison_spray, guidance, spare_the_dying, shillelagh, foresight, sunburst,
+        befuddlement, fire_storm, heal, cone_of_cold, mass_cure_wounds, insect_plague, wall_of_stone,
+        ice_storm, blight, wall_of_fire, fire_shield, freedom_of_movement, sleet_storm,
+        protection_from_energy, dispel_magic, aid, hold_person, lesser_restoration, enhance_ability,
+        cure_wounds, thunderwave, healing_word, ice_knife, greater_restoration, stoneskin, polymorph,
+        charm_monster, revivify, daylight, darkvision, longstrider, protection_from_evil_and_good, fog_cloud]
+      primal_order: [warden]
+      land: [arid, polar, tropical, temperate]
+    fighter:
+      feat: [ability_score_improvement]
+      increase: [strength, constitution, wisdom, dexterity, charisma, intelligence]
+      increase_by_dexterity: [dexterity, constitution, wisdom, charisma, intelligence, strength]
+      fighting_style: [defense, great_weapon_fighting, two_weapon_fighting]
+      fighting_style_by_dexterity: [defense, archery, two_weapon_fighting]
+    monk:
+      feat: [ability_score_improvement]
+      increase: [dexterity, wisdom, constitution, charisma, intelligence, strength]
+    paladin:
+      feat: [ability_score_improvement]
+      increase: [strength, charisma, constitution, wisdom, dexterity, intelligence]
+      fighting_style: [defense, great_weapon_fighting, two_weapon_fighting]
+      fighting_style_by_dexterity: [defense, archery, two_weapon_fighting]
+      spells: [death_ward, aura_of_life, dispel_magic, aid, find_steed, lesser_restoration, bless,
+        cure_wounds, shield_of_faith, divine_smite, greater_restoration, revivify, daylight,
+        protection_from_evil_and_good]
+    ranger:
+      feat: [ability_score_improvement]
+      increase: [dexterity, wisdom, constitution, charisma, intelligence, strength]
+      fighting_style: [defense, great_weapon_fighting, two_weapon_fighting]
+      fighting_style_by_dexterity: [defense, archery, two_weapon_fighting]
+      spells: [freedom_of_movement, protection_from_energy, dispel_magic, aid, lesser_restoration,
+        enhance_ability, cure_wounds, hunters_mark, greater_restoration, stoneskin, revivify, daylight,
+        darkvision, longstrider, fog_cloud]
+      expertise: [perception, stealth, survival, athletics, persuasion, insight, investigation, intimidation,
+        deception, acrobatics, history, arcana, medicine, nature, religion, animal_handling, sleight_of_hand,
+        performance]
+      languages: [elvish, dwarvish, goblin, orc, giant, halfling, gnomish, draconic]
+      multiclass_skill: [perception, athletics, persuasion, stealth, insight, survival, investigation,
+        intimidation, deception, acrobatics, history, arcana, medicine, nature, religion, animal_handling,
+        sleight_of_hand, performance]
+    rogue:
+      feat: [ability_score_improvement]
+      increase: [dexterity, constitution, wisdom, charisma, intelligence, strength]
+      expertise: [sleight_of_hand, stealth, perception, acrobatics, investigation, deception, athletics,
+        persuasion, insight, survival, intimidation, history, arcana, medicine, nature, religion,
+        animal_handling, performance]
+      languages: [elvish, dwarvish, goblin, orc, giant, halfling, gnomish, draconic]
+      multiclass_skill: [perception, athletics, persuasion, stealth, insight, survival, investigation,
+        intimidation, deception, acrobatics, history, arcana, medicine, nature, religion, animal_handling,
+        sleight_of_hand, performance]
+    sorcerer:
+      feat: [ability_score_improvement]
+      increase: [charisma, constitution, dexterity, wisdom, intelligence, strength]
+      spells: [light, shocking_grasp, fire_bolt, ray_of_frost, chill_touch, acid_splash, poison_spray,
+        true_strike, meteor_swarm, power_word_kill, sunburst, power_word_stun, finger_of_death, fire_storm,
+        chain_lightning, disintegrate, freezing_sphere, cone_of_cold, hold_monster, insect_plague,
+        wall_of_stone, ice_storm, wall_of_fire, blight, vitriolic_sphere, fire_shield, fireball, counterspell,
+        fly, lightning_bolt, fear, dispel_magic, stinking_cloud, sleet_storm, protection_from_energy,
+        scorching_ray, misty_step, hold_person, shatter, web, blur, blindness_deafness, cloud_of_daggers,
+        dragons_breath, enhance_ability, burning_hands, magic_missile, shield, thunderwave, sleep, false_life,
+        ice_knife, ray_of_sickness, mage_armor, circle_of_death, stoneskin, polymorph, charm_monster,
+        daylight, darkvision, alter_self, chromatic_orb, fog_cloud]
+    warlock:
+      feat: [ability_score_improvement]
+      increase: [charisma, constitution, dexterity, wisdom, intelligence, strength]
+      spells: [eldritch_blast, chill_touch, poison_spray, true_strike, power_word_kill, foresight,
+        power_word_stun, befuddlement, finger_of_death, hold_monster, blight, counterspell, fly, fear,
+        dispel_magic, misty_step, hold_person, cloud_of_daggers, hex, bane, circle_of_death, charm_monster,
+        protection_from_evil_and_good]
+      spells_left: [speak_with_animals]
+      eldritch_invocations: [eldritch_mind, lessons_of_the_first_ones_skilled,
+        lessons_of_the_first_ones_magic_initiate]
+      skilled: [perception, athletics, persuasion, stealth, insight, survival, investigation, intimidation,
+        deception, acrobatics, history, arcana, medicine, nature, religion, animal_handling, sleight_of_hand,
+        performance]
+      spell_list: [wizard]
+      magic_initiate: [ray_of_frost, shocking_grasp, fire_bolt, chill_touch, acid_splash, poison_spray,
+        magic_missile, thunderwave, burning_hands, shield, ray_of_sickness]
+    wizard:
+      feat: [ability_score_improvement]
+      increase: [intelligence, constitution, dexterity, wisdom, charisma, strength]
+      spells: [light, ray_of_frost, fire_bolt, shocking_grasp, chill_touch, acid_splash, poison_spray,
+        true_strike, meteor_swarm, power_word_kill, foresight, sunburst, power_word_stun, befuddlement,
+        finger_of_death, chain_lightning, disintegrate, freezing_sphere, cone_of_cold, hold_monster,
+        wall_of_stone, ice_storm, wall_of_fire, blight, vitriolic_sphere, fire_shield, fireball, counterspell,
+        fly, lightning_bolt, fear, dispel_magic, stinking_cloud, sleet_storm, protection_from_energy,
+        scorching_ray, misty_step, hold_person, shatter, web, blur, blindness_deafness, cloud_of_daggers,
+        acid_arrow, dragons_breath, enhance_ability, mage_armor, magic_missile, sleep, thunderwave, shield,
+        burning_hands, ice_knife, ray_of_sickness, false_life, circle_of_death, summon_dragon, stoneskin,
+        polymorph, charm_monster, darkvision, alter_self, longstrider, chromatic_orb,
+        protection_from_evil_and_good, fog_cloud]
+      scholar: [arcana, investigation, history, religion, nature, medicine]
   srd_beast_form_ids:
   - allosaurus
   - ankylosaurus
@@ -41062,6 +41197,7 @@ character_building:
       label_from: definitions.srd_advancement_card_labels.class
       pick: one
       default: if(len(character.data.classes) == 1, character.data.classes[0].id, null)
+      recommended: one(character.data.classes[0].id)
       options:
         from: facts.classes
         label: if(option.eligible, option.name + ' ' + text(option.class_level), option.name)
@@ -41103,6 +41239,8 @@ character_building:
           count:
             min: item.choose
             max: item.choose
+          recommended: if(item.id in definitions.srd_recommended_choices[pick.class],
+            definitions.srd_recommended_choices[pick.class][item.id], null)
           options:
             from: item.options
             label: option.name
@@ -41111,6 +41249,8 @@ character_building:
         label_from: definitions.srd_advancement_card_labels.fighting_style
         pick: one
         when: chosen.class.fighting_style != null
+        recommended: definitions.srd_recommended_choices[pick.class][if(character.data.abilities.dexterity > character.data.abilities.strength
+          and 'fighting_style_by_dexterity' in definitions.srd_recommended_choices[pick.class], 'fighting_style_by_dexterity', 'fighting_style')]
         options:
           from: chosen.class.fighting_style.options
           label: option.name
@@ -41119,6 +41259,7 @@ character_building:
         label_from: definitions.srd_advancement_card_labels.feat
         pick: one
         when: chosen.class.feat_slot != ''
+        recommended: definitions.srd_recommended_choices[pick.class].feat
         options:
           from: chosen.class.feats
           label: option.name
@@ -41131,6 +41272,8 @@ character_building:
           pick: allocate
           when: chosen.feat.increase.amount > 0
           points: chosen.feat.increase.amount
+          recommended: definitions.srd_recommended_choices[pick.class][if(character.data.abilities.dexterity > character.data.abilities.strength
+            and 'increase_by_dexterity' in definitions.srd_recommended_choices[pick.class], 'increase_by_dexterity', 'increase')]
           options:
             from: chosen.feat.increase.abilities
             label: definitions.srd_advancement_ability_names[option.id]
@@ -41245,6 +41388,8 @@ character_building:
             0)
           max: item.choose + if(pick.option_replacement != null and item.id in pick.option_replacement, len(pick.option_replacement[item.id]),
             0)
+        recommended: if(item.id in definitions.srd_recommended_choices[pick.class],
+          definitions.srd_recommended_choices[pick.class][item.id], null)
         options:
           from: item.options
           label: option.name
@@ -41268,6 +41413,7 @@ character_building:
         count:
           min: chosen.class.spellbook.entries
           max: chosen.class.spellbook.entries
+        recommended: definitions.srd_recommended_choices[pick.class].spells
         options:
           from: chosen.class.spellbook.options
           label: option.name
@@ -41280,6 +41426,7 @@ character_building:
         count:
           min: chosen.class.spellbook.bonus
           max: chosen.class.spellbook.bonus
+        recommended: definitions.srd_recommended_choices[pick.class].spells
         options:
           from: chosen.class.spellbook.bonus_options
           label: option.name
@@ -41300,6 +41447,9 @@ character_building:
         count:
           min: item.gain + if(pick.spell_replacement != null and item.group in pick.spell_replacement and pick.spell_replacement[item.group] in item.replaced_by, 1, 0)
           max: item.gain + if(pick.spell_replacement != null and item.group in pick.spell_replacement and pick.spell_replacement[item.group] in item.replaced_by, 1, 0)
+        recommended: definitions.srd_recommended_choices[pick.class].spells
+        last_resort: if('spells_left' in definitions.srd_recommended_choices[pick.class],
+          definitions.srd_recommended_choices[pick.class].spells_left, null)
         options:
           from: if(item.book != true, item.options, if(chosen.spellbook == null, item.options, if(chosen.spellbook_bonus
             == null, joined(item.options, chosen.spellbook), joined(joined(item.options, chosen.spellbook), chosen.spellbook_bonus))))
@@ -41318,6 +41468,8 @@ character_building:
             0)
           max: item.gain + if(pick.option_replacement != null and item.id in pick.option_replacement, len(pick.option_replacement[item.id]),
             0)
+        recommended: if(item.id in definitions.srd_recommended_choices[pick.class],
+          definitions.srd_recommended_choices[pick.class][item.id], null)
         options:
           from: if(item.book != true, item.options, if(chosen.spellbook == null, item.options, if(chosen.spellbook_bonus
             == null, joined(item.options, chosen.spellbook), joined(joined(item.options, chosen.spellbook), chosen.spellbook_bonus))))
@@ -41359,6 +41511,8 @@ character_building:
         count:
           min: item.choose
           max: item.choose
+        recommended: if(item.id in definitions.srd_recommended_choices[pick.class],
+          definitions.srd_recommended_choices[pick.class][item.id], null)
         options:
           from: item.options
           label: option.name
@@ -41375,6 +41529,7 @@ character_building:
         count:
           min: definitions.spell_grants[definitions.srd_advancement_feat_spells.magic_initiate.sources[pick.option_feat_choice.spell_list[0]]].complete_cantrips[0]
           max: definitions.spell_grants[definitions.srd_advancement_feat_spells.magic_initiate.sources[pick.option_feat_choice.spell_list[0]]].complete_cantrips[0]
+        recommended: definitions.srd_recommended_choices[pick.class].magic_initiate
         options:
           from: facts.feat_spells[pick.option_feat_choice.spell_list[0]].cantrips
           label: option.name
@@ -41385,6 +41540,7 @@ character_building:
         count:
           min: definitions.spell_grants[definitions.srd_advancement_feat_spells.magic_initiate.sources[pick.option_feat_choice.spell_list[0]]].complete_spells[0]
           max: definitions.spell_grants[definitions.srd_advancement_feat_spells.magic_initiate.sources[pick.option_feat_choice.spell_list[0]]].complete_spells[0]
+        recommended: definitions.srd_recommended_choices[pick.class].magic_initiate
         options:
           from: facts.feat_spells[pick.option_feat_choice.spell_list[0]].spells
           label: option.name
@@ -41392,6 +41548,7 @@ character_building:
         label: Spellcasting ability
         pick: one
         when: pick.option_feat_choice != null and pick.option_feat_choice.spell_list != null
+        recommended: definitions.srd_recommended_choices[pick.class].increase
         options:
           from: definitions.srd_advancement_feat_spells.magic_initiate.abilities
           label: definitions.srd_advancement_ability_names[option.id]

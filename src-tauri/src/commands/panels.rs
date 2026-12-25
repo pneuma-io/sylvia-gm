@@ -184,11 +184,15 @@ pub async fn character_offer(
     campaign_id: String,
     character: String,
     picks: Value,
+    recommended: Option<bool>,
 ) -> Result<Value, String> {
     owner_call_async(
         window,
         "character_offer",
-        json!({"campaign_id": campaign_id, "character": character, "picks": picks}),
+        json!({
+            "campaign_id": campaign_id, "character": character, "picks": picks,
+            "recommended": recommended.unwrap_or(false),
+        }),
     )
     .await
 }

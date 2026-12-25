@@ -365,16 +365,22 @@ fn answer_value(answer: PlayerActionAnswer) -> CodedResult<Json> {
 }
 
 params! {
-    pub struct CharacterOffer { campaign_id: String, character: String, picks: ActionParameters }
+    pub struct CharacterOffer {
+        campaign_id: String, character: String, picks: ActionParameters, recommended: bool,
+    }
 }
 
-/// A player character's level-up card with the answers so far: a read, which changes nothing.
+/// A level-up card with the answers so far or, when `recommended`, every level waiting for the
+/// character with the choices the Ruleset recommends, where `picks` holds the player's own answers by
+/// level. A read, which changes nothing.
 pub async fn handle_character_offer(ctx: &CommandHost, p: CharacterOffer) -> CodedResult<Json> {
-    use sylvia_app::authority::advancement::character_offer;
-    let offer = character_offer(&ctx.store, &p.campaign_id, &p.character, Json::Object(p.picks.0))
-        .await
-        .map_err(action_error)?;
-    crate::owner_json::json_value(&Json::Object(offer))
+    use sylvia_app::authority::advancement::{character_offer, recommended_levels};
+    let offer = if p.recommended {
+        recommended_levels(&ctx.store, &p.campaign_id, &p.character, Json::Object(p.picks.0)).await
+    } else {
+        character_offer(&ctx.store, &p.campaign_id, &p.character, Json::Object(p.picks.0)).await
+    };
+    crate::owner_json::json_value(&Json::Object(offer.map_err(action_error)?))
 }
 
 params! {

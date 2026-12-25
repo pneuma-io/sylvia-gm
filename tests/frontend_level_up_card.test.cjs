@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { runFrontend } = require('./frontend_sources.cjs');
-const { cardFor, choice, oldRulesOffer, option, waitingOffer } = require('./level_up_rules.cjs');
+const { cardFor, choice, oldRulesOffer, option, recommendedFor, waitingOffer } = require('./level_up_rules.cjs');
 
 const sandbox = { window: {}, document: { addEventListener() {} } };
 runFrontend(sandbox, {
@@ -193,7 +193,78 @@ test("a companion's card comes after the player's own, folded", () => {
   assert.doesNotMatch(own, /<details class="lu-companion"/);
   assert.match(companion, /Bram: level 1 → 2/);
   assert.match(companion, /<details class="lu-companion"[^>]*><summary>Choose what level 2 gives Bram<\/summary>/);
-  assert.match(companion, /data-level-up-take/);
+  // Its choices are read when the player opens it.
+  assert.doesNotMatch(companion, /data-level-up-take/);
+});
+
+// A companion's open card, with what the rules recommend.
+function recommendedCard(levels, extra = {}, held = {}) {
+  fresh();
+  const bram = cardFor({}, { character: 'bram', name: 'Bram', played: false, earned_level: 4 });
+  const plan = recommendedFor(levels, { character: 'bram', name: 'Bram', ...extra });
+  Object.assign(draftOf('s', bram), { plan, given: extra.given || {} });
+  return levelUpCardMarkup('s', bram, held);
+}
+
+test("a companion's card lists every pick of every waiting level by name before anything is taken", () => {
+  const html = recommendedCard([2, 3, 4]);
+  assert.match(html, /<summary>Choose what levels 2 to 4 give Bram<\/summary>/);
+  assert.match(html, /<h3>Bram: level 1 → 4<\/h3><span>Recommended choices<\/span>/);
+  for (const level of [2, 3, 4]) assert.match(html, new RegExp(`<b>Level ${level}</b>`));
+  assert.equal(html.match(/<dt>Expertise<\/dt><dd>Performance, Persuasion<\/dd>/g).length, 3);
+  assert.equal(html.match(/<dd>College of Lore <small>This is the only one left<\/small><\/dd>/g).length, 3);
+  assert.match(html, /<dt>Maximum HP<\/dt><dd>27<\/dd>/);
+  assert.match(html, /data-level-up-own>Choose myself<\/button>/);
+  assert.match(html, /data-level-up-take>Level up to 4<\/button>/);
+
+  const busy = recommendedCard([2], {}, { busy: true });
+  assert.match(busy, /Sylvia is working\. You can level up when the turn ends\./);
+  assert.match(busy, /data-level-up-take disabled/);
+});
+
+test('a level the rules recommend only part of asks the player for the rest, on the same card', () => {
+  const open = recommendedCard([2, 3, 4], { yours: 3 });
+  assert.match(open, /<h3>Bram: level 1 → 2<\/h3>/);
+  assert.match(open, /<b>New Bard spells<\/b><span class="lu-state need">0 of 1<\/span>/);
+  assert.match(open, /Choose this one yourself\./);
+  assert.match(open, /data-lu-pick="spell_learning\.bard_spells" data-lu-level="3" data-lu-value="bane"/);
+  assert.match(open, /This applies at once\. Level 3 waits for your choice\./);
+  assert.match(open, /data-level-up-take>Level up to 2<\/button>/);
+  // What the rules do recommend for that level is filled in.
+  assert.equal(open.match(/<dt>Expertise<\/dt>/g).length, 2);
+
+  const given = { 3: { spell_learning: { bard_spells: ['bane'] } } };
+  const answered = recommendedCard([2, 3, 4], { yours: 3, given });
+  assert.match(answered, /class="lu-chip selected"[^>]*data-lu-level="3" data-lu-value="bane"/);
+  assert.match(answered, /<span class="lu-state done">1 of 1<\/span>/);
+  assert.match(answered, /data-level-up-take>Level up to 4<\/button>/);
+
+  const first = recommendedCard([2, 3], { yours: 2 });
+  assert.match(first, /Make each needed choice first\./);
+  assert.match(first, /data-level-up-take disabled>Level up to 2<\/button>/);
+});
+
+test('a level the action would refuse ends the recommended ones and says why', () => {
+  const left = { next_level: 4, picks: {}, choices: [], yours: [], refused: 'A hand must be free.' };
+  const refused = recommendedCard([2, 3], { left });
+  assert.match(refused, />Level up to 3<\/button>/);
+  assert.match(refused, /Level 4 can&#39;t be taken like this: A hand must be free\./);
+});
+
+test('options that are the last ones left are not called recommended', () => {
+  const left = {
+    next_level: 4,
+    picks: {},
+    choices: [
+      { key: 'spells', label: 'New spells', options: ['Light', 'Thaumaturgy'], from: 'only' },
+      { key: 'cantrips', label: 'New cantrips', options: ['Mending'], from: 'last_resort' },
+    ],
+    yours: [],
+    refused: null,
+  };
+  const html = recommendedCard([2, 3], { left });
+  assert.match(html, /<dd>Light, Thaumaturgy <small>These are the only ones left<\/small><\/dd>/);
+  assert.match(html, /<dd>Mending <small>Nothing better is left<\/small><\/dd>/);
 });
 
 test('choices sent from an earlier version keep their marker in the story', () => {

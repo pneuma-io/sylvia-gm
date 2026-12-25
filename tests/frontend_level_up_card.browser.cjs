@@ -7,7 +7,7 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 const { loadTolerant, TEST_TIMEOUT_MS } = require('./browser_timeouts.cjs');
 const { frontendFile } = require('./frontend_sources.cjs');
-const { cardFor, oldRulesOffer, waitingOffer } = require('./level_up_rules.cjs');
+const { cardFor, oldRulesOffer, RECOMMENDED, recommendedFor, waitingOffer } = require('./level_up_rules.cjs');
 
 // The one-line spell summaries a character panel carries from the Ruleset.
 const SPELL_SUMMARIES = {
@@ -40,7 +40,7 @@ async function page(browser, width) {
   await page.goto('http://localhost/level-up');
   await page.addStyleTag({ path: path.resolve(__dirname, '../src-tauri/frontend/app.css') });
   // The owner's two answers: the card for the answers so far, and the action.
-  await page.exposeFunction('ownerCard', (picks) => cardFor(picks));
+  await page.exposeFunction('ownerCard', (picks, extra) => cardFor(picks, extra));
   await page.addScriptTag({
     content: `
     const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
@@ -48,12 +48,17 @@ async function page(browser, width) {
     window.calls = [];
     window.refusal = null;
     window.opened = [];
+    // A companion's next level, and every waiting level with the choices the rules recommend.
+    window.companion = null;
+    window.plan = null;
     const activity = { sessionId: 'gm-1' };
     window.SylviaState = {
       state: { activeSessionId: 'gm-1', activeCampaignId: 'campaign-1', levelUpDrafts: new Map(),
         displayHistory: { context: { level_up_offers: [${JSON.stringify(cardFor())}] } },
         bridge: {
-          character_offer: (campaign, character, picks) => window.ownerCard(JSON.parse(JSON.stringify(picks))),
+          character_offer: (campaign, character, picks, recommended) => recommended
+            ? window.planWith ? window.planWith(JSON.parse(JSON.stringify(picks))) : structuredClone(window.plan)
+            : window.ownerCard(JSON.parse(JSON.stringify(picks)), window.companion || {}),
           preview_player_action: async () => ({ confirmation_required: false, confirmation: 'token' }),
           execute_player_action: async (command) => {
             window.calls.push(JSON.parse(JSON.stringify(command)));
@@ -238,6 +243,153 @@ test('the player chooses the level on the card and takes it with one press', { t
     assert.equal(first, second);
     await shot(narrow, 'level-up-card-phone');
     assert.deepEqual(phoneErrors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('a companion takes every waiting level in one press, as listed', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await chromium.launch({
+    headless: true,
+    channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined),
+  });
+  const shots = process.env.SYLVIA_LEVEL_UP_SCREENSHOTS;
+  const shot = (locator, name) =>
+    shots ? locator.screenshot({ path: path.join(shots, `${name}.png`), animations: 'disabled' }) : null;
+  try {
+    const { page: desktop, errors } = await page(browser, 760);
+    const bram = { character: 'bram', name: 'Bram', played: false, earned_level: 4 };
+    const card = desktop.locator('[data-level-up-card="bram"]');
+    const fold = card.locator('.lu-companion > summary');
+    const presses = () => desktop.evaluate(() => window.calls.map((call) => call.selection));
+    // Each action takes one level: the next card is the level after it, as the owner has it.
+    const show = (plan, from = 2) =>
+      desktop.evaluate(
+        ({ plan, bram, from }) => {
+          Object.assign(window, { plan, calls: [], refuseAt: 0 });
+          const at = (level) => ({ ...bram, level: level - 1, next_level: level, campaign_revision: 5 + level });
+          window.companion = at(from);
+          SylviaState.state.levelUpDrafts.clear();
+          SylviaState.state.bridge.execute_player_action = async (command) => {
+            if (window.refuseAt === window.companion.next_level)
+              throw new Error('command_rejected: A fight has begun.');
+            window.calls.push(JSON.parse(JSON.stringify(command)));
+            window.companion = at(window.companion.next_level + 1);
+          };
+          window.answered = [];
+          window.late.respondToPlayerAction = async (...args) => window.answered.push(args[2]);
+          window.late.refreshSelectedCampaign = async () => {
+            const done = window.companion.next_level > bram.earned_level;
+            const next = done ? [] : [await window.ownerCard({}, window.companion)];
+            SylviaState.state.displayHistory.context.level_up_offers = next;
+            window.render();
+          };
+          return window.late.refreshSelectedCampaign();
+        },
+        { plan, bram, from },
+      );
+    const plan = (levels, extra) => recommendedFor(levels, { ...bram, ...extra });
+
+    await show(plan([2, 3, 4]));
+    assert.equal(await card.getByRole('button').count(), 0, 'nothing is read before the player opens the card');
+    await fold.press('Enter');
+    const take = card.getByRole('button', { name: 'Level up to 4', exact: true });
+    await take.waitFor();
+    assert.equal(await desktop.evaluate(() => document.activeElement.tagName), 'SUMMARY');
+    assert.equal(await card.getByText('Performance, Persuasion').count(), 3);
+    await shot(card, 'level-up-companion-recommended');
+    await take.dblclick();
+    await card.waitFor({ state: 'detached' });
+    const one = { character: 'bram', picks: RECOMMENDED };
+    assert.deepEqual(await presses(), [one, one, one], 'exactly the picks on the card, once each');
+    const revisions = await desktop.evaluate(() => window.calls.map((call) => call.expected_revision));
+    assert.deepEqual(revisions, [7, 8, 9]);
+    assert.equal(await desktop.evaluate(() => window.status), 'Bram is level 4');
+    assert.deepEqual(
+      await desktop.evaluate(() => window.answered),
+      await desktop.evaluate(() => [window.calls.at(-1).operation_id]),
+      'Sylvia answers once, after the last level',
+    );
+
+    // The player's own choices, and back.
+    await show(plan([2, 3, 4]));
+    await fold.click();
+    await card.getByRole('button', { name: 'Choose myself' }).click();
+    await card.getByRole('button', { name: 'Insight' }).waitFor();
+    await shot(card, 'level-up-companion-own');
+    await card.getByRole('button', { name: 'Recommended choices' }).click();
+    await take.waitFor();
+    assert.deepEqual(await presses(), []);
+
+    // A level refused on the way keeps the ones before it and says why on the next card.
+    await desktop.evaluate(() => (window.refuseAt = 4));
+    await take.click();
+    await card.getByRole('heading', { name: 'Bram: level 3 → 4' }).waitFor();
+    assert.equal(await card.getByRole('alert').innerText(), 'The level was not taken: A fight has begun.');
+    assert.equal((await presses()).length, 2);
+
+    // Choices that changed since the card was read are shown again before anything is taken.
+    await show(plan([2, 3, 4]));
+    await fold.click();
+    await take.waitFor();
+    await desktop.evaluate((changed) => (window.plan = changed), plan([2, 3]));
+    await take.click();
+    await card.getByRole('alert').waitFor();
+    assert.match(await card.getByRole('alert').innerText(), /these choices have changed/);
+    assert.deepEqual(await presses(), []);
+    await card.getByRole('button', { name: 'Level up to 3', exact: true }).waitFor();
+
+    // A choice the rules leave to the player is made on the same card, and adds only its own press.
+    await desktop.exposeFunction('planFor', (yours, given) => plan([2, 3, 4], { yours, given }));
+    const leaves = (yours) =>
+      desktop.evaluate((level) => (window.planWith = (given) => window.planFor(level, given)), yours);
+    await show(plan([2, 3, 4]));
+    await leaves(3);
+    await fold.click();
+    await card.getByText('Choose this one yourself.').waitFor();
+    await card.getByRole('button', { name: 'Level up to 2', exact: true }).waitFor();
+    await shot(card, 'level-up-companion-open-pick');
+    await card.getByRole('button', { name: 'Bane' }).click();
+    await take.waitFor();
+    assert.equal(await desktop.evaluate(() => document.activeElement.dataset.luValue), 'bane');
+    await shot(card, 'level-up-companion-pick-made');
+    await take.click();
+    await card.waitFor({ state: 'detached' });
+    const bane = { ...one, picks: { ...RECOMMENDED, spell_learning: { bard_spells: ['bane'] } } };
+    assert.deepEqual(await presses(), [one, bane, one]);
+
+    // The first level can be the one that waits: nothing is taken before the player's choice.
+    await show(plan([2, 3, 4]));
+    await leaves(2);
+    await fold.click();
+    await card.getByText('Make each needed choice first.').waitFor();
+    assert.equal(await card.getByRole('button', { name: 'Level up to 2', exact: true }).isDisabled(), true);
+    await card.getByRole('button', { name: 'Choose myself' }).click();
+    await card.getByRole('button', { name: 'Recommended choices' }).click();
+    await card.getByRole('button', { name: 'Bane' }).click();
+    await take.waitFor();
+    await desktop.evaluate(() => (window.planWith = null));
+
+    // Rules that recommend nothing leave the card to the player.
+    await show(plan([]));
+    await fold.click();
+    await card.getByRole('button', { name: 'Performance' }).waitFor();
+    assert.equal(await card.getByRole('button', { name: 'Recommended choices' }).count(), 0);
+    assert.deepEqual(errors, []);
+
+    const { page: phone } = await page(browser, 390);
+    await phone.evaluate(
+      ({ plan, offer }) => {
+        window.plan = plan;
+        window.show(offer);
+      },
+      { plan: plan([2, 3, 4]), offer: cardFor({}, bram) },
+    );
+    const narrow = phone.locator('[data-level-up-card="bram"]');
+    await narrow.locator('.lu-companion > summary').click();
+    await narrow.getByRole('button', { name: 'Level up to 4', exact: true }).waitFor();
+    assert.equal(await narrow.evaluate((item) => item.scrollWidth <= item.clientWidth), true);
+    await shot(narrow, 'level-up-companion-phone');
   } finally {
     await browser.close();
   }

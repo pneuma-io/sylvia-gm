@@ -7420,6 +7420,15 @@ fn saved_sheet(directory: &Path, who: &str) -> J {
     serde_json::from_str(&sheet).unwrap()
 }
 
+/// `who`'s saved state.
+fn saved_state(directory: &Path, who: &str) -> J {
+    let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+    let entities: String = connection
+        .query_row("SELECT value_json FROM campaign_state WHERE state_key = 'entities'", [], |row| row.get(0))
+        .unwrap();
+    serde_json::from_str::<J>(&entities).unwrap()[who].clone()
+}
+
 /// The result cards the story saved, in order.
 fn story_cards(directory: &Path) -> Vec<J> {
     let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
@@ -8024,6 +8033,319 @@ fn the_player_takes_a_companions_level_on_its_card() {
     );
     let result = play(scenario);
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A Fighter's three companions are four levels behind. Each one's card lists every pick for levels 2
+/// to 5, and taking them gives exactly what it listed. The Ranger's Hunter's Prey is the player's own
+/// pick, made on the same card.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_party_levels_on_the_recommended_choices() {
+    use sylvia_app::authority::advancement;
+    use sylvia_store::{AuthorityStore, StoreHandle};
+
+    const COMPANIONS: [&str; 3] = ["cleric", "ranger", "wizard"];
+    let party = |id: &str, steps: Vec<J>| {
+        let (hero, hero_state) = starter("fighter", "hero");
+        let (mut participants, mut entities) = (vec![hero], json!({"hero": hero_state}));
+        for class in COMPANIONS {
+            let (mut participant, mut state) = starter(class, class);
+            participant["data"]["party_role"] = json!("companion");
+            state["advancement_target"] = json!(5);
+            participants.push(participant);
+            entities[class] = state;
+        }
+        let mut campaign = rift_041_state();
+        campaign["advancement"]["maximum_level"] = json!(20);
+        json!({
+            "id": id, "description": "Three companions take their levels on the recommended choices.", "covers": [],
+            "initial_state": [{"key": "entities", "value": entities}, {"key": "state", "value": campaign}],
+            "participants": participants, "rolls": [], "steps": steps
+        })
+    };
+    let mut listed = Vec::new();
+    let waiting = play_then(party("recommended-levels", vec![]), |directory| {
+        let database = directory.join("campaign.sqlite3");
+        let (store, _thread) =
+            StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&database, None)).unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        for companion in COMPANIONS {
+            let read = |given: J| {
+                let read = advancement::recommended_levels(&store, "scenario-campaign", companion, given);
+                runtime.block_on(read).unwrap()
+            };
+            let mut plan = read(json!({}));
+            if companion == "ranger" {
+                let left = &plan["left"];
+                assert_eq!((&left["next_level"], &left["refused"]), (&json!(3), &J::Null), "{left}");
+                assert_eq!(plan["levels"].as_array().unwrap().len(), 1);
+                let yours = left["yours"].as_array().unwrap();
+                assert_eq!(yours.len(), 1, "{yours:?}");
+                let (choice, row) = (yours[0]["id"].as_str().unwrap(), yours[0]["row"].as_str().unwrap());
+                let first = &yours[0]["options"][0]["id"];
+                let answer = if yours[0]["pick"] == "many" { json!([first]) } else { first.clone() };
+                plan = read(json!({"3": {choice: {row: answer}}}));
+                let own = plan["levels"][1]["choices"].as_array().unwrap().iter();
+                assert_eq!(own.filter(|choice| choice["from"] == "player").count(), 1);
+            }
+            assert_eq!(plan["left"], J::Null, "{companion}: {:?}", plan["left"]);
+            let levels = plan["levels"].as_array().unwrap();
+            let reached: Vec<_> = levels.iter().map(|level| level["next_level"].clone()).collect();
+            assert_eq!(reached, [2, 3, 4, 5], "{companion}");
+            // Every pick is shown by its name: the player never reads an id.
+            let names = levels.iter().flat_map(|level| level["choices"].as_array().unwrap());
+            for name in names.flat_map(|choice| choice["options"].as_array().unwrap()) {
+                assert!(!name.as_str().unwrap().contains('_'), "{companion}: {name}");
+            }
+            listed.extend(levels.iter().map(|level| (companion, level.clone())));
+        }
+    });
+    assert!(passed(&waiting), "{}", serde_json::to_string_pretty(&waiting).unwrap());
+    if listed.is_empty() {
+        return; // Played in another shard.
+    }
+    let presses = listed.iter().map(|(companion, level)| {
+        json!({"kind": "player_action", "source": {"kind": "level_up"},
+               "selection": {"character": companion, "picks": level["picks"]},
+               "expect": [{"subject": "receipt", "path": ["status"], "equals": "committed"}]})
+    });
+    let taken = play_then(party("recommended-levels", presses.collect()), |directory| {
+        let rows = |card: &J| {
+            let part = |part: &str| card[part].as_array().cloned().unwrap_or_default();
+            let rows = [part("summary"), part("details")].concat();
+            rows.iter().map(|row| json!({"label": row["label"], "value": row["value"]})).collect::<Vec<_>>()
+        };
+        let cards = story_cards(directory);
+        assert_eq!(cards.len(), listed.len());
+        for ((companion, level), card) in listed.iter().zip(&cards) {
+            assert_eq!(json!(rows(card)), level["gives"], "{companion} {}", level["next_level"]);
+        }
+        for companion in COMPANIONS {
+            assert_eq!(saved_sheet(directory, companion)["level"], 5, "{companion}");
+            // The levels add to what the companion had: no spell is given up for a recommended one.
+            let had = starter(companion, companion).1["prepared_spells"].as_array().cloned();
+            let has = saved_state(directory, companion)["prepared_spells"].clone();
+            let lost: Vec<_> =
+                had.iter().flatten().filter(|spell| !has.as_array().unwrap().contains(spell)).collect();
+            assert!(lost.is_empty(), "{companion} gave up {lost:?}");
+        }
+        let cleric = saved_state(directory, "cleric")["prepared_spells"].clone();
+        for spell in ["bless", "cure_wounds", "healing_word"] {
+            assert!(cleric.as_array().unwrap().contains(&json!(spell)), "{spell}: {cleric}");
+        }
+        passes_startup_check(directory);
+    });
+    assert!(passed(&taken), "{}", serde_json::to_string_pretty(&taken).unwrap());
+}
+
+/// The starter Fighter with `style`, holding `main_hand` and `off_hand` in the weapon set `active`.
+fn styled_fighter(style: &str, active: &str, main_hand: &str, off_hand: &str) -> (J, J) {
+    starter_with("fighter", "bram", |data, state| {
+        data["fighting_styles"] = json!([{"source": "fighter", "style": style}]);
+        for weapon in [main_hand, off_hand] {
+            let carried = state["inventory"].as_array_mut().unwrap();
+            if !carried.contains(&json!(weapon)) {
+                carried.push(json!(weapon));
+                state["inventory_quantities"][weapon] = json!(1);
+            }
+        }
+        state["weapon_sets"]["active_set"] = json!(active);
+        state["weapon_sets"][active] = json!({"main_hand": main_hand, "off_hand": off_hand});
+    })
+}
+
+/// That Fighter wins Initiative beside the sturdy wolf, then come `turns` and `rolls`.
+fn a_style_is_used(style: &str, fighter: (J, J), turns: Vec<J>, rolls: Vec<J>, expect: J) {
+    let (character, state) = fighter;
+    let result = play(json!({
+        "id": format!("recommended-style-{style}"), "description": "A recommended Fighting Style, used.",
+        "covers": [], "initial_state": [{"key": "entities", "value": {"bram": state}}],
+        "participants": [character], "rolls": [rolled(20, &[15, 5]), rolls].concat(),
+        "steps": [step("I face the wolf.", [bram_meets_the_wolf(), turns].concat(), expect)]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// `extra` adds to Bram's plain swing or replaces its inputs.
+fn bram_attacks(extra: J) -> J {
+    let mut attack = bram_swings_at_wolf();
+    for (key, value) in extra.as_object().unwrap() {
+        attack["arguments"][key] = value.clone();
+    }
+    attack
+}
+
+/// Archery: a 6 and the bow's +4 reach the wolf's Armor Class of 12 with the style's +2. Beside the wolf a
+/// shot has Disadvantage, so the 6 counts.
+fn archery_is_used() {
+    let shot = json!({"weapon": "shortbow", "attack_mode": "ranged", "attack_ability": "dexterity",
+                      "wielding_two_handed": true});
+    a_style_is_used(
+        "archery",
+        styled_fighter("archery", "ranged", "shortbow", "shortbow"),
+        vec![bram_attacks(shot)],
+        [rolled(20, &[19, 6]), rolled(6, &[4])].concat(),
+        json!([committed(2), wolf_hp(34)]),
+    );
+}
+
+/// Great Weapon Fighting: a greatsword's 1 and 2 each count as 3, and Strength adds 3.
+fn great_weapon_fighting_is_used() {
+    a_style_is_used(
+        "great_weapon_fighting",
+        styled_fighter("great_weapon_fighting", "melee", "greatsword", "greatsword"),
+        vec![bram_attacks(json!({"weapon": "greatsword", "wielding_two_handed": true}))],
+        [rolled(20, &[15]), rolled(6, &[1, 2])].concat(),
+        json!([committed(2), wolf_hp(31)]),
+    );
+}
+
+/// Two-Weapon Fighting: the Light weapon's Bonus Action attack adds Strength too, so both hits deal 4 + 3.
+fn two_weapon_fighting_is_used() {
+    let one_handed = |weapon: &str, hand: &str, sequence: &str| {
+        bram_attacks(json!({"weapon": weapon, "weapon_hand": hand, "attack_sequence": sequence,
+                            "wielding_two_handed": false}))
+    };
+    let mut second = one_handed("scimitar", "off", "light_bonus");
+    second["tool"] = json!("resolve_combat_attack_followup");
+    a_style_is_used(
+        "two_weapon_fighting",
+        styled_fighter("two_weapon_fighting", "melee", "shortsword", "scimitar"),
+        vec![one_handed("shortsword", "main", "primary"), second],
+        [rolled(20, &[15]), rolled(6, &[4]), rolled(20, &[15]), rolled(6, &[4])].concat(),
+        json!([committed(2), committed(3), wolf_hp(26)]),
+    );
+}
+
+/// Defense: the wolf's 12 + 4 hits chain mail's 16 and misses the 17 the style makes of it.
+fn defense_is_used() {
+    a_style_is_used(
+        "defense",
+        styled_fighter("defense", "melee", "greatsword", "greatsword"),
+        vec![
+            ends_the_turn(),
+            wolf_bites(json!({"target": "bram"})),
+            tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+        ],
+        rolled(20, &[12]),
+        json!([committed(3), holds("bram", "hp", json!(12))]),
+    );
+}
+
+/// An Order's armor training: its `class` casts in `armor`, which stops a spell for the untrained. Healing
+/// Word gives back 2 + 2 + 3 Hit Points.
+fn an_orders_armor_is_worn(class: &str, armor: &str) {
+    let (character, mut state) = starter_with(class, "bram", |_, state| {
+        state["inventory"].as_array_mut().unwrap().push(json!(armor));
+        state["inventory_quantities"][armor] = json!(1);
+        state["worn_armor"] = json!({"armor_type": armor, "inventory_item": armor, "magic_bonus": 0});
+    });
+    state["hp"] = json!(1);
+    let mut opening = bram_meets_the_wolf();
+    opening.push(json!({"kind": "narration", "text": "The wolf bares its teeth."}));
+    let result = play(json!({
+        "id": format!("recommended-order-{class}"), "description": "A recommended Order's armor, worn to cast.",
+        "covers": [], "initial_state": [{"key": "entities", "value": {"bram": state}}],
+        "participants": [character], "rolls": [rolled(20, &[15, 5]), rolled(4, &[2, 2])].concat(),
+        "steps": [
+            {"kind": "gm_turn", "message": "I face the wolf.", "replies": opening, "expect": [committed(1)]},
+            {"kind": "player_action", "confirm": true,
+             "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "cast-spell"},
+             "selection": {"map_revision": 1, "actor": "bram", "spell": "healing_word", "slot": "spell_slot_1",
+                           "target": "bram"},
+             "expect": [{"subject": "receipt", "path": ["status"], "equals": "committed"},
+                        holds("bram", "hp", json!(8))]}
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The ready-made Warlock's level 2 on the recommended choices is Lessons of the First Ones twice, and both
+/// feats work. Skilled's three skills are on the sheet and one adds its bonus to a check. Magic Initiate's two
+/// cantrips hit on a 7 with Charisma's +5 (Intelligence would miss), and its spell is cast once for nothing,
+/// then with a slot.
+fn both_lessons_are_used() {
+    let rules = character_rules();
+    let member = starter("warlock", "veya");
+    let mut waiting =
+        Character { data: member.0["data"].clone(), state: member.1.clone(), ..rules.blank_character() };
+    waiting.state["advancement_target"] = json!(2);
+    let level = rules.recommend(Stage::Advancement, &waiting, &json!({}), &levels_to_20()).card;
+    assert!(level.missing.is_empty(), "{:?}", level.missing);
+    assert_eq!(
+        level.picks["option_learning"]["eldritch_invocations"],
+        json!(["lessons_of_the_first_ones_skilled", "lessons_of_the_first_ones_magic_initiate"])
+    );
+    let (warlock, state) = levelled_by(&rules, member, &[level.picks]);
+    let skills = warlock["data"]["skill_proficiencies"].as_array().unwrap();
+    for skill in ["athletics", "survival", "intimidation"] {
+        assert!(skills.contains(&json!(skill)), "{skill}: {skills:?}");
+    }
+    let initiate = json!({"source": "magic_initiate_wizard", "ability": "charisma",
+                          "spells": ["ray_of_frost", "shocking_grasp", "magic_missile"]});
+    let grants = warlock["data"]["spellcasting_grants"].as_array().unwrap();
+    assert!(grants.contains(&initiate), "{grants:?}");
+
+    let casts = |spell: &str, slot: &str, distance: i64| {
+        tool(
+            "cast_spell_outside_combat",
+            json!({"spell": spell, "caster": "veya", "caster_state": "veya", "target": "wolf-1",
+                   "spell_grant": "magic_initiate_wizard", "slot_resource": slot, "target_distance": distance,
+                   "caster_can_see_target": true, "target_can_see_caster": true,
+                   "caster_can_touch_target": distance == 5, "enemy_within_5_feet": false,
+                   "verbal_component_available": true, "somatic_component_available": true}),
+        )
+    };
+    let slots = |left: i64| slot_is("veya", "resources", "spell_slot_1", left);
+    let bonus = json!({"label": "Proficiency modifier", "value": 2, "emphasis": false});
+    let result = play(json!({
+        "id": "recommended-warlock-lessons", "description": "A Warlock uses two feats the First Ones taught.",
+        "covers": [], "initial_state": [{"key": "entities", "value": {"veya": state}}],
+        "participants": [warlock],
+        "rolls": [rolled(20, &[10, 7]), rolled(8, &[5]), rolled(20, &[7]), rolled(8, &[5]), rolled(4, &[2; 6])]
+            .concat(),
+        "steps": [
+            step("I stare the wolf down.", vec![
+                sturdy_wolf(),
+                tool("d20_test", json!({"actor": "veya", "actor_state": "veya", "ability": "charisma",
+                                        "kind": "ability_check", "skill": "intimidation", "target_number": 10,
+                                        "circumstantial_modifier": 0, "advantage": false, "disadvantage": false})),
+            ], json!([committed(1), {"subject": "tool_results", "path": [1, "result", "result", "result_card",
+                                                                       "details", 2], "equals": bonus}])),
+            step("Frost, then a shock.", vec![
+                casts("ray_of_frost", "cantrip", 30), casts("shocking_grasp", "cantrip", 5),
+            ], json!([committed(0), committed(1), wolf_hp(30)])),
+            step("Three darts, and three more.", vec![
+                casts("magic_missile", "feature", 30),
+                casts("magic_missile", "feature", 30),
+                casts("magic_missile", "spell_slot_1", 30),
+            ], json!([committed(0), refused(1, "No feature use remains until a Long Rest."), committed(2), wolf_hp(12), slots(1)]))
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Each option the rules recommend that changes what a character can do does it in play. The app's
+/// `every_recommended_spell_can_be_cast` casts the spells, and holds `played` to the lists.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn every_recommended_option_is_used() {
+    const USED: [(&str, fn()); 8] = [
+        ("defense", defense_is_used),
+        ("archery", archery_is_used),
+        ("great_weapon_fighting", great_weapon_fighting_is_used),
+        ("two_weapon_fighting", two_weapon_fighting_is_used),
+        ("protector", || an_orders_armor_is_worn("cleric", "chain_mail")),
+        ("warden", || an_orders_armor_is_worn("druid", "chain_shirt")),
+        ("eldritch_mind", the_ready_made_warlock_keeps_hex_with_eldritch_mind),
+        ("lessons_of_the_first_ones_skilled", both_lessons_are_used),
+    ];
+    let vectors = read_json("crates/sylvia-app/tests/vectors/recommended_spells.json");
+    let used: Vec<&str> = USED.iter().map(|(option, _)| *option).collect();
+    assert_eq!(vectors["played"], json!(used));
+    for (_, option) in USED {
+        option();
+    }
 }
 
 /// The multiclass gate in chat: if Sylvia proposes a class Neri can't take, the engine
@@ -12434,7 +12756,14 @@ fn a_warlock_companion_chooses_a_cantrip_for_agonizing_blast_then_replaces_an_in
             .collect();
         json!({"subject": "state", "path": [ENTITIES, "veya", "class_options"], "equals": rows})
     };
-    let reached = |title: &str| json!({"subject": "tool_results", "path": [0, "result", "result", "result_card", "title"], "equals": title});
+    let proposes = |message: &str, picks: J| {
+        json!({"kind": "gm_turn", "message": message, "replies": [levels(picks)], "expect": [
+            {"subject": "receipt", "path": ["choice", "choice_id"], "equals": "srd-level-up"}]})
+    };
+    let applies = |title: &str, held: &[(&str, &str)]| {
+        json!({"kind": "resolve_choice", "option": "apply", "expect": [
+            {"subject": "receipt", "path": ["result", "result_card", "title"], "equals": title}, options(held)]})
+    };
     let mind = ("eldritch_mind", "Eldritch Mind");
     let blast = ("agonizing_blast_eldritch_blast", "Agonizing Blast (Eldritch Blast)");
     let result = play(json!({
@@ -12444,28 +12773,26 @@ fn a_warlock_companion_chooses_a_cantrip_for_agonizing_blast_then_replaces_an_in
                           {"key": "state", "value": rift_041_state()}],
         "participants": [warlock, fighter], "rolls": [],
         "steps": [
-            step(
+            proposes(
                 "Veya's patron answers her at last.",
-                vec![levels(json!({
+                json!({
                     "class": "warlock", "hit_points": "fixed",
                     "option_recorded": {"eldritch_invocations": ["eldritch_mind"]},
                     "option_learning": {"eldritch_invocations": [blast.0, "armor_of_shadows"]},
                     "spell_learning": {"warlock_spells": ["bane"]}
-                }))],
-                json!([committed(0), reached("Level 2 reached"),
-                       options(&[mind, blast, ("armor_of_shadows", "Armor of Shadows")])]),
+                }),
             ),
-            step(
+            applies("Level 2 reached", &[mind, blast, ("armor_of_shadows", "Armor of Shadows")]),
+            proposes(
                 "She bargains away her shadows for vigour.",
-                vec![levels(json!({
+                json!({
                     "class": "warlock", "hit_points": "fixed", "subclass": "fiend_patron",
                     "option_replacement": {"eldritch_invocations": ["armor_of_shadows"]},
                     "option_learning": {"eldritch_invocations": ["fiendish_vigor"]},
                     "spell_learning": {"warlock_spells": ["misty_step"]}
-                }))],
-                json!([committed(0), reached("Level 3 reached"),
-                       options(&[mind, blast, ("fiendish_vigor", "Fiendish Vigor")])]),
-            )
+                }),
+            ),
+            applies("Level 3 reached", &[mind, blast, ("fiendish_vigor", "Fiendish Vigor")]),
         ]
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
@@ -13036,14 +13363,28 @@ fn a_042_character_of_an_unknown_species_levels_up_unasked() {
 
 /// `member` after the levels `picks` choose, each worked out by the package's own character rules.
 /// A choice the picks leave out and the rules let them take none of is answered with none.
-fn levelled((mut participant, state): (J, J), picks: &[J]) -> (J, J) {
+fn levelled(member: (J, J), picks: &[J]) -> (J, J) {
+    levelled_by(&character_rules(), member, picks)
+}
+
+/// The package's own character rules.
+fn character_rules() -> Rules {
     let manifest = manifest_from_record(&read_json("rulesets/srd-lite/package-record.json"), None).unwrap();
     let declaration = &manifest.participant_artifacts[0];
     let runtime = std::fs::read(repository().join("rulesets/srd-lite/runtime/ruleset.yaml")).unwrap();
-    let rules = Rules::load("sylvia.srd-lite.bg3", &runtime, Some(declaration))
-        .unwrap_or_else(|unavailable| panic!("{unavailable:#?}"));
-    let campaign = json!({"advancement": {"method": "milestone", "starting_level": 1, "maximum_level": 20,
-                                          "recipients": "per_character"}});
+    Rules::load("sylvia.srd-lite.bg3", &runtime, Some(declaration))
+        .unwrap_or_else(|unavailable| panic!("{unavailable:#?}"))
+}
+
+/// A campaign where each character takes levels of their own, to 20.
+fn levels_to_20() -> J {
+    json!({"advancement": {"method": "milestone", "starting_level": 1, "maximum_level": 20,
+                           "recipients": "per_character"}})
+}
+
+/// [`levelled`] on `rules` that are loaded already.
+fn levelled_by(rules: &Rules, (mut participant, state): (J, J), picks: &[J]) -> (J, J) {
+    let campaign = levels_to_20();
     let mut character = Character { data: participant["data"].take(), state, ..rules.blank_character() };
     for picks in picks {
         character.state["advancement_target"] = json!(character.data["level"].as_i64().unwrap() + 1);

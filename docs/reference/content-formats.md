@@ -454,7 +454,7 @@ before it, what it gives the tool, and how to ask the player first.
 
 ## What the level card starts with and shows
 
-The player's card for a level is drawn from the choices, so there is nothing to lay out. Four optional
+The player's card for a level is drawn from the choices, so there is nothing to lay out. Six optional
 keys shape it. The sailor's Ruleset uses each:
 
 ```yaml
@@ -474,6 +474,8 @@ character_building:
       label: New knots
       pick: many
       count: {min: '2', max: '2'}
+      recommended: definitions.first_knots   # [bowline, sheet_bend, clove_hitch, ...]
+      last_resort: definitions.fancy_knots   # [monkeys_fist], when none of those is left
       options:
         from: definitions.knots
         label: option.name
@@ -483,6 +485,12 @@ character_building:
 - **`awarded_by`** lists public actions. The ruleset check reports a name that isn't one.
 - **`default`** goes only where one answer is the usual one and taking it loses nothing. Never give one
   to a pick the character keeps, such as a skill or a knot: the button applies the level at once.
+- **`recommended`** gives option ids, best first. A companion's card opens on them: the player sees
+  every pick by name and takes all of the companion's waiting levels with one button. A Ruleset with no
+  `recommended` list shows only the choices themselves. Recommend only what your rules carry out by
+  themselves, and list more than one level needs, because knots already known are passed over.
+- **`last_resort`** gives option ids to take once no recommended one is left. The card says "Nothing
+  better is left" beside them and doesn't call them recommended.
 - **`aside`** is text or null.
 - **`needs`** gives a list of option ids or null, and only a choice with `pick: many` may have it.
 

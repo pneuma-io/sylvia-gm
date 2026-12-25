@@ -79,6 +79,8 @@ then `choices`, then `apply`.
   pick: one                    # one | many | allocate | assign | text
   when: definitions.ranks[next_level].oath == true   # optional: the choice exists only then
   default: state.oath          # optional: the answer the player's card starts with
+  recommended: definitions.advised.oaths   # optional: option ids, best first
+  last_resort: definitions.advised.poor    # optional: taken when no recommended one is left
   options:
     from: definitions.oaths    # a list, or a mapping whose keys become the ids
     id: option.id              # optional; the default is the row's `id`, or the key
@@ -109,6 +111,24 @@ Give a `default` only where one answer is the usual one and taking it loses noth
 Points by the fixed value. Never give one to a pick the character keeps, such as a feat, a skill, a
 spell, a subclass or an ability: the button applies the level at once, so a pick that was already
 made for the player is one they didn't make.
+
+**`recommended`** lists option ids, best first, for a player who asks for the recommended choices. It
+is an expression, so it can read a table by class, level or an earlier pick, and `null` recommends
+nothing. `one`, `many` and `allocate` take it, except an `allocate` with a `cost`.
+
+- The path takes the first ones the character can still have, as many as the choice needs, each with
+  the options it `needs`. Points go on the first option until it is full, then on the next.
+- When no more options are left than the choice needs, it takes them all without a list, and the card
+  says they are the only ones left.
+- A `default` stays as it is, and an optional choice is left out.
+- When too few recommended options are left, it goes on to the ids in **`last_resort`** (`one` and
+  `many` only). The card says "Nothing better is left" beside them. Put options there that you would
+  not recommend but that beat an open choice, such as one the Game Master has to rule on.
+- When those run out too, the choice stays open and the player answers it.
+
+A list may name options a character has already or can't take yet: they are passed over. Make it long
+enough that a level never runs out, and recommend only what your rules carry out by themselves.
+Unlike a `default`, a lasting pick is right here, because the card shows all of them by name first.
 
 A `text` answer is copied into the sheet and is never read by a rule.
 
@@ -264,6 +284,11 @@ due, a companion as much as a character the player plays. You write no card: it 
   again. Comparing the sheet before and after is safer than writing each change down.
 - **The button** says `Level up to 5`. When the first choice has an answer other than its `default`, it
   names that answer instead, such as `Level up to Navigator 1`.
+- **A companion's card opens on the recommended choices** when the choices have `recommended` lists:
+  every level waiting, each with what is picked and what it gives, and one button that takes them all.
+  "Choose myself" beside it gives the card above. A Ruleset with no `recommended` list shows only that
+  card. A choice the lists have no answer for is drawn on the same card for the player, and the levels
+  after it follow once it is made.
 - **When something other than the award closes the level,** such as a fight, the card shows that
   condition's `reason` and no choices. The path knows the award from the conditions of `requires` that
   read a field `earned` sets. While one of those fails there is no card.
@@ -285,7 +310,8 @@ unless every answer passes.
   `ruleset_level`, `ruleset_award` (an award that couldn't be worked out),
   `ruleset_result_schema`, `ruleset_unwritable` and `ruleset_derive`.
 - **Reported, never refusing:** a label or reason that can't be written (`ruleset_label`,
-  `ruleset_reason_placeholder`), a `default` that can't be read (`ruleset_default`), and `choice_unanswerable`. The latter is a choice none of whose
+  `ruleset_reason_placeholder`), a `default`, `recommended` or `last_resort` that can't be read (`ruleset_default`,
+  `ruleset_recommended`), and `choice_unanswerable`. The latter is a choice none of whose
   options could be taken, such as every one already known, or an `assign` whose `values` don't
   match its options in number. It isn't offered, and the level goes ahead without it. If the apply tool can't do without that pick, the level is
   `checked_then_refused`, which counts against the Ruleset.

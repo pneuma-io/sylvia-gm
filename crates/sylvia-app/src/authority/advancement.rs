@@ -13,6 +13,10 @@
 //! on a copy, and the card shows the summary its result card would, with a number that depends on a
 //! roll as its range. An action that would refuse says so on the card, before the player presses.
 //!
+//! A companion's card opens on [`recommended_levels`]: every level waiting for them, each answered with
+//! what the Ruleset recommends and worked out on a copy, one after the other. The player sees all of
+//! it before pressing, and the page then takes the levels one by one with exactly those answers.
+//!
 //! A campaign on rules from before that declaration has no card. When one of its characters has a
 //! level due, its offer says only that (`old_rules`), so the page can point to the rules update; the
 //! Game Master takes the level from what the player says, as those rules have it.
@@ -20,15 +24,17 @@
 use super::actions::{participant_context, ActionError};
 use super::content_reads::CatalogTool;
 use super::direct_actions::{Failure, ResolvedControl};
+use crate::action_guarantees::applied;
 use crate::character_building::action::campaign_of;
 use crate::character_building::card::Card;
+use crate::character_building::recommend::Recommendation;
 use crate::character_building::{Rules, Stage};
 use crate::common::rejected;
 use crate::package_mechanic::{MechanicFailure, Rolls};
 use serde_json::json;
 use std::collections::BTreeSet;
 use sylvia_base::{Json, JsonMap};
-use sylvia_domain::authority::{CampaignState, MechanicContext, PackageRole};
+use sylvia_domain::authority::{CampaignState, MechanicContext, MechanicOutcome, PackageRole};
 use sylvia_domain::json_read::python_text;
 use sylvia_engine::ruleset::character_building::ACTION_PARAMETERS;
 use sylvia_store::{AuthorityStore, StoreHandle, StoreResult};
@@ -92,15 +98,107 @@ fn offer_on(
     character: &str,
     picks: &Json,
 ) -> Result<JsonMap, Failure> {
-    let tool = level_action(store, &state.campaign_id)?.ok_or_else(unavailable)?;
+    let (tool, played) = readable(store, state, character)?;
     let card = card_of(&tool, state, character, picks).ok_or_else(unavailable)?;
+    Ok(shown(&tool, state, character, played, &card))
+}
+
+/// The action that takes `character`'s levels, and whether the player plays them. The player reads
+/// another character's sheet through a card only while a level is theirs to choose.
+fn readable(
+    store: &AuthorityStore,
+    state: &CampaignState,
+    character: &str,
+) -> Result<(CatalogTool, bool), Failure> {
+    let tool = level_action(store, &state.campaign_id)?.ok_or_else(unavailable)?;
     let declared = super::content_reads::decision_scope_declaration(store, state)?;
     let played = crate::decision_scope::player_viewer_ids(state, declared.as_ref()).contains(character);
-    // The player reads another character's sheet here only for a level that is theirs to choose.
-    if !played && !due(&card) {
+    if !played && !card_of(&tool, state, character, &json!({})).as_ref().is_some_and(due) {
         return Err(unavailable());
     }
-    Ok(shown(&tool, state, character, played, &card))
+    Ok((tool, played))
+}
+
+/// Every level waiting for `character`, each with the choices the Ruleset recommends and what they
+/// give; none when it recommends nothing. `given` holds the player's own answers, by level. `yours` are
+/// a level's choices that are the player's, open or answered. `left` is the first level that can't be
+/// taken yet: an answer of theirs is missing, or the action would refuse it.
+pub async fn recommended_levels(
+    store: &StoreHandle,
+    campaign_id: &str,
+    character: &str,
+    given: Json,
+) -> Result<JsonMap, ActionError> {
+    let _operation = store.operation()?;
+    let (campaign_id, character) = (campaign_id.to_owned(), character.to_owned());
+    store
+        .call(move |store| {
+            let state = store.campaign_head(&campaign_id)?.state;
+            let held = readable(store, &state, &character);
+            Ok(held.map(|(tool, _)| recommended_on(&tool, &state, &character, &given)))
+        })
+        .await?
+        .map_err(ActionError::from)
+}
+
+fn recommended_on(tool: &CatalogTool, state: &CampaignState, character: &str, given: &Json) -> JsonMap {
+    let mut levels = Vec::new();
+    let mut left = Json::Null;
+    let mut copy = read_context(state, JsonMap::new(), true);
+    let mut reached = None;
+    let recommends = tool.execute.level_rules().is_some_and(Rules::recommends);
+    while let Some(level) = recommended_level(tool, &copy, character, given).filter(|_| recommends) {
+        // An action that leaves the character on the same level ends the list.
+        if !level.card.offer.open || level.card.offer.next_level <= reached {
+            break;
+        }
+        reached = level.card.offer.next_level;
+        let Recommendation { card, choices, yours } = level;
+        copy.parameters = action_parameters(character, &card.picks);
+        let taken = if card.ready { Some(gives(tool, &copy)) } else { None };
+        match taken {
+            Some(Ok((gives, outcome))) => {
+                levels.push(json!({
+                    "next_level": reached, "picks": card.picks, "choices": choices, "yours": yours,
+                    "gives": gives,
+                }));
+                copy = applied(&tool.package_id, &copy, &outcome);
+            }
+            refused => {
+                left = json!({
+                    "next_level": reached, "picks": card.picks, "choices": choices, "yours": yours,
+                    "refused": refused.and_then(Result::err),
+                });
+                break;
+            }
+        }
+    }
+    let mut answer = JsonMap::new();
+    answer.insert("character".into(), character.into());
+    answer.insert("name".into(), name_of(state, character).into());
+    answer.insert("campaign_revision".into(), state.revision.into());
+    answer.insert("levels".into(), Json::Array(levels));
+    answer.insert("left".into(), left);
+    answer
+}
+
+/// `character`'s next level in `copy`: the player's own answers in `given`, and what the Ruleset
+/// recommends for the rest.
+fn recommended_level(
+    tool: &CatalogTool,
+    copy: &MechanicContext,
+    character: &str,
+    given: &Json,
+) -> Option<Recommendation> {
+    let rules: &Rules = tool.execute.level_rules()?;
+    let held = rules.character_of(character, &copy.state, &copy.participants).ok()?;
+    let campaign = campaign_of(&tool.package_id, &copy.state);
+    let level = rules.recommend(Stage::Advancement, &held, &json!({}), &campaign);
+    let own = level.card.offer.next_level.and_then(|next| given.get(next.to_string()));
+    Some(match own {
+        Some(picks) => rules.recommend(Stage::Advancement, &held, picks, &campaign),
+        None => level,
+    })
 }
 
 /// Whether the rules give this character a level now, or once what holds it is over.
@@ -123,12 +221,19 @@ pub(super) fn resolve_level_up(
         return Err(rejected("The level-up card sent something other than a character and picks"));
     };
     let tool = level_action(store, &state.campaign_id)?.ok_or_else(unavailable)?;
+    let parameters = action_parameters(character, picks);
+    let actor_parameter = Some(ACTION_PARAMETERS[0].into());
+    Ok(ResolvedControl { tool, parameters, label: "Level up".into(), actor_parameter })
+}
+
+/// The action's inputs for `character` and these picks.
+fn action_parameters(character: &str, picks: &Json) -> JsonMap {
     let [id, state_id, given] = ACTION_PARAMETERS;
     let mut parameters = JsonMap::new();
     parameters.insert(id.into(), character.into());
     parameters.insert(state_id.into(), character.into());
     parameters.insert(given.into(), picks.clone());
-    Ok(ResolvedControl { tool, parameters, label: "Level up".into(), actor_parameter: Some(id.into()) })
+    parameters
 }
 
 fn unavailable() -> Failure {
@@ -187,8 +292,8 @@ fn shown(tool: &CatalogTool, state: &CampaignState, character: &str, played: boo
     offer.insert("played".into(), played.into());
     offer.insert("campaign_revision".into(), state.revision.into());
     if card.ready {
-        match gives(tool, state, character, &card.picks) {
-            Ok(gives) => {
+        match gives(tool, &read_context(state, action_parameters(character, &card.picks), true)) {
+            Ok((gives, _)) => {
                 offer.insert("gives".into(), Json::Array(gives));
             }
             Err(reason) => {
@@ -206,26 +311,16 @@ fn shown(tool: &CatalogTool, state: &CampaignState, character: &str, played: boo
     offer
 }
 
-/// What the level gives: every row of the action's result card, from a run on a copy. `Err` is why
-/// the action would refuse.
-fn gives(
-    tool: &CatalogTool,
-    state: &CampaignState,
-    character: &str,
-    picks: &Json,
-) -> Result<Vec<Json>, String> {
-    let [id, state_id, given] = ACTION_PARAMETERS;
-    let mut parameters = JsonMap::new();
-    parameters.insert(id.into(), character.into());
-    parameters.insert(state_id.into(), character.into());
-    parameters.insert(given.into(), picks.clone());
-    let context = read_context(state, parameters, true);
-    let rows = |rolls| -> Result<Vec<Json>, String> {
-        match tool.execute.run(&tool.name, &context, Some("level_up_card"), rolls) {
+/// What the level gives: every row of the action's result card, from a run of `context` on a copy,
+/// and that run with every die at its lowest. `Err` is why the action would refuse.
+fn gives(tool: &CatalogTool, context: &MechanicContext) -> Result<(Vec<Json>, MechanicOutcome), String> {
+    let run = |rolls| -> Result<(Vec<Json>, MechanicOutcome), String> {
+        match tool.execute.run(&tool.name, context, Some("level_up_card"), rolls) {
             Ok(outcome) => {
                 let card = outcome.result.get("result_card");
                 let part = |part| card.and_then(|card| card.get(part)).and_then(Json::as_array);
-                Ok([part("summary"), part("details")].into_iter().flatten().flatten().cloned().collect())
+                let rows = [part("summary"), part("details")].into_iter().flatten().flatten();
+                Ok((rows.cloned().collect(), outcome))
             }
             Err(MechanicFailure::Rejected(error)) => Err(error.message().to_owned()),
             Err(MechanicFailure::Failed { .. }) => {
@@ -233,8 +328,8 @@ fn gives(
             }
         }
     };
-    let (low, high) = (rows(Rolls::Lowest)?, rows(Rolls::Highest)?);
-    Ok(low.iter().filter_map(|row| either_roll(row, &high)).collect())
+    let ((low, outcome), (high, _)) = (run(Rolls::Lowest)?, run(Rolls::Highest)?);
+    Ok((low.iter().filter_map(|row| either_roll(row, &high)).collect(), outcome))
 }
 
 /// A row of the lowest rolls as the player reads it before rolling: itself when `high` has it too,
