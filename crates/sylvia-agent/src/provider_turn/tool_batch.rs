@@ -45,14 +45,16 @@ use crate::provider_turn::decisions::{
 };
 use crate::provider_turn::round::current_combat_state;
 use crate::session_loop::{ProviderActionFeedback, ProviderEvent, SessionProviderInput};
+use crate::stateless_mcp::listing::OPEN_QUESTION_CATEGORY;
 use crate::stateless_mcp::{call_action_sequence_tool, safe_error};
 use crate::tool_args::{self, NonBlank};
 use serde::Deserialize;
 use serde_json::{json, Value as Json};
 use std::collections::HashSet;
 use std::sync::OnceLock;
+use sylvia_app::authority::actions::ActionExecution;
 use sylvia_base::{text, CodedError, CodedResult, JsonMap};
-use sylvia_domain::authority::{ActionCommand, CanonicalEventType, ModelToolBehavior};
+use sylvia_domain::authority::{ActionCommand, ActionStatus, CanonicalEventType, ModelToolBehavior};
 
 fn texts() -> &'static Json {
     static TEXTS: OnceLock<Json> = OnceLock::new();
@@ -360,6 +362,70 @@ async fn run_reference_tool(state: &mut ProviderTurnState, input: &SessionProvid
         Err(error) if is_command_rejected(&error) => reject_code(state, &error.code),
         Err(error) => Err(error),
     }
+}
+
+/// The rules' open question set aside because the player asked for it in words. An offer that was
+/// declined leaves the result of the action that made it, which is read back like any mechanic's.
+async fn run_set_question_aside(
+    adapter: &ProviderSessionAdapter,
+    state: &mut ProviderTurnState,
+    input: &SessionProviderInput,
+) -> CodedResult<()> {
+    let Some(question) = state.locals.open_question.clone() else {
+        return reject_code(state, "mechanics_choice_unavailable");
+    };
+    let owner = adapter.turn_owner()?;
+    let before = owner.campaign_head(&question.campaign_id).await?;
+    let call_id = state.locals.assembly.call_id.clone();
+    let request_id = format!("aside-{}", adapter.uuid_hex());
+    let session_id = input.session.session_id();
+    let execution = match owner.set_question_aside(session_id, &request_id, &question).await {
+        Ok(execution) => execution,
+        Err(error) if error.is_command_rejected() => {
+            let error = error.into_coded();
+            return leave(
+                state,
+                object(vec![
+                    ("status", json!("rejected")),
+                    ("code", json!(error.code)),
+                    ("reason", json!(error.message)),
+                    ("state_changed", json!(false)),
+                ]),
+                true,
+            );
+        }
+        Err(error) => return Err(error.into_coded()),
+    };
+    state.progress.state_changing_call_submitted = true;
+    let receipt = match execution {
+        ActionExecution::Receipt(receipt) => receipt,
+        ActionExecution::AwaitingChoice(next) => {
+            let options: Vec<&str> = next.choice.options.iter().map(|option| option.label.as_str()).collect();
+            let result = object(vec![
+                ("status", json!("question_set_aside")),
+                ("next_question", json!({"question": next.choice.prompt, "answers": options})),
+                ("instruction", json!(batch_instruction("next_question_open"))),
+            ]);
+            return leave(state, result, false);
+        }
+    };
+    if receipt.status == ActionStatus::Committed {
+        let entities = current_referenced_entities(&question.parameters, &before.state.state);
+        let locals = &mut state.locals;
+        locals.mechanics_action_ids.insert(call_id.clone(), question.action_id);
+        locals.mechanics_parameters.insert(call_id.clone(), question.parameters);
+        locals.mechanics_pre_entities.insert(call_id.clone(), entities);
+        locals.mechanics_tool_names.insert(call_id, question.tool_name);
+        return Ok(());
+    }
+    let reason = receipt.result.get("reason").cloned().unwrap_or(Json::Null);
+    let result = object(vec![
+        ("status", json!("question_set_aside")),
+        ("operation", json!(question.tool_name)),
+        ("carried_out", json!(false)),
+        ("instruction", reason),
+    ]);
+    leave(state, result, false)
 }
 
 /// The Campaign File disposition: the held response, the disposition's checks, then the
@@ -788,6 +854,10 @@ pub async fn execute_tool_batch(
         }
         if is_narrate(&tool) {
             run_narrate(adapter, state).await?;
+            continue;
+        }
+        if tool.category == OPEN_QUESTION_CATEGORY {
+            run_set_question_aside(adapter, state, input).await?;
             continue;
         }
         if tool.category == "narrative_state" {

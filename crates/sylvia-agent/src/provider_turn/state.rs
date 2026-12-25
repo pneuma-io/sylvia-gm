@@ -6,7 +6,9 @@ use crate::stateless_mcp::ModelMechanicsTool;
 use indexmap::{IndexMap, IndexSet};
 use sylvia_app::actor_decisions::ActorDecisionRequest;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
-use sylvia_domain::authority::{CampaignHead, ModelDecisionBoundary, ModelToolBehavior, Participant};
+use sylvia_domain::authority::{
+    CampaignHead, ModelDecisionBoundary, ModelToolBehavior, Participant, PendingMechanicsAction,
+};
 use sylvia_domain::session::SessionMessage;
 
 /// Independent obligations kept at their exchange or round boundary.
@@ -24,6 +26,9 @@ pub struct TurnObligations {
     pub player_intent_pending: bool,
     /// This round must resolve the player's pending intention.
     pub player_intent_resolution_required: bool,
+    /// The next automatic step was dropped because the player set its question aside. The engine
+    /// does not take it again by itself: the GM decides whether play needs it.
+    pub automatic_step_left_to_gm: bool,
     /// The GM must review the current engine transition before continuing.
     pub engine_transition_review_pending: bool,
     /// Provisional tool prose from this exchange remains unreviewed.
@@ -162,6 +167,9 @@ pub struct TurnLocals {
     /// Whether this turn already showed the player an OOC answer.
     pub ooc_answer_shown: bool,
     pub ooc_ack_required: bool,
+    /// The question from the rules the player has not answered. While it is open the rules carry
+    /// nothing out, so the GM is offered no mechanic and the engine takes no step.
+    pub open_question: Option<PendingMechanicsAction>,
     pub opening_footing: Option<JsonMap>,
     pub opening_request: bool,
     pub ordered: Vec<ToolCallAssembly>,

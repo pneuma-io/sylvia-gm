@@ -550,11 +550,68 @@
           : `${skill || ability || 'D20'} check`;
     return { version: 1, footprint: 'compact', title, summary, details, details_label: 'Calculation', actions: [] };
   }
+  const PART_NOT_WORKED_OUT = 'Part of this rule couldn’t be worked out. The action went ahead.';
+  /**
+   * Whether an action went ahead with part of its rule left out.
+   * @param {ToolContent | null | undefined} content
+   */
+  const partNotWorkedOut = (content) => Boolean(content?.result?.part_not_worked_out);
   /**
    * @param {ToolContent | null | undefined} content
    * @param {string} key  the card's chronology attributes
    */
   function toolResultMarkup(content, key) {
+    const aside = questionsSetAsideMarkup(content?.result, key);
+    // An action that did not happen has no result of its own to show.
+    if (content?.result?.set_aside?.action === 'dropped') return aside;
+    return aside + actionResultMarkup(content, key);
+  }
+  /**
+   * The Story's own entry for each question of an action the player set aside, never worded as an
+   * answer. The saved result keeps the question, what became of the action and any dice that no
+   * longer count.
+   * @param {JsonRecord | null | undefined} result
+   * @param {string} key
+   */
+  function questionsSetAsideMarkup(result, key) {
+    const last = result?.set_aside;
+    // Nothing of a dropped action happened, so what its earlier questions led to is not told.
+    if (last?.action === 'dropped') return questionSetAsideMarkup(last, key);
+    const answers = Array.isArray(result?.mechanics_choice_answers) ? result.mechanics_choice_answers : [];
+    const entries = answers
+      .filter((/** @type {JsonRecord} */ answer) => answer?.set_aside === true)
+      .map((/** @type {JsonRecord} */ answer) => ({ question: answer.request, went_on_with: answer.option_id }));
+    if (last && typeof last === 'object') entries.push({ ...last, went_on_with: last.question?.decline });
+    return entries.map((/** @type {JsonRecord} */ entry) => questionSetAsideMarkup(entry, key)).join('');
+  }
+  /**
+   * @param {JsonRecord} entry
+   * @param {string} key
+   */
+  function questionSetAsideMarkup(entry, key) {
+    const options = Array.isArray(entry.question?.options) ? entry.question.options : [];
+    const chosen = options.find((/** @type {JsonRecord} */ option) => option?.option_id === entry.went_on_with);
+    const dice = (Array.isArray(entry.dice) ? entry.dice : [])
+      .map((/** @type {JsonRecord} */ die) => `d${die?.sides}: ${die?.value}`)
+      .join(', ');
+    const lines = entry.went_on_with
+      ? [`The action went on without this offer${chosen?.label ? `, as with “${chosen.label}”` : ''}.`]
+      : ['The action that asked did not happen, and nothing was spent.'];
+    if (entry.decline_refused) lines.push(`The rules would not go on without it: ${entry.decline_refused}.`);
+    if (dice) lines.push(`Rolled, and no longer counts: ${dice}.`);
+    return (
+      `<div class="story-card labelled-entry question-set-aside" role="note"${key}>` +
+      `<div class="labelled-entry-header"><span>Question set aside</span></div>` +
+      `<div class="labelled-entry-reason">${escapeHtml(entry.question?.prompt || '')}</div>` +
+      lines.map((line) => `<div class="labelled-entry-detail">${escapeHtml(line)}</div>`).join('') +
+      `</div>`
+    );
+  }
+  /**
+   * @param {ToolContent | null | undefined} content
+   * @param {string} key
+   */
+  function actionResultMarkup(content, key) {
     // Context upkeep is Sylvia's housekeeping, not part of the story: nothing to show.
     if (
       content?.kind === 'working_context_checkpoint' ||
@@ -569,8 +626,11 @@
       content && content.action_id,
       content && content.result_card_action_availability,
       content && content.result_card_action_reasons,
+      partNotWorkedOut(content) ? `<p class="result-card-note">${PART_NOT_WORKED_OUT}</p>` : '',
     );
     if (cardMarkup !== null) return cardMarkup;
+    if (partNotWorkedOut(content))
+      return applicationResultMarkup({ feedback: true, summary: PART_NOT_WORKED_OUT }, key);
     if (
       ['d20_test', 'unbound_d20_test'].includes(String((content && content.tool_name) || '')) &&
       !Object.hasOwn((content && content.result) || {}, 'result_card')
@@ -600,6 +660,8 @@
       result.success === false;
     if (!undone || (result.result_card !== undefined && result.result_card !== null))
       return toolResultMarkup(content, key);
+    // A question set aside is told with the dice rolled for it, whoever asked for the action.
+    if (result.set_aside?.action === 'dropped') return toolResultMarkup(content, key);
     if (!content?.player_action) return '';
     if (content.status !== 'failed') return toolResultMarkup(content, key);
     const action = content.pressed_label ? `“${content.pressed_label}”` : 'Your action';
@@ -615,9 +677,11 @@
    * @returns {{ kind: string, name: string } | null}
    */
   function resultCardGroupMember(content) {
+    if (partNotWorkedOut(content)) return null;
     const card = content?.result?.result_card;
     if (!resultCardValid(card) || card.equation || card.equations || card.actions.length) return null;
     if (['rejected', 'failed', 'error', 'pending'].includes(String(content?.status || ''))) return null;
+    if (questionsSetAsideMarkup(content?.result, '')) return null;
     const subject = card.summary.find(
       (/** @type {JsonRecord} */ row) =>
         typeof row.label === 'string' && SUBJECT_LABEL.test(row.label.trim()) && typeof row.value === 'string',
@@ -1298,6 +1362,7 @@
     applicationResultMarkup,
     groupedResultCardMarkup,
     packageActivityLabel,
+    partNotWorkedOut,
     resultCardGroupMember,
     rulesetCardMarkup,
     supersededCheckFailures,

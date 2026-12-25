@@ -65,6 +65,7 @@
   "narrate_shown": "Shown to the player. Continue after these words; the final Campaign File update covers only the part not yet shown.",
   "narrate_not_shown_here": "Not shown on its own here: this response is shown once, at the end. Put these words in the final response.",
   "narrate_words_beside_not_shown": "The words written beside the calls in this reply were not shown; the narrate blocks are this beat's words.",
+  "next_question_open": "The action went on without the offer and has come to another question, which is now on the player's card. Tell the player and stop for the answer.",
   "outcome_lines_shown": "The Ruleset chose the lines in shown_to_player for this outcome, and they are already shown to the player as its words. Continue after them; do not repeat them."
  },
  "sequence_stops": {

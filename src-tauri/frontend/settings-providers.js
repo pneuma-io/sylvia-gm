@@ -72,6 +72,8 @@
   function openSettings(tab = 'models') {
     settingsReturnFocus = document.activeElement;
     const selectedTab = VALID_SETTINGS_TABS.has(tab) ? tab : 'models';
+    // How the last import or delete went was told then. Here it would read as news.
+    $('character-card-outcome').textContent = '';
     // Shown first: a hidden pane ignores the tab's scroll reset, so a reopen would keep the old offset.
     $('settings-overlay').hidden = false;
     showSettingsTab(selectedTab);

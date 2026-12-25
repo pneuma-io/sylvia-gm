@@ -13,7 +13,7 @@ use super::data::from_json;
 use super::discovery::{existing_connection, fetch, json_document, ClientFor, Fetch};
 use super::presets::Preset;
 use super::provider_settings::{dict, text, ConfigSources};
-use super::provider_writes::{base_url, known_preset, private_headers};
+use super::provider_writes::{base_url, known_preset, note_listed_models, private_headers};
 use super::typed::given;
 use super::{ConfigFailure, Data};
 use crate::http::{HttpRequest, HttpTransport};
@@ -372,7 +372,7 @@ pub async fn validate_provider_model(
         message: "The provider is unreachable. Start it or check the endpoint.",
         refused: None,
     };
-    match probe(
+    let probed = probe(
         client_for,
         &endpoint,
         &headers,
@@ -381,8 +381,12 @@ pub async fn validate_provider_model(
         !supplied.is_empty(),
         &mut report,
     )
-    .await
-    {
+    .await;
+    if existing.is_some() && report.model_discovery == "passed" {
+        let listed = std::slice::from_ref(&upstream_model_id);
+        note_listed_models(sources, config_path, &requested_id, preset.id, listed);
+    }
+    match probed {
         Probe::Done => {}
         Probe::Early => return Ok(report.data()),
         Probe::Raised(error) => return Err(error),
