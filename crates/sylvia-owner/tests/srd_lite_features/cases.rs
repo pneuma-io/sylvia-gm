@@ -317,10 +317,14 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
             let stands = [one["at"][0].as_f64().unwrap(), one["at"][1].as_f64().unwrap(), 0.0];
             bodies.push(body(one["creature_id"].as_str().unwrap(), stands, "beast"));
         }
+        let mut scene = field(bodies);
+        // Wide enough for what is just out of a feature's reach.
+        scene["map"]["bounds"] = json!({"min": [-100, -100, 0], "max": [100, 100, 20]});
+        scene["map"]["grid"]["origin"] = json!([-100, -100]);
         before.push(tool(
             "start_combat_encounter_entities",
             json!({"first_actor": HERO, "second_actor": other, "first_surprised": false,
-                   "second_surprised": false, "tie_winner": "first", "combat_scenes": [field(bodies)]}),
+                   "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]}),
         ));
         if play_of_it["initiative"].is_array() {
             rolls =

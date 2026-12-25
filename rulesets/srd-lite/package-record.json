@@ -56348,7 +56348,9 @@
               "divine_spark",
               "turn_undead",
               "intimidating_presence",
-              "restore_intimidating_presence"
+              "restore_intimidating_presence",
+              "divine_sense",
+              "divine_sense_again"
             ],
             "type": "string",
             "x-sylvia-gm-role": "choice"

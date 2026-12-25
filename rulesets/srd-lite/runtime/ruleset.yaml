@@ -12315,6 +12315,7 @@ definitions:
   srd_divine_spark:
     ways: [heal, radiant, necrotic]
     labels: {heal: Restore Hit Points, radiant: Radiant damage, necrotic: Necrotic damage}
+  srd_sensed_types: {celestial: Celestial, fiend: Fiend, undead: Undead}
   srd_feature_conditions:
     turn_undead: [incapacitated, frightened]
     intimidating_presence: [frightened]
@@ -40782,6 +40783,7 @@ state_kinds:
       has_delayed_blast_fireball_sources: {type: boolean}
       has_detection_masks: {type: boolean}
       has_divination_spells: {type: boolean}
+      has_divine_sense: {type: boolean}
       has_dragon_breath: {type: boolean}
       has_earthquake_fissure_falls: {type: boolean}
       has_earthquakes: {type: boolean}
@@ -45807,6 +45809,7 @@ character_features:
         exhaustion_off: sum
     body:
       changes:
+        divine_sense: any
         invisible: any
         fly_speed: highest
     pact_rite:
@@ -46844,6 +46847,58 @@ character_features:
         - list_push:
             list: _feature_rows
             value: {label: "'Uses of Rage left'", value: actor_state.resources.rage}
+    divine_sense:
+      label: Divine Sense
+      text: As a Bonus Action, spend a use of Channel Divinity. For 10 minutes, or until you are Incapacitated,
+        you know where each Celestial, Fiend and Undead within 60 feet is, and which it is.
+      held_by: {class: paladin, level: 3}
+      answers:
+        at: body
+        changes: {divine_sense: true}
+      use:
+        needs:
+        - condition: actor_state.resources.channel_divinity >= 1
+          reason: Channel Divinity is spent. One use comes back after a Short Rest, all after a Long Rest.
+        - condition: combat.encounter_active == true and state.spatial_scene != null
+          reason: Outside a fight, ask the Game Master what you sense.
+        spends:
+        - {resource: bonus_action, amount: 1}
+        - {resource: action, amount: 1, when: actor_state.spell_slow == true}
+        lasts: {minutes: 10}
+        steps:
+        - call: spend_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: channel_divinity
+            amount: 1
+        - set:
+            field: state.has_divine_sense
+            value: true
+        - call: list_srd_sensed_creatures
+          params:
+            actor_state: '{_actor_state_id}'
+          export_context:
+            _sensed_rows: _sensed_rows
+        - set:
+            field: _feature_rows
+            value: _sensed_rows
+    divine_sense_again:
+      label: "Divine Sense: What Is Near"
+      text: While Divine Sense lasts, look again for Celestials, Fiends and Undead within 60 feet.
+      held_by: {while: divine_sense}
+      use:
+        needs:
+          condition: combat.encounter_active == true and state.spatial_scene != null
+          reason: Outside a fight, ask the Game Master what you sense.
+        steps:
+        - call: list_srd_sensed_creatures
+          params:
+            actor_state: '{_actor_state_id}'
+          export_context:
+            _sensed_rows: _sensed_rows
+        - set:
+            field: _feature_rows
+            value: _sensed_rows
 tools:
   prepare_srd_creature_space_route:
     pre_conditions:
@@ -77503,6 +77558,8 @@ tools:
       - turn_undead
       - intimidating_presence
       - restore_intimidating_presence
+      - divine_sense
+      - divine_sense_again
     - name: target_state
       kind: creature
       resolve: entity
@@ -77706,6 +77763,113 @@ tools:
     - name: control_profile
       type: enum
       enum_values: [turned, presence]
+  list_srd_sensed_creatures:
+    description: What Divine Sense finds, a row for each Celestial, Fiend and Undead within 60 feet, hidden or
+      not. Exports _sensed_rows.
+    effects:
+    - set:
+        field: _sensed_rows
+        value: []
+    - for_each:
+        collection: state.spatial_scene.entities
+        as: _sensed_body
+        do:
+        - condition: _sensed_body.active == true and _sensed_body.metadata.participant_ref != null and _sensed_body.metadata.participant_ref
+            != _actor_state_id
+          on_true:
+          - call: sense_srd_creature
+            params:
+              actor_state: '{_actor_state_id}'
+              target_state: '{_sensed_body.metadata.participant_ref}'
+            export_context:
+              _sensed: _sensed
+              _sensed_row: _sensed_row
+          - list_push:
+              list: _sensed_rows
+              value: _sensed_row
+            condition: _sensed == true
+    - list_push:
+        list: _sensed_rows
+        value: {label: "'Within 60 feet'", value: "'No Celestial, Fiend or Undead'"}
+      condition: len(_sensed_rows) == 0
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+  sense_srd_creature:
+    effects:
+    - set:
+        field: _sensed
+        value: target_state.is_alive == true and (target_state.creature_type == 'celestial' or target_state.creature_type
+          == 'fiend' or target_state.creature_type == 'undead')
+    - set:
+        field: _sensed_row
+        value: null
+    - condition: _sensed == true
+      on_true:
+      - call: measure_srd_grid_distance
+        params:
+          actor_state: '{_actor_state_id}'
+          target_state: '{_target_state_id}'
+          lasting_state: state
+        export_context:
+          _grid_distance: _grid_distance
+      - set:
+          field: _sensed
+          value: _grid_distance <= 60
+      - set:
+          field: _sensed_row
+          value:
+            label: if(target_state.name == null, _target_state_id, target_state.name)
+            value: definitions.srd_sensed_types[target_state.creature_type] + ', ' + text(_grid_distance) + ' feet'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_target_state_cb03a83d0b3e524f
+  settle_srd_divine_sense:
+    description: Ends Divine Sense for each character on the map who is Incapacitated or dead.
+    effects:
+    - set:
+        field: state.has_divine_sense
+        value: false
+    - for_each:
+        collection: state.spatial_scene.entities
+        as: _sensing_body
+        do:
+        - call: settle_srd_sensing_character
+          params:
+            actor_state: '{_sensing_body.metadata.participant_ref}'
+          condition: _sensing_body.active == true and _sensing_body.metadata.participant_ref != null
+    metadata:
+      category: internal
+      visible_to_player: false
+  settle_srd_sensing_character:
+    effects:
+    - moment:
+        name: body
+        holder: actor_state
+      store_as: _features
+    - condition: _features.divine_sense == true
+      on_true:
+      - call: check_srd_feature_holder_stands
+        params:
+          actor_state: '{_actor_state_id}'
+        export_context:
+          _holder_stands: _holder_stands
+      - set:
+          field: state.has_divine_sense
+          value: true
+        condition: _holder_stands == true
+      - feature: {action: end, holder: actor_state, feature: divine_sense}
+        condition: _holder_stands != true
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
   settle_srd_turned_undead:
     description: Ends the turning of every Undead whose Cleric is Incapacitated or dead.
     effects:
@@ -77739,16 +77903,16 @@ tools:
             value: state.timed_condition_sources[_turned_source_id]
         - condition: _turned_source.installed == true and _turned_source.control_profile == 'turned'
           on_true:
-          - call: check_srd_turning_cleric
+          - call: check_srd_feature_holder_stands
             params:
               actor_state: '{_turned_source.caster_state_id}'
             export_context:
-              _turning_cleric_stands: _turning_cleric_stands
+              _holder_stands: _holder_stands
           - set:
               field: state.has_turned_undead
               value: true
-            condition: _turning_cleric_stands == true
-          - condition: _turning_cleric_stands != true
+            condition: _holder_stands == true
+          - condition: _holder_stands != true
             on_true:
             - call: retire_srd_timed_condition_source
               params:
@@ -77767,10 +77931,10 @@ tools:
       visible_to_player: false
     parameters:
     - param_target_state_cb03a83d0b3e524f
-  check_srd_turning_cleric:
+  check_srd_feature_holder_stands:
     effects:
     - set:
-        field: _turning_cleric_stands
+        field: _holder_stands
         value: actor_state.is_alive == true and not ('incapacitated' in actor_state.conditions or 'paralyzed'
           in actor_state.conditions or 'petrified' in actor_state.conditions or 'stunned' in actor_state.conditions
           or 'unconscious' in actor_state.conditions)
@@ -320264,6 +320428,8 @@ tools:
     effects:
     - call: settle_srd_turned_undead
       condition: lasting_state.has_turned_undead == true
+    - call: settle_srd_divine_sense
+      condition: lasting_state.has_divine_sense == true and lasting_state.spatial_scene != null
     - call: settle_srd_travel_exile_returns
       condition: lasting_state.travel_exile_targets != null and len(lasting_state.travel_exile_targets)
         > 0
