@@ -238,6 +238,14 @@ enum Found<'a> {
 }
 
 impl Shape {
+    /// The declaration of the field at `field`; `None` when it has none, or its shape is left open.
+    pub fn at(&self, field: &[String]) -> Option<&Self> {
+        match self.find(field) {
+            Found::Declared(shape) => Some(shape),
+            Found::Open | Found::Missing => None,
+        }
+    }
+
     fn find(&self, field: &[String]) -> Found<'_> {
         let Some((first, rest)) = field.split_first() else { return Found::Declared(self) };
         let next = if first == ELEMENT {
@@ -1140,6 +1148,18 @@ impl Declarations {
         match self.kinds.get(kind)?.find(field) {
             Found::Declared(shape) => Some(shape),
             Found::Open | Found::Missing => None,
+        }
+    }
+
+    /// The declaration of the field a name of `root` reads, when one describes it.
+    pub fn shape_at(&self, root: &Root, field: &[String]) -> Option<&Shape> {
+        match root {
+            Root::Unchecked => None,
+            Root::Kind(kind) => self.kinds.get(kind)?.at(field),
+            Root::ParticipantRecord => match field.split_first()? {
+                (top, rest) if top == "data" => self.participant_data.as_ref()?.at(rest),
+                _ => None,
+            },
         }
     }
 

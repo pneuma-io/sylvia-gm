@@ -17,6 +17,7 @@
 //! The rules are listed in [`RULES`]. Each finding's `code` is its rule's code. A rule reads only
 //! what the package declares; nothing here names a ruleset, a tool or a campaign.
 
+mod feature_types;
 mod finding;
 pub mod locate;
 pub mod panel_characters;

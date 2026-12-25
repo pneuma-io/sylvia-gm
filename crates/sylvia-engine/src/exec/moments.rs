@@ -36,7 +36,7 @@ pub struct Features {
 impl Features {
     /// The features of a resolved runtime, or `None` when it declares none.
     pub fn read(runtime: &RuntimeTables) -> Option<Self> {
-        Some(Self::new(character_features::declared_in(runtime.section(SECTION)?)?))
+        Some(Self::new(character_features::read(runtime.section(SECTION)?).ok()?))
     }
 
     pub fn new(declared: CharacterFeatures) -> Self {
@@ -254,11 +254,25 @@ fn rows_held(source: &Source, ctx: &mut ExecutionContext<'_>) -> Result<Held, Ex
     let mut held = Vec::with_capacity(rows.len());
     for row in rows.iter() {
         ctx.vars.insert(ROW.into(), row.clone());
-        let Value::Str(id) = evaluate(&source.id, ctx)? else { continue };
+        let id = match evaluate(&source.id, ctx)? {
+            Value::Str(id) => id,
+            Value::None => continue,
+            other => {
+                ctx.record_failed_value(&source.id, format!("the id is no text but {}", other.type_name()));
+                continue;
+            }
+        };
         let level = match &source.level {
             Some(level) => match evaluate(level, ctx)? {
-                Value::Int(level) => Some(level),
-                _ => None,
+                Value::None => None,
+                given => {
+                    let whole = whole_number(&given);
+                    if whole.is_none() {
+                        let reason = format!("the level is no whole number but {}", given.type_name());
+                        ctx.record_failed_value(level, reason);
+                    }
+                    whole
+                }
             },
             None => None,
         };
@@ -266,6 +280,15 @@ fn rows_held(source: &Source, ctx: &mut ExecutionContext<'_>) -> Result<Held, Ex
     }
     ctx.vars.shift_remove(ROW);
     Ok(held)
+}
+
+/// A level as a whole number; a sheet may have saved 3 as 3.0.
+fn whole_number(value: &Value) -> Option<i64> {
+    match value {
+        Value::Int(whole) => Some(*whole),
+        Value::Float(number) => format!("{number:.0}").parse().ok().filter(|_| number.fract() == 0.0),
+        _ => None,
+    }
 }
 
 /// A moment's result while the features speak.

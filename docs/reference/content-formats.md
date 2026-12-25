@@ -476,7 +476,7 @@ combines what they do; a tool never lists them, and a new feature needs no chang
 - `kind` is the state kind of the characters and creatures that hold features.
 - `sources` names the lists that say what they have. `from` reads the list, over `actor` (the
   participant's record) and `actor_state` (their entity); null is an empty list. `id` reads one
-  row's id and `level` how far the holder is in it, both over `row` as well. A lookup by the row that
+  row's id, a text, and `level` how far the holder is in it, a whole number, both over `row` as well. A lookup by the row that
   finds nothing (`actor.data.guilds[row.id]`, for a holder without a guild) is no id. `names` is optional: the
   `definitions` table whose keys are the ids that exist, so a misspelt one is found.
 - `moments` names the points in the rules where features may speak. `gives` says what the tool that
@@ -527,6 +527,11 @@ value: it is a formula when it reads one of those names, and the text itself oth
 asks for quotes round a text it can't tell from a mistyped name. The step's own `gives` are values
 of the tool, and read the tool's names.
 
+`actor` is null for a creature that has no participant record, and a given value may be null too.
+A comparison with null is safe (`actor == null`); a sum, `len()` or a lookup in it can't be worked out.
+Where a tool has no value to give, give one of the declared type that says so (0, false, a text the
+moment lists) rather than null.
+
 Null says nothing, and neither does false for `any`, 0 for `sum` or an empty list for `list`: such a
 feature isn't in `said`. When no feature speaks, `any` is false, `sum` is 0, `highest` and `lowest`
 are null and `list` is empty. `said` holds the labels as the package's author wrote them, so a page
@@ -546,10 +551,12 @@ A package with the section names `character_features.v1` in `compatibility.requi
 source gets it by itself. A Sylvia from before the section then refuses the package by naming that,
 instead of calling its runtime invalid.
 
-The ruleset check reports a feature held through a source or an id that doesn't exist, an answer at
-a moment or with a change that doesn't exist, a comparison with a text the moment never gives, a
-read of a field no kind declares, a step whose holder can't hold features or that gives more or less
-than the moment says, a moment no tool reaches, and a tool that reads something from the result that
+The ruleset check reports a feature held through a source or an id that doesn't exist or through
+two sources in one entry, a source that reads no list or a level that is no number, an answer at
+a moment or with a change that doesn't exist, a change of another type than the moment takes, a
+comparison with a text the moment never gives, a read of a field no kind declares, a step whose
+holder can't hold features, that gives more or less than the moment says or a value it says it never
+is, a moment no tool reaches, and a tool that reads something from the result that
 the moment doesn't give back.
 
 ## Rich unbound profiles
