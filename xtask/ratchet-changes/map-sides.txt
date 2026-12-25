@@ -1,0 +1,4 @@
+# The panel list is filled in as the JSON maps its caller already holds and sends to the page.
+json-maps crates/sylvia-app +2
+# The page test draws an encounter card, whose rows and turn have the keys the card reads.
+ruleset-names tests +3
