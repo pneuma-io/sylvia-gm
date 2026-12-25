@@ -35,7 +35,8 @@ fn scene(bodies: &[(&str, [f64; 3])], geometry: &[Json]) -> AdmittedSpatialScene
 fn solid(id: &str, min: [f64; 3], max: [f64; 3]) -> Json {
     json!({"id": id, "map_id": "field", "volume": {"kind": "box", "min": min, "max": max},
            "active": true, "movement": "blocking", "occupies_cells": false, "visibility": "opaque",
-           "metadata": {"ground": "yes"}})
+           "metadata": {"ground": "yes"},
+           "destroyed": {"active": false, "movement": "passable", "visibility": "clear"}})
 }
 
 /// The lattice of a space `width` wide on 5 by 5 squares: it always fills whole squares.
@@ -208,8 +209,8 @@ fn fifteen_bodies_on_one_point_each_get_a_place_of_their_own_in_120_looks() {
 
 #[test]
 fn a_place_is_as_high_as_asked_and_leaves_out_the_geometry_named() {
-    // A beam 8 above the square nearest the point: room for the body, not for one 10 high.
-    let beam = solid("beam", [50.0, 50.0, 8.0], [55.0, 55.0, 9.0]);
+    // A beam 8 above part of the nearest square: room for the body, not for one 10 high.
+    let beam = solid("beam", [52.6, 50.0, 8.0], [55.0, 55.0, 9.0]);
     let wall = solid("wall", [45.0, 45.0, 0.0], [55.0, 50.0, 10.0]);
     let scene = scene(&[MOVER], &[beam, wall]);
     let origin = [52.0, 51.0, 0.0];
