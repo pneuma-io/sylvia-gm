@@ -39,6 +39,7 @@
     groupedResultCardMarkup,
     labelledEntryMarkup,
     packageActivityLabel,
+    partNotWorkedOut,
     resultCardGroupMember,
     supersededCheckFailures,
     toolResultMarkup,
@@ -505,7 +506,7 @@
         if (stage && status === 'Done') group.lastStage = stage;
         if (label) {
           group.entries.push({ key: message.message_id, label, status, order: correlation?.source_order ?? index });
-          if (routine && !failed && result.result_card == null) hidden.add(index);
+          if (routine && !failed && result.result_card == null && !partNotWorkedOut(content)) hidden.add(index);
         }
       }
     });
@@ -1290,7 +1291,11 @@
     if (failed) readProjection = null;
     updateCampaignOpening(opening, 'history', failed ? 'error' : 'ready');
     if (opening && !failed)
-      opening.refreshHistory = () => renderDMHistory(activity, currentContext(), loadedProjection.value || []);
+      // Older messages may have been loaded since, with the details saved for them.
+      opening.refreshHistory = () => {
+        const shown = state.displayHistory?.sessionId === sessionId ? state.displayHistory.projections : null;
+        renderDMHistory(activity, currentContext(), shown || loadedProjection.value || []);
+      };
     renderDMHistory(activity, currentContext(), loadedProjection.value || [], failed ? 'error' : null);
     return !failed;
   }
@@ -1994,6 +1999,8 @@
           }
         } catch (/** @type {any} */ error) {
           if (!selected()) return;
+          // An answer the rules refuse brings the card's "Set aside" button, in case none works.
+          if (error?.code !== 'outcome_unknown') state.refusedQuestion = aside ? null : questionKey(question);
           // The repaint shows the saved result: possibly this choice, possibly another window's.
           await readSavedQueue(command.sessionId);
           if (!selected()) return;
@@ -2129,6 +2136,10 @@
       });
     });
   }
+  /** @param {JsonRecord} question */
+  function questionKey({ actionId, choiceSequence }) {
+    return `${actionId}/${choiceSequence}`;
+  }
   /**
    * What setting an open question aside does, said before the click. `goesOnWith` is the "no" an
    * offer declares, which the action goes on with.
@@ -2174,7 +2185,8 @@
         payload.status === 'committed' &&
         result.status === 'committed' &&
         result.success !== false &&
-        result.result_card == null
+        result.result_card == null &&
+        !partNotWorkedOut(payload)
       )
         return '';
       return toolResultMarkup(p.safe_payload || {}, key);
@@ -2186,6 +2198,13 @@
         `data-basis-revision="${escapeHtml(String(payload.basis_revision ?? ''))}" ` +
         `data-choice-id="${escapeHtml(payload.choice_id || '')}" ` +
         `data-choice-sequence="${escapeHtml(String(payload.choice_sequence ?? 0))}"`;
+      // Dice the player has seen are not taken back: an answer is the way on, unless none works.
+      const asked = { actionId: payload.action_id || p.action_id, choiceSequence: payload.choice_sequence ?? 0 };
+      const rollStands = payload.roll_stands === true && state.refusedQuestion !== questionKey(asked);
+      const aside = rollStands
+        ? '<span>The dice are already rolled, so the roll stands. Choose one of the answers to go on.</span>'
+        : `<button class="btn btn-secondary btn-sm" data-action="set-mechanics-choice-aside" ${question}>` +
+          `Set aside</button><span>${escapeHtml(setAsideMeans(payload.goes_on_with))}</span>`;
       const buttons = options
         .map(
           (/** @type {JsonRecord} */ option) =>
@@ -2199,9 +2218,7 @@
         `<div class="story-header">Choice required</div>` +
         `<div class="story-text">${escapeHtml(payload.prompt || '')}</div>` +
         `<div class="mechanics-choice-options">${buttons}</div>` +
-        `<div class="mechanics-choice-aside">` +
-        `<button class="btn btn-secondary btn-sm" data-action="set-mechanics-choice-aside" ${question}>` +
-        `Set aside</button><span>${escapeHtml(setAsideMeans(payload.goes_on_with))}</span></div></div>`
+        `<div class="mechanics-choice-aside">${aside}</div></div>`
       );
     }
     if (kind === 'retry') {

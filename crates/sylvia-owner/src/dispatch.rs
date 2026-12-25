@@ -103,6 +103,7 @@ async fn handle(context: &DispatchContext, method: Method, params: &JsonMap) -> 
         M::PreviewPanelAction => answer(context, C::PreviewPanelAction, params).await,
         M::ExecutePanelAction => answer(context, C::ExecutePanelAction, params).await,
         M::PanelActionReceipt => answer(context, C::PanelActionReceipt, params).await,
+        M::PlayerOptions => answer(context, C::PlayerOptions, params).await,
         M::PlayerActionAvailability => answer(context, C::PlayerActionAvailability, params).await,
         M::OpenTurn => answer(context, C::OpenTurn, params).await,
         M::CompleteTurn => answer(context, C::CompleteTurn, params).await,
@@ -314,6 +315,8 @@ async fn handle(context: &DispatchContext, method: Method, params: &JsonMap) -> 
         | M::CancelLocalReport
         | M::LoadDesktopDrafts
         | M::PreviewLocalReport
+        | M::ProblemReport
+        | M::OpenIssuePage
         | M::RecordLocalFault
         | M::SaveDesktopDrafts
         | M::SaveLocalReport

@@ -273,7 +273,22 @@ const question = { choice_id: 'keep-or-take', prompt: 'Keep the <b>old</b> ward?
 const card = (result, status = 'committed') => story()({ kind: 'tool_card', sequence: 4, action_id: 'cast',
   safe_payload: { status, result } });
 
-test('every open question can be set aside, and the card says what that does before the click', () => {
+test('a roll the player has seen stands: the card asks for an answer, until the rules refuse one', async () => {
+  const sandbox = { window: {}, document: { addEventListener() {} } };
+  runFrontend(sandbox, { expose: { projectionQA: ['renderProjection', 'state'] } });
+  const { renderProjection, state } = sandbox.window.projectionQA;
+  const payload = { ...question, action_id: 'cast', basis_revision: 3, choice_sequence: 1, roll_stands: true };
+  const drawn = () => renderProjection({ kind: 'mechanics_choice', action_id: 'cast', safe_payload: payload });
+  assert.doesNotMatch(drawn(), /set-mechanics-choice-aside|nothing is spent/);
+  assert.match(drawn(), /The dice are already rolled, so the roll stands\. Choose one of the answers to go on\./);
+  assert.equal(drawn().match(/data-action="resolve-mechanics-choice"/g).length, 2, 'both answers are there');
+  state.refusedQuestion = 'cast/0';
+  assert.doesNotMatch(drawn(), /set-mechanics-choice-aside/, 'an earlier question of the action');
+  state.refusedQuestion = 'cast/1';
+  assert.match(drawn(), /data-action="set-mechanics-choice-aside"[^>]*>Set aside<\/button>/);
+});
+
+test('every other open question can be set aside, and the card says what that does before the click', () => {
   const payload = { ...question, action_id: 'cast', basis_revision: 3, choice_sequence: 0 };
   const own = story()({ kind: 'mechanics_choice', action_id: 'cast', safe_payload: payload });
   assert.match(own, /data-action="set-mechanics-choice-aside"[^>]*>Set aside<\/button>/);

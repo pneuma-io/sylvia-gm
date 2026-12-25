@@ -612,6 +612,9 @@ fn project(
             .and_then(|decline| pending.choice.options.iter().find(|option| option.option_id == decline));
         if let Some(declined) = declined {
             payload.insert("goes_on_with".into(), declined.label.as_str().into());
+        } else if pending.after_roll {
+            // Setting it aside would take the roll back, so the card asks for an answer.
+            payload.insert("roll_stands".into(), true.into());
         }
         projected.push(PlayerProjection {
             kind: PlayerProjectionKind::MechanicsChoice,

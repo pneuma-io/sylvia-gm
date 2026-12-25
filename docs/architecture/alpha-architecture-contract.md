@@ -343,7 +343,8 @@ refused and nothing changes. A finished action is saved at the revision it was c
 | --- | --- |
 | Campaign File notes: records, journal, plans kept in them, fallback inventory | Still fit: they never touch the state, the characters or the rules version |
 | Messages, knowledge records, interruptions, portraits, panel layout | Still fit: they don't move the campaign's revision |
-| Actions, character bookkeeping, rules updates, sequels and added adventures, preparation and hand-over, stopping the session, renaming, archiving, restoring, deleting | Refused with `mechanics_choice_pending`, so they never meet an open question |
+| Actions, character bookkeeping, rules updates, sequels and added adventures, preparation and hand-over, renaming, archiving, restoring, deleting | Refused with `mechanics_choice_pending`, so they never meet an open question |
+| Stopping the session | Still fit: a player can always stop, and the question is there on return. Not built yet: Stop Session is still refused with `mechanics_choice_pending`, because stopping completes the TURN the question was asked on and an answer needs that TURN open |
 
 The player can always set the question aside instead, from its card or in words to the Game Master
 (`set_mechanics_choice_aside`; `set_question_aside` is the Game Master's operation, offered only while
@@ -351,7 +352,9 @@ a question is open). What becomes of the action follows from what the Ruleset de
 question. One with a `decline` option is an offer raised inside an action that goes on without it: that
 option is taken. Any other question belongs to the action that asked, which is saved as one that did
 not happen: it had written nothing, so nothing was spent. An offer whose "no" the rules refuse drops its
-action too. The saved result keeps the question, what became of the action and the dice that no longer
+action too. A roll the player has seen is never taken back this way: an action that had rolled dice when it
+asked is dropped only when the rules take none of the question's answers, and is otherwise refused with
+`roll_stands`. That is read from the action itself, carried out again up to its question. The saved result keeps the question, what became of the action and the dice that no longer
 count under `set_aside`, and the Story shows them as an entry of its own, never as an answer. An automatic
 step whose question was set aside is not repeated by the app; the Game Master may take it.
 
@@ -1685,7 +1688,8 @@ the ledger resets. Builder and participant requests do not use it.
 - **Declared resets.** A new working-context checkpoint or a changed context owner (campaign,
   session, package lock, model context, route) starts a new epoch. A journaled player or narration
   identity missing from canonical history (rewind, restore, edit) starts a new generation, as does
-  saved journal evidence that fails validation. Working-context compaction is decided from the
+  saved journal evidence that fails validation, or that holds one tool exchange twice
+  (`exchange_repeated`). Working-context compaction is decided from the
   canonical request and its tools, as 0.4.1's previous assembly decided it, so the ledger never
   compacts where that rule sends. The wire decides only a rebase: when
   that rule says send and the wire's excess over the fixed term passes 0.85
