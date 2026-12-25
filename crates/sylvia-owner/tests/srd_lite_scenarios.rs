@@ -7706,13 +7706,11 @@ fn a_level_chosen_on_the_card_applies_after_the_players_confirmation() {
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_declined_level_gives_no_second_hit_point_roll() {
     let bard = [NERI_BARD.as_slice(), &["bane"]].concat();
-    let mut level = neri_bard_2(&bard);
-    level["arguments"]["hp_method"] = json!("roll");
-    let mut card = neri_card(json!([{"source": "bard", "spells": ["bane"]}]));
-    card["hp_method"] = json!("roll");
+    let mut picks = neri_bard_2_picks(&bard);
+    picks["hit_points"] = json!("roll");
     let proposed = offered_as(
-        the_level_is_proposed(json!({"kind": "gm_turn", "message": "", "level_up_choice": card,
-                                     "replies": [level]})),
+        the_level_is_proposed(json!({"kind": "gm_turn",
+            "message": "(OOC: Bard again. I'll roll my Hit Points.)", "replies": [neri_levels(picks)]})),
         "Neri Vale reaches level 2 (Bard 2): 1d8 + 1 HP, rolled when you apply it; Expertise, Jack of All \
          Trades; new spell: Bane.",
     );
