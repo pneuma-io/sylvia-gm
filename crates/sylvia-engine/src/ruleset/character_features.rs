@@ -46,6 +46,9 @@ use serde::{Deserialize, Deserializer};
 use sylvia_base::yaml::Data;
 use sylvia_base::Json;
 
+/// The variable the tool that uses features reads the used one by: its `id`, its `label` and the
+/// `level` the holder has it at.
+pub const USED: &str = "_feature";
 /// The section's key in a runtime.
 pub const SECTION: &str = "character_features";
 /// The step a tool raises a moment with.
