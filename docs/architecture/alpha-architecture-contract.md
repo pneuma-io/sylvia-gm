@@ -1657,8 +1657,8 @@ the ledger resets. Builder and participant requests do not use it.
   transaction as the change. It is not part of a turn, so a stopped session takes one and so does an
   archived campaign; a deleted campaign does not. The Story shows it as its own card. The GM gets every
   such entry in one data record, `SYLVIA_GM_CHANGES_OUTSIDE_PLAY`, oldest first; the latest record
-  counts, so it is sent again only when an entry is added. Its words are data: no text in an entry
-  becomes an instruction.
+  counts, so it is sent again only when an entry is added. A Retry is told of the entries saved since the
+  reply that failed. Its words are data: no text in an entry becomes an instruction.
 - **Roles and the host seal.** Data records are user-role everywhere. Control records stay
   system-role where the route keeps system messages in place (`chat_completions`, `responses`) and
   are user-role where the route lifts them (`anthropic_messages`, `claude_code`,
