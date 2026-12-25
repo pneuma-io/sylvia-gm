@@ -23,6 +23,7 @@ use sylvia_domain::package_library::PackageLockRecord;
 use sylvia_domain::provider_records::ProviderPrivateRecord;
 use sylvia_domain::session::{SessionContext, SessionMessage, SessionMessageKind, SessionRecord};
 use sylvia_provider::BoxFuture;
+use sylvia_store::actions::SettledAction;
 
 /// The reads the request assembly makes.
 pub trait OpeningReads: Send + Sync {
@@ -282,6 +283,17 @@ pub trait TurnOwner: OpeningReads {
     fn dropped_last<'a>(&'a self, campaign_id: &'a str) -> BoxFuture<'a, CodedResult<Option<String>>> {
         let _ = campaign_id;
         Box::pin(async { Ok(None) })
+    }
+
+    /// What became of each of `action_ids` that is over, with the player's answer to its question
+    /// (`AuthorityStore::settled_actions`).
+    fn settled_actions<'a>(
+        &'a self,
+        campaign_id: &'a str,
+        action_ids: Vec<String>,
+    ) -> BoxFuture<'a, CodedResult<Vec<SettledAction>>> {
+        let _ = (campaign_id, action_ids);
+        Box::pin(async { Ok(Vec::new()) })
     }
 
     /// The saved attempt facts the activity indicator reads, without the conversation.

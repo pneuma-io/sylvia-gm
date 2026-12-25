@@ -175,6 +175,15 @@ fn repeats_an_exchange(entries: &[JsonMap], keys: &HashSet<&String>) -> bool {
     })
 }
 
+/// Whether the journal holds a later message of the player's and lacks an earlier one. Added now, the
+/// earlier one would read as said last.
+fn lacks_an_earlier_message(journaled: &[Json], keys: &[String]) -> bool {
+    let players = |key: &&String| key.starts_with("user:");
+    let held = |key: &String| journaled.iter().any(|seen| seen.as_str() == Some(key));
+    let mut after_a_gap = keys.iter().filter(players).skip_while(|key| held(key));
+    after_a_gap.any(held)
+}
+
 fn entry_message(entry: &JsonMap) -> &JsonMap {
     entry.get("m").and_then(Json::as_object).expect("a journal entry's message")
 }
@@ -529,6 +538,12 @@ impl ContextLedger {
             state = JournalState::fresh(&epoch, Json::from(journal_int(&state.generation)? + 1));
             journaled.clear();
             reset = Some("identity_missing".into());
+        }
+        if lacks_an_earlier_message(&journaled, &keys) {
+            // A journal saved when a message whose reply ended at a question was left out.
+            state = JournalState::fresh(&epoch, Json::from(journal_int(&state.generation)? + 1));
+            journaled.clear();
+            reset = Some("message_restored".into());
         }
         if repeats_an_exchange(&state.entries, &key_set) {
             // A journal saved when a response's calls were journaled again after it ended.

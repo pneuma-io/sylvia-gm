@@ -4,6 +4,7 @@
 //! - [`context`]: the adapter's construction and the campaign context it projects.
 //! - [`messages`]: the GM request's canonical messages.
 //! - [`tagged`]: a message and its context-ledger tags.
+//! - `question_replies`: the calls of a reply that ended at the rules' question to the player.
 //! - [`request`]: one provider round's request.
 //! - [`texts`]: the GM request's fixed texts and the small messages built from them.
 //! - [`control_texts`]: the turn's application-owned control messages.
@@ -20,6 +21,7 @@ pub mod ledger_route;
 pub mod local_window;
 pub mod messages;
 pub mod narration_facts;
+mod question_replies;
 pub mod request;
 pub mod tagged;
 pub mod texts;

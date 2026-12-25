@@ -928,6 +928,30 @@ fn a_journal_that_repeats_an_exchange_starts_again() {
     }
 }
 
+/// A campaign saved while a message whose reply ended at a question was left out of every later request:
+/// the next request starts the journal again with that message in its place, and the one after it
+/// continues that journal.
+#[test]
+fn a_journal_that_lacks_an_earlier_message_starts_again() {
+    for (transport, mut route) in routes() {
+        let fixed: Vec<Tagged> = canonical(0);
+        let (first, second) = (exchange("user:message-1", "call-1"), exchange("user:message-2", "call-2"));
+        let saved: Vec<Tagged> = fixed.iter().chain(&second).cloned().collect();
+        route.request_with("context-1", &saved, &catalog());
+        let whole: Vec<Tagged> = fixed.iter().chain(&first).chain(&second).cloned().collect();
+        let repaired = route.request_with("context-1", &whole, &catalog());
+        assert_eq!(reset_of(&repaired), Some("message_restored"), "{transport}");
+        let next: Vec<Tagged> = whole.iter().cloned().chain(exchange("user:message-3", "call-3")).collect();
+        let after = route.request_with("context-1", &next, &catalog());
+        assert_eq!(reset_of(&after), None, "{transport}");
+        let place = |call: &str| {
+            let calls = after.state.entries.iter().map(|entry| entry["m"]["tool_calls"][0]["id"].as_str());
+            calls.clone().position(|id| id == Some(call))
+        };
+        assert!(place("call-1") < place("call-2") && place("call-2") < place("call-3"), "{transport}");
+    }
+}
+
 /// A model that used one call id twice after the same message, in a reply that then failed: the retry
 /// carries only the first of the calls, and the journal goes on as it was.
 #[test]

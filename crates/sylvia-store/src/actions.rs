@@ -89,6 +89,14 @@ enum Resolution {
     Commit { command: Box<CommitAction>, aliases: Vec<String>, taken: Option<Taken> },
 }
 
+/// An action that is over, carried out or dropped.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SettledAction {
+    pub receipt: ActionReceipt,
+    /// The question the player answered last and the answer, by their ids in the Ruleset.
+    pub answer: Option<(String, String)>,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct IdempotencyHit {
     pub payload_hash: String,
@@ -870,6 +878,44 @@ impl AuthorityStore {
             campaign_id,
             action_id,
         )
+    }
+
+    /// What became of each of `action_ids` that is over, in that order, with the player's last answer
+    /// where it asked a question. An action still waiting for an answer isn't saved yet.
+    pub fn settled_actions(
+        &self,
+        campaign_id: &str,
+        action_ids: &[String],
+    ) -> StoreResult<Vec<SettledAction>> {
+        let connection = self.connect_read_only()?;
+        let answered = crate::mechanics_choices::table_exists(&connection, "mechanics_choice_resolutions")?;
+        let mut settled = Vec::new();
+        for action_id in action_ids {
+            let Some(row) = one_row(
+                &connection,
+                "SELECT action_id, status, result_json, resulting_revision \
+                 FROM actions WHERE campaign_id = ? AND action_id = ?",
+                &[&campaign_id, action_id],
+            )?
+            else {
+                continue;
+            };
+            let answer = if answered {
+                one_row(
+                    &connection,
+                    "SELECT choice_id, option_id FROM mechanics_choice_resolutions \
+                     WHERE campaign_id = ? AND action_id = ? ORDER BY rowid DESC LIMIT 1",
+                    &[&campaign_id, action_id],
+                )?
+            } else {
+                None
+            };
+            let answer = answer
+                .map(|row| StoreResult::Ok((stored_text(&row[0])?, stored_text(&row[1])?)))
+                .transpose()?;
+            settled.push(SettledAction { receipt: receipt_from(campaign_id, &row)?, answer });
+        }
+        Ok(settled)
     }
 
     pub fn action_receipt(&self, campaign_id: &str, action_id: &str) -> StoreResult<ActionReceipt> {

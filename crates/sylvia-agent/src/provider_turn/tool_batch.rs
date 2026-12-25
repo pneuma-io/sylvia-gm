@@ -1067,6 +1067,22 @@ pub(crate) fn without_replay_evidence(mut result: Json) -> Json {
     result
 }
 
+/// A saved mechanic result as the GM reads it: the outcome and its card, without the engine's working
+/// and what only the page shows. An action that did not happen keeps all it says.
+pub(crate) fn for_the_model(result: &Json, committed: bool) -> Json {
+    let kept = match (result, committed) {
+        (Json::Object(result), true) => Json::Object(
+            result
+                .iter()
+                .filter(|(key, _)| key.as_str() != "context" && !PRESENTATION_KEYS.contains(&key.as_str()))
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect(),
+        ),
+        _ => result.clone(),
+    };
+    without_replay_evidence(kept)
+}
+
 /// One `{"role": "tool", ...}` result message of the round.
 fn tool_message(assembly: &ToolCallAssembly, content: &Json) -> Tagged {
     Tagged::plain(object(vec![
@@ -1192,19 +1208,7 @@ pub async fn reconcile_tool_batch(
             state.locals.required_tool_failures.insert(assembly.call_id.clone());
         }
         // Narration facts use the full receipt; model history needs the outcome and card.
-        let model_result = match (&result_payload, committed) {
-            (Json::Object(result), true) => Json::Object(
-                result
-                    .iter()
-                    .filter(|(key, _)| {
-                        key.as_str() != "context" && !PRESENTATION_KEYS.contains(&key.as_str())
-                    })
-                    .map(|(k, v)| (k.clone(), v.clone()))
-                    .collect(),
-            ),
-            _ => result_payload.clone(),
-        };
-        let mut model_result = without_replay_evidence(model_result);
+        let mut model_result = for_the_model(&result_payload, committed);
         // In a response shown in beats, the lines the Ruleset chose for the player are shown with
         // this result; the model is told they were shown in place of receiving them as guidance.
         let outcome_lines = if committed && state.locals.presented.is_some() {
