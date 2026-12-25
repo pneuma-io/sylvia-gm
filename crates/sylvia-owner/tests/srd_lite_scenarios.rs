@@ -7179,6 +7179,15 @@ fn the_road_refuge_award() -> J {
     ], "expect": expect})
 }
 
+/// The same award for an elf whose sheet has no lineage: the card asks for it too.
+fn the_road_refuge_award_of_an_elf_without_a_lineage() -> J {
+    let mut award = the_road_refuge_award();
+    let missing = award["expect"].as_array_mut().unwrap().iter_mut();
+    let missing = missing.into_iter().find(|expected| expected["path"] == json!([0, "missing"])).unwrap();
+    missing["equals"].as_array_mut().unwrap().push(json!("lineage"));
+    award
+}
+
 /// Sylvia proposes Neri's bard level 2: the engine asks the player to confirm, and the turn waits
 /// for the answer.
 fn the_level_is_proposed(step: J) -> J {
@@ -11988,7 +11997,7 @@ fn a_042_elf_these_rules_would_not_make_fights_and_gains_a_level() {
                 ],
                 json!([committed(2), committed(3)]),
             ),
-            the_road_refuge_award(),
+            the_road_refuge_award_of_an_elf_without_a_lineage(),
             the_level_is_proposed(json!({"kind": "gm_turn", "message": "",
                 "level_up_choice": neri_card(json!([{"source": "bard", "spells": ["bane"]}])),
                 "replies": [with_lineage]})),
@@ -12501,8 +12510,8 @@ fn a_042_warlock_puts_the_invocation_from_their_notes_on_the_sheet() {
                 step("Two at once? (OOC: Eldritch Mind and Pact of the Blade.)",
                     vec![levels(json!(["eldritch_mind", "pact_of_the_blade"]))],
                     json!([{"subject": "tool_results", "path": [0, "result", "status"], "equals": "rejected"}])),
-                step("(OOC: Eldritch Mind.)", vec![levels(json!(["eldritch_mind"]))],
-                    json!([{"subject": "receipt", "path": ["choice", "choice_id"], "equals": "srd-level-up"}])),
+                {"kind": "gm_turn", "message": "(OOC: Eldritch Mind.)", "replies": [levels(json!(["eldritch_mind"]))],
+                 "expect": [{"subject": "receipt", "path": ["choice", "choice_id"], "equals": "srd-level-up"}]},
                 {"kind": "resolve_choice", "option": "apply", "expect": [held(json!([
                     option("eldritch_mind", "Eldritch Mind"),
                     option("armor_of_shadows", "Armor of Shadows"),
@@ -12745,6 +12754,7 @@ fn a_levelled_bard_casts_with_the_slot_the_level_gave() {
             json!({"class": "bard", "hit_points": "fixed", "choice": {"expertise": ["performance", "persuasion"]},
                    "spell_learning": {"bard_spells": ["bane"]}}),
             json!({"class": "bard", "hit_points": "fixed", "subclass": "college_of_lore",
+                   "subclass_choice": {"bonus_proficiencies": ["arcana", "history", "nature"]},
                    "spell_learning": {"bard_spells": ["suggestion"]}}),
         ],
     );
