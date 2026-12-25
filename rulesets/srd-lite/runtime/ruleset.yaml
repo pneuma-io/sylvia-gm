@@ -14026,7 +14026,15 @@ definitions:
         kind: option
         choose: 1
         option_set: divine_order
-        options: []
+        options:
+        - id: protector
+          name: Protector
+          min_level: 0
+          note: ''
+        - id: thaumaturge
+          name: Thaumaturge
+          min_level: 0
+          note: ''
         within: []
     - level: 2
       attacks_per_action: 1
@@ -14335,7 +14343,15 @@ definitions:
         kind: option
         choose: 1
         option_set: primal_order
-        options: []
+        options:
+        - id: magician
+          name: Magician
+          min_level: 0
+          note: ''
+        - id: warden
+          name: Warden
+          min_level: 0
+          note: ''
         within: []
     - level: 2
       attacks_per_action: 1
@@ -17505,7 +17521,15 @@ definitions:
         kind: option
         choose: 1
         option_set: hunters_prey
-        options: []
+        options:
+        - id: colossus_slayer
+          name: Colossus Slayer
+          min_level: 0
+          note: ''
+        - id: horde_breaker
+          name: Horde Breaker
+          min_level: 0
+          note: ''
         within: []
     rogue:
     - id: thief
