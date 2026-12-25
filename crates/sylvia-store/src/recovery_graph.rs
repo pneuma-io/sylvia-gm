@@ -17,7 +17,7 @@ use crate::rows::{exists, named_rows, stored_text, value_int, Named};
 use crate::schema::{self, CAMPAIGN_SCHEMA_VERSION};
 use crate::stored_construction::OperationResult;
 use rusqlite::types::Value;
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension};
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{CampaignLifecycleResult, LifecycleState, WriterRole};
@@ -573,8 +573,28 @@ impl<'a> Recovery<'a> {
         exists(connection, "SELECT 1 FROM campaigns WHERE campaign_id = ?", &[&self.staged.campaign_id])
     }
 
+    /// The name of the archive's campaign when this profile has it in the Trash.
+    fn name_in_trash(&self, connection: &Connection) -> StoreResult<Option<String>> {
+        Ok(connection
+            .query_row(
+                "SELECT display_name FROM campaigns WHERE campaign_id = ? AND lifecycle = ?",
+                [self.staged.campaign_id.as_str(), LifecycleState::Tombstoned.as_str()],
+                |row| row.get(0),
+            )
+            .optional()?)
+    }
+
     /// Every collision and reuse decision, before any write.
     fn plan(&self, connection: &Connection) -> StoreResult<RecoveryPlan> {
+        if let Some(name) = self.name_in_trash(connection)? {
+            return Err(rejected(
+                &format!(
+                    "“{name}” is in the Trash. Restore it from the Trash on Home, or delete it there \
+                     permanently and then recover this file again."
+                ),
+                "portable_recovery_campaign_in_trash",
+            ));
+        }
         if self.campaign_exists(connection)? {
             return Err(rejected(
                 "Portable recovery campaign identity collision: campaign already exists",

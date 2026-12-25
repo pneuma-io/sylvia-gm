@@ -167,6 +167,21 @@ fn check_trashed(connection: &Connection, command: &PurgeCommand<'_>) -> StoreRe
     Ok(())
 }
 
+/// Unused space the database keeps for its next writes rather than being rewritten to return it.
+const KEPT_FREE_BYTES: i64 = 1 << 20;
+
+/// Give the disk back what a deleted campaign took: SQLite keeps the pages of deleted rows in the
+/// file until it is rewritten. The deletion is already saved, so a rewrite that can't run (it needs
+/// room for a second copy) only leaves the space for later campaigns to use.
+fn return_free_space(connection: &Connection) {
+    let pragma = |name: &str| connection.query_row(&format!("PRAGMA {name}"), [], |row| row.get::<_, i64>(0));
+    if let (Ok(pages), Ok(size)) = (pragma("freelist_count"), pragma("page_size")) {
+        if pages.saturating_mul(size) > KEPT_FREE_BYTES {
+            let _ = connection.execute_batch("VACUUM; PRAGMA wal_checkpoint(TRUNCATE);");
+        }
+    }
+}
+
 fn verify_campaign_purge_cleanup(connection: &Connection, campaign_id: &str) -> StoreResult<()> {
     for table in CAMPAIGN_TABLES {
         if exists(
@@ -248,7 +263,10 @@ impl AuthorityStore {
         let mut commit_started = false;
         let outcome = self.purge_transaction(&connection, command, &mut commit_started);
         let error = match outcome {
-            Ok(result) => return Ok(result),
+            Ok(result) => {
+                return_free_space(&connection);
+                return Ok(result);
+            }
             Err(error) => error,
         };
         if !connection.is_autocommit() {

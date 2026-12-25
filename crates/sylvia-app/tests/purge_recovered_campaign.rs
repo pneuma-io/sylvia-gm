@@ -48,6 +48,53 @@ fn count(database: &Path, query: &str) -> i64 {
     rusqlite::Connection::open(database).unwrap().query_row(query, [], |row| row.get(0)).unwrap()
 }
 
+/// Deleting a campaign makes the profile's file smaller by what the campaign took. Its file isn't
+/// recovered over it while it is in the Trash: the refusal names the campaign and says where it is.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn deleting_a_campaign_gives_its_disk_space_back() {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("sylvia-app").join("purge-space");
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    let database = folder.join("authority.sqlite3");
+    std::fs::write(&database, gunzip("../sylvia-store/tests/vectors/packages/seed_fresh.sqlite3.gz"))
+        .unwrap();
+    let archive = workshop_archive(&folder);
+    let path = database.clone();
+    let (store, thread) =
+        StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&path, None)).unwrap();
+    recover_campaign(&store, "rec-w", &archive).await.unwrap();
+    // The space a long campaign leaves when its rows are deleted.
+    rusqlite::Connection::open(&database)
+        .unwrap()
+        .execute_batch(
+            "CREATE TABLE long_story (text BLOB); INSERT INTO long_story VALUES (zeroblob(20000000)); \
+             DROP TABLE long_story;",
+        )
+        .unwrap();
+    trash_campaign(&store, "trash-w", WORKSHOP, 0, None).await.unwrap();
+
+    let refused = recover_campaign(&store, "rec-again", &archive).await.unwrap_err();
+    let refused = refused.rejection().unwrap();
+    assert_eq!(refused.code, "portable_recovery_campaign_in_trash");
+    assert!(refused.message.contains("is in the Trash. Restore it from the Trash on Home"), "{refused:?}");
+
+    let size = || std::fs::metadata(&database).unwrap().len();
+    // What was saved so far is in the file itself, not beside it.
+    let checkpoint = "PRAGMA wal_checkpoint(TRUNCATE)";
+    rusqlite::Connection::open(&database).unwrap().query_row(checkpoint, [], |_| Ok(())).unwrap();
+    let before = size();
+    assert!(before > 20_000_000, "{before}");
+    purge_campaign(&store, "purge-w", WORKSHOP, 1, &format!("permanently purge {WORKSHOP}"), None, None)
+        .await
+        .unwrap();
+    let after = size();
+    assert!(after < before - 20_000_000, "{before} to {after} bytes");
+    drop(store);
+    tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
+    AuthorityStore::open_for_application_owner(&database, None).unwrap().close();
+    let _ = std::fs::remove_dir_all(folder);
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_recovered_campaign_without_a_candidate_purges() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("sylvia-app").join("purge-recovered");
