@@ -439,13 +439,14 @@ impl AuthorityStore {
         })
     }
 
-    /// `redirect_interruption(session_id=..., message_id=..., content=..., interruption=...,
-    /// attempt_id=...)`: save a GM session's replacement input and reserve its continuation for
-    /// the interruption, in one transaction.
+    /// Save a GM session's replacement input (`kind`: the player's own message, or the request for
+    /// the response to a pressed action) and reserve its continuation for the interruption, in one
+    /// transaction.
     pub fn redirect_interruption(
         &self,
         session_id: &str,
         message_id: &str,
+        kind: sylvia_domain::session::SessionMessageKind,
         content: &JsonMap,
         interruption: &NarrationInterruption,
         attempt_id: &str,
@@ -478,14 +479,7 @@ impl AuthorityStore {
             if saved.is_some() {
                 return Err(idempotency_conflict("Continuation identity already has saved output"));
             }
-            crate::sessions::append_message(
-                connection,
-                session_id,
-                message_id,
-                sylvia_domain::session::SessionMessageKind::User,
-                content,
-                None,
-            )?;
+            crate::sessions::append_message(connection, session_id, message_id, kind, content, None)?;
             connection.execute(
                 "UPDATE narration_interruptions SET resolving_retry_id = ? \
                  WHERE campaign_id = ? AND interruption_id = ?",
