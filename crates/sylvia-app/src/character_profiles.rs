@@ -458,9 +458,56 @@ impl PlayerLooks {
     }
 }
 
+/// `profile` as a model reads it: without the kept settings of another app, and without which file and
+/// picture the character came with, which only the player's screens show.
+pub fn for_a_model(profile: &Json) -> Json {
+    let mut told = without_kept_settings(profile);
+    if let Some(members) = told.as_object_mut() {
+        members.shift_remove("import_source");
+        if let Some(assets) = members.get_mut("assets").and_then(Json::as_array_mut) {
+            assets.retain(|asset| asset["uri"] != PORTRAIT_URI);
+            if assets.is_empty() {
+                members.shift_remove("assets");
+            }
+        }
+    }
+    told
+}
+
+/// The profile a model's draft is saved as: with the file and picture of `source`, the saved character
+/// the draft is an edit of by Sylvia's own records, and never with a file the draft itself names. Anything else wrong with
+/// `data` is left for the check of the profile to say.
+pub fn draft_to_save(data: &[u8], source: Option<&CharacterProfile>) -> Vec<u8> {
+    let Ok(Json::Object(mut draft)) = parse(data) else { return data.to_vec() };
+    let claimed = draft.shift_remove("import_source").is_some();
+    let whole = source.map(|source| without_kept_settings(&source.profile)).unwrap_or_default();
+    if let Some(origin) = whole.get("import_source") {
+        draft.insert("import_source".into(), origin.clone());
+        let is_portrait = |asset: &Json| asset["uri"] == PORTRAIT_URI;
+        let portrait: Vec<Json> = whole["assets"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|asset| is_portrait(asset))
+            .cloned()
+            .collect();
+        if !portrait.is_empty() || draft.contains_key("assets") {
+            // Assets that aren't a list stay as they are, for the check to refuse.
+            let assets = draft.entry("assets").or_insert_with(|| Json::Array(Vec::new()));
+            if let Some(assets) = assets.as_array_mut() {
+                assets.retain(|asset| !is_portrait(asset));
+                assets.extend(portrait);
+            }
+        }
+    } else if !claimed {
+        return data.to_vec();
+    }
+    canonical_json_bytes(&Json::Object(draft))
+}
+
 /// `value` without the settings of another app a profile keeps for the player (on the profile, its
-/// lore and each lore entry) and without the name of the lorebook that app linked to it. A model, a
-/// campaign and anything else a profile is copied to gets this form; only the library holds them.
+/// lore and each lore entry) and without the name of the lorebook that app linked to it. A campaign
+/// saves this form, and a model gets less ([`for_a_model`]); only the library holds them.
 pub fn without_kept_settings(value: &Json) -> Json {
     fn remove(value: &mut Json) {
         if let Some(members) = value.as_object_mut() {

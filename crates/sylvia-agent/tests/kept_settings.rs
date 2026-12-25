@@ -1,19 +1,25 @@
-//! The settings another app kept in a character file stay in the player's library. Each way a
-//! saved character reaches a model, or a campaign, is given the character without them. Every
-//! text here was written for these tests.
+//! The settings another app kept in a character file stay in the player's library, and so does which
+//! file and picture the character came with. Each way a saved character reaches a model is given the
+//! character without them, and a campaign without the settings. Every text here was written for these
+//! tests.
 
 use serde_json::json;
+use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::Arc;
-use sylvia_agent::builder::character_profile_tools::character_profile_tools;
+use sylvia_agent::builder::character_profile_tools::{card_import, character_profile_tools, OpenedDrafts};
+use sylvia_agent::builder::evidence::{builder_tool_evidence, tool_call_details};
+use sylvia_agent::builder::tools::handlers::{builder_workspace_tools, Workspace};
 use sylvia_app::character_card_import::{
     confirm_card_preview, save_character_card_import, stage_card_preview,
 };
 use sylvia_app::character_chat::persona_prompt;
-use sylvia_app::character_profiles::{load_character_profile, CharacterProfile};
+use sylvia_app::character_profiles::{load_character_profile, save_character_profile, CharacterProfile};
 use sylvia_app::no_ruleset_party::{resolve_party, saved_card, PlayerChoice, PARTY_INPUT_KEY};
 use sylvia_base::{Json, JsonMap};
+use sylvia_domain::session::SessionMessageKind;
+use sylvia_store::AuthorityStore;
 
 /// In every setting of the test's file, and in nothing the character itself says.
 const SETTING: &str = "Quillon setting";
@@ -106,6 +112,7 @@ fn the_builders_tools_show_none_of_the_settings() {
         Arc::new(|_: &[u8]| Ok(JsonMap::new())),
         Arc::new(move |id: &str, digest: &str| load_character_profile(&storage, id, Some(digest))),
         Some(Arc::new(move |data: &[u8]| save_character_card_import(&import_storage, "again", data, None))),
+        OpenedDrafts::default(),
     )
     .unwrap();
     let call = |name: &str, arguments: Json| {
@@ -131,11 +138,6 @@ fn the_builders_tools_show_none_of_the_settings() {
     let entry = call("read_character_profile_section", with(json!({"section": "lore", "entry_id": entry})));
     tells_only_the_story(&entry.to_string(), "one lore entry");
 
-    // Where the character came from: its file, and nothing the file says.
-    let origin = call("read_character_profile_section", with(json!({"section": "import_source"})));
-    let origin: BTreeSet<&str> = origin["content"].as_object().unwrap().keys().map(String::as_str).collect();
-    assert_eq!(origin, BTreeSet::from(["byte_count", "container", "format", "sha256"]));
-
     let preview = call("preview_character_card_import", json!({"path": "card.json"}));
     tells_only_the_story(&preview["profile_preview"].to_string(), "the previewed character");
     assert!(!preview.to_string().contains(SETTING), "the preview's report: {preview}");
@@ -150,6 +152,157 @@ fn the_builders_tools_show_none_of_the_settings() {
     tells_only_the_story(&draft, "the opened draft");
     let checked = call("check_character_profile_draft", json!({"path": "draft.json"}));
     assert_eq!(checked["valid"], true, "{checked}");
+}
+
+/// A picture of one pixel.
+const PICTURE: &str =
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=";
+
+#[test]
+fn the_builder_is_not_told_which_file_or_picture_a_character_came_with() {
+    let folder = Folder::new("picture");
+    let file = json!({"type": "marinara_persona", "version": 1, "data": {
+        "name": "Wren", "personaVersion": "1.0", "description": "Rows the Saltmarsh ferry.",
+        "avatar": format!("data:image/png;base64,{PICTURE}"),
+    }});
+    let workspace = folder.0.join("workspace");
+    std::fs::write(workspace.join("wren.json"), file.to_string()).unwrap();
+    let saved = save_character_card_import(&folder.0, "wren", file.to_string().as_bytes(), None).unwrap();
+    let load = |id: &Json| load_character_profile(&folder.0, id.as_str().unwrap(), None).unwrap();
+    let wren = load(&saved["id"]);
+    let art = wren.looks().portrait.expect("Wren has a picture");
+    let checksum = art.strip_prefix("imported-").unwrap();
+    // The tools of the first turn after Sylvia is closed and opened again, with what the chat saved.
+    let open_sylvia = || {
+        let mut store =
+            AuthorityStore::open_for_application_owner(&folder.0.join("authority.sqlite3"), None).unwrap();
+        store.prepare_new_campaign_storage().unwrap();
+        store
+    };
+    open_sylvia().create_builder_chat("chat", "standin", "standin/model", "Wren").unwrap();
+    let turn = || {
+        let chat = open_sylvia().session_context("chat").unwrap();
+        let opened = OpenedDrafts::from_receipts(chat.messages.iter().map(|message| message.content()));
+        let (saving, reading) = (folder.0.clone(), folder.0.clone());
+        let mut tools = character_profile_tools(
+            &workspace,
+            Arc::new(move |data: &[u8]| {
+                let saved = save_character_profile(&saving, &format!("copy {}", data.len()), data)?;
+                Ok(saved.catalog_payload().as_object().unwrap().clone())
+            }),
+            Arc::new(move |id: &str, digest: &str| load_character_profile(&reading, id, Some(digest))),
+            Some(card_import(folder.0.clone(), "builder".into())),
+            opened.clone(),
+        )
+        .unwrap();
+        let files = builder_workspace_tools(&Arc::new(Workspace::new(&workspace, true)), false).unwrap();
+        tools.extend(files.into_iter().map(|tool| opened.following(tool)));
+        tools
+    };
+    // An answer's `version` is the checksum of a workspace file the Builder can read itself.
+    let tools = RefCell::new(turn());
+    let call = |name: &str, arguments: Json| {
+        let handler = tools.borrow().iter().find(|tool| tool.name == name).unwrap().handler.clone();
+        let mut answer = handler(arguments.as_object().unwrap()).unwrap();
+        save_receipt(&open_sylvia(), name, &arguments, &answer);
+        let version = answer.as_object_mut().unwrap().shift_remove("version");
+        not_told(&answer.to_string(), checksum);
+        (answer, version.unwrap_or(Json::Null))
+    };
+    let exact = |more: Json| {
+        let mut arguments =
+            json!({"artifact_id": wren.artifact_id, "expected_content_sha256": wren.content_sha256});
+        arguments.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        arguments
+    };
+
+    for section in wren.profile.as_object().unwrap().keys() {
+        call("read_character_profile_section", exact(json!({"section": section})));
+    }
+    let (preview, version) = call("preview_character_card_import", json!({"path": "wren.json"}));
+    tells_only_the_story(&preview.to_string(), "the preview");
+    let (imported, _) =
+        call("import_character_card", json!({"path": "wren.json", "expected_version": version}));
+    assert_eq!(load(&imported["id"]).looks(), wren.looks(), "an import the Builder makes has the picture");
+
+    let open = |file: &str| {
+        let (opened, version) = call("open_character_profile", exact(json!({"destination_path": file})));
+        assert_eq!(opened["success"], true, "{opened}");
+        not_told(&std::fs::read_to_string(workspace.join(file)).unwrap(), checksum);
+        version
+    };
+    let edit = |file: &str, version: &Json, old: &str, new: &str| {
+        let arguments = json!({"path": file, "expected_version": version, "old_text": old, "new_text": new});
+        let (edited, version) = call("edit_file", arguments);
+        assert_eq!(edited["success"], true, "{edited}");
+        version
+    };
+    let write = |file: &str, version: Option<&Json>, text: &str| {
+        let mut arguments = json!({"path": file, "content": text});
+        if let Some(version) = version {
+            arguments["expected_version"] = version.clone();
+        }
+        let (written, version) = call("write_file", arguments);
+        assert_eq!(written["success"], true, "{written}");
+        version
+    };
+    let publish = |file: &str, version: &Json| {
+        let (checked, _) = call("check_character_profile_draft", json!({"path": file}));
+        assert_eq!(checked["valid"], true, "{checked}");
+        let arguments = json!({"path": file, "expected_version": version});
+        let (saved, _) = call("publish_character_profile", arguments);
+        (load(&saved["id"]), checked["message"].is_string())
+    };
+
+    // Renamed, she is still the character that was opened, so she keeps the picture.
+    let version = open("draft.json");
+    let version = edit("draft.json", &version, "\"Wren\"", "\"Rook\"");
+    let (rook, _) = publish("draft.json", &version);
+    assert_eq!((rook.profile["name"].as_str(), rook.looks()), (Some("Rook"), wren.looks()));
+
+    // So she does after more edits once Sylvia was closed and opened again.
+    *tools.borrow_mut() = turn();
+    let version = edit("draft.json", &version, "Rows the", "Mends the");
+    let (later, told) = publish("draft.json", &version);
+    assert_eq!((later.looks(), told), (wren.looks(), false));
+    assert_eq!(later.profile["biography"]["description"], "Mends the Saltmarsh ferry.");
+
+    // Someone else gets no picture, written over her draft or at another path. Neither does a draft that
+    // says it came with her file, with the right checksum.
+    let mut other = wren.profile.clone();
+    other["name"] = "Old Bram".into();
+    other["biography"]["description"] = "Keeps the Saltmarsh light.".into();
+    let (bram, told) = publish("draft.json", &write("draft.json", Some(&version), &other.to_string()));
+    assert_eq!((bram.looks().portrait, told), (None, true));
+    let (bram, told) = publish("bram.json", &write("bram.json", None, &other.to_string()));
+    assert_eq!((bram.looks().portrait, told), (None, false));
+
+    // Once the character it was opened from is gone, the copy is saved without a picture.
+    let version = open("late.json");
+    let version = edit("late.json", &version, "Rows the", "Sold the");
+    std::fs::remove_dir_all(folder.0.join("character-profiles").join(&wren.artifact_id)).unwrap();
+    assert_eq!(publish("late.json", &version).0.looks().portrait, None);
+}
+
+/// Save the receipt of a tool's `answer` in the chat, as a Builder turn does.
+fn save_receipt(store: &AuthorityStore, name: &str, arguments: &Json, answer: &Json) {
+    let saved = store.session_context("chat").unwrap().messages.len();
+    let call = json!({"role": "assistant", "tool_calls": [
+        {"id": "call", "function": {"name": name, "arguments": arguments.to_string()}},
+    ]});
+    let result = json!({"role": "tool", "tool_call_id": "call", "content": answer.to_string()});
+    let calls = tool_call_details(&[call.as_object().unwrap().clone()]);
+    let receipt = builder_tool_evidence(result.as_object().unwrap(), &calls).unwrap();
+    let id = format!("receipt-{saved}");
+    store.append_agent_message("chat", &id, SessionMessageKind::Evidence, &receipt, None).unwrap();
+}
+
+/// `text` holds neither the checksum of a character's file, which is its picture's id, nor a mention of
+/// it, nor which character a draft was opened from in the draft's own words.
+fn not_told(text: &str, checksum: &str) {
+    for place in [checksum, "import_source", "card://", "opened_from"] {
+        assert!(!text.contains(place), "the Builder is told of the file: {text}");
+    }
 }
 
 #[test]
