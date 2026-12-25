@@ -94,6 +94,17 @@ test('a long character list has a box to find one, and reads the pictures in vie
     await find.fill('nobody here');
     await page.getByText('No character matches.').waitFor();
     assert.equal(await shown.count(), 2, 'both chosen characters stay');
+    await choices.filter({ hasText: 'Tamsin Rook' }).locator('input').uncheck();
+    await choices.first().locator('input').uncheck();
+    // The character the player plays isn't offered as a companion, so she isn't found there either.
+    await find.fill('tamsin');
+    assert.equal(await page.getByText('No character matches.').isVisible(), false);
+    await page.locator('#no-ruleset-player').selectOption('card-1500');
+    await page.getByText('No character matches.').waitFor();
+    assert.equal(await shown.count(), 0);
+    await page.locator('#no-ruleset-player').selectOption('card-3');
+    assert.deepEqual(await shown.allInnerTexts(), ['Tamsin Rook']);
+    await page.locator('#no-ruleset-player').selectOption('');
     await find.fill('');
     assert.equal(await choices.filter({ visible: true }).count(), 2000);
 
