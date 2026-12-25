@@ -24,10 +24,10 @@
     "hero": {"level": 10},
     "fight": true,
     "initiative": [19, 18, 1],
-    "rolls": [[20, 2], [20, 2], [20, 17], [20, 2], [20, 2], [20, 17], [20, 2], [20, 2], [20, 17]],
+    "rolls": [[20, 2], [20, 1], [20, 2], [20, 1], [20, 2], [20, 1]],
     "steps": [
       {
-        "do": [{"checks": ["intelligence", "arcana"]}],
+        "do": [{"attacks": {"weapon": "greatsword", "ability": "strength", "mode": "melee"}}],
         "asks": true,
         "shows": [{"at": "answered.choice.choice_id", "equals": "srd-heroic-inspiration"}]
       },
@@ -39,7 +39,7 @@
         ]
       },
       {
-        "do": [{"ends_the_turn": true}, {"ends_the_turn": true}, {"checks": ["intelligence", "arcana"]}],
+        "do": [{"ends_the_turn": true}, {"ends_the_turn": true}, {"attacks": {"weapon": "greatsword", "ability": "strength", "mode": "melee"}}],
         "asks": true,
         "shows": [{"at": "answered.choice.choice_id", "equals": "srd-heroic-inspiration"}]
       },
@@ -51,7 +51,7 @@
         ]
       },
       {
-        "do": [{"ends_the_turn": true}, {"ends_the_turn": true}, {"checks": ["intelligence", "arcana"]}],
+        "do": [{"ends_the_turn": true}, {"ends_the_turn": true}, {"attacks": {"weapon": "greatsword", "ability": "strength", "mode": "melee"}}],
         "asks": true,
         "shows": [{"at": "answered.choice.choice_id", "equals": "srd-heroic-inspiration"}]
       },
@@ -65,7 +65,9 @@
     ]
   },
   "fighter.champion.survivor/death-save-18": {
-    "hero": {"level": 18, "state": {"hp": 0, "bloodied": true, "conditions": ["unconscious", "prone"]}},
+    "hero": {"level": 18, "abilities": {"constitution": 1}, "state": {"hp": 0, "bloodied": true, "conditions": ["unconscious", "prone"]}},
+    "fight": true,
+    "initiative": [19, 18, 1],
     "rolls": [[20, 18], [20, 5]],
     "steps": [
       {
@@ -81,6 +83,8 @@
   },
   "fighter.champion.survivor/death-save-17": {
     "hero": {"level": 18, "state": {"hp": 0, "bloodied": true, "conditions": ["unconscious", "prone"]}},
+    "fight": true,
+    "initiative": [19, 18, 1],
     "rolls": [[20, 17], [20, 5]],
     "steps": [
       {
@@ -114,6 +118,7 @@
     },
     "fight": true,
     "initiative": [19, 18, 1],
+    "rolls": [[20, 10], [20, 5]],
     "steps": [{"shows": [{"at": "hero.hp", "above": 0, "book": "healed"}]}]
   },
   "fighter.champion.survivor/save-then-rally": {

@@ -63,7 +63,7 @@
     ]
   },
   "ranger.tireless/cost": {
-    "hero": {"level": 10, "abilities": {"wisdom": 16}},
+    "hero": {"level": 10, "abilities": {"wisdom": 16}, "state": {"bonus_action": 1}},
     "fight": true,
     "rolls": [[8, 4]],
     "steps": [
@@ -112,8 +112,8 @@
         ],
         "shows": [
           {"at": "did.0.status", "equals": "action_committed"},
-          {"at": "did.1.context._attack_roll.advantage", "equals": true, "counts": "attacks_with_advantage"},
-          {"at": "did.2.context._attack_roll.advantage", "equals": true, "counts": "attacks_with_advantage"}
+          {"at": "did.1.context._effective_advantage", "equals": true, "counts": "attacks_with_advantage"},
+          {"at": "did.2.context._effective_advantage", "equals": true, "counts": "attacks_with_advantage"}
         ]
       },
       {
@@ -125,8 +125,8 @@
         ],
         "shows": [
           {"at": "hero.conditions", "equals": ["invisible"]},
-          {"at": "did.2.context._attack_roll.advantage", "equals": true, "counts": "attacks_with_advantage"},
-          {"at": "did.3.context._attack_roll.advantage", "equals": true, "counts": "attacks_with_advantage"}
+          {"at": "did.2.context._effective_advantage", "equals": true, "counts": "attacks_with_advantage"},
+          {"at": "did.3.context._effective_advantage", "equals": true, "counts": "attacks_with_advantage"}
         ]
       },
       {"do": [{"ends_the_turn": true}], "shows": [{"at": "hero.conditions", "equals": []}]}
@@ -165,7 +165,7 @@
     ]
   },
   "ranger.natures_veil/cost": {
-    "hero": {"level": 14, "abilities": {"wisdom": 18}},
+    "hero": {"level": 14, "abilities": {"wisdom": 18}, "state": {"action": 1}},
     "fight": true,
     "steps": [
       {

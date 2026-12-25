@@ -89,7 +89,7 @@
     ]
   },
   "sorcerer.draconic_sorcery.dragon_wings/cost": {
-    "hero": {"level": 14, "pools": {"sorcery_point": [14, 14]}},
+    "hero": {"level": 14, "pools": {"sorcery_point": [14, 14]}, "state": {"action": 1}},
     "fight": true,
     "steps": [
       {
