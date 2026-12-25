@@ -2142,6 +2142,7 @@
       "decrement",
       "defer",
       "dice",
+      "dry_run",
       "export_context",
       "for_each",
       "heal",
