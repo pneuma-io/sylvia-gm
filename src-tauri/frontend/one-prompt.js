@@ -276,7 +276,7 @@
           `value="${escapeHtml(value)}"${checked ? ' checked' : ''}>${cardLabel(card)}</label>`,
       )
       .join('');
-    for (const list of ['one-prompt-player', 'one-prompt-companions']) window.SylviaGamePanels.offerFinder($(list));
+    window.SylviaGamePanels.offerFinder($('one-prompt-player'));
     $('one-prompt-companion-policy').textContent = '(optional)';
     /** @type {string[]} */
     const notes = Array.isArray(proposal.content_notes) ? proposal.content_notes : [];
@@ -285,6 +285,20 @@
     keepPlayerOutOfCompanions();
     // The screen's own intro says what to do; the status line stays for errors.
     setInlineStatus('', 'construction');
+  }
+
+  /** Take a deleted character off the review's lists. @param {string} id */
+  function dropOwnCard(id) {
+    const panel = $('one-prompt-panel');
+    for (const input of panel.querySelectorAll('.companion-choice input')) {
+      if (/** @type {HTMLInputElement} */ (input).value === `card:${id}`) input.closest('.companion-choice')?.remove();
+    }
+    const players = panel.querySelectorAll('input[name="one-prompt-player"]');
+    if (players.length && ![...players].some((input) => /** @type {HTMLInputElement} */ (input).checked)) {
+      /** @type {HTMLInputElement} */ (players[0]).checked = true;
+    }
+    window.SylviaGamePanels.offerFinder($('one-prompt-player'));
+    keepPlayerOutOfCompanions();
   }
 
   /** The Player Character's card is hidden from the companions, as the party step does. */
@@ -300,6 +314,7 @@
         const choice = /** @type {HTMLElement | null} */ (box.closest('.companion-choice'));
         if (choice) choice.hidden = chosen;
       });
+    window.SylviaGamePanels.offerFinder($('one-prompt-companions'));
   }
 
   /** The setup the review screen shows: the Player Character and companions as choices, and the typed fields. */
@@ -609,6 +624,7 @@
 
   // ---- Public API ----
   window.SylviaOnePrompt = {
+    dropOwnCard,
     hideOnePrompt,
     initOnePromptControls,
     resumeOnePrompt,

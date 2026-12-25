@@ -111,6 +111,7 @@ const SylviaGMFrontend = (() => {
     startImportRepair,
     updateRulesetCompareButton,
   } = window.SylviaRulesetBrowser;
+  const { initSavedCharacterControls } = window.SylviaSavedCharacters;
   const { initLorebookControls } = window.SylviaLorebooks;
   const { openBuilderChat, refreshCampaignIndex, refreshNavigationIndexes, showHome } = window.SylviaCampaignIndex;
   const { gamePanels, panelWindowBridge } = window.SylviaGamePanels;
@@ -546,6 +547,7 @@ const SylviaGMFrontend = (() => {
       state.pendingCharacterCard = null;
       $('character-card-preview').hidden = true;
     });
+    initSavedCharacterControls();
     initLorebookControls();
     $('repair-import-btn').addEventListener('click', () => {
       void startImportRepair();
