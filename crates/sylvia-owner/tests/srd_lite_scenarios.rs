@@ -12340,7 +12340,7 @@ fn a_fighter_with_a_barbarian_level_rages_in_a_fight() {
 }
 
 /// A Barbarian who has every skill on the class's list reaches level 3, where Primal Knowledge adds
-/// one more. The card asks for none, and the level applies without it.
+/// one more. Neither the card nor the rules ask for it, and the level applies without it.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_level_with_nothing_left_to_choose_applies() {
@@ -12360,29 +12360,9 @@ fn a_level_with_nothing_left_to_choose_applies() {
     for pool in ["resources", "resource_maxima"] {
         state[pool]["hit_die"] = json!(2);
     }
-    let data = &hero["data"];
-    let level = tool(
-        "level_up_srd_character",
-        json!({
-            "character": "mara", "character_state": "mara", "class_id": "barbarian", "hp_method": "fixed",
-            "choices_summary": "Barbarian 3: Path of the Berserker with Frenzy, a third Rage.",
-            "build": [{
-                "abilities": data["abilities"], "skill_proficiencies": data["skill_proficiencies"],
-                "tool_proficiencies": data["tool_proficiencies"],
-                "weapon_proficiencies": data["weapon_proficiencies"],
-                "weapon_masteries": data["weapon_masteries"],
-                "saving_throw_proficiencies": data["saving_throw_proficiencies"],
-                "armor_class": 14, "speed": 30, "feature_hp_gain": 0,
-                "mechanical_sources": "SRD 5.2.1 Barbarian class table, level 3.",
-                "subclasses": {"barbarian": "berserker"},
-                "spellcasting": [], "prepared_spells": [],
-                "resources": [{"id": "rage", "maximum": 3, "source": "barbarian"}],
-                "features": [{"id": "subclass", "source": "barbarian", "choice": "berserker"},
-                             {"id": "frenzy", "source": "berserker", "choice": "none"},
-                             {"id": "primal_knowledge", "source": "barbarian", "choice": "none left"}]
-            }]
-        }),
-    );
+    let level = |picks: J| {
+        tool("level_up_character", json!({"character": "mara", "character_state": "mara", "picks": picks}))
+    };
     let mut ooc = None;
     let result = play_then(
         json!({
@@ -12392,11 +12372,14 @@ fn a_level_with_nothing_left_to_choose_applies() {
                               {"key": "state", "value": rift_041_state()}],
             "participants": [hero], "rolls": [],
             "steps": [
-                {"kind": "gm_turn", "message": "", "replies": [level],
+                {"kind": "gm_turn", "message": "",
+                 "replies": [level(json!({"class": "barbarian", "hit_points": "fixed"})),
+                             level(json!({"class": "barbarian", "hit_points": "fixed", "subclass": "berserker"}))],
                  "level_up_choice": {"character": "mara", "level": 3, "class_id": "barbarian",
                     "hp_method": "fixed", "subclass": "berserker", "subclass_choices": {},
                     "choices": {"primal_knowledge": []}, "spells": []},
                  "expect": [
+                    {"subject": "tool_results", "path": [0, "result", "reason"], "equals": "Still to choose: Subclass."},
                     {"subject": "receipt", "path": ["choice", "choice_id"], "equals": "srd-level-up"},
                     {"subject": "level_up_offers", "path": [0, "classes", 0, "choices", 0, "options"], "equals": []},
                     {"subject": "level_up_offers", "path": [0, "classes", 0, "choices", 0, "choose"], "equals": 0}]},
