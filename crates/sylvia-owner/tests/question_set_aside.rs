@@ -696,8 +696,8 @@ fn requests_sent(saved: &rusqlite::Connection) -> Vec<J> {
 
 /// Every request goes on from the whole history of the one before, and what the last one carries tells
 /// each of `once` once. Claude Code keeps its own records of a request, which these plays don't have, so
-/// its history is built again each time.
-fn assert_told_once(name: &str, requests: &[J], once: &[&str]) {
+/// its history is built again each time. The whole history the last request carries is returned.
+fn assert_told_once<'a>(name: &str, requests: &'a [J], once: &[&str]) -> Vec<&'a J> {
     let mut history: Vec<&J> = Vec::new();
     for (index, request) in requests.iter().enumerate() {
         let kept = usize::try_from(request["base_count"].as_u64().unwrap()).unwrap();
@@ -715,6 +715,12 @@ fn assert_told_once(name: &str, requests: &[J], once: &[&str]) {
             .collect();
         assert_eq!(told.len(), 1, "{name}: {words:?} is told in {told:#?}");
     }
+    history
+}
+
+/// How often `history` holds `words`, in messages, calls and results.
+fn times_said(history: &[&J], words: &str) -> usize {
+    history.iter().map(|entry| entry["m"].to_string().matches(words).count()).sum()
 }
 
 /// Every kind of connection a Game Master's request goes out on.
@@ -799,7 +805,8 @@ fn retried(reply: J) -> J {
 /// A reply fails and the player presses Retry. Later requests carry the message with the actions of both
 /// tries and the words the player read, also when the Retry ends at a question, and each goes on
 /// from the one before. Without the fix the message, its actions and its reply are in none of them, and
-/// the next request is sent from the start.
+/// the next request is sent from the start. The reply's words are carried as often as after the same
+/// turn without a Retry.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn the_game_master_remembers_a_message_whose_reply_was_retried() {
     let four = json!({"sides": 6, "value": 4});
@@ -825,17 +832,34 @@ async fn the_game_master_remembers_a_message_whose_reply_was_retried() {
             &answered,
         ),
     ];
-    for (name, rolls, mut steps, reads) in plays {
-        steps.extend([
-            talks_on("I take my seat.", reads),
-            json!({"kind": "reopen"}),
-            talks_on("I leave the table.", reads),
-        ]);
-        let (result, requests) = play_and_read(name, rolls, J::Array(steps), requests_sent).await;
-        assert_eq!(result["status"], "passed", "{name}: {result:#}");
-        // The Game Master's own words are also in the call that settled them, and in its result.
-        let once: Vec<&str> = reads.iter().copied().filter(|read| *read != words).collect();
-        assert_told_once(name, &requests, &[&once[..], &["I take my seat."]].concat());
+    for (name, rolls, retried, reads) in plays {
+        // The same turn when nothing fails.
+        let mut as_usual = json!({"kind": "gm_turn", "message": retried[0]["message"], "expect": [],
+            "replies": retried[0]["replies"]});
+        *as_usual["replies"].as_array_mut().unwrap().last_mut().unwrap() = waves_back();
+        let mut said = Vec::new();
+        for mut steps in [retried, vec![as_usual]] {
+            steps.extend([
+                talks_on("I take my seat.", reads),
+                json!({"kind": "reopen"}),
+                talks_on("I leave the table.", reads),
+            ]);
+            let (result, requests) = play_and_read(name, rolls.clone(), J::Array(steps), requests_sent).await;
+            assert_eq!(result["status"], "passed", "{name}: {result:#}");
+            // The Game Master's own words are also in the call that settled them, and in its result.
+            let once: Vec<&str> = reads.iter().copied().filter(|read| *read != words).collect();
+            let history = assert_told_once(name, &requests, &[&once[..], &["I take my seat."]].concat());
+            said.push(times_said(&history, words));
+            if !reads.contains(&words) {
+                // A Retry that ends at a question has no words to compare.
+                break;
+            }
+        }
+        println!("{name}: the reply's words, after a Retry and without one: {said:?}");
+        assert!(
+            said.iter().all(|times| *times == said[0]) && (said[0] > 0) == reads.contains(&words),
+            "{name}: {said:?}"
+        );
     }
 }
 
