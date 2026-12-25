@@ -582,6 +582,19 @@ pub fn load_character_profile(
         ));
     };
     validate_owned_files(&target, &FILES)?;
+    let source = read_profile(&target, artifact_id)?;
+    if expected_content_sha256.is_some_and(|expected| source.content_sha256 != expected) {
+        return Err(DomainError::command_rejected_with(
+            "Refresh the library; the selected profile does not match",
+            "stale_character_profile",
+            Vec::new(),
+        ));
+    }
+    Ok(source)
+}
+
+/// The character in `target`, a folder the caller has checked, with all its bytes verified.
+pub(crate) fn read_profile(target: &Path, artifact_id: &str) -> DomainResult<CharacterProfile> {
     let record = parse(&read(&target.join("record.json"))?)?;
     let valid = record.as_object().is_some_and(|map| {
         has_exactly(map, &["format_id", "format_version", "artifact_id", "content_sha256"])
@@ -599,15 +612,7 @@ pub fn load_character_profile(
     if canonical != saved {
         (profile, canonical) = validated(&canonical)?;
     }
-    let source = confirmed(artifact_id, digest, profile, &canonical)?;
-    if expected_content_sha256.is_some_and(|expected| source.content_sha256 != expected) {
-        return Err(DomainError::command_rejected_with(
-            "Refresh the library; the selected profile does not match",
-            "stale_character_profile",
-            Vec::new(),
-        ));
-    }
-    Ok(source)
+    confirmed(artifact_id, digest, profile, &canonical)
 }
 
 /// A temporary folder name: the prefix and eight random characters.
