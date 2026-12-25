@@ -7,8 +7,8 @@
 use serde_json::json;
 use std::path::{Path, PathBuf};
 use sylvia_app::character_profiles::{
-    character_profile_catalog, load_character_profile, profile_from_snapshot, save_character_profile,
-    validate_character_profile, validate_source_profile,
+    load_character_profile, profile_from_snapshot, save_character_profile, validate_character_profile,
+    validate_source_profile,
 };
 use sylvia_app::reusable_library_deletion::delete_exact_library_entry;
 use sylvia_base::hash::sha256_hex;
@@ -174,7 +174,7 @@ fn run_step(base: &Path, step: &Json, bases: &Json, mask: &Masker) -> Json {
         }
         "catalog" => {
             let mut invalid = Vec::new();
-            character_profile_catalog(&storage, &mut |name: &str, error: &DomainError| {
+            sylvia_app::character_list::saved_characters(&storage, &mut |name: &str, error: &DomainError| {
                 let mut entry = vec![Json::from(name)];
                 entry.extend(mask.json(&error_outcome(error)).as_array().unwrap().iter().cloned());
                 invalid.push(Json::Array(entry));
