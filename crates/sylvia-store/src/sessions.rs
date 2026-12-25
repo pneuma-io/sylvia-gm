@@ -820,15 +820,49 @@ impl AuthorityStore {
         read_session(&connection, session_id)
     }
 
-    /// The session and its latest evidence message whose content `kind` is `content_kind` (and
-    /// whose `sequence_id` is the given one, when one is given), in one transaction: the message a
-    /// backwards scan of [`AuthorityStore::session_context`]'s messages finds first, read without
-    /// decoding the others.
+    /// The session and its latest evidence message whose content `kind` is `content_kind`, in one
+    /// transaction: the message a backwards scan of [`AuthorityStore::session_context`]'s messages
+    /// finds first, read without decoding the others.
     pub fn latest_session_evidence(
         &self,
         session_id: &str,
         content_kind: &str,
-        sequence_id: Option<&str>,
+    ) -> StoreResult<(SessionRecord, Option<SessionMessage>)> {
+        self.session_and_message(
+            session_id,
+            "kind = 'evidence' AND json_type(content_json, '$.kind') = 'text' \
+             AND json_extract(content_json, '$.kind') = ? ORDER BY sequence DESC LIMIT 1",
+            &[&content_kind],
+        )
+    }
+
+    /// The session and the latest saved version of this queue, in one transaction. A version is
+    /// saved as message `sequence-<sequence id>-<version>`, and message ids are indexed, so a queue
+    /// nobody has saved yet is not looked for in every message.
+    pub fn saved_queue(
+        &self,
+        session_id: &str,
+        sequence_id: &str,
+    ) -> StoreResult<(SessionRecord, Option<SessionMessage>)> {
+        // '.' follows '-'. `+sequence` keeps SQLite on the index of message ids.
+        let (first, after) = (format!("sequence-{sequence_id}-"), format!("sequence-{sequence_id}."));
+        self.session_and_message(
+            session_id,
+            "message_id >= ? AND message_id < ? AND kind = 'evidence' \
+             AND json_extract(content_json, '$.kind') = 'action_sequence' \
+             AND json_type(content_json, '$.sequence_id') = 'text' \
+             AND json_extract(content_json, '$.sequence_id') = ? ORDER BY +sequence DESC LIMIT 1",
+            &[&first, &after, &sequence_id],
+        )
+    }
+
+    /// The session and the first of its messages that `wanted` (what follows `session_id = ? AND`)
+    /// finds, in one transaction.
+    fn session_and_message(
+        &self,
+        session_id: &str,
+        wanted: &str,
+        values: &[&dyn rusqlite::ToSql],
     ) -> StoreResult<(SessionRecord, Option<SessionMessage>)> {
         self.ensure_session_schema()?;
         let connection = self.connect()?;
@@ -836,34 +870,13 @@ impl AuthorityStore {
         let result = (|| {
             let session = read_session(&connection, session_id)?;
             let table = message_table(&session);
-            // Every version of a queue is saved as `sequence-<sequence id>-<version>` ('.' follows
-            // '-'), and message ids are indexed: a queue nobody has saved yet is then not looked
-            // for in every message. `+sequence` keeps SQLite on that index.
-            let saved_as = format!("sequence-{}", sequence_id.unwrap_or_default());
-            let (first_id, after_ids) = (format!("{saved_as}-"), format!("{saved_as}."));
-            let (columns, rows) = match sequence_id {
-                None => named_rows(
-                    &connection,
-                    &format!(
-                        "SELECT * FROM {table} WHERE session_id = ? AND kind = 'evidence' \
-                         AND json_type(content_json, '$.kind') = 'text' \
-                         AND json_extract(content_json, '$.kind') = ? ORDER BY sequence DESC LIMIT 1"
-                    ),
-                    &[&session_id, &content_kind],
-                )?,
-                Some(sequence_id) => named_rows(
-                    &connection,
-                    &format!(
-                        "SELECT * FROM {table} WHERE session_id = ? AND kind = 'evidence' \
-                         AND json_type(content_json, '$.kind') = 'text' \
-                         AND json_extract(content_json, '$.kind') = ? \
-                         AND json_type(content_json, '$.sequence_id') = 'text' \
-                         AND json_extract(content_json, '$.sequence_id') = ? \
-                         AND message_id >= ? AND message_id < ? ORDER BY +sequence DESC LIMIT 1"
-                    ),
-                    &[&session_id, &content_kind, &sequence_id, &first_id, &after_ids],
-                )?,
-            };
+            let mut bound: Vec<&dyn rusqlite::ToSql> = vec![&session_id];
+            bound.extend(values);
+            let (columns, rows) = named_rows(
+                &connection,
+                &format!("SELECT * FROM {table} WHERE session_id = ? AND {wanted}"),
+                &bound,
+            )?;
             let message = rows
                 .into_iter()
                 .next()

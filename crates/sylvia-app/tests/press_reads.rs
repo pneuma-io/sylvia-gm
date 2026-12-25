@@ -11,6 +11,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use sylvia_app::action_sequences::{
     action_sequence, compose_action_sequence, execute_action_sequence, ComposeRequest, ExecuteRequest,
+    SequenceOwner,
 };
 use sylvia_app::authority::narration_attempts::{self as narration, NarrationStart};
 use sylvia_app::authority::sequence_owner::AuthoritySequences;
@@ -185,6 +186,8 @@ fn campaign(test: &str) -> (PathBuf, StoreHandle, StoreThread) {
     std::fs::write(&database, bytes).unwrap();
     let (store, thread) =
         StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&database, None)).unwrap();
+    // As the owner does when it starts.
+    store.narration().set_disconnect_grace(1.0).unwrap();
     (folder, store, thread)
 }
 
@@ -218,12 +221,10 @@ async fn a_press_reads_no_more_late_in_a_fight_than_early() {
 async fn a_new_queue_is_not_looked_for_in_every_saved_message() {
     let _meter = METER.lock().await;
     let (folder, store, thread) = campaign("new-queue-lookup");
+    let owner = AuthoritySequences::new(&store, "owner");
     let look = || async {
         read_meter::start();
-        let found = store
-            .call(|store| store.latest_session_evidence(GM, "action_sequence", Some("never-saved")))
-            .await
-            .unwrap();
+        let found = owner.latest_action_sequence(GM, Some("never-saved")).await.unwrap();
         assert!(found.1.is_none());
         read_meter::finish().values().sum::<u64>()
     };

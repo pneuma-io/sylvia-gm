@@ -4,8 +4,9 @@
 //!
 //! - `session_record` must be `session_context`'s session, or refuse the same way;
 //! - `latest_session_evidence` must be the message a backwards scan of `session_context`'s
-//!   messages finds first, for every content kind present and one that is not, with and without
-//!   each `sequence_id` present (and one that is not);
+//!   messages finds first, for every content kind present and one that is not;
+//! - `saved_queue` must be the latest saved version that scan finds, for each `sequence_id` present
+//!   and one that is not;
 //! - `session_evidence_of_kinds` must be `session_context`'s evidence messages of those kinds, in
 //!   order;
 //! - `narration_basis` must be the latest input `session_context` holds for each narration attempt
@@ -69,12 +70,18 @@ fn content_kind(message: &SessionMessage) -> Option<&str> {
 
 #[test]
 fn targeted_session_reads_match_the_whole_session() {
+    // A queue written into this database by hand, with a message id the app never gives one.
+    let named_by_hand = "UPDATE agent_session_messages SET message_id = 'sequence-seq-1-1' \
+                         WHERE message_id = 'queue-1'";
     let (mut sessions_read, mut latest_reads, mut found, mut with_sequence_ids) = (0, 0, 0, 0);
     let mut inputs = 0;
     for name in DATABASES {
         let file = database("session", name);
         let mut session_ids = {
             let connection = Connection::open(&file).unwrap();
+            if name == "player_reads/mismatch" {
+                assert_eq!(connection.execute(named_by_hand, []).unwrap(), 1);
+            }
             let mut ids = rows(&connection, "SELECT session_id FROM agent_sessions ORDER BY session_id");
             ids.extend(rows(
                 &connection,
@@ -94,7 +101,7 @@ fn targeted_session_reads_match_the_whole_session() {
             }
             let Ok(whole) = whole else {
                 assert_eq!(
-                    refusal(&store.latest_session_evidence(session_id, "action_sequence", None)),
+                    refusal(&store.latest_session_evidence(session_id, "action_sequence")),
                     refusal(&record),
                     "{name} {session_id}"
                 );
@@ -114,15 +121,18 @@ fn targeted_session_reads_match_the_whole_session() {
                 evidence.iter().filter_map(|message| content_kind(message)).collect();
             kinds.extend(["action_sequence", "gm_wire_journal", "gm_native_records", "a_kind_nobody_wrote"]);
             for kind in &kinds {
-                let mut sequence_ids: Vec<Option<String>> =
-                    vec![None, Some("sequence-never-recorded".to_owned())];
-                sequence_ids.extend(
-                    evidence
-                        .iter()
-                        .filter(|message| content_kind(message) == Some(kind))
-                        .filter_map(|message| message.content().get("sequence_id").and_then(Json::as_str))
-                        .map(|id| Some(id.to_owned())),
-                );
+                let mut sequence_ids: Vec<Option<String>> = vec![None];
+                // Only a queue is looked for by its sequence id.
+                if *kind == "action_sequence" {
+                    sequence_ids.push(Some("sequence-never-recorded".to_owned()));
+                    sequence_ids.extend(
+                        evidence
+                            .iter()
+                            .filter(|message| content_kind(message) == Some(kind))
+                            .filter_map(|message| message.content().get("sequence_id").and_then(Json::as_str))
+                            .map(|id| Some(id.to_owned())),
+                    );
+                }
                 for sequence_id in &sequence_ids {
                     latest_reads += 1;
                     with_sequence_ids += usize::from(sequence_id.is_some());
@@ -139,8 +149,11 @@ fn targeted_session_reads_match_the_whole_session() {
                         })
                         .cloned();
                     found += usize::from(wanted.is_some());
-                    let (session, message) =
-                        store.latest_session_evidence(session_id, kind, sequence_id.as_deref()).unwrap();
+                    let (session, message) = match sequence_id {
+                        Some(id) => store.saved_queue(session_id, id),
+                        None => store.latest_session_evidence(session_id, kind),
+                    }
+                    .unwrap();
                     assert_eq!(session, whole.session, "{name} {session_id} {kind}");
                     assert_eq!(message, wanted, "{name} {session_id} {kind} {sequence_id:?}");
                 }

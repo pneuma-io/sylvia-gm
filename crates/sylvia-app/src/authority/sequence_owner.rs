@@ -163,12 +163,13 @@ impl SequenceOwner for AuthoritySequences<'_> {
     ) -> SequenceFuture<'a, (SessionRecord, Option<SessionMessage>)> {
         Box::pin(async move {
             let (id, sequence) = (session_id.to_owned(), sequence_id.map(str::to_owned));
-            let kind = ContentKind::ActionSequence.as_str();
-            let (session, message) = self
+            Ok(self
                 .store
-                .call(move |store| store.latest_session_evidence(&id, kind, sequence.as_deref()))
-                .await?;
-            Ok((session, message))
+                .call(move |store| match sequence {
+                    Some(sequence) => store.saved_queue(&id, &sequence),
+                    None => store.latest_session_evidence(&id, ContentKind::ActionSequence.as_str()),
+                })
+                .await?)
         })
     }
 
