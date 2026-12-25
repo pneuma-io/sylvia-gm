@@ -187,26 +187,21 @@ pub struct HeldContext {
 }
 
 impl<'a> ExecutionContext<'a> {
-    /// What the action has now; `None` when its saved state can't go back.
-    pub(super) fn hold(&self) -> Option<HeldContext> {
-        let bridge = match &self.state_bridge {
-            Some(bridge) => Some(bridge.hold()?),
-            None => None,
-        };
-        let own_combat = match &self.combat {
-            Combat::Own(map) => Some(locked(map).clone()),
-            Combat::Bridge => None,
-        };
-        Some(HeldContext {
+    /// What the action has now. The containers are shared, so this copies no saved value.
+    pub(super) fn hold(&self) -> HeldContext {
+        HeldContext {
             params: self.params.clone(),
             vars: self.vars.clone(),
             entities: self.entities.clone(),
             extras: self.extras.clone(),
             lists: self.list_history.len(),
             empty_names: self.budget.empty_names.borrow().clone(),
-            own_combat,
-            bridge,
-        })
+            own_combat: match &self.combat {
+                Combat::Own(map) => Some(locked(map).clone()),
+                Combat::Bridge => None,
+            },
+            bridge: self.state_bridge.as_deref().map(StateBridge::hold),
+        }
     }
 
     /// Goes back to what the action had then.

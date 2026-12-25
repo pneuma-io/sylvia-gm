@@ -228,8 +228,6 @@ fn a_tool_that_declares_it_is_refused_whole() {
     }
 }
 
-/// A value kept in one of the rule's own names refuses when a step reads that name, in the rule or in
-/// the one that called it, and not before.
 /// An `attempt` takes its steps back, never what they couldn't work out.
 #[test]
 fn an_attempt_hides_no_gap() {
@@ -237,15 +235,29 @@ fn an_attempt_hides_no_gap() {
     let no = json!({"require": {"condition": "mood == 'wild'", "error": "The sea is calm."}});
     let on_the_gap =
         json!({"require": {"condition": format!("{unknown_port} == 'Saltmouth'"), "error": "No berth."}});
-    let attempt = |steps: Json| json!([{"attempt": {"do": steps, "on_refusal": [set("_out", "mood")]}}]);
+    let strict = |effects: Json| {
+        json!({"hail": {
+            "failed_values": "refuse", "parameters": [{"name": "mood"}], "effects": effects,
+        }})
+    };
+    let attempt = |steps: Json| json!({"attempt": {"do": steps, "on_refusal": [set("_out", "mood")]}});
     for steps in [json!([set("combat.berth", unknown_port), no]), json!([on_the_gap])] {
-        let strict = json!({
-            "failed_values": "refuse", "parameters": [{"name": "mood"}], "effects": attempt(steps),
-        });
-        refused(json!({"hail": strict}), unknown_port);
+        refused(strict(json!([attempt(steps)])), unknown_port);
     }
+
+    // A gap from before is one again when the value that filled it is taken back.
+    let gap = set("_berth", unknown_port);
+    let filled = attempt(json!([set("_berth", "mood"), no]));
+    refused(strict(json!([gap, filled, set("state.berth", "_berth")])), unknown_port);
+
+    // One made and taken back inside is nothing the action reads, and is still recorded.
+    let (result, failed) = run_all(strict(json!([attempt(json!([gap, no]))])));
+    assert_eq!(out(&result), Value::str("calm"));
+    assert_eq!(failed.len(), 1, "{failed:?}");
 }
 
+/// A value kept in one of the rule's own names refuses when a step reads that name, in the rule or in
+/// the one that called it, and not before.
 #[test]
 fn a_gap_nothing_reads_refuses_no_action() {
     let gap = set("_berth", "definitions.home_ports['Heron']");

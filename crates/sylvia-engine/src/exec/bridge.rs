@@ -116,12 +116,11 @@ pub trait StateBridge {
     fn spatial_mutation(&mut self, _scene_path: &str, _request: &Value) -> Result<Value, ExecError> {
         Err(ExecError::Python { class: "AttributeError", message: "spatial_mutation".into() })
     }
-    /// What it holds now, for [`StateBridge::put_back`]; `None` when it can't go back.
-    fn hold(&self) -> Option<Held> {
-        None
-    }
+    /// What it holds now, for [`StateBridge::put_back`]. Neither has a default: a bridge that did
+    /// nothing would keep what an `attempt` step takes back.
+    fn hold(&self) -> Held;
     /// Goes back to what it held then.
-    fn put_back(&mut self, _held: Held) {}
+    fn put_back(&mut self, held: Held);
     fn register_spatial_private_variable(&mut self, _name: &str) {}
     fn register_state_parameter(&mut self, _name: &str, _source: &str) {}
     fn register_spatial_aggregate(&mut self, _name: &str, _source: &Value) {}
@@ -557,15 +556,15 @@ impl StateBridge for MemoryStateBridge {
         Ok(Value::from_json(&result))
     }
 
-    fn hold(&self) -> Option<Held> {
-        Some(Held {
+    fn hold(&self) -> Held {
+        Held {
             state: self.state.clone(),
             entities: self.entities.clone(),
             combat: self.combat.clone(),
             participants: self.participants.clone(),
             spatial: self.spatial.hold(),
             shown_combat: None,
-        })
+        }
     }
 
     fn put_back(&mut self, held: Held) {
