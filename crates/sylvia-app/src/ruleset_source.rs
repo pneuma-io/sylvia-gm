@@ -1154,6 +1154,8 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
     let mut required = required_engine_features(&dict(vec![
         ("tools".into(), runtime_tools.clone()),
         ("procedures".into(), procedures.clone()),
+        // What a character has runs steps of its own.
+        ("character_features".into(), source.get("character_features").unwrap_or(Py::None)),
     ]));
     if surfaces
         .iter()
