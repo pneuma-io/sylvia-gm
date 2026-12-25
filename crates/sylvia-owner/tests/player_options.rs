@@ -457,7 +457,7 @@ fn bay_source() -> String {
     - condition: creature.nerve >= 1
       on_true:
       - set: {field: _guard, value: _guard + 2}
-      - list_push: {list: _lasting, value: \"{'label': 'Steady', 'left': creature.nerve}\"}
+      - list_push: {list: _lasting, value: {label: \"'Steady'\", left: creature.nerve}}
     narrative: {}
   raise:
     parameters:
@@ -564,10 +564,10 @@ fn a_panel_shows_lines_for_each_creature_the_player_is_shown() {
         let crew = panels["surfaces"].as_array().unwrap().iter().find(|surface| surface["id"] == "crew");
         let lines = &crew.unwrap()["data"]["character_lines"];
         let guard = |number: i64| {
-            json!({"label": "Guard", "rows": [{"text": "Guard", "number": number, "marked": false}]})
+            json!({"label": "Guard", "creatures": true, "rows": [{"text": "Guard", "number": number, "marked": false}]})
         };
         let steady = |left: &str| {
-            json!({"label": "Lasting", "rows": [{"text": "Steady", "marked": false, "ends": left}]})
+            json!({"label": "Lasting", "creatures": true, "rows": [{"text": "Steady", "marked": false, "ends": left}]})
         };
         assert_eq!(lines["ann"]["guard"], guard(14), "{panels:#}");
         assert_eq!(lines["ann"]["lasting"], steady("1 strokes left"));

@@ -359,14 +359,43 @@ bonus or a trait with what it does. Its data (a source of kind `object`) declare
   are optional.
 - Each is an expression over `actor` (the character's record), `actor_state` (its entity) and
   `definitions`; all but `from` also read `value`, the row.
+- `ends` (how long a row still lasts, in words) is optional too.
 - The page gets the finished lines by character id and group id, in place of the declaration, and works out
   no number itself.
 
-A row without a name, a number or note that can't be worked out, and a group with no rows are left
-out: nothing is shown as zero for want of an answer. The ruleset check reports a malformed group, an
-expression that doesn't parse, one that reads another name and one that reads a field the
-character's kind doesn't declare, each with its line. A group whose id is the name of a list in
-the character's record stands in for that list on the character sheet.
+A group with `"for": "creatures"` is worked out for every creature the player is shown: the
+characters, and each body on a map panel the player sees whose `actor_ref` names a saved entity. Its
+expressions read `actor_state`, `definitions` and `value`, but not `actor`: only a character has a
+record. A creature the player isn't shown has no lines.
+The page gets such a group with `"creatures": true`. It shows a `marked` row under the creature's
+conditions, with its time left, and the rest under Look.
+
+A group can name a procedure that works it out, so that a panel shows the number the rules use
+instead of a second copy of the rule:
+
+```json
+"guard": {"label": "Guard", "for": "creatures", "worked_out_by": "work_out_guard",
+          "from": "found._causes", "text": "value.label", "ends": "value.ends"}
+```
+
+- `worked_out_by` runs that tool of the ruleset's first, with the creature's id as its input
+  `creature`, the only one it may require. It runs once for a creature, however many groups name it.
+- The group's expressions read what it set, under its own name with the `_`, as `found`.
+- It only reads. It may use `set`, `require`, `condition`, `for_each`, `sort`, `list_push`,
+  `list_pop`, `table_lookup`, `spatial_query` and calls to tools like it, and writes only names that
+  start with `_`. One that rolls, spends or writes to the campaign is refused.
+- It reads the campaign with the maps as the player knows them, as a control's preview does. What
+  else the player may be told about a creature is for the procedure to decide: leave out a cause
+  the player hasn't seen.
+- When it can't be worked out, or a `require` in it fails, its groups are left out.
+
+A row without a name, a number, note or time that can't be worked out, and a group with no rows are
+left out: nothing is shown as zero for want of an answer. The ruleset check reports a malformed
+group, an expression that doesn't parse, one that reads another name, one that reads a field the
+character's kind doesn't declare or a `found` name its procedure never sets, and a procedure that
+doesn't exist, requires more than the creature or does more than read, each with its line. A group
+whose id is the name of a list in the character's record stands in for that list on the character
+sheet.
 
 ## What a tool costs: resources and spends
 

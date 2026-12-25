@@ -30,6 +30,9 @@ use sylvia_store::AuthorityStore;
 #[derive(Debug, Serialize)]
 struct Group {
     label: String,
+    /// Whether it is one every creature may have, so that a page can tell it from a character's own.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    creatures: bool,
     rows: Vec<Line>,
 }
 
@@ -172,5 +175,9 @@ fn worked_out(group: &LineGroup, checker: &PlayerActionChecker, names: &mut Cont
             ends: words(read(&group.ends)),
         });
     }
-    (!rows.is_empty()).then(|| Group { label: group.label.clone(), rows })
+    (!rows.is_empty()).then(|| Group {
+        label: group.label.clone(),
+        creatures: group.who == Who::Creatures,
+        rows,
+    })
 }
