@@ -8631,6 +8631,45 @@ fn a_grapple_ends_when_the_grappler_is_knocked_out() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// Bram holds the wolf and walks away from it. It snaps at him on the way: `bite` is its attack and
+/// damage dice, and `goes_on` says whether he walks on. Either way the grapple is over.
+fn bram_walks_away_and_is_bitten(id: &str, hp: i64, goes_on: bool, bite: Vec<J>, hp_left: i64) {
+    let [conditions, by, running] = wolf_is_held(false);
+    let mut replies = vec![hostile("wolf-1", "bram"), bram_strikes("grapple"), bram_walks_to(-20.0, 0.0)];
+    replies.extend(the_wolf_snaps(goes_on));
+    let mut rolls = vec![d20(2)];
+    rolls.extend(bite);
+    let expect = json!([
+        committed(3),
+        committed(4),
+        committed(6),
+        committed(7),
+        {"subject": "state", "path": [ENTITIES, "bram", "hp"], "equals": hp_left},
+        {"subject": "state", "path": [LASTING, "pending_srd_movement"], "equals": null},
+        conditions,
+        by,
+        running
+    ]);
+    let result = bram_wrestles_the_wolf(id, hp, vec![], replies, rolls, expect);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The held creature's Opportunity Attack misses and the grappler walks on out of reach.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_grapple_ends_when_the_grappler_walks_on_after_an_attack() {
+    bram_walks_away_and_is_bitten("grapple-walks-on", 20, true, vec![d20(2)], 20);
+}
+
+/// The attack takes the grappler's last Hit Points, still in reach, and the rest of the move is
+/// cancelled.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_grapple_ends_when_the_grappler_is_knocked_out_on_the_way() {
+    let bite = vec![d20(19), json!({"sides": 4, "value": 3}), json!({"sides": 4, "value": 2})];
+    bram_walks_away_and_is_bitten("grapple-dropped-walking", 3, false, bite, 0);
+}
+
 /// Only a Rogue of level 2 or higher Dashes as a Bonus Action: Bram, a fighter, is refused,
 /// naming the rule. Pip's sheet entry `cunning_action` isn't an option itself.
 #[test]

@@ -10,4 +10,5 @@ Only the Escape action ended a grapple made with an Unarmed Strike. Now it also 
 5.2.1, when the two creatures are more than 5 feet apart on the Combat map, whichever of them moved,
 and when the grappler is Incapacitated or falls to 0 Hit Points. The card of the move, the shove or
 the strike says who is no longer held. A grapple already running when a campaign takes this version
-ends as it did before.
+ends as it did before. A grappler who is knocked out by
+an Opportunity Attack on the way lets go when that move is over.

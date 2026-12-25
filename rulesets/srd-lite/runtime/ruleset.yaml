@@ -369669,6 +369669,10 @@ tools:
       - set:
           field: lasting_state.pending_srd_movement
           value: null
+      - call: settle_srd_grapples
+        export_context:
+          _grapple_ended_text: _grapple_ended_text
+        condition: lasting_state.srd_grappled_ids != null and len(lasting_state.srd_grappled_ids) > 0
       - set:
           field: _opportunity_status
           value: '''Remaining movement cancelled; committed movement retained'''
@@ -369685,6 +369689,10 @@ tools:
         - label: Status
           value:
             path: context._opportunity_status
+        - label: Grapple
+          value:
+            path: context._grapple_ended_text
+          optional: true
     parameters:
     - name: continue_movement
       type: boolean
