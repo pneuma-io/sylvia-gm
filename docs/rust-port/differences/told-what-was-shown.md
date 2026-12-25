@@ -8,9 +8,11 @@
 The result of every narrated call says whether its words were shown to the player, once it is known whether
 all of the reply's calls were carried out. Words beside a refused call are said to be not shown.
 
-Sylvia leaves nothing out itself. What the Game Master sends with calls that were all carried out is shown as
-it was sent, also when it tells an earlier passage again: two events can be told in the same words, and
-nothing in the words says which it is.
+What the Game Master sends with calls that were all carried out is shown as it was sent, also when it tells
+an earlier passage again: two events can be told in the same words, and nothing in the words says which it is.
+
+Only play with a live Game Master shows whether being told stops it from telling a passage twice. The tests
+show what it is told and what the story shows, not what a model then writes.
 
 The result of an action the player pressed, and the request that picks up an interrupted reply, also say to
 address the player as "you", as the standing instructions do.
