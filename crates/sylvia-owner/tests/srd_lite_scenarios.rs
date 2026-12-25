@@ -8026,6 +8026,82 @@ fn the_player_takes_a_companions_level_on_its_card() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// A Fighter's three companions are four levels behind. Each one's card lists every pick for levels 2
+/// to 5, and taking them gives exactly what it listed.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_party_levels_on_the_recommended_choices() {
+    use sylvia_app::authority::advancement;
+    use sylvia_store::{AuthorityStore, StoreHandle};
+
+    const COMPANIONS: [&str; 3] = ["cleric", "rogue", "wizard"];
+    let party = |id: &str, steps: Vec<J>| {
+        let (hero, hero_state) = starter("fighter", "hero");
+        let (mut participants, mut entities) = (vec![hero], json!({"hero": hero_state}));
+        for class in COMPANIONS {
+            let (mut participant, mut state) = starter(class, class);
+            participant["data"]["party_role"] = json!("companion");
+            state["advancement_target"] = json!(5);
+            participants.push(participant);
+            entities[class] = state;
+        }
+        let mut campaign = rift_041_state();
+        campaign["advancement"]["maximum_level"] = json!(20);
+        json!({
+            "id": id, "description": "Three companions take their levels on the recommended choices.", "covers": [],
+            "initial_state": [{"key": "entities", "value": entities}, {"key": "state", "value": campaign}],
+            "participants": participants, "rolls": [], "steps": steps
+        })
+    };
+    let mut listed = Vec::new();
+    let waiting = play_then(party("recommended-levels", vec![]), |directory| {
+        let database = directory.join("campaign.sqlite3");
+        let (store, _thread) =
+            StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&database, None)).unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        for companion in COMPANIONS {
+            let read = advancement::recommended_levels(&store, "scenario-campaign", companion);
+            let plan = runtime.block_on(read).unwrap();
+            assert_eq!(plan["left"], J::Null, "{companion}: {:?}", plan["left"]);
+            let levels = plan["levels"].as_array().unwrap();
+            let reached: Vec<_> = levels.iter().map(|level| level["next_level"].clone()).collect();
+            assert_eq!(reached, [2, 3, 4, 5], "{companion}");
+            // Every pick is shown by its name: the player never reads an id.
+            let names = levels.iter().flat_map(|level| level["choices"].as_array().unwrap());
+            for name in names.flat_map(|choice| choice["options"].as_array().unwrap()) {
+                assert!(!name.as_str().unwrap().contains('_'), "{companion}: {name}");
+            }
+            listed.extend(levels.iter().map(|level| (companion, level.clone())));
+        }
+    });
+    assert!(passed(&waiting), "{}", serde_json::to_string_pretty(&waiting).unwrap());
+    if listed.is_empty() {
+        return; // Played in another shard.
+    }
+    let presses = listed.iter().map(|(companion, level)| {
+        json!({"kind": "player_action", "source": {"kind": "level_up"},
+               "selection": {"character": companion, "picks": level["picks"]},
+               "expect": [{"subject": "receipt", "path": ["status"], "equals": "committed"}]})
+    });
+    let taken = play_then(party("recommended-levels", presses.collect()), |directory| {
+        let rows = |card: &J| {
+            let part = |part: &str| card[part].as_array().cloned().unwrap_or_default();
+            let rows = [part("summary"), part("details")].concat();
+            rows.iter().map(|row| json!({"label": row["label"], "value": row["value"]})).collect::<Vec<_>>()
+        };
+        let cards = story_cards(directory);
+        assert_eq!(cards.len(), listed.len());
+        for ((companion, level), card) in listed.iter().zip(&cards) {
+            assert_eq!(json!(rows(card)), level["gives"], "{companion} {}", level["next_level"]);
+        }
+        for companion in COMPANIONS {
+            assert_eq!(saved_sheet(directory, companion)["level"], 5, "{companion}");
+        }
+        passes_startup_check(directory);
+    });
+    assert!(passed(&taken), "{}", serde_json::to_string_pretty(&taken).unwrap());
+}
+
 /// The multiclass gate in chat: if Sylvia proposes a class Neri can't take, the engine
 /// refuses it (Intelligence 11 can't open Wizard), and nothing waits for the player.
 #[test]
