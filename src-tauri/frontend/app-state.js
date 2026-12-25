@@ -84,6 +84,8 @@
     panelProjectionRequestId: 0,
     panelProjection: null,
     panelActionChecks: new Map(),
+    // How often the buttons of unchanged panels were checked again; a panel window draws again when it moves.
+    panelChecksAgain: 0,
     panelCommitPending: false,
     panelIntentPending: null,
     queueDropNote: null, // what a refused queued step stopped, shown in the queue until the next queue change
