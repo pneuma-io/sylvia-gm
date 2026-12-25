@@ -540,3 +540,65 @@ fn a_level_brings_the_scores_and_saves_its_class_gives() {
     rogue.data["saving_throw_proficiencies"] = json!(["dexterity", "intelligence"]);
     assert_eq!(saves(&raised(&table, &rogue, "rogue")), "charisma dexterity intelligence wisdom");
 }
+
+/// The options `character` holds of `set`: in its list of class options, and in the sheet field the
+/// set names instead.
+fn kept(character: &Character, class: &str, set: &J) -> [Vec<J>; 2] {
+    let listed = character.state["class_options"].as_array().into_iter().flatten();
+    let listed = listed.filter(|row| row["class_id"] == class && row["set"] == set["id"]);
+    let field = character.data.get(set["sheet_field"].as_str().expect("a field, or no name"));
+    [listed.map(|row| row["id"].clone()).collect(), field.into_iter().cloned().collect()]
+}
+
+/// A choice a class level asks for good is kept once: in the class options, or in the sheet's own
+/// field where the set names one. A character saved before that list existed has it from its recorded
+/// levels. When neither says it, the next level asks for it as something the character has.
+#[test]
+fn a_lasting_level_choice_is_kept_once_and_asked_for_when_it_is_missing() {
+    let table = srd_lite();
+    let runtime = std::fs::read_to_string(repository("rulesets/srd-lite/runtime/ruleset.yaml"));
+    let runtime = sylvia_base::yaml::safe_load(&runtime.expect("the runtime reads")).expect("it parses");
+    let sets = runtime.to_json().expect("it is JSON")["definitions"]["srd_class_option_sets"].clone();
+    let mut checked = 0;
+    for (class, sets) in sets.as_object().expect("sets by class") {
+        let sets: Vec<&J> = sets.as_array().expect("a class's sets").iter().collect();
+        let sets: Vec<&J> = sets.into_iter().filter(|set| set["kind"] == "level_choice").collect();
+        if sets.is_empty() {
+            continue;
+        }
+        let mut character = table.starter(class, &json!({}));
+        for _ in 2..=19 {
+            character = raised(&table, &character, class);
+        }
+        let asked = |character: &Character| {
+            let (_, taken, picks) = next_level(&table, character, &json!({"class": class}));
+            (taken, picks["option_recorded"].clone())
+        };
+        let mut older = character.clone();
+        older.state.as_object_mut().expect("the state is an object").remove("class_options");
+        let (older, asked_older) = asked(&older);
+        let mut bare = character.clone();
+        bare.state.as_object_mut().expect("the state is an object").remove("class_options");
+        let sheet = bare.data.as_object_mut().expect("the sheet is an object");
+        sheet.remove("advancements");
+        for set in &sets {
+            sheet.remove(set["sheet_field"].as_str().expect("a field, or no name"));
+        }
+        let (_, asked_bare) = asked(&bare);
+        for set in &sets {
+            checked += 1;
+            let (id, on_sheet) = (set["id"].as_str().expect("an id"), set["sheet_field"] != "");
+            let has = kept(&character, class, set);
+            let counts = has.each_ref().map(Vec::len);
+            assert_eq!(counts, if on_sheet { [0, 1] } else { [1, 0] }, "{class} {id}");
+            assert_eq!(kept(&older, class, set), has, "{class} {id}, from the recorded levels");
+            assert!(asked_older[id].is_null(), "{class}: asked for {id} again");
+            assert!(asked_bare[id].is_array(), "{class}: never asked for the missing {id}");
+            let mut given = json!({"class": class});
+            given["option_recorded"][id] = json!(has.concat());
+            let (_, told, _) = next_level(&table, &bare, &given);
+            assert_eq!(kept(&told, class, set), has, "{class} {id}, told at the next level");
+        }
+    }
+    assert_eq!(checked, 7);
+}

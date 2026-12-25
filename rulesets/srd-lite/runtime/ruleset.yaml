@@ -13714,16 +13714,8 @@ definitions:
         label: Divine Order
         kind: option
         choose: 1
-        option_set: ''
-        options:
-        - id: protector
-          name: Protector
-          min_level: 0
-          note: ''
-        - id: thaumaturge
-          name: Thaumaturge
-          min_level: 0
-          note: ''
+        option_set: divine_order
+        options: []
         within: []
     - level: 2
       attacks_per_action: 1
@@ -13819,16 +13811,8 @@ definitions:
         label: Blessed Strikes
         kind: option
         choose: 1
-        option_set: ''
-        options:
-        - id: divine_strike
-          name: Divine Strike
-          min_level: 0
-          note: ''
-        - id: potent_spellcasting
-          name: Potent Spellcasting
-          min_level: 0
-          note: ''
+        option_set: blessed_strikes
+        options: []
         within: []
     - level: 8
       attacks_per_action: 1
@@ -14039,16 +14023,8 @@ definitions:
         label: Primal Order
         kind: option
         choose: 1
-        option_set: ''
-        options:
-        - id: magician
-          name: Magician
-          min_level: 0
-          note: ''
-        - id: warden
-          name: Warden
-          min_level: 0
-          note: ''
+        option_set: primal_order
+        options: []
         within: []
     - level: 2
       attacks_per_action: 1
@@ -14146,16 +14122,8 @@ definitions:
         label: Elemental Fury
         kind: option
         choose: 1
-        option_set: ''
-        options:
-        - id: potent_spellcasting
-          name: Potent Spellcasting
-          min_level: 0
-          note: ''
-        - id: primal_strike
-          name: Primal Strike
-          min_level: 0
-          note: ''
+        option_set: elemental_fury
+        options: []
         within: []
     - level: 8
       attacks_per_action: 1
@@ -15457,16 +15425,8 @@ definitions:
         label: Defensive Tactics
         kind: option
         choose: 1
-        option_set: ''
-        options:
-        - id: escape_the_horde
-          name: Escape the Horde
-          min_level: 0
-          note: ''
-        - id: multiattack_defense
-          name: Multiattack Defense
-          min_level: 0
-          note: ''
+        option_set: defensive_tactics
+        options: []
         within: []
         subclass: hunter
     - level: 8
@@ -16118,28 +16078,8 @@ definitions:
         label: Elemental Affinity
         kind: option
         choose: 1
-        option_set: ''
-        options:
-        - id: acid
-          name: Acid
-          min_level: 0
-          note: ''
-        - id: cold
-          name: Cold
-          min_level: 0
-          note: ''
-        - id: fire
-          name: Fire
-          min_level: 0
-          note: ''
-        - id: lightning
-          name: Lightning
-          min_level: 0
-          note: ''
-        - id: poison
-          name: Poison
-          min_level: 0
-          note: ''
+        option_set: elemental_affinity
+        options: []
         within: []
         subclass: draconic_sorcery
     - level: 7
@@ -17253,16 +17193,8 @@ definitions:
         label: Hunter's Prey
         kind: option
         choose: 1
-        option_set: ''
-        options:
-        - id: colossus_slayer
-          name: Colossus Slayer
-          min_level: 0
-          note: ''
-        - id: horde_breaker
-          name: Horde Breaker
-          min_level: 0
-          note: ''
+        option_set: hunters_prey
+        options: []
         within: []
     rogue:
     - id: thief
@@ -17613,6 +17545,81 @@ definitions:
       - charisma
     choices: []
   srd_advancement_option_sets:
+    blessed_strikes:
+    - id: divine_strike
+      name: Divine Strike
+      min_level: 0
+      note: ''
+    - id: potent_spellcasting
+      name: Potent Spellcasting
+      min_level: 0
+      note: ''
+    defensive_tactics:
+    - id: escape_the_horde
+      name: Escape the Horde
+      min_level: 0
+      note: ''
+    - id: multiattack_defense
+      name: Multiattack Defense
+      min_level: 0
+      note: ''
+    divine_order:
+    - id: protector
+      name: Protector
+      min_level: 0
+      note: ''
+    - id: thaumaturge
+      name: Thaumaturge
+      min_level: 0
+      note: ''
+    elemental_affinity:
+    - id: acid
+      name: Acid
+      min_level: 0
+      note: ''
+    - id: cold
+      name: Cold
+      min_level: 0
+      note: ''
+    - id: fire
+      name: Fire
+      min_level: 0
+      note: ''
+    - id: lightning
+      name: Lightning
+      min_level: 0
+      note: ''
+    - id: poison
+      name: Poison
+      min_level: 0
+      note: ''
+    elemental_fury:
+    - id: potent_spellcasting
+      name: Potent Spellcasting
+      min_level: 0
+      note: ''
+    - id: primal_strike
+      name: Primal Strike
+      min_level: 0
+      note: ''
+    hunters_prey:
+    - id: colossus_slayer
+      name: Colossus Slayer
+      min_level: 0
+      note: ''
+    - id: horde_breaker
+      name: Horde Breaker
+      min_level: 0
+      note: ''
+    primal_order:
+    - id: magician
+      name: Magician
+      min_level: 0
+      note: ''
+    - id: warden
+      name: Warden
+      min_level: 0
+      note: ''
     melee_weapons:
     - id: battleaxe
       name: Battleaxe
@@ -19957,6 +19964,35 @@ definitions:
   - id: fixed
   - id: roll
   srd_class_option_sets:
+    cleric:
+    - id: divine_order
+      label: Divine Order
+      kind: level_choice
+      option_set: divine_order
+      known: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+      asked_before: true
+      swap_label: ''
+      recorded_label: Divine Order chosen already but missing from the sheet
+      challenge_rating_eighths: []
+      fly_level: 0
+      spell_level: 0
+      casting_time: ''
+      subclass: ''
+      sheet_field: cleric_order
+    - id: blessed_strikes
+      label: Blessed Strikes
+      kind: level_choice
+      option_set: blessed_strikes
+      known: [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+      asked_before: true
+      swap_label: ''
+      recorded_label: Blessed Strikes chosen already but missing from the sheet
+      challenge_rating_eighths: []
+      fly_level: 0
+      spell_level: 0
+      casting_time: ''
+      subclass: ''
+      sheet_field: ''
     druid:
     - id: wild_shape_forms
       label: Wild Shape forms
@@ -19970,6 +20006,65 @@ definitions:
       fly_level: 8
       spell_level: 0
       casting_time: ''
+      subclass: ''
+      sheet_field: ''
+    - id: primal_order
+      label: Primal Order
+      kind: level_choice
+      option_set: primal_order
+      known: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+      asked_before: true
+      swap_label: ''
+      recorded_label: Primal Order chosen already but missing from the sheet
+      challenge_rating_eighths: []
+      fly_level: 0
+      spell_level: 0
+      casting_time: ''
+      subclass: ''
+      sheet_field: druid_order
+    - id: elemental_fury
+      label: Elemental Fury
+      kind: level_choice
+      option_set: elemental_fury
+      known: [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+      asked_before: true
+      swap_label: ''
+      recorded_label: Elemental Fury chosen already but missing from the sheet
+      challenge_rating_eighths: []
+      fly_level: 0
+      spell_level: 0
+      casting_time: ''
+      subclass: ''
+      sheet_field: ''
+    ranger:
+    - id: hunters_prey
+      label: Hunter's Prey
+      kind: level_choice
+      option_set: hunters_prey
+      known: [0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+      asked_before: true
+      swap_label: ''
+      recorded_label: Hunter's Prey chosen already but missing from the sheet
+      challenge_rating_eighths: []
+      fly_level: 0
+      spell_level: 0
+      casting_time: ''
+      subclass: hunter
+      sheet_field: ''
+    - id: defensive_tactics
+      label: Defensive Tactics
+      kind: level_choice
+      option_set: defensive_tactics
+      known: [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+      asked_before: true
+      swap_label: ''
+      recorded_label: Defensive Tactics chosen already but missing from the sheet
+      challenge_rating_eighths: []
+      fly_level: 0
+      spell_level: 0
+      casting_time: ''
+      subclass: hunter
+      sheet_field: ''
     sorcerer:
     - id: metamagic
       label: Metamagic
@@ -19983,6 +20078,22 @@ definitions:
       fly_level: 0
       spell_level: 0
       casting_time: ''
+      subclass: ''
+      sheet_field: ''
+    - id: elemental_affinity
+      label: Elemental Affinity
+      kind: level_choice
+      option_set: elemental_affinity
+      known: [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+      asked_before: true
+      swap_label: ''
+      recorded_label: Elemental Affinity chosen already but missing from the sheet
+      challenge_rating_eighths: []
+      fly_level: 0
+      spell_level: 0
+      casting_time: ''
+      subclass: draconic_sorcery
+      sheet_field: ''
     warlock:
     - id: eldritch_invocations
       label: Eldritch Invocations
@@ -19996,6 +20107,8 @@ definitions:
       fly_level: 0
       spell_level: 0
       casting_time: ''
+      subclass: ''
+      sheet_field: ''
     wizard:
     - id: spell_mastery_level_1
       label: Spell Mastery, a level 1 spell
@@ -20009,6 +20122,8 @@ definitions:
       fly_level: 0
       spell_level: 1
       casting_time: Action
+      subclass: ''
+      sheet_field: ''
     - id: spell_mastery_level_2
       label: Spell Mastery, a level 2 spell
       kind: spellbook
@@ -20021,6 +20136,8 @@ definitions:
       fly_level: 0
       spell_level: 2
       casting_time: Action
+      subclass: ''
+      sheet_field: ''
     - id: signature_spells
       label: Signature Spells
       kind: spellbook
@@ -20033,6 +20150,8 @@ definitions:
       fly_level: 0
       spell_level: 3
       casting_time: ''
+      subclass: ''
+      sheet_field: ''
   srd_class_option_cantrips:
     agonizing_blast:
     - chill_touch
@@ -49122,8 +49241,8 @@ tools:
           - survival
   record_srd_class_options:
     description: Record class options a character already has from earlier levels when the sheet doesn't list them,
-      such as an Eldritch Invocation or a Metamagic option written only in the character's notes. Take them from
-      the notes, or ask the player. It adds no more than the character's class levels give. A level-up records
+      such as an Eldritch Invocation, a Metamagic option or a Divine Order written only in the character's notes.
+      Take them from the notes, or ask the player. It adds no more than the character's class levels give. A level-up records
       the options it brings by itself.
     pre_conditions:
     - condition: _character_id == _character_state_id
@@ -49229,8 +49348,28 @@ tools:
         condition: len(_co_added) == len(_co_picks)
         error: 'Give the options by name, from: {_co_open}.'
     - set:
-        field: '{_character_state_id}.class_options'
+        field: _co_all
         value: joined(_held_options, _co_added)
+    - call: split_srd_class_options
+      params:
+        options: '{_co_all}'
+      export_context:
+        _co_listed: _listed_options
+        _co_sheet: _sheet_picks
+    - set:
+        field: '{_character_state_id}.class_options'
+        value: _co_listed
+      condition: len(_co_listed) > 0 or character_state.class_options != null
+    - set_participant:
+        participant: _character_id
+        field: cleric_order
+        value: _co_sheet.cleric_order
+      condition: _co_sheet.cleric_order != null
+    - set_participant:
+        participant: _character_id
+        field: druid_order
+        value: _co_sheet.druid_order
+      condition: _co_sheet.druid_order != null
     narrative:
       on_success: The options are recorded.
       on_failure: The options cannot be recorded.
@@ -53030,9 +53169,9 @@ tools:
       kind: creature
       resolve: entity
   read_srd_class_options:
-    description: The class options a character has - Eldritch Invocations, Metamagic, Wild Shape forms and the
-      like - from its sheet, or from its recorded levels when the sheet doesn't list them yet. It changes
-      nothing. Exports _held_options.
+    description: The class options a character has - Eldritch Invocations, Metamagic, Wild Shape forms, a
+      Divine Order and the like - from its sheet, or from its recorded levels when the sheet doesn't list them
+      yet. It changes nothing. Exports _held_options.
     effects:
     - set:
         field: _held_options
@@ -53142,8 +53281,46 @@ tools:
                       store_as: _held_options
                       condition: _found == false
                     on_false: []
-                condition: _set.option_set != ''
+                condition: _set.option_set != '' and _set.sheet_field == ''
             condition: _sets != null
+    - set:
+        field: _classes
+        value: character.data.classes
+    - for_each:
+        collection: _classes
+        as: _class
+        do:
+        - set:
+            field: _sets
+            value: null
+        - set:
+            field: _sets
+            value: definitions.srd_class_option_sets[_class.id]
+          condition: _class.id in definitions.srd_class_option_sets
+        - for_each:
+            collection: _sets
+            as: _set
+            do:
+            - condition: _set.sheet_field != '' and _set.sheet_field in character.data
+              on_true:
+              - set:
+                  field: _options
+                  value: definitions.srd_advancement_option_sets[_set.option_set]
+              - for_each:
+                  collection: _options
+                  as: _option
+                  do:
+                  - list_push:
+                      list: _held_options
+                      value:
+                        class_id: _class.id
+                        set: _set.id
+                        id: _option.id
+                        name: _option.name
+                    store_as: _held_options
+                    condition: _option.id == character.data[_set.sheet_field]
+              on_false: []
+          condition: _sets != null
     metadata:
       category: internal
       visible_to_player: false
@@ -53153,6 +53330,51 @@ tools:
     - name: character_state
       kind: creature
       resolve: entity
+  split_srd_class_options:
+    description: Where each class option is kept - in the sheet's own field for a Divine or Primal Order, in the
+      list of class options for every other. It changes nothing. Exports _listed_options and _sheet_picks.
+    effects:
+    - set:
+        field: _listed_options
+        value: []
+    - set:
+        field: _sheet_picks
+        value: {}
+    - for_each:
+        collection: options
+        as: _option
+        do:
+        - set:
+            field: _sheet_pick
+            value: null
+        - set:
+            field: _sheet_pick
+            value:
+              cleric_order: _option.id
+          condition: _option.set == 'divine_order'
+        - set:
+            field: _sheet_pick
+            value:
+              druid_order: _option.id
+          condition: _option.set == 'primal_order'
+        - condition: _sheet_pick == null
+          on_true:
+          - list_push:
+              list: _listed_options
+              value: _option
+            store_as: _listed_options
+          on_false:
+          - set:
+              field: _sheet_picks
+              value: merge(_sheet_picks, _sheet_pick)
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: options
+      type: array
+      items:
+        type: object
   survey_srd_class_options:
     description: What one class's next level asks about its class options (Eldritch Invocations, Metamagic, Wild
       Shape forms and the like) and its weapon masteries - which are already the character's, which may be
@@ -53247,6 +53469,7 @@ tools:
             list: _asked
             value: _set.id
           store_as: _asked
+          condition: _set.kind != 'level_choice'
         - set:
             field: _held_rows
             value: []
@@ -53279,10 +53502,13 @@ tools:
             value: _set.known[min(_class_level, len(_set.known)) - 1]
         - set:
             field: _missing
-            value: if(_set.asked_before == true, max(0, _known_before - len(_held_rows)), 0)
+            value: if(_set.asked_before == true and (_set.subclass == '' or (character.data.subclasses != null and _class
+              in character.data.subclasses and character.data.subclasses[_class] == _set.subclass)), max(0, _known_before
+              - len(_held_rows)), 0)
         - set:
             field: _gain
-            value: if(_set.asked_before == true, _known_now - _known_before, max(0, _known_now - len(_held_rows)))
+            value: if(_set.kind == 'level_choice', 0, if(_set.asked_before == true, _known_now - _known_before, max(0,
+              _known_now - len(_held_rows))))
         - set:
             field: _swappable
             value: _set.swap_label != '' and _known_before > 0
@@ -53295,7 +53521,8 @@ tools:
         - set:
             field: _swap_options
             value: []
-        - condition: _set.kind == 'options' and (_gain > 0 or _swappable == true)
+        - condition: (_set.kind == 'options' and (_gain > 0 or _swappable == true)) or (_set.kind == 'level_choice'
+            and _missing > 0)
           on_true:
           - set:
               field: _listed
@@ -54913,6 +55140,55 @@ tools:
             condition: _slot_names != ''
           on_false: []
     - set:
+        field: _subclass_choice_rows
+        value: {}
+    - set:
+        field: _subclass_choice_rows
+        value: chosen.subclass_choice
+      condition: chosen.subclass_choice != null
+    - set:
+        field: _level_sets
+        value: null
+    - set:
+        field: _level_sets
+        value: definitions.srd_class_option_sets[_class_id]
+      condition: _class_id in definitions.srd_class_option_sets
+    - for_each:
+        collection: _level_sets
+        as: _level_set
+        do:
+        - set:
+            field: _slot_rows
+            value: null
+        - set:
+            field: _slot_rows
+            value: _choice_rows[_level_set.id]
+          condition: _level_set.id in _choice_rows
+        - set:
+            field: _slot_rows
+            value: _subclass_choice_rows[_level_set.id]
+          condition: _level_set.id in _subclass_choice_rows
+        - for_each:
+            collection: _slot_rows
+            as: _slot_row
+            do:
+            - list_push:
+                list: _options
+                value:
+                  class_id: _class_id
+                  set: _level_set.id
+                  id: _slot_row.id
+                  name: _slot_row.name
+              store_as: _options
+          condition: _slot_rows != null and _level_set.kind == 'level_choice'
+      condition: _level_sets != null
+    - call: split_srd_class_options
+      params:
+        options: '{_options}'
+      export_context:
+        _options: _listed_options
+        _sheet_picks: _sheet_picks
+    - set:
         field: _features
         value: []
     - set:
@@ -55487,33 +55763,9 @@ tools:
         field: _build
         value: merge(_build, _book_entry)
       condition: _book != null
-    - condition: picks.choice != null
-      on_true:
-      - set:
-          field: _cleric_order
-          value: picks.choice.divine_order
-      - set:
-          field: _order_entry
-          value:
-            cleric_order: _cleric_order[0]
-        condition: _cleric_order != null
-      - set:
-          field: _build
-          value: merge(_build, _order_entry)
-        condition: _cleric_order != null
-      - set:
-          field: _druid_order
-          value: picks.choice.primal_order
-      - set:
-          field: _order_entry
-          value:
-            druid_order: _druid_order[0]
-        condition: _druid_order != null
-      - set:
-          field: _build
-          value: merge(_build, _order_entry)
-        condition: _druid_order != null
-      on_false: []
+    - set:
+        field: _build
+        value: merge(_build, _sheet_picks)
     - set:
         field: _build_styles_entry
         value:
