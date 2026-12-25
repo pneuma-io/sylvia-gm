@@ -176,6 +176,7 @@ List the actions that award a level in `awarded_by`. Give an option `needs` when
 with another, and `aside` for a few characters at its edge. Give a choice a `default` only where one
 answer is usual and loses nothing, never where the character keeps the pick. Give lasting picks a
 `recommended` list instead, best first: a companion's card shows those picks and takes them in one press.
+Options you would only fall back on go in `last_resort`.
 
 For a deliberately small Ruleset or advanced low-level control, the guarded direct-runtime layout
 (`package.json` plus `files/runtime/ruleset.yaml`) remains available. Treat it as the explicit

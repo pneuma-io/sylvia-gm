@@ -352,7 +352,8 @@
     return records(level.yours).map((choice) => ({ ...choice, level: level.next_level }));
   }
   /** Where the options picked for a choice come from, when the Ruleset didn't recommend them. @param {JsonRecord} choice */
-  function onlyLeft(choice) {
+  function whyThese(choice) {
+    if (choice.from === 'last_resort') return ' <small>Nothing better is left</small>';
     if (choice.from !== 'only') return '';
     const several = Array.isArray(choice.options) && choice.options.length > 1;
     return ` <small>${several ? 'These are the only ones left' : 'This is the only one left'}</small>`;
@@ -371,7 +372,7 @@
         .filter((choice) => choice.from !== 'player')
         .map(
           (choice) =>
-            `<dt>${escapeHtml(choice.label)}</dt><dd>${escapeHtml(listed(choice.options))}${onlyLeft(choice)}</dd>`,
+            `<dt>${escapeHtml(choice.label)}</dt><dd>${escapeHtml(listed(choice.options))}${whyThese(choice)}</dd>`,
         )
         .join('') +
       '</dl>' +

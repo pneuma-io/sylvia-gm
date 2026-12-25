@@ -32,6 +32,8 @@ pub enum AnswerFrom {
     Default,
     /// The choice's `recommended` options.
     Recommended,
+    /// No recommended option was left, so the choice's `last_resort` was read too.
+    LastResort,
     /// These were the only options left.
     Only,
     /// The player.
@@ -118,15 +120,19 @@ fn recommended_answer(choice: &OfferedChoice) -> Option<(Json, AnswerFrom)> {
     let (ids, from) = if left.len() == need {
         (left.iter().map(|option| option.id.as_str()).collect(), AnswerFrom::Only)
     } else {
-        (best(choice, &left, need)?, AnswerFrom::Recommended)
+        let ids = best(choice, &left, need)?;
+        let last = |id: &&str| choice.last_resort.iter().any(|last| last == id);
+        let from = if ids.iter().any(last) { AnswerFrom::LastResort } else { AnswerFrom::Recommended };
+        (ids, from)
     };
     Some((if choice.pick == "one" { json!(ids[0]) } else { json!(ids) }, from))
 }
 
-/// The first `need` recommended options that are left, each with the options it is picked with.
+/// The first `need` recommended options that are left, each with the options it is picked with, and
+/// the last resorts after them.
 fn best<'a>(choice: &OfferedChoice, left: &[&'a OfferedOption], need: usize) -> Option<Vec<&'a str>> {
     let mut taken: Vec<&str> = Vec::new();
-    for id in &choice.recommended {
+    for id in choice.recommended.iter().chain(&choice.last_resort) {
         let Some(option) = left.iter().find(|option| option.id == *id) else { continue };
         let with = option.needs.iter().chain([&option.id]);
         let with = with.filter_map(|id| left.iter().find(|option| option.id == *id));

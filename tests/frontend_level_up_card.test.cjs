@@ -255,12 +255,16 @@ test('options that are the last ones left are not called recommended', () => {
   const left = {
     next_level: 4,
     picks: {},
-    choices: [{ key: 'spells', label: 'New spells', options: ['Light', 'Thaumaturgy'], from: 'only' }],
+    choices: [
+      { key: 'spells', label: 'New spells', options: ['Light', 'Thaumaturgy'], from: 'only' },
+      { key: 'cantrips', label: 'New cantrips', options: ['Mending'], from: 'last_resort' },
+    ],
     yours: [],
     refused: null,
   };
   const html = recommendedCard([2, 3], { left });
   assert.match(html, /<dd>Light, Thaumaturgy <small>These are the only ones left<\/small><\/dd>/);
+  assert.match(html, /<dd>Mending <small>Nothing better is left<\/small><\/dd>/);
 });
 
 test('choices sent from an earlier version keep their marker in the story', () => {

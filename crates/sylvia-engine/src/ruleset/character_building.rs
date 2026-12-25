@@ -23,8 +23,8 @@
 //!   derive: [{set: {field, value}, condition}]   # computed state, after every apply
 //! ```
 //!
-//! A choice is `{id, label, label_from, pick, when, default, recommended, options, then, ...}`; `pick` is one of
-//! [`Pick`]. A flow's `facts` tool runs before its choices are offered, on a copy of the character
+//! A choice is `{id, label, label_from, pick, when, default, recommended, last_resort, options, then, ...}`;
+//! `pick` is one of [`Pick`]. A flow's `facts` tool runs before its choices are offered, on a copy of the character
 //! that is thrown away; what it publishes is read as `facts` (a loop over the character's lists,
 //! which an expression can't write, belongs there). This
 //! module parses the declaration and reports every structural mistake as a [`Finding`] with its
@@ -139,6 +139,9 @@ pub struct Choice {
     /// `one`, `many` and `allocate`: the option ids the Ruleset recommends, best first. Read only when
     /// the player asks for the recommended choices, which they see before anything is applied.
     pub recommended: Option<String>,
+    /// `one` and `many`: the option ids taken once no recommended one is left. The card doesn't call
+    /// them recommended.
+    pub last_resort: Option<String>,
     pub options: Option<Options>,
     /// `many` only.
     pub count: Option<Count>,
@@ -543,6 +546,7 @@ impl Reader {
                 "when",
                 "default",
                 "recommended",
+                "last_resort",
                 "options",
                 "count",
                 "points",
@@ -597,6 +601,7 @@ impl Reader {
         let when = self.expression(map, "when", path, false);
         let default = self.expression(map, "default", path, false);
         let recommended = self.expression(map, "recommended", path, false);
+        let last_resort = self.expression(map, "last_resort", path, false);
         let pick = pick?;
         let expects = |key: &str| match key {
             "options" => pick != Pick::Text,
@@ -605,9 +610,12 @@ impl Reader {
             "values" => pick == Pick::Assign,
             "max_length" | "into" => pick == Pick::Text,
             "recommended" => matches!(pick, Pick::One | Pick::Many | Pick::Allocate),
+            "last_resort" => matches!(pick, Pick::One | Pick::Many),
             _ => true,
         };
-        for key in ["options", "count", "points", "values", "max_length", "into", "recommended"] {
+        for key in
+            ["options", "count", "points", "values", "max_length", "into", "recommended", "last_resort"]
+        {
             let present = map.get(key).is_some_and(|value| !value.is_null());
             let required = expects(key) && matches!(key, "options" | "count" | "points" | "values" | "into");
             if present && !expects(key) {
@@ -731,6 +739,7 @@ impl Reader {
             when,
             default,
             recommended,
+            last_resort,
             options,
             count,
             points,
@@ -1605,6 +1614,9 @@ tools:
         recommending["advancement"]["choices"][1]["recommended"] = json!("definitions.advised");
         let advised = parse(&recommending, &tools()).unwrap().advancement.unwrap();
         assert_eq!(advised.flow.choices[1].recommended.as_deref(), Some("definitions.advised"));
+        recommending["advancement"]["choices"][1]["last_resort"] = json!("definitions.poor");
+        let last = parse(&recommending, &tools()).unwrap().advancement.unwrap();
+        assert_eq!(last.flow.choices[1].last_resort.as_deref(), Some("definitions.poor"));
         let mut bought = minimal();
         bought["advancement"]["choices"] = json!([{
             "id": "drills", "label": "Drills", "pick": "allocate", "points": "4",

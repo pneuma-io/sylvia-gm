@@ -80,6 +80,7 @@ then `choices`, then `apply`.
   when: definitions.ranks[next_level].oath == true   # optional: the choice exists only then
   default: state.oath          # optional: the answer the player's card starts with
   recommended: definitions.advised.oaths   # optional: option ids, best first
+  last_resort: definitions.advised.poor    # optional: taken when no recommended one is left
   options:
     from: definitions.oaths    # a list, or a mapping whose keys become the ids
     id: option.id              # optional; the default is the row's `id`, or the key
@@ -120,7 +121,10 @@ nothing. `one`, `many` and `allocate` take it, except an `allocate` with a `cost
 - When no more options are left than the choice needs, it takes them all without a list, and the card
   says they are the only ones left.
 - A `default` stays as it is, and an optional choice is left out.
-- When too few recommended options are left, the choice stays open and the player answers it.
+- When too few recommended options are left, it goes on to the ids in **`last_resort`** (`one` and
+  `many` only). The card says "Nothing better is left" beside them. Put options there that you would
+  not recommend but that beat an open choice, such as one the Game Master has to rule on.
+- When those run out too, the choice stays open and the player answers it.
 
 A list may name options a character has already or can't take yet: they are passed over. Make it long
 enough that a level never runs out, and recommend only what your rules carry out by themselves.
@@ -306,7 +310,7 @@ unless every answer passes.
   `ruleset_level`, `ruleset_award` (an award that couldn't be worked out),
   `ruleset_result_schema`, `ruleset_unwritable` and `ruleset_derive`.
 - **Reported, never refusing:** a label or reason that can't be written (`ruleset_label`,
-  `ruleset_reason_placeholder`), a `default` or `recommended` that can't be read (`ruleset_default`,
+  `ruleset_reason_placeholder`), a `default`, `recommended` or `last_resort` that can't be read (`ruleset_default`,
   `ruleset_recommended`), and `choice_unanswerable`. The latter is a choice none of whose
   options could be taken, such as every one already known, or an `assign` whose `values` don't
   match its options in number. It isn't offered, and the level goes ahead without it. If the apply tool can't do without that pick, the level is
