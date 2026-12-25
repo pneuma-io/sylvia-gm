@@ -337,7 +337,8 @@ fn gaps_of(budget: &ExecutionBudget) -> Option<JsonMap> {
     if failed.is_empty() {
         return None;
     }
-    let values = failed.iter().map(|one| serde_json::json!({"value": one.value, "reason": one.reason})).collect();
+    let values =
+        failed.iter().map(|one| serde_json::json!({"value": one.value, "reason": one.reason})).collect();
     let mut requirements = budget.met_on_a_gap.borrow().clone();
     requirements.sort();
     requirements.dedup();
