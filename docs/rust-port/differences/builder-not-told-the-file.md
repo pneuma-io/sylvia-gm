@@ -8,5 +8,6 @@ What the Builder reads of an imported character leaves out `import_source` (the 
 container and size) and the asset that stands for its picture: the section reader, the import's preview and
 answer, an opened draft and the reference copy. A file's name or path was never kept.
 
-An opened draft names the saved character it came from instead (`opened_from`), and a copy saved from it has
-the same picture as before (`draft_to_save`). Once that character is deleted, the copy is saved without one.
+A copy saved from an opened draft has the same picture as before. Sylvia takes the saved character it was
+opened from out of its own receipt for that draft (`opened_drafts`), in a later turn too, and ignores an
+`import_source` in the draft itself. Once that character is deleted, the copy is saved without a picture.

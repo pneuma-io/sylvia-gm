@@ -8,13 +8,14 @@
 use super::tools::{ToolHandler, ToolSpec, ToolsetName};
 use super::{py_family, PyFamily};
 use crate::tool_reply::Reply;
+use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use sylvia_app::character_card_import::save_character_card_import;
 use sylvia_app::character_profiles::{
-    draft_of, draft_to_save, for_a_model, is_profile_id, validate_character_profile, CharacterProfile,
-    MAX_PROFILE_BYTES, OPENED_FROM,
+    draft_to_save, for_a_model, is_profile_id, validate_character_profile, CharacterProfile,
+    MAX_PROFILE_BYTES,
 };
 use sylvia_app::path_guardrail::{platform, PathGuardrail};
 use sylvia_app::workspace_files::{content_version, write_text};
@@ -29,6 +30,22 @@ pub type ProfileSave = Arc<dyn Fn(&[u8]) -> Result<JsonMap, DomainError> + Send 
 pub type ProfileRead = Arc<dyn Fn(&str, &str) -> Result<CharacterProfile, DomainError> + Send + Sync>;
 /// `import_source(data)`: store an imported card ([`card_import`]).
 pub type ProfileImport = Arc<dyn Fn(&[u8]) -> Result<JsonMap, DomainError> + Send + Sync>;
+
+/// Which saved character each draft was opened from: its id and checksum, by the draft's path. Sylvia
+/// writes it when it opens a draft; no draft or argument says it.
+pub type OpenedDrafts = BTreeMap<String, (String, String)>;
+
+/// The drafts opened earlier in a chat, by the `receipts` Sylvia saved of its tools' results.
+pub fn opened_drafts<'a>(receipts: impl Iterator<Item = &'a JsonMap>) -> OpenedDrafts {
+    receipts
+        .filter(|receipt| receipt.get("tool_name").is_some_and(|name| name == "open_character_profile"))
+        .filter_map(|receipt| {
+            let result = receipt.get("result")?;
+            let field = |key: &str| Some(result.get(key)?.as_str()?.to_owned());
+            Some((field("path")?, (field("source_artifact_id")?, field("source_content_sha256")?)))
+        })
+        .collect()
+}
 
 /// The import of a Builder session: `save_character_card_import`, its answer without the file's checksum,
 /// which is the id of the character's picture.
@@ -117,6 +134,7 @@ struct Owner {
     save: ProfileSave,
     read: ProfileRead,
     import_source: Option<ProfileImport>,
+    opened: Arc<Mutex<OpenedDrafts>>,
 }
 
 /// `preview_character_card_import` and `import_character_card`: the guarded workspace card,
@@ -217,25 +235,32 @@ fn open_profile(owner: &Owner, params: &JsonMap) -> Result<Json, Stop> {
     let source = (owner.read)(artifact_id, text(params, "expected_content_sha256"))?;
     let path =
         owner.guardrail.validate(text(params, "destination_path"), true).map_err(|_| Stop::PathDenied)?;
-    let draft = draft_of(&source);
-    let mut content = json::dumps(&draft, Dump::INDENT2.ascii(false));
+    let mut content = json::dumps(&for_a_model(&source.profile), Dump::INDENT2.ascii(false));
     content.push('\n');
     let expected = params.get("expected_version").and_then(Json::as_str);
     let version = write_text(&path, &content, expected)?;
-    let mut answer = vec![
+    let path = workspace_path(&owner.guardrail, &path);
+    let origin = (source.artifact_id.clone(), source.content_sha256.clone());
+    owner.opened.lock().unwrap_or_else(PoisonError::into_inner).insert(path.clone(), origin);
+    Ok(Json::from(Reply::done(vec![
         ("published", Json::Bool(false)),
-        ("path", workspace_path(&owner.guardrail, &path).into()),
+        ("path", path.into()),
         ("version", version.into()),
         ("source_artifact_id", source.artifact_id.into()),
         ("source_content_sha256", source.content_sha256.into()),
-    ];
-    if draft.get(OPENED_FROM).is_some() {
-        answer.push((
-            "message",
-            "Keep opened_from in the draft as it is: it links a saved edit to this character.".into(),
-        ));
+    ])))
+}
+
+/// The saved character the draft at `path` was opened from, unless it is no longer in the library.
+fn opened_from(owner: &Owner, path: &Path) -> Result<Option<CharacterProfile>, Stop> {
+    let path = workspace_path(&owner.guardrail, path);
+    let origin = owner.opened.lock().unwrap_or_else(PoisonError::into_inner).get(&path).cloned();
+    let Some((artifact_id, content_sha256)) = origin else { return Ok(None) };
+    match (owner.read)(&artifact_id, &content_sha256) {
+        Ok(source) => Ok(Some(source)),
+        Err(error) if py_family(&error) == PyFamily::CommandRejected => Ok(None),
+        Err(error) => Err(error.into()),
     }
-    Ok(Json::from(Reply::done(answer)))
 }
 
 /// `check_character_profile_draft` and `publish_character_profile`.
@@ -246,7 +271,7 @@ fn profile_draft(owner: &Owner, params: &JsonMap, publishing: bool) -> Result<Js
     if publishing && text(params, "expected_version") != version {
         return Err(Stop::Stale);
     }
-    let data = draft_to_save(&data, |id, digest| (owner.read)(id, digest))?;
+    let data = draft_to_save(&data, opened_from(owner, &path)?.as_ref());
     validate_character_profile(&data)?;
     if !publishing {
         return Ok(Json::from(Reply::done(vec![
@@ -366,14 +391,17 @@ fn tool(
 }
 
 /// The seven profile tools, in their fixed order. Library I/O stays owner-bound; Builder sees only workspace
-/// copies. Without `import_source`, an import is refused as unavailable in the session.
+/// copies. Without `import_source`, an import is refused as unavailable in the session. `opened` is the
+/// drafts opened earlier in the chat.
 pub fn character_profile_tools(
     workspace: &Path,
     save: ProfileSave,
     read: ProfileRead,
     import_source: Option<ProfileImport>,
+    opened: OpenedDrafts,
 ) -> CodedResult<Vec<ToolSpec>> {
-    let owner = Owner { guardrail: Arc::new(PathGuardrail::new(workspace)), save, read, import_source };
+    let guardrail = Arc::new(PathGuardrail::new(workspace));
+    let owner = Owner { guardrail, save, read, import_source, opened: Arc::new(Mutex::new(opened)) };
     Ok(vec![
         tool(
             "get_character_card_import_contract",

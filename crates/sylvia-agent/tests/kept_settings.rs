@@ -4,10 +4,13 @@
 //! tests.
 
 use serde_json::json;
+use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::Arc;
-use sylvia_agent::builder::character_profile_tools::{card_import, character_profile_tools};
+use sylvia_agent::builder::character_profile_tools::{
+    card_import, character_profile_tools, opened_drafts, OpenedDrafts,
+};
 use sylvia_app::character_card_import::{
     confirm_card_preview, save_character_card_import, stage_card_preview,
 };
@@ -107,6 +110,7 @@ fn the_builders_tools_show_none_of_the_settings() {
         Arc::new(|_: &[u8]| Ok(JsonMap::new())),
         Arc::new(move |id: &str, digest: &str| load_character_profile(&storage, id, Some(digest))),
         Some(Arc::new(move |data: &[u8]| save_character_card_import(&import_storage, "again", data, None))),
+        OpenedDrafts::new(),
     )
     .unwrap();
     let call = |name: &str, arguments: Json| {
@@ -166,21 +170,25 @@ fn the_builder_is_not_told_which_file_or_picture_a_character_came_with() {
     let wren = load(&saved["id"]);
     let art = wren.looks().portrait.expect("Wren has a picture");
     let checksum = art.strip_prefix("imported-").unwrap();
-    let (saving, reading) = (folder.0.clone(), folder.0.clone());
-    let tools = character_profile_tools(
-        &workspace,
-        Arc::new(move |data: &[u8]| {
-            let saved = save_character_profile(&saving, &format!("copy {}", data.len()), data)?;
-            Ok(saved.catalog_payload().as_object().unwrap().clone())
-        }),
-        Arc::new(move |id: &str, digest: &str| load_character_profile(&reading, id, Some(digest))),
-        Some(card_import(folder.0.clone(), "builder".into())),
-    )
-    .unwrap();
+    let turn = |opened: OpenedDrafts| {
+        let (saving, reading) = (folder.0.clone(), folder.0.clone());
+        character_profile_tools(
+            &workspace,
+            Arc::new(move |data: &[u8]| {
+                let saved = save_character_profile(&saving, &format!("copy {}", data.len()), data)?;
+                Ok(saved.catalog_payload().as_object().unwrap().clone())
+            }),
+            Arc::new(move |id: &str, digest: &str| load_character_profile(&reading, id, Some(digest))),
+            Some(card_import(folder.0.clone(), "builder".into())),
+            opened,
+        )
+        .unwrap()
+    };
     // An answer's `version` is the checksum of a workspace file the Builder can read itself.
+    let tools = RefCell::new(turn(OpenedDrafts::new()));
     let call = |name: &str, arguments: Json| {
-        let tool = tools.iter().find(|tool| tool.name == name).unwrap();
-        let mut answer = (tool.handler)(arguments.as_object().unwrap()).unwrap();
+        let handler = tools.borrow().iter().find(|tool| tool.name == name).unwrap().handler.clone();
+        let mut answer = handler(arguments.as_object().unwrap()).unwrap();
         let version = answer.as_object_mut().unwrap().shift_remove("version");
         not_told(&answer.to_string(), checksum);
         (answer, version.unwrap_or(Json::Null))
@@ -218,9 +226,22 @@ fn the_builder_is_not_told_which_file_or_picture_a_character_came_with() {
     assert_eq!(copy.looks(), wren.looks());
     assert_eq!(copy.profile["biography"]["description"], "Mends the Saltmarsh ferry.");
 
+    // So does one saved in a later turn, by the receipt Sylvia kept of opening it.
+    let receipt =
+        json!({"kind": "builder_tool_result", "tool_name": "open_character_profile", "result": opened});
+    *tools.borrow_mut() = turn(opened_drafts([receipt.as_object().unwrap()].into_iter()));
+    let later = publish(&draft.replace("Rows the", "Paints the"), "draft.json");
+    assert_eq!(later.looks(), wren.looks());
+
+    // A draft can't say that it came with a file, not even with the right checksum.
+    let mut claimed: Json = serde_json::from_str(&draft).unwrap();
+    claimed["import_source"] = wren.profile["import_source"].clone();
+    claimed["assets"] = wren.profile["assets"].clone();
+    assert_eq!(publish(&claimed.to_string(), "claimed.json").looks().portrait, None);
+
     // Once the character it was opened from is gone, the copy is saved without a picture.
     std::fs::remove_dir_all(folder.0.join("character-profiles").join(&wren.artifact_id)).unwrap();
-    let late = publish(&draft.replace("Rows the", "Sold the"), "late.json");
+    let late = publish(&draft.replace("Rows the", "Sold the"), "draft.json");
     assert_eq!(late.looks().portrait, None);
 }
 
