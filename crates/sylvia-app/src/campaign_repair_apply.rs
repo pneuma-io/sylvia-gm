@@ -25,7 +25,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::Arc;
-use sylvia_domain::session::{BuilderRepairEntry, LabelledEntry, LabelledEntryContent};
+use sylvia_domain::session::{LabelledEntry, LabelledEntryContent};
 use sylvia_domain::DomainError;
 use sylvia_store::private_records;
 use sylvia_store::recovery_graph::CampaignSwap;
@@ -231,11 +231,11 @@ pub async fn apply_campaign_repair_until(
     stop_after(stop, ApplyStep::Packed)?;
     let files = changed_files(&original, &copy, &private).map_err(copy_error)?;
     let staged = Arc::new(stage_campaign_archive_blocking(repaired.clone()).await?);
-    let entry = LabelledEntryContent::new(LabelledEntry::BuilderRepair(BuilderRepairEntry {
+    let entry = LabelledEntryContent::new(LabelledEntry::BuilderRepair {
         summary: proposal.summary.clone(),
         backup_id: record.repair_id.clone(),
         changed_files: files.clone(),
-    }));
+    });
     let swapped = {
         let _operation = store.operation()?;
         let _lane = store.lanes().owner.acquire(campaign_id).await;

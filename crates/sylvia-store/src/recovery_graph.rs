@@ -5,12 +5,12 @@
 //! Each staged value is read into the value SQLite stores for it at the boundary ([`sql_value`])
 //! and compared with stored rows as SQLite compares values ([`same`]).
 
-use crate::admin_overrides::SessionEntry;
 use crate::authority_store::AuthorityStore;
 use crate::campaign_archive::{FORMAT_ID, FORMAT_VERSION, PRODUCT_GENERATION, PRODUCT_ID, TABLES};
 use crate::error::{rejected, schema_identity, StoreError, StoreResult};
 use crate::guided_start::{campaign_operation_hit_on, insert_campaign_operation, NewOperation};
 use crate::json_text::{json_string, object};
+use crate::labelled_entries::SessionEntry;
 use crate::recovery::{receipt_result, result_json, verify_recovery_receipts, CampaignRecoveryResult};
 use crate::recovery_staging::{recovery_failure, uncaught, StagedCampaignArchive};
 use crate::rows::{exists, named_rows, stored_text, value_int, Named};
