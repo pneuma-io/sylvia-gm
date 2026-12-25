@@ -40,15 +40,6 @@ pub fn extend(onto: &mut J, from: &J) {
     }
 }
 
-/// The lowest roll every time, so a creature asked for a save fails it.
-pub struct Lowest;
-
-impl sylvia_engine::dice::RollSource for Lowest {
-    fn randint(&mut self, a: i128, _b: i128) -> sylvia_engine::EngineResult<i128> {
-        Ok(a)
-    }
-}
-
 /// The saved values a run of actions reaches: the campaign's state, its creatures and its fight.
 pub type Saved = BTreeMap<String, J>;
 
