@@ -850,15 +850,25 @@ fn option_identity(text: &str) -> bool {
 /// Whether a saved request is the one the rule asks now. A campaign may hold one whose text still has
 /// a placeholder that had no value (`{actor.name}`), where the rule's own text has nothing.
 fn asks_the_same(saved: &MechanicsChoiceRequest, now: &MechanicsChoiceRequest) -> bool {
-    let same = |saved: &str, now: &str| saved == now || without_placeholders(saved) == now;
-    saved.choice_id == now.choice_id
-        && same(&saved.prompt, &now.prompt)
-        && saved.options.len() == now.options.len()
-        && saved
-            .options
-            .iter()
-            .zip(&now.options)
-            .all(|(saved, now)| saved.option_id == now.option_id && same(&saved.label, &now.label))
+    let mut saved = saved.clone();
+    if saved.prompt != now.prompt {
+        saved.prompt = without_placeholders(&saved.prompt);
+    }
+    for (option, now) in saved.options.iter_mut().zip(&now.options) {
+        if option.label != now.label {
+            option.label = option_label(without_placeholders(&option.label), &option.option_id);
+        }
+    }
+    saved == *now
+}
+
+/// An option whose label has no text left shows its id.
+fn option_label(label: String, id: &str) -> String {
+    if label.is_empty() {
+        id.to_owned()
+    } else {
+        label
+    }
 }
 
 /// Suspends until the owner answers, or replays and consumes the answer.
@@ -907,10 +917,7 @@ pub(crate) fn handle_request_choice(
         if options.iter().any(|o| o.option_id == **id) || label.is_empty() {
             return Err(invalid("choice option is invalid"));
         }
-        let mut rendered = resolve_template(label, ctx);
-        if rendered.is_empty() {
-            rendered = id.to_string();
-        }
+        let rendered = option_label(resolve_template(label, ctx), id);
         options.push(MechanicsChoiceOption { option_id: id.to_string(), label: rendered });
     }
     if !(2..=16).contains(&options.len()) {
