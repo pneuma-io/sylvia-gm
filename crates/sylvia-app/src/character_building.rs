@@ -246,6 +246,11 @@ impl OfferedChoice {
     fn optional(&self) -> bool {
         self.pick == "many" && self.count.is_some_and(|(min, _)| min <= 0)
     }
+
+    /// Whether no answer but nothing is possible: a list the character already has whole.
+    fn nothing_left(&self) -> bool {
+        self.pick == "many" && self.count.is_some_and(|(_, max)| max <= 0)
+    }
 }
 
 /// What a character may choose now. Closed offers always say why.
