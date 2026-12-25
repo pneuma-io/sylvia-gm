@@ -72,8 +72,7 @@ const ANY_PRIVATE: &str = "_*";
 /// One name read that nothing provides.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UnknownName {
-    /// `runtime_expression_name_unknown`, `runtime_hyphenated_word_reads_names` or
-    /// `runtime_placeholder_name_unknown`.
+    /// The ruleset check's rule for it, one of the three below.
     pub code: &'static str,
     /// The runtime path of the text that reads it.
     pub path: String,

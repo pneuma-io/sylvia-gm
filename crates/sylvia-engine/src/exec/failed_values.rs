@@ -7,6 +7,7 @@ use super::context::ExecutionContext;
 pub use crate::expr::eval::FailedValue;
 use crate::expr::parser::Node;
 use crate::expr::ExecutionBudget;
+use crate::expr::Value;
 use crate::ruleset::expression_names::{engine_gives, field_roots, hyphenated_parts, TABLES};
 use std::collections::BTreeSet;
 
@@ -43,6 +44,12 @@ impl ExecutionContext<'_> {
                 felt: true,
             });
         }
+    }
+
+    /// What a value that couldn't be worked out stands as: empty, unless the run says otherwise.
+    pub(crate) fn stands_as(&self, value: &str) -> Value {
+        let rule = self.budget.stands_as.get(&self.current_tool);
+        rule.and_then(|values| values.get(value)).map_or(Value::None, |answer| Value::Bool(*answer))
     }
 
     /// Whether the action has this name: its rule declares it, is passed it, sets it or compares

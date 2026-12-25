@@ -213,7 +213,7 @@ fn resolve_saying(expr: &Value, ctx: &ExecutionContext<'_>, may_be_unset: bool) 
             match ctx.with_eval(|eval| crate::expr::evaluate(&node, eval)) {
                 Err(EvalError::Expression(error)) => {
                     ctx.record_failed_value(text, error.message);
-                    Ok(Value::None)
+                    Ok(ctx.stands_as(text))
                 }
                 Err(error) => Err(error.into()),
                 Ok(value) => {

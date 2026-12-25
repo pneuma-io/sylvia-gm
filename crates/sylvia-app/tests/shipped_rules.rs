@@ -4,19 +4,25 @@
 use serde_json::{json, Value as Json};
 use std::path::Path;
 use sylvia_app::package_mechanic::{materialize_package_mechanic, PART_NOT_WORKED_OUT, VALUE_NOT_WORKED_OUT};
-use sylvia_app::shipped_rules::{gaps, packages};
+use sylvia_app::shipped_rules::{gaps, packages, stand_as};
 use sylvia_base::JsonMap;
 use sylvia_domain::authority::{MechanicContext, MechanicOutcome};
 use sylvia_domain::package_library::ToolDeclaration;
 
 /// The rule `rule` of the package `(id, version, content_sha256)`, whose one step saves `name`, which
 /// nothing ever sets.
-fn saves_nothing((id, version, sha256): (&str, &str, &str), rule: &str, name: &str) -> MechanicOutcome {
+fn saves_nothing(package: (&str, &str, &str), rule: &str, name: &str) -> MechanicOutcome {
+    let saves =
+        json!({"set": {"field": "state.kept", "value": name}, "condition": format!("{name} == null")});
+    plays(package, rule, json!([saves]))
+}
+
+fn plays((id, version, sha256): (&str, &str, &str), rule: &str, effects: Json) -> MechanicOutcome {
     let runtime = json!({
         "sylvia_gm_runtime": {"format": 1, "state_namespace": id},
         "tools": {rule: {
             "parameters": [],
-            "effects": [{"set": {"field": "state.kept", "value": name}, "condition": format!("{name} == null")}],
+            "effects": effects,
         }},
     });
     let declaration = ToolDeclaration {
@@ -72,6 +78,37 @@ fn only_a_listed_gap_of_an_exact_shipped_package_is_not_told() {
         assert!(is_told(&saves_nothing(shipped, "another_rule", name)));
         assert!(is_told(&saves_nothing((id, version, &"a".repeat(64)), rule, name)));
         assert!(is_told(&saves_nothing(("example.ferry", version, sha256), rule, name)));
+    }
+}
+
+/// A creature that has a feeling about somebody else, and none about the one it is fighting, keeps the
+/// Opportunity Attack the published rules give it. Any other package gets an empty value.
+#[test]
+fn one_listed_gap_stands_as_yes_in_the_shipped_packages_only() {
+    let listed: Vec<(&String, &String, &bool)> = stand_as()
+        .iter()
+        .flat_map(|(rule, values)| values.iter().map(move |(value, answer)| (rule, value, answer)))
+        .collect();
+    let [(rule, value, true)] = listed[..] else { panic!("one value that stands as yes, not {listed:?}") };
+    assert!(gaps()[rule].contains(value));
+    let kept = |package| {
+        let reactor = json!({"attitudes": {"somebody_else": "friendly"}, "fighting_actor_ids": ["mover"]});
+        let effects = json!([
+            {"set": {"field": "_reactors", "value": [reactor]}},
+            {"set": {"field": "_mover_state_id", "value": "mover"}},
+            {"for_each": {"collection": "_reactors", "as": "reactor_state", "do": [
+                {"set": {"field": "state.kept", "value": value}},
+            ]}},
+        ]);
+        let outcome = plays(package, rule, effects);
+        let saved = outcome.mutations.iter().find(|change| change.key.ends_with("state"));
+        saved.expect("the rule saves its value").value["kept"].clone()
+    };
+    let edited = "a".repeat(64);
+    for package in packages() {
+        let (id, version) = (package.id.as_str(), package.version.as_str());
+        assert_eq!(kept((id, version, &package.content_sha256)), true, "Sylvia {}", package.release);
+        assert_eq!(kept((id, version, &edited)), Json::Null);
     }
 }
 
