@@ -2428,6 +2428,47 @@
   function characterSummary(card) {
     return card.summary && card.summary !== IMPORTED_CARD_SUMMARY ? card.summary : '';
   }
+  /** The most choices that show whole, without a box to find one. */
+  const SHORT_CHOICES = 12;
+  /** The finder above each list that has needed one. @type {WeakMap<HTMLElement, HTMLElement>} */
+  const finders = new WeakMap();
+  /**
+   * A long list of characters scrolls and has a box above it to find one; a short list has neither.
+   * Call it after the list is drawn.
+   * @param {HTMLElement} list
+   */
+  function offerFinder(list) {
+    const long = list.querySelectorAll('.companion-choice').length > SHORT_CHOICES;
+    list.classList.toggle('choices-long', long);
+    let finder = finders.get(list);
+    if (!finder) {
+      if (!long) return;
+      finder = document.createElement('div');
+      finder.className = 'choice-finder';
+      finder.innerHTML =
+        '<input type="search" class="records-filter" placeholder="Find a character" aria-label="Find a character" ' +
+        'autocomplete="off" /><p class="construction-summary" role="status" hidden>No character matches.</p>';
+      finder.addEventListener('input', () => findChoices(list));
+      finders.set(list, finder);
+      list.before(finder);
+    }
+    finder.hidden = !long;
+    if (!long) /** @type {HTMLInputElement} */ (finder.firstElementChild).value = '';
+    findChoices(list);
+  }
+  /** Show the choices that hold every word in the list's finder. A ticked one always shows. @param {HTMLElement} list */
+  function findChoices(list) {
+    const finder = /** @type {HTMLElement} */ (finders.get(list));
+    const words = /** @type {HTMLInputElement} */ (finder.firstElementChild).value.toLowerCase().split(/\s+/);
+    let found = 0;
+    for (const choice of list.querySelectorAll('.companion-choice')) {
+      const text = [...choice.querySelectorAll('strong, small')].map((part) => part.textContent).join(' ');
+      const matches = words.every((word) => text.toLowerCase().includes(word));
+      if (matches) found += 1;
+      choice.toggleAttribute('data-missed', !matches && !choice.querySelector('input:checked'));
+    }
+    /** @type {HTMLElement} */ (finder.lastElementChild).hidden = found > 0;
+  }
   /** @param {string | null} actorId */
   function mapBodyForActor(actorId) {
     for (const surface of state.panelProjection?.surfaces || []) {
@@ -3675,6 +3716,7 @@
     inspectableCharacters,
     mapActingActorId,
     mapBodyForActor,
+    offerFinder,
     mapLegendMarkup,
     mapStatusMarkup,
     mapTokenDecorations,

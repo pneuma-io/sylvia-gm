@@ -270,6 +270,7 @@
           `value="${escapeHtml(value)}"${checked ? ' checked' : ''}>${cardLabel(card)}</label>`,
       )
       .join('');
+    for (const list of ['one-prompt-player', 'one-prompt-companions']) window.SylviaGamePanels.offerFinder($(list));
     $('one-prompt-companion-policy').textContent = '(optional)';
     /** @type {string[]} */
     const notes = Array.isArray(proposal.content_notes) ? proposal.content_notes : [];
