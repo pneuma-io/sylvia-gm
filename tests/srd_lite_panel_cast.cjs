@@ -410,6 +410,16 @@ test('casting from the Character panel and moving then attacking from the map, o
     assert.equal(await map.locator('.map-spell-row [data-cast-spell="vicious_mockery"]').getAttribute('aria-disabled'), 'true');
     assert.equal(await map.locator('.map-commit-strip .map-commit-reason').count(), 1);
     assert.ok((await map.locator('.map-commit-strip').innerText()).includes(reason), 'beside Queue');
+    // The map's own buttons that need the action look off and say why; Move, still paid for, doesn't.
+    for (const id of ['dash', 'dodge', 'attack-melee-strength']) {
+      const button = map.locator(`[data-tactical-action="${id}"]`);
+      const why = (await button.getAttribute('aria-description')) || '';
+      assert.match(why, /action|attack/i, `${id} says why`);
+      assert.doesNotMatch(why, /prerequisites/, `${id} says why in the rules' words`);
+      assert.equal(await button.evaluate((item) => getComputedStyle(item).borderTopStyle), 'dashed', `${id} looks off`);
+    }
+    const walk = map.locator('[data-tactical-action="move-walk"]');
+    assert.equal(await walk.evaluate((item) => getComputedStyle(item).borderTopStyle), 'solid', 'Move is still lit');
     await shot(page, '6-action-spent');
 
     // Neri's next turn: move, then attack from the map bar. The first move stops short of the wolf.
