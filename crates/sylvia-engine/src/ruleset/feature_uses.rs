@@ -25,12 +25,17 @@
 //! - {condition: knack == 'flare', on_true: [{log: {message: The street lights up.}}]}
 //! ```
 //!
+//! A use's `picks` become a condition each: the input is given when this feature is the one used.
+//!
 //! So a use is checked, paid, refused and validated as any other tool's run, and every rule about
 //! tools holds for it. Who holds the feature and how often it was used are the engine's
 //! (`exec/feature_use.rs`). An author's own conditions, cost and effects of the tool come first.
 
 use super::character_features::{self, SECTION};
 use sylvia_base::yaml::Data;
+
+/// The player's words for a use whose pick is missing. The panel asks for it before it sends one.
+const PICK_FIRST: &str = "Make your pick first.";
 
 /// Where each part written into the tool came from: its path in the tool, and the author's.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -100,6 +105,18 @@ pub fn expand(ruleset: &mut Data) -> Origins {
         let authored = |key: &str| format!("{SECTION}.features.{name}.use.{key}");
         let (chosen, other) =
             (format!("{} == '{name}'", uses.feature), format!("{} != '{name}'", uses.feature));
+        // A pick is asked of whoever uses this feature, and of nobody who uses another.
+        if let Some(Data::Dict(picks)) = used.get_str("picks") {
+            for (input, _) in picks {
+                let Data::Str(input) = input else { continue };
+                origins.add(written("pre_conditions", conditions.len()), authored(&format!("picks.{input}")));
+                conditions.push(Data::Dict(vec![
+                    (text("condition"), text(format!("{other} or {input} != null"))),
+                    (text("error"), text(format!("'{name}' needs {input}."))),
+                    (text("reason"), text(PICK_FIRST)),
+                ]));
+            }
+        }
         let needs = items(used.get_str("needs"));
         let several = needs.len() > 1;
         for (index, mut need) in needs.into_iter().enumerate() {
@@ -235,6 +252,23 @@ spends:
 
     fn json(value: Option<&Data>) -> sylvia_base::Json {
         value.expect("a value").to_loaded().to_json().expect("JSON")
+    }
+
+    #[test]
+    fn a_pick_is_needed_by_the_feature_that_names_it() {
+        let mut ruleset = data(&RUNTIME.replace(
+            "        needs: {",
+            "        picks: {street: {from: state.streets, label: value}}\n        needs: {",
+        ));
+        let origins = expand(&mut ruleset);
+        let tool = ruleset.get_str("tools").and_then(|tools| tools.get_str("use_knack")).expect("the tool");
+        let Some(Data::List(conditions)) = tool.get_str("pre_conditions") else { panic!("conditions") };
+        assert_eq!(json(conditions[1].get_str("condition")), "knack != 'flare' or street != null");
+        assert_eq!(json(conditions[1].get_str("error")), "'flare' needs street.");
+        assert_eq!(
+            origins.restored("$.tools.use_knack.pre_conditions[1]"),
+            "$.character_features.features.flare.use.picks.street"
+        );
     }
 
     #[test]

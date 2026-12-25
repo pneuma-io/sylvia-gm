@@ -1142,6 +1142,8 @@ pub struct UsedFeature {
     pub id: String,
     pub label: String,
     pub text: Option<String>,
+    /// The inputs it needs picked, as a control's `choices`; null for none.
+    pub choices: Json,
 }
 
 /// The names a control's own declaration reads, with their values.
@@ -1262,6 +1264,12 @@ impl PlayerActionChecker {
                     id: id.clone(),
                     label: feature.label.clone(),
                     text: feature.text.clone(),
+                    choices: feature
+                        .used
+                        .as_ref()
+                        .filter(|used| !used.picks.is_empty())
+                        .and_then(|used| serde_json::to_value(&used.picks).ok())
+                        .unwrap_or_default(),
                 })
                 .collect(),
         })

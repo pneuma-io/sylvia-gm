@@ -586,6 +586,11 @@ no tool. The section names that tool and says how the ruleset tells time:
 
 A `use` holds any of these:
 
+- `picks`: the tool's inputs that whoever uses this feature picks, each written as a control's
+  [`choices` entry](#who-has-a-control-and-where-its-choices-come-from): `{from, label}` or
+  `{range: {min, max}}`. Each is an optional input of the tool (`required: false`), needed by the
+  features that pick it. `needs`, `spends` and `steps` read it by its name, and `needs` says which
+  values are refused.
 - `needs`: what must be true, each a `condition` over the tool's inputs with the player's `reason`,
   and the Game Master's `error` where that differs.
 - `spends`: what it costs, written as a tool's `spends`. The one who uses it pays.
@@ -633,6 +638,17 @@ character_features:
       text: A steady light while your hooded lamp burns.
       held_by: {while: hooded_lamp}
       answers: {at: errand_roll, changes: {bonus: 1}}
+    share_oil:
+      label: Share Oil
+      text: Pour some of your oil into a street's lamp.
+      held_by: {trade: runner}
+      use:
+        picks:
+          street: {from: definitions.streets, label: "'The ' + value"}
+          measures: {range: {min: '1', max: actor_state.oil}}
+        spends: [{resource: oil, amount: measures}]
+        steps:
+        - set: {field: state.lit_by, value: street}
 ```
 
 The engine checks that the holder has the feature and a use of it left, before anything `needs`

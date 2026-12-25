@@ -20,6 +20,8 @@ use sylvia_engine::ruleset::state_kinds::{Root, COMBAT_KIND, STATE_KIND};
 pub(super) const USE_INVALID: &str = "feature_use_invalid";
 const FEATURE_STEP: &str = "feature";
 const PERIOD_STEP: &str = "period";
+/// The root a pick's label reads the listed value by, as a control's choice does.
+const PICKED_VALUE: &str = "value";
 
 impl Check<'_> {
     /// The findings about uses. `runtime` is every tool, `raw` the whole runtime.
@@ -33,7 +35,12 @@ impl Check<'_> {
             .map(|(name, _)| name.as_str())
             .collect();
         match &self.declared.uses {
-            Some(uses) => found.extend(self.using_tool(uses, &used, runtime)),
+            Some(uses) => {
+                found.extend(self.using_tool(uses, &used, runtime));
+                if let Some((_, tool)) = runtime.iter().find(|(name, _)| *name == uses.tool) {
+                    found.extend(self.picks(uses, tool));
+                }
+            }
             None if !used.is_empty() => found.push(self.wrong(
                 format!("$.{SECTION}"),
                 format!("no tool uses features, so these can't be used: {}", used.join(", ")),
@@ -120,6 +127,87 @@ impl Check<'_> {
                 message,
                 "List exactly the ids of the features that have a use in enum_values.",
             ));
+        }
+        found
+    }
+
+    /// Each pick is an optional input of the tool, with values the holder's campaign can give.
+    fn picks(&self, uses: &Uses, tool: &Data) -> Vec<RulesetDiagnostic> {
+        let inputs: Vec<(&str, bool)> = match tool.get_str("parameters") {
+            Some(Data::List(inputs)) => inputs
+                .iter()
+                .filter_map(|input| {
+                    let optional = matches!(input.get_str("required"), Some(Data::Bool(false)));
+                    Some((text(input.get_str("name"))?, optional))
+                })
+                .collect(),
+            _ => Vec::new(),
+        };
+        let open: Vec<&str> =
+            inputs.iter().filter(|(_, optional)| *optional).map(|(name, _)| *name).collect();
+        let mut scope = self.holder_scope();
+        let kind = |name: &str| if self.known { Root::Kind(name.to_owned()) } else { Root::Unchecked };
+        scope.extend([(STATE_KIND, kind(STATE_KIND)), (COMBAT_KIND, kind(COMBAT_KIND))]);
+        scope.insert(DEFINITIONS, Root::Unchecked);
+        let mut found = Vec::new();
+        for (name, feature) in &self.declared.features {
+            for (input, pick) in feature.used.iter().flat_map(|used| &used.picks) {
+                let at = format!("$.{SECTION}.features.{name}.use.picks.{input}");
+                if !open.contains(&input.as_str()) {
+                    found.push(self.wrong(
+                        at.clone(),
+                        format!(
+                            "{name}: '{input}' is no input of '{}' that may be left out.{}",
+                            uses.tool,
+                            meant(input, &open)
+                        ),
+                        "Name an input of the tool, and give that input required: false: only the features that \
+                         pick it fill it.",
+                    ));
+                }
+                let texts: Vec<(&str, &str)> = match (&pick.from, &pick.range, &pick.text) {
+                    (Some(from), None, None) => {
+                        let label = pick.label.as_deref().map(|label| ("label", label));
+                        [("from", from.as_str())].into_iter().chain(label).collect()
+                    }
+                    (None, Some(range), None) if pick.label.is_none() => {
+                        vec![("range.min", &range.min), ("range.max", &range.max)]
+                    }
+                    (None, None, Some(text)) if pick.label.is_none() => vec![("text.max", &text.max)],
+                    _ => {
+                        found.push(self.wrong(
+                            at,
+                            format!(
+                                "{name}: the pick '{input}' needs one of from, range and text, and a label only with \
+                                 from"
+                            ),
+                            "Give from (the list of values, with label for each), range (a number between min and \
+                             max) or text (the player's own words, at most max characters).",
+                        ));
+                        continue;
+                    }
+                };
+                let mut scope = scope.clone();
+                if let Some(other) = &pick.per {
+                    let first = feature.used.as_ref().and_then(|used| used.picks.get(other));
+                    if !first.is_some_and(|first| first.per.is_none() && first.from.is_some()) {
+                        found.push(self.wrong(
+                            format!("{at}.per"),
+                            format!("{name}: '{other}' is no pick of this use from a list of its own"),
+                            "Name another pick of the same use that has from and no per.",
+                        ));
+                    }
+                    scope.insert(other, Root::Unchecked);
+                }
+                for (key, expression) in texts {
+                    let mut scope = scope.clone();
+                    if key == "label" {
+                        scope.insert(PICKED_VALUE, Root::Unchecked);
+                    }
+                    let at = format!("{at}.{key}");
+                    found.extend(self.expression(USE_INVALID, name, expression, &at, &scope));
+                }
+            }
         }
         found
     }

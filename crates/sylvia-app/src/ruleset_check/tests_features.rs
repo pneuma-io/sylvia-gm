@@ -307,7 +307,7 @@ fn features_are_used_by_a_tool_that_takes_who_and_which() {
     assert!(
         found.iter().any(|finding| finding.code == USE_INVALID
             && finding.message.contains("no tool uses features")
-            && finding.message.contains("flare, hooded_lamp, quick_step, deep_breath, dash")),
+            && finding.message.contains("flare, hooded_lamp, quick_step, deep_breath, dash, share_oil")),
         "{found:#?}"
     );
 }
@@ -316,12 +316,42 @@ fn features_are_used_by_a_tool_that_takes_who_and_which() {
 fn the_tool_that_uses_features_lists_exactly_those_with_a_use() {
     only(
         &findings_with(
-            "[flare, hooded_lamp, quick_step, deep_breath, dash]",
-            "[flare, hooded_lamp, night_eyes, deep_breath, dash]",
+            "[flare, hooded_lamp, quick_step, deep_breath, dash, share_oil]",
+            "[flare, hooded_lamp, night_eyes, deep_breath, dash, share_oil]",
         ),
         USE_INVALID,
         "$.tools.use_knack.parameters",
         &["leaves out: quick_step", "have none: night_eyes"],
+    );
+}
+
+#[test]
+fn a_pick_is_an_optional_input_with_values_the_campaign_can_give() {
+    let picks = "$.character_features.features.share_oil.use.picks";
+    let street = "from: definitions.trades.runner.streets, label: \"'The ' + value\"";
+    let with = |changed: &str| findings_with(street, changed);
+    only(
+        &findings_with(
+            "street, type: string, source: choice, required: false",
+            "street, type: string, source: choice",
+        ),
+        USE_INVALID,
+        &format!("{picks}.street"),
+        &["'street'", "may be left out"],
+    );
+    only(&with("from: courier.streets"), USE_INVALID, &format!("{picks}.street.from"), &["'courier'"]);
+    only(
+        &with("from: actor_state.streets"),
+        "state_field_undeclared",
+        &format!("{picks}.street.from"),
+        &["streets"],
+    );
+    only(&with("label: value"), USE_INVALID, &format!("{picks}.street"), &["one of from, range and text"]);
+    only(
+        &findings_with("max: actor_state.oil}", "max: value}"),
+        USE_INVALID,
+        &format!("{picks}.measures.range.max"),
+        &["'value'"],
     );
 }
 

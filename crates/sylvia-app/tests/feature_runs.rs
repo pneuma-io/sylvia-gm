@@ -396,6 +396,27 @@ fn a_use_does_what_it_says_and_costs_what_it_says() {
 }
 
 #[test]
+fn a_use_that_needs_a_pick_is_paid_and_done_by_what_was_picked() {
+    let night = Night::of(&runner(1), &json!([]));
+    let share = |picks: Json| {
+        let mut inputs = json!({"courier": "ann", "feature": "share_oil"});
+        inputs.as_object_mut().unwrap().extend(picks.as_object().unwrap().clone());
+        inputs
+    };
+    let shared = night.after("use_knack", &share(json!({"street": "quay", "measures": 2})));
+    assert_eq!((&shared.state["lit_by"], &shared.entities["ann"]["oil"]), (&json!("quay"), &json!(1)));
+    for short in [json!({}), json!({"street": "quay"}), json!({"measures": 1})] {
+        let refused = night.check("use_knack", &share(short.clone())).reason;
+        assert_eq!(refused.as_deref(), Some("Make your pick first."), "{short}");
+        assert!(night.call("use_knack", &share(short)).is_err());
+    }
+    let more = night.check("use_knack", &share(json!({"street": "quay", "measures": 4}))).reason;
+    assert!(more.expect("Ann has 3").contains("Oil"));
+    // Nobody is asked for the picks of a feature they aren't using.
+    night.uses("quick_step");
+}
+
+#[test]
 fn only_one_who_has_a_feature_can_use_it() {
     let refused = Night::of(&lampwright(1), &json!([])).refusal("flare");
     assert!(refused.contains("doesn't have Flare") && refused.contains("You don't have Flare."), "{refused}");

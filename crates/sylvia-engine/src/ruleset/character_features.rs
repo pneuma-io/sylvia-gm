@@ -43,7 +43,7 @@
 use std::collections::BTreeMap;
 
 use indexmap::IndexMap;
-use serde::{Deserialize, Deserializer};
+use serde::{Deserialize, Deserializer, Serialize};
 use sylvia_base::yaml::Data;
 use sylvia_base::Json;
 
@@ -214,6 +214,9 @@ pub struct Feature {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Use {
+    /// Inputs of the tool that this use needs picked, and where their values come from.
+    #[serde(default)]
+    pub picks: IndexMap<String, Pick>,
     /// What must hold for it to be used, over the tool's inputs.
     #[serde(default, deserialize_with = "one_or_more")]
     pub needs: Vec<Need>,
@@ -225,6 +228,38 @@ pub struct Use {
     /// The steps it takes, as a tool's effects.
     #[serde(default)]
     pub steps: Vec<Json>,
+}
+
+/// Where a picked input's values come from, written as a control's `choices` entry: a list with a
+/// label for each value, a number between two, or the player's own words.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Pick {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub range: Option<PickRange>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text: Option<PickText>,
+    /// Another pick of the same use, whose value the expressions may read by its name.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub per: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct PickText {
+    /// The most characters.
+    pub max: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct PickRange {
+    pub min: String,
+    pub max: String,
 }
 
 /// A condition of a use, with the Game Master's words and the player's.
