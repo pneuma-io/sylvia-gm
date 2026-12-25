@@ -174,10 +174,8 @@ fn step(courier: &str, feature: &str) -> J {
 
 /// The features of the ruleset that can be used: each id with its label and text, in its order.
 fn used() -> Vec<(String, String, String)> {
-    let source: J = serde_json::to_value(
-        sylvia_base::yaml::load(SOURCE).expect("the source reads").to_loaded().to_json().unwrap(),
-    )
-    .unwrap();
+    let options = sylvia_base::yaml::Options::default();
+    let source = sylvia_base::yaml::load(SOURCE, options).expect("the source reads").to_json().unwrap();
     let features = source["character_features"]["features"].as_object().unwrap();
     features
         .iter()

@@ -143,19 +143,19 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "package_archive",
-            "9cde47a6aa6736a25ad57d2c741bcf221c65921a1065ceff8de7170a140afdf5",
+            "e88c3b0f5b198b2e064519c1721c7c4f40bcc5e780137d5fba5b0a7d3ef326d4",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
              VD20: who has a control, where its choices come from, a participant's entity kind (#1152)",
         ),
         (
             "package_draft_record",
-            "a4ea7c5e72e34c8e64a15023276ca87958aca863b4e1c8d69060985a1acdc59f",
+            "2ceec6dbd62e6c1308d099fbe2ceb159ca30fca59a9b74494ee4264b71a574b3",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
              VD20: who has a control, where its choices come from, a participant's entity kind (#1152)",
         ),
         (
             "panel_declaration",
-            "219ab08a639b0cf25338c97ef71629166b1b8c7172a02838aad7acfec5727045",
+            "8a3c4e0fffd4735601b90ef4bb7eaf9fb9b08654e1409b9f92906deb33f8dd85",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
              VD20: who has a control, where its choices come from (#1152)",
         ),
