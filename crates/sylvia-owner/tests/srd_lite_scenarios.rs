@@ -6166,7 +6166,7 @@ fn an_opportunity_move_stops_on_the_reach_boundary() {
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_flier_going_straight_up_leaves_reach() {
-    bard_stops_leaving_the_wolf("opportunity-straight-up", "fly", [2.5, 2.5, 25.0], [2.5, 2.5, 11.0]);
+    bard_stops_leaving_the_wolf("opportunity-straight-up", "fly", [2.5, 2.5, 14.0], [2.5, 2.5, 11.0]);
 }
 
 /// From the square beside the wolf, the bard moves to `destination`, is attacked, and stops `there`.
