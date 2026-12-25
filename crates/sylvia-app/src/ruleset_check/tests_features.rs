@@ -2,9 +2,9 @@
 //! small made-up ruleset, with one mistake in it.
 
 use super::*;
-use crate::package_materialization::materialize_package_archive;
+use crate::package_materialization::{materialize_package_archive, NormalizedPackageDraft};
 use crate::ruleset_source::compile_ruleset_source;
-use sylvia_domain::package_archive::admit_package_archive;
+use sylvia_domain::package_archive::{admit_package_archive, AdmittedPackageArchive};
 
 const PACKAGE: &str = "example.lantern-post";
 const SOURCE: &str = include_str!("../../tests/lantern_post/ruleset-source.yaml");
@@ -22,23 +22,28 @@ fn findings_with(find: &str, replace: &str) -> Vec<RulesetDiagnostic> {
 }
 
 fn findings(source: &str) -> Vec<RulesetDiagnostic> {
-    findings_lacking(source, "")
+    findings_lacking(source, None)
 }
 
 /// [`findings`], with the package not saying that it needs the engine feature `lacks`.
-fn findings_lacking(source: &str, lacks: &str) -> Vec<RulesetDiagnostic> {
-    let compile = || {
-        let mut draft = compile_ruleset_source(source.as_bytes()).expect("Lantern Post compiles").draft;
-        let needs = draft.record["compatibility"]["requires"].as_array_mut().expect("what it needs");
-        needs.retain(|feature| feature != lacks);
-        draft
-    };
-    let archive = materialize_package_archive(&[compile()]).expect("Lantern Post archives");
-    let admitted = admit_package_archive(&archive.archive).expect("the archive admits");
-    let mut found = check_package(&admitted);
-    let record = serde_json::to_string_pretty(&compile().record).expect("a record");
+fn findings_lacking(source: &str, lacks: Option<&str>) -> Vec<RulesetDiagnostic> {
+    let mut found = check_package(&admitted_lacking(source, lacks));
+    let record = serde_json::to_string_pretty(&draft_lacking(source, lacks).record).expect("a record");
     locate_record_lines(&mut found, PACKAGE, &record);
     found
+}
+
+fn draft_lacking(source: &str, lacks: Option<&str>) -> NormalizedPackageDraft {
+    let mut draft = compile_ruleset_source(source.as_bytes()).expect("Lantern Post compiles").draft;
+    let needs = draft.record["compatibility"]["requires"].as_array_mut().expect("what it needs");
+    needs.retain(|feature| feature.as_str() != lacks);
+    draft
+}
+
+fn admitted_lacking(source: &str, lacks: Option<&str>) -> AdmittedPackageArchive {
+    let archive =
+        materialize_package_archive(&[draft_lacking(source, lacks)]).expect("Lantern Post archives");
+    admit_package_archive(&archive.archive).expect("the archive admits")
 }
 
 /// The one finding, of rule `code` at `path`, whose message holds each of `says`.
@@ -63,14 +68,52 @@ fn a_ruleset_whose_features_are_declared_in_full_has_no_findings() {
     assert_eq!(findings(SOURCE), Vec::new());
 }
 
+/// Installing it is refused, with the check's own finding.
 #[test]
 fn a_ruleset_with_features_says_it_needs_an_engine_that_knows_them() {
-    only(
-        &findings_lacking(SOURCE, "character_features.v1"),
-        SECTION_INVALID,
-        "$.compatibility.requires",
-        &["'character_features.v1'"],
-    );
+    let word = Some("character_features.v1");
+    let unsaid = findings_lacking(SOURCE, word);
+    only(&unsaid, SECTION_INVALID, "$.compatibility.requires", &["'character_features.v1'"]);
+    let install = |lacks: Option<&str>| {
+        crate::package_library::validate_admitted_package_runtimes(&admitted_lacking(SOURCE, lacks))
+    };
+    assert!(install(None).is_ok());
+    let refused = install(word).expect_err("it isn't installed");
+    let [why] = refused.diagnostics() else { panic!("one reason: {refused:?}") };
+    assert_eq!((&why.code, &why.message), (&unsaid[0].code, &unsaid[0].message));
+}
+
+/// The least a mistake in one feature costs is that feature, and the check says which it is.
+#[test]
+fn a_feature_that_cant_be_read_is_named() {
+    let held = "held_by: {trade: lampwright, level: 3}";
+    let at = "$.character_features.features.night_eyes.held_by";
+    for (written, path, problem) in [
+        (
+            "{trade: lampwright, knack: light_feet}",
+            at.to_owned(),
+            "names 2 sources in one entry: knack, trade",
+        ),
+        ("{level: 3}", at.to_owned(), "says a level and no source"),
+        ("[{trade: runner}, {level: 3}]", format!("{at}[1]"), "says a level and no source"),
+    ] {
+        let found = findings_with(held, &format!("held_by: {written}"));
+        only(&found, FEATURE_INVALID, &path, &["night_eyes: held_by", problem]);
+    }
+}
+
+#[test]
+fn a_section_that_cant_be_read_is_said_to_be_so() {
+    let raw = sylvia_base::yaml::safe_load("{character_features: {kind: courier}}")
+        .expect("YAML")
+        .to_data()
+        .expect("data")
+        .expect("a value");
+    let admitted = admitted_lacking(SOURCE, None);
+    let found = rules_features::features(&admitted.manifests[0], &raw, None, &[]);
+    let [finding] = &found[..] else { panic!("{found:#?}") };
+    assert_eq!(finding.path.as_deref(), Some("$.character_features"));
+    assert!(finding.message.contains("can't be read"), "{finding:?}");
 }
 
 #[test]
@@ -97,6 +140,49 @@ fn a_source_reads_the_holder_and_its_own_row() {
         "state_field_undeclared",
         "$.character_features.sources.knack.from",
         &["actor_state.nacks"],
+    );
+}
+
+#[test]
+fn a_source_reads_a_list_of_rows_each_with_an_id_and_a_level() {
+    let knack = "$.character_features.sources.knack";
+    let trade = "$.character_features.sources.trade";
+    for (find, replace, at, says) in [
+        ("from: actor_state.knacks", "from: actor_state.oil", format!("{knack}.from"), "is a number"),
+        ("from: actor_state.knacks", "from: len(actor_state.knacks)", format!("{knack}.from"), "is a number"),
+        ("id: row, names: knacks", "id: len(row), names: knacks", format!("{knack}.id"), "is a number"),
+        ("id: row.id, level: row.rank", "id: row.id, level: row.id", format!("{trade}.level"), "a text"),
+        ("id: row, names: knacks", "id: row, level: row, names: knacks", format!("{knack}.level"), "a text"),
+    ] {
+        only(&findings_with(find, replace), SECTION_INVALID, &at, &[says]);
+    }
+    // A level that is what the row's id says is told as that.
+    let guild = "id: 'actor.data.guilds[row.id]', level: ";
+    only(
+        &findings_with(&format!("{guild}row.rank"), &format!("{guild}'actor.data.guilds[row.id]'")),
+        SECTION_INVALID,
+        "$.character_features.sources.guild.level",
+        &["the row's id"],
+    );
+}
+
+#[test]
+fn a_source_isnt_called_what_says_the_least_level() {
+    let found = findings_with("    knack: {from", "    level: {from");
+    let at = Some("$.character_features.sources.level");
+    let named = |finding: &&RulesetDiagnostic| finding.path.as_deref() == at;
+    let finding = found.iter().find(named).unwrap_or_else(|| panic!("{found:#?}"));
+    assert_eq!(finding.code, SECTION_INVALID);
+    assert!(finding.message.contains("can't be called 'level'"), "{finding:?}");
+}
+
+#[test]
+fn a_change_isnt_called_what_lists_who_spoke() {
+    only(
+        &findings_with("        help: list\n", "        help: list\n        said: list\n"),
+        SECTION_INVALID,
+        "$.character_features.moments.errand_roll.changes.said",
+        &["a change called 'said'"],
     );
 }
 
@@ -184,6 +270,65 @@ fn an_answer_reads_only_what_it_is_given() {
     );
 }
 
+/// An answer reads the campaign's state and the fight as far as they are declared.
+#[test]
+fn an_answer_reads_only_declared_state() {
+    let when = "$.character_features.features.night_eyes.answers.when";
+    for read in ["state.drak", "combat.lanterns"] {
+        let found = findings_with("when: after_dark, changes", &format!("when: {read}, changes"));
+        only(&found, "state_field_undeclared", when, &[read]);
+    }
+    assert_eq!(findings_with("when: after_dark, changes", "when: state.dark, changes"), Vec::new());
+}
+
+/// Each kind of change with something it never takes, and what fits it.
+#[test]
+fn a_change_is_what_its_moment_takes() {
+    let changes = "$.character_features.features.night_eyes.answers.changes";
+    let with =
+        |written: &str| findings_with("changes: {bonus: level // 3}", &format!("changes: {{{written}}}"));
+    for (change, written, says) in [
+        ("reroll_ones", "1", ["takes true or false", "a number"]),
+        ("reroll_ones", "level", ["takes true or false", "a number"]),
+        ("reroll_ones", "'if(after_dark, true, 1)'", ["takes true or false", "a number"]),
+        ("bonus", "true", ["takes a number", "true or false"]),
+        ("bonus", "after_dark", ["takes a number", "true or false"]),
+        ("bonus", "\"'two'\"", ["takes a number", "a text"]),
+        ("bonus", "errand", ["takes a number", "a text"]),
+        ("least", "[1, 2]", ["takes a number", "a list"]),
+        ("oil", "actor_state.knacks", ["takes a number", "a list"]),
+    ] {
+        let found = with(&format!("{change}: {written}"));
+        only(&found, FEATURE_INVALID, &format!("{changes}.{change}"), &["night_eyes", says[0], says[1]]);
+    }
+    for fits in
+        ["reroll_ones: level > 3", "bonus: 'if(after_dark, 1, null)'", "least: actor_state.oil", "help: 1"]
+    {
+        assert_eq!(with(fits), Vec::new(), "{fits}");
+    }
+}
+
+/// A change is text when it reads no name the answer has, as in any rule, and the author is asked to
+/// say so with quotes.
+#[test]
+fn a_text_that_isnt_quoted_is_found() {
+    let help = "$.character_features.features.light_feet.answers[1].changes.help";
+    for (text, names) in [("lantern", "'lantern'"), ("fire-bolt", "'bolt'")] {
+        let found = findings_with("help: \"'A short cut'\"", &format!("help: {text}"));
+        let words = found.iter().filter(|finding| finding.path.as_deref() == Some(help));
+        let words: Vec<_> = words.filter(|finding| finding.message.contains(names)).collect();
+        let [finding] = &words[..] else { panic!("one finding naming {names}: {found:#?}") };
+        assert!(finding.guidance.as_deref().is_some_and(|advice| advice.contains("quote it")), "{finding:?}");
+    }
+    let subtracted = findings_with("changes: {bonus: level // 3}", "changes: {bonus: level-errand}");
+    only(
+        &subtracted,
+        FEATURE_INVALID,
+        "$.character_features.features.night_eyes.answers.changes.bonus",
+        &["is a subtraction"],
+    );
+}
+
 #[test]
 fn a_comparison_that_can_never_be_true_is_found() {
     only(
@@ -241,6 +386,31 @@ fn a_step_gives_exactly_what_its_moment_declares() {
         &format!("{gives}.weather"),
         &["gives no 'weather'"],
     );
+}
+
+/// A feature that asks for a value the moment declares would not speak where a step gives another.
+#[test]
+fn a_step_gives_only_what_its_moment_says_the_value_can_be() {
+    let gives = "$.tools.run_errand.effects[0].moment.gives";
+    let with = |errand: &str, dark: &str| {
+        let raised = RAISED.replace("errand: errand", &format!("errand: {errand}"));
+        findings_with(RAISED, &raised.replace("state.dark", dark))
+    };
+    for (errand, says) in [
+        ("\"'sneek'\"", ["the text 'sneek'", "Did you mean 'sneak'?"]),
+        ("\"if(state.dark, 'sneek', 'search')\"", ["the text 'sneek'", "deliver, search, sneak"]),
+        ("3", ["a number", "declares a text"]),
+    ] {
+        only(&with(errand, "state.dark"), STEP_INVALID, &format!("{gives}.errand"), &says);
+    }
+    for (dark, is) in [("1", "a number"), ("errand", "a text"), ("courier.oil", "a number")] {
+        only(&with("errand", dark), STEP_INVALID, &format!("{gives}.after_dark"), &[is, "true or false"]);
+    }
+    let more = findings_with("enum_values: [deliver, search, sneak]", "enum_values: [deliver, search, nap]");
+    only(&more, STEP_INVALID, &format!("{gives}.errand"), &["an input that can be 'nap'"]);
+    for (errand, dark) in [("null", "null"), ("\"'search'\"", "state.dark and true")] {
+        assert_eq!(with(errand, dark), Vec::new(), "{errand}, {dark}");
+    }
 }
 
 #[test]

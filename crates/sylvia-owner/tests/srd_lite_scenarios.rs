@@ -13,6 +13,7 @@ use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_app::initial_character_state::{
     materialize_initial_character_state, verify_initial_character_state,
 };
+use sylvia_app::shipped_rules;
 use sylvia_base::JsonMap;
 use sylvia_owner::ruleset_test_worker::scenario_owner;
 
@@ -252,7 +253,51 @@ fn play_package(
         println!("{line}");
     }
     saved(&scratch.0);
+    without_known_gaps(result, LIVE_RULES_HAVE_THE_SHIPPED_GAPS)
+}
+
+/// Whether SRD Lite's live rules still are the ones 0.4.2 shipped, with their listed gaps. Once
+/// they are corrected, only a scenario that starts on shipped rules may meet one.
+const LIVE_RULES_HAVE_THE_SHIPPED_GAPS: bool = true;
+
+/// A scenario whose steps all passed and that met only gaps the shipped rules are known to have
+/// passes, if its rules may have them. Any other value a rule can't work out keeps failing it.
+fn without_known_gaps(mut result: JsonMap, may_have_them: bool) -> JsonMap {
+    let steps_passed = result["steps"]
+        .as_array()
+        .is_some_and(|steps| !steps.is_empty() && steps.iter().all(|step| step["status"] == "passed"));
+    let known = |failure: &J| {
+        let text = |key: &str| failure[key].as_str().unwrap_or_default();
+        text("code") == "value_not_worked_out" && shipped_rules::is_listed(text("rule"), text("value"))
+    };
+    let Some(failures) = result.get("failures").and_then(J::as_array) else { return result };
+    if may_have_them && steps_passed && failures.iter().all(known) {
+        result.insert("status".into(), "passed".into());
+        result.remove("failures");
+    }
     result
+}
+
+/// Rules that may have the shipped rules' gaps may meet those and no other one, and rules that may
+/// not may meet none.
+#[test]
+fn only_a_listed_gap_is_let_through() {
+    let meets = |gaps: &[(&str, &str)], may_have_them: bool| {
+        let failures: Vec<J> = gaps
+            .iter()
+            .map(|(rule, value)| json!({"code": "value_not_worked_out", "rule": rule, "value": value}))
+            .collect();
+        let result = json!({"status": "failed", "steps": [{"status": "passed"}], "failures": failures});
+        passed(&without_known_gaps(result.as_object().unwrap().clone(), may_have_them))
+    };
+    let shipped: Vec<(&str, &str)> = shipped_rules::gaps()
+        .iter()
+        .flat_map(|(rule, values)| values.iter().map(move |value| (rule.as_str(), value.as_str())))
+        .collect();
+    let one_more = [shipped.clone(), vec![(shipped[0].0, "_another_name")]].concat();
+    assert!(meets(&shipped, true));
+    assert!(!meets(&one_more, true));
+    assert!(!meets(&shipped, false));
 }
 
 /// The startup integrity check of the scenario's saved campaign, as the owner runs it on open.
@@ -2559,7 +2604,7 @@ fn play_through_updates(
         println!("{line}");
     }
     saved(&scratch.0);
-    result
+    without_known_gaps(result, true)
 }
 
 /// SRD Lite as it ships, copied into `folder`, whose character state schema gains the optional
@@ -5459,6 +5504,55 @@ fn an_opportunity_move_stops_on_the_reach_boundary() {
     assert!((x * destination[1] - y * destination[0]).abs() <= 1e-9 && z == 0.0 && x > destination[0]);
 }
 
+/// The bard stabs a wolf and walks away. The wolf has a feeling about another wolf and none about the
+/// bard, whom it is fighting, so it takes its Opportunity Attack.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_creature_with_a_feeling_about_somebody_else_still_takes_its_opportunity_attack() {
+    let (bard, bard_state) = rift_member(0, "neri", Some("companion"));
+    let mut other_wolf = wolf().to_string();
+    other_wolf = other_wolf.replace("wolf-1", "wolf-2");
+    let result = play(json!({
+        "id": "opportunity-feeling-about-another",
+        "description": "The companion bard stabs a wolf and walks away from it.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}, {"sides": 20, "value": 15},
+                  {"sides": 4, "value": 1}, {"sides": 20, "value": 1}],
+        "steps": [{"kind": "gm_turn", "message": "I stab it and go.", "replies": [
+            wolf(),
+            serde_json::from_str::<J>(&other_wolf).unwrap(),
+            tool("start_combat_encounter_entities", json!({
+                "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                "second_surprised": false, "tie_winner": "first",
+                "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                             body("wolf-1", [5.0, 0.0, 0.0], "beast")])]})),
+            bard_dagger_attack("begin_srd_character_attack", "melee", false),
+            tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+            tool("record_srd_creature_relationship",
+                 json!({"actor_state": "wolf-1", "toward_state": "wolf-2", "attitude": "friendly"})),
+            tool("move_srd_scene_creature", json!({"actor_state": "neri", "destination": [-20.0, 0.0, 0.0]})),
+            tool("prepare_srd_coordinate_opportunity", json!({
+                "reactor_state": "wolf-1", "actor_can_see_target": true, "target_can_see_actor": true,
+                "take_reaction": true, "attack_ability": "strength", "attack_modifier": 4,
+                "damage_dice_count": 2, "damage_die_size": "4", "damage_modifier": 2,
+                "damage_type": "piercing"})),
+            tool("resolve_opportunity_attack", json!({
+                "target_is_charmer": false, "fear_source_in_sight": false, "advantage": false,
+                "disadvantage": false})),
+            tool("complete_srd_coordinate_movement", json!({"continue_movement": false})),
+            ends_the_fight(),
+            {"kind": "narration", "text": "The wolf snaps at her heels."}
+        ], "expect": [
+            {"subject": "receipt", "path": ["status"], "equals": "committed"},
+            {"subject": "state", "path": [ENTITIES, "wolf-1", "last_reaction"], "equals": "opportunity_attack"},
+            {"subject": "state", "path": [LASTING, "pending_srd_movement"], "equals": null}
+        ]}]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 const COMBAT: &str = "sylvia.srd-lite.bg3.combat";
 
 /// The wolf closes 15 ft on the Dodging bard, Bites (and misses), then circles to her other side,
@@ -7983,6 +8077,39 @@ fn starter_with(kind: &str, id: &str, edit: impl FnOnce(&mut JsonMap, &mut JsonM
     let participant =
         json!({"id": id, "kind": declaration["kind"], "schema_id": declaration["schema_id"], "data": data});
     (participant, J::Object(state))
+}
+
+/// The Ruleset's check of a new character works every value out for each ready-made character, one
+/// of each class, so none of them is refused at a campaign's start.
+#[test]
+fn every_ready_made_character_passes_the_rules_check() {
+    let starters = read_json("app-data/campaign/srd-starters.json");
+    let kinds: Vec<&str> = starters.as_array().unwrap().iter().map(|c| c["id"].as_str().unwrap()).collect();
+    assert_eq!(kinds.len(), 12);
+    for kind in kinds {
+        assert!(starter(kind, kind).1.as_object().is_some_and(|state| !state.is_empty()), "{kind}");
+    }
+}
+
+/// The same characters with references to their melee weapons only, as the schema allows. The check
+/// looks for the ranged ones too, finds none and needs none.
+#[test]
+fn every_ready_made_character_may_carry_melee_weapons_only() {
+    let starters = read_json("app-data/campaign/srd-starters.json");
+    for kind in starters.as_array().unwrap().iter().map(|c| c["id"].as_str().unwrap()) {
+        let (_, state) = starter_with(kind, kind, |_, state| {
+            state["weapon_sets"]["active_set"] = J::from("melee");
+            state["weapon_sets"]["ranged"] = json!({"main_hand": null, "off_hand": null});
+            let held = state["weapon_sets"]["melee"].clone();
+            let copy = |hand: &str| match held[hand].as_str() {
+                None | Some("shield") => J::Null,
+                Some(_) => J::from(1),
+            };
+            let melee = json!({"main_hand": copy("main_hand"), "off_hand": copy("off_hand")});
+            state.insert("weapon_copy_refs".into(), json!({"melee": melee}));
+        });
+        assert!(state["weapon_copy_refs"]["melee"].is_object(), "{kind}");
+    }
 }
 
 fn mara(path: &[&str], equals: J) -> J {

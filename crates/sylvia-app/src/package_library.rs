@@ -3,9 +3,10 @@
 
 use crate::initial_character_state::validate_initial_character_contract;
 use crate::package_runtime::{
-    runtime_dot_less_write_diagnostics, validate_package_runtime, PackageRuntimeFailure,
-    PACKAGE_RUNTIME_BYTE_LIMIT, PACKAGE_RUNTIME_PATH,
+    load_authored_runtime_yaml, runtime_dot_less_write_diagnostics, validate_package_runtime,
+    PackageRuntimeFailure, PACKAGE_RUNTIME_BYTE_LIMIT, PACKAGE_RUNTIME_PATH,
 };
+use crate::ruleset_check::PACKAGE_RECORD_PATH;
 use crate::setting_character_requirements::{
     parse_setting_character_requirements, CHARACTER_REQUIREMENTS_PATH,
 };
@@ -14,10 +15,12 @@ use sylvia_domain::error::{DomainError, DomainResult, RulesetDiagnostic};
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_archive::{admit_package_archive, AdmittedPackageArchive};
 use sylvia_domain::package_library::{
-    campaign_setting_entries, canonical_json_bytes, PackageCandidate, PackageSurfaceProjection,
-    StatePredicate, SurfaceDeclaration, ToolDeclaration,
+    campaign_setting_entries, canonical_json_bytes, PackageCandidate, PackageManifest,
+    PackageSurfaceProjection, StatePredicate, SurfaceDeclaration, ToolDeclaration,
+    ENGINE_FEATURE_CHARACTER_FEATURES,
 };
 use sylvia_domain::value_ops::py_utf8_decode;
+use sylvia_engine::ruleset::character_features::SECTION;
 use sylvia_store::{AuthorityStore, StoreError};
 
 const REQUIREMENTS_BYTE_LIMIT: i64 = 256 * 1024;
@@ -133,6 +136,9 @@ pub fn validate_admitted_package_runtimes_except(
         let runtime_bytes = admitted.read_file(runtime_file)?;
         match validate_package_runtime(&manifest.package_id, &manifest.tools, &runtime_bytes) {
             Ok(()) => {
+                if let Some(unsaid) = unsaid_need(manifest, &runtime_bytes) {
+                    return Err(runtime_rejected(vec![unsaid]));
+                }
                 // The package half of the action guarantees' build-time check.
                 let problems = crate::action_guarantees::package_problems_at(
                     &manifest.package_id,
@@ -186,6 +192,32 @@ pub fn validate_admitted_package_runtimes_except(
         }
     }
     Ok(())
+}
+
+/// A runtime with `character_features` in a package that doesn't say it needs an engine that knows
+/// the section. An older app would call the runtime damaged instead of saying what it lacks.
+fn unsaid_need(manifest: &PackageManifest, runtime: &[u8]) -> Option<RulesetDiagnostic> {
+    let needs = manifest.compatibility.get("requires").and_then(Json::as_array);
+    let said = needs.is_some_and(|needs| {
+        needs.iter().any(|need| need.as_str() == Some(ENGINE_FEATURE_CHARACTER_FEATURES))
+    });
+    let named = |section: &str| runtime.windows(section.len()).any(|bytes| bytes == section.as_bytes());
+    if said || !named(SECTION) {
+        return None;
+    }
+    load_authored_runtime_yaml(runtime)?.get_str(SECTION)?;
+    Some(RulesetDiagnostic {
+        code: "character_features_invalid".into(),
+        phase: "package_record".into(),
+        message: format!(
+            "the runtime declares {SECTION}, and the package doesn't say it needs '{ENGINE_FEATURE_CHARACTER_FEATURES}'"
+        ),
+        file: Some(PACKAGE_RECORD_PATH.into()),
+        path: Some("$.compatibility.requires".into()),
+        package_id: Some(manifest.package_id.clone()),
+        guidance: Some("Add it to compatibility.requires.".into()),
+        ..Default::default()
+    })
 }
 
 /// The authoring corrections admission doesn't enforce, so packages already installed keep

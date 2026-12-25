@@ -14,7 +14,8 @@ use super::parser::{parse_expression, BinaryOp, Function, Literal, Node, UnaryOp
 use super::text_cache::TextCache;
 use super::value::{numeric, py_eq, Dict, Method, Numeric, Value};
 use crate::error::{int_range_error, EngineError, ErrorKind};
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 // Generated; kept exactly as the generator writes it.
@@ -78,7 +79,35 @@ pub struct ExecutionBudget {
     /// An option's check, before the player picks every input: the inputs still to pick. A
     /// missing one isn't refused, and a precondition or cost that reads one is left to the
     /// check on the pick. Empty for every run that does something.
-    pub open_inputs: std::collections::BTreeSet<String>,
+    pub open_inputs: BTreeSet<String>,
+    /// What a value stands as when it can't be worked out, by its rule and its text. Empty but for
+    /// rules that are already published and can't be corrected.
+    pub stands_as: StandsAs,
+    /// The values the action's rules couldn't work out, nested calls included.
+    pub failed_values: RefCell<Vec<FailedValue>>,
+    /// How many times a step saved, showed or decided with a value that couldn't be worked out. One
+    /// kept in the rule's own `_` name counts when something reads that name.
+    pub failures: Cell<u64>,
+    /// The running rule's own names whose value couldn't be worked out.
+    pub empty_names: RefCell<BTreeSet<String>>,
+    /// Whether a tool that declares `failed_values: refuse` refused the run.
+    pub refused_failed_value: Cell<bool>,
+}
+
+/// The answers of values that can't be worked out, by rule and by the value as its rule writes it.
+pub type StandsAs = BTreeMap<String, BTreeMap<String, bool>>;
+
+/// One value a rule couldn't work out.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FailedValue {
+    /// The tool or procedure whose step reads it; empty in a character's creation rules.
+    pub rule: String,
+    /// The value as the ruleset writes it.
+    pub value: String,
+    pub reason: String,
+    /// Whether the step that reads it saves or shows what it makes, or decides what happens. The
+    /// player is told of these; a value kept in one of the action's own `_` names is only recorded.
+    pub felt: bool,
 }
 
 impl Default for ExecutionBudget {
@@ -90,7 +119,12 @@ impl Default for ExecutionBudget {
             call_depth: Cell::new(0),
             private_random_sampled: Cell::new(false),
             preflight_only: false,
-            open_inputs: std::collections::BTreeSet::new(),
+            open_inputs: BTreeSet::new(),
+            stands_as: StandsAs::new(),
+            failed_values: RefCell::default(),
+            failures: Cell::new(0),
+            empty_names: RefCell::default(),
+            refused_failed_value: Cell::new(false),
         }
     }
 }
@@ -105,6 +139,30 @@ impl ExecutionBudget {
             ));
         }
         Ok(())
+    }
+
+    /// A step or a formula reads the rule's name `name`.
+    pub(crate) fn reads(&self, name: &str) {
+        if self.empty_names.borrow().contains(name) {
+            self.failures.set(self.failures.get() + 1);
+        }
+    }
+
+    /// A step that had met `before` failures has kept its value in the rule's own `name`: what failed
+    /// in it counts once something reads that name. Whether anything did.
+    pub(crate) fn keeps(&self, name: &str, before: u64) -> bool {
+        let empty = self.failures.replace(before) != before;
+        if empty {
+            self.empty_names.borrow_mut().insert(name.to_owned());
+        }
+        empty
+    }
+
+    /// What `run` gives, and the names it left empty. A called rule has its own names.
+    pub(crate) fn with_own_names<T>(&self, run: impl FnOnce() -> T) -> (T, BTreeSet<String>) {
+        let callers = self.empty_names.take();
+        let given = run();
+        (given, self.empty_names.replace(callers))
     }
 
     /// One level deeper, refused past `max_call_depth`.
@@ -148,10 +206,14 @@ pub struct EvalContext<'a> {
 /// caller can share one.
 static EVALUATION_EXPRESSIONS: TextCache<Arc<Node>> = TextCache::new(1024);
 
-/// Parse (cached) and evaluate. A parse error is not kept, so it is raised again on every call.
+/// Parse, cached. A parse error is not kept, so it is raised again on every call.
+pub(crate) fn parsed(expr: &str) -> Result<Arc<Node>, ExpressionError> {
+    EVALUATION_EXPRESSIONS.get_or_try(expr, |text| parse_expression(text).map(Arc::new))
+}
+
+/// Parse (cached) and evaluate.
 pub fn evaluate_expression(expr: &str, ctx: &EvalContext<'_>) -> EvalResult<Value> {
-    let node = EVALUATION_EXPRESSIONS.get_or_try(expr, |text| parse_expression(text).map(Arc::new))?;
-    evaluate(&node, ctx)
+    evaluate(&*parsed(expr)?, ctx)
 }
 
 pub fn evaluate_condition(expr: &str, ctx: &EvalContext<'_>) -> EvalResult<bool> {
@@ -273,6 +335,9 @@ fn field_access(segments: &[(String, Option<Box<Node>>)], ctx: &EvalContext<'_>)
     let mut value = Value::None;
     for (index, (name, index_expr)) in segments.iter().enumerate() {
         value = if index == 0 {
+            if let Some(budget) = ctx.budget {
+                budget.reads(name);
+            }
             resolve_root(name, ctx)
         } else {
             traverse_required(&value, name, ctx.required_inputs)?
@@ -318,12 +383,19 @@ fn field_access(segments: &[(String, Option<Box<Node>>)], ctx: &EvalContext<'_>)
                     }
                 }
             }
+            Value::None => {
+                return Err(EvalError::Expression(ExpressionError::lookup_in_nothing(format!(
+                    "Cannot index into {} ({})",
+                    value.type_name(),
+                    value.repr()
+                ))))
+            }
             other => {
-                let message = format!("Cannot index into {} ({})", other.type_name(), other.repr());
-                return Err(EvalError::Expression(match other {
-                    Value::None => ExpressionError::null_indexed(message),
-                    _ => ExpressionError::new(message),
-                }));
+                return Err(expression_error(format!(
+                    "Cannot index into {} ({})",
+                    other.type_name(),
+                    other.repr()
+                )))
             }
         };
     }
@@ -601,6 +673,7 @@ fn signature(function: Function) -> Signature {
         F::Without => ("without", &["value", "removed"], false),
         F::Occurrences => ("occurrences", &["value", "item"], false),
         F::Text => ("text", &["value"], false),
+        F::ValueOr => ("value_or", &["value", "otherwise"], false),
         F::Total => ("total", &["value"], false),
         F::One => ("one", &["value"], false),
         F::Ordered => ("ordered", &["value"], false),
@@ -653,6 +726,19 @@ fn call(function: Function, args: &[Node], ctx: &EvalContext<'_>) -> EvalResult<
     let name = function.name();
     if let (Function::If, [condition, yes, no]) = (function, args) {
         return evaluate(if evaluate(condition, ctx)?.truthy() { yes } else { no }, ctx);
+    }
+    if let (Function::ValueOr, [value, otherwise]) = (function, args) {
+        // It says what stands in for an empty value, so reading one here is no gap.
+        let failures = ctx.budget.map(|budget| budget.failures.get());
+        let found = evaluate(value, ctx);
+        if let (Some(budget), Some(failures)) = (ctx.budget, failures) {
+            budget.failures.set(failures);
+        }
+        return match found {
+            Ok(Value::None) => evaluate(otherwise, ctx),
+            Err(EvalError::Expression(error)) if error.says_nothing_is_there() => evaluate(otherwise, ctx),
+            found => found,
+        };
     }
     let values = args.iter().map(|arg| evaluate(arg, ctx)).collect::<EvalResult<Vec<_>>>()?;
     if matches!(function, Function::Max | Function::Min | Function::Abs | Function::Floor | Function::Ceil) {

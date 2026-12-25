@@ -9,4 +9,5 @@ The pick is made beside the button, in any panel: a list with each value's words
 off, a number between two, or words of the player's own. What is offered can depend on another pick. A
 single value is taken without asking, a button still missing a pick says which, and the queue names a step
 with its picks. Rulesets write it with `text` and `per` beside `from` and `range`
-(`docs/reference/content-formats.md`). A press with a pick the button doesn't offer is refused.
+(`docs/reference/content-formats.md`). A press with a pick the button doesn't offer,
+or without one it asks for, is refused.

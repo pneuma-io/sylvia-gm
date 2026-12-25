@@ -17,6 +17,7 @@
 //! The rules are listed in [`RULES`]. Each finding's `code` is its rule's code. A rule reads only
 //! what the package declares; nothing here names a ruleset, a tool or a campaign.
 
+mod feature_types;
 mod finding;
 pub mod locate;
 pub mod panel_characters;
@@ -75,6 +76,10 @@ pub const RULES: &[Rule] = &[
     Rule {
         code: "runtime_expression_name_unknown",
         requires: "every name an expression reads is a parameter, a variable the tool sets, or an engine value",
+    },
+    Rule {
+        code: "runtime_hyphenated_word_reads_names",
+        requires: "a word with hyphens is quoted when each of its parts is also a value the tool has",
     },
     Rule {
         code: "runtime_placeholder_name_unknown",

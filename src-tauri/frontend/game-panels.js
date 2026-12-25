@@ -59,6 +59,7 @@
     tacticalPreviewState,
     tacticalSelection,
     tacticalSelectionGuidance,
+    lostTargetNote,
     tacticalWorldPoint,
     updateTacticalPreviewDisplay,
     wireTacticalGrid,
@@ -76,6 +77,7 @@
     'tacticalPreviewState',
     'tacticalSelection',
     'tacticalSelectionGuidance',
+    'lostTargetNote',
     'tacticalWorldPoint',
     'updateTacticalPreviewDisplay',
     'wireTacticalGrid',
@@ -505,6 +507,11 @@
         },
         { flush: action.response_policy === 'automatic', current: () => current() && scope.owns(args.surface_id) },
       );
+    }
+    if (method === 'player_action_availability') {
+      // The window's view of the queue leaves parts of each step out: the steps ahead are this window's own.
+      const queued = queuedAhead();
+      return state.bridge[method]({ ...args, queued: queued.length ? queued : undefined });
     }
     return state.bridge[method](args);
   }
@@ -1002,9 +1009,9 @@
   }
   // ---- The owner's options: who has each control, whether it can be used now, and why not ----
   // The queue's steps that haven't run, as the owner takes them ahead of what it is asked about.
-  /** @returns {{ source: JsonRecord, selection: unknown }[]} */
-  function queuedAhead() {
-    return (liveQueue()?.steps || [])
+  /** @param {JsonRecord | null} [queue] @returns {{ source: JsonRecord, selection: unknown }[]} */
+  function queuedAhead(queue = liveQueue()) {
+    return (queue?.steps || [])
       .filter(
         (/** @type {JsonRecord} */ step) =>
           ['pending', 'executing', 'awaiting_choice'].includes(step.status) && step.source?.kind === 'panel',
@@ -1012,8 +1019,10 @@
       .map((/** @type {JsonRecord} */ step) => ({ source: step.source, selection: step.selection ?? null }));
   }
   // The queue the owner's answers are asked about, to tell whether they answer for the one now waiting.
-  function queueAsked() {
-    return JSON.stringify(sortedKeys(queuedAhead()));
+  // A panel window's view of the queue leaves parts of each step out, so the view says it itself.
+  /** @param {JsonRecord | null} [queue] @returns {string} */
+  function queueAsked(queue = liveQueue()) {
+    return queue?.asked ?? JSON.stringify(sortedKeys(queuedAhead(queue)));
   }
   /**
    * The owner's answer for one control of a character, or of no one. `granted` is true when the
@@ -1219,9 +1228,13 @@
   /** @param {JsonRecord} surface @param {JsonRecord} action */
   function mapSelectionNeeded(surface, action) {
     const sources = Object.values(action.bindings || {});
-    if (sources.includes('spell')) return tacticalSelectionGuidance(surface, action) || '';
     const selection = tacticalSelection(surface);
-    if (sources.includes('target') && !selection.target) return 'Choose a target on the map.';
+    const lost = sources.includes('target') ? lostTargetNote(surface) : '';
+    if (sources.includes('spell')) {
+      const guidance = tacticalSelectionGuidance(surface, action);
+      return guidance ? `${lost}${guidance}` : '';
+    }
+    if (sources.includes('target') && !selection.target) return `${lost}Choose a target on the map.`;
     if (sources.includes('aim_point') && !Array.isArray(selection.aim_point))
       return mapActionGroup(action) === 'move' ? 'Choose a destination on the map.' : 'Choose a point on the map.';
     return '';
@@ -1820,6 +1833,9 @@
     button.classList.toggle('is-off', Boolean(reason));
     return true;
   }
+  // How long typing in a pick rests before the owner is asked about it.
+  const TYPING_PAUSE_MS = 300;
+
   /**
    * Puts what each control asks the player to pick beside its button, wherever a panel draws it.
    * @param {JsonRecord | null} projection @param {PanelElement} container
@@ -1845,10 +1861,16 @@
       holder.querySelectorAll('[data-control-pick]').forEach((element) => {
         const field = /** @type {any} */ (element);
         const [, input] = JSON.parse(field.dataset.controlPick);
+        /** @type {ReturnType<typeof setTimeout> | undefined} */
+        let typing;
         field.addEventListener('input', () => {
           const now = asked();
           if (now) keepPick(now, input, field.value);
           showActionReason(button, panelActionBlockedReason(surface, action, panelActorId, panelPieceId));
+          // The button waits for the answer on what is typed, so it is asked without leaving the field.
+          clearTimeout(typing);
+          if (field.tagName !== 'SELECT')
+            typing = setTimeout(() => void refreshPanelActionChecks(projection, container), TYPING_PAUSE_MS);
         });
         // Another input can follow a list's value, so its rows are drawn again; the rest are only checked.
         field.addEventListener('change', () => {
@@ -4029,6 +4051,7 @@
     presentNumber,
     projectedActorEntity,
     publishPanelWorkspace,
+    queueAsked,
     queueProjectionSources,
     readRulesetPanels,
     renderRulesetPanelProjection,
