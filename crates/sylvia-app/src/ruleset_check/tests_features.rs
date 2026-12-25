@@ -463,7 +463,7 @@ fn a_mistake_in_a_use_is_found_where_it_was_written() {
 #[test]
 fn every_feature_says_what_it_does() {
     only(
-        &findings_with("      text: Run for the rest of this turn.\n", ""),
+        &findings_with("      text: Run for the rest of this turn, burning no oil.\n", ""),
         "feature_text_missing",
         "$.character_features.features.dash",
         &["dash", "no text"],
