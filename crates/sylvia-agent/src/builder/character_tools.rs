@@ -520,7 +520,8 @@ pub fn participant_file_tool(inline: &ToolSpec, workspace: &Path) -> CodedResult
                        }},
     }});
     let toolsets: Vec<&'static str> = inline.toolsets.iter().copied().collect();
-    ToolSpec::from_openai_schema(&definition, handler, &toolsets)
+    Ok(ToolSpec::from_openai_schema(&definition, handler, &toolsets)?
+        .refusing_arguments_as("participant_file_parameters_invalid"))
 }
 
 /// The `schema_id` property of the draft and reuse tools, required when there are several.
@@ -630,7 +631,8 @@ pub fn character_draft_tool(
             ("bytes_written", content.len().into()),
         ])))
     });
-    ToolSpec::from_openai_schema(&definition, handler, &[ToolsetName::BUILDER_TOOLS])
+    Ok(ToolSpec::from_openai_schema(&definition, handler, &[ToolsetName::BUILDER_TOOLS])?
+        .refusing_arguments_as("character_draft_parameters_invalid"))
 }
 
 /// `reuse_character_copy_tool(reuse, schema_ids)`: an explicit compatible copy into this chat's
@@ -692,5 +694,6 @@ pub fn reuse_character_copy_tool(reuse: ParticipantReader, schema_ids: &[String]
             },
         }
     });
-    ToolSpec::from_openai_schema(&definition, handler, &[ToolsetName::BUILDER_TOOLS])
+    Ok(ToolSpec::from_openai_schema(&definition, handler, &[ToolsetName::BUILDER_TOOLS])?
+        .refusing_arguments_as("character_reuse_parameters_invalid"))
 }
