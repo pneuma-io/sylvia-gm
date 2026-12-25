@@ -4,7 +4,7 @@
   'use strict';
   // ---- Imports ----
   const { PANEL_LAYOUT_KEY, controllers, lateBound, state } = window.SylviaState;
-  const { $, escapeHtml, friendlyCommandError, ownerErrorText } = window.SylviaDom;
+  const { $, RULE_FAULT, escapeHtml, friendlyCommandError, ownerErrorText } = window.SylviaDom;
   const {
     ensureSessionActivity,
     selectedActivity,
@@ -3728,7 +3728,7 @@
           if (receipt.status !== 'failed' && surface.renderer === 'inventory') state.equipmentDrafts?.clear();
           selectedStatus(
             activity,
-            receipt.status === 'failed' ? 'Panel action failed' : 'Panel action completed',
+            receipt.status === 'failed' ? RULE_FAULT : 'Panel action completed',
             'panels',
           );
           if (selectedActivityMatches(activity)) {

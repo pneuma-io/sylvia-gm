@@ -264,11 +264,20 @@
     return `${kind}-${payload.action_id || (projection && projection.action_id) || payload.interruption_id || ''}`;
   }
 
+  /** What the player reads when a rule itself is at fault, as opposed to one that refuses. */
+  const RULE_FAULT =
+    'This rule couldn’t be worked out, so nothing has changed. Try it another way, or tell the Game Master what you’d like to do instead.';
+  /** @param {unknown} error  whatever was thrown */
+  function isRuleFault(error) {
+    return /^(?:Error:\s*)?tool_execution_failed:/.test(String(error || ''));
+  }
+
   /**
    * The desktop host rejects with "owner_code: message"; a status line shows only the owner's words.
    * @param {any} error  whatever was thrown
    */
   function ownerErrorText(error) {
+    if (isRuleFault(error?.message || error)) return RULE_FAULT;
     return String(error?.message || error || '')
       .replace(/^Error:\s*/, '')
       .replace(/^[a-z]+(?:_[a-z]+)+:\s+/, '')
@@ -280,6 +289,7 @@
    * @param {unknown} error
    */
   function friendlyCommandError(fallback, error) {
+    if (isRuleFault(error)) return RULE_FAULT;
     const detail = String(error || '')
       .replace(/^Error:\s*/, '')
       .replace(/^[a-z]+(?:_[a-z]+)+:\s+/, '')
@@ -303,6 +313,7 @@
   // ---- Public API ----
   window.SylviaDom = {
     $,
+    RULE_FAULT,
     escapeHtml,
     friendlyCommandError,
     narrationProjectionIdentity,

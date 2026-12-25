@@ -21,6 +21,7 @@ use sylvia_domain::authority::{
 };
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::DomainError;
+use sylvia_engine::exec::tool::RULE_NOT_WORKED_OUT;
 use sylvia_store::actions::ChoiceEnd;
 use sylvia_store::mechanics_choices::awaiting_receipt;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle};
@@ -189,16 +190,24 @@ fn owned_outcome(outcome: &MechanicOutcome) -> Result<(), String> {
     Ok(())
 }
 
+/// The code of an action whose rule is itself at fault, as opposed to one the rules refuse.
+const RULE_FAULT: &str = "tool_execution_failed";
+
+/// What the player reads for a [`RULE_FAULT`], where the page has no words of its own.
+pub(crate) const RULE_FAULT_FOR_PLAYER: &str =
+    "This rule couldn't be worked out, so nothing has changed. Try it \
+    another way, or tell the Game Master what you'd like to do instead.";
+
+/// Whether `error` is a [`RULE_FAULT`].
+pub(crate) fn is_rule_fault(error: &DomainError) -> bool {
+    error.code() == Some(RULE_FAULT)
+}
+
 fn safe_tool_failure_outcome() -> MechanicOutcome {
     let mut result = JsonMap::new();
     result.insert("status".into(), "failed".into());
-    result.insert("code".into(), "tool_execution_failed".into());
-    result.insert(
-        "reason".into(),
-        "The Ruleset could not complete this operation. Check its declared inputs; if they are valid, report a \
-         Ruleset defect."
-            .into(),
-    );
+    result.insert("code".into(), RULE_FAULT.into());
+    result.insert("reason".into(), RULE_NOT_WORKED_OUT.into());
     MechanicOutcome {
         result,
         mutations: Vec::new(),
@@ -735,7 +744,11 @@ fn run_mechanic(
             for failed in failed {
                 narration.record_mechanics_diagnostic(not_worked_out(failed, true));
             }
-            return Err(DomainError::ruleset_precondition_rejected(NOTHING_CHANGED, &[])?.into());
+            let mut refusal = DomainError::ruleset_precondition_rejected(NOTHING_CHANGED, &[])?;
+            if let DomainError::Rejected { code, .. } = &mut refusal {
+                *code = RULE_FAULT.into();
+            }
+            return Err(refusal.into());
         }
         Err(MechanicFailure::Failed { message, cause, .. }) => {
             if let Some(refusal) = input_refusal(&message, cause.as_deref(), command) {
