@@ -1,0 +1,6 @@
+# One more long SRD Lite scenario: a creature with a feeling about somebody else still takes its Opportunity Attack.
+ruleset-names crates/sylvia-owner +19
+# The one published value that does not stand as empty names its rule in the list of shipped gaps.
+ruleset-names crates/sylvia-app +1
+# The twelve ready-made characters are made with melee weapons only, and the check needs no ranged one.
+ruleset-names crates/sylvia-owner +6

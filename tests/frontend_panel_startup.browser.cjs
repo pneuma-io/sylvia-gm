@@ -165,3 +165,27 @@ test('detached panel startup renders piece_table with per-piece availability', {
     assert.equal(status, '');
   }, 'piece_table');
 });
+
+test('a panel window draws the answers its main window sends, and draws them again when they change', { timeout: TEST_TIMEOUT_MS }, async () => {
+  await withPanel(false, async page => {
+    const present = (/** @type {any} */ answer, /** @type {any} */ note = null) => page.evaluate(([answer, note]) => {
+      const projection = structuredClone(window.fixtureProjection);
+      const party = projection.surfaces.find(surface => surface.id === 'party');
+      party.actions = [{ id: 'rest', label: 'Rest', intent: 'rest', params: {}, bindings: { who: 'actor' }, available: true }];
+      const asked = JSON.stringify([{ selection: { who: 'asha' }, source: { action_id: 'rest', kind: 'panel', surface_id: 'party' } }]);
+      projection.surfaces = [party, { id: 'sylvia.action-queue', title: 'Queued actions', renderer: 'action_queue', actions: [], data: {
+        busy: false, queue: { session_id: 'synthetic-gm', sequence_id: 'q', version: 1, status: 'ready', asked, steps: [
+          { step_id: 's', label: 'Rest', status: 'pending', actor: 'asha', source: { kind: 'panel', surface_id: 'party', action_id: 'rest' }, selection: {} }] } } }];
+      window.presentPanel({ projection, application_info: { version: '1', no_game_master_note: note }, options: {
+        campaign_id: 'synthetic', revision: projection.revision, closed: null, queue_asked: asked, queue_counted: true, shared: [],
+        characters: ['asha', 'bram'].map(id => ({ id, turn: [], options: [
+          { surface: 'party', action: 'rest', granted: true, asks_gm: false, cost_declared: true, ...answer }] })) } });
+    }, [answer, note]);
+    const rest = page.locator('[data-panel-action-id="rest"]').first();
+    await present({ available: true });
+    assert.equal(await rest.isEnabled(), true);
+    await present({ available: false, reason: 'The camp is flooded.' });
+    assert.equal(await rest.isEnabled(), false);
+    assert.equal(await rest.getAttribute('title'), 'The camp is flooded.');
+  });
+});
