@@ -36,6 +36,7 @@ use sylvia_app::authority::campaign_rules_update::{
     RulesUpdateAdoption,
 };
 use sylvia_app::authority::owner_close::close_owner;
+use sylvia_app::authority::player_projection::player_projection;
 use sylvia_app::authority::sequence_owner::AuthoritySequences;
 use sylvia_app::authority::{content_reads, direct_actions, player_reads, snapshots, turn_reads, turns};
 use sylvia_app::bundled_packages::BundledPackages;
@@ -700,7 +701,7 @@ async fn play_turn(
             // (a beat's words before the result cards they explain). Words as they read; a result
             // card as `card: <tool>`.
             let context = store.session_context(SESSION_ID).await.map_err(|error| format!("{error:?}"))?;
-            Ok(context
+            let mut story: Vec<String> = context
                 .messages
                 .iter()
                 .filter(|message| message.kind() == SessionMessageKind::CanonicalReference)
@@ -720,7 +721,17 @@ async fn play_turn(
                         _ => None,
                     }
                 })
-                .collect())
+                .collect();
+            // Then, as `note: <words>`, what the page says a finished reply left unsaved.
+            let projected =
+                player_projection(&store, CAMPAIGN_ID).await.map_err(|error| format!("{error:?}"))?;
+            story.extend(
+                projected
+                    .into_iter()
+                    .filter(|item| item.kind == PlayerProjectionKind::UnsavedRecords)
+                    .map(|item| format!("note: {}", item.text.unwrap_or_default())),
+            );
+            Ok(story)
         })
     });
     let scripted =
@@ -759,6 +770,8 @@ async fn play_turn(
         if responding { SessionInputKind::PlayerActionResponse } else { SessionInputKind::User };
     request.player_action_id = player_action_id;
     request.automatic_response = automatic;
+    // `ooc` (Sylvia's own scenarios): what the player writes out of character beside the message.
+    request.ooc_text = step.get("ooc").and_then(Json::as_str).map(str::to_owned);
     // `level_up_choice` (Sylvia's own scenarios): the player sends the story's level-up card, whose
     // choices the owner writes as the player's OOC request.
     request.level_up_choice = step.get("level_up_choice").and_then(Json::as_object).cloned();
@@ -854,7 +867,7 @@ async fn stop_session(context: &StepContext<'_>, as_041: bool) -> Result<(), Sce
 
 /// `{retry_offered}`: whether the player's view offers "Narration interrupted—Retry".
 async fn retry_offer(store: &StoreHandle) -> Result<JsonMap, ScenarioError> {
-    let projected = sylvia_app::authority::player_projection::player_projection(store, CAMPAIGN_ID).await?;
+    let projected = player_projection(store, CAMPAIGN_ID).await?;
     let offered = projected.iter().any(|item| item.kind == PlayerProjectionKind::Retry);
     let mut receipt = JsonMap::new();
     receipt.insert("retry_offered".into(), offered.into());
