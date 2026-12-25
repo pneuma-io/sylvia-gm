@@ -475,6 +475,7 @@ character_building:
       pick: many
       count: {min: '2', max: '2'}
       recommended: definitions.first_knots   # [bowline, sheet_bend, clove_hitch, ...]
+      last_resort: definitions.fancy_knots   # [monkeys_fist], when none of those is left
       options:
         from: definitions.knots
         label: option.name
@@ -488,6 +489,8 @@ character_building:
   every pick by name and takes all of the companion's waiting levels with one button. A Ruleset with no
   `recommended` list shows only the choices themselves. Recommend only what your rules carry out by
   themselves, and list more than one level needs, because knots already known are passed over.
+- **`last_resort`** gives option ids to take once no recommended one is left. The card says "Nothing
+  better is left" beside them and doesn't call them recommended.
 - **`aside`** is text or null.
 - **`needs`** gives a list of option ids or null, and only a choice with `pick: many` may have it.
 

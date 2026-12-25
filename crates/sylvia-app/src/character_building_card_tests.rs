@@ -154,6 +154,10 @@ fn the_recommended_answers_are_the_first_ones_left() {
     // A choice with no recommended option left stays open.
     let rules = recommending("definitions.advised.oaths", "definitions.advised.foes");
     assert_eq!(recommended(&rules, &ash), (vec![oath.clone()], vec!["Boon".to_owned()], false));
+    // A last resort is taken once no recommended one is left, and isn't called recommended.
+    let lists = "definitions.advised.foes\n        last_resort: definitions.advised.boons";
+    let last = recommended(&recommending("definitions.advised.oaths", lists), &ash);
+    assert_eq!(last, (vec![oath.clone(), json!(["Boon", ["Poultice"], "last_resort"])], Vec::new(), true));
     // The player answers that one, and the rest is still recommended. It stays theirs to change.
     let given = json!({"boon": "salve"});
     let level = rules.recommend(Stage::Advancement, &ash, &given, &campaign());

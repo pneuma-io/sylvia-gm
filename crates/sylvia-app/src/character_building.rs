@@ -226,6 +226,9 @@ pub struct OfferedChoice {
     /// The option ids the Ruleset recommends, best first, for [`Rules::recommend`] alone.
     #[serde(skip)]
     pub recommended: Vec<String>,
+    /// The ones it takes when none of those is left.
+    #[serde(skip)]
+    pub last_resort: Vec<String>,
 }
 
 impl OfferedChoice {
@@ -1040,6 +1043,7 @@ impl Rules {
             max_length: (choice.pick == Pick::Text).then_some(choice.max_length),
             default: None,
             recommended: Vec::new(),
+            last_resort: Vec::new(),
         };
         // Only the card reads it: one that can't be worked out leaves the choice for the player.
         if let Some(default) = &choice.default {
@@ -1053,13 +1057,18 @@ impl Rules {
                 )),
             }
         }
-        if let Some(recommended) = &choice.recommended {
-            match self.eval(recommended, scope).and_then(|value| option_ids(&value)) {
-                Ok(ids) => offered.recommended = ids,
+        let lists = [
+            ("recommended", &choice.recommended, &mut offered.recommended),
+            ("last_resort", &choice.last_resort, &mut offered.last_resort),
+        ];
+        for (key, declared, list) in lists {
+            let Some(expression) = declared else { continue };
+            match self.eval(expression, scope).and_then(|value| option_ids(&value)) {
+                Ok(ids) => *list = ids,
                 Err(error) => defects.push(Finding::ruleset(
                     "ruleset_recommended",
                     Some(&choice.id),
-                    format!("{at}.recommended: {error}"),
+                    format!("{at}.{key}: {error}"),
                 )),
             }
         }
