@@ -116,6 +116,14 @@ impl Scopes {
         label.insert(value, Root::Unchecked);
         Self { granted, choice, label }
     }
+
+    fn of_choice(&self) -> &BTreeMap<&'static str, Root> {
+        &self.choice
+    }
+
+    fn of_label(&self) -> &BTreeMap<&'static str, Root> {
+        &self.label
+    }
 }
 
 /// The findings about every control of the package's panels.
@@ -415,13 +423,13 @@ impl Control<'_> {
         match (choice.from.as_deref(), &choice.range, &choice.text) {
             (Some(from), None, None) => {
                 let values = format!("{at}.from");
-                let scope = (|s: &Scopes| &s.choice, per);
+                let scope = (Scopes::of_choice, per);
                 found.extend(self.expression(from, &values, scope, CHOICE_INVALID, "choice's values"));
                 if let Some(label_text) = choice.label.as_deref() {
                     found.extend(self.expression(
                         label_text,
                         &format!("{at}.label"),
-                        (|s: &Scopes| &s.label, per),
+                        (Scopes::of_label, per),
                         CHOICE_INVALID,
                         "choice's label",
                     ));
@@ -432,7 +440,7 @@ impl Control<'_> {
                     found.extend(self.expression(
                         limit_text,
                         &format!("{at}.range.{limit}"),
-                        (|s: &Scopes| &s.choice, per),
+                        (Scopes::of_choice, per),
                         CHOICE_INVALID,
                         "range limit",
                     ));
@@ -440,7 +448,7 @@ impl Control<'_> {
             }
             (None, None, Some(words)) => {
                 let most = format!("{at}.text.max");
-                let scope = (|s: &Scopes| &s.choice, per);
+                let scope = (Scopes::of_choice, per);
                 found.extend(self.expression(&words.max, &most, scope, CHOICE_INVALID, "text's length"));
             }
             _ => found.push(invalid(

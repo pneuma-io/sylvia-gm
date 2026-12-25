@@ -9540,6 +9540,12 @@ dialog.app-dialog .tutorial-entry {
   color: var(--text-dim);
   font-size: 10.5px;
 }
+.control-pick > span {
+  display: block;
+}
+.control-pick > span::first-letter {
+  text-transform: uppercase;
+}
 .control-pick select,
 .control-pick input {
   width: 100%;
