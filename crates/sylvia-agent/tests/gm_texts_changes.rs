@@ -20,6 +20,16 @@ const SHIPPED: &str = include_str!("../src/provider_session/gm_texts.json");
 /// JSON) and why it changed.
 const CHANGED: &[(&str, &str, &str)] = &[
     (
+        "automatic_step_left_prefix",
+        "a71fd03d858bf6171684aca7a3a80d7f044328c184bcc8decd2a67c7f7999dc4",
+        "#1291: new, names the control that hands over an automatic step whose question was set aside",
+    ),
+    (
+        "automatic_step_left_suffix",
+        "63ffe0ece9098f046ab568460ad150d5cd397d56f64e937ae9551cf0113446cc",
+        "#1291: new, the step has not happened and Sylvia does not take it again by itself",
+    ),
+    (
         "gm_system_contract_version",
         "ad57366865126e55649ecb23ae1d48887544976efea46a48eb5d85a6eeb4d306",
         "#952: GM contract 97 to 98 for the paragraph below; #1029: 98 to 99, words beside calls \
