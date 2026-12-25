@@ -69,7 +69,7 @@ fn target(map: &Dict, ctx: &ExecutionContext<'_>, effect_type: &str) -> Result<S
 }
 
 fn store(ctx: &mut ExecutionContext<'_>, name: &Value, value: Value) {
-    ctx.vars.insert(name.to_str(), value);
+    ctx.give(name.to_str(), value);
 }
 
 pub(crate) fn handle_dice(
@@ -164,7 +164,7 @@ pub(crate) fn handle_save_throw(
     let check = ctx.dice.check(dc, modifier, false, false)?;
     let success = check.success;
     store(ctx, &store_as, Value::from(&check));
-    ctx.vars.insert(format!("{}._save_success", store_as.to_str()), Value::Bool(success));
+    ctx.give(format!("{}._save_success", store_as.to_str()), Value::Bool(success));
     Ok(())
 }
 
@@ -174,7 +174,7 @@ pub(crate) fn handle_apply_damage(body: &Value, ctx: &mut ExecutionContext<'_>) 
     let amount = resolve_int(&get(map, "amount", text("0")), ctx)?;
     if let Some(bridge) = ctx.state_bridge.as_deref_mut() {
         bridge.take_damage(&target_id, amount)?;
-        ctx.vars.insert("_damage_amount".into(), Value::Int(amount));
+        ctx.give("_damage_amount", Value::Int(amount));
         refresh_entity_snapshots(ctx)?;
     }
     Ok(())
@@ -569,7 +569,8 @@ pub(crate) fn handle_for_each(
     let map = body_dict(body, "for_each", "body must be a dict")?;
     let name = get(map, "as", text("_item")).to_str();
     let effects = iterate(&get(map, "do", Value::list(Vec::new())))?;
-    let Some((mut list, _)) = resolve_collection(&get(map, "collection", text("")), ctx)? else {
+    let collection = get(map, "collection", text(""));
+    let Some((mut list, _)) = resolve_collection(&collection, ctx)? else {
         return Ok(());
     };
     // The list is walked by index, so items the body adds to it are visited too.
@@ -577,8 +578,10 @@ pub(crate) fn handle_for_each(
     loop {
         list = ctx.current_list(&list);
         let Some(item) = list.get(index).cloned() else { break };
-        ctx.vars.insert(name.clone(), item.clone());
-        super::effects::protect_spatial_aggregate(&name, &get(map, "collection", text("")), &item, ctx);
+        // The body may have added one it couldn't work out.
+        ctx.budget.reads(&collection.to_str());
+        ctx.give(name.clone(), item.clone());
+        super::effects::protect_spatial_aggregate(&name, &collection, &item, ctx);
         for effect in &effects {
             execute_effect(effect, ctx, host)?;
         }
@@ -719,6 +722,7 @@ pub(crate) fn handle_list_push(
     if list_ref.is_empty() {
         return Ok(());
     }
+    let failures = ctx.budget.failures.get();
     let value = match map.get("value") {
         None | Some(Value::None) => Value::None,
         Some(expr) => resolve_value(expr, ctx)?,
@@ -728,7 +732,7 @@ pub(crate) fn handle_list_push(
         grown.push(value);
         write_path(&list_ref, "list_push", grown.clone(), ctx)?;
         if let Some(store_as) = effect.get("store_as").map(Value::to_str) {
-            ctx.vars.insert(store_as, Value::list(grown));
+            ctx.give(store_as, Value::list(grown));
         }
         return Ok(());
     }
@@ -737,7 +741,11 @@ pub(crate) fn handle_list_push(
     let mut grown = (*list).clone();
     grown.push(value);
     let list = if live { ctx.replace_list(&list, grown) } else { Arc::new(grown) };
-    ctx.vars.insert(store_as.clone(), Value::List(list.clone()));
+    let empty = ctx.budget.puts_off(failures) || ctx.budget.is_empty_at(&list_ref);
+    ctx.give(store_as.clone(), Value::List(list.clone()));
+    if empty {
+        ctx.mark_list(&list);
+    }
     let source =
         Value::list(vec![Value::str(list_ref.as_str()), map.get("value").cloned().unwrap_or(Value::None)]);
     super::effects::protect_spatial_aggregate(&store_as, &source, &Value::List(list), ctx);
@@ -759,18 +767,23 @@ pub(crate) fn handle_list_pop(
         if value.is_some() {
             write_path(&list_ref, "list_pop", shrunk, ctx)?;
         }
-        ctx.vars.insert(store_as, value.unwrap_or(Value::None));
+        ctx.give(store_as, value.unwrap_or(Value::None));
         return Ok(());
     }
     let (list, live) = context_list(ctx, &list_ref);
     let mut shrunk = (*list).clone();
     let Some(value) = shrunk.pop() else {
-        ctx.vars.insert(store_as, Value::None);
+        ctx.give(store_as, Value::None);
         return Ok(());
     };
     let list = if live { ctx.replace_list(&list, shrunk) } else { Arc::new(shrunk) };
-    ctx.vars.insert(list_ref.clone(), Value::List(list));
-    ctx.vars.insert(store_as.clone(), value.clone());
+    let empty = ctx.budget.is_empty_at(&list_ref);
+    ctx.give(list_ref.clone(), Value::List(list.clone()));
+    ctx.give(store_as.clone(), value.clone());
+    if empty {
+        ctx.mark_list(&list);
+        ctx.mark_empty([store_as.clone()]);
+    }
     super::effects::protect_spatial_aggregate(&store_as, &Value::str(list_ref.as_str()), &value, ctx);
     Ok(())
 }
@@ -837,7 +850,7 @@ pub(crate) fn handle_shuffle(
     if !identity {
         crate::dice_stream::DiceStream::from_entropy().shuffle(&mut values);
     }
-    ctx.vars.insert(destination, Value::list(values));
+    ctx.give(destination, Value::list(values));
     ctx.budget.private_random_sampled.set(true);
     Ok(())
 }
@@ -945,7 +958,7 @@ pub(crate) fn handle_request_choice(
             return Err(invalid("prior choice resolution does not match"));
         }
         control.replayed_answers.set(replayed + 1);
-        ctx.vars.insert(store_as.to_string(), text(previous_option));
+        ctx.give(store_as.to_string(), text(previous_option));
         return Ok(());
     }
     if control.consumed.get() {
@@ -961,6 +974,6 @@ pub(crate) fn handle_request_choice(
         return Err(invalid("choice resolution does not match"));
     }
     control.consumed.set(true);
-    ctx.vars.insert(store_as.to_string(), text(&control.option_id));
+    ctx.give(store_as.to_string(), text(&control.option_id));
     Ok(())
 }

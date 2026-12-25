@@ -88,10 +88,16 @@ pub struct ExecutionBudget {
     /// How many times a step saved, showed or decided with a value that couldn't be worked out. One
     /// kept in the rule's own `_` name counts when something reads that name.
     pub failures: Cell<u64>,
-    /// The running rule's own names whose value couldn't be worked out.
+    /// The running rule's own names whose value couldn't be worked out, or the part of one that
+    /// couldn't (`_ship.berth`). A list with such an item counts as a whole.
     pub empty_names: RefCell<BTreeSet<String>>,
     /// Whether a tool that declares `failed_values: refuse` refused the run.
     pub refused_failed_value: Cell<bool>,
+}
+
+/// Whether `path` is `whole` or a part of it.
+pub(crate) fn within(path: &str, whole: &str) -> bool {
+    path.strip_prefix(whole).is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
 }
 
 /// The answers of values that can't be worked out, by rule and by the value as its rule writes it.
@@ -141,21 +147,29 @@ impl ExecutionBudget {
         Ok(())
     }
 
-    /// A step or a formula reads the rule's name `name`.
-    pub(crate) fn reads(&self, name: &str) {
-        if self.empty_names.borrow().contains(name) {
+    /// Whether the value at `path` (`name`, `name.field`) is, holds or is part of one that couldn't be
+    /// worked out.
+    pub(crate) fn is_empty_at(&self, path: &str) -> bool {
+        let path = path.split('[').next().unwrap_or_default();
+        self.empty_names.borrow().iter().any(|empty| within(empty, path) || within(path, empty))
+    }
+
+    /// A step or a formula reads the value at `path`.
+    pub(crate) fn reads(&self, path: &str) {
+        if self.is_empty_at(path) {
             self.failures.set(self.failures.get() + 1);
         }
     }
 
-    /// A step that had met `before` failures has kept its value in the rule's own `name`: what failed
-    /// in it counts once something reads that name. Whether anything did.
-    pub(crate) fn keeps(&self, name: &str, before: u64) -> bool {
-        let empty = self.failures.replace(before) != before;
-        if empty {
-            self.empty_names.borrow_mut().insert(name.to_owned());
-        }
-        empty
+    /// Whether anything has failed since `before` failures. What did is forgotten here: the caller keeps
+    /// the value in a name of the rule's own, which counts once something reads it.
+    pub(crate) fn puts_off(&self, before: u64) -> bool {
+        self.failures.replace(before) != before
+    }
+
+    /// The rule's `name` has a new value, whatever it held before.
+    pub(crate) fn given(&self, name: &str) {
+        self.empty_names.borrow_mut().retain(|empty| !within(empty, name));
     }
 
     /// What `run` gives, and the names it left empty. A called rule has its own names.
@@ -335,8 +349,10 @@ fn field_access(segments: &[(String, Option<Box<Node>>)], ctx: &EvalContext<'_>)
     let mut value = Value::None;
     for (index, (name, index_expr)) in segments.iter().enumerate() {
         value = if index == 0 {
-            if let Some(budget) = ctx.budget {
-                budget.reads(name);
+            if let Some(budget) = ctx.budget.filter(|budget| !budget.empty_names.borrow().is_empty()) {
+                let indexed = segments.iter().position(|(_, index)| index.is_some());
+                let read = &segments[..indexed.map_or(segments.len(), |last| last + 1)];
+                budget.reads(&read.iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>().join("."));
             }
             resolve_root(name, ctx)
         } else {
@@ -728,17 +744,18 @@ fn call(function: Function, args: &[Node], ctx: &EvalContext<'_>) -> EvalResult<
         return evaluate(if evaluate(condition, ctx)?.truthy() { yes } else { no }, ctx);
     }
     if let (Function::ValueOr, [value, otherwise]) = (function, args) {
-        // It says what stands in for an empty value, so reading one here is no gap.
         let failures = ctx.budget.map(|budget| budget.failures.get());
         let found = evaluate(value, ctx);
+        match &found {
+            Ok(Value::None) => {}
+            Err(EvalError::Expression(error)) if error.says_nothing_is_there() => {}
+            _ => return found,
+        }
+        // `otherwise` stands in for the empty value, so reading that one was no gap.
         if let (Some(budget), Some(failures)) = (ctx.budget, failures) {
             budget.failures.set(failures);
         }
-        return match found {
-            Ok(Value::None) => evaluate(otherwise, ctx),
-            Err(EvalError::Expression(error)) if error.says_nothing_is_there() => evaluate(otherwise, ctx),
-            found => found,
-        };
+        return evaluate(otherwise, ctx);
     }
     let values = args.iter().map(|arg| evaluate(arg, ctx)).collect::<EvalResult<Vec<_>>>()?;
     if matches!(function, Function::Max | Function::Min | Function::Abs | Function::Floor | Function::Ceil) {
