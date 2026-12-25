@@ -31,8 +31,8 @@ use crate::ruleset::character_features::{
 use crate::ruleset::resources::ENTITY_ROOT;
 use std::collections::BTreeSet;
 
-/// The variable the tool that uses features reads the used one by: its `id` and the `level` the
-/// holder has it at.
+/// The variable the tool that uses features reads the used one by: its `id`, its `label` and the
+/// `level` the holder has it at.
 pub const USED: &str = "_feature";
 const FEATURE_STEP: &str = "feature";
 const PERIOD_STEP: &str = "period";
@@ -97,7 +97,7 @@ pub(crate) fn check(
             return refuse(text.clone(), text);
         }
     }
-    let of = [("id", Value::str(id)), (LEVEL, Value::Int(level))];
+    let of = [("id", Value::str(id)), ("label", Value::str(label.as_str())), (LEVEL, Value::Int(level))];
     ctx.vars.insert(
         USED.into(),
         Value::dict(of.map(|(key, value)| (key.to_owned(), value)).into_iter().collect()),
@@ -312,17 +312,23 @@ fn start(
             Lasts::ThisTurn(_) => Ok(0),
         }
     })?;
-    match lasts {
+    // How long one of what it lasts is on the clock: a minute, or a round when nobody takes turns.
+    let on_the_clock = match lasts {
         Lasts::Minutes(_) => {
             let minute = clock.and_then(|clock| clock.minute);
-            let (Some(now), Some(minute)) = (now(declared, ctx)?, minute) else {
-                return Err(refused("the clock says neither the time nor how long a minute is".into()));
-            };
-            let until = amount.checked_mul(minute).and_then(|lasts| now.checked_add(lasts));
+            Some(minute.ok_or_else(|| refused("the clock doesn't say how long a minute is".into()))?)
+        }
+        Lasts::Turns(_) | Lasts::TurnEnds(_) if !turns_running(ctx) => clock.and_then(|clock| clock.round),
+        Lasts::Turns(_) | Lasts::TurnEnds(_) | Lasts::ThisTurn(_) => None,
+    };
+    match (lasts, on_the_clock) {
+        (_, Some(each)) => {
+            let now = now(declared, ctx)?.ok_or_else(|| refused("the clock doesn't say the time".into()))?;
+            let until = amount.checked_mul(each).and_then(|lasts| now.checked_add(lasts));
             let until = until.ok_or_else(|| refused("it lasts longer than the clock can say".into()))?;
             row.insert(UNTIL.into(), Value::Int(until));
         }
-        Lasts::Turns(_) | Lasts::TurnEnds(_) | Lasts::ThisTurn(_) => {
+        (_, None) => {
             let of = match lasts {
                 Lasts::ThisTurn(_) => {
                     turn_of(declared, ctx)?.ok_or_else(|| refused("it is nobody's turn".into()))?
@@ -356,10 +362,14 @@ fn lasts_still(
     let (Some(Value::Str(of)), Some(Value::Int(until))) = (row.get(TURN_OF), row.get(UNTIL_TURN)) else {
         return Ok(false);
     };
-    let running = ctx.state_bridge.as_deref().is_some_and(|bridge| spending::turns_running(bridge.combat()));
-    let Some(turns) = turns_of(declared, of, ctx)?.filter(|_| running) else { return Ok(false) };
+    let Some(turns) = turns_of(declared, of, ctx)?.filter(|_| turns_running(ctx)) else { return Ok(false) };
     let through = matches!(row.get(THROUGH), Some(Value::Bool(true)));
     Ok(turns < *until || through && turns == *until && turn_of(declared, ctx)?.as_deref() == Some(&**of))
+}
+
+/// Whether anybody takes turns now.
+fn turns_running(ctx: &ExecutionContext<'_>) -> bool {
+    ctx.state_bridge.as_deref().is_some_and(|bridge| spending::turns_running(bridge.combat()))
 }
 
 /// Whose turn it is; `None` between turns.

@@ -1449,6 +1449,11 @@
         "minimum": 1,
         "description": "How much of that number a minute is."
        },
+       "round": {
+        "type": "integer",
+        "minimum": 1,
+        "description": "How much of that number a round of turns is: what lasts turns lasts that long when nobody takes them."
+       },
        "turns": {
         "type": "string",
         "pattern": "^[a-z][a-z0-9_]*$",

@@ -132,8 +132,8 @@ fn holder_roots(holder: &str, bridge: Option<&(dyn StateBridge + 'static)>) -> R
     Ok(roots)
 }
 
-/// Each of `answers` whose feature the holder has and whose condition holds, into `result`. The
-/// context holds only the holder and what the moment gives.
+/// Each of `answers` whose feature the holder has, or is under when it is one that lasts, and whose
+/// condition holds, into `result`. The context holds only the holder and what the moment gives.
 fn answer(
     features: &Features,
     answers: &[(usize, usize)],
@@ -142,9 +142,17 @@ fn answer(
 ) -> Result<(), ExecError> {
     let mut held = HeldBySource::new();
     for (feature, answer) in answers {
-        let feature = &features.declared.features[*feature];
+        let (id, feature) = features.declared.features.get_index(*feature).expect("a declared feature");
         let answer = &feature.answers[*answer];
-        let Some(level) = level_held(&features.declared, feature, &mut held, ctx)? else { continue };
+        let level = level_held(&features.declared, feature, &mut held, ctx)?;
+        // One that lasts speaks for whoever it is in effect on, whether or not it is their own.
+        let level = match &feature.used {
+            Some(used) if used.lasts.is_some() => {
+                super::feature_use::in_effect(&features.declared, id, ctx)?.then(|| level.unwrap_or(0))
+            }
+            _ => level,
+        };
+        let Some(level) = level else { continue };
         ctx.vars.insert(LEVEL.into(), Value::Int(level));
         if let Some(when) = &answer.when {
             if !ctx.with_eval(|eval| crate::expr::evaluate_condition(when, eval))? {

@@ -104,6 +104,8 @@ pub struct Clock {
     pub now: Option<String>,
     /// How much of it a minute is.
     pub minute: Option<i64>,
+    /// How much of it a round of turns is: what lasts turns lasts that long when nobody takes them.
+    pub round: Option<i64>,
     /// The holder's field that counts the turns they have started.
     pub turns: Option<String>,
     /// Whose turn it is, an entity's id or null, over `state` and `combat`.
@@ -245,7 +247,8 @@ pub struct Limit {
 }
 
 /// How long it stays in effect, written `{minutes: 10}`, `{turns: 1}`, `{turn_ends: 1}` or
-/// `{this_turn: true}`. The last three are over at once when turns stop.
+/// `{this_turn: true}`. The last three are over at once when turns stop. Used while nobody takes
+/// turns, turns are counted on the clock where it says how long a round is.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Lasts {

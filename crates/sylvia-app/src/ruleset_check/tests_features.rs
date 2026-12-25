@@ -346,7 +346,7 @@ fn a_limit_names_a_period_that_begins() {
 
 #[test]
 fn what_lasts_needs_a_clock_that_tells_its_time() {
-    let clock = "clock: {now: state.ticks, minute: 2, turns: turns, turn_of: combat.walking}";
+    let clock = "clock: {now: state.ticks, minute: 2, round: 1, turns: turns, turn_of: combat.walking}";
     only(
         &findings_with(clock, "clock: {now: state.ticks, turns: turns, turn_of: combat.walking}"),
         USE_INVALID,

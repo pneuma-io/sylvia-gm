@@ -127,7 +127,7 @@ fn a_runtime_may_declare_features_that_are_used() {
             "sources": {"trick": {"from": "actor_state.tricks", "id": "row"}},
             "moments": {"polish_roll": {"changes": {"bonus": "sum"}}},
             "uses": {"tool": "use_trick", "holder": "token", "feature": "trick"},
-            "clock": {"now": "state.ticks", "minute": 2, "turns": "turns", "turn_of": "combat.mover"},
+            "clock": {"now": "state.ticks", "minute": 2, "round": 1, "turns": "turns", "turn_of": "combat.mover"},
             "periods": {"rest": {"back": "after a rest"}},
             "features": {
                 "gleam": {"label": "Gleam", "held_by": {"trick": "gleam"}, "use": {
