@@ -8,7 +8,7 @@
 //! internal failure. An unhashable value where an identity belongs (a list or object as a sequence
 //! or basis identity) is compared by value, which only a hand-corrupted queue can reach.
 
-use crate::player_actions::{player_action_origins, player_action_request_matches, validate_player_control};
+use crate::player_actions::{player_action_request_matches, validate_player_control};
 use std::collections::BTreeSet;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::WriterRole;
@@ -48,12 +48,12 @@ fn truthy(value: Option<&Json>) -> bool {
 /// The latest saved version of every queue bound to a narration basis, by `sequence_id`, in
 /// first-saved order.
 pub(crate) fn bound_queues(
-    context: &SessionContext,
+    messages: &[SessionMessage],
     basis_message_id: Option<&str>,
     attempt_id: Option<&str>,
 ) -> StoreResult<Vec<JsonMap>> {
     let mut latest: Vec<(Json, JsonMap)> = Vec::new();
-    for message in &context.messages {
+    for message in messages {
         let content = message.content();
         if message.kind() != SessionMessageKind::Evidence
             || message.content_kind() != Some(ContentKind::ActionSequence)
@@ -162,18 +162,19 @@ pub fn response_results(
     session_id: &str,
     basis_message_id: Option<&str>,
 ) -> StoreResult<Vec<JsonMap>> {
-    let context = match store.session_context(session_id) {
-        Ok(context) => context,
+    let session = match store.session_record(session_id) {
+        Ok(session) => session,
         Err(error) if error.rejection().is_some_and(|coded| coded.code == "session_unavailable") => {
             return Ok(Vec::new())
         }
         Err(error) => return Err(error),
     };
-    if context.session.role() != WriterRole::Dm || context.session.campaign_id().is_none() {
+    if session.role() != WriterRole::Dm || session.campaign_id().is_none() {
         return Ok(Vec::new());
     }
+    let saved = store.session_evidence_of_kinds(session_id, &[ContentKind::ActionSequence.as_str()])?;
     let mut results = Vec::new();
-    for queue in bound_queues(&context, basis_message_id, None)? {
+    for queue in bound_queues(&saved, basis_message_id, None)? {
         let identities = committed_ids(store, &queue)?;
         if !identities.is_empty() {
             let stopped = item(&queue, "status")? != &Json::from(QUEUE_COMPLETED);
@@ -197,7 +198,7 @@ pub fn response_reservations(
 ) -> StoreResult<(BTreeSet<String>, BTreeSet<String>)> {
     let (mut reserved, mut attempts) = (BTreeSet::new(), BTreeSet::new());
     for context in contexts {
-        let queues = bound_queues(context, None, None)?;
+        let queues = bound_queues(&context.messages, None, None)?;
         let bases: Vec<Json> = queues
             .iter()
             .map(|queue| item(queue, "narration_basis_message_id").cloned())
@@ -234,10 +235,11 @@ use crate::authority::actions::ActionError;
 use crate::authority::content_reads::CatalogTool;
 use std::future::Future;
 use std::pin::Pin;
-use sylvia_domain::authority::{ActionReceipt, AwaitingChoiceReceipt, CampaignSnapshot, CanonicalEventType};
+use sylvia_domain::authority::{ActionReceipt, AwaitingChoiceReceipt};
 use sylvia_domain::session::SessionStatus;
 use sylvia_domain::DomainError;
 use sylvia_store::actions::IdempotencyHit;
+use sylvia_store::snapshots::CampaignNow;
 
 /// A result whose error is the owner's own ([`ActionError`]).
 pub type SequenceResult<T> = Result<T, ActionError>;
@@ -304,25 +306,24 @@ pub trait SequenceOwner: Sync {
 
     fn with_narration_lock<'a, R: Send + 'a>(&'a self, body: SequenceFuture<'a, R>) -> SequenceFuture<'a, R>;
 
-    fn active_dm_context<'a>(&'a self, session_id: &'a str) -> SequenceFuture<'a, SessionContext>;
+    /// The session, refused unless it is an active campaign GM session.
+    fn active_dm_session<'a>(&'a self, session_id: &'a str) -> SequenceFuture<'a, SessionRecord>;
 
-    fn session_context<'a>(&'a self, session_id: &'a str) -> SequenceFuture<'a, SessionContext>;
+    fn session_record<'a>(&'a self, session_id: &'a str) -> SequenceFuture<'a, SessionRecord>;
 
-    /// The session and its latest saved queue (with this `sequence_id`, when one is given). By
-    /// default a backwards scan of [`Self::session_context`]'s messages; an owner with a read of
-    /// just that message overrides it.
+    /// The session and its latest saved queue (with this `sequence_id`, when one is given).
     fn latest_action_sequence<'a>(
         &'a self,
         session_id: &'a str,
         sequence_id: Option<&'a str>,
-    ) -> SequenceFuture<'a, (SessionRecord, Option<SessionMessage>)> {
-        Box::pin(async move {
-            let context = self.session_context(session_id).await?;
-            let queue =
-                context.messages.iter().rev().find(|message| is_saved_queue(message, sequence_id)).cloned();
-            Ok((context.session, queue))
-        })
-    }
+    ) -> SequenceFuture<'a, (SessionRecord, Option<SessionMessage>)>;
+
+    /// The session's latest input this narration attempt answers, by message id.
+    fn narration_basis<'a>(
+        &'a self,
+        session_id: &'a str,
+        attempt_id: &'a str,
+    ) -> SequenceFuture<'a, Option<String>>;
 
     fn append_session_message<'a>(
         &'a self,
@@ -332,7 +333,30 @@ pub trait SequenceOwner: Sync {
         content: &'a JsonMap,
     ) -> SequenceFuture<'a, ()>;
 
-    fn snapshot<'a>(&'a self, campaign_id: &'a str) -> SequenceFuture<'a, CampaignSnapshot>;
+    /// The campaign as it stands. A press reads it several times, so it holds no history: ask for
+    /// the one action or event with the reads below.
+    fn campaign_now<'a>(&'a self, campaign_id: &'a str) -> SequenceFuture<'a, CampaignNow>;
+
+    /// The origin the player action was saved with.
+    fn player_action_origin<'a>(
+        &'a self,
+        campaign_id: &'a str,
+        action_id: &'a str,
+    ) -> SequenceFuture<'a, Option<JsonMap>>;
+
+    /// The sequence of the event that committed the action; 0 when none did.
+    fn action_commit_sequence<'a>(
+        &'a self,
+        campaign_id: &'a str,
+        action_id: &'a str,
+    ) -> SequenceFuture<'a, i64>;
+
+    /// Of these actions, the one the campaign committed last.
+    fn latest_action<'a>(
+        &'a self,
+        campaign_id: &'a str,
+        action_ids: &'a [String],
+    ) -> SequenceFuture<'a, Option<String>>;
 
     fn action_hit<'a>(
         &'a self,
@@ -347,6 +371,7 @@ pub trait SequenceOwner: Sync {
     /// The campaign's running work count, `0` for none.
     fn campaign_work_count<'a>(&'a self, campaign_id: &'a str) -> SequenceFuture<'a, usize>;
 
+    /// Every session of the campaign, with its saved queues' messages at least.
     fn campaign_session_contexts<'a>(
         &'a self,
         campaign_id: &'a str,
@@ -359,21 +384,18 @@ pub trait SequenceOwner: Sync {
         kind: &'a str,
     ) -> SequenceFuture<'a, Vec<JsonMap>>;
 
-    fn player_control_scope<'a>(
-        &'a self,
-        snapshot: &'a CampaignSnapshot,
-    ) -> SequenceFuture<'a, Option<JsonMap>>;
+    fn player_control_scope<'a>(&'a self, now: &'a CampaignNow) -> SequenceFuture<'a, Option<JsonMap>>;
 
     fn resolve_panel_control<'a>(
         &'a self,
-        snapshot: &'a CampaignSnapshot,
+        now: &'a CampaignNow,
         source: &'a Json,
         selection: &'a Json,
     ) -> SequenceFuture<'a, ResolvedControl>;
 
     fn resolve_card_control<'a>(
         &'a self,
-        snapshot: &'a CampaignSnapshot,
+        now: &'a CampaignNow,
         source: &'a Json,
         selection: &'a Json,
     ) -> SequenceFuture<'a, ResolvedControl>;
@@ -382,14 +404,14 @@ pub trait SequenceOwner: Sync {
         &'a self,
         tool: &'a CatalogTool,
         parameters: &'a JsonMap,
-        snapshot: &'a CampaignSnapshot,
+        now: &'a CampaignNow,
     ) -> SequenceFuture<'a, ()>;
 
     fn player_action_preview<'a>(
         &'a self,
         tool: &'a CatalogTool,
         parameters: &'a JsonMap,
-        snapshot: &'a CampaignSnapshot,
+        now: &'a CampaignNow,
         source: &'a Json,
         selection: &'a Json,
     ) -> SequenceFuture<'a, Option<JsonMap>>;
@@ -554,19 +576,13 @@ fn plus_one(value: &Json) -> SequenceResult<Json> {
 
 // ── The queue's records ────────────────────────────────────────────────────────────────────
 
-async fn context<O: SequenceOwner>(
+/// Refused unless the session is this campaign's active GM session.
+async fn require_session<O: SequenceOwner>(
     owner: &O,
     session_id: &str,
-    campaign_id: Option<&Json>,
-    require_active: bool,
-) -> SequenceResult<SessionContext> {
-    let context = if require_active {
-        owner.active_dm_context(session_id).await?
-    } else {
-        owner.session_context(session_id).await?
-    };
-    check_session(&context.session, campaign_id)?;
-    Ok(context)
+    campaign_id: &Json,
+) -> SequenceResult<()> {
+    check_session(&owner.active_dm_session(session_id).await?, Some(campaign_id))
 }
 
 /// Refused unless the session is a campaign GM session (of this campaign, when one is given).
@@ -580,13 +596,6 @@ fn check_session(session: &SessionRecord, campaign_id: Option<&Json>) -> Sequenc
         }
     }
     Ok(())
-}
-
-/// Whether the message saves a version of a queue (of this `sequence_id`, when one is given).
-fn is_saved_queue(message: &SessionMessage, sequence_id: Option<&str>) -> bool {
-    message.kind() == SessionMessageKind::Evidence
-        && message.content_kind() == Some(ContentKind::ActionSequence)
-        && sequence_id.is_none_or(|id| message.content().get("sequence_id") == Some(&Json::from(id)))
 }
 
 /// The latest saved version of the queue.
@@ -672,26 +681,21 @@ fn action_receipt_record(receipt: &ActionReceipt) -> Json {
     })
 }
 
-fn watermark(snapshot: &CampaignSnapshot) -> i64 {
-    snapshot.events.iter().map(|event| event.sequence).max().unwrap_or(0)
-}
-
-fn commit_watermark(snapshot: &CampaignSnapshot, action_id: &str) -> i64 {
-    snapshot
-        .events
-        .iter()
-        .filter(|event| {
-            event.action_id.as_deref() == Some(action_id)
-                && event.event_type == CanonicalEventType::ActionCommitted
-        })
-        .map(|event| event.sequence)
-        .max()
-        .unwrap_or(0)
+/// Whether anything but this action, committed at `resulting_revision`, has changed the campaign
+/// since.
+async fn changed_since<O: SequenceOwner>(
+    owner: &O,
+    now: &CampaignNow,
+    resulting_revision: i64,
+    action_id: &str,
+) -> SequenceResult<bool> {
+    Ok(now.state.revision != resulting_revision
+        || now.last_event_sequence != owner.action_commit_sequence(&now.state.campaign_id, action_id).await?)
 }
 
 /// The control scope's availability and sorted actors.
-async fn scope<O: SequenceOwner>(owner: &O, snapshot: &CampaignSnapshot) -> SequenceResult<Json> {
-    let Some(value) = owner.player_control_scope(snapshot).await? else { return Ok(Json::Null) };
+async fn scope<O: SequenceOwner>(owner: &O, now: &CampaignNow) -> SequenceResult<Json> {
+    let Some(value) = owner.player_control_scope(now).await? else { return Ok(Json::Null) };
     let mut actors = Vec::new();
     for actor in value.get("actors").and_then(Json::as_array).into_iter().flatten() {
         actors.push(text(field(object(actor)?, "id")?)?.to_owned());
@@ -735,15 +739,15 @@ async fn needs_recovery<O: SequenceOwner>(owner: &O, queue: &JsonMap) -> Sequenc
 /// The control, after the source is checked.
 async fn resolve<O: SequenceOwner>(
     owner: &O,
-    snapshot: &CampaignSnapshot,
+    now: &CampaignNow,
     source: &Json,
     selection: &Json,
 ) -> SequenceResult<ResolvedControl> {
-    player_control_origin(source, snapshot.state.revision, selection, None)?;
+    player_control_origin(source, now.state.revision, selection, None)?;
     if control_kind(source) == Some(ControlKind::Panel) {
-        owner.resolve_panel_control(snapshot, source, selection).await
+        owner.resolve_panel_control(now, source, selection).await
     } else {
-        owner.resolve_card_control(snapshot, source, selection).await
+        owner.resolve_card_control(now, source, selection).await
     }
 }
 
@@ -786,9 +790,8 @@ async fn recover<O: SequenceOwner>(
 ) -> SequenceResult<Option<JsonMap>> {
     let campaign_id = text(field(queue, "campaign_id")?)?.to_owned();
     let mut changed = false;
-    let snapshot = owner.snapshot(&campaign_id).await?;
-    let session_active =
-        owner.session_context(session_id).await?.session.fields().status == SessionStatus::Active;
+    let now = owner.campaign_now(&campaign_id).await?;
+    let session_active = owner.session_record(session_id).await?.fields().status == SessionStatus::Active;
     for index in 0..steps_of(queue)?.len() {
         let step = step_at(queue, index)?;
         if is(field(step, "status")?, STEP_COMMITTED) || !is_set(step.get("execution").unwrap_or(&Json::Null))
@@ -799,10 +802,8 @@ async fn recover<O: SequenceOwner>(
         let Some(hit) = owner.action_hit(&campaign_id, &operation_id).await? else { continue };
         let step = step_at(queue, index)?;
         let origin = envelope_origin(object(field(step, "execution")?)?, field(queue, "session_id")?)?;
-        let origins = player_action_origins(&snapshot);
-        let saved =
-            origins.iter().find(|(action_id, _)| *action_id == operation_id).map(|(_, origin)| origin);
-        if !player_action_request_matches(saved, &origin) {
+        let saved = owner.player_action_origin(&campaign_id, &operation_id).await?;
+        if !player_action_request_matches(saved.as_ref(), &origin) {
             return Err(reject("Saved sequence action identity is inconsistent"));
         }
         let receipt = hit.receipt;
@@ -817,12 +818,10 @@ async fn recover<O: SequenceOwner>(
             set(step, "error", Json::Null);
             set(queue, "error", Json::Null);
             set(queue, "expected_revision", receipt.resulting_revision);
-            set(queue, "event_watermark", watermark(&snapshot));
+            set(queue, "event_watermark", now.last_event_sequence);
             set(queue, "status", PAUSED);
             set(queue, "pause_reason", "Saved commitment recovered; inspect the remaining intentions");
-            if snapshot.state.revision != receipt.resulting_revision
-                || watermark(&snapshot) != commit_watermark(&snapshot, &receipt.action_id)
-            {
+            if changed_since(owner, &now, receipt.resulting_revision, &receipt.action_id).await? {
                 set(queue, "status", STALE);
                 set(queue, "error", "Campaign changed after the saved commitment");
             }
@@ -865,7 +864,7 @@ pub async fn compose_action_sequence<O: SequenceOwner>(
 ) -> SequenceResult<JsonMap> {
     validate_authority_identity(&request.sequence_id, "Action sequence identity", false)?;
     let campaign = Json::from(request.campaign_id.as_str());
-    context(owner, &request.session_id, Some(&campaign), true).await?;
+    require_session(owner, &request.session_id, &campaign).await?;
     let steps = match &request.steps {
         Json::Array(steps) if steps.len() <= 32 => steps,
         _ => return Err(reject("An action sequence supports at most 32 declared steps")),
@@ -892,9 +891,9 @@ async fn compose_held<O: SequenceOwner>(
         )
         .into());
     }
-    let snapshot = owner.snapshot(campaign_id).await?;
+    let now = owner.campaign_now(campaign_id).await?;
     // A revision is an integer: `true` or `1.0` is not revision 1.
-    if request.expected_revision.as_i64() != Some(snapshot.state.revision) {
+    if request.expected_revision.as_i64() != Some(now.state.revision) {
         return Err(stale("Action sequence expected an obsolete campaign revision"));
     }
     let old = load(owner, &request.session_id, Some(&request.sequence_id)).await?;
@@ -964,7 +963,7 @@ async fn compose_held<O: SequenceOwner>(
     if !same_value(&Json::Array(prefix), &Json::Array(committed)) {
         return Err(reject("Committed steps cannot be removed or reordered"));
     }
-    let control_scope = owner.player_control_scope(&snapshot).await?;
+    let control_scope = owner.player_control_scope(&now).await?;
     let mut actor_names: Vec<(Json, Json)> = Vec::new();
     if let Some(scope) = &control_scope {
         for actor in scope.get("actors").and_then(Json::as_array).into_iter().flatten() {
@@ -1007,21 +1006,21 @@ async fn compose_held<O: SequenceOwner>(
             result.push(Json::Object(previous.clone()));
             continue;
         }
-        let control = resolve(owner, &snapshot, &source, &selection).await?;
+        let control = resolve(owner, &now, &source, &selection).await?;
         if !control.tool.player_controls.available {
             return Err(reject("This declared player control is unavailable"));
         }
-        let scope_now = owner.player_control_scope(&snapshot).await?;
+        let scope_now = owner.player_control_scope(&now).await?;
         validate_player_control(scope_now.as_ref(), &control.parameters, control.actor_parameter.as_deref())?;
         // Composition binds identities without simulating resources, rolls or future legality.
-        let warning = match owner.check_player_action(&control.tool, &control.parameters, &snapshot).await {
+        let warning = match owner.check_player_action(&control.tool, &control.parameters, &now).await {
             Ok(()) => Json::Null,
             Err(error) if is_authority_error(&error) => Json::from(error_text(&error)),
             Err(error) => return Err(error),
         };
         // A later intention can become legal after an earlier native commit.
         let presentation = match owner
-            .player_action_preview(&control.tool, &control.parameters, &snapshot, &source, &selection)
+            .player_action_preview(&control.tool, &control.parameters, &now, &source, &selection)
             .await
         {
             Ok(presentation) => presentation,
@@ -1071,9 +1070,9 @@ async fn compose_held<O: SequenceOwner>(
     set(&mut queue, "sequence_id", request.sequence_id.as_str());
     set(&mut queue, "version", request.expected_version.clone());
     set(&mut queue, "status", READY);
-    set(&mut queue, "expected_revision", snapshot.state.revision);
-    set(&mut queue, "event_watermark", watermark(&snapshot));
-    set(&mut queue, "scope", scope(owner, &snapshot).await?);
+    set(&mut queue, "expected_revision", now.state.revision);
+    set(&mut queue, "event_watermark", now.last_event_sequence);
+    set(&mut queue, "scope", scope(owner, &now).await?);
     set(&mut queue, "turn_id", owner.current_open_turn(campaign_id).await?);
     set(&mut queue, "steps", Json::Array(result));
     set(&mut queue, "error", Json::Null);
@@ -1100,7 +1099,7 @@ pub async fn execute_action_sequence<O: SequenceOwner>(
     from_agent: bool,
 ) -> SequenceResult<JsonMap> {
     let campaign = Json::from(request.campaign_id.as_str());
-    context(owner, &request.session_id, Some(&campaign), true).await?;
+    require_session(owner, &request.session_id, &campaign).await?;
     if from_agent {
         if owner.campaign_work_count(&request.campaign_id).await? == 0 {
             return Err(reject("Agent sequence execution requires active campaign work"));
@@ -1152,15 +1151,11 @@ fn answer_action_id(answer: &PlayerActionAnswer) -> SequenceResult<&str> {
 }
 
 /// A queued map selection moved to the current revision.
-async fn rebind_map<O: SequenceOwner>(
-    owner: &O,
-    snapshot: &CampaignSnapshot,
-    step: &JsonMap,
-) -> SequenceResult<Json> {
+async fn rebind_map<O: SequenceOwner>(owner: &O, now: &CampaignNow, step: &JsonMap) -> SequenceResult<Json> {
     let mut selection = field(step, "selection")?.clone();
     if let Json::Object(map) = &mut selection {
         if map.contains_key("map_revision") && is(field(object(field(step, "source")?)?, "kind")?, "panel") {
-            let panels = owner.campaign_panels(&snapshot.state.campaign_id).await?;
+            let panels = owner.campaign_panels(&now.state.campaign_id).await?;
             let surface_id = field(object(field(step, "source")?)?, "surface_id")?;
             let mut surface = None;
             for item in field(&panels, "surfaces")?.as_array().into_iter().flatten() {
@@ -1196,24 +1191,16 @@ async fn bind_execution_basis_held<O: SequenceOwner>(owner: &O, queue: &mut Json
     }
     let attempt = &attempts[0];
     let session_id = text(field(queue, "session_id")?)?.to_owned();
-    let context = context(owner, &session_id, Some(field(queue, "campaign_id")?), true).await?;
-    let basis = context.messages.iter().rev().find(|message| {
-        let content = message.content();
-        content.get("attempt_id") == Some(&Json::from(attempt.as_str()))
-            && (message.kind() == SessionMessageKind::User
-                || (message.kind() == SessionMessageKind::Evidence
-                    && matches!(
-                        message.content_kind(),
-                        Some(ContentKind::CampaignStart | ContentKind::PlayerActionResponse)
-                    )))
-    });
-    let Some(basis) = basis else { return Err(reject("Action sequence narration input is unavailable")) };
+    require_session(owner, &session_id, field(queue, "campaign_id")?).await?;
+    let Some(basis) = owner.narration_basis(&session_id, attempt).await? else {
+        return Err(reject("Action sequence narration input is unavailable"));
+    };
     match queue.get("narration_basis_message_id") {
         None | Some(Json::Null) => {}
-        Some(known) if known == &Json::from(basis.message_id()) => {}
+        Some(known) if known == &Json::from(basis.as_str()) => {}
         Some(_) => return Err(reject("The sequence belongs to an earlier narration input")),
     }
-    set(queue, "narration_basis_message_id", basis.message_id());
+    set(queue, "narration_basis_message_id", basis);
     set(queue, "narration_attempt_id", attempt.as_str());
     Ok(())
 }
@@ -1269,7 +1256,7 @@ async fn execute_in_lane<O: SequenceOwner>(owner: &O, request: &ExecuteRequest) 
         if is(field(step_at(&queue, index)?, "status")?, STEP_COMMITTED) {
             continue;
         }
-        let snapshot = owner.snapshot(campaign_id).await?;
+        let now = owner.campaign_now(campaign_id).await?;
         let envelope = step_at(&queue, index)?.get("execution").filter(|value| !value.is_null()).cloned();
         let operation_id = text(field(step_at(&queue, index)?, "operation_id")?)?.to_owned();
         let hit = owner.action_hit(campaign_id, &operation_id).await?;
@@ -1293,9 +1280,7 @@ async fn execute_in_lane<O: SequenceOwner>(owner: &O, request: &ExecuteRequest) 
                         ))
                     }
                 };
-                if snapshot.state.revision != resulting
-                    || watermark(&snapshot) != commit_watermark(&snapshot, answer_action_id(&receipt)?)
-                {
+                if changed_since(owner, &now, resulting, answer_action_id(&receipt)?).await? {
                     let record = receipt_record(&receipt)?;
                     let step = step_mut(&mut queue, index)?;
                     set(step, "receipt", record);
@@ -1307,14 +1292,14 @@ async fn execute_in_lane<O: SequenceOwner>(owner: &O, request: &ExecuteRequest) 
                 receipt
             }
             _ => {
-                if !same_value(&Json::from(snapshot.state.revision), field(&queue, "expected_revision")?)
-                    || !same_value(&Json::from(watermark(&snapshot)), field(&queue, "event_watermark")?)
+                if !same_value(&Json::from(now.state.revision), field(&queue, "expected_revision")?)
+                    || !same_value(&Json::from(now.last_event_sequence), field(&queue, "event_watermark")?)
                 {
                     set(&mut queue, "status", STALE);
                     set(&mut queue, "error", "Campaign changed outside this sequence");
                     return save(owner, &mut queue).await;
                 }
-                let changed = !same_value(&scope(owner, &snapshot).await?, field(&queue, "scope")?)
+                let changed = !same_value(&scope(owner, &now).await?, field(&queue, "scope")?)
                     || !same_value(
                         &owner.current_open_turn(campaign_id).await?.map_or(Json::Null, Json::from),
                         field(&queue, "turn_id")?,
@@ -1324,7 +1309,7 @@ async fn execute_in_lane<O: SequenceOwner>(owner: &O, request: &ExecuteRequest) 
                     set(&mut queue, "pause_reason", "Control or turn changed");
                     return save(owner, &mut queue).await;
                 }
-                match run_step(owner, request, &snapshot, &mut queue, index, envelope).await {
+                match run_step(owner, request, &now, &mut queue, index, envelope).await {
                     Ok(receipt) => receipt,
                     Err(error) if is_authority_error(&error) => {
                         let message = error_text(&error);
@@ -1370,9 +1355,9 @@ async fn execute_in_lane<O: SequenceOwner>(owner: &O, request: &ExecuteRequest) 
                 Ok(())
             }))
             .await?;
-        let after = owner.snapshot(campaign_id).await?;
+        let after = owner.campaign_now(campaign_id).await?;
         set(&mut queue, "expected_revision", after.state.revision);
-        set(&mut queue, "event_watermark", watermark(&after));
+        set(&mut queue, "event_watermark", after.last_event_sequence);
         let boundary = !same_value(&scope(owner, &after).await?, field(&queue, "scope")?)
             || !same_value(
                 &owner.current_open_turn(campaign_id).await?.map_or(Json::Null, Json::from),
@@ -1420,7 +1405,7 @@ async fn execute_in_lane<O: SequenceOwner>(owner: &O, request: &ExecuteRequest) 
 async fn run_step<O: SequenceOwner>(
     owner: &O,
     request: &ExecuteRequest,
-    snapshot: &CampaignSnapshot,
+    now: &CampaignNow,
     queue: &mut JsonMap,
     index: usize,
     envelope: Option<Json>,
@@ -1429,8 +1414,8 @@ async fn run_step<O: SequenceOwner>(
         Some(envelope) => envelope,
         None => {
             let step = step_at(queue, index)?.clone();
-            let selection = rebind_map(owner, snapshot, &step).await?;
-            let control = resolve(owner, snapshot, field(&step, "source")?, &selection).await?;
+            let selection = rebind_map(owner, now, &step).await?;
+            let control = resolve(owner, now, field(&step, "source")?, &selection).await?;
             if !same_value(&Json::from(control.tool.package_sha256.as_str()), field(&step, "package_sha256")?)
                 || !same_value(&Json::from(control.tool.name.as_str()), field(&step, "tool")?)
             {
@@ -1440,7 +1425,7 @@ async fn run_step<O: SequenceOwner>(
             set(&mut envelope, "campaign_id", request.campaign_id.as_str());
             set(&mut envelope, "source", field(&step, "source")?.clone());
             set(&mut envelope, "operation_id", field(&step, "operation_id")?.clone());
-            set(&mut envelope, "expected_revision", snapshot.state.revision);
+            set(&mut envelope, "expected_revision", now.state.revision);
             set(&mut envelope, "selection", selection);
             set(&mut envelope, "session_id", request.session_id.as_str());
             let preview = owner.player_action_in_owned_work(&envelope_request(&envelope, true)?).await?;
@@ -1466,17 +1451,16 @@ pub async fn last_attempt_commit<O: SequenceOwner>(
     campaign_id: &str,
     attempt_id: &str,
 ) -> SequenceResult<Option<String>> {
-    let snapshot = owner.snapshot(campaign_id).await?;
     let mut identities: Vec<String> = Vec::new();
     for context in owner.campaign_session_contexts(campaign_id).await? {
-        for queue in bound_queues(&context, None, Some(attempt_id)).map_err(ActionError::Store)? {
+        for queue in bound_queues(&context.messages, None, Some(attempt_id)).map_err(ActionError::Store)? {
             let (queue_campaign, operation_ids) = marker_request(&queue).map_err(ActionError::Store)?;
             let ids: Vec<&str> = operation_ids.iter().map(String::as_str).collect();
             let markers = owner.player_action_markers(&queue_campaign, &ids, PLAYER_ACTION_ORIGIN).await?;
             identities.extend(committed_from_markers(&queue, &markers).map_err(ActionError::Store)?);
         }
     }
-    Ok(latest_committed(&snapshot, &identities))
+    owner.latest_action(campaign_id, &identities).await
 }
 
 /// [`last_attempt_commit`] on the store itself, which is all it reads, for the owner's narration
@@ -1486,17 +1470,11 @@ pub fn last_attempt_commit_in_store(
     campaign_id: &str,
     attempt_id: &str,
 ) -> StoreResult<Option<String>> {
-    let snapshot = store.snapshot(campaign_id)?;
     let mut identities: Vec<String> = Vec::new();
-    for context in store.campaign_session_contexts(campaign_id, &[])? {
-        for queue in bound_queues(&context, None, Some(attempt_id))? {
+    for context in store.campaign_session_contexts(campaign_id, &[ContentKind::ActionSequence.as_str()])? {
+        for queue in bound_queues(&context.messages, None, Some(attempt_id))? {
             identities.extend(committed_ids(store, &queue)?);
         }
     }
-    Ok(latest_committed(&snapshot, &identities))
-}
-
-fn latest_committed(snapshot: &CampaignSnapshot, identities: &[String]) -> Option<String> {
-    let found = snapshot.actions.iter().rev().find(|action| identities.contains(&action.action_id));
-    found.map(|action| action.action_id.clone())
+    store.latest_action(campaign_id, &identities)
 }

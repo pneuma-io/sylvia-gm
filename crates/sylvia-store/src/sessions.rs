@@ -9,7 +9,7 @@ use crate::campaigns::session_from_row;
 use crate::error::{authority, rejected, value_error, StoreError, StoreResult};
 use crate::json_text::{dump, field, json_string, session_payload};
 use crate::plans::{plan_from_row, read_plan};
-use crate::rows::{first, named_rows, parse, require_active_campaign, value_int, Named};
+use crate::rows::{first, named_rows, parse, require_active_campaign, stored_text, value_int, Named};
 use rusqlite::types::Value;
 use rusqlite::{params, Connection, OptionalExtension};
 use std::path::{Path, PathBuf};
@@ -836,6 +836,11 @@ impl AuthorityStore {
         let result = (|| {
             let session = read_session(&connection, session_id)?;
             let table = message_table(&session);
+            // Every version of a queue is saved as `sequence-<sequence id>-<version>` ('.' follows
+            // '-'), and message ids are indexed: a queue nobody has saved yet is then not looked
+            // for in every message. `+sequence` keeps SQLite on that index.
+            let saved_as = format!("sequence-{}", sequence_id.unwrap_or_default());
+            let (first_id, after_ids) = (format!("{saved_as}-"), format!("{saved_as}."));
             let (columns, rows) = match sequence_id {
                 None => named_rows(
                     &connection,
@@ -853,9 +858,10 @@ impl AuthorityStore {
                          AND json_type(content_json, '$.kind') = 'text' \
                          AND json_extract(content_json, '$.kind') = ? \
                          AND json_type(content_json, '$.sequence_id') = 'text' \
-                         AND json_extract(content_json, '$.sequence_id') = ? ORDER BY sequence DESC LIMIT 1"
+                         AND json_extract(content_json, '$.sequence_id') = ? \
+                         AND message_id >= ? AND message_id < ? ORDER BY +sequence DESC LIMIT 1"
                     ),
-                    &[&session_id, &content_kind, &sequence_id],
+                    &[&session_id, &content_kind, &sequence_id, &first_id, &after_ids],
                 )?,
             };
             let message = rows
@@ -867,6 +873,26 @@ impl AuthorityStore {
         })();
         let _ = connection.execute_batch(if result.is_ok() { "COMMIT" } else { "ROLLBACK" });
         result
+    }
+
+    /// The input this narration attempt answers, by message id: the session's latest player message,
+    /// campaign start or player action response that names the attempt.
+    pub fn narration_basis(&self, session_id: &str, attempt_id: &str) -> StoreResult<Option<String>> {
+        self.ensure_session_schema()?;
+        let connection = self.connect()?;
+        let table = message_table(&read_session(&connection, session_id)?);
+        let (_, rows) = named_rows(
+            &connection,
+            &format!(
+                "SELECT message_id FROM {table} WHERE session_id = ? \
+                 AND (kind = 'user' OR (kind = 'evidence' AND json_extract(content_json, '$.kind') \
+                 IN ('campaign_start', 'player_action_response'))) \
+                 AND json_type(content_json, '$.attempt_id') = 'text' \
+                 AND json_extract(content_json, '$.attempt_id') = ? ORDER BY sequence DESC LIMIT 1"
+            ),
+            &[&session_id, &attempt_id],
+        )?;
+        rows.first().map(|row| stored_text(&row[0])).transpose()
     }
 
     /// The session's evidence messages whose content `kind` is one of `content_kinds`, in sequence

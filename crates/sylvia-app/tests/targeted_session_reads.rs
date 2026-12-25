@@ -7,14 +7,22 @@
 //!   messages finds first, for every content kind present and one that is not, with and without
 //!   each `sequence_id` present (and one that is not);
 //! - `session_evidence_of_kinds` must be `session_context`'s evidence messages of those kinds, in
-//!   order.
+//!   order;
+//! - `narration_basis` must be the latest input `session_context` holds for each narration attempt
+//!   its messages name, and for one they don't.
+//!
+//! And every campaign's targeted reads against its complete snapshot: `campaign_now`,
+//! `action_commit_sequence`, `action_call_events`, `latest_action` and each action's saved origin.
 
 use flate2::read::GzDecoder;
 use rusqlite::Connection;
 use std::collections::BTreeSet;
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use sylvia_app::player_actions::player_action_origins;
 use sylvia_base::Json;
+use sylvia_domain::authority::{CanonicalEvent, CanonicalEventType};
+use sylvia_domain::player_actions::PLAYER_ACTION_ORIGIN;
 use sylvia_domain::session::{SessionMessage, SessionMessageKind};
 use sylvia_store::{AuthorityStore, StoreResult};
 
@@ -30,13 +38,13 @@ const DATABASES: [&str; 9] = [
     "session_operation/final",
 ];
 
-fn database(name: &str) -> PathBuf {
+fn database(test: &str, name: &str) -> PathBuf {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("tests/vectors/{name}.sqlite3.gz"));
     let mut bytes = Vec::new();
     GzDecoder::new(std::fs::File::open(&path).unwrap()).read_to_end(&mut bytes).unwrap();
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join("sylvia-app")
-        .join(format!("targeted-session-reads-{}", name.replace('/', "-")));
+        .join(format!("targeted-{test}-reads-{}", name.replace('/', "-")));
     if let Err(error) = std::fs::remove_dir_all(&folder) {
         assert_eq!(error.kind(), std::io::ErrorKind::NotFound, "cannot clear {}: {error}", folder.display());
     }
@@ -62,8 +70,9 @@ fn content_kind(message: &SessionMessage) -> Option<&str> {
 #[test]
 fn targeted_session_reads_match_the_whole_session() {
     let (mut sessions_read, mut latest_reads, mut found, mut with_sequence_ids) = (0, 0, 0, 0);
+    let mut inputs = 0;
     for name in DATABASES {
-        let file = database(name);
+        let file = database("session", name);
         let mut session_ids = {
             let connection = Connection::open(&file).unwrap();
             let mut ids = rows(&connection, "SELECT session_id FROM agent_sessions ORDER BY session_id");
@@ -146,6 +155,28 @@ fn targeted_session_reads_match_the_whole_session() {
                     "{name} {kind}"
                 );
             }
+            let mut attempts: BTreeSet<&str> = whole
+                .messages
+                .iter()
+                .filter_map(|message| message.content().get("attempt_id").and_then(Json::as_str))
+                .collect();
+            attempts.insert("attempt-never-started");
+            for attempt in attempts {
+                let input = |message: &&SessionMessage| {
+                    let asks = match message.kind() {
+                        SessionMessageKind::User => true,
+                        SessionMessageKind::Evidence => {
+                            matches!(content_kind(message), Some("campaign_start" | "player_action_response"))
+                        }
+                        _ => false,
+                    };
+                    asks && message.content().get("attempt_id") == Some(&Json::from(attempt))
+                };
+                let wanted = whole.messages.iter().rev().find(input).map(SessionMessage::message_id);
+                inputs += usize::from(wanted.is_some());
+                let found = store.narration_basis(session_id, attempt).unwrap();
+                assert_eq!(found.as_deref(), wanted, "{name} {session_id} {attempt}");
+            }
             let all: Vec<&str> = kinds.iter().copied().collect();
             let wanted: Vec<SessionMessage> = evidence
                 .iter()
@@ -163,4 +194,72 @@ fn targeted_session_reads_match_the_whole_session() {
     assert!(sessions_read >= 30, "{sessions_read} sessions read");
     assert!(found >= 40, "{found} of {latest_reads} latest reads found a message");
     assert!(with_sequence_ids >= 20, "{with_sequence_ids} reads asked for a sequence id");
+    assert!(inputs >= 5, "{inputs} narration attempts had an input");
+}
+
+#[test]
+fn targeted_campaign_reads_match_the_whole_campaign() {
+    let (mut campaigns, mut actions, mut origins) = (0, 0, 0);
+    for name in DATABASES {
+        let file = database("campaign", name);
+        let ids =
+            rows(&Connection::open(&file).unwrap(), "SELECT campaign_id FROM campaigns ORDER BY campaign_id");
+        let store = AuthorityStore::open_for_application_owner(&file, None).unwrap();
+        assert_eq!(
+            refusal(&store.campaign_now("campaign-never-made")),
+            refusal(&store.snapshot("campaign-never-made"))
+        );
+        for id in &ids {
+            campaigns += 1;
+            let whole = store.snapshot(id).unwrap();
+            let now = store.campaign_now(id).unwrap();
+            assert_eq!(now.state, whole.state, "{name} {id}");
+            let last = whole.events.iter().map(|event| event.sequence).max().unwrap_or(0);
+            assert_eq!(now.last_event_sequence, last, "{name} {id}");
+            let saved = player_action_origins(&whole);
+            let mut asked: Vec<String> = Vec::new();
+            let named = whole.actions.iter().map(|action| action.action_id.as_str());
+            for action_id in named.chain(["action-never-made"]) {
+                actions += 1;
+                let of_action = |event: &&CanonicalEvent| event.action_id.as_deref() == Some(action_id);
+                let commit = whole
+                    .events
+                    .iter()
+                    .filter(of_action)
+                    .filter(|event| event.event_type == CanonicalEventType::ActionCommitted)
+                    .map(|event| event.sequence)
+                    .max();
+                assert_eq!(store.action_commit_sequence(id, action_id).unwrap(), commit.unwrap_or(0));
+                let call: Vec<CanonicalEvent> = whole
+                    .events
+                    .iter()
+                    .filter(of_action)
+                    .filter(|event| {
+                        matches!(
+                            event.event_type,
+                            CanonicalEventType::ToolCall | CanonicalEventType::ToolResult
+                        )
+                    })
+                    .cloned()
+                    .collect();
+                assert_eq!(store.action_call_events(id, action_id).unwrap(), call, "{name} {action_id}");
+                let origin = saved.iter().find(|(saved, _)| saved == action_id).map(|(_, origin)| origin);
+                origins += usize::from(origin.is_some());
+                let markers = store.player_action_markers(id, &[action_id], PLAYER_ACTION_ORIGIN).unwrap();
+                let marked = markers.first().and_then(|marker| marker["origin"].as_object());
+                assert_eq!(marked, origin, "{name} {action_id}");
+                // The latest of the actions so far, asked for in any order.
+                asked.insert(0, action_id.to_owned());
+                let latest = whole.actions.iter().rev().find(|action| asked.contains(&action.action_id));
+                assert_eq!(
+                    store.latest_action(id, &asked).unwrap(),
+                    latest.map(|action| action.action_id.clone())
+                );
+            }
+            assert_eq!(store.latest_action(id, &[]).unwrap(), None);
+        }
+    }
+    assert!(campaigns >= 5, "{campaigns} campaigns read");
+    assert!(actions >= 20, "{actions} actions read");
+    assert!(origins >= 5, "{origins} actions had a saved origin");
 }
