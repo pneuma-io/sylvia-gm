@@ -163,7 +163,7 @@ pub const RULES: &[Rule] = &[
     Rule { code: "control_granted_when_missing", requires: "every control says who has it (granted_when)" },
     Rule {
         code: "control_granted_when_invalid",
-        requires: "a control's granted_when parses and reads only the character",
+        requires: "a control's granted_when parses and reads only the character, or names an answer some feature gives",
     },
     Rule {
         code: "control_input_unfilled",

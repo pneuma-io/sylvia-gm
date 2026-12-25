@@ -232,6 +232,11 @@ impl Feature {
     pub fn lasts(&self) -> Option<&Lasts> {
         self.lasts.as_ref().or_else(|| self.used.as_ref()?.lasts.as_ref())
     }
+
+    /// Whether it answers at `moment` with `change`, under whatever condition.
+    pub fn answers_with(&self, moment: &str, change: &str) -> bool {
+        self.answers.iter().any(|answer| answer.at == moment && answer.changes.contains_key(change))
+    }
 }
 
 /// What using a feature takes and does.
