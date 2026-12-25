@@ -1,6 +1,7 @@
 // The Combat Lab's page draws what the desktop app draws. Each saved campaign tests/lab_play.cjs kept
 // is opened twice, in the Lab's page and in the app itself (its own host and owner, on a profile
 // holding that campaign), and the map, the panels and the story are compared element by element.
+// One difference is meant: a button the app hands to the Game Master is off in the Lab, and says why.
 //
 //   node tests/lab_page.cjs PAGE PLAYS HOST [SHOTS]
 //
@@ -19,6 +20,7 @@ const [page_, plays, host_, shots] = process.argv.slice(2);
 assert.ok(page_ && plays && host_, 'usage: node tests/lab_page.cjs PAGE PLAYS HOST [SHOTS]');
 const BAR = 40;
 const SIZE = { width: 1600, height: 900 };
+const GAME_MASTERS = '[data-say-action]';
 
 /** The app's host on a profile of its own that holds `saved`. */
 async function app(saved) {
@@ -52,26 +54,45 @@ async function app(saved) {
 
 /** What is drawn in `selector`, one line for each element: what it is, how it looks, what it says. */
 const drawn = (page, selector) =>
-  page.evaluate((selector) => {
-    const lines = [];
-    const walk = (node, depth) => {
-      if (node.nodeType === Node.TEXT_NODE) {
-        const text = node.textContent.replace(/\s+/g, ' ').trim();
-        if (text) lines.push(`${' '.repeat(depth)}"${text}"`);
-        return;
-      }
-      if (node.nodeType !== Node.ELEMENT_NODE) return;
-      const attributes = [...node.attributes]
-        .filter(({ name }) => !['id', 'aria-labelledby', 'aria-describedby', 'aria-controls', 'for'].includes(name))
-        .map(({ name, value }) => `${name}=${JSON.stringify(value)}`)
-        .sort();
-      lines.push(`${' '.repeat(depth)}<${node.localName} ${attributes.join(' ')}>`);
-      for (const child of node.childNodes) walk(child, depth + 1);
-    };
-    const root = document.querySelector(selector);
-    if (root) walk(root, 0);
-    return lines;
-  }, selector);
+  page.evaluate(
+    ({ selector, gameMasters }) => {
+      const lines = [];
+      const state = ['disabled', 'title', 'aria-description'];
+      const walk = (node, depth) => {
+        if (node.nodeType === Node.TEXT_NODE) {
+          const text = node.textContent.replace(/\s+/g, ' ').trim();
+          if (text) lines.push(`${' '.repeat(depth)}"${text}"`);
+          return;
+        }
+        if (node.nodeType !== Node.ELEMENT_NODE) return;
+        const attributes = [...node.attributes]
+          .filter(({ name }) => !['id', 'aria-labelledby', 'aria-describedby', 'aria-controls', 'for'].includes(name))
+          .filter(({ name }) => !(node.matches(gameMasters) && state.includes(name)))
+          .map(({ name, value }) => `${name}=${JSON.stringify(value)}`)
+          .sort();
+        lines.push(`${' '.repeat(depth)}<${node.localName} ${attributes.join(' ')}>`);
+        for (const child of node.childNodes) walk(child, depth + 1);
+      };
+      const root = document.querySelector(selector);
+      if (root) walk(root, 0);
+      return lines;
+    },
+    { selector, gameMasters: GAME_MASTERS },
+  );
+
+/** How many of the Game Master's buttons the Lab draws. Each is off, with the reason. */
+async function gameMastersButtons(page, reason) {
+  const buttons = await page.locator(`#ruleset-panel-host ${GAME_MASTERS}`).evaluateAll((all) =>
+    all.map((button) => ({
+      name: button.textContent.trim(),
+      off: /** @type {HTMLButtonElement} */ (button).disabled,
+      says: button.getAttribute('title'),
+    })),
+  );
+  for (const { name, off, says } of buttons)
+    assert.deepEqual({ name, off, says }, { name, off: true, says: reason }, 'a Game Master’s button is off');
+  return buttons.length;
+}
 
 /** The size of the play area, beside whatever else the window holds. */
 async function room(page) {
@@ -161,6 +182,7 @@ async function main() {
         assert.deepEqual(await room(inApp), want, 'the play area is the same size in both');
 
         await Promise.all([inLab, inApp].map(wholeStory));
+        assert.ok(await gameMastersButtons(inLab, manifest.note), 'the Lab draws a button the Game Master decides');
         for (const part of ['.ruleset-map-panel', '#ruleset-panel-host', '#chronology']) {
           const [one, two] = [await drawn(inLab, part), await drawn(inApp, part)];
           const at = one.findIndex((line, index) => line !== two[index]);

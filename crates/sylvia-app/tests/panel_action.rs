@@ -114,6 +114,7 @@ async fn step(handle: &StoreHandle, owner_id: &str, request_json: &Json) -> Json
                 &text("campaign_id"),
                 revision,
                 &request_json["requests"],
+                &json!([]),
             )
             .await
             {

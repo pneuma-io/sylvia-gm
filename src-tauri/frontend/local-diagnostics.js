@@ -1,26 +1,34 @@
 // @ts-check
-/* Two saturating counters, one timer and one IPC in flight. No event objects are retained. */
+/* Saturating counters, one timer and one IPC in flight. No event objects are retained. */
 (() => {
   'use strict';
   let initialized = false;
+  // Each kind of fault the page counts, as Sylvia records it.
+  const categories = ['renderer_error', 'renderer_rejection', 'panel_options_unread'];
+  const counts = categories.map(() => 0);
+  let schedule = () => {};
+  /** @param {string} category */
+  const record = (category) => {
+    const index = categories.indexOf(category);
+    counts[index] = Math.min(65535, counts[index] + 1);
+    schedule();
+  };
   window.SylviaLocalDiagnostics = {
+    record,
     /** @param {{ record_local_fault: (category: string, delta: number) => unknown }} bridge */
     init(bridge) {
       if (initialized || typeof bridge.record_local_fault !== 'function') return;
       initialized = true;
-      const categories = ['renderer_error', 'renderer_rejection'];
-      const counts = [0, 0];
-      const maximumDelta = 65535;
       let inFlight = false;
       let scheduled = false;
       let nextCategory = 0;
       let delay = 1000;
 
-      function schedule() {
+      schedule = () => {
         if (inFlight || scheduled || !counts.some((count) => count > 0)) return;
         scheduled = true;
         window.setTimeout(drain, delay);
-      }
+      };
 
       /** @param {boolean} success */
       function settled(success) {
@@ -32,11 +40,13 @@
 
       function drain() {
         scheduled = false;
-        const index = counts[nextCategory] > 0 ? nextCategory : 1 - nextCategory;
+        // Each kind takes its turn, so a storm of one never holds back another.
+        const turns = categories.map((_, step) => (nextCategory + step) % categories.length);
+        const index = turns.find((at) => counts[at] > 0);
+        if (index === undefined) return;
         const delta = counts[index];
-        if (!delta) return;
         counts[index] = 0;
-        nextCategory = 1 - index;
+        nextCategory = (index + 1) % categories.length;
         inFlight = true;
         try {
           // An unresolved request stays the sole request, even across further event storms.
@@ -49,13 +59,9 @@
         }
       }
 
-      /** @param {0 | 1} category */
-      const record = (category) => {
-        counts[category] = Math.min(maximumDelta, counts[category] + 1);
-        schedule();
-      };
-      window.addEventListener('error', () => record(0));
-      window.addEventListener('unhandledrejection', () => record(1));
+      window.addEventListener('error', () => record('renderer_error'));
+      window.addEventListener('unhandledrejection', () => record('renderer_rejection'));
+      schedule();
     },
   };
 })();

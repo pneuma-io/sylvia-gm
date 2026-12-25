@@ -377,10 +377,11 @@ fn warm_package_runtimes(
     bundled: &Arc<sylvia_app::bundled_packages::BundledPackages>,
 ) {
     use sylvia_app::package_runtime::WarmupPriority;
-    use sylvia_app::runtime_warmup::{read_runtime, runtimes_to_warm, warm};
+    use sylvia_app::runtime_warmup::{newer_bundled, read_runtime, runtimes_to_warm, warm};
     let (store, bundled) = (store.clone(), Arc::clone(bundled));
     tokio::spawn(async move {
-        let Ok(packages) = store.call(move |store| runtimes_to_warm(store, &bundled)).await else {
+        let listed = Arc::clone(&bundled);
+        let Ok(packages) = store.call(move |store| runtimes_to_warm(store, &listed)).await else {
             return;
         };
         let mut runtimes = Vec::new();
@@ -395,6 +396,9 @@ fn warm_package_runtimes(
                 let priority = crate::background_priority::lower_current_thread()
                     .map(|lowered| Arc::new(lowered) as Arc<dyn WarmupPriority>);
                 warm(&runtimes, priority.as_ref());
+                // An older campaign's options also read the newer rules this app ships.
+                let newer = newer_bundled(&runtimes, &bundled);
+                warm(&newer, priority.as_ref());
             });
         }
     });

@@ -85,6 +85,7 @@ methods! {
     ActionSequence = "action_sequence" [webui diagnostics],
     ComposeActionSequence = "compose_action_sequence" [webui diagnostics],
     ExecuteActionSequence = "execute_action_sequence" [webui diagnostics],
+    PlayerOptions = "player_options" [webui diagnostics],
     PlayerActionAvailability = "player_action_availability" [webui diagnostics],
     ExecutePlayerAction = "execute_player_action" [webui diagnostics],
     PreviewPlayerAction = "preview_player_action" [webui diagnostics],

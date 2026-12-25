@@ -84,6 +84,8 @@ pub struct BundledPackages {
     pub(crate) plan_caches: CacheSlot,
     /// `portraits`' catalogue (its `PortraitCache`).
     pub(crate) portrait_cache: CacheSlot,
+    /// `bundled_rules`' read Rulesets (its `RulesCache`).
+    pub(crate) rules_cache: CacheSlot,
 }
 
 impl BundledPackages {
@@ -99,6 +101,7 @@ impl BundledPackages {
             starter_caches: Default::default(),
             plan_caches: Default::default(),
             portrait_cache: Default::default(),
+            rules_cache: Default::default(),
         }
     }
 }
