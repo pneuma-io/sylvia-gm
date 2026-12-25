@@ -61,8 +61,7 @@ pub const ENGINE_NAMES: &[&str] = &[
 ];
 
 /// The engine's names that hold a whole table or list, so nothing can be subtracted from one.
-pub const TABLES: &[&str] =
-    &["state", "combat", "ruleset", "definitions", "combatants", "party_members"];
+pub const TABLES: &[&str] = &["state", "combat", "ruleset", "definitions", "combatants", "party_members"];
 
 /// Prefixes of names the executor gives a tool: `set_flag`'s flags and the clocks.
 pub const ENGINE_PREFIXES: &[&str] = &["_flag_", "_clock_"];
