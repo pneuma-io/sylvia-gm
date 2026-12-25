@@ -457,6 +457,29 @@ fn a_druid_is_offered_the_forms_their_level_allows_and_sylvia_can_run() {
     }
 }
 
+/// A Druid saved before forms were on the sheet is asked only for the ones their levels don't name. A
+/// form is read by its whole name, and one that Sylvia can't run is asked again.
+#[test]
+fn a_druid_is_asked_only_for_the_forms_no_level_names() {
+    let table = srd_lite();
+    let mut druid = raised(&table, &starting(&table, "druid", &json!({})), "druid");
+    druid.state.as_object_mut().unwrap().shift_remove("class_options");
+    let mut asked = |named: &str| {
+        druid.data["advancements"][0]["features"] =
+            json!([{"id": "wild_shape", "source": "Druid", "choice": named}]);
+        let offer = table.rules.offer(Stage::BetweenLevels, &druid, &json!({}), &table.campaign);
+        let forms =
+            offer.choices.into_iter().find(|choice| choice.key() == "class_options.wild_shape_forms")?;
+        Some((forms.count.unwrap().1, forms.options.into_iter().map(|option| option.id).collect::<Vec<_>>()))
+    };
+    let (every, on_offer) = asked("Four Beasts").expect("four are asked");
+    assert_eq!((every, on_offer.len()), (4, 18));
+    let (some, left) = asked("Wolf, Rat, Riding Horse, Giant Rat").expect("one is asked");
+    assert_eq!((some, left.len()), (1, 15), "a Rat can't be run");
+    assert!(!left.iter().any(|id| ["wolf", "riding_horse", "giant_rat"].contains(&id.as_str())), "{left:?}");
+    assert_eq!(asked("Wolf, Pony, Riding Horse, Giant Rat, Camel"), None);
+}
+
 /// The spell slots on a sheet, left and in all, for slot levels 1 to 9.
 fn slots(character: &Character) -> [[i64; 9]; 2] {
     ["resources", "resource_maxima"].map(|field| {

@@ -53804,6 +53804,47 @@ tools:
                       condition: _found == false
                     on_false: []
                 condition: _set.option_set != '' and _set.sheet_field == ''
+              - condition: _set.kind == 'forms'
+                on_true:
+                - set:
+                    field: _form_ids
+                    value: definitions.srd_beast_form_ids
+                - set:
+                    field: _forms_kept
+                    value: []
+                - for_each:
+                    collection: _recorded
+                    as: _feature
+                    do:
+                    - for_each:
+                        collection: _form_ids
+                        as: _form_id
+                        do:
+                        - set:
+                            field: _form
+                            value: definitions.beast_forms[_form_id]
+                        - set:
+                            field: _form_rating
+                            value: _set.challenge_rating_eighths[min(_class.level, len(_set.known)) - 1]
+                        - condition: (', ' + _form.name + ',') in (', ' + _feature.choice + ',') and _form.execution_supported
+                            == true and _form.challenge_rating_eighths <= _form_rating and (_form.other_speeds.fly ==
+                            null or _class.level >= _set.fly_level) and not (_form_id in _forms_kept) and len(_forms_kept)
+                            < _set.known[min(_class.level, len(_set.known)) - 1]
+                          on_true:
+                          - list_push:
+                              list: _held_options
+                              value:
+                                class_id: _class.id
+                                set: _set.id
+                                id: _form_id
+                                name: _form.name
+                            store_as: _held_options
+                          - set:
+                              field: _forms_kept
+                              value: joined(_forms_kept, one(_form_id))
+                          on_false: []
+                      condition: _feature.id == 'wild_shape'
+                on_false: []
             condition: _sets != null
     - set:
         field: _classes

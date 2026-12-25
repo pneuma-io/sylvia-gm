@@ -1,4 +1,4 @@
 # A Druid's missing forms and a companion's missing picks are answered on the card, by name, in the scenarios and page tests.
-ruleset-names crates/sylvia-app +7
+ruleset-names crates/sylvia-app +11
 ruleset-names crates/sylvia-owner +36
 ruleset-names tests +8
