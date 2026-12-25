@@ -3,6 +3,7 @@
 use serde_json::json;
 use std::path::PathBuf;
 use sylvia_app::character_chat::chat_catalog;
+use sylvia_app::character_deletion::delete_character_profile;
 use sylvia_app::character_profiles::{
     character_profile_catalog, save_character_profile, MAX_SAVED_CHARACTERS,
 };
@@ -47,4 +48,8 @@ fn a_full_library_still_lists_its_characters() {
     let chat = chat_catalog(&folder.0).unwrap();
     assert_eq!(chat["cards"].as_array().unwrap().len(), 2);
     assert_eq!(chat["unreadable_count"], skipped);
+
+    let said = format!("permanently delete {}", tamsin.artifact_id);
+    delete_character_profile(&folder.0, &tamsin.artifact_id, &tamsin.content_sha256, &said, false).unwrap();
+    save("Wren").expect("a deleted character makes room for one more");
 }

@@ -34,6 +34,21 @@ fn words_beside_calls_are_sent_with_them() {
     assert_eq!(native["messages"][0]["tool_calls"][0]["function"]["name"], "roll");
 }
 
+/// A server that sends no ids has every reply's calls numbered from the start again.
+#[test]
+fn a_result_is_named_by_the_call_before_it() {
+    let call = |name: &str| {
+        json!({"role": "assistant", "content": null, "tool_calls": [
+            {"id": "call_0", "type": "function", "function": {"name": name, "arguments": "{}"}}]})
+    };
+    let result = |text: &str| json!({"role": "tool", "tool_call_id": "call_0", "content": text});
+    let chat = json!({"model": "m", "messages": [
+        call("roll_attack"), result("hit for 5"), call("look"), result("a dark room")]});
+    let native = native_body(&chat, None);
+    assert_eq!(native["messages"][1]["tool_name"], "roll_attack");
+    assert_eq!(native["messages"][3]["tool_name"], "look");
+}
+
 #[test]
 fn a_chat_completions_body_becomes_a_native_body() {
     let chat = json!({

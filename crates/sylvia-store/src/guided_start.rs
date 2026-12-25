@@ -385,6 +385,20 @@ impl AuthorityStore {
         campaign_operation_hit_on(&connection, operation_id, operation_kind, payload_sha256)
     }
 
+    /// Whether any campaign, one in the trash included, was started with a party that holds `text`.
+    pub fn started_with(&self, text: &str) -> StoreResult<bool> {
+        let connection = self.connect_read_only()?;
+        let version = crate::verify::verify_exact_schema_identity(&connection, None)?;
+        if version == crate::schema::SCHEMA_VERSION || version == crate::schema::SESSION_SCHEMA_VERSION {
+            return Ok(false);
+        }
+        Ok(connection.query_row(
+            "SELECT EXISTS (SELECT 1 FROM campaign_constructions WHERE instr(canonical_input_json, ?) > 0)",
+            [text],
+            |row| row.get(0),
+        )?)
+    }
+
     /// The owner-only basis of one begun construction.
     pub fn campaign_construction_basis(&self, campaign_id: &str) -> StoreResult<CampaignConstructionBasis> {
         let connection = self.connect()?;
