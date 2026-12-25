@@ -238,7 +238,7 @@ pub fn declared(raw: &Data) -> Option<CharacterFeatures> {
 /// The section, or why it can't be read. A feature that can't be read is left out on its own, in
 /// [`CharacterFeatures::unread`].
 pub fn read(section: &Data) -> Result<CharacterFeatures, String> {
-    let mut section = section.to_loaded().to_json().map_err(|error| error.to_string())?;
+    let mut section = section.to_loaded().to_json().map_err(|error| error.0)?;
     let features = match section.get_mut("features") {
         Some(Json::Object(features)) => std::mem::take(features),
         _ => return Err("features isn't an object".into()),
