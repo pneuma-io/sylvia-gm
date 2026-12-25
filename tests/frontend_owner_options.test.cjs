@@ -202,6 +202,11 @@ test('a control says the ruleset’s own name for it at this moment, as text', (
     assert.match(mapHtml, /data-tactical-action="hoist"[^>]*title="Hoist[":]/, read);
     api.state.panelOptions.revision += 1;
   }
+  // The reason a control is off may name the same thing.
+  answer([{ action: 'row', label: name, available: false, reason: 'The <b>Heron</b> isn’t moored here.' }]);
+  const off = api.panelMarkup(map);
+  assert.match(off, /The &lt;b&gt;Heron&lt;\/b&gt; isn’t moored here\./);
+  assert.doesNotMatch(off, /<b>Heron/);
 });
 
 test('answers for another revision still place a control, and it stays off until the next read', () => {
