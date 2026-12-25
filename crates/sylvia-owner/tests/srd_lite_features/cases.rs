@@ -76,18 +76,19 @@ fn plays_of(class: &str) -> JsonMap {
 }
 
 /// The hero of a play: the class's starter at a level, with what the play says of them.
-fn cast(class: &str, hero: &J) -> (J, J) {
+fn cast(class: &str, hero: &J) -> Result<(J, J), String> {
     let level = hero["level"].as_i64().expect("the hero's level");
     let record = read_json("rulesets/srd-lite/package-record.json");
     let subclass = record["participant_artifacts"][0]["schema"]["properties"]["subclasses"]["properties"]
         [class]["enum"][0]
         .clone();
-    let (character, mut state) = starter_with(class, HERO, |data, state| {
+    let (character, mut state) = try_starter_with(class, HERO, |data, state| {
         data.insert("level".into(), json!(level));
         data.insert("classes".into(), json!([{"id": class, "level": level}]));
         if level >= 3 {
             data.insert("subclasses".into(), json!({class: subclass}));
         }
+        train(class, level, data, &record);
         for (ability, score) in hero["abilities"].as_object().into_iter().flatten() {
             data["abilities"][ability] = score.clone();
         }
@@ -105,11 +106,29 @@ fn cast(class: &str, hero: &J) -> (J, J) {
         if let Some(most) = hero.get("max_hp") {
             state.insert("max_hp".into(), most.clone());
         }
-    });
+    })?;
     for (field, value) in hero["state"].as_object().into_iter().flatten() {
         state[field] = value.clone();
     }
-    (character, state)
+    Ok((character, state))
+}
+
+/// Gives a hero each Fighting Style the class and subclass grant by this level that the starter
+/// hasn't: fighting with two weapons, which no play does.
+fn train(class: &str, level: i64, data: &mut JsonMap, record: &J) {
+    let tables = &record["participant_artifacts"][0]["initial_state_validation"]["definitions"];
+    let subclass = data.get("subclasses").map_or(J::Null, |subclasses| subclasses[class].clone());
+    let mut styles = data.get("fighting_styles").and_then(J::as_array).cloned().unwrap_or_default();
+    for (source, grant) in tables["srd_fighting_style_grants"].as_object().unwrap() {
+        let ours = grant["class_id"] == class && (grant["subclass"] == "" || grant["subclass"] == subclass);
+        let due = ours && grant["feat"] == false && grant["level"].as_i64().unwrap() <= level;
+        if due && !styles.iter().any(|style| style["source"] == *source) {
+            styles.push(json!({"source": source, "style": "two_weapon_fighting"}));
+        }
+    }
+    if !styles.is_empty() {
+        data.insert("fighting_styles".into(), J::Array(styles));
+    }
 }
 
 /// Gives a hero the spells the class and subclass have at this level: each source's own, then the
@@ -227,7 +246,10 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
         (None, Some(_)) => panic!("{id}: the book has one answer"),
     };
     let mut unseen: Vec<&String> = expected.as_object().unwrap().keys().collect();
-    let (character, state) = cast(class, hero);
+    let (character, state) = match cast(class, hero) {
+        Ok(hero) => hero,
+        Err(refused) => return Ok(Some(format!("{id}: the hero can't be made: {refused}"))),
+    };
     let mut rolls = Vec::new();
     let mut before = Vec::new();
     if play_of_it["fight"] == json!(true) {

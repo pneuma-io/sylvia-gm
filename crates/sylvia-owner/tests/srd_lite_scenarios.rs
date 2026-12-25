@@ -8847,6 +8847,15 @@ fn starter(kind: &str, id: &str) -> (J, J) {
 
 /// [`starter`], with `edit` changing the character's data and saved state first.
 fn starter_with(kind: &str, id: &str, edit: impl FnOnce(&mut JsonMap, &mut JsonMap)) -> (J, J) {
+    try_starter_with(kind, id, edit).unwrap()
+}
+
+/// [`starter_with`], or why the Ruleset refuses the character.
+fn try_starter_with(
+    kind: &str,
+    id: &str,
+    edit: impl FnOnce(&mut JsonMap, &mut JsonMap),
+) -> Result<(J, J), String> {
     let starters = read_json("app-data/campaign/srd-starters.json");
     let character = starters.as_array().unwrap().iter().find(|c| c["id"] == kind).unwrap();
     let record = read_json("rulesets/srd-lite/package-record.json");
@@ -8864,10 +8873,10 @@ fn starter_with(kind: &str, id: &str, edit: impl FnOnce(&mut JsonMap, &mut JsonM
         declaration.get("initial_state_validation"),
         character.get("setting_data"),
     )
-    .unwrap();
+    .map_err(|refused| format!("{refused:?}"))?;
     let participant =
         json!({"id": id, "kind": declaration["kind"], "schema_id": declaration["schema_id"], "data": data});
-    (participant, J::Object(state))
+    Ok((participant, J::Object(state)))
 }
 
 fn mara(path: &[&str], equals: J) -> J {
