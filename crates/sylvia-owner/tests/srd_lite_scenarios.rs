@@ -11057,6 +11057,7 @@ impl Crowd {
                     "move_srd_scene_creature",
                     json!({"actor_state": "wolf-0", "destination": [to[0], to[1], 0]}),
                 ),
+                ends_the_fight(),
             ],
             expect,
         ));
@@ -11265,7 +11266,7 @@ fn the_player_walks_round_a_crowd_or_is_told_it_is_too_far() {
     }
 }
 
-/// Forty patches of mud lie on each other, and working out every leg through them is more than one
+/// A hundred patches of mud lie on each other, and working out every leg through them is more than one
 /// action may do. The player and the Game Master are told so in plain words, the turn goes on, and a
 /// nearer place is reached.
 #[test]
@@ -11283,7 +11284,7 @@ fn a_move_that_cannot_be_worked_out_is_refused_in_plain_words() {
                "shape": {"kind": "box", "min": [3, -60, 0], "max": [60, 60, 1]},
                "metadata": {"plane": "material", "difficult": true, "player": {"label": "Mud", "kind": "terrain"}}})
     };
-    scene["zones"] = (0..40).map(mud).collect();
+    scene["zones"] = (0..100).map(mud).collect();
     let mut wolves = vec![wolf(), wolf()];
     for (index, prepared) in (1..).zip(&mut wolves) {
         prepared["arguments"]["creature_id"] = json!(format!("wolf-{index}"));
@@ -11312,7 +11313,7 @@ fn a_move_that_cannot_be_worked_out_is_refused_in_plain_words() {
             walks("through", 1, [15, 0, 0], "error", told),
             walks("nearer", 1, [-15, 10, 0], "status", "committed"),
             step("The wolf tries it too.",
-                 vec![tool("end_combat_turn", json!({})), goes([40, 0, 0]), goes([0, 10, 0])],
+                 vec![tool("end_combat_turn", json!({})), goes([40, 0, 0]), goes([0, 10, 0]), ends_the_fight()],
                  json!([refused(1, told), committed(2)])),
         ]
     }));
