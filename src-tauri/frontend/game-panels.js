@@ -502,6 +502,11 @@
         { flush: action.response_policy === 'automatic', current: () => current() && scope.owns(args.surface_id) },
       );
     }
+    if (method === 'player_action_availability') {
+      // The window's view of the queue leaves parts of each step out: the steps ahead are this window's own.
+      const queued = queuedAhead();
+      return state.bridge[method]({ ...args, queued: queued.length ? queued : undefined });
+    }
     return state.bridge[method](args);
   }
   function panelWindowBridge() {
@@ -998,9 +1003,9 @@
   }
   // ---- The owner's options: who has each control, whether it can be used now, and why not ----
   // The queue's steps that haven't run, as the owner takes them ahead of what it is asked about.
-  /** @returns {{ source: JsonRecord, selection: unknown }[]} */
-  function queuedAhead() {
-    return (liveQueue()?.steps || [])
+  /** @param {JsonRecord | null} [queue] @returns {{ source: JsonRecord, selection: unknown }[]} */
+  function queuedAhead(queue = liveQueue()) {
+    return (queue?.steps || [])
       .filter(
         (/** @type {JsonRecord} */ step) =>
           ['pending', 'executing', 'awaiting_choice'].includes(step.status) && step.source?.kind === 'panel',
@@ -1008,8 +1013,10 @@
       .map((/** @type {JsonRecord} */ step) => ({ source: step.source, selection: step.selection ?? null }));
   }
   // The queue the owner's answers are asked about, to tell whether they answer for the one now waiting.
-  function queueAsked() {
-    return JSON.stringify(sortedKeys(queuedAhead()));
+  // A panel window's view of the queue leaves parts of each step out, so the view says it itself.
+  /** @param {JsonRecord | null} [queue] @returns {string} */
+  function queueAsked(queue = liveQueue()) {
+    return queue?.asked ?? JSON.stringify(sortedKeys(queuedAhead(queue)));
   }
   /**
    * The owner's answer for one control of a character, or of no one. `granted` is true when the
@@ -3968,6 +3975,7 @@
     presentNumber,
     projectedActorEntity,
     publishPanelWorkspace,
+    queueAsked,
     queueProjectionSources,
     readRulesetPanels,
     renderRulesetPanelProjection,
