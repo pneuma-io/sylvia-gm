@@ -475,7 +475,8 @@ async fn status_error(response: &mut HttpResponse, read: Duration) -> Result<Pro
         return Ok(ProviderError::new(
             ErrorKind::Unavailable,
             format!("Gemini unavailable (HTTP {status})."),
-        ));
+        )
+        .answered_with(status, crate::retry::retry_after_seconds(response.header("retry-after"))));
     }
     let body = read_body(response, read).await?;
     let text = sylvia_base::text::casefold(&String::from_utf8_lossy(&body));
@@ -676,10 +677,8 @@ impl GeminiProvider {
         }
     }
 
+    /// One attempt at a whole reply.
     async fn generate_once(&self, request: ProviderRequest) -> ProviderResult<ProviderResponse> {
-        if request.stream {
-            return self.generate_from_stream(request).await;
-        }
         let prepared = self.prepare(&request, false).await?;
         let wait = Duration::from_secs_f64(request.timeout.max(0.0));
         let outcome = self.call(&prepared, wait).await;
@@ -1033,11 +1032,18 @@ impl Provider for GeminiProvider {
     }
 
     fn generate(&self, request: ProviderRequest) -> BoxFuture<'_, ProviderResult<ProviderResponse>> {
-        Box::pin(self.generate_once(request))
+        Box::pin(async move {
+            // Gathered from the stream, whose opening is already retried.
+            if request.stream {
+                return self.generate_from_stream(request).await;
+            }
+            let policy = crate::types::RetryConfig::default();
+            crate::retry::retry_with_backoff(&policy, || self.generate_once(request.clone())).await
+        })
     }
 
     fn generate_stream(&self, request: ProviderRequest) -> ChunkStream<'_> {
-        // Gemini has no retry setting of its own: its stream opens under the one policy.
+        // Gemini has no retry setting of its own: whole replies and streams use the one policy.
         crate::retry::retry_stream_opening(crate::types::RetryConfig::default(), move || {
             let run = StreamRun::new(self, request.clone());
             Box::pin(futures_util::stream::unfold(run, |mut run| async move {

@@ -38,8 +38,22 @@ pub(crate) enum RefusedDrive {
 /// How an owner start error carries a `startup_refused` reply: `startup_refused:<code>:<filesystem>`.
 pub(crate) const STARTUP_REFUSED: &str = "startup_refused:";
 
-/// The refused kind of drive and its filesystem name, when the owner's start error is a refusal.
+/// The owner's refusal code for saved data a newer Sylvia GM wrote.
+const SAVED_DATA_NEWER_VERSION: &str = "saved_data_newer_version";
+
+/// Whether the owner refused to start because a newer Sylvia GM last wrote the saved data.
+pub(crate) fn newer_data_refused(error: &str) -> bool {
+    error
+        .strip_prefix(STARTUP_REFUSED)
+        .is_some_and(|refusal| refusal.split(':').next() == Some(SAVED_DATA_NEWER_VERSION))
+}
+
+/// The refused kind of drive and its filesystem name, when the owner's start error is a refusal
+/// of the drive.
 pub(crate) fn refused_drive(error: &str) -> Option<(RefusedDrive, Option<String>)> {
+    if newer_data_refused(error) {
+        return None;
+    }
     let refusal = error.strip_prefix(STARTUP_REFUSED)?;
     let (code, filesystem) = refusal.split_once(':').unwrap_or((refusal, ""));
     let drive = match code {
@@ -141,6 +155,7 @@ pub(crate) const TITLE_ALREADY_OPEN: &str = "Sylvia GM - already open";
 pub(crate) const TITLE_DATA_IN_USE: &str = "Sylvia GM - data folder in use";
 pub(crate) const TITLE_DATA_UNAVAILABLE: &str = "Sylvia GM - data folder unavailable";
 pub(crate) const TITLE_UPDATE_REPAIR: &str = "Sylvia GM - update repair required";
+pub(crate) const TITLE_NEWER_DATA: &str = "Sylvia GM - update needed";
 
 pub(crate) fn installation_incomplete_text(program_folder: &Path, missing: &str) -> String {
     let how_to_repair = if cfg!(windows) {
@@ -170,6 +185,14 @@ pub(crate) fn data_refused_text(data: &Path, detail: Option<&str>) -> String {
     let detail = detail.map(|detail| format!("\n\nDetails: {detail}")).unwrap_or_default();
     format!(
         "Sylvia couldn't open its saved data in this folder:\n{}\n\nNothing in it was changed. Sylvia needs a folder on a local drive that it can write to, with some free space. Check the folder, then start Sylvia again.{detail}",
+        data.display()
+    )
+}
+
+/// The message when a newer Sylvia GM last used the data folder.
+pub(crate) fn newer_data_text(data: &Path) -> String {
+    format!(
+        "This data folder was last used by a newer version of Sylvia GM:\n{}\n\nThis older version can't open it. Install the latest Sylvia GM, then start it again.\n\nYour saved campaigns have not been changed.",
         data.display()
     )
 }
@@ -279,6 +302,17 @@ mod tests {
         // A copy already open on that drive explains a held lock better than the drive does.
         assert_eq!(classify_start_failure(false, true, true, usb), StartFailure::AlreadyOpen);
         assert_eq!(classify_start_failure(true, false, true, usb), StartFailure::UpdateRepair);
+    }
+
+    #[test]
+    fn newer_saved_data_is_not_a_refused_drive() {
+        let error = "startup_refused:saved_data_newer_version:";
+        assert!(newer_data_refused(error));
+        assert_eq!(refused_drive(error), None);
+        assert!(!newer_data_refused("startup_refused:data_folder_removable:"));
+        assert!(!newer_data_refused("Sylvia GM authority handshake failed"));
+        let text = newer_data_text(Path::new("data"));
+        assert!(text.contains("newer version of Sylvia GM") && text.contains("Install the latest"), "{text}");
     }
 
     #[test]

@@ -124,31 +124,49 @@ fn catalogue_matches_python_bytes() {
     let hashes = catalogue["definition_sha256"].as_object().unwrap();
     assert_eq!(hashes.len(), 24);
     // Definitions changed on purpose since Python recorded them (docs/rust-port/differences.md).
-    const CHANGED: [(&str, &str, &str); 5] = [
+    const CHANGED: [(&str, &str, &str); 6] = [
+        (
+            "character_profile_v2",
+            "3f6a516b24eefc1f312a24008d53cb1a73ab208175ea9085753bcde73cf20c93",
+            "D233: an imported character's kept original may be 48 MiB (#1192)",
+        ),
         (
             "package_runtime",
-            "3348c2ab6e860580488206383ccd4c1306df23dd4b9e614969ed4ab0cfa0c5d7",
-            "VD11: a runtime may declare action_guarantees (#291); VD13: the play_effect step (#917)",
+            "be830784d93887c6944dcdf12ef821ebe53fa36d7f2c29a439f36121c23a2785",
+            "VD11: a runtime may declare action_guarantees (#291); VD16: the play_effect step (#917); \
+             VD18: a runtime may declare character_building (#1158); VD19: state kinds and a parameter's kind (#1152); \
+             VD20: a precondition's reason (#1152); \
+             VD21: resources and what a tool spends (#1152); VD22: when a payment applies, a list of refills (#1152); \
+             VD23: the turn starts (#1152); VD24: a tool may say it costs nothing (#1152)",
         ),
         (
             "package_archive",
-            "33a00644e7264962b6720543f92e6d92ab865b4cb4f48d5606e064e83eae96f9",
-            "VD12: a coordinate map binds the spell and slot a player picks (#607)",
+            "9cde47a6aa6736a25ad57d2c741bcf221c65921a1065ceff8de7170a140afdf5",
+            "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
+             VD20: who has a control, where its choices come from, a participant's entity kind (#1152)",
         ),
         (
             "package_draft_record",
-            "c1d76d5e22c3048a0bdf3a1bb4a46e4c2db84905e7debae34f9088087a2cc411",
-            "VD12: a coordinate map binds the spell and slot a player picks (#607)",
+            "a4ea7c5e72e34c8e64a15023276ca87958aca863b4e1c8d69060985a1acdc59f",
+            "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
+             VD20: who has a control, where its choices come from, a participant's entity kind (#1152)",
         ),
         (
             "panel_declaration",
-            "3da24deba71f688a05bc4729aca31aaae339f803977fca2467bf2af2425e195e",
-            "VD12: a coordinate map binds the spell and slot a player picks (#607)",
+            "219ab08a639b0cf25338c97ef71629166b1b8c7172a02838aad7acfec5727045",
+            "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
+             VD20: who has a control, where its choices come from (#1152)",
         ),
         (
             "ruleset_source",
-            "f8b328a2a609cd0fd2fcdb705572f35680bb20bfbb65b1b832c6177eda9343ed",
-            "VD12: a coordinate map binds the spell and slot a player picks (#607); VD13: the play_effect step (#917)",
+            "fa1e5aab6f6fea4006d4e2f532d09b123722247d58c33b1a74a45887b6f74e61",
+            "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
+             VD16: the play_effect step (#917); VD17: the effects section (#917); VD19: state kinds and a parameter's kind (#1152); \
+             VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
+             VD21: resources and what a tool spends (#1152); VD22: when a payment applies, a list of refills (#1152); \
+             VD23: a source may declare the action guarantees, among them the turn starts (#1152); \
+             VD24: a tool may say it costs nothing (#1152); \
+             what a version changes for the player (docs/rust-port/differences/update-says-what-changes.md)",
         ),
     ];
     for (name, expected) in hashes {

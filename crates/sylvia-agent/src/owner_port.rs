@@ -14,9 +14,9 @@ use crate::session_loop::SessionFailure;
 use std::sync::Arc;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::authority::{
-    ActionReceipt, CampaignConstructionBasis, CampaignDisplaySnapshot, CampaignSnapshot, CanonicalEvent,
-    CanonicalReplay, ManualRetryResult, ModelDecisionBoundary, ModelToolBehavior, NarrationInterruption,
-    ProseChannel,
+    ActionReceipt, CampaignConstructionBasis, CampaignDisplaySnapshot, CampaignHead, CampaignSnapshot,
+    CanonicalEvent, CanonicalReplay, ManualRetryResult, ModelDecisionBoundary, ModelToolBehavior,
+    NarrationInterruption, ProseChannel,
 };
 use sylvia_domain::error::{DomainError, MechanicsDetails};
 use sylvia_domain::package_library::PackageLockRecord;
@@ -27,6 +27,31 @@ use sylvia_provider::BoxFuture;
 /// The reads the request assembly makes.
 pub trait OpeningReads: Send + Sync {
     fn session_context<'a>(&'a self, session_id: &'a str) -> BoxFuture<'a, CodedResult<SessionContext>>;
+
+    /// The session's evidence messages whose content `kind` is one of `content_kinds`, in order.
+    /// By default those of [`Self::session_context`]'s messages; an owner with a read of just
+    /// those messages overrides it.
+    fn session_evidence<'a>(
+        &'a self,
+        session_id: &'a str,
+        content_kinds: &'a [&'a str],
+    ) -> BoxFuture<'a, CodedResult<Vec<SessionMessage>>> {
+        Box::pin(async move {
+            let context = self.session_context(session_id).await?;
+            Ok(context
+                .messages
+                .into_iter()
+                .filter(|message| message.kind() == SessionMessageKind::Evidence)
+                .filter(|message| {
+                    message
+                        .content()
+                        .get("kind")
+                        .and_then(Json::as_str)
+                        .is_some_and(|kind| content_kinds.contains(&kind))
+                })
+                .collect())
+        })
+    }
 
     /// The GM context owner a package declares, if any.
     fn model_context_owner<'a>(&'a self, campaign_id: &'a str)
@@ -75,6 +100,32 @@ pub trait OpeningReads: Send + Sync {
     ) -> BoxFuture<'a, CodedResult<String>>;
 
     fn snapshot<'a>(&'a self, campaign_id: &'a str) -> BoxFuture<'a, CodedResult<CampaignSnapshot>>;
+
+    /// The snapshot without its history, for the reads that use only the campaign's current
+    /// state, turns, continuity and last event sequence. By default the head of [`Self::snapshot`];
+    /// an owner with a cheaper read of the same fields overrides it.
+    fn campaign_head<'a>(&'a self, campaign_id: &'a str) -> BoxFuture<'a, CodedResult<CampaignHead>> {
+        Box::pin(async move { self.snapshot(campaign_id).await.map(CampaignHead::from) })
+    }
+
+    /// The campaign head and one action's canonical events in sequence order, read together. By
+    /// default from [`Self::snapshot`]; an owner with a read of just those events overrides it.
+    fn campaign_action_events<'a>(
+        &'a self,
+        campaign_id: &'a str,
+        action_id: &'a str,
+    ) -> BoxFuture<'a, CodedResult<(CampaignHead, Vec<CanonicalEvent>)>> {
+        Box::pin(async move {
+            let mut snapshot = self.snapshot(campaign_id).await?;
+            let events = std::mem::take(&mut snapshot.events);
+            let last_event_sequence = events.last().map_or(0, |event| event.sequence);
+            let mut head = CampaignHead::from(snapshot);
+            head.last_event_sequence = last_event_sequence;
+            let events =
+                events.into_iter().filter(|event| event.action_id.as_deref() == Some(action_id)).collect();
+            Ok((head, events))
+        })
+    }
 
     fn campaign_construction_basis<'a>(
         &'a self,
@@ -187,6 +238,16 @@ pub trait TurnOwner: OpeningReads {
         &'a self,
         command: &'a sylvia_domain::authority::ActionCommand,
     ) -> BoxFuture<'a, Result<sylvia_app::authority::actions::ActionExecution, AuthorityFailure>>;
+
+    /// The turn end a GM-controlled actor's turn takes when the player leaves it
+    /// (`sylvia_app::authority::turn_end`). An owner without one offers none.
+    fn gm_actor_turn_end<'a>(
+        &'a self,
+        campaign_id: &'a str,
+    ) -> BoxFuture<'a, CodedResult<Option<sylvia_app::authority::turn_end::GmActorTurnEnd>>> {
+        let _ = campaign_id;
+        Box::pin(async { Ok(None) })
+    }
 
     /// The saved attempt facts the activity indicator reads, without the conversation.
     fn session_activity_basis<'a>(
@@ -303,6 +364,19 @@ pub trait TurnOwner: OpeningReads {
         choice: &'a JsonMap,
     ) -> BoxFuture<'a, Result<String, AuthorityFailure>>;
 
+    /// The level-up card's choices as the player's OOC request, checked against the character's
+    /// current offer. An owner without level-up cards refuses them.
+    fn level_up_choice_text<'a>(
+        &'a self,
+        _session_id: &'a str,
+        _message_id: &'a str,
+        _choice: &'a JsonMap,
+    ) -> BoxFuture<'a, Result<String, AuthorityFailure>> {
+        Box::pin(async move {
+            Err(AuthorityFailure::Domain(DomainError::command_rejected("Level-up cards are unavailable")))
+        })
+    }
+
     fn player_action_response_basis<'a>(
         &'a self,
         session_id: &'a str,
@@ -355,6 +429,17 @@ pub trait TurnOwner: OpeningReads {
         campaign_id: &'a str,
         attempt_id: &'a str,
     ) -> BoxFuture<'a, Result<(), AuthorityFailure>>;
+
+    /// Show the player the live response so far: commit its buffered TALK, give the session its
+    /// references to what the move presents (a beat's words before its result cards), then move
+    /// the presentation point to the latest canonical event, so the story is never behind the
+    /// panels. Returns the presented events in that story order.
+    fn present_narration<'a>(
+        &'a self,
+        campaign_id: &'a str,
+        attempt_id: &'a str,
+        session_id: &'a str,
+    ) -> BoxFuture<'a, Result<Vec<CanonicalEvent>, AuthorityFailure>>;
 
     fn bind_narration_action<'a>(
         &'a self,

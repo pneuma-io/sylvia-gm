@@ -20,7 +20,9 @@ use sylvia_app::authority::actor_decisions as authority_actor_decisions;
 use sylvia_app::authority::narration_attempts::{self as narration, NarrationStart};
 use sylvia_app::authority::narration_attempts::{RetryNarration, RetryStream};
 use sylvia_app::authority::sequence_owner::AuthoritySequences;
-use sylvia_app::authority::{campaign_file, content_reads, knowledge, player_reads, turn_reads, turns};
+use sylvia_app::authority::{
+    campaign_file, content_reads, knowledge, player_reads, turn_end, turn_reads, turns,
+};
 use sylvia_base::{CodedResult, Json, JsonMap};
 use sylvia_domain::authority::ModelDecisionBoundary;
 use sylvia_domain::authority::{
@@ -296,6 +298,15 @@ impl TurnOwner for OwnerReads {
         })
     }
 
+    fn gm_actor_turn_end<'a>(
+        &'a self,
+        campaign_id: &'a str,
+    ) -> BoxFuture<'a, CodedResult<Option<turn_end::GmActorTurnEnd>>> {
+        Box::pin(
+            async move { turn_end::gm_actor_turn_end(self.store(), campaign_id).await.map_err(store_error) },
+        )
+    }
+
     fn campaign_narrative_options<'a>(&'a self, session_id: &'a str) -> BoxFuture<'a, CodedResult<JsonMap>> {
         Box::pin(async move {
             turn_reads::campaign_narrative_options(self.store(), session_id).await.map_err(store_error)
@@ -473,6 +484,24 @@ impl TurnOwner for OwnerReads {
         })
     }
 
+    fn level_up_choice_text<'a>(
+        &'a self,
+        session_id: &'a str,
+        message_id: &'a str,
+        choice: &'a JsonMap,
+    ) -> BoxFuture<'a, Result<String, AuthorityFailure>> {
+        Box::pin(async move {
+            sylvia_app::authority::advancement::level_up_choice_text(
+                self.store(),
+                session_id,
+                message_id,
+                choice,
+            )
+            .await
+            .map_err(authority_failure)
+        })
+    }
+
     fn player_action_response_basis<'a>(
         &'a self,
         session_id: &'a str,
@@ -580,6 +609,19 @@ impl TurnOwner for OwnerReads {
     ) -> BoxFuture<'a, Result<(), AuthorityFailure>> {
         Box::pin(async move {
             narration::flush_narration(self.store(), campaign_id, attempt_id).await.map_err(authority_failure)
+        })
+    }
+
+    fn present_narration<'a>(
+        &'a self,
+        campaign_id: &'a str,
+        attempt_id: &'a str,
+        session_id: &'a str,
+    ) -> BoxFuture<'a, Result<Vec<CanonicalEvent>, AuthorityFailure>> {
+        Box::pin(async move {
+            narration::present_narration_to_session(self.store(), campaign_id, attempt_id, session_id)
+                .await
+                .map_err(authority_failure)
         })
     }
 

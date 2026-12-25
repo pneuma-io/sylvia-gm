@@ -87,13 +87,12 @@ fn slim_entities(fact: &mut JsonMap, entities: &JsonMap) {
 pub fn slim_narration_facts(facts: &[Json], entities: &JsonMap) -> Vec<Json> {
     facts
         .iter()
-        .map(|fact| match fact {
-            Json::Object(map) if matches!(map.get("current_entities"), Some(Json::Object(_))) => {
-                let mut map = map.clone();
-                slim_entities(&mut map, entities);
-                Json::Object(map)
+        .map(|fact| {
+            let mut fact = fact.clone();
+            if let Some(fields) = fact.as_object_mut() {
+                slim_entities(fields, entities);
             }
-            other => other.clone(),
+            fact
         })
         .collect()
 }
@@ -157,6 +156,87 @@ pub fn slim_transition_result(payload: &JsonMap, entities: &JsonMap, namespaces:
     result.insert("context".into(), Json::Object(context));
     slimmed.insert("result".into(), Json::Object(result));
     slimmed
+}
+
+/// An automatic engine transition's `result.context` with each repeated reference copy left out,
+/// in place: where two keys are copies of the entity their `_<key>_id` names, both name the same
+/// entity and the copies are exactly the same value, only the first key (in sorted order) keeps
+/// its copy. Both `_<key>_id` names stay, so the record still says which entity each reference
+/// is. A Ruleset can resolve two parameters to one entity (SRD Lite's `lasting_state` and
+/// `time_stop_state` both name its `state` namespace).
+pub fn slim_repeated_copies(context: &mut Json) {
+    let Some(fields) = context.as_object_mut() else {
+        return;
+    };
+    let mut references: Vec<(String, String)> = fields
+        .keys()
+        .filter(|key| !key.starts_with('_'))
+        .filter_map(|key| match fields.get(&format!("_{key}_id")) {
+            Some(Json::String(entity)) => Some((key.clone(), entity.clone())),
+            _ => None,
+        })
+        .collect();
+    references.sort_unstable();
+    let mut repeated: Vec<&str> = Vec::new();
+    for (index, (key, entity)) in references.iter().enumerate() {
+        let kept_earlier = references[..index].iter().any(|(earlier, earlier_entity)| {
+            earlier_entity == entity
+                && !repeated.contains(&earlier.as_str())
+                && same_value(&fields[earlier.as_str()], &fields[key.as_str()])
+        });
+        if kept_earlier {
+            repeated.push(key);
+        }
+    }
+    for key in repeated {
+        fields.shift_remove(key);
+    }
+}
+
+/// A mechanic result's content (a JSON object) as the journal keeps it: each entity of its
+/// `current_entities` that the same request's campaign state carries with exactly that value is
+/// left out, as for narration facts. `None` when the content isn't such an object or none of its
+/// entities is covered.
+pub fn slim_result_content(content: &str, entities: &JsonMap) -> Option<String> {
+    let mut payload = json::loads(content).ok()?;
+    let fields = payload.as_object_mut()?;
+    let count = fields.get("current_entities")?.as_object()?.len();
+    slim_entities(fields, entities);
+    let after = fields.get("current_entities").and_then(Json::as_object).map_or(0, |left| left.len());
+    (after != count).then(|| canonical_json(&payload))
+}
+
+/// A decision request record (`SYLVIA_GM_DECISION_REQUEST`: a first line, its JSON data, then
+/// the instruction) as the journal keeps it: an actor's `actor_state`, at the top level and in
+/// each `eligible_actors` entry, is left out where the same request's campaign state carries
+/// that entity with exactly that value. `None` when nothing is left out.
+pub fn slim_decision_record(content: &str, entities: &JsonMap) -> Option<String> {
+    let (head, rest) = content.split_once('\n')?;
+    let (decoded, end) = json::raw_decode(rest).ok()?;
+    if decoded.non_finite || !decoded.value.is_object() {
+        return None;
+    }
+    let mut data = decoded.value;
+    let held = |actor: &Json| match (actor.get("actor_id"), actor.get("actor_state")) {
+        (Some(Json::String(id)), Some(state)) => {
+            entities.get(id).is_some_and(|entity| same_value(entity, state))
+        }
+        _ => false,
+    };
+    let mut changed = false;
+    let mut leave_out = |actor: &mut Json| {
+        if held(actor) {
+            if let Some(fields) = actor.as_object_mut() {
+                fields.shift_remove("actor_state");
+                changed = true;
+            }
+        }
+    };
+    leave_out(&mut data);
+    if let Some(eligible) = data.get_mut("eligible_actors").and_then(Json::as_array_mut) {
+        eligible.iter_mut().for_each(&mut leave_out);
+    }
+    changed.then(|| format!("{head}\n{}{}", canonical_json(&data), &rest[byte_offset(rest, end)..]))
 }
 
 /// A narration-facts record's parts.

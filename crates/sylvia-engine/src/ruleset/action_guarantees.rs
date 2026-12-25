@@ -15,6 +15,7 @@
 //!     tool: measure_srd_action_facts
 //!     supports: [distance, sight, cover]
 //!   boundaries:
+//!     turn_start: [{tool: begin_combat_turn, holder: actor}]
 //!     turn_end: [end_combat_turn]
 //!     fight_end: [end_combat_encounter]
 //!   pending:
@@ -45,7 +46,10 @@
 //! open, `null` when none is). `resolve` names the exit the host runs at a turn or fight boundary,
 //! when it isn't `complete` (a state completed over several calls). `open_when: {field, equals}`
 //! counts an entry as open only while that field holds that value. `boundaries` names the tools
-//! that end a turn and a fight: before one runs, the host resolves what its lifetime says.
+//! that end a turn and a fight: before one runs, the host resolves what its lifetime says. Its
+//! `turn_start` names the tools that begin a turn and, for each, the input that names whose
+//! turn it is: when one runs, the engine refreshes that holder's `turn_start` resources
+//! (`resources.rs`, `exec/spending.rs`).
 
 use super::data_ops::{get, keys, text, to_str};
 use sylvia_base::yaml::Data;
@@ -131,9 +135,17 @@ pub struct FactSource {
     pub supports: Vec<String>,
 }
 
-/// The tools that end a turn and a fight.
+/// A tool that begins a turn, and the input that names whose turn it is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TurnStart {
+    pub tool: String,
+    pub holder: String,
+}
+
+/// The tools that begin a turn, end one and end a fight.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Boundaries {
+    pub turn_start: Vec<TurnStart>,
     pub turn_end: Vec<String>,
     pub fight_end: Vec<String>,
 }
@@ -420,6 +432,56 @@ fn parse_kind(
     })
 }
 
+/// `boundaries.turn_start`: each a tool of the runtime and one of its inputs.
+fn parse_turn_starts(
+    value: Option<&Data>,
+    tools: &[(Data, Data)],
+    problems: &mut Vec<String>,
+) -> Vec<TurnStart> {
+    const PATH: &str = "action_guarantees.boundaries.turn_start";
+    let items = match value {
+        None | Some(Data::None) => return Vec::new(),
+        Some(Data::List(items)) => items,
+        Some(_) => {
+            problems.push(format!("{PATH} must list {{tool, holder}} entries"));
+            return Vec::new();
+        }
+    };
+    let mut starts = Vec::new();
+    for (index, item) in items.iter().enumerate() {
+        let path = format!("{PATH}[{index}]");
+        let pairs = match item {
+            Data::Dict(pairs) => pairs,
+            _ => {
+                problems.push(format!("{path} needs a tool and a holder"));
+                continue;
+            }
+        };
+        for key in keys(pairs).iter().map(to_str) {
+            if !["tool", "holder"].contains(&key.as_str()) {
+                problems.push(format!("{path}.{key} is not a known key"));
+            }
+        }
+        let (Some(tool), Some(holder)) = (text(get(item, "tool")), text(get(item, "holder"))) else {
+            problems.push(format!("{path} needs a tool and a holder"));
+            continue;
+        };
+        match find_tool(tools, tool) {
+            None => problems.push(format!("{path}.tool '{tool}' is not a tool of this runtime")),
+            Some(definition) if !parameter_names(definition).iter().any(|name| name == holder) => {
+                problems.push(format!("{path}.holder '{holder}' is not a parameter of '{tool}'"));
+            }
+            Some(_) => {}
+        }
+        if starts.iter().any(|start: &TurnStart| start.tool == tool) {
+            problems.push(format!("{path}.tool '{tool}' is named twice"));
+            continue;
+        }
+        starts.push(TurnStart { tool: tool.to_owned(), holder: holder.to_owned() });
+    }
+    starts
+}
+
 fn parse(section: &Data, tools: &[(Data, Data)], problems: &mut Vec<String>) -> ActionGuarantees {
     let mut parsed = ActionGuarantees::default();
     let Data::Dict(pairs) = section else {
@@ -462,7 +524,7 @@ fn parse(section: &Data, tools: &[(Data, Data)], problems: &mut Vec<String>) -> 
         None | Some(Data::None) => {}
         Some(boundaries @ Data::Dict(pairs)) => {
             for key in keys(pairs).iter().map(to_str) {
-                if !["turn_end", "fight_end"].contains(&key.as_str()) {
+                if !["turn_start", "turn_end", "fight_end"].contains(&key.as_str()) {
                     problems.push(format!("action_guarantees.boundaries.{key} is not a known key"));
                 }
             }
@@ -485,6 +547,7 @@ fn parse(section: &Data, tools: &[(Data, Data)], problems: &mut Vec<String>) -> 
                     },
                 }
             }
+            parsed.boundaries.turn_start = parse_turn_starts(get(boundaries, "turn_start"), tools, problems);
         }
         Some(_) => problems.push("action_guarantees.boundaries must be a mapping".into()),
     }
@@ -752,5 +815,55 @@ action_guarantees:
             assert!(problems.iter().any(|problem| problem == expected), "missing {expected:?} in {problems:#?}");
         }
         assert_eq!(problems.len(), 6, "{problems:#?}");
+    }
+
+    /// The tools of the turn-start tests: one that begins a sailor's watch, one that ends it.
+    const WATCH_TOOLS: &str = "
+  stand_watch: {parameters: [{name: sailor, type: string}], effects: []}
+  end_watch: {parameters: [], effects: []}
+";
+
+    /// A turn start names its tool and the input that says whose turn it is.
+    #[test]
+    fn a_turn_start_names_a_tool_and_one_of_its_inputs() {
+        let (tools, section) = runtime(&format!(
+            "{TOOLS}{WATCH_TOOLS}
+action_guarantees:
+  format: 1
+  boundaries:
+    turn_start: [{{tool: stand_watch, holder: sailor}}]
+    fight_end: [end_watch]
+"
+        ));
+        assert_eq!(validate(&section, &tools), Vec::<String>::new());
+        let parsed = ActionGuarantees::parse(&section, &tools).unwrap();
+        let start = TurnStart { tool: "stand_watch".into(), holder: "sailor".into() };
+        assert_eq!(parsed.boundaries.turn_start, [start]);
+        let (tools, section) = runtime(&format!(
+            "{TOOLS}{WATCH_TOOLS}
+action_guarantees:
+  format: 1
+  boundaries:
+    turn_start:
+      - {{tool: stand_watch, holder: captain}}
+      - {{tool: missing_tool, holder: captain}}
+      - {{tool: end_watch}}
+      - {{tool: stand_watch, holder: sailor, when: always}}
+"
+        ));
+        let problems = validate(&section, &tools);
+        for expected in [
+            "action_guarantees.boundaries.turn_start[0].holder 'captain' is not a parameter of 'stand_watch'",
+            "action_guarantees.boundaries.turn_start[1].tool 'missing_tool' is not a tool of this runtime",
+            "action_guarantees.boundaries.turn_start[2] needs a tool and a holder",
+            "action_guarantees.boundaries.turn_start[3].when is not a known key",
+            "action_guarantees.boundaries.turn_start[3].tool 'stand_watch' is named twice",
+        ] {
+            assert!(
+                problems.iter().any(|problem| problem == expected),
+                "missing {expected:?} in {problems:#?}"
+            );
+        }
+        assert_eq!(problems.len(), 5, "{problems:#?}");
     }
 }

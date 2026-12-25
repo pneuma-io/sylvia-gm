@@ -104,6 +104,33 @@ impl TokenEstimateHook {
         self.learn(request, tokens as f64, &model.provider_key, &model.id);
     }
 
+    /// A runtime's count of a request that also carries input Sylvia never sees, such as the
+    /// runtime's own instructions and tools. That input fills the same window, so the count
+    /// calibrates the planner's last planned request; it teaches no bytes-per-token ratio,
+    /// because a fixed cost on a small request would read as very dense text and swell every
+    /// later estimate.
+    pub fn record_runtime_prompt_tokens(&self, tokens: i64, model: &ModelInfo) {
+        if tokens <= 0 {
+            return;
+        }
+        let key = (model.provider_key.clone(), model.id.clone());
+        self.calibrate(tokens as f64, key);
+    }
+
+    fn calibrate(&self, tokens: f64, key: (String, String)) {
+        // The planner's request this report counts: how far its estimate, at the ratio now
+        // kept, was from the server's count.
+        let planned = self.planned.lock().expect("planned lock").remove(&key);
+        if let Some(bytes) = planned {
+            let estimated = self.estimate_for_key(bytes, &key);
+            if estimated > 0 {
+                let (least, most) = CALIBRATION_RANGE;
+                let measured = (tokens / estimated as f64).clamp(least, most);
+                self.calibration.lock().expect("calibration lock").insert(key, measured);
+            }
+        }
+    }
+
     fn learn(&self, request: &Json, tokens: f64, provider_key: &str, model_id: &str) {
         if tokens <= 0.0 {
             return;
@@ -126,17 +153,7 @@ impl TokenEstimateHook {
             // `min(ratio, kept)`: the first argument wins a tie.
             ratios.insert(key.clone(), if kept < ratio { kept } else { ratio });
         }
-        // The planner's request this report counts: how far its estimate, at the ratio just
-        // learned, was from the server's count.
-        let planned = self.planned.lock().expect("planned lock").remove(&key);
-        if let Some(bytes) = planned {
-            let estimated = self.estimate_for_key(bytes, &key);
-            if estimated > 0 {
-                let (least, most) = CALIBRATION_RANGE;
-                let measured = (tokens / estimated as f64).clamp(least, most);
-                self.calibration.lock().expect("calibration lock").insert(key, measured);
-            }
-        }
+        self.calibrate(tokens, key);
     }
 
     fn estimate_for_key(&self, bytes: usize, key: &(String, String)) -> i64 {

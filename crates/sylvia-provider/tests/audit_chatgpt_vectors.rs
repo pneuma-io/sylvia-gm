@@ -23,7 +23,7 @@ use sylvia_provider::context_mode::{set_ledger_request, with_ledger_request_scop
 use sylvia_provider::hooks::{HookContext, ProviderHook};
 use sylvia_provider::provider::BoxFuture;
 use sylvia_provider::runtime_process::resolve_path;
-use sylvia_provider::types::{transport, ModelInfo, ProviderResponse, ProviderStreamChunk};
+use sylvia_provider::types::{transport, ModelInfo, ProviderResponse, ProviderStreamChunk, RetryConfig};
 use sylvia_provider::{Provider, ProviderRequest};
 
 fn vectors() -> Value {
@@ -292,8 +292,30 @@ fn prose_keeps_thread(case: &Value) -> Value {
     case
 }
 
+/// A runtime's refusal of a call is listed, scrubbed, in the lifecycle receipt
+/// (`runtime_errors`, `runtime_error_count`), which the recorded receipts lack. The recorded
+/// expectation with that added: the one case whose request fails on a refused call, its
+/// fixture secret replaced.
+fn runtime_errors_listed(case: &Value) -> Value {
+    let mut case = case.clone();
+    if case["name"] != json!("auth-account-read-refused") {
+        return case;
+    }
+    for audit in case["audits"].as_array_mut().unwrap() {
+        if audit.pointer("/request/method") == Some(&json!("sylvia/provider_lifecycle")) {
+            let params = audit["request"]["params"].as_object_mut().unwrap();
+            params.insert(
+                "runtime_errors".into(),
+                json!([{"method": "account/read", "code": -32000, "message": "HTTP 403 <redacted>"}]),
+            );
+            params.insert("runtime_error_count".into(), json!(1));
+        }
+    }
+    case
+}
+
 async fn run_case(case: &Value, now: &str) -> Result<(), String> {
-    let case = &prose_keeps_thread(case);
+    let case = &runtime_errors_listed(&prose_keeps_thread(case));
     let name = case["name"].as_str().unwrap();
     let home = folder(name).join("chatgpt-runtime");
     std::fs::create_dir_all(home.join("workspace")).unwrap();
@@ -326,7 +348,14 @@ async fn run_case(case: &Value, now: &str) -> Result<(), String> {
     let clock = now.to_owned();
     let chatgpt = Arc::new(
         ChatGPTProvider::new(&home, model, Some(&executable), &environment)
-            .with_clock(Box::new(move || clock.clone())),
+            .with_clock(Box::new(move || clock.clone()))
+            // These vectors pin one attempt per request; the retries of a fresh runtime are
+            // `chatgpt_retry`'s.
+            .with_retries(
+                RetryConfig { max_retries: 0, ..RetryConfig::default() },
+                Arc::new(|| Box::pin(async { false })),
+                Arc::new(|_| Box::pin(async {})),
+            ),
     );
     let provider: Arc<dyn Provider> = chatgpt.clone();
     let recorder = Arc::new(Recorder::default());

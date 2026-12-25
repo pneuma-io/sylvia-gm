@@ -28,7 +28,8 @@ fn shown(value: &Value) -> String {
     value.to_str()
 }
 
-/// Each `{path}` replaced by its value, left as is when the value is `None`. Matches are
+/// Each `{path}` replaced by its value, left as is when the value is `None` (and, under
+/// [`super::context::ExpressionFailure::Refuse`], noted so the effect fails). Matches are
 /// found left to right without overlaps, so a `{` that opens no valid placeholder is skipped
 /// one character at a time.
 pub fn resolve_template(template: &str, context: &ExecutionContext<'_>) -> String {
@@ -42,6 +43,9 @@ pub fn resolve_template(template: &str, context: &ExecutionContext<'_>) -> Strin
                 let path = &after[..close];
                 match context.resolve_field(path) {
                     Value::None => {
+                        if context.expression_failure == super::context::ExpressionFailure::Refuse {
+                            context.unfilled_placeholders.borrow_mut().push(path.to_owned());
+                        }
                         out.push('{');
                         out.push_str(path);
                         out.push('}');

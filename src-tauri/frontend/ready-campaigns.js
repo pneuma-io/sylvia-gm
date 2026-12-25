@@ -146,6 +146,74 @@
       if (!request && !customRequest && !selected())
         for (const id of ['ready-campaign-start', 'ready-campaign-customize']) node(id).disabled = true;
     };
+    /**
+     * A character's authored profile as readable text: headings and paragraphs, never markup.
+     * The opening "# Name" repeats the card heading, so it is left out. The introduction and the
+     * first section show; later sections (creation and level-up notes) wait in "Build details".
+     * @param {string} text
+     */
+    function profileView(text) {
+      const doc = options.document;
+      const make = (/** @type {string} */ tag, /** @type {string} */ className, /** @type {string} */ content) => {
+        const element = doc.createElement(tag);
+        if (className) element.className = className;
+        if (content) element.textContent = content;
+        return element;
+      };
+      /** @type {{ heading: string, lines: string[] }[]} */
+      const sections = [{ heading: '', lines: [] }];
+      for (const line of String(text).replace(/\r\n?/g, '\n').split('\n')) {
+        const heading = /^(#{1,6})\s+(.*\S)\s*$/.exec(line);
+        const atTop = sections.length === 1 && !sections[0].lines.some((value) => value.trim());
+        if (heading && heading[1] === '#' && atTop) continue;
+        if (heading) sections.push({ heading: heading[2], lines: [] });
+        else /** @type {{ lines: string[] }} */ (sections.at(-1)).lines.push(line);
+      }
+      const blocks = (/** @type {string[]} */ lines) => {
+        /** @type {any[]} */
+        const out = [];
+        /** @type {any} */
+        let list = null;
+        let paragraph = /** @type {string[]} */ ([]);
+        const flush = () => {
+          if (paragraph.length) out.push(make('p', '', paragraph.join(' ')));
+          paragraph = [];
+        };
+        for (const raw of lines) {
+          const line = raw.trim();
+          const bullet = /^[-*]\s+(.*)$/.exec(line);
+          if (!line) {
+            flush();
+            list = null;
+          } else if (bullet) {
+            flush();
+            if (!list) out.push((list = make('ul', '', '')));
+            list.append(make('li', '', bullet[1]));
+          } else {
+            list = null;
+            paragraph.push(line);
+          }
+        }
+        flush();
+        return out;
+      };
+      const section = (/** @type {{ heading: string, lines: string[] }} */ part) => {
+        const element = make('section', 'ready-profile-section', '');
+        if (part.heading) element.append(make('h4', '', part.heading));
+        element.append(...blocks(part.lines));
+        return element;
+      };
+      const body = make('div', 'ready-character-profile', '');
+      const [intro, first, ...later] = sections;
+      body.append(...blocks(intro.lines));
+      if (first) body.append(section(first));
+      if (later.length) {
+        const more = make('details', 'ready-build-details', '');
+        more.append(make('summary', '', 'Build details'), ...later.map(section));
+        body.append(more);
+      }
+      return body;
+    }
     function render() {
       const row = selected();
       request = null;
@@ -192,22 +260,19 @@
           const details = options.document.createElement('details');
           const heading = options.document.createElement('summary');
           heading.textContent = 'Character preview';
-          const body = options.document.createElement('p');
-          body.className = 'ready-character-profile';
-          body.textContent = member.profile;
-          details.append(heading, body);
+          details.append(heading, profileView(member.profile));
           item.append(details);
         }
         party.append(item);
       }
-      status('The party is prepared. Starting makes a separate editable campaign.');
+      status('Starting makes your own copy of this adventure to play and change.');
     }
     /** @param {{ template_id: string, display_name: string }} [preferred]  the Start to keep selected */
     async function refreshCatalog(preferred) {
       const rememberedStart = request;
       const rememberedCustomization = customRequest;
       lock(true);
-      status('Loading prepared adventures.');
+      status('Loading adventures.');
       try {
         entries = await options.catalog();
         const choice = node('ready-campaign-choice');
@@ -230,32 +295,40 @@
         const previous = entries.find((row) => row.id === preferred?.template_id);
         choice.value = command?.template_id || customization?.template_id || previous?.id || entries[0]?.id || '';
         render();
-        if (!entries.length) status('Prepared campaigns are unavailable. Custom campaign setup is still available.');
+        if (!entries.length)
+          status('Ready campaigns can’t be loaded right now. You can still start a New Campaign from Home.');
         if (command) {
           request = startRequest;
           node('ready-campaign-name').value = command.display_name;
           node('ready-campaign-start').textContent = 'Resume previous start';
           status(
-            `Resume the previous start of ${command.display_name} with ${command.model_id} before starting another copy.`,
+            `${command.display_name} was still being set up with ${command.model_id}. Choose Resume previous start to finish it first.`,
           );
         } else if (customization) {
           customRequest = customization;
           node('ready-campaign-customize').textContent = 'Resume party customization';
-          status(`Resume the previous customization of ${customization.title} before preparing another party.`);
+          status(
+            `Customizing ${customization.title} didn’t finish. Choose Resume party customization to finish it first.`,
+          );
         } else if (previous && preferred) {
           node('ready-campaign-name').value = preferred.display_name;
         }
       } catch (error) {
         entries = [];
-        status(options.error('Prepared campaigns could not load', error));
+        status(options.error('Ready campaigns could not load', error));
       } finally {
         lock(false);
       }
     }
     async function open() {
-      if (busy) return;
-      dialog.showModal();
+      // Already open and loaded: keep the adventure and name the player chose.
+      if (busy || (dialog.open && entries.length)) return;
+      if (!dialog.open) dialog.showModal();
       await refreshCatalog();
+    }
+    // A Start or customization in flight keeps the dialog and its retry controls.
+    function close() {
+      if (!busy && dialog.open) dialog.close();
     }
     async function start() {
       const row = selected();
@@ -276,9 +349,7 @@
           choosing = false;
         }
         if (!model) {
-          status(
-            'Choose a configured model before starting. You can configure a provider in Settings, then return here.',
-          );
+          status('Choose a model before starting. You can add one in Settings, under Models, then come back here.');
           return;
         }
         if (model.cancelled) {
@@ -296,14 +367,29 @@
       }
       const command = pendingCommand(request);
       if (!command) {
-        status('The previous start command is invalid.');
+        status('The earlier start can’t be resumed.');
         return;
       }
       persist(request);
       lock(true);
-      status('Loading the prepared campaign locally.');
+      // One local command makes the copy; the elapsed time shows it is still working.
+      const loading = 'Setting up your campaign copy on this computer. The Game Master starts once it is ready.';
+      const began = Date.now();
+      status(loading);
+      const progress = node('ready-campaign-progress');
+      if (progress) progress.hidden = false;
+      const timer = setInterval(() => {
+        const seconds = Math.round((Date.now() - began) / 1000);
+        if (seconds >= 2) status(`${loading} ${seconds} s`);
+      }, 1000);
       try {
-        const result = await options.start(command);
+        let result;
+        try {
+          result = await options.start(command);
+        } finally {
+          clearInterval(timer);
+          if (progress) progress.hidden = true;
+        }
         if (!result.local_ready) throw new Error('Local campaign readiness was not confirmed');
         // Keep the committed receipt separate: an interrupted opening must never create a new copy.
         dialog.close();
@@ -320,8 +406,8 @@
           await refreshCatalog(command);
           status(
             entries.length
-              ? 'No campaign was created. Review the refreshed adventure and party before starting again.'
-              : 'No campaign was created. Prepared campaigns are unavailable; reopen later or use custom setup from Home.',
+              ? 'No campaign was created. The adventure was updated; check it and the party, then start again.'
+              : 'No campaign was created, and ready campaigns can’t be loaded right now. Try again later, or start a New Campaign from Home.',
           );
         } else status(options.error('Campaign could not start; retry resumes the same copy', error));
       } finally {
@@ -347,7 +433,7 @@
       }
       persist(customRequest);
       lock(true);
-      status('Saving independent party copies for custom setup.');
+      status('Copying the party for your custom campaign.');
       try {
         const { operation_id, template_id, expected_content_sha256, title } = customRequest;
         const result = await options.customize({ operation_id, template_id, expected_content_sha256 });
@@ -378,7 +464,7 @@
     dialog.addEventListener('cancel', (/** @type {Event} */ event) => {
       if (busy) event.preventDefault();
     });
-    return { open, start, customize };
+    return { open, close, start, customize };
   }
   root.SylviaReadyCampaigns = { create };
   if (typeof module !== 'undefined') module.exports = { create };

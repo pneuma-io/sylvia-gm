@@ -241,6 +241,9 @@ impl<O: SelectionOwner> SelectionOwner for DomainOwner<'_, O> {
     fn export_package_candidate(&self, candidate_id: &str) -> DomainResult<Vec<u8>> {
         self.0.export_package_candidate(candidate_id).map_err(|error| error.as_domain())
     }
+    fn holds_published_package(&self, identity: (&str, &str, &str)) -> DomainResult<bool> {
+        self.0.holds_published_package(identity).map_err(|error| error.as_domain())
+    }
 }
 
 /// The selection's primary package entry.
@@ -707,6 +710,7 @@ async fn start_held(
                     plan_artifact_text: &prepared.markdown,
                     structured_plan: Some(&prepared.payload),
                     world: None,
+                    lore: &[],
                 },
             )
             .await?;

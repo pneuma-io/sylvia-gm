@@ -161,6 +161,12 @@ impl PlayerControls {
         Self { available: false, ..Self::default() }
     }
 
+    /// Whether the action declares something of its own to show before it is confirmed: a card, a
+    /// map preview or a preflight's route.
+    pub const fn has_own_preview(&self) -> bool {
+        self.map_preview.is_some() || self.preview.is_some() || self.preflight_path.is_some()
+    }
+
     /// The policy as JSON, each declaration in the shape it was declared in.
     pub fn to_json(&self) -> Json {
         let checks: Vec<Json> = self
@@ -604,7 +610,11 @@ pub fn validate_player_control(
     }
 }
 
-/// The chosen visible party member bound to the Ruleset's declared actor parameter.
+/// The chosen visible party member bound to the Ruleset's declared actor parameter, and every
+/// visible party member bound to a `party` parameter. `allow_entity_ids` marks a Character panel
+/// (`unit_list`): it may also choose a projected entity, and it may give the chosen character to
+/// several parameters (a tool that reads both the character and its state), as an inventory
+/// action may. A party panel binds the chosen member to one parameter.
 pub fn resolve_party_action_parameters(
     action: &JsonMap,
     selection: &Json,
@@ -618,7 +628,12 @@ pub fn resolve_party_action_parameters(
         return Err(invalid());
     };
     bindings.values().try_for_each(hashable)?;
-    if bindings.len() != 1 || bindings.values().any(|value| value != "actor") {
+    let party_bound = bindings.values().filter(|value| *value == "party").count();
+    let actor_bound = bindings.len() - party_bound;
+    if bindings.is_empty()
+        || (actor_bound > 1 && !allow_entity_ids)
+        || bindings.values().any(|value| value != "actor" && value != "party")
+    {
         return Err(invalid());
     }
     let Some(selection) =
@@ -628,6 +643,13 @@ pub fn resolve_party_action_parameters(
     };
     let Some(participants) = sequence_items(data.get("participants")) else { return Err(invalid()) };
     let mut visible = participant_ids(participants)?;
+    // In the panel's own order, each once.
+    let mut party: Vec<Json> = Vec::new();
+    for id in participants.iter().filter_map(|item| item.get("id")).filter_map(Json::as_str) {
+        if !party.iter().any(|known| known == id) {
+            party.push(Json::from(id));
+        }
+    }
     if allow_entity_ids {
         if let Some(Json::Object(entities)) = data.get("entities") {
             visible.extend(entities.keys().map(String::as_str));
@@ -638,8 +660,10 @@ pub fn resolve_party_action_parameters(
         _ => return Err(DomainError::command_rejected("The selected party member is unavailable")),
     };
     let mut parameters = fixed.clone();
-    for key in bindings.keys() {
-        parameters.insert(key.clone(), Json::String(actor_id.clone()));
+    for (key, source) in bindings {
+        let value =
+            if source == "party" { Json::Array(party.clone()) } else { Json::String(actor_id.clone()) };
+        parameters.insert(key.clone(), value);
     }
     Ok(parameters)
 }
@@ -694,4 +718,30 @@ pub fn resolve_inventory_action_parameters(
         parameters.insert(parameter.clone(), selection[source].clone());
     }
     Ok(parameters)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_player_controls;
+    use serde_json::json;
+
+    /// An action that only checks its rules first has nothing to draw, so the button's own line
+    /// on the map stays.
+    #[test]
+    fn a_preflight_alone_is_no_preview_of_its_own() {
+        for (declared, own) in [
+            (json!({}), false),
+            (json!({"preflight": ["check_reach"]}), false),
+            (json!({"preflight": ["check_reach"], "preview": {"title": "Reach"}}), true),
+            (
+                json!({"preflight": ["check_reach"],
+                       "preflight_path": {"scene": "state.deck", "route": "_route", "cost": "_cost"}}),
+                true,
+            ),
+        ] {
+            let controls = parse_player_controls(Some(&declared));
+            assert!(controls.available, "{declared}");
+            assert_eq!(controls.has_own_preview(), own, "{declared}");
+        }
+    }
 }

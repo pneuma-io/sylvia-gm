@@ -4,8 +4,8 @@ use crate::owner::{Attachment, Launch, Owner, OwnerCommand};
 use crate::standin::{self, Standin};
 use serde::Deserialize;
 use std::collections::HashMap;
-use std::path::Path;
-use std::time::Duration;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 use sylvia_base::{Json, JsonMap};
 use sylvia_compare::diff::Rules;
 use sylvia_compare::{dbdump, journal_chain};
@@ -198,6 +198,14 @@ pub(crate) struct Step {
     /// Stop the session unless the reply's `ok` equals this. Unset records either outcome.
     #[serde(default)]
     pub expect_ok: Option<bool>,
+    /// Send the request again while it is refused with one of these error codes, until
+    /// `timeout_s` has passed; only the last reply is recorded, and a step still refused that way
+    /// when the time is up fails the recording. For a step that must wait until work the owner
+    /// runs after an earlier reply has finished (`campaign_work_in_progress`), so every machine
+    /// records the same answer; only on a step whose reference reply is another refusal. A
+    /// foreground request only.
+    #[serde(default)]
+    pub retry_while: Vec<String>,
     /// Seconds to wait for the reply.
     #[serde(default = "default_step_timeout")]
     pub timeout_s: u64,
@@ -343,11 +351,11 @@ pub(crate) fn record(session: &Session, command: &OwnerCommand, work: &Path) -> 
             .map_err(|error| format!("could not create {}: {error}", folder.display()))?;
     }
     // Without the `\\?\` prefix: the owner should see the path the desktop would give it.
-    let work = std::path::PathBuf::from(plain_path(&work.canonicalize().map_err(|error| error.to_string())?));
+    let work = PathBuf::from(plain_path(&work.canonicalize().map_err(|error| error.to_string())?));
     let (data_root, home) = (work.join("data"), work.join("home"));
     let database = data_root.join("authority.sqlite3");
     let mut command = command.clone();
-    let profile = |path: std::path::PathBuf| plain_path(&path);
+    let profile = |path: PathBuf| plain_path(&path);
     for (key, value) in [
         ("USERPROFILE", profile(home.clone())),
         ("HOME", profile(home.clone())),
@@ -635,6 +643,11 @@ fn run_steps(
                 }
                 None => None,
             };
+            if step.background && !step.retry_while.is_empty() {
+                return Err(format!(
+                    "step {index} retries a refused request, which needs a foreground request"
+                ));
+            }
             owner.request(&id, method, &params)?;
             if step.background {
                 // A background shutdown is taken as closing; its reply is collected later.
@@ -642,8 +655,25 @@ fn run_steps(
                 entry.insert("background".into(), true.into());
                 None
             } else {
-                let reply =
+                let deadline = Instant::now() + Duration::from_secs(step.timeout_s);
+                let mut reply =
                     owner.reply_attached(&id, Duration::from_secs(step.timeout_s), attachment.as_ref())?;
+                while refused_with(&reply, &step.retry_while) && Instant::now() < deadline {
+                    std::thread::sleep(Duration::from_millis(100));
+                    owner.request(&id, method, &params)?;
+                    reply = owner.reply_attached(
+                        &id,
+                        deadline.saturating_duration_since(Instant::now()),
+                        attachment.as_ref(),
+                    )?;
+                }
+                if refused_with(&reply, &step.retry_while) {
+                    let code = reply.pointer("/error/code").and_then(Json::as_str).unwrap_or_default();
+                    return Err(format!(
+                        "step {index} ({method}) was still refused with {code} after {} s of retries",
+                        step.timeout_s
+                    ));
+                }
                 // Only a shutdown the owner accepted closes it; a refused one (the recovery-only
                 // owner refuses one with parameters) leaves it running.
                 closed_by_shutdown |= method == "shutdown" && reply.get("ok") == Some(&Json::Bool(true));
@@ -690,6 +720,15 @@ fn run_steps(
     Ok((ready, recorded, exit_code, stopped))
 }
 
+/// Whether `reply` is a refusal with one of `codes`.
+fn refused_with(reply: &Json, codes: &[String]) -> bool {
+    reply.get("ok") == Some(&Json::Bool(false))
+        && reply
+            .pointer("/error/code")
+            .and_then(Json::as_str)
+            .is_some_and(|code| codes.iter().any(|c| c == code))
+}
+
 /// Extra launch-envelope fields with their placeholders replaced.
 fn launch_fields(extra: &JsonMap, variables: &HashMap<String, Json>) -> Result<JsonMap, String> {
     match substitute(&Json::Object(extra.clone()), variables)? {
@@ -698,8 +737,25 @@ fn launch_fields(extra: &JsonMap, variables: &HashMap<String, Json>) -> Result<J
     }
 }
 
-/// Run a WebUI session: start the host, send each request, then wait for the host to exit
-/// (a session ends with a request to `/api/stop`).
+/// Where the `run` step `id` of a session recorded in `work` leaves its output.
+fn run_log(work: &Path, id: &str) -> PathBuf {
+    work.join(format!("run-{id}.log"))
+}
+
+/// The end of a recorded `run` step's output, or why it can't be read. The recording's own `log`
+/// names no real folder: `<work>` stands for it there.
+pub(crate) fn run_output(work: &Path, step: &Json, lines: usize) -> String {
+    let log = run_log(work, step["id"].as_str().unwrap_or_default());
+    match std::fs::read(&log) {
+        Ok(bytes) => {
+            let text = String::from_utf8_lossy(&bytes);
+            let all: Vec<_> = text.lines().collect();
+            all[all.len().saturating_sub(lines)..].join("\n")
+        }
+        Err(error) => format!("its output can't be read: {}: {error}", log.display()),
+    }
+}
+
 /// Run `run` while the host is up and record its exit code (or `null` when it was stopped at
 /// the step's timeout).
 fn run_program(
@@ -718,7 +774,7 @@ fn run_program(
     let argv = run.argv.iter().map(|value| text(value)).collect::<Result<Vec<_>, _>>()?;
     let (program, arguments) = argv.split_first().ok_or("a run step needs a program")?;
     let work = data_root.parent().unwrap_or(data_root);
-    let log_path = work.join(format!("run-{id}.log"));
+    let log_path = run_log(work, id);
     let log = std::fs::File::create(&log_path)
         .map_err(|error| format!("could not create {}: {error}", log_path.display()))?;
     let mut command = std::process::Command::new(program);
@@ -751,6 +807,8 @@ fn run_program(
     Ok(Json::Object(entry))
 }
 
+/// Run a WebUI session: start the host, send each request, then wait for the host to exit
+/// (a session ends with a request to `/api/stop`).
 fn run_webui_steps(
     session: &Session,
     command: &OwnerCommand,
@@ -797,6 +855,9 @@ fn run_webui_steps(
     let mut bodies: HashMap<String, Vec<u8>> = HashMap::new();
     for (index, step) in session.steps.iter().enumerate() {
         let id = step.id.clone().unwrap_or_else(|| format!("s{index}"));
+        if !step.retry_while.is_empty() {
+            return Err(format!("step {index} retries a refused request, which WebUI sessions don't do"));
+        }
         if step.relaunch {
             // The host stopped by an earlier step (`/api/stop`) is waited for, then started again
             // with the same command on the same data folder; its address, origin and cookie are
@@ -1154,6 +1215,42 @@ mod tests {
 
     fn session_with_env(env: Json) -> Result<Session, serde_json::Error> {
         serde_json::from_value(json!({"name": "s", "description": "d", "steps": [], "env": env}))
+    }
+
+    #[test]
+    fn a_step_retries_only_a_refusal_it_names() {
+        let codes = ["campaign_work_in_progress".to_owned()];
+        let busy = json!({"ok": false, "error": {"code": "campaign_work_in_progress"}});
+        let stale = json!({"ok": false, "error": {"code": "stale_revision"}});
+        assert!(refused_with(&busy, &codes));
+        assert!(!refused_with(&stale, &codes));
+        assert!(!refused_with(&json!({"ok": true, "result": {}}), &codes));
+        assert!(!refused_with(&busy, &[]));
+        let step: Step =
+            serde_json::from_value(json!({"method": "m", "retry_while": ["campaign_work_in_progress"]}))
+                .unwrap();
+        assert_eq!(step.retry_while, codes);
+    }
+
+    #[test]
+    fn a_failed_run_step_shows_what_it_printed() {
+        let work = std::env::temp_dir().join(format!("sylvia-compare-run-{}", std::process::id()));
+        std::fs::create_dir_all(&work).unwrap();
+        // This test program, given an option it doesn't have.
+        let program = std::env::current_exe().unwrap();
+        let run: RunStep =
+            serde_json::from_value(json!({"argv": [plain_path(&program), "--not-an-option"]})).unwrap();
+        let step = run_program(&run, "browser", &work.join("data"), &HashMap::new(), Duration::from_secs(60))
+            .unwrap();
+        // As the recording keeps it, with the work folder's name replaced.
+        let mut recorded = step.clone();
+        recorded["log"] = json!("<work>/run-browser.log");
+        let shown = run_output(&work, &recorded, 60);
+        let missing = run_output(&work, &json!({"id": "another"}), 60);
+        std::fs::remove_dir_all(&work).unwrap();
+        assert_ne!(step["exit"], json!(0));
+        assert!(shown.contains("not-an-option"), "{shown}");
+        assert!(missing.contains("can't be read"), "{missing}");
     }
 
     #[test]

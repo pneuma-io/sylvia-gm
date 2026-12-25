@@ -31,6 +31,9 @@ use sylvia_provider::factory::PORT_PENDING;
 pub const KNOWLEDGE_SEARCH_TOOL_NAME: &str = "search_campaign_knowledge";
 pub const REFERENCE_TOOL_NAME: &str = "read_campaign_reference";
 pub const CAMPAIGN_FILE_UPDATE_TOOL_NAME: &str = "update_campaign_file";
+/// The tool that shows a beat's words as blocks, speech boxes included.
+pub const NARRATE_TOOL_NAME: &str = "narrate";
+pub const NARRATE_CAPABILITY: &str = "narrative_state.narrate";
 /// The application's own tools' package.
 pub const REFERENCE_PACKAGE_ID: &str = "sylvia.application";
 /// The GM admin override's tool category, kept on every GM round's list.
@@ -385,6 +388,15 @@ fn admin_override_tool() -> ModelMechanicsTool {
     )
 }
 
+/// The `narrate` tool: its block list is the Campaign File update's response argument, which the
+/// provider tool list adds (`provider_session::tools::model_tool_schema`).
+pub(crate) fn narrate_tool() -> ModelMechanicsTool {
+    let texts = exported(&["narrate"]);
+    let schema = texts["input_schema"].as_object().cloned().expect("the exported narrate schema");
+    let description = texts["description"].as_str().expect("the exported narrate description");
+    application_tool(NARRATE_TOOL_NAME, description, schema, NARRATE_CAPABILITY, "narrative_state")
+}
+
 /// A reference tool's exported description and schema, with the request's sources filled in.
 fn reference_tool(key: &str, sources: &[&str], capability: &str) -> ModelMechanicsTool {
     let texts = exported(&[key]);
@@ -451,7 +463,10 @@ pub(crate) async fn server_list_tools_fixed(
     let asked = exposure_spell_ids(catalog.iter().map(|tool| &tool.input_schema));
     // Exposure reads the whole saved state, engine-private records included; it only decides
     // which tools to list.
-    let state = owner.snapshot(campaign_id).await?.state.state;
+    let current = owner.campaign_head(campaign_id).await?.state;
+    // A No Ruleset campaign commits no mechanics, so its response is shown whole, after its check.
+    let has_ruleset = !current.package_lock.entries().is_empty();
+    let state = current.state;
     let exposure = ExposureContext::new(&state, &castable, &asked);
     let mut projected = Vec::new();
     for entry in catalog {
@@ -522,6 +537,9 @@ pub(crate) async fn server_list_tools_fixed(
                 "narrative_state.update_campaign_file",
                 "narrative_state",
             ));
+            if has_ruleset && crate::context_ledger::offers_narrate() {
+                projected.push(narrate_tool());
+            }
         }
         if owner.offers_admin_override() {
             projected.push(admin_override_tool());
@@ -583,13 +601,13 @@ pub async fn list_tools_with_discovery(
     session_id: Option<&str>,
     fixed: bool,
 ) -> CodedResult<Vec<ModelMechanicsTool>> {
-    let basis = owner.snapshot(campaign_id).await?;
+    let basis = owner.campaign_head(campaign_id).await?;
     let mut tools =
         server_list_tools_fixed(owner, campaign_id, session_id, fixed).await.map_err(listing_refusal)?;
     for tool in &mut tools {
         tool.input_schema = wire_input_schema(std::mem::take(&mut tool.input_schema))?;
     }
-    let current = owner.snapshot(campaign_id).await?;
+    let current = owner.campaign_head(campaign_id).await?;
     let mut open_turn_ids: Vec<&str> = current
         .turns
         .iter()

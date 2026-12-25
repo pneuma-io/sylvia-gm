@@ -6,7 +6,7 @@
 //! wording, the fixed list's refusal record ([`record_fixed_tool_refusal`]), and on Sylvia's
 //! tool loader its own refusal ([`super::loader::reject_loader_call`]).
 
-use super::state::{chosen, ProviderTurnState};
+use super::state::{chosen, ProviderTurnState, ShownRefusal};
 use crate::argument_contracts::{
     argument_contract, read_tool_arguments, selected_schema, unwrap_arguments, ContractTool, CONTRACT_KEY,
 };
@@ -18,13 +18,19 @@ use crate::provider_session::campaign_file::{
 };
 use crate::provider_session::context::ProviderSessionAdapter;
 use crate::provider_session::tools::{model_tool_schema, CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT};
-use crate::session_loop::SessionProviderInput;
+use crate::session_loop::{mechanics_rejection_feedback, SessionProviderInput};
 use serde_json::{json, Value as Json};
 use std::sync::OnceLock;
 use sylvia_app::ruleless_play::{has_no_ruleset, mechanics_in_response, ruleless_mechanics_rejection};
 use sylvia_base::json::{loads_hooked, HookFailure, HookPolicy, JsonDecodeError};
 use sylvia_base::{text, CodedError, CodedResult, JsonMap};
 use sylvia_domain::authority::WriterRole;
+
+/// The code of a refusal by the Ruleset's own conditions.
+pub(super) const RULESET_REFUSAL: &str = "ruleset_precondition_failed";
+/// The field of a refused Campaign File change's result that says the player had already read the
+/// closing scene; a turn picked up again reads it back.
+pub(super) const REFUSED_AFTER_SHOWN: &str = "closing_scene_already_shown";
 
 fn texts() -> &'static Json {
     static TEXTS: OnceLock<Json> = OnceLock::new();
@@ -292,7 +298,7 @@ pub async fn reject_ruleless_mechanics(
         return Ok(false);
     }
     let campaign_id = state.locals.campaign_id.clone();
-    if !has_no_ruleset(&adapter.turn_owner()?.snapshot(&campaign_id).await?.state) {
+    if !has_no_ruleset(&adapter.turn_owner()?.campaign_head(&campaign_id).await?.state) {
         return Ok(false);
     }
     let held_text = if !state.locals.revised_narration_supplied && state.locals.selected_raw_blocks.is_none()
@@ -309,15 +315,34 @@ pub async fn reject_ruleless_mechanics(
     Ok(true)
 }
 
-/// The Campaign File authority's refusal, with a mechanics refusal's field paths and issues.
+/// The Campaign File authority's refusal, with a mechanics refusal's field paths and issues. A
+/// change the Ruleset itself refused is answered as a refused action is, with the rules' reason.
 pub fn record_campaign_file_rejection(
     state: &mut ProviderTurnState,
     error: AuthorityRefusal<'_>,
 ) -> CodedResult<()> {
+    let by_rules = error.code == RULESET_REFUSAL;
+    state.locals.campaign_file_change_refused_by_rules = by_rules;
+    if by_rules && (state.locals.closing_words_shown || state.locals.shown_refusal != ShownRefusal::None) {
+        state.locals.shown_refusal = ShownRefusal::Untold;
+    }
     let mut rejection = object(vec![("status", json!("rejected")), ("code", json!(error.code))]);
     if matches!(error.error_type, "MechanicsRejected" | "RulesetPreconditionRejected") {
         let empty = Default::default();
         let details = error.mechanics.unwrap_or(&empty);
+        if by_rules {
+            let mut refused = mechanics_rejection_feedback(error.code, error.message, details);
+            refused.insert("field_paths".into(), json!(details.field_paths));
+            // A closing scene the player has read can't be told again, only continued.
+            let shown = state.locals.shown_refusal == ShownRefusal::Untold;
+            if shown {
+                refused.insert(REFUSED_AFTER_SHOWN.into(), json!(true));
+            }
+            let key =
+                if shown { "campaign_file_refused_by_rules_shown" } else { "campaign_file_refused_by_rules" };
+            refused.insert("instruction".into(), json!(instruction(key)));
+            return leave_result(state, refused, true);
+        }
         rejection.insert("field_paths".into(), json!(details.field_paths));
         rejection.insert(
             "validation".into(),
@@ -372,7 +397,13 @@ fn settled_result(state: &ProviderTurnState, status: &str, prefix: &str) -> Code
         }
         result.insert("response_blocks".into(), Json::Array(blocks));
     }
-    let key = if settled.is_some() { format!("{prefix}_settled") } else { format!("{prefix}_unsettled") };
+    let key = if settled.is_some() {
+        format!("{prefix}_settled")
+    } else if state.locals.closing_words_shown {
+        format!("{prefix}_shown")
+    } else {
+        format!("{prefix}_unsettled")
+    };
     result.insert("instruction".into(), json!(instruction(&key)));
     Ok(result)
 }
@@ -386,6 +417,8 @@ fn settle_obligations(state: &mut ProviderTurnState) -> CodedResult<()> {
             state.obligations.buffered_narration_needs_disposition = false;
             state.obligations.campaign_file_narration_pending = false;
         }
+        // The closing scene was already shown, so nothing more is owed.
+        None if state.locals.closing_words_shown => state.obligations.campaign_file_narration_pending = false,
         None => state.obligations.campaign_file_narration_pending = true,
     }
     state.obligations.force_campaign_file_update = false;
@@ -499,11 +532,11 @@ pub async fn validate_revision_speakers(
         None => false,
         Some(blocks) => {
             let campaign_id = state.locals.campaign_id.clone();
-            let snapshot = adapter.turn_owner()?.snapshot(&campaign_id).await?;
+            let head = adapter.turn_owner()?.campaign_head(&campaign_id).await?;
             !unsupported_response_speaker_ids(
                 &blocks,
-                &snapshot.state.participants,
-                &snapshot.continuity,
+                &head.state.participants,
+                &head.continuity,
                 &state.locals.parameters,
             )
             .is_empty()
@@ -552,6 +585,9 @@ pub fn retry_rejected_tool_call(state: &mut ProviderTurnState, attempt: Option<i
         state.locals.buffered_narration.is_some() || state.locals.buffered_raw_response_blocks.is_some();
     let maximum = super::mistakes::CORRECTIONS;
     let mut content = instruction("tool_correction").to_owned();
+    if let Some(note) = super::shown_words::unshown_words_note(state) {
+        content.push_str(note);
+    }
     if held {
         content.push_str(instruction("tool_correction_held"));
     }

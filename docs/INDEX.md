@@ -56,6 +56,7 @@ words such as `FINAL`, `LOCKED`, `AUTHORITATIVE`, or `SOURCE OF TRUTH`.
 | Document | Sole responsibility |
 |---|---|
 | [`architecture/alpha-architecture-contract.md`](architecture/alpha-architecture-contract.md) | Cross-layer mechanisms, ownership, persistence, events, packages, sessions, lifecycle, desktop boundaries, and architecture acceptance. |
+| [`architecture/combat-lab.md`](architecture/combat-lab.md) | The Combat Lab: the desktop app's play page and engine in a browser page, a fight as data, how it is built and what keeps it the same as the app. |
 | [`architecture/harness-limits.md`](architecture/harness-limits.md) | The register of every limit the harness declares (sizes, counts, retries, timeouts), each with its reason and the leading harness that does the same (contract §9.4). |
 | [`architecture/tool-arguments.md`](architecture/tool-arguments.md) | How a GM or Builder tool parses its arguments into a type where they enter and builds its reply from one. |
 
@@ -118,6 +119,7 @@ the complete documentation set. Their original dates and evidence limits remain 
 - [`agents/triage-labels.md`](agents/triage-labels.md): repository triage conventions.
 - [`reference/character-card-import.md`](reference/character-card-import.md): implemented character import reference.
 - [`reference/character-chat.md`](reference/character-chat.md): implemented direct character chat reference.
+- [`reference/character-building.md`](reference/character-building.md): how a Ruleset declares character creation and level-ups.
 - [`incidents/2026-08-20-context-window-capacity-postmortem-and-implementation-plan.md`](incidents/2026-08-20-context-window-capacity-postmortem-and-implementation-plan.md): historical incident evidence.
 - [`incidents/2026-08-20-new-campaign-selector-postmortem-and-fix.md`](incidents/2026-08-20-new-campaign-selector-postmortem-and-fix.md): historical selector incident evidence.
 - [`research/provider-spec-2026-10-16/LOCAL-CUSTOM-SUBSCRIPTION.md`](research/provider-spec-2026-10-16/LOCAL-CUSTOM-SUBSCRIPTION.md): local, custom and subscription provider boundaries.
@@ -134,6 +136,7 @@ the complete documentation set. Their original dates and evidence limits remain 
 | [`operations/windows-release-checklist.md`](operations/windows-release-checklist.md) | The order of the Windows release steps (checks, build, installed-app pass, staging, publishing) for the Rust build. |
 | [`operations/dependency-advisories.md`](operations/dependency-advisories.md) | The RustSec advisories accepted rather than fixed, each with its reason and what would bring it back. |
 | [`rust-port/release-build.md`](rust-port/release-build.md) | The Rust release build: commands, the release layout and notices, version stamps, and the release-payload checks with the Python tests they replace. The commands are `cargo xtask` ([`xtask/README.md`](../xtask/README.md), the whole release flow). |
+| [`rust-port/differences.md`](rust-port/differences.md) | Intentional differences from 0.4.1, the player impact and the checks that cover them. New ones are files in [`rust-port/differences/`](rust-port/differences/README.md). |
 | [`rust-port/comparison-tool.md`](rust-port/comparison-tool.md) | The comparison tool (`sylvia-compare`): recording and checking owner, WebUI and browser sessions against the recorded 0.4.1 behaviour, and writing a session. |
 | [`rust-port/third-party-ports.md`](rust-port/third-party-ports.md) | Third-party code the Rust port translates and the native libraries it loads, with versions and licences. |
 | [`testing/feature-map.json`](testing/feature-map.json) | Player-facing features linked to their contract sections and existing checks; a supporting reference, not acceptance or run results. |
@@ -141,6 +144,7 @@ the complete documentation set. Their original dates and evidence limits remain 
 | [`design/engine-actions.md`](design/engine-actions.md) | The #291 design: facts the engine works out from game state, no accept-then-fail, an exit for every pending state, precise refusals, the build-time check, the guarantee test and its pull requests. |
 | [`design/engine-actions-inventory.md`](design/engine-actions-inventory.md) | Every input of every public SRD Lite tool, with where its value comes from after #291. Generated; see the design. |
 | [`design/map-facts-and-map-casting.md`](design/map-facts-and-map-casting.md) | The #747 and #828 design: the survey of every point, area and summon input in SRD Lite, the facts that measure them in a fight, area spells finding their own creatures, the fight's map after the fight, decisions for the harder groups, spells cast from the Combat map by shape, and its pull requests. |
+| [`design/gm-response-beats.md`](design/gm-response-beats.md) | The #956 design: a GM response delivered as beats (words first, then the mechanics they introduce), the owner's presentation point for a live response, Stop, Retry and resume beat by beat, lasting truth with one disposition, the changed GM texts and its pull requests. |
 | [`design/no-ruleset-campaigns.md`](design/no-ruleset-campaigns.md) | The #571 design: the No Ruleset interview (Plan, party from character cards), the party and world as Campaign State records with notes, the GM guide and context, the Party and World panels, 0.4.1 campaigns, the sessions that change and its pull requests. |
 | [`design/effects-system.md`](design/effects-system.md) | The #917 design: the effect components, the files a Ruleset ships (`ui/effects.json` recipes, `ui/props/` drawings, `ui/sounds/` with their licences), the engine's `effect` step and its one typed event, what effects may show, TD's shots and weapon handling on the components, rendering cost, settings and the GM's view, and its pull requests. |
 | [`design/one-prompt-campaigns.md`](design/one-prompt-campaigns.md) | The #722 design: one prompt to a No Ruleset campaign; Builder's research tools (the provider's own web tools first, Sylvia's `web_fetch` and `web_search` otherwise) compared with an agent in T3 Code, the world file for large casts, the build and setup screens, and its pull requests. |

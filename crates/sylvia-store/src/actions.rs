@@ -884,7 +884,8 @@ pub(crate) fn validate_participant_mutations(
 }
 
 /// Whether the acting package is the current exact authority along the participant's committed lineage, and every package on that
-/// lineage still declares the participant's unchanged character contract.
+/// lineage keeps the saved participant valid, by the rule a rules update is reviewed by
+/// ([`fields_added_by`](sylvia_domain::package_library::ParticipantArtifactDeclaration::fields_added_by)).
 fn participant_owner_is_current(
     connection: &rusqlite::Connection,
     campaign_id: &str,
@@ -908,7 +909,7 @@ fn participant_owner_is_current(
             connection,
             (entry.package_id(), entry.version(), entry.sha256()),
         )?;
-        if !declared.contains(&declaration) {
+        if !declared.iter().any(|item| declaration.fields_added_by(item).is_some()) {
             return Ok(false);
         }
     }

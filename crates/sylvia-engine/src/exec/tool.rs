@@ -2,13 +2,18 @@
 
 use super::bridge::StateBridge;
 use super::context::{ChoiceControl, Combat, ExecutionContext, Extras, NestedMode, ProcedureExecutor};
-use super::effects::execute_effects;
+use super::effects::{execute_effects, refresh_entity_snapshots};
 use super::error::ExecError;
+use super::spending::{self, BridgeCounts, Ledger, Plan};
 use super::template::resolve_template;
 use crate::dice::Dice;
+use crate::expr::eval::{evaluate_expression, EvalContext};
 use crate::expr::value::{py_eq, Dict, Object, Value};
 use crate::expr::ExecutionBudget;
+use crate::ruleset::expression_names;
+use crate::ruleset::resources::{spends_of, Spend, ENTITY_ROOT};
 use crate::ruleset::runtime_tables::{ToolDef, ToolParameter};
+use std::collections::BTreeSet;
 use sylvia_base::yaml::Data;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -25,6 +30,12 @@ pub struct ToolResult {
     pub logs: Value,
     pub public_context: Option<Value>,
     pub private_random_sampled: bool,
+    /// A decided run's cost, paid or not: the cost the player is told, and with a refusal for
+    /// what can't be paid, the cost that refused it.
+    pub cost: Vec<spending::Cost>,
+    /// A refusing precondition's own words for the player (its `reason`), when it declares them:
+    /// the first failed precondition's.
+    pub player_reason: Option<String>,
 }
 
 impl Default for ToolResult {
@@ -42,6 +53,8 @@ impl Default for ToolResult {
             logs: Value::list(Vec::new()),
             public_context: None,
             private_random_sampled: false,
+            cost: Vec::new(),
+            player_reason: None,
         }
     }
 }
@@ -154,6 +167,8 @@ pub struct ExecTool {
     pub pre_conditions: Value,
     pub effects: Value,
     pub range: Value,
+    /// What a decided run pays (`exec/spending.rs`).
+    pub spends: Option<Vec<Spend>>,
 }
 
 impl ExecTool {
@@ -164,6 +179,7 @@ impl ExecTool {
             pre_conditions: data_value(&tool.pre_conditions),
             effects: data_value(&tool.effects),
             range: data_value(&tool.range),
+            spends: spends_of(&tool.spends),
         }
     }
 }
@@ -186,6 +202,15 @@ pub trait ToolHost {
         _bridge: Option<&dyn StateBridge>,
     ) -> Result<Dict, ExecError> {
         Ok(params)
+    }
+    /// What a failed expression gives in this ruleset's calls.
+    fn expression_failure(&self) -> super::context::ExpressionFailure {
+        super::context::ExpressionFailure::KeepText
+    }
+    /// The Ruleset's resources and the turn boundaries that refresh them; `None` when it
+    /// declares no resources, so nothing is spent or refreshed.
+    fn ledger(&self) -> Option<&Ledger> {
+        None
     }
 }
 
@@ -225,17 +250,41 @@ fn count_bound(bound: &Value) -> Option<i64> {
     }
 }
 
+/// Whether an expression reads one of an option check's open inputs: the input itself, or its
+/// id (`_<name>_id`). Text that isn't an expression is read for its placeholders.
+pub fn reads_open(expression: &str, open: &BTreeSet<String>) -> bool {
+    if open.is_empty() {
+        return false;
+    }
+    let roots = expression_names::roots_read(expression)
+        .unwrap_or_else(|| expression_names::placeholder_roots(expression));
+    any_open(&roots, open)
+}
+
+/// Whether a text's `{placeholders}` name one of an option check's open inputs.
+fn names_open(text: &str, open: &BTreeSet<String>) -> bool {
+    !open.is_empty() && any_open(&expression_names::placeholder_roots(text), open)
+}
+
+fn any_open(roots: &BTreeSet<String>, open: &BTreeSet<String>) -> bool {
+    open.iter().any(|name| roots.contains(name) || roots.contains(&format!("_{name}_id")))
+}
+
 fn validate_params(
     tool: &ExecTool,
     params: &Dict,
     bridge: Option<&dyn StateBridge>,
     unknown: &mut Vec<String>,
+    open: &BTreeSet<String>,
 ) -> Result<Vec<String>, ExecError> {
     let mut errors = Vec::new();
     for parameter in &tool.parameters {
         let name = parameter.name_text();
         let value = params.get(&name).cloned().unwrap_or(Value::None);
         if parameter.required.truthy() && (value == Value::None || is_text(&value, "")) {
+            if open.contains(&name) {
+                continue;
+            }
             errors.push(format!("Missing required parameter '{name}'"));
             continue;
         }
@@ -432,6 +481,8 @@ fn build_context<'a>(
         list_history: Vec::new(),
         procedure_executor: procedure,
         nested_mode: mode,
+        expression_failure: host.expression_failure(),
+        unfilled_placeholders: std::cell::RefCell::default(),
     };
     if let Some(bridge) = ctx.state_bridge.as_deref() {
         if bridge.entity_exists("state") {
@@ -611,7 +662,7 @@ pub fn prepare_tool_context<'a>(
         merged.insert(key.clone(), value.clone());
     }
     let mut unknown = Vec::new();
-    let errors = validate_params(tool, &merged, bridge.as_deref(), &mut unknown)?;
+    let errors = validate_params(tool, &merged, bridge.as_deref(), &mut unknown, &budget.open_inputs)?;
     if !errors.is_empty() {
         let mut unique: Vec<String> = Vec::new();
         for id in unknown {
@@ -631,17 +682,19 @@ pub fn prepare_tool_context<'a>(
     let mut ctx = build_context(tool, &merged, bridge, host, combat, budget, dice, choice, procedure, mode);
     inject_distance_vars(tool, &merged, &mut ctx);
     let mut failures: Vec<String> = Vec::new();
+    let mut player_reason: Option<String> = None;
     let mut evaluation_error: Option<String> = None;
     let conditions = match &tool.pre_conditions {
         Value::List(items) | Value::Tuple(items) => (**items).clone(),
         _ => Vec::new(),
     };
     for condition in &conditions {
-        let (expression, template) = match condition {
-            Value::Str(text) => (text.to_string(), "Pre-condition failed".to_owned()),
+        let (expression, template, reason) = match condition {
+            Value::Str(text) => (text.to_string(), "Pre-condition failed".to_owned(), None),
             Value::Dict(map) => (
                 map.get("condition").map_or_else(String::new, Value::to_str),
                 map.get("error").map_or_else(|| "Pre-condition failed".to_owned(), Value::to_str),
+                map.get("reason").map(Value::to_str),
             ),
             other => {
                 return Err(ExecError::Python {
@@ -650,10 +703,16 @@ pub fn prepare_tool_context<'a>(
                 })
             }
         };
+        if reads_open(&expression, &budget.open_inputs) || names_open(&template, &budget.open_inputs) {
+            continue;
+        }
         match ctx.with_eval(|eval| crate::expr::evaluate_condition(&expression, eval)) {
             Ok(true) => {}
             Ok(false) => {
                 let message = resolve_template(&template, &ctx);
+                if failures.is_empty() {
+                    player_reason = reason.map(|reason| resolve_template(&reason, &ctx));
+                }
                 if !failures.contains(&message) && failures.len() < 64 {
                     failures.push(message);
                 }
@@ -665,6 +724,13 @@ pub fn prepare_tool_context<'a>(
             }
         }
     }
+    if let Err(error) = ctx.take_unfilled_placeholders() {
+        return Ok(Prepared::Result(Box::new(ToolResult::failure(
+            tool_name,
+            format!("Pre-condition evaluation error: {}", error.message()),
+            "precondition_evaluation",
+        ))));
+    }
     if !failures.is_empty() {
         if evaluation_error.is_some() && failures.len() < 64 {
             failures.push(
@@ -675,6 +741,7 @@ pub fn prepare_tool_context<'a>(
         let first = failures[0].clone();
         let mut result = failure_with_context(&ctx, first, "precondition")?;
         result.failure_reasons = failures;
+        result.player_reason = player_reason;
         return Ok(Prepared::Result(Box::new(result)));
     }
     if let Some(error) = evaluation_error {
@@ -684,7 +751,102 @@ pub fn prepare_tool_context<'a>(
             "precondition_evaluation",
         ))));
     }
+    if let Some(ledger) = host.ledger() {
+        if let Some(unpaid) = settle(tool, ledger, host, &mut ctx)? {
+            let mut result = failure_with_context(&ctx, unpaid.clone(), "precondition")?;
+            result.failure_reasons = vec![unpaid];
+            result.cost = std::mem::take(&mut ctx.extras.cost);
+            return Ok(Prepared::Result(Box::new(result)));
+        }
+    }
     Ok(Prepared::Context(Box::new(ctx)))
+}
+
+/// A count expression over a holder's entity (`actor_state`), as a refresh or refill gives it.
+fn holder_count(host: &dyn ToolHost) -> impl Fn(&Value, &str) -> Option<i64> + '_ {
+    move |holder, expression| {
+        let mut vars = Dict::new();
+        vars.insert(ENTITY_ROOT.into(), holder.clone());
+        let empty = Dict::new();
+        let combat = Value::dict(Dict::new());
+        let eval = EvalContext {
+            params: &empty,
+            vars: &vars,
+            entities: &empty,
+            combat_state: &combat,
+            ruleset_config: host.ruleset_config(),
+            definitions: host.definitions(),
+            budget: None,
+            required_inputs: false,
+        };
+        match evaluate_expression(expression, &eval).ok()? {
+            Value::Int(count) => Some(count),
+            _ => None,
+        }
+    }
+}
+
+/// The turn boundaries and the cost of a run whose preconditions passed. A fight end refreshes
+/// every holder and stops the turns; a turn start refreshes its holder and starts them; both on
+/// any run, nested or not. Only a decided run (the outermost: a player's action, a GM call, a
+/// queued step, the automatic turn end) pays: its plan's charges are kept for [`execute_tool`],
+/// or the player's words for what it can't pay are returned. A run from another tool's effects,
+/// a procedure or a trigger is a level deeper and never pays. Nothing here commits.
+fn settle(
+    tool: &ExecTool,
+    ledger: &Ledger,
+    host: &dyn ToolHost,
+    ctx: &mut ExecutionContext<'_>,
+) -> Result<Option<String>, ExecError> {
+    let evaluate = holder_count(host);
+    let decided = ctx.budget.call_depth.get() == 0;
+    let Some(bridge) = ctx.state_bridge.as_deref_mut() else {
+        return Ok(None);
+    };
+    let mut wrote = false;
+    if ledger.ends_fight(&tool.name) {
+        for entity in bridge.entity_ids() {
+            wrote |= spending::refresh(bridge, &ledger.resources, None, &entity, &evaluate)?;
+        }
+        spending::set_turns_running(bridge, false);
+    }
+    if let Some(start) = ledger.turn_start.get(&tool.name) {
+        if let Some(Value::Str(entity)) = ctx.params.get(&start.holder) {
+            if bridge.entity_exists(entity) {
+                wrote |=
+                    spending::refresh(bridge, &ledger.resources, start.kind.as_deref(), entity, &evaluate)?;
+            }
+        }
+        spending::set_turns_running(bridge, true);
+    }
+    if wrote {
+        refresh_entity_snapshots(ctx)?;
+    }
+    let (true, Some(spends)) = (decided, &tool.spends) else { return Ok(None) };
+    let open = &ctx.budget.open_inputs;
+    let holds = |when: &str| {
+        if reads_open(when, open) {
+            return Ok(None);
+        }
+        ctx.with_eval(|eval| crate::expr::evaluate_condition(when, eval)).map(Some).map_err(|error| {
+            ExecError::ruleset_expression(format!("the cost's condition {when:?}: {}", error.message()))
+        })
+    };
+    let spends = spending::applying(spends, &ctx.params, open, &holds)?;
+    let Some(bridge) = ctx.state_bridge.as_deref() else { return Ok(None) };
+    let running = spending::turns_running(bridge.combat());
+    let counts = BridgeCounts { bridge, evaluate: &evaluate };
+    Ok(match spending::plan(&spends, &ledger.resources, &ctx.params, &counts, running)? {
+        Plan::Pay { cost, charges } => {
+            ctx.extras.charges = charges;
+            ctx.extras.cost = cost;
+            None
+        }
+        Plan::Unpaid { cost, short } => {
+            ctx.extras.cost = cost;
+            Some(spending::unpaid_text(&short))
+        }
+    })
 }
 
 /// Runs one tool. A suspended choice is the only exception that leaves it.
@@ -713,6 +875,14 @@ pub fn execute_tool(
         Prepared::Result(result) => return Ok(*result),
         Prepared::Context(ctx) => ctx,
     };
+    // A preflight only looks: its run is thrown away and is never the decided one.
+    let charges = std::mem::take(&mut ctx.extras.charges);
+    if mode != NestedMode::Preflight && !charges.is_empty() {
+        if let Some(bridge) = ctx.state_bridge.as_deref_mut() {
+            spending::charge(bridge, &charges)?;
+        }
+        refresh_entity_snapshots(&mut ctx)?;
+    }
     let effects = host.tool(tool_name).expect("prepared tools exist").effects.clone();
     match execute_effects(&effects, &mut ctx, host) {
         Ok(()) => {}
@@ -737,6 +907,7 @@ pub fn execute_tool(
         narrative_hooks: collect_narrative(&ctx),
         narrative_directives: collect_directives(&ctx)?,
         logs: logs(&ctx),
+        cost: std::mem::take(&mut ctx.extras.cost),
         ..ToolResult::default()
     })
 }

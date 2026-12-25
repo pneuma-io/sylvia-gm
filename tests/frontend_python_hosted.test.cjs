@@ -189,6 +189,22 @@ test('response blocks keep order, safe text and the legacy fallback', () => {
   assert.ok(legacy.includes('Old prose'));
 });
 
+test('each speech box starts with an empty portrait slot naming its speaker', () => {
+  const html = frontend.renderResponseBlocks([
+    { kind: 'npc_dialogue', speaker_label: 'Chloe', speaker_id: 'entity.chloe', text: 'Come in.' },
+    { kind: 'npc_dialogue', speaker_label: 'The "guard"', text: 'Go.' },
+    { kind: 'narration', text: 'She steps aside.' },
+  ], '');
+  assert.ok(html.includes(
+    '<section class="response-block npc-dialogue" aria-label="NPC dialogue">' +
+      '<span class="speaker-portrait" data-speaker-name="Chloe" data-speaker-id="entity.chloe" aria-hidden="true"></span>' +
+      '<div class="response-label">Chloe</div>',
+  ));
+  // An anonymous speaker has a name and no id; the name is escaped as an attribute.
+  assert.ok(html.includes('<span class="speaker-portrait" data-speaker-name="The &quot;guard&quot;" aria-hidden="true"></span>'));
+  assert.equal(html.split('class="speaker-portrait"').length - 1, 2);
+});
+
 // ---- product decisions ----
 
 test('no D&D or TTRPG assumptions in the frontend', () => {

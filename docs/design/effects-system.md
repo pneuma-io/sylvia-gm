@@ -298,14 +298,17 @@ The player-known boundary covers everything an event carries:
   public context gives: `params: {damage_type: damage_type}` reads the published
   `damage_type`. A field the mechanic did not publish (spatial results, private state, anything
   outside an explicit `publish`) is not available, and the param is left out. Params choose looks
-  (a palette by damage type); they are not a way to show text.
+  (a palette by damage type), and a label may repeat one the card already shows; they are not
+  a way to show new text.
 - **Labels.** A `token_cue` may show a short label ("−24", "Prone"). The owner draws it only when
   that exact text appears in the action's result card as the viewer receives it, which is what
   the player already sees for that action. So a Ruleset that hides an enemy's hit points, by not
   showing their damage in its card, never shows a damage label either; a hidden creature has no
   token cue at all (it is not a target the player can see); and a WebUI player, a panel window or
-  any other viewer gets the labels of the card it is shown. The recipe chooses which card value
-  a label uses (`"label": "damage_dealt"`, a card detail's key); it cannot supply text.
+  any other viewer gets the labels of the card it is shown. The recipe chooses which value a
+  label shows by naming one of the event's params (`"label": "damage_dealt"`), and the owner
+  draws it only when that value is also one of the card's summary or detail values; the recipe
+  cannot supply text.
 
 ## 8. The package files
 
@@ -358,14 +361,40 @@ Canonical JSON like `ui/panel-layout.json`, at most 64 KiB:
 }
 ```
 
+The `props` table and `prop_motion` steps are admitted from PR 4 (prop motion); until then a
+file with them is refused.
+
 - `palette` is a palette name, an inline palette, or `{"param": "damage_type", "default": "force"}`
   to choose by the event's damage type, so one recipe serves every damage type.
-- `use` makes a recipe a copy of another with only `palette`, `size_scale` or sounds changed: the
-  "grouped by shape and damage type" rule. Chains of `use` are one deep.
+- `use` makes a recipe a copy of another with only `palette`, `size_scale` (0.25 to 4) or sounds
+  changed (`"sounds": {"whoosh": "hiss"}`, a sound the copied steps play and its replacement):
+  the "grouped by shape and damage type" rule. Chains of `use` are one deep.
 - Prop keyframes are typed numbers (`x`, `y`, `rotate`, `scale`, `opacity`, `offset`) and a named
   easing, never CSS text.
 - Colours are `#RRGGBB`; every number has a range; component, style, anchor, outcome and easing
   names are closed enums; unknown fields are refused.
+
+**Step fields.** Every step has `component`, `anchor` and `style`, and may have `start`,
+`delay_ms` (0 to 2000), `when` and `sound`. The look fields a component draws with are the only
+others it accepts:
+
+| Component | Anchors | Look fields | Default `duration_ms` |
+| --- | --- | --- | --- |
+| `projectile` | `targets`, `point`, `aim`, `path` | `size`, `width`, `color`, `travel_ms` (400), `duration_ms` (its fade), `curve`, `arc`, `count`, `stagger_ms` | 300 |
+| `beam` | `targets`, `path` | `width`, `color`, `travel_ms` (200), `duration_ms` (its hold; a 250 ms fade follows) | 300 |
+| `area_burst` | `area`, `segment` | `color`, `duration_ms` | 900 |
+| `impact` | `targets`, `path_contacts`, `path_origin`, `point`, `aim`, `segment` | `size`, `color`, `duration_ms` | 400 |
+| `token_cue` | `targets`, `source` | `color`, `duration_ms`, `label` | 1200 |
+| `appear`, `vanish` | `point`, `source`, `targets` | `size`, `color`, `duration_ms` | 700 |
+| `forced_movement` | `moves` | `width`, `color`, `duration_ms` | 500 |
+
+Ranges: `size` 0.1 to 60 map units, `width` 0.5 to 12 pixels, `travel_ms` up to 3000,
+`duration_ms` up to 4000, `curve` -1 to 1, `arc` 0 to 2, `count` 1 to 10, `stagger_ms` up to
+1000. A volley's key moment is its last dart's arrival. `when` lists outcomes only on a
+`targets` step and contact kinds only on a `path_contacts` step. A `label` is an event
+param name (`a-z`, `0-9`, `_`), shown as section 7 says. Recipe, palette, sound, lasting and state names follow the
+engine's recipe name rule (1 to 64 of `a-z`, `0-9`, `_`, `.` and `-`). A file has at most 64
+palettes, 64 sounds, 512 recipes and 128 lasting entries; a recipe has 1 to 16 steps.
 
 ### Lasting looks
 
@@ -428,7 +457,15 @@ A sound table entry is one of two shapes, and the slot takes either:
 
 Every packaged file needs an entry in `ui/sounds/sources.json`: title, author, source URL, licence
 and attribution text. Licences are limited to `CC0-1.0`, `CC-BY-3.0`, `CC-BY-4.0` and the
-publisher's own work; admission refuses a file without an entry or with another licence. The
+publisher's own work (`own-work`, the only one that may leave `source_url` empty); a CC BY
+entry needs its attribution text. Admission refuses a file without an entry, an entry for a file
+no sound plays, or another licence:
+
+```json
+{"files": {"ui/sounds/rifle-shot.mp3": {"attribution": "Rifle shot by A. Person, CC BY 4.0",
+  "author": "A. Person", "licence": "CC-BY-4.0", "source_url": "https://example.org/rifle-shot",
+  "title": "Rifle shot"}}, "format": 1}
+``` The
 release build adds every CC BY attribution from the packages it ships to the release's
 third-party notices, and the app's About screen lists each installed package's sound credits, so
 an attribution travels with every copy. A Ruleset without sounds is silent; Sylvia adds none.
@@ -441,7 +478,8 @@ checks, run where the archive is admitted (beside `parse_panel_layout`), so a ba
 the package with the file and the field named. It also checks that every `use`, palette, sound,
 prop and prop part resolves, that every recipe fits in 4 seconds, that every file under `ui/props/`
 and `ui/sounds/` is used, and that the primary Ruleset declares `effects.v1`. Ruleset source
-build checks that every literal `recipe:` in a `play_effect` step names a recipe in the file; a
+build (the Builder source's `effects` section, which becomes `ui/effects.json` and adds
+`effects.v1`) checks that every literal `recipe:` in a `play_effect` step names a recipe in the file; a
 templated name (`'{_ms}'`) is checked by the Ruleset's tests, and at run time an unknown name
 marks the action's effects unavailable rather than failing.
 
@@ -607,14 +645,16 @@ in, one lane at a time.
    **2b. Event additions:** `aim_point`, `segment`, `moves`, target `intensity`, the `critical`
    outcome, cell-set areas, bands and `area_clip` in the step and the event, with engine tests.
    Small and engine-only, before PR 3 fixes the file format.
-3. **The package files and the component runtime with TD on it:** `ui/effects.json` (with its
-   `lasting` table),
-   `ui/props/` and `ui/sounds/` admission, the Builder `effects` source section, owner-side
-   resolution with the frozen shot reading and the `effects` projection (the re-record above), `effect-playback.js`,
-   `effect-components.js`, and TD's shots playing through the built-in `shot_effect` recipe, with
-   captures before and after.
-4. **Prop motion:** the `prop_motion` component and the asset command; TD's weapon handling moves
-   over when TD's package arrives (section 11).
+3. **The package files and the component runtime with TD on it**, in two PRs:
+   - **3a. The file format:** `ui/effects.json` (with its `lasting` table), `ui/sounds/` and
+     `ui/sounds/sources.json` admission, and the Builder `effects` source section. Nothing a
+     player sees changes. TD can build its package against it once it is on main.
+   - **3b. The runtime:** owner-side resolution with the frozen shot reading and the `effects`
+     projection (the re-record above), `effect-playback.js`, `effect-components.js`, and TD's
+     shots playing through the built-in `shot_effect` recipe, with captures before and after.
+4. **Prop motion:** the `props` table, `ui/props/` admission (refused until then), the
+   `prop_motion` component and the asset command; TD's weapon handling moves over when TD's
+   package arrives (section 11).
 5. **The four spells:** SRD Lite's first bump with the `play_effect` steps and four recipes; real
    captures (video and stills) in the app; the cost measurement. **Stop for Daniel's look.**
 6. **The roster:** the second SRD Lite bump with recipes for every spell with a visible result,

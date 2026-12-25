@@ -77,3 +77,125 @@ test('malformed saved cards cannot be folded into routine activity or shared-wri
     assert.match(html,/cannot be displayed/);
   }
 });
+
+test('a refused character check leaves the chat once a later check of the same kind for the same draft passes', () => {
+  const sandbox = { window: {}, document: { addEventListener() {} } };
+  runFrontend(sandbox);
+  const superseded = (contents) => [...sandbox.window.SylviaResultCards.supersededCheckFailures(contents)];
+  // Saved checks carry the model's arguments as JSON text: the inline draft's participant, or the file.
+  const inline = (name) => JSON.stringify({ summary: 's', participant: { name, level: 1 }, entity_state: '{}' });
+  const file = (path) => JSON.stringify({ path, expected_version: 'a'.repeat(64) });
+  const check = (tool_name, args, result) => ({ tool_name, arguments: args, result });
+  const refused = (tool_name, args) => check(tool_name, args, { success: false, status: 'rejected' });
+  const draftPassed = (args) => check('check_participant_draft', args, { success: true, status: 'valid_draft' });
+  const neri = inline('Neri Vale');
+  assert.deepEqual(superseded([refused('check_participant_draft', neri), null, draftPassed(neri)]), [0]);
+  // The name is the character's, whatever its case or spacing.
+  assert.deepEqual(superseded([refused('check_participant_draft', neri), draftPassed(inline(' neri vale '))]), [0]);
+  // Another character's passing check leaves this one's refusal showing.
+  assert.deepEqual(superseded([refused('check_participant_draft', neri), draftPassed(inline('Bram Alder'))]), []);
+  // A file draft is named by its path, as the check or the later save gives it.
+  const saved = check('publish_participant_artifact_file', file('characters\\neri.json'), {
+    success: true,
+    status: 'published',
+  });
+  assert.deepEqual(
+    superseded([
+      refused('check_participant_draft_file', file('./characters/neri.json')),
+      refused('check_participant_draft_file', file('characters/bram.json')),
+      saved,
+    ]),
+    [0],
+  );
+  // The usual order: check inline, fix, write the file, check the file. The owner names the file's
+  // character in its result, so the file check answers the inline refusal.
+  const fileCheck = (path, character_name, result) =>
+    check('check_participant_draft_file', file(path), { ...result, draft_path: path, character_name });
+  assert.deepEqual(
+    superseded([
+      refused('check_participant_draft', neri),
+      fileCheck('drafts/neri.json', 'Neri Vale', { success: true, status: 'valid_draft' }),
+    ]),
+    [0],
+  );
+  // A name on both sides decides, whatever the files: another character's file passing leaves it.
+  assert.deepEqual(
+    superseded([
+      fileCheck('drafts/neri.json', 'Neri Vale', { success: false, status: 'rejected' }),
+      fileCheck('drafts/neri.json', 'Bram Alder', { success: true, status: 'valid_draft' }),
+    ]),
+    [],
+  );
+  // A refusal that names no draft stays: nothing shows the Builder fixed it.
+  assert.deepEqual(superseded([refused('check_participant_draft', '{not json'), draftPassed(neri)]), []);
+  assert.deepEqual(superseded([check('check_participant_draft', undefined, { success: false, status: 'rejected' }), draftPassed(neri)]), []);
+  // A profile check is another kind: a passing draft check leaves its refusal showing.
+  const profile = file('profiles/neri.md');
+  assert.deepEqual(superseded([refused('check_character_profile_draft', profile), draftPassed(neri)]), []);
+  assert.deepEqual(
+    superseded([refused('publish_character_profile', profile), check('check_character_profile_draft', profile, { success: true, valid: true })]),
+    [0],
+  );
+  // The newest refusal stays until something passes after it, and an error is not a refusal.
+  assert.deepEqual(superseded([draftPassed(neri), refused('check_participant_draft', neri)]), []);
+  assert.deepEqual(superseded([check('check_participant_draft', neri, { status: 'error' }), draftPassed(neri)]), []);
+});
+
+test('a refused character shows its Ruleset rule in plain words, and any other refusal one plain line', () => {
+  const card = (result) => app().toolResultMarkup({ tool_name: 'check_participant_draft', result }, '');
+  const rule = card({
+    success: false,
+    status: 'rejected',
+    code: 'character_initial_state_rule_rejected',
+    message: "This spell lineage must match the character's species.",
+    validation_errors: [
+      {
+        code: 'character_initial_state_rule_rejected',
+        phase: 'character_initial_state',
+        message: "This spell lineage must match the character's species.",
+        path: 'initial_state_validation',
+        guidance: "Correct the indicated character choice or the Ruleset's validation declaration.",
+      },
+    ],
+  });
+  assert.match(rule, /This spell lineage must match the character(&#39;|')s species\./);
+  assert.equal((rule.match(/spell lineage/g) || []).length, 1, 'the same reason shows once');
+  assert.doesNotMatch(rule, /initial_state_validation|Correct the indicated|validation declaration/);
+  // Refusals written for the Builder, the validator's own words, and schema issues with no sentence
+  // read as one plain line: only a Ruleset rule's refusal is shown in its words.
+  const validator = (code, message) => ({
+    success: false,
+    status: 'rejected',
+    code,
+    message,
+    validation_errors: [{ code, phase: 'character_initial_state', message, path: 'participant' }],
+  });
+  for (const result of [
+    validator('command_rejected', 'Initial character state is invalid'),
+    validator('character_initial_state_schema_invalid', 'Initial character state does not match its Ruleset schema'),
+    validator('command_rejected', 'This Ruleset has not declared complete character creation data'),
+    validator('character_initial_state_validation_failed', "The Ruleset could not validate the character's declared choices."),
+    { success: false, status: 'rejected', code: 'participant_artifact_invalid', message: 'Correct entity_state and retry.' },
+    {
+      success: false,
+      status: 'rejected',
+      code: 'participant_artifact_invalid',
+      message: 'Correct participant against the selected Ruleset schema and retry.',
+      validation_issues: [{ path: 'participant.level', kind: 'wrong_type', expected_type: 'integer' }],
+    },
+    { success: false, status: 'rejected', code: 'stale_file', message: 'Draft changed. Read and reconcile it.' },
+  ]) {
+    const line = card(result);
+    assert.match(line, /Some of this character(&#39;|')s details don(&#39;|')t fit the rules yet/);
+    assert.doesNotMatch(line, /Correct |participant\.level|Wrong Type|reconcile|Initial character state|declared/);
+  }
+});
+
+test('a checked character draft says it is ready to save in plain words', () => {
+  const card = app().toolResultMarkup(
+    { tool_name: 'check_participant_draft', result: { success: true, status: 'valid_draft', published: false } },
+    '',
+  );
+  assert(card.includes('Its starting numbers are worked out, and it is ready to save.'));
+  assert.doesNotMatch(card, /computed starting values|publication/);
+});

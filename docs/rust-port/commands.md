@@ -53,7 +53,11 @@ Ported: 136 of 136 (#561 removed `model_guidance`), plus two added after the por
 | `display_snapshot` | `campaigns.handle_display_snapshot` | yes | yes | `campaign-snapshots`, `startup` |
 | `player_projection` | `campaigns.handle_player_projection` | yes | yes | `library-commands` |
 | `player_projection_page` | `campaigns.handle_player_projection_page` | yes | yes | `stop-redirect` |
+| `player_projection_update` | Rust only (#1012): `sylvia_commands::campaign_reads::handle_player_projection_update` | yes | yes | none: `sylvia-app/tests/player_projection_update.rs` |
 | `campaign_panels` | `actions.handle_campaign_panels` | yes | yes | `campaign-panels` |
+| `campaign_portraits` | Rust only (#974): `portraits::handle_campaign_portraits` | yes | yes | none: `sylvia-owner/tests/campaign_portraits.rs`, `imported_portraits.rs` |
+| `portrait_image` | Rust only (#974): `portraits::handle_portrait_image` | yes | yes | none: `sylvia-owner/tests/campaign_portraits.rs`, `imported_portraits.rs` |
+| `saved_lorebook` | Rust only (#1171): `campaigns::library::handle_saved_lorebook` | yes | yes | none: `sylvia-owner/tests/imported_lore.rs` |
 | `action_sequence` | `actions.handle_action_sequence` | yes | yes | `sequences-panels` |
 | `compose_action_sequence` | `actions.handle_compose_action_sequence` | yes | yes | `sequences-panels` |
 | `execute_action_sequence` | `actions.handle_compose_action_sequence` | yes | yes | `sequences-panels` |
@@ -112,8 +116,8 @@ Ported: 136 of 136 (#561 removed `model_guidance`), plus two added after the por
 | `reconnect_stream` | `sessions.handle_reconnect_stream` | yes | yes | `session-reads`, `stream-leases` |
 | `reconnect_provider_stream` | `providers.handle_reconnect_provider_stream` | yes | yes | `stream-leases` |
 | `install_package` | `packages.handle_install_package` | no | yes | `package-install` |
-| `confirm_character_card_import` | `packages.handle_confirm_character_card_import` | yes | yes | `card-import` |
-| `preview_character_card_file` | `packages.handle_confirm_character_card_import` | no | yes | `card-import` |
+| `confirm_character_card_import` | `packages.handle_confirm_character_card_import` | yes | yes | `card-import`, `imported-lore` (a lorebook) |
+| `preview_character_card_file` | `packages.handle_confirm_character_card_import` | no | yes | `card-import`, `imported-lore` (a lorebook) |
 | `install_package_file` | `packages.handle_install_package_file` | no | yes | `package-install`, `webui-package-upload` |
 | `start_guided_campaign` | `campaigns.handle_start_guided_campaign` | yes | yes | `ruleless-turn`, `stop-redirect`, `fail-retry`, `reopen` (No Ruleset; an installed Ruleset is proven by `sylvia-app/tests/guided.rs`), `srd-mechanics-turn` (a saved Plan) |
 | `create_guided_campaign_draft` | `campaigns.handle_create_guided_campaign_draft` | yes | yes | `ruleless-turn`, `stop-redirect`, `fail-retry`, `reopen` (step 2 or 3) |

@@ -23,7 +23,8 @@ async function openPage(browser) {
       patches: [
         ["await chooseChatStart({\n      role: 'builder', title: 'Start Builder', action: 'Build my campaign'",
           "await window.testChatStart({\n      role: 'builder', title: 'Start Builder', action: 'Build my campaign'"],
-        ['const gameMasterStart = await chooseChatStart({', 'const gameMasterStart = await window.testChatStart({'],
+        ['const gameMasterStart = newCampaignChatStart(state.constructionDraftId) || (await chooseChatStart({',
+          'const gameMasterStart = newCampaignChatStart(state.constructionDraftId) || (await window.testChatStart({'],
       ],
     });
     await route.fulfill({ body, contentType: name.endsWith('.js') ? 'text/javascript'

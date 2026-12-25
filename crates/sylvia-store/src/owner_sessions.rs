@@ -48,6 +48,29 @@ impl StoreHandle {
         self.call(move |store| store.session_context(&session_id)).await
     }
 
+    /// The session's evidence messages of these content kinds
+    /// ([`AuthorityStore::session_evidence_of_kinds`]).
+    pub async fn session_evidence_of_kinds(
+        &self,
+        session_id: &str,
+        content_kinds: &[&str],
+    ) -> StoreResult<Vec<SessionMessage>> {
+        let _operation = self.operation()?;
+        let session_id = session_id.to_owned();
+        let kinds: Vec<String> = content_kinds.iter().map(|kind| (*kind).to_owned()).collect();
+        self.call(move |store| {
+            let kinds: Vec<&str> = kinds.iter().map(String::as_str).collect();
+            store.session_evidence_of_kinds(&session_id, &kinds)
+        })
+        .await
+    }
+
+    /// The store's session without its messages, for the checks that read only the session.
+    pub async fn session_record(&self, session_id: &str) -> StoreResult<SessionRecord> {
+        let session_id = session_id.to_owned();
+        self.call(move |store| store.session_record(&session_id)).await
+    }
+
     /// The session's context, with the latest Creation Subflow link enriched with its parent's
     /// interview transcript.
     pub async fn session_context(&self, session_id: &str) -> StoreResult<SessionContext> {
@@ -118,12 +141,12 @@ impl StoreHandle {
     /// against the session after it is held. The chat's lane is re-entered when this task already
     /// holds it (`builder_session_work` around a Builder turn; [`crate::lanes`], case 4).
     pub async fn session_campaign_work(&self, session_id: &str) -> StoreResult<SessionWork> {
-        let initial = self.raw_context(session_id).await?;
-        match initial.session.campaign_id() {
+        let initial = self.session_record(session_id).await?;
+        match initial.campaign_id() {
             None => {
                 let guard = self.lanes().owner.acquire_reentrant(&builder_chat_lane(session_id)).await;
-                let current = self.raw_context(session_id).await?;
-                if current.session.campaign_id().is_some() {
+                let current = self.session_record(session_id).await?;
+                if current.campaign_id().is_some() {
                     return Err(command_rejected("Builder chat campaign association changed"));
                 }
                 Ok(SessionWork::BuilderChat(guard))
@@ -138,8 +161,8 @@ impl StoreHandle {
                         async move { self.call(move |store| store.campaign_lifecycle(&campaign_id)).await }
                     })
                     .await?;
-                let current = self.raw_context(session_id).await?;
-                if current.session.campaign_id() != Some(campaign_id.as_str()) {
+                let current = self.session_record(session_id).await?;
+                if current.campaign_id() != Some(campaign_id.as_str()) {
                     return Err(command_rejected("Agent session campaign identity changed"));
                 }
                 Ok(SessionWork::Campaign(guard))
@@ -191,8 +214,8 @@ impl StoreHandle {
     /// its campaign's writer.
     pub async fn agent_session_work(&self, session_id: &str) -> StoreResult<HeldSession> {
         let operation = self.operation()?;
-        let initial = self.raw_context(session_id).await?;
-        let Some(campaign_id) = initial.session.campaign_id().map(str::to_owned) else {
+        let initial = self.session_record(session_id).await?;
+        let Some(campaign_id) = initial.campaign_id().map(str::to_owned) else {
             return Err(command_rejected("DM sessions require campaign authority"));
         };
         let work = self.campaign_work(&campaign_id).await?;
@@ -204,7 +227,7 @@ impl StoreHandle {
             return Err(command_rejected("Agent session is not active"));
         }
         let id = campaign_id.clone();
-        let writer = self.call(move |store| store.snapshot(&id)).await?.state.writer;
+        let writer = self.call(move |store| store.campaign_head(&id)).await?.state.writer;
         if writer != context.session.role() {
             return Err(command_rejected("Agent session no longer holds campaign writer authority"));
         }
@@ -215,7 +238,7 @@ impl StoreHandle {
     /// the holding task) or its campaign's work.
     pub async fn builder_session_work(&self, session_id: &str) -> StoreResult<HeldSession> {
         let operation = self.operation()?;
-        let initial = self.raw_context(session_id).await?;
+        let initial = self.session_record(session_id).await?;
         let check = |context: &SessionContext| -> StoreResult<()> {
             if context.session.fields().status != SessionStatus::Active {
                 return Err(command_rejected("Agent session is not active"));
@@ -225,7 +248,7 @@ impl StoreHandle {
             }
             Ok(())
         };
-        match initial.session.campaign_id().map(str::to_owned) {
+        match initial.campaign_id().map(str::to_owned) {
             None => {
                 let guard = self.lanes().owner.acquire_reentrant(&builder_chat_lane(session_id)).await;
                 let context = self.raw_context(session_id).await?;
@@ -267,11 +290,11 @@ impl StoreHandle {
             )
             .into());
         }
-        let context = self.raw_context(session_id).await?;
-        if context.session.fields().status != SessionStatus::Active {
+        let session = self.session_record(session_id).await?;
+        if session.fields().status != SessionStatus::Active {
             return Err(command_rejected("Agent session is not active"));
         }
-        if !matches!(context.session.role(), WriterRole::Builder | WriterRole::Dm) {
+        if !matches!(session.role(), WriterRole::Builder | WriterRole::Dm) {
             return Err(command_rejected("Live steering requires an agent writer session"));
         }
         let _session = self.lanes().sessions.acquire(session_id).await;
@@ -308,11 +331,11 @@ impl StoreHandle {
             ));
         };
         let _operation = self.operation()?;
-        let context = self.raw_context(session_id).await?;
-        if context.session.campaign_id().is_some() {
+        let session = self.session_record(session_id).await?;
+        if session.campaign_id().is_some() {
             return Err(command_rejected("Archive the campaign to archive its Interview or Builder"));
         }
-        let status = context.session.fields().status;
+        let status = session.fields().status;
         if !matches!(status, SessionStatus::Active | SessionStatus::Stopped) {
             return Err(command_rejected("Resolve this Builder's session state before archiving it"));
         }
@@ -364,8 +387,8 @@ impl StoreHandle {
     pub async fn stop_agent_session(&self, session_id: &str) -> StoreResult<SessionRecord> {
         let _operation = self.operation()?;
         let _work = self.session_campaign_work(session_id).await?;
-        let context = self.raw_context(session_id).await?;
-        if let Some(campaign_id) = context.session.campaign_id().map(str::to_owned) {
+        let session = self.session_record(session_id).await?;
+        if let Some(campaign_id) = session.campaign_id().map(str::to_owned) {
             if self.call(move |store| store.mechanics_choice_is_pending(&campaign_id)).await? {
                 return Err(crate::error::rejected(
                     "Campaign is awaiting a mechanics choice",

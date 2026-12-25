@@ -6,6 +6,9 @@
 //! Counts themselves sit behind a plain lock, so a guard can finish its work on drop. The read is
 //! the campaign's lifecycle ([`crate::authority_store::AuthorityStore::campaign_lifecycle`]), which
 //! refuses a missing campaign.
+//!
+//! The player's reads show whether a campaign is busy (any work registered) or transitioning, so
+//! each change to either tells the page to read again ([`crate::display_changes::bump_campaign`]).
 
 use crate::error::{rejected, StoreResult};
 use std::collections::{HashMap, HashSet};
@@ -42,6 +45,8 @@ impl Drop for CampaignWorkGuard {
             }
             _ => {
                 state.counts.remove(&self.campaign_id);
+                // The campaign is idle again.
+                crate::display_changes::bump_campaign();
             }
         }
     }
@@ -74,6 +79,7 @@ impl Drop for TransitionGuard {
     fn drop(&mut self) {
         let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         state.transitions.remove(&self.campaign_id);
+        crate::display_changes::bump_campaign();
     }
 }
 
@@ -114,7 +120,12 @@ impl CampaignWork {
             return Err(rejected("Campaign lifecycle blocks new work", "lifecycle_inactive"));
         }
         let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
-        *state.counts.entry(campaign_id.to_owned()).or_insert(0) += 1;
+        let count = state.counts.entry(campaign_id.to_owned()).or_insert(0);
+        *count += 1;
+        if *count == 1 {
+            // The campaign is busy.
+            crate::display_changes::bump_campaign();
+        }
         Ok(CampaignWorkGuard { state: Arc::clone(&self.state), campaign_id: campaign_id.to_owned() })
     }
 
@@ -167,6 +178,7 @@ impl CampaignWork {
             ));
         }
         state.transitions.insert(campaign_id.to_owned());
+        crate::display_changes::bump_campaign();
         Ok(TransitionGuard { state: Arc::clone(&self.state), campaign_id: campaign_id.to_owned() })
     }
 

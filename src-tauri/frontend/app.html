@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Sylvia GM</title>
+    <link rel="icon" type="image/png" href="assets/sylvia-logo.png" />
     <link rel="stylesheet" href="app.css" />
     <link rel="stylesheet" href="tutorials.css" />
     <link rel="stylesheet" href="tile-table.css" />
@@ -17,6 +18,9 @@
       <div class="connecting-dot"></div>
       <div class="connecting-text">Connecting to Sylvia GM…</div>
     </div>
+    <!-- The starting scene and its messages, set up at once so they show while the rest loads. -->
+    <script src="loading-messages.js"></script>
+    <script src="loading-screen.js"></script>
 
     <!-- ============================================================
      UI-001 — Campaign Session Frame
@@ -145,14 +149,18 @@
         <label for="ready-campaign-name">Campaign name</label>
         <input id="ready-campaign-name" type="text" maxlength="160" />
         <p class="dialog-note">
-          Customize saves editable party copies and opens the ordinary campaign interview. You can change your party or
-          edit a copy in Builder. A fixed protagonist remains required unless you revise that adventure's Plan.
+          Customize starts a campaign interview with copies of this party. This adventure is written around its main
+          character; you can change the companions and edit any character's copy in Builder.
         </p>
-        <p class="dialog-note">
-          Provider setup and the Game Master's first response take place separately from loading the prepared state.
-        </p>
-        <p id="ready-campaign-status" role="status" aria-live="polite"></p>
+        <p class="dialog-note">After you start, Sylvia sets the opening scene; that takes a moment.</p>
         <div class="ready-campaign-actions">
+          <p id="ready-campaign-status" role="status" aria-live="polite"></p>
+          <progress
+            id="ready-campaign-progress"
+            class="ready-campaign-progress"
+            aria-label="Setting up the campaign copy"
+            hidden
+          ></progress>
           <button class="btn btn-primary" id="ready-campaign-start" type="button">Start this campaign</button>
           <button class="btn btn-secondary" id="ready-campaign-customize" type="button">Customize</button>
           <button class="btn btn-secondary" id="ready-campaign-close" type="button">Close</button>
@@ -411,7 +419,9 @@
                 </section>
                 <section class="construction-fields" data-construction-step="2" data-step-id="plan" hidden>
                   <strong>Choose a Campaign Plan</strong>
-                  <p class="construction-summary">The Plan gives your Game Master the prepared story and secrets.</p>
+                  <p class="construction-summary">
+                    Your Game Master runs the adventure and keeps its secrets. You see only its premise.
+                  </p>
                   <select id="construction-template">
                     <option value="custom">Create a new Campaign Plan…</option>
                   </select>
@@ -419,12 +429,15 @@
                   <button type="button" class="btn btn-secondary btn-sm" data-start-creation-subflow="plan">
                     Create New Campaign Plan
                   </button>
-                  <button type="button" class="btn btn-secondary btn-sm" id="delete-reusable-plan-btn" hidden>
-                    Delete Saved Campaign Plan
-                  </button>
-                  <button type="button" class="btn btn-secondary btn-sm" id="export-campaign-plan-btn" hidden>
-                    Export Campaign Plan…
-                  </button>
+                  <details class="construction-more" id="construction-plan-more" hidden>
+                    <summary>More</summary>
+                    <button type="button" class="btn btn-secondary btn-sm" id="delete-reusable-plan-btn" hidden>
+                      Delete Saved Campaign Plan
+                    </button>
+                    <button type="button" class="btn btn-secondary btn-sm" id="export-campaign-plan-btn" hidden>
+                      Export Campaign Plan…
+                    </button>
+                  </details>
                 </section>
                 <section
                   class="construction-fields"
@@ -474,6 +487,7 @@
                     </p>
                     <label for="no-ruleset-player">Player Character</label>
                     <select id="no-ruleset-player"></select>
+                    <div class="character-row" id="no-ruleset-player-card" hidden></div>
                     <div id="no-ruleset-typed-player" hidden>
                       <label for="no-ruleset-player-name">Name</label>
                       <input id="no-ruleset-player-name" type="text" maxlength="160" autocomplete="off" />
@@ -510,12 +524,14 @@
                         <pre id="starter-character-data"></pre>
                       </details>
                     </details>
-                    <button type="button" class="btn btn-secondary btn-sm" id="starter-edit-copy">
-                      Edit a copy in Builder
-                    </button>
-                    <p class="construction-summary">
-                      This built-in stays unchanged. Builder saves your edits as a separate character.
-                    </p>
+                    <div id="starter-edit-copy-group">
+                      <button type="button" class="btn btn-secondary btn-sm" id="starter-edit-copy">
+                        Edit a copy in Builder
+                      </button>
+                      <p class="construction-summary">
+                        This built-in stays unchanged. Builder saves your edits as a separate character.
+                      </p>
+                    </div>
                   </section>
                   <button
                     type="button"
@@ -541,12 +557,24 @@
                   >
                     Create New Companion
                   </button>
+                  <fieldset class="companion-picker no-ruleset-keep" id="campaign-lorebooks" hidden>
+                    <legend>Lorebooks <span>(optional)</span></legend>
+                    <p class="construction-summary">
+                      Reference for the Game Master. Your characters don’t know what is in it, and it never changes the
+                      rules.
+                    </p>
+                    <div id="campaign-lorebook-choices"></div>
+                    <p class="construction-summary" id="campaign-lorebooks-missing" hidden></p>
+                  </fieldset>
                   <div class="character-profile-picker" id="character-profile-picker" hidden>
-                    <label for="character-profile-select">Universal character cards</label>
+                    <label for="character-profile-select">Bring in a character card</label>
                     <select id="character-profile-select" aria-describedby="character-profile-summary"></select>
-                    <p class="construction-summary" id="character-profile-summary" aria-live="polite"></p>
+                    <div class="character-row">
+                      <span id="character-profile-face"></span>
+                      <p class="construction-summary" id="character-profile-summary" aria-live="polite"></p>
+                    </div>
                     <button type="button" class="btn btn-secondary btn-sm" id="adapt-character-profile-btn" disabled>
-                      Adapt as Companion
+                      Make them a companion
                     </button>
                   </div>
                   <button
@@ -556,7 +584,7 @@
                     hidden
                     data-start-creation-subflow="plan"
                   >
-                    Complete required characters in Plan
+                    Finish this adventure’s required characters in Builder
                   </button>
                 </section>
                 <section
@@ -744,11 +772,6 @@
 
           <!-- Story: the chronology and composer -->
           <div class="chronology-col" id="story-column">
-            <div class="story-column-header">
-              <img class="story-avatar" src="assets/sylvia-logo.png" alt="" />
-              <div class="story-identity"><strong>Sylvia</strong><span>Your Game Master · Story</span></div>
-            </div>
-
             <dialog id="campaign-sequel-dialog" class="app-dialog" aria-labelledby="campaign-sequel-title">
               <h2 id="campaign-sequel-title">Add another adventure</h2>
               <p>
@@ -797,6 +820,17 @@
                 <div class="empty-icon">◆</div>
                 <div>No campaign open. Open Home to select or create a campaign.</div>
               </div>
+            </div>
+            <div class="story-jump-wrap">
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm story-jump-btn"
+                id="story-jump-btn"
+                data-story-jump
+                hidden
+              >
+                <span aria-hidden="true">↓</span> Jump to latest
+              </button>
             </div>
 
             <div class="input-bar">
@@ -901,6 +935,9 @@
                     </div>
                   </details>
                   <div class="builder-input-options" id="builder-input-options" hidden>
+                    <button class="btn btn-primary btn-sm" id="back-to-campaign-setup-btn" type="button" hidden>
+                      Back to campaign setup
+                    </button>
                     <button class="btn btn-secondary btn-sm" id="open-campaign-setup-btn" hidden>
                       Configure Campaign
                     </button>
@@ -2019,23 +2056,55 @@
                   </button>
                   <div class="settings-row">
                     <div>
-                      <strong>Character card</strong>
-                      <p>Bring in a character from another app. You preview it before anything is saved.</p>
+                      <strong>Characters and lorebooks</strong>
+                      <p>
+                        Bring in a character, your persona or a lorebook from another app. You preview it before
+                        anything is saved.
+                      </p>
                     </div>
                     <button class="btn btn-secondary" id="import-character-card-btn" type="button">
-                      Import Character Card
+                      Import Character or Lorebook
                     </button>
                   </div>
+                  <p class="settings-help" id="character-card-outcome" role="status" aria-live="polite"></p>
                   <section
                     id="character-card-preview"
                     class="character-card-preview"
                     aria-labelledby="character-card-preview-title"
                     hidden
                   >
-                    <h4 id="character-card-preview-title"></h4>
-                    <p id="character-card-preview-status" class="character-card-preview-status"></p>
-                    <p id="character-card-preview-text"></p>
-                    <p>Your original card is kept. Adapt this character to your chosen ruleset before play.</p>
+                    <div class="character-card-preview-choice" id="character-card-preview-choice" hidden>
+                      <label for="character-card-preview-item">Persona in this file</label>
+                      <select id="character-card-preview-item"></select>
+                    </div>
+                    <div class="character-card-preview-who">
+                      <div class="character-card-preview-portrait">
+                        <div id="character-card-preview-face"></div>
+                        <small id="character-card-preview-no-picture">No picture in this file</small>
+                      </div>
+                      <div class="character-card-preview-words">
+                        <h4 id="character-card-preview-title"></h4>
+                        <p id="character-card-preview-status" class="character-card-preview-status"></p>
+                        <p id="character-card-preview-text"></p>
+                        <p id="character-card-preview-next"></p>
+                      </div>
+                    </div>
+                    <div class="character-card-preview-note" id="character-card-preview-note" hidden>
+                      <label for="character-card-preview-note-text">Character’s note</label>
+                      <p id="character-card-preview-note-help">
+                        Sylvia adds this to the end of the description. Change it, or clear it to leave it out.
+                      </p>
+                      <textarea
+                        id="character-card-preview-note-text"
+                        rows="4"
+                        maxlength="65536"
+                        autocomplete="off"
+                        aria-describedby="character-card-preview-note-help"
+                      ></textarea>
+                    </div>
+                    <p id="character-card-preview-warnings" class="character-card-preview-status" hidden></p>
+                    <p id="character-card-preview-missing" hidden></p>
+                    <p id="character-card-preview-left-out" class="character-card-preview-notices" hidden></p>
                     <p id="character-card-preview-notices" class="character-card-preview-notices" hidden></p>
                     <details id="character-card-preview-details">
                       <summary>Import details</summary>
@@ -2047,6 +2116,45 @@
                       </button>
                       <button class="btn btn-secondary" id="cancel-character-card-btn" type="button">Cancel</button>
                     </div>
+                  </section>
+                  <section
+                    id="lorebook-preview"
+                    class="character-card-preview"
+                    aria-labelledby="lorebook-preview-title"
+                    hidden
+                  >
+                    <h4 id="lorebook-preview-title">Lorebook</h4>
+                    <div class="character-card-preview-choice">
+                      <label for="lorebook-preview-name">Name</label>
+                      <input id="lorebook-preview-name" type="text" maxlength="160" autocomplete="off" />
+                    </div>
+                    <p id="lorebook-preview-counts" class="character-card-preview-status"></p>
+                    <p id="lorebook-preview-summary" hidden></p>
+                    <p>
+                      Choose it when you start a campaign. The Game Master finds entries by their title, keywords and
+                      wording. Timing and trigger settings are not used.
+                    </p>
+                    <p id="lorebook-preview-room" hidden></p>
+                    <p id="lorebook-preview-warnings" class="character-card-preview-status" hidden></p>
+                    <p id="lorebook-preview-left-out" class="character-card-preview-notices" hidden></p>
+                    <p id="lorebook-preview-patterns" class="character-card-preview-notices" hidden></p>
+                    <details id="lorebook-preview-details">
+                      <summary>Entries</summary>
+                      <ul id="lorebook-preview-entries" class="lorebook-entry-titles"></ul>
+                    </details>
+                    <div class="character-card-preview-actions">
+                      <button class="btn btn-primary" id="confirm-lorebook-btn" type="button">Save lorebook</button>
+                      <button class="btn btn-secondary" id="cancel-lorebook-btn" type="button">Cancel</button>
+                    </div>
+                  </section>
+                  <section
+                    id="lorebook-library"
+                    class="lorebook-library"
+                    aria-labelledby="lorebook-library-title"
+                    hidden
+                  >
+                    <h4 id="lorebook-library-title">Your lorebooks</h4>
+                    <ul id="lorebook-library-list"></ul>
                   </section>
                 </div>
               </section>
@@ -2412,6 +2520,7 @@
     </div>
 
     <script src="host-commands.js"></script>
+    <script src="main-window-painted.js"></script>
     <script src="panel-looks.js"></script>
     <script src="panel-workspace.js"></script>
     <script src="shot-playback.js"></script>
@@ -2437,7 +2546,9 @@
     <script src="settings-providers.js"></script>
     <script src="settings-models.js"></script>
     <script src="ruleset-browser.js"></script>
+    <script src="lorebooks.js"></script>
     <script src="campaign-index.js"></script>
+    <script src="portraits.js"></script>
     <script src="game-panels.js"></script>
     <script src="rig-motion.js"></script>
     <script src="panel-cards.js"></script>

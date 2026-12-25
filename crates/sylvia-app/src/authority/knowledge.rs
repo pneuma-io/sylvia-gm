@@ -13,6 +13,7 @@
 use super::actions::ActionError;
 use crate::common::{rejected, rejected_with};
 use crate::knowledge_search::{bounded_search_page, knowledge_terms, rank_references, KnowledgeReference};
+use crate::lorebook;
 use crate::reference_text::{
     matching_text_excerpts, text_excerpt, TextExcerpt, REFERENCE_CONTENT_BYTE_LIMIT,
     REFERENCE_REPLY_BYTE_LIMIT,
@@ -508,14 +509,16 @@ fn search_on(
 ) -> Answer<JsonMap> {
     let requested = |source: &str| sources.iter().any(|item| item == source);
     let terms = knowledge_terms(query);
-    let snapshot = store.snapshot(campaign_id)?;
-    let revision = snapshot.state.revision;
+    let head = store.campaign_head(campaign_id)?;
+    let revision = head.state.revision;
     let mut found = Found::default();
     if requested("campaign_state") {
-        for item in &snapshot.continuity.facts {
+        for item in &head.continuity.facts {
             let Some(Json::String(record_id)) = item.get("record_id") else { continue };
             let is_entity = matches!(item.get("entity_kind"), Some(Json::String(_)));
-            let label = match if is_entity { item.get("name") } else { None } {
+            let is_lore = lorebook::is_imported_lore(item);
+            let named = [(is_entity, "name"), (is_lore, "title")].into_iter().find(|(named, _)| *named);
+            let label = match named.and_then(|(_, key)| item.get(key)) {
                 Some(Json::String(name)) => name.clone(),
                 _ => record_id.clone(),
             };
@@ -523,6 +526,14 @@ fn search_on(
                 Some(Json::String(visibility)) => visibility.clone(),
                 _ => "gm_private".to_owned(),
             };
+            let mut provenance = object(vec![
+                ("campaign_id", campaign_id.into()),
+                ("campaign_revision", revision.into()),
+                ("record_id", record_id.as_str().into()),
+            ]);
+            if is_lore {
+                provenance.insert("about".into(), lorebook::lore_framing().into());
+            }
             found.add(
                 "campaign_state",
                 record_id,
@@ -530,17 +541,13 @@ fn search_on(
                 &label,
                 &visibility,
                 canonical_text(&Json::Object(item.clone())),
-                object(vec![
-                    ("campaign_id", campaign_id.into()),
-                    ("campaign_revision", revision.into()),
-                    ("record_id", record_id.as_str().into()),
-                ]),
+                provenance,
                 None,
             );
         }
     }
     if requested("participant") {
-        for participant in &snapshot.state.participants {
+        for participant in &head.state.participants {
             let label = match participant.data().get("name") {
                 Some(Json::String(name)) => name.clone(),
                 _ => participant.participant_id().to_owned(),
@@ -643,7 +650,7 @@ fn search_on(
     if !plan.is_empty() && requested("campaign_setting") {
         private_references = super::content_reads::campaign_setting_knowledge(store, campaign_id, &plan)?.1;
     }
-    let lock = &snapshot.state.package_lock;
+    let lock = &head.state.package_lock;
     // Every text file below is read through one connection, opened at the first read.
     let mut reader: Option<sylvia_store::package_reads::PackageFileReader<'_>> = None;
     for source in ["campaign_setting", "ruleset"] {
@@ -846,12 +853,13 @@ pub async fn read_campaign_reference(
 fn no_ruleset_party_card(
     store: &AuthorityStore,
     campaign_id: &str,
-    snapshot: &sylvia_domain::authority::CampaignSnapshot,
+    head: &sylvia_domain::authority::CampaignHead,
     record_id: &str,
+    maximum: i64,
 ) -> Answer<Json> {
     let card_path = format!("{record_id}/card");
     let record = |id: &str| {
-        snapshot.continuity.facts.iter().find(|fact| fact.get("record_id").and_then(Json::as_str) == Some(id))
+        head.continuity.facts.iter().find(|fact| fact.get("record_id").and_then(Json::as_str) == Some(id))
     };
     if let Some(exact) = record(&card_path) {
         return Ok(Json::Object(exact.clone()));
@@ -864,16 +872,18 @@ fn no_ruleset_party_card(
     let basis = store.campaign_construction_basis(campaign_id)?;
     let card = crate::no_ruleset_party::saved_card(&basis.canonical_input, record_id)
         .ok_or_else(|| rejected::<DomainError>("This party member has no character card"))?;
-    Ok(Json::Object(object(vec![
+    let mut reply = Json::Object(object(vec![
         ("record_id", record_id.into()),
-        ("card", card.clone()),
+        ("card", card),
         (
             "meaning",
             "The character card this party member started from. Their Campaign State record is current \
              truth and overrides the card."
                 .into(),
         ),
-    ])))
+    ]));
+    crate::no_ruleset_party::fit_card_lore(&mut reply, maximum);
+    Ok(reply)
 }
 
 fn too_large(content: &str, maximum: i64) -> bool {
@@ -888,7 +898,7 @@ fn read_on(
     path: &Json,
     maximum: i64,
 ) -> Answer<JsonMap> {
-    let snapshot = store.snapshot(campaign_id)?;
+    let head = store.campaign_head(campaign_id)?;
     let source_text = source.as_str();
     if source_text == Some("engine_format") {
         if path.as_str() != Some("spatial_scene") {
@@ -929,13 +939,12 @@ fn read_on(
                 let private = super::snapshots::engine_private_keys(store, &display.state.package_lock)?;
                 let state: JsonMap =
                     display.state.state.into_iter().filter(|(key, _)| !private.contains(key)).collect();
-                let continuity = &snapshot.continuity;
+                let continuity = &head.continuity;
+                // Imported lore isn't what has happened: it is searched and read by entry.
+                let facts = continuity.facts.iter().filter(|fact| !lorebook::is_imported_lore(fact));
                 Json::Object(object(vec![
                     ("current_scene", continuity.current_scene.clone().map_or(Json::Null, Json::Object)),
-                    (
-                        "facts_and_entities",
-                        Json::Array(continuity.facts.iter().cloned().map(Json::Object).collect()),
-                    ),
+                    ("facts_and_entities", Json::Array(facts.cloned().map(Json::Object).collect())),
                     ("reveals", Json::Object(continuity.reveals.clone())),
                     (
                         "plan_progress",
@@ -966,7 +975,7 @@ fn read_on(
                 };
                 let holdings = if tool.is_none() {
                     Json::Array(
-                        crate::campaign_inventory::inventory_holdings(&snapshot)?
+                        crate::campaign_inventory::inventory_holdings(&head.continuity)?
                             .into_iter()
                             .map(Json::Object)
                             .collect(),
@@ -976,7 +985,7 @@ fn read_on(
                 };
                 let mut projected = object(vec![
                     ("mode", if tool.is_some() { "ruleset" } else { "fallback" }.into()),
-                    ("campaign_revision", snapshot.state.revision.into()),
+                    ("campaign_revision", head.state.revision.into()),
                     ("holdings", holdings),
                     ("ruleset_inventory", binding.clone().unwrap_or(Json::Null)),
                 ]);
@@ -1002,9 +1011,9 @@ fn read_on(
                 Json::Object(projected)
             }
             Some(card_path) if card_path.ends_with("/card") => {
-                no_ruleset_party_card(store, campaign_id, &snapshot, &card_path[..card_path.len() - 5])?
+                no_ruleset_party_card(store, campaign_id, &head, &card_path[..card_path.len() - 5], maximum)?
             }
-            _ => snapshot
+            _ => head
                 .continuity
                 .facts
                 .iter()
@@ -1012,6 +1021,12 @@ fn read_on(
                 .cloned()
                 .map(Json::Object)
                 .ok_or_else(|| rejected::<DomainError>("Campaign State reference is unavailable"))?,
+        };
+        let precedence = if projected.as_object().is_some_and(lorebook::is_imported_lore) {
+            lorebook::lore_framing()
+        } else {
+            "Campaign State is current campaign truth and overrides Plan preparation and Setting defaults"
+                .into()
         };
         let content = canonical_text(&projected);
         if too_large(&content, maximum) {
@@ -1024,16 +1039,13 @@ fn read_on(
             ("source", source.clone()),
             ("path", path.clone()),
             ("campaign_id", campaign_id.into()),
-            ("campaign_revision", snapshot.state.revision.into()),
+            ("campaign_revision", head.state.revision.into()),
             ("content", content.into()),
-            (
-                "precedence",
-                "Campaign State is current campaign truth and overrides Plan preparation and Setting defaults".into(),
-            ),
+            ("precedence", precedence.into()),
         ]));
     }
     if source_text == Some("participant") {
-        return read_participant(store, work, campaign_id, &snapshot, source, path, maximum);
+        return read_participant(store, work, campaign_id, &head, source, path, maximum);
     }
     let Some(mut accepted) = store.accepted_campaign_plan(campaign_id)? else {
         return Err(rejected("Campaign reference source requires an accepted plan"));
@@ -1105,20 +1117,20 @@ fn read_on(
     if source_text == Some("campaign_plan") {
         return read_plan(&accepted, structured.as_ref(), campaign_id, source, &path_value, maximum);
     }
-    read_package(store, campaign_id, &snapshot, structured.as_ref(), source, &path_value, maximum)
+    read_package(store, campaign_id, &head, structured.as_ref(), source, &path_value, maximum)
 }
 
 fn read_participant(
     store: &AuthorityStore,
     work: &CampaignWork,
     campaign_id: &str,
-    snapshot: &sylvia_domain::authority::CampaignSnapshot,
+    head: &sylvia_domain::authority::CampaignHead,
     source: &Json,
     path: &Json,
     maximum: i64,
 ) -> Answer<JsonMap> {
     let Some(participant) =
-        snapshot.state.participants.iter().find(|item| path.as_str() == Some(item.participant_id()))
+        head.state.participants.iter().find(|item| path.as_str() == Some(item.participant_id()))
     else {
         return Err(rejected("Participant reference is unavailable"));
     };
@@ -1212,7 +1224,7 @@ fn read_participant(
             target.get(key).map(python_text).ok_or_else(|| uncaught("KeyError", format!("'{key}'")))
         };
         let state_key = format!("{}.{}", field("namespace")?, field("key")?);
-        let current = store.snapshot(campaign_id)?;
+        let current = store.campaign_head(campaign_id)?;
         let entity = match current.state.state.get(&state_key) {
             None => Json::Null,
             Some(Json::Object(holdings)) => {
@@ -1376,7 +1388,7 @@ fn excerpt_metadata(excerpt: &TextExcerpt, portable_path: &str) -> JsonMap {
 fn read_package(
     store: &AuthorityStore,
     campaign_id: &str,
-    snapshot: &sylvia_domain::authority::CampaignSnapshot,
+    current: &sylvia_domain::authority::CampaignHead,
     structured: Option<&Json>,
     source: &Json,
     path_value: &Json,
@@ -1407,7 +1419,7 @@ fn read_package(
     else {
         return Err(rejected("Campaign package reference binding is invalid"));
     };
-    let lock = &snapshot.state.package_lock;
+    let lock = &current.state.package_lock;
     let identity = (package_id.as_str(), version.as_str(), content_sha256.as_str());
     let exact = match lock.entries().iter().find(|entry| entry.identity() == identity) {
         Some(entry) => entry.clone(),

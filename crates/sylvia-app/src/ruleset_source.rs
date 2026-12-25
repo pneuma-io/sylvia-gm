@@ -16,6 +16,7 @@ use sylvia_base::text;
 use sylvia_base::yaml::{self, Keys, Loaded, Object, ObjectId, Options, Value};
 use sylvia_base::Json;
 use sylvia_domain::content::{validate_content_shape, RULESET_TESTS_PATH};
+use sylvia_domain::effects_file::{parse_effects_file, EFFECTS_PATH};
 use sylvia_domain::error::{DomainError, DomainResult, RulesetDiagnostic};
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::package_library::{
@@ -24,6 +25,7 @@ use sylvia_domain::package_library::{
     ENGINE_FEATURE_SPATIAL_PATH_MOVING_ENTITY, ENGINE_FEATURE_TACTICAL_GRID,
 };
 use sylvia_domain::panel_layout::PANEL_LAYOUT_PATH;
+use sylvia_domain::player_changes::{check_player_changes, PLAYER_CHANGES_PATH};
 use sylvia_domain::ruleset_tests::validate_ruleset_tests;
 use sylvia_domain::starting_state::{
     PRIVATE_STATE_FEATURE, REQUIRED_STARTING_STATE_FEATURE, STARTING_STATE_FEATURE,
@@ -548,7 +550,7 @@ fn substitute(value: &Py, configuration: &[(String, Py)]) -> DomainResult<Py> {
 
 /// The runtime declaration and, for a model-supplied input, its JSON Schema.
 fn runtime_parameter(raw: &Py, path: &str, package_id: &str) -> DomainResult<(Py, Option<Py>)> {
-    const ALLOWED: [&str; 15] = [
+    const ALLOWED: [&str; 16] = [
         "name",
         "type",
         "source",
@@ -564,6 +566,7 @@ fn runtime_parameter(raw: &Py, path: &str, package_id: &str) -> DomainResult<(Py
         "resolve",
         "from_state",
         "default",
+        "kind",
     ];
     let parameter = mapping(raw, path, Some(package_id))?;
     if parameter.keys().iter().any(|key| !ALLOWED.contains(&key.as_str())) {
@@ -739,9 +742,83 @@ fn required_engine_features(value: &Py) -> BTreeSet<String> {
     features
 }
 
+/// Every literal `recipe` of a `play_effect` step under `value`; a templated name (`'{_ms}'`) is
+/// checked by the Ruleset's tests, and an unknown one at run time marks the effects unavailable.
+fn literal_effect_recipes(value: &Py, recipes: &mut BTreeSet<String>) {
+    if let Some(recipe) = value.get("play_effect").and_then(|step| step.get("recipe")) {
+        if let Some(name) = recipe.as_str().filter(|name| !name.contains('{')) {
+            recipes.insert(name.to_owned());
+        }
+    }
+    if matches!(value, Py::Dict(_) | Py::List(_)) {
+        for nested in value.values() {
+            literal_effect_recipes(&nested, recipes);
+        }
+    }
+}
+
+/// The `effects` section is a valid `ui/effects.json`, and it has every recipe a `play_effect`
+/// step of the runtime names.
+fn check_effect_recipes(effects: Option<&[u8]>, runtime: &Py, package: &str) -> DomainResult<()> {
+    let mut used = BTreeSet::new();
+    literal_effect_recipes(runtime, &mut used);
+    let guidance = "Give the Ruleset an effects section with a recipe for every play_effect step \
+                    (docs/design/effects-system.md, section 8).";
+    let recipes = match effects {
+        Some(bytes) => {
+            let file = parse_effects_file(bytes).map_err(|error| {
+                diagnostic(
+                    error.message(),
+                    "ruleset_source_effects_invalid",
+                    "$.effects",
+                    Some(package),
+                    Some(guidance),
+                )
+            })?;
+            file.recipes.into_keys().collect()
+        }
+        None => BTreeSet::new(),
+    };
+    match used.difference(&recipes).next() {
+        Some(name) => Err(diagnostic(
+            &format!("play_effect recipe '{name}' is not in the Ruleset's effects."),
+            "ruleset_source_effect_recipe_unknown",
+            "$.effects.recipes",
+            Some(package),
+            Some(guidance),
+        )),
+        None => Ok(()),
+    }
+}
+
+/// `player_changes` as the package file, when it lists any version. The definition has already
+/// held its shape; what the definition can't say is checked here.
+fn compiled_player_changes(source: &Json, package: &str) -> DomainResult<Option<Vec<u8>>> {
+    let Some(changes) = source.get("player_changes") else { return Ok(None) };
+    let version = source["version"].as_str().unwrap_or_default();
+    let versions = check_player_changes(changes, version).map_err(|faults| {
+        let faults = faults.into_iter().map(|fault| RulesetDiagnostic {
+            code: "ruleset_source_player_changes_invalid".into(),
+            phase: "source".into(),
+            file: Some(COMPACT_RULESET_SOURCE.into()),
+            path: fault.path.map(|path| path.replacen('$', "$.player_changes", 1)),
+            package_id: Some(package.into()),
+            ..fault
+        });
+        DomainError::command_rejected_with(INVALID, INVALID_CODE, faults.collect())
+    })?;
+    if versions.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(canonical_json_bytes(changes)))
+}
+
 /// The state collected across operations.
 #[derive(Default)]
 struct Operations {
+    /// The source declares `action_guarantees`, which need each model input's role: a player's
+    /// choice is a `choice`, a GM's judgment a `ruling`.
+    roles: bool,
     runtime_tools: Vec<(String, Py)>,
     manifest_tools: Vec<Py>,
     capabilities: BTreeSet<String>,
@@ -806,6 +883,14 @@ fn compile_operation(
         let (parameter, schema) =
             runtime_parameter(raw_parameter, &format!("{path}.parameters[{index}]"), package_id)?;
         if let Some(schema) = schema {
+            if state.roles {
+                let role = if schema.item("x-sylvia-gm-input-source").eq_str("choice") {
+                    "choice"
+                } else {
+                    "ruling"
+                };
+                schema.set("x-sylvia-gm-role", text(role));
+            }
             let parameter_name = parameter.item("name").as_str().expect("checked").to_owned();
             model_properties.set(&parameter_name, schema);
             if parameter.get("required").is_none_or(|required| required.is_true()) {
@@ -821,6 +906,9 @@ fn compile_operation(
         ("effects".into(), expanded.item("effects")),
         ("narrative".into(), expanded.item("narrative")),
     ]);
+    if let Some(spends) = expanded.get("spends") {
+        runtime_tool.set("spends", spends);
+    }
     if let Some(metadata) = expanded.get("metadata") {
         runtime_tool.set("metadata", metadata);
     }
@@ -912,8 +1000,19 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
     let source = mapping(&loaded, "$", None)?;
     let package_id = source.get("id").and_then(|id| id.as_str().map(str::to_owned));
     let package = package_id.as_deref();
-    let optional =
-        ["ui_surfaces", "panel_layout", "tests", "state_schemas", "model_decision_boundary", "procedures"];
+    let optional = [
+        "ui_surfaces",
+        "panel_layout",
+        "effects",
+        "player_changes",
+        "tests",
+        "state_schemas",
+        "model_decision_boundary",
+        "procedures",
+        "state_kinds",
+        "resources",
+        "action_guarantees",
+    ];
     require_fields(&source, &SOURCE_KEYS, &optional, "$", package)?;
     if !matches!(source.get("format"), Some(Py::Int(1))) {
         return Err(diagnostic(
@@ -952,7 +1051,7 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
         require_fields(
             &family,
             &["parameters", "pre_conditions", "effects", "narrative"],
-            &["metadata"],
+            &["metadata", "spends"],
             &family_path,
             Some(package),
         )?;
@@ -989,7 +1088,7 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
         Err(error) => return Err(error),
     }
 
-    let mut state = Operations::default();
+    let mut state = Operations { roles: source.get("action_guarantees").is_some(), ..Operations::default() };
     let private_mechanics = sequence(&source.item("private_mechanics"), "$.private_mechanics", package)?;
     for (index, operation) in private_mechanics.iter().enumerate() {
         compile_operation(
@@ -1061,6 +1160,9 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
     if source.contains("panel_layout") {
         required.insert(ENGINE_FEATURE_PANEL_WORKSPACES.into());
     }
+    if source.contains("effects") {
+        required.insert(ENGINE_FEATURE_EFFECTS.into());
+    }
     if let Some(schemas) = source.get("state_schemas") {
         required.insert(STARTING_STATE_FEATURE.into());
         if any_member(&schemas, |item| item.get("required").is_some_and(|value| value.is_true()))? {
@@ -1087,6 +1189,15 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
     if let Some(boundary) = source.get("model_decision_boundary") {
         runtime.set("model_decision_boundary", boundary);
     }
+    if let Some(kinds) = source.get("state_kinds") {
+        runtime.set("state_kinds", kinds);
+    }
+    if let Some(resources) = source.get("resources") {
+        runtime.set("resources", resources);
+    }
+    if let Some(guarantees) = source.get("action_guarantees") {
+        runtime.set("action_guarantees", guarantees);
+    }
     let mut support_records = state.support_records.clone();
     support_records.sort_by_key(|record| record.item("id").as_str().unwrap_or_default().to_owned());
     let support = dict(vec![
@@ -1104,6 +1215,14 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
     }
     if let Some(tests) = source.get("tests") {
         payloads.push((RULESET_TESTS_PATH.into(), json_bytes(&tests)));
+    }
+    let effects = source.get("effects").map(|effects| json_bytes(&effects));
+    check_effect_recipes(effects.as_deref(), &runtime, package)?;
+    if let Some(effects) = effects {
+        payloads.push((EFFECTS_PATH.into(), effects));
+    }
+    if let Some(changes) = compiled_player_changes(&source_json, package)? {
+        payloads.push((PLAYER_CHANGES_PATH.into(), changes));
     }
     let mut prompt_fragments = Vec::new();
     let guide = source.item("operating_guide");

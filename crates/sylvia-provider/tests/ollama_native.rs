@@ -20,6 +20,20 @@ fn the_endpoint_is_the_servers_native_chat() {
     assert_eq!(native_endpoint("http://gpu.lan:11434"), "http://gpu.lan:11434/api/chat");
 }
 
+/// The GM's words beside its calls stay in the past assistant message (D53).
+#[test]
+fn words_beside_calls_are_sent_with_them() {
+    let chat = json!({"model": "m", "messages": [
+        {"role": "assistant", "content": "The door creaks open.",
+         "tool_calls": [{"id": "call_1", "type": "function",
+                         "function": {"name": "roll", "arguments": "{}"}}]},
+        {"role": "tool", "tool_call_id": "call_1", "content": "{\"total\":14}"}
+    ]});
+    let native = native_body(&chat, None);
+    assert_eq!(native["messages"][0]["content"], "The door creaks open.");
+    assert_eq!(native["messages"][0]["tool_calls"][0]["function"]["name"], "roll");
+}
+
 #[test]
 fn a_chat_completions_body_becomes_a_native_body() {
     let chat = json!({

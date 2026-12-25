@@ -343,6 +343,8 @@ runtime, and the build-time check then keeps it complete.
 
 **How a runtime declares it (PR 3b).**
 - `boundaries: {turn_end: [...], fight_end: [...]}` names the tools that end a turn and a fight.
+  `turn_start: [{tool, holder}]` names the tools that begin one and the input whose turn it is,
+  where the engine refreshes per-turn resources (docs/reference/content-formats.md, "Turn starts").
   Before one runs, the host resolves each open state the boundary resolves, by its boundary
   exit, last opened first. It ends each state a fight end expires by its abandon exit. A state
   that can't resolve any more is ended by its abandon exit; one with no abandon exit refuses the
@@ -585,7 +587,9 @@ replaces them (PR 2; usage in `xtask/README.md`):
 - **`version X.Y.Z`** sets the version and runs `record`.
 - **`rebind`** rebinds the bundled Lite Plans to the current SRD Lite through the Builder's
   snapshot path, as `refresh_public_lite_plans.py` did, then re-pins the ready campaigns and the
-  Builder's worked examples.
+  Builder's worked examples. A Plan whose owned Setting is behind its sources (its authored
+  Character Files, or a Rift party template archetype with no weapon chosen or encounter
+  creature without a size) is rebuilt with those files updated.
 - **`check`** (run by `check-release source`) fails on stale records, stale Plans or examples,
   tool-schema drift from the runtime, and argument contracts naming unknown inputs.
 
