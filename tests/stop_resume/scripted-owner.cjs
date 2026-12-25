@@ -259,6 +259,11 @@ class ScriptedOwner {
           order: 30, default_size: 220, minimum_size: 120, default_placement: 'docked',
           allowed_placements: ['docked', 'floating', 'window'], actions: [], data: { characters: [] } }] };
     },
+    // No panel here has a control to answer for.
+    player_options: function ({ campaignId }) {
+      const c = this.#byCampaign(campaignId);
+      return { campaign_id: c.campaign_id, revision: c.revision, closed: null, characters: [], shared: [] };
+    },
     action_sequence: () => null,
     // No campaign here has a ready-made portrait.
     campaign_portraits: ({ campaignId }) => ({ campaign_id: campaignId, actors: {}, speakers: {}, art: {} }),

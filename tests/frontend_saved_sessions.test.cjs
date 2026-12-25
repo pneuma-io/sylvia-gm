@@ -1083,6 +1083,32 @@ for (const role of ['builder', 'dm']) test(`${role} refreshes replace the older-
   assert.match(h.node('chronology').dataset.chronologyHtml, /Recent action/);
 });
 
+test('older messages loaded while the panels were still loading keep their saved details', async () => {
+  const h = harness();
+  configureGM(h);
+  const panels = deferred();
+  const saved = (sequence) => ({ sequence, message_id: `message-${sequence}`, kind: 'canonical_reference',
+    canonical_sequence: sequence, content: { event_type: 'talk', safe_payload: { text: `Told ${sequence}` } } });
+  h.state.bridge.campaign_panels = () => panels.promise;
+  h.state.bridge.session_history_page = async (_id, before) => ({ latest_sequence: 80,
+    next_before_sequence: before == null ? 79 : null, messages: [saved(before == null ? 79 : 39)] });
+  h.state.bridge.player_projection_page = async (_id, after) => [39, 79].filter((sequence) => sequence > after)
+    .map((sequence) => ({ kind: 'talk', sequence, attempt_id: `attempt-${sequence}`,
+      safe_payload: { text: `Told ${sequence}` } }));
+  const container = h.node('chronology');
+  const drawn = (sequence) => container.dataset.chronologyHtml.includes(`"narration-attempt-${sequence}-talk"`);
+  const opening = h.openCampaign('campaign', 'gm');
+  await h.flush();
+  assert.ok(drawn(79));
+  container.scrollTop = 0;
+  container.dispatchEvent({ type: 'scroll' });
+  await h.flush();
+  assert.ok(drawn(39));
+  panels.resolve({ campaign_id: 'campaign', revision: 1, surfaces: [] });
+  await opening;
+  assert.ok(drawn(39) && drawn(79));
+});
+
 test('one press on Load older messages brings back several replies, however much each one saved', async () => {
   const h = harness();
   configureGM(h);

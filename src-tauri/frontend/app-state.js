@@ -40,6 +40,7 @@
     activeSessionId: null,
     activeSessionRole: null,
     activeSnapshot: null,
+    refusedQuestion: null, // the open question whose answer the rules refused, as action/sequence
     campaignOpening: null, // selected display work only; never owns a running model turn
     displayHistory: null, // only the selected session's loaded display pages
     selectedTheme: 'slate',
@@ -83,6 +84,7 @@
     panelProjectionKey: null,
     panelProjectionRequestId: 0,
     panelProjection: null,
+    panelOptions: null, // the owner's answer for every control the panels offer, read with them
     panelActionChecks: new Map(),
     panelCommitPending: false,
     panelIntentPending: null,

@@ -8,6 +8,7 @@
   const {
     actionBindsActor,
     actorInitials,
+    controlOffered,
     creatureDefeated,
     currentPanelRenderContext,
     entityTone,
@@ -326,7 +327,10 @@
   function tacticalPreviewActions(surface) {
     return Array.isArray(surface && surface.actions)
       ? surface.actions
-          .filter((/** @type {JsonRecord} */ action) => action.map_preview_enabled === true || actionBindsActor(action))
+          .filter(
+            (/** @type {JsonRecord} */ action) =>
+              (action.map_preview_enabled === true || actionBindsActor(action)) && controlOffered(surface, action),
+          )
           .sort(
             (/** @type {JsonRecord} */ a, /** @type {JsonRecord} */ b) =>
               Number(['move', 'move-walk'].includes(b.id)) - Number(['move', 'move-walk'].includes(a.id)),
@@ -1175,9 +1179,8 @@
           : selectedText
             ? `<div class="tactical-selection-summary" aria-live="polite">${escapeHtml('Target: ' + entityLabel(selection.target))}</div>`
             : '') +
-      `<div class="map-stage">${mapLegendMarkup(data, continuous)}<div class="tactical-scroll" tabindex="0" ` +
+      `<div class="map-stage">${mapLegendMarkup(data, continuous)}${tacticalOverviewMarkup(data, dimensions)}<div class="tactical-scroll" tabindex="0" ` +
       `aria-label="${continuous ? 'Coordinate map; click to select a point, drag to pan' : 'Tactical grid; drag to pan, arrow keys move cell focus'}">` +
-      tacticalOverviewMarkup(data, dimensions) +
       `<div class="tactical-world${continuous ? ' coordinate-world' : ''}${view.coverInfo ? ' show-cover-info' : ''}" ` +
       `style="width:${dimensions.width * 32}px;` +
       `height:${dimensions.height * 32}px;--tactical-zoom:${view.zoom}">` +
@@ -1514,8 +1517,8 @@
       )
       .join('');
     return (
-      `<span class="map-overview-anchor" aria-hidden="true"><span class="map-overview" data-map-overview hidden ` +
-      `data-aspect="${(span[1] / span[0]).toFixed(4)}" style="width:${width}px;height:${height}px">${dots}<b data-map-overview-view></b></span></span>`
+      `<span class="map-overview" aria-hidden="true" data-map-overview hidden ` +
+      `data-aspect="${(span[1] / span[0]).toFixed(4)}" style="width:${width}px;height:${height}px">${dots}<b data-map-overview-view></b></span>`
     );
   }
   // Count bodies whose tokens sit outside the visible map, and move the overview's viewport box.
@@ -1537,9 +1540,10 @@
       const aspect = Number(overview.dataset.aspect) || 1;
       const height = Math.round(Math.max(36, Math.min(112, scroll.clientHeight * 0.4)));
       overview.style.height = `${height}px`;
-      overview.style.width = `${Math.round(Math.max(36, Math.min(112, height / aspect)))}px`;
-      // Sit at the bottom-left of the visible map, away from the usual top-left framing of the action.
-      overview.style.setProperty('--overview-top', `${Math.max(8, scroll.clientHeight - overview.offsetHeight - 8)}px`);
+      const width = `${Math.round(Math.max(36, Math.min(112, height / aspect)))}px`;
+      overview.style.width = width;
+      // It has its own column beside the map, so it covers no token, name label or legend.
+      overview.parentElement?.style.setProperty('--overview-width', width);
     }
     if (offview) {
       const view = scroll.getBoundingClientRect();
