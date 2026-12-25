@@ -14,6 +14,7 @@ use crate::card_picture::{picture_in_address, picture_in_file, Pictured};
 use crate::card_shape::{
     asset_uri, read_cards, saved_name, usable_text, Card, MARINARA_CHARACTER, MARINARA_PERSONA, NO_NAME,
 };
+use crate::character_pictures::choose;
 use crate::character_profiles::{
     is_saved_by, load_character_profile, parse_json_within, save_character_profile,
     validate_character_profile, PlayerLooks, IMPORTED_ART, LINKED_LOREBOOK, LOREBOOK_ENTRIES,
@@ -136,6 +137,8 @@ pub struct Decided<'a> {
     /// The character's note as the player left it, empty when they took it out. `None` when no
     /// player has read it: it then stays with the other app's settings.
     pub note: Option<&'a str>,
+    /// Whether the player left its picture out: it is saved with it, and shown without.
+    pub without_picture: bool,
 }
 
 /// The file's one character converted to an unbound profile, validated, with its report. Nothing is
@@ -679,6 +682,10 @@ pub(crate) fn save_decided(
         operation_id,
         &canonical_json_bytes(&Json::Object(preview.profile.clone())),
     )?;
+    // Bringing a character in again with its picture puts back one taken off before.
+    if saved.looks().portrait.is_some() {
+        choose(storage_root, &saved.artifact_id, !decided.without_picture)?;
+    }
     Ok(imported_payload(&saved, &preview.source_sha256, &preview))
 }
 
@@ -958,7 +965,7 @@ pub fn confirm_card_preview(
     item: Option<usize>,
     note: Option<&str>,
 ) -> DomainResult<JsonMap> {
-    let decided = Decided { item, name: None, note };
+    let decided = Decided { item, note, ..Decided::default() };
     if !is_hex64(digest) {
         return Err(value_error("Select the exact pending card preview"));
     }

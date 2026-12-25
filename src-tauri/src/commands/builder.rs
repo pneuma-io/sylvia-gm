@@ -108,13 +108,14 @@ pub async fn save_import_review_item(
     item: Option<i64>,
     name: Option<String>,
     character_note: Option<String>,
+    without_picture: Option<bool>,
 ) -> Result<Value, String> {
     owner_call_async(
         window,
         "save_import_review_item",
         json!({
             "review_id": review_id, "source_sha256": source_sha256, "item": item, "name": name,
-            "character_note": character_note,
+            "character_note": character_note, "without_picture": without_picture,
         }),
     )
     .await

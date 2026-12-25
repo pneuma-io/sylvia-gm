@@ -6,10 +6,11 @@
   const { lateBound, state } = window.SylviaState;
   const { $, escapeHtml, friendlyCommandError } = window.SylviaDom;
   // Defined in scripts that load after this one: looked up when called.
-  const { askInApp, characterFace, characterSummary, offerFinder } = lateBound('SylviaGamePanels', [
+  const { askInApp, characterFace, characterSummary, offerFinder, pictureButton } = lateBound('SylviaGamePanels', [
     'askInApp',
     'characterFace',
     'characterSummary',
+    'pictureButton',
     'offerFinder',
   ]);
   const { checkPartyIsSaved, renderCharacterProfiles, updateCampaignLorebooks } = lateBound(
@@ -37,8 +38,9 @@
           characterFace(card.name, card.portrait) +
           `<strong>${escapeHtml(card.name)}${card.persona ? ' (you)' : ''}</strong>` +
           (summary ? `<small>${escapeHtml(summary)}</small>` : '') +
-          `<button type="button" class="btn btn-secondary btn-sm" aria-label="Delete ${escapeHtml(card.name)}">` +
-          'Delete</button></li>'
+          `<div class="saved-character-actions">${pictureButton(card, card.id)}` +
+          `<button type="button" class="btn btn-secondary btn-sm" data-delete-character ` +
+          `aria-label="Delete ${escapeHtml(card.name)}">Delete</button></div></li>`
         );
       })
       .join('');
@@ -75,9 +77,21 @@
       setLibraryStatus(friendlyCommandError('This character could not be deleted', error));
     }
   }
+  /** Show a character as the player's choice about its picture leaves it. @param {JsonRecord} looks */
+  function redrawPicture(looks) {
+    const card = savedCharacters().find((item) => item.id === looks.artifact_id);
+    if (!card) return;
+    card.portrait = looks.portrait;
+    card.picture_removed = looks.picture_removed;
+    renderSavedCharacters();
+    renderCharacterProfiles();
+  }
   function initSavedCharacterControls() {
+    document.addEventListener('sylvia-character-picture', (event) =>
+      redrawPicture(/** @type {CustomEvent<JsonRecord>} */ (event).detail),
+    );
     $('saved-characters-list').addEventListener('click', (/** @type {Event} */ event) => {
-      const button = /** @type {Element} */ (event.target).closest('button');
+      const button = /** @type {Element} */ (event.target).closest('[data-delete-character]');
       const row = /** @type {HTMLElement | null} */ (button?.closest('[data-character]') || null);
       const card = savedCharacters().find((item) => item.id === row?.dataset.character);
       if (card) void deleteSavedCharacter(card);

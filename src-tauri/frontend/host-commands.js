@@ -56,6 +56,7 @@
     campaign_sequel_context: ['request'],
     preview_campaign_sequel: ['request'],
     append_campaign_sequel: ['request'],
+    show_character_picture: ['artifactId', 'shown'],
     delete_reusable_library_entry: ['kind', 'artifactId', 'expectedContentSha256', 'confirmation'],
     saved_lorebook: ['artifactId', 'contentSha256'],
     read_imported_chat: ['artifactId', 'contentSha256', 'from'],
@@ -78,7 +79,8 @@
     action_sequence: ['sessionId', 'sequenceId?'],
     compose_action_sequence: ['command'],
     execute_action_sequence: ['command'],
-    player_action_availability: ['campaignId', 'expectedRevision', 'requests'],
+    player_options: ['campaignId', 'queued'],
+    player_action_availability: ['campaignId', 'expectedRevision', 'requests', 'queued'],
     execute_panel_action: [
       'campaignId',
       'surfaceId',
@@ -127,6 +129,7 @@
       'sessionId?',
       'choiceSequence?',
     ],
+    set_mechanics_choice_aside: ['campaignId', 'actionId', 'requestId', 'choiceId', 'choiceSequence', 'sessionId?'],
     session_context: ['sessionId'],
     session_history_page: ['sessionId', 'beforeSequence?', 'limit?'],
     inspect_provider_thinking: ['sessionId', 'attemptId', 'responseId'],
@@ -233,7 +236,7 @@
     install_package_file: ['installId'],
     open_import_review: ['folder'],
     read_import_review: ['reviewId'],
-    save_import_review_item: ['reviewId', 'sourceSha256', 'item?', 'name?', 'characterNote?'],
+    save_import_review_item: ['reviewId', 'sourceSha256', 'item?', 'name?', 'characterNote?', 'withoutPicture?'],
     close_import_review: ['reviewId'],
     start_import_repair: ['repairId', 'operationId', 'providerId?', 'modelId?', 'reasoningEffort?', 'speed?'],
     ingest_builder_sources: ['sessionId', 'ingestionId'],
@@ -431,6 +434,13 @@
    * @property {string} campaign_id
    * @property {number} expected_revision
    * @property {unknown} requests
+   * @property {unknown} [queued] the queued steps to count first
+   */
+
+  /**
+   * @typedef {object} PlayerOptionsCommand
+   * @property {string} campaign_id
+   * @property {unknown} [queued] the queued steps to count first
    */
 
   /**
@@ -851,6 +861,12 @@
        */
       append_campaign_sequel: (request) => invoke('append_campaign_sequel', { request }),
       /**
+       * Take a saved character's picture off, or put it back: how the character looks now.
+       * @param {string} artifactId
+       * @param {boolean} shown
+       */
+      show_character_picture: (artifactId, shown) => invoke('show_character_picture', { artifactId, shown }),
+      /**
        * @param {DeleteReusableLibraryEntryCommand} command
        */
       delete_reusable_library_entry: (command) =>
@@ -982,6 +998,11 @@
        */
       execute_action_sequence: (command) => invoke('execute_action_sequence', { command }),
       /**
+       * @param {PlayerOptionsCommand} command
+       */
+      player_options: (command) =>
+        invoke('player_options', { campaignId: command.campaign_id, queued: command.queued ?? [] }),
+      /**
        * @param {PlayerActionAvailabilityCommand} command
        */
       player_action_availability: (command) =>
@@ -989,6 +1010,7 @@
           campaignId: command.campaign_id,
           expectedRevision: command.expected_revision,
           requests: command.requests,
+          queued: command.queued ?? [],
         }),
       /**
        * @param {ExecutePanelActionCommand} command
@@ -1059,6 +1081,10 @@
        * @param {Record<string, unknown>} command
        */
       resolve_mechanics_choice: (command) => invoke('resolve_mechanics_choice', command),
+      /**
+       * @param {Record<string, unknown>} command
+       */
+      set_mechanics_choice_aside: (command) => invoke('set_mechanics_choice_aside', command),
       /**
        * @param {string} sessionId
        */
@@ -1507,7 +1533,7 @@
       /**
        * One item saved as the player left it: which of its file's several, its name, and its note.
        * @param {{ review_id: string, source_sha256: string, item: number | null, name: string,
-       *   character_note?: string }} command
+       *   character_note?: string, without_picture?: boolean }} command
        */
       save_import_review_item: (command) =>
         invoke('save_import_review_item', {
@@ -1516,6 +1542,7 @@
           item: command.item,
           name: command.name,
           characterNote: command.character_note,
+          withoutPicture: command.without_picture,
         }),
       /**
        * @param {string} reviewId
