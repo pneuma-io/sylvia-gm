@@ -1130,6 +1130,15 @@
     bonus_action: 'bonus action',
     reaction: 'reaction',
   });
+  /**
+   * The movement left to the creature whose turn it is. Rules that charge a turn's costs keep it on
+   * the creature; older ones kept it on the fight.
+   * @param {JsonRecord | null | undefined} combat @returns {number | undefined}
+   */
+  function movementLeft(combat) {
+    const own = combat?.active_actor ? projectedActorEntity(combat.active_actor)?.movement_remaining : undefined;
+    return [own, combat?.movement_remaining].find((left) => Number.isFinite(left));
+  }
   // The movement a queued move will spend, from its preview.
   /** @param {JsonRecord} step */
   function queuedMovement(step) {
@@ -1194,8 +1203,8 @@
     if (cost.slot && Number.isInteger(left) && left - slots <= 0)
       return `No ${panelIdentifierLabel(cost.slot).toLowerCase()} left after the spells already queued.`;
     if (cost.economy === 'movement' && movement > 0 && !dash) {
-      const remaining = combat?.movement_remaining;
-      if (Number.isFinite(remaining) && movement >= remaining) return 'Your movement is already queued.';
+      const remaining = movementLeft(combat);
+      if (remaining !== undefined && movement >= remaining) return 'Your movement is already queued.';
     }
     return '';
   }
@@ -1382,8 +1391,7 @@
       if (!(combat.turn_active && combat.active_actor === actorId)) return 'Not your turn.';
       if (economy === 'action' && combat.action_available === false) return 'Action used.';
       if (economy === 'bonus_action' && entity.bonus_action_available === false) return 'Bonus action used.';
-      if (economy === 'movement' && Number.isFinite(combat.movement_remaining) && combat.movement_remaining <= 0)
-        return 'No movement left.';
+      if (economy === 'movement' && (movementLeft(combat) ?? 1) <= 0) return 'No movement left.';
     }
     if (fighting && actorId && economy === 'reaction' && entity.reaction_available === false) return 'Reaction used.';
     return '';
@@ -2494,6 +2502,7 @@
     if (!combat?.encounter_active) return '';
     const active = combat.turn_active && combat.active_actor === actorId;
     const turn = turnFields(actorId);
+    const movement = active ? movementLeft(combat) : undefined;
     const fields = [
       ...(turn.length
         ? active
@@ -2506,13 +2515,13 @@
               : '',
           ]),
       typeof entity.reaction_available === 'boolean' ? `Reaction ${entity.reaction_available ? 'ready' : 'spent'}` : '',
-      active && Number.isFinite(combat.movement_remaining)
+      movement !== undefined
         ? // On a map in feet the budget reads in whole feet, rounded down: a diagonal measured at its
           // true length leaves a fraction no square can use, and the shown budget never promises more.
           // It stays short enough for the narrowest panel column.
           mapFeet()
-          ? `${Math.floor(combat.movement_remaining + 1e-6)} ft to move`
-          : `Move remaining ${presentBudget(combat.movement_remaining)}`
+          ? `${Math.floor(movement + 1e-6)} ft to move`
+          : `Move remaining ${presentBudget(movement)}`
         : '',
     ].filter(Boolean);
     return `<span class="panel-unit-meta" data-action-readiness="${escapeHtml(actorId)}">${fields
