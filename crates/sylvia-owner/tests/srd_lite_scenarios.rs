@@ -11314,6 +11314,83 @@ fn a_levelled_warlock_gets_their_slots_back_on_a_short_rest() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// A Barbarian who has every skill on the class's list reaches level 3, where Primal Knowledge adds
+/// one more. The card asks for none, and the level applies without it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_level_with_nothing_left_to_choose_applies() {
+    let (mut hero, mut state) = starter_with("barbarian", "mara", |data, _| {
+        for skill in data["skill_proficiencies"].as_array_mut().unwrap() {
+            if *skill == "insight" {
+                *skill = json!("animal_handling");
+            }
+        }
+    });
+    hero["data"]["level"] = json!(2);
+    hero["data"]["classes"] = json!([{"id": "barbarian", "level": 2}]);
+    state["advancement_target"] = json!(3);
+    for (field, value) in [("max_hp", 23), ("hp", 23)] {
+        state[field] = json!(value);
+    }
+    for pool in ["resources", "resource_maxima"] {
+        state[pool]["hit_die"] = json!(2);
+    }
+    let data = &hero["data"];
+    let level = tool(
+        "level_up_srd_character",
+        json!({
+            "character": "mara", "character_state": "mara", "class_id": "barbarian", "hp_method": "fixed",
+            "choices_summary": "Barbarian 3: Path of the Berserker with Frenzy, a third Rage.",
+            "build": [{
+                "abilities": data["abilities"], "skill_proficiencies": data["skill_proficiencies"],
+                "tool_proficiencies": data["tool_proficiencies"],
+                "weapon_proficiencies": data["weapon_proficiencies"],
+                "weapon_masteries": data["weapon_masteries"],
+                "saving_throw_proficiencies": data["saving_throw_proficiencies"],
+                "armor_class": 14, "speed": 30, "feature_hp_gain": 0,
+                "mechanical_sources": "SRD 5.2.1 Barbarian class table, level 3.",
+                "subclasses": {"barbarian": "berserker"},
+                "spellcasting": [], "prepared_spells": [],
+                "resources": [{"id": "rage", "maximum": 3, "source": "barbarian"}],
+                "features": [{"id": "subclass", "source": "barbarian", "choice": "berserker"},
+                             {"id": "frenzy", "source": "berserker", "choice": "none"},
+                             {"id": "primal_knowledge", "source": "barbarian", "choice": "none left"}]
+            }]
+        }),
+    );
+    let mut ooc = None;
+    let result = play_then(
+        json!({
+            "id": "level-up-nothing-left", "description": "A level with nothing left to choose applies.",
+            "covers": [],
+            "initial_state": [{"key": "entities", "value": {"mara": state}},
+                              {"key": "state", "value": rift_041_state()}],
+            "participants": [hero], "rolls": [],
+            "steps": [
+                {"kind": "gm_turn", "message": "", "replies": [level],
+                 "level_up_choice": {"character": "mara", "level": 3, "class_id": "barbarian",
+                    "hp_method": "fixed", "subclass": "berserker", "subclass_choices": {},
+                    "choices": {"primal_knowledge": []}, "spells": []},
+                 "expect": [
+                    {"subject": "receipt", "path": ["choice", "choice_id"], "equals": "srd-level-up"},
+                    {"subject": "level_up_offers", "path": [0, "classes", 0, "choices", 0, "options"], "equals": []},
+                    {"subject": "level_up_offers", "path": [0, "classes", 0, "choices", 0, "choose"], "equals": 0}]},
+                {"kind": "resolve_choice", "option": "apply", "expect": [
+                    {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                    {"subject": "state", "path": [ENTITIES, "mara", "max_hp"], "equals": 32},
+                    {"subject": "level_up_offers", "path": [], "equals": []}]}
+            ]
+        }),
+        |directory| {
+            passes_startup_check(directory);
+            ooc = Some(last_player_ooc(directory));
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    let Some(ooc) = ooc else { return };
+    assert!(ooc.contains("- Primal Knowledge: nothing left to choose\n"), "{ooc}");
+}
+
 /// The wolf, 5 ft from the player's own bard, and the start of their fight. The bard goes first.
 fn the_players_fight_starts() -> Vec<J> {
     vec![
