@@ -5,6 +5,7 @@
 use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Mutex, PoisonError};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_lab::fight::{Fight, Rule, Test};
 use sylvia_lab::make::{make, SAVED};
@@ -45,6 +46,9 @@ impl Case {
 
     /// The tools the enemies' rules called until the fight stopped, in order.
     fn plays(&self, fight: &Fight) -> Result<Vec<String>, String> {
+        // One fight at a time: the dice it rolls are the whole process's.
+        static DICE: Mutex<()> = Mutex::new(());
+        let _dice = DICE.lock().unwrap_or_else(PoisonError::into_inner);
         let _ = std::fs::remove_dir_all(&self.scratch.0);
         make(fight, &self.folder, &self.archive, &self.scratch.0)?;
         let saved = rusqlite::Connection::open(self.scratch.0.join(SAVED)).unwrap();
