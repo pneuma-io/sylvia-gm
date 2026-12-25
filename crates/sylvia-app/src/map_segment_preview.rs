@@ -2,6 +2,7 @@
 //! every exception through, so they all keep their class.
 
 use crate::player_actions::SpatialOperation;
+use crate::result_cards::project_result_card;
 use crate::spatial_preview::project_spatial_preview;
 use crate::tactical_grid::{project_coordinate_map, project_tactical_grid, StatePaths, TacticalGridError};
 use sylvia_base::{Json, JsonMap};
@@ -83,19 +84,21 @@ pub fn segment_preview(
     })?;
     let distance = sylvia_engine::float_math::dist(&point(&actor["position"]), &point(endpoint));
     let distance = sylvia_base::json::float_repr(sylvia_engine::float_math::round_digits(distance, 2));
+    let distance = distance.strip_suffix(".0").unwrap_or(&distance);
     let unit = projected["map"]["grid"]["unit"].as_str().expect("an admitted unit");
-    let contacts = result["intersections"].as_array().expect("admitted intersections").len();
+    // Built as a declared preview is, so the page gets every part it asks of a card. The page names the
+    // action and what the line meets beside it.
+    let none = JsonMap::new();
+    let card = project_result_card(
+        Some(&serde_json::json!({
+            "version": 1, "footprint": "compact",
+            "summary": [{"label": "Distance", "value": format!("{distance} {unit}")}],
+        })),
+        &none,
+        &none,
+    );
     let mut presentation = JsonMap::new();
     presentation.insert("map_preview".into(), Json::Object(drawing));
-    presentation.insert(
-        "preview".into(),
-        serde_json::json!({
-            "version": 1, "footprint": "compact", "title": action["label"],
-            "summary": [
-                {"label": "Distance", "value": format!("{distance} {unit}")},
-                {"label": "Geometry contacts", "value": contacts},
-            ],
-        }),
-    );
+    presentation.insert("preview".into(), card.map_or(Json::Null, Json::Object));
     Ok(Some(presentation))
 }
