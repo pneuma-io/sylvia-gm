@@ -19,7 +19,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use sylvia_base::yaml::Data;
 use sylvia_base::Json;
 use sylvia_domain::error::RulesetDiagnostic;
-use sylvia_domain::package_library::{PackageManifest, ToolDeclaration};
+use sylvia_domain::package_library::{PackageManifest, Renderer, ToolDeclaration};
 use sylvia_engine::expr::parse_expression;
 use sylvia_engine::ruleset::expression_names::{placeholders, roots_read};
 use sylvia_engine::ruleset::state_kinds::{Declarations, Root, COMBAT_KIND, STATE_KIND};
@@ -165,7 +165,7 @@ pub(super) fn controls(
             };
             let control = Control { id, action: &action, path: &path, read, scopes: &scopes };
             found.extend(control.granted_when());
-            found.extend(control.status());
+            found.extend(control.status(surface.renderer_kind()));
             if let Some(bound) = &bound_kind {
                 found.extend(control.actor_kind(bound, &viewers));
             }
@@ -257,8 +257,16 @@ impl Control<'_> {
     }
 
     /// The words of the line it keeps on its character, read as a choice's values are.
-    fn status(&self) -> Vec<RulesetDiagnostic> {
+    fn status(&self, renderer: Option<Renderer>) -> Vec<RulesetDiagnostic> {
         let Some(status) = &self.action.status else { return Vec::new() };
+        if !matches!(renderer, Some(Renderer::Party | Renderer::UnitList | Renderer::Inventory)) {
+            return vec![self.finding(
+                STATUS_INVALID,
+                &format!("{}.status", self.path),
+                format!("{} keeps a line on its character, which this panel's controls can't", self.label()),
+                "Move the control to a party, unit_list or inventory panel, or leave status out.",
+            )];
+        }
         let words = [("text", Some(&status.text)), ("confirm", status.confirm.as_ref())];
         words
             .into_iter()

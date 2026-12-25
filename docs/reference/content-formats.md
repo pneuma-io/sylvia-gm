@@ -327,6 +327,45 @@ params, binding or choice fills, a malformed choice, a missing `reason`, and a c
 input of the wrong kind, each with its file, line and what to change. A package without
 these declarations still installs and plays as before, with the findings listed.
 
+### A line a character keeps, and what to read first
+
+A control on a `party`, `unit_list` or `inventory` panel can keep a line on its character for as long
+as the character has it. `status.text` gives the words and `status.confirm` what is asked before the
+control runs; both are expressions that read what a choice reads. The control is drawn as that line
+with its button, on every card that shows the character, and not among the ordinary buttons. Without
+`confirm` nothing is asked. A `text` that can't be worked out leaves an ordinary button.
+
+```json
+{"id": "douse", "label": "Put out", "intent": "put_out_lamp", "bindings": {"bearer": "actor"},
+ "granted_when": "actor_state.lamp != none",
+ "status": {"text": "'Carrying a lit ' + actor_state.lamp",
+            "confirm": "'Put out the ' + actor_state.lamp + '? It goes dark now.'"}}
+```
+
+A tool can name up to 8 things to read before it is used, in `player_controls.cautions`. A caution
+never turns a control off. Each has a condition (`when`) and its words (`text`, written like a
+precondition's `reason`). With `per` it is worked out for each value of that input and shown only
+while that value is picked; without it, it is about the control as a whole.
+
+```yaml
+player_controls:
+  cautions:
+  - per: charm
+    when: bearer_state.lamp != none and definitions.charms[charm].needs_dark == true
+    text: This puts out your lamp.
+```
+
+A caution is worked out on the campaign as the queued steps leave it. One that reads another input
+still to pick, or can't be worked out, isn't shown.
+
+A spell in `castable_spells` says that its caster can be its target with `targeting.self: true`.
+While it is readied, a click on the caster's own token aims it there; without it that click means
+"act with this character".
+
+The ruleset check reports a status that doesn't parse or reads what it may not
+(`control_status_invalid`), and a caution without a condition or words, with a `per` that isn't an
+input, or that reads an input still to pick (`control_caution_invalid`).
+
 ## What a carried item is called
 
 A panel with `renderer: inventory` names the items a character carries from the `item_names`

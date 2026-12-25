@@ -199,6 +199,18 @@ fn a_status_that_cant_be_worked_out_is_found() {
     }
 }
 
+/// Only a panel that draws characters can keep a line on one.
+#[test]
+fn a_status_on_a_panel_without_character_cards_is_found() {
+    let status = "    granted_when: actor_state.rank >= 1\n    status:\n      text: actor.data.name\n";
+    let found = findings_after(|source| {
+        let source = replaced("    granted_when: actor_state.rank >= 1\n", status)(source);
+        replaced("renderer: unit_list", "renderer: tactical_grid")(&source)
+    });
+    let finding = found.iter().find(|finding| finding.code == "control_status_invalid").expect("a finding");
+    assert_eq!(finding.path.as_deref(), Some("$.ui_surfaces[0].actions[0].status"));
+}
+
 #[test]
 fn a_caution_that_cant_be_shown_is_found() {
     for (caution, says) in [
