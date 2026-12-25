@@ -128,8 +128,8 @@ test('single-actor cards reserve their secondary line for target and declared di
   assert.match(html,/aria-label="Step 1: Pending"/);
 });
 
-// The line under the map says what waits in the queue (#1381). It kept the words of an older press,
-// such as "End turn", when the next step came from another panel or a tile.
+// The line under the map says what waits in the queue, never the words of an older press,
+// such as "End turn", when the step came from another panel or a tile.
 const noteHarness=(steps,queueNote)=>{
   const context={window:{},document:{addEventListener(){}}};
   runFrontend(context,{expose:{queueNoteQA:['state','queueNoteMarkup']}});
@@ -144,8 +144,8 @@ const ended={operationId:'end',surfaceId:'map',text:'Queued End turn'};
 test('the map names the step that waits, never the last turn\'s final press',()=>{
   const ran=step('end','End combat turn',{status:'committed'});
   assert.equal(line(noteHarness([ran,step('a','Melee (Str)')],ended),map),'Queued Melee (Str) · 1 waiting in the queue.');
-  assert.equal(line(noteHarness([step('a','Cast',{selection:{spell:'magic_missile'}})],ended),map),
-    'Queued Cast Magic Missile · 1 waiting in the queue.');
+  assert.equal(line(noteHarness([step('a','Cast',{selection:{spell:'spark_bolt'}})],ended),map),
+    'Queued Cast Spark Bolt · 1 waiting in the queue.');
   assert.equal(line(noteHarness([step('a','Melee (Str)')],null),map),'Queued Melee (Str) · 1 waiting in the queue.');
   assert.equal(line(noteHarness([ran],ended),map),'');
 });
