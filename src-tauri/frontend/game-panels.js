@@ -2351,14 +2351,37 @@
       )
       .join(' ')}</span>`;
   }
+  /**
+   * Which copy of its weapon the off hand holds. With no copies recorded, a weapon that takes or allows both hands
+   * is the main hand's own; any other weapon is a second one.
+   * @param {JsonRecord} saved @param {JsonRecord} refs @param {JsonRecord | undefined} weapon
+   */
+  function offHandCopy(saved, refs, weapon) {
+    return refs.off_hand || (saved.main_hand === saved.off_hand && !weapon?.versatile && weapon?.hands !== 2 ? 2 : 1);
+  }
+  /**
+   * The weapons a set holds, main hand first. A weapon held in both hands is saved in each and is one weapon here;
+   * two copies of the same weapon are two.
+   * @param {JsonRecord} entity @param {string} setId
+   */
+  function heldWeapons(entity, setId) {
+    const saved = entity.weapon_sets?.[setId] || {};
+    const refs = entity.weapon_copy_refs?.[setId] || {};
+    const held = [saved.main_hand, saved.off_hand].filter(Boolean);
+    if (held.length < 2 || held[0] !== held[1]) return held;
+    const weapon = (state.panelProjection?.surfaces || [])
+      .flatMap((/** @type {JsonRecord} */ surface) => surface.data?.equipment?.weapons || [])
+      .find((/** @type {JsonRecord} */ item) => item.id === held[0]);
+    const onlyOne = !refs.off_hand && carriedCount(entity, held[0]) === 1;
+    return onlyOne || offHandCopy(saved, refs, weapon) === (refs.main_hand || 1) ? [held[0]] : held;
+  }
   // The active weapon set as "Set: main / off", or a plain note when no set or no held item is selected.
-  /** @param {JsonRecord | undefined} sets */
-  function weaponSetMarkup(sets) {
+  /** @param {JsonRecord | undefined} entity */
+  function weaponSetMarkup(entity) {
+    const sets = entity?.weapon_sets;
     if (!sets || typeof sets !== 'object') return '';
     const active = sets.active_set;
-    const held = active
-      ? [sets[active]?.main_hand, sets[active]?.off_hand].filter(Boolean).map(panelIdentifierLabel)
-      : [];
+    const held = active ? heldWeapons(entity, active).map(panelIdentifierLabel) : [];
     if (!active || !held.length) return '<div class="weapon-set-line panel-unit-meta">No weapon set in hand</div>';
     return `<div class="weapon-set-line"><span>${escapeHtml(panelIdentifierLabel(active))}</span> ${escapeHtml(held.join(' / '))}</div>`;
   }
@@ -3698,6 +3721,7 @@
     mapStatusMarkup,
     mapTokenDecorations,
     messageAction,
+    offHandCopy,
     panelActionAvailable,
     panelActionBlockedReason,
     panelActionCost,
