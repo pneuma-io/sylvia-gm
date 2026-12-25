@@ -179,6 +179,7 @@ test('characters and a persona from other apps are brought in and played with th
     assert.equal(await page.locator('#world-import-bring-in').innerText(), 'Bring in 3');
     await page.locator('#world-import-bring-in').click();
     await page.getByText('2 characters and 1 persona are in Sylvia.').waitFor();
+    assert.equal(await page.locator('#world-import-chat').innerText(), 'Character chat', 'the list, not one of the two');
     await shot(page, '8-done');
 
     // The list on a phone, with what is in Sylvia now.

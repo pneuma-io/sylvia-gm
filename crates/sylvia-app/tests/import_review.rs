@@ -517,7 +517,8 @@ fn a_choice_over_a_limit_is_refused_before_anything_is_read() {
         folders.put(&format!("many/{index}.json"), "");
     }
     let many = open(ROOM).unwrap_err();
-    assert!(many.message().starts_with("That is 2001 JSON and PNG files"), "{}", many.message());
+    let words = "That is 2,001 JSON and PNG files, and Sylvia reads up to 2,000 at a time.";
+    assert!(many.message().starts_with(words), "{}", many.message());
 }
 
 #[test]

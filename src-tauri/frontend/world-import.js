@@ -331,7 +331,8 @@
         [
           persona
             ? 'Sylvia offers this character first when you choose who to play.'
-            : 'Ready for Character chat and for campaigns without a ruleset. In a campaign with a ruleset, you adapt this character first.',
+            : 'Ready for Character chat and for campaigns without a ruleset. For a campaign with one, choose this character ' +
+              'in New Campaign under “Bring in a character card”, then “Make them a companion”.',
           lore ? 'The lorebook inside comes too: New Campaign offers it with your party.' : '',
         ]
           .filter(Boolean)
@@ -448,10 +449,11 @@
     ]
       .filter(Boolean)
       .join(' ');
-    const character = saved.find((item) => item.kind === 'character');
-    node('chat').hidden = !character;
-    node('chat').textContent = `Chat with ${character?.saved?.name || ''}`;
-    node('chat').dataset.character = character?.saved?.id || '';
+    const characters = saved.filter((item) => item.kind === 'character');
+    const only = characters.length === 1 ? characters[0].saved : null;
+    node('chat').hidden = !characters.length;
+    node('chat').textContent = only ? `Chat with ${only.name}` : 'Character chat';
+    node('chat').dataset.character = only?.id || '';
     node('more').hidden = found.every((item) => item.saved);
     node('campaign').focus();
   }

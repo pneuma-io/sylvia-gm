@@ -21,6 +21,7 @@ use crate::character_card_import::{
     confirmation, is_hex64, lexists, preview_characters, preview_item, preview_reply, read_capped,
     save_decided, save_named_lorebook, write_synced, CardPreview, Decided,
 };
+use crate::character_chat::grouped;
 use crate::character_profiles::is_saved_by;
 use crate::import_zip::{places, Place, Zip};
 use crate::lorebook_library::{is_saved_from, preview_lorebook};
@@ -74,7 +75,8 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 
 fn too_many() -> DomainError {
     refused(format!(
-        "This folder holds more than {MAX_LISTED} files and folders. Choose the one your characters are in."
+        "This folder holds more than {} files and folders. Choose the one your characters are in.",
+        grouped(MAX_LISTED)
     ))
 }
 
@@ -281,7 +283,9 @@ impl Listing {
         let (files, total) = self.sum();
         if files > MAX_FILES {
             return Err(refused(format!(
-                "That is {files} JSON and PNG files, and Sylvia reads up to {MAX_FILES} at a time. Choose a smaller folder."
+                "That is {} JSON and PNG files, and Sylvia reads up to {} at a time. Choose a smaller folder.",
+                grouped(files),
+                grouped(MAX_FILES)
             )));
         }
         let size = |bytes: u64| size_text(usize::try_from(bytes).unwrap_or(usize::MAX));
