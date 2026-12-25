@@ -11753,9 +11753,10 @@ fn neri_fighter_1() -> J {
     level
 }
 
-/// Neri, hurt, takes her second level as a Fighter; after `between` a wolf attacks, and she uses
-/// Second Wind from the Character panel: 1d10 + 1 Hit Points for one use and her Bonus Action.
-fn second_wind_as_a_second_class(id: &str, between: Vec<J>) -> J {
+/// Neri, hurt, takes her second level as a Fighter. A wolf attacks, and her turn starts with the
+/// Bonus Actions `turn_starts_with`. After `mid_fight` she uses Second Wind from the Character panel:
+/// 1d10 + 1 Hit Points for one use and her Bonus Action. A second one that turn is refused.
+fn second_wind_as_a_second_class(id: &str, turn_starts_with: &[&str], mid_fight: Vec<J>) -> J {
     let (bard, mut bard_state) = rift_member(0, "neri", None);
     bard_state["hp"] = json!(4);
     let hp = |hp: i64| json!({"subject": "state", "path": [ENTITIES, "neri", "hp"], "equals": hp});
@@ -11769,7 +11770,6 @@ fn second_wind_as_a_second_class(id: &str, between: Vec<J>) -> J {
             {"subject": "state", "path": [ENTITIES, "neri", "max_hp"], "equals": 16},
             hp(11), uses(2)]}),
     ];
-    steps.extend(between);
     steps.push(step(
         "A wolf slips past the door.",
         vec![
@@ -11783,14 +11783,20 @@ fn second_wind_as_a_second_class(id: &str, between: Vec<J>) -> J {
                                              body("wolf-1", [30.0, 0.0, 0.0], "beast")])]}),
             ),
         ],
-        json!([committed(1)]),
+        json!([committed(1), holds("neri", "turn_bonus_actions", json!(turn_starts_with))]),
     ));
+    steps.extend(mid_fight);
     let mut second_wind = sheet_action("second-wind", "neri");
     second_wind["expect"] = json!([
         {"subject": "receipt", "path": ["status"], "equals": "committed"},
         hp(16), uses(1),
         {"subject": "state", "path": [ENTITIES, "neri", "bonus_action"], "equals": 0}]);
     steps.push(second_wind);
+    steps.push(step(
+        "(OOC: Second Wind again.)",
+        vec![tool("use_srd_second_wind", json!({"actor": "neri"}))],
+        json!([refused(0, "No Bonus Action left"), hp(16), uses(1)]),
+    ));
     json!({
         "id": id, "description": "A bard with a Fighter level uses Second Wind in a fight.", "covers": [],
         "initial_state": [{"key": "entities", "value": {"neri": bard_state}},
@@ -11805,21 +11811,59 @@ fn second_wind_as_a_second_class(id: &str, between: Vec<J>) -> J {
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_bard_with_a_fighter_level_uses_second_wind_in_a_fight() {
-    let result = play(second_wind_as_a_second_class("second-wind-second-class", vec![]));
+    let result = play(second_wind_as_a_second_class("second-wind-second-class", &["second_wind"], vec![]));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// The same character, who took that level on 0.4.2's rules, after the update: nothing on her sheet
-/// changes, and Second Wind works.
+/// The same character, who took that level and started the fight on 0.4.2's rules, which left Second
+/// Wind out of her turn's Bonus Actions, takes the update mid-turn: Second Wind works at once.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_042_bard_with_a_fighter_level_uses_second_wind_after_the_update() {
     let result = play_updating(
         "shipped-0.4.2",
-        second_wind_as_a_second_class("second-wind-042-second-class", takes_the_update().to_vec()),
+        second_wind_as_a_second_class("second-wind-042-second-class", &[], takes_the_update().to_vec()),
         |_| BundledSources::from_repository_root(&repository()),
         passes_startup_check,
     );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A character with no Fighter level who asks for Second Wind in a fight is refused by name and keeps
+/// her Bonus Action.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_bard_without_a_fighter_level_has_no_second_wind() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let fight = tool(
+        "start_combat_encounter_entities",
+        json!({
+            "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+            "second_surprised": false, "tie_winner": "first",
+            "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                         body("wolf-1", [30.0, 0.0, 0.0], "beast")])]}),
+    );
+    let result = play(json!({
+        "id": "second-wind-no-fighter", "description": "A bard with no Fighter level asks for Second Wind.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard], "rolls": [d20(15), d20(5)],
+        "steps": [step(
+            "I catch my second wind.",
+            vec![
+                wolf(),
+                fight,
+                tool("spend_srd_bonus_action", json!({"actor": "neri", "bonus_action": "second_wind"})),
+                tool("use_srd_second_wind", json!({"actor": "neri"})),
+            ],
+            json!([
+                committed(1),
+                refused(2, "Only a Fighter has Second Wind. Check input 'bonus_action'."),
+                refused(3, "The character has no authoritative Fighter level."),
+                holds("neri", "bonus_action", json!(1)),
+            ]),
+        )]
+    }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
