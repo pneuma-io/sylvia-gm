@@ -18,7 +18,7 @@ use std::collections::HashMap;
 use sylvia_engine::dice_stream::seed_from_basis;
 use sylvia_engine::exec::bridge::json_safe;
 use sylvia_engine::exec::context::{ChoiceControl, NestedMode};
-use sylvia_engine::exec::{execute_tool, Combat, ExecError, ExecTool, ToolHost};
+use sylvia_engine::exec::{execute_tool, Combat, ExecError, ExecTool, ToolHost, ToolResult};
 use sylvia_engine::expr::value::{Dict, Value};
 use sylvia_engine::Dice;
 
@@ -48,15 +48,26 @@ impl Host {
                 {"set": {"field": "_first", "value": "_c.total"}}
             ]}
         ]);
-        let tool = ExecTool {
-            name: "keep_or_reroll".into(),
-            parameters: Vec::new(),
-            pre_conditions: Value::None,
-            effects: Value::from_json(&effects),
-            range: Value::None,
-            spends: None,
+        // Its texts name a creature that isn't there.
+        let asking = json!([{"request_choice": {
+            "choice_id": "leave-or-stay",
+            "prompt": "{hero.name}: leave as the turn ends?",
+            "options": [{"id": "leave", "label": "{hero.name}"}, {"id": "stay", "label": "Stay, {hero.name}"}]
+        }, "store_as": "_answer"}]);
+        let tool = |(name, effects): (&str, serde_json::Value)| {
+            let tool = ExecTool {
+                name: name.into(),
+                parameters: Vec::new(),
+                pre_conditions: Value::None,
+                effects: Value::from_json(&effects),
+                range: Value::None,
+                spends: None,
+                refuses_failed_values: false,
+            };
+            (name.to_owned(), tool)
         };
-        Self { tools: HashMap::from([("keep_or_reroll".to_owned(), tool)]), nothing: Value::None }
+        let tools = [("keep_or_reroll", effects), ("leave_or_stay", asking)].map(tool);
+        Self { tools: HashMap::from(tools), nothing: Value::None }
     }
 }
 
@@ -73,10 +84,22 @@ impl ToolHost for Host {
 }
 
 fn run(host: &Host, seed: u64, choice: Option<&ChoiceControl>) -> Result<serde_json::Value, ExecError> {
+    run_tool("keep_or_reroll", host, seed, choice).map(|result| {
+        assert!(result.success, "seed {seed}: {:?}", result.error);
+        json_safe(&Value::Dict(result.context.into())).expect("the result is JSON")
+    })
+}
+
+fn run_tool(
+    tool: &str,
+    host: &Host,
+    seed: u64,
+    choice: Option<&ChoiceControl>,
+) -> Result<ToolResult, ExecError> {
     let mut dice = Dice::new();
     dice.seeded_rolls(Some(i128::from(seed)), |dice| {
         execute_tool(
-            "keep_or_reroll",
+            tool,
             &Dict::new(),
             host,
             None,
@@ -87,10 +110,6 @@ fn run(host: &Host, seed: u64, choice: Option<&ChoiceControl>) -> Result<serde_j
             None,
             NestedMode::Package,
         )
-    })
-    .map(|result| {
-        assert!(result.success, "seed {seed}: {:?}", result.error);
-        json_safe(&Value::Dict(result.context.into())).expect("the result is JSON")
     })
 }
 
@@ -151,6 +170,39 @@ fn a_pending_dice_choice_resolves_after_a_restart_with_the_same_prompt() {
         assert_eq!((&kept["_first"], &kept["_second"]), (&json!(first), &json!(second)), "seed {seed}");
         assert!(kept.get("_c").is_none(), "seed {seed}: keeping rolls nothing more");
     }
+}
+
+/// A campaign saved while a question was open may hold its text with a placeholder that had no value.
+/// The answer still counts.
+#[test]
+fn a_saved_question_with_an_unfilled_placeholder_is_still_answered() {
+    let host = Host::new();
+    let Err(ExecError::Suspended(request)) = run_tool("leave_or_stay", &host, 0, None) else {
+        panic!("the tool should wait for the choice");
+    };
+    assert_eq!(request.prompt, ": leave as the turn ends?");
+    let labels: Vec<&str> = request.options.iter().map(|option| option.label.as_str()).collect();
+    assert_eq!(labels, ["leave", "Stay, "], "an option with no text left shows its id");
+
+    let answer = |prompt: &str| {
+        let mut saved = (*request).clone();
+        saved.prompt = prompt.into();
+        saved.options[0].label = "{hero.name}".into();
+        saved.options[1].label = "Stay, {hero.name}".into();
+        let control = ChoiceControl {
+            choice_id: "leave-or-stay".into(),
+            option_id: "stay".into(),
+            expected_request: saved,
+            consumed: Cell::new(false),
+            prior_answers: Vec::new(),
+            replayed_answers: Cell::new(0),
+        };
+        run_tool("leave_or_stay", &host, 0, Some(&control)).unwrap()
+    };
+    let answered = answer("{hero.name}: leave as the turn ends?");
+    assert!(answered.success, "{:?}", answered.error);
+    assert_eq!(answered.context.get("_answer"), Some(&Value::str("stay")));
+    assert!(!answer("Another question?").success);
 }
 
 /// Written down from main at `876ca50b` (the generator 0.4.1 used), before `rand_mt`.
