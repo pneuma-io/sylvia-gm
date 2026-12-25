@@ -291,6 +291,20 @@ pub fn check_all(vectors: &Json, minimum: usize) {
                 actual["result"]["error"] = json!(template);
             }
         }
+        // A refusal from an inner call also lists the ids that nothing is saved under; the
+        // recorded one only names them in its text.
+        if wanted.pointer("/result/failure_kind") == Some(&json!("precondition")) {
+            let named: Vec<String> = wanted["result"]["error"]
+                .as_str()
+                .and_then(|error| error.strip_prefix("Parameter validation failed: Entity '"))
+                .and_then(|rest| rest.split_once("' not found"))
+                .map(|(id, _)| id.to_owned())
+                .into_iter()
+                .collect();
+            if !named.is_empty() {
+                wanted["result"]["unknown_references"] = json!(named);
+            }
+        }
         for key in [
             "document",
             "tool",

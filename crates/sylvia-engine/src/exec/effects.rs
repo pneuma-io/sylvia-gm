@@ -790,7 +790,11 @@ fn handle_nested_call(
         if matches!(kind, Some("precondition" | "parameter_validation"))
             && result.error.as_deref().is_some_and(|e| !e.is_empty())
         {
-            return Err(ExecError::precondition(tool_name, result.error.unwrap()));
+            return Err(ExecError::unknown_references(
+                tool_name,
+                result.error.unwrap(),
+                result.unknown_references,
+            ));
         }
         let message = result
             .error
