@@ -109,6 +109,8 @@ state_kinds:
       ropes: {type: integer, minimum: 0}
       borrowed: {type: boolean}
       lent: {type: integer}
+      candles: {type: integer, minimum: 0}
+      gear: {type: array, items: {type: string}}
       stowed: {type: object, properties: {ropes: {type: integer}}, additionalProperties: false}
       pledged: {type: object, properties: {ropes: {type: integer}}, additionalProperties: false}
     additionalProperties: false
@@ -476,6 +478,47 @@ async fn a_value_an_effect_is_changing_is_corrected_under_it() {
     voyage.reopen().await;
 }
 
+/// Something the character should have had as well is added to whatever play has made of it, once: a
+/// missing count or list starts empty, and what the list already names isn't put there twice.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn what_a_character_should_have_had_is_added_to_what_they_have() {
+    let party = [
+        sailor(COOK, starter("cook"), 1, json!({"ropes": 1, "candles": 2, "gear": ["knife"]})),
+        sailor(MATE, starter("cook"), 1, json!({"ropes": 1, "stowed": {"ropes": 0}})),
+        sailor(GUEST, starter("cook"), 1, json!({"ropes": 1, "candles": 0, "gear": ["candle", "knife"]})),
+        sailor("participant-owl", starter("cook"), 1, json!({"ropes": 1, "candles": 3, "gear": "a knife"})),
+    ];
+    let mut voyage = Voyage::sail("added", "stormy-crossing", &party).await;
+    voyage.act("tie_rope", COOK).await;
+    let reason = "Cooks start with six candles, which the first version left out.";
+    let candles = json!({"characters": ["cook"], "reason": reason, "values": [
+        {"in": "state", "field": "candles", "add": 6},
+        {"in": "state", "field": "gear", "add": "candle"},
+        {"in": "state", "field": "stowed.ropes", "add": 1},
+    ]});
+    let first = entry("1.1.0", &json!([candles]));
+    let next = voyage.install("1.1.0", &json!([first])).await;
+    let listed = voyage.update(&next).await;
+    let applied: Vec<&Json> = listed.as_array().unwrap().iter().map(|item| &item["applied"]).collect();
+    assert_eq!(json!(applied), json!([true, true, true, false]), "{listed}");
+    let after = [
+        (COOK, json!({"ropes": 2, "candles": 8, "gear": ["knife", "candle"]})),
+        (MATE, json!({"ropes": 1, "candles": 6, "gear": ["candle"], "stowed": {"ropes": 1}})),
+        (GUEST, json!({"ropes": 1, "candles": 6, "gear": ["candle", "knife"]})),
+        ("participant-owl", json!({"ropes": 1, "candles": 3, "gear": "a knife"})),
+    ];
+    for (id, state) in &after {
+        assert_eq!(voyage.member(id).await.1, *state, "{id}");
+    }
+    voyage.reopen().await;
+    voyage.act("cut_rope", COOK).await;
+    let later = voyage.install("1.2.0", &json!([entry("1.2.0", &Json::Null), first])).await;
+    assert!(!voyage.preview(&later).await.contains_key("corrections"));
+    voyage.update(&later).await;
+    voyage.reopen().await;
+    assert_eq!(voyage.member(COOK).await.1, json!({"ropes": 1, "candles": 8, "gear": ["knife", "candle"]}));
+}
+
 /// A character whose value is another one by now is left alone, and the player is told; one that
 /// already holds the right one says nothing. Neither stops the update, and a version that offered a
 /// correction doesn't offer it again.
@@ -689,6 +732,9 @@ async fn a_character_the_step_cannot_settle_is_left_whole() {
     assert_eq!(voyage.member(COOK).await, (9, full.clone()));
     assert_eq!(voyage.member(MATE).await.0, 2);
     voyage.reopen().await;
+    voyage.act("cut_rope", COOK).await;
+    assert_eq!(voyage.member(COOK).await.0, 8, "the character that was left plays on");
+    voyage.act("tie_rope", COOK).await;
 
     let again = "
     - set: {field: character_state.ropes, value: character_state.ropes + 1}
@@ -700,6 +746,13 @@ async fn a_character_the_step_cannot_settle_is_left_whole() {
     assert!(fault.contains("a second time"), "{fault}");
     voyage.update(&next).await;
     assert_eq!(voyage.member(COOK).await, (9, full));
+
+    voyage.act("cut_rope", COOK).await;
+    let repaired = voyage.install_with("1.3.0", &json!([]), LENDS).await;
+    assert_eq!(voyage.preview(&repaired).await["saved_values"], json!({"updated": [COOK], "left": []}));
+    voyage.update(&repaired).await;
+    assert_eq!(voyage.member(COOK).await, (9, json!({"ropes": 1, "borrowed": false, "lent": 1})));
+    voyage.reopen().await;
 }
 
 /// An update cut off after it wrote one character leaves every character, and the rules, as they

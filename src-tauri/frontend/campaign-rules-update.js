@@ -35,7 +35,7 @@
    * @property {string} [why]
    */
   /**
-   * Whose saved values the new rules move to where they keep them, and who is left as they are.
+   * Who the new rules bring up to date, and who is left as they are.
    * @typedef {object} SavedValues
    * @property {string[]} updated
    * @property {{ name: string }[]} left
@@ -123,7 +123,7 @@
     };
     saved(null);
     /**
-     * Each correction to a character, in its author's words, and whose saved values the rules update.
+     * Each correction to a character, in its author's words, and who the new rules bring up to date.
      * @param {HTMLElement} box
      * @param {RulesPreview} preview
      * @param {boolean} done  the update has been taken
@@ -131,7 +131,8 @@
     function listCorrections(box, preview, done) {
       const corrections = preview.corrections || [];
       const { updated = [], left = [] } = preview.saved_values || {};
-      if (updated.length) text(box, 'p', `The new rules also update saved values on: ${updated.join(', ')}.`);
+      if (updated.length)
+        text(box, 'p', `The new rules also bring these characters up to date: ${updated.join(', ')}.`);
       /** @type {[string, string[]][]} */
       const lists = [
         [
@@ -142,7 +143,10 @@
           'Left as it is',
           [
             ...corrections.filter((item) => !item.applied).map((item) => `${item.name}: ${item.reason} ${item.why}`),
-            ...left.map((item) => `${item.name}: The new rules couldn't update this character's saved values.`),
+            ...left.map(
+              ({ name }) =>
+                `${name}: The new rules couldn't bring this character up to date. The update still goes ahead, and ${name} plays on as before. The Builder can put it right.`,
+            ),
           ],
         ],
       ];

@@ -193,11 +193,12 @@ tools:
   come from that version.
 - **A pick is never made here.** What the player should have chosen is asked, not filled in.
 - **A fault leaves that character as it was**, whole, and the update goes on. The player reads the
-  character's name under "Left as it is". Faults are a refusal, a value that couldn't be worked out, a
+  character's name under "Left as it is", with "The new rules couldn't bring this character up to date. The
+  update still goes ahead". A repaired version runs its step on that character again. Faults are a refusal, a value that couldn't be worked out, a
   sheet or a state field the rules don't allow, and a second run that changes something.
 - **Everything is saved together** with the new rules: an update that is cut off changes nobody.
-- **The player reads one line**, with the names of the characters whose values moved, before and after
-  taking the update. It says nothing about what moved, so put what the player will notice in the version's
+- **The player reads one line**, "The new rules also bring these characters up to date", with the names of
+  those whose values moved, before and after taking the update. It says nothing about what moved, so put what the player will notice in the version's
   `player_changes`.
 - **Corrections come first.** The step reads a shipped character's corrected values (`corrections` in
   [content formats](content-formats.md)).

@@ -7,6 +7,7 @@
 use super::actions::ActionError;
 use crate::bundled_starter_characters::starter_file_prefixes;
 use crate::campaign_library_selection::character_state_reference;
+use serde_json::Number;
 use std::collections::{BTreeMap, BTreeSet};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{CampaignState, Participant};
@@ -159,6 +160,15 @@ impl Records {
         value_at(self.record(&record)?, &path)
     }
 
+    /// Whether one member has what `value`'s field is kept in, so that a missing one can be added.
+    fn has_room(&self, participant_id: &str, value: &PlacedValue) -> bool {
+        let Some((record, path)) = self.locate(participant_id, value.place, &value.field) else {
+            return false;
+        };
+        let holder = self.record(&record).and_then(|record| value_at(record, &path[..path.len() - 1]));
+        holder.is_some_and(Json::is_object)
+    }
+
     /// Whether one member holds everything `value`'s `while` asks for.
     fn applies(&self, participant_id: &str, value: &PlacedValue) -> bool {
         value.only_while.iter().all(|(field, expected)| {
@@ -274,6 +284,25 @@ enum Decision {
     Change(Vec<ValueCorrection>),
 }
 
+/// `held` with `add`: a number more, or a text on the list that lacks it. A missing or null value is 0
+/// or an empty list. `None` when `held` is something else.
+fn with_added(held: Option<&Json>, add: &Json) -> Option<Json> {
+    match (add, held.filter(|held| !held.is_null())) {
+        (Json::Number(_), None) => Some(add.clone()),
+        (Json::Number(more), Some(Json::Number(held))) => {
+            let whole = held.as_i64().zip(more.as_i64()).and_then(|(held, more)| held.checked_add(more));
+            let sum = whole.map(Number::from).or_else(|| Number::from_f64(held.as_f64()? + more.as_f64()?));
+            sum.map(Json::Number)
+        }
+        (Json::String(_), None) => Some(Json::Array(vec![add.clone()])),
+        (Json::String(_), Some(Json::Array(items))) => {
+            let new = (!items.contains(add)).then(|| add.clone());
+            Some(items.iter().cloned().chain(new).collect())
+        }
+        _ => None,
+    }
+}
+
 /// Every place the correction names and the member has must be as one of its values says, and all of
 /// them must hold the earlier value: then all of them change. Every place is read before any is
 /// written, so one place's new value is never another's earlier one.
@@ -285,14 +314,31 @@ fn decide(records: &Records, member_id: &str, correction: &CharacterCorrection) 
         if correction.values[..at].iter().any(|earlier| same(&earlier)) {
             continue;
         }
-        let Some(held) = records.held(member_id, value.place, &value.field) else {
+        let held = records.held(member_id, value.place, &value.field);
+        let holds =
+            correction.values[at..].iter().filter(same).find(|value| records.applies(member_id, value));
+        if let Some(add) = holds.and_then(|value| value.add.as_ref()) {
+            let Some(now) = with_added(held, add) else { return Decision::Leave(UNDESCRIBED) };
+            if !records.has_room(member_id, value) {
+                if at == 0 {
+                    return Decision::Leave(UNDESCRIBED);
+                }
+                continue;
+            }
+            if held == Some(&now) {
+                continue;
+            }
+            if let Some((record, path)) = records.locate(member_id, value.place, &value.field) {
+                changes.push(ValueCorrection { record, path, was: held.cloned(), now: Some(now) });
+            }
+            continue;
+        }
+        let Some(held) = held else {
             if at == 0 {
                 return Decision::Leave(CHANGED_SINCE);
             }
             continue;
         };
-        let holds =
-            correction.values[at..].iter().filter(same).find(|value| records.applies(member_id, value));
         match holds {
             Some(PlacedValue { keep: true, .. }) => {}
             Some(PlacedValue { was: Some(was), now: Some(now), .. }) if held == was => {

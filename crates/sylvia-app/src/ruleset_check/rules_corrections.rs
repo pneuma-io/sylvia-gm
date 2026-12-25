@@ -5,6 +5,7 @@
 use super::finding::finding;
 use crate::bundled_starter_characters::has_starters;
 use crate::package_runtime::load_authored_runtime_yaml;
+use serde_json::json;
 use std::collections::BTreeMap;
 use sylvia_base::Json;
 use sylvia_domain::character_corrections::{
@@ -60,11 +61,14 @@ pub(super) fn corrections(
             }
             for (row, value) in correction.values.iter().enumerate() {
                 let path = format!("$[{index}].corrections[{at}].values[{row}]");
-                let now = value.now.as_ref();
+                // A text to add goes on a list.
+                let added = value.add.clone().map(|add| if add.is_string() { json!([add]) } else { add });
+                let written = if added.is_some() { "add" } else { "now" };
+                let now = added.as_ref().or(value.now.as_ref());
                 if let Some(problem) =
                     places.refuse(value.place, &value.field, now.unwrap_or(&Json::Null), now.is_some())
                 {
-                    let key = if problem.code == FIELD_UNDECLARED { "field" } else { "now" };
+                    let key = if problem.code == FIELD_UNDECLARED { "field" } else { written };
                     report(
                         format!("{path}.{key}"),
                         problem.message,

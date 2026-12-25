@@ -27,7 +27,7 @@ pub enum Place {
     State,
 }
 
-/// One place a value is kept, and what it changes from and to, or that it stays.
+/// One place a value is kept, and what it changes from and to, what is added to it, or that it stays.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct PlacedValue {
@@ -39,6 +39,9 @@ pub struct PlacedValue {
     pub was: Option<Json>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub now: Option<Json>,
+    /// A number to add to the one there, or a text to put on the list there, whatever play has made of it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub add: Option<Json>,
     /// The value belongs to an effect while `while` holds, so it stays as it is.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub keep: bool,
@@ -114,20 +117,23 @@ pub fn check_character_corrections(value: &Json) -> Result<Vec<VersionCorrection
         for (at, correction) in entry.corrections.iter().enumerate() {
             for (row, value) in correction.values.iter().enumerate() {
                 let path = |key: &str| format!("$[{index}].corrections[{at}].values[{row}].{key}");
-                let wrong = match (&value.was, &value.now) {
-                    (Some(was), Some(now)) if !value.keep => {
+                let wrong = match (&value.was, &value.now, &value.add) {
+                    (Some(was), Some(now), None) if !value.keep => {
                         (was == now).then_some(("now", "Give a value that differs from was."))
                     }
-                    (None, None) if value.keep => value
+                    (None, None, Some(add)) if !value.keep => {
+                        (add.as_f64() == Some(0.0)).then_some(("add", "Give a number other than 0."))
+                    }
+                    (None, None, None) if value.keep => value
                         .only_while
                         .is_empty()
                         .then_some(("while", "Say with while when the value belongs to something else.")),
-                    _ => Some(("keep", "Give was and now, or keep: true without them.")),
+                    _ => Some(("keep", "Give was and now, or add alone, or keep: true alone.")),
                 };
                 faults.extend(wrong.map(|(key, message)| fault(path(key), message)));
                 if row == 0 && (value.keep || !value.only_while.is_empty()) {
-                    let message = "Give the first value was and now, without while: it decides whether the \
-                                   character is corrected at all.";
+                    let message = "Give the first value was and now, or add, without while: it decides \
+                                   whether the character is corrected at all.";
                     faults.push(fault(path(if value.keep { "keep" } else { "while" }), message));
                 }
             }
@@ -165,6 +171,8 @@ mod tests {
                 {"in": "state", "field": "before.ropes", "was": 1, "now": 2,
                  "while": {"borrowed": true, "drenched": null}},
                 {"in": "state", "field": "ropes", "keep": true, "while": {"before.ropes": 1}},
+                {"in": "state", "field": "candles", "add": 6},
+                {"in": "state", "field": "gear", "add": "candle"},
             ],
         }]}])
     }
@@ -200,6 +208,10 @@ mod tests {
             ("/values/1/keep", json!(true), "values[1].keep"),
             ("/values/2/keep", json!(false), "values[2].keep"),
             ("/values/2/now", json!(2), "values[2].keep"),
+            ("/values/2/add", json!(2), "values[2].keep"),
+            ("/values/3/add", json!(0), "values[3].add"),
+            ("/values/3/add", json!(["candle"]), "values[3].add"),
+            ("/values/3/was", json!(1), "values[3].keep"),
             ("/values/1/while", json!({"a": 1, "b": 1, "c": 1, "d": 1, "e": 1}), "values[1].while"),
             ("/values/1/while", json!({"borrowed": {"above": 1}}), "values[1].while.borrowed"),
         ];

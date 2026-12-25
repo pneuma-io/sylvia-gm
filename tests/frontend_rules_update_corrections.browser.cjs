@@ -85,8 +85,9 @@ test('the review and the finished update say which characters are corrected', as
 
     const moved = { ...preview, corrections: undefined };
     moved.saved_values = { updated: ['Pim', 'Tess'], left: [{ name: 'Oda', fault: 'state.ropes: no value' }] };
-    const update = 'The new rules also update saved values on: Pim, Tess.\n';
-    const kept = "Left as it is\nOda: The new rules couldn't update this character's saved values.";
+    const update = 'The new rules also bring these characters up to date: Pim, Tess.\n';
+    const kept =
+      "Left as it is\nOda: The new rules couldn't bring this character up to date. The update still goes ahead, and Oda plays on as before. The Builder can put it right.";
     const step = await review(page, moved);
     assert.ok((await words('review')).includes(update + kept));
     assert.equal((await words('review')).includes('state.ropes'), false);
