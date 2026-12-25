@@ -35,6 +35,7 @@ pub mod character_deletion;
 pub mod character_list;
 pub mod character_profiles;
 pub mod character_rules;
+pub mod chat_file;
 mod common;
 pub mod compatible_character_copy;
 pub mod context_markers;

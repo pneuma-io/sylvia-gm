@@ -257,8 +257,8 @@ pub fn rewritten(current: &JsonMap, mut payload: JsonMap) -> JsonMap {
     kept
 }
 
-/// The names the other apps' `{{user}}` and `{{char}}` stand for in one campaign. One without a name
-/// stays as it is written.
+/// The names the other apps' `{{user}}` and `{{char}}` stand for in one campaign or chat. One without a
+/// name stays as it is written.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Names<'a> {
     pub player: Option<&'a str>,
@@ -266,7 +266,7 @@ pub struct Names<'a> {
 }
 
 impl Names<'_> {
-    fn fill(&self, text: &str) -> String {
+    pub(crate) fn fill(&self, text: &str) -> String {
         let mut filled = text.to_owned();
         for (markers, name) in
             [(["{{user}}", "{{User}}"], self.player), (["{{char}}", "{{Char}}"], self.character)]
