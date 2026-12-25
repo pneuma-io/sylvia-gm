@@ -457,7 +457,7 @@ const NAMED_ENTITY_PARAMETERS: [&str; 8] =
     clippy::too_many_arguments,
     reason = "takes each input separately; not yet grouped into a parameter struct"
 )]
-fn build_context<'a>(
+pub(super) fn build_context<'a>(
     tool: &ExecTool,
     params: &Dict,
     bridge: Option<&'a mut (dyn StateBridge + 'static)>,

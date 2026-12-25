@@ -77,32 +77,39 @@ character_features:
   features:
     night_eyes:
       label: Night Eyes
+      text: You see in the dark, and errands after dark go better.
       held_by: {trade: lampwright, level: 3}
       answers: {at: errand_roll, when: after_dark, changes: {bonus: level // 3}}
     light_feet:
       label: Light Feet
+      text: You sneak well, and you know a short cut.
       held_by: [{trade: runner, level: 2}, {knack: light_feet}]
       answers:
       - {at: errand_roll, when: errand == 'sneak', changes: {bonus: 1, reroll_ones: true}}
       - {at: errand_roll, when: errand == 'deliver', changes: {help: "'A short cut'"}}
     steady_hand:
       label: Steady Hand
+      text: No errand of yours goes very badly, and your lamp burns little.
       held_by: {knack: steady_hand}
       answers: {at: errand_roll, changes: {least: 2, oil: 2}}
     old_hand:
       label: Old Hand
+      text: "Years of errands: the worst of luck passes you by."
       held_by: {trade: lampwright, level: 5}
       answers: {at: errand_roll, changes: {least: 3, oil: 'if(actor_state.oil > 5, 1, null)'}}
     town_friends:
       label: Friends in Town
+      text: People you know lend a hand on any errand.
       held_by: {trade: runner}
       answers: {at: errand_roll, changes: {help: definitions.trades.runner.friends}}
     watchs_ear:
       label: The Watch's Ear
+      text: The night watch helps you search.
       held_by: {guild: night_watch, level: 4}
       answers: {at: errand_roll, when: errand == 'search', changes: {help: "'The night watch'"}}
     flare:
       label: Flare
+      text: Burn a measure of oil to light up the dark street.
       held_by: {trade: lampwright, level: 2}
       use:
         needs: {condition: state.dark, reason: It isn't dark yet.}
@@ -111,40 +118,48 @@ character_features:
         - set: {field: state.lit_by, value: _courier_id}
     hooded_lamp:
       label: Hooded Lamp
+      text: Light a lamp only you see by.
       held_by: {trade: lampwright}
       use:
         limit: {times: 1 + level // 3, per: night}
         lasts: {minutes: 10 * level}
     lamplight:
       label: Lamplight
+      text: A steady light while your hooded lamp burns.
       held_by: {while: hooded_lamp}
       answers: {at: errand_roll, changes: {help: "'A steady light'"}}
     quick_step:
       label: Quick Step
+      text: Hurry until your next turn.
       held_by: {trade: runner}
       use:
         limit: {times: 1, per: bell}
         lasts: {turns: 1}
     deep_breath:
       label: Deep Breath
+      text: Hold your breath until the end of your next turn.
       held_by: {trade: runner}
       use:
         lasts: {turn_ends: 1}
     held_breath:
       label: Held Breath
+      text: Nobody hears you while you hold your breath.
       held_by: {while: deep_breath}
       answers: {at: errand_roll, changes: {least: 4}}
     dash:
       label: Dash
+      text: Run for the rest of this turn.
       held_by: {trade: runner, level: 2}
       use:
         lasts: {this_turn: true}
     at_a_run:
       label: At a Run
+      text: Running, you burn no oil.
       held_by: {while: dash}
       answers: {at: errand_roll, changes: {oil: 0}}
     long_stride:
       label: Long Stride
+      text: A quick step carries you further.
       held_by: {trade: runner, level: 3, while: quick_step}
       answers: {at: errand_roll, changes: {bonus: 2}}
 action_guarantees:
@@ -420,4 +435,30 @@ participant_artifacts:
           additionalProperties: false
     additionalProperties: false
   initial_state_calculations: []
+state_schemas:
+- {key: state, schema: {type: object}, references: [], visibility: engine}
+- {key: entities, schema: {type: object}, references: [], visibility: engine}
+- {key: combat, schema: {type: object}, references: [], visibility: engine}
+ui_surfaces:
+- id: couriers
+  capability: example.lantern-post.errands
+  renderer: unit_list
+  source:
+    kind: object
+    fields:
+      participants: {kind: participants, kinds: [courier]}
+      entities: {kind: state, namespace: example.lantern-post, key: entities}
+  actions:
+  - id: climb
+    label: Climb the wall
+    intent: climb_wall
+    params: {}
+    bindings: {courier: actor}
+    granted_when: 'true'
+  - id: use
+    label: Use a feature
+    intent: use_knack
+    params: {}
+    bindings: {courier: actor}
+    per_feature: true
 operating_guide: null

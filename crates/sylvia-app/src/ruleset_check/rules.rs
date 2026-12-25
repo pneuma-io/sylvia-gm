@@ -15,6 +15,7 @@ use sylvia_domain::error::{named_inputs, RulesetDiagnostic};
 use sylvia_domain::package_archive::AdmittedPackageArchive;
 use sylvia_domain::package_library::{PackageManifest, ToolDeclaration};
 use sylvia_engine::ruleset::authoring_shape::runtime_effect_field_errors;
+use sylvia_engine::ruleset::character_features;
 use sylvia_engine::ruleset::expression_names::{exports, missing_inputs, unknown_names};
 use sylvia_engine::ruleset::model::{check_ruleset_file, ModelRefusal};
 use sylvia_engine::ruleset::state_draft::Access;
@@ -122,12 +123,14 @@ impl Package<'_> {
         found.extend(state_found);
         let record: Json = serde_json::from_str(&self.manifest.canonical_json).unwrap_or(Json::Null);
         let declarations = Declarations::read(raw, &super::state_draft::declared(&record));
+        let uses = character_features::declared(raw).and_then(|declared| declared.uses);
         found.extend(super::rules_controls::controls(
             id,
             self.manifest,
             &record,
             declarations.as_ref(),
             &runtime_tools,
+            uses.as_ref(),
         ));
         found.extend(super::rules_item_names::placeholders(id, self.manifest));
         found.extend(super::rules_resources::resources(

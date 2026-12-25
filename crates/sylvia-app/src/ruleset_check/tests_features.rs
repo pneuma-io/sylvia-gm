@@ -460,3 +460,54 @@ fn a_mistake_in_a_use_is_found_where_it_was_written() {
         &format!("{flare}.steps[0].set.field"),
     );
 }
+
+#[test]
+fn every_feature_says_what_it_does() {
+    only(
+        &findings_with("      text: Run for the rest of this turn.\n", ""),
+        "feature_text_missing",
+        "$.character_features.features.dash",
+        &["dash", "no text"],
+    );
+}
+
+#[test]
+fn a_control_for_every_feature_runs_the_tool_that_uses_them() {
+    let control =
+        "    intent: use_knack\n    params: {}\n    bindings: {courier: actor}\n    per_feature: true\n";
+    let at = |path: &str| format!("$.ui_surfaces[0].actions[1]{path}");
+    let with = |changed: &str| {
+        of(
+            "control_per_feature_invalid",
+            findings_with(control, &changed.replace("PER", "per_feature: true")),
+        )
+    };
+    only(
+        &with("    intent: climb_wall\n    params: {}\n    bindings: {courier: actor}\n    PER\n"),
+        "control_per_feature_invalid",
+        &at(".intent"),
+        &["'use_knack'"],
+    );
+    only(
+        &with("    intent: use_knack\n    params: {courier: ann}\n    PER\n"),
+        "control_per_feature_invalid",
+        &at(".bindings"),
+        &["'courier'"],
+    );
+    only(
+        &with(
+            "    intent: use_knack\n    params: {feature: dash}\n    bindings: {courier: actor}\n    PER\n",
+        ),
+        "control_per_feature_invalid",
+        &at(""),
+        &["'feature'"],
+    );
+    only(
+        &with(
+            "    intent: use_knack\n    params: {}\n    bindings: {courier: actor}\n    granted_when: 'true'\n    PER\n",
+        ),
+        "control_per_feature_invalid",
+        &at(".granted_when"),
+        &["held_by"],
+    );
+}

@@ -20,6 +20,7 @@
 //!   features:
 //!     night_eyes:
 //!       label: Night Eyes
+//!       text: You see in the dark, and errands after dark go better.
 //!       held_by: {trade: lampwright, level: 3}
 //!       answers: {at: errand_roll, when: after_dark, changes: {bonus: level // 3}}
 //! tools:
@@ -195,6 +196,8 @@ impl Combine {
 pub struct Feature {
     /// Its name in the player's words.
     pub label: String,
+    /// What it does, in a sentence the player reads.
+    pub text: Option<String>,
     /// Who has it. Of several, the first the holder meets gives the feature its level.
     #[serde(deserialize_with = "one_or_more")]
     pub held_by: Vec<HeldBy>,

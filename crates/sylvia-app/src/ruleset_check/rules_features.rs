@@ -27,6 +27,7 @@ use sylvia_engine::ruleset::state_kinds::{Declarations, Root, COMBAT_KIND, STATE
 
 const SECTION_INVALID: &str = "character_features_invalid";
 const FEATURE_INVALID: &str = "feature_invalid";
+const TEXT_MISSING: &str = "feature_text_missing";
 const STEP_INVALID: &str = "moment_step_invalid";
 const NEVER_RAISED: &str = "moment_never_raised";
 pub(super) const DEFINITIONS: &str = "definitions";
@@ -316,6 +317,14 @@ impl Check<'_> {
     fn feature(&self, name: &str, feature: &Feature) -> Vec<RulesetDiagnostic> {
         let at = format!("$.{SECTION}.features.{name}");
         let mut found = Vec::new();
+        if feature.text.is_none() {
+            found.push(self.finding(
+                TEXT_MISSING,
+                at.clone(),
+                format!("{name}: it has no text, so the player reads only its name"),
+                "Add text: what it does, in a sentence the player reads.",
+            ));
+        }
         for (index, by) in feature.held_by.iter().enumerate() {
             let at = entry_path(&format!("{at}.held_by"), index, feature.held_by.len());
             found.extend(by.row.as_ref().and_then(|row| self.held_by(name, row, &at)));

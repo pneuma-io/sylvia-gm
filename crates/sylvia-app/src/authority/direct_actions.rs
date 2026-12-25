@@ -474,7 +474,10 @@ pub(super) fn check_player_action(
 
 /// The campaign's state and participants as a package check reads them: whole, or as the
 /// player's view, which sees only known geometry. Made once for every check of one read.
-fn seen_of(campaign: &sylvia_domain::authority::CampaignState, player_view: bool) -> Result<Seen, Failure> {
+pub(super) fn seen_of(
+    campaign: &sylvia_domain::authority::CampaignState,
+    player_view: bool,
+) -> Result<Seen, Failure> {
     let mut seen = Seen { state: campaign.state.clone(), participants: participants(campaign) };
     if player_view {
         let known = |value: JsonMap| -> Result<JsonMap, Failure> {
@@ -512,14 +515,16 @@ pub(super) fn decide_player_action(
     }
 }
 
-/// The current lock's player UI surfaces, projected with the lock's capabilities.
+/// The current lock's player UI surfaces, projected with the lock's capabilities, with a control
+/// for each feature a character can use.
 pub(super) fn player_surfaces(store: &AuthorityStore, campaign_id: &str) -> Result<Vec<JsonMap>, Failure> {
     let lock = store.current_package_lock(campaign_id)?.package_lock;
     let capabilities: Vec<String> =
         lock.entries().iter().flat_map(|entry| entry.capabilities().iter().cloned()).collect();
     let (prompts, ui) = store.package_surfaces_for_current_lock(campaign_id)?;
     let surfaces = crate::package_library::project_surfaces(&prompts, &ui, &capabilities)?.ui_surfaces;
-    Ok(crate::launch_compatibility::player_ui_surfaces(&surfaces, &lock)?)
+    let surfaces = crate::launch_compatibility::player_ui_surfaces(&surfaces, &lock)?;
+    super::feature_controls::expanded(store, campaign_id, surfaces)
 }
 
 /// The first mapping in a list whose `id` is `wanted`.

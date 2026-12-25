@@ -1127,6 +1127,23 @@ impl Seen {
     }
 }
 
+/// The features one tool uses, and the inputs that say whose and which.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UsedFeatures {
+    pub holder_input: String,
+    pub feature_input: String,
+    /// In the author's order.
+    pub features: Vec<UsedFeature>,
+}
+
+/// A feature a character can use, in the player's words.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UsedFeature {
+    pub id: String,
+    pub label: String,
+    pub text: Option<String>,
+}
+
 /// The names a control's own declaration reads, with their values.
 pub type ControlNames = BTreeMap<&'static str, Json>;
 
@@ -1216,6 +1233,32 @@ impl PlayerActionChecker {
         self.0.host().tool(&self.0.tool_name).is_some_and(|tool| tool.spends.is_some())
     }
 
+    /// The features this control's tool uses, when it is the tool its Ruleset uses them with.
+    pub fn used_features(&self) -> Option<UsedFeatures> {
+        let host = self.0.host();
+        let declared = host.features()?.declared();
+        let uses = declared.uses.as_ref().filter(|uses| uses.tool == self.0.tool_name)?;
+        let used = declared.features.iter().filter(|(_, feature)| feature.used.is_some());
+        Some(UsedFeatures {
+            holder_input: uses.holder.clone(),
+            feature_input: uses.feature.clone(),
+            features: used
+                .map(|(id, feature)| UsedFeature {
+                    id: id.clone(),
+                    label: feature.label.clone(),
+                    text: feature.text.clone(),
+                })
+                .collect(),
+        })
+    }
+
+    /// The features `character` has and can use, by id; none when the Ruleset can't work it out.
+    pub fn features_held(&self, character: &str, seen: &Seen) -> BTreeSet<String> {
+        let held =
+            |mut bridge| sylvia_engine::exec::feature_use::held(&*self.0.host(), &mut bridge, character).ok();
+        seen.bridge(&self.0.package_id).ok().and_then(held).unwrap_or_default()
+    }
+
     /// What the Ruleset's turn gives `entity`, and what is left of it.
     pub fn turn_counts(&self, entity: &str, seen: &Seen) -> Vec<TurnCount> {
         let host = self.0.host();
@@ -1226,7 +1269,8 @@ impl PlayerActionChecker {
         sylvia_engine::exec::spending::turn_counts(&ledger.resources, entity, &counts)
     }
 
-    /// The campaign's records once this tool's cost for these inputs is taken, or `None` when it
+    /// The campaign's records once this tool's cost for these inputs is taken, and the use of a
+    /// feature is counted, or `None` when it
     /// takes nothing now: it costs nothing, can't be paid, or its own preconditions refuse it.
     pub fn paid(&self, parameters: &JsonMap, seen: &Seen, open: &BTreeSet<String>) -> Option<Seen> {
         let inner = &*self.0;
@@ -1248,8 +1292,10 @@ impl PlayerActionChecker {
             None,
             NestedMode::Preflight,
         );
-        let Ok(Prepared::Context(ctx)) = prepared else { return None };
+        let Ok(Prepared::Context(mut ctx)) = prepared else { return None };
         let counts = sylvia_engine::exec::spending::after(&ctx.extras.charges);
+        let used =
+            sylvia_engine::exec::feature_use::recorded(&inner.tool_name, host.features(), &mut ctx).ok()?;
         let mut after = seen.clone();
         let entities = after.state.get_mut(&format!("{}.entities", inner.package_id))?;
         for ((entity, field), count) in counts {
@@ -1258,6 +1304,12 @@ impl PlayerActionChecker {
                 at = at.as_object_mut()?.entry(part).or_insert_with(|| serde_json::json!({}));
             }
             *at = count.into();
+        }
+        if let Some((holder, records)) = used {
+            let holder = entities.get_mut(&holder)?.as_object_mut()?;
+            for (field, record) in &records {
+                holder.insert(field.clone(), json_safe(record).ok()?);
+            }
         }
         Some(after)
     }

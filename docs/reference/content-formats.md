@@ -464,7 +464,8 @@ combines what they do; a tool never lists them, and a new feature needs no chang
   reaches the moment tells them: a list of the texts a value can be, or `text`, `number`, `boolean`,
   `list` or `object`. `changes` says what they may change and how several answers become one: `any`,
   `sum`, `highest`, `lowest` or `list`.
-- `features` names each feature. `held_by` says who has it, `{<source>: <id>}` with the least
+- `features` names each feature: its `label`, and `text`, a sentence that tells the player what it
+  does (the ruleset check reports one without it). `held_by` says who has it, `{<source>: <id>}` with the least
   `level` where one is needed; of a list, the first the holder meets counts, so a feature never
   speaks twice. `answers` says what it does `at` a moment, `when` a condition holds. A list of
   answers speaks to several moments, or differently at one.
@@ -487,10 +488,12 @@ character_features:
   features:
     night_eyes:
       label: Night Eyes
+      text: You see in the dark, and errands after dark go better.
       held_by: {trade: lampwright, level: 3}
       answers: {at: errand_roll, when: after_dark, changes: {bonus: level // 3}}
     light_feet:
       label: Light Feet
+      text: You sneak well.
       held_by: [{trade: runner, level: 2}, {knack: light_feet}]
       answers: {at: errand_roll, when: errand == 'sneak', changes: {reroll_ones: true}}
 tools:
@@ -560,6 +563,7 @@ character_features:
   features:
     flare:
       label: Flare
+      text: Burn a measure of oil to light up the dark street.
       held_by: {trade: lampwright, level: 2}
       use:
         needs: {condition: state.dark, reason: It isn't dark yet.}
@@ -568,12 +572,14 @@ character_features:
         - set: {field: state.lit_by, value: _courier_id}
     hooded_lamp:
       label: Hooded Lamp
+      text: Light a lamp only you see by.
       held_by: {trade: lampwright}
       use:
         limit: {times: 1 + level // 3, per: night}
         lasts: {minutes: 10 * level}
     lamplight:
       label: Lamplight
+      text: A steady light while your hooded lamp burns.
       held_by: {while: hooded_lamp}
       answers: {at: errand_roll, changes: {bonus: 1}}
 ```
@@ -609,10 +615,24 @@ state_kinds:
             through: {type: boolean}
 ```
 
+One control on a panel gives every one of these features its button. It says `per_feature: true` in
+place of `granted_when`, runs the tool in `uses` and binds that tool's `holder` to the character:
+
+```json
+{"id": "use", "label": "Use a feature", "intent": "use_knack", "params": {},
+ "bindings": {"courier": "actor"}, "per_feature": true}
+```
+
+The panel then has a control for each feature with a `use`, in their order: `use.flare` with the
+label "Flare". A character is shown the ones it has, each open or off with the reason, and a use
+already in the player's queue counts as made. A feature added later has its button without a
+change to the panel. Such controls don't count towards the most a panel may declare.
+
 The ruleset check reads a use as part of the tool that runs it, and reports a mistake at the
 feature. It also reports a feature the tool's input leaves out, a limit whose period doesn't exist
 or never begins, a length of time the clock can't tell, a `while` that names a feature that never
-lasts, a feature that does nothing, and a missing saved field.
+lasts, a feature that does nothing, a missing saved field, and a `per_feature` control that runs
+another tool or fills in what each feature fills itself.
 
 ## Rich unbound profiles
 

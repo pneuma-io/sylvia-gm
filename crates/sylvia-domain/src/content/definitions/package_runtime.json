@@ -1508,6 +1508,12 @@
          "maxLength": 80,
          "description": "Its name in the player's words."
         },
+        "text": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 300,
+         "description": "What it does, in a sentence the player reads."
+        },
         "held_by": {
          "description": "Who has it. A list is tried in the author's order: the first the holder meets gives the feature its level.",
          "anyOf": [

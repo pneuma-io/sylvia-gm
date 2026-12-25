@@ -18,6 +18,7 @@ use sylvia_base::Json;
 use sylvia_domain::error::RulesetDiagnostic;
 use sylvia_domain::package_library::{PackageManifest, ToolDeclaration};
 use sylvia_engine::expr::parse_expression;
+use sylvia_engine::ruleset::character_features::Uses;
 use sylvia_engine::ruleset::expression_names::placeholders;
 use sylvia_engine::ruleset::resources::ENTITY_ROOT;
 use sylvia_engine::ruleset::state_kinds::{Declarations, Root, COMBAT_KIND, STATE_KIND};
@@ -26,6 +27,7 @@ const GRANTED_WHEN_MISSING: &str = "control_granted_when_missing";
 const GRANTED_WHEN_INVALID: &str = "control_granted_when_invalid";
 const INPUT_UNFILLED: &str = "control_input_unfilled";
 const CHOICE_INVALID: &str = "control_choice_invalid";
+const PER_FEATURE_INVALID: &str = "control_per_feature_invalid";
 const REASON_MISSING: &str = "precondition_reason_missing";
 const REASON_READS: &str = "precondition_reason_reads";
 const ACTOR_KIND: &str = "control_actor_kind";
@@ -52,6 +54,9 @@ struct Declared {
     #[serde(default)]
     bindings: BTreeMap<String, Json>,
     granted_when: Option<Json>,
+    /// It stands for every feature a character can use.
+    #[serde(default)]
+    per_feature: bool,
     /// The panel's old hint of what the control costs and whose it is.
     cost: Option<Json>,
     #[serde(default)]
@@ -149,6 +154,7 @@ pub(super) fn controls(
     record: &Json,
     declarations: Option<&Declarations>,
     runtime: &[(String, &Data)],
+    uses: Option<&Uses>,
 ) -> Vec<RulesetDiagnostic> {
     let empty = Declarations::default();
     let read = declarations.unwrap_or(&empty);
@@ -181,8 +187,8 @@ pub(super) fn controls(
             } else {
                 viewers.iter().map(|kind| Scopes::new(Some(kind), declarations.is_some())).collect()
             };
-            let control = Control { id, action: &action, path: &path, read, scopes: &scopes };
-            found.extend(control.granted_when());
+            let control = Control { id, action: &action, path: &path, read, scopes: &scopes, uses };
+            found.extend(if action.per_feature { control.per_feature() } else { control.granted_when() });
             if let Some(bound) = &bound_kind {
                 found.extend(control.actor_kind(bound, &viewers));
             }
@@ -236,6 +242,8 @@ struct Control<'a> {
     read: &'a Declarations,
     /// One scope for each entity kind of the characters who can see the control.
     scopes: &'a [Scopes],
+    /// The tool that uses the ruleset's features.
+    uses: Option<&'a Uses>,
 }
 
 impl Control<'_> {
@@ -245,6 +253,53 @@ impl Control<'_> {
 
     fn finding(&self, code: &str, at: &str, message: String, guidance: &str) -> RulesetDiagnostic {
         finding(code, self.id, PACKAGE_RECORD_PATH, Some(at.to_owned()), message, guidance)
+    }
+
+    /// What is wrong with a control that stands for every feature.
+    fn per_feature(&self) -> Vec<RulesetDiagnostic> {
+        let invalid = |at: &str, message: String, guidance: &str| {
+            vec![self.finding(PER_FEATURE_INVALID, at, format!("{} {message}", self.label()), guidance)]
+        };
+        let action = self.action;
+        let Some(uses) = self.uses else {
+            return invalid(
+                self.path,
+                "stands for every feature, and the runtime names no tool that uses them".into(),
+                "Name it under character_features.uses, or declare an ordinary control.",
+            );
+        };
+        if action.intent.as_deref() != Some(&uses.tool) {
+            return invalid(
+                &format!("{}.intent", self.path),
+                format!("stands for every feature, and '{}' is the tool that uses them", uses.tool),
+                "Make that tool the control's intent.",
+            );
+        }
+        if action.bindings.get(&uses.holder).and_then(Json::as_str) != Some(ACTOR_SELECTION) {
+            return invalid(
+                &format!("{}.bindings", self.path),
+                format!("doesn't bind '{}', who uses the feature, to the character", uses.holder),
+                "Bind that input to actor.",
+            );
+        }
+        let filled = action.params.contains_key(&uses.feature)
+            || action.bindings.contains_key(&uses.feature)
+            || action.choices.contains_key(&uses.feature);
+        if filled {
+            return invalid(
+                self.path,
+                format!("fills '{}', which each feature's own control fills with its id", uses.feature),
+                "Leave the input out.",
+            );
+        }
+        if action.granted_when.is_some() {
+            return invalid(
+                &format!("{}.granted_when", self.path),
+                "says who has it, which each feature's held_by says".into(),
+                "Leave granted_when out.",
+            );
+        }
+        Vec::new()
     }
 
     fn granted_when(&self) -> Vec<RulesetDiagnostic> {
@@ -366,8 +421,11 @@ impl Control<'_> {
             (keys(&action.params), keys(&action.bindings), keys(&action.choices));
         let properties = tool.input_schema.get("properties");
         let required = tool.input_schema.get("required").and_then(Json::as_array).into_iter().flatten();
+        // A control for every feature has the feature filled in when it becomes one for each.
+        let each = self.uses.filter(|_| action.per_feature).map(|uses| uses.feature.as_str());
         let mut found: Vec<RulesetDiagnostic> = required
             .filter_map(Json::as_str)
+            .filter(|input| Some(*input) != each)
             .filter(|input| {
                 let measured = properties
                     .and_then(|properties| properties.get(*input))

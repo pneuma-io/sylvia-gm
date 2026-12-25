@@ -14,6 +14,7 @@
 //! - A control whose `granted_when` is false for a character isn't listed for it. One whose rules
 //!   are from before the declaration asks the newest version of the same Ruleset this app has
 //!   ([`super::control_grants`]); what that doesn't answer either is listed with `granted` null.
+//! - A feature's own control ([`super::feature_controls`]) is listed for who has the feature.
 //! - A control that binds the character is listed under it; a control that binds no character
 //!   (a party's rest, a table's pieces) is listed once, under `shared`, if any character has it.
 //! - A control that only gives the player words for the Game Master runs nothing, so there is
@@ -28,6 +29,7 @@ use super::actions::{participant_context, ActionError};
 use super::content_reads::CatalogTool;
 use super::control_grants::{self, Grant, NewerRules};
 use super::direct_actions::{self, Failure, Moment, ShownCost};
+use super::feature_controls::FEATURE;
 use crate::action_sequences::ResolvedControl;
 use crate::bundled_packages::BundledPackages;
 use crate::package_mechanic::{ControlNames, PlayerActionChecker};
@@ -166,6 +168,8 @@ struct Reads<'a> {
     exposed: Vec<CatalogTool>,
     unexposed: Option<Vec<CatalogTool>>,
     newer: NewerRules<'a>,
+    /// The features each character of a Ruleset has and can use, read once.
+    held: BTreeMap<(String, String), BTreeSet<String>>,
 }
 
 impl Reads<'_> {
@@ -252,6 +256,7 @@ fn options_on(
         exposed: super::content_reads::catalog_on(store, campaign_id, false, false)?,
         unexposed: None,
         newer: NewerRules::new(bundled),
+        held: BTreeMap::new(),
     };
     let controls: Vec<Control<'_>> = surfaces
         .iter()
@@ -382,6 +387,16 @@ fn granted(reads: &mut Reads<'_>, control: &Control<'_>, character: &str) -> Res
         return Ok(if undeclared { Grant::NotKnown } else { Grant::No });
     };
     let campaign = reads.moment.campaign;
+    if let Some(feature) = control.action.get(FEATURE).and_then(Json::as_str) {
+        let key = (tool.package_id.clone(), character.to_owned());
+        if !reads.held.contains_key(&key) {
+            let seen = direct_actions::seen_of(campaign, false)?;
+            let checker = tool.check_player_action.as_ref();
+            let held = checker.map(|checker| checker.features_held(character, &seen)).unwrap_or_default();
+            reads.held.insert(key.clone(), held);
+        }
+        return Ok(if reads.held[&key].contains(feature) { Grant::Yes } else { Grant::No });
+    }
     if let Some(granted_when) = control.action.get("granted_when") {
         let names = character_names(campaign, &tool.package_id, Some(character));
         return Ok(control_grants::evaluated(&tool, granted_when, &names).unwrap_or(Grant::No));

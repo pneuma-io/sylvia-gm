@@ -1,0 +1,67 @@
+//! A control for each feature a character can use, from the one a panel declares for them all.
+//!
+//! A Ruleset's features (`character_features`) are used through one tool, and a panel offers them
+//! with one control, `per_feature: true`. Here that control becomes one for each feature with a
+//! `use`, in the author's order: `<control>.<feature>`, with the feature's own label and text, its
+//! id filled in. A feature added to the Ruleset has its button without a line about it on a panel.
+//! Who has each one is the feature's `held_by`, asked where every control's `granted_when` is
+//! ([`super::options`]).
+
+use super::direct_actions::Failure;
+use sylvia_base::{Json, JsonMap};
+use sylvia_store::AuthorityStore;
+
+/// The key of a declared control that stands for every feature.
+const PER_FEATURE: &str = "per_feature";
+/// The key of a control made here: the feature it uses.
+pub(super) const FEATURE: &str = "feature";
+
+/// The surfaces with each such control replaced by its features' own. A surface without one is
+/// given back as it was, and one whose Ruleset has no feature to use loses it.
+pub(super) fn expanded(
+    store: &AuthorityStore,
+    campaign_id: &str,
+    mut surfaces: Vec<JsonMap>,
+) -> Result<Vec<JsonMap>, Failure> {
+    let stands_for_all = |action: &Json| action.get(PER_FEATURE) == Some(&Json::Bool(true));
+    let mut tools = None;
+    for surface in &mut surfaces {
+        let Some(Json::Array(actions)) = surface.get_mut("actions") else { continue };
+        if !actions.iter().any(stands_for_all) {
+            continue;
+        }
+        let tools = match &tools {
+            Some(tools) => tools,
+            None => tools.insert(super::content_reads::catalog_on(store, campaign_id, false, true)?),
+        };
+        let mut shown = Vec::new();
+        for action in std::mem::take(actions) {
+            if !stands_for_all(&action) {
+                shown.push(action);
+                continue;
+            }
+            let uses = tools
+                .iter()
+                .find(|tool| action.get("intent").and_then(Json::as_str) == Some(&tool.name))
+                .and_then(|tool| tool.check_player_action.as_ref()?.used_features());
+            let Some(uses) = uses else { continue };
+            shown.extend(uses.features.iter().filter_map(|feature| {
+                let mut own = action.as_object()?.clone();
+                own.shift_remove(PER_FEATURE);
+                let id = format!("{}.{}", own.get("id")?.as_str()?, feature.id);
+                own.insert("id".into(), id.into());
+                own.insert("label".into(), feature.label.clone().into());
+                own.get_mut("params")?
+                    .as_object_mut()?
+                    .insert(uses.feature_input.clone(), feature.id.clone().into());
+                own.insert(FEATURE.into(), feature.id.clone().into());
+                if let Some(text) = &feature.text {
+                    own.insert("text".into(), text.clone().into());
+                }
+                Some(Json::Object(own))
+            }));
+        }
+        *actions = shown;
+    }
+    Ok(surfaces)
+}

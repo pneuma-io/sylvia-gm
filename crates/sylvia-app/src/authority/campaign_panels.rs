@@ -307,6 +307,8 @@ fn panels_on(
     let (prompts, ui) = store.package_surfaces_for_current_lock(campaign_id)?;
     let surfaces = crate::package_library::project_surfaces(&prompts, &ui, &capabilities)?.ui_surfaces;
     let surfaces = crate::launch_compatibility::player_ui_surfaces(&surfaces, &lock)?;
+    let surfaces =
+        super::feature_controls::expanded(store, campaign_id, surfaces).map_err(ActionError::from)?;
     let linked = project_surface_data(store, &snapshot.state, surfaces)?;
     let actions_available = !live.busy
         && snapshot.state.writer == WriterRole::Dm
