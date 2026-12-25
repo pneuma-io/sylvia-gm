@@ -984,7 +984,7 @@
       featureTilesMarkup(surface, actorId, otherResources) +
       characterFeaturesMarkup(surface, actorId) +
       preparedSpellAskMarkup(entity, mapSpells, spellCards.length > 0, word, categories, summaries) +
-      proficiencyMarkup(details, entity, word) +
+      proficiencyMarkup(surface, actorId, details, entity, word) +
       characterActionMarkup(surface, actorId) +
       actionReadinessMarkup(entity || {}, actorId) +
       (!participant
@@ -1031,15 +1031,77 @@
     );
   }
   /**
+   * The groups of finished lines the Ruleset gives for this character, by group id. The page works
+   * out none of them. A group for every creature is no part of a character's sheet.
+   * @param {JsonRecord} surface @param {string} actorId
+   * @returns {[string, { label: string, rows: JsonRecord[] }][]}
+   */
+  function characterLineGroups(surface, actorId) {
+    const lines = surface.data?.character_lines;
+    if (!lines || !Object.hasOwn(lines, actorId)) return [];
+    return Object.entries(lines[actorId])
+      .filter(([, group]) => group?.creatures !== true)
+      .map(([id, group]) => [
+        id,
+        { label: String(group?.label ?? ''), rows: Array.isArray(group?.rows) ? group.rows : [] },
+      ]);
+  }
+  /**
+   * A row's name and number. `bonus` shows the number with its sign.
+   * @param {JsonRecord} row @param {boolean} bonus
+   */
+  function characterLineName(row, bonus) {
+    if (!Number.isFinite(row.number)) return `<b>${escapeHtml(row.text)}</b>`;
+    const number = bonus && row.number >= 0 ? `+${row.number}` : String(row.number).replace('-', '−');
+    return `<b>${escapeHtml(row.text)}</b> <span class="grim-line-number">${escapeHtml(number)}</span>`;
+  }
+  /**
+   * What the character's features do: each group the Ruleset gives under its own label, a row to a
+   * line. Those in `drawn` have a place of their own on the sheet.
+   * @param {JsonRecord} surface @param {string} actorId @param {string[]} [drawn]
+   */
+  function characterLinesMarkup(surface, actorId, drawn = []) {
+    return characterLineGroups(surface, actorId)
+      .filter(([id, group]) => group.rows.length && !drawn.includes(id))
+      .map(
+        ([id, group]) =>
+          `<section class="grim-lines" data-character-lines="${escapeHtml(id)}"><span class="grim-sec">${escapeHtml(group.label)}</span><ul>` +
+          group.rows
+            .map(
+              (row) =>
+                `<li${row.marked ? ' class="marked"' : ''}>${characterLineName(row, id === 'skill_proficiencies')}` +
+                `${row.note ? `<small>${escapeHtml(row.note)}</small>` : ''}</li>`,
+            )
+            .join('') +
+          '</ul></section>',
+      )
+      .join('');
+  }
+  /**
    * What the character is trained in and the feats they have, from the character's own record;
-   * its Expertise skills are kept with its current state.
+   * its Expertise skills are kept with its current state. When the Ruleset gives every skill with
+   * its bonus, those stand in for the record's list and the trained ones are marked.
+   * @param {JsonRecord} surface @param {string} actorId
    * @param {JsonRecord} details @param {JsonRecord | undefined} entity @param {(value: unknown) => string} word
    */
-  function proficiencyMarkup(details, entity, word) {
+  function proficiencyMarkup(surface, actorId, details, entity, word) {
     /** @type {JsonRecord} */
     const record = { ...details, expertise: entity?.expertise_skills };
+    const skillsField = 'skill_proficiencies';
+    const skills = characterLineGroups(surface, actorId).find(([id]) => id === skillsField)?.[1].rows || [];
+    const skillLines = skills.length
+      ? `<div class="grim-proficiency" data-proficiency="${skillsField}"><small>Skills</small><ul class="grim-skills">` +
+        skills
+          .map((row) =>
+            row.marked
+              ? `<li class="marked">${characterLineName(row, true)}<span class="visually-hidden"> proficient</span></li>`
+              : `<li>${characterLineName(row, true)}</li>`,
+          )
+          .join('') +
+        '</ul></div>'
+      : '';
     const groups = [
-      ['skill_proficiencies', 'Skills'],
+      [skillsField, 'Skills'],
       ['expertise', 'Expertise'],
       ['tool_proficiencies', 'Tools'],
       ['weapon_proficiencies', 'Weapons'],
@@ -1048,6 +1110,7 @@
       ['feats', 'Feats'],
     ]
       .map(([field, title]) => {
+        if (field === skillsField && skillLines) return skillLines;
         const items = Array.isArray(record[field])
           ? record[field].filter((/** @type {unknown} */ item) => typeof item === 'string' && item)
           : [];
@@ -1057,9 +1120,12 @@
           : '';
       })
       .join('');
-    return groups
-      ? `<section class="grim-proficiencies"><span class="grim-sec">Proficiencies</span>${groups}</section>`
-      : '';
+    return (
+      characterLinesMarkup(surface, actorId, [skillsField]) +
+      (groups
+        ? `<section class="grim-proficiencies"><span class="grim-sec">Proficiencies</span>${groups}</section>`
+        : '')
+    );
   }
   /** @param {JsonRecord} surface @param {string} actorId @param {SheetParts} parts */
   function operatorMarkup(surface, actorId, { participant, entity, name, details, level, values }) {
@@ -1253,6 +1319,7 @@
       (!participant
         ? '<p class="panel-unit-meta">Full character details are unavailable. These are the selected character’s current combat stats.</p>'
         : '') +
+      characterLinesMarkup(surface, actorId) +
       values +
       '</div>'
     );

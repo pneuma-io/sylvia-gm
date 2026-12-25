@@ -379,8 +379,12 @@ bonus or a trait with what it does. Its data (a source of kind `object`) declare
 A row without a name, a number or note that can't be worked out, and a group with no rows are left
 out: nothing is shown as zero for want of an answer. The ruleset check reports a malformed group, an
 expression that doesn't parse, one that reads another name and one that reads a field the
-character's kind doesn't declare, each with its line. A group whose id is the name of a list in
-the character's record stands in for that list on the character sheet.
+character's kind doesn't declare, each with its line.
+
+The character sheet shows each group under its label, a row to a line. The group
+`skill_proficiencies` stands in for the record's list of that name, among the character's
+proficiencies: its numbers are bonuses, shown with their sign, and a marked skill is one the
+character is trained in. All of it is shown as text.
 
 ## What a tool costs: resources and spends
 
