@@ -803,12 +803,17 @@ fn every_declared_use_can_be_used() {
         let by = feature.held_by[0].row.as_ref().expect("a row");
         let night = Night::of(&json!([{"id": by.id, "rank": by.level.unwrap_or(1)}]), &json!([]))
             .on_turn_of(Some("ann"));
-        assert_eq!(
-            night.check("use_knack", &json!({"courier": "ann", "feature": name})).reason,
-            None,
-            "{name} is offered"
-        );
-        let after = night.uses(name);
+        let mut inputs = json!({"courier": "ann", "feature": name});
+        let picks = &feature.used.as_ref().expect("a use").picks;
+        if !picks.is_empty() {
+            let unpicked = night.check("use_knack", &inputs).reason;
+            assert_eq!(unpicked.as_deref(), Some("Make your pick first."), "{name}");
+        }
+        for (input, pick) in picks {
+            inputs[input] = if pick.range.is_some() { json!(1) } else { json!("Mill Lane") };
+        }
+        assert_eq!(night.check("use_knack", &inputs).reason, None, "{name} is offered");
+        let after = night.after("use_knack", &inputs);
         assert_ne!(after, night, "{name} does something");
     }
 }
