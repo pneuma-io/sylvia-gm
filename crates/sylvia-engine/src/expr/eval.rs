@@ -77,11 +77,17 @@ pub const OPERATIONS_PER_ZONE: u64 = 260;
 /// The most a route's legs and the zones they are priced over bring together.
 pub const MAX_ROUTE_OPERATIONS: u64 = MAX_ROUTE_LEGS * OPERATIONS_PER_LEG;
 
-/// The most of them that may be spent on a route before anything on the map has moved, that is on
-/// pricing it: a quarter. Walking a leg takes the price of its zones again, a fifth more at most, and
-/// a cost of its own (1,400 operations, measured as above). So whatever is priced within this can be
-/// walked with what is left, and a check, which ends before the walk, refuses what the move would.
-pub const MAX_PRICING_OPERATIONS: u64 = MAX_ROUTE_OPERATIONS / 4;
+/// What walking a leg may take besides its zones: the dearest measured, 1,380, and 9% more.
+pub const OPERATIONS_TO_WALK_A_LEG: u64 = 1_500;
+
+/// The most that may be spent on a route of `legs` legs before anything on the map has moved, that is
+/// on pricing it. Walking takes [`OPERATIONS_TO_WALK_A_LEG`] and, for the zones, at most a third more
+/// than pricing them took (a fifth, measured); both together fit in [`MAX_ROUTE_OPERATIONS`]. So what
+/// is priced within this can be walked, and a check, which ends before the walk, refuses what the
+/// move would.
+pub fn operations_to_price(legs: u64) -> u64 {
+    MAX_ROUTE_OPERATIONS.saturating_sub(legs.saturating_mul(OPERATIONS_TO_WALK_A_LEG)) * 3 / 7
+}
 
 /// Operations for the legs of a route a spatial search of this action found, on top of the
 /// action's own. Only a loop over that route's points spends them, so the most an action can run
@@ -101,8 +107,10 @@ pub struct RouteAllowance {
     /// What the loops that moved nothing have spent, and the loop under way.
     priced: Cell<u64>,
     in_loop: Cell<u64>,
-    /// What the dearest leg may take. A loop that is walking spends up to this before it moves.
+    /// What a leg may take. A loop that is walking spends up to this before it moves.
     a_leg: Cell<u64>,
+    /// [`operations_to_price`] the latest route found.
+    to_price: Cell<u64>,
 }
 
 impl RouteAllowance {
@@ -119,7 +127,9 @@ impl RouteAllowance {
     /// A search found the route through `points`, on a map with so many zones.
     pub fn found(&self, points: &Value, zones: u64) {
         let Value::List(items) = points else { return };
-        let legs = (items.len() as u64).saturating_sub(1).min(MAX_ROUTE_LEGS);
+        let legs = (items.len() as u64).saturating_sub(1);
+        self.to_price.set(operations_to_price(legs));
+        let legs = legs.min(MAX_ROUTE_LEGS);
         let a_leg = OPERATIONS_PER_LEG + zones * OPERATIONS_PER_ZONE;
         self.a_leg.set(a_leg);
         let brings = (legs * a_leg).min(MAX_ROUTE_OPERATIONS);
@@ -147,7 +157,7 @@ impl RouteAllowance {
             return true;
         }
         self.priced.set(self.priced.get() + self.in_loop.get());
-        self.priced.get() <= MAX_PRICING_OPERATIONS
+        self.priced.get() <= self.to_price.get()
     }
 
     /// Something on the map moved: from here the route's operations are for walking.
@@ -158,7 +168,7 @@ impl RouteAllowance {
     /// Whether pricing has gone past what [`Self::arrive`] would allow, however the loop ends.
     fn is_too_dear(&self) -> bool {
         let spent = self.priced.get() + self.in_loop.get();
-        self.walking.get() && !self.moved.get() && spent >= MAX_PRICING_OPERATIONS + self.a_leg.get()
+        self.walking.get() && !self.moved.get() && spent >= self.to_price.get() + self.a_leg.get()
     }
 
     fn spend(&self) -> bool {

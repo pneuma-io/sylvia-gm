@@ -12459,9 +12459,9 @@ fn a_move_that_cannot_be_worked_out_is_refused_in_plain_words() {
     shut_in.goes_to("no-way-at-all", [40.0, 0.0], json!([refused(1, told), committed(2)]), |_| ());
 }
 
-/// Before anyone moves, a quarter of what a way may take is for pricing it. The dearest way there is
-/// to walk, priced within a twentieth of that quarter, is walked to its end. One more patch, and it
-/// is refused before the first step.
+/// A way may only be priced if what is left is enough to walk it. The dearest way there is to walk,
+/// close under what its price may take, is walked to its end. Over one more patch it is refused
+/// before the first step.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_way_that_can_be_priced_can_be_walked() {

@@ -1,8 +1,8 @@
 //! The operations a found route's legs bring to an action, and what may spend them.
 
 use sylvia_engine::expr::eval::{
-    ExecutionBudget, MAX_PRICING_OPERATIONS, MAX_ROUTE_LEGS, MAX_ROUTE_OPERATIONS, OPERATIONS_PER_LEG,
-    OPERATIONS_PER_ZONE,
+    operations_to_price, ExecutionBudget, MAX_ROUTE_LEGS, MAX_ROUTE_OPERATIONS, OPERATIONS_PER_LEG,
+    OPERATIONS_PER_ZONE, OPERATIONS_TO_WALK_A_LEG,
 };
 use sylvia_engine::expr::value::Value;
 
@@ -78,10 +78,16 @@ fn pricing_a_route_leaves_enough_to_walk_it() {
     let spend = |budget: &ExecutionBudget, count: u64| {
         (0..count).for_each(|_| budget.consume_operation().unwrap());
     };
+    let to_price = operations_to_price(MAX_ROUTE_LEGS);
+    // Walked for what a leg takes and a third more than was priced, it ends within what it brings.
+    assert!(to_price + MAX_ROUTE_LEGS * OPERATIONS_TO_WALK_A_LEG + to_price * 4 / 3 <= MAX_ROUTE_OPERATIONS);
+    assert!(operations_to_price(3) > to_price, "fewer legs to walk leave more for the price");
+    assert_eq!(operations_to_price(1_000), 0);
+
     let budget = ExecutionBudget::default();
     budget.route.found(&route(MAX_ROUTE_LEGS), 0);
     // Two looks at the route, together as dear as pricing may be: it can be walked.
-    for part in [MAX_PRICING_OPERATIONS - 1_000, 1_000] {
+    for part in [to_price - 1_000, 1_000] {
         assert!(budget.route.set_out(&route(MAX_ROUTE_LEGS)));
         spend(&budget, part);
         assert!(budget.route.arrive());
@@ -90,20 +96,20 @@ fn pricing_a_route_leaves_enough_to_walk_it() {
     assert!(budget.route.set_out(&route(MAX_ROUTE_LEGS)));
     spend(&budget, OPERATIONS_PER_LEG);
     budget.route.moves();
-    assert_eq!(left(&budget), 20_000 + MAX_ROUTE_OPERATIONS - MAX_PRICING_OPERATIONS - OPERATIONS_PER_LEG);
+    assert_eq!(left(&budget), 20_000 + MAX_ROUTE_OPERATIONS - to_price - OPERATIONS_PER_LEG);
     assert!(budget.route.arrive());
 
     // One operation dearer, and the check refuses it as the move would.
     let dear = ExecutionBudget::default();
     dear.route.found(&route(MAX_ROUTE_LEGS), 0);
     assert!(dear.route.set_out(&route(MAX_ROUTE_LEGS)));
-    spend(&dear, MAX_PRICING_OPERATIONS + 1);
+    spend(&dear, to_price + 1);
     assert!(!dear.route.arrive());
     // However dear it is, pricing stops within a leg of that.
     let dearest = ExecutionBudget::default();
     dearest.route.found(&route(MAX_ROUTE_LEGS), 0);
     assert!(dearest.route.set_out(&route(MAX_ROUTE_LEGS)));
-    assert_eq!(left(&dearest), MAX_PRICING_OPERATIONS + OPERATIONS_PER_LEG);
+    assert_eq!(left(&dearest), to_price + OPERATIONS_PER_LEG);
 }
 
 #[test]

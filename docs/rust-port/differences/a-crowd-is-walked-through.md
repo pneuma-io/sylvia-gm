@@ -17,6 +17,6 @@ way is one with a single leg; every other action keeps the limits it had. A sear
 creatures alone shut in is known at once (`thorough` in `docs/reference/content-formats.md`). A move
 that is still too much is refused with "There is no way there that Sylvia can work out. Choose a nearer
 place.", and the turn goes on; the same words answer where there is no way at all. The player's map
-and the move itself refuse the same ones: pricing a way may take a quarter of that ceiling, and
-what is priced within that can be walked with the rest. One whose way round is only longer than the movement
+and the move itself refuse the same ones: a way may only be priced if what is left of that
+ceiling is enough to walk it. One whose way round is only longer than the movement
 left says "Not enough movement: the way round the creatures in between is longer than the movement left."
