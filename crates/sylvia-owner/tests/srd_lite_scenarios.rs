@@ -3228,7 +3228,7 @@ impl NeriCast {
         let class = match spell {
             "eldritch_blast" | "hex" => ("warlock", 1, "charisma"),
             "hunters_mark" => ("ranger", 1, "wisdom"),
-            "true_strike" => ("sorcerer", 1, "charisma"),
+            "true_strike" | "mage_hand" | "mending" => ("sorcerer", 1, "charisma"),
             "shillelagh" => ("druid", 1, "wisdom"),
             "find_steed" => ("paladin", 5, "charisma"),
             "revivify" => ("cleric", 5, "wisdom"),
@@ -12556,5 +12556,351 @@ fn a_second_fight_on_the_same_map_keeps_its_floor() {
             ]),
         )],
     );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// `extra` with the components Neri has at hand for a cantrip she casts in words.
+fn neri_words_a_cantrip(tool_name: &str, spell: &str, extra: J) -> J {
+    let mut call = json!({"spell": spell, "caster": "neri", "caster_state": "neri", "slot_resource": "cantrip",
+        "verbal_component_available": true, "somatic_component_available": true,
+        "material_component_available": true});
+    call.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+    tool(tool_name, call)
+}
+
+fn records_her_hand() -> J {
+    tool(
+        "record_srd_hand_sized_form",
+        json!({"caster_state": "neri", "form_id": "hand", "fiction": "A pale open hand.", "kind": "image",
+               "extent": [0.5, 0.5, 0.5]}),
+    )
+}
+
+/// A lantern a foot each way on the ground beside Neri, with `more` inputs.
+fn records_a_lantern(more: J) -> J {
+    let mut lantern = json!({"object_id": "lantern", "fiction": "An iron lantern.", "extent": [1, 1, 1],
+        "size_rank": 0, "movement": "passable", "visibility": "clear"});
+    lantern.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+    tool("record_srd_lite_exploration_object", lantern)
+}
+
+/// A tear in that lantern, where it stands at [5, 0, 0].
+fn records_a_tear() -> J {
+    tool(
+        "record_srd_object_break",
+        json!({"object_id": "lantern", "break_id": "tear", "break_min": [4.8, -0.1, 0.2],
+               "break_max": [5.2, 0.1, 0.6]}),
+    )
+}
+
+/// `key` of the first body on the map after the two fighters.
+fn third_body(key: &[&str], equals: J) -> J {
+    let mut path = json!([LASTING, "spatial_scene", "entities", 2]);
+    path.as_array_mut().unwrap().extend(key.iter().map(|part| json!(part)));
+    json!({"subject": "state", "path": path, "equals": equals})
+}
+
+fn neri_fights(spell: &'static str) -> NeriCast {
+    NeriCast::new(spell, "", "cantrip", json!({}))
+}
+
+/// Mage Hand cast in a fight with nothing recorded before it: the Game Master says what the hand
+/// looks like, then casts it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn mage_hand_is_cast_in_a_fight_with_nothing_recorded_before_it() {
+    let result = neri_fights("mage_hand").play_steps(
+        "mage-hand-first-in-a-fight",
+        vec![step(
+            "I conjure a hand beside the wolf.",
+            vec![
+                offered(records_her_hand(), &["record_srd_hand_sized_form"], &[]),
+                neri_words_a_cantrip(
+                    "begin_srd_spell_action",
+                    "mage_hand",
+                    json!({"utility_output_id": "pale-hand", "utility_form_id": "hand", "utility_point": [5, 5, 0]}),
+                ),
+                tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+            ],
+            json!([
+                committed(0),
+                committed(1),
+                committed(2),
+                holds("neri", "action", json!(0)),
+                third_body(&["id"], json!("pale-hand")),
+                third_body(&["position"], json!([5, 5, 0]))
+            ]),
+        )],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Mending takes a minute: ten of Neri's turns, each spending her action. The lantern and its tear
+/// are first mentioned in the fight.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn mending_is_cast_in_a_fight_with_nothing_recorded_before_it() {
+    let casting_goes_on = || {
+        tool(
+            "continue_srd_spell_cast",
+            json!({"caster_state": "neri", "elapsed_rounds": 1, "uninterrupted": true,
+                   "verbal_component_available": true, "somatic_component_available": true,
+                   "material_component_available": true}),
+        )
+    };
+    let mut steps = vec![step(
+        "I start mending the torn lantern.",
+        vec![
+            records_a_lantern(json!({"position": [5, 0, 0]})),
+            records_a_tear(),
+            neri_words_a_cantrip("begin_srd_extended_spell_action", "mending", json!({})),
+            tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+            ends_the_turn(),
+            ends_the_turn(),
+        ],
+        json!([committed(0), committed(1), committed(2), committed(3), committed(4), committed(5)]),
+    )];
+    for _ in 2..10 {
+        steps.push(step(
+            "I keep mending.",
+            vec![casting_goes_on(), ends_the_turn(), ends_the_turn()],
+            json!([committed(0), committed(1), committed(2)]),
+        ));
+    }
+    steps.push(step(
+        "I finish mending.",
+        vec![
+            casting_goes_on(),
+            neri_words_a_cantrip(
+                "cast_spell",
+                "mending",
+                json!({"object_target_id": "lantern", "object_break_id": "tear"}),
+            ),
+        ],
+        json!([committed(0), committed(1), third_body(&["metadata", "srd_object_breaks"], json!([]))]),
+    ));
+    let result = neri_fights("mending").play_steps("mending-first-in-a-fight", steps);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A tear found during a fight is still there to mend once the fight is over.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_tear_found_in_a_fight_is_mended_after_it() {
+    let result = neri_fights("mending").play_steps(
+        "tear-mended-after-the-fight",
+        vec![step(
+            "The wolf runs. I mend the lantern.",
+            vec![
+                records_a_lantern(json!({"position": [5, 0, 0]})),
+                records_a_tear(),
+                ends_the_fight(),
+                neri_words_a_cantrip("begin_srd_spell_cast", "mending", json!({})),
+                tool(
+                    "continue_srd_spell_cast",
+                    json!({"caster_state": "neri", "elapsed_rounds": 10, "uninterrupted": true,
+                           "verbal_component_available": true, "somatic_component_available": true,
+                           "material_component_available": true}),
+                ),
+                neri_words_a_cantrip(
+                    "cast_spell_outside_combat",
+                    "mending",
+                    json!({"object_target_id": "lantern", "object_break_id": "tear", "target_distance": 5,
+                           "caster_can_touch_target": true, "cover": "none"}),
+                ),
+            ],
+            json!([
+                committed(0),
+                committed(1),
+                committed(3),
+                committed(4),
+                committed(5),
+                third_body(&["metadata", "srd_object_breaks"], json!([]))
+            ]),
+        )],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// An object first mentioned in a fight stands somewhere: at a place on the map, or with whoever
+/// carries it. Each refusal says what is missing, and nothing is added until it is given.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_object_named_in_a_fight_needs_a_place_on_the_map() {
+    let result = neri_fights("mending").play_steps(
+        "object-needs-a-place",
+        vec![step(
+            "What does the wolf have round its neck?",
+            vec![
+                records_a_lantern(json!({})),
+                records_a_lantern(json!({"position": [500, 0, 0]})),
+                records_a_lantern(json!({"carried_by": "bram"})),
+                records_a_lantern(json!({"worn_by": "wolf-1"})),
+            ],
+            json!([
+                refused(0, "In a fight, say where this object is on the map, or who carries or wears it. Check input 'position'."),
+                refused(1, "That place is off the map. Check input 'position'."),
+                refused(2, "Nobody on the map is called 'bram'. Name the creature that carries or wears this object."),
+                committed(3),
+                third_body(&["id"], json!("lantern")),
+                third_body(&["map_id"], json!("field")),
+                third_body(&["position"], json!([10.0, 0.0, 0.0])),
+                third_body(&["metadata", "worn_by"], json!("wolf-1")),
+                third_body(&["metadata", "plane"], json!("material")),
+                third_body(&["metadata", "lighting"], json!("bright"))
+            ]),
+        )],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Every tool that records a plain fact works during a fight, on things the fight brought up.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn every_plain_fact_can_be_recorded_in_a_fight() {
+    let about = |name: &str, more: J| {
+        let mut fact = json!({"object_id": "lantern"});
+        fact.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        tool(name, fact)
+    };
+    let facts = vec![
+        records_a_lantern(json!({"position": [5, 0, 0]})),
+        records_a_tear(),
+        about("record_srd_object_material", json!({"material": "precious_metal", "raw_stock": false})),
+        about(
+            "record_srd_object_container",
+            json!({"capacity_gallons": 1, "water_gallons": 0, "is_open": true}),
+        ),
+        about(
+            "record_srd_object_access",
+            json!({"object_kind": "container", "closed": false, "locks": [], "stuck": false, "barred": false}),
+        ),
+        about(
+            "record_srd_object_utility_facts",
+            json!({"weight_pounds": 2, "manufactured": true, "metal": true, "object_kind": "container"}),
+        ),
+        about(
+            "prepare_srd_spell_object",
+            json!({"material": "iron", "size": "tiny", "durability": "resilient"}),
+        ),
+        about("record_srd_object_attachment", json!({"fixed_to_surface": false})),
+        about("record_srd_levitate_object_looseness", json!({"loose": true})),
+        about("record_srd_minor_world_subject", json!({"kind": "other", "nonliving": true})),
+        about("record_srd_ordinary_flame", json!({"exposed": true})),
+        about("record_srd_wind_flame_protection", json!({"protected": false})),
+        about(
+            "record_srd_food_and_drink",
+            json!({"food": false, "drink": true, "nonmagical": true, "poisoned": false, "rotten": false}),
+        ),
+        about("record_srd_rope_length", json!({"length_feet": 10})),
+        about("record_srd_water_vehicle", json!({"size": "tiny"})),
+        records_her_hand(),
+        tool(
+            "record_srd_local_weather_forecast",
+            json!({"caster_state": "neri", "forecast": "Rain by morning."}),
+        ),
+    ];
+    let expect = (0..facts.len()).map(committed).collect();
+    let result = neri_fights("mending").play_steps(
+        "every-plain-fact-in-a-fight",
+        vec![step("I look the lantern over.", facts, J::Array(expect))],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A fact given during a fight stands until the fight is over, so it can't change an effect already
+/// under way. After the fight it can be put right.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_fact_given_in_a_fight_stands_until_it_ends() {
+    let sized = |size: &str| tool("record_srd_water_vehicle", json!({"object_id": "lantern", "size": size}));
+    let result = neri_fights("mending").play_steps(
+        "fact-stands-until-the-fight-ends",
+        vec![step(
+            "Could that thing float?",
+            vec![
+                records_a_lantern(json!({"position": [5, 0, 0]})),
+                sized("tiny"),
+                sized("huge"),
+                ends_the_fight(),
+                sized("small"),
+            ],
+            json!([
+                committed(0),
+                committed(1),
+                refused(2, "This is already recorded. Change it once the fight is over."),
+                committed(3),
+                committed(4)
+            ]),
+        )],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// While a spell waits for its reactions, no new fact comes in under it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn no_fact_is_recorded_while_a_spell_waits() {
+    let result = neri_fights("mage_hand").play_steps(
+        "no-fact-under-a-waiting-spell",
+        vec![step(
+            "I conjure a hand.",
+            vec![
+                records_her_hand(),
+                neri_words_a_cantrip(
+                    "begin_srd_spell_action",
+                    "mage_hand",
+                    json!({"utility_output_id": "pale-hand", "utility_form_id": "hand", "utility_point": [5, 5, 0]}),
+                ),
+                records_a_lantern(json!({"position": [5, 0, 0]})),
+                tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+                records_a_lantern(json!({"position": [5, 0, 0]})),
+            ],
+            json!([
+                committed(1),
+                {"subject": "tool_results", "path": [2, "result", "status"], "equals": "rejected"},
+                committed(3),
+                committed(4)
+            ]),
+        )],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The same for a chest and a pond the map already had, and for a place the party knows.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_fact_about_the_map_can_be_recorded_in_a_fight() {
+    let neri = neri_fights("mending").stage(|scene| {
+        scene["entities"].as_array_mut().unwrap().push(json!({"id": "chest", "map_id": "field",
+            "position": [0, 10, 0], "footprint": {"kind": "box", "half_extents": [1, 1]}, "height": 2,
+            "facing": [1, 0], "active": true, "movement": "blocking", "visibility": "clear",
+            "metadata": {"is_object": true, "plane": "material", "lighting": "bright"}}));
+        scene["geometry"].as_array_mut().unwrap().push(
+            json!({"id": "pond", "map_id": "field", "active": true,
+            "volume": {"kind": "box", "min": [20, 20, 0], "max": [40, 40, 5]}, "movement": "passable",
+            "visibility": "clear", "metadata": {"plane": "material"}}),
+        );
+    });
+    let facts = vec![
+        tool("record_srd_telekinesis_object_size", json!({"object_id": "chest", "size": "small"})),
+        tool(
+            "record_srd_reverse_gravity_anchoring",
+            json!({"subject": "chest", "anchored": true, "grabbable": true}),
+        ),
+        tool(
+            "record_srd_object_holder",
+            json!({"actor_state": "neri", "object_id": "chest", "held_as": "carried"}),
+        ),
+        tool("record_srd_water_body", json!({"geometry_id": "pond", "flow": "standing"})),
+        tool(
+            "record_srd_find_path_location",
+            json!({"actor_state": "neri", "location_subject": "chest", "location_name": "The old chest",
+                   "familiar": true, "stationary": true, "specific": true}),
+        ),
+    ];
+    let expect = (0..facts.len()).map(committed).collect();
+    let result =
+        neri.play_steps("map-facts-in-a-fight", vec![step("I look around.", facts, J::Array(expect))]);
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }

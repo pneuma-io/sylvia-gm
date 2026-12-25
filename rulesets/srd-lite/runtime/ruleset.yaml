@@ -163122,9 +163122,6 @@ tools:
         params:
           object_id: '{object_id}'
         condition: state.has_mansion_servants == true
-      - require:
-          condition: combat.encounter_active != true
-          error: Classify objects outside combat.
       - call: srd_information_scene_entity
         params:
           subject: '{object_id}'
@@ -163703,7 +163700,7 @@ tools:
   record_srd_object_break:
     description: Admit one physical break or tear by its actual bounds; no HP or magic restoration verdict.
       Outside combat, retained exploration objects use their local physical facts; no map setup or movement
-      is required.
+      is required. During a fight the bounds are map coordinates inside the object.
     effects:
     - condition: combat.encounter_active != true
       on_true:
@@ -166725,9 +166722,7 @@ tools:
     effects:
     - condition: combat.encounter_active == true
       on_true:
-      - require:
-          condition: combat.encounter_active != true
-          error: Admit object facts outside combat.
+      - call: require_srd_pending_window_closed
       - call: srd_information_scene_entity
         params:
           subject: '{object_id}'
@@ -166930,9 +166925,7 @@ tools:
     - param_flammability_3b17437b97977351
   record_srd_object_container_node:
     effects:
-    - require:
-        condition: combat.encounter_active != true
-        error: Admit object facts outside combat.
+    - call: require_srd_pending_window_closed
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -167007,9 +167000,7 @@ tools:
     - param_lasting_state_7bff8d20c3cf7d0f
   record_srd_object_access_node:
     effects:
-    - require:
-        condition: combat.encounter_active != true
-        error: Admit object facts outside combat.
+    - call: require_srd_pending_window_closed
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -167082,9 +167073,7 @@ tools:
     - param_lasting_state_7bff8d20c3cf7d0f
   record_srd_object_break_node:
     effects:
-    - require:
-        condition: combat.encounter_active != true
-        error: Admit object facts outside combat.
+    - call: require_srd_pending_window_closed
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -167187,9 +167176,7 @@ tools:
     - param_lasting_state_7bff8d20c3cf7d0f
   record_srd_object_material_node:
     effects:
-    - require:
-        condition: combat.encounter_active != true
-        error: Admit object facts outside combat.
+    - call: require_srd_pending_window_closed
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -176006,9 +175993,7 @@ tools:
     - param_minor_same_plane_a27f7efd68ef2534
   record_srd_minor_world_subject_node:
     effects:
-    - require:
-        condition: combat.encounter_active != true
-        error: Admit object facts outside combat.
+    - call: require_srd_pending_window_closed
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -176175,9 +176160,7 @@ tools:
     - param_lasting_state_7bff8d20c3cf7d0f
   record_srd_hand_sized_form_node:
     effects:
-    - require:
-        condition: combat.encounter_active != true
-        error: Admit hand-sized fictional forms outside combat.
+    - call: require_srd_pending_window_closed
     - require:
         condition: caster_state.is_alive == true and form_id != '' and fiction != ''
         error: Use an actual living caster and a unique fictional form.
@@ -176234,9 +176217,7 @@ tools:
     - param_extent_74562427a6c44e65
   record_srd_local_weather_forecast_node:
     effects:
-    - require:
-        condition: combat.encounter_active != true
-        error: Admit fictional weather outside combat.
+    - call: require_srd_pending_window_closed
     - require:
         condition: forecast != ''
         error: Describe the actual local forecast.
@@ -180671,9 +180652,6 @@ tools:
     - param_lasting_state_7bff8d20c3cf7d0f
   record_srd_food_and_drink_node:
     effects:
-    - require:
-        condition: combat.encounter_active != true
-        error: Admit object facts outside combat.
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -184036,7 +184014,7 @@ tools:
     - param_object_kind_e7e353c527750106
     - param_inventory_item_36826171e09239f9
   record_srd_object_holder:
-    description: Admit the actual creature carrying or wearing this scene object outside combat.
+    description: Admit the actual creature carrying or wearing this scene object.
     effects:
     - call: require_srd_pending_window_closed
     - call: record_srd_object_holder_node
@@ -184544,9 +184522,6 @@ tools:
     - param_lasting_state_7bff8d20c3cf7d0f
   record_srd_spell_material_object_node:
     effects:
-    - require:
-        condition: combat.encounter_active != true
-        error: Admit object facts outside combat.
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -184652,9 +184627,6 @@ tools:
     - param_lasting_state_7bff8d20c3cf7d0f
   record_srd_object_utility_facts_node:
     effects:
-    - require:
-        condition: combat.encounter_active != true
-        error: Admit object facts outside combat.
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -184723,9 +184695,6 @@ tools:
     - param_lasting_state_7bff8d20c3cf7d0f
   record_srd_object_holder_node:
     effects:
-    - require:
-        condition: combat.encounter_active != true
-        error: Admit object facts outside combat.
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -192547,9 +192516,6 @@ tools:
     description: Record actual mundane wind protection on an already admitted ordinary flame, once.
     effects:
     - call: require_srd_pending_window_closed
-    - require:
-        condition: combat.encounter_active != true
-        error: Admit object facts outside combat.
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -195075,9 +195041,6 @@ tools:
             == 0
           error: Complete the pending action before admitting place facts.
       - require:
-          condition: combat.encounter_active != true
-          error: Admit named-place facts outside combat.
-      - require:
           condition: len(location_name) > 0
           error: Name this actual location. Check input 'location_name'.
       - call: srd_information_scene_entity
@@ -195137,9 +195100,6 @@ tools:
           condition: lasting_state.pending_srd_action_stack == null or len(lasting_state.pending_srd_action_stack)
             == 0
           error: Complete the pending action before admitting place facts.
-      - require:
-          condition: combat.encounter_active != true
-          error: Admit named-place facts outside combat.
       - require:
           condition: len(location_name) > 0 and len(location_subject) > 0 and len(location_plane) > 0
             and len(actor_plane) > 0
@@ -202812,9 +202772,6 @@ tools:
     - param_replica_id_83066d663ea916b2
   bind_srd_secret_chest_component:
     effects:
-    - require:
-        condition: combat.encounter_active != true
-        error: Admit object facts outside combat.
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -209105,9 +209062,6 @@ tools:
     - param_lasting_state_7bff8d20c3cf7d0f
   record_srd_rope_length_node:
     effects:
-    - require:
-        condition: combat.encounter_active != true
-        error: Admit object facts outside combat.
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -209174,9 +209128,7 @@ tools:
     - param_lasting_state_7bff8d20c3cf7d0f
   record_srd_levitate_object_looseness_node:
     effects:
-    - require:
-        condition: combat.encounter_active != true
-        error: Admit object facts outside combat.
+    - call: require_srd_pending_window_closed
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -209421,9 +209373,6 @@ tools:
     - param_lasting_state_7bff8d20c3cf7d0f
   record_srd_telekinesis_object_size_node:
     effects:
-    - require:
-        condition: combat.encounter_active != true
-        error: Admit object facts outside combat.
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -221982,9 +221931,6 @@ tools:
     description: Admit water and standing/flowing fiction on one real clear passable Box geometry.
     effects:
     - call: require_srd_pending_window_closed
-    - require:
-        condition: combat.encounter_active != true
-        error: Admit actual water facts outside combat and pending actions.
     - call: lookup_srd_water_body
       params:
         geometry_id: '{geometry_id}'
@@ -221993,6 +221939,9 @@ tools:
         _water_geometry: _water_geometry
         _water_surface: _water_surface
         _water_depth: _water_depth
+    - require:
+        condition: combat.encounter_active != true or _water_geometry.metadata.srd_water == null
+        error: This is already recorded. Change it once the fight is over.
     - set:
         field: _water_terrain_direction
         value:
@@ -223157,9 +223106,7 @@ tools:
   record_srd_water_vehicle:
     description: Record actual vehicle identity and size on an existing non-creature scene object.
     effects:
-    - require:
-        condition: combat.encounter_active != true
-        error: Record the vehicle's fictional identity outside pending combat actions.
+    - call: require_srd_pending_window_closed
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -223170,6 +223117,9 @@ tools:
         condition: _info_scene_entity.id == object_id and _info_scene_entity.metadata.participant_ref
           == null
         error: Use an actual non-creature scene object as this vehicle. Check input 'object_id'.
+    - require:
+        condition: combat.encounter_active != true or _info_scene_entity.metadata.srd_water_vehicle == null
+        error: This is already recorded. Change it once the fight is over.
     - set:
         field: _water_vehicle_initial_capsized
         value: false
@@ -236451,9 +236401,7 @@ tools:
   record_srd_body_vessel:
     description: Bind actual prepared Clone vessel material to its scene object and physical interior.
     effects:
-    - require:
-        condition: combat.encounter_active != true
-        error: Admit physical vessel facts outside combat.
+    - call: require_srd_pending_window_closed
     - call: srd_information_scene_entity
       params:
         subject: '{object_id}'
@@ -251785,9 +251733,6 @@ tools:
         condition: lasting_state.pending_srd_action_stack == null or len(lasting_state.pending_srd_action_stack)
           == 0
         error: Finish the pending action before admitting anchor facts.
-    - require:
-        condition: combat.encounter_active != true
-        error: Admit anchor facts outside combat.
     - call: srd_information_scene_entity
       params:
         subject: '{subject}'
@@ -251801,6 +251746,9 @@ tools:
         condition: _gravity_anchor_body.metadata.participant_ref != null or _gravity_anchor_body.metadata.is_object
           == true
         error: Select an actual creature or object body.
+    - require:
+        condition: combat.encounter_active != true or _gravity_anchor_body.metadata.reverse_gravity_ground_anchor == null
+        error: This is already recorded. Change it once the fight is over.
     - require:
         condition: grabbable != true or (anchored == true and _gravity_anchor_body.metadata.is_object
           == true)
@@ -254061,8 +254009,9 @@ tools:
         condition: _object_profile.hp > 0
         error: This object section is already destroyed.
     - require:
-        condition: combat.encounter_active != true
-        error: Admit physical object facts outside a pending combat action.
+        condition: combat.encounter_active != true or _object_scene.metadata.fixed_to_surface
+          == null
+        error: This is already recorded. Change it once the fight is over.
     - set:
         field: _ao_attachment
         value:
@@ -350318,15 +350267,14 @@ tools:
       required: false
       default: false
   record_srd_lite_exploration_object:
-    description: 'Admit a new fictional object for Light/Mending or Fire Bolt outside combat, without
-      map coordinates. Use existing record_srd_object_break/material/container tools for its physical
-      facts. Break bounds are relative to the object: x/y centred on zero, z from zero to height. Existing
-      scene or retained objects cannot be replaced. When included in a combat arena, use the same object
-      ID and dimensions; reconciliation preserves its spell consequences.'
+    description: 'Admit a new fictional object for Light/Mending or Fire Bolt. Outside a fight it needs
+      no map coordinates. During a fight give its position on the map, or who carries or wears it. Use
+      existing record_srd_object_break/material/container tools for its physical facts. Break bounds are
+      relative to the object: x/y centred on zero, z from zero to height; during a fight they are map
+      coordinates inside the object. Existing scene or retained objects cannot be replaced. When included
+      in a combat arena, use the same object ID and dimensions; reconciliation preserves its spell consequences.'
     effects:
-    - require:
-        condition: combat.encounter_active != true
-        error: Admit exploration object facts outside combat and pending actions.
+    - call: require_srd_pending_window_closed
     - require:
         condition: object_id != '' and fiction != ''
         error: Choose a stable object ID and fiction.
@@ -350400,6 +350348,115 @@ tools:
             carried_by: carried_by
             worn_by: worn_by
             opaque_cover: false
+    - set:
+        field: _lite_object_unplaced
+        value: true
+    - condition: combat.encounter_active == true and lasting_state.spatial_scene != null
+      on_true:
+      - set:
+          field: _lite_object_holder
+          value: carried_by
+      - set:
+          field: _lite_object_holder
+          value: worn_by
+        condition: carried_by == ''
+      - set:
+          field: _lite_object_holder_row
+          value: null
+      - set:
+          field: _lite_object_turn_row
+          value: null
+      - for_each:
+          collection: _lite_object_scene_rows
+          as: _lite_object_scene_row
+          do:
+          - set:
+              field: _lite_object_holder_row
+              value: _lite_object_scene_row
+            condition: _lite_object_holder != '' and _lite_object_scene_row.active == true and _lite_object_scene_row.metadata.participant_ref
+              != null and (_lite_object_scene_row.id == _lite_object_holder or _lite_object_scene_row.metadata.participant_ref
+              == _lite_object_holder)
+          - set:
+              field: _lite_object_turn_row
+              value: _lite_object_scene_row
+            condition: _lite_object_scene_row.active == true and (_lite_object_scene_row.id == combat.active_actor
+              or _lite_object_scene_row.metadata.participant_ref == combat.active_actor)
+      - condition: _lite_object_holder != ''
+        on_true:
+        - require:
+            condition: _lite_object_holder_row != null
+            error: Nobody on the map is called '{_lite_object_holder}'. Name the creature that carries or
+              wears this object.
+        - set:
+            field: _lite_object_place
+            value:
+              map_id: _lite_object_holder_row.map_id
+              position: _lite_object_holder_row.position
+              facing: _lite_object_holder_row.facing
+        - set:
+            field: _lite_object_ambient
+            value:
+              plane: _lite_object_holder_row.metadata.plane
+              lighting: _lite_object_holder_row.metadata.lighting
+        on_false:
+        - require:
+            condition: position != null
+            error: In a fight, say where this object is on the map, or who carries or wears it. Check input
+              'position'.
+        - require:
+            condition: position[0] >= lasting_state.spatial_scene.map.bounds.min[0] and position[0] <= lasting_state.spatial_scene.map.bounds.max[0]
+              and position[1] >= lasting_state.spatial_scene.map.bounds.min[1] and position[1] <= lasting_state.spatial_scene.map.bounds.max[1]
+              and position[2] >= lasting_state.spatial_scene.map.bounds.min[2] and position[2] <= lasting_state.spatial_scene.map.bounds.max[2]
+            error: That place is off the map. Check input 'position'.
+        - set:
+            field: _lite_object_plane
+            value: '''material'''
+        - set:
+            field: _lite_object_plane
+            value: _lite_object_turn_row.metadata.plane
+          condition: _lite_object_turn_row != null and _lite_object_turn_row.metadata.plane != null
+        - call: resolve_srd_open_point_light
+          params:
+            point: '{position}'
+            plane: '{_lite_object_plane}'
+          export_context:
+            _open_point_light: _open_point_light
+        - set:
+            field: _lite_object_place
+            value:
+              map_id: lasting_state.spatial_scene.map.id
+              position: position
+              facing:
+              - 1
+              - 0
+        - set:
+            field: _lite_object_ambient
+            value:
+              plane: _lite_object_plane
+              lighting: _open_point_light
+      - set:
+          field: _lite_object_placed_metadata
+          value:
+            metadata: merge(_lite_new_object_body.metadata, _lite_object_ambient)
+      - set:
+          field: _lite_new_object_body
+          value: merge(merge(_lite_new_object_body, _lite_object_place), _lite_object_placed_metadata)
+      - list_push:
+          list: _lite_object_scene_rows
+          value: _lite_new_object_body
+      - set:
+          field: lasting_state.spatial_scene.entities
+          value: _lite_object_scene_rows
+      - set:
+          field: lasting_state.spatial_scene.map.revision
+          value: lasting_state.spatial_scene.map.revision + 1
+      - spatial_query:
+          scene: state.spatial_scene
+          operation: snapshot
+        store_as: _lite_object_placed_snapshot
+      - set:
+          field: _lite_object_unplaced
+          value: false
     - condition: lasting_state.lite_exploration_objects == null
       on_true:
       - set:
@@ -350431,7 +350488,7 @@ tools:
         value:
           id: object_id
           body: _lite_new_object_body
-          pending_scene_reconciliation: true
+          pending_scene_reconciliation: _lite_object_unplaced
           pending_patch: _lite_saved_pending_patch
           pending_frame_patch: _lite_saved_pending_frame_patch
     - set:
@@ -350465,6 +350522,7 @@ tools:
     - param_size_rank_b385ae64e01b151a
     - param_carried_by_d8b17758ee5a48c6
     - param_worn_by_df25a2148d7006bc
+    - param_position_b14ddcbcc7eef7ef
     - name: movement
       type: enum
       required: false
