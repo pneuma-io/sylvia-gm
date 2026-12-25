@@ -58,6 +58,8 @@ function setup(extra = {}) {
         'queuedAhead',
         'queueAsked',
         'characterActionMarkup',
+        'dispatchPanelWindowRequest',
+        'ensureSessionActivity',
       ],
     },
     inject: [
@@ -237,6 +239,52 @@ test('the page adds up the queue only where the owner couldn’t count it', () =
   assert.equal(dive(), '');
   answer([{ action: 'dive', cost_declared: false, available: false, reason: 'The tide is out.' }]);
   assert.notEqual(dive(), '');
+});
+
+test('a control a queued step brings back is open, stays in its place and can be queued from a panel window', async () => {
+  const { api, sheet, answer, action, projection } = setup();
+  sheet.actions.push({ bindings: actor, available: false, id: 'reload', intent: 'reload_weapon', label: 'Reload' });
+  MAP_ID = 'boat';
+  const waits = waiting(projection, ['hoist']);
+  api.state.actionSequence = waits;
+  Object.assign(api.state, { activeSnapshot: { revision: projection.revision }, view: 'session', campaigns: [] });
+  api.ensureSessionActivity({ sessionId: 'gm', sessionRole: 'dm', campaignId: projection.campaign_id });
+  /** @type {any[]} */
+  const composed = [];
+  api.state.bridge = {
+    snapshot: async () => ({ revision: projection.revision }),
+    action_sequence: async () => waits,
+    compose_action_sequence: async (/** @type {any} */ command) => {
+      composed.push(command.steps.map((/** @type {any} */ step) => step.source.action_id));
+      const steps = command.steps.map((/** @type {any} */ step) => ({ ...step, status: 'pending' }));
+      return { ...command, version: 2, status: 'ready', steps };
+    },
+  };
+  const scope = { campaign_id: projection.campaign_id, session_id: 'gm', current: () => true, owns: () => true };
+  const press = () =>
+    api.dispatchPanelWindowRequest(
+      'queue_panel_action',
+      {
+        campaign_id: projection.campaign_id,
+        session_id: 'gm',
+        surface_id: sheet.id,
+        panel_action_id: 'reload',
+        operation_id: 'press',
+        selection: { crew: 'hero', actor: 'hero' },
+      },
+      scope,
+    );
+  const folded = () => /<details[^>]*>(?:(?!<\/details>)[\s\S])*data-panel-action-id="reload"/;
+  // The tool is off offer now, and stays off with this queue.
+  answer([{ action: 'reload', available: false, reason: 'No shots left.' }]);
+  assert.match(api.characterActionMarkup(sheet, 'hero'), folded());
+  await assert.rejects(press(), /unavailable/);
+  // The step ahead of it gives it back.
+  answer([{ action: 'reload' }]);
+  assert.equal(api.panelActionBlockedReason(sheet, action('reload'), 'hero'), '');
+  assert.doesNotMatch(api.characterActionMarkup(sheet, 'hero'), folded());
+  await press();
+  assert.deepEqual(JSON.parse(JSON.stringify(composed)), [['hoist', 'reload']]);
 });
 
 test('a sheet keeps its stance and weapon groups, and Inventory its Reload, where the rules say who has them', () => {

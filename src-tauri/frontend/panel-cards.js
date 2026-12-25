@@ -23,6 +23,7 @@
     mapBodyForActor,
     messageAction,
     offHandCopy,
+    notOffered,
     ownerOption,
     panelActionAvailable,
     panelActionBlockedReason,
@@ -602,7 +603,7 @@
     const handling = actions.filter((/** @type {JsonRecord} */ action) => !posture.includes(action));
     // Only a declared or checked refusal folds an action away; transient busy states stay visible.
     const refused = (/** @type {JsonRecord} */ action) =>
-      action.available === false ||
+      notOffered(surface, action, actorId) ||
       (action.checks_required &&
         state.panelActionChecks.get(panelActionCheckKey(surface, action, actorId))?.available === false);
     const ready = handling.filter((/** @type {JsonRecord} */ action) => !refused(action));
@@ -1070,7 +1071,7 @@
       (/** @type {JsonRecord} */ action) => actionBindsActor(action) && !shownAsFeature(surface, action, actorId),
     );
     const refused = (/** @type {JsonRecord} */ action) =>
-      action.available === false ||
+      notOffered(surface, action, actorId) ||
       (action.checks_required &&
         state.panelActionChecks.get(panelActionCheckKey(surface, action, actorId))?.available === false);
     const button = (/** @type {JsonRecord} */ action, /** @type {string} */ cls, label = action.label || action.id) =>

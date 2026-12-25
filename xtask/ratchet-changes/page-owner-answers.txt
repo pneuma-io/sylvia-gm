@@ -1,2 +1,7 @@
-# The page is tested both ways: by the owner's answer, and by the old hints a campaign on rules without declared costs still needs. One test draws every control a shipped ruleset declares and reads its look.
-ruleset-names tests +28
+# The page is tested both ways: by the owner's answer, and by the old hints a campaign on rules without declared costs still needs. One test draws every control a shipped ruleset declares and reads its look; the others name the queue's own fields (`surface_id`, `action_id`).
+ruleset-names tests +30
+# A shipped fighter and rogue play the queues: what a queued step gives counts for the steps behind it, and nothing hidden shows.
+ruleset-names crates/sylvia-owner +16
+# A queued step runs on a copy of the campaign's saved records, which are untyped maps wherever tools run.
+json-maps crates/sylvia-engine +3
+json-maps crates/sylvia-app +4

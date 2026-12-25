@@ -9269,64 +9269,82 @@ fn walk(actor: &str, x: f64, y: f64) -> J {
     on_the_map("move-walk", json!({"actor": actor, "aim_point": [x, y, 0.0]}))
 }
 
-/// A scenario's saved campaign, each question asked of a copy of its own.
+/// A scenario's saved campaign. Questions change nothing, so they share one open copy; each run of a
+/// queue has a copy of its own.
 struct SavedFight {
     directory: PathBuf,
     runtime: tokio::runtime::Runtime,
     copies: std::cell::Cell<usize>,
+    asked: std::cell::OnceCell<OpenFight>,
+}
+
+/// An open copy of the saved campaign, deleted when it is dropped.
+struct OpenFight {
+    store: Option<sylvia_store::StoreHandle>,
+    thread: Option<sylvia_store::StoreThread>,
+    path: PathBuf,
+    revision: i64,
+}
+
+impl OpenFight {
+    fn store(&self) -> &sylvia_store::StoreHandle {
+        self.store.as_ref().expect("the copy is open")
+    }
+}
+
+impl Drop for OpenFight {
+    fn drop(&mut self) {
+        drop(self.store.take());
+        if let Some(thread) = self.thread.take() {
+            thread.join();
+        }
+        let _ = std::fs::remove_file(&self.path);
+    }
 }
 
 impl SavedFight {
     fn of(directory: &Path) -> Self {
         let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
-        Self { directory: directory.to_owned(), runtime, copies: std::cell::Cell::new(0) }
+        let (copies, asked) = (std::cell::Cell::new(0), std::cell::OnceCell::new());
+        Self { directory: directory.to_owned(), runtime, copies, asked }
     }
 
-    /// `ask` on a fresh copy of the campaign, its saved entities and state first changed by `edit`.
-    fn ask<T>(
-        &self,
-        edit: impl FnOnce(&rusqlite::Connection),
-        ask: impl AsyncFnOnce(&sylvia_store::StoreHandle, i64) -> T,
-    ) -> T {
-        let copy = self.directory.join(format!("copy-{}.sqlite3", self.copies.get()));
+    /// A fresh copy of the campaign, its saved records first changed by `edit`.
+    fn copy(&self, edit: impl FnOnce(&rusqlite::Connection)) -> OpenFight {
+        let path = self.directory.join(format!("copy-{}.sqlite3", self.copies.get()));
         self.copies.set(self.copies.get() + 1);
-        std::fs::copy(self.directory.join("campaign.sqlite3"), &copy).unwrap();
-        edit(&rusqlite::Connection::open(&copy).unwrap());
-        let path = copy.clone();
+        std::fs::copy(self.directory.join("campaign.sqlite3"), &path).unwrap();
+        let opened = path.clone();
         let (store, thread) = sylvia_store::StoreHandle::spawn(move || {
-            sylvia_store::AuthorityStore::open_for_application_owner(&path, None)
+            sylvia_store::AuthorityStore::open_for_application_owner(&opened, None)
         })
         .unwrap();
-        let answer = self.runtime.block_on(async {
-            let head = sylvia_app::authority::snapshots::snapshot(&store, FIGHT).await.unwrap();
-            ask(&store, head.state.revision).await
-        });
-        drop(store);
-        thread.join();
-        std::fs::remove_file(&copy).unwrap();
-        answer
+        // After the open, which checks the records against their own history.
+        edit(&rusqlite::Connection::open(&path).unwrap());
+        let head = self.runtime.block_on(sylvia_app::authority::snapshots::snapshot(&store, FIGHT)).unwrap();
+        OpenFight { store: Some(store), thread: Some(thread), path, revision: head.state.revision }
     }
 
     /// Why each of `queue`'s steps can't be queued behind those before it, or `None` where it can.
     fn said(&self, queue: &[J]) -> Vec<Option<String>> {
-        self.said_after(|_| {}, queue)
+        (0..queue.len()).map(|index| self.said_of_the_last(&queue[..=index])).collect()
     }
 
-    fn said_after(&self, edit: impl FnOnce(&rusqlite::Connection), queue: &[J]) -> Vec<Option<String>> {
+    /// The same for `queue`'s last step alone.
+    fn said_of_the_last(&self, queue: &[J]) -> Option<String> {
+        self.said_on(self.asked.get_or_init(|| self.copy(|_| {})), queue)
+    }
+
+    fn said_on(&self, fight: &OpenFight, queue: &[J]) -> Option<String> {
         use sylvia_app::authority::direct_actions::player_action_availability;
-        self.ask(edit, async |store, revision| {
-            let mut said = Vec::new();
-            for (index, step) in queue.iter().enumerate() {
-                let ahead = json!(&queue[..index]);
-                let answer =
-                    player_action_availability(store, FIGHT, revision, &json!([step]), &ahead).await.unwrap();
-                let result = answer["results"][0].clone();
-                let reason = result["reason"].as_str().map(str::to_owned);
-                assert_eq!(result["available"] == true, reason.is_none(), "{result:#}");
-                said.push(reason);
-            }
-            said
-        })
+        let (step, ahead) = queue.split_last().unwrap();
+        let (step, ahead) = (json!([step]), json!(ahead));
+        let asked = player_action_availability(fight.store(), FIGHT, fight.revision, &step, &ahead);
+        let answer = self.runtime.block_on(asked).unwrap();
+        let result = &answer["results"][0];
+        let reason = result["reason"].as_str().map(str::to_owned);
+        assert_eq!(result["available"] == true, reason.is_none(), "{result:#}");
+        reason
     }
 
     /// The same queue run whole: how each step ended (its status, then its error).
@@ -9343,30 +9361,29 @@ impl SavedFight {
                 step
             })
             .collect();
-        let queue = self.ask(
-            |_| {},
-            async |store, revision| {
-                let owner =
-                    sylvia_app::authority::sequence_owner::AuthoritySequences::new(store, "scenario-owner");
-                let compose = ComposeRequest {
-                    campaign_id: FIGHT.into(),
-                    session_id: "scenario-session".into(),
-                    sequence_id: "queue".into(),
-                    expected_revision: J::from(revision),
-                    steps: J::Array(steps),
-                    expected_version: J::from(0),
-                };
-                let composed = compose_action_sequence(&owner, &compose, false).await.unwrap();
-                let execute = ExecuteRequest {
-                    campaign_id: FIGHT.into(),
-                    session_id: "scenario-session".into(),
-                    sequence_id: "queue".into(),
-                    expected_version: composed["version"].clone(),
-                    confirmation: composed["confirmation"].as_str().map(str::to_owned),
-                };
-                json!(execute_action_sequence(&owner, &execute, false).await.unwrap())
-            },
-        );
+        let fight = self.copy(|_| {});
+        let queue = self.runtime.block_on(async {
+            let store = fight.store();
+            let owner =
+                sylvia_app::authority::sequence_owner::AuthoritySequences::new(store, "scenario-owner");
+            let compose = ComposeRequest {
+                campaign_id: FIGHT.into(),
+                session_id: "scenario-session".into(),
+                sequence_id: "queue".into(),
+                expected_revision: J::from(fight.revision),
+                steps: J::Array(steps),
+                expected_version: J::from(0),
+            };
+            let composed = compose_action_sequence(&owner, &compose, false).await.unwrap();
+            let execute = ExecuteRequest {
+                campaign_id: FIGHT.into(),
+                session_id: "scenario-session".into(),
+                sequence_id: "queue".into(),
+                expected_version: composed["version"].clone(),
+                confirmation: composed["confirmation"].as_str().map(str::to_owned),
+            };
+            json!(execute_action_sequence(&owner, &execute, false).await.unwrap())
+        });
         let text = |value: &J| value.as_str().unwrap_or_default().to_owned();
         let steps = queue["steps"].as_array().unwrap();
         steps.iter().map(|step| (text(&step["status"]), text(&step["error"]))).collect()
@@ -9436,21 +9453,20 @@ fn bram() -> (J, J) {
 }
 
 /// What a queued step gives counts for the steps behind it: a Dash's movement for the next move, a
-/// Cunning Dash's the same, and an Action Surge's action for whatever takes one. Before, a second
-/// move past the movement left now was refused with the Dash already queued (#1243's review).
+/// Cunning Dash's the same, and an Action Surge's action for whatever takes one.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn what_a_queued_step_gives_counts_for_the_steps_behind_it() {
     let far = [30.0, 0.0, 0.0];
     in_a_saved_fight("queue-dash", bram(), far, vec![], vec![], vec![], |fight| {
-        let dash = on_the_sheet("dash", "bram");
+        let dash = on_the_map("dash", json!({"actor": "bram"}));
         fight.queues_and_runs(&[walk("bram", 0.0, 25.0), dash.clone(), walk("bram", 0.0, 50.0)]);
         // The Dash is what opens it, and it opens no more than it gives.
         let short = Some("The creature does not have enough movement remaining.".to_owned());
         assert_eq!(fight.said(&[walk("bram", 0.0, 25.0), walk("bram", 0.0, 50.0)]), [None, short.clone()]);
-        let too_far = [walk("bram", 0.0, 25.0), dash.clone(), walk("bram", 0.0, 60.0)];
-        assert_eq!(fight.said(&too_far)[..2], [None, None]);
-        fight.queues_and_runs(&too_far);
+        fight.queues_and_runs(&[walk("bram", 0.0, 25.0), dash.clone(), walk("bram", 0.0, 55.0)]);
+        let too_far = [walk("bram", 0.0, 25.0), dash.clone(), walk("bram", 40.0, 45.0)];
+        assert_eq!(fight.said(&too_far), [None, None, short]);
         // Going back costs movement too.
         let back = fight.said(&[walk("bram", 0.0, 25.0), walk("bram", 0.0, 0.0)]);
         assert_eq!(
@@ -9458,7 +9474,7 @@ fn what_a_queued_step_gives_counts_for_the_steps_behind_it() {
             Some("The creature does not have enough movement remaining after the steps already queued.")
         );
         let surge = on_the_sheet("action-surge", "bram");
-        let dodge = on_the_sheet("dodge", "bram");
+        let dodge = on_the_map("dodge", json!({"actor": "bram"}));
         let spent = fight.said(&[dash.clone(), dodge.clone()]);
         assert!(spent[1]
             .as_deref()
@@ -9475,7 +9491,7 @@ fn what_a_queued_step_gives_counts_for_the_steps_behind_it() {
 }
 
 /// With the turn's attack made, an attack can wait behind a queued Action Surge, and one Execute
-/// runs both (#1315).
+/// runs both.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn an_attack_waits_behind_a_queued_action_surge() {
@@ -9505,9 +9521,9 @@ fn the_options_and_the_run_agree_on_every_queue_that_does_not_roll() {
             ("walk 25", walk("bram", 0.0, 25.0)),
             ("walk 50", walk("bram", 0.0, 50.0)),
             ("walk back", walk("bram", 0.0, 0.0)),
-            ("dash", on_the_sheet("dash", "bram")),
+            ("dash", on_the_map("dash", json!({"actor": "bram"}))),
             ("surge", on_the_sheet("action-surge", "bram")),
-            ("dodge", on_the_sheet("dodge", "bram")),
+            ("dodge", on_the_map("dodge", json!({"actor": "bram"}))),
         ];
         let (mut queues, mut refused) = (vec![Vec::new()], 0);
         let (mut run, mut disagree) = (0, Vec::new());
@@ -9518,7 +9534,7 @@ fn the_options_and_the_run_agree_on_every_queue_that_does_not_roll() {
                     let next: Vec<usize> = [queue.as_slice(), &[index]].concat();
                     let named: Vec<&str> = next.iter().map(|&step| steps[step].0).collect();
                     let queue: Vec<J> = next.iter().map(|&step| steps[step].1.clone()).collect();
-                    let said = fight.said(&queue).pop().unwrap();
+                    let said = fight.said_of_the_last(&queue);
                     refused += usize::from(said.is_some());
                     // A queue that grows is run when it is whole; its first steps run with it.
                     if said.is_some() || length == 3 {
@@ -9547,6 +9563,7 @@ fn the_options_and_the_run_agree_on_every_queue_that_does_not_roll() {
 /// `key`'s saved value (`state`, `entities` or `combat`), changed in a copy of the campaign.
 fn change_saved(connection: &rusqlite::Connection, key: &str, change: impl FnOnce(&mut J)) {
     let read = "SELECT value_json FROM campaign_state WHERE state_key = ?1";
+    use sylvia_base::json::{dumps, Dump};
     let saved: Vec<u8> =
         connection.query_row(read, [key], |row| Ok(row.get_ref(0)?.as_bytes().unwrap().to_vec())).unwrap();
     let mut value: J = serde_json::from_slice(&saved).unwrap();
@@ -9554,7 +9571,7 @@ fn change_saved(connection: &rusqlite::Connection, key: &str, change: impl FnOnc
     let changed = connection
         .execute(
             "UPDATE campaign_state SET value_json = ?1 WHERE state_key = ?2",
-            rusqlite::params![value.to_string(), key],
+            rusqlite::params![dumps(&value, Dump::CANONICAL), key],
         )
         .unwrap();
     assert_eq!(changed, 1);
@@ -9569,9 +9586,9 @@ fn a_queue_never_tells_what_the_player_does_not_know() {
     let beside = [5.0, 0.0, 0.0];
     in_a_saved_fight("queue-tells-nothing", bram(), beside, vec![], vec![], vec![], |fight| {
         let (dash, surge, dodge) = (
-            on_the_sheet("dash", "bram"),
+            on_the_map("dash", json!({"actor": "bram"})),
             on_the_sheet("action-surge", "bram"),
-            on_the_sheet("dodge", "bram"),
+            on_the_map("dodge", json!({"actor": "bram"})),
         );
         let away = walk("bram", 0.0, 25.0);
         let attack = on_the_map("attack-melee-strength", json!({"actor": "bram", "target": "wolf-1"}));
@@ -9588,40 +9605,43 @@ fn a_queue_never_tells_what_the_player_does_not_know() {
             hidden["metadata"].as_object_mut().unwrap().remove("player");
             hidden
         };
+        let a_lurker = fight.copy(|connection| {
+            change_saved(connection, "entities", |entities| {
+                entities["lurker"] = entities["wolf-1"].clone();
+            });
+            change_saved(connection, "state", |state| {
+                let bodies = state["spatial_scene"]["entities"].as_array_mut().unwrap();
+                bodies.push(hidden("lurker", [5.0, 15.0, 0.0]));
+                bodies.push(hidden("lurker-in-the-way", [0.0, 35.0, 0.0]));
+            });
+        });
+        let a_trap = fight.copy(|connection| {
+            change_saved(connection, "state", |state| {
+                let trap = json!({"id": "trap", "map_id": "field", "metadata": {"hazard": true},
+                                  "shape": {"kind": "box", "min": [-5, 10, 0], "max": [5, 20, 5]}});
+                state["spatial_scene"]["zones"].as_array_mut().unwrap().push(trap);
+                let pit = json!({"id": "pit", "map_id": "field", "metadata": {}, "active": true,
+                                 "movement": "blocking", "visibility": "opaque",
+                                 "volume": {"kind": "box", "min": [-20, 28, 0], "max": [20, 30, 5]},
+                                 "destroyed": {"active": false, "movement": "passable",
+                                               "visibility": "clear"}});
+                state["spatial_scene"]["geometry"].as_array_mut().unwrap().push(pit);
+            });
+        });
+        let no_reaction = fight.copy(|connection| {
+            change_saved(connection, "entities", |entities| {
+                assert_eq!(entities["wolf-1"]["reaction_available"], true);
+                entities["wolf-1"]["reaction_available"] = json!(false);
+            });
+        });
+        let unknown = [("a hidden creature", a_lurker), ("a trap", a_trap), ("its Reaction", no_reaction)];
         for queue in &queues {
-            let known = fight.said(queue);
-            let with_a_lurker = |connection: &rusqlite::Connection| {
-                change_saved(connection, "entities", |entities| {
-                    entities["lurker"] = entities["wolf-1"].clone();
-                });
-                change_saved(connection, "state", |state| {
-                    let bodies = state["spatial_scene"]["entities"].as_array_mut().unwrap();
-                    bodies.push(hidden("lurker", [5.0, 15.0, 0.0]));
-                    bodies.push(hidden("lurker-in-the-way", [0.0, 35.0, 0.0]));
-                });
-            };
-            assert_eq!(fight.said_after(with_a_lurker, queue), known, "a hidden creature: {queue:#?}");
-            let with_a_trap = |connection: &rusqlite::Connection| {
-                change_saved(connection, "state", |state| {
-                    let trap = json!({"id": "trap", "map_id": "field", "metadata": {"hazard": true},
-                                      "shape": {"kind": "box", "min": [-5, 10, 0], "max": [5, 20, 5]}});
-                    state["spatial_scene"]["zones"].as_array_mut().unwrap().push(trap);
-                    let pit = json!({"id": "pit", "map_id": "field", "metadata": {}, "active": true,
-                                     "movement": "blocking", "visibility": "opaque",
-                                     "volume": {"kind": "box", "min": [-20, 28, 0], "max": [20, 30, 5]},
-                                     "destroyed": {"active": false, "movement": "passable",
-                                                   "visibility": "clear"}});
-                    state["spatial_scene"]["geometry"].as_array_mut().unwrap().push(pit);
-                });
-            };
-            assert_eq!(fight.said_after(with_a_trap, queue), known, "a trap: {queue:#?}");
-            let with_no_reaction = |connection: &rusqlite::Connection| {
-                change_saved(connection, "entities", |entities| {
-                    assert_eq!(entities["wolf-1"]["reaction_available"], true);
-                    entities["wolf-1"]["reaction_available"] = json!(false);
-                });
-            };
-            assert_eq!(fight.said_after(with_no_reaction, queue), known, "its Reaction: {queue:#?}");
+            for length in 1..=queue.len() {
+                let known = fight.said_of_the_last(&queue[..length]);
+                for (what, there) in &unknown {
+                    assert_eq!(fight.said_on(there, &queue[..length]), known, "{what}: {queue:#?}");
+                }
+            }
         }
         // The wolf does react: the first move of each of these stops for it when it runs.
         assert_eq!(fight.said(&queues[1])[0], None);
