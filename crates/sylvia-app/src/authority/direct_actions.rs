@@ -437,6 +437,7 @@ pub(super) fn measured_parameters(
         .collect();
     let context = sylvia_domain::authority::MechanicContext {
         campaign_id: campaign.campaign_id.clone(),
+        campaign_revision: campaign.revision,
         turn_id: String::new(),
         action_id: String::new(),
         state: campaign.state.clone(),

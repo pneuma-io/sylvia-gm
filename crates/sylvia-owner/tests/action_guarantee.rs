@@ -1060,3 +1060,89 @@ fn an_unfinished_spell_keeps_its_rolls_after_a_refused_end() {
     println!("{once:?} {again:?}");
     assert_eq!(once, again);
 }
+
+/// Commit `tool`, which must be carried out.
+async fn carried_out(store: &StoreHandle, sequence: &mut usize, tool: &str, parameters: J) -> JsonMap {
+    match call(store, sequence, tool, &parameters).await {
+        Answer::Committed { result } => result,
+        other => panic!("{tool}: {}", other.describe()),
+    }
+}
+
+/// Pass turns until it is the bard's.
+async fn to_the_bard(store: &StoreHandle, sequence: &mut usize) {
+    let combat = format!("{PACKAGE}.combat");
+    for _ in 0..3 {
+        carried_out(store, sequence, "begin_combat_turn", json!({})).await;
+        if snapshots::snapshot(store, CAMPAIGN).await.unwrap().state.state[&combat]["active_actor"] == "neri"
+        {
+            return;
+        }
+        for tool in ["end_combat_turn", "advance_combat_encounter_turn"] {
+            carried_out(store, sequence, tool, json!({})).await;
+        }
+    }
+    panic!("the bard never had a turn");
+}
+
+/// The rolls of the cantrip the bard leaves unfinished in each of four rounds, in two fights with the
+/// same bear. With `refused_first`, each turn's end follows one the rules refuse.
+async fn unfinished_rolls(fixture: &Path, copy: &Path, refused_first: bool) -> Vec<i64> {
+    std::fs::copy(fixture, copy).unwrap();
+    let (store, thread) = open(copy).await;
+    let (mut sequence, mut rolls) = (100, Vec::new());
+    let stops = json!({"end_reason": "fighting_stopped"});
+    carried_out(&store, &mut sequence, "end_combat_encounter", stops.clone()).await;
+    let bear = json!({"creature_id": "bear-1", "name": "Bear", "source": "authored", "armor_class": 12,
+        "hit_points": 400, "speed": 40, "size_rank": 3, "initiative_modifier": 2, "creature_type": "beast",
+        "strength_score": 14, "dexterity_score": 15, "constitution_score": 12, "intelligence_score": 3,
+        "wisdom_score": 12, "charisma_score": 6});
+    carried_out(&store, &mut sequence, "prepare_srd_creature", bear).await;
+    let bodies = [body("neri", [0.0, 0.0, 0.0], "humanoid"), body("bear-1", [30.0, 0.0, 0.0], "beast")];
+    let fight = json!({"first_actor": "neri", "second_actor": "bear-1", "first_surprised": false,
+        "second_surprised": false, "tie_winner": "first", "combat_scenes": [{"format": 1,
+            "map": {"id": "field", "revision": 1, "bounds": {"min": [-60, -60, 0], "max": [60, 60, 20]},
+                    "grid": {"cell_size": 5, "unit": "ft", "origin": [-60, -60]},
+                    "layers": [{"id": "ground", "min_elevation": 0, "max_elevation": 20}]},
+            "entities": bodies, "geometry": [], "zones": [], "terrain": []}]});
+    let cantrip = json!({"spell": "vicious_mockery", "caster": "neri", "caster_state": "neri",
+        "slot_resource": "cantrip", "target": "bear-1", "verbal_component_available": true,
+        "somatic_component_available": true});
+    for _ in 0..2 {
+        carried_out(&store, &mut sequence, "start_combat_encounter_entities", fight.clone()).await;
+        for _ in 0..4 {
+            to_the_bard(&store, &mut sequence).await;
+            carried_out(&store, &mut sequence, "begin_srd_spell_action", cantrip.clone()).await;
+            if refused_first {
+                let won = json!({"end_reason": "one_side_defeated"});
+                let answer = call(&store, &mut sequence, "end_combat_encounter", &won).await;
+                assert!(matches!(answer, Answer::Refused { .. }), "{}", answer.describe());
+            }
+            let ended = carried_out(&store, &mut sequence, "end_combat_turn", json!({})).await;
+            // The bear's save against the spell.
+            let card = &ended["resolved_first"][0]["result_card"];
+            rolls.push(card["equations"][0]["equation"]["roll"].as_i64().expect("the save's roll"));
+            carried_out(&store, &mut sequence, "advance_combat_encounter_turn", json!({})).await;
+        }
+        carried_out(&store, &mut sequence, "end_combat_encounter", stops.clone()).await;
+    }
+    close(store, thread).await;
+    std::fs::remove_file(copy).unwrap();
+    rolls
+}
+
+/// The same spell left unfinished at the same creature, round after round and in a later fight, rolls
+/// anew each time; a refused end on the way changes none of the rolls.
+#[test]
+fn an_unfinished_spell_rolls_anew_on_every_occasion() {
+    let scratch = Scratch::new("new-rolls");
+    let runtime = runtime();
+    let fixture = runtime.block_on(fixture(&scratch.0, Setting::Mapped));
+    let copy = scratch.0.join("play.sqlite3");
+    let rolls = runtime.block_on(unfinished_rolls(&fixture, &copy, false));
+    println!("{rolls:?}");
+    let apart = |rolls: &[i64]| rolls.iter().collect::<std::collections::BTreeSet<_>>().len() > 1;
+    assert!(apart(&rolls[..4]) && apart(&rolls[4..]), "each round rolls for itself: {rolls:?}");
+    assert_ne!(rolls[..4], rolls[4..], "a later fight rolls for itself");
+    assert_eq!(rolls, runtime.block_on(unfinished_rolls(&fixture, &copy, true)));
+}

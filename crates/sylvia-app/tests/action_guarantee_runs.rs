@@ -47,6 +47,14 @@ action_guarantees:
       complete: {tool: loose_arrow, id_parameter: pending_id}
       abandon: {tool: release_cast, id_parameter: pending_id}
       lifetime: turn_bound
+    - kind: dart
+      collection: state.pending
+      kind_field: kind
+      open_when: {field: status, equals: open}
+      opened_by: [begin_cast]
+      complete: {tool: throw_dart, id_parameter: pending_id}
+      abandon: {tool: release_cast, id_parameter: pending_id}
+      lifetime: turn_bound
     - kind: charge
       collection: state.charges
       kind_field: kind
@@ -108,6 +116,18 @@ tools:
             condition: pending[pending_id].arrows == 1
     metadata:
       result_card: {version: 1, footprint: inline, title: Arrow loosed}
+  throw_dart:
+    parameters:
+      - {name: pending_id, type: string}
+    effects:
+      - dice: {expression: 1d100}
+        store_as: _throw
+      - set: {field: _dart, value: state.darts}
+      - set: {field: 'state.throws.dart_{_dart}', value: _throw.total}
+      - set: {field: state.darts, value: state.darts - 1}
+      - set: {field: 'state.pending.{pending_id}.left', value: state.darts}
+      - set: {field: 'state.pending.{pending_id}.status', value: '''completed'''}
+        condition: state.darts == 0
   sneaky_cast:
     parameters:
       - {name: pending_id, type: string}
@@ -223,6 +243,7 @@ fn context(state: &Json, parameters: Json) -> MechanicContext {
     roots.insert(format!("{NAMESPACE}.state"), state.clone());
     MechanicContext {
         campaign_id: "campaign".into(),
+        campaign_revision: 1,
         turn_id: "turn".into(),
         action_id: "action".into(),
         state: roots,
@@ -310,7 +331,7 @@ fn ending_the_turn_resolves_open_casts_first() {
 /// each with its own dice.
 #[test]
 fn ending_the_turn_finishes_an_action_of_any_number_of_steps() {
-    for arrows in [1, 2, 7] {
+    for arrows in [1, 2, 7, 60] {
         let begun = call("begin_volley", &json!({}), json!({"pending_id": "a", "arrows": arrows})).unwrap();
         let state = state_after(&json!({}), &begun);
         for boundary in ["end_turn", "end_fight"] {
@@ -346,15 +367,42 @@ fn trying_to_end_the_turn_again_gives_the_same_rolls() {
                "pending": {"a": {"kind": "volley", "status": "open", "arrows": 4, "waits_for": "", "stuck": false}}})
     };
     refusal(call("end_turn", &falls(false), json!({})));
-    let shots = |turn: &str, action: &str| {
+    let shots = |turn: &str, action: &str, campaign_revision: i64| {
         let state = falls(true);
-        let again =
-            MechanicContext { turn_id: turn.into(), action_id: action.into(), ..context(&state, json!({})) };
+        let (turn_id, action_id) = (turn.into(), action.into());
+        let again = MechanicContext { campaign_revision, turn_id, action_id, ..context(&state, json!({})) };
         state_after(&state, &mechanic("end_turn").execute(&again).unwrap())["shots"]["a"].clone()
     };
-    let first = shots("turn", "first-try");
+    let first = shots("turn", "first-try", 5);
     assert_eq!(first.as_object().unwrap().len(), 4, "{first}");
-    assert_eq!(first, shots("next-turn", "second-try"));
+    assert_eq!(first, shots("next-turn", "second-try", 5));
+    // The same action left open on a later occasion, with everything else as it was, rolls anew.
+    assert_ne!(first, shots("next-turn", "second-try", 9));
+}
+
+/// Two actions left open take as many steps as they need, however many that is together.
+#[test]
+fn two_long_actions_are_both_finished() {
+    let volley = json!({"kind": "volley", "status": "open", "arrows": 40, "waits_for": "", "stuck": false});
+    let state = json!({"pending": {"a": volley.clone(), "b": volley}});
+    let outcome = call("end_turn", &state, json!({})).unwrap();
+    assert_eq!(outcome.result["resolved_first"].as_array().unwrap().len(), 80);
+    let after = state_after(&state, &outcome);
+    assert_eq!(
+        (&after["pending"]["a"]["status"], &after["pending"]["b"]["status"]),
+        (&json!("completed"), &json!("completed"))
+    );
+}
+
+/// Each step has dice of its own, also when the exit is given nothing but the action's id.
+#[test]
+fn steps_that_see_only_the_action_roll_apart() {
+    let state = json!({"pending": {"a": {"kind": "dart", "status": "open"}}, "darts": 12});
+    let outcome = call("end_turn", &state, json!({})).unwrap();
+    let after = state_after(&state, &outcome);
+    let throws: std::collections::BTreeSet<String> =
+        after["throws"].as_object().unwrap().values().map(Json::to_string).collect();
+    assert!(throws.len() > 1, "each dart rolls for itself: {after}");
 }
 
 /// An action waiting for another one is finished after it, whichever was opened last, and isn't

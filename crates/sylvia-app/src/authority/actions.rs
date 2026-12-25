@@ -467,6 +467,7 @@ fn measured_inputs(
         .collect();
     let measuring = MechanicContext {
         campaign_id: command.campaign_id.clone(),
+        campaign_revision: basis.campaign.revision,
         turn_id: command.turn_id.clone(),
         action_id: command.action_id.clone(),
         state: basis.state.clone(),
@@ -519,6 +520,7 @@ fn execute_on(
         .collect();
     let context = MechanicContext {
         campaign_id: command.campaign_id.clone(),
+        campaign_revision: basis.campaign.revision,
         turn_id: command.turn_id.clone(),
         action_id: command.action_id.clone(),
         state: basis.state.clone(),
@@ -905,6 +907,7 @@ fn resolve_on(
         .map_err(measured)?;
     let context = MechanicContext {
         campaign_id: pending.campaign_id.clone(),
+        campaign_revision: basis.campaign.revision,
         turn_id: pending.turn_id.clone(),
         action_id: pending.action_id.clone(),
         state: basis.state.clone(),

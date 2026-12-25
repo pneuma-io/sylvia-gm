@@ -73,6 +73,7 @@ pub(crate) fn offers_on(store: &AuthorityStore, campaign_id: &str) -> StoreResul
         parameters.insert(actor_state_parameter.clone(), Json::from(id));
         let context = MechanicContext {
             campaign_id: campaign_id.to_owned(),
+            campaign_revision: state.revision,
             turn_id: String::new(),
             action_id: String::new(),
             state: state.state.clone(),

@@ -2999,6 +2999,47 @@ fn ending_the_turn_finishes_every_ray_of_an_unfinished_spell() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// The longest action these rules have: Scorching Ray with a level 9 slot, ten rays, each taking its
+/// roll and its damage. The turn end carries all of it out, whether or not the wolf outlives it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn ending_the_turn_finishes_the_longest_spell() {
+    let neri = NeriCast {
+        class: ("sorcerer", 17, "charisma"),
+        ..NeriCast::new("scorching_ray", "cast-spell", "spell_slot_9", json!({}))
+    };
+    let mut rolls = rolled(20, &[15, 5]);
+    for _ in 0..10 {
+        rolls.extend([rolled(20, &[15]), rolled(6, &[1, 1])].concat());
+    }
+    let mut scenario = ends_the_turn_unfinished(
+        "unfinished-ten-rays",
+        neri.caster(),
+        WOLF_AWAY,
+        neri_begins("scorching_ray", "spell_slot_9", json!({"attack_targets": vec!["wolf-1"; 10]})),
+        vec![tool("end_combat_turn", json!({}))],
+        rolls.into(),
+        json!([{"subject": "tool_results", "path": [3, "result", "status"], "equals": "action_committed"},
+               {"subject": "state", "path": [LASTING, "pending_srd_action_stack"], "equals": []},
+               wolf_hp_is(180)]),
+    );
+    scenario["steps"][0]["replies"][0]["arguments"]["hit_points"] = json!(200);
+    let result = play_then(scenario, |directory| {
+        let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+        let steps: i64 = connection
+            .query_row(
+                "SELECT json_array_length(result_json, '$.resolved_first') FROM actions \
+                 WHERE status = 'committed' AND tool_name = 'end_combat_turn'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        println!("{steps} steps");
+        assert_eq!(steps, 11, "each ray that hits waits once before its damage");
+    });
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// A weapon attack that asked to wait for a smite pauses after its hit too. With no smite cast, the
 /// turn end lets the hit land.
 #[test]

@@ -33,8 +33,38 @@ use sylvia_domain::authority::{MechanicContext, MechanicOutcome};
 use sylvia_domain::error::DomainError;
 use sylvia_engine::ruleset::action_guarantees::{ActionGuarantees, Boundary, Exit, Lifetime, PendingKind};
 
-/// The most steps one boundary takes; more means a boundary exit that never finishes its state.
-const MAX_RESOLUTIONS: usize = 32;
+/// The most steps one open state takes at a boundary, and the most states one boundary finishes;
+/// more means exits that never come to an end.
+const MAX_STEPS: usize = 64;
+
+/// The steps a boundary has taken, by the open state they finish.
+#[derive(Default)]
+struct Steps(Vec<(String, usize)>);
+
+impl Steps {
+    /// How many steps the state has taken.
+    fn taken(&self, kind: &PendingKind, id: &Json) -> usize {
+        let state = state_name(kind, id);
+        self.0.iter().find(|(known, _)| *known == state).map_or(0, |(_, taken)| *taken)
+    }
+
+    /// Count one more, up to the most a boundary allows.
+    fn take(&mut self, kind: &PendingKind, id: &Json) -> Result<(), MechanicFailure> {
+        let state = state_name(kind, id);
+        let place = self.0.iter().position(|(known, _)| *known == state).unwrap_or_else(|| {
+            self.0.push((state.clone(), 0));
+            self.0.len() - 1
+        });
+        self.0[place].1 += 1;
+        if self.0[place].1 > MAX_STEPS || self.0.len() > MAX_STEPS {
+            return Err(MechanicFailure::package_runtime(
+                "Too many steps to finish what is open at one boundary",
+                Some(state),
+            ));
+        }
+        Ok(())
+    }
+}
 
 /// The consequence kind of a guarantee gap.
 pub const GAP: &str = "action_guarantee_gap";
@@ -48,8 +78,9 @@ pub(crate) fn execute(
     let Some(guarantees) = mechanic.guarantees() else { return mechanic.run(name, context, None, false) };
     let mut working = context.clone();
     let mut resolved = Vec::new();
+    let mut steps = Steps::default();
     if let Some(boundary) = guarantees.boundary(name) {
-        resolve_open(mechanic, &guarantees, boundary, &mut working, &mut resolved)?;
+        resolve_open(mechanic, &guarantees, boundary, &mut working, &mut steps, &mut resolved)?;
     }
     let outcome = mechanic.run(name, &working, None, false)?;
     let mut gaps = Vec::new();
@@ -68,7 +99,8 @@ pub(crate) fn execute(
         if let Some(boundary) = guarantees.boundary(name) {
             let turn_bound = opens.into_iter().filter(|(kind, _)| kind.lifetime == Lifetime::TurnBound);
             let opened_here: Vec<Open<'_>> = turn_bound.collect();
-            resolve_after(mechanic, boundary, opened_here, &mut after, &mut after_boundary, &mut left_open)?;
+            let later = &mut after_boundary;
+            resolve_after(mechanic, boundary, opened_here, &mut after, &mut steps, later, &mut left_open)?;
         }
     }
     Ok(merged(resolved, outcome, after_boundary, left_open, gaps))
@@ -82,6 +114,7 @@ fn resolve_after(
     boundary: Boundary,
     opened_here: Vec<Open<'_>>,
     after: &mut MechanicContext,
+    steps: &mut Steps,
     resolved: &mut Vec<(String, MechanicOutcome)>,
     left_open: &mut Vec<Json>,
 ) -> Result<(), MechanicFailure> {
@@ -93,21 +126,18 @@ fn resolve_after(
             continue;
         }
         let exit = kind.boundary_exit();
-        let mut steps = 0;
         let reason = loop {
             let context = exit_context(after, exit, &id);
-            match mechanic.run(&exit.tool, &context, Some(&salt("after", kind, &id)), false) {
+            let salt = step_salt("after", kind, &id, steps.taken(kind, &id));
+            match mechanic.run(&exit.tool, &context, Some(&salt), false) {
                 Ok(outcome) if outcome.choice.is_some() => {
                     break Some("It needs a player's choice; complete it next.".to_owned());
                 }
                 Ok(outcome) => {
-                    steps += 1;
+                    steps.take(kind, &id)?;
                     let open = take_step(namespace, kind, &id, exit, outcome, after, resolved)?;
                     if !open {
                         break None;
-                    }
-                    if steps == MAX_RESOLUTIONS {
-                        return Err(too_many());
                     }
                 }
                 Err(MechanicFailure::Rejected(error)) => break Some(error.message().to_owned()),
@@ -152,10 +182,6 @@ fn take_step(
         ));
     }
     Ok(open)
-}
-
-fn too_many() -> MechanicFailure {
-    MechanicFailure::package_runtime("Too many pending states to resolve at one boundary", None)
 }
 
 /// The value at a collection path (`state.<field>...` or `combat.<field>...`) of a package's state.
@@ -262,8 +288,18 @@ fn exit_context(context: &MechanicContext, exit: &Exit, id: &Json) -> MechanicCo
     MechanicContext { parameters, choice_resolution: None, ..context.clone() }
 }
 
+/// One open state: its kind and its id.
+fn state_name(kind: &PendingKind, id: &Json) -> String {
+    format!("{}:{}", kind.kind, sylvia_base::json::dumps(id, sylvia_base::json::Dump::CANONICAL))
+}
+
 fn salt(what: &str, kind: &PendingKind, id: &Json) -> String {
-    format!("{what}:{}:{}", kind.kind, sylvia_base::json::dumps(id, sylvia_base::json::Dump::CANONICAL))
+    format!("{what}:{}", state_name(kind, id))
+}
+
+/// A boundary's step of an open state, after `taken` others: each step has dice of its own.
+fn step_salt(what: &str, kind: &PendingKind, id: &Json, taken: usize) -> String {
+    format!("{}:{taken}", salt(what, kind, id))
 }
 
 /// The completion's dry run: a refusal refuses the opener with the completion's reason.
@@ -305,6 +341,7 @@ fn resolve_open(
     guarantees: &ActionGuarantees,
     boundary: Boundary,
     working: &mut MechanicContext,
+    steps: &mut Steps,
     resolved: &mut Vec<(String, MechanicOutcome)>,
 ) -> Result<(), MechanicFailure> {
     let namespace = mechanic.namespace();
@@ -312,7 +349,7 @@ fn resolve_open(
         Boundary::TurnEnd => "the turn",
         Boundary::FightEnd => "the fight",
     };
-    for _ in 0..MAX_RESOLUTIONS {
+    loop {
         let open: Vec<(Open<'_>, bool)> = guarantees
             .pending
             .iter()
@@ -335,7 +372,8 @@ fn resolve_open(
         let mut moved = false;
         for ((kind, id), exit) in finishes.chain(ends_it) {
             let context = exit_context(working, exit, id);
-            match mechanic.run(&exit.tool, &context, Some(&salt("boundary", kind, id)), false) {
+            let salt = step_salt("boundary", kind, id, steps.taken(kind, id));
+            match mechanic.run(&exit.tool, &context, Some(&salt), false) {
                 Ok(outcome) if outcome.choice.is_some() => {
                     return Err(rejected(&format!(
                         "The open {} needs a player's choice before {ends} can end; resolve it first.",
@@ -343,6 +381,7 @@ fn resolve_open(
                     )));
                 }
                 Ok(outcome) => {
+                    steps.take(kind, id)?;
                     take_step(namespace, kind, id, exit, outcome, working, resolved)?;
                     moved = true;
                     break;
@@ -357,7 +396,6 @@ fn resolve_open(
             return Err(refusal.expect("an exit ran and refused"));
         }
     }
-    Err(too_many())
 }
 
 /// `context` after `outcome`: its state roots and participants' data replaced as the outcome
