@@ -25,6 +25,7 @@ use sylvia_agent::provider_turn::TurnFailure;
 
 #[tokio::test]
 async fn turn_setup_matches_python() {
+    common::use_041_gm_texts();
     for (index, case) in replay::cases(include_str!("vectors/turn_setup_vectors.json")).iter().enumerate() {
         let phase = case["phase"].as_str().unwrap();
         let name = format!("{index} {phase} ({})", case["variant"].as_str().unwrap_or("recorded"));
@@ -81,6 +82,7 @@ async fn actor_decision_turns_match_python() {
 
 /// Each recorded turn replayed through `turn_events`, answered as Python's was.
 async fn replay_turns(vectors: &str) {
+    common::use_041_gm_texts();
     for (index, case) in replay::cases(vectors).iter().enumerate() {
         let label = case["scenario"].as_str().unwrap_or_else(|| case["turn_id"].as_str().unwrap());
         // `AUDIT_ONLY`: replay only the scenarios whose label contains it (debugging).
@@ -89,4 +91,31 @@ async fn replay_turns(vectors: &str) {
         }
         replay::replay_turn(&format!("{index} turn {label}"), case).await;
     }
+}
+
+/// A resumed exchange holds a reply without calls as its draft, never the words written beside a
+/// call: those are the GM's own notes, kept in Sylvia's copy but never the response.
+#[test]
+fn a_resumed_exchange_never_holds_words_beside_calls() {
+    use serde_json::json;
+    use sylvia_agent::provider_session::tagged::Tagged;
+    use sylvia_agent::provider_turn::state::ProviderTurnState;
+    let message = |value: serde_json::Value| Tagged::plain(value.as_object().unwrap().clone());
+    let beside = json!({"role": "assistant", "content": "Miss, pending action open. Complete it.",
+                        "tool_calls": [{"id": "call-1", "type": "function", "function": {
+                            "name": "complete_srd_pending_action",
+                            "arguments": "{\"pending_action_id\": \"action-1\"}"}}]});
+    let refused = json!({"role": "tool", "tool_call_id": "call-1",
+                         "content": "{\"status\": \"rejected\", \"code\": \"example\"}"});
+    let mut state = ProviderTurnState::default();
+    state.locals.resumed_messages = vec![message(beside.clone()), message(refused.clone())];
+    resume_exchange_results(&mut state).unwrap();
+    assert_eq!(state.locals.buffered_narration, None);
+    assert!(!state.obligations.force_campaign_file_update);
+
+    let draft = json!({"role": "assistant", "content": "The wolf's jaws close on air."});
+    state = ProviderTurnState::default();
+    state.locals.resumed_messages = vec![message(draft), message(beside), message(refused)];
+    resume_exchange_results(&mut state).unwrap();
+    assert_eq!(state.locals.buffered_narration.as_deref(), Some("The wolf's jaws close on air."));
 }

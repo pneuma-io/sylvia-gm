@@ -1383,6 +1383,83 @@ test('DM control enrichment follows the loaded history boundary when scrolling b
   assert.match(h.node('chronology').dataset.chronologyHtml, /Narration 79/);
 });
 
+// A GM response presents its beats one at a time, and each beat redraws Story. A reader at
+// the bottom is kept there as beats arrive. A reader who has scrolled up is not moved: the page
+// does not write their position back. The browser scrolls off the page's thread, so a value the page
+// read a moment ago is already behind where the reader is; writing it back pulls them up and cuts
+// their scroll short.
+test('beats arriving while the GM works keep a reader at the bottom and never move one reading back', async () => {
+  const h = harness();
+  configureGM(h);
+  const changes = { epoch: 7, messages: 0, campaign: 0, gated: 0, held: false,
+    live: { run: { active: 'a' }, activity_progress: null, context_status_hint: null, provisional: [] } };
+  let beats = 0;
+  h.state.bridge.session_history_page = async () => ({
+    latest_sequence: 1 + beats,
+    messages: [
+      { sequence: 1, message_id: 'user-1', kind: 'user', content: { text: 'We search the ruins.' } },
+      ...Array.from({ length: beats }, (_, index) => ({ sequence: 2 + index, message_id: `beat-${index}`,
+        kind: 'canonical_reference', canonical_sequence: 1 + index,
+        content: { event_type: 'talk', safe_payload: { text: `Beat ${index} of the search.` } } })),
+    ],
+  });
+  h.state.bridge.player_projection_page = async () => [];
+  h.state.bridge.campaign_panels = async () => ({ campaign_id: 'campaign', revision: 1, surfaces: [] });
+  h.state.bridge.display_changes = async () => structuredClone(changes);
+  // Story's box: 100px a card, 300px tall. `shown` is where the reader is; `scrollTop` is what the
+  // page reads, which trails a scroll under way. Every write the page makes moves the reader.
+  const story = h.node('chronology');
+  const writes = [];
+  let shown = 0;
+  let read = 0;
+  const height = () => (story.dataset.chronologyHtml?.match(/story-card talk/g) || []).length * 100;
+  const bottom = () => Math.max(0, height() - 300);
+  Object.defineProperty(story, 'clientHeight', { value: 300 });
+  Object.defineProperty(story, 'scrollHeight', { get: height });
+  Object.defineProperty(story, 'scrollTop', {
+    get: () => Math.min(read, bottom()),
+    set(value) { writes.push(value); shown = read = Math.max(0, Math.min(value, bottom())); },
+  });
+  const scrollTo = (value) => { shown = read = value; story.dispatchEvent({ type: 'scroll' }); };
+  await h.openCampaign('campaign', 'gm');
+  const running = h.submitInput('We search the ruins.');
+  await h.flush();
+  const activity = h.state.sessionActivities.get('gm');
+  const poll = async () => {
+    h.timers.get(activity.projectionTimer).fn();
+    for (let n = 0; n < 20 && (n === 0 || activity.projectionPollBusy); n++) await h.flush();
+    assert.equal(activity.projectionPollBusy, false, 'the poll finished');
+  };
+  const beat = async () => {
+    beats++;
+    changes.messages++;
+    await poll();
+    assert.match(story.dataset.chronologyHtml, new RegExp(`Beat ${beats - 1} of the search`));
+  };
+  await poll();
+
+  // At the bottom: each beat keeps the newest one in view.
+  for (let n = 0; n < 6; n++) await beat();
+  assert.equal(shown, bottom(), 'a reader at the bottom follows the beats');
+  scrollTo(bottom());
+
+  // Reading back: the reader scrolled up, and is still scrolling when the next beats arrive.
+  scrollTo(150);
+  shown = 190;
+  writes.length = 0;
+  await beat();
+  await beat();
+  assert.deepEqual(writes, [], 'the page writes no reading position back');
+  assert.equal(shown, 190, 'a reader reading back is not moved');
+
+  // Back at the bottom, following resumes.
+  scrollTo(bottom());
+  await beat();
+  assert.equal(shown, bottom(), 'following resumes at the bottom');
+  h.pending.get(activity.attemptId).resolve({ status: 'completed' });
+  await running;
+});
+
 test('a later Builder question group does not collect controls superseded by an earlier reply', async () => {
   const h = harness();
   h.state.bridge.session_context = async () => ({ messages: [
@@ -1891,6 +1968,145 @@ test('GM history hides the system contract, ready reference and provider records
   assert.doesNotMatch(html, /SECRET/);
 });
 
+/**
+ * A reopened GM chat whose saved replies are `replies`, each [canonical sequence, attempt, text],
+ * after one player message; the Story's markup. `page` adds to the saved history page.
+ * @param {[number, string, string][]} replies
+ * @param {Record<string, unknown>} [page]
+ */
+async function savedReplies(replies, page = {}) {
+  const h = harness();
+  configureGM(h);
+  const reply = (/** @type {string} */ text) => ({ text, response_blocks: [{ kind: 'narration', text }] });
+  h.state.bridge.session_history_page = async () => ({ ...page, latest_sequence: 1 + replies.length * 2, messages: [
+    { sequence: 1, message_id: 'user-1', kind: 'user', content: { text: 'We wake.' } },
+    ...replies.flatMap(([canonical, , text], index) => [
+      { sequence: 2 + index * 2, message_id: `reference-${index}`, kind: 'evidence',
+        content: { kind: 'provider_final_response_reference', response_id: `r-${index}` } },
+      { sequence: 3 + index * 2, message_id: `reply-${index}`, kind: 'canonical_reference',
+        canonical_sequence: canonical, content: { event_type: 'talk', safe_payload: reply(text) } },
+    ]),
+  ] });
+  h.state.bridge.player_projection_page = async () => replies.map(([sequence, attempt, text]) => (
+    { kind: 'talk', sequence, attempt_id: attempt, provisional: false, text, safe_payload: reply(text) }));
+  await h.openCampaign('campaign', 'gm');
+  return String(h.node('chronology').dataset.chronologyHtml);
+}
+/** @param {string} html @param {string} text */
+const drawn = (html, text) => html.split(text).length - 1;
+/** @param {string} html */
+const replyCards = (html) => (html.match(/class="story-card talk" data-chronology-key="narration-/g) || []).length;
+
+test('a GM reply saved twice in a row under the same attempt is drawn once', async () => {
+  const once = await savedReplies([[1, 'attempt-start', 'Green light comes through the leaves.']]);
+  const twice = await savedReplies([
+    [1, 'attempt-start', 'Green light comes through the leaves.'],
+    [2, 'attempt-start', 'Green light comes through the leaves.'],
+  ]);
+  assert.ok(drawn(once, 'Green light comes through the leaves.') > 0);
+  assert.equal(drawn(twice, 'Green light comes through the leaves.'), drawn(once, 'Green light comes through the leaves.'));
+});
+
+test('different replies, and the same words under different attempts or apart, are all drawn', async () => {
+  const one = drawn(await savedReplies([[1, 'a', 'The road bends.']]), 'The road bends.');
+  const html = await savedReplies([
+    [1, 'a', 'The road bends.'],
+    [2, 'a', 'A wolf howls.'],
+    [3, 'b', 'A wolf howls.'],
+    [5, 'b', 'A wolf howls.'],
+  ]);
+  assert.equal(drawn(html, 'The road bends.'), one);
+  assert.equal(drawn(html, 'A wolf howls.'), one * 3);
+});
+
+test('a GM reply that repeats the turn\'s earlier replies joined is not drawn; the replies stay', async () => {
+  const one = drawn(await savedReplies([[1, 'a', 'The wolf lunges.']]), 'The wolf lunges.');
+  for (const joined of ['The wolf lunges.\n\nIt misses.\n\nNeri steps back.', 'The wolf lunges. It misses.\n\nNeri steps back.']) {
+    const html = await savedReplies([
+      [1, 'a', 'The wolf lunges.'],
+      [3, 'a', 'It misses.'],
+      [4, 'a', 'Neri steps back.'],
+      [5, 'a', joined],
+    ]);
+    for (const words of ['The wolf lunges.', 'It misses.', 'Neri steps back.']) assert.equal(drawn(html, words), one, words);
+    assert.ok(html.indexOf('The wolf lunges.') < html.indexOf('It misses.'));
+    assert.ok(html.indexOf('It misses.') < html.indexOf('Neri steps back.'));
+    assert.equal(replyCards(html), 3);
+  }
+});
+
+test('a GM reply with any words of its own, or not straight after the replies it repeats, is drawn in full', async () => {
+  const one = drawn(await savedReplies([[1, 'a', 'The wolf lunges.']]), 'The wolf lunges.');
+  for (const [replies, label] of [
+    [[[1, 'a', 'The wolf lunges.'], [2, 'a', 'It misses.'], [3, 'a', 'The wolf lunges.\n\nIt misses.\n\nThe wolf flees.']], 'words after'],
+    [[[1, 'a', 'The wolf lunges.'], [2, 'a', 'It misses.'], [3, 'a', 'Then: The wolf lunges.\n\nIt misses.']], 'words before'],
+    [[[1, 'a', 'The wolf lunges.'], [2, 'a', 'It misses.'], [3, 'a', 'It misses.\n\nThe wolf lunges.']], 'out of order'],
+    [[[1, 'a', 'The wolf lunges.'], [2, 'a', 'It misses.'], [3, 'a', 'The wolf lunges.It misses.']], 'run together'],
+    [[[1, 'a', 'The wolf lunges.'], [2, 'a', 'It misses.'], [3, 'b', 'The wolf lunges.\n\nIt misses.']], 'another attempt'],
+    [[[1, 'a', 'The wolf lunges.'], [2, 'a', 'It misses.'], [4, 'a', 'The wolf lunges.\n\nIt misses.']], 'apart'],
+  ]) {
+    const html = await savedReplies(/** @type {[number, string, string][]} */ (replies));
+    assert.equal(drawn(html, 'The wolf lunges.'), one * 2, String(label));
+  }
+});
+
+test('what follows a GM reply that is not drawn keeps its place', async () => {
+  for (const copy of ['It misses.', 'The wolf lunges.\n\nIt misses.']) {
+    const html = await savedReplies(
+      [
+        [1, 'a', 'The wolf lunges.'],
+        [2, 'a', 'It misses.'],
+        [3, 'a', copy],
+      ],
+      {
+        campaign_ending: { ending_id: 'ending-1', act_number: null, after_message_id: 'reply-2', open_world: true },
+        act_markers: [{ act_number: 1, status: 'complete', after_message_id: 'reply-2' }],
+      },
+    );
+    assert.equal(replyCards(html), 2, copy);
+    assert.match(html, /Act 1 complete/, copy);
+    assert.match(html, /Continue adventuring/, copy);
+    assert.ok(html.indexOf('It misses.') < html.indexOf('Act 1 complete'), copy);
+  }
+});
+
+test('a GM reply that repeats the turn\'s earlier replies is not drawn when it arrives in play either', async () => {
+  const h = harness();
+  configureGM(h);
+  h.state.bridge.session_history_page = async () => ({ messages: [], latest_sequence: 0 });
+  await h.openCampaign('campaign', 'gm');
+  let completed = false;
+  const reply = (/** @type {string} */ text) => ({ text, response_blocks: [{ kind: 'narration', text }] });
+  const replies = /** @type {[number, string][]} */ ([
+    [1, 'The wolf lunges.'],
+    [2, 'It misses.'],
+    [3, 'The wolf lunges.\n\nIt misses.'],
+  ]);
+  h.state.bridge.session_history_page = async () => completed
+    ? { latest_sequence: 1 + replies.length, messages: [
+      { sequence: 1, message_id: 'user-1', kind: 'user', content: { text: 'We hold.' } },
+      ...replies.map(([canonical, text]) => ({ sequence: 1 + canonical, message_id: `reply-${canonical}`,
+        kind: 'canonical_reference', canonical_sequence: canonical, content: { event_type: 'talk', safe_payload: reply(text) } })),
+    ] }
+    : { messages: [], latest_sequence: 0 };
+  h.state.bridge.player_projection_page = async () => completed
+    ? replies.map(([sequence, text]) => ({ kind: 'talk', sequence, attempt_id: 'a', provisional: false, text, safe_payload: reply(text) }))
+    : [];
+  const submitting = h.submitInput('We hold.');
+  await h.flush();
+  completed = true;
+  h.pending.get(h.calls.submissions[0].attempt_id).resolve({ status: 'completed' });
+  await submitting;
+  await h.flush();
+  const html = String(h.node('chronology').dataset.chronologyHtml);
+  const reopened = await savedReplies(replies.map(([sequence, text]) => [sequence, 'a', text]));
+  assert.ok(drawn(html, 'It misses.') > 0);
+  assert.equal(drawn(html, 'The wolf lunges.'), drawn(reopened, 'The wolf lunges.'));
+  assert.equal(drawn(html, 'It misses.'), drawn(reopened, 'It misses.'));
+  assert.equal(replyCards(html), 2);
+  assert.equal(replyCards(reopened), 2);
+});
+
 for (const pendingPoll of [false, true]) {
   test(`completed GM reply refreshes history after submission (pending poll: ${pendingPoll})`, async () => {
     const h = harness();
@@ -2000,6 +2216,47 @@ test('invalidated GM history cannot replace a newer selected chat', async () => 
   assert.doesNotMatch(h.node('chronology').dataset.chronologyHtml, /Late GM reply/);
   assert.deepEqual(reads, ['gm', 'a']);
   assert.equal(h.calls.submissions.length, 1);
+});
+
+test('context upkeep leaves nothing in the story, finished or interrupted', async () => {
+  const h = harness();
+  configureGM(h);
+  await h.openCampaign('campaign', 'gm');
+  h.state.bridge.session_context = async () => ({ messages: [
+    { kind: 'user', message_id: 'u1', content: { text: 'I open the gate.' } },
+    { kind: 'evidence', message_id: 'asked', content: { kind: 'context_compaction_requested' } },
+    { kind: 'evidence', message_id: 'kept', content: {
+      kind: 'working_context_checkpoint', checkpoint_id: 'c1', covered_exchanges: 2,
+      text: 'Context compacted · saved conversation is kept',
+    } },
+    { kind: 'evidence', message_id: 'cut', content: { kind: 'context_compaction_terminal', status: 'interrupted' } },
+    { kind: 'evidence', message_id: 'done', content: { kind: 'context_compaction_terminal', status: 'completed' } },
+  ] });
+  await h.renderDMSession('campaign', 'gm');
+  const story = h.node('chronology').dataset.chronologyHtml;
+  assert.match(story, /I open the gate/);
+  assert.doesNotMatch(story, /compact/i);
+  assert.doesNotMatch(story, /interrupted/i);
+  assert.doesNotMatch(story, /saved conversation/i);
+});
+
+test('the composer drops a finished progress hint while the GM keeps working', async () => {
+  const h = harness();
+  configureGM(h);
+  await h.openCampaign('campaign', 'gm');
+  const running = h.submitInput('I search the mill.');
+  await h.flush();
+  const command = h.calls.submissions[0];
+  h.state.bridge.session_context = async () => ({ messages: [],
+    context_status_hint: 'The GM is gathering their notes…' });
+  await h.renderDMSession('campaign', 'gm');
+  assert.match(h.node('session-status-text').textContent, /gathering their notes/);
+  h.state.bridge.session_context = async () => ({ messages: [], context_status_hint: null });
+  await h.renderDMSession('campaign', 'gm');
+  assert.doesNotMatch(h.node('session-status-text').textContent, /gathering their notes|Compacting/);
+  assert.match(h.node('session-status-text').textContent, /Streaming/);
+  h.pending.get(command.attempt_id).resolve({ status: 'completed' });
+  await running;
 });
 
 test('manual GM compaction uses session transport and preserves unsent player drafts', async () => {
@@ -2394,12 +2651,14 @@ test('a campaign opening with no narration yet shows the Game Master starting, n
   await h.openCampaign('campaign', 'interview');
   const starting = h.finalizeSelectedConstruction();
   await h.flush();
+  assert.equal(h.node('builder-input-options').hidden, true);
   await h.renderDMSession('campaign', 'gm');
   const html = h.node('chronology').dataset.chronologyHtml;
   assert.match(html, /<summary>GM activity[^]*>Starting<\/span>/);
   assert.doesNotMatch(html, /The DM is ready/);
   opening.resolve({ status: 'completed' });
   await starting;
+  assert.doesNotMatch(h.node('session-status-text').textContent, /admitted|revision/);
 });
 
 test('an interrupted campaign opening says the campaign is saved and offers a retry', () => {
@@ -3055,9 +3314,26 @@ test('a rules refusal shows the owner reason, saves nothing and invites no blind
   const html = h.node('chronology').dataset.chronologyHtml;
   assert.match(html, /Not done/);
   assert.match(html, /Vesper · Stand/);
-  assert.match(html, /This actor is already in that stance\./);
+  assert.match(html, /This character is already in that stance\./);
   assert.match(html, /This step was not saved/);
   assert.doesNotMatch(html, /Action saved|could not complete|Try again|Awaiting confirmation/);
+});
+
+test('a choice outside an action’s declared limits is refused in player words, not schema words', async () => {
+  const h = harness();
+  configureGM(h);
+  // The owner's refusal for Help on a creature beyond the distance its schema allows.
+  const reason = 'Tool parameters do not match the exposed operation schema';
+  storyHistory(h, [
+    queueSnapshot('ready', [queueStep('Help', 'pending')]),
+    queueSnapshot('failed', [queueStep('Help', 'pending', { error: reason })], { error: reason }),
+    queueSnapshot('ready', []),
+  ]);
+  await h.openCampaign('campaign', 'gm');
+  const html = h.node('chronology').dataset.chronologyHtml;
+  assert.match(html, /Vesper · Help/);
+  assert.match(html, /This action can’t be used on that target from where you are\. This step was not saved\./);
+  assert.doesNotMatch(html, /schema|Tool parameters/);
 });
 
 test('a committed prefix and a later refusal are reported once each, in owner words', async () => {
@@ -3078,7 +3354,8 @@ test('a committed prefix and a later refusal are reported once each, in owner wo
   assert.match(html, /Vesper · Melee/);
   assert.equal((html.match(/Not done/g) || []).length, 1);
   assert.match(html, /Vesper · Again/);
-  assert.match(html, /Panel mechanic is unavailable\. This step was not saved\./);
+  assert.match(html, /This action isn’t available at this point in play\. This step was not saved\./);
+  assert.doesNotMatch(html, /Panel mechanic/);
   assert.doesNotMatch(html, /Awaiting confirmation|could not complete|Try again/);
 });
 
@@ -3122,6 +3399,8 @@ for (const navigateAway of [false, true]) {
     h.state.bridge.start_dm_session = () => response.promise;
     const opening = h.openReadyCampaign({ campaign_id: 'campaign', dm_session_id: 'gm',
       dm_attempt_id: 'ready-opening', dm_turn_id: 'turn' });
+    // The start reads the level-up offers first; this campaign has none, so the opening follows.
+    await h.flush();
     await h.flush();
     // The opening has a live activity row before its provider request fails.
     await h.window.SylviaGMFrontend.renderPlayerProjection('campaign', 'gm');
@@ -3302,4 +3581,592 @@ test('a GM message sent while queued actions save is sent when they finish (G23)
   assert.equal(h.calls.submissions[0].user_text, 'I wait by the door');
   h.pending.get(h.calls.submissions[0].attempt_id).resolve({ status: 'completed' });
   await h.flush();
+});
+
+// A message queued after an interrupted turn's card was already showing, while the saved action that
+// ended in it still finishes, asks Retry or send like a message sent then. One queued before the
+// interruption comes back to the message box (the test above, for a turn that ends interrupted).
+test('a GM message queued behind a finishing saved action after its interruption showed asks Retry or send', async () => {
+  const h = harness();
+  configureGM(h);
+  h.state.bridge.player_projection = async () => [{ kind: 'retry', safe_payload: {
+    failed_attempt_id: 'failed', interruption_id: 'wolf-turn', saved_changes: true, can_redirect: false,
+    failure_category: 'provider_turn_needs_player', mistake: 'ruleset_failure',
+  } }];
+  await h.openCampaign('campaign', 'gm');
+  const activity = h.state.sessionActivities.get('gm');
+  assert.equal(activity.retryBasis?.interruption_id, 'wolf-turn');
+  // The failed narration left the activity interrupted; the saved End turn's lane still finishes.
+  activity.phase = 'interrupted';
+  const lane = { tail: Promise.resolve(), flushing: false, operations: new Map(), pending: 1 };
+  h.window.SylviaActionQueue.sequenceLanes.set(JSON.stringify(['campaign', 'gm']), lane);
+  h.node('player-input').value = 'I catch my breath.';
+  await h.submitInput('I catch my breath.');
+  assert.equal(h.calls.submissions.length, 0);
+  assert.equal(h.node('session-status-text').textContent, 'Message queued · it is sent when the queued actions finish');
+  lane.pending = 0;
+  h.window.SylviaPlayLoop.releaseQueuedSend('gm');
+  await h.flush();
+  assert.equal(h.calls.submissions.length, 0, 'nothing is sent before the player chooses');
+  assert.deepEqual({ ...activity.interruptChoice }, { kind: 'held', text: 'I catch my breath.' });
+  assert.equal(h.node('session-status-text').textContent, 'Retry the interrupted turn, or discard it and send your message.');
+  assert.match(h.node('chronology').dataset.chronologyHtml, /data-action="discard-and-send"/);
+  assert.equal(h.node('player-input').value, '', 'the message is not handed back');
+  // A message queued before any interruption still comes back after one.
+  activity.interruptChoice = null;
+  lane.pending = 1;
+  activity.retryBasis = null;
+  h.node('player-input').value = 'Then I rest';
+  await h.submitInput('Then I rest');
+  activity.retryBasis = { interruption_id: 'wolf-turn', can_redirect: false };
+  lane.pending = 0;
+  h.window.SylviaPlayLoop.releaseQueuedSend('gm');
+  await h.flush();
+  assert.equal(h.calls.submissions.length, 0);
+  assert.equal(h.node('player-input').value, 'Then I rest');
+  assert.equal(h.node('session-status-text').textContent, 'Your queued message is back in the message box');
+});
+
+// The read gate keeps only the newest projection read: a read that started earlier and resolves
+// after a newer one never replaces the newer page, so the idle polls after it redraw the newer one.
+test('an older projection read resolving last does not replace the newer page', async () => {
+  const h = harness();
+  configureGM(h);
+  const changes = { epoch: 7, messages: 0, campaign: 0, gated: 0, held: false,
+    live: { run: { active: 'a' }, activity_progress: null, context_status_hint: null, provisional: [] } };
+  // The projection page titles the card, so the story shows which page it was drawn from.
+  const card = (/** @type {string} */ title) => ({ status: 'committed',
+    result: { status: 'committed', result_card: { version: 1, title, summary: [], details: [], actions: [] } } });
+  /** @type {{ promise: Promise<void>, resolve: Function } | null} */
+  let historyHold = null;
+  h.state.bridge.session_history_page = async () => {
+    const wait = historyHold;
+    historyHold = null;
+    if (wait) await wait.promise;
+    return { latest_sequence: 1, messages: [
+      { sequence: 1, message_id: 'card-1', kind: 'canonical_reference', canonical_sequence: 1,
+        content: { event_type: 'tool_result', safe_payload: card('first page marker') } },
+    ] };
+  };
+  // Each projection read takes the next planned page, and waits if that plan says so.
+  /** @type {{ page: string, wait?: Promise<void> }[]} */
+  let plans = [];
+  h.state.bridge.player_projection_page = async () => {
+    const plan = plans.shift() || { page: 'first page marker' };
+    if (plan.wait) await plan.wait;
+    return [{ kind: 'tool_card', sequence: 1, safe_payload: card(plan.page) }];
+  };
+  h.state.bridge.campaign_panels = async () => ({ campaign_id: 'campaign', revision: 1, surfaces: [] });
+  h.state.bridge.display_changes = async () => structuredClone(changes);
+  await h.openCampaign('campaign', 'gm');
+  const running = h.submitInput('Open the gate.');
+  await h.flush();
+  const activity = h.state.sessionActivities.get('gm');
+  const poll = async () => {
+    h.timers.get(activity.projectionTimer).fn();
+    for (let n = 0; n < 20 && (n === 0 || activity.projectionPollBusy); n++) await h.flush();
+    assert.equal(activity.projectionPollBusy, false, 'the poll finished');
+  };
+  await poll();
+  // A render outside the poll and the poll after a change share one history read, then each
+  // starts a projection read: the render's first, which resolves last with the older page.
+  const history = deferred();
+  historyHold = history;
+  const late = deferred();
+  plans = [{ page: 'older page marker', wait: late.promise }, { page: 'newer page marker' }];
+  const outside = h.renderDMSession('campaign', 'gm');
+  await h.flush();
+  changes.campaign++;
+  h.timers.get(activity.projectionTimer).fn();
+  await h.flush();
+  history.resolve();
+  for (let n = 0; n < 20 && activity.projectionPollBusy; n++) await h.flush();
+  assert.equal(activity.projectionPollBusy, false, 'the poll finished');
+  assert.deepEqual(plans, [], 'both reads started');
+  late.resolve();
+  await outside;
+  // Nothing moves now, so an idle poll redraws from the kept page: the newer one.
+  await poll();
+  const html = h.node('chronology').dataset.chronologyHtml;
+  assert.match(html, /newer page marker/);
+  assert.doesNotMatch(html, /older page marker/);
+  h.pending.get(activity.attemptId).resolve({ status: 'completed' });
+  await running;
+});
+
+// The read gate: while a GM response runs, each 500 ms poll asks the owner whether anything
+// the page shows can have changed, and reads again only what a change reaches.
+test('the GM poll reads again only what a change reaches, and nothing while idle', async () => {
+  const h = harness();
+  configureGM(h);
+  const reads = { history: 0, projection: 0, panels: 0, checks: 0 };
+  let changes = { epoch: 7, messages: 0, campaign: 0, gated: 0, held: false,
+    live: { run: { active: 'a' }, activity_progress: null, context_status_hint: null, provisional: [] } };
+  let failCheck = false;
+  h.state.bridge.session_history_page = async () => { reads.history++; return { latest_sequence: 1, messages: [
+    { sequence: 1, message_id: 'reply-1', kind: 'canonical_reference', canonical_sequence: 1,
+      content: { event_type: 'talk', safe_payload: { text: 'The gate opens.' } } },
+  ] }; };
+  h.state.bridge.player_projection_page = async () => { reads.projection++; return []; };
+  h.state.bridge.campaign_panels = async () => { reads.panels++;
+    return { campaign_id: 'campaign', revision: 1 + reads.panels, surfaces: [] }; };
+  h.state.bridge.display_changes = async () => {
+    reads.checks++;
+    if (failCheck) throw new Error('unknown command');
+    return structuredClone(changes);
+  };
+  await h.openCampaign('campaign', 'gm');
+  const running = h.submitInput('Open the gate.');
+  await h.flush();
+  const activity = h.state.sessionActivities.get('gm');
+  const poll = async () => {
+    h.timers.get(activity.projectionTimer).fn();
+    for (let n = 0; n < 20 && (n === 0 || activity.projectionPollBusy); n++) await h.flush();
+    assert.equal(activity.projectionPollBusy, false, 'the poll finished');
+  };
+  const count = async (change) => {
+    change();
+    const before = { ...reads };
+    await poll();
+    return [reads.history - before.history, reads.projection - before.projection, reads.panels - before.panels];
+  };
+  await poll();
+  // Idle: nothing moved, so no read at all; the live progress still shows.
+  for (let i = 0; i < 5; i++) {
+    assert.deepEqual(await count(() => {
+      changes.live.activity_progress = { attempt_id: 'a', phase: 'working', elapsed_ms: 1000 * i, revision: 1 };
+    }), [0, 0, 0]);
+  }
+  // A message only the history shows: the history alone.
+  assert.deepEqual(await count(() => { changes.messages++; }), [1, 0, 0]);
+  // A campaign change: every read, once.
+  assert.deepEqual(await count(() => { changes.campaign++; }), [1, 1, 1]);
+  // Mechanics behind a held point: the history alone; once nothing is held, every read.
+  assert.deepEqual(await count(() => { changes.gated++; changes.held = true; }), [1, 0, 0]);
+  assert.deepEqual(await count(() => { changes.gated++; changes.held = false; }), [1, 1, 1]);
+  // N visible changes, N reads.
+  for (let i = 0; i < 3; i++) assert.deepEqual(await count(() => { changes.campaign++; }), [1, 1, 1]);
+  // The run ending is read again even with no saved change.
+  assert.deepEqual(await count(() => { changes.live.run = 'idle'; }), [1, 0, 0]);
+  // Another owner (a restart) starts its counters again: everything is read.
+  assert.deepEqual(await count(() => { changes = { ...changes, epoch: 8, campaign: 0 }; }), [1, 1, 1]);
+  // An owner without the check, or a failed check, reads everything every time.
+  failCheck = true;
+  assert.deepEqual(await count(() => {}), [1, 1, 1]);
+  assert.deepEqual(await count(() => {}), [1, 1, 1]);
+  h.pending.get(activity.attemptId).resolve({ status: 'completed' });
+  await running;
+});
+
+test('refreshing the current GM after a map action keeps the visible replies across a page boundary', async () => {
+  const h = harness();
+  configureGM(h);
+  const message = sequence => ({ sequence, message_id: 'm' + sequence, kind: 'canonical_reference',
+    canonical_sequence: sequence, content: { event_type: 'talk', safe_payload: { text: 'Reply ' + sequence } } });
+  let latest = 2;
+  const reads = [];
+  h.state.bridge.session_history_page = async (id, before) => {
+    reads.push([id, before ?? null]);
+    return { latest_sequence: latest, next_before_sequence: latest > 2 ? latest - 1 : null,
+      messages: [message(latest - 1), message(latest)] };
+  };
+  h.state.bridge.player_projection_page = async () => [];
+  await h.openCampaign('campaign', 'gm');
+  const story = h.node('chronology');
+  assert.match(story.dataset.chronologyHtml, /Reply 1/);
+  latest = 3;
+  await h.openCampaign('campaign', 'gm');
+  assert.match(story.dataset.chronologyHtml, /Reply 1[\s\S]*Reply 2[\s\S]*Reply 3/);
+  assert.doesNotMatch(story.dataset.chronologyHtml, /Load older messages/);
+  assert.deepEqual(reads, [['gm', null], ['gm', null]]);
+});
+
+test('live GM history reads a short tail, fills large gaps and restores full pages on close', async () => {
+  const h = harness();
+  configureGM(h);
+  let latest = 60;
+  const reads = [];
+  const changes = { epoch: 1, messages: 0, campaign: 1, gated: 0, held: false, live: { run: { active: 'one' } } };
+  h.state.bridge.display_changes = async () => structuredClone(changes);
+  h.state.bridge.session_history_page = async (_id, before, limit = 50) => {
+    reads.push([before ?? null, limit]);
+    const last = before == null ? latest : before - 1;
+    const first = Math.max(1, last - limit + 1);
+    const messages = Array.from({ length: last - first + 1 }, (_, i) => ({
+      sequence: first + i, message_id: 'm' + (first + i), kind: 'talk', content: { text: 'Line ' + (first + i) },
+    }));
+    return { latest_sequence: latest, messages, next_before_sequence: first > 1 ? first : null };
+  };
+  h.state.bridge.player_projection_page = async () => [];
+  h.state.bridge.campaign_panels = async () => ({ campaign_id: 'campaign', revision: 1, surfaces: [] });
+  await h.openCampaign('campaign', 'gm');
+  const running = h.submitInput('Open the gate.');
+  await h.flush();
+  const activity = h.state.sessionActivities.get('gm');
+  const poll = async () => {
+    changes.messages++;
+    reads.length = 0;
+    h.timers.get(activity.projectionTimer).fn();
+    for (let n = 0; n < 20 && (!n || activity.projectionPollBusy); n++) await h.flush();
+    assert.equal(activity.projectionPollBusy, false);
+  };
+  await poll();
+  changes.epoch++;
+  await poll();
+  assert.deepEqual(reads, [[null, 50]]);
+  latest = 62;
+  await poll();
+  assert.deepEqual(reads, [[null, 12]]);
+  latest = 128;
+  await poll();
+  assert.deepEqual(reads, [[null, 12], [117, 50], [67, 50]]);
+  const saved = Array.from(h.state.displayHistory.context.messages, m => m.sequence);
+  assert.deepEqual(saved, Array.from({ length: 118 }, (_, i) => i + 11));
+  assert.equal(h.state.displayHistory.cursor, 11);
+  changes.live.run = 'idle';
+  await poll();
+  assert.deepEqual(reads, [[null, 50]]);
+  h.pending.get(activity.attemptId).resolve({ status: 'completed' });
+  await running;
+});
+
+// The GM activity time is the time since the player sent the turn: a stale snapshot, or a read
+// that is still under way, never holds it back.
+test('the GM activity time keeps up with the clock while reads lag', async () => {
+  const h = harness();
+  configureGM(h);
+  await h.openCampaign('campaign', 'gm');
+  const running = h.submitInput('Rest for an hour.');
+  await h.flush();
+  const activity = h.state.sessionActivities.get('gm');
+  const shown = () => h.node('chronology').dataset.chronologyHtml.match(/data-activity-time[^>]*>([^<]*)</)?.[1];
+  // Sent 148 s ago; the owner's last snapshot says 5 s.
+  activity.startedAt = Date.now() - 148_000;
+  h.state.bridge.session_context = async () => ({ messages: [], activity_progress: {
+    attempt_id: activity.attemptId, phase: 'compacting', elapsed_ms: 5000, quiet_ms: 0, revision: 3 } });
+  await h.renderDMSession('campaign', 'gm');
+  assert.equal(shown(), '2m 28s');
+  assert.match(h.node('chronology').dataset.chronologyHtml, new RegExp(`data-activity-started="${activity.startedAt}"`));
+  // A read still under way: the poll is skipped, and the clock moves on anyway.
+  activity.projectionPollBusy = true;
+  const row = { textContent: '2m 28s' };
+  const chronology = h.node('chronology');
+  const querySelector = chronology.querySelector;
+  activity.startedAt -= 81_000;
+  chronology.querySelector = (selector) =>
+    selector === `[data-activity-started="${activity.startedAt}"]` ? row : null;
+  h.timers.get(activity.projectionTimer).fn();
+  chronology.querySelector = querySelector;
+  assert.equal(row.textContent, '3m 49s');
+  activity.projectionPollBusy = false;
+  // A snapshot ahead of the local clock (a restored page) is shown as it is.
+  activity.startedAt = Date.now() - 1000;
+  h.state.bridge.session_context = async () => ({ messages: [], activity_progress: {
+    attempt_id: activity.attemptId, phase: 'provider', elapsed_ms: 65_000, quiet_ms: 0, revision: 4 } });
+  await h.renderDMSession('campaign', 'gm');
+  assert.equal(shown(), '1m 05s');
+  h.pending.get(activity.attemptId).resolve({ status: 'completed' });
+  await running;
+});
+
+// At the close of a GM turn the owner gives the session its references to what it
+// presents (the closing narration and the result cards) before it moves the presentation point
+// that lets the panels change. Polled at every step, the page never shows the fight map without
+// the narration that introduces it, nor takes the map away before the card that ends the fight:
+// the story leads, the panels follow.
+test('the close of a GM turn shows its story no later than its panels change', async () => {
+  const h = harness();
+  configureGM(h);
+  const changes = { epoch: 7, messages: 0, campaign: 0, gated: 0, held: false,
+    live: { run: { active: 'a' }, activity_progress: null, context_status_hint: null, provisional: [] } };
+  // What the owner holds: the story's references, then the moved point (the panels' map).
+  let referenced = false;
+  let presented = false;
+  // Then the fight's end: its card's reference, then the moved point (the panels lose the map).
+  let endReferenced = false;
+  let ended = false;
+  const narration = 'Steel rings as the wolves close in.';
+  const card = (/** @type {string} */ title) => ({ status: 'committed',
+    result: { status: 'committed', result_card: { version: 1, title, summary: [], details: [], actions: [] } } });
+  h.state.bridge.session_history_page = async () => ({
+    latest_sequence: endReferenced ? 3 : referenced ? 2 : 1,
+    messages: [
+      { sequence: 1, message_id: 'user-1', kind: 'user', content: { text: 'We attack them.' } },
+      ...(referenced ? [{ sequence: 2, message_id: 'reply-1', kind: 'canonical_reference',
+        canonical_sequence: 1, content: { event_type: 'talk', safe_payload: { text: narration } } }] : []),
+      ...(endReferenced ? [{ sequence: 3, message_id: 'end-card', kind: 'canonical_reference',
+        canonical_sequence: 2, content: { event_type: 'tool_result', safe_payload: card('Combat Ended') } }] : []),
+    ],
+  });
+  // The player's projection holds back what the point has not reached yet, as the owner's does.
+  h.state.bridge.player_projection_page = async () =>
+    ended ? [{ kind: 'tool_card', sequence: 2, safe_payload: card('Combat Ended') }] : [];
+  h.state.bridge.campaign_panels = async () => ended
+    ? { campaign_id: 'campaign', revision: 3, surfaces: [] }
+    : presented
+      ? { campaign_id: 'campaign', revision: 2, surfaces: [{ id: 'fight-map', kind: 'map', title: 'Fight', actions: [] }] }
+      : { campaign_id: 'campaign', revision: 1, surfaces: [] };
+  h.state.bridge.display_changes = async () => structuredClone(changes);
+  await h.openCampaign('campaign', 'gm');
+  const running = h.submitInput('We attack them.');
+  await h.flush();
+  const activity = h.state.sessionActivities.get('gm');
+  const shown = () => ({
+    map: Boolean(h.state.panelProjection?.surfaces?.some((surface) => surface.id === 'fight-map')),
+    narration: String(h.node('chronology').dataset.chronologyHtml || '').includes(narration),
+    ended: String(h.node('chronology').dataset.chronologyHtml || '').includes('Combat Ended'),
+  });
+  // Each poll, and after it the map is never on the page without the narration, and never gone
+  // once shown until the card that ends the fight is.
+  let mapShown = false;
+  const poll = async () => {
+    h.timers.get(activity.projectionTimer).fn();
+    for (let n = 0; n < 20 && (n === 0 || activity.projectionPollBusy); n++) await h.flush();
+    assert.equal(activity.projectionPollBusy, false, 'the poll finished');
+    const now = shown();
+    assert.ok(!now.map || now.narration, 'the map shows before the narration that introduces it');
+    assert.ok(now.map || !mapShown || now.ended, 'the map leaves before the card that ends the fight');
+    mapShown ||= now.map;
+    return { map: now.map, narration: now.narration, ended: now.ended };
+  };
+  assert.deepEqual(await poll(), { map: false, narration: false, ended: false });
+  // The fight starts behind the held presentation point: only the history is read again.
+  changes.gated++;
+  changes.held = true;
+  assert.deepEqual(await poll(), { map: false, narration: false, ended: false });
+  // The close: first the session's references, then the moved point.
+  referenced = true;
+  changes.messages++;
+  assert.deepEqual(await poll(), { map: false, narration: true, ended: false });
+  presented = true;
+  changes.gated++;
+  changes.held = false;
+  assert.deepEqual(await poll(), { map: true, narration: true, ended: false });
+  // The fight ends behind a held point, then the close of that turn: the card's reference first.
+  changes.gated++;
+  changes.held = true;
+  assert.deepEqual(await poll(), { map: true, narration: true, ended: false });
+  endReferenced = true;
+  changes.messages++;
+  assert.deepEqual(await poll(), { map: true, narration: true, ended: true });
+  ended = true;
+  changes.gated++;
+  changes.held = false;
+  assert.deepEqual(await poll(), { map: false, narration: true, ended: true });
+  h.pending.get(activity.attemptId).resolve({ status: 'completed' });
+  await running;
+});
+
+// A poll that reads both the story and the panels reads the panels first and draws them after the
+// story: when the owner presents between the two reads, the story is the newer one, so the map
+// still never shows without the narration that introduces it.
+test('a presentation between the reads of one poll never puts the panels ahead of the story', async () => {
+  const h = harness();
+  configureGM(h);
+  const changes = { epoch: 7, messages: 0, campaign: 0, gated: 0, held: false,
+    live: { run: { active: 'a' }, activity_progress: null, context_status_hint: null, provisional: [] } };
+  let presented = false;
+  // When set, the owner presents (references, then the moved point) just after the poll's next read.
+  let presentAfterNextRead = false;
+  const narration = 'Steel rings as the wolves close in.';
+  /** @template T @param {T} value @returns {T} */
+  const answered = (value) => {
+    if (presentAfterNextRead) {
+      presentAfterNextRead = false;
+      presented = true;
+      changes.messages++;
+      changes.gated++;
+    }
+    return value;
+  };
+  h.state.bridge.session_history_page = async () => answered({
+    latest_sequence: presented ? 2 : 1,
+    messages: [
+      { sequence: 1, message_id: 'user-1', kind: 'user', content: { text: 'We attack them.' } },
+      ...(presented ? [{ sequence: 2, message_id: 'reply-1', kind: 'canonical_reference',
+        canonical_sequence: 1, content: { event_type: 'talk', safe_payload: { text: narration } } }] : []),
+    ],
+  });
+  h.state.bridge.player_projection_page = async () => answered([]);
+  h.state.bridge.campaign_panels = async () => answered(presented
+    ? { campaign_id: 'campaign', revision: 2, surfaces: [{ id: 'fight-map', kind: 'map', title: 'Fight', actions: [] }] }
+    : { campaign_id: 'campaign', revision: 1, surfaces: [] });
+  h.state.bridge.display_changes = async () => structuredClone(changes);
+  await h.openCampaign('campaign', 'gm');
+  const running = h.submitInput('We attack them.');
+  await h.flush();
+  const activity = h.state.sessionActivities.get('gm');
+  const poll = async () => {
+    h.timers.get(activity.projectionTimer).fn();
+    for (let n = 0; n < 20 && (n === 0 || activity.projectionPollBusy); n++) await h.flush();
+    assert.equal(activity.projectionPollBusy, false, 'the poll finished');
+    const now = {
+      map: Boolean(h.state.panelProjection?.surfaces?.some((surface) => surface.id === 'fight-map')),
+      narration: String(h.node('chronology').dataset.chronologyHtml || '').includes(narration),
+    };
+    assert.ok(!now.map || now.narration, 'the map shows before the narration that introduces it');
+    return now;
+  };
+  assert.deepEqual(await poll(), { map: false, narration: false });
+  // Another campaign change sends the next poll to both reads, and the owner presents between them.
+  changes.campaign++;
+  presentAfterNextRead = true;
+  const caught = await poll();
+  assert.equal(presentAfterNextRead, false, 'the owner presented during the poll');
+  assert.equal(caught.map, false, 'the panels were read before the presentation');
+  // The next poll draws the moved panels.
+  assert.deepEqual(await poll(), { map: true, narration: true });
+  h.pending.get(activity.attemptId).resolve({ status: 'completed' });
+  await running;
+});
+
+// In a long session the page keeps the projection it has read and asks the owner only for
+// what follows it. The kept cards' buttons are checked again with every read, so a button never
+// shows what the campaign does not allow now. When the owner says the kept page is stale (a speaker's
+// label or the Ruleset lock changed), the page reads its whole window again.
+test('the GM poll reads only the projection after the kept page and keeps its card buttons current', async () => {
+  const h = harness();
+  configureGM(h);
+  const changes = { epoch: 7, messages: 0, campaign: 0, gated: 0, held: false,
+    live: { run: { active: 'a' }, activity_progress: null, context_status_hint: null, provisional: [] } };
+  const card = (/** @type {boolean} */ available, /** @type {string | null} */ reason) => ({
+    tool_name: 'attack', action_id: 'strike',
+    result: { status: 'committed', result_card: { version: 1, title: 'Strike', summary: [], details: [],
+      actions: [{ label: 'Strike again', tool: 'attack', parameters: {} }] } },
+    result_card_action_availability: [available], result_card_action_reasons: [reason],
+  });
+  // The owner's campaign: the card (event 1), then a TALK line per later event.
+  let lines = 0;
+  let button = /** @type {[boolean, string | null]} */ ([true, null]);
+  let key = 'key-1';
+  const line = (/** @type {number} */ index) => `Line ${index} of the fight.`;
+  h.state.bridge.session_history_page = async () => ({ latest_sequence: 2 + lines, messages: [
+    { sequence: 1, message_id: 'user-1', kind: 'user', content: { text: 'We attack.' } },
+    { sequence: 2, message_id: 'card-1', kind: 'canonical_reference', canonical_sequence: 1,
+      content: { event_type: 'tool_result', safe_payload: card(true, null) } },
+    ...Array.from({ length: lines }, (_, index) => ({ sequence: 3 + index, message_id: `line-${index}`,
+      kind: 'canonical_reference', canonical_sequence: 2 + index,
+      content: { event_type: 'talk', safe_payload: { text: line(index) } } })),
+  ] });
+  const item = (/** @type {number} */ sequence) => sequence === 1
+    ? { kind: 'tool_card', sequence: 1, action_id: 'strike', safe_payload: card(...button) }
+    : { kind: 'talk', sequence, text: line(sequence - 2), safe_payload: { text: line(sequence - 2) } };
+  const calls = [];
+  h.state.bridge.player_projection_page = async () => { throw new Error('the page reads through the update'); };
+  h.state.bridge.player_projection_update = async (campaignId, after, given, kept) => {
+    calls.push({ after, key: given, kept });
+    if (given !== null && given !== key) return { stale: true };
+    const newest = 1 + lines;
+    const items = [];
+    for (let sequence = (after ?? 0) + 1; sequence <= newest; sequence++) items.push(item(sequence));
+    const cards = (given === null ? [] : kept).map((/** @type {string} */ id) => ({ action_id: id,
+      result_card_action_availability: [button[0]], result_card_action_reasons: [button[1]] }));
+    return { items, through: newest, key, cards };
+  };
+  h.state.bridge.campaign_panels = async () => ({ campaign_id: 'campaign', revision: 1, surfaces: [] });
+  h.state.bridge.display_changes = async () => structuredClone(changes);
+  await h.openCampaign('campaign', 'gm');
+  // Opening the chat reads the whole window (after the history's first event).
+  assert.deepEqual(structuredClone(calls), [{ after: 0, key: null, kept: [] }]);
+  const running = h.submitInput('Strike the wolf.');
+  await h.flush();
+  const activity = h.state.sessionActivities.get('gm');
+  const poll = async (/** @type {() => void} */ change) => {
+    change();
+    changes.campaign++;
+    calls.length = 0;
+    h.timers.get(activity.projectionTimer).fn();
+    for (let n = 0; n < 20 && (n === 0 || activity.projectionPollBusy); n++) await h.flush();
+    assert.equal(activity.projectionPollBusy, false, 'the poll finished');
+    return { calls: structuredClone(calls), html: h.node('chronology').dataset.chronologyHtml };
+  };
+  const disabled = /disabled title="The wolf is down"/;
+  let read = await poll(() => {});
+  assert.ok(read.calls.every((call) => call.key === 'key-1'), 'every read after the first follows the kept page');
+  // A new line and a button that changed under the page: only the line is read, and the kept
+  // card's button is checked again.
+  read = await poll(() => { lines++; button = [false, 'The wolf is down']; });
+  assert.deepEqual(read.calls, [{ after: 1, key: 'key-1', kept: ['strike'] }]);
+  assert.match(read.html, /Line 0 of the fight\./);
+  read = await poll(() => { lines++; button = [true, null]; });
+  assert.deepEqual(read.calls, [{ after: 2, key: 'key-1', kept: ['strike'] }]);
+  assert.match(read.html, /Line 1 of the fight\./);
+  // The owner finds the kept page stale: the page reads its whole window again, then carries on.
+  read = await poll(() => { lines++; key = 'key-2'; });
+  assert.deepEqual(read.calls, [{ after: 3, key: 'key-1', kept: ['strike'] }, { after: 0, key: null, kept: [] }]);
+  assert.match(read.html, /Line 2 of the fight\./);
+  read = await poll(() => { lines++; button = [false, 'The wolf is down']; });
+  assert.deepEqual(read.calls, [{ after: 4, key: 'key-2', kept: ['strike'] }]);
+  h.pending.get(activity.attemptId).resolve({ status: 'completed' });
+  await running;
+  // Once the response ends, the kept page is drawn again without a read: every line, and the card's
+  // button as the last update left it, not as the page first read it.
+  calls.length = 0;
+  await h.renderDMSession('campaign', 'gm', { reuseProjection: true });
+  const html = h.node('chronology').dataset.chronologyHtml;
+  assert.deepEqual(structuredClone(calls), [], 'the kept page is drawn again without a read');
+  for (let index = 0; index < 4; index++) assert.match(html, new RegExp(line(index).replace('.', '\\.')));
+  assert.match(html, disabled, 'the kept button follows the campaign');
+});
+
+test('on a GM-controlled creature’s turn the failed-turn choices say that leaving it ends that creature’s turn', async () => {
+  const h = harness();
+  configureGM(h);
+  const projection = {
+    campaign_id: 'campaign',
+    revision: 3,
+    player_control: { available: true, actors: [{ id: 'neri' }] },
+    surfaces: [
+      {
+        id: 'encounter',
+        renderer: 'encounter',
+        actions: [],
+        data: {
+          combat: { encounter_active: true, turn_active: true, current_actor: 'grey-wolf', active_actor: 'grey-wolf', round: 1 },
+          participants: [{ id: 'grey-wolf', data: { name: 'Grey Wolf' } }],
+        },
+      },
+    ],
+  };
+  h.state.bridge.campaign_panels = async () => projection;
+  h.state.bridge.player_projection = async () => [{ kind: 'retry', safe_payload: {
+    failed_attempt_id: 'failed', interruption_id: 'wolf-turn', saved_changes: true, can_redirect: false,
+    failure_category: 'provider_turn_needs_player', mistake: 'ruleset_failure',
+  } }];
+  await h.openCampaign('campaign', 'gm');
+  h.state.panelProjection = projection;
+  await h.openCampaign('campaign', 'gm');
+  h.state.panelProjection = projection;
+  const gate = () => h.window.SylviaGamePanels.panelGateReason();
+  let html = h.node('chronology').dataset.chronologyHtml;
+  assert.match(html, /struggling with Grey Wolf’s turn/);
+  assert.match(html, /If you stop, Grey Wolf takes no new action and its turn ends when you send your next message\./);
+  assert.match(html, /data-action="leave-interrupted-turn"[^>]*>Stop here/);
+  assert.equal(gate(), 'The GM didn’t finish Grey Wolf’s turn. Use Keep trying or Stop here in the Story.');
+  // A Stop here chosen on an earlier interruption does not speak for this one.
+  h.state.sessionActivities.get('gm').interruptChoice = { kind: 'left', interruptionId: 'earlier-wolf-turn' };
+  assert.equal(gate(), 'The GM didn’t finish Grey Wolf’s turn. Use Keep trying or Stop here in the Story.');
+  // Stop here: the card and the controls say the next message ends the wolf's turn.
+  h.state.sessionActivities.get('gm').interruptChoice = { kind: 'left', interruptionId: 'wolf-turn' };
+  await h.openCampaign('campaign', 'gm');
+  h.state.panelProjection = projection;
+  html = h.node('chronology').dataset.chronologyHtml;
+  assert.match(html, /Stopped here\. When you send your next message, Grey Wolf takes no new action, its turn ends and the game goes on\./);
+  assert.equal(gate(), 'The GM didn’t finish Grey Wolf’s turn. It ends when you send your next message.');
+  // A held message: Retry, or end the wolf's turn and send.
+  h.state.sessionActivities.get('gm').interruptChoice = { kind: 'held', text: 'I wait' };
+  await h.openCampaign('campaign', 'gm');
+  h.state.panelProjection = projection;
+  html = h.node('chronology').dataset.chronologyHtml;
+  assert.match(html, /Sylvia couldn&#39;t finish Grey Wolf’s turn\. Your message is waiting: retry the turn, or end Grey Wolf’s turn here and send your message\./);
+  assert.match(html, /data-action="discard-and-send"[^>]*>End its turn and send/);
+  assert.equal(gate(), 'The GM didn’t finish Grey Wolf’s turn. Use Retry or End its turn and send in the Story.');
+  // On the player's own turn the words stay as they were.
+  projection.surfaces[0].data.combat.current_actor = 'neri';
+  projection.surfaces[0].data.combat.active_actor = 'neri';
+  await h.openCampaign('campaign', 'gm');
+  h.state.panelProjection = projection;
+  html = h.node('chronology').dataset.chronologyHtml;
+  assert.match(html, /data-action="discard-and-send"[^>]*>Discard and send/);
+  assert.notEqual(gate().startsWith('The GM didn’t finish'), true);
 });

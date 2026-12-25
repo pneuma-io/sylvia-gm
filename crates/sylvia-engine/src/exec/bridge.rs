@@ -11,10 +11,17 @@ use std::sync::Arc;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{ParticipantMutation, StateMutation};
 
+/// The entity field healing stops at.
+pub const MAX_HP: &str = "max_hp";
+
 /// What the effect handlers and the tool executor ask of state.
 pub trait StateBridge {
     /// `"state"` always exists.
     fn entity_exists(&self, entity_id: &str) -> bool;
+    /// The ids of the entities it holds (not `"state"`), in order.
+    fn entity_ids(&self) -> Vec<String> {
+        Vec::new()
+    }
     /// A detached copy; `KeyError` for an unknown ID.
     fn get_entity(&self, entity_id: &str) -> Result<Value, ExecError>;
     fn participant_exists(&self, participant_id: &str) -> bool;
@@ -42,7 +49,7 @@ pub trait StateBridge {
     }
 
     fn heal(&mut self, entity_id: &str, amount: i64) -> Result<i64, ExecError> {
-        let (hp, maximum) = (self.read_field(entity_id, "hp")?, self.read_field(entity_id, "max_hp")?);
+        let (hp, maximum) = (self.read_field(entity_id, "hp")?, self.read_field(entity_id, MAX_HP)?);
         let (Value::Int(hp), Value::Int(maximum)) = (hp, maximum) else {
             return Err(ExecError::package_runtime("Healing target has no integer hp/max_hp"));
         };
@@ -114,6 +121,11 @@ pub trait StateBridge {
     fn register_spatial_aggregate(&mut self, _name: &str, _source: &Value) {}
     /// Records a shot effect; a bridge without one ignores shots.
     fn record_shot_effect(&mut self, _request: &Value) -> Result<(), ExecError> {
+        Ok(())
+    }
+    /// Records a `play_effect` step with the published fields its params read; a bridge without
+    /// a spatial part ignores it.
+    fn record_effect(&mut self, _request: &Value, _params: &[(String, String)]) -> Result<(), ExecError> {
         Ok(())
     }
 }
@@ -365,6 +377,14 @@ impl StateBridge for MemoryStateBridge {
         entity_id == "state" || matches!(self.entities.get(entity_id), Some(Value::Dict(_)))
     }
 
+    fn entity_ids(&self) -> Vec<String> {
+        self.entities
+            .iter()
+            .filter(|(_, value)| matches!(value, Value::Dict(_)))
+            .map(|(id, _)| id.clone())
+            .collect()
+    }
+
     fn get_entity(&self, entity_id: &str) -> Result<Value, ExecError> {
         Ok(super::context::deep_copy(&Value::dict(self.entity(entity_id)?.clone())))
     }
@@ -536,6 +556,13 @@ impl StateBridge for MemoryStateBridge {
         // The scene read touches only package state, never the spatial part held aside here.
         let mut spatial = std::mem::take(&mut self.spatial);
         let result = spatial.record_shot(request, |path| self.scene_at(path));
+        self.spatial = spatial;
+        result
+    }
+
+    fn record_effect(&mut self, request: &Value, params: &[(String, String)]) -> Result<(), ExecError> {
+        let mut spatial = std::mem::take(&mut self.spatial);
+        let result = spatial.record_effect(request, params, |path| self.scene_at(path));
         self.spatial = spatial;
         result
     }

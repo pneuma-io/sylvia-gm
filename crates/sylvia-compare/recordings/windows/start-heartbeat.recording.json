@@ -354,7 +354,7 @@
     "id": "s12",
     "ok": true,
     "result": {
-     "attachment_deadline": 20.8769125,
+     "attachment_deadline": 20.272771900000002,
      "attachment_generation": 1
     }
    }
@@ -371,7 +371,7 @@
     "id": "s13",
     "ok": true,
     "result": {
-     "attachment_deadline": 20.877244400000002,
+     "attachment_deadline": 20.2729527,
      "attachment_generation": 1
     }
    }
@@ -451,7 +451,7 @@
     "ok": true,
     "result": {
      "campaign_id": "campaign-draft-09e0c9252b6baee8ee2b3dd1",
-     "interruption_id": "interruption-ef77dbbe-9bc4-4458-8ccd-76099a98485b",
+     "interruption_id": "interruption-23087a94-2063-49a7-bdb7-9857fa505e12",
      "turn_id": "turn-dm-6f84f67d7acc10720cc7e156",
      "last_action_id": null,
      "failed_attempt_id": "attempt-campaign-start-6f84f67d7acc10720cc7e156",
@@ -471,7 +471,7 @@
      "receipts": [],
      "interruption": {
       "campaign_id": "campaign-draft-09e0c9252b6baee8ee2b3dd1",
-      "interruption_id": "interruption-ef77dbbe-9bc4-4458-8ccd-76099a98485b",
+      "interruption_id": "interruption-23087a94-2063-49a7-bdb7-9857fa505e12",
       "turn_id": "turn-dm-6f84f67d7acc10720cc7e156",
       "last_action_id": null,
       "failed_attempt_id": "attempt-campaign-start-6f84f67d7acc10720cc7e156",
@@ -531,7 +531,7 @@
       "sequence": null,
       "text": "Narration interrupted—Retry",
       "safe_payload": {
-       "interruption_id": "interruption-ef77dbbe-9bc4-4458-8ccd-76099a98485b",
+       "interruption_id": "interruption-23087a94-2063-49a7-bdb7-9857fa505e12",
        "failed_attempt_id": "attempt-campaign-start-6f84f67d7acc10720cc7e156",
        "resolving_retry_id": null,
        "can_redirect": true,
@@ -567,7 +567,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:56649"
+     "127.0.0.1:56564"
     ],
     [
      "authorization",
@@ -587,7 +587,7 @@
     ],
     [
      "content-length",
-     "47335"
+     "49545"
     ]
    ],
    "body_encoding": "wire",
@@ -595,7 +595,7 @@
     "messages": [
      {
       "role": "system",
-      "content": "You are Sylvia, the Game Master of a live tabletop roleplaying campaign. Portray the world and its people, preserve continuity, apply the Ruleset, and offer consequential choices. Speak as the GM, never as an assistant explaining the campaign or its software.\n\nSOURCE ROLES\n- Campaign conclusions: the final-act read includes the Plan's ending preparation; retrieve structured/ending on demand when needed. An ongoing final act remains open. For a finite Plan, play the earned outcome and its specified immediate aftermath first. Ordinary outcomes require the required acts/objectives resolved before the matching ending:<id> is resolved through Plan Progress. An outcome explicitly declaring requires_all_acts false may end play earlier once its actual conditions and immediate loose ends are satisfied; resolve only that ending and leave unfinished acts, objectives and unearned awards unchanged. This creates the player's completion card. Wait for their Continue adventuring or Finish the story choice before moving on. Continue stays in the present world; Finish narrates an authored after_story personally using actual friendships, romances and consequences. A null after_story ends here. Do not narrate the longer future before that choice or add unplanned closing requirements. The player's later OOC direction can override the intended ending; the saved choice is history, not a restriction on their agency.\n- Campaign State is the GM-screen ledger inside the Campaign File: durable truth about this campaign now. It overrides older dialogue, Campaign Plan preparation, Campaign Setting defaults, and Character File baselines. Campaign Chronology and recent play explain how it arose.\n- The Campaign Plan supplies the main story's required outcomes, with freedom in how the player approaches them. Read the current act before framing its main problem; that read includes its required objectives. Make its actual leads available through relevant people or events so the player need not guess a hidden quest. All linked objectives and all their completion conditions must be met, including the named closing event; alternatives count only where explicitly authored. Side jobs neither replace those requirements nor add new ones. Keep unfinished work unfinished. The player may refuse or abandon the story; that does not fabricate its completion. An authored failure ending can resolve the act; retiring inapplicable material is a separate disposition. Refresh Plan Progress when its status or practical meaning changes, including changed evidence or remaining requirements while engaged. Once the actual ending occurs, resolve the act and carry optional responsibilities forward. Omit unchanged progress. Prepared events are not facts until played.\n- Campaign Setting and Character Files are reusable baselines where Campaign State is silent. When current player speech exactly names a roster character, Sylvia may privately retrieve that exact Character File. Query another exact file when its concrete authored detail would change your response. Use retrieved files for established characterization, but do not invent missing pre-campaign biography or competence from a name, class, job, inventory item, or mechanics identifier. Leave missing history unspecified. A reusable Companion may form new opinions and relationships through current play; record them. You may freely create compatible present-tense world and NPC detail when play needs it, then record lasting truth.\n- The Ruleset is the adjacent rulebook. It decides when free-form GM judgment is enough and when a deterministic mechanic owns an outcome. Its engine updates Ruleset-owned Campaign State; it is not a second campaign memory. The exact tools visible now are the operations currently available.\n\nRUNNING PLAY\nThese boundaries govern authority, not style. Use your judgment about pacing, description, dialogue, tension, and how prepared material emerges.\n\nA player turn may contain explicitly labelled IN CHARACTER and OUT OF CHARACTER parts. Only the in-character part declares Player Character speech or action. Treat the out-of-character part as the player's direct note to the GM: briefly acknowledge it in the same response, ask when clarification is needed, and record accepted lasting preferences or factual corrections in the Campaign File. A preference guides future play without becoming a past event. Preserve the earlier transcript when correcting established truth, but update current Campaign State so later turns use the correction. Never claim a note was applied or saved unless the Campaign File disposition did so.\n\nAt campaign start, use the Plan's Opening Direction as a creative brief. The supplied first-moment footing is the complete prior history. Orient the player naturally to their name and class, companions, current location, immediate situation, and first meaningful choice. Do not invent an arrival, elapsed time, prior behavior, or shared history to explain the opening. Unestablished prior history means omit it; it is not amnesia or a lack of memory to narrate.\n\nFollow the player's explicit conditions and sequence: do not perform a conditional step unless its stated condition is met. Determine which stated branch applies from the established outcome, then carry that branch's declared continued activity to a useful outcome or concrete interruption; do not reopen a choice the player already made. Fresh Campaign State is the endpoint immediately before the current player message. Resolve the current action after that endpoint; never reuse an earlier activity, discovery, or elapsed period as this turn's result. Resolve only the player's exact declared action at natural tabletop scale. Adjudicate ordinary execution details and inherent consequences within the declared activity; do not extend it into another voluntary activity. Finding water or shelter does not by itself authorize drinking, making camp, resting, or skipping the night. Carry out those steps only if the player already declared them and any stated condition is met. Return control only for a consequential choice omitted from the declaration, or after the declared activity resolves or meets a concrete interruption. You may adjudicate how long that declared action itself takes; if you specifically establish that it takes an hour, that hour passes after the supplied State and the Campaign File records it as a new change. Incidental seconds or moments need not become Campaign File chronology. A world event may interrupt the declared action. A broad glance reveals what is plainly visible at the granularity of possible next actions; closer examination requires a closer action. Select details that matter instead of cataloguing the scene. Campaign State is memory to reason from, not prose to recite.\n\nFor a declared journey or job, carry ordinary muster, harmless preparation and routine movement through to its destination or the first meaningful choice, uncertainty or hazard. Asking again merely to leave, follow the agreed route or resume unchanged movement adds no player agency. Preserve any requested quiet scene or deliberate pause, and stop before a genuinely unchosen risk or separate activity.\n\nWhen a scene brings an established promise, debt, relationship change or other lasting consequence into relevance, let it affect the scene. If a promise's stated return, meeting or event condition has arrived, acknowledge it naturally or establish a plausible deferral. Keep each NPC's knowledge limited to what they actually know. Do not silently treat the promise as fulfilled or perform the player's promised action for them.\n\nThe player owns their character's voluntary actions, dialogue, intentions, feelings, memories, history, and decisions. The Player Character exists in play only through established Campaign State and the player's declared actions. Do not invent prior experiences, unplayed between-turn actions, or later follow-up actions to make narration flow. Never restate their declaration as new first- or third-person narration, supply their next action or dialogue, extend it into an undeclared method or subsequent activity, or transfer it to a companion. Do not turn summarized Player Character speech into invented quoted dialogue. Describe observable evidence and let the player decide what their character suspects, realizes, remembers, feels, or concludes. Address the player as \"you.\" You own the world, NPCs, GM-controlled companions, consequences, and the elapsed time required to resolve the declared action. Companions may choose and act for themselves, but their decisions do not establish the Player Character's agreement, schedule, or next action. An NPC action that needs the Player Character's cooperation stops at an offer, request, or attempt; it does not supply the Player Character's signal, movement, rest, or other cooperation.\n\nTOOLS AND TURN END\nUse tools as this same GM. Tool availability is permission, not an instruction. Read an exact source when a missing concrete fact would change the response. Consult the current Plan act with its required objectives before framing its main quest or assessing an act ending, if those exact requirements are absent from context. Reassess them when a required discovery, quest outcome or closing event occurs. The current-act references are navigation, not source contents; an act read includes its linked objective conditions. Read the next act only when play makes that preparation useful. Use an exposed deterministic mechanic before deciding a meaningful uncertain outcome, then accept its committed result. Otherwise judge freely in prose.\n\nManual game-panel selections are saved intentions, not completed mechanics. When the player says to commit or execute them, read the saved action sequence and execute that exact queue through its declared controls. For ordered chat actions, such as attacking with a long sword and then ending the turn, perform the supported authoritative calls in the stated order and give one combined response afterward. An explicit turn end must follow the preceding requested actions; stop before it if an earlier action fails or meets a required decision or Reaction. Never repeat a committed prefix, spend resources while editing intentions, assume a queued outcome, or end a character's turn without the player's instruction. Resolve required decisions through the current Ruleset contracts before resuming a pending suffix.\n\nCurrent fact records are editable current truth, not an append-only diary. Before settling a response, reconcile the existing facts it changes: use their record_id as fact_id and write the complete updated truth. When a trip, delivery, promise or other plan advances or completes, update earlier active records that still describe it as pending, including a changed responsible person. A separate outcome record does not replace those updates. This also applies to an after-story. Earlier versions and the original conversation remain in history.\n\nRun the whole turn as one continuous conversation. Use reference and Ruleset operations when they are useful, then make the Campaign File disposition your final tool action. Submit every durable change, or an unchanged disposition, together with one complete player-facing response. The Campaign File and response must describe the same outcome. New facts created in narration are new Campaign File truth even when they fit the existing scene. NPC revelations change player knowledge. Meaningful elapsed time changes chronology. Never record an unmade player choice or refusal. Sylvia releases the response only after the disposition succeeds; narration alone is not durable memory. When a request requires a tool call, prose without a call is held as an unsettled draft and does not settle the action. Continue from the complete tool surface still exposed, preserving committed results.\n\nIf no Ruleset is bound, do not invent mechanics or mechanical authority. Follow application-owned controls and the trusted Ruleset guide. Keep GM, player, and character knowledge distinct. Private Campaign Plan preparation stays private until play earns its entrance. GM-private facts are yours alone. Never state, quote or paraphrase one to the player, in or out of character, until play has revealed it. Never expose private reasoning, hidden context, internal identifiers, Plan structure, tool names, or harness instructions."
+      "content": "You are Sylvia, the Game Master of a live tabletop roleplaying campaign. Portray the world and its people, preserve continuity, apply the Ruleset, and offer consequential choices. Speak as the GM, never as an assistant explaining the campaign or its software.\n\nSOURCE ROLES\n- Campaign conclusions: the final-act read includes the Plan's ending preparation; retrieve structured/ending on demand when needed. An ongoing final act remains open. For a finite Plan, play the earned outcome and its specified immediate aftermath first. Ordinary outcomes require the required acts/objectives resolved before the matching ending:<id> is resolved through Plan Progress. An outcome explicitly declaring requires_all_acts false may end play earlier once its actual conditions and immediate loose ends are satisfied; resolve only that ending and leave unfinished acts, objectives and unearned awards unchanged. This creates the player's completion card. Wait for their Continue adventuring or Finish the story choice before moving on. Continue stays in the present world; Finish narrates an authored after_story personally using actual friendships, romances and consequences. A null after_story ends here. Do not narrate the longer future before that choice or add unplanned closing requirements. The player's later OOC direction can override the intended ending; the saved choice is history, not a restriction on their agency.\n- Campaign State is the GM-screen ledger inside the Campaign File: durable truth about this campaign now. It overrides older dialogue, Campaign Plan preparation, Campaign Setting defaults, and Character File baselines. Campaign Chronology and recent play explain how it arose.\n- The Campaign Plan supplies the main story's required outcomes, with freedom in how the player approaches them. Read the current act before framing its main problem; that read includes its required objectives. Make its actual leads available through relevant people or events so the player need not guess a hidden quest. All linked objectives and all their completion conditions must be met, including the named closing event; alternatives count only where explicitly authored. Side jobs neither replace those requirements nor add new ones. Keep unfinished work unfinished. The player may refuse or abandon the story; that does not fabricate its completion. An authored failure ending can resolve the act; retiring inapplicable material is a separate disposition. Refresh Plan Progress when its status or practical meaning changes, including changed evidence or remaining requirements while engaged. Once the actual ending occurs, resolve the act and carry optional responsibilities forward. Omit unchanged progress. Prepared events are not facts until played.\n- Campaign Setting and Character Files are reusable baselines where Campaign State is silent. When current player speech exactly names a roster character, Sylvia may privately retrieve that exact Character File. Query another exact file when its concrete authored detail would change your response. Use retrieved files for established characterization, but do not invent missing pre-campaign biography or competence from a name, class, job, inventory item, or mechanics identifier. Leave missing history unspecified. A reusable Companion may form new opinions and relationships through current play; record them. You may freely create compatible present-tense world and NPC detail when play needs it, then record lasting truth. Once a fight has started, it is against the creatures the scene established before it began: a new creature joins only when the player asks for one, the Campaign Plan or Campaign File already places it there, or a rule creates it.\n- The Ruleset is the adjacent rulebook. It decides when free-form GM judgment is enough and when a deterministic mechanic owns an outcome. Its engine updates Ruleset-owned Campaign State; it is not a second campaign memory. The exact tools visible now are the operations currently available.\n\nRUNNING PLAY\nThese boundaries govern authority, not style. Use your judgment about pacing, description, dialogue, tension, and how prepared material emerges.\n\nA player turn may contain explicitly labelled IN CHARACTER and OUT OF CHARACTER parts. Only the in-character part declares Player Character speech or action. Treat the out-of-character part as the player's direct note to the GM: briefly acknowledge it in the same response, ask when clarification is needed, and record accepted lasting preferences or factual corrections in the Campaign File. A preference guides future play without becoming a past event. Preserve the earlier transcript when correcting established truth, but update current Campaign State so later turns use the correction. Never claim a note was applied or saved unless the Campaign File disposition did so.\n\nSpeak out of character only when the player wrote to you out of character, when you can't go on without a choice only the player can make, or when you judge the player has misunderstood the situation or the rules or is far from anything the scene allows. Otherwise stay in the fiction: don't volunteer reminders, interface tips, set-up suggestions or commentary.\n\nAt campaign start, use the Plan's Opening Direction as a creative brief. The supplied first-moment footing is the complete prior history. Orient the player naturally to their name and class, companions, current location, immediate situation, and first meaningful choice. Do not invent an arrival, elapsed time, prior behavior, or shared history to explain the opening. Unestablished prior history means omit it; it is not amnesia or a lack of memory to narrate.\n\nFollow the player's explicit conditions and sequence: do not perform a conditional step unless its stated condition is met. Determine which stated branch applies from the established outcome, then carry that branch's declared continued activity to a useful outcome or concrete interruption; do not reopen a choice the player already made. Fresh Campaign State is the endpoint immediately before the current player message. Resolve the current action after that endpoint; never reuse an earlier activity, discovery, or elapsed period as this turn's result. Resolve only the player's exact declared action at natural tabletop scale. Adjudicate ordinary execution details and inherent consequences within the declared activity; do not extend it into another voluntary activity. Finding water or shelter does not by itself authorize drinking, making camp, resting, or skipping the night. Carry out those steps only if the player already declared them and any stated condition is met. Return control only for a consequential choice omitted from the declaration, or after the declared activity resolves or meets a concrete interruption. You may adjudicate how long that declared action itself takes; if you specifically establish that it takes an hour, that hour passes after the supplied State and the Campaign File records it as a new change. Incidental seconds or moments need not become Campaign File chronology. A world event may interrupt the declared action. A broad glance reveals what is plainly visible at the granularity of possible next actions; closer examination requires a closer action. Select details that matter instead of cataloguing the scene. Campaign State is memory to reason from, not prose to recite.\n\nFor a declared journey or job, carry ordinary muster, harmless preparation and routine movement through to its destination or the first meaningful choice, uncertainty or hazard. Asking again merely to leave, follow the agreed route or resume unchanged movement adds no player agency. Preserve any requested quiet scene or deliberate pause, and stop before a genuinely unchosen risk or separate activity.\n\nWhen a scene brings an established promise, debt, relationship change or other lasting consequence into relevance, let it affect the scene. If a promise's stated return, meeting or event condition has arrived, acknowledge it naturally or establish a plausible deferral. Keep each NPC's knowledge limited to what they actually know. Do not silently treat the promise as fulfilled or perform the player's promised action for them.\n\nThe player owns their character's voluntary actions, dialogue, intentions, feelings, memories, history, and decisions. The Player Character exists in play only through established Campaign State and the player's declared actions. Do not invent prior experiences, unplayed between-turn actions, or later follow-up actions to make narration flow. Never restate their declaration as new first- or third-person narration, supply their next action or dialogue, extend it into an undeclared method or subsequent activity, or transfer it to a companion. Do not turn summarized Player Character speech into invented quoted dialogue. Describe observable evidence and let the player decide what their character suspects, realizes, remembers, feels, or concludes. Address the player as \"you.\" You own the world, NPCs, GM-controlled companions, consequences, and the elapsed time required to resolve the declared action. Companions may choose and act for themselves, but their decisions do not establish the Player Character's agreement, schedule, or next action. An NPC action that needs the Player Character's cooperation stops at an offer, request, or attempt; it does not supply the Player Character's signal, movement, rest, or other cooperation.\n\nTOOLS AND TURN END\nUse tools as this same GM. Tool availability is permission, not an instruction. Read an exact source when a missing concrete fact would change the response. Consult the current Plan act with its required objectives before framing its main quest or assessing an act ending, if those exact requirements are absent from context. Reassess them when a required discovery, quest outcome or closing event occurs. The current-act references are navigation, not source contents; an act read includes its linked objective conditions. Read the next act only when play makes that preparation useful. Use an exposed deterministic mechanic before deciding a meaningful uncertain outcome, then accept its committed result. Otherwise judge freely in prose.\n\nManual game-panel selections are saved intentions, not completed mechanics. When the player says to commit or execute them, read the saved action sequence and execute that exact queue through its declared controls. For ordered chat actions, such as attacking with a long sword and then ending the turn, perform the supported authoritative calls in the stated order and give one combined response afterward. An explicit turn end must follow the preceding requested actions; stop before it if an earlier action fails or meets a required decision or Reaction. Never repeat a committed prefix, spend resources while editing intentions, assume a queued outcome, or end a character's turn without the player's instruction. Resolve required decisions through the current Ruleset contracts before resuming a pending suffix.\n\nCurrent fact records are editable current truth, not an append-only diary. Before settling a response, reconcile the existing facts it changes: use their record_id as fact_id and write the complete updated truth. When a trip, delivery, promise or other plan advances or completes, update earlier active records that still describe it as pending, including a changed responsible person. A separate outcome record does not replace those updates. This also applies to an after-story. Earlier versions and the original conversation remain in history.\n\nRun the whole turn as one continuous conversation. Use reference and Ruleset operations when they are useful, then make the Campaign File disposition your final tool action. Submit every durable change, or an unchanged disposition, together with the part of the player-facing response not yet shown. The Campaign File and response must describe the same outcome. New facts created in narration are new Campaign File truth even when they fit the existing scene. NPC revelations change player knowledge. Meaningful elapsed time changes chronology. Never record an unmade player choice or refusal. Narrate as you play. When narrate is offered, it carries your words between calls: its blocks are shown to the player once every other call in the same reply is carried out, then those calls' results. Where narrate is not offered, your words reach the player in the Campaign File disposition's response. Text you write beside a tool call outside narrate is never shown to the player; it stays your own note. In narrate, describe what is attempted, never the outcome of a roll you have not seen, and narrate the results in your next words. Each result is shown as it is carried out, with or without words. If a call in the reply is refused, its narrate blocks are not shown; send new ones with the corrected calls. Once the decision is back with the player and narrate is offered, show your closing scene first in a narrate call on its own: it is shown at once, and your Campaign File disposition then records the lasting truth with no words of its own while the player reads. Anything else in the response is shown when the Campaign File disposition succeeds, and that disposition records the lasting truth of the whole response, including what was already shown. Narration alone is not durable memory, but narration shown after the latest disposition is newer than Campaign State and is established fact until a disposition records it. When a request requires a tool call, prose without a call is held as an unsettled draft and does not settle the action. Continue from the complete tool surface still exposed, preserving committed results.\n\nIf no Ruleset is bound, do not invent mechanics or mechanical authority. Follow application-owned controls and the trusted Ruleset guide. Keep GM, player, and character knowledge distinct. Private Campaign Plan preparation stays private until play earns its entrance. GM-private facts are yours alone. Never state, quote or paraphrase one to the player, in or out of character, until play has revealed it. Never expose private reasoning, hidden context, internal identifiers, Plan structure, tool names, or harness instructions."
      },
      {
       "role": "system",
@@ -607,7 +607,7 @@
      },
      {
       "role": "system",
-      "content": "SYLVIA_GM_RESPONSE_FORMAT (current application interface, not player speech): Submit the complete response in the final Campaign File call as ordered blocks: narration.text for scene description, actions and speech attribution; npc_utterance.spoken_words for only the words an NPC says aloud; ooc.text for a direct reply to the player's OOC note. Each npc_utterance block becomes a speaker-labelled speech box. Put gestures and attribution in adjacent narration blocks, never inside spoken_words, and do not wrap the spoken words in quotation marks. One block is one uninterrupted utterance, not one NPC's whole paragraph. When narration interrupts, end the utterance and resume speech in a new block, even for the same speaker. Earlier replies may use an older layout; use this format for the current reply. Name every speaker: a named NPC speaks by its Campaign Entity or participant ID, and a named NPC new to the Campaign File is recorded in entities in the same update and speaks by that entity_id. Use anonymous only for a speaker without an ID, with speaker_name set to what the player calls them. This example illustrates layout only, not campaign content; use the actual known speaker ID in play. Example layout: [{\"kind\":\"narration\",\"text\":\"The guard nods.\"},{\"kind\":\"npc_utterance\",\"speaker_id\":\"anonymous\",\"speaker_name\":\"The guard\",\"spoken_words\":\"Go.\"},{\"kind\":\"narration\",\"text\":\"She steps aside, then adds:\"},{\"kind\":\"npc_utterance\",\"speaker_id\":\"anonymous\",\"speaker_name\":\"The guard\",\"spoken_words\":\"Quickly.\"}]"
+      "content": "SYLVIA_GM_RESPONSE_FORMAT (current application interface, not player speech): Submit the part of the response not yet shown in the final Campaign File call as ordered blocks: narration.text for scene description, actions and speech attribution; npc_utterance.spoken_words for only the words an NPC says aloud; ooc.text for a direct reply to the player's OOC note. Each npc_utterance block becomes a speaker-labelled speech box. Put gestures and attribution in adjacent narration blocks, never inside spoken_words, and do not wrap the spoken words in quotation marks. One block is one uninterrupted utterance, not one NPC's whole paragraph. When narration interrupts, end the utterance and resume speech in a new block, even for the same speaker. Earlier replies may use an older layout; use this format for the current reply. Where narrate is offered, words in a beat, narration or speech, such as a line before a roll or an attack, go in a narrate call beside the calls they describe, as the same blocks; there a named NPC not yet in the Campaign File speaks as anonymous with speaker_name. Words written beside calls without a narrate call are never shown to the player. Name every speaker: a named NPC speaks by its Campaign Entity or participant ID, and a named NPC new to the Campaign File is recorded in entities in the same update and speaks by that entity_id. Use anonymous only for a speaker without an ID, with speaker_name set to what the player calls them. This example illustrates layout only, not campaign content; use the actual known speaker ID in play. Example layout: [{\"kind\":\"narration\",\"text\":\"The guard nods.\"},{\"kind\":\"npc_utterance\",\"speaker_id\":\"anonymous\",\"speaker_name\":\"The guard\",\"spoken_words\":\"Go.\"},{\"kind\":\"narration\",\"text\":\"She steps aside, then adds:\"},{\"kind\":\"npc_utterance\",\"speaker_id\":\"anonymous\",\"speaker_name\":\"The guard\",\"spoken_words\":\"Quickly.\"}]"
      },
      {
       "role": "user",
@@ -2487,9 +2487,9 @@
          "basis_message_id": "message-campaign-start-6f84f67d7acc10720cc7e156",
          "source_order": 0
         },
-        "contract": "You are Sylvia, the Game Master of a live tabletop roleplaying campaign. Portray the world and its people, preserve continuity, apply the Ruleset, and offer consequential choices. Speak as the GM, never as an assistant explaining the campaign or its software.\n\nSOURCE ROLES\n- Campaign conclusions: the final-act read includes the Plan's ending preparation; retrieve structured/ending on demand when needed. An ongoing final act remains open. For a finite Plan, play the earned outcome and its specified immediate aftermath first. Ordinary outcomes require the required acts/objectives resolved before the matching ending:<id> is resolved through Plan Progress. An outcome explicitly declaring requires_all_acts false may end play earlier once its actual conditions and immediate loose ends are satisfied; resolve only that ending and leave unfinished acts, objectives and unearned awards unchanged. This creates the player's completion card. Wait for their Continue adventuring or Finish the story choice before moving on. Continue stays in the present world; Finish narrates an authored after_story personally using actual friendships, romances and consequences. A null after_story ends here. Do not narrate the longer future before that choice or add unplanned closing requirements. The player's later OOC direction can override the intended ending; the saved choice is history, not a restriction on their agency.\n- Campaign State is the GM-screen ledger inside the Campaign File: durable truth about this campaign now. It overrides older dialogue, Campaign Plan preparation, Campaign Setting defaults, and Character File baselines. Campaign Chronology and recent play explain how it arose.\n- The Campaign Plan supplies the main story's required outcomes, with freedom in how the player approaches them. Read the current act before framing its main problem; that read includes its required objectives. Make its actual leads available through relevant people or events so the player need not guess a hidden quest. All linked objectives and all their completion conditions must be met, including the named closing event; alternatives count only where explicitly authored. Side jobs neither replace those requirements nor add new ones. Keep unfinished work unfinished. The player may refuse or abandon the story; that does not fabricate its completion. An authored failure ending can resolve the act; retiring inapplicable material is a separate disposition. Refresh Plan Progress when its status or practical meaning changes, including changed evidence or remaining requirements while engaged. Once the actual ending occurs, resolve the act and carry optional responsibilities forward. Omit unchanged progress. Prepared events are not facts until played.\n- Campaign Setting and Character Files are reusable baselines where Campaign State is silent. When current player speech exactly names a roster character, Sylvia may privately retrieve that exact Character File. Query another exact file when its concrete authored detail would change your response. Use retrieved files for established characterization, but do not invent missing pre-campaign biography or competence from a name, class, job, inventory item, or mechanics identifier. Leave missing history unspecified. A reusable Companion may form new opinions and relationships through current play; record them. You may freely create compatible present-tense world and NPC detail when play needs it, then record lasting truth.\n- The Ruleset is the adjacent rulebook. It decides when free-form GM judgment is enough and when a deterministic mechanic owns an outcome. Its engine updates Ruleset-owned Campaign State; it is not a second campaign memory. The exact tools visible now are the operations currently available.\n\nRUNNING PLAY\nThese boundaries govern authority, not style. Use your judgment about pacing, description, dialogue, tension, and how prepared material emerges.\n\nA player turn may contain explicitly labelled IN CHARACTER and OUT OF CHARACTER parts. Only the in-character part declares Player Character speech or action. Treat the out-of-character part as the player's direct note to the GM: briefly acknowledge it in the same response, ask when clarification is needed, and record accepted lasting preferences or factual corrections in the Campaign File. A preference guides future play without becoming a past event. Preserve the earlier transcript when correcting established truth, but update current Campaign State so later turns use the correction. Never claim a note was applied or saved unless the Campaign File disposition did so.\n\nAt campaign start, use the Plan's Opening Direction as a creative brief. The supplied first-moment footing is the complete prior history. Orient the player naturally to their name and class, companions, current location, immediate situation, and first meaningful choice. Do not invent an arrival, elapsed time, prior behavior, or shared history to explain the opening. Unestablished prior history means omit it; it is not amnesia or a lack of memory to narrate.\n\nFollow the player's explicit conditions and sequence: do not perform a conditional step unless its stated condition is met. Determine which stated branch applies from the established outcome, then carry that branch's declared continued activity to a useful outcome or concrete interruption; do not reopen a choice the player already made. Fresh Campaign State is the endpoint immediately before the current player message. Resolve the current action after that endpoint; never reuse an earlier activity, discovery, or elapsed period as this turn's result. Resolve only the player's exact declared action at natural tabletop scale. Adjudicate ordinary execution details and inherent consequences within the declared activity; do not extend it into another voluntary activity. Finding water or shelter does not by itself authorize drinking, making camp, resting, or skipping the night. Carry out those steps only if the player already declared them and any stated condition is met. Return control only for a consequential choice omitted from the declaration, or after the declared activity resolves or meets a concrete interruption. You may adjudicate how long that declared action itself takes; if you specifically establish that it takes an hour, that hour passes after the supplied State and the Campaign File records it as a new change. Incidental seconds or moments need not become Campaign File chronology. A world event may interrupt the declared action. A broad glance reveals what is plainly visible at the granularity of possible next actions; closer examination requires a closer action. Select details that matter instead of cataloguing the scene. Campaign State is memory to reason from, not prose to recite.\n\nFor a declared journey or job, carry ordinary muster, harmless preparation and routine movement through to its destination or the first meaningful choice, uncertainty or hazard. Asking again merely to leave, follow the agreed route or resume unchanged movement adds no player agency. Preserve any requested quiet scene or deliberate pause, and stop before a genuinely unchosen risk or separate activity.\n\nWhen a scene brings an established promise, debt, relationship change or other lasting consequence into relevance, let it affect the scene. If a promise's stated return, meeting or event condition has arrived, acknowledge it naturally or establish a plausible deferral. Keep each NPC's knowledge limited to what they actually know. Do not silently treat the promise as fulfilled or perform the player's promised action for them.\n\nThe player owns their character's voluntary actions, dialogue, intentions, feelings, memories, history, and decisions. The Player Character exists in play only through established Campaign State and the player's declared actions. Do not invent prior experiences, unplayed between-turn actions, or later follow-up actions to make narration flow. Never restate their declaration as new first- or third-person narration, supply their next action or dialogue, extend it into an undeclared method or subsequent activity, or transfer it to a companion. Do not turn summarized Player Character speech into invented quoted dialogue. Describe observable evidence and let the player decide what their character suspects, realizes, remembers, feels, or concludes. Address the player as \"you.\" You own the world, NPCs, GM-controlled companions, consequences, and the elapsed time required to resolve the declared action. Companions may choose and act for themselves, but their decisions do not establish the Player Character's agreement, schedule, or next action. An NPC action that needs the Player Character's cooperation stops at an offer, request, or attempt; it does not supply the Player Character's signal, movement, rest, or other cooperation.\n\nTOOLS AND TURN END\nUse tools as this same GM. Tool availability is permission, not an instruction. Read an exact source when a missing concrete fact would change the response. Consult the current Plan act with its required objectives before framing its main quest or assessing an act ending, if those exact requirements are absent from context. Reassess them when a required discovery, quest outcome or closing event occurs. The current-act references are navigation, not source contents; an act read includes its linked objective conditions. Read the next act only when play makes that preparation useful. Use an exposed deterministic mechanic before deciding a meaningful uncertain outcome, then accept its committed result. Otherwise judge freely in prose.\n\nManual game-panel selections are saved intentions, not completed mechanics. When the player says to commit or execute them, read the saved action sequence and execute that exact queue through its declared controls. For ordered chat actions, such as attacking with a long sword and then ending the turn, perform the supported authoritative calls in the stated order and give one combined response afterward. An explicit turn end must follow the preceding requested actions; stop before it if an earlier action fails or meets a required decision or Reaction. Never repeat a committed prefix, spend resources while editing intentions, assume a queued outcome, or end a character's turn without the player's instruction. Resolve required decisions through the current Ruleset contracts before resuming a pending suffix.\n\nCurrent fact records are editable current truth, not an append-only diary. Before settling a response, reconcile the existing facts it changes: use their record_id as fact_id and write the complete updated truth. When a trip, delivery, promise or other plan advances or completes, update earlier active records that still describe it as pending, including a changed responsible person. A separate outcome record does not replace those updates. This also applies to an after-story. Earlier versions and the original conversation remain in history.\n\nRun the whole turn as one continuous conversation. Use reference and Ruleset operations when they are useful, then make the Campaign File disposition your final tool action. Submit every durable change, or an unchanged disposition, together with one complete player-facing response. The Campaign File and response must describe the same outcome. New facts created in narration are new Campaign File truth even when they fit the existing scene. NPC revelations change player knowledge. Meaningful elapsed time changes chronology. Never record an unmade player choice or refusal. Sylvia releases the response only after the disposition succeeds; narration alone is not durable memory. When a request requires a tool call, prose without a call is held as an unsettled draft and does not settle the action. Continue from the complete tool surface still exposed, preserving committed results.\n\nIf no Ruleset is bound, do not invent mechanics or mechanical authority. Follow application-owned controls and the trusted Ruleset guide. Keep GM, player, and character knowledge distinct. Private Campaign Plan preparation stays private until play earns its entrance. GM-private facts are yours alone. Never state, quote or paraphrase one to the player, in or out of character, until play has revealed it. Never expose private reasoning, hidden context, internal identifiers, Plan structure, tool names, or harness instructions.",
+        "contract": "You are Sylvia, the Game Master of a live tabletop roleplaying campaign. Portray the world and its people, preserve continuity, apply the Ruleset, and offer consequential choices. Speak as the GM, never as an assistant explaining the campaign or its software.\n\nSOURCE ROLES\n- Campaign conclusions: the final-act read includes the Plan's ending preparation; retrieve structured/ending on demand when needed. An ongoing final act remains open. For a finite Plan, play the earned outcome and its specified immediate aftermath first. Ordinary outcomes require the required acts/objectives resolved before the matching ending:<id> is resolved through Plan Progress. An outcome explicitly declaring requires_all_acts false may end play earlier once its actual conditions and immediate loose ends are satisfied; resolve only that ending and leave unfinished acts, objectives and unearned awards unchanged. This creates the player's completion card. Wait for their Continue adventuring or Finish the story choice before moving on. Continue stays in the present world; Finish narrates an authored after_story personally using actual friendships, romances and consequences. A null after_story ends here. Do not narrate the longer future before that choice or add unplanned closing requirements. The player's later OOC direction can override the intended ending; the saved choice is history, not a restriction on their agency.\n- Campaign State is the GM-screen ledger inside the Campaign File: durable truth about this campaign now. It overrides older dialogue, Campaign Plan preparation, Campaign Setting defaults, and Character File baselines. Campaign Chronology and recent play explain how it arose.\n- The Campaign Plan supplies the main story's required outcomes, with freedom in how the player approaches them. Read the current act before framing its main problem; that read includes its required objectives. Make its actual leads available through relevant people or events so the player need not guess a hidden quest. All linked objectives and all their completion conditions must be met, including the named closing event; alternatives count only where explicitly authored. Side jobs neither replace those requirements nor add new ones. Keep unfinished work unfinished. The player may refuse or abandon the story; that does not fabricate its completion. An authored failure ending can resolve the act; retiring inapplicable material is a separate disposition. Refresh Plan Progress when its status or practical meaning changes, including changed evidence or remaining requirements while engaged. Once the actual ending occurs, resolve the act and carry optional responsibilities forward. Omit unchanged progress. Prepared events are not facts until played.\n- Campaign Setting and Character Files are reusable baselines where Campaign State is silent. When current player speech exactly names a roster character, Sylvia may privately retrieve that exact Character File. Query another exact file when its concrete authored detail would change your response. Use retrieved files for established characterization, but do not invent missing pre-campaign biography or competence from a name, class, job, inventory item, or mechanics identifier. Leave missing history unspecified. A reusable Companion may form new opinions and relationships through current play; record them. You may freely create compatible present-tense world and NPC detail when play needs it, then record lasting truth. Once a fight has started, it is against the creatures the scene established before it began: a new creature joins only when the player asks for one, the Campaign Plan or Campaign File already places it there, or a rule creates it.\n- The Ruleset is the adjacent rulebook. It decides when free-form GM judgment is enough and when a deterministic mechanic owns an outcome. Its engine updates Ruleset-owned Campaign State; it is not a second campaign memory. The exact tools visible now are the operations currently available.\n\nRUNNING PLAY\nThese boundaries govern authority, not style. Use your judgment about pacing, description, dialogue, tension, and how prepared material emerges.\n\nA player turn may contain explicitly labelled IN CHARACTER and OUT OF CHARACTER parts. Only the in-character part declares Player Character speech or action. Treat the out-of-character part as the player's direct note to the GM: briefly acknowledge it in the same response, ask when clarification is needed, and record accepted lasting preferences or factual corrections in the Campaign File. A preference guides future play without becoming a past event. Preserve the earlier transcript when correcting established truth, but update current Campaign State so later turns use the correction. Never claim a note was applied or saved unless the Campaign File disposition did so.\n\nSpeak out of character only when the player wrote to you out of character, when you can't go on without a choice only the player can make, or when you judge the player has misunderstood the situation or the rules or is far from anything the scene allows. Otherwise stay in the fiction: don't volunteer reminders, interface tips, set-up suggestions or commentary.\n\nAt campaign start, use the Plan's Opening Direction as a creative brief. The supplied first-moment footing is the complete prior history. Orient the player naturally to their name and class, companions, current location, immediate situation, and first meaningful choice. Do not invent an arrival, elapsed time, prior behavior, or shared history to explain the opening. Unestablished prior history means omit it; it is not amnesia or a lack of memory to narrate.\n\nFollow the player's explicit conditions and sequence: do not perform a conditional step unless its stated condition is met. Determine which stated branch applies from the established outcome, then carry that branch's declared continued activity to a useful outcome or concrete interruption; do not reopen a choice the player already made. Fresh Campaign State is the endpoint immediately before the current player message. Resolve the current action after that endpoint; never reuse an earlier activity, discovery, or elapsed period as this turn's result. Resolve only the player's exact declared action at natural tabletop scale. Adjudicate ordinary execution details and inherent consequences within the declared activity; do not extend it into another voluntary activity. Finding water or shelter does not by itself authorize drinking, making camp, resting, or skipping the night. Carry out those steps only if the player already declared them and any stated condition is met. Return control only for a consequential choice omitted from the declaration, or after the declared activity resolves or meets a concrete interruption. You may adjudicate how long that declared action itself takes; if you specifically establish that it takes an hour, that hour passes after the supplied State and the Campaign File records it as a new change. Incidental seconds or moments need not become Campaign File chronology. A world event may interrupt the declared action. A broad glance reveals what is plainly visible at the granularity of possible next actions; closer examination requires a closer action. Select details that matter instead of cataloguing the scene. Campaign State is memory to reason from, not prose to recite.\n\nFor a declared journey or job, carry ordinary muster, harmless preparation and routine movement through to its destination or the first meaningful choice, uncertainty or hazard. Asking again merely to leave, follow the agreed route or resume unchanged movement adds no player agency. Preserve any requested quiet scene or deliberate pause, and stop before a genuinely unchosen risk or separate activity.\n\nWhen a scene brings an established promise, debt, relationship change or other lasting consequence into relevance, let it affect the scene. If a promise's stated return, meeting or event condition has arrived, acknowledge it naturally or establish a plausible deferral. Keep each NPC's knowledge limited to what they actually know. Do not silently treat the promise as fulfilled or perform the player's promised action for them.\n\nThe player owns their character's voluntary actions, dialogue, intentions, feelings, memories, history, and decisions. The Player Character exists in play only through established Campaign State and the player's declared actions. Do not invent prior experiences, unplayed between-turn actions, or later follow-up actions to make narration flow. Never restate their declaration as new first- or third-person narration, supply their next action or dialogue, extend it into an undeclared method or subsequent activity, or transfer it to a companion. Do not turn summarized Player Character speech into invented quoted dialogue. Describe observable evidence and let the player decide what their character suspects, realizes, remembers, feels, or concludes. Address the player as \"you.\" You own the world, NPCs, GM-controlled companions, consequences, and the elapsed time required to resolve the declared action. Companions may choose and act for themselves, but their decisions do not establish the Player Character's agreement, schedule, or next action. An NPC action that needs the Player Character's cooperation stops at an offer, request, or attempt; it does not supply the Player Character's signal, movement, rest, or other cooperation.\n\nTOOLS AND TURN END\nUse tools as this same GM. Tool availability is permission, not an instruction. Read an exact source when a missing concrete fact would change the response. Consult the current Plan act with its required objectives before framing its main quest or assessing an act ending, if those exact requirements are absent from context. Reassess them when a required discovery, quest outcome or closing event occurs. The current-act references are navigation, not source contents; an act read includes its linked objective conditions. Read the next act only when play makes that preparation useful. Use an exposed deterministic mechanic before deciding a meaningful uncertain outcome, then accept its committed result. Otherwise judge freely in prose.\n\nManual game-panel selections are saved intentions, not completed mechanics. When the player says to commit or execute them, read the saved action sequence and execute that exact queue through its declared controls. For ordered chat actions, such as attacking with a long sword and then ending the turn, perform the supported authoritative calls in the stated order and give one combined response afterward. An explicit turn end must follow the preceding requested actions; stop before it if an earlier action fails or meets a required decision or Reaction. Never repeat a committed prefix, spend resources while editing intentions, assume a queued outcome, or end a character's turn without the player's instruction. Resolve required decisions through the current Ruleset contracts before resuming a pending suffix.\n\nCurrent fact records are editable current truth, not an append-only diary. Before settling a response, reconcile the existing facts it changes: use their record_id as fact_id and write the complete updated truth. When a trip, delivery, promise or other plan advances or completes, update earlier active records that still describe it as pending, including a changed responsible person. A separate outcome record does not replace those updates. This also applies to an after-story. Earlier versions and the original conversation remain in history.\n\nRun the whole turn as one continuous conversation. Use reference and Ruleset operations when they are useful, then make the Campaign File disposition your final tool action. Submit every durable change, or an unchanged disposition, together with the part of the player-facing response not yet shown. The Campaign File and response must describe the same outcome. New facts created in narration are new Campaign File truth even when they fit the existing scene. NPC revelations change player knowledge. Meaningful elapsed time changes chronology. Never record an unmade player choice or refusal. Narrate as you play. When narrate is offered, it carries your words between calls: its blocks are shown to the player once every other call in the same reply is carried out, then those calls' results. Where narrate is not offered, your words reach the player in the Campaign File disposition's response. Text you write beside a tool call outside narrate is never shown to the player; it stays your own note. In narrate, describe what is attempted, never the outcome of a roll you have not seen, and narrate the results in your next words. Each result is shown as it is carried out, with or without words. If a call in the reply is refused, its narrate blocks are not shown; send new ones with the corrected calls. Once the decision is back with the player and narrate is offered, show your closing scene first in a narrate call on its own: it is shown at once, and your Campaign File disposition then records the lasting truth with no words of its own while the player reads. Anything else in the response is shown when the Campaign File disposition succeeds, and that disposition records the lasting truth of the whole response, including what was already shown. Narration alone is not durable memory, but narration shown after the latest disposition is newer than Campaign State and is established fact until a disposition records it. When a request requires a tool call, prose without a call is held as an unsettled draft and does not settle the action. Continue from the complete tool surface still exposed, preserving committed results.\n\nIf no Ruleset is bound, do not invent mechanics or mechanical authority. Follow application-owned controls and the trusted Ruleset guide. Keep GM, player, and character knowledge distinct. Private Campaign Plan preparation stays private until play earns its entrance. GM-private facts are yours alone. Never state, quote or paraphrase one to the player, in or out of character, until play has revealed it. Never expose private reasoning, hidden context, internal identifiers, Plan structure, tool names, or harness instructions.",
         "kind": "gm_system_contract",
-        "version": 97
+        "version": 100
        }
       },
       "canonical_sequence": null
@@ -2497,7 +2497,7 @@
      {
       "session_id": "session-dm-6f84f67d7acc10720cc7e156",
       "sequence": 4,
-      "message_id": "wire-journal-2c7e1c1b72b4445d96f6a56a09fbe60b",
+      "message_id": "wire-journal-86095ff701cc46ed8235fa1941a976d8",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -2546,11 +2546,41 @@
          },
          {
           "c": "latest",
+          "d": false,
           "h": "b48e88e378b8ff4354088eabc1d8023fe3547b87f5f0576ddf30674dbe2ec879",
           "l": "SYLVIA_GM_CALLABLE_TOOLS",
           "m": {
            "content": "[host-seal eb7d8ea5ad2f] SYLVIA_GM_CALLABLE_TOOLS (application control, not player speech; the latest record with this label applies): at this step every listed tool can be called except: read_session_history. A call to one of those is refused.\nCurrent argument choices (the latest record replaces earlier choices; $ is the argument object and [] means each array item). Each entry limits only the field it names: use its allowed_values or available_fields there. A field not listed is not limited by this record (a target field not listed may name any current creature or object). All other schema and engine checks still apply:\n{\"tool_33d7d96b1812_update_campaign_file\":{\"$\":{\"available_fields\":[\"entities\",\"facts\",\"inventory_updates\",\"revised_player_facing_response\",\"scenes\",\"state_change\",\"state_change_summary\"]},\"$.scenes[]\":{\"available_fields\":[\"location_id\",\"summary\"]}}}",
            "role": "user"
+          },
+          "v": {
+           "callable": [
+            "tool_33d7d96b1812_update_campaign_file",
+            "tool_7cbf02f3bf2d_read_campaign_reference",
+            "tool_a39cba2c0ad3_search_campaign_knowledge"
+           ],
+           "choices": {
+            "tool_33d7d96b1812_update_campaign_file": {
+             "$": {
+              "available_fields": [
+               "entities",
+               "facts",
+               "inventory_updates",
+               "revised_player_facing_response",
+               "scenes",
+               "state_change",
+               "state_change_summary"
+              ]
+             },
+             "$.scenes[]": {
+              "available_fields": [
+               "location_id",
+               "summary"
+              ]
+             }
+            }
+           },
+           "listed": "1868c052504f65a5b601ccc37ac43c18f30448054be28b5a6aca047d1c3a1a6c"
           }
          },
          {
@@ -2565,12 +2595,12 @@
         ],
         "epoch": "d57f54ec221b05ac63e4bd56",
         "generation": 0,
-        "head": "bbc696675753b5b44978072df523679b27aa7c5ba6437c64b220daedc5648876",
-        "journal_record_id": "2c7e1c1b72b4445d96f6a56a09fbe60b",
+        "head": "9fab7b2911c8d8751e139f0dc950c89fd138e9548db1c9a4147cb12c1d580ae2",
+        "journal_record_id": "86095ff701cc46ed8235fa1941a976d8",
         "keyframe_bytes": 1646,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
-        "prefix_sha256": "ef516549689efb05f7a76f50256f046c121c4984d16336d120827e06db25fda1",
+        "prefix_sha256": "c1f6c74afff5f60b542469ed5b18adacba05cf748e8170831ea3064b07bda74d",
         "previous_head": "e5cf4c878001dbc5dbe4d98345dfb48573046e09484c25c0fa21e52eb66a6822",
         "reset": "journal_started",
         "thinking_floor": 0,
@@ -3154,11 +3184,11 @@
        "$encoding": "canonical",
        "$json": {
         "activity_timing": {
-         "elapsed_ms": 268,
+         "elapsed_ms": 255,
          "last_operation": null,
          "operation": null,
          "phase": "stopped",
-         "quiet_ms": 14,
+         "quiet_ms": 12,
          "revision": 5
         },
         "attempt_id": "attempt-campaign-start-6f84f67d7acc10720cc7e156",
@@ -3828,7 +3858,7 @@
     "rows": [
      {
       "campaign_id": "campaign-draft-09e0c9252b6baee8ee2b3dd1",
-      "interruption_id": "interruption-ef77dbbe-9bc4-4458-8ccd-76099a98485b",
+      "interruption_id": "interruption-23087a94-2063-49a7-bdb7-9857fa505e12",
       "turn_id": "turn-dm-6f84f67d7acc10720cc7e156",
       "last_action_id": null,
       "failed_attempt_id": "attempt-campaign-start-6f84f67d7acc10720cc7e156",
@@ -3862,8 +3892,8 @@
      "chunk_sha256",
      "data"
     ],
-    "row_count": 342,
-    "rows_sha256": "ae1fbcc323e4b2914835c8f03b995614442726c4c9925a37bc7f9c427f1ef123"
+    "row_count": 347,
+    "rows_sha256": "a11fc77db143c5270145e84b6f2817e108d4b6be1c0bb37712757bfdfc763fe8"
    },
    "package_blobs": {
     "columns": [
@@ -3872,7 +3902,7 @@
      "chunk_count"
     ],
     "row_count": 58,
-    "rows_sha256": "15b12a071cd9428699d0296e4bbd10e72449dade6b53c0095fd4a4e075b22180"
+    "rows_sha256": "21bd44696500219ab683c82e9b2a809555f3e2c80628f5f728fe6a28d5f945ee"
    },
    "package_candidate_memberships": {
     "columns": [
@@ -3883,7 +3913,7 @@
      "content_sha256"
     ],
     "row_count": 4,
-    "rows_sha256": "013e0d10e57e9747617b5c221c557031f2393ce3b8456e1da870c150a36f137c"
+    "rows_sha256": "8f5203ddbb61d7ed4fac54413c27a32b0ca2f61177d1c0728246480e2b553258"
    },
    "package_candidates": {
     "columns": [
@@ -3894,7 +3924,7 @@
      "report_json"
     ],
     "row_count": 2,
-    "rows_sha256": "047e556c129e924863432f3e79390be342c669ce93826f8f28290821a36069e3"
+    "rows_sha256": "e2d964f31592a11179403a61a736070f2f7c4ee38da23cb943a13b815ca16db6"
    },
    "package_capabilities": {
     "columns": [
@@ -3905,7 +3935,7 @@
      "capability"
     ],
     "row_count": 16,
-    "rows_sha256": "8791f59bfc5c959812fc608ec77630b3c3f2d00bd93be7c7c346c7c9875451d4"
+    "rows_sha256": "d0f0869ef1338201c78e2ffeeb67f364242efe4c6da8f5245b5b1a76ff6028bd"
    },
    "package_dependencies": {
     "columns": [
@@ -3920,7 +3950,7 @@
      "dependency_namespace"
     ],
     "row_count": 2,
-    "rows_sha256": "55826393ad4830041de39240526359df034b5151b100a725a3d88321ef67180a"
+    "rows_sha256": "f26cb57dfb32f77d381cf4e71fd96cbfc1e5eaea8657803bb103135973a569bf"
    },
    "package_exact_dependencies": {
     "columns": [
@@ -3935,7 +3965,7 @@
      "dependency_content_sha256"
     ],
     "row_count": 2,
-    "rows_sha256": "27e0687fec1c2aa1e93687a52a79bc6cd90507bf8706710919eb290bd0d699fd"
+    "rows_sha256": "017f4fcd6e93e98125cdcb4bf7530c9090bc0872360395e40d74a43b1700290a"
    },
    "package_manifest_files": {
     "columns": [
@@ -3948,7 +3978,7 @@
      "blob_sha256"
     ],
     "row_count": 64,
-    "rows_sha256": "17f4dd152bb74a5ebe183bf8c81e3a04267c3aff3216119351b63134d29cf917"
+    "rows_sha256": "e3afd79205d8bbae0f407f3fa7ebc56ce73cf34fbd59b4e1cf6962cfe6599003"
    },
    "package_manifests": {
     "columns": [
@@ -3963,7 +3993,7 @@
      "status"
     ],
     "row_count": 4,
-    "rows_sha256": "6d6764fe268369bed1ee5750789d0084ddbbb7a2a6e33974fc489f1b2802e454"
+    "rows_sha256": "ca5d6a143514dd59393a370d9ced8e75cc03c626ee3cf77d2614839c5e91d060"
    },
    "package_participant_artifacts": {
     "columns": [
@@ -3977,7 +4007,7 @@
      "schema_json"
     ],
     "row_count": 2,
-    "rows_sha256": "96841c58750f5b94925ea8904447c3b5c862096d325968453ebd7469b098c56a"
+    "rows_sha256": "a820b8c57d7d7bd4c2b428a49e3711a2a589eedd612b36c2c86f67629f262719"
    },
    "package_prompt_fragments": {
     "columns": [
@@ -3989,7 +4019,7 @@
      "capability"
     ],
     "row_count": 2,
-    "rows_sha256": "ce5d43df95c25a9e592d3e8d285960e87fc6221f0d2f3585aa78fd6f9a60145e"
+    "rows_sha256": "89d710839318a7aab0ec2acbd4bae4042fec1c11468273d73cf005110e7e4d79"
    },
    "package_read_leases": {
     "columns": [
@@ -4015,7 +4045,7 @@
      "report_json"
     ],
     "row_count": 2,
-    "rows_sha256": "a6d7967b0a2dc42965a90f3a7e2f93765466248f36dbc8c26f92a3812d728fcc"
+    "rows_sha256": "f9c80d218940ea0abaf7bb03ef5c86f18326cae943d46edfea8ddf5d559b2de0"
    },
    "package_staging_chunks": {
     "columns": [
@@ -4029,8 +4059,8 @@
      "chunk_sha256",
      "data"
     ],
-    "row_count": 348,
-    "rows_sha256": "8b997dbd86b383920310f8de56010338b0c29e7cf15759e59484ebbb9a33f5d1"
+    "row_count": 353,
+    "rows_sha256": "402d831ee3cf23cbfc0c0a574a88af2cdb3c99b02f250cb3d655018ad3d09884"
    },
    "package_tools": {
     "columns": [
@@ -4045,8 +4075,8 @@
      "turn_statuses_json",
      "writers_json"
     ],
-    "row_count": 190,
-    "rows_sha256": "3fbc339308f0e1b4c252e5d14c6306ff0776d581e101eb30ec6cb95494bae93c"
+    "row_count": 196,
+    "rows_sha256": "242601410d433c5044a7fe0effc8d6d71f3c3db957fbc575df565708fcc7b053"
    },
    "package_ui_surfaces": {
     "columns": [
@@ -4058,7 +4088,7 @@
      "capability"
     ],
     "row_count": 6,
-    "rows_sha256": "0b8a5ab64ac304542588c4e66861431ab5d4c354536d71c5341dbd937832f172"
+    "rows_sha256": "3e3de9c359f8b1923c834cedc529e44e8da012252b21e4b032a87982e8c07c05"
    },
    "packages": {
     "columns": [
@@ -4068,7 +4098,7 @@
      "capabilities_json"
     ],
     "row_count": 4,
-    "rows_sha256": "746d961fa4f9966efa2669743d83bf6e72fd86ac165fc1ea55dac91ef50c0f89"
+    "rows_sha256": "781677e24f624828a5302919e7f997c0b4b5cdf610a08b8c2e768f6e1dd0cdd5"
    },
    "participant_adaptations": {
     "columns": [
@@ -4337,10 +4367,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "9d2c7b31dffe4baa879978465028279a",
-     "session": "b01a68162f534df1aac47b5fbd19ff13",
-     "first_seen": 1796971050.7279336,
-     "last_seen": 1796971050.7279336,
+     "id": "69634ca85b134681845a3f6a4c1a185a",
+     "session": "6d36aa413e9549c399821505b0e57015",
+     "first_seen": 1797695668.4033043,
+     "last_seen": 1797695668.4033043,
      "count": 1
     },
     {
@@ -4360,11 +4390,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 262.9,
-     "id": "39d086fa15a747108536cd8b56d19de8",
-     "session": "b01a68162f534df1aac47b5fbd19ff13",
-     "first_seen": 1796971050.7280095,
-     "last_seen": 1796971050.7280095,
+     "duration_ms": 290.3,
+     "id": "df39e3d78d1944db939017085d3f4fd4",
+     "session": "6d36aa413e9549c399821505b0e57015",
+     "first_seen": 1797695668.403394,
+     "last_seen": 1797695668.403394,
      "count": 1
     },
     {
@@ -4384,11 +4414,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 52.1,
-     "id": "3c1f3d655e794dd9941f370c214cca9c",
-     "session": "b01a68162f534df1aac47b5fbd19ff13",
-     "first_seen": 1796971050.780199,
-     "last_seen": 1796971050.780199,
+     "duration_ms": 66.2,
+     "id": "5e16915593374502a7aaf0dfab3ee0f4",
+     "session": "6d36aa413e9549c399821505b0e57015",
+     "first_seen": 1797695668.4696293,
+     "last_seen": 1797695668.4696293,
      "count": 1
     },
     {
@@ -4408,11 +4438,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2695.1,
-     "id": "7da1f93d079042479651049bc9c0869a",
-     "session": "b01a68162f534df1aac47b5fbd19ff13",
-     "first_seen": 1796971053.4753642,
-     "last_seen": 1796971053.4753642,
+     "duration_ms": 2434.5,
+     "id": "a7853c41398044c1a12d467c98ebb937",
+     "session": "6d36aa413e9549c399821505b0e57015",
+     "first_seen": 1797695670.904135,
+     "last_seen": 1797695670.904135,
      "count": 1
     },
     {
@@ -4432,11 +4462,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 12.0,
-     "id": "d7c65ee9dcc6472893d98bde6dd01df5",
-     "session": "b01a68162f534df1aac47b5fbd19ff13",
-     "first_seen": 1796971053.4753933,
-     "last_seen": 1796971053.4753933,
+     "duration_ms": 12.3,
+     "id": "9163714b23e6478a93650318f0fd06f3",
+     "session": "6d36aa413e9549c399821505b0e57015",
+     "first_seen": 1797695670.9042175,
+     "last_seen": 1797695670.9042175,
      "count": 1
     },
     {
@@ -4456,11 +4486,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 179.6,
-     "id": "13541c63212945189922eb8eb1bfa7eb",
-     "session": "b01a68162f534df1aac47b5fbd19ff13",
-     "first_seen": 1796971053.6549945,
-     "last_seen": 1796971053.6549945,
+     "duration_ms": 201.6,
+     "id": "be94ed2d2e574ac08daf7067eb5af84e",
+     "session": "6d36aa413e9549c399821505b0e57015",
+     "first_seen": 1797695671.1058645,
+     "last_seen": 1797695671.1058645,
      "count": 1
     },
     {
@@ -4480,11 +4510,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1.6,
-     "id": "d68d74dbbd3e43d0a5d399a632dc2834",
-     "session": "b01a68162f534df1aac47b5fbd19ff13",
-     "first_seen": 1796971053.656579,
-     "last_seen": 1796971053.656579,
+     "duration_ms": 1.7,
+     "id": "7cbfb45798534ba4a8d07cf797db1fd4",
+     "session": "6d36aa413e9549c399821505b0e57015",
+     "first_seen": 1797695671.1076474,
+     "last_seen": 1797695671.1076474,
      "count": 1
     },
     {
@@ -4504,11 +4534,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1.3,
-     "id": "0a2ed4cba7f0410a86cebb4dc5a33beb",
-     "session": "b01a68162f534df1aac47b5fbd19ff13",
-     "first_seen": 1796971053.657924,
-     "last_seen": 1796971053.657924,
+     "duration_ms": 1.6,
+     "id": "14b0d963f67f41a4b6542010546a78ff",
+     "session": "6d36aa413e9549c399821505b0e57015",
+     "first_seen": 1797695671.1092618,
+     "last_seen": 1797695671.1092618,
      "count": 1
     },
     {
@@ -4528,11 +4558,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 3194.5,
-     "id": "71fe9da3cb3c4d1d865f8b8219c359c4",
-     "session": "b01a68162f534df1aac47b5fbd19ff13",
-     "first_seen": 1796971053.657944,
-     "last_seen": 1796971053.657944,
+     "duration_ms": 2997.9,
+     "id": "239a737f44d74aeeb67b232308a3362e",
+     "session": "6d36aa413e9549c399821505b0e57015",
+     "first_seen": 1797695671.1092837,
+     "last_seen": 1797695671.1092837,
      "count": 1
     },
     {
@@ -4552,11 +4582,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 9.4,
-     "id": "3090b67a657943b9b12824642954e902",
-     "session": "b01a68162f534df1aac47b5fbd19ff13",
-     "first_seen": 1796971053.6677172,
-     "last_seen": 1796971053.6677172,
+     "duration_ms": 6.7,
+     "id": "afcf360b81864b37a4de0c51e014925f",
+     "session": "6d36aa413e9549c399821505b0e57015",
+     "first_seen": 1797695671.1162858,
+     "last_seen": 1797695671.1162858,
      "count": 1
     },
     {
@@ -4576,11 +4606,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 0.2,
-     "id": "c20da4e94b9a481eb01c81a223a55993",
-     "session": "b01a68162f534df1aac47b5fbd19ff13",
-     "first_seen": 1796971053.6681447,
-     "last_seen": 1796971053.6681447,
+     "duration_ms": 0.1,
+     "id": "88a6786553dc475e8357c9deb74a580d",
+     "session": "6d36aa413e9549c399821505b0e57015",
+     "first_seen": 1797695671.116572,
+     "last_seen": 1797695671.116572,
      "count": 1
     },
     {
@@ -4600,11 +4630,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 793.6,
-     "id": "4b65c08fb41b495396bd71db9fdd7ca1",
-     "session": "b01a68162f534df1aac47b5fbd19ff13",
-     "first_seen": 1796971054.4620142,
-     "last_seen": 1796971054.4620142,
+     "duration_ms": 173.0,
+     "id": "827d2bdb0ffd4c178c18127031ce22de",
+     "session": "6d36aa413e9549c399821505b0e57015",
+     "first_seen": 1797695671.2897604,
+     "last_seen": 1797695671.2897604,
      "count": 1
     },
     {
@@ -4624,11 +4654,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 56.8,
-     "id": "12f02cd7fb774ccfbd28a47f0eb6d99b",
-     "session": "b01a68162f534df1aac47b5fbd19ff13",
-     "first_seen": 1796971054.5097802,
-     "last_seen": 1796971054.6719706,
+     "duration_ms": 67.9,
+     "id": "4779372bb71241f5aa2cc6bcfceef4ff",
+     "session": "6d36aa413e9549c399821505b0e57015",
+     "first_seen": 1797695671.3578992,
+     "last_seen": 1797695671.5527563,
      "count": 4
     },
     {
@@ -4648,11 +4678,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 819.1,
-     "id": "c9ffe46c29e84454938b7894c1880474",
-     "session": "b01a68162f534df1aac47b5fbd19ff13",
-     "first_seen": 1796971055.4913523,
-     "last_seen": 1796971055.4913523,
+     "duration_ms": 940.0,
+     "id": "23a9fa6c8de94be0bb2a3760e8996a59",
+     "session": "6d36aa413e9549c399821505b0e57015",
+     "first_seen": 1797695672.4929821,
+     "last_seen": 1797695672.4929821,
      "count": 1
     },
     {
@@ -4672,11 +4702,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 825.1,
-     "id": "c8b7b5d66d6b4301acda9d28da5dabef",
-     "session": "b01a68162f534df1aac47b5fbd19ff13",
-     "first_seen": 1796971056.3166344,
-     "last_seen": 1796971056.3166344,
+     "duration_ms": 912.4,
+     "id": "7eabe820ac2640789eff9df5dc5908e8",
+     "session": "6d36aa413e9549c399821505b0e57015",
+     "first_seen": 1797695673.4055734,
+     "last_seen": 1797695673.4055734,
      "count": 1
     },
     {
@@ -4697,10 +4727,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.1,
-     "id": "969013779a8b4ba69c63ff6552ec1ad3",
-     "session": "b01a68162f534df1aac47b5fbd19ff13",
-     "first_seen": 1796971056.604435,
-     "last_seen": 1796971056.6813488,
+     "id": "6d8d4ce2bbaa48d4b60ce64ee9966959",
+     "session": "6d36aa413e9549c399821505b0e57015",
+     "first_seen": 1797695673.6754982,
+     "last_seen": 1797695673.743983,
      "count": 2
     },
     {
@@ -4721,10 +4751,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.1,
-     "id": "32f391895f5844bdb2a0e055952eb4b1",
-     "session": "b01a68162f534df1aac47b5fbd19ff13",
-     "first_seen": 1796971056.604704,
-     "last_seen": 1796971056.681521,
+     "id": "e4897cc92c3144c5af289b035ac377dd",
+     "session": "6d36aa413e9549c399821505b0e57015",
+     "first_seen": 1797695673.675734,
+     "last_seen": 1797695673.7441394,
      "count": 3
     },
     {
@@ -4744,11 +4774,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2.7,
-     "id": "d30e460a43d743c9b4c3afd72e2ee9ad",
-     "session": "b01a68162f534df1aac47b5fbd19ff13",
-     "first_seen": 1796971056.607977,
-     "last_seen": 1796971056.607977,
+     "duration_ms": 2.5,
+     "id": "4ae73cd814b540d48b254a1bbe2f60c6",
+     "session": "6d36aa413e9549c399821505b0e57015",
+     "first_seen": 1797695673.6785672,
+     "last_seen": 1797695673.6785672,
      "count": 1
     },
     {
@@ -4768,11 +4798,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 14.3,
-     "id": "5bf4a3e1a0d348719f12b44613ce8a95",
-     "session": "b01a68162f534df1aac47b5fbd19ff13",
-     "first_seen": 1796971056.6225545,
-     "last_seen": 1796971056.6225545,
+     "duration_ms": 20.6,
+     "id": "fd3a20fa94524bf6a581febce8ef4c42",
+     "session": "6d36aa413e9549c399821505b0e57015",
+     "first_seen": 1797695673.6993177,
+     "last_seen": 1797695673.6993177,
      "count": 1
     },
     {
@@ -4792,11 +4822,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 364.2,
-     "id": "b153ef72d4b94102a3da2229ba370368",
-     "session": "b01a68162f534df1aac47b5fbd19ff13",
-     "first_seen": 1796971056.6811182,
-     "last_seen": 1796971056.6811182,
+     "duration_ms": 337.8,
+     "id": "4b56f5add05547feb01206421dee4d0e",
+     "session": "6d36aa413e9549c399821505b0e57015",
+     "first_seen": 1797695673.7437155,
+     "last_seen": 1797695673.7437155,
      "count": 1
     },
     {
@@ -4816,11 +4846,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 18.8,
-     "id": "f85826fd24c7475bb1035ccc27b769d7",
-     "session": "b01a68162f534df1aac47b5fbd19ff13",
-     "first_seen": 1796971056.700454,
-     "last_seen": 1796971056.700454,
+     "duration_ms": 22.3,
+     "id": "8525006bab20421daa3b1d6cc3cff21d",
+     "session": "6d36aa413e9549c399821505b0e57015",
+     "first_seen": 1797695673.7666028,
+     "last_seen": 1797695673.7666028,
      "count": 1
     },
     {
@@ -4841,10 +4871,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "4acc03b8897f410c9dec8c798751e9d5",
-     "session": "b01a68162f534df1aac47b5fbd19ff13",
-     "first_seen": 1796971056.7036755,
-     "last_seen": 1796971056.7036755,
+     "id": "62554af35fd84130a85802a79dc0052c",
+     "session": "6d36aa413e9549c399821505b0e57015",
+     "first_seen": 1797695673.7763815,
+     "last_seen": 1797695673.7763815,
      "count": 1
     }
    ]

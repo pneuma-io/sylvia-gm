@@ -29,22 +29,47 @@ test('Loadout uses the selected entity and the owning Character surface actions'
 test('Inventory chips give single-word item ids a capital, like multi-word ids',()=>{
  const {api,loadout}=setup('vesper');
  loadout.data.entities.vesper.inventory=['greatsword','flail','dungeoneers_pack','chain_mail','gp',
-  {item_id:'javelin',quantity:4},{name:'Named by the owner'},'Already Named','18_gp'];
+  {item_id:'javelin',quantity:4},{name:'Named by the owner'},'Already Named'];
  const chips=[...api.renderInventoryPanel(loadout.data,loadout).matchAll(/<span class="panel-inventory-item"[^>]*>([^<]*)<\/span>/g)].map(match=>match[1]);
- assert.deepEqual(chips,['Greatsword','Flail','Dungeoneers Pack','Chain Mail','Gp','Javelin \u00d7 4','Named by the owner','Already Named','18 Gp']);
+ assert.deepEqual(chips,['Greatsword','Flail','Dungeoneers Pack','Chain Mail','Gp','Javelin \u00d7 4','Named by the owner','Already Named']);
 });
 // A chip says what its item is doing, for a panel look to draw: held in the active set's hands, worn, one of the
-// equipment policy's weapons, or a counted stack such as a purse. The chip's text stays the item's label.
-test('Inventory chips mark held, worn, weapon and counted items without changing their text',()=>{
+// equipment policy's weapons, or an amount whose declared name says where its count goes, such as a purse.
+test('Inventory chips mark held, worn, weapon and counted items',()=>{
  const {api,loadout}=setup('vesper');
- Object.assign(loadout.data.entities.vesper,{inventory:['greatsword','flail','chain_mail','shield','rope','18_gp','10_minutes_of_rope'],
+ Object.assign(loadout.data.entities.vesper,{inventory:['greatsword','flail','chain_mail','shield','rope','shell','10_minutes_of_rope'],inventory_quantities:{shell:18},
   weapon_sets:{active_set:'melee',melee:{main_hand:'greatsword',off_hand:null},ranged:{main_hand:'flail',off_hand:null}},
   worn_armor:{inventory_item:'chain_mail'},worn_shield:{inventory_item:'shield'}});
+ loadout.data.item_names={shell:'{count} shells'};
  loadout.data.equipment={sets:[],weapons:[{id:'greatsword'},{id:'flail'}]};
  const chips=Object.fromEntries([...api.renderInventoryPanel(loadout.data,loadout).matchAll(/<span class="panel-inventory-item"([^>]*)>([^<]*)<\/span>/g)]
   .map(match=>[match[2],match[1].trim()]));
  assert.deepEqual(chips,{'Greatsword':'data-inventory-held="hand" data-inventory-kind="weapon"','Flail':'data-inventory-kind="weapon"',
-  'Chain Mail':'data-inventory-held="worn"','Shield':'data-inventory-held="worn"','Rope':'','18 Gp':'data-inventory-counted=""','10 Minutes Of Rope':''});
+  'Chain Mail':'data-inventory-held="worn"','Shield':'data-inventory-held="worn"','Rope':'','18 shells':'data-inventory-counted=""','10 Minutes Of Rope':''});
+});
+// A weapon held in both hands is saved in each. It's one weapon when both hands hold the same copy, or, with no
+// copies recorded, when it takes or allows both hands or only one is carried.
+test('The Character panel names a weapon held in both hands once, and two weapons twice',()=>{
+ const policy={sets:[],weapons:[{id:'long_pole',hands:2},{id:'staff',hands:1,versatile:true},{id:'short_knife',hands:1},{id:'club',hands:1}]};
+ const held=(main,off,{refs,carried={}}={})=>{
+  const {api,character,loadout}=setup('vesper');
+  loadout.data.equipment=policy;
+  const entity=character.data.entities.vesper;
+  Object.assign(entity,{inventory:[main,off],inventory_quantities:carried,weapon_sets:{active_set:'melee',melee:{main_hand:main,off_hand:off}}});
+  if(refs)entity.weapon_copy_refs={melee:refs};
+  return /<div class="weapon-set-line"><span>Melee<\/span> ([^<]*)</i.exec(api.renderCharacterPanel(character))[1];
+ };
+ const cases=[
+  ['takes both hands','long_pole','long_pole',{carried:{long_pole:2}},1],
+  ['may take both hands','staff','staff',{carried:{staff:2}},1],
+  ['the same copy in each hand','short_knife','short_knife',{refs:{main_hand:2,off_hand:2},carried:{short_knife:3}},1],
+  ['two copies','short_knife','short_knife',{refs:{main_hand:1,off_hand:2},carried:{short_knife:2}},2],
+  ['two copies nobody numbered','short_knife','short_knife',{carried:{short_knife:2}},2],
+  ['two copies of a weapon that may take both hands','staff','staff',{refs:{main_hand:1,off_hand:2},carried:{staff:2}},2],
+  ['only one carried','unknown_blade','unknown_blade',{carried:{unknown_blade:1}},1],
+  ['two different weapons','short_knife','club',{},2],
+ ];
+ for(const [why,main,off,more,named] of cases)assert.equal(held(main,off,more).split(' / ').length,named,why);
 });
 test('Legacy Stance receipt displays Character without rewriting the native receipt',()=>{
  const {api}=setup('hex'),card={version:1,title:'Stance',summary:[{label:'Actor',value:'Hex',emphasis:false}],details:[],actions:[]};

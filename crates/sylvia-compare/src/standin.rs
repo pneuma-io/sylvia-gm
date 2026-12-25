@@ -731,6 +731,10 @@ const UNREAD_CODE: &str = "mechanic_arguments_unread";
 /// The latest callable-tools record's opening, and its list of mechanics usable now.
 const CALLABLE_LABEL: &str = "SYLVIA_GM_CALLABLE_TOOLS";
 const MECHANICS_NOW: &str = "mechanics you can use now with call_mechanic: ";
+/// A callable-tools record that changes the record before it, and its lists.
+const CALLABLE_CHANGE: &str = "a change to the previous record with this label";
+const CALLABLE_ADDED: &str = "now also callable: ";
+const CALLABLE_REMOVED: &str = "No longer callable: ";
 
 fn calls_of(message: &Json) -> impl Iterator<Item = &str> {
     message
@@ -806,13 +810,35 @@ fn marker_call(request: &Json, player: &str) -> Option<Reply> {
     })
 }
 
-/// The latest callable-tools record among `messages`, the one that applies.
+/// The latest full callable-tools record among `messages`, the one that applies, unless a later
+/// change record says otherwise for a name (see [`changed_now`]).
 fn callable_record(messages: &[Json]) -> Option<String> {
     messages
         .iter()
         .rev()
         .map(|message| content_text(message.get("content")))
-        .find(|content| content.contains(CALLABLE_LABEL))
+        .filter(|content| content.contains(CALLABLE_LABEL))
+        .find(|content| !content.contains(CALLABLE_CHANGE))
+}
+
+/// What the change records after the latest full callable-tools record say of `name`, each on
+/// top of the one before: `Some(true)` callable, `Some(false)` not, `None` none names it.
+fn changed_now(messages: &[Json], name: &str) -> Option<bool> {
+    let records: Vec<String> = messages
+        .iter()
+        .map(|message| content_text(message.get("content")))
+        .filter(|content| content.contains(CALLABLE_LABEL))
+        .collect();
+    let changes = records.iter().rev().take_while(|record| record.contains(CALLABLE_CHANGE));
+    let mut now = None;
+    for change in changes.collect::<Vec<_>>().into_iter().rev() {
+        if named_after(change, CALLABLE_ADDED).is_some_and(|added| added.contains(&name)) {
+            now = Some(true);
+        } else if named_after(change, CALLABLE_REMOVED).is_some_and(|removed| removed.contains(&name)) {
+            now = Some(false);
+        }
+    }
+    now
 }
 
 /// The names `record` lists after `opening`, up to the sentence's full stop.
@@ -825,6 +851,9 @@ fn named_after<'a>(record: &'a str, opening: &str) -> Option<Vec<&'a str>> {
 /// Whether the latest callable-tools record lets the listed tool `name` be called, as a model
 /// following it would read it. With no record nothing says otherwise.
 fn callable_now(messages: &[Json], name: &str) -> bool {
+    if let Some(now) = changed_now(messages, name) {
+        return now;
+    }
     let Some(record) = callable_record(messages) else { return true };
     if record.contains("no tool can be called") {
         return false;
@@ -843,6 +872,9 @@ fn callable_now(messages: &[Json], name: &str) -> bool {
 /// Whether the latest callable-tools record lets `mechanic` be called through the loader. With
 /// no record, or one that lists no mechanics, nothing says otherwise.
 fn usable_now(messages: &[Json], mechanic: &str) -> bool {
+    if let Some(now) = changed_now(messages, mechanic) {
+        return now;
+    }
     let Some(record) = callable_record(messages) else { return true };
     match named_after(&record, MECHANICS_NOW) {
         Some(usable) => usable.contains(&mechanic),
@@ -1546,6 +1578,21 @@ mod tests {
         assert_eq!(call_reply(&blocked, player).map(|reply| reply.2), Some("standin-call-1".into()));
         let open = json!({"tools": tools, "messages": [{"role": "user", "content": record.replace("dodge", "attack")}, {"role": "user", "content": player}]});
         assert_eq!(call_reply(&open, player).map(|reply| reply.0), Some("call_mechanic".into()));
+        // A change record applies on top of the record before it.
+        let added = "SYLVIA_GM_CALLABLE_TOOLS (application control, not player speech; a change to the previous record with this label, which otherwise still applies): now also callable: attack.";
+        let changed = json!({"tools": tools, "messages": [{"role": "user", "content": record}, {"role": "user", "content": added}, {"role": "user", "content": player}]});
+        assert_eq!(call_reply(&changed, player).map(|reply| reply.0), Some("call_mechanic".into()));
+        let open_record = record.replace("dodge", "attack");
+        let removed = added.replace("now also callable: attack.", "No longer callable: attack.");
+        let withdrawn = json!({"tools": tools, "messages": [{"role": "user", "content": open_record}, {"role": "user", "content": removed}, {"role": "user", "content": player}]});
+        assert_eq!(call_reply(&withdrawn, player).map(|reply| reply.2), Some("standin-call-1".into()));
+        // Added by one change and withdrawn by the next: not callable.
+        let both = json!({"tools": tools, "messages": [{"role": "user", "content": record}, {"role": "user", "content": added}, {"role": "user", "content": removed}, {"role": "user", "content": player}]});
+        assert_eq!(call_reply(&both, player).map(|reply| reply.2), Some("standin-call-1".into()));
+        // A later change that names other tools leaves an earlier change's name as it was.
+        let other = added.replace("now also callable: attack.", "No longer callable: hide.");
+        let kept = json!({"tools": tools, "messages": [{"role": "user", "content": record}, {"role": "user", "content": added}, {"role": "user", "content": other}, {"role": "user", "content": player}]});
+        assert_eq!(call_reply(&kept, player).map(|reply| reply.0), Some("call_mechanic".into()));
         // A listed tool the record forbids is not called: here no tool at all, so the narration.
         let none = "SYLVIA_GM_CALLABLE_TOOLS (application control): no tool can be called at this step. Reply without a tool call; a tool call now is refused.";
         let quiet = json!({"tools": tools, "messages": [{"role": "user", "content": none}, {"role": "user", "content": "[call:dodge {}] wait"}]});

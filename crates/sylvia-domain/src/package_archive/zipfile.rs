@@ -157,6 +157,13 @@ impl FileSource<'_> {
         {
             std::os::unix::fs::FileExt::read_at(self.file, buffer, offset)
         }
+        #[cfg(not(any(windows, unix)))]
+        {
+            use std::io::{Read, Seek, SeekFrom};
+            let mut file = self.file;
+            file.seek(SeekFrom::Start(offset))?;
+            file.read(buffer)
+        }
     }
 }
 

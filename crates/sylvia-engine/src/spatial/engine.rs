@@ -18,6 +18,11 @@ use std::collections::{BTreeMap, BinaryHeap, HashMap, HashSet};
 use sylvia_base::{Json, JsonMap};
 
 pub(crate) const EPSILON: f64 = 1e-12;
+/// How far two circle bodies may overlap and still only touch. A position worked out from a
+/// fraction of a move, such as a move cut at a reach boundary, can sit up to half a trillionth of
+/// the move's length off the point the rules put it at: within this for a move of 200 units.
+/// Overlaps of 5e-10 and more still count, as the recorded vectors test.
+pub(crate) const TOUCH: f64 = 1e-10;
 const SQRT_TWO: f64 = std::f64::consts::SQRT_2;
 
 type V2 = [f64; 2];
@@ -1359,6 +1364,10 @@ fn resolve_body_proximity(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
         json!({"hit": hit, "entry": null, "exit": null, "minimum_distance": clean(minimum)}),
     );
     if !hit {
+        if query.get("points") == Some(&Json::Bool(true)) {
+            result.insert("entry_point".into(), Json::Null);
+            result.insert("exit_point".into(), Json::Null);
+        }
         return result;
     }
     let boundary = |mut outside: f64| {
@@ -1371,7 +1380,7 @@ fn resolve_body_proximity(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
                 outside = midpoint;
             }
         }
-        clean(inside)
+        inside
     };
     let edge = |t: f64, at: f64| {
         if distance_squared(t).sqrt() <= radius + EPSILON {
@@ -1379,11 +1388,19 @@ fn resolve_body_proximity(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
         } else if minimum <= radius {
             boundary(t)
         } else {
-            clean(closest)
+            closest
         }
     };
-    result.insert("entry".into(), json!(edge(0.0, 0.0)));
-    result.insert("exit".into(), json!(edge(1.0, 1.0)));
+    let (entry, exit) = (edge(0.0, 0.0), edge(1.0, 1.0));
+    result.insert("entry".into(), json!(clean(entry)));
+    result.insert("exit".into(), json!(clean(exit)));
+    if query.get("points") == Some(&Json::Bool(true)) {
+        // The points themselves, from the unrounded fractions: start + move x the rounded fraction
+        // can land up to half a trillionth of the move's length off the boundary.
+        let point = |t: f64| clean_point(&[0, 1, 2].map(|i| origin[i] + delta[i] * t));
+        result.insert("entry_point".into(), point(entry));
+        result.insert("exit_point".into(), point(exit));
+    }
     result
 }
 
@@ -1413,18 +1430,15 @@ fn circle_overlap(scene: &CompiledScene, query: &OverlapQuery<'_>) -> JsonMap {
     let offset = [start[0] - center[0], start[1] - center[1]];
     let a = delta[0] * delta[0] + delta[1] * delta[1];
     let b = offset[0] * delta[0] + offset[1] * delta[1];
-    let c = offset[0] * offset[0] + offset[1] * offset[1] - radius * radius;
     let (mut entry, mut exit) = (0.0f64, 1.0f64);
-    if a <= EPSILON * EPSILON {
-        if c >= -EPSILON {
-            return result;
-        }
-    } else {
+    // Bodies that only touch somewhere along the move, its ends included, don't overlap.
+    let nearest = if a <= EPSILON * EPSILON { 0.0 } else { (-b / a).clamp(0.0, 1.0) };
+    if hypot(&[offset[0] + delta[0] * nearest, offset[1] + delta[1] * nearest]) >= radius - TOUCH {
+        return result;
+    }
+    if a > EPSILON * EPSILON {
         let closest = -b / a;
         let gap = hypot(&[offset[0] + delta[0] * closest, offset[1] + delta[1] * closest]);
-        if gap >= radius - EPSILON {
-            return result;
-        }
         let span = ((radius - gap) * (radius + gap) / a).sqrt();
         entry = max_first([entry, closest - span]);
         exit = min_first([exit, closest + span]);
@@ -1442,7 +1456,7 @@ fn circle_overlap(scene: &CompiledScene, query: &OverlapQuery<'_>) -> JsonMap {
         return result;
     }
     let inside = |point: V3| {
-        hypot(&[point[0] - center[0], point[1] - center[1]]) < radius - EPSILON
+        hypot(&[point[0] - center[0], point[1] - center[1]]) < radius - TOUCH
             && lower + EPSILON < point[2]
             && point[2] < upper - EPSILON
     };

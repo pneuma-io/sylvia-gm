@@ -9,12 +9,25 @@ use sylvia_base::JsonMap;
 use sylvia_provider::model_facts::uses_gm_narration_hint;
 use sylvia_provider::Provider;
 
+/// The `gm_texts.json` the GM runs on: the shipped one, unless a comparison test installed
+/// another first.
+static SOURCE: OnceLock<&'static str> = OnceLock::new();
+
 fn texts() -> &'static JsonMap {
     static TEXTS: OnceLock<JsonMap> = OnceLock::new();
-    TEXTS.get_or_init(|| match json::loads(include_str!("gm_texts.json")) {
+    TEXTS.get_or_init(|| match json::loads(SOURCE.get_or_init(|| include_str!("gm_texts.json"))) {
         Ok(Json::Object(map)) => map,
         _ => panic!("gm_texts.json is an exported JSON object"),
     })
+}
+
+/// Comparison tests only (`docs/rust-port/differences.md` D51): run the GM on `frozen`, another
+/// release's `gm_texts.json`, in place of the shipped texts. It must come before the first text
+/// is read, and every test of a binary that calls it must give the same texts.
+#[cfg(feature = "replay-041")]
+pub fn use_frozen_gm_texts(frozen: &'static str) {
+    let installed = SOURCE.get_or_init(|| frozen);
+    assert!(*installed == frozen, "the GM's texts were read before the frozen ones were installed");
 }
 
 fn text(key: &str) -> &'static str {
@@ -70,6 +83,12 @@ pub fn context_contract_update_message() -> JsonMap {
         gm_context_privacy(),
     ))
 }
+
+/// Beside the level-up choices a player made on the card before the start: what they are to the
+/// GM, the answers its preparation would otherwise ask the player for.
+pub(crate) const STARTING_LEVEL_CHOICES_NOTE: &str = "The player chose these on the level-up card before \
+the start. They answer that level-up's required choices: apply exactly these, and don't ask the \
+player for them again.";
 
 /// The one-time opening task, with the footing last.
 pub fn campaign_opening_task_message(opening_footing: &Json) -> JsonMap {

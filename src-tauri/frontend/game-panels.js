@@ -11,6 +11,7 @@
     selectedActivityMatches,
     selectedSessionIsWorking,
     selectedStatus,
+    sessionStillOpen,
     setInlineStatus,
   } = window.SylviaSessionActivity;
   // Defined in scripts that load after this one: looked up when called.
@@ -45,6 +46,8 @@
     disconnectTacticalObservers,
     renderTacticalGridPanel,
     tacticalActionSelection,
+    tacticalBodyName,
+    tacticalActorChoice,
     tacticalCastChoice,
     tacticalCastChoices,
     tacticalDimensions,
@@ -60,6 +63,8 @@
     'disconnectTacticalObservers',
     'renderTacticalGridPanel',
     'tacticalActionSelection',
+    'tacticalBodyName',
+    'tacticalActorChoice',
     'tacticalCastChoice',
     'tacticalCastChoices',
     'tacticalDimensions',
@@ -127,6 +132,7 @@
    * @typedef {{ attribute: string, value: string | null }} AttributeFocus
    * A panel action button on screen, with its declared action and its check key.
    * @typedef {{ button: PanelElement, surface: JsonRecord, action: JsonRecord, actor: string, piece: string, key: string }} ActionButton
+   * @typedef {{ card: PanelElement, surface: JsonRecord, action: JsonRecord, selection: JsonRecord, key: string }} SpellCardCheck
    * @typedef {{ label?: string, value?: string, match?: string }} AskField
    */
 
@@ -367,6 +373,9 @@
       return { revision: snapshot.revision };
     }
     if (method === 'campaign_panels') return state.panelProjection;
+    // Portraits are read for the window's campaign only; an image is asked for by its art id.
+    if (method === 'campaign_portraits') return state.bridge.campaign_portraits?.(scope.campaign_id) ?? null;
+    if (method === 'portrait_image') return state.bridge.portrait_image?.(String(args.art_id || '')) ?? null;
     if (method === 'refresh') {
       await refreshSelectedCampaign();
       return null;
@@ -405,7 +414,7 @@
         args.session_id !== scope.session_id ||
         args.surface_id !== ACTION_QUEUE_PANEL_ID ||
         !scope.owns(ACTION_QUEUE_PANEL_ID) ||
-        !['execute', 'remove', 'review'].includes(args.operation) ||
+        !['execute', 'remove', 'review', 'clear', 'move-up', 'move-down'].includes(args.operation) ||
         !(
           (typeof args.sequence_id === 'string' && args.sequence_id && args.sequence_id.length <= 512) ||
           (args.operation === 'execute' && args.sequence_id === null && args.expected_version === 0)
@@ -419,7 +428,7 @@
             args.response_action_id.length > 512)) ||
         !Number.isSafeInteger(args.expected_version) ||
         args.expected_version < 0 ||
-        (args.operation === 'remove'
+        (['remove', 'move-up', 'move-down'].includes(args.operation)
           ? typeof args.step_id !== 'string' || !args.step_id || args.step_id.length > 512
           : args.step_id !== undefined)
       ) {
@@ -495,6 +504,8 @@
     return {
       snapshot: () => request('snapshot', {}),
       campaign_panels: () => request('campaign_panels', {}),
+      campaign_portraits: () => request('campaign_portraits', {}),
+      portrait_image: (/** @type {string} */ artId) => request('portrait_image', { art_id: artId }),
       player_action_availability: (/** @type {JsonRecord} */ command) => request('player_action_availability', command),
       preview_panel_action: (/** @type {JsonRecord} */ command) => request('preview_panel_action', command),
       queue_panel_action: (/** @type {JsonRecord} */ command) => request('queue_panel_action', command),
@@ -528,6 +539,28 @@
     }
     return Array.from(choices.values());
   }
+  /** The current fight turn's key and creature, or null outside a fight. */
+  function fightTurn() {
+    const combat = state.panelProjection?.surfaces?.find(
+      (/** @type {JsonRecord} */ surface) => surface.renderer === 'encounter',
+    )?.data?.combat;
+    if (!combat?.encounter_active) return null;
+    const actor = combat.current_actor || combat.active_actor || null;
+    return { key: JSON.stringify(['turn', combat.round ?? null, actor]), actor };
+  }
+  // With no focused actor, the player's own character, before companions the GM plays.
+  /** @param {{ id: string }[]} choices */
+  function ownCharacter(choices) {
+    const roles = new Map(
+      (state.panelProjection?.surfaces || []).flatMap((/** @type {JsonRecord} */ surface) =>
+        (surface.data?.participants || []).map((/** @type {JsonRecord} */ member) => [
+          member.id,
+          member.data?.party_role,
+        ]),
+      ),
+    );
+    return (choices.find((item) => roles.get(item.id) === 'player_character') || choices[0])?.id;
+  }
   // One campaign/Ruleset inspection context survives panel placement, never stale roster identity.
   function characterInspection() {
     const campaignId = state.panelProjection?.campaign_id || state.activeCampaignId;
@@ -553,10 +586,19 @@
       inspection = state.characterInspection = {
         campaignId,
         rulesetId,
-        id: prior || (choices.some((item) => item.id === focused) ? focused : choices[0]?.id) || null,
+        id: prior || (choices.some((item) => item.id === focused) ? focused : ownCharacter(choices)) || null,
         unavailableId: null,
         expanded: [],
       };
+    }
+    // In a fight the panel opens on the player's creature whose turn begins; a choice lasts for the turn.
+    const turn = fightTurn();
+    if (turn && inspection.turn !== turn.key && choices.length) {
+      inspection.turn = turn.key;
+      if (turn.actor && playerControlsActor(turn.actor) && choices.some((item) => item.id === turn.actor)) {
+        inspection.id = turn.actor;
+        inspection.unavailableId = null;
+      }
     }
     if (inspection.id && !choices.some((item) => item.id === inspection.id)) {
       inspection.unavailableId = inspection.id;
@@ -657,8 +699,9 @@
         )
           shared[key] = value;
       }
+      if ('actor' in shared && typeof patch.actor_turn === 'string') shared.actor_turn = patch.actor_turn;
       if (map.id === surfaceId) {
-        for (const key of ['destination', 'aim_point', 'area', 'orientation']) {
+        for (const key of ['destination', 'aim_point', 'area', 'orientation', 'targets']) {
           if (key in patch) shared[key] = patch[key];
         }
         for (const [key, records] of [
@@ -687,7 +730,8 @@
         const body = panel.data?.entities?.find(
           (/** @type {JsonRecord} */ item) => tacticalActorId(panel, item.id) === actorId,
         );
-        if (actorId === null || body) tacticalSelection(panel).actor = body?.id || null;
+        if (actorId === null || body)
+          Object.assign(tacticalSelection(panel), tacticalActorChoice(panel, body?.id || null));
       }
     }
   }
@@ -752,8 +796,14 @@
   function conditionPanelMarkup(entity) {
     const conditions = entity && Array.isArray(entity.conditions) ? entity.conditions : [];
     if (!conditions.length) return '';
+    // Unconscious because the character lay down to sleep reads as asleep, not as a wound.
+    const asleep = entity.rest_added_unconscious === true;
     return `<div class="panel-condition-list">${conditions
-      .map((condition) => `<span class="panel-condition">${escapeHtml(condition)}</span>`)
+      .map((condition) =>
+        asleep && condition === 'unconscious'
+          ? '<span class="panel-condition" data-condition-rest>asleep</span>'
+          : `<span class="panel-condition">${escapeHtml(condition)}</span>`,
+      )
       .join('')}</div>`;
   }
   /** @param {JsonRecord} action */
@@ -838,55 +888,495 @@
       selectedStatus(activity, friendlyCommandError('Action recovery could not finish', error), 'panels');
     } finally {
       state.panelCommitPending = false;
-      if (selectedActivityMatches(activity)) await renderRulesetPanels(command.campaign_id, true);
+      if (sessionStillOpen(command.campaign_id, command.session_id))
+        await renderRulesetPanels(command.campaign_id, true);
     }
   }
+  // Why no panel action can be taken now, whatever it is, or '' when the page allows actions.
+  function panelGateReason() {
+    if (!state.activeSessionId) return 'Open the campaign’s play chat to act.';
+    const unfinished = unfinishedCreatureTurnReason();
+    if (unfinished) return unfinished;
+    if (state.panelCommitPending || panelIntentPending()) return 'Sending your last action…';
+    if (pendingPanelCommand()) return 'An earlier action is still being confirmed. Retry or dismiss it first.';
+    if (selectedSessionIsWorking()) return 'Sylvia is responding. Actions return when the reply ends.';
+    if (state.sequencePending) return 'Finishing queued actions.';
+    if (campaignDisplayPending()) return 'The campaign is still loading.';
+    return '';
+  }
+  // The player's queue while its pending steps still run: the session's own, or the queue panel's copy.
+  function liveQueue() {
+    const queue =
+      state.actionSequence ||
+      state.panelProjection?.surfaces?.find((/** @type {JsonRecord} */ item) => item.id === ACTION_QUEUE_PANEL_ID)?.data
+        ?.queue;
+    if (!Array.isArray(queue?.steps) || ['completed', 'failed', 'stale'].includes(queue.status)) return null;
+    return queue;
+  }
+  // The queued steps that have not run for a creature, by any of its identities (map body and own).
+  /** @param {(string | null | undefined)[]} actorIds */
+  function queuedStepsFor(actorIds) {
+    const ids = actorIds.filter(Boolean);
+    const queue = liveQueue();
+    if (!ids.length || !queue) return [];
+    return queue.steps.filter(
+      (/** @type {JsonRecord} */ step) =>
+        ['pending', 'executing', 'awaiting_choice'].includes(step.status) && ids.includes(step.actor),
+    );
+  }
+  // A queued step that changes which weapon set is in hand: a set's Use or Equip action.
+  /** @param {JsonRecord} step */
+  function queuedSetSwitch(step) {
+    const id = step?.source?.kind === 'panel' ? step.source.action_id : null;
+    return (
+      typeof id === 'string' &&
+      (state.panelProjection?.surfaces || []).some((/** @type {JsonRecord} */ surface) =>
+        (surface.data?.equipment?.sets || []).some(
+          (/** @type {JsonRecord} */ set) => set.switch_action === id || set.prepare_action === id,
+        ),
+      )
+    );
+  }
+  // The panel action a queued step runs.
+  /** @param {JsonRecord} step @returns {JsonRecord | null} */
+  function queuedStepAction(step) {
+    const source = step?.source;
+    if (!source || source.kind !== 'panel') return null;
+    const surface = state.panelProjection?.surfaces?.find(
+      (/** @type {JsonRecord} */ item) => item.id === source.surface_id,
+    );
+    return (surface?.actions || []).find((/** @type {JsonRecord} */ item) => item.id === source.action_id) || null;
+  }
+  /** @param {JsonRecord | null | undefined} action */
+  function actionEndsTurn(action) {
+    return /end\w*turn/i.test(String(action?.intent || '')) || /end.*turn/i.test(String(action?.id || ''));
+  }
+  // Same keys in the same order, so two selections compare by content.
+  /** @param {unknown} value @returns {unknown} */
+  function sortedKeys(value) {
+    if (Array.isArray(value)) return value.map(sortedKeys);
+    if (!value || typeof value !== 'object') return value;
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map((key) => [key, sortedKeys(/** @type {JsonRecord} */ (value)[key])]),
+    );
+  }
+  // A Party or Inventory button whose exact step already waits in this session's queue: pressing it again
+  // would only queue the same change twice. Map actions can repeat (two attacks), and the Character panel's
+  // plans add only their missing steps themselves, so neither counts here.
   /**
    * @param {JsonRecord} surface @param {JsonRecord} action
    * @param {string | null} [partyActorId] @param {string | null} [pieceId]
    */
-  function panelActionAvailable(surface, action, partyActorId = null, pieceId = null) {
+  function panelStepQueued(surface, action, partyActorId = null, pieceId = null) {
+    if (!['party', 'inventory'].includes(surface.renderer) || !sequenceModeActive()) return false;
+    const queue = state.actionSequence;
     if (
-      !state.activeSessionId ||
-      state.panelCommitPending ||
-      panelIntentPending() ||
-      pendingPanelCommand() ||
-      selectedSessionIsWorking() ||
-      campaignDisplayPending() ||
-      action.available === false
+      !Array.isArray(queue?.steps) ||
+      queue.session_id !== state.activeSessionId ||
+      ['completed', 'failed', 'stale'].includes(queue.status)
     )
       return false;
-    if (
-      (!sequenceModeActive() || surface.renderer === 'piece_table') &&
-      action.checks_required &&
-      !state.panelActionChecks.get(panelActionCheckKey(surface, action, partyActorId, pieceId))?.available
-    )
-      return false;
+    const wanted = JSON.stringify(sortedKeys(panelActionSelection(surface, action, partyActorId, pieceId)));
+    return queue.steps.some(
+      (/** @type {JsonRecord} */ step) =>
+        step.status === 'pending' &&
+        step.source?.kind === 'panel' &&
+        step.source.surface_id === surface.id &&
+        step.source.action_id === action.id &&
+        JSON.stringify(sortedKeys(step.selection)) === wanted,
+    );
+  }
+  /**
+   * What an action spends on its creature's turn: the economy it declares in `cost`, or the one its
+   * intent implies when it declares none, and the spell slot a cast uses (none for a cantrip).
+   * @param {JsonRecord | null | undefined} action @param {JsonRecord | null | undefined} selection
+   * @returns {{ economy: string, slot: string | null }}
+   */
+  function panelActionCost(action, selection) {
+    const declared = action?.cost && typeof action.cost === 'object' ? action.cost.economy : null;
+    const intent = String(action?.intent || '').toLowerCase();
+    const economy =
+      typeof declared === 'string'
+        ? declared
+        : actionEndsTurn(action)
+          ? 'none'
+          : /(^|_)(move|movement)(_|$)/.test(intent)
+            ? 'movement'
+            : /attack|cast|dash|dodge|disengage|help|hide|search/.test(intent)
+              ? 'action'
+              : 'none';
+    const slot = typeof selection?.slot === 'string' && !/^cantrips?$/i.test(selection.slot) ? selection.slot : null;
+    // A spell spends what its casting time does: a bonus-action spell leaves the action free.
+    const spell = typeof selection?.spell === 'string' ? selection.spell : '';
+    if (typeof declared !== 'string' && spell && /cast/.test(intent)) {
+      const time = spellCastingTime(spell);
+      if (time === 'bonus_action' || time === 'reaction') return { economy: time, slot };
+    }
+    return { economy, slot };
+  }
+  // A spell's casting time as the Ruleset's panels give it; a spell they don't list takes an action.
+  /** @param {string} spell */
+  function spellCastingTime(spell) {
+    const times = (state.panelProjection?.surfaces || []).find(
+      (/** @type {JsonRecord} */ item) =>
+        item?.data?.spell_casting_times &&
+        typeof item.data.spell_casting_times === 'object' &&
+        !Array.isArray(item.data.spell_casting_times),
+    )?.data.spell_casting_times;
+    const time = times?.[spell];
+    return typeof time === 'string' ? time : 'action';
+  }
+  const ECONOMY_NAMES = /** @type {Record<string, string>} */ ({
+    action: 'action',
+    bonus_action: 'bonus action',
+    reaction: 'reaction',
+  });
+  // The movement a queued move will spend, from its preview.
+  /** @param {JsonRecord} step */
+  function queuedMovement(step) {
+    const row = (step.preview?.summary || []).find((/** @type {{ label?: string }} */ item) =>
+      /movement spent|cost/i.test(item.label || ''),
+    );
+    const value = Number.parseFloat(String(row?.value ?? ''));
+    return Number.isFinite(value) ? value : 0;
+  }
+  /** @param {JsonRecord} step @param {JsonRecord | null} action */
+  function queuedStepName(step, action) {
+    const spell = step.selection?.spell;
+    if (typeof spell === 'string' && spell) return `Cast ${panelIdentifierLabel(spell)}`;
+    return step.label || action?.label || action?.id || 'an earlier action';
+  }
+  /**
+   * Why the steps already queued for this creature leave nothing for this action: its turn's end
+   * queued, the action, bonus action or reaction it needs already spoken for, its spell slot used
+   * up, or its movement spent. '' when they leave room. Moving and then attacking spend different
+   * things, so that order stays open.
+   * @param {(string | null | undefined)[]} actorIds @param {JsonRecord} action
+   * @param {JsonRecord | null | undefined} selection @param {JsonRecord | null | undefined} [entity]
+   */
+  function queuedSpendReason(actorIds, action, selection, entity = null) {
+    const steps = queuedStepsFor(actorIds);
+    if (!steps.length && !selection?.spell) return '';
+    const cost = panelActionCost(action, selection);
+    const combat = state.panelProjection?.surfaces?.find(
+      (/** @type {JsonRecord} */ item) => item.renderer === 'encounter',
+    )?.data?.combat;
+    // Moving can change range, but never restores a spell's spent action. Check the
+    // actual turn before considering what the player has queued for it.
+    if (selection?.spell && combat?.encounter_active && combat.turn_active && actorIds.includes(combat.active_actor)) {
+      if (cost.economy === 'action' && combat.action_available === false) return 'Your action is spent.';
+      if (cost.economy === 'bonus_action' && entity?.bonus_action_available === false)
+        return 'Your bonus action is spent.';
+    }
+    if (!steps.length) return '';
+    const attacking = (/** @type {JsonRecord | null} */ item) => /attack/i.test(String(item?.intent || ''));
+    // An Attack action already under way may have attacks left (Extra Attack); each queued attack uses one.
+    let attacksLeft = attacking(action) && Number.isInteger(combat?.attacks_remaining) ? combat.attacks_remaining : 0;
+    let slots = 0;
+    let movement = 0;
+    let dash = false;
+    for (const step of steps) {
+      const queued = queuedStepAction(step);
+      if (!queued) continue;
+      const name = queuedStepName(step, queued);
+      if (actionEndsTurn(queued)) return `Your turn’s end is already queued (${name}).`;
+      const spent = panelActionCost(queued, step.selection);
+      if (attacking(queued) && attacksLeft > 0) {
+        attacksLeft -= 1;
+        continue;
+      }
+      if (ECONOMY_NAMES[cost.economy] && spent.economy === cost.economy)
+        return `Your ${ECONOMY_NAMES[cost.economy]} is already queued (${name}).`;
+      if (cost.slot && spent.slot === cost.slot) slots += 1;
+      if (spent.economy === 'movement') movement += queuedMovement(step);
+      if (/dash/i.test(String(queued.intent || queued.id || ''))) dash = true;
+    }
+    const left = entity?.resources?.[/** @type {string} */ (cost.slot)];
+    if (cost.slot && Number.isInteger(left) && left - slots <= 0)
+      return `No ${panelIdentifierLabel(cost.slot).toLowerCase()} left after the spells already queued.`;
+    if (cost.economy === 'movement' && movement > 0 && !dash) {
+      const remaining = combat?.movement_remaining;
+      if (Number.isFinite(remaining) && movement >= remaining) return 'Your movement is already queued.';
+    }
+    return '';
+  }
+  // A refusal that depends on where creatures stand can be lifted by a move queued earlier.
+  /** @param {(string | null | undefined)[]} actorIds */
+  function queuedMoveAhead(actorIds) {
+    return queuedStepsFor(actorIds).some(
+      (/** @type {JsonRecord} */ step) =>
+        panelActionCost(queuedStepAction(step), step.selection).economy === 'movement',
+    );
+  }
+  // What a map action still needs chosen on the map before it can go: a target or a destination.
+  /** @param {JsonRecord} surface @param {JsonRecord} action */
+  function mapSelectionNeeded(surface, action) {
+    const sources = Object.values(action.bindings || {});
+    if (sources.includes('spell')) return tacticalSelectionGuidance(surface, action) || '';
+    const selection = tacticalSelection(surface);
+    if (sources.includes('target') && !selection.target) return 'Choose a target on the map.';
+    if (sources.includes('aim_point') && !Array.isArray(selection.aim_point))
+      return panelActionCost(action, null).economy === 'movement'
+        ? 'Choose a destination on the map.'
+        : 'Choose a point on the map.';
+    return '';
+  }
+  /**
+   * Why the player can't take this action now, or '' when they can. In a queue it also counts what
+   * the steps already queued for the character will spend. A refusal from the owner's rules check
+   * is honoured in a queue too, unless a move queued earlier for the character changes where it
+   * stands.
+   * @param {JsonRecord} surface @param {JsonRecord} action
+   * @param {string | null} [partyActorId] @param {string | null} [pieceId]
+   */
+  function panelActionBlockedReason(surface, action, partyActorId = null, pieceId = null) {
+    const gate = panelGateReason();
+    if (gate) return gate;
+    const costReason = () => panelActionCostReason(action, panelCostActorId(surface, partyActorId));
+    // A message action runs no rules: its declared cost alone says when it makes sense.
+    if (messageAction(action)) return costReason();
+    if (action.available === false) {
+      // The catalogue can withdraw an action while its exact selection still has a refusal.
+      // Use that explanation for this revision, but never let a cached check re-enable it.
+      const check = state.panelActionChecks.get(panelActionCheckKey(surface, action, partyActorId, pieceId));
+      if (check?.available === false && !check.pending && check.reason) {
+        return panelPlayerReason(check.reason) || 'Not available right now.';
+      }
+      return costReason() || 'Not available right now.';
+    }
     const bindings = action.bindings || {};
     if (
       surface.renderer === 'piece_table' &&
       Object.values(bindings).includes('piece') &&
       !window.SylviaPieceTable.selection(surface.data, action, pieceId)
     )
-      return false;
+      return 'Choose a piece first.';
     const actorParameter = action.actor_parameter || Object.keys(bindings).find((key) => bindings[key] === 'actor');
-    if (!actorParameter) return true;
-    const actorId =
-      bindings[actorParameter] === 'actor'
-        ? ['party', 'unit_list', 'inventory'].includes(surface.renderer)
-          ? partyActorId
-          : ['tactical_grid', 'coordinate_map'].includes(surface.renderer)
-            ? tacticalSelection(surface).actor
-            : surface.renderer === 'network_graph'
-              ? networkSelection(surface).actor
-              : null
-        : action.params && action.params[actorParameter];
-    return (
-      Boolean(actorId) &&
-      (['tactical_grid', 'coordinate_map'].includes(surface.renderer) && bindings[actorParameter] === 'actor'
-        ? tacticalControlsActor(surface, actorId)
-        : playerControlsActor(actorId))
-    );
+    const mapActor = ['tactical_grid', 'coordinate_map'].includes(surface.renderer);
+    let actorId = null;
+    if (actorParameter) {
+      actorId =
+        bindings[actorParameter] === 'actor'
+          ? ['party', 'unit_list', 'inventory'].includes(surface.renderer)
+            ? partyActorId
+            : mapActor
+              ? tacticalSelection(surface).actor
+              : surface.renderer === 'network_graph'
+                ? networkSelection(surface).actor
+                : null
+          : action.params && action.params[actorParameter];
+      if (!actorId) return noActorReason(mapActor);
+      const controls =
+        mapActor && bindings[actorParameter] === 'actor'
+          ? tacticalControlsActor(surface, actorId)
+          : playerControlsActor(actorId);
+      if (!controls) return 'You don’t control this character.';
+    }
+    if (panelStepQueued(surface, action, partyActorId, pieceId))
+      return 'Already in the queue. It runs when you press Execute.';
+    const actorIds = [actorId, mapActor && actorId ? tacticalActorId(surface, actorId) : null];
+    if (actorId) {
+      const entity = mapActor
+        ? surface.data?.entities?.find((/** @type {JsonRecord} */ item) => item.id === actorId)
+        : null;
+      const spent = queuedSpendReason(
+        actorIds,
+        action,
+        mapActor ? tacticalActionSelection(surface, action) : null,
+        entity,
+      );
+      if (spent) return spent;
+      // A queued action is checked only when it runs. On the creature's own turn, with nothing
+      // queued for it yet, its declared cost already says what the turn has spent.
+      const turn = fightTurn();
+      if (turn && actorIds.includes(turn.actor) && !queuedStepsFor(actorIds).length) {
+        const cost = costReason();
+        if (cost) return cost;
+      }
+    }
+    if (mapActor && actorId) {
+      const means = mapActionMeansReason(
+        action,
+        projectedActorEntity(tacticalActorId(surface, actorId)),
+        queuedStepsFor(actorIds).some(queuedSetSwitch),
+      );
+      if (means) return means;
+    }
+    if (mapActor) {
+      const needed = mapSelectionNeeded(surface, action);
+      if (needed) return needed;
+    }
+    if (action.checks_required) {
+      const check = state.panelActionChecks.get(panelActionCheckKey(surface, action, partyActorId, pieceId));
+      const queueing = sequenceModeActive() && surface.renderer !== 'piece_table';
+      const ahead = queueing && queuedMoveAhead(actorIds);
+      if (!queueing && !check) return 'Checking whether this action is available…';
+      if (!queueing && check?.pending) return panelPlayerReason(check.reason) || 'Checking…';
+      if (check && !check.pending && check.available === false && !ahead)
+        return costReason() || panelPlayerReason(check.reason) || 'Sylvia’s rules don’t allow this action now.';
+    }
+    return '';
+  }
+  /**
+   * Why the acting creature's saved record rules out a map move or attack before anything is
+   * chosen, or ''. Only facts the record carries count: Fly with a Speed but no Fly Speed, a
+   * ranged attack with saved weapon sets that hold nothing in the ranged pair, a ranged attack
+   * while another set is in hand (the attack uses the weapon in hand; a ranged weapon only goes in
+   * the ranged set), unless a set switch is already queued for the creature, and an action that
+   * spends a resource the record has neither a maximum nor any uses of (a fighter's Bardic Inspiration).
+   * @param {JsonRecord} action @param {JsonRecord} entity @param {boolean} [switchQueued]
+   */
+  function mapActionMeansReason(action, entity, switchQueued = false) {
+    const params = action.params || {};
+    if (params.mode === 'fly' && Number.isFinite(entity.speed)) {
+      const fly = [entity.flying_speed, entity.spell_flying_speed];
+      if (!fly.some((value) => Number.isFinite(value) && value > 0)) return 'No Fly Speed.';
+    }
+    const sets = entity.weapon_sets;
+    const ranged = sets?.ranged;
+    if (params.attack_mode === 'ranged' && ranged && typeof ranged === 'object') {
+      if (!ranged.main_hand && !ranged.off_hand) return 'No ranged weapon ready.';
+      if (typeof sets.active_set === 'string' && sets.active_set !== 'ranged' && !switchQueued)
+        return 'Your ranged set isn’t in hand. Use it from Inventory first.';
+    }
+    const resource = action.cost?.resource;
+    const maxima = entity.resource_maxima;
+    if (
+      typeof resource === 'string' &&
+      resource &&
+      maxima &&
+      typeof maxima === 'object' &&
+      !(Number(maxima[resource]) > 0) &&
+      !(Number(entity.resources?.[resource]) > 0)
+    )
+      return `No ${panelIdentifierLabel(resource)}.`;
+    return '';
+  }
+  // An action that only offers the player words for the GM: it runs no rules of its own.
+  /** @param {JsonRecord | null | undefined} action */
+  function messageAction(action) {
+    return Boolean(action && typeof action.say === 'string' && !action.intent);
+  }
+  // The character a declared cost is read for: the map's acting creature, or the panel's character.
+  /** @param {JsonRecord} surface @param {string | null} partyActorId */
+  function panelCostActorId(surface, partyActorId) {
+    if (['tactical_grid', 'coordinate_map'].includes(surface.renderer)) {
+      const body = tacticalSelection(surface).actor;
+      return body ? tacticalActorId(surface, body) : null;
+    }
+    return partyActorId || null;
+  }
+  /**
+   * Why the action's declared cost rules it out now, in the player's words, or ''. The cost only
+   * words a refusal the rules make; it turns off nothing by itself, except a message action.
+   * @param {JsonRecord} action @param {string | null} actorId
+   */
+  function panelActionCostReason(action, actorId) {
+    const cost = action.cost;
+    if (!cost || typeof cost !== 'object') return '';
+    const combat =
+      state.panelProjection?.surfaces?.find((/** @type {JsonRecord} */ item) => item.renderer === 'encounter')?.data
+        ?.combat || {};
+    const fighting = combat.encounter_active === true;
+    const when = cost.when || 'any';
+    if (when === 'outside_combat' && fighting) return 'Not during a fight.';
+    if ((when === 'own_turn' || when === 'in_combat') && !fighting) return 'Only in a fight.';
+    const entity = actorId ? projectedActorEntity(actorId) : {};
+    const uses = cost.resource ? entity.resources?.[cost.resource] : null;
+    if (Number.isFinite(uses) && uses <= 0) return 'No uses left.';
+    if (cost.item && actorId) {
+      if (!(carriedCount(entity, cost.item) >= 1))
+        return `No ${action.label || panelIdentifierLabel(cost.item)} carried.`;
+      if (entity[`${cost.item}_uses`] === 0) return 'No uses left.';
+    }
+    const economy = cost.economy || 'none';
+    if (fighting && actorId && (when === 'own_turn' || ['action', 'bonus_action', 'movement'].includes(economy))) {
+      if (!(combat.turn_active && combat.active_actor === actorId)) return 'Not your turn.';
+      if (economy === 'action' && combat.action_available === false) return 'Action used.';
+      if (economy === 'bonus_action' && entity.bonus_action_available === false) return 'Bonus action used.';
+      if (economy === 'movement' && Number.isFinite(combat.movement_remaining) && combat.movement_remaining <= 0)
+        return 'No movement left.';
+    }
+    if (fighting && actorId && economy === 'reaction' && entity.reaction_available === false) return 'Reaction used.';
+    return '';
+  }
+  /**
+   * Why a feature tile on a character's sheet can't start its action for that character now, or ''.
+   * The tile names its character, so this reads the cost for them, not for the map's selection.
+   * @param {JsonRecord} action @param {string} actorId
+   */
+  function panelFeatureReason(action, actorId) {
+    const gate = panelGateReason();
+    if (gate) return gate;
+    if (!playerControlsActor(actorId)) return 'You don’t control this character.';
+    const cost = panelActionCostReason(action, actorId);
+    if (cost) return cost;
+    if (!messageAction(action) && action.available === false) return 'Not available right now.';
+    return '';
+  }
+  /**
+   * Ready a map action for one map body, as choosing it on the map would: that body acts and the
+   * action waits for its target there.
+   * @param {JsonRecord} surface @param {string | null} bodyId @param {string} actionId
+   * @param {{ castChoice?: JsonRecord }} [extra]
+   */
+  function readyMapAction(surface, bodyId, actionId, extra = {}) {
+    const view = (state.tacticalViews[surface.id] ||= {
+      zoom: 1,
+      scrollLeft: 0,
+      scrollTop: 0,
+      coverInfo: false,
+      selectedGeometry: null,
+      initialFocus: true,
+    });
+    Object.assign(tacticalSelection(surface), tacticalActorChoice(surface, bodyId));
+    gamePanels().choose(surface.id, tacticalActorChoice(surface, bodyId));
+    view.previewActionId = actionId;
+    if (extra.castChoice) view.castChoice = extra.castChoice;
+  }
+  /**
+   * Put a message action's words in the player's message box for the GM, without sending it.
+   * @param {string} text
+   */
+  function sayToGm(text) {
+    const input = /** @type {HTMLTextAreaElement | null} */ (document.getElementById('player-input'));
+    const activity = selectedActivity();
+    if (!input) {
+      selectedStatus(activity, 'Open the play chat to tell the GM.', 'panels');
+      return;
+    }
+    const current = input.value.replace(/\s+$/, '');
+    input.value = current ? `${current} ${text}` : text;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    if (input.disabled) {
+      selectedStatus(
+        activity,
+        `“${text.trim()}” is waiting in the message box; finish it once Sylvia has replied.`,
+        'panels',
+      );
+      return;
+    }
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+    selectedStatus(activity, 'Added to your message for the GM. Finish it and send when ready.', 'panels');
+  }
+  /**
+   * @param {JsonRecord} surface @param {JsonRecord} action
+   * @param {string | null} [partyActorId] @param {string | null} [pieceId]
+   */
+  function panelActionAvailable(surface, action, partyActorId = null, pieceId = null) {
+    return !panelActionBlockedReason(surface, action, partyActorId, pieceId);
+  }
+  // A panel action button's state: disabled with its reason, or nothing.
+  /**
+   * @param {JsonRecord} surface @param {JsonRecord} action
+   * @param {string | null} [partyActorId] @param {string | null} [pieceId]
+   */
+  function panelActionState(surface, action, partyActorId = null, pieceId = null) {
+    const reason = panelActionBlockedReason(surface, action, partyActorId, pieceId);
+    return reason ? `disabled title="${escapeHtml(reason)}" aria-description="${escapeHtml(reason)}"` : '';
   }
   function panelIntentPending() {
     return (
@@ -909,6 +1399,13 @@
     }
     if (['tactical_grid', 'coordinate_map'].includes(surface.renderer)) {
       if (command.selection?.map_revision !== surface.data.map_revision) return false;
+      if (
+        command.selection?.targets?.some(
+          (/** @type {string} */ id) =>
+            !surface.data.entities?.some((/** @type {JsonRecord} */ item) => item.id === id),
+        )
+      )
+        return false;
       if (
         command.selection?.target &&
         !surface.data.entities?.some((/** @type {JsonRecord} */ item) => item.id === command.selection.target)
@@ -960,14 +1457,198 @@
    * @param {string | null} [partyActorId] @param {string | null} [pieceId]
    */
   function panelActionCheckKey(surface, action, partyActorId = null, pieceId = null) {
+    return selectionCheckKey(surface, action, panelActionSelection(surface, action, partyActorId, pieceId));
+  }
+  /** @param {JsonRecord} surface @param {JsonRecord} action @param {JsonRecord | null} selection */
+  function selectionCheckKey(surface, action, selection) {
     return JSON.stringify([
       state.activeCampaignId,
       state.activeSessionId,
       state.panelProjection?.revision,
       surface.id,
       action.id,
-      panelActionSelection(surface, action, partyActorId, pieceId),
+      selection,
     ]);
+  }
+  // A Character panel spell card's selection: the map's own, with the card's character, spell and slot.
+  /**
+   * @param {JsonRecord} map @param {JsonRecord} action @param {string | null | undefined} bodyId
+   * @param {{ spell?: string, slot?: string } | null} choice
+   */
+  function spellCardSelection(map, action, bodyId, choice) {
+    const selection = tacticalActionSelection(map, action);
+    if (!selection) return null;
+    const sources = Object.values(action.bindings || {});
+    if (
+      sources.some((key) => ['targets', 'aim_point', 'orientation'].includes(key)) &&
+      (selection.actor !== bodyId || selection.spell !== choice?.spell)
+    )
+      return null;
+    if (sources.includes('actor')) selection.actor = bodyId || null;
+    if (choice?.spell && sources.includes('spell')) selection.spell = choice.spell;
+    if (choice?.slot && sources.includes('slot')) selection.slot = choice.slot;
+    return selection;
+  }
+  /**
+   * @param {JsonRecord} action @param {JsonRecord | null} selection
+   */
+  function spellSelectionReady(action, selection) {
+    return (
+      selection &&
+      Object.values(action.bindings || {}).every(
+        (key) => key === 'path' || (selection[key] != null && (key !== 'targets' || selection.targets.length)),
+      )
+    );
+  }
+  /**
+   * Why a Character panel spell card can't ready its spell now, or ''. The card readies the spell
+   * for its own character, so it is judged for that character, not the map's acting selection.
+   * @param {JsonRecord} map @param {JsonRecord} action @param {string | null | undefined} bodyId
+   * @param {{ spell?: string, slot?: string } | null} choice @param {JsonRecord} entity
+   */
+  function spellCardBlockedReason(map, action, bodyId, choice, entity = {}) {
+    const gate = panelGateReason();
+    if (gate) return gate;
+    if (action.available === false) return 'Not available right now.';
+    if (!bodyId) return 'This character isn’t on the map.';
+    if (!tacticalControlsActor(map, bodyId)) return 'You don’t control this character.';
+    const actorRef = tacticalActorId(map, bodyId);
+    const encounter = state.panelProjection?.surfaces?.find(
+      (/** @type {JsonRecord} */ item) => item.renderer === 'encounter',
+    )?.data;
+    const combat = encounter?.combat;
+    const nameOf = (/** @type {string} */ id) =>
+      encounter?.participants?.find((/** @type {JsonRecord} */ item) => item.id === id)?.data?.name ||
+      encounter?.entities?.[id]?.name ||
+      map.data?.entities?.find((/** @type {JsonRecord} */ item) => tacticalActorId(map, item.id) === id)?.display
+        ?.label ||
+      'this character';
+    if (combat?.encounter_active) {
+      const current = combat.current_actor || combat.active_actor;
+      if (current && current !== actorRef) return `Waiting for ${nameOf(actorRef)}’s turn.`;
+      if (
+        combat.turn_active &&
+        combat.active_actor === actorRef &&
+        combat.action_available === false &&
+        entity.bonus_action_available === false
+      )
+        return `${nameOf(actorRef)} has no action or bonus action left this turn.`;
+    }
+    const slot = choice?.slot;
+    if (slot && Number.isInteger(entity.resources?.[slot]) && entity.resources[slot] <= 0)
+      return `No ${panelIdentifierLabel(slot).toLowerCase()} left.`;
+    const spent = queuedSpendReason([bodyId, actorRef], action, { spell: choice?.spell, slot }, entity);
+    if (spent) return spent;
+    if (action.checks_required) {
+      const selection = spellCardSelection(map, action, bodyId, choice);
+      const check = spellSelectionReady(action, selection)
+        ? state.panelActionChecks.get(selectionCheckKey(map, action, selection))
+        : null;
+      if (
+        check &&
+        !check.pending &&
+        check.available === false &&
+        check.reason !== SELECTIONS_REASON &&
+        !queuedMoveAhead([bodyId, actorRef])
+      )
+        return panelPlayerReason(check.reason) || 'Sylvia’s rules don’t allow this spell now.';
+    }
+    return '';
+  }
+  // The slot a spell is readied with: its lowest listed slot with one left, or its lowest when the
+  // character's slots aren't projected or none is left.
+  /** @param {JsonRecord} choice @param {JsonRecord} entity */
+  function readySlot(choice, entity) {
+    const slots = Array.isArray(choice?.slots) ? choice.slots : [];
+    const counts = entity?.resources || {};
+    return slots.find((/** @type {string} */ slot) => !Number.isInteger(counts[slot]) || counts[slot] > 0) || slots[0];
+  }
+  // A short status line about the panels, such as why a control is off.
+  /** @param {string} text */
+  function panelStatus(text) {
+    if (text) selectedStatus(selectedActivity(), text, 'panels');
+  }
+  // A spell's level from the slot it is readied with: a cantrip, or the number its slot family ends
+  // with ("spell_slot_2" is level 2); any other slot reads as its own name.
+  /** @param {string | undefined} slot */
+  function spellLevelLabel(slot) {
+    if (!slot) return '';
+    if (/^cantrips?$/i.test(slot)) return 'Cantrip';
+    const number = /_(\d+)$/.exec(slot);
+    return number ? `Level ${Number(number[1])}` : panelIdentifierLabel(slot);
+  }
+  /**
+   * One spell card, the same in the Character panel and on the Combat map: the spell's full name
+   * (never cut short), its level and school, and how many of the slots it spends are left. A card
+   * that can't be readied now is marked off and says why, unless the list says it once.
+   * @param {{ attributes: string, icon: string, label: string, level: string, school: string,
+   *   left: number | null, reason: string, summary?: string, sharedReason?: string, compact?: boolean, active?: boolean }} card
+   */
+  function spellCardMarkup(card) {
+    const subline = [card.level, card.school].filter(Boolean).join(' · ');
+    const left = Number.isInteger(card.left)
+      ? `<span class="grim-spell-cost" aria-label="${escapeHtml(`${card.left} left`)}">` +
+        (card.compact
+          ? ''
+          : `<span class="grim-crystals">${'<i class="on"></i>'.repeat(Math.max(0, Math.min(Number(card.left), 6)))}</span>`) +
+        `<small>${escapeHtml(card.left)} left</small></span>`
+      : '<span class="grim-spell-cost"></span>';
+    return (
+      `<button type="button" class="grim-spell${card.compact ? ' grim-spell-compact' : ''}${card.active ? ' active' : ''}${card.reason ? ' is-off' : ''}" ` +
+      `${card.attributes} ` +
+      (card.reason
+        ? `aria-disabled="true" title="${escapeHtml(card.reason)}" aria-description="${escapeHtml(card.reason)}" `
+        : '') +
+      `>${card.icon}` +
+      `<span class="grim-spell-main"><b>${escapeHtml(card.label)}</b>${subline ? `<small>${escapeHtml(subline)}</small>` : ''}` +
+      (card.summary ? `<small class="grim-spell-summary">${escapeHtml(card.summary)}</small>` : '') +
+      `<small class="grim-spell-why" data-grimoire-why ${card.reason && card.reason !== card.sharedReason ? '' : 'hidden'}>${escapeHtml(card.reason)}</small></span>` +
+      `${left}</button>`
+    );
+  }
+  // The owner's answer when the selections, not the rules, are what is missing.
+  const SELECTIONS_REASON = 'Choose the required action selections';
+  // A spell card that can't be used looks off and says why, on the card and to assistive technology.
+  /** @param {PanelElement} card @param {string} reason */
+  function markSpellCard(card, reason) {
+    card.classList.toggle('is-off', Boolean(reason));
+    if (reason) card.setAttribute('aria-disabled', 'true');
+    else card.removeAttribute('aria-disabled');
+    card.title = reason;
+    card.setAttribute('aria-description', reason);
+    const why = card.querySelector('[data-grimoire-why]');
+    if (why) {
+      why.textContent = reason;
+      // A reason every card shares is said once, above the list.
+      const shared = /** @type {HTMLElement | null} */ (card.closest('[data-grimoire-shared-why]'))?.dataset
+        .grimoireSharedWhy;
+      /** @type {HTMLElement} */ (why).hidden = !reason || reason === shared;
+    }
+  }
+  // The reason the map strip shows beside an off Queue or Commit. While the action's check is on its
+  // way the preview card says so, and the strip waits for the answer rather than add a line meanwhile.
+  /** @param {JsonRecord} surface @param {JsonRecord} action */
+  function stripReason(surface, action) {
+    const reason = panelActionBlockedReason(surface, action);
+    const check = state.panelActionChecks.get(panelActionCheckKey(surface, action));
+    return (!check || check.pending) && /^Checking/.test(reason) ? '' : reason;
+  }
+  // The map strip says why its Queue or Commit is off beside it, also when a check answers after the draw.
+  /** @param {Element} strip @param {string} reason */
+  function showStripReason(strip, reason) {
+    const text = strip.querySelector(':scope > span');
+    let why = strip.querySelector('.map-commit-reason');
+    const detail = text?.querySelector('small:not(.map-commit-reason)')?.textContent || '';
+    if (!text || !reason || reason === detail) {
+      why?.remove();
+      return;
+    }
+    if (!why) {
+      why = document.createElement('small');
+      why.className = 'map-commit-reason';
+      text.append(why);
+    }
+    why.textContent = reason;
   }
   /** @param {JsonRecord | null} projection @param {PanelElement} container */
   async function refreshPanelActionChecks(projection, container) {
@@ -998,10 +1679,19 @@
       );
     const apply = () =>
       currentButtons().forEach(({ button, surface, action, actor, piece, key }) => {
-        const reason = state.panelActionChecks.get(key)?.reason || '';
-        button.disabled = !panelActionAvailable(surface, action, actor, piece);
-        button.title = panelPlayerReason(reason);
+        const reason = panelActionBlockedReason(surface, action, actor, piece);
+        button.disabled = Boolean(reason);
+        button.title = reason;
         button.setAttribute('aria-description', reason);
+        // A feature button says why in words on the button itself.
+        const why = button.querySelector?.('[data-action-why]');
+        if (why) {
+          why.textContent = reason || /** @type {HTMLElement} */ (why).dataset.actionWhy || '';
+          button.classList.toggle('is-off', Boolean(reason));
+          return;
+        }
+        const strip = button.closest('.map-commit-strip');
+        if (strip) showStripReason(strip, stripReason(surface, action));
         // Show only a current owner-derived price; keep native no-confirmation policy unchanged.
         if (surface.renderer === 'unit_list' && actionBindsActor(action)) {
           const baseLabel = button.dataset.priceBaseLabel || button.textContent;
@@ -1017,9 +1707,61 @@
               : baseLabel;
         }
       });
-    const pending = currentButtons().filter((item) => !state.panelActionChecks.has(item.key));
-    if (!pending.length) {
+    // Spell cards are checked for their own character, against the map's current target.
+    const currentCards = () =>
+      /** @type {SpellCardCheck[]} */ (
+        Array.from(container.querySelectorAll('[data-grimoire-cast]'))
+          .map((card) => {
+            const surface = projection.surfaces.find(
+              (/** @type {JsonRecord} */ item) => item.id === card.dataset.grimoireMap,
+            );
+            const action = surface?.actions?.find(
+              (/** @type {JsonRecord} */ item) => item.id === card.dataset.grimoireCast,
+            );
+            if (!surface || !action) return null;
+            const selection = spellCardSelection(surface, action, card.dataset.grimoireActor, {
+              spell: card.dataset.grimoireSpell,
+              slot: card.dataset.grimoireSlot,
+            });
+            return { card, surface, action, selection, key: selectionCheckKey(surface, action, selection) };
+          })
+          .filter(Boolean)
+      );
+    const applyCards = () =>
+      currentCards().forEach(({ card, surface, action }) => {
+        const entity = projectedActorEntity(tacticalActorId(surface, card.dataset.grimoireActor) || '');
+        const reason = spellCardBlockedReason(
+          surface,
+          action,
+          card.dataset.grimoireActor,
+          { spell: card.dataset.grimoireSpell, slot: card.dataset.grimoireSlot },
+          entity,
+        );
+        markSpellCard(card, reason);
+      });
+    const applyAll = () => {
       apply();
+      applyCards();
+    };
+    const cardRequests = currentCards().filter(
+      ({ action, selection }) => action.checks_required && spellSelectionReady(action, selection) && !panelGateReason(),
+    );
+    /** @type {{ key: string, surface: JsonRecord, action: JsonRecord, selection: JsonRecord | null }[]} */
+    const pending = [];
+    for (const item of [
+      ...currentButtons().map((entry) => ({
+        key: entry.key,
+        surface: entry.surface,
+        action: entry.action,
+        selection: panelActionSelection(entry.surface, entry.action, entry.actor, entry.piece),
+      })),
+      ...cardRequests,
+    ]) {
+      if (!state.panelActionChecks.has(item.key) && !pending.some((entry) => entry.key === item.key))
+        pending.push(item);
+    }
+    if (!pending.length) {
+      applyAll();
       return;
     }
     /** @type {Map<string, JsonRecord>} */
@@ -1038,14 +1780,14 @@
       pendingEntries.forEach((entry, key) => {
         if (state.panelActionChecks.get(key) === entry) state.panelActionChecks.delete(key);
       });
-    apply();
+    applyAll();
     try {
       const response = await state.bridge.player_action_availability({
         campaign_id: projection.campaign_id,
         expected_revision: projection.revision,
-        requests: pending.map(({ surface, action, actor, piece }) => ({
+        requests: pending.map(({ surface, action, selection }) => ({
           source: { kind: 'panel', surface_id: surface.id, action_id: action.id },
-          selection: panelActionSelection(surface, action, actor, piece),
+          selection,
         })),
       });
       if (!projectionIsCurrent()) {
@@ -1083,7 +1825,7 @@
         }
       });
     }
-    apply();
+    applyAll();
     projection.surfaces
       .filter((/** @type {JsonRecord} */ surface) => ['tactical_grid', 'coordinate_map'].includes(surface.renderer))
       .forEach((/** @type {JsonRecord} */ surface) => {
@@ -1105,7 +1847,19 @@
     if (reason.startsWith('Required Ruleset decision:')) {
       return 'Paused for a rules decision. Resolve it before continuing.';
     }
-    return reason.replace(/\bactor\b/gi, (word) => (word[0] === 'A' ? 'Character' : 'character'));
+    // The owner refuses with these when the Ruleset doesn't offer the action at this point in play.
+    if (/^Panel (?:action|mechanic) is unavailable\.?$/.test(reason)) {
+      return 'This action isn’t available at this point in play.';
+    }
+    // A choice outside the action's own declared limits (a target beyond its reach) is refused in
+    // schema words. The page hasn't measured which limit it broke, so the words don't name one.
+    if (/^Tool parameters do not match the exposed operation schema\.?$/.test(reason)) {
+      return 'This action can’t be used on that target from where you are.';
+    }
+    // A Ruleset refusal can end with a hint for the GM model naming the input to fix.
+    return reason
+      .replace(/\s*Check input '[^']*'\.?\s*$/, '')
+      .replace(/\bactor\b/gi, (word) => (word[0] === 'A' ? 'Character' : 'character'));
   }
   // Display an upper-case engine value such as SEMI_AUTO as words; authored names keep their text.
   /** @param {unknown} value */
@@ -1132,7 +1886,11 @@
     const body = surface.data.entities.find((/** @type {JsonRecord} */ item) => item.id === selection.actor);
     if (!body)
       return (
-        '<div class="map-turn-strip panel-empty"><span>Choose an acting character on the map. Inspect characters in Party.</span>' +
+        `<div class="map-turn-strip panel-empty"><span>${escapeHtml(
+          noActorReason(true).startsWith('Choose')
+            ? 'Choose an acting character on the map. Inspect characters in Party.'
+            : noActorReason(true),
+        )}</span>` +
         mapTurnLabelMarkup() +
         '<!--map-turn-end--></div>'
       );
@@ -1148,7 +1906,8 @@
       actorId;
     return (
       `<div class="map-turn-strip" data-selected-actor="${escapeHtml(actorId)}">${actorTokenMarkup(actorId, actingName)}` +
-      `<strong>Acting: ${escapeHtml(actingName)}</strong>` +
+      // Only the creature whose turn it is acts; on anyone else's turn the selection is just a selection.
+      `<strong>${mapTurnHolder() && mapTurnHolder()?.id !== actorId ? 'Selected' : 'Acting'}: ${escapeHtml(actingName)}</strong>` +
       personalResourceMarkup(entity) +
       actionReadinessMarkup(entity, actorId) +
       mapTurnLabelMarkup() +
@@ -1174,9 +1933,73 @@
       ((action.params?.attack_mode === 'ranged' && entity.weapon_sets.active_set === 'ranged') ||
         (action.params?.attack_mode === 'melee' && entity.weapon_sets.active_set !== 'ranged'))
     ) {
-      return `${panelIdentifierLabel(set.main_hand)} · ${action.label || action.id}`;
+      // The weapon in hand names the attack; the ability stays beside it when the mode has two.
+      const weapon = capitalized(panelIdentifierLabel(set.main_hand));
+      const ability = /\((Str|Dex)\)/.exec(action.label || '')?.[1];
+      return ability ? `${weapon} (${ability})` : weapon;
     }
     return action.id === 'end-turn' ? 'End turn' : action.label || action.id;
+  }
+  // What the commit strip offers to run: the chosen spell by name, or the map bar's attack or move.
+  /** @param {JsonRecord} surface @param {JsonRecord} action */
+  function mapCommitLabel(surface, action) {
+    if (castTemplate(action)) {
+      const choice = tacticalCastChoice(surface);
+      const listed = tacticalCastChoices(surface, tacticalSelection(surface).actor).find(
+        (/** @type {JsonRecord} */ item) => item.spell === choice?.spell,
+      );
+      if (listed?.label) return `Cast ${listed.label}`;
+    }
+    return mapActionLabel(surface, action);
+  }
+  // The commit strip's line under the action: the target by name, or how far a move goes.
+  /** @param {JsonRecord} surface @param {JsonRecord} action */
+  function mapCommitDetail(surface, action) {
+    const selection = tacticalSelection(surface);
+    const named = (/** @type {string} */ id) => {
+      const entity = surface.data.entities.find((/** @type {JsonRecord} */ item) => item.id === id);
+      return tacticalBodyName(entity) || panelIdentifierLabel(id);
+    };
+    if (!selection.actor) return noActorReason(true);
+    if (Object.values(action.bindings || {}).includes('targets') && selection.targets?.length)
+      return `${selection.targets.length} selected`;
+    const guidance = tacticalSelectionGuidance(surface, action);
+    if (guidance) return guidance;
+    if (selection.target) return `Target: ${named(selection.target)}`;
+    const values = Object.values(action.bindings || {});
+    const point = selection.aim_point;
+    const actor = surface.data.entities.find((/** @type {JsonRecord} */ item) => item.id === selection.actor);
+    if (values.includes('aim_point') && Array.isArray(point) && Array.isArray(actor?.position)) {
+      const unit = surface.data.map?.grid?.unit === 'ft' ? ' ft' : '';
+      const distance = Math.round(Math.hypot(point[0] - actor.position[0], point[1] - actor.position[1]));
+      return `${/^move-|^move$/.test(action.id) ? 'Moves' : 'Aimed'} ${distance}${unit} from ${named(actor.id)}`;
+    }
+    return 'Review the preview before committing.';
+  }
+  /** @param {string} text */
+  function capitalized(text) {
+    return text ? text.charAt(0).toUpperCase() + text.slice(1) : text;
+  }
+  // What the last Queue press added, in the panel where the player pressed it, while the queue
+  // still holds steps that haven't run, with a way to the queue wherever it sits.
+  /** @param {string} surfaceId */
+  function queueNoteMarkup(surfaceId) {
+    const note = state.queueNote;
+    const waiting = (state.actionSequence?.steps || []).filter(
+      (/** @type {JsonRecord} */ step) => step.status === 'pending',
+    ).length;
+    if (
+      !note ||
+      note.sessionId !== state.activeSessionId ||
+      note.surfaceId !== surfaceId ||
+      !waiting ||
+      window.__sylviaPanelContext
+    )
+      return '';
+    return (
+      `<div class="map-queue-note" role="status"><span>${escapeHtml(note.text)} · ${waiting} waiting in the queue.</span>` +
+      `<button type="button" class="btn btn-secondary btn-sm" data-show-queue>Show queue</button></div>`
+    );
   }
   // A key-value status surface the layout hides stays readable as compact map-bar chips.
   function mapStatusMarkup() {
@@ -1217,26 +2040,35 @@
   /** @param {JsonRecord} surface */
   function mapActionPalette(surface) {
     const selected = tacticalPreviewState(surface, state.tacticalViews[surface.id] || {});
-    const chosen = tacticalCastChoice(surface);
-    const single = (/** @type {JsonRecord} */ action) =>
-      `<button type="button" class="map-action-choice${action.id === selected.action?.id ? ' active' : ''}" ` +
-      `data-tactical-action="${escapeHtml(action.id)}" aria-pressed="${action.id === selected.action?.id}" title="${escapeHtml(mapActionLabel(surface, action))}">` +
-      `${suiteIcon(suiteActionIcon(action))}<span class="map-action-name" aria-hidden="true">${escapeHtml(action.id === 'end-turn' ? 'End turn' : action.label || action.id)}</span>` +
-      `<span class="visually-hidden">${escapeHtml(mapActionLabel(surface, action))}</span></button>`;
-    // A cast template is one button per spell the selected actor can cast, with that spell's first slot.
-    const perSpell = (/** @type {JsonRecord} */ action) =>
-      tacticalCastChoices(surface, tacticalSelection(surface).actor)
-        .map((/** @type {JsonRecord} */ choice) => {
-          const active = action.id === selected.action?.id && chosen?.spell === choice.spell;
-          return (
-            `<button type="button" class="map-action-choice${active ? ' active' : ''}" data-tactical-action="${escapeHtml(action.id)}" ` +
-            `data-cast-spell="${escapeHtml(choice.spell)}" data-cast-slot="${escapeHtml(choice.slots[0])}" aria-pressed="${active}" title="${escapeHtml(`Cast ${choice.label}`)}">` +
-            `${suiteIcon(suiteActionIcon(action))}<span class="map-action-name" aria-hidden="true">${escapeHtml(choice.label)}</span>` +
-            `<span class="visually-hidden">${escapeHtml(`Cast ${choice.label}`)}</span></button>`
-          );
-        })
-        .join('');
-    const button = (/** @type {JsonRecord} */ action) => (castTemplate(action) ? perSpell(action) : single(action));
+    const actor = tacticalSelection(surface).actor;
+    const entity = actor ? projectedActorEntity(tacticalActorId(surface, actor)) : {};
+    const switchQueued = actor ? queuedStepsFor([actor, tacticalActorId(surface, actor)]).some(queuedSetSwitch) : false;
+    const single = (/** @type {JsonRecord} */ action) => {
+      // A choice the acting creature has no means for is off, and says why.
+      const means = actor ? mapActionMeansReason(action, entity, switchQueued) : '';
+      const label = mapActionLabel(surface, action);
+      return (
+        `<button type="button" class="map-action-choice${action.id === selected.action?.id ? ' active' : ''}" ` +
+        `data-tactical-action="${escapeHtml(action.id)}" aria-pressed="${action.id === selected.action?.id}" ` +
+        `title="${escapeHtml(means ? `${label}: ${means}` : label)}"` +
+        (means ? ` disabled aria-description="${escapeHtml(means)}"` : '') +
+        `>${suiteIcon(suiteActionIcon(action))}<span class="map-action-name" aria-hidden="true">${escapeHtml(label)}</span>` +
+        `<span class="visually-hidden">${escapeHtml(label)}</span></button>`
+      );
+    };
+    // A message action (Hide) puts its words in the message box for the GM rather than running rules.
+    const sayButton = (/** @type {JsonRecord} */ action) => {
+      const reason = panelActionBlockedReason(surface, action);
+      const label = `${action.label || action.id}: tell the GM`;
+      return (
+        `<button type="button" class="map-action-choice map-action-say" data-say-action="${escapeHtml(action.id)}" ` +
+        `data-say-surface="${escapeHtml(surface.id)}" title="${escapeHtml(reason || label)}" ` +
+        (reason ? `disabled aria-description="${escapeHtml(reason)}" ` : '') +
+        `>${suiteIcon(suiteActionIcon(action))}<span class="map-action-name" aria-hidden="true">${escapeHtml(action.label || action.id)}</span>` +
+        `<span class="visually-hidden">${escapeHtml(label)}</span></button>`
+      );
+    };
+    const sayActions = (surface.actions || []).filter(messageAction);
     const groups = [
       ['self', 'Self'],
       ['move', 'Move'],
@@ -1248,25 +2080,88 @@
         id,
         label,
         selected.actions.filter(
-          (/** @type {JsonRecord} */ action) =>
-            mapActionGroup(action) === id &&
-            (!castTemplate(action) || tacticalCastChoices(surface, tacticalSelection(surface).actor).length),
+          (/** @type {JsonRecord} */ action) => mapActionGroup(action) === id && !castTemplate(action),
         ),
+        id === 'self' ? sayActions : [],
       ])
-      .filter(([, , actions]) => actions.length);
+      .filter(([, , actions, said]) => actions.length || said.length);
     return (
       `<div class="map-action-palette" aria-label="Choose an action">` +
       groups
         .map(
-          ([id, label, actions]) =>
+          ([id, label, actions, said]) =>
             `<div class="map-action-group" role="group" aria-label="${label} actions" data-action-group="${id}">` +
             `<span class="map-action-group-label" aria-hidden="true">${label}</span><div class="map-action-group-buttons">` +
-            actions.map(button).join('') +
+            actions.map(single).join('') +
+            said.map(sayButton).join('') +
             '</div></div>',
         )
         .join('') +
       '</div>'
     );
+  }
+  // The spells the acting character can cast, as their own row of spell cards apart from movement
+  // and attacks, in the Character panel's design: full names, level, school and slots left.
+  /** @param {JsonRecord} surface */
+  function mapSpellRow(surface) {
+    const selected = tacticalPreviewState(surface, state.tacticalViews[surface.id] || {});
+    const chosen = tacticalCastChoice(surface);
+    const actor = tacticalSelection(surface).actor;
+    const entity = projectedActorEntity(tacticalActorId(surface, actor) || '');
+    const categories =
+      (state.panelProjection?.surfaces || []).find(
+        (/** @type {JsonRecord} */ item) =>
+          item?.data?.spell_categories &&
+          typeof item.data.spell_categories === 'object' &&
+          !Array.isArray(item.data.spell_categories),
+      )?.data.spell_categories || {};
+    /** @type {Parameters<typeof spellCardMarkup>[0][]} */
+    const spellChoices = selected.actions.filter(castTemplate).flatMap((/** @type {JsonRecord} */ action) =>
+      tacticalCastChoices(surface, actor, action).map((/** @type {JsonRecord} */ choice) => {
+        const active = action.id === selected.action?.id && chosen?.spell === choice.spell;
+        const slot = readySlot(choice, entity);
+        const count = entity.resources?.[slot];
+        const school = typeof categories[choice.spell] === 'string' ? categories[choice.spell].trim() : '';
+        return {
+          attributes:
+            `data-tactical-action="${escapeHtml(action.id)}" data-cast-spell="${escapeHtml(choice.spell)}" ` +
+            `data-cast-slot="${escapeHtml(slot)}" aria-pressed="${active}" aria-label="${escapeHtml(`Cast ${choice.label}`)}"`,
+          icon: suiteIcon(suiteActionIcon(action) || 'burstarea'),
+          label: choice.label,
+          level: spellLevelLabel(slot),
+          school: school ? panelIdentifierLabel(school).replace(/\b\w/g, (letter) => letter.toUpperCase()) : '',
+          left: Number.isInteger(count) ? count : null,
+          reason: spellCardBlockedReason(surface, action, actor, { spell: choice.spell, slot }, entity),
+          compact: true,
+          active,
+        };
+      }),
+    );
+    // A reason every card shares is said once, above the cards, as in the Character panel, unless
+    // the commit strip beside Queue already says it.
+    const sharedReason =
+      spellChoices.length > 1 && spellChoices.every((card) => card.reason && card.reason === spellChoices[0].reason)
+        ? spellChoices[0].reason
+        : '';
+    const commitSaysIt = Boolean(
+      sharedReason && selected.action && panelActionBlockedReason(surface, selected.action) === sharedReason,
+    );
+    return spellChoices.length
+      ? `<div class="map-spell-group" role="group" aria-label="Spells" data-action-group="spells" ` +
+          `${sharedReason ? `data-grimoire-shared-why="${escapeHtml(sharedReason)}"` : ''}>` +
+          `<span class="map-action-group-label" aria-hidden="true">Spells</span>` +
+          (sharedReason && !commitSaysIt
+            ? `<p class="grim-book-why map-spell-why" role="note">${escapeHtml(sharedReason)}</p>`
+            : '') +
+          `<div class="map-spell-row">${spellChoices.map((card) => spellCardMarkup({ ...card, sharedReason })).join('')}</div></div>`
+      : '';
+  }
+  // How many of an item a character carries: its recorded count, or one for an item in the pack without a count.
+  /** @param {JsonRecord} entity @param {string} item @returns {number} */
+  function carriedCount(entity, item) {
+    const recorded = entity.inventory_quantities?.[item];
+    if (Number.isFinite(recorded)) return recorded;
+    return Array.isArray(entity.inventory) && entity.inventory.includes(item) ? 1 : 0;
   }
   // The projected record for a map body's actor (party/character surfaces), or {}.
   /** @param {string} actorId */
@@ -1329,7 +2224,52 @@
           .join('')}</span>`
       : '';
   }
-  // Whose turn and the saved revision, read from projected status/encounter values only.
+  // Whose turn the fight is on, from the encounter panel, or null outside a fight.
+  /** @returns {{ id: string, name: string | null } | null} */
+  function mapTurnHolder() {
+    const encounter = state.panelProjection?.surfaces.find(
+      (/** @type {JsonRecord} */ item) => item.renderer === 'encounter',
+    )?.data;
+    const combat = encounter?.combat;
+    const id = combat?.encounter_active ? combat.current_actor || combat.active_actor : null;
+    if (typeof id !== 'string' || !id) return null;
+    const name =
+      encounter?.participants?.find((/** @type {JsonRecord} */ item) => item.id === id)?.data?.name ||
+      encounter?.entities?.[id]?.name ||
+      null;
+    return { id, name };
+  }
+  // The GM-controlled creature whose turn it is in a fight (an enemy or a companion), or null.
+  function gmCreatureTurn() {
+    const holder = mapTurnHolder();
+    return holder && !playerControlsActor(holder.id) ? { id: holder.id, name: holder.name || 'this creature' } : null;
+  }
+  /**
+   * While Sylvia couldn't finish a GM-controlled creature's turn and the Story waits on the
+   * player's choice, what the panel controls say instead of a send in progress; '' otherwise.
+   */
+  function unfinishedCreatureTurnReason() {
+    const turn = gmCreatureTurn();
+    const activity = selectedActivity();
+    if (!turn || !activity?.retryBasis?.interruption_id || selectedSessionIsWorking()) return '';
+    const lead = `The GM didn’t finish ${turn.name}’s turn.`;
+    const choice = activity.interruptChoice;
+    // Stop here belongs to the interruption it was chosen on, not to a later one.
+    if (choice?.kind === 'left' && choice.interruptionId === activity.retryBasis.interruption_id)
+      return `${lead} It ends when you send your next message.`;
+    if (choice?.kind === 'held') return `${lead} Use Retry or End its turn and send in the Story.`;
+    if (activity.retryBasis.needs_player) return `${lead} Use Keep trying or Stop here in the Story.`;
+    return `${lead} Use Manual Retry in the Story.`;
+  }
+  // Why the player has no acting character: another creature's turn, or no choice made yet.
+  /** @param {boolean} mapActor */
+  function noActorReason(mapActor) {
+    const holder = mapTurnHolder();
+    if (holder && !playerControlsActor(holder.id))
+      return `It’s ${holder.name || 'another creature'}’s turn. Your actions return on your turn.`;
+    return mapActor ? 'Choose an acting character on the map.' : 'Choose a character first.';
+  }
+  // Whose turn, read from projected status/encounter values only.
   function mapTurnLabelMarkup() {
     const projection = state.panelProjection;
     const status = (projection?.surfaces || [])
@@ -1340,15 +2280,7 @@
     const combat = projection?.surfaces.find((/** @type {JsonRecord} */ item) => item.renderer === 'encounter')?.data
       ?.combat;
     const side = typeof status['Active side'] === 'string' ? status['Active side'] : '';
-    const encounter = projection?.surfaces.find(
-      (/** @type {JsonRecord} */ item) => item.renderer === 'encounter',
-    )?.data;
-    const currentId = combat?.encounter_active ? combat.current_actor || combat.active_actor : null;
-    const currentName = currentId
-      ? encounter?.participants?.find((/** @type {JsonRecord} */ item) => item.id === currentId)?.data?.name ||
-        encounter?.entities?.[currentId]?.name ||
-        null
-      : null;
+    const currentName = mapTurnHolder()?.name || null;
     const label = currentName
       ? `${currentName}’s turn`
       : side
@@ -1356,11 +2288,9 @@
         : '';
     const round = Number.isFinite(combat?.round) ? `Round ${combat.round}` : '';
     const lead = label || round;
+    // The saved revision stays on the element for diagnosis; players aren't shown engine counters.
     return (
-      `<span class="map-turn-label">${lead ? `<b data-side="${escapeHtml(side.toLowerCase())}">${escapeHtml(lead)}</b>${label && round ? ` · ${escapeHtml(round)}` : ''}` : ''}` +
-      (Number.isFinite(projection?.revision)
-        ? `<span class="map-turn-revision" title="Saved game revision. Selection and layout never change it.">Game r${escapeHtml(projection.revision)}</span>`
-        : '') +
+      `<span class="map-turn-label"${Number.isFinite(projection?.revision) ? ` data-game-revision="${escapeHtml(projection.revision)}"` : ''}>${lead ? `<b data-side="${escapeHtml(side.toLowerCase())}">${escapeHtml(lead)}</b>${label && round ? ` · ${escapeHtml(round)}` : ''}` : ''}` +
       '</span>'
     );
   }
@@ -1384,6 +2314,12 @@
     if (Math.abs(value * 1000 - Math.round(value * 1000)) < 1e-6) return Math.round(value * 1000) / 1000;
     return Math.floor(value * 100 + 1e-9) / 100;
   }
+  // True when the fight's map measures distance in feet.
+  function mapFeet() {
+    return (state.panelProjection?.surfaces || []).some(
+      (/** @type {JsonRecord} */ item) => item.data?.map?.grid?.unit === 'ft',
+    );
+  }
   /** @param {JsonRecord} entity @param {string | null} actorId */
   function actionReadinessMarkup(entity, actorId) {
     const combat = state.panelProjection?.surfaces.find(
@@ -1398,26 +2334,54 @@
         : '',
       typeof entity.reaction_available === 'boolean' ? `Reaction ${entity.reaction_available ? 'ready' : 'spent'}` : '',
       active && Number.isFinite(combat.movement_remaining)
-        ? `Move remaining ${presentBudget(combat.movement_remaining)}`
+        ? // On a map in feet the budget reads in whole feet, rounded down: a diagonal measured at its
+          // true length leaves a fraction no square can use, and the shown budget never promises more.
+          // It stays short enough for the narrowest panel column.
+          mapFeet()
+          ? `${Math.floor(combat.movement_remaining + 1e-6)} ft to move`
+          : `Move remaining ${presentBudget(combat.movement_remaining)}`
         : '',
     ].filter(Boolean);
     return `<span class="panel-unit-meta" data-action-readiness="${escapeHtml(actorId)}">${fields
       .map(
         (field) =>
-          `<span class="panel-tag" data-tone="${/ready|remaining/i.test(field) ? 'good' : 'neutral'}" ` +
-          `data-econ="${/^Action/.test(field) ? 'action' : /^Bonus/.test(field) ? 'bonus' : /^Reaction/.test(field) ? 'reaction' : /^Move/.test(field) ? 'move' : 'wait'}" ` +
-          `data-econ-state="${/ready|remaining/i.test(field) ? 'on' : 'off'}">${escapeHtml(field)}</span>`,
+          `<span class="panel-tag" data-tone="${/ready|remaining|to move$/i.test(field) ? 'good' : 'neutral'}" ` +
+          `data-econ="${/^Action/.test(field) ? 'action' : /^Bonus/.test(field) ? 'bonus' : /^Reaction/.test(field) ? 'reaction' : /^Move|to move$/.test(field) ? 'move' : 'wait'}" ` +
+          `data-econ-state="${/ready|remaining|to move$/i.test(field) ? 'on' : 'off'}">${escapeHtml(field)}</span>`,
       )
       .join(' ')}</span>`;
   }
+  /**
+   * Which copy of its weapon the off hand holds. With no copies recorded, a weapon that takes or allows both hands
+   * is the main hand's own; any other weapon is a second one.
+   * @param {JsonRecord} saved @param {JsonRecord} refs @param {JsonRecord | undefined} weapon
+   */
+  function offHandCopy(saved, refs, weapon) {
+    return refs.off_hand || (saved.main_hand === saved.off_hand && !weapon?.versatile && weapon?.hands !== 2 ? 2 : 1);
+  }
+  /**
+   * The weapons a set holds, main hand first. A weapon held in both hands is saved in each and is one weapon here;
+   * two copies of the same weapon are two.
+   * @param {JsonRecord} entity @param {string} setId
+   */
+  function heldWeapons(entity, setId) {
+    const saved = entity.weapon_sets?.[setId] || {};
+    const refs = entity.weapon_copy_refs?.[setId] || {};
+    const held = [saved.main_hand, saved.off_hand].filter(Boolean);
+    if (held.length < 2 || held[0] !== held[1]) return held;
+    const weapon = (state.panelProjection?.surfaces || [])
+      .flatMap((/** @type {JsonRecord} */ surface) => surface.data?.equipment?.weapons || [])
+      .find((/** @type {JsonRecord} */ item) => item.id === held[0]);
+    const onlyOne = !refs.off_hand && carriedCount(entity, held[0]) === 1;
+    return onlyOne || offHandCopy(saved, refs, weapon) === (refs.main_hand || 1) ? [held[0]] : held;
+  }
   // The active weapon set as "Set: main / off", or a plain note when no set or no held item is selected.
-  /** @param {JsonRecord | undefined} sets */
-  function weaponSetMarkup(sets) {
+  /** @param {JsonRecord | undefined} entity */
+  function weaponSetMarkup(entity) {
+    const sets = entity?.weapon_sets;
     if (!sets || typeof sets !== 'object') return '';
     const active = sets.active_set;
-    const held = active
-      ? [sets[active]?.main_hand, sets[active]?.off_hand].filter(Boolean).map(panelIdentifierLabel)
-      : [];
+    const held = active ? heldWeapons(entity, active).map(panelIdentifierLabel) : [];
     if (!active || !held.length) return '<div class="weapon-set-line panel-unit-meta">No weapon set in hand</div>';
     return `<div class="weapon-set-line"><span>${escapeHtml(panelIdentifierLabel(active))}</span> ${escapeHtml(held.join(' / '))}</div>`;
   }
@@ -1443,6 +2407,68 @@
       .join('')
       .toUpperCase();
   }
+  /**
+   * A saved character's picture, or its initials. The name is always beside it, so it is decoration.
+   * @param {string | undefined} name
+   * @param {string | null | undefined} art the art id of the picture it came with
+   */
+  function characterFace(name, art) {
+    return (
+      `<span class="character-face" data-portrait-art="${escapeHtml(art || '')}" aria-hidden="true">` +
+      `<b>${escapeHtml(actorInitials(name))}</b></span>`
+    );
+  }
+  // The importer's placeholder for a card without a line about itself (sylvia-app's IMPORTED_SUMMARY).
+  // It is written for models, so a player never sees it.
+  const IMPORTED_CARD_SUMMARY = 'Imported character source; explicit target adaptation required.';
+  /**
+   * A saved character's line about itself, or nothing.
+   * @param {{ summary?: string }} card
+   */
+  function characterSummary(card) {
+    return card.summary && card.summary !== IMPORTED_CARD_SUMMARY ? card.summary : '';
+  }
+  /** The most choices that show whole, without a box to find one. */
+  const SHORT_CHOICES = 12;
+  /** The finder above each list that has needed one. @type {WeakMap<HTMLElement, HTMLElement>} */
+  const finders = new WeakMap();
+  /**
+   * A long list of characters scrolls and has a box above it to find one; a short list has neither.
+   * Call it after the list is drawn.
+   * @param {HTMLElement} list
+   */
+  function offerFinder(list) {
+    const long = list.querySelectorAll('.companion-choice').length > SHORT_CHOICES;
+    list.classList.toggle('choices-long', long);
+    let finder = finders.get(list);
+    if (!finder) {
+      if (!long) return;
+      finder = document.createElement('div');
+      finder.className = 'choice-finder';
+      finder.innerHTML =
+        '<input type="search" class="records-filter" placeholder="Find a character" aria-label="Find a character" ' +
+        'autocomplete="off" /><p class="construction-summary" role="status" hidden>No character matches.</p>';
+      finder.addEventListener('input', () => findChoices(list));
+      finders.set(list, finder);
+      list.before(finder);
+    }
+    finder.hidden = !long;
+    if (!long) /** @type {HTMLInputElement} */ (finder.firstElementChild).value = '';
+    findChoices(list);
+  }
+  /** Show the choices that hold every word in the list's finder. A ticked one always shows. @param {HTMLElement} list */
+  function findChoices(list) {
+    const finder = /** @type {HTMLElement} */ (finders.get(list));
+    const words = /** @type {HTMLInputElement} */ (finder.firstElementChild).value.toLowerCase().split(/\s+/);
+    let found = 0;
+    for (const choice of list.querySelectorAll('.companion-choice')) {
+      const text = [...choice.querySelectorAll('strong, small')].map((part) => part.textContent).join(' ');
+      const matches = words.every((word) => text.toLowerCase().includes(word));
+      if (matches) found += 1;
+      choice.toggleAttribute('data-missed', !matches && !choice.querySelector('input:checked'));
+    }
+    /** @type {HTMLElement} */ (finder.lastElementChild).hidden = found > 0;
+  }
   /** @param {string | null} actorId */
   function mapBodyForActor(actorId) {
     for (const surface of state.panelProjection?.surfaces || []) {
@@ -1455,25 +2481,67 @@
     }
     return null;
   }
-  // Presentation tone from the projected side/kind or player control only; unknown stays neutral.
+  // The creature a map body stands for: its actor, or the id itself when no map names one.
+  /** @param {string} id */
+  function creatureIdFor(id) {
+    for (const surface of state.panelProjection?.surfaces || []) {
+      if (!['tactical_grid', 'coordinate_map'].includes(surface.renderer) || !Array.isArray(surface.data?.entities))
+        continue;
+      if (surface.data.entities.some((/** @type {JsonRecord} */ item) => item.id === id))
+        return tacticalActorId(surface, id) || id;
+    }
+    return id;
+  }
+  // The fight's record of a creature, when the encounter lists it.
+  /** @param {string} id @returns {JsonRecord | null} */
+  function encounterRecord(id) {
+    const surface = state.panelProjection?.surfaces?.find(
+      (/** @type {JsonRecord} */ item) => item.renderer === 'encounter',
+    );
+    const record = surface?.data?.entities?.[creatureIdFor(id)];
+    return record && typeof record === 'object' ? record : null;
+  }
+  /** @param {string} id */
+  function partyMember(id) {
+    const creature = creatureIdFor(id);
+    return (state.panelProjection?.surfaces || []).some(
+      (/** @type {JsonRecord} */ surface) =>
+        surface.renderer === 'party' &&
+        (surface.data?.participants || []).some((/** @type {JsonRecord} */ member) => member.id === creature),
+    );
+  }
+  // A creature the fight has put down: dead, or a monster at 0 hit points.
+  /** @param {string} id */
+  function creatureDefeated(id) {
+    const record = encounterRecord(id);
+    if (!record) return false;
+    return record.is_alive === false || (record.creature_kind === 'monster' && Number(record.hp) <= 0);
+  }
+  // Presentation tone from the projected side/kind, the party and player control; a monster outside
+  // the party fights against it; anything else unknown stays neutral.
   /** @param {string} id */
   function entityTone(id, display = mapBodyForActor(id)?.display) {
     const kind = String(display?.kind || '').toLowerCase();
     const side = String(display?.side || '').toLowerCase();
     if (kind === 'device') return 'device';
     if (/hostile|enem|oppos/.test(side)) return 'hostile';
+    const creature = creatureIdFor(id);
     if (
       /^all|party|friend|player/.test(side) ||
-      state.panelProjection?.player_control?.actors?.some((/** @type {JsonRecord} */ actor) => actor.id === id)
+      state.panelProjection?.player_control?.actors?.some(
+        (/** @type {JsonRecord} */ actor) => actor.id === id || actor.id === creature,
+      ) ||
+      partyMember(id)
     )
       return 'ally';
+    if (!side && encounterRecord(id)?.creature_kind === 'monster') return 'hostile';
     return 'neutral';
   }
   /** @param {string} id @param {string | undefined} name */
   function actorTokenMarkup(id, name) {
     const display = mapBodyForActor(id)?.display;
     return (
-      `<span class="panel-actor-token" data-tone="${entityTone(id, display)}"` +
+      `<span class="panel-actor-token" data-tone="${entityTone(id, display)}" data-portrait-actor="${escapeHtml(id)}"` +
       `${display?.kind === 'drone' ? ' data-token-kind="drone"' : ''} aria-hidden="true">${escapeHtml(actorInitials(name || id))}</span>`
     );
   }
@@ -1618,7 +2686,7 @@
         ? Math.max(0, Math.min(1, entity.hp / entity.max_hp))
         : null;
     return (
-      `<span class="suite-medal" data-tone="${entityTone(id)}" style="--s:${size}px" aria-hidden="true">` +
+      `<span class="suite-medal" data-tone="${entityTone(id)}" data-portrait-actor="${escapeHtml(id)}" style="--s:${size}px" aria-hidden="true">` +
       `<svg viewBox="0 0 40 40"><circle class="m-rim" cx="20" cy="20" r="18"/>` +
       (fraction === null
         ? ''
@@ -1640,7 +2708,7 @@
     const surface = state.panelProjection?.surfaces?.find((/** @type {JsonRecord} */ item) =>
       ['tactical_grid', 'coordinate_map'].includes(item.renderer),
     );
-    const actor = surface ? state.tacticalSelections?.[surface.id]?.actor : null;
+    const actor = surface?.data ? tacticalSelection(surface).actor : null;
     return actor ? tacticalActorId(surface, actor) : null;
   }
   // Ready-weapon card from the projected carried weapon; absent fields are omitted, never estimated.
@@ -1904,7 +2972,13 @@
     const footerActions = Array.isArray(surface.actions)
       ? surface.actions.filter(
           (action) =>
-            (!['party', 'unit_list', 'inventory'].includes(surface.renderer) || !actionBindsActor(action)) &&
+            // A character sheet offers its own actor, party and message actions as feature tiles.
+            (!['party', 'unit_list', 'inventory'].includes(surface.renderer) ||
+              !(
+                actionBindsActor(action) ||
+                messageAction(action) ||
+                Object.values(action.bindings || {}).includes('party')
+              )) &&
             !(
               mapShown &&
               ['party', 'unit_list', 'encounter'].includes(surface.renderer) &&
@@ -1917,7 +2991,10 @@
     const selectedAction = mapSurface
       ? tacticalPreviewState(surface, state.tacticalViews[surface.id] || {}).action
       : null;
-    const shownActions = mapSurface ? footerActions.filter((action) => !actionBindsActor(action)) : footerActions;
+    // The map's palette offers its message actions (Hide) as its own buttons.
+    const shownActions = mapSurface
+      ? footerActions.filter((action) => !actionBindsActor(action) && !messageAction(action))
+      : footerActions;
     const contextual = mapSurface
       ? (state.panelProjection?.surfaces || [])
           .filter(
@@ -1933,7 +3010,7 @@
               .map(
                 (/** @type {JsonRecord} */ action) =>
                   `<span data-panel-id="${escapeHtml(owner.id)}"><button type="button" class="btn btn-secondary ruleset-panel-action map-end-turn" ` +
-                  `data-panel-action-id="${escapeHtml(action.id)}" ${panelActionAvailable(owner, action) ? '' : 'disabled'}>` +
+                  `data-panel-action-id="${escapeHtml(action.id)}" ${panelActionState(owner, action)}>` +
                   `${escapeHtml(action.label || action.id)}</button></span>`,
               ),
           )
@@ -1946,24 +3023,25 @@
       .map(
         (action) =>
           `<button class="btn btn-secondary ruleset-panel-action${mapSurface ? ' map-end-turn' : ''}" type="button" ` +
-          `data-panel-action-id="${escapeHtml(action.id || '')}" ${panelActionAvailable(surface, action) ? '' : 'disabled'}>` +
+          `data-panel-action-id="${escapeHtml(action.id || '')}" ${panelActionState(surface, action)}>` +
           `${escapeHtml(mapSurface ? mapActionLabel(surface, action) : action.label || action.id || 'Action')}</button>`,
       )
       .join('');
+    const commitDetail = mapSurface && selectedAction ? mapCommitDetail(surface, selectedAction) : '';
+    // An off Queue or Commit button carries its reason in the strip itself, beside the button.
+    const commitReason = mapSurface && selectedAction ? stripReason(surface, selectedAction) : '';
     const commit =
       mapSurface && selectedAction
         ? `<div class="map-commit-strip">` +
-          `<span><strong>${escapeHtml(mapActionLabel(surface, selectedAction))}</strong>` +
-          `<small>${escapeHtml(
-            tacticalSelection(surface).target
-              ? 'Target: ' +
-                  (surface.data.entities.find(
-                    (/** @type {JsonRecord} */ entity) => entity.id === tacticalSelection(surface).target,
-                  )?.display?.label || tacticalSelection(surface).target)
-              : tacticalSelectionGuidance(surface, selectedAction) || 'Review the preview before committing.',
-          )}</small></span>` +
+          `<span><strong>${escapeHtml(mapCommitLabel(surface, selectedAction))}</strong>` +
+          `<small>${escapeHtml(commitDetail)}</small>` +
+          (commitReason && commitReason !== commitDetail
+            ? `<small class="map-commit-reason">${escapeHtml(commitReason)}</small>`
+            : '') +
+          `</span>` +
           `<button type="button" class="btn btn-primary ruleset-panel-action" data-panel-action-id="${escapeHtml(selectedAction.id)}" ` +
-          `${panelActionAvailable(surface, selectedAction) ? '' : 'disabled'}>${sequenceModeActive() ? 'Queue' : 'Commit'} ${escapeHtml(mapActionLabel(surface, selectedAction))}</button></div>`
+          `${panelActionState(surface, selectedAction)}>${sequenceModeActive() ? 'Queue' : 'Commit'} ${escapeHtml(mapCommitLabel(surface, selectedAction))}</button></div>` +
+          queueNoteMarkup(surface.id)
         : '';
     return (
       `<section class="ruleset-panel ${surface.id === ACTION_QUEUE_PANEL_ID ? 'ruleset-queue-panel' : ''} ${['tactical_grid', 'coordinate_map'].includes(surface.renderer) ? 'ruleset-map-panel' : surface.renderer === 'party' ? 'ruleset-roster-panel' : surface.renderer === 'unit_list' ? 'ruleset-character-panel' : ''}" data-panel-id="${escapeHtml(surface.id)}" ` +
@@ -1978,15 +3056,15 @@
                     .map(
                       (action) =>
                         `<button class="btn btn-secondary ruleset-panel-action map-end-turn" type="button" ` +
-                        `data-panel-action-id="${escapeHtml(action.id)}" ${panelActionAvailable(surface, action) ? '' : 'disabled'}>${escapeHtml(action.label || action.id)}</button>`,
+                        `data-panel-action-id="${escapeHtml(action.id)}" ${panelActionState(surface, action)}>${escapeHtml(action.label || action.id)}</button>`,
                     )
                     .join('')}</span>`
                 : '',
             )
-          : content
+          : content + queueNoteMarkup(surface.id)
       }</div>` +
       (mapSurface
-        ? `<div class="map-command-deck"><div class="map-command-row">${mapActionPalette(surface)}${actions}${content.includes('<!--map-turn-end-->') ? '' : contextual}</div>${commit}</div>`
+        ? `<div class="map-command-deck">${mapSpellRow(surface)}<div class="map-command-row">${mapActionPalette(surface)}${actions}${content.includes('<!--map-turn-end-->') ? '' : contextual}</div>${commit}</div>`
         : actions
           ? `<div class="ruleset-panel-actions contextual-action-bar" aria-label="Available actions">${actions}</div>`
           : '') +
@@ -2062,6 +3140,12 @@
     if (state.panelProjectionSource !== nativeProjection) state.panelActionChecks.clear();
     state.panelProjectionSource = nativeProjection;
     state.panelProjection = projection;
+    // Who has a portrait is read again only when the campaign or its cast changes.
+    const portraits = window.SylviaPortraits;
+    if (portraits) {
+      portraits.configure(() => state.bridge);
+      void portraits.update(projection);
+    }
     if (globalThis.SylviaPanelLooks) globalThis.SylviaPanelLooks.apply(document.documentElement, panelLook());
     state.queuePreviousCards = new Set(
       Array.from(container.querySelectorAll('[data-sequence-step]'), (node) => node.dataset.sequenceStep),
@@ -2209,13 +3293,104 @@
           selectedGeometry: null,
           initialFocus: true,
         });
+        const action = surface.actions?.find(
+          (/** @type {JsonRecord} */ item) => item.id === button.dataset.grimoireCast,
+        );
+        const bodyId = button.dataset.grimoireActor || null;
+        const choice = button.dataset.grimoireSpell
+          ? { spell: button.dataset.grimoireSpell, slot: button.dataset.grimoireSlot }
+          : null;
+        const reason = action
+          ? spellCardBlockedReason(
+              surface,
+              action,
+              bodyId,
+              choice || { spell: action.params?.spell, slot: action.params?.slot_resource },
+              projectedActorEntity(tacticalActorId(surface, bodyId) || ''),
+            )
+          : 'This spell is no longer offered.';
+        if (reason) {
+          panelStatus(reason);
+          return;
+        }
+        // Preserve a chosen creature only for single-recipient casts.
+        const next = {
+          ...tacticalActorChoice(surface, bodyId),
+          targets: [],
+          ...(Object.values(action.bindings || {}).includes('target') ? {} : { target: null, aim_point: null }),
+        };
+        Object.assign(tacticalSelection(surface), next);
+        gamePanels().choose(surface.id, next);
         view.previewActionId = button.dataset.grimoireCast;
-        if (button.dataset.grimoireSpell)
-          view.castChoice = { spell: button.dataset.grimoireSpell, slot: button.dataset.grimoireSlot };
+        if (choice) view.castChoice = choice;
         renderRulesetPanelProjection(projection);
         document
           .querySelector(
-            `[data-panel-id="${CSS.escape(surface.id)}"] [data-tactical-action="${CSS.escape(button.dataset.grimoireCast)}"]`,
+            `[data-panel-id="${CSS.escape(surface.id)}"] [data-tactical-action="${CSS.escape(button.dataset.grimoireCast)}"]` +
+              (choice ? `[data-cast-spell="${CSS.escape(choice.spell)}"]` : ''),
+          )
+          ?.focus({ preventScroll: true });
+      });
+    });
+    // A prepared spell the map can't cast starts the player's message: they add the target and send.
+    container.querySelectorAll('[data-grimoire-ask]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const input = /** @type {HTMLTextAreaElement | null} */ (document.getElementById('player-input'));
+        if (!input) return;
+        const line = `I cast ${button.dataset.grimoireAsk} on `;
+        const kept = input.value.trimEnd();
+        input.value = kept ? `${kept}\n${line}` : line;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        if (input.disabled) {
+          selectedStatus(
+            selectedActivity(),
+            `“${line.trim()}” is waiting in the message box; finish it once Sylvia has replied.`,
+            'panels',
+          );
+          return;
+        }
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+      });
+    });
+    // A message action fills the player's message box; it never sends anything by itself.
+    container.querySelectorAll('[data-say-action]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const surface = projection?.surfaces.find(
+          (/** @type {JsonRecord} */ item) => item.id === button.dataset.saySurface,
+        );
+        const action = surface?.actions?.find((/** @type {JsonRecord} */ item) => item.id === button.dataset.sayAction);
+        if (!surface || typeof action?.say !== 'string') return;
+        const actorId = button.dataset.sayActor;
+        const reason = actorId ? panelFeatureReason(action, actorId) : panelActionBlockedReason(surface, action);
+        if (reason) {
+          selectedStatus(selectedActivity(), reason, 'panels');
+          return;
+        }
+        sayToGm(action.say);
+      });
+    });
+    // A feature tile whose action needs a target readies it on the map for its character.
+    container.querySelectorAll('[data-ready-map-action]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const surface = projection?.surfaces.find(
+          (/** @type {JsonRecord} */ item) => item.id === button.dataset.readyMap,
+        );
+        const action = surface?.actions?.find(
+          (/** @type {JsonRecord} */ item) => item.id === button.dataset.readyMapAction,
+        );
+        const actorId = button.dataset.readyActor || '';
+        const reason = surface && action ? panelFeatureReason(action, actorId) : 'This action is no longer offered.';
+        if (reason || !surface || !action) {
+          selectedStatus(selectedActivity(), reason, 'panels');
+          return;
+        }
+        readyMapAction(surface, mapBodyForActor(actorId)?.id || null, action.id);
+        void gamePanels().reveal(surface.id);
+        renderRulesetPanelProjection(projection);
+        document
+          .querySelector(
+            `[data-panel-id="${CSS.escape(surface.id)}"] [data-tactical-action="${CSS.escape(action.id)}"]`,
           )
           ?.focus({ preventScroll: true });
       });
@@ -2253,6 +3428,9 @@
         !selectedSessionIsWorking() &&
         !campaignDisplayPending(),
     );
+    container
+      .querySelectorAll('[data-show-queue]')
+      .forEach((button) => button.addEventListener('click', () => window.SylviaShell?.revealQueuedActions?.()));
     new Set([
       ...container.querySelectorAll('[data-panel-action-id]'),
       ...container.querySelectorAll('[data-table-discard]'),
@@ -2309,6 +3487,15 @@
                 },
                 { flush: action.response_policy === 'automatic' },
               );
+            // A feature tile is named by its name alone, not with the uses left beside it.
+            const named = button.querySelector?.('.feature-name')?.textContent?.trim() || button.textContent?.trim();
+            state.queueNote = {
+              sessionId,
+              surfaceId: surface.id,
+              text: ['tactical_grid', 'coordinate_map'].includes(surface.renderer)
+                ? `Queued ${mapCommitLabel(surface, action)}`
+                : button.dataset.queueNote || `Queued ${named || action.label || action.id}`,
+            };
             return;
           }
           // Streamed mechanics can advance after the last full campaign refresh.
@@ -2363,7 +3550,9 @@
           if (state.panelIntentPending === pendingIntent) state.panelIntentPending = null;
           state.panelCommitPending = false;
           button.disabled = false;
-          if (selectedActivityMatches(activity)) await renderRulesetPanels(campaignId, true);
+          // The controls were drawn off while this action was sending; draw them again for the session
+          // even when the action ran the GM's turn and that turn is a newer activity.
+          if (sessionStillOpen(campaignId, sessionId)) await renderRulesetPanels(campaignId, true);
         }
       });
     });
@@ -2403,16 +3592,37 @@
     // Let replacement maps paint before the shared audio and visual timeline starts.
     if (!gamePanels().presentEffects(projection, animateShots)) animateShots();
   }
-  /** @param {string} campaignId @param {boolean} [force] @param {string | null} [loadId] */
-  async function renderRulesetPanels(campaignId, force = false, loadId = null) {
-    const requestId = ++state.panelProjectionRequestId;
+  /**
+   * The owner's panel projection for the campaign, read now.
+   * @param {string} campaignId @param {string | null} [loadId]
+   * @returns {Promise<JsonRecord>}
+   */
+  function readRulesetPanels(campaignId, loadId = null) {
+    const read = state.bridge.campaign_panels(campaignId, gamePanels().effectRevision(), loadId);
+    panelReadOrder.set(read, ++state.panelProjectionRequestId);
+    return read;
+  }
+  // When each panel read began. A read made earlier and drawn later (the poll reads the panels
+  // before the story) must never replace one begun after it: the earlier read can hold controls
+  // captured while Sylvia was still responding, with every action off, at the same revision.
+  /** @type {WeakMap<Promise<JsonRecord>, number>} */
+  const panelReadOrder = new WeakMap();
+  /**
+   * @param {string} campaignId @param {boolean} [force] @param {string | null} [loadId]
+   * @param {Promise<JsonRecord> | null} [read] a panel read already made, drawn in place of a new one
+   * @returns {Promise<boolean | undefined>}
+   */
+  async function renderRulesetPanels(campaignId, force = false, loadId = null, read = null) {
     if (!campaignId || !state.bridge || !state.bridge.campaign_panels) {
+      ++state.panelProjectionRequestId;
       renderRulesetPanelProjection(null);
       return true;
     }
     const selectedSession = state.activeSessionId;
+    const pending = read || readRulesetPanels(campaignId, loadId);
+    const requestId = panelReadOrder.get(pending) ?? ++state.panelProjectionRequestId;
     try {
-      const projection = await state.bridge.campaign_panels(campaignId, gamePanels().effectRevision(), loadId);
+      const projection = await pending;
       const sequence =
         selectedSession &&
         state.activeSessionRole === 'dm' &&
@@ -2427,6 +3637,20 @@
         state.activeSessionId !== selectedSession
       )
         return;
+      // The last GM work can release the controls just after the response, without moving the
+      // campaign revision. Recheck once after the queue read. Never enable actions locally or
+      // retry a poll's held presentation, an opening read, or a superseded session.
+      if (!read && !force && !loadId && projection.direct_actions_available === false && !selectedSessionIsWorking()) {
+        await new Promise((resolve) => setTimeout(resolve, 750));
+        if (
+          requestId !== state.panelProjectionRequestId ||
+          state.activeCampaignId !== campaignId ||
+          state.activeSessionId !== selectedSession ||
+          selectedSessionIsWorking()
+        )
+          return;
+        return renderRulesetPanels(campaignId, false, null, readRulesetPanels(campaignId));
+      }
       state.actionSequence = sequence;
       if (state.panelProjection?.campaign_id === campaignId && projection.revision < state.panelProjection.revision)
         return;
@@ -2440,6 +3664,7 @@
         sequence?.sequence_id,
         sequence?.version,
         sequence?.status,
+        projection?.direct_actions_available,
         projection?.player_control,
         projection?.response_action,
         projection?.surfaces.map((/** @type {JsonRecord} */ surface) => [
@@ -2467,11 +3692,16 @@
   // ---- Public API ----
   window.SylviaGamePanels = {
     ACTION_QUEUE_PANEL_ID,
+    gmCreatureTurn,
     actionBindsActor,
+    noActorReason,
     actionReadinessMarkup,
     actorInitials,
+    characterFace,
+    characterSummary,
     actorTokenMarkup,
     askInApp,
+    carriedCount,
     characterInspection,
     characterPickerMarkup,
     conditionPanelMarkup,
@@ -2479,17 +3709,32 @@
     currentPanelRenderContext,
     displayIdentifier,
     entityTone,
+    creatureDefeated,
     existingPanelHost,
     gamePanels,
     hpPanelMarkup,
     inspectableCharacters,
     mapActingActorId,
     mapBodyForActor,
+    offerFinder,
     mapLegendMarkup,
     mapStatusMarkup,
     mapTokenDecorations,
+    messageAction,
+    offHandCopy,
     panelActionAvailable,
+    panelActionBlockedReason,
+    panelActionCost,
     panelActionCheckKey,
+    panelActionState,
+    panelFeatureReason,
+    panelGateReason,
+    panelStatus,
+    queuedSpendReason,
+    readySlot,
+    spellCardBlockedReason,
+    spellCardMarkup,
+    spellLevelLabel,
     panelActionSelection,
     panelIdentifierLabel,
     panelLayout,
@@ -2503,6 +3748,7 @@
     projectedActorEntity,
     publishPanelWorkspace,
     queueProjectionSources,
+    readRulesetPanels,
     renderRulesetPanelProjection,
     renderRulesetPanels,
     resourcePipsMarkup,

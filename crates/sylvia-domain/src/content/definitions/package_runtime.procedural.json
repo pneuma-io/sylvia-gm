@@ -107,6 +107,7 @@
      "list_push",
      "log",
      "narrate",
+     "play_effect",
      "publish",
      "random_table",
      "register_initiative_trigger",
@@ -254,6 +255,18 @@
      "contacts",
      "style",
      "target_kind"
+    ],
+    "play_effect": [
+     "scene",
+     "snapshot",
+     "recipe",
+     "source",
+     "targets",
+     "point",
+     "area",
+     "path",
+     "params",
+     "delay_ms"
     ],
     "for_each": [
      "collection",
@@ -438,6 +451,7 @@
     "ceil",
     "completions",
     "floor",
+    "if",
     "indices",
     "joined",
     "len",
@@ -460,7 +474,8 @@
    "notes": [
     "There is no attribute or function-call escape beyond this parser.",
     "Available root identifiers depend on the owning tool, calculation, or procedure context.",
-    "len(value) counts array elements, object fields or string characters. It takes one argument."
+    "len(value) counts array elements, object fields or string characters. It takes one argument.",
+    "if(condition, a, b) gives a when the condition is true and b otherwise, and works out only that one. The condition is true by the rule a step's condition uses: null, false, 0, empty text, an empty list and an empty object are false; anything else is true."
    ]
   },
   "procedures": {

@@ -1,7 +1,7 @@
 //! A player action's mechanics choice against 0.4.1: on the reservation a player's panel move made,
 //! each answer through `sylvia_app::authority::actions::resolve_mechanics_choice` (one while the GM
 //! session holds campaign work, which the direct-action work refuses), then the final database row
-//! for row.
+//! for row, except that the resolved choice's references also join the asking session's story.
 
 use flate2::read::GzDecoder;
 use serde_json::json;
@@ -161,7 +161,19 @@ async fn a_player_actions_choice_resolves_as_pythons_owner_resolves_it() {
         failures.push("the final tables differ from Python's".to_owned());
     }
     for (table, rows) in &python_rows {
-        if rust_rows.get(table) != Some(rows) {
+        let got = rust_rows.get(table);
+        if table == "agent_session_messages" {
+            // One difference on purpose: a resolved choice's call and result also join the asking
+            // session's story. Every other message stays as it was.
+            let got = got.map_or(&[][..], Vec::as_slice);
+            let added: Vec<&String> = got.iter().filter(|row| !rows.contains(row)).collect();
+            if rows.iter().any(|row| !got.contains(row))
+                || added.is_empty()
+                || added.iter().any(|row| !row.contains("Text(\"canonical_reference\")"))
+            {
+                failures.push(format!("the final {table} rows are not Python's and the story's references"));
+            }
+        } else if got != Some(rows) {
             failures.push(format!("the final {table} rows differ from Python's"));
         }
     }

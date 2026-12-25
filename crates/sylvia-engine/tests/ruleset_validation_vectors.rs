@@ -181,6 +181,31 @@ fn the_shipped_srd_lite_validates_cleanly() {
     assert!(errors.is_empty(), "{errors:#?}");
 }
 
+/// Ruleset steps added since 0.4.1 (`ledger/port-differences.md` row VE5): the recorded
+/// declarations are 0.4.1's, so the comparison leaves these out after checking they are declared.
+const ADDED_STEPS: [&str; 1] = ["play_effect"];
+
+fn without_added<'a>(items: &[&'a str]) -> Vec<&'a str> {
+    for added in ADDED_STEPS {
+        assert!(items.contains(&added), "{added} is declared");
+    }
+    items.iter().copied().filter(|item| !ADDED_STEPS.contains(item)).collect()
+}
+
+/// Fields added to existing steps since 0.4.1 (row VE6): a step's kind of entity. The comparison
+/// leaves each out after checking it is the step's last field.
+const ADDED_FIELDS: [(&str, &str); 1] = [("create_entity", "kind")];
+
+fn without_added_fields<'a>(step: &str, fields: &[&'a str]) -> Vec<&'a str> {
+    let mut fields = fields.to_vec();
+    for (added_to, added) in ADDED_FIELDS {
+        if added_to == step {
+            assert_eq!(fields.pop(), Some(added), "{step} declares {added} last");
+        }
+    }
+    fields
+}
+
 #[test]
 fn declarations_match_python() {
     let vectors = vectors();
@@ -192,14 +217,14 @@ fn declarations_match_python() {
     };
     assert_same_json(&sorted(VALID_PARAM_TYPES), &wanted["VALID_PARAM_TYPES"], "VALID_PARAM_TYPES");
     assert_same_json(
-        &json!(VALID_EFFECT_KEYS),
+        &json!(without_added(VALID_EFFECT_KEYS)),
         &wanted["VALID_EFFECT_KEYS"],
         "VALID_EFFECT_KEYS, kept in sorted order",
     );
     assert_same_json(&sorted(VALID_TRIGGERS), &wanted["VALID_TRIGGERS"], "VALID_TRIGGERS");
     assert_same_json(&sorted(SCALAR_EFFECT_BODIES), &wanted["SCALAR_EFFECT_BODIES"], "SCALAR_EFFECT_BODIES");
     assert_same_json(
-        &json!(NEUTRAL_EFFECT_HANDLERS),
+        &json!(without_added(NEUTRAL_EFFECT_HANDLERS)),
         &wanted["NEUTRAL_EFFECT_HANDLERS"],
         "NEUTRAL_EFFECT_HANDLERS",
     );
@@ -208,8 +233,13 @@ fn declarations_match_python() {
         &wanted["COMPATIBILITY_EFFECT_HANDLERS"],
         "COMPATIBILITY_EFFECT_HANDLERS",
     );
-    let fields: serde_json::Map<String, Json> =
-        EFFECT_BODY_FIELDS.iter().map(|(name, fields)| ((*name).to_owned(), json!(fields))).collect();
+    let handlers: Vec<&str> = EFFECT_BODY_FIELDS.iter().map(|(name, _)| *name).collect();
+    without_added(&handlers);
+    let fields: serde_json::Map<String, Json> = EFFECT_BODY_FIELDS
+        .iter()
+        .filter(|(name, _)| !ADDED_STEPS.contains(name))
+        .map(|(name, fields)| ((*name).to_owned(), json!(without_added_fields(name, fields))))
+        .collect();
     assert_same_json(
         &Json::Object(fields),
         &wanted["EFFECT_BODY_FIELDS"],

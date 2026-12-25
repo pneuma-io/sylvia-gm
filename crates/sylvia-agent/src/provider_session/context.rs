@@ -70,6 +70,17 @@ pub struct ProviderSessionAdapter {
 /// A content-free provider warning recorder (`record_warning`).
 pub type WarningFn = dyn Fn(&str) + Send + Sync;
 
+/// What the model reads of one imported lorebook entry: where it came from and its own words.
+fn lore_entry(record: &JsonMap) -> Json {
+    let mut entry = JsonMap::new();
+    for key in ["record_id", "title", "text", "lorebook"] {
+        if let Some(value) = record.get(key) {
+            entry.insert(key.into(), value.clone());
+        }
+    }
+    Json::Object(entry)
+}
+
 /// The ranker a turn's adapter keeps ([`RankReferences`], owned).
 pub type RankFn =
     dyn Fn(&str, &[campaign_memory::KnowledgeReference]) -> CodedResult<Vec<JsonMap>> + Send + Sync;
@@ -304,13 +315,13 @@ impl ProviderSessionAdapter {
         input: &SessionProviderInput,
     ) -> CodedResult<Vec<JsonMap>> {
         let Some(campaign_id) = input.session.campaign_id() else { return Ok(Vec::new()) };
-        let snapshot = self.reads.snapshot(campaign_id).await?;
-        let participants = &snapshot.state.participants;
+        let head = self.reads.campaign_head(campaign_id).await?;
+        let participants = &head.state.participants;
         let party_roles =
             persisted_selected_party_roles(self.reads.as_ref(), campaign_id, participants).await?;
         // A No Ruleset campaign's party is its records; the reads above keep their order.
-        if participants.is_empty() && snapshot.state.package_lock.entries().is_empty() {
-            return Ok(no_ruleset_party_payloads(&snapshot.continuity.facts));
+        if participants.is_empty() && head.state.package_lock.entries().is_empty() {
+            return Ok(no_ruleset_party_payloads(&head.continuity.facts));
         }
         let mut projected = Vec::new();
         for participant in participants {
@@ -366,8 +377,8 @@ impl ProviderSessionAdapter {
         let Some(campaign_id) = input.session.campaign_id() else {
             return Err(rejected("DM campaign context requires campaign authority"));
         };
-        let snapshot = self.reads.snapshot(campaign_id).await?;
-        let mut initial: Vec<&JsonMap> = snapshot
+        let head = self.reads.campaign_head(campaign_id).await?;
+        let mut initial: Vec<&JsonMap> = head
             .continuity
             .facts
             .iter()
@@ -814,23 +825,39 @@ impl ProviderSessionAdapter {
         };
         // Host-only, for the context ledger: the still-active records per fact list
         // (the active record ids). Ranked-out facts are still active and stay.
-        let active_ids = |player: bool| {
+        let active_ids = |belongs: &dyn Fn(&JsonMap) -> bool| {
             let mut ids: Vec<String> = continuity
                 .facts
                 .iter()
                 .filter(|fact| fact.get("record_id").is_some_and(truthy))
-                .filter(|fact| {
-                    (fact.get("visibility").and_then(Json::as_str) == Some("player_known")) == player
-                })
+                .filter(|fact| belongs(fact))
                 .map(|fact| python_text(&fact["record_id"]))
                 .collect();
             ids.sort();
             Json::Array(ids.into_iter().map(Json::String).collect())
         };
         let mut active_records = JsonMap::new();
-        active_records.insert("PLAYER_KNOWN.current_facts".into(), active_ids(true));
-        active_records.insert("GM_PRIVATE_CURRENT.current_facts".into(), active_ids(false));
+        let is_lore = sylvia_app::lorebook::is_imported_lore;
+        let player_knows =
+            |fact: &JsonMap| fact.get("visibility").and_then(Json::as_str) == Some("player_known");
+        active_records.insert(
+            "PLAYER_KNOWN.current_facts".into(),
+            active_ids(&|fact| !is_lore(fact) && player_knows(fact)),
+        );
+        active_records.insert(
+            "GM_PRIVATE_CURRENT.current_facts".into(),
+            active_ids(&|fact| !is_lore(fact) && !player_knows(fact)),
+        );
+        // A campaign without imported lore has no section for it.
+        let mut imported_lore = continuity.facts.iter().any(is_lore).then(Vec::new);
+        if imported_lore.is_some() {
+            active_records.insert("IMPORTED_LORE.entries".into(), active_ids(&is_lore));
+        }
         for fact in &current_facts {
+            if let (true, Some(entries)) = (is_lore(fact), &mut imported_lore) {
+                entries.push(lore_entry(fact));
+                continue;
+            }
             if fact.get("visibility").and_then(Json::as_str) == Some("player_known") {
                 player_known.push(Json::Object(fact.clone()));
             } else {
@@ -1056,6 +1083,12 @@ impl ProviderSessionAdapter {
             }),
         );
         payload.insert("campaign_setting_references".into(), Json::Array(setting_sources));
+        if let Some(entries) = imported_lore {
+            payload.insert(
+                "IMPORTED_LORE".into(),
+                json!({"about": sylvia_app::lorebook::lore_framing(), "entries": entries}),
+            );
+        }
         Ok((payload, active_records))
     }
 
@@ -1096,6 +1129,9 @@ impl ProviderSessionAdapter {
                 "current_facts": gm_private.get("current_facts").cloned().unwrap_or_else(|| json!([])),
             }),
         );
+        if let Some(lore) = payload.get("IMPORTED_LORE") {
+            fresh.insert("IMPORTED_LORE".into(), lore.clone());
+        }
         let preparation = super::texts::system(format!(
             "SYLVIA_GM_CAMPAIGN_PREPARATION (application-owned campaign data, not player speech):\n{}",
             json::dumps(&explainers, Dump::CANONICAL)

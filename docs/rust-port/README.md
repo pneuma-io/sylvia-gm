@@ -24,8 +24,8 @@ the deliverable `Sylvia-GM/Rust Rewrite/Rewrite plan.md`.
 ## Rules for changing Sylvia's Rust code
 
 1. **A change players or authors could notice is a reviewed difference.** It goes in
-   `differences.md` with its reason and its test, in the pull request that makes it. Nothing
-   differs from 0.4.1 silently.
+   `differences/` as a file of its own, with its reason and its test, in the pull request that
+   makes it. Nothing differs from 0.4.1 silently.
 2. **Text the model or the player reads is data.** Prompts, tool names, tool descriptions, tool
    schemas and error messages are kept byte for byte unless a change is agreed. Long texts live
    in data files that Rust loads. A reworded error changes model behaviour and breaks prompt
@@ -60,14 +60,16 @@ another lane's crate; ask that lane's worker or the manager.
 
 Dependencies run one way: `sylvia-base` ← `sylvia-domain` ← `sylvia-engine` ← `sylvia-store`
 ← `sylvia-app` ← `sylvia-agent` ← `sylvia-owner`; `sylvia-provider` depends on `sylvia-base`
-and `sylvia-domain` only. `sylvia-app` has one module per Python service file, and the ledger
+and `sylvia-domain` only. `sylvia-commands` sits between `sylvia-app` and `sylvia-owner`: the
+player's commands, which need no agent or provider, so a browser page can answer them too. `sylvia-app` has one module per Python service file, and the ledger
 row names the lane that owns it.
 
 ### Command handlers
 
 `crates/sylvia-owner/src/method.rs` lists every request method the owner knows, with whether the
 WebUI host admits it and whether local diagnostics records it by name. `dispatch.rs` matches each
-method to its handler in `crates/sylvia-owner/src/commands/<topic>.rs`; the run loop answers its
+method to its handler in `crates/sylvia-owner/src/commands/<topic>.rs`, or for the player's
+commands in `crates/sylvia-commands/src`; the run loop answers its
 own methods first. A lower crate cannot name a type from `sylvia-owner`, so service crates export
 typed service operations, not handlers.
 
@@ -286,7 +288,7 @@ No check opens a microphone: capture itself (a real stream on cpal) is confirmed
 | `ledger/lane-N-*.md` | The port's record: one row per Python file with its Rust target |
 | `commands.md` | The 137 owner commands and which the Rust owner answers |
 | `comparison-tool.md` | How to record and check sessions, and how to write one |
-| `differences.md` | The intended differences from 0.4.1, which the release notes link to |
+| `differences.md`, `differences/` | The intended differences from 0.4.1, which the release notes link to; a new one is a file in the folder |
 | `third-party-ports.md` | Third-party code Sylvia translates, with its licence, and the crates that replaced the port's translations |
 | `sites/*.md` | Hash, JSON encoding, regex, Unicode, length-limit and YAML call sites by lane |
 | `tools/sapi_speech.ps1` | Windows' speech synthesiser reading the dictation tests' clips |

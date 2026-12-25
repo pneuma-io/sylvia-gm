@@ -895,7 +895,7 @@ impl Check {
         self.webdriver.click("#home-ready-campaign-btn")?;
         wait_for(OWNER_SECONDS, "the prepared adventures did not load", || {
             let enabled = !self.js_true("return document.querySelector('#ready-campaign-start').disabled")?;
-            Ok((enabled && self.text("#ready-campaign-dialog")?.contains("prepared")).then_some(()))
+            Ok((enabled && self.text("#ready-campaign-dialog")?.contains("premade party")).then_some(()))
         })?;
         self.campaign_name =
             plain(&self.webdriver.js("return document.querySelector('#ready-campaign-name').value", vec![])?);

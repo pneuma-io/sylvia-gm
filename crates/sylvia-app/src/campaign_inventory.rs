@@ -7,7 +7,7 @@
 use crate::common::rejected;
 use std::collections::BTreeSet;
 use sylvia_base::{Json, JsonMap};
-use sylvia_domain::authority::{owned_payload, CampaignSnapshot, CampaignState};
+use sylvia_domain::authority::{owned_payload, CampaignContinuityView, CampaignSnapshot, CampaignState};
 use sylvia_domain::inventory::{transfer_holding, validate_holdings, HoldingTransfer};
 use sylvia_domain::inventory::{INVENTORY_ENTITY_KIND, INVENTORY_RECORD_ID};
 use sylvia_domain::json_read::python_text;
@@ -47,8 +47,8 @@ fn ledger_holdings(entities: &[JsonMap]) -> DomainResult<Vec<JsonMap>> {
 }
 
 /// The latest committed fallback ledger.
-pub fn inventory_holdings(snapshot: &CampaignSnapshot) -> DomainResult<Vec<JsonMap>> {
-    ledger_holdings(&snapshot.continuity.facts)
+pub fn inventory_holdings(continuity: &CampaignContinuityView) -> DomainResult<Vec<JsonMap>> {
+    ledger_holdings(&continuity.facts)
 }
 
 /// `dict[key] = value` on an insertion-ordered mapping: an existing key keeps its place.
@@ -263,7 +263,7 @@ fn prepare(
 ) -> DomainResult<Vec<JsonMap>> {
     // `{str(item["holding_id"]): item ...}`: insertion order, a later holding replacing in place.
     let mut holdings: Vec<(String, JsonMap)> = Vec::new();
-    for item in inventory_holdings(snapshot)? {
+    for item in inventory_holdings(&snapshot.continuity)? {
         let identity = python_text(item.get("holding_id").ok_or_else(|| key_error("holding_id"))?);
         match holdings.iter_mut().find(|(known, _)| *known == identity) {
             Some(entry) => entry.1 = item,

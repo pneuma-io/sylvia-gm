@@ -5,7 +5,7 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
-license-file = "../../LICENSE"
+license = "AGPL-3.0-only"
 publish.workspace = true
 
 [dependencies]
@@ -35,6 +35,7 @@ sylvia-compare = { path = "../sylvia-compare" }
 hex.workspace = true
 serde_json.workspace = true
 flate2.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread"] }
 
 [lints]
 workspace = true

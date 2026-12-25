@@ -128,7 +128,7 @@ parts, as many as the task needs, within one task.
 - It's offered only when the player presses **Web** on a message (`allow_public_web`), and it's
   removed after that message's first pass, so a steering message in the same turn loses it.
 - The provider runtimes Sylvia drives have web tools of their own, but Sylvia switches them off:
-  Claude Code runs with `--tools ""` (only Sylvia's tools and ToolSearch) and Codex with
+  Claude Code runs with `--tools ""` (only Sylvia's tools) and Codex with
   `web_search="disabled"`.
 
 ### The design: the provider's own tools first, Sylvia's where there are none
@@ -137,7 +137,7 @@ For each campaign-creation research turn, Builder gets the best tools its provid
 
 | Provider (how Sylvia reaches it) | Search | Page reading | How it's switched on | Cost |
 |---|---|---|---|---|
-| **Claude Code** (Claude subscription) | Claude Code's `WebSearch` | Sylvia's `web_fetch`; Claude Code's `WebFetch` stays off, because it fetches from the player's machine without Sylvia's address check (safety, below) | add `WebSearch` to `--tools` and `--allowedTools` for research steps; the provider already passes the CLI's own `ToolSearch` calls through this way | counts against the Claude plan's usage |
+| **Claude Code** (Claude subscription) | Claude Code's `WebSearch` | Sylvia's `web_fetch`; Claude Code's `WebFetch` stays off, because it fetches from the player's machine without Sylvia's address check (safety, below) | add `WebSearch` to `--tools` and `--allowedTools` for research steps; the CLI answers its own searches inside the step | counts against the Claude plan's usage |
 | **ChatGPT / Codex** (subscription) | Codex `web_search` (live) | the same tool's open-page action, and Sylvia's `web_fetch` | the research thread starts with `config: {"web_search": "live"}` (the App Server's `thread/start` takes it per thread); the process keeps `web_search="disabled"`, so every other thread stays without it | counts against the ChatGPT plan's usage |
 | **Anthropic API** (first party) | server tool `web_search_20260209` (`web_search_20250305` on older models), at most 20 searches per request | Sylvia's `web_fetch`. The server's `web_fetch` tool has the same name as Builder's, and Sylvia's reads every page the same way on every provider | add the server tool to the request; a `pause_turn` is continued (the request is sent again ending with the paused content, at most 8 times in a row); `server_tool_use` and result blocks stay in the native content Sylvia replays and never become Sylvia calls | about $10 per 1,000 searches plus tokens (checked against the pricing page before release) |
 | **OpenAI Responses API** (`api.openai.com`) | the `web_search` tool | its open-page and find-in-page actions, and Sylvia's `web_fetch` | add `{"type": "web_search"}` to the request; its `web_search_call` output items are kept with the other output items | per-call fee plus tokens (checked before release) |

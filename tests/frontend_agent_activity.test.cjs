@@ -93,8 +93,9 @@ test('participant correction stays visible and later success creates no generic 
     { message_id: 'rejected', kind: 'evidence', content: failure },
     { message_id: 'accepted', kind: 'evidence', content: success },
   ], [app.toolResultMarkup(failure, ''), app.toolResultMarkup(success, '')], {}, 'builder').join('');
-  assert.match(html, /entity_state.resources.second_wind: Remove the authored value/);
-  assert.match(html, /Supply starting character inputs/);
+  // Not a Ruleset rule's refusal, so the player sees one plain line and the Builder the rest.
+  assert.match(html, /Some of this character(&#39;|')s details don(&#39;|')t fit the rules yet/);
+  assert.doesNotMatch(html, /entity_state|Supply starting character inputs|Remove the authored value/);
   assert.match(html, /inline-feedback/);
   assert.doesNotMatch(html, /Operation |result-card|<summary>Details/);
   assert.equal(app.toolResultMarkup(success, ''), '');
@@ -105,19 +106,20 @@ test('participant rejection escapes and bounds diagnostics and accepts schema is
   const sandbox = { window: {}, document: { addEventListener() {} } };
   runFrontend(sandbox);
   const card = sandbox.window.SylviaGMFrontend.toolResultMarkup;
-  const html = card({ tool_name: 'check_participant_draft', result: { success: false,
-    message: '<script>bad</script>', validation_errors: Array.from({ length: 10 }, (_, i) => ({
-      path: `field-${i}`, message: 'x'.repeat(2000), guidance: '<fix>', actual: 'PRIVATE VALUE',
+  const rule = 'character_initial_state_rule_rejected';
+  const html = card({ tool_name: 'check_participant_draft', result: { success: false, code: rule,
+    message: '<script>bad</script>', validation_errors: Array.from({ length: 10 }, (_, i) => ({ code: rule,
+      path: `field-${i}`, message: `Reason ${i} ${'x'.repeat(2000)}`, guidance: '<fix>', actual: 'PRIVATE VALUE',
     })) } }, '');
   assert.match(html, /&lt;script&gt;bad&lt;\/script&gt;/);
-  assert.match(html, /&lt;fix&gt;/);
-  assert.match(html, /Further fields also need correction/);
-  assert.doesNotMatch(html, /field-4|PRIVATE VALUE|<script>/);
+  assert.match(html, /Other choices need fixing too/);
+  assert.doesNotMatch(html, /field-|Reason 3|&lt;fix&gt;|PRIVATE VALUE|<script>/);
   assert(html.length < 4000);
   const schema = card({ tool_name: 'check_participant_draft', result: { success: false,
     validation_issues: [{ path: 'participant.level', kind: 'wrong_type', expected_type: 'integer' }],
   } }, '');
-  assert.match(schema, /participant.level: Wrong Type Expected integer/);
+  assert.match(schema, /Some of this character(&#39;|')s details don(&#39;|')t fit the rules yet/);
+  assert.doesNotMatch(schema, /participant\.level|Wrong Type/);
 });
 
 for (const role of ['builder', 'dm']) {

@@ -19,8 +19,6 @@ use sylvia_base::{Json, JsonMap};
 
 /// How Claude Code names Sylvia's MCP tools.
 pub const PREFIX: &str = "mcp__sylvia__";
-/// Claude Code's own tool that loads a deferred tool's definition.
-pub const TOOL_SEARCH: &str = "ToolSearch";
 /// Claude Code's own web search, offered in Builder research steps. Claude Code's `WebFetch` is
 /// never offered: it fetches from this machine without Sylvia's public-address check, so Builder
 /// reads pages with its own `web_fetch`.
@@ -28,8 +26,12 @@ pub const WEB_SEARCH: &str = "WebSearch";
 /// The MCP `_meta` key Sylvia puts on a step's tool when the request asked for Claude Code's own
 /// web search. It travels with the step's tools and their kept-process key.
 pub const SYLVIA_WEB_SEARCH: &str = "sylvia/webSearch";
-/// The MCP `_meta` key that keeps a tool loaded under the tool search.
-pub const ALWAYS_LOAD: &str = "anthropic/alwaysLoad";
+/// The MCP metadata key that sets how long a tool's text result may be before Claude Code saves it
+/// to a file and gives the model only a notice naming the file. Without it the limit is
+/// 50,000 characters, and the GM cannot read the file.
+pub const MAX_RESULT_SIZE: &str = "anthropic/maxResultSizeChars";
+/// The largest [`MAX_RESULT_SIZE`] Claude Code accepts: every tool Sylvia serves declares it.
+pub const MAX_RESULT_SIZE_CHARS: usize = 500_000;
 /// The stdin prompt when the transcript ends in tool results.
 pub const CONTINUE: &str = "SYLVIA_GM_RUNTIME_CONTINUE: Continue the response to the saved Sylvia conversation, using the committed tool results above. This is an application invocation, not player speech.";
 /// What Claude Code inserts after a trailing user record; Sylvia writes it instead.
@@ -245,8 +247,6 @@ pub fn prepare_request(
         Some(Json::Array(tools)) => tools,
         _ => &empty,
     };
-    // A deferred tool stays behind Claude Code's tool search.
-    let deferring = request_tools.iter().any(|tool| tool.get("defer_loading") == Some(&Json::Bool(true)));
     let mut native_tools = Vec::new();
     for tool in request_tools {
         let name = index(tool, "name")?;
@@ -259,10 +259,6 @@ pub fn prepare_request(
             ("inputSchema", index(tool, "input_schema")?.clone()),
         ]);
         let mut meta = JsonMap::new();
-        if deferring {
-            let load = tool.get("defer_loading") != Some(&Json::Bool(true));
-            meta.insert(ALWAYS_LOAD.into(), Json::Bool(load));
-        }
         if tool.get(crate::provider::NATIVE_WEB_SEARCH) == Some(&Json::Bool(true)) {
             meta.insert(SYLVIA_WEB_SEARCH.into(), Json::Bool(true));
         }
@@ -358,6 +354,47 @@ pub fn prepare_request(
     Ok(PreparedRequest { system, records, prompt, native_tools })
 }
 
+/// The step's tools as Sylvia's MCP server lists them (`tools/list`): each declares
+/// [`MAX_RESULT_SIZE`] at [`MAX_RESULT_SIZE_CHARS`], so its results reach the GM as text.
+/// The step's own tools, and their kept-process key, stay as prepared.
+pub fn listed_tools(tools: &[Json]) -> Vec<Json> {
+    tools
+        .iter()
+        .map(|tool| {
+            let mut tool = tool.clone();
+            if let Some(entry) = tool.as_object_mut() {
+                let meta = entry.entry("_meta").or_insert_with(|| serde_json::json!({}));
+                if let Some(meta) = meta.as_object_mut() {
+                    meta.insert(MAX_RESULT_SIZE.into(), Json::from(MAX_RESULT_SIZE_CHARS));
+                }
+            }
+            tool
+        })
+        .collect()
+}
+
+/// How Claude Code measures an MCP tool result against [`MAX_RESULT_SIZE`], from the result's
+/// `content` and `isError`: the characters (UTF-16 code units, as JavaScript counts them) of its
+/// text content. `None` for a result the limit does not apply to: an error result or one with
+/// image content.
+pub fn result_characters(content: Option<&Json>, is_error: Option<&Json>) -> Option<usize> {
+    if is_error == Some(&Json::Bool(true)) {
+        return None;
+    }
+    let mut characters = 0;
+    for block in content.and_then(Json::as_array).into_iter().flatten() {
+        match block.get("type").and_then(Json::as_str) {
+            Some("text") => {
+                characters +=
+                    block.get("text").and_then(Json::as_str).map_or(0, |text| text.encode_utf16().count());
+            }
+            Some("image") => return None,
+            _ => {}
+        }
+    }
+    Some(characters)
+}
+
 /// Does this step offer Claude Code's own web search?
 pub fn web_search(native_tools: &[Json]) -> bool {
     native_tools
@@ -365,23 +402,13 @@ pub fn web_search(native_tools: &[Json]) -> bool {
         .any(|tool| tool.get("_meta").and_then(|meta| meta.get(SYLVIA_WEB_SEARCH)) == Some(&Json::Bool(true)))
 }
 
-/// The step's Claude Code tools: ToolSearch when it defers tools, WebSearch in research.
+/// The step's Claude Code tools: WebSearch in research, otherwise none.
 pub fn builtin_tools(native_tools: &[Json]) -> Vec<&'static str> {
-    let mut builtins = Vec::new();
-    if tool_search(native_tools) {
-        builtins.push(TOOL_SEARCH);
-    }
     if web_search(native_tools) {
-        builtins.push(WEB_SEARCH);
+        vec![WEB_SEARCH]
+    } else {
+        Vec::new()
     }
-    builtins
-}
-
-/// Does this step defer tools behind Claude Code's tool search?
-pub fn tool_search(native_tools: &[Json]) -> bool {
-    native_tools
-        .iter()
-        .any(|tool| tool.get("_meta").and_then(|meta| meta.get(ALWAYS_LOAD)) == Some(&Json::Bool(false)))
 }
 
 /// Every user record and prompt uses list content.
@@ -487,13 +514,8 @@ impl Transcript<'_, '_> {
             == Some("user")
     }
 
-    /// A rendered context record, or a tool-search round message.
+    /// A rendered context record.
     fn replay(&mut self, saved: &Json) {
-        let kind = saved.get("type").and_then(Json::as_str);
-        if matches!(kind, Some("assistant" | "user")) && saved.get("message").is_some_and(Json::is_object) {
-            self.add(kind.expect("a kind"), object(vec![("message", saved["message"].clone())]));
-            return;
-        }
         let mut body = JsonMap::new();
         for key in ["attachment", "rendered", "renderedRole"] {
             if let Some(value) = saved.get(key) {
@@ -852,76 +874,6 @@ fn rows(path: &Path) -> Vec<Json> {
         .collect()
 }
 
-/// Model requests the CLI recorded after row `start`.
-fn requests_after(rows: &[Json], start: usize) -> usize {
-    rows.iter().skip(start + 1).filter(|row| is_row(row, "api-request")).count()
-}
-
-/// The fields of a ToolSearch round's assistant message kept for replay.
-const ROUND_MESSAGE_KEYS: [&str; 7] =
-    ["id", "type", "role", "model", "content", "stop_reason", "stop_sequence"];
-
-/// A ToolSearch round's block kept for replay (differences row 72): everything Claude Code sent,
-/// so a fresh process sends the round as a kept one did, except reasoning that can be read,
-/// which never goes into the journal. Claude Code's thinking arrives as a signature with empty
-/// text, so that is kept, as is redacted thinking (opaque); thinking with text, or without a
-/// signature, is not.
-fn replayed_block(block: &Json) -> bool {
-    match field(block, "type").and_then(Json::as_str) {
-        Some("thinking") => {
-            field(block, "thinking").and_then(Json::as_str).is_none_or(str::is_empty)
-                && field(block, "signature")
-                    .and_then(Json::as_str)
-                    .is_some_and(|signature| !signature.is_empty())
-        }
-        _ => true,
-    }
-}
-
-/// A ToolSearch round message, for replay; `None` when nothing is kept.
-fn round_row(row: &Json) -> Option<Json> {
-    let message = field(row, "message").filter(|message| message.is_object())?;
-    let kind = field(row, "type").and_then(Json::as_str)?;
-    let mut out = JsonMap::new();
-    if kind == "assistant" {
-        let Some(Json::Array(content)) = field(message, "content") else { return None };
-        let kept: Vec<Json> = content.iter().filter(|block| replayed_block(block)).cloned().collect();
-        if kept.is_empty() {
-            return None;
-        }
-        let mut kept_message = JsonMap::new();
-        for key in ROUND_MESSAGE_KEYS {
-            if let Some(value) = field(message, key) {
-                kept_message.insert(key.into(), value.clone());
-            }
-        }
-        kept_message.insert("content".into(), Json::Array(kept));
-        out.insert("type".into(), Json::String("assistant".into()));
-        out.insert("message".into(), Json::Object(kept_message));
-        return Some(Json::Object(out));
-    }
-    if kind != "user" {
-        return None;
-    }
-    let mut kept_message = JsonMap::new();
-    for key in ["role", "content"] {
-        if let Some(value) = field(message, key) {
-            kept_message.insert(key.into(), value.clone());
-        }
-    }
-    out.insert("type".into(), Json::String("user".into()));
-    out.insert("message".into(), Json::Object(kept_message));
-    Some(Json::Object(out))
-}
-
-/// The step's final assistant message.
-fn is_final(row: &Json, final_message_id: Option<&str>) -> bool {
-    is_row(row, "assistant")
-        && final_message_id.is_some_and(|id| {
-            field(row, "message").and_then(|message| field(message, "id")).and_then(Json::as_str) == Some(id)
-        })
-}
-
 /// A user row whose message content is `prompt_content`.
 fn is_prompt(row: &Json, prompt_content: &Json) -> bool {
     is_row(row, "user")
@@ -938,35 +890,20 @@ fn jsonl_file(config: &Path, session_id: &str) -> Option<PathBuf> {
 
 /// Before the step's process closes, let the CLI finish writing this step's records. `true`
 /// when they are complete.
-pub fn wait_for_flush(
-    config: &Path,
-    session_id: &str,
-    prompt_content: &Json,
-    limit: f64,
-    requests: Option<usize>,
-) -> bool {
+pub fn wait_for_flush(config: &Path, session_id: &str, prompt_content: &Json, limit: f64) -> bool {
     let deadline = Instant::now() + Duration::from_secs_f64(limit.max(0.0));
     let (mut last_size, mut quiet_since) = (-1i64, Instant::now());
     loop {
         if let Some(file) = jsonl_file(config, session_id) {
             let rows = rows(&file);
             if let Some(prompt) = rows.iter().rposition(|row| is_prompt(row, prompt_content)) {
-                match requests {
-                    Some(requests) => {
-                        if requests_after(&rows, prompt) >= requests {
-                            return true;
-                        }
-                    }
-                    None => {
-                        let bookkeeping = rows[prompt + 1..].iter().any(|row| {
-                            field(row, "type")
-                                .map_or(String::new(), crate::json_value::text_of)
-                                .starts_with("api-request")
-                        });
-                        if bookkeeping {
-                            return true;
-                        }
-                    }
+                let bookkeeping = rows[prompt + 1..].iter().any(|row| {
+                    field(row, "type")
+                        .map_or(String::new(), crate::json_value::text_of)
+                        .starts_with("api-request")
+                });
+                if bookkeeping {
+                    return true;
                 }
                 let size = std::fs::metadata(&file).map_or(-1, |metadata| metadata.len() as i64);
                 if size != last_size {
@@ -994,14 +931,9 @@ fn attachment_copy(row: &Json) -> Json {
     Json::Object(copied)
 }
 
-/// The CLI's rendered context records after this step's prompt record (and, with
-/// `final_message_id`, the ToolSearch rounds' messages up to the final one). Never fails:
-/// `unknown` with a reason instead.
-pub fn collect(
-    session_file: Option<&Path>,
-    prompt_content: &Json,
-    final_message_id: Option<&str>,
-) -> NativeCollection {
+/// The CLI's rendered context records after this step's prompt record. Never fails: `unknown`
+/// with a reason instead.
+pub fn collect(session_file: Option<&Path>, prompt_content: &Json) -> NativeCollection {
     let Some(file) = session_file.filter(|file| file.is_file()) else {
         return NativeCollection::unknown("session_file_missing");
     };
@@ -1036,13 +968,6 @@ pub fn collect(
     }
     let mut records = Vec::new();
     for row in &rows[prompt_index + 1..] {
-        if final_message_id.is_some() && (is_row(row, "assistant") || is_row(row, "user")) {
-            if is_final(row, final_message_id) {
-                break;
-            }
-            records.extend(round_row(row));
-            continue;
-        }
         if !is_row(row, "attachment") || !crate::json_value::is_set(field(row, "rendered")) {
             continue;
         }
@@ -1070,39 +995,14 @@ fn answer_row(rows: &[Json], call_id: &str) -> Option<usize> {
 
 /// The tool-result message a kept process stored when its waiting call was answered, and the
 /// records the CLI wrote after it. Never fails: `unknown` when it is missing.
-pub fn collect_answer(
-    config: &Path,
-    session_id: &str,
-    call_id: &str,
-    limit: f64,
-    final_message_id: Option<&str>,
-    requests: Option<usize>,
-) -> NativeCollection {
+pub fn collect_answer(config: &Path, session_id: &str, call_id: &str, limit: f64) -> NativeCollection {
     let deadline = Instant::now() + Duration::from_secs_f64(limit.max(0.0));
     loop {
         let rows = jsonl_file(config, session_id).map(|file| rows(&file)).unwrap_or_default();
-        let index = answer_row(&rows, call_id);
-        if let (Some(index), Some(requests)) = (index, requests) {
-            if requests_after(&rows, index) < requests {
-                if Instant::now() < deadline {
-                    std::thread::sleep(Duration::from_millis(20));
-                    continue;
-                }
-                return NativeCollection::unknown("answer_record_missing");
-            }
-        }
-        if let Some(index) = index {
+        if let Some(index) = answer_row(&rows, call_id) {
             let mut records = Vec::new();
             for row in &rows[index + 1..] {
-                let message_row = is_row(row, "assistant") || is_row(row, "user");
-                if final_message_id.is_some() && message_row {
-                    if is_final(row, final_message_id) {
-                        break;
-                    }
-                    records.extend(round_row(row));
-                    continue;
-                }
-                if message_row {
+                if is_row(row, "assistant") || is_row(row, "user") {
                     break;
                 }
                 if is_row(row, "attachment") && crate::json_value::is_set(field(row, "rendered")) {

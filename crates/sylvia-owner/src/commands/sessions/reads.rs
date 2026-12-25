@@ -3,9 +3,10 @@
 
 use super::common::{config_json, once_pair, pending_once_model};
 use super::run_control::SessionId;
-use crate::commands::params::{params, store_error, Param};
+use crate::commands::params::{params, store_error};
 use crate::dispatch_types::DispatchContext;
 use sylvia_base::{CodedResult, Json, JsonMap};
+use sylvia_commands::session_reads::{history_page, shown_messages, SessionHistoryPage};
 use sylvia_provider::config::Data;
 
 /// One explicitly selected stopped writer session made active again.
@@ -14,41 +15,33 @@ pub(crate) async fn handle_resume_agent_session(ctx: &DispatchContext, p: Sessio
     let _operation = crate::commands::operation(ctx)?;
     let record =
         ctx.store.call(move |store| store.resume_agent_session(&session_id)).await.map_err(store_error)?;
-    Ok(crate::commands::builder::session_record_value(&record))
+    Ok(crate::owner_json::session_record_value(&record))
 }
 
-/// A history page's `before_sequence` or `limit`, as the store reads it: an integer (not a
-/// bool) passes as itself; anything else is given a value the store refuses. An integer beyond
-/// 64 bits keeps its sign: a positive cursor past every sequence reads from the end, a limit past
-/// 200 is refused.
-fn page_integer(value: &Json, refused: i64) -> i64 {
-    match value {
-        Json::Number(number) if number.is_i64() => number.as_i64().unwrap_or(refused),
-        Json::Number(number) if number.is_u64() => i64::MAX,
-        _ => refused,
-    }
-}
+params! { pub(crate) struct DisplayChanges { campaign_id: String, session_id: String } }
 
-/// A history page's `before_sequence`: none when absent or null.
-pub(crate) struct PageCursor(Option<i64>);
-
-impl Param for PageCursor {
-    fn read(value: Option<&Json>, _: &str) -> CodedResult<Self> {
-        Ok(Self(value.filter(|value| !value.is_null()).map(|value| page_integer(value, 0))))
-    }
-}
-
-/// A history page's `limit`: 50 when absent.
-pub(crate) struct PageLimit(i64);
-
-impl Param for PageLimit {
-    fn read(value: Option<&Json>, _: &str) -> CodedResult<Self> {
-        Ok(Self(value.map_or(50, |value| page_integer(value, 0))))
-    }
-}
-
-params! {
-    pub(crate) struct SessionHistoryPage { session_id: String, before_sequence: PageCursor, limit: PageLimit }
+/// What the player's page checks before reading again while a response runs, without waiting for
+/// the store: the store's change counters (`sylvia_store::display_changes`), whether a live GM
+/// response holds the campaign's presentation point (changes behind it do not show), and the
+/// session loop's live parts of the history read, which the page takes from here.
+pub(crate) async fn handle_display_changes(ctx: &DispatchContext, p: DisplayChanges) -> CodedResult<Json> {
+    // Before the live parts: a change after this read shows at the next check.
+    let changes = sylvia_store::display_changes::display_changes();
+    let session_loop = &ctx.campaign_loop;
+    let live = serde_json::json!({
+        "run": session_loop.run_state(&p.session_id),
+        "activity_progress": session_loop.activity_progress(&p.session_id).await?,
+        "context_status_hint": session_loop.context_status_hint(&p.session_id),
+        "provisional": session_loop.provisional_session_projection(&p.session_id),
+    });
+    Ok(serde_json::json!({
+        "epoch": changes.epoch,
+        "messages": changes.messages,
+        "campaign": changes.campaign,
+        "gated": changes.gated,
+        "held": ctx.store.narration().presentation(&p.campaign_id).is_some(),
+        "live": live,
+    }))
 }
 
 /// Which session read: the whole context, or a page of its history.
@@ -70,45 +63,17 @@ pub(crate) async fn handle_session_context(ctx: &DispatchContext, read: SessionR
     let activity = session_loop.builder_activity(&session_id, None).await?;
     let mut page_fields = JsonMap::new();
     let (display_session, display_messages) = if let Some((before, limit)) = page {
-        let id = session_id.clone();
-        let _operation = crate::commands::operation(ctx)?;
-        let page = ctx
-            .store
-            .call(move |store| store.session_history_page(&id, before, limit))
-            .await
-            .map_err(store_error)?;
-        let number = |value: Option<i64>| value.map_or(Json::Null, Json::from);
-        let records = |records: &[JsonMap]| -> CodedResult<Json> {
-            Ok(Json::Array(
-                records
-                    .iter()
-                    .map(|record| json_value(&Json::Object(record.clone())))
-                    .collect::<CodedResult<_>>()?,
-            ))
-        };
-        page_fields.insert("next_before_sequence".into(), number(page.next_before_sequence));
-        page_fields.insert("latest_sequence".into(), number(page.latest_sequence));
-        page_fields.insert("latest_user_sequence".into(), number(page.latest_user_sequence));
-        page_fields.insert("launch_messages".into(), session_messages_value(&page.launch_messages)?);
-        page_fields.insert("latest_canonical_sequence".into(), number(page.latest_canonical_sequence));
-        page_fields.insert("act_markers".into(), records(&page.act_markers)?);
-        page_fields.insert(
-            "campaign_ending".into(),
-            match &page.campaign_ending {
-                Some(ending) => json_value(&Json::Object(ending.clone()))?,
-                None => Json::Null,
-            },
-        );
-        page_fields.insert("campaign_endings".into(), records(&page.campaign_endings)?);
+        let page = history_page(&ctx.host, &ctx.reads, &session_id, before, limit).await?;
+        let mut fields = page.fields;
         let questions: Vec<_> = page
             .builder_question_messages
-            .iter()
+            .into_iter()
             .filter(|message| {
                 sylvia_agent::builder::question_answers::builder_question_details(message.content()).is_some()
             })
-            .cloned()
             .collect();
-        page_fields.insert("builder_question_messages".into(), session_messages_value(&questions)?);
+        fields.insert("builder_question_messages".into(), session_messages_value(&questions)?);
+        page_fields = fields;
         (page.session, page.messages)
     } else {
         let context = ctx.store.session_context(&session_id).await.map_err(store_error)?;
@@ -130,8 +95,8 @@ pub(crate) async fn handle_session_context(ctx: &DispatchContext, read: SessionR
         .map_err(sylvia_app::authority::actions::ActionError::into_coded)?;
     let fields = display_session.fields().clone();
     let mut reply = JsonMap::new();
-    reply.insert("session".into(), crate::commands::builder::session_record_value(&display_session));
-    reply.insert("messages".into(), session_messages_value(&display_messages)?);
+    reply.insert("session".into(), crate::owner_json::session_record_value(&display_session));
+    reply.insert("messages".into(), shown_messages(&display_messages)?);
     reply.insert(
         "thinking".into(),
         Json::Array(

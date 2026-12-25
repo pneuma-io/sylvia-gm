@@ -113,7 +113,7 @@ fn run(function: &str, args: &[Json], kwargs: &JsonMap) -> Result<Json, Raised> 
             json!(compact_definition(&object(&args[0]), name.as_str())?)
         }
         "loader:definitions_record" => {
-            let (content, defined) = definitions_record(&objects(&args[0]), &names(&args[1]))?;
+            let (content, defined) = definitions_record(&objects(&args[0]), &names(&args[1]), &[])?;
             json!([content, defined])
         }
         "loader:read_result" => Json::Object(read_result(&object(&args[0]), text(&args[1]))?),
@@ -200,7 +200,7 @@ fn sorted_sets(value: &Json) -> Json {
 /// A deferral by name; unnamed is the provider's own.
 fn deferral(name: &Json) -> Option<Deferral> {
     let name = name.as_str().unwrap_or("native");
-    [Deferral::Native, Deferral::Provider, Deferral::Loader].into_iter().find(|kind| kind.as_str() == name)
+    [Deferral::Native, Deferral::Loader].into_iter().find(|kind| kind.as_str() == name)
 }
 
 fn check(group: &str, minimum: usize) {

@@ -95,8 +95,8 @@ fn validate_single_effect(tool_name: &str, effect: &Data, path: &str) -> EngineR
         }
     }
     let body = body.expect("one handler");
-    if handler == "shot_effect" && !matches!(body, Data::Dict(_)) {
-        errors.push(format!("Tool '{tool_name}': {path} shot_effect must be an object"));
+    if matches!(handler, "shot_effect" | "play_effect") && !matches!(body, Data::Dict(_)) {
+        errors.push(format!("Tool '{tool_name}': {path} {handler} must be an object"));
     }
     if let Data::Dict(body_pairs) = &body {
         match handler {
@@ -128,6 +128,12 @@ fn validate_single_effect(tool_name: &str, effect: &Data, path: &str) -> EngineR
                 {
                     errors.push(format!("Tool '{tool_name}': {path} invalid shot_effect declaration"));
                 }
+            }
+            "play_effect"
+                if !keys_except(effect_pairs, &["play_effect", "condition"]).is_empty()
+                    || !valid_play_effect(&body) =>
+            {
+                errors.push(format!("Tool '{tool_name}': {path} invalid play_effect declaration"));
             }
             _ => {}
         }
@@ -206,14 +212,24 @@ fn validate_request_choice_effect(
 pub(super) fn validate_procedures(
     procedures: &[(Data, Data)],
     all_tool_names: &[Data],
-) -> EngineResult<Errors> {
+) -> EngineResult<Vec<RulesetProblem>> {
+    let mut problems = Vec::new();
+    for (proc_name, proc_def) in procedures {
+        let path = format!("$.procedures.{}", to_str(proc_name));
+        problems.extend(at(path, validate_procedure(proc_name, proc_def, all_tool_names)?));
+    }
+    Ok(problems)
+}
+
+/// One procedure's problems.
+fn validate_procedure(proc_name: &Data, proc_def: &Data, all_tool_names: &[Data]) -> EngineResult<Errors> {
     let mut errors = Errors::new();
     let triggers: Vec<Data> = VALID_TRIGGERS.iter().map(|name| Data::Str((*name).to_owned())).collect();
-    for (proc_name, proc_def) in procedures {
+    {
         let name = to_str(proc_name);
         let Data::Dict(_) = proc_def else {
             errors.push(format!("Procedure '{name}': must be a mapping"));
-            continue;
+            return Ok(errors);
         };
         let trigger = proc_def.get_str("trigger").cloned().unwrap_or(Data::None);
         if !declared(&trigger) {
@@ -241,7 +257,7 @@ pub(super) fn validate_procedures(
                 let mut found = Vec::new();
                 iter_effects(&Data::List(vec![step.clone()]), &mut found);
                 let spatial = found.iter().any(|effect| {
-                    ["spatial_query", "spatial_mutation", "shot_effect"]
+                    ["spatial_query", "spatial_mutation", "shot_effect", "play_effect"]
                         .iter()
                         .any(|key| effect.get_str(key).is_some())
                 });
@@ -265,4 +281,45 @@ pub(super) fn validate_procedures(
         }
     }
     Ok(errors)
+}
+
+/// A `play_effect` body: its scene and snapshot, a recipe, optional anchors, and at most eight
+/// params that each name a published field. A path holds what a shot's projection reads.
+fn valid_play_effect(body: &Data) -> bool {
+    let Data::Dict(pairs) = body else { return false };
+    let allowed =
+        ["scene", "snapshot", "recipe", "source", "targets", "point", "area", "path", "params", "delay_ms"];
+    let identifier = |value: &Data| {
+        text(Some(value)).is_some_and(|name| {
+            (1..=32).contains(&name.len())
+                && name.bytes().next().is_some_and(|first| first.is_ascii_lowercase() || first == b'_')
+                && name.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
+        })
+    };
+    let params = match body.get_str("params") {
+        None => true,
+        Some(Data::Dict(params)) => {
+            params.len() <= 8 && params.iter().all(|(name, field)| identifier(name) && identifier(field))
+        }
+        Some(_) => false,
+    };
+    let path = match body.get_str("path") {
+        None => true,
+        Some(path @ Data::Dict(path_pairs)) => {
+            has_keys(path_pairs, &["origin", "target", "destination", "contacts", "miss"])
+                && keys_except(
+                    path_pairs,
+                    &["origin", "target", "target_kind", "destination", "contacts", "miss"],
+                )
+                .is_empty()
+                && matches!(path.get_str("target_kind"), None | Some(Data::Str(_)))
+        }
+        Some(_) => false,
+    };
+    has_keys(pairs, &["scene", "snapshot", "recipe"])
+        && keys_except(pairs, &allowed).is_empty()
+        && text(body.get_str("scene")).is_some_and(|scene| scene.starts_with("state."))
+        && text(body.get_str("recipe")).is_some_and(|recipe| !recipe.is_empty())
+        && params
+        && path
 }

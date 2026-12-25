@@ -10,7 +10,7 @@
 
 use super::coverage::{checked_outcomes, is_int};
 use super::plain;
-use super::provider::{DecisionOwner, RulesetTestProvider};
+use super::provider::{DecisionOwner, RulesetTestProvider, StoryReader};
 use crate::builder::is_authority_error;
 use crate::campaign_memory::KnowledgeReference;
 use crate::owner_port::{OpeningReads, TurnOwner};
@@ -43,7 +43,7 @@ use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::authority::{
     owned_payload, Participant, ParticipantFields, PlayerProjectionKind, StateValue, WriterRole,
 };
-use sylvia_domain::session::SessionStatus;
+use sylvia_domain::session::{SessionMessage, SessionMessageKind, SessionStatus};
 use sylvia_domain::DomainError;
 use sylvia_engine::dice::{install_roll_source, RollSource};
 use sylvia_engine::error::{EngineError, EngineResult};
@@ -370,6 +370,18 @@ pub async fn run_scenario_with(
     owner: &OwnerFactory,
     update: Option<&Arc<BundledPackages>>,
 ) -> JsonMap {
+    let updates = update.map_or(&[][..], std::slice::from_ref);
+    run_scenario_through_updates(archive, scenario, directory, owner, updates).await
+}
+
+/// [`run_scenario_with`] with one update for each `rules_update` step, in order.
+pub async fn run_scenario_through_updates(
+    archive: &[u8],
+    scenario: &JsonMap,
+    directory: &Path,
+    owner: &OwnerFactory,
+    updates: &[Arc<BundledPackages>],
+) -> JsonMap {
     let rolls = ScenarioDice::new(scenario.get("rolls").and_then(Json::as_array).map_or(&[], Vec::as_slice));
     let mut steps = Vec::new();
     // `with dice.use_roll_source(rolls), AuthorityOwner.open(...)`: every roll in the worker,
@@ -386,7 +398,7 @@ pub async fn run_scenario_with(
     .await;
     let outcome = match opened {
         Ok(Ok((store, thread))) => {
-            let played = play(archive, scenario, &store, owner, update, &rolls, &mut steps).await;
+            let played = play(archive, scenario, &store, owner, updates, &rolls, &mut steps).await;
             // `with AuthorityOwner.open(...)`: the owner closes before the result is returned. Its
             // `close()` interrupts every live narration attempt, releasing what the turn's work
             // still holds; an exception from it replaces the scenario's own result.
@@ -414,7 +426,7 @@ async fn play(
     scenario: &JsonMap,
     store: &StoreHandle,
     owner: &OwnerFactory,
-    update: Option<&Arc<BundledPackages>>,
+    updates: &[Arc<BundledPackages>],
     rolls: &ScenarioDice,
     steps: &mut Vec<Json>,
 ) -> Result<&'static str, ScenarioError> {
@@ -435,8 +447,8 @@ async fn play(
     .await?;
     let turn_owner = owner(store.clone(), OWNER_ID);
     let session_loop = CampaignSessionLoop::new(Arc::clone(&turn_owner), LoopHooks::default());
-    let context = StepContext { store, turn_owner: &turn_owner, session_loop: &session_loop, update };
-    let mut played = Played { receipt: None, tool_results: Vec::new() };
+    let context = StepContext { store, turn_owner: &turn_owner, session_loop: &session_loop, updates };
+    let mut played = Played { receipt: None, tool_results: Vec::new(), updates: 0 };
     for (index, step) in items(required(scenario, "steps")?)?.iter().enumerate() {
         let mut provider: Option<Arc<RulesetTestProvider>> = None;
         let entry = match play_step(&context, index, step, &mut provider, &mut played).await {
@@ -477,6 +489,8 @@ async fn play(
 struct Played {
     receipt: Option<JsonMap>,
     tool_results: Vec<JsonMap>,
+    /// How many `rules_update` steps have been played.
+    updates: usize,
 }
 
 /// What every step plays through: the scenario's owner, its turn owner and its one loop.
@@ -484,8 +498,8 @@ struct StepContext<'a> {
     store: &'a StoreHandle,
     turn_owner: &'a Arc<dyn TurnOwner>,
     session_loop: &'a CampaignSessionLoop,
-    /// What a `rules_update` step updates the campaign to.
-    update: Option<&'a Arc<BundledPackages>>,
+    /// What each `rules_update` step updates the campaign to, in order.
+    updates: &'a [Arc<BundledPackages>],
 }
 
 /// The step's entry: its index, status, assertion failures and coverage.
@@ -591,7 +605,38 @@ async fn play_turn(
     // DM's turn open.
     let stopped = step.get("stopped").filter(|value| value.as_bool() != Some(false)).cloned();
     let stop = stopped.is_some().then(|| Arc::new(tokio::sync::Notify::new()));
-    let scripted = RulesetTestProvider::stopping(&replies, decision_owner, stop.clone());
+    let story_store = store.clone();
+    let story: StoryReader = Arc::new(move || {
+        let store = story_store.clone();
+        Box::pin(async move {
+            // The story as the page lays it out: the session's references, in the session's order
+            // (a beat's words before the result cards they explain). Words as they read; a result
+            // card as `card: <tool>`.
+            let context = store.session_context(SESSION_ID).await.map_err(|error| format!("{error:?}"))?;
+            Ok(context
+                .messages
+                .iter()
+                .filter(|message| message.kind() == SessionMessageKind::CanonicalReference)
+                .map(SessionMessage::content)
+                .filter_map(|content| {
+                    let payload = content.get("safe_payload")?;
+                    match content.get("event_type").and_then(Json::as_str)? {
+                        "talk" => payload.get("text").and_then(Json::as_str).map(str::to_owned),
+                        "tool_result" => Some(format!(
+                            "card: {}",
+                            payload
+                                .get("result")
+                                .and_then(|result| result.get("tool"))
+                                .and_then(Json::as_str)
+                                .unwrap_or_default()
+                        )),
+                        _ => None,
+                    }
+                })
+                .collect())
+        })
+    });
+    let scripted = RulesetTestProvider::stopping(&replies, decision_owner, stop.clone(), Some(story));
     *provider = Some(Arc::clone(&scripted));
     let adapter = Arc::new(
         ProviderSessionAdapter::new(
@@ -626,6 +671,19 @@ async fn play_turn(
         if responding { SessionInputKind::PlayerActionResponse } else { SessionInputKind::User };
     request.player_action_id = player_action_id;
     request.automatic_response = automatic;
+    // `level_up_choice` (Sylvia's own scenarios): the player sends the story's level-up card, whose
+    // choices the owner writes as the player's OOC request.
+    request.level_up_choice = step.get("level_up_choice").and_then(Json::as_object).cloned();
+    // `redirect` (Sylvia's own scenarios): the player's message continues the game from the latest
+    // interrupted turn instead of retrying it; with `discard`, as "Discard and send" leaves a failed
+    // turn (what it saved stays saved).
+    if flag(step, "redirect") {
+        let interruption = context.store.call(|store| store.interruptions(CAMPAIGN_ID)).await?.pop();
+        let interruption = interruption
+            .ok_or_else(|| ScenarioError::Script("There is no interruption to redirect.".into()))?;
+        request.redirect_interruption_id = Some(interruption.interruption_id);
+        request.discard_interruption = flag(step, "discard");
+    }
     let observed = Arc::new(scripted.observe(adapter.for_turn(&turn_id))) as Arc<dyn SessionProvider>;
     if let Some(stop) = stop {
         let as_041 = stopped.as_ref().and_then(Json::as_str) == Some("0.4.1");
@@ -650,7 +708,36 @@ async fn play_turn(
         played.receipt = Some(retry_offer(context.store).await?);
         return Ok(());
     }
-    let result = context.session_loop.run(request, observed).await?;
+    let outcome = context.session_loop.run(request, observed).await;
+    // `refused` (Sylvia's own scenarios): the owner refuses the player's input before the turn
+    // starts (a level-up card it can't send). The receipt is `{refused: <message>}`.
+    if flag(step, "refused") {
+        let mut receipt = JsonMap::new();
+        match outcome {
+            Err(SessionFailure::Turn(TurnFailure::Coded(error))) => {
+                receipt.insert("refused".into(), error.message.into());
+            }
+            Err(failure) => return Err(failure.into()),
+            Ok(_) => {
+                return Err(ScenarioError::Script("The turn ran; the script expected a refusal.".into()))
+            }
+        }
+        played.tool_results = Vec::new();
+        played.receipt = Some(receipt);
+        return Ok(());
+    }
+    // `fails` (Sylvia's own scenarios): the script's `fail` reply ends the turn interrupted. The
+    // receipt is `{retry_offered}`.
+    if flag(step, "fails") {
+        if outcome.is_ok() {
+            return Err(ScenarioError::Script("The turn finished; the script expected it to fail.".into()));
+        }
+        scripted.assert_finished()?;
+        played.tool_results = plain::with_engine_results(scripted.tool_results(), &[]);
+        played.receipt = Some(retry_offer(context.store).await?);
+        return Ok(());
+    }
+    let result = outcome?;
     scripted.assert_finished()?;
     played.tool_results = plain::with_engine_results(scripted.tool_results(), &result.receipts);
     if result.interruption.is_some() {
@@ -785,6 +872,43 @@ async fn play_action(
     Ok(())
 }
 
+/// One `resolve_choice` step (Sylvia's own scenarios): the player answers the campaign's pending
+/// mechanics choice with its `option`, at the campaign's current revision, as the story's choice
+/// card does. The receipt is the action's.
+async fn play_choice(
+    store: &StoreHandle,
+    index: usize,
+    step: &JsonMap,
+    played: &mut Played,
+) -> Result<(), ScenarioError> {
+    played.tool_results = Vec::new();
+    let pending = store
+        .call(|store| store.pending_mechanics_action(CAMPAIGN_ID))
+        .await?
+        .ok_or_else(|| ScenarioError::Script("There is no pending mechanics choice.".into()))?;
+    let expected_revision = snapshots::snapshot(store, CAMPAIGN_ID).await?.state.revision;
+    let command = sylvia_domain::authority::ResolveMechanicsChoiceCommand {
+        campaign_id: CAMPAIGN_ID.into(),
+        action_id: pending.action_id.clone(),
+        resolution_id: format!("scenario-choice-{index}"),
+        owner_id: OWNER_ID.into(),
+        expected_revision,
+        choice_id: pending.choice.choice_id.clone(),
+        option_id: required(step, "option")?.as_str().unwrap_or_default().to_owned(),
+        session_id: Some(SESSION_ID.into()),
+        choice_sequence: i64::try_from(pending.prior_answers.len()).unwrap_or(i64::MAX),
+    };
+    let execution =
+        sylvia_app::authority::actions::resolve_mechanics_choice(store, OWNER_ID, &command).await?;
+    played.receipt = Some(match &execution {
+        sylvia_app::authority::actions::ActionExecution::Receipt(receipt) => plain::action_receipt(receipt),
+        sylvia_app::authority::actions::ActionExecution::AwaitingChoice(receipt) => {
+            plain::awaiting_choice(receipt)
+        }
+    });
+    Ok(())
+}
+
 /// One `action_sequence` step: the player's queue of panel or card actions, composed and then run
 /// through the owner's sequence commands at the campaign's current revision, as the player
 /// confirms it. The receipt is the queue as the run leaves it. Sylvia's own scenarios use it
@@ -833,7 +957,8 @@ async fn play_sequence(
 /// takes the bundled Ruleset given to [`run_scenario_with`] through the owner's own commands, as
 /// the player does: Stop Session unless a `stopped` turn already pressed it (an update needs a
 /// completed turn), the offered candidate, its preview, then the adoption the preview confirms.
-/// A `resume` step then resumes the session. The receipt is `{preview, adoption}`, the adoption as
+/// A `resume` step then resumes the session. The receipt is `{preview, adoption, state_kept}`: whether
+/// the campaign's state and participants came through as they were, and the adoption as
 /// `{status, resolution}` or `{refused}`.
 async fn play_rules_update(
     context: &StepContext<'_>,
@@ -842,7 +967,10 @@ async fn play_rules_update(
 ) -> Result<(), ScenarioError> {
     played.tool_results = Vec::new();
     let store = context.store;
-    let Some(bundled) = context.update else { return Err(ScenarioError::raised("RulesUpdateUnavailable")) };
+    let Some(bundled) = context.updates.get(played.updates) else {
+        return Err(ScenarioError::raised("RulesUpdateUnavailable"));
+    };
+    played.updates += 1;
     if store.session_context(SESSION_ID).await?.session.fields().status == SessionStatus::Active {
         stop_session(context, false).await?;
     }
@@ -859,6 +987,7 @@ async fn play_rules_update(
     let text = |key: &str| preview.get(key).and_then(Json::as_str).unwrap_or_default().to_owned();
     let (lock, confirmation) = (text("expected_lock_id"), text("confirmation"));
     let activation = format!("scenario-update-{index}");
+    let before = snapshots::snapshot(store, CAMPAIGN_ID).await?.state;
     let adopted = adopt_campaign_rules_update(
         store,
         &RulesUpdateAdoption {
@@ -884,6 +1013,11 @@ async fn play_rules_update(
     let mut receipt = JsonMap::new();
     receipt.insert("preview".into(), Json::Object(preview));
     receipt.insert("adoption".into(), Json::Object(adoption));
+    let after = snapshots::snapshot(store, CAMPAIGN_ID).await?.state;
+    receipt.insert(
+        "state_kept".into(),
+        (before.state == after.state && before.participants == after.participants).into(),
+    );
     played.receipt = Some(receipt);
     Ok(())
 }
@@ -906,6 +1040,7 @@ async fn play_step(
         Some("action_sequence") => play_sequence(store, index, step, played).await?,
         Some("rules_update") => play_rules_update(context, index, played).await?,
         Some("resume") => play_resume(context, played).await?,
+        Some("resolve_choice") => play_choice(store, index, step, played).await?,
         _ => {}
     }
     let boundary = turn_reads::model_decision_boundary(store, CAMPAIGN_ID).await?;
@@ -923,6 +1058,13 @@ async fn play_step(
     observations
         .insert("available_tools".into(), Json::Array(available_tools.into_iter().map(Json::from).collect()));
     let expect = items(required(step, "expect")?)?;
+    // `level_up_offers` (Sylvia's own scenarios): the story's level-up cards, read only when a
+    // step expects them.
+    if expect.iter().any(|item| item.get("subject").and_then(Json::as_str) == Some("level_up_offers")) {
+        let offers = sylvia_app::authority::advancement::level_up_offers(store, CAMPAIGN_ID).await?;
+        observations
+            .insert("level_up_offers".into(), Json::Array(offers.into_iter().map(Json::Object).collect()));
+    }
     let failures = assertions(expect, &observations)?;
     let mut coverage = checked_outcomes(expect, played.receipt.as_ref(), &played.tool_results);
     let phases = match provider {

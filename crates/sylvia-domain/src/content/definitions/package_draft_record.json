@@ -364,7 +364,7 @@
       },
       "actions": {
        "type": "array",
-       "maxItems": 16,
+       "maxItems": 24,
        "items": {
         "$ref": "#/$defs/action"
        },
@@ -547,9 +547,7 @@
        "additionalProperties": false,
        "required": [
         "id",
-        "label",
-        "intent",
-        "params"
+        "label"
        ],
        "properties": {
         "id": {
@@ -593,6 +591,7 @@
            "link",
            "node",
            "orientation",
+           "party",
            "path",
            "piece",
            "remote_function",
@@ -600,6 +599,7 @@
            "slot",
            "spell",
            "target",
+           "targets",
            "zone"
           ]
          }
@@ -622,8 +622,130 @@
          "maxLength": 64,
          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
          "description": "Coordinate map actor binding reads this entity metadata field."
+        },
+        "cost": {
+         "type": "object",
+         "additionalProperties": false,
+         "minProperties": 1,
+         "description": "What taking the action costs, so the panels can say in words why it can\u2019t be taken now. The tool\u2019s own checks still decide.",
+         "properties": {
+          "economy": {
+           "enum": [
+            "action",
+            "bonus_action",
+            "reaction",
+            "movement",
+            "none"
+           ]
+          },
+          "resource": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 64,
+           "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          },
+          "item": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 64,
+           "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          },
+          "class": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 64,
+           "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          },
+          "when": {
+           "enum": [
+            "own_turn",
+            "in_combat",
+            "outside_combat",
+            "any"
+           ]
+          }
+         }
+        },
+        "granted_when": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 2000,
+         "description": "Who has this control at all: an expression over the character (actor, the participant's record, and actor_state, its entity). A character for whom it is false isn't shown the control."
+        },
+        "choices": {
+         "type": "object",
+         "minProperties": 1,
+         "maxProperties": 16,
+         "description": "Where each tool input the player picks gets its values: from a list (from, with each value's label) or a bounded number (range). The owner runs the tool's preconditions for each value.",
+         "propertyNames": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+         },
+         "additionalProperties": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+           "from": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+           },
+           "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+           },
+           "range": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+             "min",
+             "max"
+            ],
+            "properties": {
+             "min": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+             },
+             "max": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+             }
+            }
+           }
+          }
+         }
+        },
+        "say": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 200,
+         "pattern": "^[^\\u000a\\u000d]*$",
+         "description": "Words a message action puts in the player\u2019s message box for the GM; it runs no tool."
         }
-       }
+       },
+       "anyOf": [
+        {
+         "required": [
+          "intent",
+          "params"
+         ]
+        },
+        {
+         "required": [
+          "say"
+         ],
+         "not": {
+          "required": [
+           "intent"
+          ]
+         }
+        }
+       ]
       }
      },
      "allOf": [
@@ -671,7 +793,9 @@
               "enum": [
                "actor",
                "target",
+               "targets",
                "aim_point",
+               "orientation",
                "declared_action",
                "spell",
                "slot"
@@ -703,7 +827,8 @@
             "bindings": {
              "additionalProperties": {
               "enum": [
-               "actor"
+               "actor",
+               "party"
               ]
              }
             }
@@ -845,6 +970,13 @@
        "type": "object",
        "additionalProperties": true
       },
+      "entity_kind": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 64,
+       "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+       "description": "The name of the state kind this participant's entity is. entity_state_schema owns its shape; state_kinds does not declare it again."
+      },
       "initial_state_validation": {
        "type": "object",
        "required": [
@@ -912,6 +1044,9 @@
      },
      "additionalProperties": false,
      "dependentRequired": {
+      "entity_kind": [
+       "entity_state_schema"
+      ],
       "entity_state_schema": [
        "initial_state_calculations"
       ],

@@ -9,8 +9,8 @@
 //! file (`sylvia_base::resources`) and reads every shipped file from it at its repository path:
 //!
 //! - the declared data files of `src-tauri/sidecar-data-files.json` (the bundled rulesets, the
-//!   Severed Lands Setting and `app-data/campaign`), except the Builder skill documents, which
-//!   the owner compiles in;
+//!   Severed Lands Setting, `app-data/campaign` and the character portraits in
+//!   `app-data/portraits`), except the Builder skill documents, which the owner compiles in;
 //! - the selected Campaign Plans (`bundled_plan_files`);
 //! - `config/config.yaml`, the shipped defaults;
 //! - `webui/`, the browser files of `src-tauri/webui-data-files.json`, for `--webui`;
@@ -33,12 +33,13 @@ use std::process::Command;
 use sylvia_domain::package_library::validate_portable_path;
 
 /// Declared data roots of sidecar-data-files.json. The owner reads each at its repository path.
-const DATA_ROOTS: [&str; 5] = [
+const DATA_ROOTS: [&str; 6] = [
     "rulesets/srd-lite",
     "rulesets/riichi-mahjong",
     "campaign-settings/severed-lands",
     "app-data/skills",
     "app-data/campaign",
+    "app-data/portraits",
 ];
 /// Declared, checked, and not staged: `sylvia-agent` compiles the Builder skill documents in.
 const COMPILED_IN_ROOTS: [&str; 1] = ["app-data/skills"];
@@ -419,11 +420,41 @@ mod tests {
         let root = util::root();
         let data = sidecar_data_files(&root).unwrap();
         assert!(data.iter().any(|(_, name)| name == "app-data/campaign/ready-campaigns.json"));
+        assert!(data.iter().any(|(_, name)| name == "app-data/portraits/catalogue.json"));
         assert!(!data.iter().any(|(_, name)| name.starts_with("app-data/skills/")));
         assert!(campaign_plan_files(&root)
             .unwrap()
             .iter()
             .any(|(_, name)| name == "campaign-plans/catalogue.json"));
         assert!(webui_files(&root).unwrap().iter().any(|(_, name)| name == "webui/app.html"));
+    }
+
+    /// The installed app builds its bundled packages from the declared files alone.
+    #[test]
+    fn every_file_of_a_bundled_package_is_declared_and_no_other() {
+        use sylvia_app::bundled_packages::{package_files, BundledSources};
+        let root = util::root();
+        let sources = BundledSources::from_repository_root(&root);
+        let named = |path: &Path| util::posix(path.strip_prefix(&root).expect("a repository file"));
+        let data = sidecar_data_files(&root).unwrap();
+        for package in [&sources.srd_root, &sources.setting_root] {
+            let folder = format!("{}/", named(package));
+            let declared: BTreeSet<&str> =
+                data.iter().filter_map(|(_, name)| name.strip_prefix(&folder)).collect();
+            let files = package_files(package).unwrap();
+            let mut read: BTreeSet<&str> = files.iter().map(|(name, _)| name.as_str()).collect();
+            read.insert("package-record.json");
+            let missing: Vec<_> = read.difference(&declared).collect();
+            assert!(
+                missing.is_empty(),
+                "add to src-tauri/sidecar-data-files.json, from {folder}: {missing:?}"
+            );
+            let unread: Vec<_> = declared.difference(&read).collect();
+            assert!(unread.is_empty(), "no package reads these files of {folder}: {unread:?}");
+        }
+        for file in [&sources.riichi_archive, &sources.rift_party_template] {
+            let file = named(file);
+            assert!(data.iter().any(|(_, name)| *name == file), "add {file} to the declared files");
+        }
     }
 }

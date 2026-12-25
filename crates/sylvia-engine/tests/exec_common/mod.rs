@@ -281,6 +281,16 @@ pub fn check_all(vectors: &Json, minimum: usize) {
             continue;
         }
         let mut wanted = case.clone();
+        // A `require` error is a template: where the recorded refusal kept its `{path}` text as
+        // written, this engine's error is that text with each placeholder filled in.
+        if let (Some(template), Some(error)) = (
+            wanted.pointer("/result/error").and_then(Json::as_str),
+            actual.pointer("/result/error").and_then(Json::as_str),
+        ) {
+            if template != error && sylvia_base::testing::fills_template(template, error) {
+                actual["result"]["error"] = json!(template);
+            }
+        }
         for key in [
             "document",
             "tool",

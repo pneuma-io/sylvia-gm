@@ -1,11 +1,11 @@
 //! The campaign commands' tests, against recorded answers.
 
 use super::common::*;
-use super::library::*;
 use super::ready::*;
 use crate::commands::params::*;
 use std::io::Read;
 use sylvia_base::{Json, JsonMap};
+use sylvia_commands::campaign_reads::campaign_entry_value;
 
 fn workspace(path: &str) -> std::path::PathBuf {
     crate::util::source_root().join(path)
@@ -734,8 +734,14 @@ async fn recoveries_answer_and_store_as_pythons_handlers_do() {
 
 /// Recovery runs whose recorded outcome the store deliberately differs from: a damaged archive
 /// with `true` for its manifest's `format_version`, or a member size written as text, which the
-/// recording accepted before failing on the campaign collision, is refused as invalid first.
+/// recording accepted before failing on the campaign collision, is refused as invalid first. An
+/// archive whose manifest names a later product generation is refused with the same code and
+/// told apart as made by a newer Sylvia GM.
 const INTENDED_RECOVERIES: &[(&str, &str)] = &[
+    (
+        "damaged #83 recover_campaign_file",
+        r#"{"error":"PortableRecoveryFailure","code":"portable_export_invalid_manifest","message":"Portable campaign recovery failed (portable_export_invalid_manifest): This campaign file was made by a newer version of Sylvia GM. Update Sylvia GM to open it."}"#,
+    ),
     (
         "damaged #59 recover_campaign_file",
         r#"{"error":"PortableRecoveryFailure","code":"portable_export_invalid_manifest","message":"Portable campaign recovery failed (portable_export_invalid_manifest): Campaign file is invalid or unsupported. Try another export."}"#,

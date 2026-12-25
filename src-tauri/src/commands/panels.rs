@@ -19,6 +19,34 @@ pub async fn campaign_panels(
     .await
 }
 
+/// Who in the campaign has a ready-made portrait, by id, with each image's frame. No images.
+#[tauri::command]
+pub async fn campaign_portraits(
+    window: WebviewWindow,
+    campaign_id: String,
+    load_id: Option<String>,
+) -> Result<Value, String> {
+    owner_call_async(window, "campaign_portraits", json!({"campaign_id": campaign_id, "load_id": load_id}))
+        .await
+}
+
+/// One portrait image by its art id, as a `data:` URL, or `null`.
+#[tauri::command]
+pub async fn portrait_image(window: WebviewWindow, art_id: String) -> Result<Value, String> {
+    owner_call_async(window, "portrait_image", json!({"art_id": art_id})).await
+}
+
+/// Whether the player's page needs to read again (see the owner's `display_changes`).
+#[tauri::command]
+pub async fn display_changes(
+    window: WebviewWindow,
+    campaign_id: String,
+    session_id: String,
+) -> Result<Value, String> {
+    owner_call_async(window, "display_changes", json!({"campaign_id": campaign_id, "session_id": session_id}))
+        .await
+}
+
 #[tauri::command]
 pub async fn action_sequence(
     window: WebviewWindow,

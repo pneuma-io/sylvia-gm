@@ -2,12 +2,14 @@
 //! controls and messages of its request (`prepare_provider_round`).
 
 use super::decisions as d;
-use super::state::{ProviderTurnState, ToolCallAssembly};
+use super::state::{ProviderTurnState, ShownRefusal, ToolCallAssembly};
 use crate::json_map::truthy;
 use crate::provider_session::context::{ProviderSessionAdapter, SessionProviderInput};
 use crate::provider_session::control_texts::engine_turn_control_message;
 use crate::provider_session::tagged::Tagged;
-use crate::provider_session::tools::{provider_tools, ToolAliases, CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT};
+use crate::provider_session::tools::{
+    guidance_value, provider_tools, ToolAliases, CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT,
+};
 use crate::refusals::rejected_with;
 use crate::stateless_mcp::{action_sequence_model_tools, ModelMechanicsTool};
 use indexmap::{IndexMap, IndexSet};
@@ -27,11 +29,42 @@ pub(crate) fn current_combat_state(state: &JsonMap) -> JsonMap {
         .unwrap_or_default()
 }
 
-/// The GM's one settled response becomes part of its final Campaign File decision.
-pub(crate) fn require_checked_campaign_file_narration(
+/// How the final Campaign File update is offered the argument that carries the GM's words.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ResponseArgument {
+    /// The update carries the whole response.
+    Required,
+    /// Sylvia holds a response; the update may replace it.
+    Optional,
+    /// The closing scene is shown and the rules refused a change it tells: the update may add a
+    /// passage after it.
+    FollowOn,
+    /// The closing scene is shown: the update can't revise what the player has read.
+    Withheld,
+}
+
+impl ResponseArgument {
+    pub fn of(state: &ProviderTurnState) -> Self {
+        let locals = &state.locals;
+        if locals.closing_words_shown {
+            return match locals.shown_refusal {
+                ShownRefusal::Untold => Self::FollowOn,
+                _ => Self::Withheld,
+            };
+        }
+        if locals.buffered_narration.is_some() || locals.buffered_raw_response_blocks.is_some() {
+            return Self::Optional;
+        }
+        Self::Required
+    }
+}
+
+/// The GM's one settled response becomes part of its final Campaign File decision, as `response`
+/// says.
+pub fn require_checked_campaign_file_narration(
     tools: &mut [Json],
     aliases: &ToolAliases,
-    narration_held: bool,
+    response: ResponseArgument,
 ) {
     for provider_tool in tools.iter_mut() {
         let Some(Json::Object(function)) = provider_tool.get_mut("function") else { continue };
@@ -43,10 +76,23 @@ pub(crate) fn require_checked_campaign_file_narration(
             continue;
         }
         let Some(Json::Object(parameters)) = function.get_mut("parameters") else { continue };
+        if let Some(Json::Object(properties)) = parameters.get_mut("properties") {
+            match response {
+                ResponseArgument::Withheld => {
+                    properties.shift_remove(CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT);
+                }
+                ResponseArgument::FollowOn => {
+                    if let Some(argument) = properties.get_mut(CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT) {
+                        argument["description"] = guidance_value("campaign_file_follow_on_description");
+                    }
+                }
+                ResponseArgument::Required | ResponseArgument::Optional => {}
+            }
+        }
         let required = parameters.entry("required").or_insert_with(|| Json::Array(Vec::new()));
         if let Json::Array(required) = required {
             required.retain(|name| name.as_str() != Some(CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT));
-            if !narration_held {
+            if response == ResponseArgument::Required {
                 required.push(CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT.into());
             }
         }
@@ -77,7 +123,7 @@ pub async fn prepare_round_catalog(
         let queue_tools = action_sequence_model_tools();
         if !queue_tools.is_empty() {
             let campaign_id = state.locals.campaign_id.clone();
-            if !owner.snapshot(&campaign_id).await?.state.package_lock.entries().is_empty() {
+            if !owner.campaign_head(&campaign_id).await?.state.package_lock.entries().is_empty() {
                 let mut added = Vec::new();
                 for tool in queue_tools {
                     if !state.progress.sequence_execution_stopped || tool.category == "reference" {
@@ -111,15 +157,23 @@ pub async fn prepare_round_catalog(
         && state.locals.current_catalog.iter().any(|tool| tool.name == "end_combat_encounter")
     {
         let campaign_id = state.locals.campaign_id.clone();
-        let combat = current_combat_state(&owner.snapshot(&campaign_id).await?.state.state);
+        let combat = current_combat_state(&owner.campaign_head(&campaign_id).await?.state.state);
         // A new instruction can end the fight at the just-resolved NPC action. Read it before
         // finishing that turn or advancing to a Death Save.
-        state.obligations.engine_transition_review_pending = combat.get("turn_active")
-            == Some(&Json::Bool(true))
-            && combat.get("active_actor_kind").and_then(Json::as_str) == Some("monster")
-            && combat.get("action_available") == Some(&Json::Bool(false));
+        state.obligations.engine_transition_review_pending = monster_has_acted(
+            combat.get("turn_active") == Some(&Json::Bool(true)),
+            combat.get("active_actor_kind").and_then(Json::as_str),
+            combat.get("action_available").and_then(Json::as_bool),
+        );
     }
     Ok(())
+}
+
+/// Whether the fight is on a monster's turn with its action spent, given that the engine requires a
+/// transition. A ruleset that keeps the turn's action on the fight says so there. One that declares
+/// it as a resource has no such field, and requires the transition only once the action is spent.
+fn monster_has_acted(turn_open: bool, whose: Option<&str>, action_left: Option<bool>) -> bool {
+    turn_open && whose == Some("monster") && action_left != Some(true)
 }
 
 /// A required round's whole reply written as one call in JSON text (`{"name": ...,
@@ -259,14 +313,20 @@ pub async fn prepare_provider_round(
                     // The Campaign File update stays offered, so the GM can stop for the
                     // player when the Ruleset refuses the action or its next step needs the
                     // player's decision or Reaction.
+                    // A decision the Ruleset requires before play goes on stays offered too: the
+                    // player's action can open one, and nothing else is accepted until it is
+                    // settled. A required engine transition is not here, because the engine runs
+                    // it before the GM is asked.
                     .filter(|tool| {
                         tool.category == "reference"
                             || is_campaign_file_update(tool)
+                            || d::is_narrate(tool)
                             || matches!(
                                 tool.model_behavior,
                                 ModelToolBehavior::ResolvesPlayerIntent
                                     | ModelToolBehavior::SupportsPlayerIntent
                                     | ModelToolBehavior::LeavesPlayerIntentPending
+                                    | ModelToolBehavior::RequiredRulesetDecision
                             )
                     })
                     .cloned()
@@ -290,19 +350,18 @@ pub async fn prepare_provider_round(
                 .locals
                 .current_catalog
                 .iter()
-                .filter(|tool| tool.category != "narrative_state")
+                .filter(|tool| tool.category != "narrative_state" || d::is_narrate(tool))
                 .cloned()
                 .collect();
             assign_tools(state, &selected)?;
         }
     }
-    let narration_held =
-        state.locals.buffered_narration.is_some() || state.locals.buffered_raw_response_blocks.is_some();
     {
         let aliases = state.locals.aliases.clone();
+        let response = ResponseArgument::of(state);
         let tools = &mut state.locals.tools;
         let mut as_json: Vec<Json> = tools.drain(..).map(Json::Object).collect();
-        require_checked_campaign_file_narration(&mut as_json, &aliases, narration_held);
+        require_checked_campaign_file_narration(&mut as_json, &aliases, response);
         tools.extend(as_json.into_iter().filter_map(|tool| match tool {
             Json::Object(map) => Some(map),
             _ => None,
@@ -332,6 +391,7 @@ pub async fn prepare_provider_round(
     state.locals.mechanics_pre_entities = IndexMap::new();
     state.locals.local_tool_results = IndexMap::new();
     state.locals.local_tool_failures = IndexSet::new();
+    state.locals.beat_blocks = Vec::new();
     state.locals.sequence_narration_facts = Vec::new();
     state.locals.assistant_text = Vec::new();
     state.locals.assistant_reasoning = Vec::new();
@@ -405,8 +465,22 @@ pub async fn stream_provider_round(
         } else {
             ""
         };
+        // In a fight shown in beats, where narrate is offered: the player has just seen results
+        // with no words, or a GM-controlled actor acts now.
+        let in_fight = state.locals.presented.as_ref().is_some_and(|point| point.actor.is_some())
+            && state.locals.current_catalog.iter().any(d::is_narrate);
+        let unworded = if in_fight && state.locals.shown_without_words {
+            gm_text("narration_facts_unworded")
+        } else {
+            ""
+        };
+        let gm_actor = if in_fight && state.decisions.gm_boundary_decision {
+            gm_text("narration_facts_gm_actor")
+        } else {
+            ""
+        };
         let content = format!(
-            "{}{data}{}{provisional}{}",
+            "{}{data}{}{provisional}{unworded}{gm_actor}{}",
             gm_text("narration_facts_prefix"),
             gm_text("narration_facts_continue"),
             gm_text("narration_facts_suffix")
@@ -614,4 +688,18 @@ pub async fn stream_provider_round(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::monster_has_acted;
+
+    #[test]
+    fn a_monsters_finished_turn_is_reviewed_wherever_its_action_is_kept() {
+        assert!(monster_has_acted(true, Some("monster"), Some(false)));
+        assert!(!monster_has_acted(true, Some("monster"), Some(true)));
+        assert!(monster_has_acted(true, Some("monster"), None));
+        assert!(!monster_has_acted(true, Some("character"), None));
+        assert!(!monster_has_acted(false, Some("monster"), None));
+    }
 }

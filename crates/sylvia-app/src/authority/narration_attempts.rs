@@ -10,12 +10,13 @@
 //! state cannot deadlock.
 
 use super::actions::ActionError;
-use super::narration::{CancelHandle, NarrationAttempt, NarrationState};
+use super::narration::{CancelHandle, NarrationAttempt, NarrationState, Presentation};
 use crate::common::rejected;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
     response_blocks_text, validate_authority_identity, validate_response_blocks, CanonicalEvent,
-    CanonicalReplay, ManualRetryResult, NarrationInterruption, ProseChannel, RetryNarrationInput, WriterRole,
+    CanonicalEventType, CanonicalReplay, ManualRetryResult, NarrationInterruption, ProseChannel,
+    RetryNarrationInput, WriterRole,
 };
 use sylvia_domain::session::ContentKind;
 use sylvia_domain::session::{SessionContext, SessionMessageKind};
@@ -171,6 +172,107 @@ pub(crate) async fn start_attempt(
     })
 }
 
+/// The presentation point at `sequence`: the campaign's revision and panels now, the panels with
+/// the shot effects since `start_revision`. A failed capture leaves the player reading the panels
+/// as they are rather than failing the response.
+async fn capture(store: &StoreHandle, campaign_id: &str, sequence: i64, start_revision: i64) -> Presentation {
+    let after = Json::from(start_revision);
+    let panels = super::campaign_panels::campaign_panels(store, campaign_id, Some(&after))
+        .await
+        .ok()
+        .map(|panels| std::sync::Arc::new(Json::from(panels)));
+    let revision = panels
+        .as_deref()
+        .and_then(|panels| panels.get("revision"))
+        .and_then(Json::as_i64)
+        .unwrap_or(start_revision);
+    Presentation { sequence, revision, start_revision, panels }
+}
+
+/// Show the player the live attempt's response so far: commit its buffered TALK as a
+/// segment, as [`flush_narration`] does, then move its presentation point to the campaign's latest
+/// canonical event and capture the panels there. Returns the canonical events the move presents,
+/// in sequence order and projected as `canonical_replay` projects them.
+///
+/// An attempt has no point until its first call, which sets it where the campaign is and presents
+/// nothing: from then on the player sees the response only as it is presented. An attempt that is
+/// never presented (a Retry, the Builder) is shown as it is played, as before.
+pub async fn present_narration(
+    store: &StoreHandle,
+    campaign_id: &str,
+    attempt_id: &str,
+) -> Result<Vec<CanonicalEvent>, ActionError> {
+    present(store, campaign_id, attempt_id, None).await
+}
+
+/// [`present_narration`] for a Game Master session: the session is given its references to what
+/// the move presents, a beat's words before the result cards they describe, before the point
+/// moves. The story is then never behind the panels: a read between the two sees the references
+/// with the panels still where they were, never the panels moved with the story not yet given
+/// what they show. Returns the presented events in that story order.
+pub async fn present_narration_to_session(
+    store: &StoreHandle,
+    campaign_id: &str,
+    attempt_id: &str,
+    session_id: &str,
+) -> Result<Vec<CanonicalEvent>, ActionError> {
+    present(store, campaign_id, attempt_id, Some(session_id)).await
+}
+
+async fn present(
+    store: &StoreHandle,
+    campaign_id: &str,
+    attempt_id: &str,
+    session_id: Option<&str>,
+) -> Result<Vec<CanonicalEvent>, ActionError> {
+    let _operation = store.operation()?;
+    let narration = store.narration();
+    let key = key(campaign_id, attempt_id);
+    let _region = narration.region().await;
+    let (buffered, previous) = live_attempt(narration, &key, |attempt| {
+        if attempt.disconnect_deadline.is_some() {
+            return Err(rejected("Disconnected narration cannot present"));
+        }
+        Ok((!attempt.buffer.is_empty(), attempt.presented.clone()))
+    })?;
+    if buffered {
+        flush_buffer(store, &key).await?;
+    }
+    // The head and only the events after the attempt's point (all of them when it has none, which
+    // presents nothing), without the private tool inputs.
+    let (id, after) = (campaign_id.to_owned(), previous.as_ref().map_or(i64::MAX, |point| point.sequence));
+    let (head, events) = store
+        .call(move |store| {
+            let (head, mut events) = store.campaign_events_after(&id, after)?;
+            super::player_reads::project_private_records(
+                store,
+                &head.state.package_lock,
+                &mut [],
+                &mut events,
+            )?;
+            Ok((head, events))
+        })
+        .await?;
+    let latest = head.last_event_sequence;
+    let Some(previous) = previous else {
+        let point = capture(store, campaign_id, latest, head.state.revision).await;
+        attempt(narration, &key, |attempt| attempt.presented = Some(point))?;
+        return Ok(Vec::new());
+    };
+    let mut presented: Vec<CanonicalEvent> = events;
+    if let Some(session_id) = session_id.filter(|_| !presented.is_empty()) {
+        // The canonical sequence itself is unchanged; the story shows the words first.
+        let (words, results): (Vec<_>, Vec<_>) =
+            presented.into_iter().partition(|event| event.event_type == CanonicalEventType::Talk);
+        presented = words.into_iter().chain(results).collect();
+        let (session, references) = (session_id.to_owned(), presented.clone());
+        store.call(move |store| store.append_canonical_references(&session, &references)).await?;
+    }
+    let point = capture(store, campaign_id, latest.max(previous.sequence), previous.start_revision).await;
+    attempt(narration, &key, |attempt| attempt.presented = Some(point))?;
+    Ok(presented)
+}
+
 /// Commit the attempt's prose as its next segment.
 async fn flush_buffer(store: &StoreHandle, key: &Key) -> Result<(), ActionError> {
     let narration = store.narration();
@@ -302,11 +404,8 @@ pub(super) async fn bind_in_region(
     let action_turn = store
         .call(move |store| {
             let receipt = store.action_receipt(&campaign, &action)?;
-            let snapshot = store.snapshot(&campaign)?;
-            snapshot
-                .actions
-                .into_iter()
-                .find(|item| item.action_id == receipt.action_id)
+            store
+                .campaign_action(&campaign, &receipt.action_id)?
                 .map(|item| item.turn_id)
                 .ok_or_else(|| sylvia_store::StoreError::Other("StopIteration".into()))
         })
@@ -475,11 +574,15 @@ pub async fn reconnect_narration(
             return Err(rejected("Narration reconnect deadline elapsed"));
         }
     }
+    // A resumed client is shown what it was shown before, and the live response's beats as they
+    // are presented.
+    let presented = narration.presentation(campaign_id).map(|point| point.sequence);
     Ok(super::player_reads::canonical_replay_in_operation(
         store,
         narration,
         campaign_id,
         acknowledged_sequence,
+        presented,
     )
     .await?)
 }
