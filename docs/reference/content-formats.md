@@ -343,7 +343,9 @@ with its button, on every card that shows the character, and not among the ordin
 ```
 
 What the player reads or sees about a tool, beyond using it, goes in the tool's `metadata` under
-`player_notes`, beside `player_controls`. A Sylvia that doesn't know a note passes over it.
+`player_notes`, beside `player_controls`. A Sylvia that doesn't know a note passes over it; inside
+`player_controls` it would take the tool's buttons off the panels, so the ruleset check reports it there
+(`control_note_misplaced`).
 
 A tool can name up to 8 things to read before it is used, in `player_notes.cautions`. A caution
 never turns a control off. Each has a condition (`when`) and its words (`text`, written like a
