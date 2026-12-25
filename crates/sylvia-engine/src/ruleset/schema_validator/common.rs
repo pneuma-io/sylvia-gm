@@ -72,6 +72,7 @@ effect_kinds! {
     ListPop = "list_pop",
     ListPush = "list_push",
     Log = "log",
+    Moment = "moment",
     Narrate = "narrate",
     PlayEffect = "play_effect",
     Publish = "publish",
