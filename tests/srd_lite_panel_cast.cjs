@@ -111,12 +111,12 @@ async function combat(page) {
 }
 
 /**
- * Sends the player's words; the stand-in GM acts on their call markers. Starting the fight may hand the
- * first turn to the wolf, which the markers can't know: `wolfMayAct` then accepts the GM's "needs the
- * player" stop. Whether it did: the next message then ends the wolf's turn, with no call of its own.
- * @param {import('playwright').Page} page @param {string} text @param {boolean} [wolfMayAct]
+ * @param {import('playwright').Page} page
+ * @param {string} text
+ * @param {string} [refusal] a refusal the caller answers for the player
+ * @returns {Promise<boolean>} whether the reply finished
  */
-async function say(page, text, wolfMayAct = false) {
+async function say(page, text, refusal) {
   await page.waitForFunction(() => !document.getElementById('player-input').disabled);
   await page.locator('#player-input').fill(text);
   const done = page.waitForResponse(
@@ -127,16 +127,9 @@ async function say(page, text, wolfMayAct = false) {
   );
   await page.locator('#send-btn').click();
   const answer = await (await done).json();
-  const waiting = wolfMayAct && answer.error?.code === 'provider_turn_needs_player';
-  if (waiting) {
-    await page
-      .locator('button')
-      .filter({ hasText: /^Stop here$/ })
-      .first()
-      .click();
-  } else assert.equal(answer.ok, true, JSON.stringify(answer).slice(0, 600));
+  assert.ok(answer.ok || (refusal && answer.error?.code === refusal), JSON.stringify(answer).slice(0, 600));
   await settled(page);
-  return waiting;
+  return answer.ok;
 }
 
 // The reply has ended and the page has drawn the panels it reads afterwards.
@@ -153,17 +146,13 @@ async function shot(page, name) {
   await page.screenshot({ path: path.join(shots, `${name}.png`) });
 }
 
-/**
- * Neri's turn, the wolf's turns ended by the GM.
- * @param {import('playwright').Page} page @param {boolean} [waiting] what `say` gave: the wolf's turn is stopped
- */
-async function neriTurn(page, waiting = false) {
+/** Neri's turn, the wolf's turns ended by the GM. @param {import('playwright').Page} page */
+async function neriTurn(page) {
   for (let tries = 0; tries < 4; tries += 1) {
     const state = await combat(page);
     assert.ok(state?.encounter_active, 'the fight is on');
     if ((state.current_actor || state.active_actor) === neri) return state;
-    await say(page, waiting ? 'The wolf hangs back.' : `The wolf circles. ${endTurnMarker}`);
-    waiting = false;
+    await say(page, `The wolf circles. ${endTurnMarker}`);
   }
   assert.fail('Neri never got the turn');
 }
@@ -284,8 +273,16 @@ test('casting from the Character panel and moving then attacking from the map, o
     neri = panels?.player_control?.focused_actor_id || panels?.player_control?.actors?.[0]?.id || '';
     assert.ok(neri, 'the player controls Neri');
 
+    // On a rare roll the wolf goes first, and the stand-in GM has no action for it. The player chooses
+    // Stop here, and the wolf's turn ends with the next message.
     const opening = `I ready myself as the wolf steps out of the rift. ${wolfMarker} ${fightMarker()}`;
-    await neriTurn(page, await say(page, opening, true));
+    if (!(await say(page, opening, 'provider_turn_needs_player'))) {
+      const first = await combat(page);
+      assert.equal(first?.current_actor || first?.active_actor, WOLF, "only the wolf's first turn may stop the reply");
+      await page.locator('[data-action="leave-interrupted-turn"]').click();
+      await say(page, 'I watch the wolf circle.');
+    }
+    await neriTurn(page);
     if (shots) {
       fs.mkdirSync(shots, { recursive: true });
       const panels = await command(page, 'campaign_panels', { campaign_id: campaignId });
@@ -415,6 +412,16 @@ test('casting from the Character panel and moving then attacking from the map, o
     assert.equal(await map.locator('.map-spell-row [data-cast-spell="vicious_mockery"]').getAttribute('aria-disabled'), 'true');
     assert.equal(await map.locator('.map-commit-strip .map-commit-reason').count(), 1);
     assert.ok((await map.locator('.map-commit-strip').innerText()).includes(reason), 'beside Queue');
+    // The map's own buttons that need the action look off and say why; Move, still paid for, doesn't.
+    for (const id of ['dash', 'dodge', 'attack-melee-strength']) {
+      const button = map.locator(`[data-tactical-action="${id}"]`);
+      const why = (await button.getAttribute('aria-description')) || '';
+      assert.match(why, /action|attack/i, `${id} says why`);
+      assert.doesNotMatch(why, /prerequisites/, `${id} says why in the rules' words`);
+      assert.equal(await button.evaluate((item) => getComputedStyle(item).borderTopStyle), 'dashed', `${id} looks off`);
+    }
+    const walk = map.locator('[data-tactical-action="move-walk"]');
+    assert.equal(await walk.evaluate((item) => getComputedStyle(item).borderTopStyle), 'solid', 'Move is still lit');
     await shot(page, '6-action-spent');
 
     // Neri's next turn: move, then attack from the map bar. The first move stops short of the wolf.
