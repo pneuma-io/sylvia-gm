@@ -178,17 +178,21 @@ const OFFERS: [&str; 7] =
 /// The page's reads of what is offered now: the panels, and the answer for every control on them.
 const OFFER_READS: [&str; 2] = ["campaign_panels", "player_options"];
 
-/// Panels and controls without their [`OFFERS`].
-fn unoffered(reply: &Json) -> Json {
+/// What an answer about one control has only when the control may be used now. In the panels the
+/// same name is what the ruleset declares, which both have always, so there it stays.
+const ANSWERED: [&str; 1] = ["cost"];
+
+/// Panels and controls without their [`OFFERS`] and without `also`.
+fn unoffered(reply: &Json, also: &[&str]) -> Json {
     match reply {
         Json::Object(fields) => Json::Object(
             fields
                 .iter()
-                .filter(|(name, _)| !OFFERS.contains(&name.as_str()))
-                .map(|(name, value)| (name.clone(), unoffered(value)))
+                .filter(|(name, _)| !OFFERS.contains(&name.as_str()) && !also.contains(&name.as_str()))
+                .map(|(name, value)| (name.clone(), unoffered(value, also)))
                 .collect(),
         ),
-        Json::Array(items) => Json::Array(items.iter().map(unoffered).collect()),
+        Json::Array(items) => Json::Array(items.iter().map(|item| unoffered(item, also)).collect()),
         other => other.clone(),
     }
 }
@@ -574,7 +578,8 @@ async fn on_the_desktop(play: &Play) -> Vec<String> {
             let whole = whole_story(&context, raw).await;
             history_difference(raw["beforeSequence"].is_null(), expected, &found, &whole)
         } else if ended && (OFFER_READS.contains(&name) || name == "player_action_availability") {
-            json_difference(&unoffered(&comparable(expected)), &unoffered(&comparable(&found)))
+            let also: &[&str] = if name == "player_action_availability" { &ANSWERED } else { &[] };
+            json_difference(&unoffered(&comparable(expected), also), &unoffered(&comparable(&found), also))
         } else {
             json_difference(&comparable(expected), &comparable(&found))
         };
