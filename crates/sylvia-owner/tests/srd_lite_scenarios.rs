@@ -7707,7 +7707,7 @@ fn a_level_chosen_on_the_card_applies_with_one_press() {
                     receipt(json!(["ready"]), json!(false)),
                     receipt(json!(["picks", "class"]), json!("rogue")),
                     receipt(json!(["picks", "hit_points"]), json!("fixed")),
-                    receipt(json!(["missing", 0]), json!("choice.expertise"))
+                    receipt(json!(["missing"]), json!(["choice.languages", "choice.expertise"]))
                 ]),
             ),
             neri_takes_bard_2(&bard),
