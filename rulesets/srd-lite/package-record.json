@@ -59818,10 +59818,6 @@
             "actor": "actor",
             "actor_state": "actor"
           },
-          "cost": {
-            "economy": "movement",
-            "when": "own_turn"
-          },
           "granted_when": "'prone' in actor_state.conditions",
           "id": "stand-up",
           "intent": "change_srd_posture",
@@ -59835,10 +59831,6 @@
           "bindings": {
             "actor": "actor",
             "actor_state": "actor"
-          },
-          "cost": {
-            "economy": "none",
-            "when": "own_turn"
           },
           "granted_when": "'prone' not in actor_state.conditions",
           "id": "drop-prone",
