@@ -4,6 +4,7 @@ use serde_json::{json, Value as Json};
 use sylvia_app::lorebook::{
     is_lorebook, read_lorebook, rewritten, Lorebook, Names, ReadLorebook, IMPORTED_LORE_ORIGIN,
 };
+use sylvia_app::lorebook_library::{campaign_lore, save_lorebook, ChosenLorebook};
 
 fn world_info(entries: Json) -> Json {
     json!({ "entries": entries })
@@ -52,6 +53,42 @@ fn a_marinara_lorebook_comes_over_from_each_export() {
     assert_eq!(native.lorebook.name, "Tide Office");
     assert_eq!(native.lorebook.entries, compatible.lorebook.entries);
     assert_eq!(native.lorebook.entries[0].keywords, ["slack", "tide"]);
+}
+
+/// SillyTavern marks every entry it puts in a card `use_regex`; its patterns are the ones in slashes.
+#[test]
+fn a_mark_for_patterns_does_not_make_a_word_one() {
+    let words = ["Mirelle", "Mr. Rook", "Captain (retired)", "Who goes?", "C++", "$5"];
+    let patterns = ["/tide(s)?/i", r"\bferry\b", "ferry|boat", "harbour(master)?", "old.+quay", "[Bb]ell"];
+    let keys: Vec<&str> = words.iter().chain(&patterns).copied().collect();
+    let entry = json!({"keys": keys, "content": "She keeps the only key.", "use_regex": true});
+    let read = read(json!({"entries": [entry]}));
+    let entry = &read.lorebook.entries[0];
+    assert_eq!((entry.title.as_str(), entry.keywords.as_slice()), ("Mirelle", &words.map(String::from)[..]));
+    assert_eq!(entry.patterns, patterns);
+}
+
+/// A lorebook that could be saved starts a campaign, whatever its long entries become.
+#[test]
+fn one_lorebook_always_starts_a_campaign_and_too_many_are_refused() {
+    let folder = std::env::temp_dir().join(format!("sylvia-lorebooks-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    let mut entries = vec![world_info_entry("a", "b", &[]); 4_000];
+    entries[0]["content"] = "The ferry waits. ".repeat(600).into();
+    let choose = |name: &str| {
+        let book = Lorebook { name: name.into(), ..read(world_info(json!(entries))).lorebook };
+        let saved = save_lorebook(&folder, &"a".repeat(64), &book).unwrap();
+        ChosenLorebook {
+            lorebook_id: Some(saved.artifact_id),
+            character_id: None,
+            content_sha256: saved.content_sha256,
+        }
+    };
+    let (one, another) = (choose("One"), choose("Another"));
+    assert!(campaign_lore(&folder, &[one.clone(), one.clone()], None).unwrap().len() > 4_000);
+    let refused = campaign_lore(&folder, &[one, another], None).unwrap_err();
+    assert!(refused.message().contains("Choose fewer lorebooks"), "{}", refused.message());
+    std::fs::remove_dir_all(&folder).unwrap();
 }
 
 #[test]

@@ -34,6 +34,7 @@ url.workspace = true
 scraper.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+serde_path_to_error.workspace = true
 tokio = { workspace = true, features = ["sync", "time", "rt", "macros"] }
 
 [features]

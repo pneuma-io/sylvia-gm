@@ -2,6 +2,8 @@
 
 use super::super::frozen_type_name;
 use super::super::mode::AgentMode;
+use crate::tool_args;
+use serde::de::DeserializeOwned;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use sylvia_base::CodedError;
@@ -170,6 +172,39 @@ impl ToolSpec {
             result_validator: None,
             parameters_schema: Some(schema),
         })
+    }
+
+    /// The tool's arguments are checked against its schema first, and refused with its own `code`
+    /// in Claude Code's words (`docs/architecture/tool-arguments.md`). The handler gets the
+    /// arguments as checked, without an optional argument given as `null`. A tool opts in once its
+    /// schema says what it really takes.
+    pub fn refusing_arguments_as(mut self, code: &'static str) -> Self {
+        let Some(schema) = self.parameters_schema.clone() else { return self };
+        let (name, handler) = (self.name.clone(), Arc::clone(&self.handler));
+        self.handler = Arc::new(move |params: &JsonMap| {
+            let mut given = params.clone();
+            match tool_args::check_schema(&mut given, &schema) {
+                Ok(()) => handler(&given),
+                Err(refused) => Ok(refused.reply(&name, code).into()),
+            }
+        });
+        self
+    }
+
+    /// A tool whose handler takes its arguments as `T`. Arguments that fit neither the schema
+    /// nor `T` are refused with `code`, in the same words (`docs/architecture/tool-arguments.md`).
+    pub(crate) fn typed<T: DeserializeOwned>(
+        definition: &Json,
+        toolsets: &[&'static str],
+        code: &'static str,
+        run: impl Fn(T) -> Result<Json, String> + Send + Sync + 'static,
+    ) -> CodedResult<Self> {
+        let name = definition["function"]["name"].as_str().unwrap_or_default().to_owned();
+        let handler: ToolHandler = Arc::new(move |params: &JsonMap| match tool_args::parse(params) {
+            Ok(arguments) => run(arguments),
+            Err(refused) => Ok(refused.reply(&name, code).into()),
+        });
+        Ok(Self::from_openai_schema(definition, handler, toolsets)?.refusing_arguments_as(code))
     }
 }
 
