@@ -43,7 +43,7 @@ async function open(browser) {
     const file = new URL(route.request().url()).pathname.slice(1) || 'app.html';
     if (!fs.existsSync(path.join(frontend, file))) return route.abort();
     const body = frontendFile(file, { init: false, expose: { lampQA: ['state', 'wireControls', 'initSidebarResize',
-      'renderRulesetPanelProjection', 'renderSidebarState', 'showSessionView', 'ensureSessionActivity', 'queueAsked'] } });
+      'renderRulesetPanelProjection', 'renderSidebarState', 'showSessionView', 'ensureSessionActivity', 'queueAsked', 'panelMarkup'] } });
     await route.fulfill({ body, contentType: TYPES[path.extname(file)] || 'text/html' });
   });
   await page.goto('https://sylvia-lamp.test/app.html');
@@ -86,14 +86,18 @@ test('a character keeps a line, and its button asks before it runs', { timeout: 
   try {
     const { page, errors, panel } = await open(browser);
     const line = (id) => panel(id).locator('.panel-status-line');
-    for (const id of [sheet.id, find('party').id, find('encounter').id]) {
+    for (const id of [sheet.id, find('encounter').id]) {
       assert.equal(await line(id).count(), 1, `${id}: once, on the character who has it`);
       assert.match(await line(id).textContent(), new RegExp(LAMP), id);
     }
     assert.equal(await panel(sheet.id).locator('[data-panel-action-id="douse"]').count(), 1, 'not among the ordinary buttons too');
+    // A party of one has no party panel; its card carries the line all the same.
+    const card = await page.evaluate((party) => window.lampQA.panelMarkup(party), find('party'));
+    assert.equal(card.split(LAMP + '</span>').length, 2);
     if (shots) await panel(sheet.id).screenshot({ path: path.join(shots, 'held-line.png') });
+    if (shots) await panel(find('encounter').id).screenshot({ path: path.join(shots, 'held-line-turn.png') });
     // From another panel than the control's own, so the button must know whose control it runs.
-    const button = line(find('party').id).getByRole('button', { name: 'Put out' });
+    const button = line(find('encounter').id).getByRole('button', { name: 'Put out' });
     const dialog = page.locator('dialog.ask-dialog');
     await button.click();
     assert.equal(await dialog.locator('p').textContent(), ASKED);
