@@ -266,6 +266,8 @@
     const shown = tickable();
     node('bring-in').textContent = ticked ? `Bring in ${ticked.toLocaleString('en-US')}` : 'Bring in';
     node('bring-in').disabled = Boolean(work) || !ticked;
+    // What was brought in stays, so there is nothing left to cancel.
+    node('back').textContent = found.some((item) => item.saved) ? 'Back' : 'Cancel';
     node('all').disabled = !shown.length;
     node('all').textContent = shown.length && shown.every((item) => item.ticked) ? 'Untick all' : 'Tick all';
   }

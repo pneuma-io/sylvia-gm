@@ -127,6 +127,7 @@ test('a folder becomes one list, by kind, with what was left alone below it', as
   assert(size[0] <= size[1], `the dialog scrolls sideways: ${size}`);
   await shot(page, '3-list-phone');
 
+  assert.equal(await page.locator('#world-import-back').innerText(), 'Cancel');
   await page.locator('#world-import-back').click();
   assert.equal(await page.locator('#world-import-choose').isVisible(), true);
   assert.deepEqual(await calls(page, 'close'), [['close', 'review-one']]);
@@ -214,6 +215,7 @@ test('one that fails says why, the others come in, and the list can be tried aga
   await page.locator('#world-import-more').click();
   await rows(page).nth(3).getByText('Not brought in: Your character library is full.', { exact: true }).waitFor();
   assert.equal(await rows(page).first().locator('input').isDisabled(), true);
+  assert.equal(await page.locator('#world-import-back').innerText(), 'Back', 'what was brought in stays');
   await shot(page, '7-after');
   await page.evaluate(() => { window.refuse = null; window.calls = []; });
   await page.locator('#world-import-bring-in').click();
