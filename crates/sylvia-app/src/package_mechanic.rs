@@ -390,7 +390,9 @@ impl PackageMechanic {
     /// resolution), each with `salt` added to the seed's basis so its dice are its own. An
     /// `isolated` run (a dry run, a measurement) draws every roll from its own seeded stream, even
     /// when a scripted or recorded source is installed for the process, so the rolls that stream
-    /// gives the real calls don't move; its result is thrown away.
+    /// gives the real calls don't move; its result is thrown away. A boundary's resolution leaves the
+    /// call and the reply it runs in out of its basis, so ending the turn again after a refusal
+    /// gives the same unfinished action the same roll.
     pub(crate) fn run(
         &self,
         name: &str,
@@ -421,10 +423,12 @@ impl PackageMechanic {
         });
         let parameters_json = json_safe(&Value::dict(parameters.clone()))?;
         let mut basis = JsonMap::new();
+        if salt.is_none() || isolated {
+            basis.insert("turn_id".into(), Json::String(context.turn_id.clone()));
+            basis.insert("action_id".into(), Json::String(context.action_id.clone()));
+        }
         for (key, item) in [
             ("campaign_id", &context.campaign_id),
-            ("turn_id", &context.turn_id),
-            ("action_id", &context.action_id),
             ("package_id", &inner.package_id),
             ("package_version", &inner.package_version),
             ("package_sha256", &inner.package_sha256),

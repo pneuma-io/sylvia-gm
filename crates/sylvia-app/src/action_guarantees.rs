@@ -13,10 +13,11 @@
 //!   outcome carries an `action_guarantee_gap` consequence for the admin audit, and the guarantee
 //!   test fails on it.
 //! - **Resolve first (section 6).** Before a declared turn-end or fight-end tool runs, each open
-//!   state the boundary resolves is resolved by its boundary exit, last opened first, and each
-//!   state a fight end expires is ended by its abandon exit. One that can't be resolved is ended
-//!   by its abandon exit if it has one. The boundary call's result lists each resolution
-//!   (`resolved_first`). A resolution that would need a player's choice refuses the boundary.
+//!   state the boundary resolves is resolved by its boundary exit, last opened first, step by step
+//!   until it is finished, and each state a fight end expires is ended by its abandon exit. One
+//!   that can't be resolved is ended by its abandon exit if it has one. The boundary call's result
+//!   lists each step (`resolved_first`). A resolution that would need a player's choice refuses the
+//!   boundary.
 //! - **Resolve after.** A boundary call that itself opens a turn-bound state (a turn end that
 //!   drops a creature into a fall) resolves it in the same call, by the same exit, so the next
 //!   turn starts clean; the result lists each one (`resolved_after`). One that needs a player's
@@ -32,7 +33,7 @@ use sylvia_domain::authority::{MechanicContext, MechanicOutcome};
 use sylvia_domain::error::DomainError;
 use sylvia_engine::ruleset::action_guarantees::{ActionGuarantees, Boundary, Exit, Lifetime, PendingKind};
 
-/// The most states one boundary resolves; more means a boundary exit that leaves its state open.
+/// The most steps one boundary takes; more means a boundary exit that never finishes its state.
 const MAX_RESOLUTIONS: usize = 32;
 
 /// The consequence kind of a guarantee gap.
@@ -92,25 +93,28 @@ fn resolve_after(
             continue;
         }
         let exit = kind.boundary_exit();
-        let context = exit_context(after, exit, &id);
-        let reason = match mechanic.run(&exit.tool, &context, Some(&salt("after", kind, &id)), false) {
-            Ok(outcome) if outcome.choice.is_some() => {
-                "It needs a player's choice; complete it next.".to_owned()
-            }
-            Ok(outcome) => {
-                *after = applied(namespace, after, &outcome);
-                resolved.push((exit.tool.clone(), outcome));
-                if open_of(namespace, kind, &after.state).iter().any(|(_, open)| *open == id) {
-                    return Err(MechanicFailure::package_runtime(
-                        "A boundary exit left its pending state open",
-                        Some(format!("{} {}", kind.kind, id)),
-                    ));
+        let mut steps = 0;
+        let reason = loop {
+            let context = exit_context(after, exit, &id);
+            match mechanic.run(&exit.tool, &context, Some(&salt("after", kind, &id)), false) {
+                Ok(outcome) if outcome.choice.is_some() => {
+                    break Some("It needs a player's choice; complete it next.".to_owned());
                 }
-                continue;
+                Ok(outcome) => {
+                    steps += 1;
+                    let open = take_step(namespace, kind, &id, exit, outcome, after, resolved)?;
+                    if !open {
+                        break None;
+                    }
+                    if steps == MAX_RESOLUTIONS {
+                        return Err(too_many());
+                    }
+                }
+                Err(MechanicFailure::Rejected(error)) => break Some(error.message().to_owned()),
+                Err(other) => return Err(other),
             }
-            Err(MechanicFailure::Rejected(error)) => error.message().to_owned(),
-            Err(other) => return Err(other),
         };
+        let Some(reason) = reason else { continue };
         let mut entry = JsonMap::new();
         entry.insert("kind".into(), kind.kind.as_str().into());
         entry.insert("id".into(), id.clone());
@@ -119,6 +123,39 @@ fn resolve_after(
         left_open.push(Json::Object(entry));
     }
     Ok(())
+}
+
+/// Commit one step of an open state's exit to `working`, and whether the state is still open after
+/// it. An action can take several: a hit saves its roll and waits for the target's Reaction before
+/// its damage. A step that leaves the state open must have moved it on, or it would never finish.
+fn take_step(
+    namespace: &str,
+    kind: &PendingKind,
+    id: &Json,
+    exit: &Exit,
+    outcome: MechanicOutcome,
+    working: &mut MechanicContext,
+    resolved: &mut Vec<(String, MechanicOutcome)>,
+) -> Result<bool, MechanicFailure> {
+    let held = |context: &MechanicContext| {
+        let entries = at_path(namespace, &context.state, &kind.collection)?;
+        if kind.id_field.is_some() { Some(entries) } else { entries.get(id.as_str()?) }.cloned()
+    };
+    let before = held(working);
+    *working = applied(namespace, working, &outcome);
+    resolved.push((exit.tool.clone(), outcome));
+    let open = open_of(namespace, kind, &working.state).iter().any(|(_, open)| open == id);
+    if open && held(working) == before {
+        return Err(MechanicFailure::package_runtime(
+            "A boundary exit left its pending state open",
+            Some(format!("{} {}", kind.kind, id)),
+        ));
+    }
+    Ok(open)
+}
+
+fn too_many() -> MechanicFailure {
+    MechanicFailure::package_runtime("Too many pending states to resolve at one boundary", None)
 }
 
 /// The value at a collection path (`state.<field>...` or `combat.<field>...`) of a package's state.
@@ -285,17 +322,20 @@ fn resolve_open(
                 open_of(namespace, kind, &working.state).into_iter().map(move |open| (open, resolve))
             })
             .collect();
-        let Some(((kind, id), resolve)) = open.last().cloned() else { return Ok(()) };
-        let mut exits: Vec<&Exit> = Vec::new();
-        if resolve {
-            exits.push(kind.boundary_exit());
+        if open.is_empty() {
+            return Ok(());
         }
-        exits.extend(kind.abandon.as_ref());
+        // The last opened comes first. One waiting on another state is refused until that one is
+        // finished, so each is tried before any is ended unresolved.
+        let finishes =
+            open.iter().rev().filter(|(_, resolve)| *resolve).map(|(open, _)| (open, open.0.boundary_exit()));
+        let ends_it =
+            open.iter().rev().filter_map(|(open, _)| open.0.abandon.as_ref().map(|exit| (open, exit)));
         let mut refusal = None;
-        let mut done = false;
-        for exit in exits {
-            let context = exit_context(working, exit, &id);
-            match mechanic.run(&exit.tool, &context, Some(&salt("boundary", kind, &id)), false) {
+        let mut moved = false;
+        for ((kind, id), exit) in finishes.chain(ends_it) {
+            let context = exit_context(working, exit, id);
+            match mechanic.run(&exit.tool, &context, Some(&salt("boundary", kind, id)), false) {
                 Ok(outcome) if outcome.choice.is_some() => {
                     return Err(rejected(&format!(
                         "The open {} needs a player's choice before {ends} can end; resolve it first.",
@@ -303,9 +343,8 @@ fn resolve_open(
                     )));
                 }
                 Ok(outcome) => {
-                    *working = applied(namespace, working, &outcome);
-                    resolved.push((exit.tool.clone(), outcome));
-                    done = true;
+                    take_step(namespace, kind, id, exit, outcome, working, resolved)?;
+                    moved = true;
                     break;
                 }
                 Err(MechanicFailure::Rejected(error)) => {
@@ -314,17 +353,11 @@ fn resolve_open(
                 Err(other) => return Err(other),
             }
         }
-        if !done {
+        if !moved {
             return Err(refusal.expect("an exit ran and refused"));
         }
-        if open_of(namespace, kind, &working.state).iter().any(|(_, open)| *open == id) {
-            return Err(MechanicFailure::package_runtime(
-                "A boundary exit left its pending state open",
-                Some(format!("{} {}", kind.kind, id)),
-            ));
-        }
     }
-    Err(MechanicFailure::package_runtime("Too many pending states to resolve at one boundary", None))
+    Err(too_many())
 }
 
 /// `context` after `outcome`: its state roots and participants' data replaced as the outcome

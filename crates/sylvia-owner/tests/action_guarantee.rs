@@ -1019,3 +1019,44 @@ fn saved_regressions_keep_the_promise() {
     }
     assert!(problems.is_empty(), "{problems:#?}");
 }
+
+/// The wolf's hit points after the bard begins `spell` at it and her turn ends with it unfinished.
+/// With `refused_first`, the GM ends the fight as won before that, which the standing wolf refuses.
+async fn wolf_after_unfinished(fixture: &Path, copy: &Path, spell: &str, refused_first: bool) -> J {
+    std::fs::copy(fixture, copy).unwrap();
+    let (store, thread) = open(copy).await;
+    let mut sequence = 100;
+    let slot = if spell == "vicious_mockery" { "cantrip" } else { "spell_slot_1" };
+    let begun = json!({"spell": spell, "caster": "neri", "caster_state": "neri", "slot_resource": slot,
+        "target": "wolf-1", "verbal_component_available": true, "somatic_component_available": true});
+    let answer = call(&store, &mut sequence, "begin_srd_spell_action", &begun).await;
+    assert!(matches!(answer, Answer::Committed { .. }), "{spell}: {}", answer.describe());
+    if refused_first {
+        let won = json!({"end_reason": "one_side_defeated"});
+        let answer = call(&store, &mut sequence, "end_combat_encounter", &won).await;
+        assert!(matches!(answer, Answer::Refused { .. }), "{spell}: {}", answer.describe());
+    }
+    let answer = call(&store, &mut sequence, "end_combat_turn", &json!({})).await;
+    assert!(matches!(answer, Answer::Committed { .. }), "{spell}: {}", answer.describe());
+    let state = snapshots::snapshot(&store, CAMPAIGN).await.unwrap().state.state;
+    close(store, thread).await;
+    std::fs::remove_file(copy).unwrap();
+    state[&format!("{PACKAGE}.entities")]["wolf-1"]["hp"].clone()
+}
+
+/// A refused end of the fight saves nothing, the spell it finished included, and trying again gives
+/// the spell the rolls it had: a refusal is not a second chance.
+#[test]
+fn an_unfinished_spell_keeps_its_rolls_after_a_refused_end() {
+    let scratch = Scratch::new("same-rolls");
+    let runtime = runtime();
+    let fixture = runtime.block_on(fixture(&scratch.0, Setting::Mapped));
+    let copy = scratch.0.join("play.sqlite3");
+    let after = |refused_first| {
+        ["vicious_mockery", "dissonant_whispers"]
+            .map(|spell| runtime.block_on(wolf_after_unfinished(&fixture, &copy, spell, refused_first)))
+    };
+    let (once, again) = (after(false), after(true));
+    println!("{once:?} {again:?}");
+    assert_eq!(once, again);
+}
