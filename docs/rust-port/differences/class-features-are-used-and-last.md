@@ -34,7 +34,9 @@ be used and why it can't be used now.
   slots that come back after a Short Rest, up to half the level together.
 - Divine Spark (Cleric 2): used on a creature chosen on the map, to heal it or to harm it.
 - Turn Undead (Cleric 2) and Sear Undead (Cleric 5): each Undead enemy within 30 feet saves, and one
-  that fails is turned for a minute or until it takes damage. Sear Undead harms it.
+  that fails is turned for a minute or until it takes damage: it can't act, and on each of its turns
+  the rules run it as far from the Cleric as it can get. The turn's card says how far, or that it can't,
+  for a creature the player's map shows. Sear Undead harms it.
 - Divine Sense (Paladin 3): where each Celestial, Fiend and Undead within 60 feet is, for ten minutes.
 - Intimidating Presence (Berserker Barbarian 14): enemies within 30 feet save or are Frightened for a
   minute, with a new save at the end of each of their turns. A use of Rage restores it.

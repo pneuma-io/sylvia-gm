@@ -46679,8 +46679,8 @@ character_features:
     turn_undead:
       label: Turn Undead
       text: As a Magic action, spend a use of Channel Divinity. Each enemy that is Undead within 30 feet
-        makes a Wisdom save. One that fails is Frightened and Incapacitated for 1 minute, or until it
-        takes damage, and runs from you on its turns.
+        makes a Wisdom save. One that fails is Frightened and Incapacitated for 1 minute, and runs from
+        you on its turns. It ends early if the creature takes damage, or if you are Incapacitated or die.
       held_by: {class: cleric, level: 2}
       use:
         needs:
