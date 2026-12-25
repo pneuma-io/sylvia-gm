@@ -8009,6 +8009,18 @@ fn starter_with(kind: &str, id: &str, edit: impl FnOnce(&mut JsonMap, &mut JsonM
     (participant, J::Object(state))
 }
 
+/// The Ruleset's check of a new character works every value out for each ready-made character, one
+/// of each class, so none of them is refused at a campaign's start.
+#[test]
+fn every_ready_made_character_passes_the_rules_check() {
+    let starters = read_json("app-data/campaign/srd-starters.json");
+    let kinds: Vec<&str> = starters.as_array().unwrap().iter().map(|c| c["id"].as_str().unwrap()).collect();
+    assert_eq!(kinds.len(), 12);
+    for kind in kinds {
+        assert!(!starter(kind, kind).1.is_empty(), "{kind}");
+    }
+}
+
 fn mara(path: &[&str], equals: J) -> J {
     let mut full = vec![json!(ENTITIES), json!("mara")];
     full.extend(path.iter().map(|part| json!(part)));
