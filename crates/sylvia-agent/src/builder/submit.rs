@@ -855,14 +855,7 @@ fn assemble_turn(
         });
         let session_id = turn.session_id.clone();
         let import_root = storage_root.clone();
-        let import: super::character_profile_tools::ProfileImport = Arc::new(move |data: &[u8]| {
-            sylvia_app::character_card_import::save_character_card_import(
-                &import_root,
-                &format!("{session_id}:card:{}", sha256_hex(data)),
-                data,
-                None,
-            )
-        });
+        let import = super::character_profile_tools::card_import(import_root, session_id);
         let read_root = storage_root.clone();
         let read: super::character_profile_tools::ProfileRead =
             Arc::new(move |identity: &str, digest: &str| {
