@@ -940,8 +940,19 @@ pub(crate) fn handle_request_choice(
     if rendered_prompt.len() > 4096 || options.iter().any(|o| o.label.len() > 1024) {
         return Err(invalid("choice text is out of bounds"));
     }
-    let request =
-        MechanicsChoiceRequest { choice_id: choice_id.to_string(), prompt: rendered_prompt, options };
+    // The option an offer goes on without. A list worked out in play that leaves it out has no such
+    // option: the question then belongs to the action that asked.
+    let decline = match get(map, "decline", Value::None) {
+        Value::Str(id) if options.iter().any(|o| o.option_id == *id) => Some(id.to_string()),
+        Value::Str(_) | Value::None => None,
+        _ => return Err(invalid("request declaration is invalid")),
+    };
+    let request = MechanicsChoiceRequest {
+        choice_id: choice_id.to_string(),
+        prompt: rendered_prompt,
+        options,
+        decline,
+    };
     let Some(control) = ctx.choice else {
         return Err(ExecError::Suspended(Box::new(request)));
     };

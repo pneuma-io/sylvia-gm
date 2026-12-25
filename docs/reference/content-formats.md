@@ -308,6 +308,20 @@ and its tool's character input must have that kind.
              "height": {"range": {"min": "1", "max": "actor_state.rank"}}}}
 ```
 
+The panels draw these answers and hold no rules of their own: a character is shown the controls
+it has, each open or off with the reason the tool gives. The steps waiting in the player's
+queue count first: each runs on a copy of what the player knows, so what it spends and what it
+gives (movement, another action, a resource) both hold for the next button, and nothing is
+saved. A step that rolls dice, asks for a choice or hands the decision to someone else can't be
+known before it runs, so only its tool's declared cost counts.
+
+A campaign whose own version says nothing about who has a control takes the answer from the
+newest later version of the same ruleset this copy of the app has, installed or shipped with
+it, for the same panel and control, worked out on the campaign's own character. A shipped
+version is only read; nothing is installed. It answers only who has the control; what it costs and whether
+it can be used stay with the campaign's version. When no version answers, or the expression can't
+be worked out for that character, who has it isn't known, and the control stays on show.
+
 The ruleset check reports a missing or malformed `granted_when`, a required input no
 params, binding or choice fills, a malformed choice, a missing `reason`, and a character
 input of the wrong kind, each with its file, line and what to change. A package without
@@ -818,6 +832,30 @@ exact multiset `partitions` and `completions`, and a `shuffle` effect. Searches 
 the shared execution budget. A shuffle samples a private order independent of public
 action IDs, commits that order, and cannot precede a pending `request_choice` in the
 same action. Retry and reopen use committed state rather than sampling again.
+
+A `request_choice` that offers the player something inside an action that goes on either way, such as
+"Spend a guard and lose only 1 health?" during an enemy's blow, declares the option that means "no":
+
+```yaml
+request_choice:
+  choice_id: raise-guard
+  prompt: Spend a guard and lose only 1 health?
+  options:
+  - id: guard
+    label: Spend it
+  - id: take
+    label: Take the blow
+  decline: take
+```
+
+`decline` names one of the listed option IDs. When the player sets the question aside, the action goes
+on with that option. Without `decline`, a question set aside means the action that asked did not happen,
+which is right for a question about the player's own action. Declare it wherever that would undo someone
+else's.
+
+Declare it too on every question asked after dice were rolled that has a "no", such as "Reroll?". A roll
+the player has seen is never taken back, so without `decline` such a question can only be answered. With
+it, a question set aside lets the roll stand.
 
 `public_results.v1` supplies `publish: {fields: {...}}`. It selects the action's public
 result context while nested mechanics may retain private calculations. Hidden shuffles
