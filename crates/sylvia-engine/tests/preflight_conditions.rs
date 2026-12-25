@@ -58,7 +58,7 @@ fn look(steps: &[Json]) -> (ToolResult, MemoryStateBridge) {
         &Dict::new(),
         &host,
         Some(&mut bridge),
-        Combat::Own(Dict::default()),
+        Combat::own(Dict::default()),
         Some(&budget),
         &mut Dice::new(),
         None,
