@@ -4774,8 +4774,13 @@ html[data-host-platform='linux']
   align-items: start;
   margin: 5px 0;
 }
-.companion-choice[hidden] {
+.companion-choice[hidden],
+.companion-choice[data-missed] {
   display: none;
+}
+.choices-long {
+  max-height: 360px;
+  overflow-y: auto;
 }
 .companion-choice:has(> .character-face) {
   grid-template-columns: auto 40px minmax(0, 1fr);
