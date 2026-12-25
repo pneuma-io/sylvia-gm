@@ -313,6 +313,10 @@ pub async fn prepare_provider_round(
                     // The Campaign File update stays offered, so the GM can stop for the
                     // player when the Ruleset refuses the action or its next step needs the
                     // player's decision or Reaction.
+                    // A decision the Ruleset requires before play goes on stays offered too: the
+                    // player's action can open one, and nothing else is accepted until it is
+                    // settled. A required engine transition is not here, because the engine runs
+                    // it before the GM is asked.
                     .filter(|tool| {
                         tool.category == "reference"
                             || is_campaign_file_update(tool)
@@ -322,6 +326,7 @@ pub async fn prepare_provider_round(
                                 ModelToolBehavior::ResolvesPlayerIntent
                                     | ModelToolBehavior::SupportsPlayerIntent
                                     | ModelToolBehavior::LeavesPlayerIntentPending
+                                    | ModelToolBehavior::RequiredRulesetDecision
                             )
                     })
                     .cloned()

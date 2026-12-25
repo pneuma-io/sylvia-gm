@@ -14,6 +14,7 @@ use crate::character_profiles::{
     character_profile_catalog, is_profile_id, load_character_profile, CharacterProfile,
 };
 use crate::common::rejected_with;
+use crate::lorebook::imported_framing;
 use crate::reusable_library_deletion::is_link_or_reparse;
 use crate::workspace_files::os_error;
 use serde_json::{json, Value as Json};
@@ -798,7 +799,9 @@ pub fn persona_prompt(profile: &Json, user_name: &str) -> String {
     // The fixed framing, its two names filled in one pass.
     let (name_marker, user_marker) = (text_of("name_marker"), text_of("user_marker"));
     let mut framed = String::new();
-    let mut rest = text_of("persona_template");
+    let about_the_card = imported_framing("The character reference", "an imported card", "who you are");
+    let template = text_of("persona_template").replace(text_of("framing_marker"), &about_the_card);
+    let mut rest = template.as_str();
     while !rest.is_empty() {
         let next_name = rest.find(name_marker);
         let next_user = rest.find(user_marker);
