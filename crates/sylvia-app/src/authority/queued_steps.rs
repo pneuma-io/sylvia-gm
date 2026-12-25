@@ -148,11 +148,6 @@ impl Queued {
 
     /// The answer for `option` behind the queue. `now` is the campaign as it stands: a refusal it
     /// already gives keeps its words, and any other says that it comes after the queue.
-    /// The campaign's records once every queued step has run, as far as that can be known.
-    pub(super) fn after(&self) -> &Seen {
-        &self.after
-    }
-
     pub(super) fn decide<E: From<DomainError>>(
         &self,
         option: &Resolved<'_>,

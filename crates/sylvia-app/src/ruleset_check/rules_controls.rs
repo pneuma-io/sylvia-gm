@@ -532,7 +532,7 @@ fn cautions(id: &str, name: &str, tool: &Data, picked: &BTreeSet<String>) -> Vec
         let at = format!("{at}[{index}]");
         let field = |key: &str| text(item.get_str(key)).filter(|words| !words.trim().is_empty());
         let known = matches!(item, Data::Dict(fields)
-            if fields.keys().all(|key| matches!(text(Some(key)), Some("per" | "when" | "text"))));
+            if fields.iter().all(|(key, _)| matches!(text(Some(key)), Some("per" | "when" | "text"))));
         let (Some(when), Some(words), true) = (field("when"), field("text"), known) else {
             found.push(invalid(
                 at,
