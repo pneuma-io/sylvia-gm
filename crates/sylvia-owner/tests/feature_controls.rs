@@ -116,15 +116,21 @@ impl Post {
         listed
     }
 
-    /// The player's press of a feature's button.
+    /// The player's press of a feature's button, with the first of each thing it asks them to pick.
     async fn press(&mut self, courier: &str, feature: &str) -> Result<(), String> {
+        let offered = self.offered(courier, &json!([])).await;
+        let option = offered.iter().find(|option| option["action"] == source(feature)["action_id"]);
+        self.press_with(courier, feature, option.map_or(J::Null, first_picks)).await
+    }
+
+    async fn press_with(&mut self, courier: &str, feature: &str, picks: J) -> Result<(), String> {
         self.sequence += 1;
         let request = PlayerActionRequest {
             campaign_id: CAMPAIGN.into(),
             source: source(feature),
             operation_id: format!("press-{}", self.sequence),
             expected_revision: self.revision().await,
-            selection: json!({"actor": courier}),
+            selection: selection(courier, &picks),
             session_id: None,
             confirmation: None,
             preview_only: false,
@@ -168,6 +174,23 @@ fn source(feature: &str) -> J {
     json!({"kind": "panel", "surface_id": PANEL, "action_id": format!("{USE}.{feature}")})
 }
 
+fn selection(courier: &str, picks: &J) -> J {
+    match picks {
+        J::Null => json!({"actor": courier}),
+        picks => json!({"actor": courier, "choices": picks}),
+    }
+}
+
+/// The first value of each thing a control asks the player to pick; null when it asks nothing.
+fn first_picks(option: &J) -> J {
+    let first = |(input, choice): (&String, &J)| {
+        let value =
+            if choice["range"].is_object() { &choice["range"]["min"] } else { &choice["values"][0]["value"] };
+        (input.clone(), value.clone())
+    };
+    option["choices"].as_object().map_or(J::Null, |choices| choices.iter().map(first).collect())
+}
+
 fn step(courier: &str, feature: &str) -> J {
     json!({"source": source(feature), "selection": {"actor": courier}})
 }
@@ -206,7 +229,10 @@ fn each_feature_has_its_own_control_and_only_who_has_it_is_offered_it() {
     run(async {
         let post = Post::new("features-offered").await;
         assert_eq!(labels(&post.offered("ann", &json!([])).await), ["Flare", "Hooded Lamp"]);
-        assert_eq!(labels(&post.offered("bo", &json!([])).await), ["Quick Step", "Deep Breath", "Dash"]);
+        assert_eq!(
+            labels(&post.offered("bo", &json!([])).await),
+            ["Quick Step", "Deep Breath", "Dash", "Share Oil"]
+        );
         // The panel itself has every one, with its own words, and not the control for them all.
         let panels = J::from(campaign_panels(&post.store, CAMPAIGN, None).await.unwrap());
         let panel = panels["surfaces"].as_array().unwrap().iter().find(|item| item["id"] == PANEL).unwrap();
@@ -250,6 +276,31 @@ fn every_feature_is_used_by_its_control_and_what_it_leaves_is_there_after_reopen
                 assert_eq!(post.offered(courier, &json!([])).await, answers, "{feature}");
             }
         }
+    });
+}
+
+#[test]
+fn a_feature_that_needs_a_pick_asks_for_it_on_its_button() {
+    run(async {
+        let mut post = Post::new("features-picks").await;
+        let offered = post.offered("bo", &json!([])).await;
+        let share = offered.iter().find(|option| option["label"] == "Share Oil").unwrap();
+        let oil = post.courier("bo").await["oil"].clone();
+        let streets: Vec<&str> = share["choices"]["street"]["values"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|street| street["label"].as_str().unwrap())
+            .collect();
+        assert_eq!(streets, ["The mill", "The quay"]);
+        assert_eq!(share["choices"]["measures"]["range"], json!({"min": 1, "max": oil}));
+        let refused = post.press_with("bo", "share_oil", json!({"street": "quay"})).await;
+        assert_eq!(refused.unwrap_err(), "Choose the measures first.");
+        let refused = post.press_with("bo", "share_oil", json!({"street": "attic", "measures": 1})).await;
+        assert_eq!(refused.unwrap_err(), "That pick isn't one of the choices now");
+        post.press_with("bo", "share_oil", json!({"street": "quay", "measures": 1})).await.unwrap();
+        post.reopen().await;
+        assert_eq!(post.courier("bo").await["oil"], json!(oil.as_i64().unwrap() - 1));
     });
 }
 
