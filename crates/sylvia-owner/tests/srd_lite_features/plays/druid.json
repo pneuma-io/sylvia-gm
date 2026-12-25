@@ -268,6 +268,7 @@
       },
       {
         "do": [
+          {"minutes": 960},
           {"rest": "long"},
           {"spend_srd_resource": {"target": "hero", "resource": "spell_slot_1", "amount": 3}},
           {"rest": "short"},
@@ -284,7 +285,7 @@
           }
         ],
         "shows": [
-          {"at": "did.3.status", "equals": "action_committed", "book": "options"},
+          {"at": "did.4.status", "equals": "action_committed", "book": "options"},
           {"at": "hero.resources.spell_slot_1", "equals": 4}
         ]
       }
