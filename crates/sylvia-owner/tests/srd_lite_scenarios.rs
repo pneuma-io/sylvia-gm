@@ -12830,7 +12830,14 @@ fn a_warlock_companion_chooses_a_cantrip_for_agonizing_blast_then_replaces_an_in
             .collect();
         json!({"subject": "state", "path": [ENTITIES, "veya", "class_options"], "equals": rows})
     };
-    let reached = |title: &str| json!({"subject": "tool_results", "path": [0, "result", "result", "result_card", "title"], "equals": title});
+    let proposes = |message: &str, picks: J| {
+        json!({"kind": "gm_turn", "message": message, "replies": [levels(picks)], "expect": [
+            {"subject": "receipt", "path": ["choice", "choice_id"], "equals": "srd-level-up"}]})
+    };
+    let applies = |title: &str, held: &[(&str, &str)]| {
+        json!({"kind": "resolve_choice", "option": "apply", "expect": [
+            {"subject": "receipt", "path": ["result", "result_card", "title"], "equals": title}, options(held)]})
+    };
     let mind = ("eldritch_mind", "Eldritch Mind");
     let blast = ("agonizing_blast_eldritch_blast", "Agonizing Blast (Eldritch Blast)");
     let result = play(json!({
@@ -12840,28 +12847,26 @@ fn a_warlock_companion_chooses_a_cantrip_for_agonizing_blast_then_replaces_an_in
                           {"key": "state", "value": rift_041_state()}],
         "participants": [warlock, fighter], "rolls": [],
         "steps": [
-            step(
+            proposes(
                 "Veya's patron answers her at last.",
-                vec![levels(json!({
+                json!({
                     "class": "warlock", "hit_points": "fixed",
                     "option_recorded": {"eldritch_invocations": ["eldritch_mind"]},
                     "option_learning": {"eldritch_invocations": [blast.0, "armor_of_shadows"]},
                     "spell_learning": {"warlock_spells": ["bane"]}
-                }))],
-                json!([committed(0), reached("Level 2 reached"),
-                       options(&[mind, blast, ("armor_of_shadows", "Armor of Shadows")])]),
+                }),
             ),
-            step(
+            applies("Level 2 reached", &[mind, blast, ("armor_of_shadows", "Armor of Shadows")]),
+            proposes(
                 "She bargains away her shadows for vigour.",
-                vec![levels(json!({
+                json!({
                     "class": "warlock", "hit_points": "fixed", "subclass": "fiend_patron",
                     "option_replacement": {"eldritch_invocations": ["armor_of_shadows"]},
                     "option_learning": {"eldritch_invocations": ["fiendish_vigor"]},
                     "spell_learning": {"warlock_spells": ["misty_step"]}
-                }))],
-                json!([committed(0), reached("Level 3 reached"),
-                       options(&[mind, blast, ("fiendish_vigor", "Fiendish Vigor")])]),
-            )
+                }),
+            ),
+            applies("Level 3 reached", &[mind, blast, ("fiendish_vigor", "Fiendish Vigor")]),
         ]
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
