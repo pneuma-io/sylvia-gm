@@ -258,16 +258,41 @@ pub(crate) fn compile(scene: &AdmittedSpatialScene) -> CompiledScene {
         entity.occupies_cells = true;
         objects.push(entity);
     }
+    // A cell-set zone compiles to one grid box per cell, each with the zone's id, so every
+    // zone query works on boxes; the queries list a zone once however many cells it meets.
     let zones = payload["zones"]
         .as_array()
         .expect("admitted zones")
         .iter()
-        .map(|value| {
-            let mut zone = object(ObjectKind::Zone, value, shape_from_payload(&value["shape"]));
-            zone.active = true;
-            zone.blocks_movement = false;
-            zone.opaque = false;
-            zone
+        .flat_map(|value| {
+            let shape = &value["shape"];
+            let shapes = if kind_of(shape) == "cells" {
+                let (bottom, height) = (num(&shape["elevation"]), num(&shape["height"]));
+                shape["cells"]
+                    .as_array()
+                    .expect("admitted cells")
+                    .iter()
+                    .map(|cell| {
+                        let (x, y) = (num(&cell[0]), num(&cell[1]));
+                        let low = [origin[0] + x * cell_size, origin[1] + y * cell_size, bottom];
+                        let high = [
+                            min_first([origin[0] + (x + 1.0) * cell_size, upper[0]]),
+                            min_first([origin[1] + (y + 1.0) * cell_size, upper[1]]),
+                            bottom + height,
+                        ];
+                        Shape::bounds(ShapeKind::Box, low, high)
+                    })
+                    .collect()
+            } else {
+                vec![shape_from_payload(shape)]
+            };
+            shapes.into_iter().map(move |shape| {
+                let mut zone = object(ObjectKind::Zone, value, shape);
+                zone.active = true;
+                zone.blocks_movement = false;
+                zone.opaque = false;
+                zone
+            })
         })
         .collect();
     let mut terrain = HashMap::new();
@@ -1052,6 +1077,9 @@ fn resolve_zones(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
     }
     candidates
         .sort_by(|a, b| clean(a.0).partial_cmp(&clean(b.0)).expect("finite").then_with(|| a.1.cmp(&b.1)));
+    // A cell-set zone is crossed where the path first meets any of its cells.
+    let mut listed = std::collections::HashSet::new();
+    candidates.retain(|candidate| listed.insert(candidate.1.clone()));
     let maximum = int(&query["max_crossings"]) as usize;
     with(
         provenance(scene, QueryKind::CrossedZones),
@@ -1224,6 +1252,8 @@ fn resolve_area(scene: &CompiledScene, query: &JsonMap) -> Resolved {
         ));
     }
     retained.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
+    // A cell-set zone is listed once, however many of its cells the area meets.
+    retained.dedup_by(|a, b| a.0 == b.0 && a.1 == b.1);
     let maximum = int(&query["max_results"]) as usize;
     Ok(with(
         provenance(scene, QueryKind::Area),

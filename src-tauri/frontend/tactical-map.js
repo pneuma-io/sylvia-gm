@@ -790,12 +790,36 @@
       `stroke-dasharray="5 4" vector-effect="non-scaling-stroke"></path></svg>`
     );
   }
+  // A zone made of grid cells: one tile per cell, named once for assistive technology.
+  /** @param {JsonRecord} zone @param {Dimensions} dimensions */
+  function tacticalCellZoneMarkup(zone, dimensions) {
+    const size = dimensions.cellSize;
+    const origin = dimensions.lower;
+    /** @type {unknown[]} */
+    const listed = Array.isArray(zone.shape?.cells) ? zone.shape.cells : [];
+    const label = escapeHtml([zone.display?.label, zone.display?.state].filter(Boolean).join(' · '));
+    return listed
+      .filter(
+        /** @returns {cell is number[]} */ (/** @type {unknown} */ cell) =>
+          Array.isArray(cell) && cell.length === 2 && cell.every(Number.isInteger),
+      )
+      .map((cell, index) => {
+        const min = [origin[0] + cell[0] * size, origin[1] + cell[1] * size];
+        const box = { min, max: [min[0] + size, min[1] + size] };
+        const named = index === 0 ? `aria-label="${label}" ` : 'aria-hidden="true" ';
+        return (
+          `<span class="tactical-zone tactical-zone-cell${tacticalZoneStateClass(zone)}" ${named}` +
+          `style="${tacticalBoxStyle(box, dimensions)}"></span>`
+        );
+      })
+      .join('');
+  }
   // Describe public map zones once per presentation, keeping cell overlays pass-through.
   /** @param {JsonRecord[] | undefined} zones */
   function tacticalZoneLegend(zones) {
     const entries = new Map();
     (Array.isArray(zones) ? zones : []).forEach((zone) => {
-      if (!zone.shape || !['box', 'cylinder'].includes(zone.shape.kind)) return;
+      if (!zone.shape || !['box', 'cylinder', 'cells'].includes(zone.shape.kind)) return;
       const display = zone.display;
       if (!display || typeof display.label !== 'string' || !display.label.trim()) return;
       const details = [display.state, display.height_label].filter(
@@ -974,6 +998,7 @@
                 `style="${tacticalBoxStyle(box, dimensions)}"></span>`
               );
             }
+            if (item.shape.kind === 'cells') return tacticalCellZoneMarkup(item, dimensions);
             if (item.shape.kind !== 'box') return '';
             return (
               `<span class="tactical-zone${tacticalZoneStateClass(item)}" ` +
