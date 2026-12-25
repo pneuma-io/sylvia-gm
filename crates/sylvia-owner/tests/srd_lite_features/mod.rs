@@ -49,7 +49,9 @@ fn call(roll: &J) -> J {
     }
     let ability = roll["check"].as_str().expect("a roll is a save, a check or Initiative");
     if let Some(skill) = roll["skill"].as_str() {
-        return skill_check(HERO, ability, skill);
+        let mut check = skill_check(HERO, ability, skill);
+        check["arguments"]["disadvantage"] = json!(roll["disadvantage"] == json!(true));
+        return check;
     }
     let mut arguments = json!({"actor": HERO, "actor_state": HERO, "ability": ability, "target_number": 10,
                                "circumstantial_modifier": 0, "advantage": false, "disadvantage": false});
@@ -69,18 +71,26 @@ struct Shown<'a> {
 }
 
 /// Plays `roll` by the hero `(character, state)`, closes the campaign, opens it and plays it
-/// again; both times it must show what `shown` says.
-fn plays(id: &str, (character, mut state): (J, J), roll: &J, shown: &Shown) {
+/// again. What went against `shown`, either time, joins `wrong`.
+fn plays(id: &str, (character, mut state): (J, J), roll: &J, shown: &Shown, wrong: &mut Vec<String>) {
     if let Some(conditions) = roll.get("conditions") {
         state["conditions"] = conditions.clone();
     }
     let modifier = state["initiative_modifier"].as_i64().unwrap();
     let low = roll["die"].as_i64().unwrap_or(LOW);
-    let faces = if shown.advantage { vec![low, HIGH] } else { vec![low] };
+    // As they fall, and as the card lists them: the one that counts first.
+    let (faces, results) = if shown.advantage {
+        (vec![low, HIGH], vec![HIGH, low])
+    } else if roll["disadvantage"] == json!(true) {
+        (vec![HIGH, low], vec![low, HIGH])
+    } else {
+        (vec![low], vec![low])
+    };
     let (rolls, steps) = if roll["initiative"] == json!(true) {
         let start = tool(
             "start_combat_encounter_entities",
-            json!({"first_actor": HERO, "second_actor": "wolf-1", "first_surprised": false,
+            json!({"first_actor": HERO, "second_actor": "wolf-1",
+                   "first_surprised": roll["surprised"] == json!(true),
                    "second_surprised": false, "tie_winner": "first",
                    "combat_scenes": [field(vec![body(HERO, [0.0, 0.0, 0.0], "humanoid"),
                                                 body("wolf-1", [30.0, 0.0, 0.0], "beast")])]}),
@@ -97,7 +107,6 @@ fn plays(id: &str, (character, mut state): (J, J), roll: &J, shown: &Shown) {
             json!({"subject": "tool_results", "path": [0, "result", "result", "result_card", "details", row],
                    "equals": {"label": label, "value": value, "emphasis": false}})
         };
-        let results: Vec<i64> = faces.iter().rev().copied().collect();
         let mut expect = vec![committed(0), row(0, "D20 results", json!(results))];
         if let Some((label, feature)) = shown.named {
             expect.push(row(1, label, json!([feature])));
@@ -117,7 +126,9 @@ fn plays(id: &str, (character, mut state): (J, J), roll: &J, shown: &Shown) {
         "covers": [], "initial_state": [{"key": "entities", "value": {HERO: state}}],
         "participants": [character], "rolls": rolls, "steps": steps
     }));
-    assert!(passed(&result), "{id}: {}", serde_json::to_string_pretty(&result).unwrap());
+    if !passed(&result) {
+        wrong.push(format!("{id}: {roll}\n{}", serde_json::to_string_pretty(&result).unwrap()));
+    }
 }
 
 /// The book and the rules name the same features.
@@ -137,29 +148,39 @@ fn every_declared_feature_has_its_line_of_the_book() {
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn every_declared_feature_does_what_the_book_says() {
     let rows = rows();
+    let mut wrong = Vec::new();
     for (feature, line) in book() {
         let label = rows[&feature]["label"].as_str().unwrap();
         let (holder, level) = (&line["holder"], line["holder"]["level"].as_i64().unwrap());
         for (index, roll) in line["rolls"].as_array().unwrap().iter().enumerate() {
             let advantage = roll["advantage"] == json!(true);
+            // The feature's Advantage meets a Disadvantage, and one d20 rolls.
+            let cancelled = roll["cancelled"] == json!(true);
             let named = match roll["raised"].as_str() {
                 Some("die") => Some("Die raised by"),
                 Some("total") => Some("Total raised by"),
                 Some(other) => panic!("{feature}: a roll's die or total is raised, not its {other:?}"),
-                None => advantage.then_some("Advantage from"),
+                None => (advantage || cancelled).then_some("Advantage from"),
             };
             let shown =
                 Shown { advantage, total: roll["total"].as_i64(), named: named.map(|row| (row, label)) };
-            plays(&format!("{feature}-{index}"), hero(holder, level, true), roll, &shown);
-            if named.is_none() {
+            plays(&format!("{feature}-{index}"), hero(holder, level, true), roll, &shown, &mut wrong);
+            if named.is_none() || cancelled {
                 continue;
             }
             let without = Shown { advantage: false, total: roll["early_total"].as_i64(), named: None };
-            plays(&format!("{feature}-{index}-early"), hero(holder, level - 1, true), roll, &without);
+            plays(
+                &format!("{feature}-{index}-early"),
+                hero(holder, level - 1, true),
+                roll,
+                &without,
+                &mut wrong,
+            );
             if holder.get("subclass").is_some() {
                 let other = hero(holder, level, false);
-                plays(&format!("{feature}-{index}-without"), other, roll, &without);
+                plays(&format!("{feature}-{index}-without"), other, roll, &without, &mut wrong);
             }
         }
     }
+    assert!(wrong.is_empty(), "{} plays went wrong:\n{}", wrong.len(), wrong.join("\n"));
 }

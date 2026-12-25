@@ -6,6 +6,7 @@
       {"save": "dexterity", "advantage": true},
       {"save": "dexterity", "conditions": ["incapacitated"], "advantage": false},
       {"save": "dexterity", "conditions": ["prone"], "advantage": true},
+      {"save": "dexterity", "conditions": ["restrained"], "cancelled": true},
       {"save": "strength", "advantage": false},
       {"check": "dexterity", "skill": "acrobatics", "advantage": false},
       {"initiative": true, "advantage": false}
@@ -16,6 +17,7 @@
     "holder": {"class": "barbarian", "level": 7},
     "rolls": [
       {"initiative": true, "advantage": true},
+      {"initiative": true, "surprised": true, "cancelled": true},
       {"check": "dexterity", "skill": "acrobatics", "advantage": false}
     ]
   },
@@ -37,7 +39,8 @@
       {"check": "dexterity", "skill": "acrobatics", "advantage": false},
       {"check": "strength", "advantage": false},
       {"save": "strength", "advantage": false},
-      {"initiative": true, "advantage": true}
+      {"initiative": true, "advantage": true},
+      {"initiative": true, "surprised": true, "cancelled": true}
     ]
   },
   "reliable_talent": {
@@ -46,6 +49,7 @@
     "rolls": [
       {"check": "dexterity", "skill": "acrobatics", "die": 4, "raised": "die", "total": 16, "early_total": 10},
       {"check": "dexterity", "tool": "thieves_tools", "die": 9, "raised": "die", "total": 16, "early_total": 15},
+      {"check": "dexterity", "skill": "acrobatics", "die": 4, "disadvantage": true, "raised": "die", "total": 16, "early_total": 10},
       {"check": "dexterity", "skill": "acrobatics", "die": 10, "total": 16},
       {"check": "strength", "skill": "athletics", "die": 4, "total": 3},
       {"save": "dexterity", "die": 4, "total": 10}
