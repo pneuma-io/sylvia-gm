@@ -5,7 +5,7 @@
 use super::context::{Combat, ExecutionContext, NestedMode};
 use super::error::{float_to_int, ExecError};
 use super::handlers;
-use super::template::{resolve_params, resolve_template};
+use super::template::{resolve_params, resolve_template, resolve_wording};
 use super::time;
 use super::tool::{execute_tool, ToolHost};
 use crate::expr::value::{Dict, Value};
@@ -430,7 +430,7 @@ fn handle_require(body: &Value, ctx: &mut ExecutionContext<'_>) -> Result<(), Ex
         let Value::Dict(map) = body else { unreachable!() };
         let message = map
             .get("error")
-            .map_or_else(|| "Requirement not met".to_owned(), |error| resolve_template(&error.to_str(), ctx));
+            .map_or_else(|| "Requirement not met".to_owned(), |error| resolve_wording(&error.to_str(), ctx));
         return Err(ExecError::precondition(condition, message));
     }
     Ok(())
@@ -482,7 +482,7 @@ fn handle_log(body: &Value, ctx: &mut ExecutionContext<'_>) -> Result<(), ExecEr
     };
     let message = map.get("message").map_or_else(String::new, Value::to_str);
     let level = map.get("level").cloned().unwrap_or_else(|| Value::str("combat"));
-    let resolved = resolve_template(&message, ctx);
+    let resolved = resolve_wording(&message, ctx);
     let mut entry = Dict::new();
     entry.insert("message".into(), Value::str(resolved));
     entry.insert("level".into(), level);
@@ -504,7 +504,7 @@ fn handle_narrate(body: &Value, effect: &Dict, ctx: &mut ExecutionContext<'_>) -
         ),
         _ => return Err(ExecError::effect("narrate", "Invalid narrate format")),
     };
-    let text = resolve_template(&text.to_str(), ctx);
+    let text = resolve_wording(&text.to_str(), ctx);
     let tool = if ctx.current_tool.is_empty() { "unknown".to_owned() } else { ctx.current_tool.clone() };
     let mut directive = Dict::new();
     directive.insert("text".into(), Value::str(text));

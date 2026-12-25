@@ -228,6 +228,20 @@ fn a_tool_that_declares_it_is_refused_whole() {
     }
 }
 
+/// A blank in a sentence is told like any other gap, but the numbers are right, so nothing is refused.
+#[test]
+fn a_blank_in_the_wording_refuses_no_action() {
+    let wording =
+        [json!({"log": {"message": "{nickname} casts off."}}), json!({"narrate": "{nickname} waves."})];
+    for says in wording {
+        let effects = json!([says, set("_out", "1 + 1")]);
+        let tools = json!({"hail": {"failed_values": "refuse", "parameters": [{"name": "mood"}], "effects": effects}});
+        let (result, failed) = run_all(tools);
+        assert_eq!(out(&result), Value::Int(2));
+        assert_eq!(failed.iter().map(|one| one.value.as_str()).collect::<Vec<_>>(), ["{nickname}"]);
+    }
+}
+
 #[test]
 fn a_tool_that_declares_it_runs_when_every_value_is_worked_out() {
     let effects = json!([set("_out", "value_or(definitions.home_ports['Heron'], 'none')")]);

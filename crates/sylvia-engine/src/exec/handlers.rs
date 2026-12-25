@@ -8,7 +8,7 @@ use super::effects::{
     resolve_value, to_int,
 };
 use super::error::ExecError;
-use super::template::{resolve_template, without_placeholders};
+use super::template::{resolve_template, resolve_wording, without_placeholders};
 use super::tool::ToolHost;
 use crate::dice::RollResult;
 use crate::dice_expr::parse_dice_expr;
@@ -901,7 +901,7 @@ pub(crate) fn handle_request_choice(
     if choice_id.is_empty() || prompt.is_empty() || !store_as.starts_with('_') {
         return Err(invalid("request declaration is invalid"));
     }
-    let rendered_prompt = resolve_template(prompt, ctx);
+    let rendered_prompt = resolve_wording(prompt, ctx);
     let mut options: Vec<MechanicsChoiceOption> = Vec::new();
     for raw in raw_options.iter() {
         let Value::Dict(option) = raw else { return Err(invalid("choice option is invalid")) };
@@ -917,7 +917,7 @@ pub(crate) fn handle_request_choice(
         if options.iter().any(|o| o.option_id == **id) || label.is_empty() {
             return Err(invalid("choice option is invalid"));
         }
-        let rendered = option_label(resolve_template(label, ctx), id);
+        let rendered = option_label(resolve_wording(label, ctx), id);
         options.push(MechanicsChoiceOption { option_id: id.to_string(), label: rendered });
     }
     if !(2..=16).contains(&options.len()) {

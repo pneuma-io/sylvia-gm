@@ -8,7 +8,7 @@ use super::effects::{resolve_value, to_int};
 use super::error::ExecError;
 use super::handlers::{resolve_collection, sort_by_key};
 use super::procedures::{trigger_procedure, TriggerCall};
-use super::template::{resolve_params, resolve_template};
+use super::template::{resolve_params, resolve_template, resolve_wording};
 use super::tool::ToolHost;
 use crate::expr::value::{py_eq, Dict, Value};
 use std::sync::Arc;
@@ -603,7 +603,7 @@ pub(crate) fn handle_clock_create(body: &Value, ctx: &mut ExecutionContext<'_>) 
     let mut thresholds = Dict::new();
     for (key, value) in &thresholds_raw {
         if let Ok(number) = sylvia_base::text::parse_int(key) {
-            thresholds.insert(number.to_string(), Value::str(resolve_template(&value.to_str(), ctx)));
+            thresholds.insert(number.to_string(), Value::str(resolve_wording(&value.to_str(), ctx)));
         }
     }
     let metadata_raw = match get(map, "metadata", Value::dict(Dict::new())) {
