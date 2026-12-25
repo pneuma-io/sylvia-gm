@@ -10,7 +10,7 @@
 
 use super::actions::{execute_action_in_work, ActionError, ActionExecution, ExecuteOptions};
 use super::picks;
-use super::queued_steps::{self, Queued};
+use super::queued_steps::{self, Queued, NOT_NOW};
 use crate::common::{rejected, rejected_with};
 use crate::package_mechanic::{PlayerActionChecker, Seen};
 use crate::player_actions::{Confirmation, ResponsePolicy};
@@ -791,9 +791,6 @@ pub(super) fn fill_copied_inputs(control: &mut ResolvedControl) {
 pub(super) fn no_rule() -> Failure {
     rejected_with("This Ruleset has no rule for this action", "panel_action_unavailable")
 }
-
-/// What the player reads when the rules withdraw a tool and none of its conditions says why.
-pub(super) const NOT_NOW: &str = "This action isn't available right now";
 
 /// Why a panel action's rule can't be used now, in the player's words: the game isn't in play,
 /// the Ruleset's feature is off, or the Ruleset's own check of the action names what is missing.
