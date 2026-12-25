@@ -2136,6 +2136,9 @@ html[data-host-platform='linux']
   color: var(--text-bright);
   font-variant-numeric: tabular-nums;
 }
+.level-up-card .lu-gives dd small {
+  color: var(--text-dim);
+}
 .level-up-card .lu-error {
   margin: 6px 0;
   color: var(--hostile);

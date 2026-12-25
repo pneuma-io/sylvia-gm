@@ -153,6 +153,41 @@ function cardFor(picks = {}, extra = {}) {
   };
 }
 
+/** What the rules recommend for the bard's level, as `cardFor` keeps it. */
+const RECOMMENDED = cardFor({
+  choice: { expertise: ['performance', 'persuasion'] },
+  spell_learning: { bard_spells: ['healing_word'] },
+}).picks;
+
+/**
+ * The owner's answer to `character_offer` with `recommended`: each of `levels` with its choices.
+ * `left` is the level that needs the player.
+ */
+function recommendedFor(levels, { left = null, ...extra } = {}) {
+  return {
+    character: 'neri',
+    name: 'Neri Vale',
+    campaign_revision: 7,
+    levels: levels.map((level) => ({
+      next_level: level,
+      picks: RECOMMENDED,
+      choices: [
+        { label: 'Class', options: [`Bard ${level}`], from: 'default' },
+        { label: 'Subclass', options: ['College of Lore'], from: 'only' },
+        { label: 'Expertise', options: ['Performance', 'Persuasion'], from: 'recommended' },
+        { label: 'New Bard spells', options: ['Healing Word'], from: 'recommended' },
+      ],
+      gives: [
+        { label: 'Character', value: extra.name || 'Neri Vale' },
+        { label: 'Level', value: level },
+        { label: 'Maximum HP', value: 3 + 6 * level },
+      ],
+    })),
+    left,
+    ...extra,
+  };
+}
+
 /** A level that is earned while something else, a fight, keeps it closed. */
 const waitingOffer = (extra = {}) => ({
   ...cardFor(),
@@ -179,4 +214,4 @@ const oldRulesOffer = (extra = {}) => ({
   ...extra,
 });
 
-module.exports = { cardFor, choice, oldRulesOffer, option, waitingOffer };
+module.exports = { cardFor, choice, oldRulesOffer, option, RECOMMENDED, recommendedFor, waitingOffer };

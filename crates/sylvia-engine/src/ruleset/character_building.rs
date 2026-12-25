@@ -23,7 +23,7 @@
 //!   derive: [{set: {field, value}, condition}]   # computed state, after every apply
 //! ```
 //!
-//! A choice is `{id, label, label_from, pick, when, default, options, then, ...}`; `pick` is one of
+//! A choice is `{id, label, label_from, pick, when, default, recommended, options, then, ...}`; `pick` is one of
 //! [`Pick`]. A flow's `facts` tool runs before its choices are offered, on a copy of the character
 //! that is thrown away; what it publishes is read as `facts` (a loop over the character's lists,
 //! which an expression can't write, belongs there). This
@@ -136,6 +136,9 @@ pub struct Choice {
     /// The answer the player's card starts with, for them to keep or change. A caller that leaves
     /// the choice out is still told to answer it.
     pub default: Option<String>,
+    /// `one`, `many` and `allocate`: the option ids the Ruleset recommends, best first. Read only when
+    /// the player asks for the recommended choices, which they see before anything is applied.
+    pub recommended: Option<String>,
     pub options: Option<Options>,
     /// `many` only.
     pub count: Option<Count>,
@@ -539,6 +542,7 @@ impl Reader {
                 "pick",
                 "when",
                 "default",
+                "recommended",
                 "options",
                 "count",
                 "points",
@@ -592,6 +596,7 @@ impl Reader {
         };
         let when = self.expression(map, "when", path, false);
         let default = self.expression(map, "default", path, false);
+        let recommended = self.expression(map, "recommended", path, false);
         let pick = pick?;
         let expects = |key: &str| match key {
             "options" => pick != Pick::Text,
@@ -599,9 +604,10 @@ impl Reader {
             "points" => pick == Pick::Allocate,
             "values" => pick == Pick::Assign,
             "max_length" | "into" => pick == Pick::Text,
+            "recommended" => matches!(pick, Pick::One | Pick::Many | Pick::Allocate),
             _ => true,
         };
-        for key in ["options", "count", "points", "values", "max_length", "into"] {
+        for key in ["options", "count", "points", "values", "max_length", "into", "recommended"] {
             let present = map.get(key).is_some_and(|value| !value.is_null());
             let required = expects(key) && matches!(key, "options" | "count" | "points" | "values" | "into");
             if present && !expects(key) {
@@ -624,6 +630,14 @@ impl Reader {
             Some(value) if expects("options") => self.options(value, &format!("{path}.options"), pick),
             _ => None,
         };
+        if recommended.is_some() && options.as_ref().is_some_and(|options| options.cost.is_some()) {
+            self.report(
+                "character_building_field",
+                &format!("{path}.recommended"),
+                "A choice whose points have a 'cost' doesn't take 'recommended'.",
+                "Remove 'recommended', so that the player places these points.",
+            );
+        }
         let count = match map.get("count") {
             Some(range) if range.is_object() && pick == Pick::Many => {
                 let at = format!("{path}.count");
@@ -716,6 +730,7 @@ impl Reader {
             pick,
             when,
             default,
+            recommended,
             options,
             count,
             points,
@@ -1586,6 +1601,17 @@ tools:
             codes(&section("facts", "text(sheet.id)", "apply_creation")),
             [("character_building_expression_root", at("choices[1].options.aside"))]
         );
+        let mut recommending = section("facts", "text(option.id)", "apply_creation");
+        recommending["advancement"]["choices"][1]["recommended"] = json!("definitions.advised");
+        let advised = parse(&recommending, &tools()).unwrap().advancement.unwrap();
+        assert_eq!(advised.flow.choices[1].recommended.as_deref(), Some("definitions.advised"));
+        let mut bought = minimal();
+        bought["advancement"]["choices"] = json!([{
+            "id": "drills", "label": "Drills", "pick": "allocate", "points": "4",
+            "recommended": "definitions.advised",
+            "options": {"from": "definitions.drills", "label": "option.id", "cost": "amount * 2"},
+        }]);
+        assert_eq!(codes(&bought), [("character_building_field", at("choices[0].recommended"))]);
         assert_eq!(
             codes(&section("facts", "text(option.id)", "award_ranks")),
             [("character_building_award_tool", at("awarded_by[0]"))]

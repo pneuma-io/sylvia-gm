@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { runFrontend } = require('./frontend_sources.cjs');
-const { cardFor, choice, oldRulesOffer, option, waitingOffer } = require('./level_up_rules.cjs');
+const { cardFor, choice, oldRulesOffer, option, recommendedFor, waitingOffer } = require('./level_up_rules.cjs');
 
 const sandbox = { window: {}, document: { addEventListener() {} } };
 runFrontend(sandbox, {
@@ -193,7 +193,40 @@ test("a companion's card comes after the player's own, folded", () => {
   assert.doesNotMatch(own, /<details class="lu-companion"/);
   assert.match(companion, /Bram: level 1 → 2/);
   assert.match(companion, /<details class="lu-companion"[^>]*><summary>Choose what level 2 gives Bram<\/summary>/);
-  assert.match(companion, /data-level-up-take/);
+  // Its choices are read when the player opens it.
+  assert.doesNotMatch(companion, /data-level-up-take/);
+});
+
+// A companion's open card, with what the rules recommend.
+function recommendedCard(levels, extra = {}, held = {}) {
+  fresh();
+  const bram = cardFor({}, { character: 'bram', name: 'Bram', played: false, earned_level: 4 });
+  draftOf('s', bram).plan = recommendedFor(levels, { character: 'bram', name: 'Bram', ...extra });
+  return levelUpCardMarkup('s', bram, held);
+}
+
+test("a companion's card lists every pick of every waiting level by name before anything is taken", () => {
+  const html = recommendedCard([2, 3, 4]);
+  assert.match(html, /<summary>Choose what levels 2 to 4 give Bram<\/summary>/);
+  assert.match(html, /<b>Recommended<\/b> choices for Bram/);
+  for (const level of [2, 3, 4]) assert.match(html, new RegExp(`<b>Level ${level}</b>`));
+  assert.equal(html.match(/<dt>Expertise<\/dt><dd>Performance, Persuasion<\/dd>/g).length, 3);
+  assert.equal(html.match(/<dd>College of Lore <small>Nothing else to choose<\/small><\/dd>/g).length, 3);
+  assert.match(html, /<dt>Maximum HP<\/dt><dd>27<\/dd>/);
+  assert.match(html, /data-level-up-own>Choose myself<\/button>/);
+  assert.match(html, /data-level-up-take>Level up to 4<\/button>/);
+
+  const busy = recommendedCard([2], {}, { busy: true });
+  assert.match(busy, /Sylvia is working\. You can level up when the turn ends\./);
+  assert.match(busy, /data-level-up-take disabled/);
+});
+
+test('a level that needs the player ends the recommended ones and says what it asks', () => {
+  const open = recommendedCard([2, 3], { left: { next_level: 4, open: ['Wild Shape forms'], refused: null } });
+  assert.match(open, />Level up to 3<\/button>/);
+  assert.match(open, /Level 4 needs a choice from you: Wild Shape forms\. Bram&#39;s next card asks for it\./);
+  const refused = recommendedCard([2, 3], { left: { next_level: 4, open: [], refused: 'A hand must be free.' } });
+  assert.match(refused, /Level 4 can&#39;t be taken like this: A hand must be free\./);
 });
 
 test('choices sent from an earlier version keep their marker in the story', () => {

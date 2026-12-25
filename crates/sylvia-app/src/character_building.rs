@@ -22,6 +22,7 @@
 pub(crate) mod action;
 pub(crate) mod card;
 mod guide;
+pub(crate) mod recommend;
 
 use crate::package_mechanic::{runtime_parameters, PackageHost};
 use crate::package_runtime::{parse_runtime, PackageRuntimeFailure, RuntimeBytes};
@@ -176,7 +177,8 @@ impl ToolHost for SheetHost {
 }
 
 /// Defects that leave a sentence short but what is allowed known.
-pub const TEXT_DEFECTS: [&str; 3] = ["ruleset_reason_placeholder", "ruleset_label", "ruleset_default"];
+pub const TEXT_DEFECTS: [&str; 4] =
+    ["ruleset_reason_placeholder", "ruleset_label", "ruleset_default", "ruleset_recommended"];
 
 /// A choice none of its options could answer (every one taken already, say). It isn't offered,
 /// and the level goes ahead without a pick for it; an apply tool that can't do without the pick
@@ -221,6 +223,9 @@ pub struct OfferedChoice {
     pub max_length: Option<usize>,
     /// The answer the player's card starts with.
     pub default: Option<Json>,
+    /// The option ids the Ruleset recommends, best first, for [`Rules::recommend`] alone.
+    #[serde(skip)]
+    pub recommended: Vec<String>,
 }
 
 impl OfferedChoice {
@@ -1034,6 +1039,7 @@ impl Rules {
             values: None,
             max_length: (choice.pick == Pick::Text).then_some(choice.max_length),
             default: None,
+            recommended: Vec::new(),
         };
         // Only the card reads it: one that can't be worked out leaves the choice for the player.
         if let Some(default) = &choice.default {
@@ -1044,6 +1050,16 @@ impl Rules {
                     "ruleset_default",
                     Some(&choice.id),
                     format!("{at}.default: {error}"),
+                )),
+            }
+        }
+        if let Some(recommended) = &choice.recommended {
+            match self.eval(recommended, scope).and_then(|value| option_ids(&value)) {
+                Ok(ids) => offered.recommended = ids,
+                Err(error) => defects.push(Finding::ruleset(
+                    "ruleset_recommended",
+                    Some(&choice.id),
+                    format!("{at}.recommended: {error}"),
                 )),
             }
         }
@@ -1099,13 +1115,7 @@ impl Rules {
                         let value = self
                             .eval(expression, &option_scope)
                             .map_err(|error| defect("options.needs", error))?;
-                        match json_safe(&value) {
-                            Ok(Json::Null) => Vec::new(),
-                            Ok(Json::Array(ids)) if ids.iter().all(Json::is_string) => {
-                                ids.iter().filter_map(Json::as_str).map(str::to_owned).collect()
-                            }
-                            _ => return Err(defect("options.needs", "gives no list of option ids".into())),
-                        }
+                        option_ids(&value).map_err(|error| defect("options.needs", error))?
                     }
                 };
                 let max = match &options.max {
@@ -1906,6 +1916,17 @@ fn option_rows(from: &Value) -> Vec<Value> {
         Value::List(items) | Value::Tuple(items) => items.iter().map(|item| row(None, item)).collect(),
         Value::Dict(map) => map.iter().map(|(key, item)| row(Some(key), item)).collect(),
         _ => Vec::new(),
+    }
+}
+
+/// A list of option ids an expression gave; null is an empty one.
+fn option_ids(value: &Value) -> Result<Vec<String>, String> {
+    match json_safe(value) {
+        Ok(Json::Null) => Ok(Vec::new()),
+        Ok(Json::Array(ids)) if ids.iter().all(Json::is_string) => {
+            Ok(ids.iter().filter_map(Json::as_str).map(str::to_owned).collect())
+        }
+        _ => Err("gives no list of option ids".into()),
     }
 }
 

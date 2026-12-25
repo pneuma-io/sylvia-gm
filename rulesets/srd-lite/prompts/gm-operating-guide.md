@@ -227,9 +227,10 @@ works out what the level brings:
 features, proficiencies, spell slots and uses, Hit Points, Armor Class and Speed. If a choice is
 missing or not allowed, nothing changes and the refusal lists every choice still open, its options
 and the names `picks` takes: use what the player already said, and ask for only what is left, in one
-line. You may propose a companion's level with choices in character for them; call with empty `picks`
-to see what is open. The player confirms every level you propose. Apply one level at a time until the
-earned target is reached.
+line. Never say you will level a companion later: their card has recommended choices the player can
+take at once. If the player asks you to choose, propose the level now with choices in character for
+them; call with empty `picks` to see what is open. The player confirms every level you propose. Apply
+one level at a time until the earned target is reached.
 A character whose class levels grant Expertise but who has none recorded gets it recorded once with
 `record_srd_expertise`, from their notes or the player.
 A character whose notes name an Eldritch Invocation or a Metamagic option the sheet doesn't list

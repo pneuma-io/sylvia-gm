@@ -121,3 +121,65 @@ fn a_card_says_the_highest_level_already_earned() {
     // Rank 3 takes 5 marks and rank 4, the last, 8.
     assert_eq!([5, 7, 8, 100].map(earned), [Some(3), Some(3), Some(4), Some(4)]);
 }
+
+/// The practice Ruleset with these `recommended` keys on the oath and the boon, over two lists.
+fn recommending(oaths: &str, boons: &str) -> Rules {
+    let lists = "  advised: {oaths: [mend, ward], boons: [bulwark, poultice, salve], foes: [bulwark]}\n";
+    let runtime = changed(RUNTIME, "character_building:\n", &format!("{lists}character_building:\n"));
+    let when = "      when: definitions.ranks[next_level].oath == true";
+    let runtime = changed(&runtime, when, &format!("      recommended: {oaths}\n{when}"));
+    let when = "        when: chosen.oath.grants_boon";
+    declared_rules(&changed(&runtime, when, &format!("        recommended: {boons}\n{when}")))
+}
+
+/// Each answered choice as `[label, options, from]`, the choices left open, and whether the level
+/// could be taken.
+fn recommended(rules: &Rules, character: &Character) -> (Vec<Json>, Vec<String>, bool) {
+    let level = rules.recommend(Stage::Advancement, character, &campaign());
+    let choices = level.choices.iter().map(|choice| json!([choice.label, choice.options, choice.from]));
+    (choices.collect(), level.open, level.card.ready)
+}
+
+#[test]
+fn the_recommended_answers_are_the_first_ones_left() {
+    let ash = created();
+    let oath = json!(["Oath sworn at this rank", ["Mending oath"], "recommended"]);
+    // The bulwark belongs to the other oath, so the poultice is the first boon left.
+    let rules = recommending("definitions.advised.oaths", "definitions.advised.boons");
+    let boon = json!(["Boon", ["Poultice"], "recommended"]);
+    assert_eq!(recommended(&rules, &ash), (vec![oath.clone(), boon], Vec::new(), true));
+    // The player's own card and the action know nothing of them.
+    assert_eq!(card(&rules, &ash, json!({})).picks, json!({}));
+    // A choice with no recommended option left stays open.
+    let rules = recommending("definitions.advised.oaths", "definitions.advised.foes");
+    assert_eq!(recommended(&rules, &ash), (vec![oath], vec!["Boon".to_owned()], false));
+}
+
+#[test]
+fn a_recommendation_keeps_the_default_and_takes_the_only_option_left() {
+    let when = "      when: definitions.ranks[next_level].oath == true";
+    let both = format!("      default: \"'ward'\"\n      recommended: definitions.boons\n{when}");
+    let rules = declared_rules(&changed(RUNTIME, when, &both));
+    // A list that can't be read is the author's mistake, and the level goes on without it.
+    let level = rules.recommend(Stage::Advancement, &created(), &campaign());
+    assert_eq!(codes(&level.card.offer.findings), ["ruleset_recommended"]);
+    let ward = json!(["Oath sworn at this rank", ["Warding oath"], "default"]);
+    assert_eq!(recommended(&rules, &created()), (vec![ward], Vec::new(), true));
+
+    let mut third = created();
+    third.state["rank"] = json!(3);
+    let open = recommended(&rules, &third);
+    assert_eq!(open, (Vec::new(), vec!["Burden to set down".to_owned()], false));
+    third.state["burdens"] = json!(["grudge"]);
+    let grudge = json!(["Burden to set down", ["grudge"], "only"]);
+    assert_eq!(recommended(&rules, &third), (vec![grudge], Vec::new(), true));
+}
+
+#[test]
+fn rules_that_recommend_nothing_say_so() {
+    assert!(!rules().recommends());
+    assert!(!starting_on("\"'mend'\"").recommends());
+    let nested = "        when: chosen.oath.grants_boon";
+    let nested = changed(RUNTIME, nested, &format!("        recommended: definitions.none\n{nested}"));
+    assert!(declared_rules(&nested).recommends(), "a choice asked after another counts too");
+}

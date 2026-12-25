@@ -1,0 +1,161 @@
+//! The choices the Ruleset recommends for a level.
+//!
+//! A choice may name the options it recommends, best first (`recommended`). [`Rules::recommend`]
+//! answers every choice a level needs from them: the first ones the character can still take, or every
+//! option when no more are left than the level needs. A choice with a `default` keeps it. A choice
+//! without enough recommended options stays open, for the player. Nothing is applied here.
+
+use super::{Character, Json, OfferedChoice, OfferedOption, Rules, Stage};
+use crate::character_building::card::Card;
+use serde::Serialize;
+use serde_json::json;
+use std::collections::{BTreeMap, BTreeSet};
+use sylvia_base::JsonMap;
+use sylvia_engine::ruleset::character_building::Choice;
+
+/// One choice of a recommendation, in player words.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct RecommendedChoice {
+    pub label: String,
+    pub options: Vec<String>,
+    pub from: AnswerFrom,
+}
+
+/// Where a recommendation's answer to a choice comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AnswerFrom {
+    /// The choice's own `default`.
+    Default,
+    /// The choice's `recommended` options.
+    Recommended,
+    /// These were the only options left.
+    Only,
+}
+
+/// A level's card answered with what the Ruleset recommends.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Recommendation {
+    pub card: Card,
+    pub choices: Vec<RecommendedChoice>,
+    /// The labels of the choices left to the player.
+    pub open: Vec<String>,
+}
+
+impl Rules {
+    /// Whether any choice of a level names options it recommends.
+    pub fn recommends(&self) -> bool {
+        fn any(choices: &[Choice]) -> bool {
+            choices.iter().any(|choice| choice.recommended.is_some() || any(&choice.then))
+        }
+        self.declaration().advancement.as_ref().is_some_and(|advancement| any(&advancement.flow.choices))
+    }
+
+    /// The card for `character` with the recommended answers.
+    pub fn recommend(&self, stage: Stage, character: &Character, campaign: &Json) -> Recommendation {
+        let mut card = self.card(stage, character, &json!({}), campaign);
+        // Each answer can open, close or narrow the choices after it, so they are given one at a time.
+        let mut given = BTreeMap::new();
+        loop {
+            let mut open = card.offer.choices.iter().filter(|choice| card.missing.contains(&choice.key()));
+            let answer = open.find_map(|choice| {
+                let key = Some(choice.key()).filter(|key| !given.contains_key(key))?;
+                let (answer, from) = recommended_answer(choice)?;
+                Some((with_answer(&card.picks, choice, answer), key, from))
+            });
+            let Some((picks, key, from)) = answer else { break };
+            given.insert(key, from);
+            card = self.card(stage, character, &picks, campaign);
+        }
+        let answered = |choice: &&OfferedChoice| !card.missing.contains(&choice.key());
+        let choices = card.offer.choices.iter().filter(answered);
+        let choices = choices
+            .map(|choice| RecommendedChoice {
+                label: choice.label.clone(),
+                options: names(choice, choice.answer(&card.picks)),
+                from: given.get(&choice.key()).copied().unwrap_or(AnswerFrom::Default),
+            })
+            .filter(|choice| !choice.options.is_empty())
+            .collect();
+        let open = card.offer.choices.iter().filter(|choice| !answered(choice));
+        let open = open.map(|choice| choice.label.clone()).collect();
+        Recommendation { choices, open, card }
+    }
+}
+
+/// The recommended answer to `choice`, and where it comes from. `None` when too few recommended
+/// options are left.
+fn recommended_answer(choice: &OfferedChoice) -> Option<(Json, AnswerFrom)> {
+    let left: Vec<&OfferedOption> = choice.options.iter().filter(|option| option.available).collect();
+    let need = match choice.pick {
+        "one" => 1,
+        "many" => usize::try_from(choice.count?.0).ok()?,
+        "allocate" => return Some((points(choice, &left)?, AnswerFrom::Recommended)),
+        _ => return None,
+    };
+    let (ids, from) = if left.len() == need {
+        (left.iter().map(|option| option.id.as_str()).collect(), AnswerFrom::Only)
+    } else {
+        (best(choice, &left, need)?, AnswerFrom::Recommended)
+    };
+    Some((if choice.pick == "one" { json!(ids[0]) } else { json!(ids) }, from))
+}
+
+/// The first `need` recommended options that are left, each with the options it is picked with.
+fn best<'a>(choice: &OfferedChoice, left: &[&'a OfferedOption], need: usize) -> Option<Vec<&'a str>> {
+    let mut taken: Vec<&str> = Vec::new();
+    for id in &choice.recommended {
+        let Some(option) = left.iter().find(|option| option.id == *id) else { continue };
+        let with = option.needs.iter().chain([&option.id]);
+        let with = with.filter_map(|id| left.iter().find(|option| option.id == *id));
+        let new: BTreeSet<&str> =
+            with.map(|option| option.id.as_str()).filter(|id| !taken.contains(id)).collect();
+        if taken.len() + new.len() <= need {
+            taken.extend(new);
+        }
+        if taken.len() == need {
+            return Some(taken);
+        }
+    }
+    None
+}
+
+/// Every point on the recommended options in turn, each as high as it goes.
+fn points(choice: &OfferedChoice, left: &[&OfferedOption]) -> Option<Json> {
+    let mut points = choice.points?;
+    let mut placed = JsonMap::new();
+    for id in &choice.recommended {
+        let Some(option) = left.iter().find(|option| option.id == *id) else { continue };
+        let here = option.max.unwrap_or(points).min(points);
+        if here > 0 && !placed.contains_key(id) {
+            placed.insert(id.clone(), here.into());
+            points -= here;
+        }
+    }
+    (points == 0).then_some(Json::Object(placed))
+}
+
+fn with_answer(picks: &Json, choice: &OfferedChoice, answer: Json) -> Json {
+    let mut picks = picks.clone();
+    match &choice.row {
+        None => picks[&choice.id] = answer,
+        Some(row) => picks[&choice.id][row] = answer,
+    }
+    picks
+}
+
+/// The options `answer` takes, by name, each with the points on it.
+fn names(choice: &OfferedChoice, answer: Option<&Json>) -> Vec<String> {
+    let name = |id: &str| {
+        let option = choice.options.iter().find(|option| option.id == id);
+        option.map_or_else(|| id.to_owned(), |option| option.label.clone())
+    };
+    match answer {
+        Some(Json::String(id)) => vec![name(id)],
+        Some(Json::Array(ids)) => ids.iter().filter_map(Json::as_str).map(name).collect(),
+        Some(Json::Object(placed)) => {
+            placed.iter().map(|(id, points)| format!("{} +{points}", name(id))).collect()
+        }
+        _ => Vec::new(),
+    }
+}

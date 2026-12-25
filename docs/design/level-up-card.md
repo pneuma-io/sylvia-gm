@@ -40,7 +40,13 @@ gains 6 goes to 10 of 15.
   which follows its closing message.
 - There's one card per party member with an earned, unapplied level. The player's own come first.
   A companion's card is folded: it names the companion and the level, and opens when the player presses
-  "Choose what level 2 gives Wren". Nothing about the level waits for Sylvia.
+  "Choose what levels 2 to 5 give Wren". Nothing about the level waits for Sylvia.
+- A companion's open card lists every level waiting for them with the choices the Ruleset recommends
+  (`recommended`), each pick by name and what each level gives. "Level up to 5" takes them one after
+  the other with exactly those picks; if one is refused, the levels before it stay and the next card
+  says why. If the game moved on and the choices changed, the card shows the new ones first and takes
+  nothing. "Choose myself" gives the card the player's own character has. Three companions four levels
+  behind take six presses: open and take, for each.
 - An adventure that starts above the party's level opens after the player's own starting levels. The
   companions' can be taken before or after that.
 - If the award isn't in the loaded history (an older page, or an earned level from campaign
@@ -55,6 +61,7 @@ gains 6 goes to 10 of 15.
 | --- | --- | --- |
 | Open | The level is earned and not taken. | The choice sections, each marked Done or Needed. **Level up** is off until every needed choice is made. |
 | Ready | Every choice is made. | What the level gives, with a range where a die is still to be rolled. **Level up** is on. |
+| Recommended | A companion's card is open and the Ruleset recommends choices. | Each waiting level with its picks and what it gives, "Choose myself" and **Level up**. |
 | Taking | The button was pressed. | "Taking the level…" |
 | Taken | The level is saved. | The result card, titled "Level 2 reached", with a "New" row. If another level is due, a new card opens: one level at a time. |
 | Refused | The rules refused the press, or the campaign changed under the card. | The reason, on the card. The choices are kept and nothing has changed. |

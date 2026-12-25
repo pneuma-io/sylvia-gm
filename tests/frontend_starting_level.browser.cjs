@@ -14,7 +14,7 @@ const path = require('node:path');
 const { TEST_TIMEOUT_MS } = require('./browser_timeouts.cjs');
 const { ScriptedOwner } = require('./stop_resume/scripted-owner.cjs');
 const { launchBrowser, hostContext, openSylvia, controls } = require('./stop_resume/journey-page.cjs');
-const { cardFor } = require('./level_up_rules.cjs');
+const { cardFor, recommendedFor } = require('./level_up_rules.cjs');
 
 const SHOTS = process.env.SYLVIA_STARTING_LEVEL_SHOTS || null;
 async function shot(page, name, locator = null) {
@@ -69,6 +69,12 @@ class StartingLevelOwner extends ScriptedOwner {
       earned_level: this.levels[character].at(-1),
       campaign_revision: this.campaigns.find((c) => c.campaign_id === 'campaign-ashfall').revision,
     });
+  }
+
+  // Every starting level a character still has to take, with the choices the rules recommend.
+  recommended(character) {
+    const { name, campaign_revision } = this.offer(character);
+    return recommendedFor(this.levels[character], { character, name, campaign_revision });
   }
 
   // The level's story entry, as the owner saves a player's own action.
@@ -178,7 +184,8 @@ class StartingLevelOwner extends ScriptedOwner {
         this.saveOpening(c);
         return { canonical: [c.canonical.at(-1)], receipts: [] };
       },
-      character_offer: ({ character, picks }) => this.offer(character, picks),
+      character_offer: ({ character, picks, recommended }) =>
+        recommended ? this.recommended(character) : this.offer(character, picks),
       preview_player_action: ({ expectedRevision }) => {
         if (expectedRevision !== ashfall(this).revision) throw new Error('stale_revision: The campaign has changed.');
         return { confirmation_required: false, confirmation: 'token', preview: null };
@@ -367,7 +374,7 @@ test(
     await journey(owner, { width: 1920, height: 1032 }, async (page, ui) => {
       await startReadyCampaign(page);
       const [mine, companion] = [card(page), card(page, 'wren')];
-      const open = companion.getByText(/^Choose what level \d gives Wren$/);
+      const open = companion.getByText(/^Choose what levels? \d.* gives? Wren$/);
       await mine.waitFor();
       assert.deepEqual(
         await page.locator('[data-level-up-card] h3').allTextContents(),
@@ -376,6 +383,9 @@ test(
       );
       assert.equal(await take(companion).isVisible(), false, "a companion's card is folded");
       await open.click();
+      await companion.getByRole('button', { name: 'Level up to 3', exact: true }).waitFor();
+      await shot(page, 'starting-companion-recommended');
+      await companion.getByRole('button', { name: 'Choose myself' }).click();
       await pickAll(companion);
       await shot(page, 'starting-companion');
       await take(companion).click();
@@ -386,8 +396,9 @@ test(
       await take(mine).click();
       await ui.story.getByText(OPENING).waitFor();
       assert.equal(starts(owner).length, 1);
+      // The last level takes one press, with the choices the card lists.
       await open.click();
-      await pickAll(companion);
+      await companion.getByText('Performance, Persuasion').waitFor();
       await shot(page, 'companion-after-the-opening');
       await take(companion).click();
       await companion.waitFor({ state: 'detached' });

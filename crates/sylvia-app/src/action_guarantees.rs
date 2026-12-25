@@ -333,7 +333,7 @@ fn resolve_open(
 
 /// `context` after `outcome`: its state roots and participants' data replaced as the outcome
 /// commits them.
-fn applied(namespace: &str, context: &MechanicContext, outcome: &MechanicOutcome) -> MechanicContext {
+pub(crate) fn applied(namespace: &str, context: &MechanicContext, outcome: &MechanicOutcome) -> MechanicContext {
     let mut next = context.clone();
     for mutation in &outcome.mutations {
         let key = if mutation.namespace == namespace {

@@ -174,7 +174,8 @@ When characters gain levels, declare `character_building.advancement`: its choic
 that applies them and the public `action` that takes a level. The player's level card is drawn from it.
 List the actions that award a level in `awarded_by`. Give an option `needs` when it can only be picked
 with another, and `aside` for a few characters at its edge. Give a choice a `default` only where one
-answer is usual and loses nothing, never where the character keeps the pick.
+answer is usual and loses nothing, never where the character keeps the pick. Give lasting picks a
+`recommended` list instead, best first: a companion's card shows those picks and takes them in one press.
 
 For a deliberately small Ruleset or advanced low-level control, the guarded direct-runtime layout
 (`package.json` plus `files/runtime/ruleset.yaml`) remains available. Treat it as the explicit
