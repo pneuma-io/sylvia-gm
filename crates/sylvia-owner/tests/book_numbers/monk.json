@@ -1,0 +1,3430 @@
+{
+ "format": "book-numbers/1",
+ "source": {
+  "title": "System Reference Document 5.2.1",
+  "sha256": "8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87",
+  "page_numbers": "printed page = PDF page",
+  "attribution": "This work includes material from the System Reference Document 5.2.1 (\"SRD 5.2.1\") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode."
+ },
+ "class": "monk",
+ "counts": {
+  "headings": 26,
+  "cases": 147,
+  "stated": 108,
+  "derived": 37,
+  "ruled": 2,
+  "assumed": 0,
+  "points_the_book_leaves_open": 2,
+  "of_those_ruled": 2
+ },
+ "core_traits": {
+  "primary_ability": "Dexterity and Wisdom",
+  "hit_die": "d8",
+  "saving_throws": [
+   "Strength",
+   "Dexterity"
+  ],
+  "skills_chosen": 2,
+  "weapons": "Simple, and Martial with Light",
+  "tools": "one Artisan’s Tools or Musical Instrument",
+  "armor": "none",
+  "page": 49
+ },
+ "tables": {
+  "martial_arts": [
+   "1d6",
+   "1d6",
+   "1d6",
+   "1d6",
+   "1d8",
+   "1d8",
+   "1d8",
+   "1d8",
+   "1d8",
+   "1d8",
+   "1d10",
+   "1d10",
+   "1d10",
+   "1d10",
+   "1d10",
+   "1d10",
+   "1d12",
+   "1d12",
+   "1d12",
+   "1d12"
+  ],
+  "focus_points": [
+   0,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   20
+  ],
+  "unarmored_movement": [
+   0,
+   10,
+   10,
+   10,
+   10,
+   15,
+   15,
+   15,
+   15,
+   20,
+   20,
+   20,
+   20,
+   25,
+   25,
+   25,
+   25,
+   30,
+   30,
+   30
+  ]
+ },
+ "features": [
+  {
+   "name": "Martial Arts",
+   "ruleset_id": "martial_arts",
+   "subclass": null,
+   "level": 1,
+   "repeated": null,
+   "changes": [
+    {
+     "level": 5,
+     "what": "1d8"
+    },
+    {
+     "level": 11,
+     "what": "1d10"
+    },
+    {
+     "level": 17,
+     "what": "1d12"
+    }
+   ],
+   "book": {
+    "heading": "Level 1: Martial Arts",
+    "pages": [
+     50
+    ],
+    "quotes": [
+     "Simple Melee weapons",
+     "Martial Melee weapons that have the Light property",
+     "You gain the following benefits while you are unarmed or wielding only Monk weapons and you aren’t wearing armor or wielding a Shield.",
+     "Bonus Unarmed Strike. You can make an Unarmed Strike as a Bonus Action.",
+     "You can roll 1d6 in place of the normal damage of your Unarmed Strike or Monk weapons. This die changes as you gain Monk levels, as shown in the Martial Arts column of the Monk Features table.",
+     "You can use your Dexterity modifier instead of your Strength modifier for the attack and damage rolls of your Unarmed Strikes and Monk weapons.",
+     "when you use the Grapple or Shove option of your Unarmed Strike, you can use your Dexterity modifier instead of your Strength modifier to determine the save DC."
+    ],
+    "related": [
+     {
+      "page": 190,
+      "quote": "The DC for the saving throw and any escape attempts equals 8 plus your Strength modifier and Proficiency Bonus."
+     }
+    ]
+   },
+   "numbers": {
+    "needs": "unarmed or only Monk weapons; no armor; no Shield",
+    "monk_weapons": [
+     "Simple Melee weapons",
+     "Martial Melee weapons with Light"
+    ],
+    "bonus_action": "one Unarmed Strike",
+    "die": "Martial Arts column",
+    "dexterity": "for attack and damage rolls, and Grapple and Shove DCs"
+   },
+   "cases": [
+    {
+     "id": "monk.martial_arts/unarmed",
+     "situation": "Unarmed Strike with Dexterity 17, Strength 10; the d6 shows 4.",
+     "inputs": {
+      "monk_level": 1,
+      "dex": 17,
+      "str": 10,
+      "d6": 4
+     },
+     "expected": {
+      "attack_bonus": 5,
+      "damage": 7
+     },
+     "basis": "stated",
+     "why": "3 + 2 to hit; 4 + 3.",
+     "math": [
+      "mod(dex)+pb(level)==x['attack_bonus']",
+      "d6+mod(dex)==x['damage']"
+     ]
+    },
+    {
+     "id": "monk.martial_arts/dagger",
+     "situation": "Hits with a Dagger (1d4).",
+     "inputs": {
+      "monk_level": 1
+     },
+     "expected": {
+      "die": "1d6"
+     },
+     "basis": "stated",
+     "why": "A Simple Melee weapon.",
+     "math": []
+    },
+    {
+     "id": "monk.martial_arts/quarterstaff",
+     "situation": "Holds a Quarterstaff in two hands (1d8) at level 1.",
+     "inputs": {
+      "monk_level": 1
+     },
+     "expected": {
+      "die": "1d8"
+     },
+     "basis": "derived",
+     "why": "“Can” roll the 1d6 instead; the weapon's own die is better.",
+     "math": []
+    },
+    {
+     "id": "monk.martial_arts/longsword",
+     "situation": "Holds a Longsword.",
+     "inputs": {
+      "monk_level": 1
+     },
+     "expected": {
+      "benefits": false,
+      "bonus_unarmed_strike": false
+     },
+     "basis": "derived",
+     "why": "Martial and not Light, so not a Monk weapon.",
+     "math": []
+    },
+    {
+     "id": "monk.martial_arts/bonus-without-attack",
+     "situation": "Takes the Dodge action, then makes an Unarmed Strike as a Bonus Action.",
+     "inputs": {
+      "monk_level": 1
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "The Attack action isn't required.",
+     "math": []
+    },
+    {
+     "id": "monk.martial_arts/grapple-dc",
+     "situation": "Grapple DC with Dexterity 17, Strength 10.",
+     "inputs": {
+      "monk_level": 1,
+      "dex": 17
+     },
+     "expected": {
+      "dc": 13
+     },
+     "basis": "derived",
+     "why": "8 + 3 + 2.",
+     "math": [
+      "8+mod(dex)+pb(level)==x['dc']"
+     ]
+    },
+    {
+     "id": "monk.martial_arts/shield",
+     "situation": "Holds a Shield.",
+     "inputs": {
+      "monk_level": 1
+     },
+     "expected": {
+      "benefits": false
+     },
+     "basis": "stated",
+     "why": "No Shield.",
+     "math": []
+    },
+    {
+     "id": "monk.martial_arts/die-4",
+     "situation": "The die at level 4.",
+     "inputs": {
+      "monk_level": 4
+     },
+     "expected": {
+      "die": "1d6"
+     },
+     "basis": "stated",
+     "why": "Table.",
+     "math": [
+      "T_martial_arts[4-1]==x['die']"
+     ]
+    },
+    {
+     "id": "monk.martial_arts/die-5",
+     "situation": "The die at level 5.",
+     "inputs": {
+      "monk_level": 5
+     },
+     "expected": {
+      "die": "1d8"
+     },
+     "basis": "stated",
+     "why": "Table.",
+     "math": [
+      "T_martial_arts[5-1]==x['die']"
+     ]
+    },
+    {
+     "id": "monk.martial_arts/die-10",
+     "situation": "The die at level 10.",
+     "inputs": {
+      "monk_level": 10
+     },
+     "expected": {
+      "die": "1d8"
+     },
+     "basis": "stated",
+     "why": "Table.",
+     "math": [
+      "T_martial_arts[10-1]==x['die']"
+     ]
+    },
+    {
+     "id": "monk.martial_arts/die-11",
+     "situation": "The die at level 11.",
+     "inputs": {
+      "monk_level": 11
+     },
+     "expected": {
+      "die": "1d10"
+     },
+     "basis": "stated",
+     "why": "Table.",
+     "math": [
+      "T_martial_arts[11-1]==x['die']"
+     ]
+    },
+    {
+     "id": "monk.martial_arts/die-16",
+     "situation": "The die at level 16.",
+     "inputs": {
+      "monk_level": 16
+     },
+     "expected": {
+      "die": "1d10"
+     },
+     "basis": "stated",
+     "why": "Table.",
+     "math": [
+      "T_martial_arts[16-1]==x['die']"
+     ]
+    },
+    {
+     "id": "monk.martial_arts/die-17",
+     "situation": "The die at level 17.",
+     "inputs": {
+      "monk_level": 17
+     },
+     "expected": {
+      "die": "1d12"
+     },
+     "basis": "stated",
+     "why": "Table.",
+     "math": [
+      "T_martial_arts[17-1]==x['die']"
+     ]
+    },
+    {
+     "id": "monk.martial_arts/armor",
+     "situation": "Wears Leather Armor.",
+     "inputs": {
+      "monk_level": 1
+     },
+     "expected": {
+      "benefits": false,
+      "bonus_unarmed_strike": false
+     },
+     "basis": "stated",
+     "why": "Not while wearing armor.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "monk.martial_arts"
+  },
+  {
+   "name": "Unarmored Defense",
+   "ruleset_id": "unarmored_defense",
+   "subclass": null,
+   "level": 1,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 1: Unarmored Defense",
+    "pages": [
+     50
+    ],
+    "quotes": [
+     "While you aren’t wearing armor or wielding a Shield, your base Armor Class equals 10 plus your Dexterity and Wisdom modifiers."
+    ],
+    "related": [
+     {
+      "page": 92,
+      "quote": "You gain the Armor Class benefit of a Shield only if you have training with it"
+     }
+    ]
+   },
+   "numbers": {
+    "base_ac": "10 + Dexterity modifier + Wisdom modifier",
+    "needs": "no armor and no Shield"
+   },
+   "cases": [
+    {
+     "id": "monk.unarmored_defense/base",
+     "situation": "Dexterity 17, Wisdom 16.",
+     "inputs": {
+      "monk_level": 1,
+      "dex": 17,
+      "wis": 16
+     },
+     "expected": {
+      "ac": 16
+     },
+     "basis": "stated",
+     "why": "10 + 3 + 3.",
+     "math": [
+      "10+mod(dex)+mod(wis)==x['ac']"
+     ]
+    },
+    {
+     "id": "monk.unarmored_defense/shield",
+     "situation": "Dexterity 17, Wisdom 16; picks up a Shield, with no Shield training.",
+     "inputs": {
+      "monk_level": 1,
+      "dex": 17,
+      "wis": 16
+     },
+     "expected": {
+      "ac": 13
+     },
+     "basis": "derived",
+     "why": "The feature stops, and an untrained Shield adds nothing: 10 + 3.",
+     "math": [
+      "10+mod(dex)==x['ac']"
+     ]
+    },
+    {
+     "id": "monk.unarmored_defense/leather",
+     "situation": "Puts on Leather Armor (11 + Dexterity).",
+     "inputs": {
+      "monk_level": 1,
+      "dex": 17
+     },
+     "expected": {
+      "ac": 14
+     },
+     "basis": "derived",
+     "why": "The armor's AC.",
+     "math": [
+      "11+mod(dex)==x['ac']"
+     ]
+    },
+    {
+     "id": "monk.unarmored_defense/level-20",
+     "situation": "Dexterity 24, Wisdom 20.",
+     "inputs": {
+      "monk_level": 20,
+      "dex": 24,
+      "wis": 20
+     },
+     "expected": {
+      "ac": 22
+     },
+     "basis": "stated",
+     "why": "10 + 7 + 5.",
+     "math": [
+      "10+mod(dex)+mod(wis)==x['ac']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "monk.unarmored_defense"
+  },
+  {
+   "name": "Monk’s Focus",
+   "ruleset_id": "monks_focus",
+   "subclass": null,
+   "level": 2,
+   "repeated": null,
+   "changes": [
+    {
+     "level": 3,
+     "what": "3 points"
+    },
+    {
+     "level": 4,
+     "what": "4 points"
+    },
+    {
+     "level": 5,
+     "what": "5 points"
+    },
+    {
+     "level": 6,
+     "what": "6 points"
+    },
+    {
+     "level": 7,
+     "what": "7 points"
+    },
+    {
+     "level": 8,
+     "what": "8 points"
+    },
+    {
+     "level": 9,
+     "what": "9 points"
+    },
+    {
+     "level": 10,
+     "what": "10 points"
+    },
+    {
+     "level": 11,
+     "what": "11 points"
+    },
+    {
+     "level": 12,
+     "what": "12 points"
+    },
+    {
+     "level": 13,
+     "what": "13 points"
+    },
+    {
+     "level": 14,
+     "what": "14 points"
+    },
+    {
+     "level": 15,
+     "what": "15 points"
+    },
+    {
+     "level": 16,
+     "what": "16 points"
+    },
+    {
+     "level": 17,
+     "what": "17 points"
+    },
+    {
+     "level": 18,
+     "what": "18 points"
+    },
+    {
+     "level": 19,
+     "what": "19 points"
+    },
+    {
+     "level": 20,
+     "what": "20 points"
+    }
+   ],
+   "book": {
+    "heading": "Level 2: Monk’s Focus",
+    "pages": [
+     50,
+     51
+    ],
+    "quotes": [
+     "Your Monk level determines the number of points you have, as shown in the Focus Points column of the Monk Features table.",
+     "When you expend a Focus Point, it is unavailable until you finish a Short or Long Rest, at the end of which you regain all your expended points.",
+     "The save DC equals 8 plus your Wisdom modifier and Proficiency Bonus.",
+     "Flurry of Blows. You can expend 1 Focus Point to make two Unarmed Strikes as a Bonus Action.",
+     "You can take the Disengage action as a Bonus Action. Alternatively, you can",
+     "expend 1 Focus Point to take both the Disengage and the Dodge actions as a Bonus Action.",
+     "You can take the Dash action as a Bonus Action. Alternatively, you can expend 1 Focus Point to take both the Disengage and Dash actions as a Bonus Action, and your jump distance is doubled for the turn."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "points": "equal to the Monk level, from level 2",
+    "refill": "all on a Short or Long Rest",
+    "save_dc": "8 + Wisdom modifier + Proficiency Bonus",
+    "flurry_of_blows": "1 point, Bonus Action, two Unarmed Strikes",
+    "patient_defense": "Bonus Action: Disengage; with 1 point, Disengage and Dodge",
+    "step_of_the_wind": "Bonus Action: Dash; with 1 point, Disengage and Dash, and double jump distance"
+   },
+   "cases": [
+    {
+     "id": "monk.monks_focus/points-2",
+     "situation": "Points at level 2.",
+     "inputs": {
+      "monk_level": 2
+     },
+     "expected": {
+      "points": 2
+     },
+     "basis": "stated",
+     "why": "Table.",
+     "math": [
+      "T_focus_points[1]==x['points']"
+     ]
+    },
+    {
+     "id": "monk.monks_focus/level-1",
+     "situation": "Points at level 1.",
+     "inputs": {
+      "monk_level": 1
+     },
+     "expected": {
+      "points": 0
+     },
+     "basis": "stated",
+     "why": "The column shows a dash.",
+     "math": []
+    },
+    {
+     "id": "monk.monks_focus/two-classes",
+     "situation": "Monk 4 / Rogue 3.",
+     "inputs": {
+      "monk_level": 4,
+      "rogue_level": 3
+     },
+     "expected": {
+      "points": 4
+     },
+     "basis": "stated",
+     "why": "Monk level.",
+     "math": [
+      "monk_level==x['points']"
+     ]
+    },
+    {
+     "id": "monk.monks_focus/dc",
+     "situation": "Wisdom 16 at level 5.",
+     "inputs": {
+      "monk_level": 5,
+      "wis": 16
+     },
+     "expected": {
+      "dc": 14
+     },
+     "basis": "stated",
+     "why": "8 + 3 + 3.",
+     "math": [
+      "8+mod(wis)+pb(level)==x['dc']"
+     ]
+    },
+    {
+     "id": "monk.monks_focus/flurry",
+     "situation": "Attack action and Flurry of Blows at level 5.",
+     "inputs": {
+      "monk_level": 5,
+      "points": 5
+     },
+     "expected": {
+      "attacks": 4,
+      "points": 4,
+      "bonus_action_left": false
+     },
+     "basis": "derived",
+     "why": "2 from Extra Attack and 2 from Flurry.",
+     "math": [
+      "2+2==x['attacks']",
+      "points-1==x['points']"
+     ]
+    },
+    {
+     "id": "monk.monks_focus/patient-free",
+     "situation": "Patient Defense with no points left.",
+     "inputs": {
+      "monk_level": 3,
+      "points": 0
+     },
+     "expected": {
+      "disengage": true,
+      "dodge": false
+     },
+     "basis": "stated",
+     "why": "The free form.",
+     "math": []
+    },
+    {
+     "id": "monk.monks_focus/patient-paid",
+     "situation": "Patient Defense with 1 point.",
+     "inputs": {
+      "monk_level": 3,
+      "points": 3
+     },
+     "expected": {
+      "disengage": true,
+      "dodge": true,
+      "points": 2
+     },
+     "basis": "stated",
+     "why": "Both.",
+     "math": [
+      "points-1==x['points']"
+     ]
+    },
+    {
+     "id": "monk.monks_focus/step-free",
+     "situation": "Step of the Wind free, next to an enemy.",
+     "inputs": {
+      "monk_level": 3
+     },
+     "expected": {
+      "dash": true,
+      "disengage": false
+     },
+     "basis": "stated",
+     "why": "The free form only gives Dash.",
+     "math": []
+    },
+    {
+     "id": "monk.monks_focus/step-paid",
+     "situation": "Speed 40; pays 1 point and also moves normally.",
+     "inputs": {
+      "monk_level": 3,
+      "speed": 40
+     },
+     "expected": {
+      "movement": 80,
+      "provokes": false,
+      "jump_multiplier": 2
+     },
+     "basis": "derived",
+     "why": "Dash adds the Speed once.",
+     "math": [
+      "2*speed==x['movement']"
+     ]
+    },
+    {
+     "id": "monk.monks_focus/short-rest",
+     "situation": "0 points at level 6; finishes a Short Rest.",
+     "inputs": {
+      "monk_level": 6
+     },
+     "expected": {
+      "points": 6
+     },
+     "basis": "stated",
+     "why": "All come back.",
+     "math": [
+      "T_focus_points[5]==x['points']"
+     ]
+    },
+    {
+     "id": "monk.monks_focus/long-rest",
+     "situation": "0 points at level 6; finishes a Long Rest.",
+     "inputs": {
+      "monk_level": 6
+     },
+     "expected": {
+      "points": 6
+     },
+     "basis": "stated",
+     "why": "All of them, on a Short or Long Rest.",
+     "math": [
+      "monk_level==x['points']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "monk.monks_focus"
+  },
+  {
+   "name": "Unarmored Movement",
+   "ruleset_id": "unarmored_movement",
+   "subclass": null,
+   "level": 2,
+   "repeated": null,
+   "changes": [
+    {
+     "level": 6,
+     "what": "+15 ft"
+    },
+    {
+     "level": 10,
+     "what": "+20 ft"
+    },
+    {
+     "level": 14,
+     "what": "+25 ft"
+    },
+    {
+     "level": 18,
+     "what": "+30 ft"
+    }
+   ],
+   "book": {
+    "heading": "Level 2: Unarmored Movement",
+    "pages": [
+     51,
+     50
+    ],
+    "quotes": [
+     "Your speed increases by 10 feet while you aren’t wearing armor or wielding a Shield. This bonus increases when you reach certain Monk levels, as shown on the Monk Features table."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "bonus_speed": "from the table",
+    "needs": "no armor and no Shield"
+   },
+   "cases": [
+    {
+     "id": "monk.unarmored_movement/level-2",
+     "situation": "Speed 30 at level 2.",
+     "inputs": {
+      "monk_level": 2,
+      "speed": 30
+     },
+     "expected": {
+      "speed": 40
+     },
+     "basis": "stated",
+     "why": "+10.",
+     "math": [
+      "speed+T_unarmored_movement[1]==x['speed']"
+     ]
+    },
+    {
+     "id": "monk.unarmored_movement/shield",
+     "situation": "Wields a Shield.",
+     "inputs": {
+      "monk_level": 2,
+      "speed": 30
+     },
+     "expected": {
+      "speed": 30
+     },
+     "basis": "stated",
+     "why": "No bonus.",
+     "math": []
+    },
+    {
+     "id": "monk.unarmored_movement/level-5",
+     "situation": "The bonus at level 5.",
+     "inputs": {
+      "monk_level": 5
+     },
+     "expected": {
+      "bonus": 10
+     },
+     "basis": "stated",
+     "why": "Table.",
+     "math": [
+      "T_unarmored_movement[5-1]==x['bonus']"
+     ]
+    },
+    {
+     "id": "monk.unarmored_movement/level-6",
+     "situation": "The bonus at level 6.",
+     "inputs": {
+      "monk_level": 6
+     },
+     "expected": {
+      "bonus": 15
+     },
+     "basis": "stated",
+     "why": "Table.",
+     "math": [
+      "T_unarmored_movement[6-1]==x['bonus']"
+     ]
+    },
+    {
+     "id": "monk.unarmored_movement/level-9",
+     "situation": "The bonus at level 9.",
+     "inputs": {
+      "monk_level": 9
+     },
+     "expected": {
+      "bonus": 15
+     },
+     "basis": "stated",
+     "why": "Table.",
+     "math": [
+      "T_unarmored_movement[9-1]==x['bonus']"
+     ]
+    },
+    {
+     "id": "monk.unarmored_movement/level-10",
+     "situation": "The bonus at level 10.",
+     "inputs": {
+      "monk_level": 10
+     },
+     "expected": {
+      "bonus": 20
+     },
+     "basis": "stated",
+     "why": "Table.",
+     "math": [
+      "T_unarmored_movement[10-1]==x['bonus']"
+     ]
+    },
+    {
+     "id": "monk.unarmored_movement/level-14",
+     "situation": "The bonus at level 14.",
+     "inputs": {
+      "monk_level": 14
+     },
+     "expected": {
+      "bonus": 25
+     },
+     "basis": "stated",
+     "why": "Table.",
+     "math": [
+      "T_unarmored_movement[14-1]==x['bonus']"
+     ]
+    },
+    {
+     "id": "monk.unarmored_movement/level-18",
+     "situation": "The bonus at level 18.",
+     "inputs": {
+      "monk_level": 18
+     },
+     "expected": {
+      "bonus": 30
+     },
+     "basis": "stated",
+     "why": "Table.",
+     "math": [
+      "T_unarmored_movement[18-1]==x['bonus']"
+     ]
+    },
+    {
+     "id": "monk.unarmored_movement/armor",
+     "situation": "Speed 30, wears Leather Armor.",
+     "inputs": {
+      "monk_level": 2,
+      "speed": 30
+     },
+     "expected": {
+      "speed": 30
+     },
+     "basis": "stated",
+     "why": "Not while wearing armor.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "monk.unarmored_movement"
+  },
+  {
+   "name": "Uncanny Metabolism",
+   "ruleset_id": "uncanny_metabolism",
+   "subclass": null,
+   "level": 2,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 2: Uncanny Metabolism",
+    "pages": [
+     51
+    ],
+    "quotes": [
+     "When you roll Initiative, you can regain all expended Focus Points. When you do so, roll your Martial Arts die, and regain a number of Hit Points equal to your Monk level plus the number rolled.",
+     "Once you use this feature, you can’t use it again until you finish a Long Rest."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "trigger": "rolling Initiative",
+    "points": "all",
+    "healing": "Monk level + Martial Arts die",
+    "uses_total": 1,
+    "refill": "Long Rest"
+   },
+   "cases": [
+    {
+     "id": "monk.uncanny_metabolism/use",
+     "situation": "Level 5, 1 point, 12 of 38 Hit Points; the d8 shows 6.",
+     "inputs": {
+      "monk_level": 5,
+      "hp": 12,
+      "hp_max": 38,
+      "d8": 6
+     },
+     "expected": {
+      "points": 5,
+      "hp": 23
+     },
+     "basis": "stated",
+     "why": "5 + 6 = 11.",
+     "math": [
+      "min(hp+monk_level+d8,hp_max)==x['hp']"
+     ]
+    },
+    {
+     "id": "monk.uncanny_metabolism/again",
+     "situation": "Rolls Initiative again after a Short Rest.",
+     "inputs": {
+      "monk_level": 5
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "stated",
+     "why": "Long Rest.",
+     "math": []
+    },
+    {
+     "id": "monk.uncanny_metabolism/near-full",
+     "situation": "36 of 38 Hit Points; the d8 shows 6.",
+     "inputs": {
+      "monk_level": 5,
+      "hp": 36,
+      "hp_max": 38,
+      "d8": 6
+     },
+     "expected": {
+      "hp": 38
+     },
+     "basis": "derived",
+     "why": "Healing stops at the maximum.",
+     "math": [
+      "min(hp+monk_level+d8,hp_max)==x['hp']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "monk.uncanny_metabolism"
+  },
+  {
+   "name": "Deflect Attacks",
+   "ruleset_id": "deflect_attacks",
+   "subclass": null,
+   "level": 3,
+   "repeated": null,
+   "changes": [
+    {
+     "level": 13,
+     "what": "Deflect Energy: any damage type"
+    }
+   ],
+   "book": {
+    "heading": "Level 3: Deflect Attacks",
+    "pages": [
+     51
+    ],
+    "quotes": [
+     "When an attack roll hits you and its damage includes Bludgeoning, Piercing, or Slashing damage, you can take a Reaction to reduce the attack’s total damage against you. The reduction equals 1d10 plus your Dexterity modifier and Monk level.",
+     "If you reduce the damage to 0, you can expend 1 Focus Point to redirect some of the attack’s force.",
+     "choose a creature you can see within 5 feet of yourself if the attack was a melee attack or a creature you can see within 60 feet of yourself that isn’t behind Total Cover if the attack was a ranged attack. That creature must succeed on a Dexterity saving throw or take damage equal to two rolls of your Martial Arts die plus your Dexterity modifier. The damage is the same type dealt by the attack."
+    ],
+    "related": [
+     {
+      "page": 17,
+      "quote": "adjustments such as bonuses, penalties, or multipliers are applied first; Resistance is applied second; and Vulnerability is applied third"
+     },
+     {
+      "page": 187,
+      "quote": "round down if you end up with a fraction"
+     }
+    ]
+   },
+   "numbers": {
+    "cost": "Reaction",
+    "trigger": "an attack roll hits and its damage includes Bludgeoning, Piercing or Slashing",
+    "reduction": "1d10 + Dexterity modifier + Monk level, off the total damage",
+    "redirect": {
+     "needs": "damage reduced to 0",
+     "cost": "1 Focus Point",
+     "range": "5 ft for a melee attack, 60 ft for a ranged one",
+     "save": "Dexterity",
+     "damage": "two Martial Arts dice + Dexterity modifier"
+    },
+    "redirect_not": "a creature you can’t see, or behind Total Cover from a ranged attack"
+   },
+   "cases": [
+    {
+     "id": "monk.deflect_attacks/reduce",
+     "situation": "Hit for 14 Slashing; the d10 shows 5.",
+     "inputs": {
+      "monk_level": 3,
+      "dex": 17,
+      "damage": 14,
+      "d10": 5
+     },
+     "expected": {
+      "taken": 3
+     },
+     "basis": "stated",
+     "why": "5 + 3 + 3 = 11 off.",
+     "math": [
+      "max(damage-d10-mod(dex)-monk_level,0)==x['taken']"
+     ]
+    },
+    {
+     "id": "monk.deflect_attacks/mixed",
+     "situation": "Hit for 8 Piercing and 6 Fire; the d10 shows 5.",
+     "inputs": {
+      "monk_level": 3,
+      "dex": 17,
+      "damage": [
+       8,
+       6
+      ],
+      "d10": 5
+     },
+     "expected": {
+      "taken": 3
+     },
+     "basis": "stated",
+     "why": "It reduces the total, Fire included.",
+     "math": [
+      "sum(damage)-d10-mod(dex)-monk_level==x['taken']"
+     ]
+    },
+    {
+     "id": "monk.deflect_attacks/fire-only",
+     "situation": "Hit by a Fire Bolt.",
+     "inputs": {
+      "monk_level": 3
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "stated",
+     "why": "No Bludgeoning, Piercing or Slashing.",
+     "math": []
+    },
+    {
+     "id": "monk.deflect_attacks/redirect",
+     "situation": "An arrow is reduced to 0; spends 1 point on a target 50 ft away; the d6s show 2 and 5, and the save fails.",
+     "inputs": {
+      "monk_level": 3,
+      "dex": 17,
+      "d6": [
+       2,
+       5
+      ],
+      "points": 3
+     },
+     "expected": {
+      "damage": 10,
+      "type": "Piercing",
+      "points": 2
+     },
+     "basis": "stated",
+     "why": "2 + 5 + 3.",
+     "math": [
+      "sum(d6)+mod(dex)==x['damage']",
+      "points-1==x['points']"
+     ]
+    },
+    {
+     "id": "monk.deflect_attacks/redirect-saved",
+     "situation": "The target succeeds on the save.",
+     "inputs": {
+      "monk_level": 3
+     },
+     "expected": {
+      "damage": 0
+     },
+     "basis": "stated",
+     "why": "The save prevents it.",
+     "math": []
+    },
+    {
+     "id": "monk.deflect_attacks/redirect-melee",
+     "situation": "A melee attack is reduced to 0; the target is 10 ft away.",
+     "inputs": {
+      "monk_level": 3
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "5 ft for a melee attack.",
+     "math": []
+    },
+    {
+     "id": "monk.deflect_attacks/not-zero",
+     "situation": "The damage is reduced to 1.",
+     "inputs": {
+      "monk_level": 3
+     },
+     "expected": {
+      "can_redirect": false
+     },
+     "basis": "stated",
+     "why": "Only when it reaches 0.",
+     "math": []
+    },
+    {
+     "id": "monk.deflect_attacks/resistance",
+     "situation": "Hit for 20 Slashing with Resistance to it; the d10 shows 5.",
+     "inputs": {
+      "monk_level": 3,
+      "dex": 17,
+      "damage": 20,
+      "d10": 5
+     },
+     "expected": {
+      "taken": 4
+     },
+     "basis": "derived",
+     "why": "The reduction comes first (9), then Resistance halves it.",
+     "math": [
+      "half(damage-d10-mod(dex)-monk_level)==x['taken']"
+     ]
+    },
+    {
+     "id": "monk.deflect_attacks/redirect-two-types",
+     "situation": "An attack of 6 Piercing and 3 Fire is reduced to 0 and redirected; the save fails.",
+     "inputs": {
+      "monk_level": 3
+     },
+     "expected": {
+      "type_choices": [
+       "Piercing",
+       "Fire"
+      ],
+      "chosen_by": "the Monk"
+     },
+     "basis": "ruled",
+     "why": "One of the attack's own types.",
+     "math": [],
+     "rests_on": "monk.deflect_attacks/redirect-type"
+    },
+    {
+     "id": "monk.deflect_attacks/cost",
+     "situation": "Uses Deflect Attacks.",
+     "inputs": {
+      "monk_level": 3
+     },
+     "expected": {
+      "action_used": false,
+      "bonus_action_used": false,
+      "reaction_used": true
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "monk.deflect_attacks/failed-save",
+     "situation": "Takes Bludgeoning damage from a spell that calls for a saving throw, not an attack roll.",
+     "inputs": {
+      "monk_level": 3
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "stated",
+     "why": "An attack roll must hit you.",
+     "math": []
+    },
+    {
+     "id": "monk.deflect_attacks/redirect-cover",
+     "situation": "An arrow is reduced to 0; the chosen target is 50 ft away behind Total Cover.",
+     "inputs": {
+      "monk_level": 3
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Not behind Total Cover.",
+     "math": []
+    },
+    {
+     "id": "monk.deflect_attacks/redirect-far",
+     "situation": "An arrow is reduced to 0; the chosen target is 65 ft away.",
+     "inputs": {
+      "monk_level": 3
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Within 60 feet for a ranged attack.",
+     "math": []
+    },
+    {
+     "id": "monk.deflect_attacks/redirect-unseen",
+     "situation": "An arrow is reduced to 0; the chosen target 30 ft away is Invisible.",
+     "inputs": {
+      "monk_level": 3
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "derived",
+     "why": "A creature you can see.",
+     "math": []
+    }
+   ],
+   "unsettled": [
+    {
+     "id": "monk.deflect_attacks/redirect-type",
+     "question": "An attack that dealt two damage types is reduced to 0 and redirected. Which type is the redirected damage?",
+     "readings": [
+      "One of the attack's types, chosen by the Monk.",
+      "The attack's Bludgeoning, Piercing or Slashing type."
+     ],
+     "page": 51,
+     "ruling": "Project ruling: one of the attack's types, chosen by the Monk."
+    }
+   ],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "monk.deflect_attacks"
+  },
+  {
+   "name": "Monk Subclass",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": 3,
+   "repeated": "every class has one",
+   "changes": [
+    {
+     "level": 6,
+     "what": "subclass feature"
+    },
+    {
+     "level": 11,
+     "what": "subclass feature"
+    },
+    {
+     "level": 17,
+     "what": "subclass feature"
+    }
+   ],
+   "book": {
+    "heading": "Level 3: Monk Subclass",
+    "pages": [
+     51
+    ],
+    "quotes": [
+     "You gain a Monk subclass of your choice. The Warrior of the Open Hand subclass is detailed after this class’s description.",
+     "For the rest of your career, you gain each of your subclass’s features that are of your Monk level or lower."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "choose": 1,
+    "options": [
+     "Warrior of the Open Hand"
+    ],
+    "feature_levels": [
+     3,
+     6,
+     11,
+     17
+    ]
+   },
+   "cases": [
+    {
+     "id": "monk.monk_subclass/choose-at-3",
+     "situation": "Reaches Monk 3 and chooses Warrior of the Open Hand.",
+     "inputs": {
+      "monk_level": 3
+     },
+     "expected": {
+      "gains": [
+       "Open Hand Technique"
+      ]
+     },
+     "basis": "stated",
+     "why": "The subclass's level 3 features.",
+     "math": []
+    },
+    {
+     "id": "monk.monk_subclass/level-2",
+     "situation": "Tries to choose at Monk 2.",
+     "inputs": {
+      "monk_level": 2
+     },
+     "expected": {
+      "can_choose": false
+     },
+     "basis": "stated",
+     "why": "Level 3.",
+     "math": []
+    },
+    {
+     "id": "monk.monk_subclass/two-classes",
+     "situation": "Monk 3 with 6 levels in another class.",
+     "inputs": {
+      "monk_level": 3,
+      "character_level": 9
+     },
+     "expected": {
+      "highest_subclass_feature_level": 3
+     },
+     "basis": "stated",
+     "why": "The Monk level counts, not the character level.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "monk.monk_subclass"
+  },
+  {
+   "name": "Ability Score Improvement",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": 4,
+   "repeated": "every class has one",
+   "changes": [
+    {
+     "level": 8,
+     "what": "another feat"
+    },
+    {
+     "level": 12,
+     "what": "another feat"
+    },
+    {
+     "level": 16,
+     "what": "another feat"
+    }
+   ],
+   "book": {
+    "heading": "Level 4: Ability Score Improvement",
+    "pages": [
+     51
+    ],
+    "quotes": [
+     "You gain the Ability Score Improvement feat (see “Feats”) or another feat of your choice for which you qualify. You gain this feature again at Monk levels 8, 12, and 16."
+    ],
+    "related": [
+     {
+      "page": 87,
+      "quote": "This feat can’t increase an ability score above 20."
+     },
+     {
+      "page": 23,
+      "quote": "When your Constitution modifier increases by 1, your Hit Point maximum increases by 1 for each level you have attained."
+     }
+    ]
+   },
+   "numbers": {
+    "gain": "one feat",
+    "feat": "+2 to one score or +1 to two",
+    "maximum": 20,
+    "levels": [
+     4,
+     8,
+     12,
+     16
+    ]
+   },
+   "cases": [
+    {
+     "id": "monk.ability_score_improvement/two-to-one",
+     "situation": "Dexterity 16, +2 to Dexterity.",
+     "inputs": {
+      "monk_level": 4,
+      "dex": 16
+     },
+     "expected": {
+      "dex": 18,
+      "modifier": 4
+     },
+     "basis": "derived",
+     "why": "A score of 18 gives +4.",
+     "math": [
+      "dex+2==x['dex']",
+      "mod(x['dex'])==x['modifier']"
+     ]
+    },
+    {
+     "id": "monk.ability_score_improvement/one-to-two",
+     "situation": "Dexterity 17 and Constitution 13, +1 to each.",
+     "inputs": {
+      "monk_level": 4,
+      "dex": 17,
+      "con": 13
+     },
+     "expected": {
+      "dex": 18,
+      "con": 14,
+      "hit_point_maximum_gain": 4
+     },
+     "basis": "derived",
+     "why": "The Constitution modifier rises from +1 to +2, worth 1 Hit Point for each of 4 levels.",
+     "math": [
+      "(mod(x['con'])-mod(con))*level==x['hit_point_maximum_gain']"
+     ]
+    },
+    {
+     "id": "monk.ability_score_improvement/maximum",
+     "situation": "Dexterity 19; puts +2 into Dexterity.",
+     "inputs": {
+      "monk_level": 4,
+      "dex": 19
+     },
+     "expected": {
+      "dex": 20
+     },
+     "basis": "derived",
+     "why": "This feat can't raise a score above 20.",
+     "math": [
+      "min(dex+2,20)==x['dex']"
+     ]
+    },
+    {
+     "id": "monk.ability_score_improvement/count",
+     "situation": "Feats from this feature by Monk 16.",
+     "inputs": {
+      "monk_level": 16
+     },
+     "expected": {
+      "count": 4
+     },
+     "basis": "stated",
+     "why": "Levels 4, 8, 12, and 16.",
+     "math": []
+    },
+    {
+     "id": "monk.ability_score_improvement/between",
+     "situation": "Feats from this feature at Monk 7, the level before the second.",
+     "inputs": {
+      "monk_level": 7
+     },
+     "expected": {
+      "count": 1
+     },
+     "basis": "stated",
+     "why": "The second comes at level 8.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "monk.ability_score_improvement"
+  },
+  {
+   "name": "Slow Fall",
+   "ruleset_id": "slow_fall",
+   "subclass": null,
+   "level": 4,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 4: Slow Fall",
+    "pages": [
+     51
+    ],
+    "quotes": [
+     "You can take a Reaction when you fall to reduce any damage you take from the fall by an amount equal to five times your Monk level."
+    ],
+    "related": [
+     {
+      "page": 182,
+      "quote": "When the creature lands, it has the Prone condition unless it avoids taking any damage from the fall."
+     }
+    ]
+   },
+   "numbers": {
+    "cost": "Reaction",
+    "reduction": "5 x Monk level"
+   },
+   "cases": [
+    {
+     "id": "monk.slow_fall/forty-feet",
+     "situation": "Falls 40 ft at level 4; the d6s show 6, 5, 6 and 5.",
+     "inputs": {
+      "monk_level": 4,
+      "d6": [
+       6,
+       5,
+       6,
+       5
+      ]
+     },
+     "expected": {
+      "damage": 2,
+      "prone": true
+     },
+     "basis": "stated",
+     "why": "22 less 20.",
+     "math": [
+      "max(sum(d6)-5*monk_level,0)==x['damage']"
+     ]
+    },
+    {
+     "id": "monk.slow_fall/no-damage",
+     "situation": "Falls 30 ft; the d6s show 3, 4 and 2.",
+     "inputs": {
+      "monk_level": 4,
+      "d6": [
+       3,
+       4,
+       2
+      ]
+     },
+     "expected": {
+      "damage": 0,
+      "prone": false
+     },
+     "basis": "derived",
+     "why": "A creature that takes no damage from a fall isn't Prone.",
+     "math": [
+      "max(sum(d6)-5*monk_level,0)==x['damage']"
+     ]
+    },
+    {
+     "id": "monk.slow_fall/no-reaction",
+     "situation": "The Reaction is already spent.",
+     "inputs": {
+      "monk_level": 4
+     },
+     "expected": {
+      "reduction": 0
+     },
+     "basis": "stated",
+     "why": "It takes a Reaction.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "monk.slow_fall"
+  },
+  {
+   "name": "Extra Attack",
+   "ruleset_id": "extra_attack",
+   "subclass": null,
+   "level": 5,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 5: Extra Attack",
+    "pages": [
+     51
+    ],
+    "quotes": [
+     "You can attack twice instead of once whenever you take the Attack action on your turn."
+    ],
+    "related": [
+     {
+      "page": 177,
+      "quote": "you can use some or all of that movement to move between those attacks"
+     }
+    ]
+   },
+   "numbers": {
+    "attacks": 2,
+    "applies_to": "the Attack action on your own turn",
+    "cost": "part of the action"
+   },
+   "cases": [
+    {
+     "id": "monk.extra_attack/attack-action",
+     "situation": "Takes the Attack action.",
+     "inputs": {
+      "monk_level": 5
+     },
+     "expected": {
+      "attacks": 2
+     },
+     "basis": "stated",
+     "why": "Stated number.",
+     "math": []
+    },
+    {
+     "id": "monk.extra_attack/opportunity-attack",
+     "situation": "Makes an Opportunity Attack on another creature's turn.",
+     "inputs": {
+      "monk_level": 5
+     },
+     "expected": {
+      "attacks": 1
+     },
+     "basis": "derived",
+     "why": "That is a Reaction, not the Attack action.",
+     "math": []
+    },
+    {
+     "id": "monk.extra_attack/readied",
+     "situation": "Readies the Attack action and it triggers on another creature's turn.",
+     "inputs": {
+      "monk_level": 5
+     },
+     "expected": {
+      "attacks": 1
+     },
+     "basis": "stated",
+     "why": "It isn't the Attack action on your turn.",
+     "math": []
+    },
+    {
+     "id": "monk.extra_attack/move-between",
+     "situation": "Speed 30; moves 10 ft, attacks, and moves again before the next attack.",
+     "inputs": {
+      "monk_level": 5,
+      "speed": 30,
+      "moved": 10
+     },
+     "expected": {
+      "movement_left": 20
+     },
+     "basis": "derived",
+     "why": "Movement can be split between the attacks.",
+     "math": [
+      "speed-moved==x['movement_left']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "monk.extra_attack"
+  },
+  {
+   "name": "Stunning Strike",
+   "ruleset_id": "stunning_strike",
+   "subclass": null,
+   "level": 5,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 5: Stunning Strike",
+    "pages": [
+     51
+    ],
+    "quotes": [
+     "Once per turn when you hit a creature with a Monk weapon or an Unarmed Strike, you can expend 1 Focus Point to attempt a stunning strike. The target must make a Constitution saving throw. On a failed save, the target has the Stunned condition until the start of your next turn. On a successful save, the target’s Speed is halved until the start of your next turn, and the next attack roll made against the target before then has Advantage."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "limit": "once per turn",
+    "cost": "1 Focus Point",
+    "save": "Constitution",
+    "dc": "8 + Wisdom modifier + Proficiency Bonus",
+    "failed": "Stunned until the start of your next turn",
+    "succeeded": "Speed halved and Advantage on the next attack roll against it, until the start of your next turn"
+   },
+   "cases": [
+    {
+     "id": "monk.stunning_strike/dc",
+     "situation": "Wisdom 16.",
+     "inputs": {
+      "monk_level": 5,
+      "wis": 16,
+      "points": 5
+     },
+     "expected": {
+      "dc": 14,
+      "points": 4
+     },
+     "basis": "stated",
+     "why": "8 + 3 + 3.",
+     "math": [
+      "8+mod(wis)+pb(level)==x['dc']",
+      "points-1==x['points']"
+     ]
+    },
+    {
+     "id": "monk.stunning_strike/failed",
+     "situation": "The target fails.",
+     "inputs": {
+      "monk_level": 5
+     },
+     "expected": {
+      "condition": "Stunned",
+      "ends": "the start of your next turn"
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": []
+    },
+    {
+     "id": "monk.stunning_strike/succeeded",
+     "situation": "A target with Speed 30 succeeds.",
+     "inputs": {
+      "monk_level": 5,
+      "speed": 30
+     },
+     "expected": {
+      "speed": 15,
+      "attacks_with_advantage": 1
+     },
+     "basis": "stated",
+     "why": "Half Speed; one attack.",
+     "math": [
+      "half(speed)==x['speed']"
+     ]
+    },
+    {
+     "id": "monk.stunning_strike/twice",
+     "situation": "Tries Stunning Strike on a second hit in the same turn.",
+     "inputs": {
+      "monk_level": 5
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Once per turn.",
+     "math": []
+    },
+    {
+     "id": "monk.stunning_strike/other-turn",
+     "situation": "Hits with an Opportunity Attack after using it on their own turn.",
+     "inputs": {
+      "monk_level": 5
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "derived",
+     "why": "Another creature's turn is another turn.",
+     "math": []
+    },
+    {
+     "id": "monk.stunning_strike/bow",
+     "situation": "Hits with a Shortbow.",
+     "inputs": {
+      "monk_level": 5
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "derived",
+     "why": "A Monk weapon is a Melee weapon.",
+     "math": []
+    },
+    {
+     "id": "monk.stunning_strike/save",
+     "situation": "A target with +5 on Constitution saves and +0 on Wisdom saves; its d20 shows 10.",
+     "inputs": {
+      "monk_level": 5,
+      "wis": 16,
+      "con_save": 5,
+      "d20": 10
+     },
+     "expected": {
+      "dc": 14,
+      "save_total": 15,
+      "stunned": false
+     },
+     "basis": "stated",
+     "why": "A Constitution save: 10 + 5.",
+     "math": [
+      "8+mod(wis)+pb(level)==x['dc']",
+      "d20+con_save==x['save_total']",
+      "x['save_total']>=x['dc']"
+     ]
+    },
+    {
+     "id": "monk.stunning_strike/succeeded-ends",
+     "situation": "A target with Speed 30 succeeded last turn and nobody has attacked it since; the Monk's next turn starts, then an ally attacks it.",
+     "inputs": {
+      "monk_level": 5,
+      "speed": 30
+     },
+     "expected": {
+      "speed": 30,
+      "attack_has_advantage": false
+     },
+     "basis": "stated",
+     "why": "Both last until the start of your next turn.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "monk.stunning_strike"
+  },
+  {
+   "name": "Empowered Strikes",
+   "ruleset_id": "empowered_strikes",
+   "subclass": null,
+   "level": 6,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 6: Empowered Strikes",
+    "pages": [
+     51
+    ],
+    "quotes": [
+     "Whenever you deal damage with your Unarmed Strike, it can deal your choice of Force damage or its normal damage type."
+    ],
+    "related": [
+     {
+      "page": 187,
+      "quote": "round down if you end up with a fraction"
+     }
+    ]
+   },
+   "numbers": {
+    "damage_type": "Force or the normal type, chosen each time"
+   },
+   "cases": [
+    {
+     "id": "monk.empowered_strikes/force",
+     "situation": "9 damage to a creature with Resistance to Bludgeoning; chooses Force.",
+     "inputs": {
+      "monk_level": 6
+     },
+     "expected": {
+      "taken": 9
+     },
+     "basis": "derived",
+     "why": "Force isn't resisted.",
+     "math": []
+    },
+    {
+     "id": "monk.empowered_strikes/normal",
+     "situation": "9 damage from an Unarmed Strike to a creature with Resistance to Bludgeoning; keeps Bludgeoning.",
+     "inputs": {
+      "monk_level": 6,
+      "damage": 9
+     },
+     "expected": {
+      "taken": 4
+     },
+     "basis": "derived",
+     "why": "Half, rounded down.",
+     "math": [
+      "half(damage)==x['taken']"
+     ]
+    },
+    {
+     "id": "monk.empowered_strikes/weapon",
+     "situation": "Hits with a Quarterstaff.",
+     "inputs": {
+      "monk_level": 6
+     },
+     "expected": {
+      "can_choose_force": false
+     },
+     "basis": "stated",
+     "why": "Unarmed Strikes only.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "monk.empowered_strikes"
+  },
+  {
+   "name": "Evasion",
+   "ruleset_id": "evasion",
+   "subclass": null,
+   "level": 7,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 7: Evasion",
+    "pages": [
+     51
+    ],
+    "quotes": [
+     "When you’re subjected to an effect that allows you to make a Dexterity saving throw to take only half damage, you instead take no damage if you succeed on the saving throw and only half damage if you fail.",
+     "You don’t benefit from this feature if you have the Incapacitated condition."
+    ],
+    "related": [
+     {
+      "page": 187,
+      "quote": "round down if you end up with a fraction"
+     }
+    ]
+   },
+   "numbers": {
+    "succeeded": "no damage",
+    "failed": "half damage",
+    "not_while": "Incapacitated"
+   },
+   "cases": [
+    {
+     "id": "monk.evasion/saved",
+     "situation": "A 28-damage Fireball; succeeds.",
+     "inputs": {
+      "monk_level": 7,
+      "damage": 28
+     },
+     "expected": {
+      "taken": 0
+     },
+     "basis": "stated",
+     "why": "None.",
+     "math": []
+    },
+    {
+     "id": "monk.evasion/failed",
+     "situation": "A 27-damage Fireball; fails.",
+     "inputs": {
+      "monk_level": 7,
+      "damage": 27
+     },
+     "expected": {
+      "taken": 13
+     },
+     "basis": "stated",
+     "why": "Half, rounded down.",
+     "math": [
+      "half(damage)==x['taken']"
+     ]
+    },
+    {
+     "id": "monk.evasion/stunned",
+     "situation": "Stunned when a 28-damage Fireball lands; the save fails.",
+     "inputs": {
+      "monk_level": 7,
+      "damage": 28
+     },
+     "expected": {
+      "taken": 28
+     },
+     "basis": "derived",
+     "why": "Stunned brings Incapacitated.",
+     "math": []
+    },
+    {
+     "id": "monk.evasion/constitution",
+     "situation": "A Constitution save for half of 28; succeeds.",
+     "inputs": {
+      "monk_level": 7,
+      "damage": 28
+     },
+     "expected": {
+      "taken": 14
+     },
+     "basis": "stated",
+     "why": "Dexterity saves only.",
+     "math": [
+      "half(damage)==x['taken']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "monk.evasion"
+  },
+  {
+   "name": "Acrobatic Movement",
+   "ruleset_id": "acrobatic_movement",
+   "subclass": null,
+   "level": 9,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 9: Acrobatic Movement",
+    "pages": [
+     51
+    ],
+    "quotes": [
+     "While you aren’t wearing armor or wielding a Shield, you gain the ability to move along vertical surfaces and across liquids on your turn without falling during the movement."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "where": "vertical surfaces and liquids",
+    "when": "during your own movement on your turn",
+    "needs": "no armor and no Shield"
+   },
+   "cases": [
+    {
+     "id": "monk.acrobatic_movement/wall",
+     "situation": "Speed 45; runs 40 ft up a wall onto a ledge.",
+     "inputs": {
+      "monk_level": 9,
+      "speed": 45
+     },
+     "expected": {
+      "allowed": true,
+      "movement_left": 5
+     },
+     "basis": "derived",
+     "why": "No climbing cost is named; it is movement along the wall.",
+     "math": [
+      "speed-40==x['movement_left']"
+     ]
+    },
+    {
+     "id": "monk.acrobatic_movement/stops-on-water",
+     "situation": "Ends the turn standing on a lake.",
+     "inputs": {
+      "monk_level": 9
+     },
+     "expected": {
+      "stays_up": false
+     },
+     "basis": "stated",
+     "why": "It lasts only during the movement.",
+     "math": []
+    },
+    {
+     "id": "monk.acrobatic_movement/shield",
+     "situation": "Holds a Shield.",
+     "inputs": {
+      "monk_level": 9
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "No Shield.",
+     "math": []
+    },
+    {
+     "id": "monk.acrobatic_movement/armor",
+     "situation": "Wears Leather Armor and tries to run up a wall.",
+     "inputs": {
+      "monk_level": 9
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Not while wearing armor.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "monk.acrobatic_movement"
+  },
+  {
+   "name": "Heightened Focus",
+   "ruleset_id": "heightened_focus",
+   "subclass": null,
+   "level": 10,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 10: Heightened Focus",
+    "pages": [
+     51,
+     52
+    ],
+    "quotes": [
+     "You can expend 1 Focus Point to use Flurry of Blows and make three Unarmed Strikes with it instead of two.",
+     "When you expend a Focus Point to use Patient Defense, you gain a number of Temporary Hit Points equal to two rolls of your Martial Arts die.",
+     "When you expend a Focus Point to use Step of the Wind, you can choose a willing creature within 5 feet of yourself that is Large or smaller. You move the creature with you until the end of your turn. The creature’s movement doesn’t provoke Opportunity Attacks."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "flurry_of_blows": "three Unarmed Strikes",
+    "patient_defense": "two Martial Arts dice of Temporary Hit Points, when paid for",
+    "step_of_the_wind": "carry one willing Large or smaller creature within 5 ft, when paid for"
+   },
+   "cases": [
+    {
+     "id": "monk.heightened_focus/flurry",
+     "situation": "Attack action and Flurry at level 10.",
+     "inputs": {
+      "monk_level": 10
+     },
+     "expected": {
+      "attacks": 5,
+      "points_spent": 1
+     },
+     "basis": "derived",
+     "why": "2 + 3.",
+     "math": [
+      "2+3==x['attacks']"
+     ]
+    },
+    {
+     "id": "monk.heightened_focus/patient",
+     "situation": "Pays 1 point; the d8s show 5 and 7.",
+     "inputs": {
+      "monk_level": 10,
+      "d8": [
+       5,
+       7
+      ]
+     },
+     "expected": {
+      "temporary_hit_points": 12
+     },
+     "basis": "stated",
+     "why": "Two rolls.",
+     "math": [
+      "sum(d8)==x['temporary_hit_points']"
+     ]
+    },
+    {
+     "id": "monk.heightened_focus/patient-free",
+     "situation": "Uses the free Patient Defense.",
+     "inputs": {
+      "monk_level": 10
+     },
+     "expected": {
+      "temporary_hit_points": 0
+     },
+     "basis": "stated",
+     "why": "Only when a point is spent.",
+     "math": []
+    },
+    {
+     "id": "monk.heightened_focus/carry",
+     "situation": "Carries a willing Medium ally past an enemy.",
+     "inputs": {
+      "monk_level": 10
+     },
+     "expected": {
+      "allowed": true,
+      "ally_provokes": false
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": []
+    },
+    {
+     "id": "monk.heightened_focus/huge",
+     "situation": "Tries to carry a Huge ally.",
+     "inputs": {
+      "monk_level": 10
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Large or smaller.",
+     "math": []
+    },
+    {
+     "id": "monk.heightened_focus/step-free",
+     "situation": "Uses the free Step of the Wind and tries to carry an ally.",
+     "inputs": {
+      "monk_level": 10
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Only when a Focus Point is spent.",
+     "math": []
+    },
+    {
+     "id": "monk.heightened_focus/carry-far",
+     "situation": "Pays 1 point for Step of the Wind; the ally is 10 ft away.",
+     "inputs": {
+      "monk_level": 10
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Within 5 feet.",
+     "math": []
+    },
+    {
+     "id": "monk.heightened_focus/carry-unwilling",
+     "situation": "Pays 1 point for Step of the Wind; tries to carry a creature that isn't willing.",
+     "inputs": {
+      "monk_level": 10
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "A willing creature.",
+     "math": []
+    },
+    {
+     "id": "monk.heightened_focus/carry-until",
+     "situation": "Pays 1 point for Step of the Wind to carry an ally; how long the ally moves along.",
+     "inputs": {
+      "monk_level": 10
+     },
+     "expected": {
+      "until": "the end of your turn"
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "monk.heightened_focus"
+  },
+  {
+   "name": "Self-Restoration",
+   "ruleset_id": "self_restoration",
+   "subclass": null,
+   "level": 10,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 10: Self-Restoration",
+    "pages": [
+     52
+    ],
+    "quotes": [
+     "you can remove one of the following conditions from yourself at the end of each of your turns: Charmed, Frightened, or Poisoned.",
+     "forgoing food and drink doesn’t give you levels of Exhaustion."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "removes_one_of": [
+     "Charmed",
+     "Frightened",
+     "Poisoned"
+    ],
+    "when": "the end of each of your turns",
+    "cost": "none",
+    "food_and_drink": "no Exhaustion from going without"
+   },
+   "cases": [
+    {
+     "id": "monk.self_restoration/two",
+     "situation": "Frightened and Poisoned at the end of the turn.",
+     "inputs": {
+      "monk_level": 10
+     },
+     "expected": {
+      "removed": 1
+     },
+     "basis": "stated",
+     "why": "One each turn.",
+     "math": []
+    },
+    {
+     "id": "monk.self_restoration/stunned",
+     "situation": "Stunned at the end of the turn.",
+     "inputs": {
+      "monk_level": 10
+     },
+     "expected": {
+      "removed": 0
+     },
+     "basis": "stated",
+     "why": "Not on the list.",
+     "math": []
+    },
+    {
+     "id": "monk.self_restoration/no-food",
+     "situation": "Goes a week without food and water.",
+     "inputs": {
+      "monk_level": 10
+     },
+     "expected": {
+      "exhaustion": 0
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "monk.self_restoration"
+  },
+  {
+   "name": "Deflect Energy",
+   "ruleset_id": "deflect_energy",
+   "subclass": null,
+   "level": 13,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 13: Deflect Energy",
+    "pages": [
+     52
+    ],
+    "quotes": [
+     "You can now use your Deflect Attacks feature against attacks that deal any damage type, not just Bludgeoning, Piercing, or Slashing."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "deflect_attacks": "any damage type"
+   },
+   "cases": [
+    {
+     "id": "monk.deflect_energy/fire-bolt",
+     "situation": "Hit by a Fire Bolt for 18; the d10 shows 3.",
+     "inputs": {
+      "monk_level": 13,
+      "dex": 20,
+      "damage": 18,
+      "d10": 3
+     },
+     "expected": {
+      "taken": 0,
+      "can_redirect": true,
+      "redirect_type": "Fire"
+     },
+     "basis": "stated",
+     "why": "3 + 5 + 13 = 21 off.",
+     "math": [
+      "max(damage-d10-mod(dex)-monk_level,0)==x['taken']"
+     ]
+    },
+    {
+     "id": "monk.deflect_energy/fireball",
+     "situation": "Caught in a Fireball.",
+     "inputs": {
+      "monk_level": 13
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "derived",
+     "why": "No attack roll hit the Monk.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "monk.deflect_energy"
+  },
+  {
+   "name": "Disciplined Survivor",
+   "ruleset_id": "disciplined_survivor",
+   "subclass": null,
+   "level": 14,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 14: Disciplined Survivor",
+    "pages": [
+     52
+    ],
+    "quotes": [
+     "Your physical and mental discipline grant you proficiency in all saving throws.",
+     "whenever you make a saving throw and fail, you can expend 1 Focus Point to reroll it, and you must use the new roll."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "proficient": "all saving throws",
+    "reroll": "1 Focus Point after a failed save; the new roll stands"
+   },
+   "cases": [
+    {
+     "id": "monk.disciplined_survivor/proficiency",
+     "situation": "Intelligence save with Intelligence 8; the d20 shows 12.",
+     "inputs": {
+      "monk_level": 14,
+      "int": 8,
+      "d20": 12
+     },
+     "expected": {
+      "total": 16
+     },
+     "basis": "stated",
+     "why": "12 - 1 + 5.",
+     "math": [
+      "d20+mod(int)+pb(level)==x['total']"
+     ]
+    },
+    {
+     "id": "monk.disciplined_survivor/reroll",
+     "situation": "Fails; pays 1 point and rolls lower.",
+     "inputs": {
+      "monk_level": 14,
+      "points": 14
+     },
+     "expected": {
+      "roll_that_counts": "the new roll",
+      "points": 13
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": [
+      "points-1==x['points']"
+     ]
+    },
+    {
+     "id": "monk.disciplined_survivor/death-save",
+     "situation": "Rolls 6 on a Death Saving Throw.",
+     "inputs": {
+      "monk_level": 14,
+      "d20": 6
+     },
+     "expected": {
+      "total": 11,
+      "success": true
+     },
+     "basis": "derived",
+     "why": "Proficiency in all saving throws, and a Death Saving Throw is one: 6 + 5 reaches 10.",
+     "math": [
+      "d20+pb(level)==x['total']"
+     ]
+    },
+    {
+     "id": "monk.disciplined_survivor/reroll-again",
+     "situation": "The save fails, the reroll fails, and the Monk pays again.",
+     "inputs": {
+      "monk_level": 14,
+      "points": 14
+     },
+     "expected": {
+      "allowed": true,
+      "points": 12
+     },
+     "basis": "ruled",
+     "why": "1 point for each reroll.",
+     "math": [
+      "points-2==x['points']"
+     ],
+     "rests_on": "monk.disciplined_survivor/reroll-again"
+    },
+    {
+     "id": "monk.disciplined_survivor/reroll-success",
+     "situation": "Succeeds on a saving throw and wants to pay for a reroll.",
+     "inputs": {
+      "monk_level": 14
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Only a failed save.",
+     "math": []
+    }
+   ],
+   "unsettled": [
+    {
+     "id": "monk.disciplined_survivor/reroll-again",
+     "question": "The reroll fails too. Can the Monk spend another point on the same save?",
+     "readings": [
+      "Yes: a failed reroll is a failed save, and only points limit it.",
+      "No: “you must use the new roll” ends it."
+     ],
+     "page": 52,
+     "ruling": "Project ruling: yes, a second Focus Point may reroll the same failed save again."
+    }
+   ],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "monk.disciplined_survivor"
+  },
+  {
+   "name": "Perfect Focus",
+   "ruleset_id": "perfect_focus",
+   "subclass": null,
+   "level": 15,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 15: Perfect Focus",
+    "pages": [
+     52
+    ],
+    "quotes": [
+     "When you roll Initiative and don’t use Uncanny Metabolism, you regain expended Focus Points until you have 4 if you have 3 or fewer."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "trigger": "rolling Initiative without using Uncanny Metabolism",
+    "points": "up to 4, if you have 3 or fewer"
+   },
+   "cases": [
+    {
+     "id": "monk.perfect_focus/one",
+     "situation": "1 point.",
+     "inputs": {
+      "monk_level": 15,
+      "points": 1
+     },
+     "expected": {
+      "points": 4
+     },
+     "basis": "stated",
+     "why": "Up to 4.",
+     "math": [
+      "max(points,4)==x['points']"
+     ]
+    },
+    {
+     "id": "monk.perfect_focus/five",
+     "situation": "5 points.",
+     "inputs": {
+      "monk_level": 15,
+      "points": 5
+     },
+     "expected": {
+      "points": 5
+     },
+     "basis": "stated",
+     "why": "Only with 3 or fewer.",
+     "math": [
+      "max(points,4)==x['points']"
+     ]
+    },
+    {
+     "id": "monk.perfect_focus/metabolism",
+     "situation": "1 point; uses Uncanny Metabolism.",
+     "inputs": {
+      "monk_level": 15,
+      "points": 1
+     },
+     "expected": {
+      "points": 15
+     },
+     "basis": "derived",
+     "why": "That gives all of them instead.",
+     "math": [
+      "T_focus_points[14]==x['points']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "monk.perfect_focus"
+  },
+  {
+   "name": "Superior Defense",
+   "ruleset_id": "superior_defense",
+   "subclass": null,
+   "level": 18,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 18: Superior Defense",
+    "pages": [
+     52
+    ],
+    "quotes": [
+     "At the start of your turn, you can expend 3 Focus Points to bolster yourself against harm for 1 minute or until you have the Incapacitated condition. During that time, you have Resistance to all damage except Force damage."
+    ],
+    "related": [
+     {
+      "page": 187,
+      "quote": "round down if you end up with a fraction"
+     }
+    ]
+   },
+   "numbers": {
+    "when": "the start of your turn",
+    "cost": "3 Focus Points",
+    "duration": "1 minute, or until Incapacitated",
+    "effect": "Resistance to all damage except Force"
+   },
+   "cases": [
+    {
+     "id": "monk.superior_defense/fire",
+     "situation": "Takes 21 Fire.",
+     "inputs": {
+      "monk_level": 18,
+      "points": 18,
+      "damage": 21
+     },
+     "expected": {
+      "taken": 10,
+      "points": 15
+     },
+     "basis": "stated",
+     "why": "Half, rounded down.",
+     "math": [
+      "half(damage)==x['taken']",
+      "points-3==x['points']"
+     ]
+    },
+    {
+     "id": "monk.superior_defense/force",
+     "situation": "Takes 21 Force.",
+     "inputs": {
+      "monk_level": 18,
+      "damage": 21
+     },
+     "expected": {
+      "taken": 21
+     },
+     "basis": "stated",
+     "why": "Except Force.",
+     "math": []
+    },
+    {
+     "id": "monk.superior_defense/stunned",
+     "situation": "Becomes Stunned.",
+     "inputs": {
+      "monk_level": 18
+     },
+     "expected": {
+      "active": false
+     },
+     "basis": "derived",
+     "why": "Stunned brings Incapacitated.",
+     "math": []
+    },
+    {
+     "id": "monk.superior_defense/two-points",
+     "situation": "2 points left.",
+     "inputs": {
+      "monk_level": 18
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "stated",
+     "why": "It costs 3.",
+     "math": []
+    },
+    {
+     "id": "monk.superior_defense/mid-turn",
+     "situation": "Tries to use it after moving and attacking on their turn.",
+     "inputs": {
+      "monk_level": 18
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "At the start of your turn.",
+     "math": []
+    },
+    {
+     "id": "monk.superior_defense/one-minute",
+     "situation": "Used it 1 minute ago and hasn't been Incapacitated; takes 21 Fire damage.",
+     "inputs": {
+      "monk_level": 18,
+      "damage": 21
+     },
+     "expected": {
+      "taken": 21,
+      "active": false
+     },
+     "basis": "stated",
+     "why": "It lasts 1 minute.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "monk.superior_defense"
+  },
+  {
+   "name": "Epic Boon",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": 19,
+   "repeated": "every class has one",
+   "changes": [],
+   "book": {
+    "heading": "Level 19: Epic Boon",
+    "pages": [
+     52
+    ],
+    "quotes": [
+     "You gain an Epic Boon feat (see “Feats”) or another feat of your choice for which you qualify. Boon of Irresistible Offense is recommended."
+    ],
+    "related": [
+     {
+      "page": 88,
+      "quote": "When you roll a 20 on the d20 for an attack roll, you can deal extra damage to the target equal to the ability score increased by this feat."
+     }
+    ]
+   },
+   "numbers": {
+    "gain": "one feat",
+    "recommended": "Boon of Irresistible Offense",
+    "boon_score": "+1 to one score the feat allows, to a maximum of 30"
+   },
+   "cases": [
+    {
+     "id": "monk.epic_boon/overwhelming",
+     "situation": "Dexterity 20 raised to 21; a natural 20 with a Shortsword.",
+     "inputs": {
+      "monk_level": 19,
+      "dex": 20
+     },
+     "expected": {
+      "dex": 21,
+      "extra_damage": 21,
+      "type": "Piercing"
+     },
+     "basis": "derived",
+     "why": "Extra damage equal to the raised score.",
+     "math": [
+      "dex+1==x['dex']",
+      "x['dex']==x['extra_damage']"
+     ]
+    },
+    {
+     "id": "monk.epic_boon/level-18",
+     "situation": "Tries to take an Epic Boon feat at level 18.",
+     "inputs": {
+      "monk_level": 18
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "derived",
+     "why": "Epic Boon feats need level 19.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "monk.epic_boon"
+  },
+  {
+   "name": "Body and Mind",
+   "ruleset_id": "body_and_mind",
+   "subclass": null,
+   "level": 20,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 20: Body and Mind",
+    "pages": [
+     52
+    ],
+    "quotes": [
+     "Your Dexterity and Wisdom scores increase by 4, to a maximum of 25."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "dexterity": "+4, maximum 25",
+    "wisdom": "+4, maximum 25"
+   },
+   "cases": [
+    {
+     "id": "monk.body_and_mind/twenty",
+     "situation": "Dexterity 20 and Wisdom 18.",
+     "inputs": {
+      "monk_level": 20,
+      "dex": 20,
+      "wis": 18
+     },
+     "expected": {
+      "dex": 24,
+      "wis": 22,
+      "ac": 23
+     },
+     "basis": "derived",
+     "why": "10 + 7 + 6.",
+     "math": [
+      "min(dex+4,25)==x['dex']",
+      "min(wis+4,25)==x['wis']",
+      "10+mod(x['dex'])+mod(x['wis'])==x['ac']"
+     ]
+    },
+    {
+     "id": "monk.body_and_mind/maximum",
+     "situation": "Dexterity 22.",
+     "inputs": {
+      "monk_level": 20,
+      "dex": 22
+     },
+     "expected": {
+      "dex": 25
+     },
+     "basis": "stated",
+     "why": "No higher than 25.",
+     "math": [
+      "min(dex+4,25)==x['dex']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "monk.body_and_mind"
+  },
+  {
+   "name": "Open Hand Technique",
+   "ruleset_id": null,
+   "subclass": "warrior_of_the_open_hand",
+   "level": 3,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 3: Open Hand Technique",
+    "pages": [
+     52
+    ],
+    "quotes": [
+     "Whenever you hit a creature with an attack granted by your Flurry of Blows, you can impose one of the following effects on that target.",
+     "Addle. The target can’t make Opportunity Attacks until the start of its next turn.",
+     "Push. The target must succeed on a Strength saving throw or be pushed up to 15 feet away from you.",
+     "Topple. The target must succeed on a Dexterity saving throw or have the Prone condition."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "trigger": "each hit from Flurry of Blows",
+    "choose": "one effect per hit",
+    "addle": "no save; no Opportunity Attacks until the start of its next turn",
+    "push": "Strength save or up to 15 ft",
+    "topple": "Dexterity save or Prone",
+    "dc": "the Monk save DC"
+   },
+   "cases": [
+    {
+     "id": "monk.warrior_of_the_open_hand.open_hand_technique/two-hits",
+     "situation": "Both Flurry strikes hit the same creature.",
+     "inputs": {
+      "monk_level": 3
+     },
+     "expected": {
+      "effects": 2
+     },
+     "basis": "stated",
+     "why": "One for each hit.",
+     "math": []
+    },
+    {
+     "id": "monk.warrior_of_the_open_hand.open_hand_technique/ordinary-hit",
+     "situation": "Hits with the Attack action.",
+     "inputs": {
+      "monk_level": 3
+     },
+     "expected": {
+      "effects": 0
+     },
+     "basis": "stated",
+     "why": "Flurry strikes only.",
+     "math": []
+    },
+    {
+     "id": "monk.warrior_of_the_open_hand.open_hand_technique/dc",
+     "situation": "Topple with Wisdom 16.",
+     "inputs": {
+      "monk_level": 3,
+      "wis": 16
+     },
+     "expected": {
+      "dc": 13,
+      "save": "Dexterity"
+     },
+     "basis": "derived",
+     "why": "8 + 3 + 2.",
+     "math": [
+      "8+mod(wis)+pb(level)==x['dc']"
+     ]
+    },
+    {
+     "id": "monk.warrior_of_the_open_hand.open_hand_technique/addle",
+     "situation": "Addles an enemy, then walks away.",
+     "inputs": {
+      "monk_level": 3
+     },
+     "expected": {
+      "save": null,
+      "opportunity_attack": false
+     },
+     "basis": "stated",
+     "why": "No save is named.",
+     "math": []
+    },
+    {
+     "id": "monk.warrior_of_the_open_hand.open_hand_technique/push",
+     "situation": "The target fails the save.",
+     "inputs": {
+      "monk_level": 3
+     },
+     "expected": {
+      "max_distance": 15
+     },
+     "basis": "stated",
+     "why": "Up to 15 ft.",
+     "math": []
+    },
+    {
+     "id": "monk.warrior_of_the_open_hand.open_hand_technique/push-save",
+     "situation": "Push on a target with +0 on Strength saves and +6 on Dexterity saves; its d20 shows 8.",
+     "inputs": {
+      "monk_level": 3,
+      "wis": 16,
+      "str_save": 0,
+      "d20": 8
+     },
+     "expected": {
+      "dc": 13,
+      "save_total": 8,
+      "pushed_up_to": 15
+     },
+     "basis": "derived",
+     "why": "A Strength save: 8 + 0.",
+     "math": [
+      "8+mod(wis)+pb(level)==x['dc']",
+      "d20+str_save==x['save_total']",
+      "x['save_total']<x['dc']"
+     ]
+    },
+    {
+     "id": "monk.warrior_of_the_open_hand.open_hand_technique/topple-failed",
+     "situation": "Topple; the target fails the Dexterity save.",
+     "inputs": {
+      "monk_level": 3
+     },
+     "expected": {
+      "prone": true
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": []
+    },
+    {
+     "id": "monk.warrior_of_the_open_hand.open_hand_technique/addle-ends",
+     "situation": "Addled an enemy; after the start of that enemy's next turn an ally leaves its reach.",
+     "inputs": {
+      "monk_level": 3
+     },
+     "expected": {
+      "opportunity_attack": true
+     },
+     "basis": "stated",
+     "why": "It lasts until the start of the target's next turn.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "monk.warrior_of_the_open_hand.open_hand_technique"
+  },
+  {
+   "name": "Wholeness of Body",
+   "ruleset_id": null,
+   "subclass": "warrior_of_the_open_hand",
+   "level": 6,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 6: Wholeness of Body",
+    "pages": [
+     52
+    ],
+    "quotes": [
+     "As a Bonus Action, you can roll your Martial Arts die. You regain a number of Hit Points equal to the number rolled plus your Wisdom modifier (minimum of 1 Hit Point regained).",
+     "You can use this feature a number of times equal to your Wisdom modifier (minimum of once), and you regain all expended uses when you finish a Long Rest."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "cost": "Bonus Action",
+    "healing": "Martial Arts die + Wisdom modifier, at least 1",
+    "uses_total": "Wisdom modifier, at least 1",
+    "refill": "Long Rest"
+   },
+   "cases": [
+    {
+     "id": "monk.warrior_of_the_open_hand.wholeness_of_body/heal",
+     "situation": "Wisdom 16; the d8 shows 5.",
+     "inputs": {
+      "monk_level": 6,
+      "wis": 16,
+      "d8": 5
+     },
+     "expected": {
+      "healed": 8,
+      "uses_total": 3
+     },
+     "basis": "stated",
+     "why": "5 + 3.",
+     "math": [
+      "max(d8+mod(wis),1)==x['healed']",
+      "max(mod(wis),1)==x['uses_total']"
+     ]
+    },
+    {
+     "id": "monk.warrior_of_the_open_hand.wholeness_of_body/minimum",
+     "situation": "Wisdom 8; the d8 shows 1.",
+     "inputs": {
+      "monk_level": 6,
+      "wis": 8,
+      "d8": 1
+     },
+     "expected": {
+      "healed": 1,
+      "uses_total": 1
+     },
+     "basis": "stated",
+     "why": "At least 1, and at least once.",
+     "math": [
+      "max(d8+mod(wis),1)==x['healed']",
+      "max(mod(wis),1)==x['uses_total']"
+     ]
+    },
+    {
+     "id": "monk.warrior_of_the_open_hand.wholeness_of_body/short-rest",
+     "situation": "All uses spent; Short Rest.",
+     "inputs": {
+      "monk_level": 6
+     },
+     "expected": {
+      "uses_left": 0
+     },
+     "basis": "stated",
+     "why": "Long Rest.",
+     "math": []
+    },
+    {
+     "id": "monk.warrior_of_the_open_hand.wholeness_of_body/cost",
+     "situation": "Uses Wholeness of Body with 3 uses left.",
+     "inputs": {
+      "monk_level": 6,
+      "uses_left": 3
+     },
+     "expected": {
+      "action_used": false,
+      "bonus_action_used": true,
+      "reaction_used": false,
+      "uses_left": 2
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "monk.warrior_of_the_open_hand.wholeness_of_body/long-rest",
+     "situation": "All uses spent, Wisdom 16; Long Rest.",
+     "inputs": {
+      "monk_level": 6,
+      "wis": 16
+     },
+     "expected": {
+      "uses_left": 3
+     },
+     "basis": "stated",
+     "why": "All of them.",
+     "math": [
+      "max(mod(wis),1)==x['uses_left']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "monk.warrior_of_the_open_hand.wholeness_of_body"
+  },
+  {
+   "name": "Fleet Step",
+   "ruleset_id": null,
+   "subclass": "warrior_of_the_open_hand",
+   "level": 11,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 11: Fleet Step",
+    "pages": [
+     52
+    ],
+    "quotes": [
+     "When you take a Bonus Action other than Step of the Wind, you can also use Step of the Wind immediately after that Bonus Action."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "trigger": "any Bonus Action other than Step of the Wind",
+    "gives": "Step of the Wind right after it"
+   },
+   "cases": [
+    {
+     "id": "monk.warrior_of_the_open_hand.fleet_step/after-flurry",
+     "situation": "Flurry of Blows, then the free Step of the Wind.",
+     "inputs": {
+      "monk_level": 11,
+      "points": 11
+     },
+     "expected": {
+      "points": 10,
+      "dash": true,
+      "disengage": false
+     },
+     "basis": "derived",
+     "why": "Only Flurry costs a point.",
+     "math": [
+      "points-1==x['points']"
+     ]
+    },
+    {
+     "id": "monk.warrior_of_the_open_hand.fleet_step/paid",
+     "situation": "Flurry, then Step of the Wind paid for.",
+     "inputs": {
+      "monk_level": 11,
+      "points": 11
+     },
+     "expected": {
+      "points": 9,
+      "dash": true,
+      "disengage": true
+     },
+     "basis": "derived",
+     "why": "Each costs 1.",
+     "math": [
+      "points-2==x['points']"
+     ]
+    },
+    {
+     "id": "monk.warrior_of_the_open_hand.fleet_step/step-twice",
+     "situation": "Step of the Wind as the Bonus Action, then again.",
+     "inputs": {
+      "monk_level": 11
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "A Bonus Action other than Step of the Wind.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "monk.warrior_of_the_open_hand.fleet_step"
+  },
+  {
+   "name": "Quivering Palm",
+   "ruleset_id": null,
+   "subclass": "warrior_of_the_open_hand",
+   "level": 17,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 17: Quivering Palm",
+    "pages": [
+     52
+    ],
+    "quotes": [
+     "When you hit a creature with an Unarmed Strike, you can expend 4 Focus Points to start these imperceptible vibrations, which last for a number of days equal to your Monk level. The vibrations are harmless unless you take an action to end them. Alternatively, when you take the Attack action on your turn, you can forgo one of the attacks to end the vibrations. To end them, you and the target must be on the same plane of existence. When you end them, the target must make a Constitution saving throw, taking 10d12 Force damage on a failed save or half as much damage on a successful one.",
+     "You can have only one creature under the effect of this feature at a time. You can end the vibrations harmlessly (no action required)."
+    ],
+    "related": [
+     {
+      "page": 187,
+      "quote": "round down if you end up with a fraction"
+     }
+    ]
+   },
+   "numbers": {
+    "trigger": "an Unarmed Strike hits",
+    "cost": "4 Focus Points",
+    "lasts": "days equal to the Monk level",
+    "end": "an action, or one attack of the Attack action",
+    "needs": "same plane",
+    "save": "Constitution",
+    "damage": "10d12 Force, half on a success",
+    "limit": "one creature at a time"
+   },
+   "cases": [
+    {
+     "id": "monk.warrior_of_the_open_hand.quivering_palm/dc",
+     "situation": "Wisdom 20.",
+     "inputs": {
+      "monk_level": 17,
+      "wis": 20,
+      "points": 17
+     },
+     "expected": {
+      "dc": 19,
+      "points": 13,
+      "days": 17
+     },
+     "basis": "derived",
+     "why": "8 + 5 + 6.",
+     "math": [
+      "8+mod(wis)+pb(level)==x['dc']",
+      "points-4==x['points']",
+      "monk_level==x['days']"
+     ]
+    },
+    {
+     "id": "monk.warrior_of_the_open_hand.quivering_palm/saved",
+     "situation": "The dice total 63; the target succeeds.",
+     "inputs": {
+      "monk_level": 17,
+      "damage": 63
+     },
+     "expected": {
+      "taken": 31
+     },
+     "basis": "stated",
+     "why": "Half, rounded down.",
+     "math": [
+      "half(damage)==x['taken']"
+     ]
+    },
+    {
+     "id": "monk.warrior_of_the_open_hand.quivering_palm/forgo-attack",
+     "situation": "Takes the Attack action and ends the vibrations.",
+     "inputs": {
+      "monk_level": 17
+     },
+     "expected": {
+      "attacks_left": 1
+     },
+     "basis": "derived",
+     "why": "One of two attacks is given up.",
+     "math": [
+      "2-1==x['attacks_left']"
+     ]
+    },
+    {
+     "id": "monk.warrior_of_the_open_hand.quivering_palm/other-plane",
+     "situation": "The target is on another plane.",
+     "inputs": {
+      "monk_level": 17
+     },
+     "expected": {
+      "can_end_with_damage": false
+     },
+     "basis": "stated",
+     "why": "Same plane.",
+     "math": []
+    },
+    {
+     "id": "monk.warrior_of_the_open_hand.quivering_palm/second-target",
+     "situation": "Tries to start it on a second creature.",
+     "inputs": {
+      "monk_level": 17
+     },
+     "expected": {
+      "creatures_affected": 1
+     },
+     "basis": "stated",
+     "why": "One at a time.",
+     "math": []
+    },
+    {
+     "id": "monk.warrior_of_the_open_hand.quivering_palm/weapon-hit",
+     "situation": "Hits with a Quarterstaff and tries to start the vibrations.",
+     "inputs": {
+      "monk_level": 17
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "A hit with an Unarmed Strike.",
+     "math": []
+    },
+    {
+     "id": "monk.warrior_of_the_open_hand.quivering_palm/end-with-action",
+     "situation": "Takes an action to end the vibrations.",
+     "inputs": {
+      "monk_level": 17
+     },
+     "expected": {
+      "action_used": true,
+      "bonus_action_used": false,
+      "reaction_used": false,
+      "save_made": true
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "monk.warrior_of_the_open_hand.quivering_palm/failed",
+     "situation": "The target has +2 on Constitution saves and +9 on Dexterity saves; its d20 shows 12, and the damage dice total 63.",
+     "inputs": {
+      "monk_level": 17,
+      "wis": 20,
+      "con_save": 2,
+      "d20": 12,
+      "rolled": 63
+     },
+     "expected": {
+      "dc": 19,
+      "save_total": 14,
+      "taken": 63,
+      "type": "Force"
+     },
+     "basis": "derived",
+     "why": "A Constitution save: 12 + 2.",
+     "math": [
+      "8+mod(wis)+pb(level)==x['dc']",
+      "d20+con_save==x['save_total']",
+      "x['save_total']<x['dc']"
+     ]
+    },
+    {
+     "id": "monk.warrior_of_the_open_hand.quivering_palm/dice",
+     "situation": "The damage dice.",
+     "inputs": {
+      "monk_level": 17
+     },
+     "expected": {
+      "dice": "10d12",
+      "type": "Force"
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": []
+    },
+    {
+     "id": "monk.warrior_of_the_open_hand.quivering_palm/harmless",
+     "situation": "Has taken an action and a Bonus Action this turn; ends the vibrations harmlessly.",
+     "inputs": {
+      "monk_level": 17
+     },
+     "expected": {
+      "allowed": true,
+      "damage": 0
+     },
+     "basis": "stated",
+     "why": "No action required.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "monk.warrior_of_the_open_hand.quivering_palm"
+  }
+ ]
+}
