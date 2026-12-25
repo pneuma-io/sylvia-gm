@@ -1058,6 +1058,37 @@ mod tests {
         }
     }
 
+    /// A campaign put to one side while its story is being told: the reply stops as Stop stops it, so
+    /// it is saved as interrupted with what was told, and no other campaign's work is touched.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn putting_a_campaign_to_one_side_stops_its_reply_as_stop_does() {
+        let (leases, _, thread, folder) = narration_leases("narration-damaged");
+        let store = leases.inner.store.clone();
+        let ((told, stop_telling), (asked, stop_asking), (other, stop_other)) =
+            (counter(), counter(), counter());
+        narration::start_narration_attempt(&store, start("a1")).await.unwrap();
+        leases.track_narration("campaign", "a1", stop_telling).unwrap();
+        leases.heartbeat_narration("campaign", "a1", None).await.unwrap();
+        leases.track_provider_work("campaign", "work", stop_asking).unwrap();
+        leases.track_provider_work("another", "work", stop_other).unwrap();
+
+        leases.stop_campaign("campaign").await;
+        assert!(told.load(Ordering::SeqCst) + asked.load(Ordering::SeqCst) >= 1);
+        assert_eq!(asked.load(Ordering::SeqCst), 1);
+        assert_eq!(other.load(Ordering::SeqCst), 0);
+        assert_eq!(
+            leases.heartbeat_narration("campaign", "a1", Some(1)).await.unwrap(),
+            ended("interrupted")
+        );
+        leases.release_narration("campaign", "a1");
+        leases.release_provider_work("campaign", "work");
+        leases.release_provider_work("another", "work");
+        drop(leases);
+        drop(store);
+        thread.join();
+        let _ = std::fs::remove_dir_all(folder);
+    }
+
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn narration_heartbeats_and_reconnects_at_a_streams_edges_are_answered_not_refused() {
         let (leases, now, thread, folder) = narration_leases("narration-edges");

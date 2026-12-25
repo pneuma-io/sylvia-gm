@@ -38,16 +38,34 @@ const JOURNAL_MODE: &str = if cfg!(target_family = "wasm") { "memory" } else { "
 pub type BeforeMigration = Box<dyn FnOnce() -> Result<(), CodedError> + Send>;
 
 impl AuthorityStore {
-    /// Take the owner lock, run `before_migration`, then the startup migration chain. Only the
-    /// application owner calls this.
+    /// Take the owner lock, run `before_migration`, then the startup migration chain. A damaged
+    /// campaign refuses the open: for the tools and tests that open a profile to show that all of it
+    /// is sound. Sylvia herself starts with [`Self::open_setting_damaged_aside`].
     pub fn open_for_application_owner(
+        database_path: &Path,
+        before_migration: Option<BeforeMigration>,
+    ) -> StoreResult<Self> {
+        let mut store = Self::open_setting_damaged_aside(database_path, before_migration)?;
+        let set_aside = store.set_aside();
+        match set_aside.campaigns().first() {
+            Some(damaged) => {
+                store.close();
+                Err(StoreError::Coded(damaged.refusal.clone()))
+            }
+            None => Ok(store),
+        }
+    }
+
+    /// The open Sylvia starts with: a damaged campaign is set aside ([`Self::set_aside`]) and the
+    /// others open. Only the application owner calls this.
+    pub fn open_setting_damaged_aside(
         database_path: &Path,
         before_migration: Option<BeforeMigration>,
     ) -> StoreResult<Self> {
         Self::open_for_application_owner_with_faults(database_path, before_migration, Faults::default())
     }
 
-    /// [`Self::open_for_application_owner`] with fault seams already set, so the startup
+    /// [`Self::open_setting_damaged_aside`] with fault seams already set, so the startup
     /// migrations see them. For tests.
     #[doc(hidden)]
     pub fn open_for_application_owner_with_faults(

@@ -68,6 +68,23 @@ impl Profile {
         &self.store.as_ref().unwrap().0
     }
 
+    /// Close Sylvia and start her again, as the application starts.
+    fn restart(&mut self) {
+        let (store, thread) = self.store.take().unwrap();
+        drop(store);
+        thread.join();
+        let database = self.root.join("authority.sqlite3");
+        self.store = Some(
+            StoreHandle::spawn(move || AuthorityStore::open_setting_damaged_aside(&database, None)).unwrap(),
+        );
+    }
+
+    /// The campaigns Sylvia put to one side.
+    fn set_aside(&self) -> Vec<String> {
+        let set_aside = self.store().damage().set_aside();
+        set_aside.campaigns().iter().map(|damaged| damaged.campaign_id.clone()).collect()
+    }
+
     fn database(&self) -> Connection {
         Connection::open(self.root.join("authority.sqlite3")).unwrap()
     }
@@ -259,6 +276,49 @@ async fn a_message_cut_off_in_the_middle() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_message_whose_bytes_are_not_text() {
     a_damaged_message_is_repaired("not-text", b"{\"text\": \"\xff\xfe\"}", true).await;
+}
+
+/// Sylvia starts without the damaged campaign, which is repaired from there: applying it brings the
+/// campaign back without a restart, and it opens at every start after. The profile holds none of
+/// what the campaign was made from (its Plan and characters in the library), as after a player
+/// deleted them; the campaign has its own copies, so nothing of the repair asks for them.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_campaign_put_to_one_side_at_start_up_is_repaired() {
+    let mut profile = Profile::new("start-up").await;
+    let (_, message_id, healthy) = profile.message(None);
+    profile.damage_message(&message_id, b"{\"text\": ");
+    profile.restart();
+    let campaign_id = profile.campaign_id.clone();
+    assert_eq!(profile.set_aside(), std::slice::from_ref(&campaign_id));
+
+    // Cancelling leaves it damaged and to one side.
+    let record = profile.start().await;
+    assert!(!profile.check(&record).await.passes());
+    cancel_campaign_repair(profile.store(), &profile.root, &campaign_id).await.unwrap();
+    assert_eq!(profile.set_aside(), std::slice::from_ref(&campaign_id));
+
+    // A repair open over a restart goes on.
+    let record = start_campaign_repair(
+        profile.store(),
+        &profile.root,
+        &campaign_id,
+        RepairEntry::OpenFailed,
+        "operation-repair-again",
+        "fixture",
+        "model",
+    )
+    .await
+    .unwrap();
+    profile.mend_message(&record, &message_id, std::str::from_utf8(&healthy).unwrap());
+    profile.restart();
+    assert!(is_repairing(&profile.root, &campaign_id));
+    assert_eq!(profile.set_aside(), std::slice::from_ref(&campaign_id));
+    profile.propose_and_apply(&record).await;
+    assert!(profile.set_aside().is_empty());
+    sylvia_app::authority::snapshots::snapshot(profile.store(), &campaign_id).await.unwrap();
+    profile.restart();
+    assert!(profile.set_aside().is_empty());
+    sylvia_app::authority::snapshots::snapshot(profile.store(), &campaign_id).await.unwrap();
 }
 
 /// An archived campaign can be repaired too: it stays archived, with the repair in its history.

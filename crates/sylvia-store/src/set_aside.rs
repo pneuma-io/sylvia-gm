@@ -605,3 +605,50 @@ fn damaged_packages_of(
     }
     Ok(used)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Tables whose rows belong to no campaign, package or import: every whole-store check reads all
+    /// of them, whatever is set aside.
+    const OWNED_BY_NOBODY: &[&str] = &[
+        "authority_schema_extensions",
+        "package_read_leases",
+        "package_recovery_roots",
+        "schema_migrations",
+        "standalone_builder_chat_messages",
+        "standalone_builder_chats",
+    ];
+
+    /// Each saved table is either hidden with its campaign or package, or named above: a table added
+    /// later without a decision would let one campaign's damage in it refuse the start again.
+    #[test]
+    fn every_saved_table_has_an_owner_or_is_named_as_shared() {
+        let folder = std::env::temp_dir().join(format!("sylvia-set-aside-tables-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        let mut store =
+            AuthorityStore::open_for_application_owner(&folder.join("authority.sqlite3"), None).unwrap();
+        store.prepare_new_campaign_storage().unwrap();
+        let connection = store.connect().unwrap();
+        let hidden: Vec<String> =
+            conditions(&connection).unwrap().into_iter().map(|(table, _)| table).collect();
+        let tables = named_rows(
+            &connection,
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+            &[],
+        )
+        .unwrap()
+        .1;
+        let shared: Vec<String> = tables
+            .iter()
+            .map(|row| stored_text(&row[0]).unwrap())
+            .filter(|table| !hidden.contains(table))
+            .collect();
+        assert_eq!(shared, OWNED_BY_NOBODY);
+        drop(connection);
+        store.close();
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+}
