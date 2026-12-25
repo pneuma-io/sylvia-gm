@@ -587,12 +587,10 @@ fn a_limit_names_a_period_that_begins() {
 #[test]
 fn what_lasts_needs_a_clock_that_tells_its_time() {
     let clock = "clock: {now: state.ticks, minute: 2, round: 1, turns: turns, turn_of: combat.walking}";
-    only(
-        &findings_with(clock, "clock: {now: state.ticks, turns: turns, turn_of: combat.walking}"),
-        USE_INVALID,
-        &format!("{LAMP}.lasts"),
-        &["now and minute"],
-    );
+    let no_minute = "clock: {now: state.ticks, turns: turns, turn_of: combat.walking}";
+    let mut of_lamp = findings_with(clock, no_minute);
+    of_lamp.retain(|finding| finding.path.as_deref() == Some(&format!("{LAMP}.lasts")));
+    only(&of_lamp, USE_INVALID, &format!("{LAMP}.lasts"), &["now and minute"]);
     let lasts = |clock_with: &str| -> Vec<String> {
         let found = findings_with(clock, clock_with);
         assert!(found.iter().all(|finding| finding.message.contains("so nothing says when this ends")));
@@ -600,6 +598,8 @@ fn what_lasts_needs_a_clock_that_tells_its_time() {
         let named = found.iter().map(|finding| finding.path.as_deref().unwrap().replace(features, ""));
         named.collect()
     };
+    // An effect with no use of its own needs the clock as much as a use.
+    assert_eq!(lasts(no_minute), ["dazzled.lasts", "hooded_lamp.use.lasts"]);
     // Counting turns tells when one starts; when one ends takes knowing whose it is.
     assert_eq!(
         lasts("clock: {now: state.ticks, minute: 2, turns: turns}"),
@@ -641,7 +641,7 @@ fn a_feature_held_during_another_names_one_that_lasts() {
         &findings_with("held_by: {while: hooded_lamp}", "held_by: {while: flare}"),
         USE_INVALID,
         "$.character_features.features.lamplight.held_by",
-        &["'flare' is never in effect", "These last: hooded_lamp, quick_step, deep_breath, dash"],
+        &["'flare' is never in effect", "These last: dazzled, hooded_lamp, quick_step, deep_breath, dash"],
     );
 }
 
