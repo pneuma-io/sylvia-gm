@@ -92,10 +92,15 @@ test('An equipment button says when its change is past the free ones',()=>{
   const html=api.renderPreparedEquipment({id:'vesper',data:{name:'Vesper'}},entity,loadout);
   return /data-panel-action-id="use-ranged"[^]*?data-paid-change>([^]*?)<\/small>/.exec(html)[1];
  };
- const costs=(...alternatives)=>({available:true,cost:{text:'',spends:[{alternatives}]}});
- assert.equal(says(costs(price('surge'),price('action'))),'Again costs &lt;b&gt;the Action&lt;/b&gt;.');
- for(const [why,check] of [['not checked yet',null],['still checking',{available:false,pending:true}],['refused',{...costs(price('action')),available:false}],
-  ['free change',costs(price('weapon_change',2))],['no change to pay for',{available:true,cost:null}]])assert.equal(says(check),'',why);
+ // Every price the change could be paid with, and what paying it now takes.
+ const costs=(alternatives,takes=alternatives.slice(0,1))=>({available:true,cost:{text:'',spends:[{alternatives,takes}]}});
+ const either=[price('weapon_change'),price('action')],shown='Again costs &lt;b&gt;the Action&lt;/b&gt;.';
+ for(const [why,check] of [['paid by the first of two',costs([price('surge'),price('action')])],['the free change is spent',costs(either,[price('action')])],
+  ['the free change comes back for the Action',costs([price('weapon_change')],[price('action'),price('weapon_change')])],
+  ['one entry is free and another is not',{available:true,cost:{text:'',spends:[{alternatives:either,takes:either.slice(0,1)},{alternatives:[price('bonus')],takes:[price('bonus')]}]}}]])
+  assert.equal(says(check),shown,why);
+ for(const [why,check] of [['not checked yet',null],['still checking',{available:false,pending:true}],['refused',{...costs([price('action')]),available:false}],
+  ['free change',costs([price('weapon_change',2)])],['free change, or else the Action',costs(either)],['nothing is taken outside a fight',costs([price('action')],[])],['no change to pay for',{available:true,cost:null}]])assert.equal(says(check),'',why);
  delete loadout.data.equipment.paid_change_note;
- assert.equal(says(costs(price('action'))),'','a Ruleset without the words');
+ assert.equal(says(costs([price('action')])),'','a Ruleset without the words');
 });

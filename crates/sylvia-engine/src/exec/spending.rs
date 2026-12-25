@@ -289,8 +289,9 @@ pub fn plan(
                 paid = charge;
             }
         }
-        let entry = Cost { alternatives };
-        match paid {
+        let (charge, takes) = paid.unzip();
+        let entry = Cost { alternatives, takes: takes.unwrap_or_default() };
+        match charge {
             Some(charge) => charges.push(charge),
             None => short.push(entry.clone()),
         }
@@ -320,14 +321,14 @@ pub fn after(charges: &[Charge]) -> BTreeMap<(String, String), i64> {
     counts
 }
 
-/// One payment's price, and its charge when the holder can pay it now.
+/// One payment's price and, when the holder can pay it now, its charge and what that takes.
 fn priced(
     payment: &Payment,
     resources: &BTreeMap<String, Resource>,
     params: &Dict,
     counts: &dyn Counts,
     running: bool,
-) -> Result<(Price, Option<Charge>), ExecError> {
+) -> Result<(Price, Option<(Charge, Vec<Price>)>), ExecError> {
     let undeclared =
         |what: &str| ExecError::package_runtime(format!("Tool cost {what}: '{}'", payment.resource));
     let resource =
@@ -349,8 +350,12 @@ fn priced(
     let have = held(resource, &entity, &field, counts);
     // Outside running turns a per-turn count is neither checked nor spent.
     let amount = if !running && per_turn(resource) { 0 } else { amount.max(0) };
+    let mut takes = Vec::new();
+    if amount > 0 {
+        takes.push(Price { amount, ..price.clone() });
+    }
     if have >= amount {
-        return Ok((price, Some(Charge { entity, field, have, amount, refill: None })));
+        return Ok((price, Some((Charge { entity, field, have, amount, refill: None }, takes))));
     }
     let refilled = resource.refill.iter().find_map(|refill| {
         let from = resources.get(&refill.from)?;
@@ -359,9 +364,16 @@ fn priced(
         // Outside running turns a per-turn source is free too: the conversion takes nothing.
         let spend = if !running && per_turn(from) { 0 } else { refill.spend };
         let pays = gives > 0 && available >= spend && have + gives >= amount;
-        pays.then(|| Refilled { field: from.field.clone(), have: available, spend, gives })
+        let source =
+            Price { resource: refill.from.clone(), label: from.label.clone(), amount: spend, key: None };
+        pays.then(|| (Refilled { field: from.field.clone(), have: available, spend, gives }, source))
     });
-    let charge = refilled.map(|refilled| Charge { entity, field, have, amount, refill: Some(refilled) });
+    let charge = refilled.map(|(refilled, source)| {
+        if source.amount > 0 {
+            takes.insert(0, source);
+        }
+        (Charge { entity, field, have, amount, refill: Some(refilled) }, takes)
+    });
     Ok((price, charge))
 }
 
@@ -540,8 +552,8 @@ mod tests {
         );
         assert_eq!(cost_text(&cost), "1 Nerve or 2 Stamina");
         // Two counts under one label are one price to the player.
-        let twice =
-            Cost { alternatives: vec![cost[0].alternatives[0].clone(), cost[0].alternatives[0].clone()] };
+        let nerve = &cost[0].alternatives[0];
+        let twice = Cost { alternatives: vec![nerve.clone(), nerve.clone()], takes: Vec::new() };
         assert_eq!(cost_text(&[twice]), "1 Nerve");
         let Ok(Plan::Pay { charges, .. }) =
             plan(&brace(), &resources(), &params(), &counts(&[("nerve", 1), ("stamina", 2)]), true)
@@ -572,6 +584,45 @@ mod tests {
         let refill = Refilled { field: "stamina".into(), have: 1, spend: 1, gives: 2 };
         assert_eq!(charges[0].refill, Some(refill));
         assert!(matches!(plan(&fire, &resources(), &params(), &counts(&[]), true), Ok(Plan::Unpaid { .. })));
+    }
+
+    /// What a cost takes from what is held, while turns run or don't; `None` when it can't be paid.
+    fn taken(
+        spends: &[Spend],
+        resources: &BTreeMap<String, Resource>,
+        held: &[(&str, i64)],
+        running: bool,
+    ) -> Option<Vec<(String, i64)>> {
+        let (Plan::Pay { cost, .. } | Plan::Unpaid { cost, .. }) =
+            plan(spends, resources, &params(), &counts(held), running).expect("planned");
+        assert_eq!(cost.len(), 1);
+        let takes = cost[0].takes.iter().map(|price| (price.resource.clone(), price.amount));
+        Some(takes.collect()).filter(|taken: &Vec<_>| !taken.is_empty())
+    }
+
+    #[test]
+    fn a_cost_says_which_alternative_pays_and_what_that_takes() {
+        let mut resources = resources();
+        let takes = |parts: &[(&str, i64)]| {
+            Some(parts.iter().map(|(name, amount)| ((*name).to_owned(), *amount)).collect::<Vec<_>>())
+        };
+        // Both are stated each time; the one that pays is the first the holder can pay.
+        assert_eq!(
+            taken(&brace(), &resources, &[("nerve", 1), ("stamina", 2)], true),
+            takes(&[("nerve", 1)])
+        );
+        assert_eq!(taken(&brace(), &resources, &[("stamina", 2)], true), takes(&[("stamina", 2)]));
+        assert_eq!(taken(&brace(), &resources, &[("stamina", 1)], true), None);
+        // A payment that first refills its count takes the refill's price too.
+        let fire = [Spend::Pay(pay("shots", Amount::Number(1)))];
+        assert_eq!(taken(&fire, &resources, &[("shots", 1)], true), takes(&[("shots", 1)]));
+        assert_eq!(taken(&fire, &resources, &[("stamina", 1)], true), takes(&[("stamina", 1), ("shots", 1)]));
+        // A per-turn count is taken only while turns run; any other always is.
+        assert_eq!(taken(&fire, &resources, &[("shots", 1)], false), None);
+        assert_eq!(taken(&brace(), &resources, &[("nerve", 1)], false), takes(&[("nerve", 1)]));
+        resources.get_mut("nerve").expect("nerve").refresh =
+            Some(Refresh { at: "turn_start".into(), to: Amount::Number(1) });
+        assert_eq!(taken(&brace(), &resources, &[("nerve", 0), ("stamina", 2)], false), None);
     }
 
     #[test]

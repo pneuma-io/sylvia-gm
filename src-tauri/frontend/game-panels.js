@@ -1493,8 +1493,8 @@
     return !panelActionBlockedReason(surface, action, partyActorId, pieceId);
   }
   /**
-   * What an equipment button says when the change it makes is past what the turn gives for free, or
-   * ''. The price is the rules' own answer for this exact change; the words are the policy's.
+   * What an equipment button says when the change it makes takes more than what the turn gives for
+   * free, or ''. What it takes is the rules' own answer for this exact change; the words are the policy's.
    * @param {JsonRecord} surface @param {JsonRecord} action @param {string | null} [partyActorId]
    * @returns {string}
    */
@@ -1502,8 +1502,8 @@
     const { paid_change_note: note, changes_resource: free } = surface.data?.equipment || {};
     const check = state.panelActionChecks.get(panelActionCheckKey(surface, action, partyActorId));
     if (!note || !free || check?.available !== true) return '';
-    const prices = (check.cost?.spends || []).flatMap((/** @type {JsonRecord} */ entry) => entry.alternatives || []);
-    const paid = prices.some((/** @type {JsonRecord} */ price) => price.resource !== free && price.amount > 0);
+    const taken = (check.cost?.spends || []).flatMap((/** @type {JsonRecord} */ entry) => entry.takes || []);
+    const paid = taken.some((/** @type {JsonRecord} */ price) => price.resource !== free && price.amount > 0);
     return paid ? String(note) : '';
   }
   // A panel action button's state: disabled with its reason, or nothing.

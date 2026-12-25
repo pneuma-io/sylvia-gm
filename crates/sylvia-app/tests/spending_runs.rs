@@ -486,6 +486,11 @@ fn price(resource: &str, label: &str, amount: i64) -> Price {
     Price { resource: resource.into(), label: label.into(), amount, key: None }
 }
 
+/// The cost of one payment that takes what it states.
+fn takes(price: Price) -> Cost {
+    Cost { alternatives: vec![price.clone()], takes: vec![price] }
+}
+
 #[test]
 fn the_players_check_gives_the_cost_as_data() {
     let watch = Watch::new(json!({"ann": {"shots": 2, "stamina": 3, "nerve": 1}})).running();
@@ -493,7 +498,10 @@ fn the_players_check_gives_the_cost_as_data() {
     assert_eq!(decision.reason, None);
     assert_eq!(
         decision.cost,
-        vec![Cost { alternatives: vec![price("nerve", "Nerve", 1), price("stamina", "Stamina", 2)] }]
+        vec![Cost {
+            alternatives: vec![price("nerve", "Nerve", 1), price("stamina", "Stamina", 2)],
+            takes: vec![price("nerve", "Nerve", 1)]
+        }]
     );
     assert_eq!(sylvia_engine::exec::spending::cost_text(&decision.cost), "1 Nerve or 2 Stamina");
 }
@@ -504,6 +512,7 @@ fn a_cost_the_player_cannot_pay_is_refused_in_the_engines_own_words() {
     let decision = watch.decide("steady", ann(), &[]);
     assert_eq!(decision.reason.as_deref(), Some("Not enough Nerve or Stamina left"));
     assert_eq!(decision.cost.len(), 1, "the refusing cost comes with it");
+    assert!(decision.cost[0].takes.is_empty());
 }
 
 #[test]
@@ -541,7 +550,7 @@ fn a_payment_whose_amount_is_still_to_pick_is_left_to_the_pick() {
     let watch = Watch::new(json!({"ann": {"stamina": 1, "nerve": 1}})).running();
     let option = watch.decide("heave", ann(), &["effort"]);
     assert_eq!(option.reason, None);
-    assert_eq!(option.cost, vec![Cost { alternatives: vec![price("stamina", "Stamina", 1)] }]);
+    assert_eq!(option.cost, vec![takes(price("stamina", "Stamina", 1))]);
     let picked = watch.decide("heave", json!({"sailor": "ann", "effort": 2}), &[]);
     assert_eq!(picked.reason.as_deref(), Some("Not enough Nerve left"));
     // An amount that works out to none is no part of the cost.
@@ -558,12 +567,12 @@ fn each_pick_of_an_option_shows_the_cost_that_applies_to_it() {
     assert_eq!((option.reason, option.cost), (None, Vec::new()));
     let both = watch.decide("climb", climb("both"), &[]);
     assert_eq!(both.reason.as_deref(), Some("Not enough Stamina left"));
-    assert_eq!(both.cost, vec![Cost { alternatives: vec![price("stamina", "Stamina", 2)] }]);
-    let bare = watch.decide("climb", climb("bare"), &[]);
     assert_eq!(
-        (bare.reason, bare.cost),
-        (None, vec![Cost { alternatives: vec![price("nerve", "Nerve", 1)] }])
+        both.cost,
+        vec![Cost { alternatives: vec![price("stamina", "Stamina", 2)], takes: Vec::new() }]
     );
+    let bare = watch.decide("climb", climb("bare"), &[]);
+    assert_eq!((bare.reason, bare.cost), (None, vec![takes(price("nerve", "Nerve", 1))]));
     let ladder = watch.decide("climb", climb("ladder"), &[]);
     assert_eq!((ladder.reason, ladder.cost), (None, Vec::new()));
 }

@@ -37,4 +37,7 @@ pub struct Price {
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct Cost {
     pub alternatives: Vec<Price>,
+    /// What paying it now takes: the alternative that pays, after the refill it needs. Empty when none
+    /// can pay, and for a per-turn count while turns aren't running.
+    pub takes: Vec<Price>,
 }
