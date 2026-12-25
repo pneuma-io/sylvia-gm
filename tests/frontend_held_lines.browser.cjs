@@ -15,9 +15,10 @@ const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 const projection = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/srd-lite-combat-projection.json'), 'utf8'));
 const shots = process.env.SYLVIA_TEST_SHOTS;
 const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml' };
-const LAMP = 'Carrying a lit lamp';
-const ASKED = 'Put out the lamp? It goes dark now.';
-const WARNING = 'This puts out your lamp.';
+// The rules' words are shown as they are written, markup and all.
+const LAMP = 'Carrying a lit <b>lamp</b>';
+const ASKED = 'Put out the <b>lamp</b>? It goes dark now.';
+const WARNING = 'This puts out your <b>lamp</b>.';
 
 const find = (renderer) => projection.surfaces.find((surface) => surface.renderer === renderer);
 const map = find('coordinate_map');
@@ -131,7 +132,7 @@ test('a character keeps a line, and its button asks before it runs', { timeout: 
     assert.equal(await panel(sheet.id).locator('[data-panel-action-id="douse"]').count(), 1, 'not among the ordinary buttons too');
     // A party of one has no party panel; its card carries the line all the same.
     const card = await page.evaluate((party) => window.lampQA.panelMarkup(party), find('party'));
-    assert.equal(card.split(LAMP + '</span>').length, 2);
+    assert.equal(card.split('Carrying a lit &lt;b&gt;lamp&lt;/b&gt;</span>').length, 2);
     if (shots) await panel(sheet.id).screenshot({ path: path.join(shots, 'held-line.png') });
     if (shots) await panel(find('encounter').id).screenshot({ path: path.join(shots, 'held-line-turn.png') });
     // From another panel than the control's own, so the button must know whose control it runs.
