@@ -133,6 +133,50 @@ async fn a_short_pause_is_waited_for() {
     waits_and_answers(429, &too_fast).await;
 }
 
+/// When the service doesn't say how long, or says it in a way that can't be read, the first wait is Sylvia's
+/// own: two seconds, and up to a quarter more. So it is on every way a request is sent.
+#[tokio::test(start_paused = true)]
+async fn a_pause_without_a_readable_length_is_waited_for_as_any_other() {
+    let held_back = json!({"error": {"code": 402, "message": WRITTEN, "metadata": {
+        "reason": "in_flight_budget_exhausted", "limit_source": "openrouter_in_flight_budget"}}});
+    let answer = |status, asked: Option<&str>, body: &Value| {
+        let mut headers = vec![("content-type".into(), "application/json".into())];
+        headers.extend(asked.map(|asked| ("retry-after".into(), asked.into())));
+        ScriptedReply::Respond { status, headers, pieces: vec![Piece::Bytes(body.to_string().into_bytes())] }
+    };
+    for path in PATHS {
+        for (asked, waits) in [
+            (Some("7"), 7.0..=7.0),
+            (None, 2.0..=2.5),
+            (Some(""), 2.0..=2.5),
+            (Some("a little while"), 2.0..=2.5),
+            (Some("-7"), 2.0..=2.5),
+        ] {
+            for streamed in [true, false] {
+                // The second try is refused for good, which ends the request on every path alike.
+                let transport = ScriptedTransport::new(vec![
+                    answer(402, asked, &held_back),
+                    answer(403, None, &json!({})),
+                ]);
+                let provider = provider(path, &transport);
+                let mut request = ProviderRequest::new(vec![json!({"role": "user", "content": "Ready?"})]);
+                request.stream = streamed;
+                let started = tokio::time::Instant::now();
+                let error = if streamed {
+                    provider.generate_stream(request).next().await.unwrap().unwrap_err()
+                } else {
+                    provider.generate(request).await.unwrap_err()
+                };
+                // The paused clock counts whole milliseconds.
+                let waited = (started.elapsed().as_secs_f64() * 100.0).round() / 100.0;
+                assert!(waits.contains(&waited), "{path}, streamed {streamed}, {asked:?}: waited {waited} s");
+                assert_eq!(transport.requests().len(), 2, "{path}, streamed {streamed}, {asked:?}");
+                assert_eq!(provider_error_reply(&error, None).message, UNSAID, "{path} {asked:?}");
+            }
+        }
+    }
+}
+
 /// When the waiting didn't help, a service that uses that name may mean the credits: the player is told to
 /// check them too, and only then.
 #[tokio::test(start_paused = true)]
@@ -164,6 +208,7 @@ async fn a_slow_down_that_may_be_used_up_credits_says_what_else_to_check() {
             assert_eq!(error.category(), ErrorCategory::RateLimit, "{body}");
             let said = provider_error_reply(&error, None).message;
             assert_eq!(said.ends_with(CHECK), told, "{body}: {said}");
+            assert!(!said.contains("Retry delay"), "the service named none: {said}");
         }
     }
 }
