@@ -263,7 +263,7 @@ fn linked_names(
             if !matches!(body, Data::Dict(_)) {
                 continue;
             }
-            for branch in ["on_true", "on_false", "do", "consequence"] {
+            for branch in ["on_true", "on_false", "do", "consequence", "on_refusal"] {
                 if let Some(nested) = mapping_list(body.get_str(branch)) {
                     linked_names(nested, handler, keys, alnum, invalid, sink)?;
                 }
