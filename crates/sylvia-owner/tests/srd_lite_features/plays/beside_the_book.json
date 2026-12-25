@@ -1,0 +1,502 @@
+{
+ "turn_undead/room-to-run": {
+  "situation": "A turned Zombie with open ground behind it runs on each of its turns.",
+  "class": "cleric",
+  "hero": {
+   "level": 2,
+   "abilities": {
+    "wisdom": 16
+   },
+   "pools": {
+    "channel_divinity": [
+     2,
+     2
+    ]
+   }
+  },
+  "fight": true,
+  "wolf": {
+   "name": "Zombie",
+   "creature_type": "undead",
+   "wisdom_save": 0
+  },
+  "at": 10,
+  "rolls": [
+   [
+    20,
+    2
+   ]
+  ],
+  "steps": [
+   {
+    "do": [
+     {
+      "use": "turn_undead"
+     },
+     {
+      "ends_the_turn": true
+     }
+    ],
+    "shows": [
+     {
+      "at": "did.0.status",
+      "equals": "action_committed"
+     },
+     {
+      "at": "wolf.conditions",
+      "equals": [
+       "frightened",
+       "incapacitated"
+      ]
+     },
+     {
+      "at": "map.entities.1.position",
+      "equals": [
+       50.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "at": "wolf.movement_remaining",
+      "equals": 0
+     }
+    ]
+   },
+   {
+    "do": [
+     {
+      "ends_the_turn": true
+     },
+     {
+      "ends_the_turn": true
+     }
+    ],
+    "shows": [
+     {
+      "at": "map.entities.1.position",
+      "equals": [
+       90.0,
+       0.0,
+       0.0
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "turn_undead/cornered": {
+  "situation": "A turned Zombie at the end of a passage has nowhere farther to go, and stays.",
+  "class": "cleric",
+  "hero": {
+   "level": 2,
+   "abilities": {
+    "wisdom": 16
+   },
+   "pools": {
+    "channel_divinity": [
+     2,
+     2
+    ]
+   }
+  },
+  "fight": true,
+  "wolf": {
+   "name": "Zombie",
+   "creature_type": "undead",
+   "wisdom_save": 0
+  },
+  "at": 20,
+  "field": {
+   "min": [
+    -10,
+    -2.5,
+    0
+   ],
+   "max": [
+    22.5,
+    2.5,
+    20
+   ]
+  },
+  "rolls": [
+   [
+    20,
+    2
+   ]
+  ],
+  "steps": [
+   {
+    "do": [
+     {
+      "use": "turn_undead"
+     },
+     {
+      "ends_the_turn": true
+     }
+    ],
+    "shows": [
+     {
+      "at": "did.0.status",
+      "equals": "action_committed"
+     },
+     {
+      "at": "wolf.conditions",
+      "equals": [
+       "frightened",
+       "incapacitated"
+      ]
+     },
+     {
+      "at": "map.entities.1.position",
+      "equals": [
+       20.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "at": "wolf.movement_remaining",
+      "equals": 0
+     },
+     {
+      "at": "combat.active_actor",
+      "equals": "wolf-1"
+     }
+    ]
+   },
+   {
+    "do": [
+     {
+      "ends_the_turn": true
+     }
+    ],
+    "shows": [
+     {
+      "at": "did.0.status",
+      "equals": "action_committed"
+     },
+     {
+      "at": "combat.active_actor",
+      "equals": "hero"
+     }
+    ]
+   }
+  ]
+ },
+ "turn_undead/held-fast": {
+  "situation": "A turned Zombie that is Restrained can't move, and its turn goes on.",
+  "class": "cleric",
+  "hero": {
+   "level": 2,
+   "abilities": {
+    "wisdom": 16
+   },
+   "pools": {
+    "channel_divinity": [
+     2,
+     2
+    ]
+   }
+  },
+  "fight": true,
+  "wolf": {
+   "name": "Zombie",
+   "creature_type": "undead",
+   "wisdom_save": 0
+  },
+  "at": 20,
+  "rolls": [
+   [
+    20,
+    2
+   ],
+   [
+    20,
+    1
+   ]
+  ],
+  "steps": [
+   {
+    "do": [
+     {
+      "use": "turn_undead"
+     },
+     {
+      "resolve_srd_condition_saving_throw": {
+       "target": "wolf-1",
+       "ability": "strength",
+       "condition": "restrained",
+       "source_save_dc": 20
+      }
+     }
+    ],
+    "shows": [
+     {
+      "at": "did.1.status",
+      "equals": "action_committed"
+     }
+    ]
+   },
+   {
+    "do": [
+     {
+      "ends_the_turn": true
+     }
+    ],
+    "shows": [
+     {
+      "at": "did.0.status",
+      "equals": "action_committed"
+     },
+     {
+      "at": "combat.active_actor",
+      "equals": "wolf-1"
+     },
+     {
+      "at": "map.entities.1.position",
+      "equals": [
+       20.0,
+       0.0,
+       0.0
+      ]
+     }
+    ]
+   },
+   {
+    "do": [
+     {
+      "ends_the_turn": true
+     }
+    ],
+    "shows": [
+     {
+      "at": "combat.active_actor",
+      "equals": "hero"
+     }
+    ]
+   }
+  ]
+ },
+ "turn_undead/runs-on-past-a-miss": {
+  "situation": "A turned Zombie beside the Cleric runs. The Opportunity Attack misses, and it runs on whatever the Game Master says.",
+  "class": "cleric",
+  "hero": {
+   "level": 2,
+   "abilities": {
+    "wisdom": 16
+   },
+   "pools": {
+    "channel_divinity": [
+     2,
+     2
+    ]
+   }
+  },
+  "fight": true,
+  "wolf": {
+   "name": "Zombie",
+   "creature_type": "undead",
+   "wisdom_save": 0
+  },
+  "at": 5,
+  "rolls": [
+   [
+    20,
+    2
+   ],
+   [
+    20,
+    2
+   ]
+  ],
+  "steps": [
+   {
+    "do": [
+     {
+      "record_srd_creature_relationship": {
+       "actor_state": "hero",
+       "toward_state": "wolf-1",
+       "attitude": "hostile"
+      }
+     },
+     {
+      "use": "turn_undead"
+     },
+     {
+      "ends_the_turn": true
+     }
+    ],
+    "shows": [
+     {
+      "at": "did.2.status",
+      "equals": "action_committed"
+     },
+     {
+      "at": "combat.opportunity_attack_pending",
+      "equals": true
+     }
+    ]
+   },
+   {
+    "do": [
+     {
+      "prepare_srd_coordinate_opportunity": {
+       "reactor_state": "hero",
+       "actor_can_see_target": true,
+       "target_can_see_actor": true,
+       "take_reaction": true,
+       "weapon": "mace"
+      }
+     },
+     {
+      "resolve_opportunity_attack": {
+       "target_is_charmer": false,
+       "fear_source_in_sight": false,
+       "advantage": false,
+       "disadvantage": false
+      }
+     },
+     {
+      "complete_srd_coordinate_movement": {
+       "continue_movement": false
+      }
+     },
+     {
+      "complete_srd_coordinate_movement": {
+       "continue_movement": true
+      }
+     }
+    ],
+    "shows": [
+     {
+      "at": "did.2.status",
+      "equals": "rejected"
+     },
+     {
+      "at": "did.3.status",
+      "equals": "action_committed"
+     },
+     {
+      "at": "map.entities.1.position",
+      "equals": [
+       45.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "at": "wolf.movement_remaining",
+      "equals": 0
+     }
+    ]
+   }
+  ]
+ },
+ "turn_undead/a-hit-ends-the-run": {
+  "situation": "The Opportunity Attack hits the running Zombie: it takes damage, so it isn't turned any more.",
+  "class": "cleric",
+  "hero": {
+   "level": 2,
+   "abilities": {
+    "wisdom": 16
+   },
+   "pools": {
+    "channel_divinity": [
+     2,
+     2
+    ]
+   }
+  },
+  "fight": true,
+  "wolf": {
+   "name": "Zombie",
+   "creature_type": "undead",
+   "wisdom_save": 0
+  },
+  "at": 5,
+  "rolls": [
+   [
+    20,
+    2
+   ],
+   [
+    20,
+    15
+   ],
+   [
+    6,
+    3
+   ]
+  ],
+  "steps": [
+   {
+    "do": [
+     {
+      "record_srd_creature_relationship": {
+       "actor_state": "hero",
+       "toward_state": "wolf-1",
+       "attitude": "hostile"
+      }
+     },
+     {
+      "use": "turn_undead"
+     },
+     {
+      "ends_the_turn": true
+     }
+    ],
+    "shows": [
+     {
+      "at": "combat.opportunity_attack_pending",
+      "equals": true
+     }
+    ]
+   },
+   {
+    "do": [
+     {
+      "prepare_srd_coordinate_opportunity": {
+       "reactor_state": "hero",
+       "actor_can_see_target": true,
+       "target_can_see_actor": true,
+       "take_reaction": true,
+       "weapon": "mace"
+      }
+     },
+     {
+      "resolve_opportunity_attack": {
+       "target_is_charmer": false,
+       "fear_source_in_sight": false,
+       "advantage": false,
+       "disadvantage": false
+      }
+     },
+     {
+      "complete_srd_coordinate_movement": {
+       "continue_movement": false
+      }
+     }
+    ],
+    "shows": [
+     {
+      "at": "did.1.status",
+      "equals": "action_committed"
+     },
+     {
+      "at": "did.2.status",
+      "equals": "action_committed"
+     },
+     {
+      "at": "wolf.conditions",
+      "equals": []
+     },
+     {
+      "at": "state.pending_srd_movement",
+      "equals": null
+     }
+    ]
+   }
+  ]
+ }
+}

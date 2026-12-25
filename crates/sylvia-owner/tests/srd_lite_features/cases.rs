@@ -45,10 +45,13 @@
 //! What every caster's class has alike is in `plays/every_class.json`: a play for each case by the
 //! last part of its id, for the classes it names, with what differs (`"$cast"`) filled in from the
 //! class's own facts, and the hero's level and abilities from the book. A class's own file goes
-//! first. There, `"part": 1` is the second of the numbers the book gives; `"knows"` are spells the
-//! hero has for sure, by their source; `{"prepares": {"spells": 2}}` replaces two spells after a
-//! rest; and `"spells_counted"` counts the hero's spells of level 1 and higher, chosen and always
-//! prepared.
+//! first. In `every_class.json`, `"part": 1` is the second of the numbers the book gives; `"knows"`
+//! are spells the hero has for sure, by their source; `{"prepares": {"spells": 2}}` replaces two
+//! spells after a rest; and `"spells_counted"` counts the hero's spells of level 1 and higher,
+//! chosen and always prepared.
+//!
+//! `plays/beside_the_book.json` holds plays of what the book has no number for, each with its
+//! `class` and `situation`. `"field"` there is the size of the map.
 
 use super::*;
 
@@ -384,8 +387,8 @@ fn calls(done: &J, hero: &J) -> Vec<J> {
     }
 }
 
-/// `hero.hp`, `wolf.conditions` or another creature's by its id, `combat.turn_active`, or `did.0.card.details.1.value` for what
-/// came of the step's first thing done.
+/// `hero.hp`, `wolf.conditions` or another creature's by its id, `combat.turn_active`, `map.entities`,
+/// or `did.0.card.details.1.value` for what came of the step's first thing done.
 fn place(at: &str, ends: &[usize]) -> (J, Vec<J>) {
     let mut parts = at.split('.').map(|part| part.parse::<u64>().map_or_else(|_| json!(part), J::from));
     let root = parts.next().unwrap();
@@ -395,6 +398,8 @@ fn place(at: &str, ends: &[usize]) -> (J, Vec<J>) {
         "ally" => state(ALLY),
         "wolf" => state("wolf-1"),
         "combat" => ("state".into(), vec![json!(COMBAT)]),
+        "state" => ("state".into(), vec![json!(LASTING)]),
+        "map" => ("state".into(), vec![json!(LASTING), json!("spatial_scene")]),
         "did" => {
             let of = usize::try_from(parts.next().unwrap().as_u64().unwrap()).unwrap();
             ("tool_results".into(), vec![json!(ends[of]), json!("result")])
@@ -476,6 +481,10 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
         // Wide enough for what is just out of a feature's reach.
         scene["map"]["bounds"] = json!({"min": [-100, -100, 0], "max": [100, 100, 20]});
         scene["map"]["grid"]["origin"] = json!([-100, -100]);
+        if let Some(bounds) = play_of_it.get("field") {
+            scene["map"]["bounds"] = bounds.clone();
+            scene["map"]["grid"]["origin"] = json!([bounds["min"][0], bounds["min"][1]]);
+        }
         before.push(tool(
             "start_combat_encounter_entities",
             json!({"first_actor": HERO, "second_actor": other, "first_surprised": false,
@@ -650,6 +659,19 @@ fn comes_out_as_the_book_says(class: &str) {
         println!("{class} {group}: {played} of {of} cases played and right");
     }
     assert!(wrong.is_empty(), "{} cases went against the book:\n{}", wrong.len(), wrong.join("\n"));
+}
+
+/// What the book says without a number for it, and what the game does around it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_plays_beside_the_book_come_out() {
+    let plays = read_json("crates/sylvia-owner/tests/srd_lite_features/plays/beside_the_book.json");
+    let mut wrong = Vec::new();
+    for (id, one) in plays.as_object().unwrap() {
+        let case = json!({"id": id, "situation": one["situation"], "inputs": {}, "expected": {}});
+        wrong.extend(played(one["class"].as_str().unwrap(), &case, one).unwrap());
+    }
+    assert!(wrong.is_empty(), "{} plays went wrong:\n{}", wrong.len(), wrong.join("\n"));
 }
 
 /// One test for each class, so they run side by side.
