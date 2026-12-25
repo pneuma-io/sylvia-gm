@@ -508,7 +508,8 @@ test(
   'the picks go with the opening when a model too small for it is started anyway',
   { timeout: TEST_TIMEOUT_MS },
   async () => {
-    const sentence = "This model's context window holds 8,192 tokens, and Sylvia needs about 32,000 to start this campaign.";
+    const sentence =
+      "This model's context window holds 8,192 tokens, and Sylvia needs about 32,000 to start this campaign.";
     const owner = new StartingLevelOwner({
       size: { window: 8192, needed: 31730, too_large: true, sentence },
     });

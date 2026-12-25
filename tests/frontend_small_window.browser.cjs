@@ -262,7 +262,10 @@ test('an opening that is started anyway and refused says so plainly', { timeout:
   await journey(owner, async (page) => {
     await startReadyCampaign(page);
     await card(page).getByRole('button', { name: 'Start anyway' }).click();
-    await page.getByText(/too small to start the campaign.*Sylvia needs about 32,000/).first().waitFor();
+    await page
+      .getByText(/too small to start the campaign.*Sylvia needs about 32,000/)
+      .first()
+      .waitFor();
     assert.equal(await page.getByText(/bounded source read/).count(), 0);
   });
 });
