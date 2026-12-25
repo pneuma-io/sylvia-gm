@@ -132,7 +132,7 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "package_runtime",
-            "68efb0184e8f54f15888fd1725b023d727a30a7201644e400ead4995b49c5d10",
+            "0c79b84df7e2e52a19d99af9f7d1898fb08e5650f39d20d87545fefdbb7c048d",
             "VD11: a runtime may declare action_guarantees (#291); VD16: the play_effect step (#917); \
              VD18: a runtime may declare character_building (#1158); VD19: state kinds and a parameter's kind (#1152); \
              VD20: a precondition's reason (#1152); \
@@ -166,7 +166,7 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "ruleset_source",
-            "5e8af1aac86961973e5fa8e8f2e4e2dfc5743a822fdab35e6048a9c57ec8d819",
+            "0e9faaf147f8efee759e51f93274103625ee05e123d3e9164bbd429032506072",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
              VD16: the play_effect step (#917); VD17: the effects section (#917); VD19: state kinds and a parameter's kind (#1152); \
              VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
