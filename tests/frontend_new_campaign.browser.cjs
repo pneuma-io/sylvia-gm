@@ -501,6 +501,30 @@ test('New Campaign reaches Review in five pages with SRD Lite chosen and the hea
     }
   });
 
+test('an adventure for a span of levels says where it starts and ends', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await launch();
+  try {
+    const { page, errors } = await openHome(browser, undefined, { 'rift-awakening': partyOptions('rift-awakening') });
+    await page.locator('#home-new-campaign-btn').click();
+    await page.locator('#construction-panel:not([hidden])').waitFor();
+    await page.waitForFunction(() => document.getElementById('construction-package').value !== '');
+    await next(page);
+    await page.locator('[data-plan-choice="rift-awakening"]').click();
+    await next(page);
+    await page.waitForFunction(() => document.getElementById('rift-archetype').options.length > 1);
+    assert.equal(await page.locator('#construction-written-for').innerText(),
+      'This adventure takes characters from level 1 to level 12.');
+    await page.locator('#rift-archetype').selectOption('starter-ranger');
+    await next(page);
+    await next(page);
+    assert.match(await page.locator('#construction-review').innerText(), /\nWritten for: levels 1 to 12\nCampaign: /);
+    await shot(page, '5-review-span');
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
 // The form stands in the Story's place, and none of it is a newest reply.
 for (const viewport of [{ width: 1920, height: 1080 }, { width: 1366, height: 768 }, { width: 390, height: 844 }])
   test(`a step taller than the window scrolls as a form, with no Jump to latest over it, at ${viewport.width}x${viewport.height}`,

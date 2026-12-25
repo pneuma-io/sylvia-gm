@@ -63,6 +63,15 @@
   }
 
   /**
+   * The same as numbers, for a sentence: [2], or [1, 12] for a span; [] when the Plan doesn't say.
+   * @param {CampaignPlan | null | undefined} plan
+   * @returns {number[]}
+   */
+  function writtenForLevels(plan) {
+    return (writtenFor(plan).match(/^levels? (\d+)(?:\s*[–-]\s*(\d+))?/) || []).slice(1).filter(Boolean).map(Number);
+  }
+
+  /**
    * "Saved", or "Saved copy N" when other saved Plans in the list share the title (the Interview's rule).
    * @param {CampaignPlan} plan
    * @param {CampaignPlan[]} plans
@@ -187,7 +196,7 @@
     };
   }
 
-  const api = { create, matchingPlans, characterLabel, writtenFor };
+  const api = { create, matchingPlans, characterLabel, writtenFor, writtenForLevels };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.SylviaPlanBrowser = api;
 })();
