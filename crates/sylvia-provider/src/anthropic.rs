@@ -1641,7 +1641,11 @@ impl AnthropicProvider {
                     response.header("retry-after"),
                     &self.retry_config.retryable_statuses,
                 )
-                .refused_with(response.status, &body, response.header("retry-after"));
+                .refused_with(
+                    response.status,
+                    &body,
+                    crate::retry::retry_after_seconds(response.header("retry-after")),
+                );
                 return Err(CallFailure::Provider(refused));
             }
             crate::openai_compat::sdk_completion_data(&response, &body).map_err(CallFailure::Malformed)
@@ -1870,7 +1874,11 @@ impl<'a> StreamRun<'a> {
                     response.header("retry-after"),
                     &provider.retry_config.retryable_statuses,
                 )
-                .refused_with(response.status, &body, response.header("retry-after"));
+                .refused_with(
+                    response.status,
+                    &body,
+                    crate::retry::retry_after_seconds(response.header("retry-after")),
+                );
                 return Err(OpenFailure::Status(refused));
             }
             Ok(response)

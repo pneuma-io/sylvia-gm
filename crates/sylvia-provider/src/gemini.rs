@@ -468,7 +468,7 @@ async fn status_error(response: &mut HttpResponse, read: Duration) -> Result<Pro
         return Ok(ProviderError::new(kind, "Gemini rejected the supplied credential.").refused_with(
             status,
             &body,
-            response.header("retry-after"),
+            crate::retry::retry_after_seconds(response.header("retry-after")),
         ));
     }
     if status == 429 {
@@ -491,7 +491,7 @@ async fn status_error(response: &mut HttpResponse, read: Duration) -> Result<Pro
         return Ok(ProviderError::token_limit_rejection());
     }
     Ok(ProviderError::new(ErrorKind::InvalidRequest, format!("Gemini rejected the request (HTTP {status})."))
-        .refused_with(status, &body, response.header("retry-after")))
+        .refused_with(status, &body, crate::retry::retry_after_seconds(response.header("retry-after"))))
 }
 
 /// One read of the body within httpx's read timeout.
