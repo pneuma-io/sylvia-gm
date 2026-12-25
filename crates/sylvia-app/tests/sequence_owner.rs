@@ -275,7 +275,12 @@ async fn a_queued_map_press_runs_on_the_map_as_it_is_when_the_queue_runs() {
     let owner = AuthoritySequences::new(&store, "owner");
     let shown = || async {
         let panels = campaign_panels(&store, CAMPAIGN, None).await.unwrap();
-        let map = panels["panels"].as_array().unwrap().iter().find(|panel| panel["surface_id"] == "operations.map").unwrap();
+        let map = panels["surfaces"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|panel| panel["id"] == "operations.map")
+            .unwrap();
         map["data"]["map_revision"].clone()
     };
     assert_eq!(shown().await, 7);
