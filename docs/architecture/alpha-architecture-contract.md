@@ -1220,9 +1220,10 @@ The Alpha spatial feature identities are `tactical_grid.v1` for shared coordinat
 rendering, `spatial_mutation.v1` for exact revision-guarded scene mutation, and
 `spatial_path_moving_entity.v1` for excluding one named mover footprint during pathfinding, and
 `spatial_clearance.v1` for physical barrier and moving-body clearance. `shot_effects.v1` selects the
-committed shot-presentation effect. Builder compilation infers clearance support from path queries
-or explicit `occupies_cells` data, and shot support from `shot_effect`, and sorts the requirements
-from the emitted runtime so an older host rejects a
+committed shot-presentation effect. `character_building.v1` marks a package whose runtime has a
+`character_building` section, which an older host would leave unread. Builder compilation infers
+clearance support from path queries or explicit `occupies_cells` data, and shot support from
+`shot_effect`, and sorts the requirements from the emitted runtime so an older host rejects a
 package before activation rather than failing during play.
 
 When a ruleset is present, the active campaign lock manifest references one complete exact dependency closure and missing or corrupt required bytes block load/play. A no-ruleset campaign has an empty closure and no ruleset package bytes to resolve.

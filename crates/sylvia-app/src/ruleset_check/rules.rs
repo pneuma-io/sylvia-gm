@@ -13,7 +13,7 @@ use sylvia_base::yaml::Data;
 use sylvia_base::Json;
 use sylvia_domain::error::{named_inputs, RulesetDiagnostic};
 use sylvia_domain::package_archive::AdmittedPackageArchive;
-use sylvia_domain::package_library::{PackageManifest, ToolDeclaration};
+use sylvia_domain::package_library::{PackageManifest, ToolDeclaration, ENGINE_FEATURE_CHARACTER_BUILDING};
 use sylvia_engine::ruleset::authoring_shape::runtime_effect_field_errors;
 use sylvia_engine::ruleset::expression_names::{exports, missing_inputs, unknown_names};
 use sylvia_engine::ruleset::model::{check_ruleset_file, ModelRefusal};
@@ -95,6 +95,9 @@ impl Package<'_> {
         found.extend(resolved.as_ref().map(|resolved| names(id, resolved)).unwrap_or_default());
         found.extend(resolved.as_ref().map(|resolved| export_names(id, resolved)).unwrap_or_default());
         found.extend(resolved.as_ref().map(|resolved| call_inputs(id, resolved)).unwrap_or_default());
+        found.extend(
+            resolved.as_ref().and_then(|resolved| character_building_feature(self.manifest, resolved)),
+        );
         found.extend(resolved.as_ref().map(|resolved| character_building(id, resolved)).unwrap_or_default());
         found.extend(guarantees_missing(id, &raw));
         found.extend(package_problems_at(id, &self.manifest.tools, bytes).into_iter().map(|problem| {
@@ -265,6 +268,30 @@ pub(super) fn undecided_exports(bytes: &[u8]) -> usize {
             .map_or(0, |resolved| exports(&Data::Dict(resolved)).undecided),
         _ => 0,
     }
+}
+
+/// A `character_building` section in a package that doesn't require the feature: a Sylvia without
+/// it would install the package and play on as if the section weren't there.
+fn character_building_feature(manifest: &PackageManifest, resolved: &Data) -> Option<RulesetDiagnostic> {
+    use sylvia_engine::ruleset::character_building::SECTION;
+    let feature = Json::from(ENGINE_FEATURE_CHARACTER_BUILDING);
+    let required =
+        manifest.compatibility["requires"].as_array().is_some_and(|requires| requires.contains(&feature));
+    let declared = resolved.get_str(SECTION).is_some_and(|section| !matches!(section, Data::None));
+    (declared && !required).then(|| {
+        finding(
+            "character_building_feature",
+            &manifest.package_id,
+            PACKAGE_RUNTIME_PATH,
+            Some(format!("$.{SECTION}")),
+            format!(
+                "The Ruleset builds characters by its rules, but the package doesn't require \
+                 '{ENGINE_FEATURE_CHARACTER_BUILDING}'. A Sylvia too old to read this section would \
+                 play the Ruleset without it and say nothing."
+            ),
+            "Add \"character_building.v1\" to the package's compatibility.requires.",
+        )
+    })
 }
 
 /// The `character_building` section and its apply tools.
