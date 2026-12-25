@@ -17,7 +17,7 @@ use crate::bundled_starter_characters::starter_file_prefixes;
 use crate::character_card_import::imported_portrait;
 use crate::character_profiles::{load_character_profile, PlayerLooks};
 use crate::no_ruleset_party::PARTY_INPUT_KEY;
-use crate::reusable_participants::source_profile_id;
+use crate::reusable_participants::{kept_picture, source_profile_id};
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -465,6 +465,22 @@ pub async fn campaign_cast(store: &StoreHandle, campaign_id: &str) -> StoreResul
     store.call(move |store| cast_on(store, &campaign)).await
 }
 
+/// The imported pictures a No Ruleset campaign's party shows, by art id.
+pub async fn party_pictures(store: &StoreHandle, campaign_id: &str) -> Vec<String> {
+    let campaign = campaign_id.to_owned();
+    let basis = store.call(move |store| store.campaign_construction_basis(&campaign)).await;
+    let input = basis.map(|basis| basis.canonical_input).unwrap_or_default();
+    party_looks(input.get(PARTY_INPUT_KEY)).filter_map(|(_, looks)| looks.portrait).collect()
+}
+
+/// Each member of a No Ruleset party that came from a character card, and how that one looks.
+fn party_looks(party: Option<&Json>) -> impl Iterator<Item = (Option<&str>, PlayerLooks)> {
+    party.and_then(Json::as_array).into_iter().flatten().filter_map(|member| {
+        let card = member.pointer("/card/profile")?;
+        Some((member.get("record_id").and_then(Json::as_str), PlayerLooks::of(|key| card.get(key))))
+    })
+}
+
 /// Who in `cast` has a portrait, as [`resolve`] answers. Reads the catalogue and the bundled Plan's
 /// starting entities once each, then answers from memory, and the saved characters the party was
 /// made from (none without a `storage_root`): call it off the store thread.
@@ -475,11 +491,13 @@ pub fn portraits_for(
 ) -> CastPortraits {
     if let Some(storage_root) = storage_root {
         for member in cast.members.iter_mut().filter(|member| member.imported_art.is_none()) {
-            member.imported_art = member
-                .character_file_id
-                .as_deref()
-                .and_then(|id| source_profile_id(storage_root, id))
-                .and_then(|id| load_character_profile(storage_root, &id, None).ok()?.looks().portrait);
+            let Some(file) = member.character_file_id.as_deref() else { continue };
+            member.imported_art = match source_profile_id(storage_root, file)
+                .and_then(|id| load_character_profile(storage_root, &id, None).ok())
+            {
+                Some(character) => character.looks().portrait,
+                None => kept_picture(storage_root, file),
+            };
         }
     }
     if let Some(plan_id) = cast.plan_id.clone() {
@@ -523,10 +541,8 @@ fn cast_on(store: &AuthorityStore, campaign_id: &str) -> StoreResult<Cast> {
                 }
             }
         }
-        for member in input.get(PARTY_INPUT_KEY).and_then(Json::as_array).into_iter().flatten() {
-            let art = member.pointer("/card/profile").map(|card| PlayerLooks::of(|key| card.get(key)));
-            let id = member.get("record_id").and_then(Json::as_str);
-            if let (Some(id), Some(art)) = (id, art.and_then(|looks| looks.portrait)) {
+        for (id, looks) in party_looks(input.get(PARTY_INPUT_KEY)) {
+            if let (Some(id), Some(art)) = (id, looks.portrait) {
                 imported.insert(id.to_owned(), art);
             }
         }

@@ -115,7 +115,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
           const text = (element) => { const range = document.createRange(); range.selectNodeContents(element);
             const r = range.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width }; };
           const strip = node.closest('.squad-list');
-          return { card: box(node), strip: box(strip), stripScrolls: strip.scrollHeight > strip.clientHeight + 1,
+          return { card: box(node), strip: box(strip), sideways: strip.scrollWidth > strip.clientWidth + 1, cards: strip.querySelectorAll('.squad-card').length,
             details: text(node.querySelector('.roster-inspection > summary')),
             name: box(name), role: text(role), bars: box(node.querySelector('.sq-bars')),
             weapon: text(node.querySelector('.sq-weap')), roleText: role.textContent,
@@ -125,8 +125,11 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
         assert.equal(geometry.roleText, 'Player Character');
         const overlaps = (a, b) => a && b && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
           Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
-        // The strip shows the whole card without scrolling, as it does without a role.
-        assert.equal(geometry.stripScrolls, false, `the card fits the strip: ${JSON.stringify(geometry)}`);
+        // The strip has the height for a whole card, as it does without a role. A squad with more cards than fit
+        // side by side has further rows below, never cards off to the side.
+        assert.ok(geometry.card.top >= geometry.strip.top - 0.5 && geometry.card.bottom <= geometry.strip.bottom + 0.5,
+          `the card fits the strip: ${JSON.stringify(geometry)}`);
+        assert.equal(geometry.sideways, false, `no card is off to the side: ${JSON.stringify(geometry)}`);
         for (const part of ['name', 'bars', 'weapon', 'details']) {
           assert.ok(!overlaps(geometry.role, geometry[part]), `the role overlaps the ${part}: ${JSON.stringify(geometry)}`);
         }
