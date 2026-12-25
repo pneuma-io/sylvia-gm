@@ -14,7 +14,7 @@
   const { openBuilderChat, refreshBuilderChats, refreshCampaignIndex, showHome } = window.SylviaCampaignIndex;
   const { askInApp, characterFace, characterSummary, offerFinder } = window.SylviaGamePanels;
   const { carriedItemText, inventoryItemLabel } = window.SylviaPanelCards;
-  const { openCampaign } = window.SylviaSessionView;
+  const { followStoryLatest, holdStoryCard, openCampaign } = window.SylviaSessionView;
   // Defined in scripts that load after this one: looked up when called.
   const { selectedIndexEntry, startBuilderChat } = lateBound('SylviaCampaignActions', [
     'selectedIndexEntry',
@@ -873,7 +873,8 @@
     // The one-prompt box shows on a new No Ruleset Interview's first step.
     updateOnePromptStart();
     const focusable = shown[0].querySelector('select:not([hidden]), input:not([hidden]), textarea:not([hidden])');
-    if (focusable) focusable.focus();
+    if (focusable) focusable.focus({ preventScroll: true });
+    holdStoryCard($('construction-panel'));
   }
   /** Show the page that holds `stepId`. @param {string} stepId */
   function showConstructionStepId(stepId) {
@@ -2402,12 +2403,14 @@
   }
   function hideConstructionPanel(returnHomeWhenIdle = true) {
     const panel = $('construction-panel');
+    const inStory = panel.parentElement === $('chronology');
     panel.hidden = true;
     hideOnePrompt();
     panel.classList.remove('guided-construction');
     if (state.constructionPanelHome) {
       state.constructionPanelHome.insertBefore(panel, state.constructionPanelNext);
     }
+    if (inStory) followStoryLatest();
     state.constructionStep = 0;
     if (returnHomeWhenIdle && !state.activeCampaignId && !state.activeSessionId) showHome();
   }

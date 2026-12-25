@@ -577,7 +577,8 @@
     follow.content = container.scrollHeight;
     updateStoryJump(container);
   }
-  // "Jump to latest" shows while the newest reply is out of view and Story isn't following it.
+  // "Jump to latest" shows while the newest reply is out of view and Story isn't following it. The
+  // Interview has no newest reply.
   /** @param {Element} container */
   function updateStoryJump(container) {
     const jump = container.id === 'chronology' ? $('story-jump-btn') : null;
@@ -586,6 +587,7 @@
     const away = Boolean(
       follow &&
       container.clientHeight &&
+      $('construction-panel')?.parentElement !== container &&
       (!follow.latest || storySelecting(container, follow)) &&
       container.scrollHeight - container.scrollTop - container.clientHeight > STORY_LATEST_SLACK,
     );
@@ -600,6 +602,16 @@
     const selection = container.ownerDocument?.getSelection?.();
     if (selection && !selection.isCollapsed && selection.anchorNode && container.contains(selection.anchorNode))
       selection.removeAllRanges();
+    settleChronology(container);
+  }
+  // The Interview is read from its top, unlike a reply: keep that top in view as its page fills in.
+  /** @param {HTMLElement} card */
+  function holdStoryCard(card) {
+    const container = $('chronology');
+    if (!container || card.parentElement !== container) return;
+    const follow = chronologyFollow(container);
+    follow.latest = false;
+    follow.anchor = { card, key: '', offset: 0 };
     settleChronology(container);
   }
   // The markup each Story card was last drawn from. A card is drawn again only when its markup
@@ -1054,6 +1066,7 @@
     clearCampaignFrame,
     followStoryLatest,
     forgetDrawnMarkup,
+    holdStoryCard,
     openCampaign,
     participantRejectionDetail,
     readableToolName,

@@ -292,6 +292,42 @@ test('New Campaign reaches Review in five pages with SRD Lite chosen and the hea
     }
   });
 
+test('every New Campaign page opens at its top', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await launch();
+  try {
+    const { page, errors } = await openHome(browser);
+    // A laptop's window: the party page is longer than it.
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.locator('#home-new-campaign-btn').click();
+    await page.locator('#construction-panel:not([hidden])').waitFor();
+    await page.waitForFunction(() => document.getElementById('construction-package').value !== '');
+    const opensAtItsTop = async () => {
+      // The page can still be filling in, and Story settles in animation frames.
+      await page.evaluate(() => new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      const name = await progress(page);
+      const above = await page.evaluate(() => document.getElementById('chronology').getBoundingClientRect().top
+        - document.getElementById('construction-panel').getBoundingClientRect().top);
+      assert.ok(above <= 1, `${name} opens at its top, not ${above} px down`);
+      assert.equal(await page.locator('#story-jump-btn').isVisible(), false, `${name} has no latest reply`);
+    };
+    await opensAtItsTop();
+    await next(page);
+    await page.locator('[data-plan-choice="last-cart-through"]').click();
+    await next(page);
+    await page.waitForFunction(() => document.getElementById('rift-archetype').options.length > 1);
+    await opensAtItsTop();
+    await page.locator('#rift-archetype').selectOption('starter-ranger');
+    await next(page);
+    await opensAtItsTop();
+    await next(page);
+    await opensAtItsTop();
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
 const visible = (page, selector) => page.locator(selector).isVisible();
 
 test('a character made in Builder from the party step comes back chosen and previewed, and Begin asks for no second model',
