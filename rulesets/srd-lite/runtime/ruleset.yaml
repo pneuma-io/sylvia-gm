@@ -126398,9 +126398,6 @@ tools:
     - condition: attack_sequence != 'light_nick' or (weapon_info.mastery == 'nick' and actor.data.weapon_masteries
         != null and weapon in actor.data.weapon_masteries)
       error: A Nick extra attack requires the Nick mastery to be unlocked for the extra attack weapon.
-    - condition: use_graze_on_miss == false or (weapon_info.mastery == 'graze' and actor.data.weapon_masteries
-        != null and weapon in actor.data.weapon_masteries)
-      error: Graze requires the Graze mastery to be unlocked for this weapon.
     - condition: target.is_alive == true
       error: The target must be alive.
     - condition: attack_distance >= 0

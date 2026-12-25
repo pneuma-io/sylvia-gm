@@ -61,6 +61,7 @@ fn a_missed_greatsword_tile_grazes_and_the_card_says_so() {
 
 /// Bram hits with his flail in words, in two steps. The wolf's next Bite rolls two d20s and keeps
 /// the lower, which misses; the one after rolls a single d20, and hits.
+/// Asking for Graze with a weapon that hasn't got it changes nothing and refuses nothing.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_flail_in_words_spoils_the_wolfs_next_bite_only() {
@@ -68,6 +69,7 @@ fn a_flail_in_words_spoils_the_wolfs_next_bite_only() {
     let hit_points = state["hp"].as_i64().unwrap();
     let mut flail = bram_swings_at_wolf();
     flail["tool"] = json!("begin_srd_character_attack");
+    flail["arguments"]["use_graze_on_miss"] = json!(true);
     let bite = || wolf_attacks(json!({"target": "bram"}));
     let mut turn = bram_meets_the_wolf();
     turn.extend([
