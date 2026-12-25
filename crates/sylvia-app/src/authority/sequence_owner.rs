@@ -20,49 +20,15 @@ use crate::action_sequences::{
     PlayerActionAnswer, PlayerActionRequest, ResolvedControl, SequenceFuture, SequenceOwner,
 };
 use sylvia_base::{Json, JsonMap};
-use sylvia_domain::authority::{ActionReceipt, CampaignContinuityView, CampaignSnapshot, CampaignState};
-use sylvia_domain::player_actions::{control_kind, ControlKind, PLAYER_ACTION_ORIGIN};
+use sylvia_domain::authority::ActionReceipt;
 use sylvia_domain::session::{
     ContentKind, SessionContext, SessionMessage, SessionMessageKind, SessionRecord,
 };
 use sylvia_store::actions::IdempotencyHit;
 use sylvia_store::snapshots::CampaignNow;
-use sylvia_store::{AuthorityStore, StoreHandle, StoreResult};
+use sylvia_store::StoreHandle;
 
 use sylvia_store::reentry::{holding_lane, holding_narration, holds_lane, holds_narration};
-
-/// What the control resolvers read of a campaign: its state and, for a saved result card's button,
-/// the action whose card it is. The rest of the history is left empty.
-pub(super) fn control_snapshot(
-    store: &AuthorityStore,
-    state: CampaignState,
-    source: &Json,
-) -> StoreResult<CampaignSnapshot> {
-    let card = match control_kind(source) {
-        Some(ControlKind::Panel) => None,
-        _ => source.get("action_id").and_then(Json::as_str),
-    };
-    let card = card.map(|action_id| store.campaign_action(&state.campaign_id, action_id)).transpose()?;
-    Ok(CampaignSnapshot {
-        state,
-        actions: card.flatten().into_iter().collect(),
-        events: Vec::new(),
-        mutations: Vec::new(),
-        consequences: Vec::new(),
-        turns: Vec::new(),
-        continuity: CampaignContinuityView::default(),
-    })
-}
-
-/// The origin a player action was saved with.
-pub(super) fn saved_origin(
-    store: &AuthorityStore,
-    campaign_id: &str,
-    action_id: &str,
-) -> StoreResult<Option<JsonMap>> {
-    let markers = store.player_action_markers(campaign_id, &[action_id], PLAYER_ACTION_ORIGIN)?;
-    Ok(markers.first().and_then(|marker| marker.get("origin")).and_then(Json::as_object).cloned())
-}
 
 /// The authority as a [`SequenceOwner`]: the owner's store handle and the owner identity its
 /// direct actions commit under.
@@ -205,7 +171,7 @@ impl SequenceOwner for AuthoritySequences<'_> {
     ) -> SequenceFuture<'a, Option<JsonMap>> {
         Box::pin(async move {
             let (campaign, action) = (campaign_id.to_owned(), action_id.to_owned());
-            Ok(self.store.call(move |store| saved_origin(store, &campaign, &action)).await?)
+            Ok(self.store.call(move |store| direct_actions::saved_origin(store, &campaign, &action)).await?)
         })
     }
 
@@ -319,7 +285,7 @@ impl SequenceOwner for AuthoritySequences<'_> {
             let (state, source, selection) = (now.state.clone(), source.clone(), selection.clone());
             self.store
                 .call(move |store| {
-                    let snapshot = control_snapshot(store, state, &source)?;
+                    let snapshot = direct_actions::control_snapshot(store, state, &source)?;
                     Ok(direct_actions::resolve_panel_control(store, &snapshot, &source, &selection, false))
                 })
                 .await?
@@ -337,7 +303,7 @@ impl SequenceOwner for AuthoritySequences<'_> {
             let (state, source, selection) = (now.state.clone(), source.clone(), selection.clone());
             self.store
                 .call(move |store| {
-                    let snapshot = control_snapshot(store, state, &source)?;
+                    let snapshot = direct_actions::control_snapshot(store, state, &source)?;
                     Ok(direct_actions::resolve_card_control(store, &snapshot, &source, &selection))
                 })
                 .await?
@@ -372,7 +338,7 @@ impl SequenceOwner for AuthoritySequences<'_> {
                 (tool.clone(), parameters.clone(), now.state.clone(), source.clone(), selection.clone());
             self.store
                 .call(move |store| {
-                    let snapshot = control_snapshot(store, state, &source)?;
+                    let snapshot = direct_actions::control_snapshot(store, state, &source)?;
                     Ok(direct_actions::player_action_preview(
                         store,
                         &tool,

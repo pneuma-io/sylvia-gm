@@ -17,10 +17,12 @@ use sylvia_app::action_sequences::{
     ExecuteRequest,
 };
 use sylvia_app::authority::actions::ActionError;
+use sylvia_app::authority::campaign_panels::campaign_panels;
 use sylvia_app::authority::narration_attempts::{self as narration, NarrationStart};
 use sylvia_app::authority::sequence_owner::AuthoritySequences;
 use sylvia_base::testing::json_difference;
 use sylvia_base::Json;
+use sylvia_domain::player_actions::PLAYER_ACTION_ORIGIN;
 use sylvia_domain::session::SessionMessageKind;
 use sylvia_domain::DomainError;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle};
@@ -252,4 +254,73 @@ async fn sequences_run_on_the_authority_as_on_pythons_owner() {
         }
     }
     assert!(failures.is_empty(), "{} sequence steps differ:\n{}", failures.len(), failures.join("\n"));
+}
+
+/// A press waits in a queue with the map's revision it was made on. When the map has changed by the
+/// time the queue runs, the press runs on the map as it is then: the revision the panel shows.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_queued_map_press_runs_on_the_map_as_it_is_when_the_queue_runs() {
+    let vectors = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/vectors/sequence_owner");
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("sylvia-app").join("queued-map-press");
+    if let Err(error) = std::fs::remove_dir_all(&folder) {
+        assert_eq!(error.kind(), std::io::ErrorKind::NotFound, "cannot clear {}: {error}", folder.display());
+    }
+    std::fs::create_dir_all(&folder).unwrap();
+    let database = folder.join("authority.sqlite3");
+    std::fs::write(&database, gunzip(&vectors.join("base.sqlite3.gz"))).unwrap();
+    let path = database.clone();
+    let (store, thread) =
+        StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&path, None)).unwrap();
+    store.narration().set_disconnect_grace(5.0).unwrap();
+    let owner = AuthoritySequences::new(&store, "owner");
+    let shown = || async {
+        let panels = campaign_panels(&store, CAMPAIGN, None).await.unwrap();
+        let map = panels["panels"].as_array().unwrap().iter().find(|panel| panel["surface_id"] == "operations.map").unwrap();
+        map["data"]["map_revision"].clone()
+    };
+    assert_eq!(shown().await, 7);
+    let revision = store.call(|store| store.campaign_head(CAMPAIGN)).await.unwrap().state.revision;
+    let compose = ComposeRequest {
+        campaign_id: CAMPAIGN.into(),
+        session_id: GM.into(),
+        sequence_id: "queued-on-seven".into(),
+        expected_revision: revision.into(),
+        steps: json!([{
+            "step_id": "step",
+            "source": {"kind": "panel", "surface_id": "operations.map", "action_id": "move"},
+            "selection": {"actor": "operator", "destination": [3, 3], "map_revision": 7},
+        }]),
+        expected_version: 0.into(),
+    };
+    let queue = compose_action_sequence(&owner, &compose, false).await.unwrap();
+
+    let changed = rusqlite::Connection::open(&database)
+        .unwrap()
+        .execute(
+            "UPDATE campaign_state SET value_json = json_set(value_json, '$.spatial_scene.map.revision', 8)",
+            [],
+        )
+        .unwrap();
+    assert_eq!(changed, 1);
+    assert_eq!(shown().await, 8);
+
+    let execute = ExecuteRequest {
+        campaign_id: CAMPAIGN.into(),
+        session_id: GM.into(),
+        sequence_id: "queued-on-seven".into(),
+        expected_version: queue["version"].clone(),
+        confirmation: queue["confirmation"].as_str().map(str::to_owned),
+    };
+    let done = execute_action_sequence(&owner, &execute, false).await.unwrap();
+    assert_eq!(done["status"], "completed", "{done:?}");
+    let action = done["committed_action_ids"][0].as_str().unwrap().to_owned();
+    let saved = store
+        .call(move |store| store.player_action_markers(CAMPAIGN, &[&action], PLAYER_ACTION_ORIGIN))
+        .await
+        .unwrap();
+    assert_eq!(saved[0]["origin"]["selection"]["map_revision"], 8, "{saved:?}");
+
+    drop(store);
+    tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
+    std::fs::remove_dir_all(&folder).unwrap();
 }

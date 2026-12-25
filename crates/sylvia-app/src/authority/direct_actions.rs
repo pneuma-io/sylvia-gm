@@ -9,7 +9,6 @@
 //! checked again against the player-known map.
 
 use super::actions::{execute_action_in_work, ActionError, ActionExecution, ExecuteOptions};
-use super::sequence_owner::{control_snapshot, saved_origin};
 use crate::common::{rejected, rejected_with};
 use crate::package_mechanic::Seen;
 use crate::player_actions::{Confirmation, ResponsePolicy};
@@ -18,20 +17,54 @@ use std::collections::BTreeSet;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
-    owned_payload, validate_authority_identity, ActionCommand, ActionReceipt, CampaignSnapshot, WriterRole,
+    owned_payload, validate_authority_identity, ActionCommand, ActionReceipt, CampaignContinuityView,
+    CampaignSnapshot, CampaignState, WriterRole,
 };
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::package_library::Renderer;
-use sylvia_domain::player_actions::{control_kind, ControlKind};
+use sylvia_domain::player_actions::{control_kind, ControlKind, PLAYER_ACTION_ORIGIN};
 use sylvia_domain::DomainError;
 use sylvia_engine::exec::spending::Cost;
 use sylvia_store::mechanics_choices::awaiting_receipt;
-use sylvia_store::{AuthorityStore, StoreError, StoreHandle};
+use sylvia_store::{AuthorityStore, StoreError, StoreHandle, StoreResult};
 
 /// A player action's arguments and answer, and a resolved control, are shared with
 /// `action_sequences`, whose owner calls use them too.
 pub use crate::action_sequences::{PlayerActionAnswer, PlayerActionRequest, ResolvedControl};
+
+/// What the control resolvers read of a campaign: its state and, for a saved result card's button,
+/// the action whose card it is. The rest of the history is left empty.
+pub(super) fn control_snapshot(
+    store: &AuthorityStore,
+    state: CampaignState,
+    source: &Json,
+) -> StoreResult<CampaignSnapshot> {
+    let card = match control_kind(source) {
+        Some(ControlKind::Panel) => None,
+        _ => source.get("action_id").and_then(Json::as_str),
+    };
+    let card = card.map(|action_id| store.campaign_action(&state.campaign_id, action_id)).transpose()?;
+    Ok(CampaignSnapshot {
+        state,
+        actions: card.flatten().into_iter().collect(),
+        events: Vec::new(),
+        mutations: Vec::new(),
+        consequences: Vec::new(),
+        turns: Vec::new(),
+        continuity: CampaignContinuityView::default(),
+    })
+}
+
+/// The origin a player action was saved with.
+pub(super) fn saved_origin(
+    store: &AuthorityStore,
+    campaign_id: &str,
+    action_id: &str,
+) -> StoreResult<Option<JsonMap>> {
+    let markers = store.player_action_markers(campaign_id, &[action_id], PLAYER_ACTION_ORIGIN)?;
+    Ok(markers.first().and_then(|marker| marker.get("origin")).and_then(Json::as_object).cloned())
+}
 
 /// The direct-action work, then the action.
 pub async fn player_action(
