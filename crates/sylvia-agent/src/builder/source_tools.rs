@@ -77,6 +77,20 @@ fn tool(name: &str, handler: ToolHandler) -> CodedResult<ToolSpec> {
     ToolSpec::from_openai_schema(exported_definition(name), handler, &[ToolsetName::BUILDER_TOOLS])
 }
 
+/// A tool whose handler takes its arguments as `T`, refusing them with `code`.
+fn typed_tool<T: serde::de::DeserializeOwned>(
+    name: &str,
+    code: &'static str,
+    run: impl Fn(T) -> Result<Json, String> + Send + Sync + 'static,
+) -> CodedResult<ToolSpec> {
+    ToolSpec::typed(exported_definition(name), &[ToolsetName::BUILDER_TOOLS], code, run)
+}
+
+/// A tool that refuses arguments with its own `code`.
+fn tool_refusing(name: &str, code: &'static str, handler: ToolHandler) -> CodedResult<ToolSpec> {
+    Ok(tool(name, handler)?.refusing_arguments_as(code))
+}
+
 /// A page bound from `params`, or `default`: an integer (never a boolean), at least `minimum`.
 fn bound(params: &JsonMap, key: &str, default: i64, minimum: i64) -> Option<usize> {
     let value = match params.get(key) {
@@ -158,29 +172,23 @@ struct SelectSetting {
 
 /// `builder_source_tool(selection)`: `select_builder_ruleset`.
 pub fn builder_source_tool(selection: Arc<dyn SourceSelection>) -> CodedResult<ToolSpec> {
-    tool(
+    typed_tool(
         "select_builder_ruleset",
-        Arc::new(move |params: &JsonMap| {
-            let Ok(SelectRuleset { ruleset_id }) = tool_args::parse(params) else {
-                return Ok(Reply::code("builder_source_parameters_invalid").into());
-            };
-            selection.select(&ruleset_id.0).or_else(selection_refused)
-        }),
+        "builder_source_parameters_invalid",
+        move |SelectRuleset { ruleset_id }| selection.select(&ruleset_id.0).or_else(selection_refused),
     )
 }
 
 /// `builder_setting_source_tool(selection)`: `select_builder_setting`.
 pub fn builder_setting_source_tool(selection: Arc<dyn SourceSelection>) -> CodedResult<ToolSpec> {
-    tool(
+    typed_tool(
         "select_builder_setting",
-        Arc::new(move |params: &JsonMap| {
-            let Ok(SelectSetting { candidate_id, setting_id }) = tool_args::parse(params) else {
-                return Ok(Reply::code("builder_source_parameters_invalid").into());
-            };
+        "builder_source_parameters_invalid",
+        move |SelectSetting { candidate_id, setting_id }| {
             selection
                 .select_setting(candidate_id.as_ref().map(|id| id.0.as_str()), &setting_id.0)
                 .or_else(selection_refused)
-        }),
+        },
     )
 }
 
@@ -370,8 +378,9 @@ fn stale(error: &DomainError) -> Option<Json> {
 /// complete selected reference into an editable workspace file.
 pub fn builder_reference_copy_tool(source: ReferenceSource, workspace: &Path) -> CodedResult<ToolSpec> {
     let guardrail = PathGuardrail::new(workspace);
-    tool(
+    tool_refusing(
         "copy_builder_reference",
+        "reference_copy_parameters_invalid",
         Arc::new(move |params: &JsonMap| {
             let references = source().map_err(|error| error.message().to_owned())?;
             let Some(references) = references else {
@@ -520,8 +529,9 @@ fn type_name(value: &Json) -> &'static str {
 
 /// `library_source_tool(reader)`: `inspect_library_sources`, read-only.
 pub fn library_source_tool(reader: Arc<dyn LibrarySources>) -> CodedResult<ToolSpec> {
-    tool(
+    tool_refusing(
         "inspect_library_sources",
+        "library_source_parameters_invalid",
         Arc::new(move |params: &JsonMap| {
             let declared = ["action", "candidate_id", "path", "query", "offset", "limit"];
             if params.keys().any(|key| !declared.contains(&key.as_str())) {
@@ -568,8 +578,9 @@ pub fn library_source_tool(reader: Arc<dyn LibrarySources>) -> CodedResult<ToolS
 /// source copied without passing its content through model context.
 pub fn library_source_copy_tool(reader: Arc<dyn LibrarySources>, workspace: &Path) -> CodedResult<ToolSpec> {
     let guardrail = PathGuardrail::new(workspace);
-    tool(
+    tool_refusing(
         "copy_library_source",
+        "library_source_copy_parameters_invalid",
         Arc::new(move |params: &JsonMap| {
             let declared = [
                 "candidate_id",
@@ -820,4 +831,15 @@ pub fn campaign_content_tools(authority: CampaignContent) -> CodedResult<Vec<Too
         }),
     )?;
     Ok(vec![discover, prepare])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_typed_selection_arguments_agree_with_their_schemas() {
+        tool_args::assert_agrees::<SelectRuleset>(exported_definition("select_builder_ruleset"));
+        tool_args::assert_agrees::<SelectSetting>(exported_definition("select_builder_setting"));
+    }
 }
