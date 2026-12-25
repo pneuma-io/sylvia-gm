@@ -54132,8 +54132,8 @@ tools:
                     id: _form_id
                     name: _form.name
                 store_as: _options
-                condition: _form.challenge_rating_eighths <= _set.challenge_rating_eighths[min(_class_level, len(_set.known)) - 1] and (_form.other_speeds.fly
-                  == null or _class_level >= _set.fly_level) and not (_form_id in _held_ids)
+                condition: _form.execution_supported == true and _form.challenge_rating_eighths <= _set.challenge_rating_eighths[min(_class_level, len(_set.known)) - 1]
+                  and (_form.other_speeds.fly == null or _class_level >= _set.fly_level) and not (_form_id in _held_ids)
           on_false: []
         - condition: _set.kind == 'spellbook' and _gain > 0
           on_true:

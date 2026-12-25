@@ -410,6 +410,52 @@ fn raised(table: &Table, character: &Character, class: &str) -> Character {
     next_level(table, character, &json!({"class": class})).1
 }
 
+/// A Druid's Wild Shape forms are the Beasts of the level's Challenge Rating that Sylvia can run, with no
+/// Fly Speed before level 8: 4 known at level 2, 6 at level 4 and 8 at level 8.
+#[test]
+fn a_druid_is_offered_the_forms_their_level_allows_and_sylvia_can_run() {
+    let table = srd_lite();
+    let text =
+        std::fs::read_to_string(repository("rulesets/srd-lite/runtime/ruleset.yaml")).expect("it reads");
+    let rules = sylvia_base::yaml::safe_load(&text).expect("it parses").to_json().expect("as JSON");
+    let beasts = rules["definitions"]["beast_forms"].as_object().expect("the Beasts");
+    let known = |character: &Character| -> BTreeSet<String> {
+        let options = character.state["class_options"].as_array().expect("the options");
+        let forms = options.iter().filter(|option| option["set"] == "wild_shape_forms");
+        forms.map(|option| option["id"].as_str().expect("an id").to_owned()).collect()
+    };
+    let mut character = starting(&table, "druid", &json!({}));
+    for level in 2..=8 {
+        let held = known(&character);
+        let (earned, next, picks) = next_level(&table, &character, &json!({"class": "druid"}));
+        let offer = table.rules.offer(Stage::Advancement, &earned, &picks, &table.campaign);
+        let forms = offer.choices.iter().find(|choice| choice.key() == "option_learning.wild_shape_forms");
+        let Some((eighths, count)) = [(2, (2, 4)), (4, (4, 6)), (8, (8, 8))]
+            .into_iter()
+            .find_map(|(at, rating)| (at == level).then_some(rating))
+        else {
+            assert!(forms.is_none(), "level {level} brings no form");
+            character = next;
+            continue;
+        };
+        let offered: BTreeSet<String> =
+            forms.expect("the forms are asked").options.iter().map(|option| option.id.clone()).collect();
+        let allowed: BTreeSet<String> = beasts
+            .iter()
+            .filter(|(id, beast)| {
+                beast["execution_supported"] == true
+                    && beast["challenge_rating_eighths"].as_i64().is_some_and(|rating| rating <= eighths)
+                    && (level >= 8 || beast["other_speeds"]["fly"].is_null())
+                    && !held.contains(*id)
+            })
+            .map(|(id, _)| id.clone())
+            .collect();
+        assert_eq!(offered, allowed, "level {level}");
+        character = next;
+        assert_eq!(known(&character).len(), count, "level {level}");
+    }
+}
+
 /// The spell slots on a sheet, left and in all, for slot levels 1 to 9.
 fn slots(character: &Character) -> [[i64; 9]; 2] {
     ["resources", "resource_maxima"].map(|field| {
