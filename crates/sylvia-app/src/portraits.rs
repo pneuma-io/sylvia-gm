@@ -23,7 +23,7 @@ use std::path::Path;
 use std::sync::Arc;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::Json;
-use sylvia_domain::authority::records::CampaignConstructionBasis;
+use sylvia_domain::authority::CampaignConstructionBasis;
 use sylvia_store::snapshots::DisplayQuery;
 use sylvia_store::{AuthorityStore, StoreHandle, StoreResult};
 
