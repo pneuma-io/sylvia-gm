@@ -84491,6 +84491,10 @@ tools:
         == null and casting_mode != 'ritual'
     effects:
     - set:
+        field: lasting_state.lasting_tick
+        value: 0
+      condition: lasting_state.lasting_tick == null
+    - set:
         field: _cast_recipient_ids
         value: []
     - list_push:
