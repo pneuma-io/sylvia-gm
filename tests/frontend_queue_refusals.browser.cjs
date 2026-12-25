@@ -27,7 +27,7 @@ async function open(browser, { queued = [], refuse = {}, unavailable = {}, optio
     if (!file.startsWith(frontend) || !fs.existsSync(file)) return route.abort();
     const body = frontendFile(name, { init: false, expose: { refusalQA: ['state', 'wireControls', 'initSidebarResize',
       'renderRulesetPanelProjection', 'renderSidebarState', 'showSessionView', 'ensureSessionActivity',
-      'updateTacticalSelection', 'tacticalTargetSelection'] } });
+      'updateTacticalSelection', 'tacticalTargetSelection', 'queueAsked'] } });
     await route.fulfill({ body, contentType: name.endsWith('.js') ? 'text/javascript' : name.endsWith('.css') ? 'text/css'
       : name.endsWith('.png') ? 'image/png' : name.endsWith('.svg') ? 'image/svg+xml' : 'text/html' });
   });
@@ -85,6 +85,7 @@ async function open(browser, { queued = [], refuse = {}, unavailable = {}, optio
       characters: [{ id: 'hero', turn: [], options: answers.filter((item) => !shared.includes(item)) }] };
     api.ensureSessionActivity({ sessionId: 'refusal-gm', sessionRole: 'dm', campaignId: projection.campaign_id });
     api.state.tacticalSelections[MAP] = { actor };
+    if (options) api.state.panelOptions.queue_asked = api.queueAsked();
     api.wireControls(); api.initSidebarResize(); api.showSessionView();
     api.renderRulesetPanelProjection(projection);
     api.updateTacticalSelection(api.state.panelProjection.surfaces.find((item) => item.id === MAP), { actor });

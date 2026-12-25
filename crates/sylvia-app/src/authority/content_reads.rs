@@ -191,6 +191,54 @@ pub(super) fn catalog_tools(
     Ok(available)
 }
 
+/// Whether the campaign, holding `state`, waits for a decision its Ruleset requires (a reaction to
+/// a move): the tools a queue stops for once a step has run.
+pub(super) fn waits_for_a_decision(
+    store: &AuthorityStore,
+    campaign_id: &str,
+    state: &JsonMap,
+) -> StoreResult<bool> {
+    let basis = store.package_catalog_basis(campaign_id)?;
+    let capabilities: Vec<String> = basis
+        .lock
+        .package_lock
+        .entries()
+        .iter()
+        .flat_map(|entry| entry.capabilities().iter().cloned())
+        .collect();
+    let required = |tool: &CatalogTool| {
+        use ModelToolBehavior::{RequiredEngineTransition, RequiredRulesetDecision};
+        [RequiredEngineTransition, RequiredRulesetDecision].contains(&tool.model_behavior)
+            && !tool.permanently_refused
+            && crate::package_library::state_predicates_match(&tool.model_behavior_state_predicates, state)
+    };
+    for (entry, declaration) in &basis.declarations {
+        if declaration.input_schema.contains_key("x-sylvia-gm-character-update")
+            || !declaration_admitted(declaration, state, &basis.turn_status, &basis.writer, &capabilities)
+        {
+            continue;
+        }
+        let identity = (
+            entry.package_id().to_owned(),
+            entry.version().to_owned(),
+            entry.sha256().to_owned(),
+            declaration.name.clone(),
+        );
+        // Read where it is kept: hundreds of tools are open in a fight, and a copy of each is slow.
+        let kept = store.tool_cache().with(|cache| {
+            cache.tools.get(&identity).and_then(|tool| tool.downcast_ref::<CatalogTool>()).map(required)
+        });
+        let waits = match kept {
+            Some(waits) => waits,
+            None => package_tool(store, entry, declaration)?.as_ref().is_some_and(required),
+        };
+        if waits {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 /// An unchecked package failure: its class and message.
 fn uncaught(class: &'static str, message: String) -> StoreError {
     DomainError::uncaught(class, message).into()

@@ -3,7 +3,7 @@
 //! needs it too; `sylvia-app::tactical_grid` re-exports it.
 
 use super::{admit_spatial_query, admit_spatial_scene, AdmittedSpatialScene, SpatialError};
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use sylvia_base::{Json, JsonMap};
 
 /// The closed public presentation record.
@@ -150,13 +150,7 @@ const SCENE_SECTIONS: [&str; 5] = ["map", "entities", "geometry", "zones", "terr
 pub fn player_known_spatial_value(value: &Json) -> Result<Json, SpatialError> {
     Ok(match value {
         Json::Object(map) => {
-            // A `format` of `1`, `1.0` or `true` counts as 1.
-            let format_is_one = match map.get("format") {
-                Some(Json::Number(number)) => number.as_f64() == Some(1.0),
-                Some(Json::Bool(flag)) => *flag,
-                _ => false,
-            };
-            if format_is_one && SCENE_SECTIONS.iter().all(|key| map.contains_key(*key)) {
+            if is_scene(map) {
                 Json::Object(player_known_spatial_scene(value, true)?)
             } else {
                 let mut projected = JsonMap::new();
@@ -171,4 +165,59 @@ pub fn player_known_spatial_value(value: &Json) -> Result<Json, SpatialError> {
         }
         other => other.clone(),
     })
+}
+
+/// Whether a value is a saved scene. A `format` of `1`, `1.0` or `true` counts as 1.
+fn is_scene(map: &JsonMap) -> bool {
+    let format_is_one = match map.get("format") {
+        Some(Json::Number(number)) => number.as_f64() == Some(1.0),
+        Some(Json::Bool(flag)) => *flag,
+        _ => false,
+    };
+    format_is_one && SCENE_SECTIONS.iter().all(|key| map.contains_key(*key))
+}
+
+/// Who each body of the scenes in `state` is, but `mover`, taken out of them, by body: the others
+/// then stand where they stood and nothing they might do is known. [`name_bodies`] puts them back.
+pub fn bodies_only(state: &mut JsonMap, mover: &str) -> BTreeMap<String, Json> {
+    let mut names = BTreeMap::new();
+    each_body(state, &mut |id, metadata| {
+        if metadata.get(PARTICIPANT).is_some_and(|who| who != mover) {
+            names.extend(metadata.remove(PARTICIPANT).map(|who| (id.to_owned(), who)));
+        }
+    });
+    names
+}
+
+/// Puts back what [`bodies_only`] took.
+pub fn name_bodies(state: &mut JsonMap, names: &BTreeMap<String, Json>) {
+    each_body(state, &mut |id, metadata| {
+        if let Some(who) = names.get(id) {
+            metadata.insert(PARTICIPANT.into(), who.clone());
+        }
+    });
+}
+
+const PARTICIPANT: &str = "participant_ref";
+
+fn each_body(state: &mut JsonMap, visit: &mut impl FnMut(&str, &mut JsonMap)) {
+    if !is_scene(state) {
+        for value in state.values_mut() {
+            match value {
+                Json::Object(map) => each_body(map, visit),
+                Json::Array(items) => {
+                    items.iter_mut().filter_map(Json::as_object_mut).for_each(|map| each_body(map, visit));
+                }
+                _ => {}
+            }
+        }
+        return;
+    }
+    let bodies = state.get_mut("entities").and_then(Json::as_array_mut).into_iter().flatten();
+    for body in bodies.filter_map(Json::as_object_mut) {
+        let id = body.get("id").and_then(Json::as_str).unwrap_or_default().to_owned();
+        if let Some(metadata) = body.get_mut("metadata").and_then(Json::as_object_mut) {
+            visit(&id, metadata);
+        }
+    }
 }

@@ -1003,11 +1003,15 @@
       )
       .map((/** @type {JsonRecord} */ step) => ({ source: step.source, selection: step.selection ?? null }));
   }
+  // The queue the owner's answers are asked about, to tell whether they answer for the one now waiting.
+  function queueAsked() {
+    return JSON.stringify(sortedKeys(queuedAhead()));
+  }
   /**
    * The owner's answer for one control of a character, or of no one. `granted` is true when the
    * character has it, false when it doesn't and null when no rules say. Answers read at another
-   * revision than the panels still say who has a control; using it waits for the next panel read,
-   * which is on its way.
+   * revision than the panels, or asked about another queue than the one now waiting, still say who
+   * has a control; using it waits for the next panel read, which is on its way.
    * @param {JsonRecord} surface @param {JsonRecord} action @param {string | null} actorId
    * @returns {JsonRecord}
    */
@@ -1019,7 +1023,7 @@
       (/** @type {JsonRecord} */ item) => item.surface === surface.id && item.action === action.id,
     );
     if (!found) return { granted: own || !(actionBindsActor(action) || messageAction(action)) ? false : null };
-    if (options.revision === state.panelProjection.revision) return found;
+    if (options.revision === state.panelProjection.revision && options.queue_asked === queueAsked()) return found;
     const { granted, asks_gm, cost_declared } = found;
     return { granted, asks_gm, cost_declared, available: false, reason: 'Checking whether this action is available…' };
   }
@@ -1067,6 +1071,12 @@
   /** @param {JsonRecord} answer */
   function hintsRefuse(answer) {
     return answer.cost_declared !== true;
+  }
+  // Whether the owner opened this behind the queue having run every queued step, what each spends and
+  // gives: then there is nothing left for the page to add up.
+  /** @param {JsonRecord} answer */
+  function queueAnswered(answer) {
+    return answer.available === true && state.panelOptions?.queue_counted === true && queuedAhead().length > 0;
   }
   /**
    * What an action spends on its creature's turn: the economy it declares in `cost`, or the one its
@@ -1204,7 +1214,7 @@
     const gate = panelGateReason();
     if (gate) return gate;
     const answer = ownerOption(surface, action, optionActorId(surface, partyActorId));
-    const hinted = hintsRefuse(answer);
+    const hinted = hintsRefuse(answer) && !queueAnswered(answer);
     const costReason = () => (hinted ? panelActionCostReason(action, panelCostActorId(surface, partyActorId)) : '');
     if (answer.granted === false) return 'Not available right now.';
     // A message action runs no rules, so nothing refuses it.
@@ -1636,8 +1646,9 @@
     if (action.available === false && answer.available == null) return momentReason() || 'Not available right now.';
     if (!bodyId) return 'This character isn’t on the map.';
     if (!tacticalControlsActor(map, bodyId)) return uncontrolledReason(answer);
-    const hint = hintsRefuse(answer) ? spellHintReason(map, action, bodyId, choice) : '';
-    const refused = hint || ownerReason(spellCast(answer, choice) || answer);
+    const own = spellCast(answer, choice) || answer;
+    const hint = hintsRefuse(answer) && !queueAnswered(own) ? spellHintReason(map, action, bodyId, choice) : '';
+    const refused = hint || ownerReason(own);
     if (refused) return refused;
     if (action.checks_required) {
       const selection = spellCardSelection(map, action, bodyId, choice);
@@ -3770,7 +3781,7 @@
    */
   async function readPanelOptions(campaignId, revision) {
     if (typeof state.bridge.player_options !== 'function') return null;
-    const queued = queuedAhead();
+    const [queued, asked] = [queuedAhead(), queueAsked()];
     const options = await state.bridge
       .player_options({ campaign_id: campaignId, ...(queued.length ? { queued } : {}) })
       .catch(() => null);
@@ -3779,7 +3790,8 @@
       return null;
     }
     // Read at a later revision than the panels: the next panel read is on its way and draws again.
-    return options.revision >= revision ? options : null;
+    // A panel window is given the main window's answers, which say which queue they were asked about.
+    return options.revision >= revision ? { queue_asked: asked, ...options } : null;
   }
   /**
    * @param {string} campaignId @param {boolean} [force] @param {string | null} [loadId]

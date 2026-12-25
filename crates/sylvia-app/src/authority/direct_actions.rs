@@ -28,6 +28,7 @@ use sylvia_domain::package_library::Renderer;
 use sylvia_domain::player_actions::{control_kind, ControlKind};
 use sylvia_domain::DomainError;
 use sylvia_engine::exec::spending::{Cost, TurnCount};
+use sylvia_engine::spatial::player_known;
 use sylvia_store::catalog_reads::CatalogBasis;
 use sylvia_store::mechanics_choices::awaiting_receipt;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle};
@@ -1067,6 +1068,17 @@ pub(super) fn decide_resolved(
     moment: &Moment<'_>,
     open: &BTreeSet<String>,
 ) -> Result<Vec<Cost>, Failure> {
+    let (control, open, seen) = admitted(control, moment, open)?;
+    decide_player_action(&control.tool, &control.parameters, seen, &open)
+}
+
+/// What a decision is made on, once the control's inputs fit its tool and its creature is the
+/// player's: the control with its measured facts, what stays open, and the campaign as it stands.
+fn admitted<'m>(
+    control: ResolvedControl,
+    moment: &'m Moment<'_>,
+    open: &BTreeSet<String>,
+) -> Result<(ResolvedControl, BTreeSet<String>, &'m Seen), Failure> {
     let campaign = moment.campaign;
     let seen = moment.seen.as_ref().map_err(|reason| -> Failure { rejected(*reason) })?;
     let mut open = open.clone();
@@ -1093,7 +1105,7 @@ pub(super) fn decide_resolved(
         &control.parameters,
         control.actor_parameter.as_deref(),
     )?;
-    decide_player_action(&control.tool, &control.parameters, seen, &open)
+    Ok((control, open, seen))
 }
 
 /// [`decide_resolved`] with the steps the player has already queued ahead of it.
@@ -1102,11 +1114,14 @@ pub(super) fn decide_after_queue(
     moment: &Moment<'_>,
     open: &BTreeSet<String>,
 ) -> Result<Vec<Cost>, Failure> {
-    let decide = |open: &BTreeSet<String>| decide_resolved(control.clone(), moment, open);
-    match &moment.queued {
-        Some(queue) => queue.decide(&as_queued(control), open, open_facts(control), decide),
-        None => decide(open),
+    let Some(queue) = &moment.queued else { return decide_resolved(control.clone(), moment, open) };
+    queue.before_the_end::<Failure>()?;
+    let mut open = open.clone();
+    if queue.acts_before(&as_queued(control)) {
+        open.extend(open_facts(control));
     }
+    let (control, open, seen) = admitted(control.clone(), moment, &open)?;
+    queue.decide(&as_queued(&control), seen, &open)
 }
 
 fn as_queued(control: &ResolvedControl) -> queued_steps::Resolved<'_> {
@@ -1118,8 +1133,8 @@ fn as_queued(control: &ResolvedControl) -> queued_steps::Resolved<'_> {
     }
 }
 
-/// The queue's panel steps, resolved as the run will resolve them. A step that doesn't resolve now
-/// costs nothing here; the run says why.
+/// The queue's panel steps, resolved as the run will resolve them and run in turn on a copy of what
+/// the player knows. A step that doesn't resolve now does nothing here; the run says why.
 fn queued(
     store: &AuthorityStore,
     snapshot: &CampaignSnapshot,
@@ -1127,6 +1142,7 @@ fn queued(
     steps: &[Json],
 ) -> Result<Queued, Failure> {
     let mut queue = Queued::empty(now);
+    let mut campaign = snapshot.state.clone();
     let surfaces = player_surfaces(store, &snapshot.state.campaign_id)?;
     for step in steps {
         let (source, selection) = (&step["source"], &step["selection"]);
@@ -1134,15 +1150,58 @@ fn queued(
             continue;
         }
         let Ok(control) = resolve_panel_control(store, snapshot, source, selection, true) else {
+            queue.add_unknown();
             continue;
         };
         let switches = surfaces
             .iter()
             .find(|surface| surface.get("id") == Some(panel_of(source)))
             .is_some_and(|surface| queued_steps::switches(surface.get("source"), &source["action_id"]));
-        queue.add(&as_queued(&control), switches, &open_facts(&control));
+        let ran = if switches || control.tool.execute.ends_turn() {
+            None
+        } else {
+            campaign.state.clone_from(&queue.after().state);
+            ran_on_copy(store, &mut campaign, &control, queue.after())?
+        };
+        queue.add(&as_queued(&control), switches, &open_facts(&control), ran);
     }
     Ok(queue)
+}
+
+/// The records `control` leaves once it has run on `seen`, which `campaign` holds too; `None` when
+/// that can't be known before it runs, or when the next decision is then someone else's. A move
+/// someone may react to is taken past them as bodies in the way and no more, so no answer behind it
+/// tells the player who may.
+fn ran_on_copy(
+    store: &AuthorityStore,
+    campaign: &mut sylvia_domain::authority::CampaignState,
+    control: &ResolvedControl,
+    seen: &Seen,
+) -> Result<Option<Seen>, Failure> {
+    let Ok(control) = with_measured_facts(control.clone(), campaign) else { return Ok(None) };
+    if !open_facts(&control).is_empty() {
+        return Ok(None);
+    }
+    let step = as_queued(&control);
+    let turn = player_control_scope(store, campaign)?;
+    let mut stays_the_players = |after: &Seen| -> Result<bool, Failure> {
+        campaign.state.clone_from(&after.state);
+        Ok(player_control_scope(store, campaign)? == turn
+            && !super::content_reads::waits_for_a_decision(store, &campaign.campaign_id, &after.state)?)
+    };
+    let Some(after) = step.ran(seen) else { return Ok(None) };
+    if stays_the_players(&after)? {
+        return Ok(Some(after));
+    }
+    let Some(mover) = step.actor().filter(|_| step.moves()) else { return Ok(None) };
+    let mut alone = seen.clone();
+    let names = player_known::bodies_only(&mut alone.state, &mover);
+    let Some(mut after) = step.ran(&alone) else { return Ok(None) };
+    if !stays_the_players(&after)? {
+        return Ok(None);
+    }
+    player_known::name_bodies(&mut after.state, &names);
+    Ok(Some(after))
 }
 
 /// The facts the engine measures for a control's tool that aren't measured yet.
@@ -1304,6 +1363,11 @@ impl<'a> Moment<'a> {
     /// The player's view of the campaign, unless no control can be used now.
     pub(super) fn seen(&self) -> Option<&Seen> {
         self.seen.as_ref().ok()
+    }
+
+    /// Whether an answer has counted every step queued ahead of it, what each spends and gives.
+    pub(super) fn counts_the_queue(&self) -> bool {
+        self.queued.as_ref().is_none_or(Queued::counted)
     }
 
     /// Why no control can be used now, if none can.

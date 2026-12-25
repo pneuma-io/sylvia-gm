@@ -698,6 +698,89 @@ fn an_option_counts_what_the_steps_already_queued_will_spend() {
     });
 }
 
+const GIVING_FAMILIES: &str = "mechanic_families:
+  tune:
+    parameters:
+    - {name: rower, type: entity_id, source: choice, resolve: entity, kind: rower}
+    pre_conditions: []
+    effects:
+    - set: {field: rower.nerve, value: rower.nerve + 1}
+    narrative: {}
+  dare:
+    parameters:
+    - {name: rower, type: entity_id, source: choice, resolve: entity, kind: rower}
+    pre_conditions: []
+    effects:
+    - dice: {expression: d6}
+      store_as: _dared
+    - set: {field: rower.nerve, value: _dared}
+    narrative: {}
+";
+
+/// The crew's rules with two ways to find nerve: a tune, which always gives some, and a dare, which
+/// rolls for it.
+fn with_ways_to_find_nerve() -> String {
+    let action = |name: &str, family: &str| {
+        format!(
+            "- {{name: {name}, family: {family}, description: Find some nerve., configure: {{}},\n   \
+             capability: example.rowing.crew, state_predicates: [], turn_statuses: [open], writers: [dm],\n   \
+             reference_availability: included, gameplay_resolution: engine_family,\n   \
+             deterministic_part: null, gm_part: null}}\n"
+        )
+    };
+    let control = |id: &str, intent: &str| {
+        format!(
+            "  - id: {id}\n    label: {id}\n    intent: {intent}\n    params: {{}}\n    \
+             bindings: {{rower: actor}}\n    granted_when: 'true'\n"
+        )
+    };
+    let (actions, controls) = ("public_actions:\n", "  - id: ring-bell\n");
+    assert!(SOURCE.contains(actions) && SOURCE.contains(controls));
+    let tools = action("hum_a_tune", "tune") + &action("take_a_dare", "dare");
+    let buttons = control("hum-a-tune", "hum_a_tune") + &control("take-a-dare", "take_a_dare");
+    SOURCE
+        .replace("mechanic_families:\n", GIVING_FAMILIES)
+        .replace(actions, &format!("{actions}{tools}"))
+        .replace(controls, &format!("{buttons}{controls}"))
+}
+
+/// A queued step runs on a copy for the steps behind it, so what it gives counts as what it spends
+/// does. One that rolls can't be known before it runs, and the options say the queue isn't counted.
+#[test]
+fn what_a_queued_step_gives_opens_the_controls_behind_it() {
+    runtime().block_on(async {
+        let directory = scratch("options-given");
+        let (store, thread) = crew_on(directory.path(), &with_ways_to_find_nerve()).await;
+        let asked = async |queued: J| {
+            json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &queued).await.unwrap())
+        };
+        let signal = |options: &J, rower: &str| {
+            let shown = option(character(options, rower), "raise-signal").unwrap();
+            (shown["available"].clone(), shown["reason"].clone())
+        };
+        let shaken = (json!(false), json!("Too shaken to signal."));
+        // Bo is too shaken to signal, and the tune he hums first steadies him.
+        let options = asked(json!([])).await;
+        assert_eq!((signal(&options, "bo"), &options["queue_counted"]), (shaken.clone(), &json!(true)));
+        let options = asked(json!([step("hum-a-tune", "bo")])).await;
+        assert_eq!(
+            (signal(&options, "bo"), &options["queue_counted"]),
+            ((json!(true), J::Null), &json!(true))
+        );
+        // Ann's tune is hers.
+        assert_eq!(signal(&asked(json!([step("hum-a-tune", "ann")])).await, "bo"), shaken);
+        // A dare is rolled for: nobody knows yet.
+        let options = asked(json!([step("take-a-dare", "bo")])).await;
+        assert_eq!((signal(&options, "bo"), &options["queue_counted"]), (shaken.clone(), &json!(false)));
+        // Asking changed nothing, and the run agrees with the answer.
+        assert_eq!(signal(&asked(json!([])).await, "bo"), shaken);
+        let mut sequence = 0;
+        call(&store, &mut sequence, "hum_a_tune", json!({"rower": "bo"})).await;
+        call(&store, &mut sequence, "raise_signal", json!({"rower": "bo", "flag": "blue"})).await;
+        close(store, thread).await;
+    });
+}
+
 /// An app that ships no Ruleset it can read.
 fn nothing_bundled() -> Arc<BundledPackages> {
     bundling(Path::new("no-such-archive"))
