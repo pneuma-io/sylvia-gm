@@ -20,8 +20,8 @@ use sylvia_domain::effects_file::{parse_effects_file, EFFECTS_PATH};
 use sylvia_domain::error::{DomainError, DomainResult, RulesetDiagnostic};
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::package_library::{
-    ENGINE_FEATURE_EFFECTS, ENGINE_FEATURE_PANEL_WORKSPACES, ENGINE_FEATURE_SHOT_EFFECTS,
-    ENGINE_FEATURE_SPATIAL_CLEARANCE, ENGINE_FEATURE_SPATIAL_MUTATION,
+    ENGINE_FEATURE_CHARACTER_BUILDING, ENGINE_FEATURE_EFFECTS, ENGINE_FEATURE_PANEL_WORKSPACES,
+    ENGINE_FEATURE_SHOT_EFFECTS, ENGINE_FEATURE_SPATIAL_CLEARANCE, ENGINE_FEATURE_SPATIAL_MUTATION,
     ENGINE_FEATURE_SPATIAL_PATH_MOVING_ENTITY, ENGINE_FEATURE_TACTICAL_GRID,
 };
 use sylvia_domain::panel_layout::PANEL_LAYOUT_PATH;
@@ -1160,6 +1160,9 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
     }
     if source.contains("panel_layout") {
         required.insert(ENGINE_FEATURE_PANEL_WORKSPACES.into());
+    }
+    if source.contains("character_building") {
+        required.insert(ENGINE_FEATURE_CHARACTER_BUILDING.into());
     }
     if source.contains("effects") {
         required.insert(ENGINE_FEATURE_EFFECTS.into());
