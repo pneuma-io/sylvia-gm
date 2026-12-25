@@ -45905,6 +45905,8 @@ character_features:
             value_or(actor_state.resources.spell_slot_8, 0) > 0 or
             value_or(actor_state.resources.spell_slot_9, 0) > 0
           reason: You have no spell slots left.
+        - condition: slot_level == null or value_or(actor_state.resources['spell_slot_' + text(slot_level)], 0) > 0
+          reason: You have no spell slot of that level left.
         steps:
         - set:
             field: _slot_spent
@@ -45961,6 +45963,8 @@ character_features:
             value_or(actor_state.resources.spell_slot_8, 0) > 0 or
             value_or(actor_state.resources.spell_slot_9, 0) > 0
           reason: You have no spell slots left.
+        - condition: slot_level == null or value_or(actor_state.resources['spell_slot_' + text(slot_level)], 0) > 0
+          reason: You have no spell slot of that level left.
         limit: {times: "if(combat.encounter_active == true, 1, 99)", per: turn}
         steps:
         - set:
@@ -46285,6 +46289,8 @@ character_features:
             value_or(actor_state.resources.spell_slot_8, 0) > 0 or
             value_or(actor_state.resources.spell_slot_9, 0) > 0
           reason: You have no spell slots left.
+        - condition: slot_level == null or value_or(actor_state.resources['spell_slot_' + text(slot_level)], 0) > 0
+          reason: You have no spell slot of that level left.
         steps:
         - set:
             field: _slot_spent
@@ -55915,6 +55921,10 @@ tools:
         - condition: target_state.resource_maxima != null and target_state.resources != null and _resource
             in target_state.resource_maxima and _resource in target_state.resources
           on_true:
+          - set:
+              field: target_state.resources.{_resource}
+              value: min(target_state.resources[_resource], target_state.resource_maxima[_resource])
+            condition: kind == 'long'
           - set:
               field: _restore_amount
               value: max(0, target_state.resource_maxima[_resource] - target_state.resources[_resource])

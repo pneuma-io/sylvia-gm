@@ -149,8 +149,30 @@ fn learn(class: &str, level: i64, data: &mut JsonMap, record: &J) {
     let tables = &record["participant_artifacts"][0]["initial_state_validation"]["definitions"];
     let sources = &tables["spell_grants"];
     let now = |table: &J| table[usize::try_from(level).unwrap() - 1].as_u64().unwrap();
+    if sources[class]["book"] == json!(true) {
+        // Every spell of the class they could have written down.
+        let could = |header: &J| {
+            let tier = header["level"].as_u64().unwrap();
+            tier > 0
+                && tier <= now(&sources[class]["max_level"])
+                && header["classes"].as_array().unwrap().contains(&json!(class))
+        };
+        let spells = tables["spell_casting"].as_object().unwrap().iter();
+        let book: Vec<&String> = spells.filter(|(_, header)| could(header)).map(|(spell, _)| spell).collect();
+        data.insert("wizard_spellbook".into(), json!(book));
+    }
     let subclass = data.get("subclasses").map_or(J::Null, |chosen| chosen[class].clone());
-    for source in sources[class]["automatic_sources"].as_array().into_iter().flatten() {
+    let automatic = sources[class]["automatic_sources"].as_array().cloned().unwrap_or_default();
+    // One of the subclass's lists, where it asks for a choice among them: a Circle's land.
+    let of_ours = |policy: &J| policy["class_id"] == class && policy["subclass"] == subclass;
+    let picked = sources
+        .as_object()
+        .unwrap()
+        .iter()
+        .find(|(id, policy)| subclass.is_string() && of_ours(policy) && !automatic.contains(&json!(id)));
+    let picked = picked.map(|(id, _)| json!(id));
+    let has_one = automatic.iter().any(|source| of_ours(&sources[source.as_str().unwrap()]));
+    for source in automatic.iter().chain(picked.iter().filter(|_| !has_one)) {
         let policy = &sources[source.as_str().unwrap()];
         let ours = policy["subclass"] == "" || policy["subclass"] == subclass;
         if policy["minimum"].as_i64().unwrap() > level || !ours {
