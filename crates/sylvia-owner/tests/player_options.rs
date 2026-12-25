@@ -91,6 +91,17 @@ mechanic_families:
     effects:
     - log: {message: The captain calls the stroke.}
     narrative: {}
+  spares:
+    parameters:
+    - {name: rower, type: entity_id, source: choice, resolve: entity, kind: rower}
+    pre_conditions: []
+    effects:
+    - set: {field: _spares, value: []}
+    - set: {field: _left, value: rower.max_strokes - rower.strokes}
+    - list_push: {list: _spares, value: {label: Spare strokes, left: '{_left}'}}
+      condition: rower.max_strokes > rower.strokes
+    - set: {field: rower.strokes, value: 0}
+    narrative: {}
   oar:
     parameters:
     - {name: rower, type: entity_id, source: choice, resolve: entity, kind: rower}
@@ -183,6 +194,7 @@ public_actions:
    gameplay_resolution: engine_family, deterministic_part: null, gm_part: null}
 private_mechanics:
 - {name: tell_the_boats_apart, family: boats, description: Who rows for whom., configure: {}}
+- {name: count_the_spares, family: spares, description: What a rower has left., configure: {}}
 definitions:
   flags: [blue, black]
   tides: {spring_tide: Spring Tide, neaps: The Neaps}
@@ -259,6 +271,11 @@ ui_surfaces:
             label: Songs
             from: actor_state.songs
             text: value
+          spares:
+            label: In hand
+            from: {rule: count_the_spares, for: rower, rows: _spares}
+            text: value.label
+            number: value.left
   actions:
   - id: pull-oar
     label: Pull
@@ -402,10 +419,6 @@ async fn crew_on(directory: &Path, source: &str) -> (StoreHandle, StoreThread) {
             "ann": {"name": "Ann", "strokes": 1, "max_strokes": 2, "rank": 2, "nerve": 1,
                     "songs": ["The Long Haul"]},
             "bo": {"name": "Bo", "strokes": 0, "max_strokes": 2, "rank": 1, "nerve": 0},
-        }}],
-}
-
-            "bo": {"strokes": 0, "max_strokes": 2, "rank": 1, "nerve": 0},
         }}, {"key": "state", "value": {"water": water(), "boats": [
             {"rower": "ann", "side": "", "crew": true, "racing": true},
             {"rower": "cy", "side": "", "crew": false, "racing": true},
@@ -679,12 +692,20 @@ fn a_panel_shows_each_characters_lines_worked_out() {
                 {"text": "Steering", "number": steering, "marked": steers},
             ]})
         };
+        // A rule of the runtime counts these for each rower.
+        let spares = |left: i64| {
+            json!({"label": "In hand", "rows": [{"text": "Spare strokes", "number": left, "marked": false}]})
+        };
         let songs = json!({"label": "Songs",
                            "rows": [{"text": "The Long Haul", "marked": false}]});
         assert_eq!(
             crew.unwrap()["data"]["character_lines"],
-            json!({"ann": {"drills": drills(4, 6, true), "songs": songs}, "bo": {"drills": drills(2, 3, false)}})
+            json!({"ann": {"drills": drills(4, 6, true), "songs": songs, "spares": spares(1)},
+                   "bo": {"drills": drills(2, 3, false), "spares": spares(2)}})
         );
+        // The rule that counts the spare strokes also uses them up, on its own copy only.
+        let ann = &crew.unwrap()["data"]["entities"]["ann"];
+        assert_eq!((&ann["strokes"], &ann["max_strokes"]), (&json!(1), &json!(2)));
         close(store, thread).await;
     });
 }
@@ -703,6 +724,8 @@ fn a_panel_holds_the_names_the_rules_give() {
             json!({"conditions": {"sea_sick": "Green at the Gills"}, "skills": {},
                    "spells": {"neaps": "Neap Tide", "spring_tide": "Spring Tide"}})
         );
+        close(store, thread).await;
+    });
 }
 
 /// A map shows the side the ruleset's own rule gives a creature: with no side recorded, one in the race
@@ -852,22 +875,15 @@ fn an_option_and_the_availability_check_give_one_answer() {
             // One that only gives the player words runs nothing, so there is nothing to check.
             let whole = |option: &&J| option["open"] == json!([]) && option["asks_gm"] == false;
             for listed in character(&options, who).iter().filter(whole) {
-                let request = json!([step_on(&listed["surface"], &listed["action"], who)]);
+                let mut step = step_on(&listed["surface"], &listed["action"], who);
+                // A map's control is used with the creature's body, any other with the character.
+                if listed["surface"] == "water" {
+                    step["selection"] = json!({"actor": format!("boat-{who}"), "map_revision": 1});
+                }
+                let request = json!([step]);
                 let checked = player_action_availability(&store, CAMPAIGN, revision, &request, &json!([]))
                     .await
                     .unwrap();
-}
-
-            for listed in character(&options, who).iter().filter(|option| option["open"] == json!([])) {
-                // A map's control is used with the creature's body, any other with the character.
-                let selection = if listed["surface"] == "water" {
-                    json!({"actor": format!("boat-{who}"), "map_revision": 1})
-                } else {
-                    json!({"actor": who})
-                };
-                let request = json!([{"source": {"kind": "panel", "surface_id": listed["surface"], "action_id": listed["action"]},
-                                      "selection": selection}]);
-                let checked = player_action_availability(&store, CAMPAIGN, revision, &request).await.unwrap();
                 let result = &checked["results"][0];
                 let cost = result.get("cost").cloned().unwrap_or(J::Null);
                 assert_eq!(

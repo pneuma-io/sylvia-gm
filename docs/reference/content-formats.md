@@ -437,7 +437,10 @@ bonus or a trait with what it does. Its data (a source of kind `object`) declare
      "note": "value.note", "marked": "value.id in actor.data.trained"}}}}}
 ```
 
-- `from` is an expression that gives the group's rows, a list. `text` is a row's name. `number`
+- `from` is an expression that gives the group's rows, a list, or a rule that works them out:
+  `{"rule": "count_the_spares", "for": "rower", "rows": "_spares"}` runs that tool of the runtime for
+  each character, given as its input `rower`, and takes the list it leaves in `_spares`. It runs on a copy
+  of the campaign, so it saves nothing; one that rolls, asks or fails gives no rows. `text` is a row's name. `number`
   (a number shown beside it), `note` (what it does, in a line) and `marked` (whether it stands out)
   are optional.
 - Each is an expression over `actor` (the character's record), `actor_state` (its entity) and

@@ -4,8 +4,10 @@
 
 use super::finding::finding;
 use super::panel_characters::{entity_kinds, viewers, CHARACTER_ROOTS, CHOICE_ROOTS};
+use super::rules_map_sides::cannot_run;
 use super::PACKAGE_RECORD_PATH;
 use std::collections::BTreeMap;
+use sylvia_base::yaml::Data;
 use sylvia_base::Json;
 use sylvia_domain::error::RulesetDiagnostic;
 use sylvia_domain::package_library::PackageManifest;
@@ -20,13 +22,34 @@ const EXPRESSION_ADVICE: &str =
     "Write an expression over actor (the character's record), actor_state (its entity), definitions and, in a \
      line's own expressions, value (the row).";
 
+/// Where a group's rows come from.
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(untagged)]
+pub enum Rows {
+    /// An expression that gives a list.
+    Read(String),
+    /// A rule of the runtime, run on a copy of the campaign for each character.
+    Worked(RowsRule),
+}
+
+/// The rule that works out a group's rows.
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RowsRule {
+    pub rule: String,
+    /// The rule's input that takes the character.
+    #[serde(rename = "for")]
+    pub character: String,
+    /// The variable in which the rule leaves the rows, a list.
+    pub rows: String,
+}
+
 /// One group of lines as a panel declares it, under its id.
 #[derive(Debug, Clone, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LineGroup {
     pub label: String,
-    /// The rows: an expression that gives a list.
-    pub from: String,
+    pub from: Rows,
     /// A row's name.
     pub text: String,
     /// The number shown beside it.
@@ -49,6 +72,7 @@ pub(super) fn character_lines(
     manifest: &PackageManifest,
     record: &Json,
     declarations: Option<&Declarations>,
+    runtime_tools: &[(&str, &Data)],
 ) -> Vec<RulesetDiagnostic> {
     let empty = Declarations::default();
     let artifacts = entity_kinds(record);
@@ -78,7 +102,22 @@ pub(super) fn character_lines(
         for (name, group) in &groups {
             let own = [("text", Some(&group.text)), ("number", group.number.as_ref())];
             let more = [("note", group.note.as_ref()), ("marked", group.marked.as_ref())];
-            let texts = std::iter::once(("from", Some(&group.from))).chain(own).chain(more);
+            let rows = match &group.from {
+                Rows::Read(rows) => Some(rows),
+                Rows::Worked(RowsRule { rule, character, .. }) => {
+                    if let Some(why) = cannot_run(runtime_tools, rule, Some(character)) {
+                        found.push(invalid(
+                            id,
+                            format!("{at}.{name}.from"),
+                            format!("character lines '{name}': from names the rule '{rule}', which {why}"),
+                            "Give rule (a tool of the runtime), for (its one input, which takes the character) and rows \
+                             (the list it leaves).",
+                        ));
+                    }
+                    None
+                }
+            };
+            let texts = std::iter::once(("from", rows)).chain(own).chain(more);
             for (key, text) in texts.filter_map(|(key, text)| Some((key, text?))) {
                 for kind in &kinds {
                     for finding in reads.expression(name, key, text, &format!("{at}.{name}.{key}"), *kind) {

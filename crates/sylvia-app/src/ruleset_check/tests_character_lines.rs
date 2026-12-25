@@ -98,6 +98,18 @@ fn a_line_that_can_never_be_worked_out_is_found() {
         ("number: actor_state.rank", "number: actor_state.rnak", ".drills.number", "rnak"),
         ("in actor.data.trained", "in actor.data.trianed", ".drills.marked", "trianed"),
         ("text: value.label", "words: value.label", "", "words"),
+        (
+            "from: definitions.drills",
+            "from: {rule: whistle, for: sailor, rows: _r}",
+            ".drills.from",
+            "doesn't have",
+        ),
+        (
+            "from: definitions.drills",
+            "from: {rule: ring_bell, for: sailor, rows: _r}",
+            ".drills.from",
+            "no input",
+        ),
     ] {
         let found = findings_with(find, replace);
         assert_eq!(found.len(), 1, "one finding for {replace:?}: {found:#?}");
