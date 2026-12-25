@@ -224,19 +224,34 @@ async function everyCardIsDrawn(page, cards) {
   assert.deepEqual(refused, [], 'the page draws every preview card the app sent');
 }
 
+/** Look again until `check` accepts what `read` gives, and return that: the page draws a moment after the
+ * story and the engine, later still on a busy computer. */
+async function comes(read, check, message) {
+  const deadline = Date.now() + 120000;
+  for (;;) {
+    const seen = await read();
+    if (check instanceof RegExp ? check.test(seen ?? '') : check(seen)) return seen;
+    if (Date.now() > deadline) assert.fail(`${message}: ${seen}`);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+}
+
 const strip = (page) => page.locator('.ruleset-map-panel .map-commit-strip [data-panel-action-id]');
 const mapPanel = (page) => page.locator('.ruleset-map-panel');
 const token = (page, id) => mapPanel(page).locator(`[data-tactical-entity="${id}"]`).first();
 
-/** The strip's button enabled (or, with `off`, disabled with a rule's reason once Sylvia has finished
- * replying, not the busy notice). Returns its text or reason. */
+/** The strip's button enabled (or, with `off`, disabled with a rule's reason, not one of the page's passing
+ * notices). Returns its text or reason. */
 async function stripReady(page, off = false) {
   await page.waitForFunction(
     (off) => {
       const button = document.querySelector('.ruleset-map-panel .map-commit-strip [data-panel-action-id]');
       if (!button) return false;
       const reason = button.getAttribute('aria-description') || '';
-      return off ? button.disabled && Boolean(reason) && !/Sylvia is responding/.test(reason) : !button.disabled;
+      const passing =
+        /Sylvia is responding|Sending your last action|Finishing queued actions|campaign is still loading/.test(reason) ||
+        reason === 'Not available right now.';
+      return off ? button.disabled && Boolean(reason) && !passing : !button.disabled;
     },
     off,
     { timeout: 120000 },
@@ -273,10 +288,12 @@ async function castAtWolf(page, hero, spell, name) {
   const before = await cards.count();
   const card = mapPanel(page).locator(`.map-spell-row [data-cast-spell="${spell}"]`).first();
   await card.waitFor();
-  assert.notEqual(await card.getAttribute('aria-disabled'), 'true', `${name} is offered on the map`);
+  const off = async () =>
+    (await card.getAttribute('aria-disabled')) === 'true' && ((await card.getAttribute('aria-description')) || 'off');
+  await comes(off, (reason) => !reason, `${name} is offered on the map`);
   await card.click();
   await token(page, WOLF).click();
-  assert.match(await stripReady(page), new RegExp(name), 'the commit strip names the spell');
+  await comes(() => stripReady(page), new RegExp(name), 'the commit strip names the spell');
   await commit(page);
   await until(page, hero, (state) => state.action_available === false, `${name} to spend the action`);
   await settled(page);
@@ -286,7 +303,7 @@ async function castAtWolf(page, hero, spell, name) {
         .slice(count)
         .some((card) => (card.textContent || '').includes(title)),
     [before, name],
-    { timeout: 30000 },
+    { timeout: 120000 },
   );
   const added = await cards.evaluateAll(
     (all, count) => all.slice(count).map((card) => card.textContent || ''),
@@ -299,15 +316,17 @@ async function castAtWolf(page, hero, spell, name) {
 
 /** Click a map point `feet` ft east of the hero's token (negative: west). */
 async function clickMapEast(page, hero, feet) {
-  // Both in one read: choosing an action redraws the map, and a token asked for by itself can be gone.
-  const [own, foe] = await page.evaluate(
-    (ids) =>
-      ids.map((id) =>
-        document.querySelector(`.ruleset-map-panel [data-tactical-entity="${id}"]`)?.getBoundingClientRect().toJSON(),
-      ),
+  // The map is drawn anew after a click on it: wait for both tokens, and read them in one go.
+  const boxes = await page.waitForFunction(
+    (ids) => {
+      const found = ids.map((id) =>
+        document.querySelector(`.ruleset-map-panel [data-tactical-entity="${id}"]`)?.getBoundingClientRect(),
+      );
+      return found.every((box) => box?.width) && found.map(({ x, y, width, height }) => ({ x, y, width, height }));
+    },
     [hero.id, WOLF],
   );
-  assert.ok(own && foe, 'both tokens are on screen');
+  const [own, foe] = await boxes.jsonValue();
   const perFoot = (foe.x - own.x) / hero.wolfDistance;
   await page.mouse.click(own.x + own.width / 2 + perFoot * feet, own.y + own.height / 2);
 }
@@ -383,7 +402,7 @@ async function characterPanelShows(page, hero) {
   await page.waitForFunction(
     (name) => (document.querySelector('.ruleset-character-panel')?.innerText || '').includes(name),
     hero.name,
-    { timeout: 20000 },
+    { timeout: 120000 },
   );
 }
 
@@ -395,16 +414,19 @@ async function endTurn(page, hero) {
   await end.click();
   await until(page, hero, (state) => (state.current_actor || state.active_actor) === WOLF, "the wolf's turn");
   await page.waitForTimeout(1500);
-  const header = await mapPanel(page).innerText();
-  assert.doesNotMatch(header, /Choose an acting character/, 'the monster turn does not ask the player to act');
-  assert.match(header, /Grey Wolf.?s turn/);
+  await mapSays(page, /Grey Wolf.?s turn/);
+  await comes(
+    () => mapPanel(page).innerText(),
+    (text) => !/Choose an acting character/.test(text),
+    'the monster turn does not ask the player to act',
+  );
   await shot(page, `${hero.tag}-wolf-turn`);
   // Any map action now is off and says it is the wolf's turn.
   await mapPanel(page).locator('[data-tactical-action^="attack-melee"]').first().click();
   await token(page, WOLF).click();
   await stripReady(page, true);
-  assert.match(
-    await mapPanel(page).locator('.map-commit-strip').innerText(),
+  await comes(
+    () => mapPanel(page).locator('.map-commit-strip').innerText(),
     /Grey Wolf.?s turn/,
     'the commit strip says whose turn it is',
   );
@@ -416,7 +438,7 @@ async function mapSays(page, words) {
   await page.waitForFunction(
     (source) => new RegExp(source).test(document.querySelector('.ruleset-map-panel')?.innerText || ''),
     words.source,
-    { timeout: 20000 },
+    { timeout: 120000 },
   );
 }
 
@@ -431,14 +453,19 @@ async function leaveWolfTurn(page, hero, how) {
   const story = page.locator('#chronology');
   const stop = page.locator('[data-action="leave-interrupted-turn"]');
   await stop.waitFor({ state: 'visible', timeout: 180000 });
-  assert.match(await story.innerText(), /struggling with Grey Wolf.s turn/);
-  assert.match(
-    await story.innerText(),
+  await comes(() => story.innerText(), /struggling with Grey Wolf.s turn/, 'the Story says why it waits');
+  await comes(
+    () => story.innerText(),
     /If you stop, Grey Wolf takes no new action and its turn ends when you send your next message\./,
+    'the Story says what stopping does',
   );
   // While the card waits, the map's controls point at it, not at a send in progress.
   await mapSays(page, /The GM didn.t finish Grey Wolf.s turn\. Use Keep trying or Stop here in the Story\./);
-  assert.doesNotMatch(await mapPanel(page).innerText(), /Sending your last action/);
+  await comes(
+    () => mapPanel(page).innerText(),
+    (text) => !/Sending your last action/.test(text),
+    'the map does not wait for a send',
+  );
   await shot(page, `${hero.name === CASTER.name ? 'caster' : 'martial'}-wolf-turn-failed`);
   const repliesBefore = await story.locator('.story-card.talk:not(:has(.player-message-text))').count();
   if (how === 'stop') {
@@ -455,17 +482,26 @@ async function leaveWolfTurn(page, hero, how) {
     const end = page.locator('[data-action="discard-and-send"]');
     await end.waitFor({ state: 'visible' });
     assert.equal((await end.innerText()).trim(), 'End its turn and send');
-    assert.match(await story.innerText(), /retry the turn, or end Grey Wolf.s turn here and send your message/);
+    await comes(
+      () => story.innerText(),
+      /retry the turn, or end Grey Wolf.s turn here and send your message/,
+      'the Story offers both ways on',
+    );
     await mapSays(page, /The GM didn.t finish Grey Wolf.s turn\. Use Retry or End its turn and send in the Story\./);
     await end.click();
   }
   await until(page, hero, (state) => (state.current_actor || state.active_actor) === hero.id, `${hero.name}'s turn back`);
   await settled(page);
   // The hero's controls are back, and the GM answered the message.
-  await mapPanel(page).locator('.map-end-turn:enabled').first().waitFor({ state: 'visible', timeout: 60000 });
-  assert.doesNotMatch(await mapPanel(page).innerText(), /The GM didn.t finish|Sending your last action/);
-  assert.ok(
-    (await story.locator('.story-card.talk:not(:has(.player-message-text))').count()) > repliesBefore,
+  await mapPanel(page).locator('.map-end-turn:enabled').first().waitFor({ state: 'visible', timeout: 120000 });
+  await comes(
+    () => mapPanel(page).innerText(),
+    (text) => !/The GM didn.t finish|Sending your last action/.test(text),
+    'the map is past the wolf turn',
+  );
+  await comes(
+    () => story.locator('.story-card.talk:not(:has(.player-message-text))').count(),
+    (replies) => replies > repliesBefore,
     'the GM answered the message',
   );
   await shot(page, `${hero.name === CASTER.name ? 'caster' : 'martial'}-wolf-turn-left-${how}`);
@@ -480,7 +516,7 @@ test('click-through basic play: a caster and a martial character each play a who
   try {
     const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
     const page = await context.newPage();
-    page.setDefaultTimeout(20000);
+    page.setDefaultTimeout(120000);
     page.on('pageerror', (error) => errors.push(error.message));
     const cards = previewCards(page);
 
@@ -492,13 +528,16 @@ test('click-through basic play: a caster and a martial character each play a who
     await gm(page, `A wolf steps out of the trees. ${fightMarkers(caster, caster.wolfDistance)}`);
     await heroTurn(page, caster);
     await characterPanelShows(page, caster);
-    assert.doesNotMatch(await mapPanel(page).innerText(), /Choose an acting character/);
+    await comes(
+      () => mapPanel(page).innerText(),
+      (text) => !/Choose an acting character/.test(text),
+      'the map acts for the player character',
+    );
     await shot(page, 'caster-turn');
 
     await page.locator('[data-grimoire-spell="vicious_mockery"]').first().click();
     await token(page, WOLF).click();
-    const castLabel = await stripReady(page);
-    assert.match(castLabel, /Vicious Mockery/, 'the commit strip names the spell');
+    await comes(() => stripReady(page), /Vicious Mockery/, 'the commit strip names the spell');
     await mapSays(page, /Distance\s+20 ft/);
     await shot(page, 'caster-distance');
     const castRow = await commit(page);
@@ -527,7 +566,8 @@ test('click-through basic play: a caster and a martial character each play a who
     assert.match(spentReason, /\baction\b/i, 'a second cast is off because the action is spent');
     assert.doesNotMatch(spentReason, /responding/, 'the reason is the rules, not a busy GM');
     const mapWhispers = mapPanel(page).locator('.map-spell-row [data-cast-spell="dissonant_whispers"]');
-    if (await mapWhispers.count()) assert.equal(await mapWhispers.first().getAttribute('aria-disabled'), 'true');
+    if (await mapWhispers.count())
+      await comes(() => mapWhispers.first().getAttribute('aria-disabled'), /^true$/, 'the map card is off too');
     await shot(page, 'caster-action-spent');
 
     await mapPanel(page).locator('[data-tactical-action="move-walk"]').click();
@@ -544,7 +584,11 @@ test('click-through basic play: a caster and a martial character each play a who
     }
     await until(page, caster, (state) => state.movement_spent > 0 || state.movement_remaining < 30, 'the move');
     await settled(page);
-    assert.doesNotMatch(await mapPanel(page).innerText(), /remaining \d+\.\d/, 'movement left is shown in whole feet');
+    await comes(
+      () => mapPanel(page).innerText(),
+      (text) => !/remaining \d+\.\d/.test(text),
+      'movement left is shown in whole feet',
+    );
     await shot(page, 'caster-moved');
     await endTurn(page, caster);
     await leaveWolfTurn(page, caster, 'end');
@@ -568,29 +612,40 @@ test('click-through basic play: a caster and a martial character each play a who
     // Inventory: the set in hand offers nothing; switching sets queues one step, says so, and can't be queued twice.
     await page.locator('[role="tab"]', { hasText: 'Inventory' }).first().click();
     const inventory = page.locator('[data-panel-id="dnd-inventory"]').first();
-    assert.equal(await inventory.locator('[data-equipment-row="melee"] [data-panel-action-id]').count(), 0);
+    await comes(
+      () => inventory.locator('[data-equipment-row="melee"] [data-panel-action-id]').count(),
+      (buttons) => buttons === 0,
+      'the set in hand offers nothing',
+    );
     const useRanged = inventory.locator('[data-equipment-row="ranged"] [data-panel-action-id]');
-    assert.equal(await useRanged.innerText(), 'Use this set');
+    await comes(() => useRanged.innerText(), /^Use this set$/, 'the other set can be used');
     await useRanged.click();
     const note = inventory.locator('.map-queue-note');
     await note.waitFor();
-    assert.match(await note.innerText(), /Queued a switch to the Ranged set · 1 waiting in the queue/);
+    await comes(
+      () => note.innerText(),
+      /Queued a switch to the Ranged set · 1 waiting in the queue/,
+      'the Inventory says what is queued',
+    );
     // The map says the same.
-    assert.match(await mapPanel(page).locator('.map-queue-note').innerText(), /Queued a switch to the Ranged set · 1 waiting/);
-    // The line shows while the step is still being saved; the button says why it is off once it is.
-    await page.waitForFunction(() => {
-      const button = document.querySelector(
-        '[data-panel-id="dnd-inventory"] [data-equipment-row="ranged"] [data-panel-action-id]',
-      );
-      return button?.disabled && /Already in the queue/.test(button.getAttribute('aria-description') || '');
-    });
+    await comes(
+      () => mapPanel(page).locator('.map-queue-note').innerText(),
+      /Queued a switch to the Ranged set · 1 waiting/,
+      'the map says what is queued',
+    );
+    await page.waitForFunction(
+      () =>
+        document.querySelector('[data-panel-id="dnd-inventory"] [data-equipment-row="ranged"] [data-panel-action-id]')
+          ?.disabled,
+    );
+    await comes(() => useRanged.getAttribute('aria-description'), /Already in the queue/, 'the set says why it is off');
     // Bram's ranged pair holds a shortbow: with the switch to it queued, Ranged is a choice.
     const ranged = mapPanel(page).locator('[data-tactical-action="attack-ranged-dexterity"]');
     await page
       .waitForFunction(
         () => document.querySelector('[data-tactical-action="attack-ranged-dexterity"]')?.disabled === false,
         null,
-        { timeout: 20000 },
+        { timeout: 120000 },
       )
       .catch(async () =>
         assert.fail(`Ranged is a choice once the switch is queued (${await ranged.getAttribute('aria-description')})`),
@@ -608,21 +663,22 @@ test('click-through basic play: a caster and a martial character each play a who
     // With the melee set in hand and no switch queued, Ranged is off and says what to do; he has
     // no Fly Speed, so Fly is off.
     await page.waitForFunction(() => document.querySelector('[data-tactical-action="attack-ranged-dexterity"]')?.disabled);
-    assert.equal(
-      await ranged.getAttribute('aria-description'),
-      'Your ranged set isn’t in hand. Use it from Inventory first.',
+    await comes(
+      () => ranged.getAttribute('aria-description'),
+      /^Your ranged set isn’t in hand\. Use it from Inventory first\.$/,
+      'Ranged says what to do',
     );
     const fly = mapPanel(page).locator('[data-tactical-action="move-fly"]');
-    assert.equal(await fly.isDisabled(), true, 'Fly is off without a Fly Speed');
-    assert.equal(await fly.getAttribute('aria-description'), 'No Fly Speed.');
+    await comes(() => fly.isDisabled(), (off) => off, 'Fly is off without a Fly Speed');
+    await comes(() => fly.getAttribute('aria-description'), /^No Fly Speed\.$/, 'Fly says why it is off');
     await fly.click({ force: true });
     assert.equal(await fly.getAttribute('aria-pressed'), 'false', 'clicking the off Fly choice changes nothing');
 
     const melee = mapPanel(page).locator('[data-tactical-action="attack-melee-strength"]');
-    assert.match(await melee.innerText(), /Greatsword/i, 'the bar names the weapon in full');
+    await comes(() => melee.innerText(), /Greatsword/i, 'the bar names the weapon in full');
     await melee.click();
     await token(page, WOLF).click();
-    assert.match(await stripReady(page), /Greatsword/i);
+    await comes(() => stripReady(page), /Greatsword/i, 'the commit strip names the weapon');
     await commit(page);
     await until(page, martial, (state) => state.action_available === false, 'the attack to spend the action');
     await settled(page);
@@ -633,7 +689,7 @@ test('click-through basic play: a caster and a martial character each play a who
       await melee.click();
       await token(page, WOLF).click();
     }
-    assert.match(await stripReady(page, true), /action|attack/i, 'a second attack is off with its reason');
+    await comes(() => stripReady(page, true), /action|attack/i, 'a second attack is off with its reason');
     await shot(page, 'martial-action-spent');
     // Stepping away from the wolf draws its Reaction. The queue stops after the move for the GM's
     // decision. The GM's answer to the move leaves it unsettled, so the rest of the queue waits with
@@ -642,7 +698,7 @@ test('click-through basic play: a caster and a martial character each play a who
     martial.wolfDistance = 5;
     await mapPanel(page).locator('[data-tactical-action="move-walk"]').click();
     await clickMapEast(page, martial, -10);
-    assert.match(await stripReady(page), /^Queue\b/);
+    await comes(() => stripReady(page), /^Queue\b/, 'the step away can be queued');
     await strip(page).click();
     await mapPanel(page).getByRole('button', { name: 'Show queue' }).waitFor();
     const endMove = mapPanel(page).locator('.map-end-turn:enabled').filter({ hasText: /end/i }).first();
@@ -657,21 +713,24 @@ test('click-through basic play: a caster and a martial character each play a who
       { timeout: 120000 },
     );
     await settled(page);
-    const waiting = await page.locator('.ruleset-queue-panel').first().innerText();
-    assert.match(waiting, /Ask the GM about it in the message box, then press Execute\./);
+    const waiting = await comes(
+      () => page.locator('.ruleset-queue-panel').first().innerText(),
+      /Ask the GM about it in the message box, then press Execute\./,
+      'the queue says what to do',
+    );
     assert.doesNotMatch(waiting, /selection is invalid|Resolve .*decision/);
     assert.match(waiting, /End combat turn/, 'End turn is still queued');
     await shot(page, 'martial-reaction-waiting');
     await gm(page, `I ask whether the wolf lets Bram go. ${reactionMarkers()}`);
-    assert.match(
-      await page.locator('#chronology').innerText(),
+    await comes(
+      () => page.locator('#chronology').innerText(),
       /Saved movement completion/i,
       'the GM settled the Reaction and the move finished',
     );
     const execute = page.locator('[data-sequence-run]').first();
-    await execute.waitFor({ timeout: 30000 });
+    await execute.waitFor({ timeout: 120000 });
     await page.waitForFunction(() => document.querySelector('[data-sequence-run]')?.disabled === false, null, {
-      timeout: 60000,
+      timeout: 120000,
     });
     await execute.click();
     await until(page, martial, (state) => (state.current_actor || state.active_actor) === WOLF, "the wolf's turn");

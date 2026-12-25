@@ -143,6 +143,9 @@
       node('character-chat-start').disabled = busy || !selectedCard() || !selectedModel();
       node('character-chat-input').disabled = !composerReady;
       node('character-chat-send').disabled = !composerReady;
+      // A chat that can't go on has no box, unless it holds words the player typed before that.
+      node('character-chat-form').hidden =
+        chat?.card_available === false && !busy && !node('character-chat-input').value;
       node('character-chat-back').disabled = busy;
       for (const button of node('character-chat-saved').querySelectorAll('button')) button.disabled = busy;
     }
@@ -253,7 +256,7 @@
       node('character-chat-face').innerHTML = characterFace(current.character.name, current.character.portrait);
       node('character-chat-name').textContent = current.character.name;
       node('character-chat-summary').textContent = current.card_available
-        ? current.character.summary || ''
+        ? characterSummary(current.character)
         : 'This character card is no longer in your library. You can read this chat, but not continue it.';
       const log = node('character-chat-log');
       log.replaceChildren(...current.messages.map((message) => messageItem(message.role, message.text)));
