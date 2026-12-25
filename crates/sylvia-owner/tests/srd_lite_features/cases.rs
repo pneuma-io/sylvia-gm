@@ -91,6 +91,7 @@ fn cast(class: &str, hero: &J) -> (J, J) {
         for (ability, score) in hero["abilities"].as_object().into_iter().flatten() {
             data["abilities"][ability] = score.clone();
         }
+        learn(class, level, data, &record);
         for (pool, amounts) in hero["pools"].as_object().into_iter().flatten() {
             state["resources"][pool] = amounts[0].clone();
             state["resource_maxima"][pool] = amounts[1].clone();
@@ -103,6 +104,50 @@ fn cast(class: &str, hero: &J) -> (J, J) {
         state[field] = value.clone();
     }
     (character, state)
+}
+
+/// Gives a hero the spells the class and subclass have at this level: each source's own, then the
+/// first of its lists that fit, until it holds as many as the Ruleset asks for.
+fn learn(class: &str, level: i64, data: &mut JsonMap, record: &J) {
+    let tables = &record["participant_artifacts"][0]["initial_state_validation"]["definitions"];
+    let sources = &tables["spell_grants"];
+    let now = |table: &J| table[usize::try_from(level).unwrap() - 1].as_u64().unwrap();
+    for source in sources[class]["automatic_sources"].as_array().into_iter().flatten() {
+        let policy = &sources[source.as_str().unwrap()];
+        let ours = policy["subclass"] == "" || policy["subclass"] == data["subclasses"][class];
+        if policy["minimum"].as_i64().unwrap() > level || !ours {
+            continue;
+        }
+        let grants = data["spellcasting_grants"].as_array_mut().expect("a caster's spell sources");
+        let at = grants.iter().position(|grant| grant["source"] == *source).unwrap_or_else(|| {
+            grants.push(json!({"source": source, "ability": policy["ability"], "spells": []}));
+            grants.len() - 1
+        });
+        let known = grants[at]["spells"].as_array_mut().unwrap();
+        for (spell, from) in policy["fixed"].as_object().unwrap() {
+            if from.as_i64().unwrap() <= level && !known.contains(&json!(spell)) {
+                known.push(json!(spell));
+            }
+        }
+        for (spell, header) in tables["spell_casting"].as_object().unwrap() {
+            let of = |cantrip: bool| {
+                let is =
+                    |spell: &&J| (tables["spell_casting"][spell.as_str().unwrap()]["level"] == 0) == cantrip;
+                known.iter().filter(is).count() as u64
+            };
+            let (tier, cantrip) = (header["level"].as_u64().unwrap(), header["level"] == 0);
+            let wanted = now(&policy[if cantrip { "complete_cantrips" } else { "complete_spells" }]);
+            let listed = policy["lists"].as_array().unwrap().iter();
+            let fits =
+                tier >= policy["min_spell_level"].as_u64().unwrap() && tier <= now(&policy["max_level"]);
+            let taught = listed.clone().any(|list| header["classes"].as_array().unwrap().contains(list));
+            // Magical Discoveries is two spells whatever they are.
+            let full = source == "magical_discoveries" && known.len() == 2;
+            if fits && taught && !full && of(cantrip) < wanted && !known.contains(&json!(spell)) {
+                known.push(json!(spell));
+            }
+        }
+    }
 }
 
 /// The tool calls one thing done takes.
