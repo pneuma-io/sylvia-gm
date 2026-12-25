@@ -421,6 +421,7 @@ fn receipt_from_payload(payload: &JsonMap) -> Result<ActionExecution, AuthorityF
                 choice_id: choice.get("choice_id").map(python_text).ok_or_else(invalid)?,
                 prompt: choice.get("prompt").map(python_text).ok_or_else(invalid)?,
                 options,
+                decline: choice.get("decline").map(python_text),
             },
         }));
     }

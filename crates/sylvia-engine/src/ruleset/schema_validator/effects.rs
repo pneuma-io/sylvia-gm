@@ -184,7 +184,7 @@ fn validate_request_choice_effect(
 ) -> EngineResult<Errors> {
     let mut errors = Errors::new();
     let Data::Dict(body_pairs) = body else { unreachable!() };
-    let unknown = keys_except(body_pairs, &["choice_id", "prompt", "options"]);
+    let unknown = keys_except(body_pairs, &["choice_id", "prompt", "options", "decline"]);
     if !unknown.is_empty() {
         errors.push(format!(
             "Tool '{tool_name}': {path} request_choice contains unknown field '{}'",
@@ -199,6 +199,10 @@ fn validate_request_choice_effect(
     }
     if !text(effect.get_str("store_as")).is_some_and(|store| store.starts_with('_')) {
         errors.push(format!("Tool '{tool_name}': {path} request_choice requires private store_as"));
+    }
+    let decline = body.get_str("decline");
+    if decline.is_some() && !text(decline).is_some_and(is_choice_identity) {
+        errors.push(format!("Tool '{tool_name}': {path} choice decline must name an option"));
     }
     let options = body.get_str("options");
     if text(options).is_some_and(is_private_identifier) {
@@ -225,6 +229,11 @@ fn validate_request_choice_effect(
         }
         if !text(option.get_str("label")).is_some_and(|label| !label.is_empty() && label.len() <= 1024) {
             errors.push(format!("Tool '{tool_name}': {path} option {index} label is invalid"));
+        }
+    }
+    if let Some(decline) = text(decline).filter(|id| is_choice_identity(id)) {
+        if !option_ids.iter().any(|id| id == decline) {
+            errors.push(format!("Tool '{tool_name}': {path} choice decline '{decline}' is not an option"));
         }
     }
     Ok(errors)
