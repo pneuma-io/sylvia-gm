@@ -1,6 +1,6 @@
 //! What a character shipped with the app carries, held to what its ruleset's Inventory panel can
-//! show: every item has a name there and a count. The character schema checks each field alone,
-//! so it takes a pack with neither.
+//! show: every item has a name there and a count, and the pack lists all the ammunition they can
+//! shoot. The character schema checks each field alone, so it takes a pack with none of these.
 //!
 //! Only shipped characters are held to this. A character a player saved or brings along may carry
 //! anything the character schema takes: the panel shows an unnamed item by its id, and one
@@ -17,9 +17,13 @@ use sylvia_domain::schema_admission::validate_parameters;
 const UNNAMED: &str = "shipped_item_unnamed";
 const UNCOUNTED: &str = "shipped_item_uncounted";
 const AMOUNT: &str = "shipped_item_amount";
+const SHOTS: &str = "shipped_shots_unlisted";
 
 /// The field that holds how many of each item a character carries.
 const COUNTS: &str = "inventory_quantities";
+
+/// The field that holds how many shots of each kind a character has.
+const AMMUNITION: &str = "ammunition";
 
 /// The part a character plays in the party. The app fills it in when it opens a shipped character.
 const PARTY_ROLE: &str = "party_role";
@@ -79,6 +83,18 @@ pub fn check_shipped_pack(
                 format!("the character carries '{item}' without a count"),
                 &format!("Write how many are carried in {COUNTS}, also when it is one."),
             );
+        }
+    }
+    let pack = state["inventory"].as_array();
+    for (kind, shots) in state[AMMUNITION].as_object().into_iter().flatten() {
+        let listed = pack.is_some_and(|pack| pack.iter().any(|item| item == kind.as_str()));
+        let carried = if listed { &state[COUNTS][kind] } else { &Json::Null };
+        if shots.as_i64() != Some(carried.as_i64().unwrap_or(0)) {
+            let path = format!("{path}.{AMMUNITION}.{kind}");
+            let message =
+                format!("the character can shoot {shots} of '{kind}', and their pack says otherwise");
+            let guidance = format!("List '{kind}' in inventory, with the same number in {COUNTS}.");
+            found.push(finding(SHOTS, ruleset.package_id.as_str(), file, Some(path), message, &guidance));
         }
     }
     found
