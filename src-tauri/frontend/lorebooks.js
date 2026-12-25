@@ -262,6 +262,7 @@
     refreshLorebookLibrary,
     renderCampaignLorebooks,
     renderLorebookLibrary,
+    setLibraryStatus,
     restoreCampaignLorebooks,
   };
 })();
