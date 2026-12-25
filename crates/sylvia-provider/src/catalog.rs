@@ -44,9 +44,9 @@ const ENTRIES: [Entry; 18] = [
     ("anthropic/claude-haiku-3-5", "Claude Haiku 3.5", "Anthropic", "anthropic", "byok", false, false, 200_000, 4096, 0.00025, MESSAGES),
 ];
 
-/// Each entry's id without its service's prefix.
-pub(crate) fn shipped_ids() -> impl Iterator<Item = &'static str> {
-    ENTRIES.iter().map(|entry| entry.0.split_once('/').map_or(entry.0, |(_, id)| id))
+/// Each entry's service and its id without the service's prefix.
+pub(crate) fn shipped_ids() -> impl Iterator<Item = (&'static str, &'static str)> {
+    ENTRIES.iter().map(|entry| (entry.3, entry.0.split_once('/').map_or(entry.0, |(_, id)| id)))
 }
 
 /// `build_catalog()`: every entry's catalogue window is its declared window; Ollama's effective

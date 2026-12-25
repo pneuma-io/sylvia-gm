@@ -268,7 +268,7 @@ fn assert_every_line_is_allowed(report: &str) {
         r"Version: \d+\.\d+\.\d+ (source|packaged)",
         r"System: (windows \d+ \d+ \d+|linux|macos|other)",
         r"Ruleset: (none|no campaign was open|could not be read|a ruleset you added( [\d.]+)?)",
-        r"Service: (none chosen|no longer set up|could not be read|a custom service|OpenAI API)",
+        r"Service: (none chosen|no longer set up|could not be read|a custom service \(custom address\)|OpenAI API \(hosted\))",
         r"Model: (none chosen|no longer set up|could not be read|a model you added|plain-7b\.Q4_K_M\.gguf|gpt-6-sol)",
         r"",
         r"No errors in the last seven days\.",
@@ -364,7 +364,7 @@ fn a_report_names_the_errors_and_nothing_of_the_story() {
     // It still says what went wrong, and with what.
     for said in [
         "Ruleset: a ruleset you added 1.4.0",
-        "Service: a custom service",
+        "Service: a custom service (custom address)",
         "Model: plain-7b.Q4_K_M.gguf",
         "Message: Unsupported owner method: [...]",
         "Message: Your message was saved. The provider rejected the request. Check this connection's model",
@@ -421,7 +421,7 @@ fn a_shipped_model_is_named_and_a_quiet_app_says_so() {
         owner.ask("set_default_model", json!({"provider_id": "openai", "model_id": "openai/gpt-6-sol"}));
     assert_eq!(chosen["ok"], true, "{chosen}");
     let report = owner.report(json!({}));
-    assert!(report.contains("Service: OpenAI API\nModel: gpt-6-sol\n"), "{report}");
+    assert!(report.contains("Service: OpenAI API (hosted)\nModel: gpt-6-sol\n"), "{report}");
     assert_eq!(telling_words(&report), [""; 0], "{report}");
     assert_every_line_is_allowed(&report);
     owner.close();

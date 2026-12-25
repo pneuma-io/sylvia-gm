@@ -126,9 +126,12 @@ pub fn documented_model_ids() -> &'static [(&'static str, &'static str)] {
 
 /// Sylvia's own copy of a model id it documents or lists, for any service.
 pub fn shipped_model_id(model_id: &str) -> Option<&'static str> {
-    let documented = table::FACTS.iter().map(|((_, id), _)| *id);
-    let listed = crate::catalog::shipped_ids();
-    documented.chain(listed).find(|id| *id == model_id)
+    shipped_ids().map(|(_, id)| id).find(|id| *id == model_id)
+}
+
+/// Every model id Sylvia documents or lists, with its service.
+pub fn shipped_ids() -> impl Iterator<Item = (&'static str, &'static str)> {
+    table::FACTS.iter().map(|(key, _)| *key).chain(crate::catalog::shipped_ids())
 }
 
 /// `inferred_model_protocol(preset, model_id)`: the protocol of a documented model family.

@@ -28,9 +28,9 @@ const MOST_ERRORS: usize = 20;
 /// The most letters of a model's name from a service the player runs.
 const MODEL_NAME: usize = 80;
 
-/// Services whose list may mix an account's own models in with everyone's, under names that don't
-/// tell them apart.
-const LISTS_AN_ACCOUNTS_OWN: [&str; 1] = ["together"];
+/// Services that list their models to anyone, without a key, so a name in the list is no account's
+/// own. Each was asked without one before it was put here.
+const LISTS_TO_ANYONE: [&str; 4] = ["featherless", "opencode_go", "opencode_zen", "openrouter"];
 
 const COULD_NOT_READ: &str = "could not be read";
 
@@ -60,26 +60,40 @@ impl Shown {
         Some(Self(Cow::Owned(numbers.join("."))))
     }
 
-    /// A model's name as its service listed it. A service the player runs may list a file, so only
-    /// what follows the folders is shown, and only the signs a model's name is made of.
-    ///
-    /// `None` for a model made for one account: its name holds that account's.
+    /// A model's name as its service listed it, when the name can be told to be the service's own.
+    /// A list may hold models made for one account, whose names hold that account's, so a service
+    /// or a form of name not known here gives `None`.
     fn listed_model(preset: &Preset, name: &str) -> Option<Self> {
-        let sign = |sign: &char| sign.is_ascii_alphanumeric() || matches!(sign, '.' | '_' | '-' | ':');
-        let account = name.strip_prefix("accounts/").and_then(|rest| rest.split('/').next());
-        let made_for_an_account = name.starts_with("ft:")
-            || account.is_some_and(|account| account != preset.id)
-            || LISTS_AN_ACCOUNTS_OWN.contains(&preset.id);
-        if made_for_an_account {
+        let sign = |sign: char| sign.is_ascii_alphanumeric() || matches!(sign, '.' | '_' | '-' | ':');
+        let mut parts = name.split(['/', ':', '-']);
+        if parts.any(|part| part == "ft") || name.starts_with("tunedModels/") {
             return None;
         }
-        if !preset.endpoint_editable {
-            let plain = name.chars().all(|part| sign(&part) || part == '/');
-            return plain.then(|| Self(Cow::Owned(name.to_owned())));
+        if matches!(preset.mode, "local" | "custom") {
+            // The player's own server may list a file: nothing of its folders is shown.
+            let last = name.rsplit(['/', '\\']).next().unwrap_or_default();
+            let plain = !last.is_empty() && last.chars().all(sign) && !name.starts_with("accounts/");
+            return plain.then(|| Self(Cow::Owned(last.chars().take(MODEL_NAME).collect())));
         }
-        let last = name.rsplit(['/', '\\']).next().unwrap_or_default();
-        let shown: String = last.chars().filter(sign).take(MODEL_NAME).collect();
-        (!shown.is_empty()).then_some(Self(Cow::Owned(shown)))
+        let of_the_service = if LISTS_TO_ANYONE.contains(&preset.id) {
+            let name = name.strip_prefix('~').unwrap_or(name);
+            let (maker, model) = name.split_once('/').unwrap_or(("", name));
+            maker != "accounts" && !model.is_empty() && maker.chars().chain(model.chars()).all(sign)
+        } else if let Some(rest) = name.strip_prefix("accounts/") {
+            let own = rest.strip_prefix(preset.id).and_then(|rest| rest.strip_prefix("/models/"));
+            own.is_some_and(|model| !model.is_empty() && model.chars().all(sign))
+        } else {
+            // Made of nothing but numbers and the parts of this service's shipped names.
+            let shipped = |part: &str| {
+                sylvia_provider::model_facts::shipped_ids()
+                    .any(|(service, id)| service == preset.id && id.split('-').any(|known| known == part))
+            };
+            let number = |part: &str| {
+                (1..=8).contains(&part.len()) && part.chars().all(|sign| sign.is_ascii_digit() || sign == '.')
+            };
+            name.split('-').all(|part| number(part) || shipped(part))
+        };
+        of_the_service.then(|| Self(Cow::Owned(name.to_owned())))
     }
 
     fn number(value: impl Into<i64>) -> Self {
@@ -162,7 +176,7 @@ pub async fn problem_report(
         Line { heading: "Version", said: vec![diagnostics::VERSION.into(), diagnostics::runtime().into()] },
         Line { heading: "System", said: system() },
         Line { heading: "Ruleset", said: ruleset(context, open.campaign_id).await },
-        Line { heading: "Service", said: vec![service] },
+        Line { heading: "Service", said: service },
         Line { heading: "Model", said: vec![model] },
     ];
     ProblemReport { about, faults: faults(&diagnostics.faults(), open.message) }
@@ -237,8 +251,9 @@ async fn ruleset(context: &DispatchContext, campaign_id: Option<&str>) -> Vec<Sh
 
 /// The open chat's service and model, or the default for new chats. A service the player added is
 /// not named, nor a model whose name they typed.
-async fn model(context: &DispatchContext, session_id: Option<&str>) -> (Shown, Shown) {
-    let unread = || (Shown::from(COULD_NOT_READ), Shown::from(COULD_NOT_READ));
+async fn model(context: &DispatchContext, session_id: Option<&str>) -> (Vec<Shown>, Shown) {
+    let neither = |why: &'static str| (vec![Shown::from(why)], Shown::from(why));
+    let unread = || neither(COULD_NOT_READ);
     let Ok(settings) = crate::commands::providers::handle_provider_settings(context).await else {
         return unread();
     };
@@ -250,19 +265,28 @@ async fn model(context: &DispatchContext, session_id: Option<&str>) -> (Shown, S
         },
     };
     let default = || settings["default_model"]["model_id"].as_str().map(str::to_owned);
-    let Some(chosen) = open.or_else(default) else { return ("none chosen".into(), "none chosen".into()) };
+    let Some(chosen) = open.or_else(default) else { return neither("none chosen") };
     let saved = settings["configured"].as_array().into_iter().flatten().find_map(|service| {
         let models = service["models"].as_array()?;
         let model = models.iter().find(|model| model["canonical_id"].as_str() == Some(&chosen))?;
         Some((service["provider_id"].as_str()?, service["preset_id"].as_str()?, model["id"].as_str()?))
     });
     let Some((provider_id, preset_id, model_id)) = saved else {
-        return ("no longer set up".into(), "no longer set up".into());
+        return neither("no longer set up");
     };
     let preset = preset(preset_id);
     let service = match preset {
-        Some(preset) if preset.id != "custom" => preset.name.into(),
-        _ => "a custom service".into(),
+        Some(preset) => {
+            let kind = match preset.mode {
+                "byok" => "(hosted)",
+                "local" => "(local)",
+                "subscription" => "(sign-in)",
+                _ => "(custom address)",
+            };
+            let name = if preset.id == "custom" { "a custom service" } else { preset.name };
+            vec![name.into(), kind.into()]
+        }
+        None => vec!["a custom service".into()],
     };
     let shipped = sylvia_provider::model_facts::shipped_model_id(model_id).map(Shown::from);
     let listed = || {
@@ -347,30 +371,65 @@ mod tests {
         assert_eq!(Shown::shipped_package(&bundled, "example.mira-vale"), None);
     }
 
+    fn listed(service: &str, name: &str) -> Option<String> {
+        Shown::listed_model(preset(service).unwrap(), name).map(|shown| shown.to_string())
+    }
+
     #[test]
-    fn a_listed_model_shows_no_folder_and_no_account() {
-        let shown = |service: &str, name: &str| {
-            Shown::listed_model(preset(service).unwrap(), name).map(|shown| shown.to_string())
-        };
-        let own = "C:\\Users\\Mira Vale\\models\\hollyhock 7b.Q4_K_M.gguf";
+    fn a_service_of_the_players_own_shows_no_folder() {
         for service in ["custom", "lm_studio", "ollama"] {
-            assert_eq!(shown(service, own).as_deref(), Some("hollyhock7b.Q4_K_M.gguf"));
-            assert_eq!(shown(service, "/home/mira/hollyhock:7b").as_deref(), Some("hollyhock:7b"));
-            assert_eq!(shown(service, "/home/mira/"), None);
+            let own = "C:\\Users\\Mira Vale\\models\\hollyhock-7b.Q4_K_M.gguf";
+            assert_eq!(listed(service, own).as_deref(), Some("hollyhock-7b.Q4_K_M.gguf"));
+            assert_eq!(listed(service, "/home/mira/hollyhock:7b").as_deref(), Some("hollyhock:7b"));
+            assert_eq!(listed(service, "/home/mira/"), None);
+            assert_eq!(listed(service, "/home/hollyhock by Mira"), None);
         }
-        assert_eq!(shown("custom", &"a".repeat(200)), Some("a".repeat(80)));
-        assert_eq!(shown("openrouter", "maker/model-1:free").as_deref(), Some("maker/model-1:free"));
-        assert_eq!(shown("openrouter", "maker/a model"), None);
-        assert_eq!(
-            shown("fireworks", "accounts/fireworks/models/m").as_deref(),
-            Some("accounts/fireworks/models/m")
-        );
+        assert_eq!(listed("custom", &"a".repeat(200)), Some("a".repeat(80)));
+    }
+
+    #[test]
+    fn a_hosted_model_is_named_when_the_name_is_the_services_own() {
         for (service, name) in [
-            ("openai", "ft:model-1:mira-vale:hollyhock:1a"),
-            ("fireworks", "accounts/mira-vale/models/hollyhock"),
-            ("together", "mira-vale/hollyhock"),
+            ("openrouter", "maker/model-1:free"),
+            ("openrouter", "~maker/model-latest"),
+            ("opencode_zen", "model-1.5-free"),
+            ("fireworks", "accounts/fireworks/models/model-1"),
         ] {
-            assert_eq!(shown(service, name), None, "{name}");
+            assert_eq!(listed(service, name).as_deref(), Some(name));
+        }
+        // A later one of a family Sylvia ships.
+        let (service, shipped) = sylvia_provider::model_facts::shipped_ids()
+            .find(|(service, id)| *service == "openai" && id.split('-').count() == 3)
+            .unwrap();
+        let mut parts: Vec<&str> = shipped.split('-').collect();
+        parts[1] = "99.5";
+        assert_eq!(listed(service, &parts.join("-")), Some(parts.join("-")));
+    }
+
+    /// Every service this release offers, and so any it adds, against each form of name known to
+    /// hold an account's, and two that no service uses.
+    #[test]
+    fn no_service_shows_a_name_that_holds_an_accounts() {
+        for service in sylvia_provider::config::presets::presets() {
+            let shipped = sylvia_provider::model_facts::shipped_ids()
+                .find(|(of, _)| *of == service.id)
+                .map_or("model-1", |(_, id)| id);
+            let own = matches!(service.mode, "local" | "custom");
+            let mut names = vec![
+                format!("ft:{shipped}:mira-vale:hollyhock:1a"),
+                format!("{shipped}:ft-mira-vale-2026-01-01"),
+                "accounts/mira-vale/models/hollyhock".into(),
+                "tunedModels/mira-vale-1a".into(),
+                format!("{shipped}@mira-vale"),
+                format!("{shipped}/for mira-vale"),
+            ];
+            // A public list holds no account's; a player's own server names its files itself.
+            if !own && !LISTS_TO_ANYONE.contains(&service.id) {
+                names.extend(["mira-vale/hollyhock".into(), format!("{shipped}-mira-vale")]);
+            }
+            for name in names {
+                assert_eq!(listed(service.id, &name), None, "{} {name}", service.id);
+            }
         }
     }
 
