@@ -127,6 +127,10 @@ fn text_that_reads_no_name_of_its_rule_is_itself() {
     for text in ["hostile", "two words", "fire-bolt", "tc01", "storm or calm", "deck.rail"] {
         assert_eq!(plainly(text), Value::str(text));
     }
+    // A word with hyphens isn't a subtraction because one part is also a name.
+    for text in ["holder-state", "combat-medic", "state-2", "mood-ring", "2nd-mood"] {
+        assert_eq!(plainly(text), Value::str(text));
+    }
     assert_eq!(plainly("mood"), Value::str("calm"));
     assert_eq!(plainly("'mood'"), Value::str("mood"));
     assert_eq!(plainly("mood == 'calm'"), Value::Bool(true));
@@ -141,6 +145,19 @@ fn a_name_set_later_or_only_compared_is_a_name_the_rule_has() {
     ]);
     failed(compared, "_tide", "'_tide' was never set");
     assert_eq!(plainly("_tide"), Value::str("_tide"));
+}
+
+#[test]
+fn a_subtraction_without_spaces_is_a_formula() {
+    let steps = |value| {
+        let each = json!({"for_each": {"collection": "_all", "as": "gusts", "do": [set("_out", value)]}});
+        json!([set("_wind", "9"), {"set": {"field": "_all", "value": [4]}}, each])
+    };
+    for (value, gives) in [("_wind-2", 7), ("_wind-gusts-1", 4), ("9-gusts", 5)] {
+        let (result, failed) = run(steps(value));
+        assert_eq!((out(&result), failed), (Value::Int(gives), vec![]));
+    }
+    failed(steps("_wind-_lull"), "_wind-_lull", "");
 }
 
 #[test]

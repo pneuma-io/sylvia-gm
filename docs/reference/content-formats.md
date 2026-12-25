@@ -635,8 +635,10 @@ A value a tool, a procedure or a character's creation rules writes is a formula 
 has the inputs it declares or is passed, the names its steps set, the names it compares with
 something (`mood == null`), and the names the engine gives every rule (`state`, `combat`,
 `definitions`...). So with a `mood` input, `mood` gives what the caller chose, while `hostile` and
-`fire-bolt` are text. Quotes make anything text: `'mood'` is the word. The names are read from the
-rule as it is written, so the same text means the same thing each time the rule runs.
+`fire-bolt` are text. A word with hyphens is a subtraction only when each of its parts is a number or
+a value the rule has, so `mood-ring` and `combat-medic` are text too. Quotes make anything text:
+`'mood'` is the word. The names are read from the rule as it is written, so the same text means the
+same thing each time the rule runs.
 
 A formula that can't be worked out gives nothing (null), and so does a name the rule has but hasn't
 set. (A `.field` that isn't there is null too, and no mistake: `state.weather` before anyone sets it.
