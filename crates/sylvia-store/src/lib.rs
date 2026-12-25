@@ -62,6 +62,8 @@ pub mod plans;
 mod player_reads;
 pub mod private_records;
 pub mod purge;
+#[cfg(feature = "read-meter")]
+pub mod read_meter;
 pub mod reasoning;
 pub mod recovery;
 pub mod recovery_graph;
