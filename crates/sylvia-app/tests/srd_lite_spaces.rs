@@ -163,6 +163,10 @@ fn a_creature_leaves_reach_half_a_square_before_the_square_out_of_reach() {
             at(17.5, 2.5),
             Some(at(10.0, 2.5)),
         ),
+        // Both bodies are 5 ft high: she leaves 5 ft above the wolf's, or sideways if that comes first.
+        ("straight up", ann, wolf, [7.5, 2.5, 30.0], Some([7.5, 2.5, 10.0])),
+        ("up, but still in reach", ann, wolf, [7.5, 2.5, 10.0], None),
+        ("up and away", ann, wolf, [22.5, 2.5, 15.0], Some([10.0, 2.5, 2.5])),
         // An old fight: the wolf is on a corner, and 7.5 ft away is as near as she gets.
         ("beside a wolf on a corner", (MEDIUM, at(12.5, 2.5), NARROW), corner, at(12.5, 7.5), None),
         ("away from it", (MEDIUM, at(12.5, 2.5), NARROW), corner, at(27.5, 2.5), Some(at(13.75, 2.5))),

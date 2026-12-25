@@ -6158,12 +6158,25 @@ fn bard_position(directory: &Path) -> [f64; 3] {
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn an_opportunity_move_stops_on_the_reach_boundary() {
-    let (bard, bard_state) = rift_member(0, "neri", Some("companion"));
-    let destination = [-2.5, -22.5, 0.0];
+    // Three tenths of the way: the squares below y = -5 are 10 ft from the wolf.
+    bard_stops_leaving_the_wolf("opportunity-cut-point", "walk", [-2.5, -22.5, 0.0], [1.0, -5.0, 0.0]);
+}
+
+/// A bard who flies straight up leaves the wolf's reach too: 5 ft above the top of its 6 ft body.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_flier_going_straight_up_leaves_reach() {
+    bard_stops_leaving_the_wolf("opportunity-straight-up", "fly", [2.5, 2.5, 25.0], [2.5, 2.5, 11.0]);
+}
+
+/// From the square beside the wolf, the bard moves to `destination`, is attacked, and stops `there`.
+fn bard_stops_leaving_the_wolf(id: &str, mode: &str, destination: [f64; 3], there: [f64; 3]) {
+    let (bard, mut bard_state) = rift_member(0, "neri", Some("companion"));
+    bard_state["flying_speed"] = json!(30);
     let mut stop = None;
     let result = play_then(
         json!({
-            "id": "opportunity-cut-point",
+            "id": id,
             "description": "The companion bard steps away from a wolf, which takes its Opportunity Attack.",
             "covers": [],
             "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
@@ -6177,7 +6190,7 @@ fn an_opportunity_move_stops_on_the_reach_boundary() {
                     "combat_scenes": [field(vec![body("neri", [2.5, 2.5, 0.0], "humanoid"),
                                                  body("wolf-1", [7.5, 2.5, 0.0], "beast")])]})),
                 hostile("wolf-1", "neri"),
-                tool("move_srd_scene_creature", json!({"actor_state": "neri", "destination": destination})),
+                tool("move_srd_scene_creature", json!({"actor_state": "neri", "destination": destination, "mode": mode})),
                 tool("prepare_srd_coordinate_opportunity", json!({
                     "reactor_state": "wolf-1", "actor_can_see_target": true, "target_can_see_actor": true,
                     "take_reaction": true, "attack_ability": "strength", "attack_modifier": 4,
@@ -6198,10 +6211,9 @@ fn an_opportunity_move_stops_on_the_reach_boundary() {
         |directory| stop = Some(bard_position(directory)),
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
-    let Some([x, y, z]) = stop else { return };
-    // Three tenths of the way: the squares below y = -5 are 10 ft from the wolf.
-    let near = |is: f64, expected: f64| (is - expected).abs() <= 1e-12;
-    assert!(near(x, 1.0) && near(y, -5.0) && z == 0.0, "the bard stopped at {x}, {y}, {z}");
+    let Some(stop) = stop else { return };
+    let near = stop.iter().zip(there).all(|(is, expected)| (is - expected).abs() <= 1e-12);
+    assert!(near, "the bard stopped at {stop:?}, not {there:?}");
 }
 
 /// The player's bard asks what a walk to `to` would do (`preview_only`), or takes it.
