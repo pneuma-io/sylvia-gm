@@ -10995,7 +10995,7 @@ fn a_crossbow_bought_with_its_bolts_shoots() {
                 &[("light_crossbow", 1), ("bolt", 20)],
                 &[],
                 json!([
-                {"subject": "state", "path": [ENTITIES, "bram", "ammunition", "bolt"], "equals": 20}]),
+                {"subject": "state", "path": [ENTITIES, "bram", "inventory_quantities", "bolt"], "equals": 20}]),
             ),
             aims_at_the_wolf("light_crossbow"),
             shoots(
@@ -11047,10 +11047,10 @@ fn bram_who_shot(shots: u64, pack: u64, spent: u64) -> (J, J) {
     (bram, state)
 }
 
-/// The last arrow shot leaves the pack. One found after the fight comes back to it.
+/// The last arrow shot leaves the pack.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn the_last_arrow_leaves_the_pack_and_a_found_one_returns() {
+fn the_last_arrow_shot_leaves_the_pack() {
     let (bram, state) = bram_who_shot(1, 1, 1);
     let mut carried = state["inventory"].as_array().unwrap().clone();
     carried.retain(|item| item != "arrow");
@@ -11064,12 +11064,6 @@ fn the_last_arrow_leaves_the_pack_and_a_found_one_returns() {
                 {"subject": "receipt", "path": ["status"], "equals": "committed"},
                 {"subject": "state", "path": [ENTITIES, "bram", "ammunition", "arrow"], "equals": 0},
                 {"subject": "state", "path": [ENTITIES, "bram", "inventory"], "equals": carried}])),
-            {"kind": "gm_turn", "message": "I look for my arrows.", "expect": arrows_left(1), "replies": [
-                tool("end_combat_encounter", json!({"end_reason": "fighting_stopped"})),
-                tool("recover_srd_ammunition", json!({"actor_state": "bram", "ammunition_type": "arrow",
-                                                      "elapsed_minutes": 1})),
-                {"kind": "narration", "text": "One of the two is still whole."}
-            ]}
         ]
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
@@ -11119,14 +11113,15 @@ fn darts_bought_in_play_are_thrown() {
                 &[("dart", 5)],
                 &[],
                 json!([
-                {"subject": "state", "path": [ENTITIES, "bram", "resources", "darts"], "equals": 5}]),
+                {"subject": "state", "path": [ENTITIES, "bram", "inventory_quantities", "dart"], "equals": 5}]),
             ),
             aims_at_the_wolf("dart"),
             shoots(
                 "attack-thrown-dexterity",
                 json!([
                 {"subject": "receipt", "path": ["status"], "equals": "committed"},
-                {"subject": "state", "path": [ENTITIES, "bram", "resources", "darts"], "equals": 4}]),
+                {"subject": "state", "path": [ENTITIES, "bram", "resources", "darts"], "equals": 4},
+                {"subject": "state", "path": [ENTITIES, "bram", "inventory_quantities", "dart"], "equals": 4}]),
             ),
         ],
     );

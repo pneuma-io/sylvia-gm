@@ -56738,7 +56738,11 @@ tools:
             item: '{_pack_shot}'
     - set:
         field: _pack_before
-        value: if(actor_state.inventory != null, actor_state.inventory, [])
+        value: []
+    - set:
+        field: _pack_before
+        value: actor_state.inventory
+      condition: actor_state.inventory != null
     - set:
         field: _pack_counts_before
         value: actor_state.inventory_quantities
