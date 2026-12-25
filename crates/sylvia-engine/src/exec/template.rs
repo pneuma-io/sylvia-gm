@@ -83,7 +83,7 @@ pub(crate) fn passed_inputs(params: &Dict, context: &ExecutionContext<'_>) -> BT
         let Value::Str(text) = value else { continue };
         let Some(path) = text.strip_prefix('{').and_then(|t| t.strip_suffix('}')) else { continue };
         let (input, part) = path.split_once('.').map_or((path, None), |(input, part)| (input, Some(part)));
-        // A name the rule has set since is no longer the input.
+        // A name the rule has set itself holds its own value, not the input.
         if !placeholder_path(path) || context.vars.contains_key(input) {
             continue;
         }
