@@ -164,7 +164,8 @@
    */
   async function invoke(method, params = {}) {
     if (method === 'open_import_review' && params.folder) return openFolderReview();
-    if (method === 'read_import_review' && folderToSend?.id === params.reviewId) return sendFolderFiles(folderToSend);
+    if (method === 'read_import_review' && folderToSend && folderToSend.id === params.reviewId)
+      return sendFolderFiles(folderToSend);
     if (Object.hasOwn(uploads, method)) {
       const [kind, accept] = uploads[method];
       const files = await chooseFiles(accept, kind === 'builder' || kind === 'import');
