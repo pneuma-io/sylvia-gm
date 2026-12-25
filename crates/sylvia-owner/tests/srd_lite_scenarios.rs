@@ -4292,7 +4292,7 @@ fn a_feeling_about_one_creature_says_nothing_about_another() {
             tool("read_srd_creature_attitude", json!({"actor_state": "bram", "toward_state": "neri"})),
         ], json!([committed(2),
             {"subject": "tool_results", "path": [2, "result", "result", "result_card", "summary"],
-             "equals": [{"label": "Attitude", "value": "indifferent"}]}]))]
+             "equals": [{"label": "Attitude", "value": "indifferent", "emphasis": false}]}]))]
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
