@@ -1,7 +1,7 @@
 // A click on open ground, with a real mouse on the shipped page: the character is sent to the middle of
-// the square clicked, for a move as for a spell's direction. A creature two squares wide, and a round
-// area, go to a corner. The map is a real SRD Lite owner projection, its creatures moved to the middle
-// of their squares.
+// the square clicked, for a move as for a spell's direction. A creature two squares wide, and an area an
+// even number of squares across, go to a corner. The map is a real SRD Lite owner projection, its
+// creatures moved to the middle of their squares.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -56,7 +56,7 @@ async function open(browser, projection) {
   return { page, errors };
 }
 
-/** The projection with the hero in the middle of a square, `diameter` feet wide, and two spells. */
+/** The projection with the hero in the middle of a square, `diameter` feet wide, and four spells. */
 function fight(diameter) {
   const projection = structuredClone(fixture);
   const map = projection.surfaces.find((surface) => surface.id === MAP);
@@ -64,11 +64,13 @@ function fight(diameter) {
   body('hero').position = [2.5, 2.5, 0];
   body('hero').occupied_space.diameter = diameter;
   body('guard').position = [2.5, 22.5, 0];
-  const cast = (id) => ({ ...map.actions.find((action) => action.id === 'move-walk'), id, label: id, intent: 'cast_spell',
-    bindings: { caster_state: 'actor', aim_point: 'aim_point', spell: 'spell', slot_resource: 'slot' } });
-  map.actions.push(cast('cast-point'), cast('cast-direction'));
+  const cast = (id, aimed) => ({ ...map.actions.find((action) => action.id === 'move-walk'), id, label: id,
+    intent: 'cast_spell', bindings: { caster_state: 'actor', aimed, spell: 'spell', slot_resource: 'slot' } });
+  map.actions.push(cast('cast-point', 'aim_point'), cast('cast-direction', 'orientation'));
   body('hero').castable_spells = [
     { spell: 'sleep', label: 'Sleep', targeting: { action: 'cast-point', shape: 'sphere', size: 5 } },
+    { spell: 'web', label: 'Web', targeting: { action: 'cast-point', shape: 'cube', size: 20 } },
+    { spell: 'cloud_of_daggers', label: 'Cloud of Daggers', targeting: { action: 'cast-point', shape: 'cube', size: 5 } },
     { spell: 'thunderwave', label: 'Thunderwave', targeting: { action: 'cast-direction', shape: 'cube', size: 15 } },
   ].map((choice) => ({ ...choice, slots: ['spell_slot_1'] }));
   return projection;
@@ -104,6 +106,26 @@ test('a click on open ground goes to the middle of the square', { timeout: TEST_
     assert.deepEqual(await press(page, [18.5, 3.5]), [20, 5, 0]);
     await map.locator('[data-tactical-action="move-walk"]').click();
     assert.deepEqual(await chosen(page), [17.5, 2.5, 0]);
+    // A square area is drawn where it will be, over whole squares: Web over sixteen round a corner, and
+    // Cloud of Daggers over the one clicked.
+    const drawn = () => map.locator('[data-cast-area]').evaluate((area) => {
+      const box = area.getBoundingClientRect();
+      const world = area.closest('.tactical-world').getBoundingClientRect();
+      const feet = (at, start, length) => Math.round(((at - start) / length) * 200 - 100);
+      return [feet(box.left, world.left, world.width), feet(box.right, world.left, world.width),
+        feet(box.top, world.top, world.height), feet(box.bottom, world.top, world.height)];
+    });
+    await map.locator('[data-cast-spell="web"]').click();
+    assert.deepEqual(await press(page, [28.5, 3.5]), [30, 5, 0]);
+    // The outline's own line is part of its box, so each side is read to the nearest square.
+    const squares = async () => (await drawn()).map((side) => Math.round(side / 5) * 5);
+    assert.deepEqual(await squares(), [20, 40, -5, 15]);
+    assert.match(await map.innerText(), /Choose a center · 20 ft cube/);
+    if (process.env.SYLVIA_WEBUI_QA_OUTPUT)
+      await page.screenshot({ path: path.join(process.env.SYLVIA_WEBUI_QA_OUTPUT, 'web-drawn.png') });
+    await map.locator('[data-cast-spell="cloud_of_daggers"]').click();
+    assert.deepEqual(await press(page, [28.5, 3.5]), [27.5, 2.5, 0]);
+    assert.deepEqual(await squares(), [25, 30, 0, 5]);
     // A direction runs through the middle of the square, so along a row it is straight.
     await map.locator('[data-cast-spell="thunderwave"]').click();
     assert.deepEqual(await press(page, [18.5, 3.5]), [17.5, 2.5, 0]);

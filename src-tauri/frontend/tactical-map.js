@@ -390,6 +390,16 @@
     const length = Math.hypot(x, y);
     return length > 0 && Number.isFinite(length) ? [x / length, y / length] : null;
   }
+  // How wide the aimed area is when the chosen point is its middle, in the map's unit. An area aimed in a
+  // direction from the caster has no such width.
+  /** @param {JsonRecord} surface */
+  function castAreaWidth(surface) {
+    const aim = selectedCastAim(surface);
+    if (!aim?.shape || !(aim.size > 0)) return 0;
+    if (['sphere', 'cylinder'].includes(aim.shape)) return aim.size * 2;
+    const action = surface.actions.find((/** @type {JsonRecord} */ item) => item.id === aim.action);
+    return Object.values(action?.bindings || {}).includes('orientation') ? 0 : aim.size;
+  }
   // The overlay describes the intended footprint. Only the saved scene can establish hits and cover.
   /** @param {JsonRecord} surface @param {JsonRecord} selection @param {Dimensions} dimensions */
   function castAreaOverlay(surface, selection, dimensions) {
@@ -399,11 +409,14 @@
     const size = aim.size * scale;
     const style =
       'fill="rgba(90, 205, 239, .21)" stroke="#83e4ff" stroke-width="2" stroke-dasharray="6 3" pointer-events="none"';
-    // Seen from above, a cylinder's footprint is its circle.
-    if (aim.shape === 'sphere' || aim.shape === 'cylinder') {
+    // Seen from above, a cylinder's footprint is its circle, and a cube's is its square.
+    const width = castAreaWidth(surface) * scale;
+    if (width) {
       const x = (selection.aim_point[0] - dimensions.lower[0]) * scale;
       const y = (selection.aim_point[1] - dimensions.lower[1]) * scale;
-      return `<circle data-cast-area="${aim.shape}" cx="${x}" cy="${y}" r="${size}" ${style}/>`;
+      return aim.shape === 'sphere' || aim.shape === 'cylinder'
+        ? `<circle data-cast-area="${aim.shape}" cx="${x}" cy="${y}" r="${size}" ${style}/>`
+        : `<rect data-cast-area="${aim.shape}" x="${x - width / 2}" y="${y - width / 2}" width="${width}" height="${width}" ${style}/>`;
     }
     const dir = castDirection(surface, selection);
     if (!dir || !['cube', 'cone', 'line'].includes(aim.shape)) return '';
@@ -1171,7 +1184,7 @@
       (limit
         ? `<div class="tactical-selection-summary" aria-live="polite">Targets · ${chosenTargets.length} of ${limit} · ${escapeHtml(chosenTargets.map(entityLabel).join(', ') || 'Choose creatures on the map')}. Select again to remove.</div>`
         : aim?.shape
-          ? `<div class="tactical-selection-summary" aria-live="polite">${escapeHtml(aim.shape === 'sphere' || aim.shape === 'cylinder' ? 'Choose a center' : 'Choose a direction')} · ${escapeHtml(aim.size)} ${escapeHtml(data.map.grid.unit)} ${escapeHtml(aim.shape)} preview</div>`
+          ? `<div class="tactical-selection-summary" aria-live="polite">${escapeHtml(castAreaWidth(surface) ? 'Choose a center' : 'Choose a direction')} · ${escapeHtml(aim.size)} ${escapeHtml(data.map.grid.unit)} ${escapeHtml(aim.shape)} preview</div>`
           : selectedText
             ? `<div class="tactical-selection-summary" aria-live="polite">${escapeHtml('Target: ' + entityLabel(selection.target))}</div>`
             : '') +
@@ -1231,9 +1244,9 @@
       `border-radius:${footprint.kind === 'circle' ? '50%' : '3px'};transform:translate(-50%, -50%)${interaction}`
     );
   }
-  // Where a click on open ground puts the chosen point. A creature stands in the middle of the squares it
-  // fills: the middle of one, or the corner between four when it is two squares wide. A round area is
-  // centred on a corner.
+  // Where a click on open ground puts the chosen point: where the creature, or the area placed there, fills
+  // whole squares. An odd number of squares across is centred on the middle of one, and an even number on
+  // the corner between four.
   /** @param {JsonRecord} surface @param {number[]} clicked @param {Dimensions} dimensions */
   function tacticalGroundPoint(surface, clicked, dimensions) {
     const { cellSize, lower, upper } = dimensions;
@@ -1241,14 +1254,16 @@
     const origin = Array.isArray(grid) && grid.length >= 2 && grid.slice(0, 2).every(Number.isFinite) ? grid : lower;
     const { actor } = tacticalSelection(surface);
     const space = surface.data.entities.find((/** @type {JsonRecord} */ item) => item.id === actor)?.occupied_space;
-    const round = ['sphere', 'cylinder'].includes(selectedCastAim(surface)?.shape);
-    const wide = space?.status === 'declared' ? Math.max(1, Math.round(space.diameter / cellSize)) : 1;
-    const squares = round ? 0 : wide;
+    const area = castAreaWidth(surface);
+    const wide = area || (space?.status === 'declared' ? space.diameter : cellSize);
+    const squares = Math.max(1, Math.round(wide / cellSize));
+    // A creature stays whole on the map. An area may reach past the edge.
+    const room = (area ? squares % 2 : squares) / 2;
     const place = (/** @type {number} */ axis) => {
       const at = (clicked[axis] - origin[axis]) / cellSize;
       const middle = squares % 2 ? Math.floor(at) + 0.5 : Math.round(at);
-      const first = (lower[axis] - origin[axis]) / cellSize + squares / 2;
-      const last = (upper[axis] - origin[axis]) / cellSize - squares / 2;
+      const first = (lower[axis] - origin[axis]) / cellSize + room;
+      const last = (upper[axis] - origin[axis]) / cellSize - room;
       const point = origin[axis] + Math.max(first, Math.min(last, middle)) * cellSize;
       return Math.max(lower[axis], Math.min(upper[axis], point));
     };

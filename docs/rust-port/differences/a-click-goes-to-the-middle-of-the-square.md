@@ -6,6 +6,8 @@
 - Test: `tests/srd_lite_click_through.cjs`, `tests/frontend_map_click.browser.cjs`
 
 A click anywhere in a square now chooses its middle, for a move and for the direction of a spell. A
-creature two squares wide stands on a corner, where it fills whole squares. A round area is still
-centred on a corner. A character an earlier version left on a corner comes back to the middle of a
+creature two squares wide stands on a corner, where it fills whole squares. An area placed on the map
+goes by the same rule: one an even number of squares across, such as Fireball or Web, is centred on a
+corner, and Cloud of Daggers on the middle of a square. A square area is now drawn where it will be, not
+as if it started at the caster. A character an earlier version left on a corner comes back to the middle of a
 square with the next move. The coordinate fields under Map tools take any point, as before.
