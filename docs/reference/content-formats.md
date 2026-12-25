@@ -226,12 +226,47 @@ Two rows are exceptions to the question. A dropped optional input is ignored if 
 passes it; a dropped field isn't, because a saved object is passed on whole. A value typed for the first time can be refused later, if a campaign saved one that the
 new type leaves out, so list every value the old rules took.
 
+The lines about what a version changes for the player (`player_changes`, below) may be added, changed
+or dropped.
+
 To retire a choice, don't remove it from its list:
 
 - **A spell** on an input with `x-sylvia-gm-castable-spells` can be hidden: the Game Master sees only
   the spells a character can cast, so one that nobody can prepare isn't offered.
 - **Any other choice** can't be hidden. Keep it in the list, leave it out of the control's `choices`,
   and refuse it with a `reason` in the tool's `pre_conditions`.
+
+## What a version changes for the player
+
+A Ruleset may say, in its author's words, what each version changes for the player. Sylvia shows the
+lines in the preview, before the player takes the update. In `ruleset-source.yaml`, newest first:
+
+```yaml
+player_changes:
+- version: 1.2.0
+  lines:
+  - You can ring the bell twice.
+- version: 1.1.0
+  lines:
+  - The bell rings louder.
+```
+
+It compiles to `ui/player-changes.json`, the same list as JSON. A package made without a Ruleset source
+carries that file directly, linked in its content declarations like its other files.
+
+- **Limits:** at most 20 versions, each once, with one to five lines of at most 200 characters. A line
+  has no line break. This version's own entry, when there is one, comes first.
+- **Keep the earlier entries.** A campaign may skip a version, and Sylvia has only the newest one's
+  file to read. The player sees the list from the top down to the first version the campaign already
+  has: the one it's on, or one that version's own file names.
+- **It's optional.** A version without lines previews as it always did, and a file that breaks a limit
+  shows nothing. Neither stops an update.
+- **They're the author's own words.** Nothing checks them against what the version changes. Sylvia
+  shows them as plain text, beside its own list of the changes.
+- **They're in no standing prompt and no tool's description.** The Game Master and the Builder can open
+  the file as they can any other file of the Ruleset.
+
+The Ruleset check reports a finished package's file that breaks a limit as `player_changes_invalid`.
 
 ## Who has a control, and where its choices come from
 

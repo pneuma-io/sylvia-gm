@@ -2657,6 +2657,77 @@ fn a_041_campaign_takes_a_new_optional_character_field() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// SRD Lite as it ships, copied into `folder`, with `changes` as what each version changes for the
+/// player.
+fn srd_lite_with_player_changes(folder: &Path, changes: &J) -> BundledSources {
+    use sylvia_domain::player_changes::PLAYER_CHANGES_PATH;
+    let root = folder.join("srd-lite");
+    copy_tree(&repository().join("rulesets").join("srd-lite"), &root);
+    let bytes = serde_json::to_vec(changes).unwrap();
+    std::fs::create_dir_all(root.join("ui")).unwrap();
+    std::fs::write(root.join(PLAYER_CHANGES_PATH), &bytes).unwrap();
+    let declarations = "content/content-declarations.json";
+    let mut value: J = serde_json::from_slice(&std::fs::read(root.join(declarations)).unwrap()).unwrap();
+    let linked = value["inclusions"][0]["links"]["artifacts"].as_array_mut().unwrap();
+    linked.push(PLAYER_CHANGES_PATH.into());
+    linked.sort_by_key(|item| item.as_str().unwrap().to_owned());
+    let declared = sylvia_domain::package_library::canonical_json_bytes(&value);
+    std::fs::write(root.join(declarations), &declared).unwrap();
+    let record_path = root.join("package-record.json");
+    let mut record: J = serde_json::from_slice(&std::fs::read(&record_path).unwrap()).unwrap();
+    let files = record["files"].as_array_mut().unwrap();
+    files.retain(|file| file["path"] != declarations);
+    for (path, bytes) in [(PLAYER_CHANGES_PATH, &bytes), (declarations, &declared)] {
+        let sha256 = sylvia_base::hash::sha256_hex(bytes);
+        files.push(json!({"bytes": bytes.len(), "path": path, "sha256": sha256}));
+    }
+    files.sort_by_key(|file| file["path"].as_str().unwrap().to_owned());
+    let claim = sylvia_domain::package_library::content_root_for_record(record.as_object().unwrap());
+    record["content_sha256"] = json!(claim);
+    std::fs::write(&record_path, serde_json::to_vec_pretty(&record).unwrap()).unwrap();
+    BundledSources { srd_root: root, ..BundledSources::from_repository_root(&repository()) }
+}
+
+/// A campaign on 0.4.1's SRD Lite updates past a version it never had. The preview tells the player
+/// what both versions change, newest first, and nothing they already have. The adoption commits, and
+/// the next turn's request to the model holds none of the lines.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_update_says_what_changes_for_the_player_in_every_version_they_skipped() {
+    let record = std::fs::read(repository().join("rulesets/srd-lite/package-record.json")).unwrap();
+    let live = serde_json::from_slice::<J>(&record).unwrap()["version"].clone();
+    let (newest, skipped, had) =
+        ("Wading through deep mud is slower.", "You can tie a rope to a post.", "Torches burn for an hour.");
+    let told = json!([{"version": live, "lines": [newest]}, {"version": "between", "lines": [skipped]}]);
+    let mut changes = told.clone();
+    changes.as_array_mut().unwrap().push(json!({"version": "0.3.29", "lines": [had]}));
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let result = play_from_041_with(
+        json!({
+            "id": "update-says-what-changes", "description": "A player reads what an update changes.",
+            "covers": [],
+            "initial_state": [{"key": "entities", "value": {"neri": bard_state}},
+                              {"key": "state", "value": rift_041_state()}],
+            "participants": [bard], "rolls": [],
+            "steps": [
+                {"kind": "rules_update", "expect": [
+                    {"subject": "receipt", "path": ["preview", "conflicts"], "equals": []},
+                    {"subject": "receipt", "path": ["preview", "player_changes"], "equals": told},
+                    {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"},
+                    {"subject": "receipt", "path": ["state_kept"], "equals": true}]},
+                {"kind": "resume", "expect": []},
+                {"kind": "gm_turn", "message": "I look around the camp.", "replies": [
+                    {"kind": "narration", "text": "The fire has burned low.",
+                     "expect_request": {"contains": ["I look around the camp."],
+                                        "omits": [newest, skipped, had]}}], "expect": []}
+            ]
+        }),
+        |folder| srd_lite_with_player_changes(folder, &changes),
+        passes_startup_check,
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// After the update the campaign's current lock holds the bundled 5.2.1 reference, and the owner
 /// reads its files: the shipped 0.4.1 reference and the bundled one share an id and version but
 /// not their bytes. Memberships keep every lock's rows, so the latest load order is the current one.
@@ -8919,6 +8990,260 @@ fn leaving_a_failed_response_outside_a_fight_ends_no_turn() {
         },
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A Barbarian who has every skill on the class's list reaches level 3, where Primal Knowledge adds
+/// one more. The card asks for none, and the level applies without it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_level_with_nothing_left_to_choose_applies() {
+    let (mut hero, mut state) = starter_with("barbarian", "mara", |data, _| {
+        for skill in data["skill_proficiencies"].as_array_mut().unwrap() {
+            if *skill == "insight" {
+                *skill = json!("animal_handling");
+            }
+        }
+    });
+    hero["data"]["level"] = json!(2);
+    hero["data"]["classes"] = json!([{"id": "barbarian", "level": 2}]);
+    state["advancement_target"] = json!(3);
+    for (field, value) in [("max_hp", 23), ("hp", 23)] {
+        state[field] = json!(value);
+    }
+    for pool in ["resources", "resource_maxima"] {
+        state[pool]["hit_die"] = json!(2);
+    }
+    let data = &hero["data"];
+    let level = tool(
+        "level_up_srd_character",
+        json!({
+            "character": "mara", "character_state": "mara", "class_id": "barbarian", "hp_method": "fixed",
+            "choices_summary": "Barbarian 3: Path of the Berserker with Frenzy, a third Rage.",
+            "build": [{
+                "abilities": data["abilities"], "skill_proficiencies": data["skill_proficiencies"],
+                "tool_proficiencies": data["tool_proficiencies"],
+                "weapon_proficiencies": data["weapon_proficiencies"],
+                "weapon_masteries": data["weapon_masteries"],
+                "saving_throw_proficiencies": data["saving_throw_proficiencies"],
+                "armor_class": 14, "speed": 30, "feature_hp_gain": 0,
+                "mechanical_sources": "SRD 5.2.1 Barbarian class table, level 3.",
+                "subclasses": {"barbarian": "berserker"},
+                "spellcasting": [], "prepared_spells": [],
+                "resources": [{"id": "rage", "maximum": 3, "source": "barbarian"}],
+                "features": [{"id": "subclass", "source": "barbarian", "choice": "berserker"},
+                             {"id": "frenzy", "source": "berserker", "choice": "none"},
+                             {"id": "primal_knowledge", "source": "barbarian", "choice": "none left"}]
+            }]
+        }),
+    );
+    let mut ooc = None;
+    let result = play_then(
+        json!({
+            "id": "level-up-nothing-left", "description": "A level with nothing left to choose applies.",
+            "covers": [],
+            "initial_state": [{"key": "entities", "value": {"mara": state}},
+                              {"key": "state", "value": rift_041_state()}],
+            "participants": [hero], "rolls": [],
+            "steps": [
+                {"kind": "gm_turn", "message": "", "replies": [level],
+                 "level_up_choice": {"character": "mara", "level": 3, "class_id": "barbarian",
+                    "hp_method": "fixed", "subclass": "berserker", "subclass_choices": {},
+                    "choices": {"primal_knowledge": []}, "spells": []},
+                 "expect": [
+                    {"subject": "receipt", "path": ["choice", "choice_id"], "equals": "srd-level-up"},
+                    {"subject": "level_up_offers", "path": [0, "classes", 0, "choices", 0, "options"], "equals": []},
+                    {"subject": "level_up_offers", "path": [0, "classes", 0, "choices", 0, "choose"], "equals": 0}]},
+                {"kind": "resolve_choice", "option": "apply", "expect": [
+                    {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                    {"subject": "state", "path": [ENTITIES, "mara", "max_hp"], "equals": 32},
+                    {"subject": "level_up_offers", "path": [], "equals": []}]}
+            ]
+        }),
+        |directory| {
+            passes_startup_check(directory);
+            ooc = Some(last_player_ooc(directory));
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    let Some(ooc) = ooc else { return };
+    assert!(ooc.contains("- Primal Knowledge: nothing left to choose\n"), "{ooc}");
+}
+
+/// The wolf, 5 ft from the player's own bard, and the start of their fight. The bard goes first.
+fn the_players_fight_starts() -> Vec<J> {
+    vec![
+        wolf(),
+        hostile("wolf-1", "neri"),
+        tool(
+            "start_combat_encounter_entities",
+            json!({
+            "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+            "second_surprised": false, "tie_winner": "first",
+            "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                         body("wolf-1", [5.0, 0.0, 0.0], "beast")])]}),
+        ),
+    ]
+}
+
+/// The GM moves the player's own bard 20 ft out of the wolf's reach.
+fn the_players_bard_backs_away() -> J {
+    tool("move_srd_scene_creature", json!({"actor_state": "neri", "destination": [-20, 0, 0]}))
+}
+
+/// The wolf's Opportunity Attack on the bard, and the bard's move after it.
+fn the_wolf_snaps(goes_on: bool) -> Vec<J> {
+    vec![
+        tool(
+            "prepare_srd_coordinate_opportunity",
+            json!({
+            "reactor_state": "wolf-1", "actor_can_see_target": true, "target_can_see_actor": true,
+            "take_reaction": true, "attack_ability": "strength", "attack_modifier": 4,
+            "damage_dice_count": 2, "damage_die_size": "4", "damage_modifier": 2,
+            "damage_type": "piercing"}),
+        ),
+        tool(
+            "resolve_opportunity_attack",
+            json!({"target_is_charmer": false, "fear_source_in_sight": false, "advantage": false,
+                   "disadvantage": false}),
+        ),
+        tool("complete_srd_coordinate_movement", json!({"continue_movement": goes_on})),
+    ]
+}
+
+/// Each reply's own operation is offered when the GM gets to it.
+fn each_offered(replies: Vec<J>) -> impl Iterator<Item = J> {
+    replies.into_iter().map(|reply| {
+        let tool = reply["tool"].as_str().unwrap().to_owned();
+        offered(reply, &[&tool], &[])
+    })
+}
+
+/// The player's own bard, with `hp` Hit Points, plays `steps` against the wolf. `rolls` follow the
+/// two Initiative rolls. The saved move is gone at the end and the fight is over.
+fn the_player_backs_away(id: &str, hp: Option<i64>, steps: Vec<J>, rolls: Vec<J>) {
+    let (bard, mut bard_state) = rift_member(0, "neri", None);
+    if let Some(hp) = hp {
+        bard_state["hp"] = json!(hp);
+    }
+    let rolls = [rolled(20, &[15, 5]), rolls].concat();
+    let result = play(json!({
+        "id": id, "description": "The player's own character walks out of a wolf's reach.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": rolls,
+        "steps": steps
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The player's first words start the fight and walk the bard away, all in one response: the wolf
+/// attacks, the bard's move is settled, her turn ends and the wolf acts.
+fn the_player_backs_away_at_once(id: &str, hp: Option<i64>, goes_on: bool, rolls: Vec<J>, expect: J) {
+    let mut replies = the_players_fight_starts();
+    replies.push(the_players_bard_backs_away());
+    replies.extend(each_offered(the_wolf_snaps(goes_on)));
+    replies.extend([ends_the_turn(), wolf_takes("take_dodge_action", json!({})), ends_the_fight()]);
+    let mut wanted = vec![
+        committed(4),
+        committed(5),
+        committed(6),
+        committed(7),
+        committed(8),
+        json!({"subject": "state", "path": [LASTING, "pending_srd_movement"], "equals": null}),
+    ];
+    wanted.extend(expect.as_array().unwrap().iter().cloned());
+    the_player_backs_away(id, hp, vec![step("I back away from the wolf.", replies, json!(wanted))], rolls);
+}
+
+/// The rules hold the bard's move until the wolf's Opportunity Attack is settled, so the GM can
+/// settle it on the player's own turn, while what the player asked for is still being carried out.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_players_move_is_attacked_and_finished() {
+    the_player_backs_away_at_once("player-move-finished", None, true, rolled(20, &[1]), json!([]));
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_players_move_is_attacked_and_cancelled() {
+    the_player_backs_away_at_once("player-move-cancelled", None, false, rolled(20, &[1]), json!([]));
+}
+
+/// The bite takes the bard's last Hit Point as she walks away. The rest of her move is cancelled
+/// and her turn ends.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_player_dropped_on_the_move_ends_their_turn() {
+    let rolls = [rolled(20, &[18]), rolled(4, &[1, 1])].concat();
+    the_player_backs_away_at_once("player-move-dropped", Some(1), false, rolls, json!([neri_hp_is(0)]));
+}
+
+/// An Action Surge leaves the player's action open too. The player's fighter surges and walks out of
+/// the wolf's reach in one message, on a turn that began in an earlier one.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_players_move_after_an_action_surge_is_attacked_and_finished() {
+    let (fighter, fighter_state) = ready_member("last-cart-through", 0, "bram", None);
+    let fight = vec![
+        wolf(),
+        hostile("wolf-1", "bram"),
+        tool(
+            "start_combat_encounter_entities",
+            json!({
+            "first_actor": "bram", "second_actor": "wolf-1", "first_surprised": false,
+            "second_surprised": false, "tie_winner": "first",
+            "combat_scenes": [field(vec![body("bram", [0.0, 0.0, 0.0], "humanoid"),
+                                         body("wolf-1", [5.0, 0.0, 0.0], "beast")])]}),
+        ),
+    ];
+    let mut replies = vec![
+        tool("use_srd_action_surge", json!({"actor": "bram", "actor_state": "bram"})),
+        tool("move_srd_scene_creature", json!({"actor_state": "bram", "destination": [-20, 0, 0]})),
+    ];
+    replies.extend(each_offered(the_wolf_snaps(true)));
+    replies.extend([ends_the_turn(), wolf_takes("take_dodge_action", json!({})), ends_the_fight()]);
+    let result = play(json!({
+        "id": "player-surge-move", "description": "The player's fighter surges and walks away.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": fighter_state}}],
+        "participants": [fighter],
+        "rolls": rolled(20, &[15, 5, 1]),
+        "steps": [
+            step("I face the wolf.", fight, json!([committed(2)])),
+            step("I surge, and back away from the wolf.", replies, json!([
+                committed(0),
+                committed(1),
+                committed(2),
+                committed(3),
+                committed(4),
+                committed(5),
+                {"subject": "state", "path": [LASTING, "pending_srd_movement"], "equals": null}
+            ]))
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The fight started in an earlier message; the player then writes the move on their own turn.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_players_move_in_a_later_message_is_attacked_and_finished() {
+    let mut replies = vec![the_players_bard_backs_away()];
+    replies.extend(the_wolf_snaps(true));
+    replies.extend([ends_the_turn(), wolf_takes("take_dodge_action", json!({})), ends_the_fight()]);
+    let steps = vec![
+        step("I face the wolf.", the_players_fight_starts(), json!([committed(2)])),
+        step(
+            "I back away from the wolf.",
+            replies,
+            json!([
+                committed(3),
+                committed(4),
+                committed(5),
+                {"subject": "state", "path": [LASTING, "pending_srd_movement"], "equals": null}
+            ]),
+        ),
+    ];
+    the_player_backs_away("player-move-later", None, steps, rolled(20, &[1]));
 }
 
 /// Two wolves shut the straight way, and the bard is down on the short way past them. Another wolf

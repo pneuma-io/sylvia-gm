@@ -1,0 +1,2440 @@
+{
+ "format": "book-numbers/1",
+ "source": {
+  "title": "System Reference Document 5.2.1",
+  "sha256": "8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87",
+  "page_numbers": "printed page = PDF page",
+  "attribution": "This work includes material from the System Reference Document 5.2.1 (\"SRD 5.2.1\") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode."
+ },
+ "class": "wizard",
+ "counts": {
+  "headings": 15,
+  "cases": 100,
+  "stated": 72,
+  "derived": 25,
+  "ruled": 3,
+  "assumed": 0,
+  "points_the_book_leaves_open": 2,
+  "of_those_ruled": 2
+ },
+ "core_traits": {
+  "primary_ability": "Intelligence",
+  "hit_die": "d6",
+  "saving_throws": [
+   "Intelligence",
+   "Wisdom"
+  ],
+  "skills_chosen": 2,
+  "weapons": "Simple",
+  "armor": "none",
+  "page": 77
+ },
+ "tables": {
+  "cantrips": [
+   3,
+   3,
+   3,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5
+  ],
+  "prepared_spells": [
+   4,
+   5,
+   6,
+   7,
+   9,
+   10,
+   11,
+   12,
+   14,
+   15,
+   16,
+   16,
+   17,
+   18,
+   19,
+   21,
+   22,
+   23,
+   24,
+   25
+  ],
+  "spell_slots": [
+   [
+    2
+   ],
+   [
+    3
+   ],
+   [
+    4,
+    2
+   ],
+   [
+    4,
+    3
+   ],
+   [
+    4,
+    3,
+    2
+   ],
+   [
+    4,
+    3,
+    3
+   ],
+   [
+    4,
+    3,
+    3,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    2
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    2
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    2,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    2,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    2,
+    1,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    2,
+    1,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    2,
+    1,
+    1,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    2,
+    1,
+    1,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    2,
+    1,
+    1,
+    1,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    3,
+    1,
+    1,
+    1,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    3,
+    2,
+    1,
+    1,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    3,
+    2,
+    2,
+    1,
+    1
+   ]
+  ]
+ },
+ "features": [
+  {
+   "name": "Spellcasting",
+   "ruleset_id": "spellcasting",
+   "subclass": null,
+   "level": 1,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 1: Spellcasting",
+    "pages": [
+     77,
+     78
+    ],
+    "quotes": [
+     "You know three Wizard cantrips of your choice.",
+     "Whenever you finish a Long Rest, you can replace one of your cantrips from this feature with another Wizard cantrip of your choice.",
+     "When you reach Wizard levels 4 and 10, you learn another Wizard cantrip of your choice",
+     "It starts with six level 1 Wizard spells of your choice.",
+     "Whenever you gain a Wizard level after 1, add two Wizard spells of your choice to your spellbook. Each of these spells must be of a level for which you have spell slots",
+     "You regain all expended slots when you finish a Long Rest.",
+     "choose four spells from your spellbook. The chosen spells must be of a level for which you have spell slots.",
+     "Whenever you finish a Long Rest, you can change your list of prepared spells, replacing any of the spells there with spells from your spellbook.",
+     "If another Wizard feature gives you spells that you always have prepared, those spells don’t count against the number of spells you can prepare with this feature",
+     "Intelligence is your spellcasting ability for your Wizard spells.",
+     "You can use an Arcane Focus or your spellbook as a Spellcasting Focus for your Wizard spells.",
+     "For each level of the spell, the transcription takes 2 hours and costs 50 GP.",
+     "You need spend only 1 hour and 10 GP for each level of the copied spell.",
+     "It is a Tiny object that weighs 3 pounds, contains 100 pages, and can be read only by you or someone casting Identify.",
+     "If you lose your spellbook, you can use the same procedure to transcribe the Wizard spells that you have prepared into a new spellbook."
+    ],
+    "related": [
+     {
+      "page": 106,
+      "quote": "Spell save DC = 8 + your spellcasting ability modifier + your Proficiency Bonus"
+     },
+     {
+      "page": 106,
+      "quote": "Spell attack modifier = your spellcasting ability modifier + your Proficiency Bonus"
+     },
+     {
+      "page": 105,
+      "quote": "On a turn, you can expend only one spell slot to cast a spell."
+     },
+     {
+      "page": 79,
+      "quote": "You always have those spells prepared"
+     },
+     {
+      "page": 79,
+      "quote": "You always have these spells prepared"
+     },
+     {
+      "page": 188,
+      "quote": "A Spellcasting Focus is an object that certain creatures can use in place of a spell’s Material components if those materials aren’t consumed by the spell and don’t have a cost specified."
+     }
+    ]
+   },
+   "numbers": {
+    "ability": "Intelligence",
+    "save_dc": "8 + Intelligence modifier + Proficiency Bonus",
+    "attack": "Intelligence modifier + Proficiency Bonus",
+    "cantrips": "from the table",
+    "prepared_spells": "from the table",
+    "slots": "from the table",
+    "refill": "all slots on a Long Rest",
+    "change_prepared": "any or all after a Long Rest, from the spellbook",
+    "focus": "Arcane Focus or the spellbook",
+    "change_cantrip": "one after a Long Rest",
+    "highest_spell_level": "the highest level with slots, to prepare or to add to the book",
+    "always_prepared": "don't count against prepared_spells",
+    "spellbook": "6 level 1 spells, +2 for each later Wizard level",
+    "copy_new": "2 hours and 50 GP per spell level",
+    "copy_own": "1 hour and 10 GP per spell level",
+    "the_book": "Tiny, 3 pounds, 100 pages; read only by you or with Identify",
+    "lost_book": "write the prepared spells into a new one, as when copying your own book"
+   },
+   "cases": [
+    {
+     "id": "wizard.spellcasting/dc-and-attack",
+     "situation": "Intelligence 17.",
+     "inputs": {
+      "wizard_level": 1,
+      "int": 17
+     },
+     "expected": {
+      "save_dc": 13,
+      "attack_bonus": 5
+     },
+     "basis": "derived",
+     "why": "8 + 3 + 2, and 3 + 2.",
+     "math": [
+      "8+mod(int)+pb(level)==x['save_dc']",
+      "mod(int)+pb(level)==x['attack_bonus']"
+     ]
+    },
+    {
+     "id": "wizard.spellcasting/dc-level-9",
+     "situation": "Intelligence 20 at level 9.",
+     "inputs": {
+      "wizard_level": 9,
+      "int": 20
+     },
+     "expected": {
+      "save_dc": 17,
+      "attack_bonus": 9
+     },
+     "basis": "derived",
+     "why": "8 + 5 + 4.",
+     "math": [
+      "8+mod(int)+pb(level)==x['save_dc']",
+      "mod(int)+pb(level)==x['attack_bonus']"
+     ]
+    },
+    {
+     "id": "wizard.spellcasting/level-1",
+     "situation": "What level 1 has.",
+     "inputs": {
+      "wizard_level": 1
+     },
+     "expected": {
+      "cantrips": 3,
+      "prepared": 4,
+      "slots": [
+       2
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_cantrips[1-1]==x['cantrips']",
+      "T_prepared_spells[1-1]==x['prepared']",
+      "T_spell_slots[1-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "wizard.spellcasting/level-3",
+     "situation": "What level 3 has.",
+     "inputs": {
+      "wizard_level": 3
+     },
+     "expected": {
+      "cantrips": 3,
+      "prepared": 6,
+      "slots": [
+       4,
+       2
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_cantrips[3-1]==x['cantrips']",
+      "T_prepared_spells[3-1]==x['prepared']",
+      "T_spell_slots[3-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "wizard.spellcasting/level-5",
+     "situation": "What level 5 has.",
+     "inputs": {
+      "wizard_level": 5
+     },
+     "expected": {
+      "cantrips": 4,
+      "prepared": 9,
+      "slots": [
+       4,
+       3,
+       2
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_cantrips[5-1]==x['cantrips']",
+      "T_prepared_spells[5-1]==x['prepared']",
+      "T_spell_slots[5-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "wizard.spellcasting/level-9",
+     "situation": "What level 9 has.",
+     "inputs": {
+      "wizard_level": 9
+     },
+     "expected": {
+      "cantrips": 4,
+      "prepared": 14,
+      "slots": [
+       4,
+       3,
+       3,
+       3,
+       1
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_cantrips[9-1]==x['cantrips']",
+      "T_prepared_spells[9-1]==x['prepared']",
+      "T_spell_slots[9-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "wizard.spellcasting/level-11",
+     "situation": "What level 11 has.",
+     "inputs": {
+      "wizard_level": 11
+     },
+     "expected": {
+      "cantrips": 5,
+      "prepared": 16,
+      "slots": [
+       4,
+       3,
+       3,
+       3,
+       2,
+       1
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_cantrips[11-1]==x['cantrips']",
+      "T_prepared_spells[11-1]==x['prepared']",
+      "T_spell_slots[11-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "wizard.spellcasting/level-17",
+     "situation": "What level 17 has.",
+     "inputs": {
+      "wizard_level": 17
+     },
+     "expected": {
+      "cantrips": 5,
+      "prepared": 22,
+      "slots": [
+       4,
+       3,
+       3,
+       3,
+       2,
+       1,
+       1,
+       1,
+       1
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_cantrips[17-1]==x['cantrips']",
+      "T_prepared_spells[17-1]==x['prepared']",
+      "T_spell_slots[17-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "wizard.spellcasting/level-20",
+     "situation": "What level 20 has.",
+     "inputs": {
+      "wizard_level": 20
+     },
+     "expected": {
+      "cantrips": 5,
+      "prepared": 25,
+      "slots": [
+       4,
+       3,
+       3,
+       3,
+       3,
+       2,
+       2,
+       1,
+       1
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_cantrips[20-1]==x['cantrips']",
+      "T_prepared_spells[20-1]==x['prepared']",
+      "T_spell_slots[20-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "wizard.spellcasting/long-rest",
+     "situation": "All slots spent at level 3; finishes a Long Rest.",
+     "inputs": {
+      "wizard_level": 3
+     },
+     "expected": {
+      "slots": [
+       4,
+       2
+      ]
+     },
+     "basis": "stated",
+     "why": "All come back.",
+     "math": [
+      "T_spell_slots[2]==x['slots']"
+     ]
+    },
+    {
+     "id": "wizard.spellcasting/short-rest",
+     "situation": "All slots spent at level 3; finishes a Short Rest.",
+     "inputs": {
+      "wizard_level": 3
+     },
+     "expected": {
+      "slots_regained": 0
+     },
+     "basis": "stated",
+     "why": "Long Rest only.",
+     "math": []
+    },
+    {
+     "id": "wizard.spellcasting/higher-slot",
+     "situation": "Casts a level 1 spell with a level 2 slot.",
+     "inputs": {
+      "wizard_level": 5
+     },
+     "expected": {
+      "spell_counts_as_level": 2,
+      "level_2_slots_left": 2
+     },
+     "basis": "derived",
+     "why": "The spell takes the slot's level.",
+     "math": [
+      "T_spell_slots[4][1]-1==x['level_2_slots_left']"
+     ]
+    },
+    {
+     "id": "wizard.spellcasting/two-slots-one-turn",
+     "situation": "Casts one spell with a slot as an action, then tries another with a slot as a Bonus Action.",
+     "inputs": {
+      "wizard_level": 5
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "derived",
+     "why": "One spell slot per turn.",
+     "math": []
+    },
+    {
+     "id": "wizard.spellcasting/book-1",
+     "situation": "Spells in the book at level 1.",
+     "inputs": {
+      "wizard_level": 1
+     },
+     "expected": {
+      "in_book": 6,
+      "prepared": 4
+     },
+     "basis": "stated",
+     "why": "Six, of which four are prepared.",
+     "math": [
+      "T_prepared_spells[0]==x['prepared']"
+     ]
+    },
+    {
+     "id": "wizard.spellcasting/book-5",
+     "situation": "Spells in the book at level 5, none copied.",
+     "inputs": {
+      "wizard_level": 5
+     },
+     "expected": {
+      "in_book": 14
+     },
+     "basis": "stated",
+     "why": "6 + 2 for each of 4 levels.",
+     "math": [
+      "6+2*(level-1)==x['in_book']"
+     ]
+    },
+    {
+     "id": "wizard.spellcasting/copy",
+     "situation": "Copies a level 3 spell into the book.",
+     "inputs": {
+      "wizard_level": 5
+     },
+     "expected": {
+      "hours": 6,
+      "gp": 150
+     },
+     "basis": "stated",
+     "why": "2 hours and 50 GP for each spell level.",
+     "math": [
+      "2*3==x['hours']",
+      "50*3==x['gp']"
+     ]
+    },
+    {
+     "id": "wizard.spellcasting/copy-too-high",
+     "situation": "Finds a level 4 scroll at level 5.",
+     "inputs": {
+      "wizard_level": 5
+     },
+     "expected": {
+      "can_copy": false
+     },
+     "basis": "stated",
+     "why": "Only a level you can prepare.",
+     "math": []
+    },
+    {
+     "id": "wizard.spellcasting/backup",
+     "situation": "Copies a level 3 spell from the book into a second book.",
+     "inputs": {
+      "wizard_level": 5
+     },
+     "expected": {
+      "hours": 3,
+      "gp": 30
+     },
+     "basis": "stated",
+     "why": "1 hour and 10 GP for each spell level.",
+     "math": [
+      "1*3==x['hours']",
+      "10*3==x['gp']"
+     ]
+    },
+    {
+     "id": "wizard.spellcasting/not-in-book",
+     "situation": "Tries to prepare a Wizard spell that isn't in the book.",
+     "inputs": {
+      "wizard_level": 5
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "From the spellbook.",
+     "math": []
+    },
+    {
+     "id": "wizard.spellcasting/prepare-too-high",
+     "situation": "Level 3; a level 3 spell is in the book. Tries to prepare it.",
+     "inputs": {
+      "wizard_level": 3
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "The highest slots at level 3 are level 2.",
+     "math": [
+      "len(T_spell_slots[wizard_level-1])==2"
+     ]
+    },
+    {
+     "id": "wizard.spellcasting/add-too-high",
+     "situation": "Reaches level 4 and tries to add a level 3 spell to the book as one of the two for the new level.",
+     "inputs": {
+      "wizard_level": 4
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "The highest slots at level 4 are level 2.",
+     "math": [
+      "len(T_spell_slots[wizard_level-1])==2"
+     ]
+    },
+    {
+     "id": "wizard.spellcasting/replace-cantrips",
+     "situation": "Finishes a Long Rest at level 1 and tries to replace two cantrips.",
+     "inputs": {
+      "wizard_level": 1
+     },
+     "expected": {
+      "replaced": 1,
+      "cantrips": 3
+     },
+     "basis": "stated",
+     "why": "One on each Long Rest.",
+     "math": [
+      "T_cantrips[0]==x['cantrips']"
+     ]
+    },
+    {
+     "id": "wizard.spellcasting/always-prepared",
+     "situation": "Level 20, with Spell Mastery and Signature Spells, all four spells different.",
+     "inputs": {
+      "wizard_level": 20
+     },
+     "expected": {
+      "chosen": 25,
+      "always_prepared": 4,
+      "total": 29
+     },
+     "basis": "derived",
+     "why": "Spells another Wizard feature keeps prepared don't count against the number.",
+     "math": [
+      "T_prepared_spells[19]==x['chosen']",
+      "x['chosen']+x['always_prepared']==x['total']"
+     ]
+    },
+    {
+     "id": "wizard.spellcasting/change-all",
+     "situation": "Finishes a Long Rest at level 3 and replaces all six prepared spells with others from the spellbook.",
+     "inputs": {
+      "wizard_level": 3
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "Any of them.",
+     "math": []
+    },
+    {
+     "id": "wizard.spellcasting/focus",
+     "situation": "Holds the spellbook and has no Component Pouch; casts a Wizard spell whose Material component has no cost and isn't consumed.",
+     "inputs": {
+      "wizard_level": 1
+     },
+     "expected": {
+      "can_cast": true
+     },
+     "basis": "derived",
+     "why": "The spellbook stands in for the Material component.",
+     "math": []
+    },
+    {
+     "id": "wizard.spellcasting/lost-book",
+     "situation": "Loses the spellbook with four level 1 spells prepared; writes them into a new one.",
+     "inputs": {
+      "wizard_level": 1,
+      "spells": 4
+     },
+     "expected": {
+      "hours": 4,
+      "gp": 40
+     },
+     "basis": "stated",
+     "why": "1 hour and 10 GP for each spell level.",
+     "math": [
+      "1*spells==x['hours']",
+      "10*spells==x['gp']"
+     ]
+    },
+    {
+     "id": "wizard.spellcasting/the-book",
+     "situation": "What the spellbook is.",
+     "inputs": {
+      "wizard_level": 1
+     },
+     "expected": {
+      "size": "Tiny",
+      "pounds": 3,
+      "pages": 100
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": []
+    },
+    {
+     "id": "wizard.spellcasting/reading-it",
+     "situation": "Another Wizard opens the spellbook without casting Identify.",
+     "inputs": {
+      "wizard_level": 1
+     },
+     "expected": {
+      "can_read": false
+     },
+     "basis": "stated",
+     "why": "Only you, or someone casting Identify.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [
+    {
+     "text": "You determine the book’s appearance and materials, such as a gilt-edged tome or a collection of vellum bound with twine.",
+     "kind": "story",
+     "reason": "how the spellbook looks"
+    }
+   ],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "wizard.spellcasting"
+  },
+  {
+   "name": "Ritual Adept",
+   "ruleset_id": "ritual_adept",
+   "subclass": null,
+   "level": 1,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 1: Ritual Adept",
+    "pages": [
+     78
+    ],
+    "quotes": [
+     "You can cast any spell as a Ritual if that spell has the Ritual tag and the spell is in your spellbook. You",
+     "needn’t have the spell prepared, but you must read from the book to cast a spell in this way."
+    ],
+    "related": [
+     {
+      "page": 104,
+      "quote": "takes 10 minutes longer to cast than normal"
+     }
+    ]
+   },
+   "numbers": {
+    "needs": [
+     "the Ritual tag",
+     "the spell in your spellbook",
+     "reading from the book"
+    ]
+   },
+   "cases": [
+    {
+     "id": "wizard.ritual_adept/unprepared",
+     "situation": "Detect Magic is in the book but not prepared.",
+     "inputs": {
+      "wizard_level": 1
+     },
+     "expected": {
+      "can_cast_as_ritual": true,
+      "slots_spent": 0,
+      "extra_minutes": 10
+     },
+     "basis": "derived",
+     "why": "A Ritual takes 10 minutes longer and no slot.",
+     "math": [],
+     "srd_lite": {
+      "says": "no Detect Magic",
+      "kind": "only the example changes; the rule stands",
+      "use_instead": "Contact Other Plane at level 9: a Ritual, no slot, 10 minutes longer",
+      "stated_in": "rulesets/srd-lite/ATTRIBUTION.md",
+      "quote": "SRD Lite has a reduced spell list of 117 supported spells, without consumables."
+     }
+    },
+    {
+     "id": "wizard.ritual_adept/without-book",
+     "situation": "The spellbook is lost.",
+     "inputs": {
+      "wizard_level": 1
+     },
+     "expected": {
+      "can_cast_this_way": false
+     },
+     "basis": "stated",
+     "why": "It must be read from the book.",
+     "math": []
+    },
+    {
+     "id": "wizard.ritual_adept/no-tag",
+     "situation": "Tries to cast Magic Missile as a Ritual.",
+     "inputs": {
+      "wizard_level": 1
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "No Ritual tag.",
+     "math": []
+    },
+    {
+     "id": "wizard.ritual_adept/not-in-book",
+     "situation": "Tries to cast a Wizard spell with the Ritual tag that isn't in the spellbook.",
+     "inputs": {
+      "wizard_level": 1
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "The spell must be in your spellbook.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "wizard.ritual_adept"
+  },
+  {
+   "name": "Arcane Recovery",
+   "ruleset_id": "arcane_recovery",
+   "subclass": null,
+   "level": 1,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 1: Arcane Recovery",
+    "pages": [
+     78
+    ],
+    "quotes": [
+     "When you finish a Short Rest, you can choose expended spell slots to recover. The spell slots can have a combined level equal to no more than half your Wizard level (round up), and none of the slots can be level 6 or higher.",
+     "Once you use this feature, you can’t do so again until you finish a Long Rest."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "trigger": "finishing a Short Rest",
+    "slots": "combined level up to half the Wizard level, rounded up; none level 6 or higher",
+    "uses_total": 1,
+    "refill": "Long Rest"
+   },
+   "cases": [
+    {
+     "id": "wizard.arcane_recovery/level-1",
+     "situation": "Level 1.",
+     "inputs": {
+      "wizard_level": 1
+     },
+     "expected": {
+      "combined_level": 1
+     },
+     "basis": "stated",
+     "why": "Half of 1, rounded up.",
+     "math": [
+      "half(wizard_level+1)==x['combined_level']"
+     ]
+    },
+    {
+     "id": "wizard.arcane_recovery/level-4",
+     "situation": "Level 4.",
+     "inputs": {
+      "wizard_level": 4
+     },
+     "expected": {
+      "combined_level": 2,
+      "choices": [
+       "one level 2",
+       "two level 1"
+      ]
+     },
+     "basis": "stated",
+     "why": "The book's own example.",
+     "math": [
+      "half(wizard_level+1)==x['combined_level']"
+     ]
+    },
+    {
+     "id": "wizard.arcane_recovery/level-9",
+     "situation": "Level 9 wants a level 3 and a level 2 slot back.",
+     "inputs": {
+      "wizard_level": 9
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "3 + 2 is 5, half of 9 rounded up.",
+     "math": [
+      "(3+2<=half(wizard_level+1))==x['allowed']"
+     ]
+    },
+    {
+     "id": "wizard.arcane_recovery/level-6-slot",
+     "situation": "Level 12 wants a level 6 slot back.",
+     "inputs": {
+      "wizard_level": 12
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "6 fits the total, but no slot of level 6 or higher.",
+     "math": []
+    },
+    {
+     "id": "wizard.arcane_recovery/again",
+     "situation": "Has used Arcane Recovery today; finishes a second Short Rest.",
+     "inputs": {
+      "wizard_level": 5
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "stated",
+     "why": "Long Rest.",
+     "math": []
+    },
+    {
+     "id": "wizard.arcane_recovery/unspent",
+     "situation": "No slots have been spent.",
+     "inputs": {
+      "wizard_level": 5
+     },
+     "expected": {
+      "slots_gained": 0
+     },
+     "basis": "stated",
+     "why": "Expended slots only.",
+     "math": []
+    },
+    {
+     "id": "wizard.arcane_recovery/unfinished-rest",
+     "situation": "Starts a Short Rest that is interrupted before it ends.",
+     "inputs": {
+      "wizard_level": 5
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "stated",
+     "why": "Only on finishing a Short Rest.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "wizard.arcane_recovery"
+  },
+  {
+   "name": "Scholar",
+   "ruleset_id": "scholar",
+   "subclass": null,
+   "level": 2,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 2: Scholar",
+    "pages": [
+     78
+    ],
+    "quotes": [
+     "Choose one of the following skills in which you have proficiency: Arcana, History, Investigation, Medicine, Nature, or Religion. You have Expertise in the chosen skill."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "expertise": 1,
+    "from_": [
+     "Arcana",
+     "History",
+     "Investigation",
+     "Medicine",
+     "Nature",
+     "Religion"
+    ]
+   },
+   "cases": [
+    {
+     "id": "wizard.scholar/arcana",
+     "situation": "Expertise in Arcana, Intelligence 16.",
+     "inputs": {
+      "wizard_level": 2,
+      "int": 16
+     },
+     "expected": {
+      "bonus": 7
+     },
+     "basis": "derived",
+     "why": "3 + 2 x 2.",
+     "math": [
+      "mod(int)+2*pb(level)==x['bonus']"
+     ]
+    },
+    {
+     "id": "wizard.scholar/insight",
+     "situation": "Chooses Insight.",
+     "inputs": {
+      "wizard_level": 2
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Not on the list.",
+     "math": []
+    },
+    {
+     "id": "wizard.scholar/not-proficient",
+     "situation": "Chooses History without proficiency.",
+     "inputs": {
+      "wizard_level": 2
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "A skill you have proficiency in.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "wizard.scholar"
+  },
+  {
+   "name": "Wizard Subclass",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": 3,
+   "repeated": "every class has one",
+   "changes": [
+    {
+     "level": 6,
+     "what": "subclass feature"
+    },
+    {
+     "level": 10,
+     "what": "subclass feature"
+    },
+    {
+     "level": 14,
+     "what": "subclass feature"
+    }
+   ],
+   "book": {
+    "heading": "Level 3: Wizard Subclass",
+    "pages": [
+     78,
+     79
+    ],
+    "quotes": [
+     "You gain a Wizard subclass of your choice. The Evoker subclass is detailed after this class’s description.",
+     "of your career, you gain each of your subclass’s features that are of your Wizard level or lower."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "choose": 1,
+    "options": [
+     "Evoker"
+    ],
+    "feature_levels": [
+     3,
+     6,
+     10,
+     14
+    ]
+   },
+   "cases": [
+    {
+     "id": "wizard.wizard_subclass/choose-at-3",
+     "situation": "Reaches Wizard 3 and chooses Evoker.",
+     "inputs": {
+      "wizard_level": 3
+     },
+     "expected": {
+      "gains": [
+       "Evocation Savant",
+       "Potent Cantrip"
+      ]
+     },
+     "basis": "stated",
+     "why": "The subclass's level 3 features.",
+     "math": []
+    },
+    {
+     "id": "wizard.wizard_subclass/level-2",
+     "situation": "Tries to choose at Wizard 2.",
+     "inputs": {
+      "wizard_level": 2
+     },
+     "expected": {
+      "can_choose": false
+     },
+     "basis": "stated",
+     "why": "Level 3.",
+     "math": []
+    },
+    {
+     "id": "wizard.wizard_subclass/two-classes",
+     "situation": "Wizard 3 with 6 levels in another class.",
+     "inputs": {
+      "wizard_level": 3,
+      "character_level": 9
+     },
+     "expected": {
+      "highest_subclass_feature_level": 3
+     },
+     "basis": "stated",
+     "why": "The Wizard level counts, not the character level.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "wizard.wizard_subclass"
+  },
+  {
+   "name": "Ability Score Improvement",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": 4,
+   "repeated": "every class has one",
+   "changes": [
+    {
+     "level": 8,
+     "what": "another feat"
+    },
+    {
+     "level": 12,
+     "what": "another feat"
+    },
+    {
+     "level": 16,
+     "what": "another feat"
+    }
+   ],
+   "book": {
+    "heading": "Level 4: Ability Score Improvement",
+    "pages": [
+     79
+    ],
+    "quotes": [
+     "You gain the Ability Score Improvement feat (see “Feats”) or another feat of your choice for which you qualify. You gain this feature again at Wizard levels 8, 12, and 16."
+    ],
+    "related": [
+     {
+      "page": 87,
+      "quote": "This feat can’t increase an ability score above 20."
+     },
+     {
+      "page": 23,
+      "quote": "When your Constitution modifier increases by 1, your Hit Point maximum increases by 1 for each level you have attained."
+     }
+    ]
+   },
+   "numbers": {
+    "gain": "one feat",
+    "feat": "+2 to one score or +1 to two",
+    "maximum": 20,
+    "levels": [
+     4,
+     8,
+     12,
+     16
+    ]
+   },
+   "cases": [
+    {
+     "id": "wizard.ability_score_improvement/two-to-one",
+     "situation": "Intelligence 16, +2 to Intelligence.",
+     "inputs": {
+      "wizard_level": 4,
+      "int": 16
+     },
+     "expected": {
+      "int": 18,
+      "modifier": 4
+     },
+     "basis": "derived",
+     "why": "A score of 18 gives +4.",
+     "math": [
+      "int+2==x['int']",
+      "mod(x['int'])==x['modifier']"
+     ]
+    },
+    {
+     "id": "wizard.ability_score_improvement/one-to-two",
+     "situation": "Intelligence 17 and Constitution 13, +1 to each.",
+     "inputs": {
+      "wizard_level": 4,
+      "int": 17,
+      "con": 13
+     },
+     "expected": {
+      "int": 18,
+      "con": 14,
+      "hit_point_maximum_gain": 4
+     },
+     "basis": "derived",
+     "why": "The Constitution modifier rises from +1 to +2, worth 1 Hit Point for each of 4 levels.",
+     "math": [
+      "(mod(x['con'])-mod(con))*level==x['hit_point_maximum_gain']"
+     ]
+    },
+    {
+     "id": "wizard.ability_score_improvement/maximum",
+     "situation": "Intelligence 19; puts +2 into Intelligence.",
+     "inputs": {
+      "wizard_level": 4,
+      "int": 19
+     },
+     "expected": {
+      "int": 20
+     },
+     "basis": "derived",
+     "why": "This feat can't raise a score above 20.",
+     "math": [
+      "min(int+2,20)==x['int']"
+     ]
+    },
+    {
+     "id": "wizard.ability_score_improvement/count",
+     "situation": "Feats from this feature by Wizard 16.",
+     "inputs": {
+      "wizard_level": 16
+     },
+     "expected": {
+      "count": 4
+     },
+     "basis": "stated",
+     "why": "Levels 4, 8, 12, and 16.",
+     "math": []
+    },
+    {
+     "id": "wizard.ability_score_improvement/between",
+     "situation": "Feats from this feature at Wizard 7, the level before the second.",
+     "inputs": {
+      "wizard_level": 7
+     },
+     "expected": {
+      "count": 1
+     },
+     "basis": "stated",
+     "why": "The second comes at level 8.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "wizard.ability_score_improvement"
+  },
+  {
+   "name": "Memorize Spell",
+   "ruleset_id": "memorize_spell",
+   "subclass": null,
+   "level": 5,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 5: Memorize Spell",
+    "pages": [
+     79
+    ],
+    "quotes": [
+     "Whenever you finish a Short Rest, you can study your spellbook and replace one of the level 1+ Wizard spells you have prepared for your Spellcasting feature with another level 1+ spell from the book."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "trigger": "every Short Rest",
+    "replace": "one prepared spell",
+    "with_": "another level 1+ spell from the spellbook"
+   },
+   "cases": [
+    {
+     "id": "wizard.memorize_spell/one",
+     "situation": "Finishes a Short Rest.",
+     "inputs": {
+      "wizard_level": 5
+     },
+     "expected": {
+      "replaced": 1,
+      "prepared": 9
+     },
+     "basis": "stated",
+     "why": "One; the number stays 9.",
+     "math": [
+      "T_prepared_spells[4]==x['prepared']"
+     ]
+    },
+    {
+     "id": "wizard.memorize_spell/two-rests",
+     "situation": "Two Short Rests in a day.",
+     "inputs": {
+      "wizard_level": 5
+     },
+     "expected": {
+      "replaced": 2
+     },
+     "basis": "stated",
+     "why": "Every time.",
+     "math": []
+    },
+    {
+     "id": "wizard.memorize_spell/two-at-once",
+     "situation": "Tries to replace two after one Short Rest.",
+     "inputs": {
+      "wizard_level": 5
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "One.",
+     "math": []
+    },
+    {
+     "id": "wizard.memorize_spell/not-in-book",
+     "situation": "Finishes a Short Rest and tries to replace a prepared spell with one that isn't in the spellbook.",
+     "inputs": {
+      "wizard_level": 5
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Another level 1+ spell from the book.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "wizard.memorize_spell"
+  },
+  {
+   "name": "Spell Mastery",
+   "ruleset_id": "spell_mastery",
+   "subclass": null,
+   "level": 18,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 18: Spell Mastery",
+    "pages": [
+     79
+    ],
+    "quotes": [
+     "Choose a level 1 and a level 2 spell in your spellbook that have a casting time of an action. You always have those spells prepared, and you can cast them at their lowest level without expending a spell slot. To cast either spell at a higher level, you must expend a spell slot.",
+     "Whenever you finish a Long Rest, you can study your spellbook and replace one of those spells with an eligible spell of the same level from the book."
+    ],
+    "related": [
+     {
+      "page": 78,
+      "quote": "If another Wizard feature gives you spells that you always have prepared, those spells don’t count against the number of spells you can prepare with this feature"
+     }
+    ]
+   },
+   "numbers": {
+    "spells": "one level 1 and one level 2, casting time of an action",
+    "cost": "none at the lowest level",
+    "change": "one after a Long Rest",
+    "from_": "the spellbook",
+    "always_prepared": "both"
+   },
+   "cases": [
+    {
+     "id": "wizard.spell_mastery/at-will",
+     "situation": "Casts Magic Missile, the mastered level 1 spell, three turns running.",
+     "inputs": {
+      "wizard_level": 18
+     },
+     "expected": {
+      "slots_spent": 0,
+      "darts_each": 3
+     },
+     "basis": "derived",
+     "why": "At its lowest level.",
+     "math": []
+    },
+    {
+     "id": "wizard.spell_mastery/higher",
+     "situation": "Casts it with a level 3 slot.",
+     "inputs": {
+      "wizard_level": 18
+     },
+     "expected": {
+      "slots_spent": 1,
+      "darts": 5
+     },
+     "basis": "derived",
+     "why": "A higher level takes a slot; one dart more for each level.",
+     "math": [
+      "3+(3-1)==x['darts']"
+     ]
+    },
+    {
+     "id": "wizard.spell_mastery/shield",
+     "situation": "Chooses Shield.",
+     "inputs": {
+      "wizard_level": 18
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "derived",
+     "why": "Shield's casting time is a Reaction.",
+     "math": []
+    },
+    {
+     "id": "wizard.spell_mastery/two-level-1",
+     "situation": "Tries to choose two level 1 spells.",
+     "inputs": {
+      "wizard_level": 18
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "One level 1 and one level 2 spell.",
+     "math": []
+    },
+    {
+     "id": "wizard.spell_mastery/not-in-book",
+     "situation": "Tries to choose a spell that isn't in the spellbook.",
+     "inputs": {
+      "wizard_level": 18
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Spells in your spellbook.",
+     "math": []
+    },
+    {
+     "id": "wizard.spell_mastery/always-prepared",
+     "situation": "Spells ready at level 18: chosen ones and the two mastered ones.",
+     "inputs": {
+      "wizard_level": 18
+     },
+     "expected": {
+      "chosen": 23,
+      "always_prepared": 2,
+      "total": 25
+     },
+     "basis": "derived",
+     "why": "Always prepared, on top of the number.",
+     "math": [
+      "T_prepared_spells[17]==x['chosen']",
+      "x['chosen']+x['always_prepared']==x['total']"
+     ]
+    },
+    {
+     "id": "wizard.spell_mastery/replace",
+     "situation": "Finishes a Long Rest and tries to replace both mastered spells.",
+     "inputs": {
+      "wizard_level": 18
+     },
+     "expected": {
+      "replaced": 1
+     },
+     "basis": "stated",
+     "why": "One each Long Rest.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "wizard.spell_mastery"
+  },
+  {
+   "name": "Epic Boon",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": 19,
+   "repeated": "every class has one",
+   "changes": [],
+   "book": {
+    "heading": "Level 19: Epic Boon",
+    "pages": [
+     79
+    ],
+    "quotes": [
+     "You gain an Epic Boon feat (see “Feats”) or another feat of your choice for which you qualify. Boon of Spell Recall is recommended."
+    ],
+    "related": [
+     {
+      "page": 88,
+      "quote": "If the number you roll is the same as the slot’s level, the slot isn’t expended."
+     }
+    ]
+   },
+   "numbers": {
+    "gain": "one feat",
+    "recommended": "Boon of Spell Recall",
+    "boon_score": "+1 to one score the feat allows, to a maximum of 30"
+   },
+   "cases": [
+    {
+     "id": "wizard.epic_boon/free-casting",
+     "situation": "Casts with a level 3 slot; the d4 shows 3.",
+     "inputs": {
+      "wizard_level": 19
+     },
+     "expected": {
+      "slot_expended": false
+     },
+     "basis": "derived",
+     "why": "The number matches the slot's level.",
+     "math": []
+    },
+    {
+     "id": "wizard.epic_boon/free-casting-miss",
+     "situation": "Casts with a level 3 slot; the d4 shows 1.",
+     "inputs": {
+      "wizard_level": 19
+     },
+     "expected": {
+      "slot_expended": true
+     },
+     "basis": "derived",
+     "why": "It must match.",
+     "math": []
+    },
+    {
+     "id": "wizard.epic_boon/level-18",
+     "situation": "Tries to take an Epic Boon feat at level 18.",
+     "inputs": {
+      "wizard_level": 18
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "derived",
+     "why": "Epic Boon feats need level 19.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "wizard.epic_boon"
+  },
+  {
+   "name": "Signature Spells",
+   "ruleset_id": "signature_spells",
+   "subclass": null,
+   "level": 20,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 20: Signature Spells",
+    "pages": [
+     79
+    ],
+    "quotes": [
+     "Choose two level 3 spells in your spellbook as your signature spells. You always have these spells prepared, and you can cast each of them once at level 3 without expending a spell slot. When you do so, you can’t cast them in this way again until you finish a Short or Long Rest. To cast either spell at a higher level, you must expend a spell slot."
+    ],
+    "related": [
+     {
+      "page": 78,
+      "quote": "If another Wizard feature gives you spells that you always have prepared, those spells don’t count against the number of spells you can prepare with this feature"
+     }
+    ]
+   },
+   "numbers": {
+    "spells": "two level 3 spells",
+    "free_casts": "each once at level 3",
+    "refill": "Short or Long Rest",
+    "from_": "the spellbook",
+    "always_prepared": "both"
+   },
+   "cases": [
+    {
+     "id": "wizard.signature_spells/both",
+     "situation": "Casts each once.",
+     "inputs": {
+      "wizard_level": 20
+     },
+     "expected": {
+      "slots_spent": 0
+     },
+     "basis": "stated",
+     "why": "Each has its own use.",
+     "math": []
+    },
+    {
+     "id": "wizard.signature_spells/again",
+     "situation": "Casts one a second time before resting.",
+     "inputs": {
+      "wizard_level": 20
+     },
+     "expected": {
+      "slots_spent": 1
+     },
+     "basis": "stated",
+     "why": "It needs a slot.",
+     "math": []
+    },
+    {
+     "id": "wizard.signature_spells/short-rest",
+     "situation": "Finishes a Short Rest.",
+     "inputs": {
+      "wizard_level": 20
+     },
+     "expected": {
+      "free_casts": 2
+     },
+     "basis": "stated",
+     "why": "Both come back.",
+     "math": []
+    },
+    {
+     "id": "wizard.signature_spells/higher",
+     "situation": "Casts one at level 5.",
+     "inputs": {
+      "wizard_level": 20
+     },
+     "expected": {
+      "slot_needed": 5
+     },
+     "basis": "stated",
+     "why": "A higher level takes a slot.",
+     "math": []
+    },
+    {
+     "id": "wizard.signature_spells/not-in-book",
+     "situation": "Tries to choose a level 3 spell that isn't in the spellbook.",
+     "inputs": {
+      "wizard_level": 20
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Spells in your spellbook.",
+     "math": []
+    },
+    {
+     "id": "wizard.signature_spells/always-prepared",
+     "situation": "Whether the two signature spells need a place on the prepared list.",
+     "inputs": {
+      "wizard_level": 20
+     },
+     "expected": {
+      "always_prepared": 2,
+      "places_used": 0
+     },
+     "basis": "derived",
+     "why": "Always prepared, and they don't count against the number.",
+     "math": []
+    },
+    {
+     "id": "wizard.signature_spells/long-rest",
+     "situation": "Both free casts used; finishes a Long Rest.",
+     "inputs": {
+      "wizard_level": 20
+     },
+     "expected": {
+      "free_casts": 2
+     },
+     "basis": "stated",
+     "why": "A Short or Long Rest.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "wizard.signature_spells"
+  },
+  {
+   "name": "Evocation Savant",
+   "ruleset_id": null,
+   "subclass": "evoker",
+   "level": 3,
+   "repeated": null,
+   "changes": [
+    {
+     "level": 5,
+     "what": "one more Evocation spell"
+    },
+    {
+     "level": 7,
+     "what": "one more Evocation spell"
+    },
+    {
+     "level": 9,
+     "what": "one more Evocation spell"
+    },
+    {
+     "level": 11,
+     "what": "one more Evocation spell"
+    },
+    {
+     "level": 13,
+     "what": "one more Evocation spell"
+    },
+    {
+     "level": 15,
+     "what": "one more Evocation spell"
+    },
+    {
+     "level": 17,
+     "what": "one more Evocation spell"
+    }
+   ],
+   "book": {
+    "heading": "Level 3: Evocation Savant",
+    "pages": [
+     82
+    ],
+    "quotes": [
+     "Choose two Wizard spells from the Evocation school, each of which must be no higher than level 2, and add them to your spellbook for free.",
+     "whenever you gain access to a new level of spell slots in this class, you can add one Wizard spell from the Evocation school to your spellbook for free. The chosen spell must be of a level for which you have spell slots."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "at_level_3": "two Evocation spells of level 1 or 2",
+    "later": "one Evocation spell at each new level of spell slots",
+    "cost": "free"
+   },
+   "cases": [
+    {
+     "id": "wizard.evoker.evocation_savant/level-3",
+     "situation": "Spells in the book at level 3, none copied.",
+     "inputs": {
+      "wizard_level": 3
+     },
+     "expected": {
+      "in_book": 12
+     },
+     "basis": "ruled",
+     "why": "6 + 4 + 2; level 3 adds only the two.",
+     "math": [
+      "6+2*(level-1)+2==x['in_book']"
+     ],
+     "rests_on": "wizard.evoker.evocation_savant/new-level-at-3"
+    },
+    {
+     "id": "wizard.evoker.evocation_savant/level-5",
+     "situation": "Reaches level 5.",
+     "inputs": {
+      "wizard_level": 5
+     },
+     "expected": {
+      "added_by_this_feature": 1,
+      "highest_level": 3
+     },
+     "basis": "stated",
+     "why": "Level 3 slots are new.",
+     "math": []
+    },
+    {
+     "id": "wizard.evoker.evocation_savant/level-6",
+     "situation": "Reaches level 6.",
+     "inputs": {
+      "wizard_level": 6
+     },
+     "expected": {
+      "added_by_this_feature": 0
+     },
+     "basis": "stated",
+     "why": "No new level of slots.",
+     "math": []
+    },
+    {
+     "id": "wizard.evoker.evocation_savant/level-17",
+     "situation": "Total added by level 17.",
+     "inputs": {
+      "wizard_level": 17
+     },
+     "expected": {
+      "total": 9
+     },
+     "basis": "ruled",
+     "why": "2, then one each at 5, 7, 9, 11, 13, 15 and 17.",
+     "math": [
+      "2+len(T_spell_slots[16])-2==x['total']"
+     ],
+     "rests_on": "wizard.evoker.evocation_savant/new-level-at-3"
+    },
+    {
+     "id": "wizard.evoker.evocation_savant/other-school",
+     "situation": "Tries to add an Illusion spell for free.",
+     "inputs": {
+      "wizard_level": 3
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "The Evocation school.",
+     "math": []
+    },
+    {
+     "id": "wizard.evoker.evocation_savant/level-3-spell",
+     "situation": "Level 3 tries to add a level 3 Evocation spell for free.",
+     "inputs": {
+      "wizard_level": 3
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "No higher than level 2.",
+     "math": []
+    }
+   ],
+   "unsettled": [
+    {
+     "id": "wizard.evoker.evocation_savant/new-level-at-3",
+     "question": "Level 3 brings this feature and the first level 2 slots together. Does the Wizard add only the two spells, or a third for the new slot level?",
+     "readings": [
+      "Two: the first sentence covers level 3, and the second starts with the next new slot level.",
+      "Three: level 2 slots are also a new level of spell slots."
+     ],
+     "page": 82,
+     "ruling": "Project ruling: two free spells at level 3, not three."
+    }
+   ],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "wizard.evoker.evocation_savant"
+  },
+  {
+   "name": "Potent Cantrip",
+   "ruleset_id": null,
+   "subclass": "evoker",
+   "level": 3,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 3: Potent Cantrip",
+    "pages": [
+     82
+    ],
+    "quotes": [
+     "When you cast a cantrip at a creature and you miss with the attack roll or the target succeeds on a saving throw against the cantrip, the target takes half the cantrip’s damage (if any) but suffers no additional effect from the cantrip."
+    ],
+    "related": [
+     {
+      "page": 187,
+      "quote": "round down if you end up with a fraction"
+     }
+    ]
+   },
+   "numbers": {
+    "trigger": "a cantrip misses or its save succeeds",
+    "effect": "half the damage and nothing else"
+   },
+   "cases": [
+    {
+     "id": "wizard.evoker.potent_cantrip/miss",
+     "situation": "Fire Bolt misses; the d10 shows 7.",
+     "inputs": {
+      "wizard_level": 3,
+      "d10": 7
+     },
+     "expected": {
+      "damage": 3
+     },
+     "basis": "stated",
+     "why": "Half, rounded down.",
+     "math": [
+      "half(d10)==x['damage']"
+     ]
+    },
+    {
+     "id": "wizard.evoker.potent_cantrip/ray-of-frost",
+     "situation": "Ray of Frost misses; the d8 shows 8.",
+     "inputs": {
+      "wizard_level": 3,
+      "d8": 8
+     },
+     "expected": {
+      "damage": 4,
+      "speed_reduced": false
+     },
+     "basis": "stated",
+     "why": "No additional effect.",
+     "math": [
+      "half(d8)==x['damage']"
+     ]
+    },
+    {
+     "id": "wizard.evoker.potent_cantrip/level-1-spell",
+     "situation": "Chromatic Orb misses.",
+     "inputs": {
+      "wizard_level": 3
+     },
+     "expected": {
+      "damage": 0
+     },
+     "basis": "stated",
+     "why": "Cantrips only.",
+     "math": []
+    },
+    {
+     "id": "wizard.evoker.potent_cantrip/level-5",
+     "situation": "Fire Bolt misses at level 5; the d10s show 7 and 4.",
+     "inputs": {
+      "wizard_level": 5,
+      "d10": [
+       7,
+       4
+      ]
+     },
+     "expected": {
+      "damage": 5
+     },
+     "basis": "derived",
+     "why": "Half of 11.",
+     "math": [
+      "half(sum(d10))==x['damage']"
+     ]
+    },
+    {
+     "id": "wizard.evoker.potent_cantrip/saved",
+     "situation": "A cantrip that calls for a save would deal 9 damage; the target succeeds.",
+     "inputs": {
+      "wizard_level": 3,
+      "damage": 9
+     },
+     "expected": {
+      "damage_taken": 4,
+      "other_effects": false
+     },
+     "basis": "stated",
+     "why": "Half, rounded down, and nothing else.",
+     "math": [
+      "half(damage)==x['damage_taken']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "wizard.evoker.potent_cantrip"
+  },
+  {
+   "name": "Sculpt Spells",
+   "ruleset_id": null,
+   "subclass": "evoker",
+   "level": 6,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 6: Sculpt Spells",
+    "pages": [
+     82
+    ],
+    "quotes": [
+     "When you cast an Evocation spell that affects other creatures that you can see, you can choose a number of them equal to 1 plus the spell’s level. The chosen creatures automatically succeed on their saving throws against the spell, and they take no damage if they would normally take half damage on a successful save."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "spells": "Evocation that affects other creatures you can see",
+    "protected": "1 + the spell’s level",
+    "effect": "automatic success, and no damage where a success means half"
+   },
+   "cases": [
+    {
+     "id": "wizard.evoker.sculpt_spells/fireball",
+     "situation": "Fireball with a level 3 slot catches five allies.",
+     "inputs": {
+      "wizard_level": 6
+     },
+     "expected": {
+      "protected": 4,
+      "their_damage": 0
+     },
+     "basis": "stated",
+     "why": "1 + 3.",
+     "math": [
+      "1+3==x['protected']"
+     ]
+    },
+    {
+     "id": "wizard.evoker.sculpt_spells/higher-slot",
+     "situation": "Level 9: Fireball with a level 5 slot catches seven allies.",
+     "inputs": {
+      "wizard_level": 9
+     },
+     "expected": {
+      "protected": 6
+     },
+     "basis": "derived",
+     "why": "1 + 5; the spell takes the slot's level.",
+     "math": [
+      "1+5==x['protected']"
+     ]
+    },
+    {
+     "id": "wizard.evoker.sculpt_spells/self",
+     "situation": "The Wizard stands in the area.",
+     "inputs": {
+      "wizard_level": 6
+     },
+     "expected": {
+      "can_choose_self": false
+     },
+     "basis": "stated",
+     "why": "“Other creatures.”",
+     "math": []
+    },
+    {
+     "id": "wizard.evoker.sculpt_spells/conjuration",
+     "situation": "Casts a Conjuration spell.",
+     "inputs": {
+      "wizard_level": 6
+     },
+     "expected": {
+      "protected": 0
+     },
+     "basis": "stated",
+     "why": "Evocation only.",
+     "math": []
+    },
+    {
+     "id": "wizard.evoker.sculpt_spells/unseen",
+     "situation": "An Invisible ally the Wizard can't see is in the area.",
+     "inputs": {
+      "wizard_level": 6
+     },
+     "expected": {
+      "can_choose": false
+     },
+     "basis": "stated",
+     "why": "Creatures you can see.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "wizard.evoker.sculpt_spells"
+  },
+  {
+   "name": "Empowered Evocation",
+   "ruleset_id": null,
+   "subclass": "evoker",
+   "level": 10,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 10: Empowered Evocation",
+    "pages": [
+     82
+    ],
+    "quotes": [
+     "Whenever you cast a Wizard spell from the Evocation school, you can add your Intelligence modifier to one damage roll of that spell."
+    ],
+    "related": [
+     {
+      "page": 16,
+      "quote": "roll the damage once for all the targets"
+     }
+    ]
+   },
+   "numbers": {
+    "bonus": "Intelligence modifier to one damage roll",
+    "spells": "Wizard spells of the Evocation school"
+   },
+   "cases": [
+    {
+     "id": "wizard.evoker.empowered_evocation/fireball",
+     "situation": "Fireball rolls 28 with Intelligence 20; two targets fail.",
+     "inputs": {
+      "wizard_level": 10,
+      "int": 20,
+      "roll": 28
+     },
+     "expected": {
+      "damage_each": 33
+     },
+     "basis": "derived",
+     "why": "One roll covers every target.",
+     "math": [
+      "roll+mod(int)==x['damage_each']"
+     ]
+    },
+    {
+     "id": "wizard.evoker.empowered_evocation/fire-bolt",
+     "situation": "Fire Bolt hits; the d10s show 6 and 2.",
+     "inputs": {
+      "wizard_level": 10,
+      "int": 20,
+      "d10": [
+       6,
+       2
+      ]
+     },
+     "expected": {
+      "damage": 13
+     },
+     "basis": "derived",
+     "why": "Fire Bolt is an Evocation cantrip.",
+     "math": [
+      "sum(d10)+mod(int)==x['damage']"
+     ]
+    },
+    {
+     "id": "wizard.evoker.empowered_evocation/scorching-ray",
+     "situation": "Three rays of Scorching Ray hit.",
+     "inputs": {
+      "wizard_level": 10,
+      "int": 20
+     },
+     "expected": {
+      "rays_with_bonus": 1
+     },
+     "basis": "stated",
+     "why": "One damage roll of the spell.",
+     "math": []
+    },
+    {
+     "id": "wizard.evoker.empowered_evocation/other-school",
+     "situation": "Casts Blight.",
+     "inputs": {
+      "wizard_level": 10
+     },
+     "expected": {
+      "bonus": 0
+     },
+     "basis": "derived",
+     "why": "Blight is Necromancy.",
+     "math": []
+    },
+    {
+     "id": "wizard.evoker.empowered_evocation/magic-missile",
+     "situation": "Magic Missile with a level 1 slot, all darts on one target, Intelligence 20; the d4s show 2, 3 and 4.",
+     "inputs": {
+      "wizard_level": 10,
+      "int": 20,
+      "d4": [
+       2,
+       3,
+       4
+      ]
+     },
+     "expected": {
+      "darts_with_bonus": 1,
+      "damage": 17
+     },
+     "basis": "ruled",
+     "why": "9 + 3 + 5.",
+     "math": [
+      "sum(d4)+3+mod(int)==x['damage']"
+     ],
+     "rests_on": "wizard.evoker.empowered_evocation/magic-missile"
+    }
+   ],
+   "unsettled": [
+    {
+     "id": "wizard.evoker.empowered_evocation/magic-missile",
+     "question": "Magic Missile's darts strike together. Does the Intelligence modifier go on one dart or on every dart?",
+     "readings": [
+      "One dart: each dart has its own damage, and the feature raises one damage roll. The rule for one shared roll names only effects with saving throws.",
+      "Every dart: they strike at the same time, so one roll serves them all."
+     ],
+     "page": [
+      82,
+      16
+     ],
+     "ruling": "Project ruling: the bonus goes on one dart."
+    }
+   ],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "wizard.evoker.empowered_evocation"
+  },
+  {
+   "name": "Overchannel",
+   "ruleset_id": null,
+   "subclass": "evoker",
+   "level": 14,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 14: Overchannel",
+    "pages": [
+     82
+    ],
+    "quotes": [
+     "When you cast a Wizard spell with a spell slot of levels 1–5 that deals damage, you can deal maximum damage with that spell on the turn you cast it.",
+     "The first time you do so, you suffer no adverse effect. If you use this feature again before you finish a Long Rest, you take 2d12 Necrotic damage for each level of the spell slot immediately after you cast it. This damage ignores Resistance and Immunity.",
+     "Each time you use this feature again before finishing a Long Rest, the Necrotic damage per spell level increases by 1d12."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "spells": "Wizard spells cast with a slot of levels 1 to 5",
+    "effect": "maximum damage on the turn you cast it",
+    "first_use": "free",
+    "second_use": "2d12 Necrotic per slot level",
+    "later": "+1d12 per slot level each time",
+    "reset": "Long Rest"
+   },
+   "cases": [
+    {
+     "id": "wizard.evoker.overchannel/fireball",
+     "situation": "Overchannels Fireball (8d6), Intelligence 20.",
+     "inputs": {
+      "wizard_level": 14,
+      "int": 20
+     },
+     "expected": {
+      "damage": 53,
+      "self_damage": 0
+     },
+     "basis": "derived",
+     "why": "48 + 5 from Empowered Evocation; the first use is free.",
+     "math": [
+      "8*6+mod(int)==x['damage']"
+     ]
+    },
+    {
+     "id": "wizard.evoker.overchannel/second",
+     "situation": "The second use, with a level 3 slot.",
+     "inputs": {
+      "wizard_level": 14
+     },
+     "expected": {
+      "self_damage": "6d12"
+     },
+     "basis": "stated",
+     "why": "2d12 x 3.",
+     "math": [
+      "2*3==6"
+     ]
+    },
+    {
+     "id": "wizard.evoker.overchannel/third",
+     "situation": "The third use, with a level 5 slot.",
+     "inputs": {
+      "wizard_level": 14
+     },
+     "expected": {
+      "self_damage": "15d12"
+     },
+     "basis": "stated",
+     "why": "3d12 x 5.",
+     "math": [
+      "3*5==15"
+     ]
+    },
+    {
+     "id": "wizard.evoker.overchannel/resistance",
+     "situation": "The Wizard has Resistance to Necrotic.",
+     "inputs": {
+      "wizard_level": 14
+     },
+     "expected": {
+      "self_damage_halved": false
+     },
+     "basis": "stated",
+     "why": "It ignores Resistance and Immunity.",
+     "math": []
+    },
+    {
+     "id": "wizard.evoker.overchannel/level-6",
+     "situation": "Tries Overchannel with a level 6 slot.",
+     "inputs": {
+      "wizard_level": 14
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Slots of levels 1 to 5.",
+     "math": []
+    },
+    {
+     "id": "wizard.evoker.overchannel/cantrip",
+     "situation": "Tries Overchannel with Fire Bolt.",
+     "inputs": {
+      "wizard_level": 14
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "It needs a spell slot.",
+     "math": []
+    },
+    {
+     "id": "wizard.evoker.overchannel/next-turn",
+     "situation": "An overchanneled Wall of Fire burns a creature on a later turn.",
+     "inputs": {
+      "wizard_level": 14
+     },
+     "expected": {
+      "maximum": false
+     },
+     "basis": "stated",
+     "why": "Only on the turn it is cast.",
+     "math": []
+    },
+    {
+     "id": "wizard.evoker.overchannel/long-rest",
+     "situation": "Finishes a Long Rest and uses it.",
+     "inputs": {
+      "wizard_level": 14
+     },
+     "expected": {
+      "self_damage": 0
+     },
+     "basis": "stated",
+     "why": "The count starts over.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "wizard.evoker.overchannel"
+  }
+ ]
+}

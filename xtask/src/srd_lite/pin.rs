@@ -22,7 +22,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use sylvia_base::json::{dumps, Dump};
 
-const READY: &str = "app-data/campaign/ready-campaigns.json";
+pub(super) const READY: &str = "app-data/campaign/ready-campaigns.json";
 const BUILDER_TEXTS: &str = "crates/sylvia-agent/src/builder/builder_texts.json";
 const REFERENCES: [(&str, &str); 2] = [
     ("last-cart-through", "app-data/skills/build_campaign_plan/references/combat-plan.json"),
@@ -56,7 +56,7 @@ pub(super) fn identity_pairs(rebound: &[Rebound]) -> Result<BTreeMap<String, Str
 }
 
 /// `text` with every key of `pairs` replaced, and how many replacements were made.
-fn substitute(text: &str, pairs: &BTreeMap<String, String>) -> (String, usize) {
+pub(super) fn substitute(text: &str, pairs: &BTreeMap<String, String>) -> (String, usize) {
     let mut out = text.to_owned();
     let mut count = 0;
     for (old, new) in pairs {

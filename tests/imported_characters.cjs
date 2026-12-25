@@ -181,7 +181,7 @@ test('characters and a persona from other apps are brought in and played with th
 
     // Files that aren't characters are refused in plain words, and nothing is saved.
     for (const [file, content] of /** @type {[string, Buffer | object][]} */ ([
-      ['lorebook.json', { entries: { 0: { uid: 0, key: ['tide'], content: 'The tide turns at noon.' } } }],
+      ['theme.json', { theme: 'Dusk', accent: '#7fa8c9' }],
       ['cut off.png', cardPicture(tamsin, card('Cut Off', {})).subarray(0, 90)],
     ])) {
       const refused = page.waitForResponse(
