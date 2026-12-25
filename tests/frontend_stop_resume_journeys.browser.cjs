@@ -123,15 +123,68 @@ async function failsOnEveryTry({ owner, page, ui }, { marker, says, boxSays, pic
   assert.equal(count(owner, 'submit_session_input'), 1);
 }
 
-test('a rejected sign-in says why and what to do, on the first try and on every Retry',
+const connection = (provider_id, name, mode) => ({ provider_id, preset_id: provider_id, name, mode,
+  signed_out_mark: `You’re not signed in to ${name}.`, base_url: 'https://example.invalid', credential_configured: true, header_count: 0, credential_error: null,
+  models: [{ id: 'model0', canonical_id: `${provider_id}/model0`, name: `${name} model`, transport: 'claude_code',
+    configured_context_window: 1000000, effective_context_window: 1000000, effective_context_source: 'configured' }] });
+
+test('a rejected sign-in says why and what to do on every try, and Settings marks the account until it is signed in',
   { timeout: TEST_TIMEOUT_MS }, async () => {
     await journey(async (played) => {
+      const { owner } = played;
+      owner.connections = [connection('claude_runtime', 'Claude', 'subscription'), connection('second', 'Second', 'api')];
       await failsOnEveryTry(played, { marker: '[signin]', picture: 'sign-in-rejected',
-        says: 'The provider rejected authentication. Sign in again',
-        boxSays: 'Sign in again or check the key in Settings, then retry.' });
+        says: 'Claude refused this sign-in. Sign in again in Settings, then retry. Saved work is kept.',
+        boxSays: 'Claude refused this sign-in. Sign in again in Settings, then retry. Saved work is kept.' });
       const { page } = played;
+      // The box's button goes straight to the account that needs it.
       await page.getByRole('button', { name: 'Open Settings', exact: true }).click();
-      await page.locator('[data-settings-panel="accounts"]').waitFor();
+      await page.getByText('Claude refused this sign-in. Sign in again.').waitFor();
+      await page.getByRole('button', { name: 'Back to your models' }).click();
+      const saved = name => page.locator('.saved-model-connection').filter({ hasText: `${name} model` });
+      await saved('Claude').getByText('Claude refused this sign-in.').waitFor();
+      assert.match(await saved('Claude').innerText(), /Can’t be used yet · 1,000,000/);
+      assert.match(await saved('Second').innerText(), /Saved · 1,000,000/);
+      assert.equal(await saved('Second').locator('.settings-note-warn').count(), 0);
+      await shot(page, 'sign-in-marked-in-settings');
+      await saved('Claude').getByRole('button', { name: 'Sign in again', exact: true }).click();
+      await page.getByText('Claude refused this sign-in. Sign in again.').waitFor();
+      await shot(page, 'sign-in-marked-account');
+      await page.getByRole('button', { name: 'Sign in again with Claude Code' }).click();
+      await page.locator('#claude-connection-status', { hasText: 'Finish sign-in in your browser' }).waitFor();
+      owner.signedIn();
+      await page.locator('#claude-connection-status', { hasText: 'Claude Code is signed in.' }).waitFor();
+      await page.getByRole('button', { name: 'Back to your models' }).click();
+      await saved('Claude').getByText('Saved · 1,000,000').waitFor();
+      assert.equal(await page.locator('.saved-model-connection .settings-note-warn').count(), 0);
+    });
+  });
+
+test('a refused key says so on every try, and its button opens that connection to enter a new one',
+  { timeout: TEST_TIMEOUT_MS }, async () => {
+    await journey(async (played) => {
+      const { owner, page } = played;
+      owner.connections = [connection('claude_runtime', 'Claude', 'subscription'), connection('second', 'Second', 'api')];
+      const says = 'The service refused this connection’s key. Enter a new key in Settings, then retry. Saved work is kept.';
+      await failsOnEveryTry(played, { marker: '[key]', picture: 'key-refused', says, boxSays: says });
+      await page.getByRole('button', { name: 'Open Settings', exact: true }).click();
+      await page.getByText('Using Second. Connection settings are shared by its models.').waitFor();
+      await page.locator('#provider-credential').waitFor();
+      await shot(page, 'key-refused-connection');
+    });
+  });
+
+test('Settings marks a saved account that nobody is signed in to, before anything is asked of it',
+  { timeout: TEST_TIMEOUT_MS }, async () => {
+    await journey(async ({ owner, page }) => {
+      owner.connections = [connection('claude_runtime', 'Claude', 'subscription')];
+      owner.claude = { signed_in: false, login_pending: false };
+      await page.locator('#home-settings-btn').click();
+      const saved = page.locator('.saved-model-connection');
+      await saved.getByText('You’re not signed in to Claude.').waitFor();
+      await shot(page, 'signed-out-marked-in-settings');
+      await saved.getByRole('button', { name: 'Sign in to Claude', exact: true }).click();
+      await page.getByRole('button', { name: 'Sign in with Claude Code' }).waitFor();
     });
   });
 

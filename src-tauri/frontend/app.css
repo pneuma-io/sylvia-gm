@@ -5978,6 +5978,9 @@ html[data-host-platform='linux']
 .saved-model-connection > p {
   padding-bottom: 10px;
 }
+.saved-model-connection > .connection-sign-in {
+  padding: 10px 0;
+}
 .saved-model-row {
   display: flex;
   align-items: center;

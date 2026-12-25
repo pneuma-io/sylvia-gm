@@ -2693,6 +2693,15 @@ test('every kind of provider failure says why the turn ended and what to do', ()
   }
 });
 
+test('a refused connection is named in the owner’s words, and its button opens it', () => {
+  const h = harness();
+  const says = 'ChatGPT refused this sign-in. Sign in again in Settings, then retry. Saved work is kept.';
+  const payload = { failure_category: 'auth_failure', sign_in: { provider_id: 'chatgpt_subscription', says } };
+  const { message, buttons } = h.retryCardContent(payload, 'interruption', null);
+  assert.ok(message.endsWith(` ${says}`), message);
+  assert.match(buttons, /data-action="open-connection-settings" data-provider-id="chatgpt_subscription"/);
+});
+
 test('a used-up allowance says when it resets, on the player’s clock', () => {
   const h = harness();
   const said = (resets_at) => h.retryCardContent(

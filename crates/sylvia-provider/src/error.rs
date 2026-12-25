@@ -243,6 +243,12 @@ pub struct ProviderError {
     pub busy: bool,
     /// Set on a rate limit that is the account's allowance used up, not a short pause.
     pub allowance: Option<UsedAllowance>,
+    /// Set on an authentication failure when nobody is signed in to the account, which is not the
+    /// service refusing a sign-in.
+    pub signed_out: bool,
+    /// The connection that needs a sign-in or a new key, for an authentication failure of a
+    /// connection the owner knows.
+    pub sign_in: Option<Box<crate::sign_in::SignInNeeded>>,
 }
 
 /// An account allowance that is used up, with what the provider said of when it resets.
@@ -287,6 +293,8 @@ impl ProviderError {
             local_runtime: false,
             busy: false,
             allowance: None,
+            signed_out: false,
+            sign_in: None,
         }
     }
 
@@ -318,6 +326,11 @@ impl ProviderError {
     /// `RateLimitError(message, retry_after)`.
     pub fn rate_limit(message: impl Into<String>, retry_after: Option<f64>) -> Self {
         Self { retry_after, ..Self::new(ErrorKind::RateLimit, message) }
+    }
+
+    /// An authentication failure because nobody is signed in to the account.
+    pub fn signed_out(message: impl Into<String>) -> Self {
+        Self { signed_out: true, ..Self::new(ErrorKind::Authentication, message) }
     }
 
     /// A rate limit that is the account's allowance used up, until `resets_at` when the provider said so.

@@ -39,6 +39,7 @@ use crate::json_value::text_of;
 use crate::lifecycle::{monotonic_ns, LifecycleTiming};
 use crate::provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
 use crate::runtime_process::resolve_path;
+use crate::sign_in::SignIn;
 use crate::types::{LiveContext, ModelInfo, ProviderResponse, ProviderStreamChunk, PyValue, ToolCall};
 use futures_util::StreamExt;
 use process::{CodexConnection, CodexError, RuntimeFault};
@@ -1216,8 +1217,7 @@ impl ChatGPTProvider {
         .await?;
         let signed_in = matches!(account.get("account"), Some(Json::Object(details)) if details.get("type").and_then(Json::as_str) == Some("chatgpt"));
         if !signed_in {
-            return Err(ProviderError::new(
-                ErrorKind::Authentication,
+            return Err(ProviderError::signed_out(
                 "Sign in to ChatGPT in Sylvia Settings to use this model.",
             )
             .into());
@@ -1425,6 +1425,10 @@ impl ChatGPTProvider {
                             Some("usageLimitExceeded") => ProviderError::allowance_used(
                                 "ChatGPT subscription allowance is unavailable. Try after it resets.",
                                 allowance_resets_at,
+                            ),
+                            Some("unauthorized") => ProviderError::new(
+                                ErrorKind::Authentication,
+                                SignIn::refused(crate::types::transport::CODEX_APP_SERVER).after_a_reply(),
                             ),
                             Some("contextWindowExceeded") => ProviderError::new(
                                 ErrorKind::TokenLimit,

@@ -7,6 +7,7 @@
 //! - [`provider`] holds the `Provider` contract and `FakeProvider`.
 //! - [`error`] holds `provider/_exceptions.py`.
 //! - [`reply`] holds the owner's player-facing sentence for each provider error.
+//! - [`sign_in`] holds the words for a connection that needs a sign-in or a new key.
 //! - [`retry`] holds `provider/_retry.py` and `provider/_retry_after.py`.
 //! - [`tool_delta`] holds `provider/_tool_delta.py`.
 //! - [`chat`] holds the Chat Completions transport (`provider/_openai_compat.py` without HTTP).
@@ -73,6 +74,7 @@ pub mod routes;
 pub mod runtime_process;
 pub mod runtime_text;
 mod sdk_models;
+pub mod sign_in;
 pub mod speed;
 pub mod sse;
 pub mod timestamp;

@@ -2089,6 +2089,9 @@ pub fn runtime_failure(event: &JsonMap) -> ProviderError {
         .to_lowercase();
     let status_is = |codes: &[i64]| status.is_some_and(|status| codes.contains(&status));
     let any = |words: &[&str]| words.iter().any(|word| text.contains(word));
+    if status.is_none() && any(&["not logged in", "login required"]) {
+        return ProviderError::signed_out("Sign in again through the Claude runtime. Saved work is kept.");
+    }
     if status_is(&[401, 403]) || any(&["not logged in", "authentication", "login required", "oauth"]) {
         return ProviderError::new(
             ErrorKind::Authentication,

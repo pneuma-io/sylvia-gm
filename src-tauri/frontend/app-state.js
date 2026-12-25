@@ -51,6 +51,7 @@
     savedModelNotice: null,
     pendingChatGPTModelId: null,
     pendingClaudeModel: null,
+    signedOutAccounts: new Set(), // provider ids of the accounts that last said nobody is signed in
     adminAuditEnabled: false,
     adminAuditTraces: [],
     adminAuditRawTraceCount: 0,

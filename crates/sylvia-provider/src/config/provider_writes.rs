@@ -388,6 +388,7 @@ pub fn save_provider_settings(
         }
     }
     let supplied = request.credential.as_str().map(|value| text::strip(value).to_owned()).unwrap_or_default();
+    let new_credential = !supplied.is_empty() || given(&request.headers);
 
     let providers = document.get_str("providers").expect("set above");
     let existing = match mapping_get(Some(providers), &profile_id) {
@@ -609,6 +610,10 @@ pub fn save_provider_settings(
         ("models", Data::List(updated_models)),
     ]);
     set(get_mut(&mut document, "providers").expect("set above"), &profile_id, entry);
+    // The refused key is gone; the next reply tells whether the new one is taken.
+    if new_credential {
+        mark_sign_in(&mut document, &profile_id, false);
+    }
     write_user_settings(sources.seal, config_path, &document)?;
     Ok(dict(vec![
         ("provider_id", text(&profile_id)),
@@ -768,6 +773,54 @@ pub fn clear_session_model_once_settings(
     Ok(true)
 }
 
+/// The connections whose sign-in or key the service refused, saved so the mark outlives a restart.
+const REFUSED_SIGN_INS: &str = "refused_sign_ins";
+
+/// Whether the settings `document` says that the service refused this connection's sign-in or key.
+pub fn sign_in_refused(document: &Data, provider_id: &str) -> bool {
+    match document.get_str(REFUSED_SIGN_INS) {
+        Some(Data::List(ids)) => ids.iter().any(|id| id.as_str() == Some(provider_id)),
+        _ => false,
+    }
+}
+
+/// `document` with this connection's refusal noted or taken away; whether anything changed.
+fn mark_sign_in(document: &mut Data, provider_id: &str, refused: bool) -> bool {
+    if sign_in_refused(document, provider_id) == refused {
+        return false;
+    }
+    let mut ids = match document.get_str(REFUSED_SIGN_INS) {
+        Some(Data::List(ids)) => ids.clone(),
+        _ => Vec::new(),
+    };
+    ids.retain(|id| id.as_str() != Some(provider_id));
+    if refused {
+        ids.push(text(provider_id));
+    }
+    if ids.is_empty() {
+        pop(document, &text(REFUSED_SIGN_INS));
+    } else {
+        set(document, REFUSED_SIGN_INS, Data::List(ids));
+    }
+    true
+}
+
+/// Note that the service refused this connection's sign-in or key, or that it took it. The file is
+/// written only when that is news.
+pub fn note_sign_in(
+    sources: ConfigSources<'_>,
+    config_path: &Path,
+    provider_id: &str,
+    refused: bool,
+) -> Result<(), ConfigFailure> {
+    let _guard = CONFIG_LOCK.acquire();
+    let mut document = read_user_settings(sources.seal, config_path)?;
+    if mark_sign_in(&mut document, provider_id, refused) {
+        write_user_settings(sources.seal, config_path, &document)?;
+    }
+    Ok(())
+}
+
 /// `remove_provider_settings(config_path, provider_id)`: one owner-local connection, its
 /// private values, and the default and one-turn selections that named it.
 pub fn remove_provider_settings(
@@ -784,6 +837,7 @@ pub fn remove_provider_settings(
     if let Some(providers) = get_mut(&mut document, "providers").filter(|value| value.as_dict().is_some()) {
         pop(providers, &key);
     }
+    mark_sign_in(&mut document, provider_id, false);
     let names_provider = |selection: &Data| {
         selection.as_dict().is_some()
             && selection.get_str("provider_id").is_some_and(|id| data_key_eq(id, &key))

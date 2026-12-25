@@ -331,7 +331,8 @@ fn failure_category(error: &SessionFailure, cancelled: bool) -> String {
 
 /// What a failed turn's terminal keeps besides its category, so the story can say why it ended: the last
 /// `mistake` of a turn that stopped to ask the player, or the `allowance_used` of an account whose allowance
-/// is used up (`resets_at` is null when the provider gave no time).
+/// is used up (`resets_at` is null when the provider gave no time), or the connection that needs a sign-in
+/// or a new key (`sign_in`: its id, and what the player is told).
 fn terminal_detail(error: &SessionFailure) -> Option<(&'static str, Json)> {
     match error {
         SessionFailure::Turn(TurnFailure::Coded(error)) => {
@@ -339,6 +340,10 @@ fn terminal_detail(error: &SessionFailure) -> Option<(&'static str, Json)> {
                 .map(|mistake| ("mistake", json!(mistake)))
         }
         SessionFailure::Turn(TurnFailure::Provider(error)) => {
+            if let Some(needed) = &error.sign_in {
+                let says = needed.sign_in.after_a_reply();
+                return Some(("sign_in", json!({"provider_id": needed.provider_id, "says": says})));
+            }
             error.allowance.map(|used| ("allowance_used", json!({"resets_at": used.resets_at})))
         }
         _ => None,
@@ -778,6 +783,19 @@ mod tests {
         }
         let paused = sylvia_provider::error::ProviderError::rate_limit("a moment", Some(3.0));
         assert_eq!(terminal_detail(&SessionFailure::Turn(TurnFailure::Provider(paused))), None);
+    }
+
+    #[test]
+    fn a_refused_sign_in_is_kept_with_its_connection_and_words() {
+        use sylvia_provider::{error::ProviderError, sign_in::SignIn, sign_in::SignInNeeded};
+        let mut error = ProviderError::signed_out("sign in");
+        let sign_in = SignIn::Refused("Claude");
+        error.sign_in = Some(Box::new(SignInNeeded { provider_id: "claude_runtime".into(), sign_in }));
+        let says = "Claude refused this sign-in. Sign in again in Settings, then retry. Saved work is kept.";
+        assert_eq!(
+            terminal_detail(&SessionFailure::Turn(TurnFailure::Provider(error))),
+            Some(("sign_in", json!({"provider_id": "claude_runtime", "says": says})))
+        );
     }
 
     #[test]

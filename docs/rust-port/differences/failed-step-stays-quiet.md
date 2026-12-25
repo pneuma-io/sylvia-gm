@@ -1,6 +1,6 @@
 # The Game Master's own failed step stays out of the story
 
-- Part: Play, the story
+- Part: Playing
 - Why: a step the Game Master puts right by itself read as "Sylvia could not complete this action. Try
   again.", with nothing for the player to try.
 - Test: `crates/sylvia-owner/tests/failed_step.rs`, and "a step that was not carried out speaks only when

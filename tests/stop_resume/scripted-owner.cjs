@@ -7,7 +7,7 @@
 //
 // Its GM follows the markers of JourneyGM in tests/stop_resume_owner_fixture.py: a message
 // containing [hold] waits until Stop, [fail] fails once with a provider error, [late] waits until
-// the test calls release(); [signin], [limit] and [limit-told] fail every time with a rejected sign-in, a
+// the test calls release(); [signin], [key], [limit] and [limit-told] fail every time with a refused sign-in, a refused key, a
 // used-up allowance, and one whose reset is told; any other message is answered at once. gate() delays
 // one chosen read so a test can make a response arrive late. It has no timers, so tests wait on state,
 // not time.
@@ -22,10 +22,15 @@ const FAILURE = 'provider_error: Your message was saved. Sylvia could not connec
 
 // Failures that every try meets: the owner's sentence, and what the turn's saved end keeps of it.
 const RESETS_IN_SECONDS = 3 * 86_400;
+const CANT_BE_USED = 'Its models can’t be used until that is put right.';
 const PLAY_ON = ' To play on before then, choose another model for this chat. Saved work is kept.';
+const refused = (provider_id, words) => {
+  const says = `${words}, then retry. Saved work is kept.`;
+  return { sentence: says, end: { failure_category: 'auth_failure', sign_in: { provider_id, says } } };
+};
 const LASTING = {
-  '[signin]': () => ({ sentence: 'The provider rejected authentication. Sign in again or check the API key ' +
-    'for this connection in Settings. Saved work is kept.', end: { failure_category: 'auth_failure' } }),
+  '[signin]': () => refused('claude_runtime', 'Claude refused this sign-in. Sign in again in Settings'),
+  '[key]': () => refused('second', 'The service refused this connection’s key. Enter a new key in Settings'),
   '[limit]': () => ({ sentence: "Your allowance with this provider is used up. The provider didn't say when it " +
     'resets; your account page with the provider can show it.' + PLAY_ON,
     end: { failure_category: 'rate_limit', allowance_used: { resets_at: null } } }),
@@ -73,6 +78,8 @@ class ScriptedOwner {
     this.waiters = [];
     this.ordinal = 100;
     this.lastingFailures = 0;
+    this.connections = [];
+    this.claude = { signed_in: true, login_pending: false };
   }
 
   #campaign(name, index) {
@@ -99,6 +106,8 @@ class ScriptedOwner {
   settled(name) { return this.#until(() => this.campaign(name).attempt?.status !== 'working'); }
 
   // Wait until `count` replies have failed on a failure that every try meets.
+  /** The player finished signing in to Claude in the browser. */
+  signedIn() { this.claude = { signed_in: true, login_pending: false }; }
   failedTries(count) { return this.#until(() => this.lastingFailures >= count); }
 
   // Finish a [late] reply for the named campaign.
@@ -233,6 +242,12 @@ class ScriptedOwner {
       if (lasting(text)) {
         attempt.status = 'failed';
         this.lastingFailures += 1;
+        const { sign_in } = lasting(text).end;
+        const connection = this.connections.find(({ provider_id }) => provider_id === sign_in?.provider_id);
+        if (connection) {
+          const says = `${sign_in.says.split('.')[0]}.`;
+          connection.sign_in_refused = { says, mark: `${says} ${CANT_BE_USED}` };
+        }
         // Only the command that sent the message says it was saved.
         rejectReply(new Rejection('provider_error: ' + (attempt.retry_id ? '' : 'Your message was saved. ') +
           lasting(text).sentence));
@@ -265,11 +280,19 @@ class ScriptedOwner {
     record_local_fault: () => ({ status: 'recorded' }),
     application_info: () => ({ product_name: 'Sylvia GM', version: '0.0.0-scripted',
       release_channel: 'scripted owner', signing_status: 'unsigned', platform: 'windows' }),
-    provider_settings: () => ({ presets: [], configured: [], default_model: null,
-      chat_defaults: { reasoning_effort: null, speed: null }, model_defaults: [] }),
-    // The Accounts settings ask for these.
+    provider_settings: function () { return { presets: [], configured: this.connections, default_model: null,
+      chat_defaults: { reasoning_effort: null, speed: null }, model_defaults: [] }; },
     chatgpt_connection: () => ({ signed_in: false }),
-    claude_connection: () => ({ signed_in: false }),
+    // Signing in again signs a refused sign-in out first; the browser's part ends with `signedIn()`.
+    claude_connection: function ({ action }) {
+      const claude = this.connections.find(connection => connection.provider_id === 'claude_runtime');
+      if (action === 'login') {
+        this.claude = { signed_in: false, login_pending: true };
+        if (claude) delete claude.sign_in_refused;
+      }
+      return { installed: true, supported: true, version: '2.0.0', auth_method: 'claude.ai',
+        billing: 'subscription', install: { state: 'idle' }, message: '', ...this.claude };
+    },
     model_choices: () => [{ provider_id: PROVIDER, provider_name: 'Test Transport', model_id: MODEL,
       model_name: 'Model 0', context_window: 8192, capability_registry_version: 'sylvia.capability.registry.v1',
       capability_tier_id: null, capability_evidence_sha256: null }],

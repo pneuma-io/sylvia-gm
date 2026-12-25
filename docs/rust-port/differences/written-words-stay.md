@@ -1,6 +1,6 @@
 # A reply's words stay on the page while they are saved
 
-- Part: Play, the story
+- Part: Playing
 - Why: the last paragraph of a reply left the page when the reply ended and came back once the chat's
   history had it, seconds later on a slow computer.
 - Test: "the words of a reply stay on the page from the moment they are written until the history has

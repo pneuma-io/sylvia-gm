@@ -588,6 +588,14 @@ async fn what_waiting_cannot_fix_is_not_retried() {
     assert_eq!(run.error.unwrap().0, "RateLimitError");
     assert_eq!(run.allowance, Some(UsedAllowance { resets_at: None }));
     assert!(run.waits.is_empty());
+    // Codex tells a refused sign-in from other failed turns.
+    let refused = json!({"method": "turn/start", "result": {"turn": {"id": "tu1"}}, "after": [
+        {"method": "turn/completed", "params": {"threadId": "th1", "turn": {"id": "tu1", "status": "failed",
+            "error": {"message": "refused", "codexErrorInfo": "unauthorized"}}}}]});
+    let home = Home::new("refused-sign-in", vec![account(), thread_start(), inject(), refused]);
+    let run = play(&home, &home.executable, true).await;
+    assert_eq!(run.error.unwrap().0, "AuthenticationError");
+    assert!(run.waits.is_empty());
     // Codex reports the account's windows before the turn fails: the last of the used-up ones to reset.
     let window = |used: i64, resets_at: i64| json!({"usedPercent": used, "resetsAt": resets_at});
     for (primary, secondary, resets_at) in [

@@ -4,7 +4,7 @@
   'use strict';
   // ---- Imports ----
   const { lateBound, state } = window.SylviaState;
-  const { $, escapeHtml, friendlyCommandError, narrationProjectionIdentity, renderNarrationMarkdown } =
+  const { $, escapeHtml, friendlyCommandError, narrationProjectionIdentity, renderNarrationMarkdown, whenText } =
     window.SylviaDom;
   const {
     activityIsWorking,
@@ -57,7 +57,10 @@
       'settlePendingCampaignStart',
       'startPendingCampaign',
     ]);
-  const { openSettings } = lateBound('SylviaSettingsProviders', ['openSettings']);
+  const { openConnectionSettings, openSettings } = lateBound('SylviaSettingsProviders', [
+    'openConnectionSettings',
+    'openSettings',
+  ]);
   const { projectedSpellSummaries } = lateBound('SylviaPanelCards', ['projectedSpellSummaries']);
   const { clearAcceptedInput, renderResponseBlocks, respondToPlayerAction, retry, submitInput } = lateBound(
     'SylviaPlayLoop',
@@ -2090,6 +2093,7 @@
   // What ended a turn and what the player can do about it, by the `failure_category` its end is saved with.
   /** @type {Record<string, string>} */
   const FAILURE_REASONS = {
+    // Only a turn whose end doesn't say which connection it was.
     auth_failure:
       'The provider didn’t accept this connection’s sign-in or API key. ' +
       'Sign in again or check the key in Settings, then retry.',
@@ -2108,23 +2112,13 @@
       'Retry; if it happens again, choose another model for this chat.',
   };
   /**
-   * When an account's allowance can be used again, on the player's own clock: the time today, or the day too.
-   * @param {number} resetsAt  seconds since the Unix epoch
-   */
-  function allowanceResetTime(resetsAt) {
-    const reset = new Date(resetsAt * 1000);
-    /** @type {Intl.DateTimeFormatOptions} */
-    const clock = { hour: 'numeric', minute: '2-digit' };
-    return reset.toDateString() === new Date().toDateString()
-      ? `at ${reset.toLocaleTimeString(undefined, clock)}`
-      : `on ${reset.toLocaleString(undefined, { weekday: 'long', day: 'numeric', month: 'long', ...clock })}`;
-  }
-  /**
    * Why a saved turn ended and what to do about it, from its terminal; empty when that says nothing more.
    * @param {JsonRecord | null | undefined} terminal
    */
   function failureReason(terminal) {
     const used = terminal?.allowance_used;
+    // The owner's own words for the connection that needs a sign-in or a new key.
+    if (terminal?.sign_in) return terminal.sign_in.says;
     if (!used) return FAILURE_REASONS[terminal?.failure_category] || '';
     const spent = 'Your allowance with this provider is used up.';
     const another = 'or choose another model for this chat to play on now.';
@@ -2134,7 +2128,7 @@
         `Retry after that, ${another}`
       );
     if (used.resets_at * 1000 <= Date.now()) return `${spent} It should have reset by now, so you can retry.`;
-    return `${spent} It resets ${allowanceResetTime(used.resets_at)}. Retry then, ${another}`;
+    return `${spent} It resets ${whenText(used.resets_at * 1000)}. Retry then, ${another}`;
   }
   /**
    * The interrupted turn's own question and choices.
@@ -2161,7 +2155,10 @@
     const unfinished = creature ? `${creature}’s turn` : null;
     const reason = failureReason(payload);
     const settings =
-      payload.failure_category === 'auth_failure' ? button('open-connection-settings', 'Open Settings') : '';
+      payload.failure_category === 'auth_failure'
+        ? `<button class="btn btn-secondary btn-sm" data-action="open-connection-settings" ` +
+          `data-provider-id="${escapeHtml(payload.sign_in?.provider_id)}">Open Settings</button>`
+        : '';
     const ended =
       payload.recovery_kind === 'opening'
         ? 'Campaign opening narration was interrupted. The campaign is saved; retry the opening.'
@@ -2211,7 +2208,8 @@
       });
     });
     container.querySelectorAll('[data-action="open-connection-settings"]').forEach((button) => {
-      replaceClickHandler(button, () => openSettings('accounts'));
+      const providerId = button.dataset.providerId;
+      replaceClickHandler(button, () => (providerId ? openConnectionSettings(providerId) : openSettings('models')));
     });
     container.querySelectorAll('[data-action="leave-interrupted-turn"]').forEach((button) => {
       replaceClickHandler(button, () => {
