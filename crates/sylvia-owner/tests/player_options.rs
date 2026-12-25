@@ -787,7 +787,7 @@ fn a_queued_step_is_named_with_its_picks() {
         for (index, step) in steps.iter_mut().enumerate() {
             step["step_id"] = json!(format!("step-{index}"));
         }
-        let owner = AuthoritySequences::new(store.clone(), OWNER);
+        let owner = AuthoritySequences::new(&store, OWNER);
         let request = ComposeRequest {
             campaign_id: CAMPAIGN.into(),
             session_id: "crew-session".into(),

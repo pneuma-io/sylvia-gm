@@ -227,7 +227,7 @@ fn a_choice_with_both_a_list_and_a_range_is_found() {
 
 #[test]
 fn a_choice_reads_the_input_it_depends_on_and_no_other() {
-    let by_flag = "'4 if flag == \"red\" else 2'";
+    let by_flag = "'if(flag == \"red\", 4, 2)'";
     let with = |max: &str, per: &str| {
         let height = format!("          max: {max}\n{per}");
         findings_after(replaced("          max: actor_state.rank\n", &height))
