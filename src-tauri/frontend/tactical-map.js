@@ -993,6 +993,7 @@
     const chosenTargets = limit ? selection.targets || [] : [];
     const nameSlots =
       continuous && Array.isArray(data.entities) ? tacticalNameSlots(data.entities, dimensions) : new Map();
+    const spots = continuous && Array.isArray(data.entities) ? sharedSpots(data.entities, dimensions) : new Map();
     const entities = Array.isArray(data.entities)
       ? data.entities
           .map((item) => {
@@ -1032,7 +1033,7 @@
                 item.position,
                 dimensions,
                 continuous ? null : undefined,
-              )}${continuous ? coordinateBodyStyle(item, dimensions, view.zoom) : ''}">${mapTokenDecorations(surface, item)}<span class="map-token-label" aria-hidden="true">${escapeHtml(actorInitials(label))}</span>` +
+              )}${continuous ? coordinateBodyStyle(item, dimensions, view.zoom, spots.get(item.id)) : ''}">${mapTokenDecorations(surface, item)}<span class="map-token-label" aria-hidden="true">${escapeHtml(actorInitials(label))}</span>` +
               `<span class="map-name-label" aria-hidden="true"${nameSlot?.width ? ` style="--name-room:${nameSlot.width}px"` : ''}>` +
               `${escapeHtml(label)}</span>` +
               (continuous && space?.status === 'unavailable'
@@ -1213,22 +1214,71 @@
     );
   }
   // Occupied space uses the owner's declared diameter; physical clearance remains separate.
-  /** @param {JsonRecord} entity @param {Dimensions} dimensions */
-  function coordinateBodyStyle(entity, dimensions, zoom = 1) {
-    const space = entity.occupied_space;
-    const interaction = `;--coordinate-hit-size:${28 / zoom}px`;
-    if (space) {
-      const size = space.status === 'declared' ? (space.diameter * 32) / dimensions.cellSize : 18;
-      return `;width:${size}px;height:${size}px;border-radius:50%;transform:translate(-50%, -50%)${interaction}`;
-    }
-    const footprint = entity.footprint;
-    const scale = 32 / dimensions.cellSize;
-    const width = footprint.kind === 'circle' ? footprint.radius * 2 : footprint.half_extents[0] * 2;
-    const depth = footprint.kind === 'circle' ? footprint.radius * 2 : footprint.half_extents[1] * 2;
+  /**
+   * @param {JsonRecord} entity @param {Dimensions} dimensions @param {number} [zoom]
+   * @param {{ shift?: number[], scale?: number, reach?: number, over?: boolean } | null} [spot]
+   */
+  function coordinateBodyStyle(entity, dimensions, zoom = 1, spot = null) {
+    const [width, depth] = coordinateBodySize(entity, dimensions).map((side) => side * (spot?.scale || 1));
+    const round = entity.occupied_space || entity.footprint.kind === 'circle';
+    const [x, y] = spot?.shift || [0, 0];
+    const place = x || y ? `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))` : 'translate(-50%, -50%)';
     return (
-      `;width:${width * scale}px;height:${depth * scale}px;` +
-      `border-radius:${footprint.kind === 'circle' ? '50%' : '3px'};transform:translate(-50%, -50%)${interaction}`
+      `;width:${width}px;height:${depth}px;border-radius:${round ? '50%' : '3px'};transform:${place}` +
+      `;--coordinate-hit-size:${Math.min(28 / zoom, spot?.reach || Infinity)}px${spot?.over ? ';z-index:9' : ''}`
     );
+  }
+  /** @param {JsonRecord} entity @param {Dimensions} dimensions @returns {[number, number]} */
+  function coordinateBodySize(entity, dimensions) {
+    const scale = 32 / dimensions.cellSize;
+    const space = entity.occupied_space;
+    if (space) return space.status === 'declared' ? [space.diameter * scale, space.diameter * scale] : [18, 18];
+    const footprint = entity.footprint;
+    if (footprint.kind === 'circle') return [footprint.radius * 2 * scale, footprint.radius * 2 * scale];
+    return [footprint.half_extents[0] * 2 * scale, footprint.half_extents[1] * 2 * scale];
+  }
+  /**
+   * How to draw the figures that stand on one spot, so that each can be seen and picked: those of about
+   * one size smaller and side by side, and a small one over a much larger one. Only the drawing moves:
+   * every distance, line and label still goes by the saved place. A figure alone on its spot has no entry.
+   * @param {JsonRecord[]} entities @param {Dimensions} dimensions
+   * @returns {Map<string, { shift?: number[], scale?: number, reach?: number, over?: boolean }>}
+   */
+  function sharedSpots(entities, dimensions) {
+    const spots = new Map();
+    const bodies = entities
+      .filter((item) => Array.isArray(item.position) && item.position.slice(0, 2).every(Number.isFinite))
+      .map((item) => ({
+        id: item.id,
+        size: Math.min(...coordinateBodySize(item, dimensions)),
+        x: (item.position[0] * 32) / dimensions.cellSize,
+        y: (item.position[1] * 32) / dimensions.cellSize,
+        down: Number(creatureDefeated(item.id)),
+      }))
+      // The larger first; among equals a defeated one last, so the living keep their place in a group.
+      .sort((a, b) => b.size - a.size || a.down - b.down);
+    /** @type {(typeof bodies)[]} */
+    const groups = [];
+    for (const body of bodies) {
+      const away = (/** @type {(typeof bodies)[0]} */ other) => Math.hypot(body.x - other.x, body.y - other.y);
+      const group = groups.find(([first]) => first.size < body.size * 1.5 && away(first) < body.size * 0.4);
+      if (group) group.push(body);
+      else groups.push([body]);
+      if (bodies.some((other) => other.size >= body.size * 1.5 && away(other) < other.size / 2))
+        spots.set(body.id, { over: true });
+    }
+    for (const group of groups.filter((all) => all.length > 1)) {
+      const size = group[0].size;
+      const out = size * 0.4;
+      // Neighbours about the middle are this far apart, so no figure's place to press covers another's.
+      const reach = 2 * out * Math.sin(Math.PI / group.length);
+      group.forEach((body, index) => {
+        const angle = Math.PI / 4 + (index * 2 * Math.PI) / group.length;
+        const shift = [Math.cos(angle), Math.sin(angle)].map((part) => Math.round(part * out * 100) / 100);
+        spots.set(body.id, { ...spots.get(body.id), shift, scale: 0.6, reach: Math.max(reach, size * 0.6) });
+      });
+    }
+    return spots;
   }
   // Coordinate fields provide precise and keyboard-accessible 3D intent without grid snapping.
   /** @param {JsonRecord} data @param {JsonRecord} selection */
