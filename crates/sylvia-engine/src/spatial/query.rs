@@ -216,7 +216,9 @@ fn area_prism(value: &Json, bounds: &Bounds, code: &'static str, path: &str) -> 
     }))
 }
 
-/// The query-only volumes, or a scene shape.
+/// An area a query or an effect names. A sphere, cone, cylinder or prism has to start on the map and
+/// may reach past its edge; a box has to fit inside it. A cylinder saved in a scene is checked by
+/// [`shape`] alone, and has to fit.
 fn area_shape(value: &Json, bounds: &Bounds, code: &'static str, path: &str) -> Admit<Json> {
     let kind = value.as_object().and_then(|map| map.get("kind"));
     if kind == Some(&json!("prism")) {
