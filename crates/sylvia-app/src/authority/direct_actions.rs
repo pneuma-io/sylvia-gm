@@ -9,6 +9,7 @@
 //! checked again against the player-known map.
 
 use super::actions::{execute_action_in_work, ActionError, ActionExecution, ExecuteOptions};
+use super::failure::Failure;
 use super::picks;
 use super::queued_steps::{self, Queued, NOT_NOW};
 use crate::common::{rejected, rejected_with};
@@ -135,24 +136,6 @@ enum Prepared {
         turn_id: String,
         writer: WriterRole,
     },
-}
-
-/// A failure on the store thread: the domain's error unchanged, or a store failure.
-pub(super) enum Failure {
-    Domain(DomainError),
-    Store(StoreError),
-}
-
-impl From<DomainError> for Failure {
-    fn from(error: DomainError) -> Self {
-        Self::Domain(error)
-    }
-}
-
-impl From<StoreError> for Failure {
-    fn from(error: StoreError) -> Self {
-        Self::Store(error)
-    }
 }
 
 impl From<Failure> for ActionError {
@@ -755,7 +738,7 @@ pub(super) fn bind_panel_control(
     let mut label = sylvia_domain::json_read::python_text(action.get("label").unwrap_or(&panel_action_id));
     if action.contains_key("choices") || !picked.is_empty() {
         let character = binding_actor.as_ref().and_then(|input| parameters.get(input)).and_then(Json::as_str);
-        let names = super::options::character_names(&snapshot.state, &tool.package_id, character);
+        let names = super::actions::character_names(&snapshot.state, &tool.package_id, character);
         let called =
             picks::filled(action, tool.check_player_action.as_ref(), &names, picked, &mut parameters)?;
         // Two presses that differ only in a pick read differently in the queue.
