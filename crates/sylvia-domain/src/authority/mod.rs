@@ -217,6 +217,8 @@ str_enum! {
         MechanicsChoice = "mechanics_choice",
         ToolCard = "tool_card",
         Retry = "retry",
+        /// What a finished reply told that the game hasn't saved yet.
+        UnsavedRecords = "unsaved_records",
     }
 }
 
