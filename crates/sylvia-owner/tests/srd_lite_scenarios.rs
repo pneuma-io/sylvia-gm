@@ -4412,19 +4412,19 @@ fn a_chosen_reaction_can_change_weapon_before_the_roll() {
 fn a_creature_called_into_a_fight_has_its_reaction() {
     let neri = NeriCast::new("find_steed", "cast-spell", "spell_slot_2", json!({}));
     let calls = tool(
-        "cast_spell",
+        "begin_srd_spell_action",
         json!({"spell": "find_steed", "caster": "neri", "caster_state": "neri", "slot_resource": "spell_slot_2",
                "verbal_component_available": true, "somatic_component_available": true,
                "created_individual_id": "steed-1", "created_creature_type": "celestial",
-               "created_actor_placement": "Beside Neri.", "created_actor_distance": 5,
-               "created_actor_space_unoccupied": true, "created_actor_space_visible": true,
+               "created_actor_placement": "Beside Neri.", "created_actor_distance": 10,
+               "created_actor_position": [0, 10, 0], "created_actor_height": 5, "created_actor_lighting": "bright", "created_actor_space_unoccupied": true, "created_actor_space_visible": true,
                "created_actor_clear_path": true}),
     );
     let steps = vec![step(
         "I call my steed.",
-        vec![calls],
+        vec![calls, tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"}))],
         json!([
-            committed(0),
+            committed(1),
             holds("steed-1", "reaction_available", json!(true)),
             {"subject": "state", "path": ["sylvia.srd-lite.bg3.combat", "order", 1, "entity_id"], "equals": "steed-1"}
         ]),
