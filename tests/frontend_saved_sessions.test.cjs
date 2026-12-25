@@ -1083,6 +1083,39 @@ for (const role of ['builder', 'dm']) test(`${role} refreshes replace the older-
   assert.match(h.node('chronology').dataset.chronologyHtml, /Recent action/);
 });
 
+test('one press on Load older messages brings back several replies, however much each one saved', async () => {
+  const h = harness();
+  configureGM(h);
+  const olderButton = element();
+  h.node('chronology').querySelector = selector => selector === '[data-load-older]' ? olderButton : null;
+  // Sixty turns: the player's line, then 40 saved messages of the Game Master's work.
+  const saved = Array.from({ length: 60 * 41 }, (_, index) => ({ sequence: index + 1, message_id: `m-${index + 1}`,
+    ...(index % 41 === 0 ? { kind: 'user', content: { text: `Turn ${index / 41 + 1}.` } }
+      : { kind: 'evidence', content: { kind: 'gm_system_contract' } }) }));
+  const reads = [];
+  h.state.bridge.session_history_page = async (id, before = null, limit = 50) => {
+    if (before != null) reads.push(limit);
+    const earlier = saved.filter((m) => before == null || m.sequence < before);
+    const messages = earlier.slice(-limit);
+    return { latest_sequence: saved.length, messages,
+      next_before_sequence: messages.length < earlier.length ? messages[0].sequence : null };
+  };
+  await h.openCampaign('campaign', 'gm');
+  const shown = () => (h.node('chronology').dataset.chronologyHtml.match(/Turn \d+\./g) || []).map((turn) => Number(turn.match(/\d+/)[0]));
+  assert.ok(shown().length <= 2, 'the newest page holds a turn or two');
+  let presses = 0;
+  while (shown()[0] !== 1) {
+    const before = shown().length;
+    olderButton.dispatchEvent({ type: 'click' });
+    await h.flush();
+    presses += 1;
+    assert.ok(shown()[0] === 1 || shown().length - before >= 10, `press ${presses} brought ${shown().length - before} turns`);
+    assert.ok(presses <= 6, 'the start of an hour-long campaign is a few presses away');
+  }
+  assert.deepEqual(shown(), Array.from({ length: 60 }, (_, index) => index + 1), 'every turn once, in order');
+  assert.ok(reads.every((limit) => limit <= 200), 'the owner answers at most 200 messages a read');
+});
+
 test('paged refresh fills a gap without dropping already loaded messages', async () => {
   const h = harness();
   let refreshed = false;
