@@ -1529,12 +1529,14 @@
     const repliesByAttempt = new Map();
     /** @type {{ sequence: number, attempt: string } | null} */
     let previous = null;
-    // The line the last result brought, when nothing but that result has come since.
+    // The line the last result brought, until the next words, result or message from the player. The other
+    // records its action saved (what changed, that it was committed) come between the two and aren't drawn.
     let line = '';
     for (const message of messages) {
       if (message.kind !== 'user' && message.kind !== 'canonical_reference') continue;
       const lineBefore = line;
-      line = resultLine(message);
+      if (message.kind === 'user' || ['talk', 'think', 'tool_result'].includes(message.content?.event_type))
+        line = resultLine(message);
       const sequence = message.canonical_sequence;
       const text = message.content?.safe_payload?.text;
       const attempt = projectionsBySequence.get(sequence)?.attempt_id;
