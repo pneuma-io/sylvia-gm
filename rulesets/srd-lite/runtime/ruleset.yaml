@@ -122644,8 +122644,11 @@ tools:
       else keeps its drawn outline. Exports _space_middle and _space_half, each for the map's two axes.
     effects:
     - set:
+        field: _space_body
+        value: bodies[0]
+    - set:
         field: _space_middle
-        value: body.position
+        value: _space_body.position
     - set:
         field: _space_half
         value:
@@ -122653,21 +122656,21 @@ tools:
         - 0
     - set:
         field: _space_half
-        value: body.footprint.half_extents
-      condition: body.footprint.kind == 'box'
+        value: _space_body.footprint.half_extents
+      condition: _space_body.footprint.kind == 'box'
     - set:
         field: _space_half
         value:
-        - body.footprint.radius
-        - body.footprint.radius
-      condition: body.footprint.kind == 'circle'
-    - condition: body.metadata != null and body.metadata.participant_ref != null and body.metadata.is_object
+        - _space_body.footprint.radius
+        - _space_body.footprint.radius
+      condition: _space_body.footprint.kind == 'circle'
+    - condition: _space_body.metadata != null and _space_body.metadata.participant_ref != null and _space_body.metadata.is_object
         != true
       on_true:
       - call: read_srd_creature_counted_space
         params:
-          creature: '{body.metadata.participant_ref}'
-          position: '{body.position}'
+          creature: '{_space_body.metadata.participant_ref}'
+          position: '{_space_body.position}'
           half: '{_space_half}'
           lasting_state: '{_lasting_state_id}'
         export_context:
@@ -122677,9 +122680,13 @@ tools:
       category: internal
       visible_to_player: false
     parameters:
-    - name: body
-      type: object
-      description: A scene body, with a position and a footprint.
+    - name: bodies
+      description: One scene body, with a position and a footprint.
+      type: array
+      items:
+        type: object
+      min_items: 1
+      max_items: 1
     - param_lasting_state_f791c68f01bb49c8
   read_srd_creature_counted_space:
     description: A creature's space by its size, around `position`; `half` when it has no size. Exports
@@ -122744,16 +122751,24 @@ tools:
         field: _grid_cell
         value: 5
       condition: _grid_cell == null or _grid_cell <= 0
+    - set:
+        field: _grid_one
+        value:
+        - bodies[0]
     - call: read_srd_body_space
       params:
-        body: '{bodies[0]}'
+        bodies: '{_grid_one}'
         lasting_state: '{_lasting_state_id}'
       export_context:
         _grid_first_middle: _space_middle
         _grid_first_half: _space_half
+    - set:
+        field: _grid_other
+        value:
+        - bodies[1]
     - call: read_srd_body_space
       params:
-        body: '{bodies[1]}'
+        bodies: '{_grid_other}'
         lasting_state: '{_lasting_state_id}'
       export_context:
         _grid_second_middle: _space_middle
@@ -369410,11 +369425,14 @@ tools:
         on_true:
         - condition: bodies[0].metadata.plane == bodies[1].metadata.plane
           on_true:
+          - set:
+              field: _coordinate_from
+              value: bodies[0].position
           - call: find_srd_space_reach_exit
             params:
               mover_state: '{_mover_state_id}'
               reactor_state: '{_reactor_state_id}'
-              start: '{bodies[0].position}'
+              start: '{_coordinate_from}'
               destination: '{destination}'
               bodies: '{bodies}'
               lasting_state: '{_lasting_state_id}'
@@ -369450,9 +369468,13 @@ tools:
       within reach off the squares leaves where it starts. Exports _space_reach_exit with hit, exit (the share
       of the way) and exit_point.
     effects:
+    - set:
+        field: _exit_body
+        value:
+        - bodies[1]
     - call: read_srd_body_space
       params:
-        body: '{bodies[1]}'
+        bodies: '{_exit_body}'
         lasting_state: '{_lasting_state_id}'
       export_context:
         _exit_middle: _space_middle
