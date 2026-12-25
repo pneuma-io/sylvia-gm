@@ -1,0 +1,5 @@
+# A panel's controls are the package's plain data: one control is written out for each feature, and a
+# queued use is run on the records it will leave.
+json-maps crates/sylvia-app +4
+# The play's own ruleset, a rowing crew, grants a control by `actor.data`, a word of the format.
+ruleset-names crates/sylvia-owner +1
