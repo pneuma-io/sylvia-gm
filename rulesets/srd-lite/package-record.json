@@ -18,6 +18,7 @@
     "host_contract": 1,
     "requires": [
       "campaign_starting_events.v1",
+      "character_building.v1",
       "character_rule_results.v1",
       "entity_creation.v1",
       "participant_mutation.v1",
