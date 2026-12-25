@@ -12,6 +12,7 @@
 
 use super::is_authority_error;
 use super::tools::{ToolHandler, ToolSpec, ToolsetName};
+use crate::tool_args::NoArguments;
 use crate::tool_reply::Reply;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -43,14 +44,17 @@ pub fn ruleset_validation_failure(error: &DomainError) -> JsonMap {
     .into_map()
 }
 
-/// The refusal of a call with arguments: both tools take none.
-fn takes_no_arguments(name: &str) -> Json {
-    Reply::refused(vec![
-        ("status", "rejected".into()),
-        ("code", "builder_tool_parameters_invalid".into()),
-        ("message", format!("{name} takes no arguments.").into()),
-    ])
-    .into()
+/// A Ruleset tool that takes no arguments.
+fn no_arguments(
+    name: &str,
+    run: impl Fn(NoArguments) -> Result<Json, String> + Send + Sync + 'static,
+) -> CodedResult<ToolSpec> {
+    ToolSpec::typed(
+        super::context::exported_definition(name),
+        &[ToolsetName::BUILDER_TOOLS],
+        "builder_tool_parameters_invalid",
+        run,
+    )
 }
 
 /// `except AuthorityError as error: return ruleset_validation_failure(error)`; any other
@@ -77,32 +81,23 @@ fn check_draft(workspace: &Path) -> Result<String, DomainError> {
 /// installing or modifying its files.
 pub fn ruleset_draft_check_tool(workspace: &Path) -> CodedResult<ToolSpec> {
     let workspace = workspace.to_path_buf();
-    let handler: ToolHandler = Arc::new(move |params: &JsonMap| {
-        if !params.is_empty() {
-            return Ok(takes_no_arguments("check_ruleset_draft"));
-        }
-        match check_draft(&workspace) {
-            Ok(closure_sha256) => Ok(Reply::done(vec![
-                ("status", "valid_draft".into()),
-                ("closure_sha256", closure_sha256.into()),
-                ("checked", serde_json::json!(["source", "package", "references", "runtime"])),
-                ("published", false.into()),
-                (
-                    "message",
-                    "The draft passes package and runtime admission. It remains in the workspace. \
+    let check = move |NoArguments {}| match check_draft(&workspace) {
+        Ok(closure_sha256) => Ok(Reply::done(vec![
+            ("status", "valid_draft".into()),
+            ("closure_sha256", closure_sha256.into()),
+            ("checked", serde_json::json!(["source", "package", "references", "runtime"])),
+            ("published", false.into()),
+            (
+                "message",
+                "The draft passes package and runtime admission. It remains in the workspace. \
                      This check does not test gameplay sequences."
-                        .into(),
-                ),
-            ])
-            .into()),
-            Err(error) => refused_or_raised(error),
-        }
-    });
-    ToolSpec::from_openai_schema(
-        super::context::exported_definition("check_ruleset_draft"),
-        handler,
-        &[ToolsetName::BUILDER_TOOLS],
-    )
+                    .into(),
+            ),
+        ])
+        .into()),
+        Err(error) => refused_or_raised(error),
+    };
+    no_arguments("check_ruleset_draft", check)
 }
 
 /// Run the current draft's saved cases. Edits need a fresh run of the new archive.
@@ -114,10 +109,7 @@ pub fn ruleset_test_tool(
     worker: Option<WorkerCommand>,
 ) -> CodedResult<ToolSpec> {
     let workspace: PathBuf = workspace.to_path_buf();
-    let handler: ToolHandler = Arc::new(move |params: &JsonMap| {
-        if !params.is_empty() {
-            return Ok(takes_no_arguments("test_ruleset_draft"));
-        }
+    let run = move |NoArguments {}| {
         let materialized = match materialize_ruleset_draft(&workspace) {
             Ok(materialized) => materialized,
             Err(error) => return refused_or_raised(error),
@@ -158,12 +150,8 @@ pub fn ruleset_test_tool(
                 .into(),
         );
         Ok(Json::Object(result))
-    });
-    ToolSpec::from_openai_schema(
-        super::context::exported_definition("test_ruleset_draft"),
-        handler,
-        &[ToolsetName::BUILDER_TOOLS],
-    )
+    };
+    no_arguments("test_ruleset_draft", run)
 }
 
 /// The owner's candidate publication: the archive, its install id and its expected closure hash.
@@ -242,9 +230,10 @@ pub fn ruleset_candidate_tool(
             Err(_) => Ok(rejected_code("builder_package_invalid")),
         }
     });
-    ToolSpec::from_openai_schema(
+    Ok(ToolSpec::from_openai_schema(
         super::context::exported_definition("publish_ruleset_candidate"),
         handler,
         &[ToolsetName::BUILDER_TOOLS],
-    )
+    )?
+    .refusing_arguments_as("builder_tool_parameters_invalid"))
 }
