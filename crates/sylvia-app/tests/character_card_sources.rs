@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use sylvia_app::character_card_import::{
     confirm_card_preview, preview_character_card, stage_card_preview, CardPreview, MAX_CARD_BYTES,
 };
-use sylvia_app::character_profiles::load_character_profile;
+use sylvia_app::character_profiles::{load_character_profile, CharacterProfile};
 use sylvia_base::{b64, Json, JsonMap};
 
 fn chunk(kind: &[u8], data: &[u8]) -> Vec<u8> {
@@ -210,6 +210,37 @@ fn a_lorebook_with_no_room_is_named_and_the_character_still_comes() {
     assert!(told(&preview, "left_out").contains("Lorebook (900 entries"), "{}", told(&preview, "left_out"));
     assert!(!told(&preview, "imported").contains("character_book"));
     assert!(preview.profile.contains_key("foreign_configuration"), "the settings still fit");
+}
+
+/// New Campaign offers a character's own lorebook when it has something to use, and only then.
+#[test]
+fn only_a_lorebook_a_campaign_can_use_is_offered() {
+    let offered = |book: Json| {
+        let preview = read(&sillytavern(Some(book)));
+        let character = CharacterProfile {
+            artifact_id: String::new(),
+            content_sha256: String::new(),
+            profile: Json::Object(preview.profile.clone()),
+        };
+        let mut item = json!({});
+        character.add_lorebooks_to(&mut item);
+        (item["lorebook_entry_count"].as_u64(), told(&preview, "left_out"))
+    };
+    let blank = |count: usize| {
+        let mut book = sillytavern_book(count);
+        for entry in book["entries"].as_array_mut().unwrap() {
+            entry["content"] = " ".into();
+        }
+        book
+    };
+    assert_eq!(offered(blank(2)).0, None);
+    assert_eq!(offered(sillytavern_book(900)).0, Some(900));
+    let mut one = blank(900);
+    one["entries"][7]["content"] = "Isle 7 keeps its own tides.".into();
+    assert_eq!(offered(one).0, Some(1));
+    let (count, left_out) = offered(sillytavern_book(4_001));
+    assert_eq!(count, None);
+    assert!(left_out.contains("split it into smaller lorebooks"), "{left_out}");
 }
 
 #[test]

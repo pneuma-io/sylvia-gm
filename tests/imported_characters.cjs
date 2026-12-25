@@ -315,6 +315,9 @@ test('characters and a persona from other apps are brought in and played with th
     }
     assert.deepEqual(await characters.locator('strong').allInnerTexts(), ['Wren (you)']);
     await page.locator('#close-settings-btn').click();
+    await page.locator('#rail-library-btn').click();
+    assert.equal(await page.locator('#lorebook-library-status').innerText(), '', 'an old outcome is gone');
+    await page.locator('#close-settings-btn').click();
 
     // The campaign being set up asks for its party again, before and after it is reopened.
     const gone = page.getByText('A character you chose is no longer in your library. Check your party, then Continue.');
@@ -348,7 +351,7 @@ test('characters and a persona from other apps are brought in and played with th
     await page.locator('#character-chat-saved button').first().click();
     await page.getByText('This character card is no longer in your library.').waitFor();
     await page.locator('#character-chat-log').getByText('You are the last one tonight, Wren.').waitFor();
-    assert.equal(await page.locator('#character-chat-input').isDisabled(), true);
+    assert.equal(await page.locator('#character-chat-input').isVisible(), false, 'nothing to type into');
     await shot(page, '20-chat-to-read');
     assert.deepEqual(errors, []);
   } catch (error) {

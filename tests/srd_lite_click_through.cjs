@@ -206,15 +206,18 @@ const strip = (page) => page.locator('.ruleset-map-panel .map-commit-strip [data
 const mapPanel = (page) => page.locator('.ruleset-map-panel');
 const token = (page, id) => mapPanel(page).locator(`[data-tactical-entity="${id}"]`).first();
 
-/** The strip's button enabled (or, with `off`, disabled with a rule's reason once Sylvia has finished
- * replying, not the busy notice). Returns its text or reason. */
+/** The strip's button enabled (or, with `off`, disabled with a rule's reason, not one of the page's passing
+ * notices). Returns its text or reason. */
 async function stripReady(page, off = false) {
   await page.waitForFunction(
     (off) => {
       const button = document.querySelector('.ruleset-map-panel .map-commit-strip [data-panel-action-id]');
       if (!button) return false;
       const reason = button.getAttribute('aria-description') || '';
-      return off ? button.disabled && Boolean(reason) && !/Sylvia is responding/.test(reason) : !button.disabled;
+      const passing =
+        /Sylvia is responding|Sending your last action|Finishing queued actions|campaign is still loading/.test(reason) ||
+        reason === 'Not available right now.';
+      return off ? button.disabled && Boolean(reason) && !passing : !button.disabled;
     },
     off,
     { timeout: 120000 },
@@ -375,9 +378,9 @@ async function endTurn(page, hero) {
   await end.click();
   await until(page, hero, (state) => (state.current_actor || state.active_actor) === WOLF, "the wolf's turn");
   await page.waitForTimeout(1500);
+  await mapSays(page, /Grey Wolf.?s turn/);
   const header = await mapPanel(page).innerText();
   assert.doesNotMatch(header, /Choose an acting character/, 'the monster turn does not ask the player to act');
-  assert.match(header, /Grey Wolf.?s turn/);
   await shot(page, `${hero.tag}-wolf-turn`);
   // Any map action now is off and says it is the wolf's turn.
   await mapPanel(page).locator('[data-tactical-action^="attack-melee"]').first().click();
