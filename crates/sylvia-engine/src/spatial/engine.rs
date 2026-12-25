@@ -1077,8 +1077,9 @@ fn resolve_zones(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
     )
 }
 
-/// The pieces of the line from `start` to `end` that lie in squares with a terrain cost, in order, each
-/// with its cost. A square's edge belongs to it, and its layer's top to the layer above; where two squares share the line the dearer counts.
+/// The line from `start` to `end` in order, cut where the ground's cost changes. Ground without a cost of
+/// its own costs 1. A square's edge belongs to it, and its layer's top to the layer above; where two
+/// squares with a cost share the line the dearer counts.
 fn resolve_terrain(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
     let (start, end) = (vec3(&query["start"]), vec3(&query["end"]));
     let size = scene.cell_size;
@@ -1118,6 +1119,7 @@ fn resolve_terrain(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
         }
     }
     let mut cuts: Vec<f64> = inside.iter().flat_map(|(entry, exit, _)| [*entry, *exit]).collect();
+    cuts.extend([0.0, 1.0]);
     cuts.sort_by(f64::total_cmp);
     cuts.dedup();
     let mut pieces: Vec<(f64, f64, f64)> = Vec::new();
@@ -1126,10 +1128,10 @@ fn resolve_terrain(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
             .iter()
             .filter(|(entry, exit, _)| *entry <= pair[0] && pair[1] <= *exit)
             .map(|(_, _, cost)| *cost)
-            .reduce(f64::max);
-        let Some(cost) = cost else { continue };
+            .reduce(f64::max)
+            .unwrap_or(1.0);
         match pieces.last_mut() {
-            Some(last) if last.1 == pair[0] && last.2 == cost => last.1 = pair[1],
+            Some(last) if last.2 == cost => last.1 = pair[1],
             _ => pieces.push((pair[0], pair[1], cost)),
         }
     }

@@ -3782,7 +3782,7 @@ fn a_move_over_the_maps_difficult_squares_costs_double() {
                               "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "move-walk"},
                               "selection": {"map_revision": 1, "actor": "neri", "aim_point": [22.5, 2.5, 0]}}],
                    "expect": [{"subject": "receipt", "path": ["steps", 0, "error"], "equals":
-                               "The creature does not have enough movement remaining."}]}),
+                               "The creature does not have enough movement remaining. Choose a nearer place."}]}),
             walk(17.5, false, json!([
                 {"subject": "receipt", "path": ["status"], "equals": "committed"},
                 {"subject": "state", "path": [ENTITIES, "neri", "movement_remaining"], "equals": 2.5}]))
@@ -12569,7 +12569,7 @@ fn neri_walks(id: &str, speed: i64, patches: usize, dashes: bool, places: &[([i6
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn the_player_walks_round_a_crowd_or_is_told_it_is_too_far() {
     let too_far = json!({"subject": "receipt", "path": ["steps", 0, "error"], "equals":
-        "Not enough movement to go round the creatures in between."});
+        "Not enough movement to go round the creatures in between. Choose a nearer place."});
     let walks = json!({"subject": "receipt", "path": ["steps", 0, "status"], "equals": "committed"});
     for (place, to) in [("near", [-20, 15]), ("far", [-20, 20])] {
         neri_walks(&format!("round-the-crowd-{place}"), 30, 0, false, &[(to, too_far.clone())]);

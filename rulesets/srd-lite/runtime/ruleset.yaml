@@ -46676,7 +46676,7 @@ tools:
                   error: There is no way there that Sylvia can work out. Choose a nearer place.
       - require:
           condition: _detour_affordable == true
-          error: Not enough movement to go round the creatures in between.
+          error: Not enough movement to go round the creatures in between. Choose a nearer place.
       - call: qualify_srd_coordinate_departure_budget
         params:
           actor: '{_actor_state_id}'
@@ -130529,9 +130529,13 @@ tools:
                   t: _segment_exit
                   turn: -1
                   counts: _route_zone_counts
+    - set:
+        field: _route_ground_cost
+        value: 1
     - condition: lasting_state.spatial_scene.terrain != null and len(lasting_state.spatial_scene.terrain) >
-        0 and (movement_mode == 'walk' or movement_mode == 'swim' or movement_mode == 'liquid_surface') and
-        plane != 'ethereal' and ignore_ground_environments != true
+        0 and movement_mode != 'fly' and movement_mode != 'ceiling' and movement_mode != 'long_jump' and movement_mode
+        != 'high_jump' and movement_mode != 'spell_jump' and plane != 'ethereal' and ignore_ground_environments
+        != true
       on_true:
       - spatial_query:
           scene: state.spatial_scene
@@ -130544,30 +130548,15 @@ tools:
       - set:
           field: _route_ground_pieces
           value: _route_ground.pieces
-      - set:
-          field: _route_zone_counts
-          value:
-            plants: 0
-            growth: 0
-            other: 1
       - for_each:
           collection: _route_ground_pieces
           as: _route_ground_piece
           do:
-          - condition: _route_ground_piece.cost > 1
-            on_true:
-            - list_push:
-                list: _route_cuts
-                value:
-                  t: _route_ground_piece.entry
-                  turn: 1
-                  counts: _route_zone_counts
-            - list_push:
-                list: _route_cuts
-                value:
-                  t: _route_ground_piece.exit
-                  turn: -1
-                  counts: _route_zone_counts
+          - list_push:
+              list: _route_cuts
+              value:
+                t: _route_ground_piece.entry
+                ground: _route_ground_piece.cost
     - set:
         field: _route_minor_intervals
         value: []
@@ -130991,6 +130980,10 @@ tools:
               field: _route_piece_cost
               value: _route_piece_cost + (_route_cut.t - _route_previous) * _route_distance * _growth_route_extra
             condition: _growth_route_extra > 0
+          - set:
+              field: _route_piece_cost
+              value: max(_route_piece_cost, (_route_cut.t - _route_previous) * _route_distance * _route_ground_cost)
+            condition: _route_ground_cost > 1
           - condition: lasting_state.has_thorn_wall == true and len(actor_subject) > 0
             on_true:
             - set:
@@ -131063,6 +131056,10 @@ tools:
               growth: _route_here.growth + _route_cut.turn * _route_cut.counts.growth
               other: _route_here.other + _route_cut.turn * _route_cut.counts.other
           condition: _route_cut.counts != null
+        - set:
+            field: _route_ground_cost
+            value: _route_cut.ground
+          condition: _route_cut.ground != null
         - set:
             field: _route_previous
             value: _route_cut.t
@@ -369687,7 +369684,7 @@ tools:
       export_context: '*'
     - require:
         condition: _movement_cost <= actor_state.movement_remaining + 0.000000001
-        error: The creature does not have enough movement remaining.
+        error: The creature does not have enough movement remaining. Choose a nearer place.
     - set:
         field: _movement_cost
         value: max(0, min(_movement_cost, actor_state.movement_remaining))

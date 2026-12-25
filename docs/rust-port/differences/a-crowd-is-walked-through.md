@@ -19,4 +19,5 @@ that is still too much is refused with "There is no way there that Sylvia can wo
 place.", and the turn goes on; the same words answer where there is no way at all. The player's map
 and the move itself refuse the same ones: a way may only be priced if what is left of that
 ceiling is enough to walk it. One whose way round is only longer than the movement
-left says "Not enough movement to go round the creatures in between."
+left says "Not enough movement to go round the creatures in between. Choose a nearer
+place."
