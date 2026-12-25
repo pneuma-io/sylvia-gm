@@ -12599,43 +12599,34 @@ fn a_level_with_nothing_left_to_choose_applies() {
     for pool in ["resources", "resource_maxima"] {
         state[pool]["hit_die"] = json!(2);
     }
-    let level = |picks: J| {
-        tool("level_up_character", json!({"character": "mara", "character_state": "mara", "picks": picks}))
+    let mara = |kind: &str, picks: J, expect: J| match kind {
+        "card" => json!({"kind": "level_up_card", "character": "mara", "picks": picks, "expect": expect}),
+        _ => json!({"kind": "player_action", "source": {"kind": "level_up"},
+                    "selection": {"character": "mara", "picks": picks}, "expect": expect}),
     };
-    let mut ooc = None;
-    let result = play_then(
-        json!({
-            "id": "level-up-nothing-left", "description": "A level with nothing left to choose applies.",
-            "covers": [],
-            "initial_state": [{"key": "entities", "value": {"mara": state}},
-                              {"key": "state", "value": rift_041_state()}],
-            "participants": [hero], "rolls": [],
-            "steps": [
-                {"kind": "gm_turn", "message": "",
-                 "replies": [level(json!({"class": "barbarian", "hit_points": "fixed"})),
-                             level(json!({"class": "barbarian", "hit_points": "fixed", "subclass": "berserker"}))],
-                 "level_up_choice": {"character": "mara", "level": 3, "class_id": "barbarian",
-                    "hp_method": "fixed", "subclass": "berserker", "subclass_choices": {},
-                    "choices": {"primal_knowledge": []}, "spells": []},
-                 "expect": [
-                    {"subject": "tool_results", "path": [0, "result", "reason"], "equals": "Still to choose: Subclass."},
-                    {"subject": "receipt", "path": ["choice", "choice_id"], "equals": "srd-level-up"},
-                    {"subject": "level_up_offers", "path": [0, "classes", 0, "choices", 0, "options"], "equals": []},
-                    {"subject": "level_up_offers", "path": [0, "classes", 0, "choices", 0, "choose"], "equals": 0}]},
-                {"kind": "resolve_choice", "option": "apply", "expect": [
-                    {"subject": "receipt", "path": ["status"], "equals": "committed"},
-                    {"subject": "state", "path": [ENTITIES, "mara", "max_hp"], "equals": 32},
-                    {"subject": "level_up_offers", "path": [], "equals": []}]}
-            ]
-        }),
-        |directory| {
-            passes_startup_check(directory);
-            ooc = Some(last_player_ooc(directory));
-        },
-    );
+    let asked = json!({"class": "barbarian", "hit_points": "fixed"});
+    let picks = json!({"class": "barbarian", "hit_points": "fixed", "subclass": "berserker"});
+    let result = play(json!({
+        "id": "level-up-nothing-left", "description": "A level with nothing left to choose applies.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"mara": state}},
+                          {"key": "state", "value": rift_041_state()}],
+        "participants": [hero], "rolls": [],
+        "steps": [
+            {"kind": "gm_turn", "message": "Mara takes the path of the Berserker.", "replies": [
+                tool("level_up_character", json!({"character": "mara", "character_state": "mara", "picks": asked})),
+                {"kind": "narration", "text": "(OOC: Your level is on the card.)"}
+            ], "expect": [{"subject": "tool_results", "path": [0, "result", "reason"],
+                           "equals": "Still to choose: Subclass."}]},
+            mara("card", asked, json!([{"subject": "receipt", "path": ["missing"], "equals": ["subclass"]}])),
+            mara("card", picks.clone(), json!([{"subject": "receipt", "path": ["ready"], "equals": true}])),
+            mara("press", picks, json!([
+                {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                {"subject": "state", "path": [ENTITIES, "mara", "max_hp"], "equals": 32},
+                {"subject": "level_up_offers", "path": [], "equals": []}]))
+        ]
+    }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
-    let Some(ooc) = ooc else { return };
-    assert!(ooc.contains("- Primal Knowledge: nothing left to choose\n"), "{ooc}");
 }
 
 /// The wolf, 5 ft from the player's own bard, and the start of their fight. The bard goes first.

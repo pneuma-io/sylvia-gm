@@ -95,6 +95,15 @@ test('a campaign on earlier rules gets the note and the update button', () => {
   assert.doesNotMatch(html, /data-level-up-take/);
 });
 
+test('a choice with nothing left says so and holds nothing up', () => {
+  fresh();
+  const knowledge = choice('choice', 'Primal Knowledge', 'many', [], { row: 'primal_knowledge', count: [0, 0] });
+  const html = levelUpCardMarkup('s', cardFor({}, { choices: [knowledge], missing: [], ready: true }));
+  assert.match(html, /<b>Primal Knowledge<\/b><span class="lu-state done">Nothing left</);
+  assert.match(html, /There(?:'|&#39;)s nothing left on this list for Neri Vale\. The level goes ahead without it\./);
+  assert.doesNotMatch(html, /data-level-up-take[^>]*disabled/);
+});
+
 test('each kind of choice is drawn by how it is answered', () => {
   fresh();
   const drawn = (item, picks) =>

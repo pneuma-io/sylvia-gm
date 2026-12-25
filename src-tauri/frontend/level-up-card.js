@@ -100,6 +100,10 @@
   function countOf(choice) {
     return Array.isArray(choice.count) ? [Number(choice.count[0]) || 0, Number(choice.count[1]) || 0] : [1, 1];
   }
+  /** Whether the character already has everything on this list. @param {JsonRecord} choice */
+  function nothingLeft(choice) {
+    return choice.pick === 'many' && countOf(choice)[1] === 0;
+  }
   /**
    * The answer after pressing option `id`. A full list keeps what it has, except that a choice of
    * one moves to the option pressed.
@@ -236,6 +240,9 @@
         '<div class="lu-texts">' +
         `<input type="text" class="lu-text" maxlength="${Number(choice.max_length) || 80}"` +
         `${control('text', choice)} aria-label="${escapeHtml(choice.label)}" value="${escapeHtml(answer || '')}"></div>`;
+    } else if (nothingLeft(choice)) {
+      const rest = card.next_level ? ` for ${card.name}. The level goes ahead without it.` : '.';
+      body = `<p class="lu-note">There's nothing left on this list${escapeHtml(rest)}</p>`;
     } else if (choice.pick === 'assign') {
       body = slotsMarkup(choice, options, answer);
     } else if (choice.pick === 'one' && !(plain && options.length > LONG_LIST)) {
@@ -243,7 +250,9 @@
     } else {
       body = chipsMarkup(choice, options, answer);
     }
-    if (choice.pick === 'many') {
+    if (nothingLeft(choice)) {
+      progress = 'Nothing left';
+    } else if (choice.pick === 'many') {
       const [least, most] = countOf(choice);
       const taken = chosenIds(answer).length;
       if (!least && !taken) progress = 'Optional';
