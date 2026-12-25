@@ -35,6 +35,12 @@
    * @property {string} [why]
    */
   /**
+   * Whose saved values the new rules move to where they keep them, and who is left as they are.
+   * @typedef {object} SavedValues
+   * @property {string[]} updated
+   * @property {{ name: string }[]} left
+   */
+  /**
    * The owner's preview of one candidate; `confirmation` hashes the rest.
    * @typedef {object} RulesPreview
    * @property {string} campaign_id
@@ -45,6 +51,7 @@
    * @property {string} current_label
    * @property {string} selected_label
    * @property {CharacterCorrection[]} [corrections]
+   * @property {SavedValues} [saved_values]
    * @property {RulesChange[]} [changes]
    * @property {string[]} [added_panels]
    * @property {{ message: string, path: string }[]} [conflicts]
@@ -107,20 +114,24 @@
     /** @param {RulesPreview | null} preview */
     const corrects = (preview) => Boolean(preview?.corrections?.some((item) => item.applied));
     /** @param {RulesPreview | null} preview */
+    const changesValues = (preview) => corrects(preview) || Boolean(preview?.saved_values?.updated.length);
+    /** @param {RulesPreview | null} preview */
     const saved = (preview) => {
-      el('saved').textContent = corrects(preview)
-        ? 'Saved progress stays unchanged, apart from the corrections listed.'
+      el('saved').textContent = changesValues(preview)
+        ? 'Saved progress stays unchanged, apart from the changes listed.'
         : 'Saved progress stays unchanged.';
     };
     saved(null);
     /**
-     * Each correction to a character, in its author's words.
+     * Each correction to a character, in its author's words, and whose saved values the rules update.
      * @param {HTMLElement} box
      * @param {RulesPreview} preview
      * @param {boolean} done  the update has been taken
      */
     function listCorrections(box, preview, done) {
       const corrections = preview.corrections || [];
+      const { updated = [], left = [] } = preview.saved_values || {};
+      if (updated.length) text(box, 'p', `The new rules also update saved values on: ${updated.join(', ')}.`);
       /** @type {[string, string[]][]} */
       const lists = [
         [
@@ -129,7 +140,10 @@
         ],
         [
           'Left as it is',
-          corrections.filter((item) => !item.applied).map((item) => `${item.name}: ${item.reason} ${item.why}`),
+          [
+            ...corrections.filter((item) => !item.applied).map((item) => `${item.name}: ${item.reason} ${item.why}`),
+            ...left.map((item) => `${item.name}: The new rules couldn't update this character's saved values.`),
+          ],
         ],
       ];
       for (const [heading, items] of lists) {
@@ -237,8 +251,8 @@
         el('cancel').hidden = false;
         status(
           result.compatible
-            ? corrects(result)
-              ? 'This update fits the campaign. Saved values stay as they are, apart from the corrections listed. To go ahead, press Adopt reviewed version.'
+            ? changesValues(result)
+              ? 'This update fits the campaign. Saved values stay as they are, apart from the changes listed. To go ahead, press Adopt reviewed version.'
               : 'Compatible with unchanged saved values. Review, then choose Adopt.'
             : 'No changes applied. Resolve these conflicts before previewing again.',
         );

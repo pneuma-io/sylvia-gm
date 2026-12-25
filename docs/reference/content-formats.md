@@ -332,6 +332,22 @@ haven't had that version.
 Once a campaign has a corrected value, Sylvia 0.4.2 and earlier can't open that player's saved campaigns.
 They say the saved data is from a newer version.
 
+### Moving what an earlier version saved
+
+When a version keeps something in another place, every campaign's characters need it moved, also the ones a
+player made. Name an internal tool as `after_update` in the runtime's `character_building` section:
+
+```yaml
+character_building:
+  participant_kind: sailor
+  after_update: settle_sailor
+```
+
+Sylvia runs it once for each saved character when the campaign takes the update, after any corrections, and
+saves its result together with the new rules. The tool must change nothing when it runs again. What it may
+do, and what happens when it fails, is in [character building](character-building.md#after-a-rules-update).
+Sylvia 0.4.2 and earlier can't open the saved campaigns after it moved something, as with a correction.
+
 ## Who has a control, and where its choices come from
 
 A panel action (a control) says who has it with `granted_when`: an expression over the

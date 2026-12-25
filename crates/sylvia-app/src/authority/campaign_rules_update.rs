@@ -11,6 +11,7 @@
 
 use super::actions::ActionError;
 use super::activation::Reviewed;
+use super::after_update::{settle_party, Settled};
 use super::character_corrections::{correct_party, corrections_due, keeps_corrections, Corrected, Fits};
 use crate::bundled_packages::BundledPackages;
 use crate::common::rejected_with;
@@ -1499,6 +1500,11 @@ impl Fits for SavedRecords<'_> {
     }
 }
 
+/// A campaign none of whose saved values change.
+fn uncorrected(campaign: &CampaignState) -> Corrected {
+    Corrected { state: campaign.state.clone(), ..Corrected::default() }
+}
+
 /// The preview, under the caller's lane.
 fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> Outcome<JsonMap> {
     Ok(review(store, campaign_id, candidate_id)?.0)
@@ -1563,6 +1569,7 @@ fn review(
     let mut told: Vec<VersionChanges> = Vec::new();
     let records = SavedRecords { store, campaign_id, old: &old, new: &new };
     let mut corrected: Option<Corrected> = None;
+    let mut settled = Settled::default();
     let runtime_of = |manifest: &PackageManifest| -> Outcome<Option<Vec<u8>>> {
         let (a, b, c) = manifest.identity();
         Ok(store.package_file_bytes(a, b, c, PACKAGE_RUNTIME_PATH, PACKAGE_RUNTIME_BYTE_LIMIT as i64)?)
@@ -1664,6 +1671,10 @@ fn review(
                     report.report(&corrections, "The corrections to the game's own characters can't be read.")
                 }
             }
+            if let Some(runtime) = &new_raw {
+                let corrected = corrected.get_or_insert_with(|| uncorrected(state));
+                settled = settle_party(store, state, (prior, incoming), runtime, corrected, &records)?;
+            }
         }
         for surface in &incoming.ui_surfaces {
             if surface.renderer.is_some() && !prior.ui_surfaces.iter().any(|x| x.identity == surface.identity)
@@ -1761,8 +1772,7 @@ fn review(
             }
         }
     }
-    let corrected =
-        corrected.unwrap_or_else(|| Corrected { state: state.state.clone(), ..Corrected::default() });
+    let corrected = corrected.unwrap_or_else(|| uncorrected(state));
     for (path, message) in records.state(&corrected.state)? {
         report.report(&path, &message);
     }
@@ -1830,6 +1840,14 @@ fn review(
     }
     if !corrected.told.is_empty() {
         result.insert("corrections".into(), Json::Array(corrected.told));
+    }
+    if !settled.updated.is_empty() || !settled.left.is_empty() {
+        let left: Vec<Json> = settled
+            .left
+            .iter()
+            .map(|(name, fault)| serde_json::json!({"name": name, "fault": fault}))
+            .collect();
+        result.insert("saved_values".into(), serde_json::json!({"updated": settled.updated, "left": left}));
     }
     result.insert("tool_changes".into(), Json::Array(tool_changes.into_iter().map(Json::Object).collect()));
     result.insert("added_panels".into(), Json::Array(added_panels));

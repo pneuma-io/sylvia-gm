@@ -74,14 +74,26 @@ test('the review and the finished update say which characters are corrected', as
     const left = 'Left as it is\nOda: Cooks started with <b>one</b> rope too few. The value was changed in play.';
     const pim = 'Pim: Cooks started with <b>one</b> rope too few.\n';
     assert.ok((await words('review')).includes(`Will be corrected on your characters\n${pim}${left}`));
-    assert.match(await words('status'), /apart from the corrections listed/);
-    assert.match(await words('saved'), /apart from the corrections listed/);
+    assert.match(await words('status'), /apart from the changes listed/);
+    assert.match(await words('saved'), /apart from the changes listed/);
     await at('adopt').click();
     await at('done').waitFor({ state: 'visible' });
     assert.equal(await words('done'), `Corrected on your characters\n${pim}${left}`);
     assert.equal(await at('review').isVisible(), false);
     await page.evaluate(() => window.card.reset());
     assert.equal(await at('done').isVisible(), false);
+
+    const moved = { ...preview, corrections: undefined };
+    moved.saved_values = { updated: ['Pim', 'Tess'], left: [{ name: 'Oda', fault: 'state.ropes: no value' }] };
+    const update = 'The new rules also update saved values on: Pim, Tess.\n';
+    const kept = "Left as it is\nOda: The new rules couldn't update this character's saved values.";
+    const step = await review(page, moved);
+    assert.ok((await words('review')).includes(update + kept));
+    assert.equal((await words('review')).includes('state.ropes'), false);
+    assert.match(await words('status'), /apart from the changes listed/);
+    await step('adopt').click();
+    await step('done').waitFor({ state: 'visible' });
+    assert.equal(await words('done'), update + kept);
 
     const plain = await review(page, { ...preview, corrections: undefined });
     assert.equal(await page.locator('[data-rules="review"] h4').count(), 1);

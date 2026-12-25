@@ -109,12 +109,21 @@ impl Origins {
     }
 }
 
+/// The namespace and dotted key the Ruleset keeps its characters' entities at.
+pub(super) type EntitiesAt = Option<(String, Vec<String>)>;
+
+pub(super) fn entities_at(store: &AuthorityStore, manifest: &PackageManifest) -> Outcome<EntitiesAt> {
+    let (id, version, sha256) = manifest.identity();
+    let reference = character_state_reference(store, id, version, sha256)?;
+    let text = |key: &str| Some(reference.as_ref()?.get(key)?.as_str()?.to_owned());
+    Ok(text("namespace").zip(text("key").map(|key| field_path(&key))))
+}
+
 /// A campaign's saved values while its corrections are worked out.
 struct Records {
     sheets: BTreeMap<String, Json>,
     state: JsonMap,
-    /// The namespace and dotted key the Ruleset keeps its characters' entities at.
-    entities: Option<(String, Vec<String>)>,
+    entities: EntitiesAt,
 }
 
 impl Records {
@@ -207,9 +216,6 @@ pub(super) fn correct_party(
         return Ok(corrected);
     }
     let origins = Origins::read(store, &campaign.campaign_id);
-    let (id, version, sha256) = prior.identity();
-    let reference = character_state_reference(store, id, version, sha256)?;
-    let text = |key: &str| Some(reference.as_ref()?.get(key)?.as_str()?.to_owned());
     let mut records = Records {
         sheets: campaign
             .participants
@@ -217,7 +223,7 @@ pub(super) fn correct_party(
             .map(|member| (member.participant_id().to_owned(), Json::Object(member.data().clone())))
             .collect(),
         state: campaign.state.clone(),
-        entities: text("namespace").zip(text("key").map(|key| field_path(&key))),
+        entities: entities_at(store, prior)?,
     };
     // What was already wrong with the saved state isn't a correction's doing.
     let known = fits.state(&records.state)?;
@@ -293,7 +299,12 @@ fn decide(records: &Records, member_id: &str, correction: &CharacterCorrection) 
                 let Some((record, path)) = records.locate(member_id, value.place, &value.field) else {
                     continue;
                 };
-                changes.push(ValueCorrection { record, path, was: was.clone(), now: now.clone() });
+                changes.push(ValueCorrection {
+                    record,
+                    path,
+                    was: Some(was.clone()),
+                    now: Some(now.clone()),
+                });
             }
             Some(PlacedValue { now, .. }) if Some(held) == now.as_ref() => right += 1,
             _ => return Decision::Leave(if at == 0 { CHANGED_SINCE } else { UNDESCRIBED }),

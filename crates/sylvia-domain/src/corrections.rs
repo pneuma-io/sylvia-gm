@@ -1,9 +1,9 @@
-//! Single values a reviewed rules update corrects in a campaign's saved records.
+//! Single values a reviewed rules update changes in a campaign's saved records.
 //!
 //! The activation's stored report lists them. Replaying a campaign's history applies or undoes them
 //! at that activation's revision, so a corrected sheet or state still follows from what came before.
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use sylvia_base::Json;
 
 /// The saved record a corrected value is in.
@@ -16,14 +16,61 @@ pub enum CorrectedRecord {
     State { namespace: String, key: String },
 }
 
-/// One value, by the field names that lead to it inside its record.
+/// One value, by the field names that lead to it inside its record. Without `was` the record didn't
+/// have it; without `now` it no longer does. A null is a value.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ValueCorrection {
     pub record: CorrectedRecord,
     pub path: Vec<String>,
-    pub was: Json,
-    pub now: Json,
+    #[serde(default, deserialize_with = "present", skip_serializing_if = "Option::is_none")]
+    pub was: Option<Json>,
+    #[serde(default, deserialize_with = "present", skip_serializing_if = "Option::is_none")]
+    pub now: Option<Json>,
+}
+
+/// A value that is written is there, a null too.
+fn present<'de, D: Deserializer<'de>>(value: D) -> Result<Option<Json>, D::Error> {
+    Json::deserialize(value).map(Some)
+}
+
+/// Every value that differs between two versions of a record's part at `path`: the smallest ones,
+/// through objects only, so a changed list is one value.
+pub fn values_changed(
+    record: &CorrectedRecord,
+    path: &[String],
+    before: &Json,
+    after: &Json,
+) -> Vec<ValueCorrection> {
+    let mut changed = Vec::new();
+    collect_changes(record, path, Some(before), Some(after), &mut changed);
+    changed
+}
+
+fn collect_changes(
+    record: &CorrectedRecord,
+    path: &[String],
+    before: Option<&Json>,
+    after: Option<&Json>,
+    changed: &mut Vec<ValueCorrection>,
+) {
+    if before == after {
+        return;
+    }
+    if let (Some(Json::Object(old)), Some(Json::Object(new))) = (before, after) {
+        let added = new.keys().filter(|name| !old.contains_key(*name));
+        for name in old.keys().chain(added) {
+            let path: Vec<String> = path.iter().chain([name]).cloned().collect();
+            collect_changes(record, &path, old.get(name), new.get(name), changed);
+        }
+        return;
+    }
+    changed.push(ValueCorrection {
+        record: record.clone(),
+        path: path.to_vec(),
+        was: before.cloned(),
+        now: after.cloned(),
+    });
 }
 
 /// The value at `path` inside `record`, through objects only.
@@ -32,28 +79,31 @@ pub fn value_at<'a>(record: &'a Json, path: &[String]) -> Option<&'a Json> {
 }
 
 /// Put `now` at `path` when it holds `was`, and say whether it did.
-fn exchange(record: &mut Json, path: &[String], was: &Json, now: &Json) -> bool {
-    let found = path.iter().try_fold(record, |value, name| value.as_object_mut()?.get_mut(name));
-    match found {
-        Some(value) if !path.is_empty() && value == was => {
-            *value = now.clone();
-            true
-        }
-        _ => false,
+fn exchange(record: &mut Json, path: &[String], was: Option<&Json>, now: Option<&Json>) -> bool {
+    let Some((name, parents)) = path.split_last() else { return false };
+    let holder = parents.iter().try_fold(record, |value, name| value.as_object_mut()?.get_mut(name));
+    let Some(holder) = holder.and_then(Json::as_object_mut) else { return false };
+    if holder.get(name) != was {
+        return false;
     }
+    match now {
+        Some(value) => holder.insert(name.clone(), value.clone()),
+        None => holder.shift_remove(name),
+    };
+    true
 }
 
 impl ValueCorrection {
     /// Correct the value in `record`. False, changing nothing, when it isn't `was`.
     #[must_use]
     pub fn apply(&self, record: &mut Json) -> bool {
-        exchange(record, &self.path, &self.was, &self.now)
+        exchange(record, &self.path, self.was.as_ref(), self.now.as_ref())
     }
 
     /// Put the earlier value back. False, changing nothing, when it isn't `now`.
     #[must_use]
     pub fn undo(&self, record: &mut Json) -> bool {
-        exchange(record, &self.path, &self.now, &self.was)
+        exchange(record, &self.path, self.now.as_ref(), self.was.as_ref())
     }
 }
 
@@ -62,10 +112,13 @@ pub fn corrections_as_json(corrections: &[ValueCorrection]) -> Json {
     serde_json::to_value(corrections).expect("corrections are plain JSON")
 }
 
-/// The corrections a stored report lists: at least one, each naming a value. `None` otherwise.
+/// The corrections a stored report lists: at least one, each naming a value it changes. `None` otherwise.
 pub fn corrections_from_json(value: &Json) -> Option<Vec<ValueCorrection>> {
     let corrections = Vec::<ValueCorrection>::deserialize(value).ok()?;
-    let named = !corrections.is_empty() && corrections.iter().all(|correction| !correction.path.is_empty());
+    let named = !corrections.is_empty()
+        && corrections.iter().all(|correction| {
+            !correction.path.is_empty() && (correction.was.is_some() || correction.now.is_some())
+        });
     named.then_some(corrections)
 }
 
@@ -78,8 +131,8 @@ mod tests {
         ValueCorrection {
             record: CorrectedRecord::State { namespace: "ship".into(), key: "crew".into() },
             path: vec!["cook".into(), "ropes".into()],
-            was: json!(was),
-            now: json!(now),
+            was: Some(json!(was)),
+            now: Some(json!(now)),
         }
     }
 
@@ -107,8 +160,48 @@ mod tests {
         assert_eq!(corrections_from_json(&corrections_as_json(&listed)).unwrap(), listed);
         let mut nameless = corrections_as_json(&listed);
         nameless[0]["path"] = json!([]);
-        for broken in [json!([]), json!({}), json!([{"path": ["ropes"]}]), nameless] {
+        let mut empty = corrections_as_json(&listed);
+        let changes = empty[0].as_object_mut().unwrap();
+        changes.shift_remove("was");
+        changes.shift_remove("now");
+        for broken in [json!([]), json!({}), json!([{"path": ["ropes"]}]), nameless, empty] {
             assert!(corrections_from_json(&broken).is_none(), "{broken}");
         }
+    }
+
+    /// A value that comes, goes or was null is a change of its own, and each can be stored and undone.
+    #[test]
+    fn what_differs_between_two_records_is_listed_value_by_value() {
+        let before =
+            json!({"ropes": {"hemp": 1, "silk": 2}, "lent": null, "knots": ["bowline"], "name": "Pim"});
+        let after = json!({"ropes": {"hemp": 1, "silk": 3}, "knots": ["bowline", "hitch"], "name": "Pim",
+                           "stowed": null, "crew": {"mate": true}});
+        let record = CorrectedRecord::State { namespace: "ship".into(), key: "crew".into() };
+        let changed = values_changed(&record, &["cook".into()], &before, &after);
+        let listed: Vec<Json> = changed
+            .iter()
+            .map(|change| json!([change.path[1..].join("."), change.was, change.now]))
+            .collect();
+        assert_eq!(
+            json!(listed),
+            json!([
+                ["ropes.silk", 2, 3],
+                ["lent", null, null],
+                ["knots", ["bowline"], ["bowline", "hitch"]],
+                ["stowed", null, null],
+                ["crew", null, {"mate": true}],
+            ])
+        );
+        let stored = corrections_as_json(&changed);
+        assert_eq!((stored[1].get("was"), stored[1].get("now")), (Some(&Json::Null), None));
+        assert_eq!((stored[3].get("was"), stored[3].get("now")), (None, Some(&Json::Null)));
+        let changed = corrections_from_json(&stored).unwrap();
+        let mut crew = json!({"cook": before.clone()});
+        assert!(changed.iter().all(|change| change.apply(&mut crew)));
+        assert_eq!(crew, json!({"cook": after}));
+        assert!(!changed[3].apply(&mut crew), "it is there already");
+        assert!(changed.iter().rev().all(|change| change.undo(&mut crew)));
+        assert_eq!(crew, json!({"cook": before}));
+        assert!(values_changed(&record, &[], &after, &after).is_empty());
     }
 }
