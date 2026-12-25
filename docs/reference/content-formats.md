@@ -714,12 +714,95 @@ to the second rank, where a sailor's training is a list of `{id, rank}`:
 granted_when: lookup(actor_state.training, 'id', 'pilot', 'rank', 0) >= 2
 ```
 
+A value a tool, a procedure or a character's creation rules writes is a formula or plain text.
+**Text is a formula when it reads a name its rule has**; anything else is the text itself. A rule
+has the inputs it declares or is passed, the names its steps set, the names it compares with
+something (`mood == null`), and the names the engine gives every rule (`state`, `combat`,
+`definitions`...). So with a `mood` input, `mood` gives what the caller chose, while `hostile` and
+`fire-bolt` are text. A word with hyphens is a subtraction only when each of its parts is a number or
+a value the rule has, so `mood-ring` and `combat-medic` are text too. If the rule has both a `damage`
+and a `bonus`, `damage-bonus` is a subtraction: write `'damage-bonus'` if you mean the word, and
+`damage - bonus` if you don't. The Ruleset check warns about each one. Quotes make anything text:
+`'mood'` is the word. The names are read from the rule as it is written, so the same text means the
+same thing each time the rule runs.
+
+A formula that can't be worked out gives nothing (null), and so does a name the rule has but hasn't
+set. (A `.field` that isn't there is null too, and no mistake: `state.weather` before anyone sets it.
+A `[key]` that isn't there is a mistake.) The action goes on. It is never the formula's own text, and
+never silent: the action's private record names the rule, the value and the reason, the player's card
+and the Game Master's result say that part of the rule couldn't be worked out, and a Ruleset test that
+meets one fails and names it.
+(When the value only goes into one of the action's own `_` names, the card doesn't mention it; the
+record and the test still do.) A `{name}` with no value leaves nothing in the text, the same way.
+
+An action that must be right or not happen at all, such as one that writes a character's new level,
+says `failed_values: refuse` beside its `effects`. Then a value that can't be worked out, in that tool
+or in anything it calls, refuses the whole action. Nothing is saved, the player and the Game Master are
+told that the rule couldn't be worked out and nothing has changed, and the private record names the
+value. A value kept in one of the action's own `_` names counts once a step or a formula reads that
+name, or another name the value has reached: one that nothing reads refuses nothing. In a record only
+the field that failed counts; a list with one such item counts as a whole. A name given a good value
+since, by any step, is good. A `{name}` with no value in a log line, a narration, a question or
+an error's words is told but refuses nothing.
+
+A character's creation rules can't declare it. A value they can't work out is null, and the character is
+refused only if a `require` then fails. The player reads that requirement's own sentence, and the
+refusal's diagnostic names the value in `actual`. When no `require` fails the character is made, and
+nothing records the value.
+
+A condition, a requirement or a cost that can't be worked out has always refused the whole action, in
+every tool, because the engine can't know which way to go on.
+
+Where a value may rightly be missing, say so with `value_or(value, otherwise)`: it gives `value`, or
+`otherwise` when the value is null, was never set, or is under a key or position that isn't there.
+`otherwise` is worked out only then. Any other mistake in `value` is still a mistake. For example, a
+sailor's home port, when the ship's papers list one:
+
+```yaml
+set: {field: _home, value: "value_or(definitions.home_ports[actor_state.ship], null)"}
+```
+
+Where a rule keeps many of its names at once, to go on after a choice, and only some routes set them
+all, one `unset_names: empty` on the step says so for every name its value reads by itself. A formula
+in it that can't be worked out is still a mistake. Here a crossing keeps what it knows so far:
+
+```yaml
+set:
+  field: _kept
+  value: {ferry: _ferry, tide: _tide, passenger: _passenger}
+  unset_names: empty
+```
+
 `collection_mechanics.v1` provides bounded pure value operations (`indices`, `portion`,
 `joined`, `replaced`, `without`, `occurrences`, `one`, `ordered`, `text`, `total`),
 exact multiset `partitions` and `completions`, and a `shuffle` effect. Searches consume
 the shared execution budget. A shuffle samples a private order independent of public
 action IDs, commits that order, and cannot precede a pending `request_choice` in the
 same action. Retry and reopen use committed state rather than sampling again.
+
+A `request_choice` that offers the player something inside an action that goes on either way, such as
+"Spend a guard and lose only 1 health?" during an enemy's blow, declares the option that means "no":
+
+```yaml
+request_choice:
+  choice_id: raise-guard
+  prompt: Spend a guard and lose only 1 health?
+  options:
+  - id: guard
+    label: Spend it
+  - id: take
+    label: Take the blow
+  decline: take
+```
+
+`decline` names one of the listed option IDs. When the player sets the question aside, the action goes
+on with that option. Without `decline`, a question set aside means the action that asked did not happen,
+which is right for a question about the player's own action. Declare it wherever that would undo someone
+else's.
+
+Declare it too on every question asked after dice were rolled that has a "no", such as "Reroll?". A roll
+the player has seen is never taken back, so without `decline` such a question can only be answered. With
+it, a question set aside lets the roll stand.
 
 `public_results.v1` supplies `publish: {fields: {...}}`. It selects the action's public
 result context while nested mechanics may retain private calculations. Hidden shuffles

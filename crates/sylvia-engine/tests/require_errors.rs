@@ -36,9 +36,9 @@ fn a_require_error_names_the_values_that_decided_it() {
 }
 
 #[test]
-fn a_require_error_keeps_text_that_names_nothing() {
+fn a_placeholder_with_no_value_leaves_nothing_in_a_require_error() {
     let result = run(json!([
         {"require": {"condition": "false", "error": "Check input 'distance'; {unknown} stays as written."}},
     ]));
-    assert_eq!(result["error"], json!("Check input 'distance'; {unknown} stays as written."));
+    assert_eq!(result["error"], json!("Check input 'distance';  stays as written."));
 }

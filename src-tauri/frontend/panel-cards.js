@@ -188,7 +188,7 @@
       const reason = panelActionBlockedReason(owner, action, actorId);
       return (
         `<button type="button" class="feature-tile ruleset-panel-action${reason ? ' is-off' : ''}" ${attributes}data-panel-action-id="${id}" ` +
-        `data-panel-actor-id="${escapeHtml(actorId)}" ${panelActionState(owner, action, actorId)}>${inner}${why(reason, ownerOption(owner, action, actorId).cost || '')}${cautionsMarkup(owner, action, actorId)}</button>`
+        `data-panel-actor-id="${escapeHtml(actorId)}" ${panelActionState(owner, action, actorId)}>${inner}${why(reason, ownerOption(owner, action, actorId).cost?.text || '')}${cautionsMarkup(owner, action, actorId)}</button>`
       );
     }
     const reason = onMap && fighting ? panelFeatureReason(owner, action, actorId) : wordsReason(owner, action, actorId);
