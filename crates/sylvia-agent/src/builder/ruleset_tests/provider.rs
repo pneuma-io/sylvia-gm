@@ -324,6 +324,16 @@ impl RulesetTestProvider {
         {
             return Err(self.fail("The request carries text the saved expectation omits."));
         }
+        // `omits_everywhere` (Sylvia's own scenarios): text the GM's request must not carry in any
+        // part of a message, a tool call's arguments included, or in any tool it is given.
+        let everything = || request.messages.iter().chain(request.tools.iter().flatten());
+        if listed(expected.get("omits_everywhere"))
+            .iter()
+            .filter_map(Json::as_str)
+            .any(|text| everything().any(|part| part.to_string().contains(text)))
+        {
+            return Err(self.fail("Some part of the request carries text the saved expectation omits."));
+        }
         // `shown` (Sylvia's own scenarios): the words the player's story shows when the model is
         // asked for this reply, exactly.
         if let Some(wanted) = expected.get("shown") {

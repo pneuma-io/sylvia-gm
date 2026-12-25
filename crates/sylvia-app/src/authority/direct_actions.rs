@@ -1406,10 +1406,13 @@ impl<'a> Moment<'a> {
         else {
             return Ok(control.label.clone());
         };
+        let acting =
+            control.actor_parameter.as_deref().and_then(|input| control.parameters.get(input)?.as_str());
+        let name = |seen: &Seen| checker.name(&control.parameters, acting, seen);
         let name = match (&self.queued, &self.seen) {
-            (Some(queue), _) => checker.name(&control.parameters, queue.named_from()),
-            (None, Ok(seen)) => checker.name(&control.parameters, seen),
-            (None, Err(_)) => checker.name(&control.parameters, &seen_of(self.campaign, true)?),
+            (Some(queue), _) => name(queue.named_from()),
+            (None, Ok(seen)) => name(seen),
+            (None, Err(_)) => name(&seen_of(self.campaign, true)?),
         };
         Ok(name.unwrap_or_else(|| control.label.clone()))
     }
