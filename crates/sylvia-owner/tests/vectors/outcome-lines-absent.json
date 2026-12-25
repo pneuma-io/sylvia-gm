@@ -424,6 +424,7 @@
             "light",
             "healing_word"
           ],
+          "reaction_available": true,
           "resource_maxima": {
             "bardic_inspiration": 3,
             "hit_die": 1,

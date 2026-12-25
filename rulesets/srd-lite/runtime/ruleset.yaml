@@ -40341,6 +40341,7 @@ state_kinds:
         type: [object, 'null']
         properties:
           actor_can_see_target: {}
+          attack_ability: {type: [string, 'null']}
           attack_distance: {}
           attack_modifier: {}
           attack_reach: {}
@@ -57068,11 +57069,14 @@ tools:
         - set:
             field: _trade_item
             value: _trade_entry.inventory_item
+        - set:
+            field: _trade_quantity
+            value: _trade_entry.quantity
         - for_each:
             collection: definitions.srd_coins
             as: _trade_coin
             do:
-            - condition: _trade_entry.quantity > 1 and ('_' + _trade_coin.id) in _trade_item
+            - condition: ('_' + _trade_coin.id) in _trade_item
               on_true:
               - call: read_srd_coin_amount
                 params:
@@ -57080,10 +57084,25 @@ tools:
                   coin: '{_trade_coin.id}'
                 export_context:
                   _trade_amount: _coin_amount
-              - require:
-                  condition: _trade_amount == null
-                  error: 'Correct received: {_trade_item} names an amount already. Write {_trade_coin.id} with
-                    the number of coins as its quantity.'
+              - condition: _trade_amount != null
+                on_true:
+                - set:
+                    field: _trade_have
+                    value: if(_trade_coin.id in _trade_pack, actor_state.inventory_quantities[_trade_coin.id],
+                      0)
+                - require:
+                    condition: _trade_quantity <= 1 and (_trade_item not in _trade_pack or _trade_have + _trade_amount
+                      <= 10000)
+                    error: 'Correct received: {_trade_item} names an amount already. Write {_trade_coin.id} with
+                      the number of coins as its quantity.'
+                - condition: _trade_have + _trade_amount <= 10000
+                  on_true:
+                  - set:
+                      field: _trade_item
+                      value: _trade_coin.id
+                  - set:
+                      field: _trade_quantity
+                      value: _trade_amount * _trade_quantity
         - set:
             field: _trade_have
             value: 0
@@ -57099,7 +57118,7 @@ tools:
               value: _trade_item
         - set:
             field: _trade_quantity
-            value: _trade_have + _trade_entry.quantity
+            value: _trade_have + _trade_quantity
         - require:
             condition: _trade_quantity <= 10000
             error: 'Correct received: a pack counts at most 10000 {_trade_item}.'
@@ -61568,6 +61587,10 @@ tools:
   resolve_srd_initiative_recovery:
     effects:
     - set:
+        field: actor_state.reaction_available
+        value: true
+      condition: actor_state.reaction_available == null
+    - set:
         field: _monk_initiative_rows
         value: []
     - require:
@@ -64278,9 +64301,9 @@ tools:
       export_context:
         _reaction_now: _rest_now
     - require:
-        condition: actor_state.reaction_available == true or (combat.encounter_active != true and combat.turn_active
-          != true and actor_state.reaction_spent_tick != null and _reaction_now >= actor_state.reaction_spent_tick
-          + 2)
+        condition: actor_state.reaction_available == true or actor_state.reaction_available == null or (combat.encounter_active
+          != true and combat.turn_active != true and actor_state.reaction_spent_tick != null and _reaction_now
+          >= actor_state.reaction_spent_tick + 2)
         error: The Reaction is spent until the next turn, or until six seconds pass outside combat.
     - set:
         field: actor_state.reaction_available
@@ -64575,6 +64598,9 @@ tools:
         field: _reaction_selected_weapon
         value: weapon
     - set:
+        field: _reaction_copy_serial
+        value: null
+    - set:
         field: _opportunity_actor_can_see_target
         value: actor_can_see_target
     - set:
@@ -64629,6 +64655,9 @@ tools:
     - set:
         field: _reaction_reach
         value: reactor_state.melee_reach
+    - set:
+        field: _reaction_ability
+        value: null
     - condition: reactor_state.creature_kind == 'character'
       on_true:
       - require:
@@ -64655,7 +64684,11 @@ tools:
           _reaction_great_weapon: _reaction_great_weapon
           _reaction_reach: _reaction_reach
           _reaction_selected_weapon: _equipped_weapon
+          _reaction_copy_serial: _equipped_copy_serial
         condition: weapon != 'unarmed_strike'
+      - set:
+          field: _reaction_ability
+          value: attack_ability
       - condition: weapon == 'unarmed_strike'
         on_true:
         - require:
@@ -64687,6 +64720,46 @@ tools:
           damage_modifier != null and damage_type != null
         error: Supply the complete NPC stat-block attack profile.
       condition: reactor_state.creature_kind != 'character'
+    - condition: reactor_state.has_actor_weapon_modifiers == true and weapon != 'unarmed_strike'
+      on_true:
+      - require:
+          condition: _reaction_selected_weapon != ''
+          error: A spell is on one of this creature's weapons. Name the weapon it strikes with. Check input
+            'weapon'.
+      - call: initialize_srd_lite_constants_7d83b2be33fb
+        export_context: '*'
+      - call: read_srd_actor_weapon_spell
+        params:
+          actor_state: '{_reactor_state_id}'
+          lasting_state: '{_lasting_state_id}'
+          weapon: '{_reaction_selected_weapon}'
+          weapon_copy_serial: '{_reaction_copy_serial}'
+        export_context:
+          _weapon_spell_bonus: _weapon_spell_bonus
+          _weapon_spell_ability: _weapon_spell_ability
+          _weapon_spell_modifier: _weapon_spell_modifier
+          _weapon_spell_die: _weapon_spell_die
+      - condition: _weapon_spell_ability != null and _weapon_spell_modifier >= _reaction_damage_modifier
+        on_true:
+        - set:
+            field: _reaction_attack_modifier
+            value: _reaction_attack_modifier + _weapon_spell_modifier - _reaction_damage_modifier
+        - set:
+            field: _reaction_damage_modifier
+            value: _weapon_spell_modifier
+        - set:
+            field: _reaction_ability
+            value: _weapon_spell_ability
+      - set:
+          field: _reaction_attack_modifier
+          value: _reaction_attack_modifier + _weapon_spell_bonus
+      - set:
+          field: _reaction_damage_modifier
+          value: _reaction_damage_modifier + _weapon_spell_bonus
+      - set:
+          field: _reaction_damage_expression
+          value: _weapon_spell_die
+        condition: _weapon_spell_die != null and use_martial_arts_die != true
     - set:
         field: combat.opportunity_attack_pending
         value: true
@@ -64711,6 +64784,7 @@ tools:
           attack_reach: _reaction_reach
           unarmed: reactor_state.creature_kind == 'character' and weapon == 'unarmed_strike'
           weapon: _reaction_selected_weapon
+          attack_ability: _reaction_ability
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -64794,8 +64868,9 @@ tools:
     - condition: actor_state.form_statistics_replaced != true and actor_state.form_cloud != true
       error: Use the actual transformed form's source-defined attacks and anatomy.
     effects:
-    - condition: lasting_state.pending_srd_movement != null and lasting_state.pending_srd_movement.stage
-        == 'attack' and lasting_state.pending_srd_movement.selected_reactor == _actor_state_id
+    - condition: lasting_state.pending_srd_movement != null and (lasting_state.pending_srd_movement.stage
+        == 'selection' or lasting_state.pending_srd_movement.stage == 'attack') and lasting_state.pending_srd_movement.selected_reactor
+        == _actor_state_id
       on_true:
       - set:
           field: lasting_state.pending_srd_movement.stage
@@ -64819,10 +64894,13 @@ tools:
     - set:
         field: _attack_unallocated_roll_penalty
         value: 0
-    - require:
-        condition: actor_state.has_actor_weapon_modifiers != true
-        error: Spell-enhanced inventory attacks require the authoritative weapon attack owner; supplied
-          NPC/opportunity numbers cannot identify that weapon.
+    - set:
+        field: _reaction_ability
+        value: attack_ability
+    - set:
+        field: _reaction_ability
+        value: combat.pending_reaction.attack_ability
+      condition: combat.pending_reaction.attack_ability != null
     - require:
         condition: actor_state.spell_divine_favor != true or attack_uses_weapon != null
         error: Identify whether the actual attack uses a weapon while Divine Favor is active. Check input 'attack_uses_weapon'.
@@ -64871,7 +64949,7 @@ tools:
     - call: qualify_srd_rage_damage
       params:
         actor_state: '{_actor_state_id}'
-        attack_ability: '{attack_ability}'
+        attack_ability: '{_reaction_ability}'
       export_context:
         _rage_damage: _rage_damage
     - set:
@@ -64910,7 +64988,7 @@ tools:
     - set:
         field: _effective_advantage
         value: advantage == true or _condition_advantage == true
-    - condition: actor_state.has_actor_spell_modifiers == true and attack_ability == 'strength'
+    - condition: actor_state.has_actor_spell_modifiers == true and _reaction_ability == 'strength'
       on_true:
       - call: resolve_srd_actor_spell_modifiers
         params:
@@ -67118,8 +67196,9 @@ tools:
         combat.disengaged_actor != _target_state_id
       error: The creature cannot make this Opportunity Attack.
     effects:
-    - condition: lasting_state.pending_srd_movement != null and lasting_state.pending_srd_movement.stage
-        == 'attack' and lasting_state.pending_srd_movement.selected_reactor == _actor_state_id
+    - condition: lasting_state.pending_srd_movement != null and (lasting_state.pending_srd_movement.stage
+        == 'selection' or lasting_state.pending_srd_movement.stage == 'attack') and lasting_state.pending_srd_movement.selected_reactor
+        == _actor_state_id
       on_true:
       - set:
           field: lasting_state.pending_srd_movement.stage
@@ -125370,7 +125449,7 @@ tools:
     - set:
         field: _creature_attitude
         value: actor_state.attitudes[_toward_state_id]
-      condition: actor_state.attitudes != null and actor_state.attitudes[_toward_state_id] != null
+      condition: actor_state.attitudes != null and _toward_state_id in actor_state.attitudes
     - set:
         field: _creature_attitude
         value: '''indifferent'''
@@ -321338,8 +321417,9 @@ tools:
             null or steed_state.created_steed_rider_id == '')
           error: This rider and steed must both be unmounted.
       - require:
-          condition: _rider_state_id == steed_state.created_caster_state_id or rider_state.attitudes[steed_state.created_caster_state_id]
-            == 'friendly'
+          condition: _rider_state_id == steed_state.created_caster_state_id or (rider_state.attitudes != null
+            and steed_state.created_caster_state_id in rider_state.attitudes and rider_state.attitudes[steed_state.created_caster_state_id]
+            == 'friendly')
           error: This loyal steed accepts its actual caster or an actual friendly ally.
       - require:
           condition: len(mount_placement) > 0 and len(mount_placement) <= 240 and len(mount_current_plane)
@@ -321506,8 +321586,9 @@ tools:
             null or steed_state.created_steed_rider_id == '')
           error: This rider and steed must both be unmounted.
       - require:
-          condition: _rider_state_id == steed_state.created_caster_state_id or rider_state.attitudes[steed_state.created_caster_state_id]
-            == 'friendly'
+          condition: _rider_state_id == steed_state.created_caster_state_id or (rider_state.attitudes != null
+            and steed_state.created_caster_state_id in rider_state.attitudes and rider_state.attitudes[steed_state.created_caster_state_id]
+            == 'friendly')
           error: This loyal steed accepts its actual caster or an actual friendly ally.
       - set:
           field: _bond_caster_frame
@@ -369152,7 +369233,8 @@ tools:
       default: state
   prepare_srd_coordinate_opportunity:
     description: Choose this saved movement's actual reacting creature and delegate to the unchanged native
-      trigger. Declining spends no Reaction; completion preserves the remaining destination.
+      trigger. Declining spends no Reaction; completion preserves the remaining destination. Until the attack is
+      rolled, call it again to choose another weapon or to decline.
     effects:
     - require:
         condition: lasting_state.pending_srd_movement != null and lasting_state.pending_srd_movement.stage
@@ -369221,7 +369303,7 @@ tools:
         export_context: '*'
       - set:
           field: lasting_state.pending_srd_movement.stage
-          value: '''attack'''
+          value: '''selection'''
       - set:
           field: _opportunity_status
           value: '''Native Opportunity Attack prepared'''
