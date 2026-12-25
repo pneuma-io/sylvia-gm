@@ -107,6 +107,9 @@ const WRITTEN_ANEW: &str = "This file was written anew after open_character_prof
                             another character. If it is still the character you opened, open it again and \
                             change it with edit_file.";
 
+/// What the Builder is told when a draft names the file the character came with.
+const LEFT_OUT: &str = "Sylvia left import_source out: only Sylvia writes it. Remove it from this file.";
+
 /// The import of a Builder session: `save_character_card_import`, its answer without the file's checksum,
 /// which is the id of the character's picture.
 pub fn card_import(storage_root: PathBuf, session_id: String) -> ProfileImport {
@@ -329,7 +332,7 @@ fn profile_draft(owner: &Owner, params: &JsonMap, publishing: bool) -> Result<Js
         return Err(Stop::Stale);
     }
     let path = workspace_path(&owner.guardrail, &path);
-    let data = draft_to_save(&data, edited_character(owner, &path, &version)?.as_ref());
+    let (data, left_out) = draft_to_save(&data, edited_character(owner, &path, &version)?.as_ref());
     validate_character_profile(&data)?;
     if !publishing {
         let anew = owner.opened.opened_at(&path) && owner.opened.character(&path, &version).is_none();
@@ -339,11 +342,16 @@ fn profile_draft(owner: &Owner, params: &JsonMap, publishing: bool) -> Result<Js
             ("version", version.into()),
             ("validation_errors", Json::Array(Vec::new())),
         ];
-        answer.extend(anew.then(|| ("message", WRITTEN_ANEW.into())));
+        let notes: Vec<&str> =
+            anew.then_some(WRITTEN_ANEW).into_iter().chain(left_out.then_some(LEFT_OUT)).collect();
+        answer.extend((!notes.is_empty()).then(|| ("message", notes.join(" ").into())));
         return Ok(Json::from(Reply::done(answer)));
     }
     let mut answer = Reply::done(vec![("published", Json::Bool(true))]).into_map();
     answer.extend((owner.save)(&data)?);
+    if left_out {
+        answer.insert("message".into(), LEFT_OUT.into());
+    }
     Ok(Json::Object(answer))
 }
 

@@ -475,10 +475,11 @@ pub fn for_a_model(profile: &Json) -> Json {
 }
 
 /// The profile a model's draft is saved as: with the file and picture of `source`, the saved character
-/// the draft is an edit of by Sylvia's own records, and never with a file the draft itself names. Anything else wrong with
-/// `data` is left for the check of the profile to say.
-pub fn draft_to_save(data: &[u8], source: Option<&CharacterProfile>) -> Vec<u8> {
-    let Ok(Json::Object(mut draft)) = parse(data) else { return data.to_vec() };
+/// the draft is an edit of by Sylvia's own records, and never with a file the draft itself names; and
+/// whether it named one, which was left out. Anything else wrong with `data` is left for the check of the
+/// profile to say.
+pub fn draft_to_save(data: &[u8], source: Option<&CharacterProfile>) -> (Vec<u8>, bool) {
+    let Ok(Json::Object(mut draft)) = parse(data) else { return (data.to_vec(), false) };
     let claimed = draft.shift_remove("import_source").is_some();
     let whole = source.map(|source| without_kept_settings(&source.profile)).unwrap_or_default();
     if let Some(origin) = whole.get("import_source") {
@@ -500,9 +501,9 @@ pub fn draft_to_save(data: &[u8], source: Option<&CharacterProfile>) -> Vec<u8> 
             }
         }
     } else if !claimed {
-        return data.to_vec();
+        return (data.to_vec(), false);
     }
-    canonical_json_bytes(&Json::Object(draft))
+    (canonical_json_bytes(&Json::Object(draft)), claimed)
 }
 
 /// `value` without the settings of another app a profile keeps for the player (on the profile, its
