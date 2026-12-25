@@ -358,3 +358,104 @@ async fn the_gms_own_records_are_kept_and_never_shown_to_builder() {
     profile.propose_and_apply(&record).await;
     assert_eq!(profile.message(Some("native-records")).2, saved);
 }
+
+/// The campaign's own row is what is damaged: its revision or its status reads as nothing Sylvia
+/// knows. The repair starts, cancels and applies, and the campaign goes on from where it was.
+async fn a_damaged_campaign_row_is_repaired(name: &str, column: &str, damaged: &str) {
+    let profile = Profile::new(name).await;
+    let read = |column: &str| -> String {
+        let query = format!("SELECT CAST({column} AS TEXT) FROM campaigns WHERE campaign_id = ?");
+        profile.database().query_row(&query, [&profile.campaign_id], |row| row.get(0)).unwrap()
+    };
+    let (healthy, revision) = (read(column), read("revision").parse::<i64>().unwrap());
+    {
+        let database = profile.database();
+        // Sylvia never saves such a value; a damaged file can hold one.
+        database.execute_batch("PRAGMA ignore_check_constraints = ON").unwrap();
+        let query = format!("UPDATE campaigns SET {column} = ?1 WHERE campaign_id = ?2");
+        assert_eq!(database.execute(&query, [damaged, &profile.campaign_id]).unwrap(), 1);
+    }
+    profile.assert_ordinary_export_refuses().await;
+
+    let record = profile.start().await;
+    assert_eq!(record.captured_revision, revision, "the newest recorded revision stands in for a lost one");
+    let check = profile.check(&record).await;
+    assert!(!check.passes());
+    let outcome = cancel_campaign_repair(profile.store(), &profile.root, &profile.campaign_id).await.unwrap();
+    assert!(matches!(outcome, CancelOutcome::Cancelled(_)), "{outcome:?}");
+    assert_eq!(read(column), damaged, "cancelling leaves the campaign as it was");
+
+    let record = start_campaign_repair(
+        profile.store(),
+        &profile.root,
+        &profile.campaign_id,
+        RepairEntry::OpenFailed,
+        "operation-repair-again",
+        "fixture",
+        "model",
+    )
+    .await
+    .unwrap();
+    let path = workspace(&profile.root, &record.session_id).join("authority").join("campaigns.jsonl");
+    let mut row: serde_json::Value =
+        serde_json::from_str(std::fs::read_to_string(&path).unwrap().trim_end()).unwrap();
+    assert_eq!(row["row"][column], damaged);
+    row["row"][column] =
+        if column == "revision" { serde_json::json!(revision) } else { healthy.as_str().into() };
+    std::fs::write(&path, row.to_string() + "\n").unwrap();
+    profile.propose_and_apply(&record).await;
+    assert_eq!(read("revision").parse::<i64>().unwrap(), revision + 1);
+    if column != "revision" {
+        assert_eq!(read(column), healthy);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_campaign_whose_revision_is_lost() {
+    a_damaged_campaign_row_is_repaired("revision", "revision", "eight").await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_campaign_whose_status_is_lost() {
+    a_damaged_campaign_row_is_repaired("lifecycle", "lifecycle", "act").await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_campaign_whose_writer_is_lost() {
+    a_damaged_campaign_row_is_repaired("writer", "writer", "d").await;
+}
+
+/// A damaged request journal is the GM's own, so Builder is never shown it. The repaired campaign
+/// goes on without it, and the change list says that message changed.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_damaged_journal_is_left_out_and_never_shown_to_builder() {
+    const SECRET: &str = "journal-only-the-gm-may-read";
+    let profile = Profile::new("journal").await;
+    let (session_id, _, _) = profile.message(None);
+    let content = serde_json::json!({"kind": "gm_wire_journal", "entries": [SECRET]});
+    let content = serde_json::from_value(content).unwrap();
+    profile
+        .store()
+        .append_agent_message(&session_id, "journal", SessionMessageKind::Evidence, &content)
+        .await
+        .unwrap();
+    let mut cut = profile.message(Some("journal")).2;
+    // Cut off before its kind, which is saved after its entries.
+    let end =
+        cut.windows(SECRET.len()).position(|window| window == SECRET.as_bytes()).unwrap() + SECRET.len();
+    cut.truncate(end);
+    profile.damage_message("journal", &cut);
+    profile.assert_ordinary_export_refuses().await;
+
+    let record = profile.start().await;
+    let folder = profile.folder(&record);
+    let copy = workspace(&profile.root, &record.session_id);
+    assert!(contains(&archive_member(&folder.join(ORIGINAL), "authority.jsonl").unwrap(), SECRET));
+    assert!(!contains(&folder_bytes(&copy), SECRET), "Builder's folder holds the GM's journal");
+    let changes = repair_changes(&folder.join(ORIGINAL), &copy, &folder.join(PRIVATE_RECORDS)).unwrap();
+    assert_eq!(changes.rows.len(), 1, "{changes:?}");
+    assert_eq!(changes.rows[0].table, "agent_session_messages");
+    profile.propose_and_apply(&record).await;
+    let saved: serde_json::Value = serde_json::from_slice(&profile.message(Some("journal")).2).unwrap();
+    assert_eq!(saved, serde_json::json!({"kind": "gm_wire_journal", "omitted_from_export": true}));
+}

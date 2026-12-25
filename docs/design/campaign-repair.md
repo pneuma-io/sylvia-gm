@@ -148,7 +148,9 @@ The pack step reattaches the file, so the swap loses nothing.
 
 The GM's native provider records and request journal are saved among a chat's messages, so they are
 rows of the copy. The folder shows each as the stub an export for sharing holds, and the pack puts
-the original back. One that is itself damaged stays a stub in the repaired campaign.
+the original back. One that is itself damaged stays a stub in the repaired campaign. Evidence that
+doesn't read and no longer says what kind it is counts as one: a record cut off before its kind can
+hold what the GM was sent, so Builder isn't shown it, and the change list says that message changed.
 
 If the check finds a problem in those records, it lists every damaged row, not just the first, by
 its line and its key (session, attempt, order) where the row reads, and offers one remedy:

@@ -926,11 +926,12 @@ fn swap_hit(hit: Option<OperationResult>) -> StoreResult<Option<CampaignLifecycl
     }
 }
 
-/// One campaign row's lifecycle, writer and revision.
+/// One campaign row's lifecycle, writer and revision. A lifecycle or writer the row no longer
+/// holds a valid name for is `None`.
 fn campaign_standing(
     connection: &Connection,
     campaign_id: &str,
-) -> StoreResult<Option<(String, String, i64)>> {
+) -> StoreResult<Option<(Option<LifecycleState>, Option<WriterRole>, i64)>> {
     let rows = named_rows(
         connection,
         "SELECT lifecycle, writer, revision FROM campaigns WHERE campaign_id = ?",
@@ -940,7 +941,9 @@ fn campaign_standing(
     let Some(row) = rows.first() else { return Ok(None) };
     // The revision the repair's copy was taken at, which reads one the row has lost.
     let revision = crate::exact_export::saved_revision(connection, campaign_id)?.unwrap_or(0);
-    Ok(Some((stored_text(&row[0])?, stored_text(&row[1])?, revision)))
+    let lifecycle = stored_text(&row[0]).ok().and_then(|text| LifecycleState::parse(&text));
+    let writer = stored_text(&row[1]).ok().and_then(|text| WriterRole::parse(&text));
+    Ok(Some((lifecycle, writer, revision)))
 }
 
 impl AuthorityStore {
@@ -1048,6 +1051,11 @@ impl AuthorityStore {
         let Some((to_lifecycle, to_writer, _)) = campaign_standing(connection, campaign_id)? else {
             return Err(schema_identity("Campaign repair swap lost its campaign"));
         };
+        let to_lifecycle = to_lifecycle.ok_or_else(|| schema_identity("Campaign lifecycle is invalid"))?;
+        let to_writer = to_writer.ok_or_else(|| schema_identity("Campaign writer is invalid"))?;
+        // A name the damaged row had lost is recorded as the one the repair put back.
+        let from_lifecycle = from_lifecycle.unwrap_or(to_lifecycle);
+        let from_writer = from_writer.unwrap_or(to_writer);
         // A revision past 64 bits cannot be stored.
         let resulting_revision = swap
             .expected_revision
@@ -1115,10 +1123,10 @@ impl AuthorityStore {
                 REPAIR_OPERATION_KIND,
                 swap.expected_revision,
                 resulting_revision,
-                from_lifecycle,
-                to_lifecycle,
-                from_writer,
-                to_writer
+                from_lifecycle.as_str(),
+                to_lifecycle.as_str(),
+                from_writer.as_str(),
+                to_writer.as_str()
             ],
         )?;
         connection.execute(
@@ -1128,7 +1136,7 @@ impl AuthorityStore {
              VALUES (?, ?, NULL, NULL, NULL, NULL, NULL, ?)",
             rusqlite::params![campaign_id, resulting_revision, swap.repair_id],
         )?;
-        let session_id = history_session(connection, campaign_id, &to_writer)?;
+        let session_id = history_session(connection, campaign_id, to_writer.as_str())?;
         let message_id = format!("{}-history", swap.repair_id);
         SessionEntry { session_id: &session_id, message_id: &message_id, entry: swap.entry }
             .append_on(connection)?;
@@ -1137,15 +1145,10 @@ impl AuthorityStore {
         crate::packages::verify_package_authority(connection)?;
         crate::f5::verify_f5_campaign_authority(connection)?;
         crate::continuity::verify_authority(connection)?;
-        let lifecycle = |text: &str| {
-            LifecycleState::parse(text).ok_or_else(|| schema_identity("Campaign lifecycle is invalid"))
-        };
-        let writer =
-            |text: &str| WriterRole::parse(text).ok_or_else(|| schema_identity("Campaign writer is invalid"));
         let swapped = CampaignLifecycleResult {
             campaign_id: campaign_id.to_owned(),
-            lifecycle: lifecycle(&to_lifecycle)?,
-            writer: writer(&to_writer)?,
+            lifecycle: to_lifecycle,
+            writer: to_writer,
             resulting_revision,
             session_id: None,
         };

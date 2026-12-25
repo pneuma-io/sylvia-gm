@@ -14,6 +14,7 @@
 //!   ([`sylvia_base::RecordDiagnostic`]) is placed at that record's file, line and column in the
 //!   folder.
 
+use crate::context_markers::JOURNAL_KIND;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
@@ -25,6 +26,7 @@ use sylvia_base::{json, CodedError, Json, RecordDiagnostic};
 use sylvia_domain::package_archive::zipfile::{ZipArchive, ZipInfo, ZIP_STORED};
 use sylvia_domain::package_archive::zipfile_write::{StreamingZipWriter, ZipMember, ZipWriteError};
 use sylvia_domain::package_library::{canonical_json_bytes, validate_portable_path};
+use sylvia_domain::session::SessionMessageKind;
 use sylvia_store::archive_row::{remade_manifest_bytes, ArchiveMember, ArchiveRow};
 use sylvia_store::campaign_archive::{CapturedRows, PRIVATE_MEMBER_NAME, TABLES};
 use sylvia_store::export::EXPORT_STUBBED_EVIDENCE_KINDS;
@@ -256,10 +258,55 @@ fn withheld_stub(kind: &str) -> Json {
     serde_json::json!({"kind": kind, "omitted_from_export": true})
 }
 
+/// The value of `text`'s own `kind`, read from content that isn't whole JSON: not one inside a value
+/// it holds.
+fn kind_of_damaged(text: &str) -> Option<&str> {
+    let (mut depth, mut start, mut escaped) = (0_i32, None, false);
+    // The last whole string at the top level, and whether it is the `kind` key.
+    let (mut last, mut keyed) = ("", false);
+    for (index, character) in text.char_indices() {
+        if let Some(from) = start {
+            match character {
+                _ if escaped => escaped = false,
+                '\\' => escaped = true,
+                '"' => {
+                    start = None;
+                    if depth == 1 {
+                        last = &text[from..index];
+                        if keyed {
+                            return Some(last);
+                        }
+                    }
+                }
+                _ => {}
+            }
+            continue;
+        }
+        match character {
+            '"' => start = Some(index + 1),
+            '{' | '[' => depth += 1,
+            '}' | ']' => depth -= 1,
+            ':' if depth == 1 => keyed = last == "kind",
+            ',' if depth == 1 => keyed = false,
+            _ => {}
+        }
+    }
+    None
+}
+
 /// The withheld kind a message's saved content is, and whether that content reads. Content that
-/// doesn't read is withheld when it mentions a withheld kind, since it may be one.
+/// doesn't read is withheld when it mentions a withheld kind, or when it is evidence that no longer
+/// says what kind it is: a record cut off before its kind still holds what the GM was sent.
 fn withheld_kind(row: &ArchiveRow) -> Option<(&'static str, bool)> {
-    if row.table().name != MESSAGES || row.column("kind").and_then(Json::as_str) != Some("evidence") {
+    if row.table().name != MESSAGES {
+        return None;
+    }
+    let evidence = match row.column("kind").and_then(Json::as_str).and_then(SessionMessageKind::parse) {
+        Some(kind) => kind == SessionMessageKind::Evidence,
+        // A damaged message kind says nothing either way.
+        None => true,
+    };
+    if !evidence {
         return None;
     }
     let text = row.column(CONTENT)?.as_str()?;
@@ -270,7 +317,8 @@ fn withheld_kind(row: &ArchiveRow) -> Option<(&'static str, bool)> {
         }
         Err(_) => EXPORT_STUBBED_EVIDENCE_KINDS
             .into_iter()
-            .find(|kind| text.contains(&format!("\"{kind}\"")))
+            .find(|kind| text.contains(*kind))
+            .or_else(|| kind_of_damaged(text).is_none().then_some(JOURNAL_KIND))
             .map(|kind| (kind, false)),
     }
 }
@@ -1328,5 +1376,47 @@ impl From<&RepairCheck> for CampaignRepairCheck {
             problems: check.problems.iter().map(ReportedProblem::from).collect(),
             checks_run: check.stages.clone(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{kind_of_damaged, withheld_kind};
+    use sylvia_store::archive_row::ArchiveRow;
+
+    #[test]
+    fn a_damaged_records_own_kind_is_read_and_never_one_it_holds() {
+        for (text, kind) in [
+            (r#"{"action_id":"a","kind":"dice_roll","total":"#, Some("dice_roll")),
+            (r#"{"note":"a \"kind\": \"x\", b","kind":"note","text":"cu"#, Some("note")),
+            (r#"{"entries":[{"kind":"talk","text":"hel"#, None),
+            (r#"{"entries":[{"kind":"talk"}],"epoch":"1"#, None),
+            (r#"{"entries":[],"kind":"gm_wi"#, None),
+            (r#"{"kind":7,"entries":["#, None),
+            ("", None),
+        ] {
+            assert_eq!(kind_of_damaged(text), kind, "{text}");
+        }
+    }
+
+    #[test]
+    fn a_damaged_record_is_withheld_unless_it_says_it_is_something_else() {
+        let withheld = |kind: &str, content: &str| {
+            let row = serde_json::json!({
+                "table": "agent_session_messages",
+                "row": {"session_id": "s", "message_id": "m", "kind": kind, "content_json": content},
+            });
+            withheld_kind(&ArchiveRow::parse_line(row.to_string().as_bytes()).unwrap())
+        };
+        // A journal is saved with its keys in order, so what the GM was sent comes before its kind.
+        let cut_early = r#"{"entries":[{"kind":"talk","text":"The vault is"#;
+        assert_eq!(withheld("evidence", cut_early), Some(("gm_wire_journal", false)));
+        assert_eq!(withheld("evid", cut_early), Some(("gm_wire_journal", false)));
+        assert_eq!(
+            withheld("evidence", r#"{"kind":"gm_native_records","records":["#),
+            Some(("gm_native_records", false))
+        );
+        assert_eq!(withheld("evidence", r#"{"kind":"dice_roll","total":"#), None);
+        assert_eq!(withheld("talk", r#"{"text":"The door op"#), None);
     }
 }
