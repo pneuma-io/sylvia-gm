@@ -8320,6 +8320,7 @@ html[data-host-platform='linux']
   background: var(--bg-card);
 }
 .ready-party-avatar {
+  position: relative;
   grid-row: 1 / span 2;
   display: grid;
   place-items: center;
@@ -8331,6 +8332,9 @@ html[data-host-platform='linux']
   color: var(--text-bright);
   font: 600 13px/1 var(--font-sans);
   letter-spacing: 0.04em;
+}
+.ready-party-avatar > b {
+  font-weight: inherit;
 }
 .ready-party-heading {
   min-width: 0;

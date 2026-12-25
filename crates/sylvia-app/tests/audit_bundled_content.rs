@@ -227,6 +227,73 @@ fn every_ready_campaign_character_matches_its_recorded_hash() {
     assert!(checked >= 9, "the ready campaigns' characters were found");
 }
 
+/// A made-up list of any length is offered whole, each party previewed from its data: a character the
+/// adventure brings with it has their own name, summary and profile, from their Character File, in a Ruleset
+/// with classes and in one without.
+#[test]
+fn a_ready_campaign_list_of_any_length_is_previewed_from_its_own_data() {
+    let root = repository();
+    let shipped: Json = serde_json::from_str(
+        &std::fs::read_to_string(root.join("app-data/campaign/ready-campaigns.json")).unwrap(),
+    )
+    .unwrap();
+    let work = Path::new(env!("CARGO_TARGET_TMPDIR")).join("audit-ready-lists");
+    std::fs::create_dir_all(&work).unwrap();
+    let inventory = work.join("ready-campaigns.json");
+    let bundled = BundledPackages::new(BundledSources {
+        ready_campaigns: inventory.clone(),
+        ..BundledSources::from_repository_root(&root)
+    });
+    // A fifth campaign, whose Ruleset has no classes, levels or hit points and whose Plan fixes its player.
+    let plan = bundled.bundled_plan("riichi-quick-test").unwrap().unwrap();
+    let mut rows = shipped["campaigns"].as_array().unwrap().clone();
+    rows.push(serde_json::json!({
+        "id": "riichi-quick-test",
+        "plan_content_sha256": plan.content_sha256,
+        "bindings": plan.plan.payload["bindings"],
+        "party": [{"role": "player_character", "required_character_id": "you"}],
+    }));
+    let brought = |plan_id: &str, character_id: &str| -> Json {
+        let path = format!("campaign-plans/{plan_id}/setting-files/characters/{character_id}.json");
+        serde_json::from_str(&std::fs::read_to_string(root.join(path)).unwrap()).unwrap()
+    };
+    let mut required = 0;
+    for length in [5, 1, 0] {
+        let list = serde_json::json!({
+            "format_version": 1, "provenance": shipped["provenance"], "campaigns": rows[..length],
+        });
+        std::fs::write(&inventory, serde_json::to_vec(&list).unwrap()).unwrap();
+        let offered = sylvia_app::ready_campaigns::ready_campaign_catalog(&bundled)
+            .unwrap_or_else(|error| panic!("a list of {length}: {}", error.message()));
+        assert_eq!(offered.len(), length, "every campaign in a list of {length} is offered");
+        for (row, offered) in rows.iter().zip(&offered) {
+            let id = row["id"].as_str().unwrap();
+            assert_eq!(offered["id"], id);
+            let members = row["party"].as_array().unwrap();
+            let previews = offered["party"].as_array().unwrap();
+            assert_eq!(members.len(), previews.len(), "{id}");
+            for (member, preview) in members.iter().zip(previews) {
+                let character = match member.get("required_character_id").and_then(Json::as_str) {
+                    Some(character_id) => {
+                        required += 1;
+                        brought(id, character_id)
+                    }
+                    None => member["character"].clone(),
+                };
+                assert_eq!(preview["role"], member["role"], "{id}");
+                assert_eq!(preview["summary"], character["summary"], "{id}");
+                assert_eq!(preview["profile"], character["authored_profile"], "{id}");
+                let participant = &character["participant"];
+                assert_eq!(preview["name"], participant["name"], "{id}");
+                assert_eq!(preview.get("level"), participant.get("level"), "{id}");
+                assert_eq!(preview.get("classes"), participant.get("classes"), "{id}");
+            }
+        }
+    }
+    assert_eq!(required, 3, "characters the adventures bring with them were previewed");
+    let _ = std::fs::remove_dir_all(&work);
+}
+
 /// The JSON files of a campaign package's Campaign Setting, by their path in the Setting.
 fn setting_json_files(archive: &[u8]) -> Vec<(String, Json)> {
     use sylvia_domain::package_archive::zipfile::ZipArchive;
