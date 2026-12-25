@@ -1465,6 +1465,15 @@
     const label = panelIdentifierLabel(id);
     return /^[a-z][a-z0-9]*$/.test(label) ? label[0].toUpperCase() + label.slice(1) : label;
   }
+  /**
+   * How a carried item reads, wherever a pack is listed. A declared name with a place for the count reads as an
+   * amount, as a purse of coins does.
+   * @param {string} name @param {number | null} quantity
+   */
+  function carriedItemText(name, quantity) {
+    if (name.includes('{count}')) return { amount: true, text: name.replace('{count}', String(quantity ?? 1)) };
+    return { amount: false, text: quantity !== null && quantity > 1 ? `${name} × ${quantity}` : name };
+  }
   // What a carried item is doing, as data attributes a panel look can draw: held in the active weapon set's hands or
   // worn, or one of the equipment policy's weapons. Presentation only; the chip's text is unchanged.
   /** @param {JsonRecord} item @param {JsonRecord} entity @param {JsonRecord} surface */
@@ -1574,13 +1583,10 @@
               const stacked = typeof item === 'string' ? entity?.inventory_quantities?.[item] : item?.quantity;
               const quantity = Number.isFinite(stacked) ? stacked : null;
               const name = String(item?.name || inventoryItemLabel(id, data?.item_names));
-              // A declared name with a place for the count reads as an amount, as a purse of coins does.
-              const amount = name.includes('{count}');
-              const label = name.replace('{count}', String(quantity ?? 1));
-              const count = !amount && quantity !== null && quantity > 1 ? ` × ${quantity}` : '';
+              const { amount, text } = carriedItemText(name, quantity);
               return (
                 `<span class="panel-inventory-item"${inventoryItemMarks(item, entity, surface)}${amount ? ' data-inventory-counted=""' : ''}>` +
-                `${escapeHtml(label)}${count}</span>`
+                `${escapeHtml(text)}</span>`
               );
             })
             .join('')}</div></div>`
@@ -1641,7 +1647,9 @@
 
   // ---- Public API ----
   window.SylviaPanelCards = {
+    carriedItemText,
     inventoryEquipmentSelection,
+    inventoryItemLabel,
     personalResourceMarkup,
     projectedSpellSummaries,
     renderCharacterPanel,
