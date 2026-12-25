@@ -241,6 +241,15 @@ pub struct ProviderError {
     /// The service said it is busy or overloaded ([`BUSY_STATUSES`], [`reports_busy`]), whatever
     /// the kind: it is waited for as a rate limit is, and the player is told it is busy.
     pub busy: bool,
+    /// Set on a rate limit that is the account's allowance used up, not a short pause.
+    pub allowance: Option<UsedAllowance>,
+}
+
+/// An account allowance that is used up, with what the provider said of when it resets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct UsedAllowance {
+    /// Seconds since the Unix epoch; `None` when the provider gave no time.
+    pub resets_at: Option<i64>,
 }
 
 /// HTTP statuses that say the service is busy, overloaded or down for the moment: a gateway
@@ -277,6 +286,7 @@ impl ProviderError {
             unreachable: false,
             local_runtime: false,
             busy: false,
+            allowance: None,
         }
     }
 
@@ -308,6 +318,11 @@ impl ProviderError {
     /// `RateLimitError(message, retry_after)`.
     pub fn rate_limit(message: impl Into<String>, retry_after: Option<f64>) -> Self {
         Self { retry_after, ..Self::new(ErrorKind::RateLimit, message) }
+    }
+
+    /// A rate limit that is the account's allowance used up, until `resets_at` when the provider said so.
+    pub fn allowance_used(message: impl Into<String>, resets_at: Option<i64>) -> Self {
+        Self { allowance: Some(UsedAllowance { resets_at }), ..Self::rate_limit(message, None) }
     }
 
     /// `ProviderConnectionError(message, retry_after=...)`.

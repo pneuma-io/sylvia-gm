@@ -57,6 +57,7 @@
       'settlePendingCampaignStart',
       'startPendingCampaign',
     ]);
+  const { openSettings } = lateBound('SylviaSettingsProviders', ['openSettings']);
   const { projectedSpellSummaries } = lateBound('SylviaPanelCards', ['projectedSpellSummaries']);
   const { clearAcceptedInput, renderResponseBlocks, respondToPlayerAction, retry, submitInput } = lateBound(
     'SylviaPlayLoop',
@@ -456,6 +457,7 @@
       } else if (activityTerminal(content)) {
         group.status = activityTerminal(content);
         group.timing = content.activity_timing;
+        group.reason = failureReason(content);
         if (content.kind === 'gm_turn_activity') hidden.add(index);
       } else if (content.kind === 'provider_tool_results') {
         for (const result of content.results || []) {
@@ -642,7 +644,7 @@
             ? `No new activity for ${escapeHtml(quiet)}. Last observed: ${escapeHtml(
                 operations[progress?.last_operation] || phases[phase] || 'Working',
               )}.`
-            : ''
+            : escapeHtml((phase === 'failed' && group.reason) || '')
         }</p>` +
         `${entries
           .sort((/** @type {JsonRecord} */ a, /** @type {JsonRecord} */ b) => a.order - b.order)
@@ -1738,7 +1740,9 @@
       ),
     );
     const live = [
-      ...(displayStatus === 'error' ? [] : wordsBeingSaved(activity, messages, projections, projectionsBySequence)),
+      ...(displayStatus === 'error'
+        ? []
+        : wordsBeingSaved(/** @type {SessionActivity} */ (activity), messages, projections, projectionsBySequence)),
       ...(Array.isArray(projections) ? projections : []).filter(
         (projection) => projection.provisional || projection.kind === 'retry' || projection.kind === 'mechanics_choice',
       ),
@@ -2083,6 +2087,55 @@
     abandoned_correction: 'it did not correct a rejected tool call',
     tool_syntax_as_text: 'it wrote a tool call as text instead of making it',
   };
+  // What ended a turn and what the player can do about it, by the `failure_category` its end is saved with.
+  /** @type {Record<string, string>} */
+  const FAILURE_REASONS = {
+    auth_failure:
+      'The provider didn’t accept this connection’s sign-in or API key. ' +
+      'Sign in again or check the key in Settings, then retry.',
+    rate_limit:
+      'The provider reported a rate or usage limit. Wait a little or choose another model for this chat, then retry.',
+    context_overflow:
+      'The turn holds more than this model can take in at once. ' +
+      'Choose a model with a larger context window for this chat, then retry.',
+    output_limit: 'The model’s reply reached its length limit. Retry, or choose another model for this chat.',
+    provider_unavailable:
+      'The provider couldn’t be reached or couldn’t finish the reply. ' +
+      'Retry, or choose another model for this chat.',
+    transient: 'The provider took too long to answer. Retry, or choose another model for this chat.',
+    invalid_request:
+      'The provider refused the request or its answer couldn’t be used. ' +
+      'Retry; if it happens again, choose another model for this chat.',
+  };
+  /**
+   * When an account's allowance can be used again, on the player's own clock: the time today, or the day too.
+   * @param {number} resetsAt  seconds since the Unix epoch
+   */
+  function allowanceResetTime(resetsAt) {
+    const reset = new Date(resetsAt * 1000);
+    /** @type {Intl.DateTimeFormatOptions} */
+    const clock = { hour: 'numeric', minute: '2-digit' };
+    return reset.toDateString() === new Date().toDateString()
+      ? `at ${reset.toLocaleTimeString(undefined, clock)}`
+      : `on ${reset.toLocaleString(undefined, { weekday: 'long', day: 'numeric', month: 'long', ...clock })}`;
+  }
+  /**
+   * Why a saved turn ended and what to do about it, from its terminal; empty when that says nothing more.
+   * @param {JsonRecord | null | undefined} terminal
+   */
+  function failureReason(terminal) {
+    const used = terminal?.allowance_used;
+    if (!used) return FAILURE_REASONS[terminal?.failure_category] || '';
+    const spent = 'Your allowance with this provider is used up.';
+    const another = 'or choose another model for this chat to play on now.';
+    if (!Number.isFinite(used.resets_at))
+      return (
+        `${spent} The provider didn’t say when it resets; your account page with the provider can show it. ` +
+        `Retry after that, ${another}`
+      );
+    if (used.resets_at * 1000 <= Date.now()) return `${spent} It should have reset by now, so you can retry.`;
+    return `${spent} It resets ${allowanceResetTime(used.resets_at)}. Retry then, ${another}`;
+  }
   /**
    * The interrupted turn's own question and choices.
    * @param {JsonRecord} payload
@@ -2106,25 +2159,30 @@
         buttons: button('manual-retry', 'Retry instead'),
       };
     const unfinished = creature ? `${creature}’s turn` : null;
-    const interrupted =
+    const reason = failureReason(payload);
+    const settings =
+      payload.failure_category === 'auth_failure' ? button('open-connection-settings', 'Open Settings') : '';
+    const ended =
       payload.recovery_kind === 'opening'
         ? 'Campaign opening narration was interrupted. The campaign is saved; retry the opening.'
         : payload.saved_changes === true
           ? `Game changes were saved, but Sylvia couldn't finish ${unfinished || 'the narration'}.`
           : `No game changes were saved for this turn. Sylvia couldn't finish ${unfinished || 'the response'}.`;
+    const interrupted = reason ? `${ended} ${reason}` : ended;
     if (choice?.kind === 'held')
       return creature
         ? {
             message: `${interrupted} Your message is waiting: retry the turn, or end ${creature}’s turn here and send your message.`,
-            buttons: button('manual-retry', 'Retry') + button('discard-and-send', 'End its turn and send', true),
+            buttons:
+              button('manual-retry', 'Retry') + button('discard-and-send', 'End its turn and send', true) + settings,
           }
         : {
             message: `${interrupted} Your message is waiting: retry this turn first, or discard it and send your message.`,
-            buttons: button('manual-retry', 'Retry') + button('discard-and-send', 'Discard and send', true),
+            buttons: button('manual-retry', 'Retry') + button('discard-and-send', 'Discard and send', true) + settings,
           };
     if (payload.failure_category === 'provider_turn_needs_player') {
-      const reason = MISTAKES[payload.mistake];
-      const last = reason ? `, the last time because ${reason}` : '';
+      const mistake = MISTAKES[payload.mistake];
+      const last = mistake ? `, the last time because ${mistake}` : '';
       const ruleset =
         payload.mistake === 'ruleset_failure' ? ' Trying again may fail the same way, so you may prefer to stop.' : '';
       const stop = creature
@@ -2137,7 +2195,7 @@
         buttons: button('manual-retry', 'Keep trying') + button('leave-interrupted-turn', 'Stop here'),
       };
     }
-    return { message: interrupted, buttons: button('manual-retry', 'Manual Retry') };
+    return { message: interrupted, buttons: button('manual-retry', 'Manual Retry') + settings };
   }
   /**
    * Retry, stop at, or discard the interrupted turn from its card.
@@ -2151,6 +2209,9 @@
         if (activity?.interruptChoice?.kind === 'held') activity.interruptChoice = null;
         void retry();
       });
+    });
+    container.querySelectorAll('[data-action="open-connection-settings"]').forEach((button) => {
+      replaceClickHandler(button, () => openSettings('accounts'));
     });
     container.querySelectorAll('[data-action="leave-interrupted-turn"]').forEach((button) => {
       replaceClickHandler(button, () => {

@@ -1709,9 +1709,10 @@ impl ClaudeProvider {
                 Some("rate_limit_event") => {
                     let info = get_or_empty(&whole, "rate_limit_info")?;
                     if is_text(get(&info, "status")?, "rejected") {
-                        return Err(ProviderError::rate_limit(
+                        return Err(ProviderError::allowance_used(
                             "Claude reports that this account has reached its usage limit.",
-                            None,
+                            // Seconds since the Unix epoch.
+                            info.get("resetsAt").and_then(Json::as_i64),
                         )
                         .into());
                     }

@@ -329,11 +329,17 @@ fn failure_category(error: &SessionFailure, cancelled: bool) -> String {
     }
 }
 
-/// The last mistake of a turn that stopped to ask the player, which its terminal keeps.
-fn asked_player_about(error: &SessionFailure) -> Option<String> {
+/// What a failed turn's terminal keeps besides its category, so the story can say why it ended: the last
+/// `mistake` of a turn that stopped to ask the player, or the `allowance_used` of an account whose allowance
+/// is used up (`resets_at` is null when the provider gave no time).
+fn terminal_detail(error: &SessionFailure) -> Option<(&'static str, Json)> {
     match error {
         SessionFailure::Turn(TurnFailure::Coded(error)) => {
-            crate::provider_turn::mistakes::asked_player_about(error).map(str::to_owned)
+            crate::provider_turn::mistakes::asked_player_about(error)
+                .map(|mistake| ("mistake", json!(mistake)))
+        }
+        SessionFailure::Turn(TurnFailure::Provider(error)) => {
+            error.allowance.map(|used| ("allowance_used", json!({"resets_at": used.resets_at})))
         }
         _ => None,
     }
@@ -761,6 +767,17 @@ mod tests {
         assert_eq!(error.code, "builder_chat_work_in_progress");
         assert_eq!(error.message, "Finish or stop this Builder's work before archiving it");
         assert_eq!(error.error_type, Some("CommandRejected"));
+    }
+
+    #[test]
+    fn a_used_up_allowance_is_kept_with_its_reset() {
+        for (resets_at, kept) in [(Some(1_800_000_000), json!(1_800_000_000)), (None, Json::Null)] {
+            let error = sylvia_provider::error::ProviderError::allowance_used("used up", resets_at);
+            let failed = SessionFailure::Turn(TurnFailure::Provider(error));
+            assert_eq!(terminal_detail(&failed), Some(("allowance_used", json!({"resets_at": kept}))));
+        }
+        let paused = sylvia_provider::error::ProviderError::rate_limit("a moment", Some(3.0));
+        assert_eq!(terminal_detail(&SessionFailure::Turn(TurnFailure::Provider(paused))), None);
     }
 
     #[test]

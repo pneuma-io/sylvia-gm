@@ -25,6 +25,11 @@ pub fn retry_after_seconds_at(value: Option<&str>, now_micros: i64) -> Option<f6
     (delay.is_finite() && delay >= 0.0).then_some(delay)
 }
 
+/// Now, in seconds since the Unix epoch.
+pub(crate) fn now_seconds() -> i64 {
+    now_micros() / 1_000_000
+}
+
 fn now_micros() -> i64 {
     let since = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
     i64::try_from(since.as_micros()).unwrap_or(i64::MAX)

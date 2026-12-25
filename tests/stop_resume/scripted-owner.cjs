@@ -7,8 +7,10 @@
 //
 // Its GM follows the markers of JourneyGM in tests/stop_resume_owner_fixture.py: a message
 // containing [hold] waits until Stop, [fail] fails once with a provider error, [late] waits until
-// the test calls release(); any other message is answered at once. gate() delays one chosen read
-// so a test can make a response arrive late. It has no timers, so tests wait on state, not time.
+// the test calls release(); [signin], [limit] and [limit-told] fail every time with a rejected sign-in, a
+// used-up allowance, and one whose reset is told; any other message is answered at once. gate() delays
+// one chosen read so a test can make a response arrive late. It has no timers, so tests wait on state,
+// not time.
 'use strict';
 
 const HOLD = '[hold]', FAIL = '[fail]', LATE = '[late]';
@@ -18,7 +20,22 @@ const PROVIDER = 'test.transport', MODEL = 'test.transport/model0';
 const FAILURE = 'provider_error: Your message was saved. Sylvia could not connect to the provider. ' +
   "Check your network and this connection's settings in Settings, then retry. Saved work is kept.";
 
-const reply = text => 'The Game Master answers: ' + text.replace(/\[(hold|fail|late)\]/g, '').trim();
+// Failures that every try meets: the owner's sentence, and what the turn's saved end keeps of it.
+const RESETS_IN_SECONDS = 3 * 86_400;
+const PLAY_ON = ' To play on before then, choose another model for this chat. Saved work is kept.';
+const LASTING = {
+  '[signin]': () => ({ sentence: 'The provider rejected authentication. Sign in again or check the API key ' +
+    'for this connection in Settings. Saved work is kept.', end: { failure_category: 'auth_failure' } }),
+  '[limit]': () => ({ sentence: "Your allowance with this provider is used up. The provider didn't say when it " +
+    'resets; your account page with the provider can show it.' + PLAY_ON,
+    end: { failure_category: 'rate_limit', allowance_used: { resets_at: null } } }),
+  '[limit-told]': () => ({ sentence: 'Your allowance with this provider is used up. It resets in 3 days.' + PLAY_ON,
+    end: { failure_category: 'rate_limit',
+      allowance_used: { resets_at: Math.floor(Date.now() / 1000) + RESETS_IN_SECONDS } } }),
+};
+const lasting = text => Object.entries(LASTING).find(([marker]) => text.includes(marker))?.[1]();
+
+const reply = text => 'The Game Master answers: ' + text.replace(/\[(hold|fail|late|signin|limit|limit-told)\]/g, '').trim();
 const slug = text => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 class Rejection extends Error {}
@@ -55,6 +72,7 @@ class ScriptedOwner {
     this.gates = [];
     this.waiters = [];
     this.ordinal = 100;
+    this.lastingFailures = 0;
   }
 
   #campaign(name, index) {
@@ -79,6 +97,9 @@ class ScriptedOwner {
 
   // Resolve once the named campaign's GM has stopped working on a reply.
   settled(name) { return this.#until(() => this.campaign(name).attempt?.status !== 'working'); }
+
+  // Wait until `count` replies have failed on a failure that every try meets.
+  failedTries(count) { return this.#until(() => this.lastingFailures >= count); }
 
   // Finish a [late] reply for the named campaign.
   release(name) {
@@ -209,17 +230,25 @@ class ScriptedOwner {
         rejectReply(new Rejection(FAILURE));
         return;
       }
+      if (lasting(text)) {
+        attempt.status = 'failed';
+        this.lastingFailures += 1;
+        // Only the command that sent the message says it was saved.
+        rejectReply(new Rejection('provider_error: ' + (attempt.retry_id ? '' : 'Your message was saved. ') +
+          lasting(text).sentence));
+        return;
+      }
       if (text.includes(LATE)) { attempt.late = answer; return; }
       answer();
     });
   }
 
-  #terminal(c, attempt, phase, category) {
+  #terminal(c, attempt, phase, category, end = {}) {
     this.#append(c, { kind: 'evidence', message_id: `terminal-${attempt.attempt_id}`, content: {
       kind: 'session_attempt_terminal', attempt_id: attempt.attempt_id, input_id: attempt.input_id,
       message_id: attempt.message_id, committed_action_id: null, failure_category: category,
       recovery_kind: 'uncommitted_player_action', retryable: true, status: 'interrupted', turn_id: c.turn_id,
-      activity_timing: { phase, elapsed_ms: 0, quiet_ms: 0, operation: null, last_operation: null, revision: 4 } } });
+      activity_timing: { phase, elapsed_ms: 0, quiet_ms: 0, operation: null, last_operation: null, revision: 4 }, ...end } });
   }
 
   #interrupt(c, attempt, canRedirect) {
@@ -238,6 +267,9 @@ class ScriptedOwner {
       release_channel: 'scripted owner', signing_status: 'unsigned', platform: 'windows' }),
     provider_settings: () => ({ presets: [], configured: [], default_model: null,
       chat_defaults: { reasoning_effort: null, speed: null }, model_defaults: [] }),
+    // The Accounts settings ask for these.
+    chatgpt_connection: () => ({ signed_in: false }),
+    claude_connection: () => ({ signed_in: false }),
     model_choices: () => [{ provider_id: PROVIDER, provider_name: 'Test Transport', model_id: MODEL,
       model_name: 'Model 0', context_window: 8192, capability_registry_version: 'sylvia.capability.registry.v1',
       capability_tier_id: null, capability_evidence_sha256: null }],
@@ -328,7 +360,7 @@ class ScriptedOwner {
         c.interruption = null;
         return { canonical: [event], receipts: [] };
       } catch (error) {
-        this.#terminal(c, attempt, 'failed', 'provider_unavailable');
+        this.#terminal(c, attempt, 'failed', 'provider_unavailable', lasting(args.userText)?.end);
         this.#interrupt(c, attempt, false);
         throw error;
       }
@@ -376,7 +408,16 @@ class ScriptedOwner {
         message_id: basis.message_id, text: basis.text };
       c.attempt = attempt;
       basis.resolving_retry_id = retryId;
-      const event = await this.#generate(c, attempt, basis.text);
+      let event;
+      try {
+        event = await this.#generate(c, attempt, basis.text);
+      } catch (error) {
+        // The failed Retry is the interrupted attempt now, and the next one has its own identity.
+        this.#terminal(c, attempt, 'failed', 'provider_unavailable', lasting(basis.text)?.end);
+        basis.failed_attempt_id = retryId;
+        basis.resolving_retry_id = null;
+        throw error;
+      }
       c.interruption = null;
       const result = { input: { campaign_id: c.campaign_id, interruption_id: interruptionId, retry_id: retryId,
         failed_attempt_id: basis.failed_attempt_id, canonical_high_water: event.sequence - 1, turn_id: c.turn_id,
@@ -387,4 +428,4 @@ class ScriptedOwner {
   };
 }
 
-module.exports = { ScriptedOwner, HOLD, FAIL, LATE, reply };
+module.exports = { ScriptedOwner, HOLD, FAIL, LATE, RESETS_IN_SECONDS, reply };

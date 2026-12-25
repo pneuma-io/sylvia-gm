@@ -8,7 +8,7 @@
 const { test } = require('node:test');
 const { TEST_TIMEOUT_MS } = require('./browser_timeouts.cjs');
 const assert = require('node:assert/strict');
-const { ScriptedOwner } = require('./stop_resume/scripted-owner.cjs');
+const { RESETS_IN_SECONDS, ScriptedOwner } = require('./stop_resume/scripted-owner.cjs');
 const path = require('node:path');
 const { launchBrowser, hostContext, openSylvia, controls, contrast, focusLook, focusShown, placement } =
   require('./stop_resume/journey-page.cjs');
@@ -101,6 +101,58 @@ test('manual Retry: a failed reply offers Retry, keeps the message box open, and
       assert.equal(count(owner, 'submit_session_input'), 1, 'Retry did not resend the message');
       assert.equal(count(owner, 'manual_retry_session'), 1);
       await shot(page, 'retry-answered');
+    });
+  });
+
+// Send a message that meets the same failure on every try, press Retry twice, and check each time that the
+// line under the message box says `says` and the story's box says `boxSays`.
+async function failsOnEveryTry({ owner, page, ui }, { marker, says, boxSays, picture }) {
+  await openCampaign(page, ui, 'Greyhook');
+  await send(ui, `${marker} I open the door.`);
+  const box = page.locator('.retry-card');
+  for (let retries = 0; retries <= 2; retries++) {
+    if (retries) await ui.retry.click();
+    await owner.failedTries(retries + 1);
+    await ui.status.filter({ hasText: says }).waitFor();
+    assert.match(await ui.status.innerText(), retries ? /^Retry failed: / : /^Session request failed: Your message/);
+    await enabled(page, ui.retry);
+    await box.filter({ hasText: boxSays }).waitFor();
+    await shot(page, `${picture}-${retries}`);
+  }
+  assert.equal(count(owner, 'manual_retry_session'), 2);
+  assert.equal(count(owner, 'submit_session_input'), 1);
+}
+
+test('a rejected sign-in says why and what to do, on the first try and on every Retry',
+  { timeout: TEST_TIMEOUT_MS }, async () => {
+    await journey(async (played) => {
+      await failsOnEveryTry(played, { marker: '[signin]', picture: 'sign-in-rejected',
+        says: 'The provider rejected authentication. Sign in again',
+        boxSays: 'Sign in again or check the key in Settings, then retry.' });
+      const { page } = played;
+      await page.getByRole('button', { name: 'Open Settings', exact: true }).click();
+      await page.locator('[data-settings-panel="accounts"]').waitFor();
+    });
+  });
+
+test('a used-up allowance says when it resets on the player’s clock, or where to look, on every try',
+  { timeout: TEST_TIMEOUT_MS }, async () => {
+    // The same reset, written as each player's system writes a date and time, in their own time zone.
+    for (const [locale, timezoneId, written] of [
+      ['en-US', 'America/New_York', (weekday, day, month) => `${weekday}, ${month} ${day} at \\d{1,2}:\\d{2}\\s[AP]M`],
+      ['en-AU', 'Australia/Brisbane', (weekday, day, month) => `${weekday},? ${day} ${month} at \\d{1,2}:\\d{2}\\s[ap]m`],
+    ]) await journey(async (played) => {
+      const reset = new Date(Date.now() + RESETS_IN_SECONDS * 1000);
+      const part = options => new Intl.DateTimeFormat('en', { timeZone: timezoneId, ...options }).format(reset);
+      const time = written(part({ weekday: 'long' }), part({ day: 'numeric' }), part({ month: 'long' }));
+      await failsOnEveryTry(played, { marker: '[limit-told]', picture: `allowance-reset-told-${locale}`,
+        says: 'It resets in 3 days.', boxSays: new RegExp(`is used up\\. It resets on ${time}\\. Retry then, or`) });
+    }, { locale, timezoneId });
+    await journey(async (played) => {
+      await failsOnEveryTry(played, { marker: '[limit]', picture: 'allowance-reset-not-told',
+        says: "The provider didn't say when it resets",
+        boxSays: 'The provider didn’t say when it resets; your account page with the provider can show it.' });
+      assert.doesNotMatch(await played.page.locator('.retry-card').innerText(), /It resets/);
     });
   });
 

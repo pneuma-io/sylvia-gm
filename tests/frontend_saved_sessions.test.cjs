@@ -2679,6 +2679,34 @@ test('sending past a failed GM turn asks to Retry it or discard it and send', as
   assert.equal(h.state.sessionActivities.get('gm').retryBasis, null);
 });
 
+test('every kind of provider failure says why the turn ended and what to do', () => {
+  const h = harness();
+  const source = fs.readFileSync(path.join(__dirname, '../crates/sylvia-provider/src/error.rs'), 'utf8');
+  const names = source.match(/impl ErrorCategory \{[^]*?\n\}/)[0].match(/=> "(\w+)"/g).map((name) => name.slice(4, -1));
+  assert.ok(names.includes('auth_failure') && names.length >= 7, String(names));
+  const plain = h.retryCardContent({}, 'interruption', null).message;
+  for (const failure_category of names) {
+    const { message, buttons } = h.retryCardContent({ failure_category }, 'interruption', null);
+    assert.ok(message.startsWith(`${plain} `) && /[Rr]etry/.test(message.slice(plain.length)), failure_category);
+    assert.match(buttons, /data-action="manual-retry"/);
+    assert.equal(buttons.includes('open-connection-settings'), failure_category === 'auth_failure', failure_category);
+  }
+});
+
+test('a used-up allowance says when it resets, on the player’s clock', () => {
+  const h = harness();
+  const said = (resets_at) => h.retryCardContent(
+    { failure_category: 'rate_limit', allowance_used: { resets_at } }, 'interruption', null).message;
+  const now = Math.floor(Date.now() / 1000);
+  const days = now + 3 * 86_400;
+  const day = new Date(days * 1000).toLocaleString(undefined, { weekday: 'long' });
+  assert.match(said(days), new RegExp(`used up\\. It resets on .*${day}.*\\. Retry then, or choose another model`));
+  assert.match(said(now + 1), /It resets (at|on) .*\d/);
+  assert.match(said(now - 60), /It should have reset by now, so you can retry\./);
+  assert.match(said(null), /didn’t say when it resets; your account page with the provider can show it\./);
+  for (const at of [days, now - 60, null]) assert.doesNotMatch(said(at), /Wait a little|Invalid Date|undefined|null/);
+});
+
 test('a GM turn that stopped to ask the player offers Keep trying or Stop here, naming the mistake', async () => {
   const h = harness();
   configureGM(h);
