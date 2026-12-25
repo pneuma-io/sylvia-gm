@@ -1294,9 +1294,22 @@
     const orderValue = (/** @type {string} */ id) => (Number.isFinite(orderValues[id]) ? orderValues[id] : null);
     const current = orderedIds.indexOf(combat.current_actor);
     const rotated = current < 0 ? orderedIds : [...orderedIds.slice(current), ...orderedIds.slice(0, current)];
-    const units = rotated.map((id, index) => {
+    // The dead have no turn to come. One is shown as dead only where the player can know it: a party member, a body
+    // the map shows, or a fight without a map. Any other is left out, and nothing says so.
+    const mapped = (state.panelProjection?.surfaces || []).some(
+      (/** @type {JsonRecord} */ item) =>
+        ['tactical_grid', 'coordinate_map'].includes(item.renderer) && item.data?.entities?.length > 0,
+    );
+    const dead = (/** @type {string} */ id) => entities[id]?.is_alive === false;
+    const knownDead = (/** @type {string} */ id) =>
+      dead(id) &&
+      (!mapped ||
+        participants.some((/** @type {JsonRecord} */ entry) => entry.id === id) ||
+        Boolean(mapBodyForActor(id)));
+    const card = (/** @type {string} */ id, /** @type {number} */ index) => {
       const entity = entities[id] || {};
       const now = id === combat.current_actor;
+      const fallen = knownDead(id);
       const participant = participants.find((/** @type {JsonRecord} */ entry) => entry.id === id)?.data || {};
       const classes = Array.isArray(participant.classes)
         ? participant.classes
@@ -1315,9 +1328,9 @@
       const medal = suiteMedal(id, names[id], entity, now ? 64 : 34);
       if (now)
         return (
-          `<section class="panel-unit ladder-now turn-current" data-panel-entity="${escapeHtml(id)}" data-tone="${tone}" aria-label="Acting now">` +
+          `<section class="panel-unit ladder-now turn-current${fallen ? ' down' : ''}" data-panel-entity="${escapeHtml(id)}" data-tone="${tone}" aria-label="Acting now">` +
           `${medal}<div class="ladder-now-text"><span class="ladder-now-tag">Acting now</span><strong>${escapeHtml(names[id] || id)}</strong>` +
-          `<span class="ladder-now-class">${escapeHtml(classes || panelIdentifierLabel(entity.creature_kind || 'creature'))} · Current turn</span>` +
+          `<span class="ladder-now-class">${escapeHtml(classes || panelIdentifierLabel(entity.creature_kind || 'creature'))} · ${fallen ? 'Dead' : 'Current turn'}</span>` +
           (vitals.length
             ? `<span class="ladder-vitals">${vitals.map((item) => `<span>${escapeHtml(item)}</span>`).join('')}</span>`
             : '') +
@@ -1325,11 +1338,13 @@
           '</div></section>'
         );
       return (
-        `<div class="panel-unit ladder-rung${entity.is_alive === false ? ' down' : ''}" data-panel-entity="${escapeHtml(id)}" data-tone="${tone}">` +
-        (orderValue(id) === null
-          ? `<span class="ladder-init" aria-label="Turn order ${place(id)}">${place(id)}</span>`
-          : `<span class="ladder-init has-value" data-order-value="${escapeHtml(orderValue(id))}" aria-label="Turn order ${place(id)}, order value ${escapeHtml(orderValue(id))}" ` +
-            `title="Turn order ${place(id)} · order value ${escapeHtml(orderValue(id))}">${escapeHtml(orderValue(id))}</span>`) +
+        `<div class="panel-unit ladder-rung${fallen ? ' down' : ''}" data-panel-entity="${escapeHtml(id)}" data-tone="${tone}">` +
+        (fallen
+          ? ''
+          : orderValue(id) === null
+            ? `<span class="ladder-init" aria-label="Turn order ${place(id)}">${place(id)}</span>`
+            : `<span class="ladder-init has-value" data-order-value="${escapeHtml(orderValue(id))}" aria-label="Turn order ${place(id)}, order value ${escapeHtml(orderValue(id))}" ` +
+              `title="Turn order ${place(id)} · order value ${escapeHtml(orderValue(id))}">${escapeHtml(orderValue(id))}</span>`) +
         medal +
         `<span class="ladder-name"><strong>${escapeHtml(names[id] || id)}</strong><small>${escapeHtml(
           [
@@ -1340,12 +1355,23 @@
           ]
             .filter(Boolean)
             .join(' · ') || panelIdentifierLabel(entity.creature_kind || 'creature'),
-        )}</small></span><span class="ladder-in">in ${index}</span>` +
+        )}</small></span>${fallen ? '' : `<span class="ladder-in">in ${index}</span>`}` +
         conditionPanelMarkup(entity) +
         '</div>'
       );
-    });
-    return `<div class="ladder">${header}${units[0] || ''}${units.length > 1 ? `<span class="ladder-sec">Up next</span><div class="ladder-list">${units.slice(1).join('')}</div>` : ''}</div>`;
+    };
+    const units = rotated.filter((id) => id === combat.current_actor || !dead(id)).map(card);
+    const fallenUnits = rotated.filter((id) => id !== combat.current_actor && knownDead(id)).map(card);
+    return (
+      `<div class="ladder">${header}${units[0] || ''}` +
+      (units.length > 1
+        ? `<span class="ladder-sec">Up next</span><div class="ladder-list">${units.slice(1).join('')}</div>`
+        : '') +
+      (fallenUnits.length
+        ? `<span class="ladder-sec">Dead (${fallenUnits.length})</span><div class="ladder-list ladder-dead">${fallenUnits.join('')}</div>`
+        : '') +
+      '</div>'
+    );
   }
   /** @param {unknown} data */
   function renderObjectivesPanel(data) {

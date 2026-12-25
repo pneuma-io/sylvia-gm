@@ -119,3 +119,91 @@ test('spell cards show the projected category beside the resource, and only the 
     await page.close();
   } finally { await browser.close(); }
 });
+
+// The fight's four creatures in one order, hero acting: hero, guard, other, extra. `edit` changes the encounter's
+// data and the map's.
+const crowd = (edit = () => {}) => variant((copy) => {
+  const data = surface(copy, 'dnd-encounter').data;
+  data.combat.order = ['hero', 'guard', 'other', 'extra'].map((id) => ({ entity_id: id }));
+  const map = surface(copy, 'srd-coordinate-map').data;
+  const guard = map.entities.find((item) => item.id === 'guard');
+  for (const [at, id] of ['other', 'extra'].entries())
+    map.entities.push({ ...guard, id, actor_ref: id, position: [40 + at * 10, 10, 0], display: { ...guard.display, label: id } });
+  edit(data, map);
+});
+const kill = (data, ...ids) => { for (const id of ids) Object.assign(data.entities[id], { hp: 0, is_alive: false }); };
+const order = (page) => page.evaluate(() => {
+  const root = document.querySelector('.ladder');
+  const now = root.querySelector('.ladder-now');
+  const rows = (list) => [...(list?.querySelectorAll('.ladder-rung') || [])].map((node) =>
+    [node.dataset.panelEntity, node.querySelector('.ladder-in')?.textContent ?? null]);
+  return {
+    now: now.dataset.panelEntity,
+    nowDead: now.classList.contains('down') && now.querySelector('.ladder-now-class').textContent.endsWith('Dead'),
+    nowStruck: getComputedStyle(now.querySelector('strong')).textDecorationLine === 'line-through',
+    heads: [...root.querySelectorAll('.ladder-sec')].map((node) => node.textContent),
+    next: rows(root.querySelector('.ladder-list:not(.ladder-dead)')),
+    dead: rows(root.querySelector('.ladder-dead')),
+  };
+});
+const LIVING = { now: 'hero', nowDead: false, nowStruck: false, heads: ['Up next'],
+  next: [['guard', 'in 1'], ['other', 'in 2'], ['extra', 'in 3']], dead: [] };
+
+test('a dead creature leaves Up next for the Dead group, and comes back when it lives again', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await launch();
+  try {
+    const { page, errors } = await open(browser, crowd());
+    const draw = (projection) => page.evaluate((next) => window.orderQA.renderRulesetPanelProjection(next), projection);
+    assert.deepEqual(await order(page), LIVING);
+    await draw(crowd((data) => kill(data, 'guard')));
+    assert.deepEqual(await order(page), { ...LIVING, heads: ['Up next', 'Dead (1)'],
+      next: [['other', 'in 1'], ['extra', 'in 2']], dead: [['guard', null]] });
+    await draw(crowd((data) => kill(data, 'guard', 'other', 'extra')));
+    assert.deepEqual(await order(page), { ...LIVING, heads: ['Dead (3)'], next: [], dead: [['guard', null], ['other', null], ['extra', null]] });
+    await draw(crowd());
+    assert.deepEqual(await order(page), LIVING);
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+test('a living creature at 0 hit points keeps its place in the order', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await launch();
+  try {
+    const { page, errors } = await open(browser, crowd((data) => { data.entities.other.hp = 0; }));
+    assert.deepEqual(await order(page), LIVING);
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+test('a death the player cannot see is neither listed nor counted', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await launch();
+  const hide = (map, id) => { map.entities = map.entities.filter((item) => item.id !== id); };
+  try {
+    // Off the map: left out. A party member off the map, and any creature in a fight without a map: listed.
+    for (const [name, edit, heads, dead] of [
+      ['unseen', (data, map) => { kill(data, 'guard', 'other'); hide(map, 'guard'); }, ['Up next', 'Dead (1)'], [['other', null]]],
+      ['only an unseen one', (data, map) => { kill(data, 'guard'); hide(map, 'guard'); }, ['Up next'], []],
+      ['party member', (data, map) => { kill(data, 'guard'); hide(map, 'guard'); data.participants.push({ id: 'guard', data: {} }); },
+        ['Up next', 'Dead (1)'], [['guard', null]]],
+      ['no map', (data, map) => { kill(data, 'guard'); map.entities = []; }, ['Up next', 'Dead (1)'], [['guard', null]]],
+    ]) {
+      const { page, errors } = await open(browser, crowd(edit));
+      const view = await order(page);
+      assert.deepEqual(view.heads, heads, name);
+      assert.deepEqual(view.dead, dead, name);
+      assert.ok(!view.next.some(([id]) => id === 'guard'), name);
+      assert.deepEqual(errors, [], name);
+      await page.close();
+    }
+  } finally { await browser.close(); }
+});
+
+test('a creature that dies on its own turn stays under Acting now, marked dead', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await launch();
+  try {
+    const { page, errors } = await open(browser, crowd((data) => { data.combat.current_actor = 'guard'; kill(data, 'guard'); }));
+    assert.deepEqual(await order(page), { now: 'guard', nowDead: true, nowStruck: true, heads: ['Up next'],
+      next: [['other', 'in 1'], ['extra', 'in 2'], ['hero', 'in 3']], dead: [] });
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
