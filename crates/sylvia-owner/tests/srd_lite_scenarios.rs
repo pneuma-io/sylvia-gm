@@ -12326,30 +12326,6 @@ impl Crowd {
                 })
                 .collect();
             let length: f64 = feet.iter().sum();
-            println!(
-                "ROUTE {id}: {} legs, {length} ft, shortest {:?}, moved {moved}, spent {spent}, left {left}",
-                feet.len(),
-                feet.iter().copied().reduce(f64::min)
-            );
-            for result in moves(directory) {
-                let saved: J = serde_json::from_str(&result).unwrap();
-                let evidence = &saved["spatial_evidence"];
-                println!(
-                    "SAVED {id}: {} records, {} bytes of {}",
-                    evidence.as_array().map_or(0, Vec::len),
-                    evidence.to_string().len(),
-                    result.len()
-                );
-                for record in evidence.as_array().into_iter().flatten() {
-                    let query = &record["query"];
-                    println!(
-                        "  RECORD {} {} {}",
-                        record.to_string().len(),
-                        record["operation"],
-                        query.to_string().chars().take(160).collect::<String>()
-                    );
-                }
-            }
             assert_eq!((at, feet.len()), (to, legs), "{route:?}");
             for (what, paid) in [("moved", moved), ("spent", spent), ("gone", self.speed as f64 - left)] {
                 assert!((paid - length).abs() < 1e-6, "{what} {paid} ft on a route of {length} ft");
@@ -12568,22 +12544,4 @@ fn a_way_that_can_be_priced_can_be_walked() {
         assert_eq!(walked(directory).len(), 41);
     });
     crowd(11).goes_to("too-dear-to-price", [40.0, 0.0], json!([refused(1, told), committed(2)]), |_| ());
-}
-
-#[test]
-#[ignore = "probe"]
-fn probe_mud() {
-    for mud in 8..13 {
-        let crowd = Crowd { walls: WALLS.to_vec(), unseen: true, mud, ..Crowd::new(&AMONG_WALLS) };
-        let went = std::panic::catch_unwind(|| {
-            crowd.goes_to(&format!("probe-mud-{mud}"), [40.0, 0.0], json!([committed(1)]), |_| ());
-        });
-        println!("PROBE {mud} patches: {}", if went.is_ok() { "walked" } else { "refused" });
-    }
-}
-
-#[test]
-#[ignore = "probe"]
-fn probe_straight() {
-    Crowd::new(&[[0.0, 40.0]]).crosses_to("probe-straight", [-20.0, 0.0], 1, |_, _| ());
 }
