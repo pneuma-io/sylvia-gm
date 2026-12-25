@@ -12019,6 +12019,37 @@ dialog.app-dialog .tutorial-entry {
 .ruleset-map-panel .tactical-entity[data-defeated] .map-name-label {
   text-decoration: line-through;
 }
+/* A living body that is down lies on its side, faces nowhere and carries a small lying figure. It keeps its
+   side's colour and its name, so it reads neither as standing nor as dead. */
+.ruleset-map-panel .tactical-entity[data-down] > :is(.map-token-label, .actor-portrait) {
+  transform: rotate(90deg);
+  opacity: 0.6;
+}
+.tactical-entity[data-down] > .map-token-facing {
+  display: none;
+}
+.map-token-down {
+  position: absolute;
+  right: -7px;
+  bottom: -3px;
+  z-index: 2;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--text-bright);
+  border-radius: 4px;
+  background: #000;
+  color: var(--text-bright);
+  pointer-events: none;
+}
+.map-token-down path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.map-token-down circle {
+  fill: currentColor;
+}
 .ruleset-map-panel .tactical-entity.actor {
   z-index: 7;
 }

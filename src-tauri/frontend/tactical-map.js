@@ -9,6 +9,7 @@
     actionBindsActor,
     actorInitials,
     creatureDefeated,
+    creatureDownText,
     currentPanelRenderContext,
     entityTone,
     gamePanels,
@@ -41,6 +42,11 @@
    *   querySelector(selectors: string): MapElement | null,
    *   querySelectorAll(selectors: string): NodeListOf<MapElement> } & HTMLElement} MapElement
    */
+
+  // A small lying figure, on the body of a creature that is down.
+  const DOWN_MARK =
+    '<svg class="map-token-down" viewBox="0 0 16 16" aria-hidden="true">' +
+    '<circle cx="4" cy="8" r="2"/><path d="M8 9h5M2.5 12.5h11"/></svg>';
 
   /** @param {JsonRecord} data */
   function tacticalDimensions(data, continuous = false) {
@@ -997,6 +1003,7 @@
       ? data.entities
           .map((item) => {
             const defeated = creatureDefeated(item.id);
+            const down = creatureDownText(item.id);
             const nameSlot = nameSlots.get(item.id);
             const actor = selection.actor === item.id;
             const target = limit ? chosenTargets.includes(item.id) : selection.target === item.id;
@@ -1007,7 +1014,7 @@
             const label = tacticalBodyName(item);
             const space = item.occupied_space;
             const posture = [
-              defeated ? 'defeated' : '',
+              defeated ? 'defeated' : down,
               tacticalPostureText(item, data),
               continuous ? `at ${item.position.join(', ')} ${data.map.grid.unit}` : '',
               continuous && space
@@ -1024,6 +1031,7 @@
               `data-tactical-entity="${escapeHtml(item.id)}" data-portrait-actor="${escapeHtml(item.id)}" data-tone="${entityTone(item.id, item.display)}" ` +
               `data-token-kind="${escapeHtml(item.display?.kind || 'unit')}" ` +
               (defeated ? 'data-defeated="" ' : '') +
+              (down ? 'data-down="" ' : '') +
               (nameSlot && nameSlot.slot !== 'below' ? `data-name-slot="${nameSlot.slot}" ` : '') +
               (continuous ? `data-space-state="${space?.status || 'physical'}" ` : '') +
               `aria-label="${escapeHtml(label)}${posture ? `, ${escapeHtml(posture)}` : ''}" ` +
@@ -1035,6 +1043,7 @@
               )}${continuous ? coordinateBodyStyle(item, dimensions, view.zoom) : ''}">${mapTokenDecorations(surface, item)}<span class="map-token-label" aria-hidden="true">${escapeHtml(actorInitials(label))}</span>` +
               `<span class="map-name-label" aria-hidden="true"${nameSlot?.width ? ` style="--name-room:${nameSlot.width}px"` : ''}>` +
               `${escapeHtml(label)}</span>` +
+              (down ? DOWN_MARK : '') +
               (continuous && space?.status === 'unavailable'
                 ? '<span class="coordinate-space-warning" aria-hidden="true">Space unknown</span>'
                 : '') +

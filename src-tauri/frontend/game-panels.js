@@ -2524,6 +2524,16 @@
     if (!record) return false;
     return record.is_alive === false || (record.creature_kind === 'monster' && Number(record.hp) <= 0);
   }
+  // What the map says of a living creature that is out of action: at 0 hit points, or unconscious. Empty for one
+  // that stands, one the fight has defeated, and one whose record shows neither.
+  /** @param {string} id */
+  function creatureDownText(id) {
+    const record = encounterRecord(id) || projectedActorEntity(creatureIdFor(id));
+    if (record.is_alive === false || creatureDefeated(id)) return '';
+    if (Number.isFinite(record.hp) && record.hp <= 0) return 'down at 0 HP';
+    if (!Array.isArray(record.conditions) || !record.conditions.includes('unconscious')) return '';
+    return record.rest_added_unconscious === true ? 'asleep' : 'unconscious';
+  }
   // Presentation tone from the projected side/kind, the party and player control; a monster outside
   // the party fights against it; anything else unknown stays neutral.
   /** @param {string} id */
@@ -3717,6 +3727,7 @@
     displayIdentifier,
     entityTone,
     creatureDefeated,
+    creatureDownText,
     existingPanelHost,
     gamePanels,
     hpPanelMarkup,
