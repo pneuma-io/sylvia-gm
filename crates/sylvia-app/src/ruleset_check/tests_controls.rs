@@ -226,6 +226,36 @@ fn a_choice_with_both_a_list_and_a_range_is_found() {
 }
 
 #[test]
+fn a_choice_reads_the_input_it_depends_on_and_no_other() {
+    let by_flag = "'4 if flag == \"red\" else 2'";
+    let with = |max: &str, per: &str| {
+        let height = format!("          max: {max}\n{per}");
+        findings_after(replaced("          max: actor_state.rank\n", &height))
+    };
+    assert_eq!(with(by_flag, "        per: flag\n"), vec![]);
+    let found = with(by_flag, "");
+    assert!(only(&found, "control_choice_invalid").message.contains("'flag'"), "{found:?}");
+    for other in ["pennant", "height"] {
+        let found = with("'2'", &format!("        per: {other}\n"));
+        let finding = only(&found, "control_choice_invalid");
+        assert_eq!(finding.path.as_deref(), Some("$.ui_surfaces[0].actions[0].choices.height"));
+        assert!(finding.message.contains(&format!("'{other}'")), "{finding:?}");
+    }
+}
+
+#[test]
+fn a_choice_of_the_players_own_words_says_how_many() {
+    let with = |max: &str| {
+        let words = format!("        text:\n          max: {max}\n");
+        findings_after(replaced("        from: state.flags\n        label: value\n", &words))
+    };
+    assert_eq!(with("'40'"), vec![]);
+    let found = with("crew.breath");
+    let finding = only(&found, "control_choice_invalid");
+    assert_eq!(finding.path.as_deref(), Some("$.ui_surfaces[0].actions[0].choices.flag.text.max"));
+}
+
+#[test]
 fn a_choice_reading_a_name_outside_its_scope_is_found() {
     let found = findings_after(replaced("from: state.flags", "from: crew.flags"));
     let finding = only(&found, "control_choice_invalid");

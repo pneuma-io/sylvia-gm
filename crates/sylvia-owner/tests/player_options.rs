@@ -7,11 +7,15 @@ use serde_json::{json, Value as J};
 use std::path::Path;
 use std::sync::Arc;
 use sylvia_agent::builder::ruleset_tests::prepare_campaign;
+use sylvia_app::action_sequences::{compose_action_sequence, ComposeRequest};
 use sylvia_app::authority::actions::{execute_action, ActionExecution};
 use sylvia_app::authority::campaign_creation::create_campaign;
 use sylvia_app::authority::campaign_panels::campaign_panels;
-use sylvia_app::authority::direct_actions::player_action_availability;
+use sylvia_app::authority::direct_actions::{
+    player_action, player_action_availability, PlayerActionAnswer, PlayerActionRequest,
+};
 use sylvia_app::authority::options::player_options;
+use sylvia_app::authority::sequence_owner::AuthoritySequences;
 use sylvia_app::authority::snapshots;
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources, BUNDLED_RIICHI_PACKAGES};
 use sylvia_app::package_materialization::materialize_package_archive;
@@ -120,6 +124,19 @@ mechanic_families:
     effects:
     - log: {message: The word is passed.}
     narrative: {}
+  toll:
+    parameters:
+    - {name: rower, type: entity_id, source: choice, resolve: entity, kind: rower}
+    - {name: peal, type: string, source: choice}
+    - {name: times, type: integer, source: choice}
+    - {name: words, type: string, source: choice, required: false}
+    pre_conditions:
+    - condition: peal != 'cracked'
+      error: The bell is cracked. Check input 'peal'.
+      reason: The bell is cracked.
+    effects:
+    - log: {message: 'Tolled {peal} {times}: {words}'}
+    narrative: {}
   bell:
     parameters: []
     pre_conditions: []
@@ -154,12 +171,21 @@ public_actions:
    capability: example.rowing.crew, state_predicates: [], turn_statuses: [open], writers: [dm],
    reference_availability: included, gameplay_resolution: engine_family, deterministic_part: null,
    gm_part: null}
+- {name: toll_the_peal, family: toll, description: Toll a peal., configure: {},
+   capability: example.rowing.crew, state_predicates: [], turn_statuses: [open], writers: [dm],
+   reference_availability: included, gameplay_resolution: engine_family, deterministic_part: null,
+   gm_part: null}
 - {name: ring_bell, family: bell, description: Ring the bell., configure: {}, capability: example.rowing.crew,
    state_predicates: [], turn_statuses: [open], writers: [dm], reference_availability: included,
    gameplay_resolution: engine_family, deterministic_part: null, gm_part: null}
 private_mechanics: []
 definitions:
   flags: [blue, black]
+  rung: [alarm, vesper, cracked]
+  peals:
+    alarm: {label: The Alarm, most: 3, cry: 12}
+    vesper: {label: Vespers, most: 1}
+    cracked: {label: The Cracked Bell, most: 2}
   drills:
   - {label: Rowing, weight: 2, rank: 1, note: Keeps the stroke.}
   - {label: Steering, weight: 3, rank: 2}
@@ -245,6 +271,16 @@ ui_surfaces:
     granted_when: 'true'
     choices:
       word: {from: definitions.flags, label: value}
+  - id: toll-the-peal
+    label: Toll
+    intent: toll_the_peal
+    params: {}
+    bindings: {rower: actor}
+    granted_when: 'true'
+    choices:
+      peal: {from: definitions.rung, label: 'definitions.peals[value].label'}
+      times: {range: {min: '1', max: 'definitions.peals[peal].most'}, per: peal}
+      words: {text: {max: 'definitions.peals[peal].cry'}, per: peal}
   - id: ship-the-oar
     label: Ship the oar
     intent: ship_the_oar
@@ -619,6 +655,151 @@ fn each_value_of_a_choice_is_decided_on_its_own() {
                 (json!("black"), json!(false), json!("Nobody raises the black flag.")),
             ]
         );
+        close(store, thread).await;
+    });
+}
+
+/// Tolling a peal, with what the player picked.
+fn toll(rower: &str, picks: J) -> J {
+    let mut step = step("toll-the-peal", rower);
+    step["selection"]["choices"] = picks;
+    step
+}
+
+/// How many times a peal can be tolled depends on the peal, and only the alarm takes words: each is
+/// worked out for each peal, and a peal that takes no words isn't there.
+#[test]
+fn a_choice_that_depends_on_another_is_given_for_each_of_its_values() {
+    runtime().block_on(async {
+        let directory = scratch("options-per");
+        let (store, thread) = crew(directory.path()).await;
+        let options = json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &json!([])).await.unwrap());
+        let toll = option(character(&options, "ann"), "toll-the-peal").unwrap();
+        let peals = toll["choices"]["peal"]["values"].as_array().unwrap();
+        let shown: Vec<(J, J)> =
+            peals.iter().map(|value| (value["label"].clone(), value["reason"].clone())).collect();
+        assert_eq!(
+            shown,
+            vec![
+                (json!("The Alarm"), J::Null),
+                (json!("Vespers"), J::Null),
+                (json!("The Cracked Bell"), json!("The bell is cracked.")),
+            ]
+        );
+        assert_eq!(
+            toll["choices"]["times"],
+            json!({"per": {"input": "peal", "values": {
+                "alarm": {"range": {"min": 1, "max": 3}},
+                "vesper": {"range": {"min": 1, "max": 1}},
+                "cracked": {"range": {"min": 1, "max": 2}},
+            }}})
+        );
+        assert_eq!(
+            toll["choices"]["words"],
+            json!({"per": {"input": "peal", "values": {"alarm": {"text": {"max": 12}}}}})
+        );
+        close(store, thread).await;
+    });
+}
+
+/// The panel only offers these picks, but a press is held to them by the owner: the check before a
+/// press and the press itself refuse anything else.
+#[test]
+fn a_press_takes_only_what_the_choices_offer() {
+    runtime().block_on(async {
+        let directory = scratch("options-picks");
+        let (store, thread) = crew(directory.path()).await;
+        let mut presses = 0;
+        let mut press = async |picks: J| {
+            presses += 1;
+            let revision = snapshots::snapshot(&store, CAMPAIGN).await.unwrap().state.revision;
+            let step = toll("ann", picks);
+            let checked =
+                player_action_availability(&store, CAMPAIGN, revision, &json!([step.clone()]), &json!([]))
+                    .await;
+            let request = PlayerActionRequest {
+                campaign_id: CAMPAIGN.into(),
+                source: step["source"].clone(),
+                operation_id: format!("press-{presses}"),
+                expected_revision: revision,
+                selection: step["selection"].clone(),
+                session_id: None,
+                confirmation: None,
+                preview_only: false,
+            };
+            let pressed = match player_action(&store, OWNER, &request).await {
+                Ok(PlayerActionAnswer::Receipt(receipt)) => {
+                    assert_eq!(receipt.status, ActionStatus::Committed);
+                    None
+                }
+                Ok(_) => panic!("tolling asks nothing"),
+                Err(error) => Some(error.into_coded().message),
+            };
+            let reason = match checked {
+                Ok(checked) => checked["results"][0]["reason"].as_str().map(str::to_owned),
+                Err(error) => Some(error.into_coded().message),
+            };
+            assert_eq!(reason.is_none(), pressed.is_none(), "{reason:?} and {pressed:?}");
+            pressed
+        };
+        assert_eq!(press(json!({"peal": "alarm", "times": 3, "words": "Fog ahead"})).await, None);
+        assert_eq!(press(json!({"peal": "vesper", "times": 1})).await, None);
+        let refused = Some("That pick isn't one of the choices now".to_owned());
+        for wrong in [
+            json!({"peal": "matins", "times": 1}),
+            json!({"peal": "alarm", "times": 4}),
+            json!({"peal": "alarm", "times": 1.5}),
+            json!({"peal": "alarm", "times": "2"}),
+            // What another peal allows.
+            json!({"peal": "vesper", "times": 2}),
+            json!({"peal": "vesper", "times": 1, "words": "Amen"}),
+            json!({"peal": "alarm", "times": 1, "words": "Thirteen long"}),
+            json!({"peal": "alarm", "times": 1, "words": "  "}),
+            // One that depends on a pick that isn't sent, one the panel gives, and one that isn't the
+            // control's at all.
+            json!({"times": 1}),
+            json!({"peal": "alarm", "times": 1, "rower": "bo"}),
+            json!({"peal": "alarm", "times": 1, "loudness": 11}),
+        ] {
+            assert_eq!(press(wrong.clone()).await, refused, "{wrong}");
+        }
+        assert_eq!(
+            press(json!({"peal": "cracked", "times": 1})).await.as_deref(),
+            Some("The bell is cracked."),
+            "one that is offered and off is refused with its reason"
+        );
+        close(store, thread).await;
+    });
+}
+
+/// Two queued steps of one control that differ only in what was picked read differently.
+#[test]
+fn a_queued_step_is_named_with_its_picks() {
+    runtime().block_on(async {
+        let directory = scratch("options-named");
+        let (store, thread) = crew(directory.path()).await;
+        let revision = snapshots::snapshot(&store, CAMPAIGN).await.unwrap().state.revision;
+        let mut steps = vec![
+            toll("ann", json!({"peal": "alarm", "times": 2, "words": "Fog ahead"})),
+            toll("ann", json!({"peal": "vesper", "times": 1})),
+            step("pull-oar", "ann"),
+        ];
+        for (index, step) in steps.iter_mut().enumerate() {
+            step["step_id"] = json!(format!("step-{index}"));
+        }
+        let owner = AuthoritySequences::new(store.clone(), OWNER);
+        let request = ComposeRequest {
+            campaign_id: CAMPAIGN.into(),
+            session_id: "crew-session".into(),
+            sequence_id: "queue".into(),
+            expected_revision: J::from(revision),
+            steps: J::Array(steps),
+            expected_version: J::from(0),
+        };
+        let queue = compose_action_sequence(&owner, &request, false).await.unwrap();
+        let labels: Vec<&str> =
+            queue["steps"].as_array().unwrap().iter().map(|step| step["label"].as_str().unwrap()).collect();
+        assert_eq!(labels, ["Toll: The Alarm, 2, Fog ahead", "Toll: Vespers, 1", "Pull"]);
         close(store, thread).await;
     });
 }

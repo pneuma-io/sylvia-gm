@@ -141,32 +141,36 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "package_archive",
-            "9cde47a6aa6736a25ad57d2c741bcf221c65921a1065ceff8de7170a140afdf5",
+            "416efdb79569bd28e1c5bf20915476919f09f7aa705ec86fd1e733d6f33ef698",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
-             VD20: who has a control, where its choices come from, a participant's entity kind (#1152)",
+             VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
+             a control asks for its picks (docs/rust-port/differences/a-button-asks-for-its-picks.md)",
         ),
         (
             "package_draft_record",
-            "a4ea7c5e72e34c8e64a15023276ca87958aca863b4e1c8d69060985a1acdc59f",
+            "50c8f5a02c1b7de4fd215c12c43db6b3f59f2b37cfae3aaadbebdecf03e6af3a",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
-             VD20: who has a control, where its choices come from, a participant's entity kind (#1152)",
+             VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
+             a control asks for its picks (docs/rust-port/differences/a-button-asks-for-its-picks.md)",
         ),
         (
             "panel_declaration",
-            "219ab08a639b0cf25338c97ef71629166b1b8c7172a02838aad7acfec5727045",
+            "9e7804f8f993b02fe1e39fd725726abb85532f6dc7f4b5ad680ee195611dcba5",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
-             VD20: who has a control, where its choices come from (#1152)",
+             VD20: who has a control, where its choices come from (#1152); \
+             a control asks for its picks (docs/rust-port/differences/a-button-asks-for-its-picks.md)",
         ),
         (
             "ruleset_source",
-            "fa1e5aab6f6fea4006d4e2f532d09b123722247d58c33b1a74a45887b6f74e61",
+            "58c172aa876170a9e60ca2f40873f1c7059eb652f2e5615eb64a0706d5ec7938",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
              VD16: the play_effect step (#917); VD17: the effects section (#917); VD19: state kinds and a parameter's kind (#1152); \
              VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
              VD21: resources and what a tool spends (#1152); VD22: when a payment applies, a list of refills (#1152); \
              VD23: a source may declare the action guarantees, among them the turn starts (#1152); \
              VD24: a tool may say it costs nothing (#1152); \
-             what a version changes for the player (docs/rust-port/differences/update-says-what-changes.md)",
+             what a version changes for the player (docs/rust-port/differences/update-says-what-changes.md); \
+             a control asks for its picks (docs/rust-port/differences/a-button-asks-for-its-picks.md)",
         ),
     ];
     for (name, expected) in hashes {

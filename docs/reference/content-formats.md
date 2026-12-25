@@ -276,12 +276,24 @@ A character for whom it is false isn't offered the control; write `"true"` when 
 character has it. It answers "who has this", never "can it be done now": that is the
 tool's own preconditions.
 
-Each tool input the player picks gets a `choices` entry: `from`, an expression giving the
-list of values, with `label` giving each value's player words (`value` is the value), or
-`range`, a number between the expressions `min` and `max`. A choice reads the character,
-`state`, `combat` and `definitions`. The owner runs the tool's preconditions for each value,
-so each is offered with its own availability and reason. A point or direction picked on a
-map stays a binding.
+Each tool input the player picks gets a `choices` entry, one of:
+
+- `from`, an expression giving the list of values, with `label` giving each value's player
+  words (`value` is the value). The owner runs the tool's preconditions for each value, so each
+  is offered with its own availability and reason.
+- `range`, a whole number between the expressions `min` and `max`.
+- `text`, words of the player's own, at most the expression `max` characters.
+
+A choice reads the character, `state`, `combat` and `definitions`. One that depends on another
+input of the same control names it with `per`: its expressions then read that input by its name,
+and are worked out for each of its values. `per` names an input a map gives (`spell`), or one
+with a list of its own and no `per`. For a value where the choice gives no list, no bounds or no
+length, nothing is asked. A point or direction picked on a map stays a binding.
+
+The panel asks beside the control's button, in any panel. An input with a single value is sent
+without asking, and a control whose inputs aren't all picked is off and says what is missing. The
+owner takes only picks the control declares and offers at that moment, whoever sends them. In the
+queue a step is named with its picks ("Toll: The Alarm, 2").
 
 Before the player picks, a control is decided on what is already known: a precondition, check
 or payment that reads an input still to pick, or a measured fact, is left to the check on the
@@ -305,7 +317,8 @@ and its tool's character input must have that kind.
  "bindings": {"sailor": "actor"},
  "granted_when": "actor_state.rank >= 1",
  "choices": {"flag": {"from": "state.flags", "label": "value"},
-             "height": {"range": {"min": "1", "max": "actor_state.rank"}}}}
+             "height": {"range": {"min": "1", "max": "definitions.flags[flag].mast"}, "per": "flag"},
+             "motto": {"text": {"max": "40"}}}}
 ```
 
 The panels draw these answers and hold no rules of their own: a character is shown the controls

@@ -306,7 +306,10 @@ test('a sheet keeps its stance and weapon groups, and Inventory its Reload, wher
   sheet.data.entities.hero.stance = 'low';
   const drawn = (/** @type {any[]} */ granted) => {
     answer(granted);
-    return { sheet: api.characterActionMarkup(sheet, 'hero'), inventory: api.characterActionMarkup(sheet, 'hero', true) };
+    return {
+      sheet: api.characterActionMarkup(sheet, 'hero'),
+      inventory: api.characterActionMarkup(sheet, 'hero', true),
+    };
   };
   const all = own.map(({ id }) => ({ action: id }));
   const [said, hinted] = [drawn(all), drawn(all.map((item) => ({ ...item, granted: null })))];
@@ -319,7 +322,8 @@ test('a sheet keeps its stance and weapon groups, and Inventory its Reload, wher
   }
   drawn(all);
   const whole = api.panelMarkup(sheet);
-  for (const { id } of own) assert.equal(whole.split(`data-panel-action-id="${id}"`).length - 1, 1, `${id} is drawn once`);
+  for (const { id } of own)
+    assert.equal(whole.split(`data-panel-action-id="${id}"`).length - 1, 1, `${id} is drawn once`);
   const some = drawn([{ action: 'stance-low' }, { action: 'cycle' }]);
   for (const id of ['stance-high', 'reload']) assert.equal(has(some.sheet + some.inventory, id), false, id);
   assert.ok(has(some.sheet, 'stance-low') && has(some.inventory, 'cycle'));
@@ -462,6 +466,11 @@ test('a value that goes off after it was picked is not sent', () => {
   answer([{ action: 'dive', choices: { site: { values: [REEF, { ...WRECK, available: false }] } } }]);
   assert.equal(reason(), 'Choose the site first.');
   assert.deepEqual(sent().choices, {});
+});
+
+test('a value the rules give no name reads as words', () => {
+  const { rows } = asking({ kit: { values: [{ ...REEF, label: 'wardens_old_coat' }, WRECK] } });
+  assert.match(rows(), />Wardens Old Coat<[\s\S]*>The Wreck · /);
 });
 
 test('one value draws nothing and is still sent; one that is off gives its reason', () => {

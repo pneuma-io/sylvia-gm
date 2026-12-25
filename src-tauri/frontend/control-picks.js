@@ -15,8 +15,8 @@
    */
   const NOTHING = 'There is nothing to choose now.';
   const same = (/** @type {unknown} */ a, /** @type {unknown} */ b) => JSON.stringify(a) === JSON.stringify(b);
-  /** @param {string} input */
-  const named = (input) => panelIdentifierLabel(input);
+  // An input, or a value the rules give no name, reads as words; a written name stays as it is.
+  const named = (/** @type {string} */ name) => panelIdentifierLabel(name);
 
   /** @param {JsonRecord} offer @param {unknown} chosen @param {string} input @returns {Omit<Pick, 'input' | 'offer' | 'chosen'>} */
   function settled(offer, chosen, input) {
@@ -93,7 +93,7 @@
         const more = off ? panelPlayerReason(item.reason) : item.cost;
         return (
           `<option value="${index}"${off ? ' disabled' : ''}${!off && same(item.value, value) ? ' selected' : ''}>` +
-          `${escapeHtml(item.label)}${more ? ` · ${escapeHtml(more)}` : ''}</option>`
+          `${escapeHtml(named(item.label))}${more ? ` · ${escapeHtml(more)}` : ''}</option>`
         );
       };
       return (
