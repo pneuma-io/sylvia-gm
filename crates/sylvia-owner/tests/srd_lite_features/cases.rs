@@ -256,6 +256,28 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
         .then(|| format!("{id}: {}\n{}", case["situation"], serde_json::to_string_pretty(&result).unwrap())))
 }
 
+/// The features all of whose cases have a play, by the last part of the book's name for them, and
+/// the ones a play uses.
+pub(super) fn features_played() -> std::collections::BTreeSet<String> {
+    let mut found = std::collections::BTreeSet::new();
+    for class in CLASSES {
+        let plays = plays_of(class);
+        for step in plays.values().flat_map(|play| play["steps"].as_array().unwrap()) {
+            let done = step["do"].as_array().into_iter().flatten();
+            found.extend(done.filter_map(|done| done["use"].as_str().map(str::to_owned)));
+        }
+        let book = read_json(&format!("crates/sylvia-owner/tests/book_numbers/{class}.json"));
+        for feature in book["features"].as_array().unwrap() {
+            let cases = feature["cases"].as_array().unwrap();
+            if !cases.is_empty() && cases.iter().all(|case| plays.contains_key(case["id"].as_str().unwrap()))
+            {
+                found.insert(feature["key"].as_str().unwrap().rsplit('.').next().unwrap().to_owned());
+            }
+        }
+    }
+    found
+}
+
 /// Every play is of a case the book has.
 #[test]
 fn every_play_is_of_a_case_in_the_book() {

@@ -22,16 +22,15 @@ fn findings_with(find: &str, replace: &str) -> Vec<RulesetDiagnostic> {
 }
 
 fn findings(source: &str) -> Vec<RulesetDiagnostic> {
-    findings_needing(source, None)
+    findings_lacking(source, "")
 }
 
-/// [`findings`], with the package saying it needs these engine features instead of its own.
-fn findings_needing(source: &str, needs: Option<&[&str]>) -> Vec<RulesetDiagnostic> {
+/// [`findings`], with the package not saying that it needs the engine feature `lacks`.
+fn findings_lacking(source: &str, lacks: &str) -> Vec<RulesetDiagnostic> {
     let compile = || {
         let mut draft = compile_ruleset_source(source.as_bytes()).expect("Lantern Post compiles").draft;
-        if let Some(needs) = needs {
-            draft.record["compatibility"]["requires"] = serde_json::json!(needs);
-        }
+        let needs = draft.record["compatibility"]["requires"].as_array_mut().expect("what it needs");
+        needs.retain(|feature| feature != lacks);
         draft
     };
     let archive = materialize_package_archive(&[compile()]).expect("Lantern Post archives");
@@ -67,7 +66,7 @@ fn a_ruleset_whose_features_are_declared_in_full_has_no_findings() {
 #[test]
 fn a_ruleset_with_features_says_it_needs_an_engine_that_knows_them() {
     only(
-        &findings_needing(SOURCE, Some(&[])),
+        &findings_lacking(SOURCE, "character_features.v1"),
         SECTION_INVALID,
         "$.compatibility.requires",
         &["'character_features.v1'"],
@@ -250,7 +249,7 @@ fn a_moment_nothing_raises_names_the_features_it_silences() {
         .replacen("        help: list\n", "        help: list\n    dawn: {changes: {bonus: sum}}\n", 1)
         .replacen(
             "    night_eyes:\n",
-            "    early_riser:\n      label: Early Riser\n      held_by: {trade: runner}\n      \
+            "    early_riser:\n      label: Early Riser\n      text: You start well.\n      held_by: {trade: runner}\n      \
              answers: {at: dawn, changes: {bonus: 1}}\n    night_eyes:\n",
             1,
         );

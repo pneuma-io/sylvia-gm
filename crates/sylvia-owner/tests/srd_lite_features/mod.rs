@@ -2,7 +2,8 @@
 //! roll, compared with `book.json`, which says what the book says. A row nobody wrote a line of
 //! the book for fails, and so does a line whose row is gone, so a wrong row can't prove itself.
 //!
-//! A new row needs a line in `book.json` and nothing here.
+//! A new row that changes a roll needs a line in `book.json`; one that does anything else is proven
+//! by the book's cases in `cases.rs`. Neither needs a line of code.
 
 use super::*;
 
@@ -145,12 +146,17 @@ fn plays(id: &str, (character, mut state): (J, J), roll: &J, shown: &Shown, wron
     }
 }
 
-/// The book and the rules name the same features.
+/// The book and the rules name the same features: each has its line of `book.json`, or every case
+/// the book has of it is played, or (a part of a feature, such as ending it) a play uses it.
 #[test]
 fn every_declared_feature_has_its_line_of_the_book() {
-    let (book, rows) = (book(), rows());
-    let missing: Vec<&String> = rows.keys().filter(|id| !book.contains_key(*id)).collect();
-    assert!(missing.is_empty(), "say what the book says of these in book.json: {missing:?}");
+    let (book, rows, played) = (book(), rows(), cases::features_played());
+    let missing: Vec<&String> =
+        rows.keys().filter(|id| !book.contains_key(*id) && !played.contains(*id)).collect();
+    assert!(
+        missing.is_empty(),
+        "say what the book says of these in book.json, or play their cases: {missing:?}"
+    );
     let gone: Vec<&String> = book.keys().filter(|id| !rows.contains_key(*id)).collect();
     assert!(gone.is_empty(), "book.json names features the ruleset doesn't declare: {gone:?}");
 }
