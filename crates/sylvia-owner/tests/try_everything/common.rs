@@ -1,7 +1,7 @@
 //! What every part of the check shares: the campaign's fixed identities, the store, a Game
 //! Master call through the owner, and the snapshot reads.
 
-use serde_json::Value as J;
+use serde_json::{json, Value as J};
 use std::path::{Path, PathBuf};
 use sylvia_app::authority::actions::{
     execute_action, resolve_mechanics_choice, ActionError, ActionExecution,
@@ -269,7 +269,7 @@ pub fn character_rules(archive: &[u8], package: &str) -> Result<Option<Character
             return Ok(Some(CharacterRules {
                 runtime: bytes,
                 participants: manifest.participant_artifacts.clone(),
-                campaign: J::Object(campaign.and_then(|schema| schema.example.clone()).unwrap_or_default()),
+                campaign: campaign.and_then(|schema| schema.example.clone()).unwrap_or_else(|| json!({})),
             }));
         }
     }

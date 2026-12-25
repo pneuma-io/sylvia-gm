@@ -131,7 +131,8 @@ async fn looked_up(context: &DispatchContext, campaign_id: &str) -> (String, Vec
     let (source, path) = (json!("campaign_state"), json!("pc-wren/card"));
     let card = read_campaign_reference(&context.store, campaign_id, &source, &path, None).await.unwrap();
     let search = KnowledgeSearch {
-        query: json!("licence"),
+        // Only a keyword of hers: neither the title nor the text has it.
+        query: json!("Mirelle"),
         sources: Some(json!(["campaign_state"])),
         limit: json!(8),
         offset: json!(0),
@@ -188,8 +189,9 @@ async fn chosen_lorebooks_start_either_kind_of_campaign_as_the_game_masters_own(
     let ferry = import(&context, "ferry.json", lorebook(), Some("Quillmere Ferry")).await;
     let wren = json!({"spec": "chara_card_v2", "data": {"name": "Wren", "description": "A courier.",
         "extensions": {"world": "Quillmere Ferry"},
-        "character_book": {"entries": [{"keys": ["licence"], "name": "D licence", "enabled": true,
-            "content": "{{char}}'s Quillmere licence ran out.", "insertion_order": 1}]}}});
+        "character_book": {"entries": [{"keys": ["Mirelle", "harbourmaster"], "name": "D licence",
+            "enabled": true, "use_regex": true, "content": "{{char}}'s Quillmere licence ran out.",
+            "insertion_order": 1}]}}});
     let wren = import(&context, "wren.json", wren, None).await;
 
     // A character's note the player emptied before saving is left out, and the character still saved.
@@ -260,6 +262,8 @@ async fn chosen_lorebooks_start_either_kind_of_campaign_as_the_game_masters_own(
             "Wren's Quillmere licence ran out.",
         ]
     );
+    // SillyTavern marks every entry of a card as a pattern. Her keywords are words, and they stay.
+    assert_eq!(lore[2]["keywords"], json!(["Mirelle", "harbourmaster"]));
     the_player_is_not_told(&context, &quay).await;
     // Her own is there once, as a record, and not in her saved card too.
     let (card, found) = looked_up(&context, &quay).await;

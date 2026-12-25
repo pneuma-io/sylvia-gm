@@ -7,6 +7,8 @@
 //! markers, expanded here as the generator expands them.
 
 use indexmap::IndexMap;
+mod intended;
+
 use serde_json::{json, Value as J};
 use std::collections::VecDeque;
 use std::path::Path;
@@ -263,7 +265,14 @@ impl Drop for Workspace {
     }
 }
 
-fn answer(tool: &ToolSpec, params: &J) -> J {
+/// The tool's answer to `params`, or with `nulls`, to `params` with each optional argument it
+/// leaves out given as `null`.
+fn answer(tool: &ToolSpec, params: &J, nulls: bool) -> J {
+    let params = if nulls {
+        intended::with_null_optionals(&tool.name, params, tool.parameters_schema.as_ref())
+    } else {
+        params.clone()
+    };
     match (tool.handler)(params.as_object().unwrap()) {
         Ok(result) => json!({"result": result}),
         Err(message) => json!({"message": message}),
@@ -369,11 +378,27 @@ fn build(case: &J, script: &Script, workspace: &Path) -> Result<Vec<ToolSpec>, S
 
 #[test]
 fn character_tools_match_python() {
+    replay(false);
+}
+
+/// A checked tool answers a call whose unused optional arguments are `null` as it answers the
+/// recorded call: the check leaves them out before the tool runs.
+#[test]
+fn an_optional_argument_given_as_null_counts_as_left_out() {
+    replay(true);
+}
+
+fn replay(nulls: bool) {
+    // An outcome changed on purpose is listed in `vectors/intended_628.json`.
+    let check = |case: String, found: &J, recorded: &J| {
+        let recorded = intended::expected("character_tools", &case, found, recorded);
+        assert_same_json(found, &recorded, case);
+    };
     for (index, compact) in vectors()["cases"].as_array().unwrap().iter().enumerate() {
         let case = expand(compact);
         let label = format!("case {index} ({})", case["tool"]);
         let script = Script::new(&case["outcomes"]);
-        let workspace = Workspace::new(index, &case["files"]);
+        let workspace = Workspace::new(index + usize::from(nulls) * 100_000, &case["files"]);
         let tools = match build(&case, &script, &workspace.0) {
             Ok(tools) => tools,
             Err(message) => {
@@ -393,19 +418,20 @@ fn character_tools_match_python() {
             let found = if case["tool"] == "profile" || case["tool"] == "card" {
                 let name = call[0].as_str().unwrap();
                 let tool = tools.iter().find(|tool| tool.name == name).unwrap();
-                let mut found = map(&answer(tool, &call[1]));
+                let mut found = map(&answer(tool, &call[1], nulls));
                 found.shift_insert(0, "tool".into(), name.into());
                 J::Object(found)
             } else {
-                answer(&tools[0], call)
+                answer(&tools[0], call, nulls)
             };
-            assert_same_json(&found, &expected_answer(recorded), format!("{label} call {call}"));
+            check(format!("{label} call {call}"), &found, &expected_answer(recorded));
         }
-        assert_same_json(
+        check(
+            format!("{label} callbacks"),
             &J::Array(script.calls.lock().unwrap().clone()),
             &compact["callback_calls"],
-            format!("{label} callbacks"),
         );
-        assert_same_json(&workspace.files(), &compact["files_after"], format!("{label} files"));
+        check(format!("{label} files"), &workspace.files(), &compact["files_after"]);
     }
+    intended::assert_all_met("character_tools");
 }

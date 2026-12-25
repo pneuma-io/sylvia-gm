@@ -5,6 +5,8 @@
 //! this test executable: [`stand_in_worker`] follows the protocol of the generator's stand-in
 //! script, and libtest leaves everything after `--` to it.
 
+mod intended;
+
 use serde_json::{json, Value as J};
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -70,8 +72,14 @@ fn check_ruleset_draft_matches_python() {
     for case in vectors()["check_ruleset_draft"].as_array().unwrap() {
         let workspace = Workspace::new("check", case);
         let tool = ruleset_draft_check_tool(&workspace.0).unwrap();
-        assert_same_json(&call(&tool, &case["params"]), &expected(case), format!("{}", case["name"]));
+        let (found, name) = (call(&tool, &case["params"]), format!("{}", case["name"]));
+        assert_same_json(
+            &found,
+            &intended::expected("check_ruleset_draft", &name, &found, &expected(case)),
+            name,
+        );
     }
+    intended::assert_all_met("check_ruleset_draft");
 }
 
 /// A draft whose effect writes a field with no `.` that isn't a `_` variable gets the
@@ -164,7 +172,13 @@ fn test_ruleset_draft_matches_python() {
         let cancel = worker["cancel"].as_bool() == Some(true);
         let workspace = Workspace::new("test", case);
         let tool = ruleset_test_tool(&workspace.0, Arc::new(move || cancel), Some(stand_in(extra))).unwrap();
-        assert_same_json(&call(&tool, &case["params"]), &expected(case), name);
+        let found = call(&tool, &case["params"]);
+        assert_same_json(
+            &found,
+            &intended::expected("test_ruleset_draft", name, &found, &expected(case)),
+            name,
+        );
     }
+    intended::assert_all_met("test_ruleset_draft");
     let _ = std::fs::remove_dir_all(&payloads);
 }

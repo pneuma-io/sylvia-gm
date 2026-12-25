@@ -3,8 +3,10 @@
 
 use serde_json::{json, Value as Json};
 use std::collections::BTreeSet;
+use std::io::Read;
 use sylvia_app::map_segment_preview::segment_preview;
 use sylvia_app::piece_table::{project_piece_table, resolve_piece_action_parameters};
+use sylvia_app::result_cards::project_result_card;
 use sylvia_app::tactical_grid::{
     coordinate_actor_reference, project_coordinate_map, project_tactical_grid,
     resolve_tactical_action_parameters, StatePaths,
@@ -106,6 +108,33 @@ fn run(case: &Json, documents: &Json) -> Json {
     }
 }
 
+fn unpacked(recording: &[u8]) -> Json {
+    let mut text = String::new();
+    flate2::read::GzDecoder::new(recording).read_to_string(&mut text).unwrap();
+    serde_json::from_str(&text).unwrap()
+}
+
+/// What a case should answer now: 0.4.1's recording, except that a segment preview's card has the parts
+/// the page asks of every card, reads a whole distance as a whole number and says the distance alone,
+/// without the action's name or a bare count of contacts
+/// (`docs/rust-port/differences/distance-shows-before-queue.md`).
+fn wanted(case: &Json) -> Json {
+    let mut expected = case["expected"].clone();
+    if case["function"] != "segment" {
+        return expected;
+    }
+    if let Some(card) = expected.pointer_mut("/ok/preview").filter(|card| !card.is_null()) {
+        assert_eq!(card["summary"][0]["label"], "Distance");
+        let recorded = card["summary"][0]["value"].as_str().unwrap().to_owned();
+        let distance = recorded.replace(".0 ", " ");
+        *card = json!({
+            "version": 1, "summary": [{"label": "Distance", "value": distance, "emphasis": false}],
+            "details": [], "footprint": "compact", "actions": [],
+        });
+    }
+    expected
+}
+
 #[test]
 fn tactical_surfaces_match_python() {
     let vectors: Json = serde_json::from_str(VECTORS).unwrap();
@@ -119,7 +148,7 @@ fn tactical_surfaces_match_python() {
     let mut failures = Vec::new();
     for case in cases {
         let actual = run(case, documents);
-        if let Some(at) = json_difference(&actual, &case["expected"]) {
+        if let Some(at) = json_difference(&actual, &wanted(case)) {
             failures.push(format!("{}: {at}", case["label"]));
         }
     }
@@ -132,23 +161,57 @@ fn tactical_surfaces_match_python() {
 /// made of these functions, with the tests that made it.
 #[test]
 fn recorded_test_calls_match_python() {
-    use std::io::Read;
-    let mut text = String::new();
-    flate2::read::GzDecoder::new(&include_bytes!("vectors/tactical_surface_runs.json.gz")[..])
-        .read_to_string(&mut text)
-        .unwrap();
-    let vectors: Json = serde_json::from_str(&text).unwrap();
+    let vectors = unpacked(include_bytes!("vectors/tactical_surface_runs.json.gz"));
     let documents = &vectors["documents"];
     let cases = vectors["cases"].as_array().unwrap();
     assert!(!cases.is_empty());
     let mut failures = Vec::new();
     for case in cases {
         let actual = run(case, documents);
-        if let Some(at) = json_difference(&actual, &case["expected"]) {
+        if let Some(at) = json_difference(&actual, &wanted(case)) {
             failures.push(format!("{} ({}): {at}", case["label"], case["tests"]));
         }
     }
     let shown: Vec<String> =
         failures.iter().take(25).map(|failure| failure.chars().take(1500).collect()).collect();
     assert!(failures.is_empty(), "{} of {} cases differ:\n{}", failures.len(), cases.len(), shown.join("\n"));
+}
+
+/// The cards `tests/frontend_preview_cards.test.cjs` puts to the page's own check. The app makes a
+/// preview card in two ways, a map's segment preview and a declared card, so the file holds both: what
+/// each makes now of every recorded call. `SYLVIA_WRITE_PREVIEW_CARDS=1` writes the file instead.
+#[test]
+fn the_page_test_reads_the_cards_the_app_makes() {
+    let tactical: Json = serde_json::from_str(VECTORS).unwrap();
+    let recorded = unpacked(include_bytes!("vectors/tactical_surface_runs.json.gz"));
+    let declared = unpacked(include_bytes!("vectors/direct_projection_runs.json.gz"));
+    let mut segment = BTreeSet::new();
+    for vectors in [&tactical, &recorded] {
+        for case in vectors["cases"].as_array().unwrap().iter().filter(|case| case["function"] == "segment") {
+            if let Some(card) = run(case, &vectors["documents"]).pointer("/ok/preview") {
+                segment.insert(card.to_string());
+            }
+        }
+    }
+    let cards = declared["cases"].as_array().unwrap().iter().filter(|case| case["kind"] == "card");
+    let declared: BTreeSet<String> = cards
+        .filter_map(|case| {
+            let object = |name: &str| case[name].as_object().unwrap();
+            project_result_card(Some(&case["declaration"]), object("parameters"), object("public_context"))
+        })
+        .map(|card| Json::Object(card).to_string())
+        .collect();
+    assert!(!segment.is_empty() && !declared.is_empty());
+    let lines = |cards: BTreeSet<String>| cards.into_iter().collect::<Vec<_>>().join(",\n");
+    let made = format!("{{\"segment\":[\n{}\n],\n\"declared\":[\n{}\n]}}\n", lines(segment), lines(declared));
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/vectors/preview_cards.json");
+    if std::env::var_os("SYLVIA_WRITE_PREVIEW_CARDS").is_some() {
+        std::fs::write(path, made).unwrap();
+        return;
+    }
+    let kept = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
+    assert!(
+        kept == made,
+        "the app's preview cards changed: run this test with SYLVIA_WRITE_PREVIEW_CARDS=1, then the page test"
+    );
 }

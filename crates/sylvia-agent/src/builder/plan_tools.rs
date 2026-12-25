@@ -11,6 +11,7 @@ use super::tools::{ToolHandler, ToolSpec, ToolsetName};
 use super::{py_family, PyFamily};
 use crate::json_map::object;
 use crate::json_map::truthy;
+use crate::tool_args::NoArguments;
 use crate::tool_reply::Reply;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -106,26 +107,20 @@ fn owner_refusal(error: &DomainError, default: &str, state_changed: bool) -> Jso
 
 /// `plan_draft_check_tool(checker)`: `check_campaign_plan_draft`, read-only.
 pub fn plan_draft_check_tool(checker: OwnerCheck) -> CodedResult<ToolSpec> {
-    let handler: ToolHandler = Arc::new(move |params: &JsonMap| {
-        if !params.is_empty() {
-            return Ok(Json::from(Reply::code("builder_tool_parameters_invalid")));
+    let check = move |NoArguments {}| match checker() {
+        Ok(result) => {
+            let mut answer = Reply::done(vec![("status", "valid_draft".into())]).into_map();
+            answer.extend(result);
+            Ok(Json::Object(answer))
         }
-        match checker() {
-            Ok(result) => {
-                let mut answer = Reply::done(vec![("status", "valid_draft".into())]).into_map();
-                answer.extend(result);
-                Ok(Json::Object(answer))
-            }
-            Err(error) if authority_or_value(&error) => {
-                Ok(owner_refusal(&error, "campaign_plan_invalid", true))
-            }
-            Err(error) => Err(error.message().to_owned()),
-        }
-    });
-    ToolSpec::from_openai_schema(
+        Err(error) if authority_or_value(&error) => Ok(owner_refusal(&error, "campaign_plan_invalid", true)),
+        Err(error) => Err(error.message().to_owned()),
+    };
+    ToolSpec::typed(
         exported_definition("check_campaign_plan_draft"),
-        handler,
         &[ToolsetName::BUILDER_TOOLS],
+        "builder_tool_parameters_invalid",
+        check,
     )
 }
 
@@ -149,7 +144,8 @@ pub fn import_repair_tools(checker: OwnerCheck, publisher: OwnerCheck) -> CodedR
                 Err(error) => Err(error.message().to_owned()),
             }
         });
-        ToolSpec::from_openai_schema(exported_definition(name), handler, &[ToolsetName::BUILDER_TOOLS])
+        Ok(ToolSpec::from_openai_schema(exported_definition(name), handler, &[ToolsetName::BUILDER_TOOLS])?
+            .refusing_arguments_as("builder_tool_parameters_invalid"))
     };
     Ok(vec![tool("check_import_repair", checker)?, tool("publish_import_repair", publisher)?])
 }
@@ -737,7 +733,7 @@ pub fn campaign_plan_tools(
     let skill = load_builder_skill("BUILD CAMPAIGN PLAN", None)?;
     let skill_sha256 = sha256_hex(skill.text.as_bytes());
     let workspace: PathBuf = workspace.to_path_buf();
-    let wrap = |definition: &Json, operation: PlanOperation| {
+    let wrap = |definition: &Json, code: Option<&'static str>, operation: PlanOperation| {
         let source = authority.clone();
         let handler: ToolHandler = Arc::new(move |params: &JsonMap| match selected(&source)? {
             Some(authority) => operation(&authority, params),
@@ -747,19 +743,25 @@ pub fn campaign_plan_tools(
             ])
             .into()),
         });
-        ToolSpec::from_openai_schema(definition, handler, &[ToolsetName::BUILDER_TOOLS])
+        let spec = ToolSpec::from_openai_schema(definition, handler, &[ToolsetName::BUILDER_TOOLS])?;
+        Ok(match code {
+            Some(code) => spec.refusing_arguments_as(code),
+            None => spec,
+        })
     };
     let draft_workspace = workspace.clone();
     let mut tools = vec![
-        wrap(campaign_source_tool_definition(), Arc::new(campaign_source))?,
+        wrap(campaign_source_tool_definition(), None, Arc::new(campaign_source))?,
         wrap(
             create_campaign_plan_draft_tool_definition(),
+            None,
             Arc::new(move |authority: &PlanAuthority, params: &JsonMap| {
                 create_draft(&draft_workspace, authority, params)
             }),
         )?,
         wrap(
             campaign_plan_tool_definition(),
+            Some("builder_tool_parameters_invalid"),
             Arc::new(move |authority: &PlanAuthority, params: &JsonMap| {
                 publish_plan(&workspace, authority, publisher.as_ref(), &skill_sha256, params)
             }),
