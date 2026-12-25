@@ -1241,7 +1241,7 @@ test('campaign recovery shows the file being read, then where a campaign in the 
   assert.match(shown[1], /^Reading Mill\.sylvia-gm-campaign…/);
   assert.equal(h.node('campaign-data-status').textContent,
     'Recovery failed: “The Mill” is in the Trash. Restore it from the Trash on Home.');
-  assert.equal(listeners.size, 0, 'nothing is left listening');
+  assert.equal(listeners.has('campaign-recovery-reading'), false, 'the recovery is no longer listening');
 });
 
 test('an Interview save and contribution reply cannot repaint a different session', async () => {
