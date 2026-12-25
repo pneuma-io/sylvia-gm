@@ -2,9 +2,9 @@
 //! player-known scene (`tactical_grid`) with 0.4.1's recorded answers.
 
 use serde_json::{json, Value as Json};
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
-use sylvia_app::package_mechanic::Seen;
+use sylvia_app::package_mechanic::{PlayerActionChecker, PlayerActionPreviewer, Seen};
 use sylvia_app::package_runtime::{
     materialize_player_action_checker, materialize_player_action_previewer, PackageRuntimeFailure,
 };
@@ -50,37 +50,50 @@ impl Runtimes<'_> {
     }
 }
 
-/// One case's record, in the generator's shape.
-fn record(case: &Json, runtimes: &Runtimes<'_>) -> Json {
+/// What answers a case: made once per check in the app.
+enum Answers {
+    Check(PlayerActionChecker),
+    Preview(PlayerActionPreviewer),
+}
+
+/// What answers `case`, or the record of why nothing does.
+fn answers(case: &Json, runtimes: &Runtimes<'_>) -> Result<Answers, Json> {
     let data = runtimes.bytes(&case["runtime"]);
     let (package_id, tool) = (case["package_id"].as_str().unwrap(), declaration(&case["declaration"]));
+    let made = if case["kind"] == "check" {
+        materialize_player_action_checker(package_id, &tool, &data).map(Answers::Check)
+    } else {
+        materialize_player_action_previewer(package_id, &tool, &data).map(Answers::Preview)
+    };
+    made.map_err(|error| match error {
+        PackageRuntimeFailure::Rejected(error) => {
+            json!({"materialize": ["PackageRuntimeError", error.message]})
+        }
+        PackageRuntimeFailure::Uncaught { class, message } => json!({"materialize": [class, message]}),
+    })
+}
+
+/// One case's record, in the generator's shape.
+fn answer(answers: &Result<Answers, Json>, case: &Json) -> Json {
     let (parameters, state, participants) = (
         case["parameters"].as_object().unwrap(),
         case["state"].as_object().unwrap(),
         case["participants"].as_object().unwrap(),
     );
-    let failure = |error: PackageRuntimeFailure| match error {
-        PackageRuntimeFailure::Rejected(error) => {
-            json!({"materialize": ["PackageRuntimeError", error.message]})
+    with_identity_shuffle_for_vectors(|| match answers {
+        Err(failure) => failure.clone(),
+        Ok(Answers::Check(checker)) => {
+            let seen = Seen { state: state.clone(), participants: participants.clone() };
+            json!({"reason": checker.decide(parameters, &seen, &BTreeSet::new()).reason})
         }
-        PackageRuntimeFailure::Uncaught { class, message } => json!({"materialize": [class, message]}),
-    };
-    with_identity_shuffle_for_vectors(|| {
-        if case["kind"] == "check" {
-            match materialize_player_action_checker(package_id, &tool, &data) {
-                Err(error) => failure(error),
-                Ok(checker) => {
-                    let seen = Seen { state: state.clone(), participants: participants.clone() };
-                    json!({"reason": checker.decide(parameters, &seen, &BTreeSet::new()).reason})
-                }
-            }
-        } else {
-            match materialize_player_action_previewer(package_id, &tool, &data) {
-                Err(error) => failure(error),
-                Ok(previewer) => json!({"preview": previewer.preview(parameters, state, participants)}),
-            }
+        Ok(Answers::Preview(previewer)) => {
+            json!({"preview": previewer.preview(parameters, state, participants)})
         }
     })
+}
+
+fn record(case: &Json, runtimes: &Runtimes<'_>) -> Json {
+    answer(&answers(case, runtimes), case)
 }
 
 // D72. Keep the recorded answers and account only for SRD Lite's changed
@@ -190,6 +203,41 @@ fn player_action_checks_and_previews_as_python() {
         cases.len() + inputs.len(),
         &failures[..failures.len().min(6)]
     );
+}
+
+/// A check reads the map once for as long as nothing writes to it. What it read is gone with its
+/// answer: the one checker, asked about every recorded campaign in turn and then about each of them
+/// again from the last to the first (another campaign's map in between, a step taken back), answers
+/// each as a new one does.
+#[test]
+fn a_check_remembers_nothing_for_the_next_one() {
+    let vectors: Json =
+        serde_json::from_str(include_str!("vectors/player_action_check_vectors.json")).expect("valid JSON");
+    let catalog: Json =
+        serde_json::from_str(include_str!("vectors/catalog_tool_vectors.json")).expect("valid JSON");
+    let runtimes = Runtimes {
+        documents: vectors["documents"].as_object().unwrap(),
+        riichi: hex(catalog["riichi"]["runtime_hex"].as_str().unwrap()),
+        root: Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."),
+    };
+    let mut groups: HashMap<String, Vec<&Json>> = HashMap::new();
+    for case in ["cases", "recorded_inputs"].iter().flat_map(|list| vectors[*list].as_array().unwrap()) {
+        let one = json!([case["kind"], case["runtime"], case["package_id"], case["declaration"]]);
+        groups.entry(one.to_string()).or_default().push(case);
+    }
+    let mut states_of_the_largest = 0;
+    for cases in groups.values() {
+        let kept = answers(cases[0], &runtimes);
+        let alone: Vec<Json> = cases.iter().map(|case| record(case, &runtimes)).collect();
+        let there: Vec<Json> = cases.iter().map(|case| answer(&kept, case)).collect();
+        let mut back: Vec<Json> = cases.iter().rev().map(|case| answer(&kept, case)).collect();
+        back.reverse();
+        assert_eq!(there, alone);
+        assert_eq!(back, alone);
+        let states: BTreeSet<String> = cases.iter().map(|case| case["state"].to_string()).collect();
+        states_of_the_largest = states_of_the_largest.max(states.len());
+    }
+    assert!(states_of_the_largest > 3, "one checker saw {states_of_the_largest} states");
 }
 
 /// A value with every `{"__shared__": key}` replaced by its shared value, at any depth.

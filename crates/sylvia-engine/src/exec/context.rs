@@ -119,6 +119,34 @@ pub fn deep_copy(value: &Value) -> Value {
     }
 }
 
+/// Whether a value is a map's scene, by its shape: `format` 1 and the five parts a scene has.
+pub fn is_scene(map: &Dict) -> bool {
+    let format_is_one = match map.get("format") {
+        Some(Value::Int(1) | Value::Bool(true)) => true,
+        Some(Value::Float(number)) => *number == 1.0,
+        _ => false,
+    };
+    format_is_one
+        && ["map", "entities", "geometry", "zones", "terrain"].iter().all(|key| map.contains_key(*key))
+}
+
+/// Whether every list and dict inside is held from inside only, so that nothing outside could
+/// change one of them in place.
+fn held_whole(map: &Dict) -> bool {
+    map.values().all(plain_or_held)
+}
+
+fn plain_or_held(value: &Value) -> bool {
+    match value {
+        Value::List(items) | Value::Tuple(items) => {
+            Arc::strong_count(items) == 1 && items.iter().all(plain_or_held)
+        }
+        Value::Dict(map) => Arc::strong_count(map) == 1 && map.values().all(plain_or_held),
+        Value::Object(_) | Value::Method(_) => false,
+        _ => true,
+    }
+}
+
 pub(super) fn holds(value: &Value, old: &Arc<Vec<Value>>) -> bool {
     match value {
         Value::List(items) => Arc::ptr_eq(items, old) || items.iter().any(|item| holds(item, old)),
@@ -175,6 +203,33 @@ fn repoint(value: &mut Value, old: &Arc<Vec<Value>>, new: &Arc<Vec<Value>>) {
 }
 
 impl<'a> ExecutionContext<'a> {
+    /// The context's own snapshot of a saved entity: a copy, except that a map's scene in it is
+    /// shared when no one can tell. A scene is by far the largest thing a campaign keeps, and
+    /// every rule inside a rule takes a snapshot of the state it is in.
+    ///
+    /// Sharing would show only through a change made in place ([`Self::replace_list`],
+    /// [`Self::replace_dict`]): it reaches every holder of the changed list or dict, and two
+    /// snapshots taken apart are two holders. So a scene is copied when this context already holds
+    /// it from an earlier snapshot, or when anyone holds a part of it.
+    pub fn own_snapshot(&self, entity_id: &str, saved: &Value) -> Value {
+        let Value::Dict(saved) = saved else { return deep_copy(saved) };
+        let copy = |value: &Value| match value {
+            Value::Dict(scene) if is_scene(scene) && held_whole(scene) => {
+                let others = self.entities.iter().filter(|(id, _)| *id != entity_id).map(|(_, value)| value);
+                let held = |value: &Value| holds_dict(value, scene);
+                let taken = self.params.values().chain(self.vars.values()).chain(others).any(held)
+                    || self.extras.published_result.as_ref().is_some_and(held);
+                if taken {
+                    deep_copy(value)
+                } else {
+                    value.clone()
+                }
+            }
+            other => deep_copy(other),
+        };
+        Value::dict(saved.iter().map(|(key, value)| (key.clone(), copy(value))).collect())
+    }
+
     /// A list changed in place: the new contents replace `old` everywhere the context holds it,
     /// so every alias of that list sees the change.
     pub fn replace_list(&mut self, old: &Arc<Vec<Value>>, items: Vec<Value>) -> Arc<Vec<Value>> {
