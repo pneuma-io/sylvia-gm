@@ -9,6 +9,7 @@
   `crates/sylvia-app/tests/action_guarantee_runs.rs`
 
 When the Game Master ends a turn with an attack or spell unfinished, the app now carries it out to
-its end: the roll, the hit and the damage, however many steps it takes. The result shows a card for
-each step. If the turn end is refused for another reason, nothing is saved, and trying again gives
-the same roll. It works the same for any Ruleset that says how its actions are finished.
+its end: the roll, the hit and the damage, however many steps it takes. The turn end's result lists
+each step with its card for the Game Master; the story doesn't show those cards. If the turn end is
+refused for another reason, nothing is saved, and trying again gives the same roll. It works the same
+for any Ruleset that says how its actions are finished.
