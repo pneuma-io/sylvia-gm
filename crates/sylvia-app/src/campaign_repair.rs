@@ -686,6 +686,8 @@ pub struct RepairCheck {
     pub problems: Vec<RepairProblem>,
     /// The SHA-256 of the archive the check packed, which names exactly what it checked.
     pub archive_sha256: Option<String>,
+    /// The parts that ran, in order: a copy that can't be packed, admitted or opened stops there.
+    pub stages: Vec<CheckStage>,
 }
 
 impl RepairCheck {
@@ -804,6 +806,15 @@ async fn check_in_scratch(
     let result = open_checks(&store, &archive, &packed, update).await;
     drop(store);
     thread.join();
+    let reached = match &result {
+        Err(found) => found.stage,
+        Ok(_) if update.is_some() => CheckStage::Update,
+        Ok(_) => CheckStage::Open,
+    };
+    check.stages = [CheckStage::Pack, CheckStage::Admission, CheckStage::Open, CheckStage::Update]
+        .into_iter()
+        .filter(|stage| *stage <= reached)
+        .collect();
     match result {
         Err(found) if found.code == PRIVATE_RECORDS_INVALID && private_records.is_file() => {
             let rows = private_problems(folder, original, private_records, &found)?;
@@ -1306,20 +1317,16 @@ impl From<&RepairProblem> for ReportedProblem {
 pub struct CampaignRepairCheck {
     pub status: CheckStatus,
     pub problems: Vec<ReportedProblem>,
-    /// The parts of the check that ran, in order: a failure stops it at its stage.
+    /// The parts of the check that ran, in order.
     pub checks_run: Vec<CheckStage>,
 }
 
 impl From<&RepairCheck> for CampaignRepairCheck {
     fn from(check: &RepairCheck) -> Self {
-        let reached = check.problems.iter().map(|problem| problem.stage).max().unwrap_or(CheckStage::Open);
         Self {
             status: if check.passes() { CheckStatus::Passes } else { CheckStatus::Fails },
             problems: check.problems.iter().map(ReportedProblem::from).collect(),
-            checks_run: [CheckStage::Pack, CheckStage::Admission, CheckStage::Open]
-                .into_iter()
-                .filter(|stage| *stage <= reached)
-                .collect(),
+            checks_run: check.stages.clone(),
         }
     }
 }
