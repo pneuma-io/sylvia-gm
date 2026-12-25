@@ -4,6 +4,7 @@
 use crate::params::{params, store_error};
 use crate::CommandHost;
 use sylvia_base::{CodedResult, Json, JsonMap};
+use sylvia_store::authority::CampaignIndexEntry;
 use sylvia_store::set_aside::DamagedCampaign;
 
 params! {
@@ -128,7 +129,7 @@ fn session_entry_value(entry: &sylvia_store::authority::CampaignSessionIndexEntr
 }
 
 /// A campaign rail entry: its fields in declaration order.
-pub fn campaign_entry_value(entry: &sylvia_store::authority::CampaignIndexEntry) -> Json {
+pub fn campaign_entry_value(entry: &CampaignIndexEntry) -> Json {
     let mut value = JsonMap::new();
     value.insert("campaign_id".into(), entry.campaign_id.clone().into());
     value.insert("display_name".into(), entry.display_name.clone().into());
