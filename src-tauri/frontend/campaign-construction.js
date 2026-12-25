@@ -9,8 +9,11 @@
   const { requireTextLength } = window.SylviaSettingsProviders;
   const { chooseChatStart, newChatModelChoice, selectedModelChoice } = window.SylviaSettingsModels;
   const { rulesetPackageName } = window.SylviaRulesetBrowser;
+  const { campaignLorebookAnswer, campaignLorebookNames, renderCampaignLorebooks, restoreCampaignLorebooks } =
+    window.SylviaLorebooks;
   const { openBuilderChat, refreshBuilderChats, refreshCampaignIndex, showHome } = window.SylviaCampaignIndex;
-  const { askInApp, characterFace, characterSummary } = window.SylviaGamePanels;
+  const { askInApp, characterFace, characterSummary, offerFinder } = window.SylviaGamePanels;
+  const { carriedItemText, inventoryItemLabel } = window.SylviaPanelCards;
   const { openCampaign } = window.SylviaSessionView;
   // Defined in scripts that load after this one: looked up when called.
   const { selectedIndexEntry, startBuilderChat } = lateBound('SylviaCampaignActions', [
@@ -832,6 +835,7 @@
       ...($('construction-package').value
         ? [`Player Character: ${selectedRiftPlayerName()}`, `Companions: ${companionCount}`]
         : []),
+      ...(campaignLorebookNames().length ? [`Lorebooks: ${campaignLorebookNames().join(', ')}`] : []),
       `Boundaries: ${$('construction-boundaries').value.trim() || 'None specified'}`,
       `Preferences: ${$('construction-preferences').value.trim() || 'None specified'}`,
       `Specific requests: ${requests || 'None'}`,
@@ -1072,6 +1076,35 @@
     if (contribution) renderContribution(stepId, contribution);
     return contribution;
   }
+  /** "; 2 lorebooks" for the party answer's text, or nothing. */
+  function lorebookCount() {
+    const count = campaignLorebookNames().length;
+    return count ? `; ${count} lorebook${count === 1 ? '' : 's'}` : '';
+  }
+  /** Offer the lorebooks for the party as it is chosen now, in either kind of campaign. */
+  function updateCampaignLorebooks() {
+    /** @type {string[]} */
+    let ids;
+    if (isNoRuleset()) {
+      const party = noRulesetPartySelection();
+      ids = [party.player_character_id, ...party.companion_ids].filter(Boolean);
+    } else {
+      // A character made for a ruleset names the character card it came from.
+      const options = state.campaignPartyOptions;
+      const chosen = [
+        ...(options?.player_archetypes || []).filter(
+          (/** @type {JsonRecord} */ item) => item.id === $('rift-archetype').value,
+        ),
+        ...(options?.companions || []).filter((/** @type {JsonRecord} */ item) =>
+          [...$('rift-companions').querySelectorAll('input[type="checkbox"]:checked')].some(
+            (input) => input.value === item.id,
+          ),
+        ),
+      ];
+      ids = chosen.map((item) => item.source_profile?.artifact_id).filter(Boolean);
+    }
+    renderCampaignLorebooks(characterCards().filter((/** @type {JsonRecord} */ card) => ids.includes(card.id)));
+  }
   /** @param {string} [stepId] @returns {{ visible: string, value: any }} */
   function constructionStepAnswer(stepId = currentConstructionStepId()) {
     if (stepId === 'ruleset') {
@@ -1125,8 +1158,8 @@
       const party = noRulesetPartySelection();
       const count = party.companion_ids.length;
       return {
-        visible: `${noRulesetPartyName(party)}; ${count} companion${count === 1 ? '' : 's'}`,
-        value: party,
+        visible: `${noRulesetPartyName(party)}; ${count} companion${count === 1 ? '' : 's'}${lorebookCount()}`,
+        value: { ...party, ...campaignLorebookAnswer() },
       };
     }
     if (stepId === 'participants') {
@@ -1135,11 +1168,12 @@
       );
       const playerName = selectedRiftPlayerName();
       return {
-        visible: `${playerName}; ${companionIds.length} companion${companionIds.length === 1 ? '' : 's'}`,
+        visible: `${playerName}; ${companionIds.length} companion${companionIds.length === 1 ? '' : 's'}${lorebookCount()}`,
         value: {
           archetype_id: $('rift-archetype').value,
           companion_ids: companionIds,
           ...(selectedPartySourceIdentity() ? { target_identity: selectedPartySourceIdentity() } : {}),
+          ...campaignLorebookAnswer(),
         },
       };
     }
@@ -1691,6 +1725,7 @@
         input.addEventListener('change', () => {
           enforceCompanionMaximum();
           persistSelectedPendingParty();
+          updateCampaignLorebooks();
         });
       });
     $('rift-archetype').value = '';
@@ -1708,10 +1743,12 @@
       .forEach((/** @type {HTMLInputElement} */ input) => {
         input.checked = companionIds.has(input.value) && input.dataset.profileRequired !== 'true';
       });
+    offerFinder($('rift-companions'));
     const chosen = applyPendingPartyChoice(template);
     applyStartingPartyPolicy();
     updateReusableLibraryDeleteControls();
     renderSelectedStarterCharacter();
+    updateCampaignLorebooks();
     if (chosen) persistSelectedPendingParty();
   }
   /**
@@ -1782,9 +1819,11 @@
     $('starter-character-profile').textContent = preview.authored_profile || '';
     const label = (/** @type {unknown} */ value) => String(value).replaceAll('_', ' ');
     const list = (/** @type {unknown} */ value) => (Array.isArray(value) ? value : []);
+    const names = resolveCampaignCreationOptions(state.campaignCreationCatalog, $('construction-package').value)
+      .rulesetChoice?.item_names;
     const equipment = list(actor.inventory).map((/** @type {string} */ item) => {
-      const quantity = actor.inventory_quantities?.[item] || 1;
-      return `${label(item)}${quantity > 1 ? ` ×${quantity}` : ''}`;
+      const name = inventoryItemLabel(item, names);
+      return carriedItemText(name, actor.inventory_quantities?.[item] ?? null).text;
     });
     const resources = Object.entries(actor.resource_maxima || {})
       .filter(([, maximum]) => maximum > 0)
@@ -1903,6 +1942,7 @@
     empty.textContent = empty.hidden
       ? ''
       : 'No character cards yet. Create one in Builder, or import a card ' + 'into your Library, and it appears here.';
+    updateCampaignLorebooks();
   }
   /**
    * Fill the No Ruleset party step from the character cards, keeping `selection` when given.
@@ -1939,6 +1979,7 @@
           '</label>',
       )
       .join('');
+    offerFinder($('no-ruleset-companions'));
     updateNoRulesetParty();
   }
   /** Show the No Ruleset party block or the ruleset one, whichever the selected Ruleset uses. */
@@ -1947,6 +1988,7 @@
     section?.classList.toggle('no-ruleset-party-mode', isNoRuleset());
     $('no-ruleset-party').hidden = !isNoRuleset();
     if (isNoRuleset() && !$('no-ruleset-player').options.length) renderNoRulesetPartyOptions();
+    updateCampaignLorebooks();
   }
   function savedNoRulesetPlans() {
     return (state.reusableCampaignPlans || []).filter(
@@ -2035,6 +2077,7 @@
     chronology.innerHTML = '';
     chronology.appendChild(panel);
     panel.classList.add('guided-construction');
+    restoreCampaignLorebooks();
     // Previous choices must stay unavailable until this Interview's library and answers are ready.
     panel.hidden = true;
     hideOnePrompt();
@@ -2180,6 +2223,7 @@
             : 'builder-plan';
       updateConstructionMode();
     }
+    if (stepId === 'participants') restoreCampaignLorebooks(value);
     if (stepId === 'participants' && isNoRuleset()) {
       renderNoRulesetPartyOptions({
         player_character_id: value.player_character_id || null,
@@ -2406,6 +2450,7 @@
     updateCampaignPartyActionAvailability,
     updateCampaignReturnControl,
     updateCharacterProfileControls,
+    updateCampaignLorebooks,
     updateConstructionCompatibility,
     updateConstructionMode,
     updateConstructionPlans,
