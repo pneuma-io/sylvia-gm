@@ -245,7 +245,7 @@ function missingCard(picks = {}, known = []) {
   const given = picks.class_options?.wild_shape_forms;
   const forms = (given || []).filter((id) => options.some((form) => form.id === id)).slice(0, most);
   return {
-    stage: 'ask_when_missing',
+    stage: 'between_levels',
     open: true,
     reason: null,
     waiting: false,

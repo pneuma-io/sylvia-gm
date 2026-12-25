@@ -40,7 +40,7 @@ character_building:
     apply: advance_wanderer
     action: take_rank                 # optional: the public tool that takes a level in play
     awarded_by: [award_marks]         # optional: the public tools whose result announces a level
-  ask_when_missing:                     # optional: choices open outside a level
+  between_levels:                     # optional: choices open outside a level
     facts: survey_keepsakes
     choices: [...]
     apply: keep_keepsakes
@@ -49,7 +49,7 @@ character_building:
   - set: {field: max_vigor, value: '4 + character.data.attributes.grit * 2 + state.rank'}
 ```
 
-A Ruleset may declare creation, advancement or both, and `ask_when_missing` beside them. Each one is a
+A Ruleset may declare creation, advancement or both, and `between_levels` beside them. Each one is a
 **flow**: optional `facts`, then `choices`, then `apply`.
 
 - **`level`, `maximum_level`** are expressions that give whole numbers. `possible` in the
@@ -303,12 +303,12 @@ points to the rules update.
 
 ## Choices outside a level
 
-`ask_when_missing` asks a character for something no level is asking for: most often a choice your newer
+`between_levels` asks a character for something no level is asking for: most often a choice your newer
 rules have and an older version never asked about. Its `facts` tool says what is open for this
 character now, and each choice's `when`, `each` or `count` reads that:
 
 ```yaml
-ask_when_missing:
+between_levels:
   facts: survey_keepsakes             # publishes missing: how many keepsakes this wanderer has yet to name
   choices:
   - id: keepsake

@@ -41579,7 +41579,7 @@ character_building:
     apply: advance_srd_character
     action: level_up_character
     awarded_by: [award_srd_advancement, award_srd_party_advancement]
-  ask_when_missing:
+  between_levels:
     facts: survey_srd_open_choices
     choices:
     - id: class_options
@@ -54424,7 +54424,7 @@ tools:
         type: object
       max_items: 200
   survey_srd_open_choices:
-    description: What character_building's ask_when_missing choices read (its facts) - for each set of class
+    description: What character_building's between_levels choices read (its facts) - for each set of class
       options the character's levels gave and the sheet doesn't have, how many are missing and which it could have
       taken. It changes nothing.
     effects:
@@ -54488,7 +54488,7 @@ tools:
       resolve: entity
   take_srd_open_choices:
     description: Put the class options picked outside a level where every rule that reads them looks (the apply tool
-      of character_building's ask_when_missing choices). Exports _open_names.
+      of character_building's between_levels choices). Exports _open_names.
     effects:
     - call: read_srd_class_options
       params:

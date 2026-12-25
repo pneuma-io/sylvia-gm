@@ -20,7 +20,7 @@
 //!     apply: <tool>
 //!     action: <public tool>          # optional: what the card and the Game Master call
 //!     awarded_by: [<public tool>]    # optional: the tools that award a level
-//!   ask_when_missing:                  # optional: choices open outside a level
+//!   between_levels:                  # optional: choices open outside a level
 //!     facts: <tool>
 //!     choices: [...]
 //!     apply: <tool>
@@ -209,7 +209,7 @@ pub struct Advancement {
 /// Choices a character has open outside a level: one an earlier version of the rules never asked for,
 /// say. The flow's `facts` say what is open now, and with nothing on offer there is no card.
 #[derive(Debug, Clone, PartialEq)]
-pub struct AskWhenMissing {
+pub struct BetweenLevels {
     pub flow: Flow,
     /// The public tool that records the answers in play, with the inputs of [`Advancement::action`].
     pub action: Option<String>,
@@ -228,7 +228,7 @@ pub struct CharacterBuilding {
     pub participant_kind: String,
     pub creation: Option<Flow>,
     pub advancement: Option<Advancement>,
-    pub ask_when_missing: Option<AskWhenMissing>,
+    pub between_levels: Option<BetweenLevels>,
     pub derive: Vec<Calculation>,
 }
 
@@ -237,7 +237,7 @@ impl CharacterBuilding {
     pub fn flows(&self) -> impl Iterator<Item = (&'static str, &Flow)> {
         let creation = self.creation.as_ref().map(|flow| ("creation", flow));
         let advancement = self.advancement.as_ref().map(|advancement| ("advancement", &advancement.flow));
-        let between = self.ask_when_missing.as_ref().map(|between| ("ask_when_missing", &between.flow));
+        let between = self.between_levels.as_ref().map(|between| ("between_levels", &between.flow));
         [creation, advancement, between].into_iter().flatten()
     }
 
@@ -248,9 +248,9 @@ impl CharacterBuilding {
             .as_ref()
             .and_then(|advancement| Some(("advancement", advancement.action.as_deref()?, &advancement.flow)));
         let between = self
-            .ask_when_missing
+            .between_levels
             .as_ref()
-            .and_then(|between| Some(("ask_when_missing", between.action.as_deref()?, &between.flow)));
+            .and_then(|between| Some(("between_levels", between.action.as_deref()?, &between.flow)));
         [advancement, between].into_iter().flatten()
     }
 
@@ -635,7 +635,7 @@ impl Reader {
         let default = self.expression(map, "default", path, false);
         let recommended = self.expression(map, "recommended", path, false);
         let last_resort = self.expression(map, "last_resort", path, false);
-        if path.starts_with(".ask_when_missing.") {
+        if path.starts_with(".between_levels.") {
             for key in ["default", "recommended", "last_resort"] {
                 if map.get(key).is_some_and(|value| !value.is_null()) {
                     self.report(
@@ -1013,11 +1013,7 @@ pub fn parse(section: &Json, tools: &[String]) -> Result<CharacterBuilding, Vec<
     let Some(map) = reader.object(section, "", "'character_building'") else {
         return Err(reader.findings);
     };
-    reader.known_keys(
-        map,
-        "",
-        &["participant_kind", "creation", "advancement", "ask_when_missing", "derive"],
-    );
+    reader.known_keys(map, "", &["participant_kind", "creation", "advancement", "between_levels", "derive"]);
     let participant_kind = reader.text(map, "participant_kind", "", true);
     let creation = match map.get("creation") {
         None | Some(Json::Null) => None,
@@ -1063,13 +1059,13 @@ pub fn parse(section: &Json, tools: &[String]) -> Result<CharacterBuilding, Vec<
             })
         }),
     };
-    let ask_when_missing = match map.get("ask_when_missing") {
+    let between_levels = match map.get("between_levels") {
         None | Some(Json::Null) => None,
-        Some(value) => reader.object(value, ".ask_when_missing", "'ask_when_missing'").and_then(|between| {
-            reader.known_keys(between, ".ask_when_missing", &["facts", "choices", "apply", "action"]);
-            let flow = reader.flow(between, ".ask_when_missing");
-            let action = reader.text(between, "action", ".ask_when_missing", false);
-            Some(AskWhenMissing { flow: flow?, action })
+        Some(value) => reader.object(value, ".between_levels", "'between_levels'").and_then(|between| {
+            reader.known_keys(between, ".between_levels", &["facts", "choices", "apply", "action"]);
+            let flow = reader.flow(between, ".between_levels");
+            let action = reader.text(between, "action", ".between_levels", false);
+            Some(BetweenLevels { flow: flow?, action })
         }),
     };
     if map.get("creation").is_none() && map.get("advancement").is_none() {
@@ -1085,7 +1081,7 @@ pub fn parse(section: &Json, tools: &[String]) -> Result<CharacterBuilding, Vec<
         participant_kind: participant_kind.unwrap_or_default(),
         creation,
         advancement,
-        ask_when_missing,
+        between_levels,
         derive,
     };
     for (path, flow) in building.flows() {
@@ -1272,7 +1268,7 @@ pub const PICKS: &str = "picks";
 pub const ACTION_INPUTS: [&str; 2] = ["chosen", "confirm"];
 
 /// The flows whose answers a public tool can carry out in play.
-const ACTION_FLOWS: [&str; 2] = ["advancement", "ask_when_missing"];
+const ACTION_FLOWS: [&str; 2] = ["advancement", "between_levels"];
 
 /// The tools a Ruleset's `character_building` flows name as their `action`, as written, each with its
 /// flow's key.
@@ -1293,7 +1289,7 @@ pub fn flow_actions(section: &sylvia_base::yaml::Data) -> Vec<(&'static str, Str
 pub fn apply_tools(ruleset: &sylvia_base::yaml::Data) -> Vec<String> {
     use sylvia_base::yaml::Data;
     let Some(section) = ruleset.get_str(SECTION) else { return Vec::new() };
-    ["creation", "advancement", "ask_when_missing"]
+    ["creation", "advancement", "between_levels"]
         .into_iter()
         .filter_map(|flow| section.get_str(flow))
         .filter_map(|flow| match flow.get_str("apply") {
@@ -1645,38 +1641,38 @@ tools:
         }
     }
 
-    /// `ask_when_missing` is a flow with an action of its own, held to the same shape as the level's.
+    /// `between_levels` is a flow with an action of its own, held to the same shape as the level's.
     #[test]
     fn a_choice_asked_when_missing_is_a_flow_with_an_action_of_its_own() {
         let mut section = minimal();
-        section["ask_when_missing"] = json!({
+        section["between_levels"] = json!({
             "facts": "apply_creation",
             "choices": [{"id": "gift", "label": "Gift", "pick": "many", "count": {"min": "0", "max": "1"},
                          "options": {"from": "facts.gifts", "label": "option.name"}}],
             "apply": "apply_creation", "action": "apply_level"
         });
         let building = parse(&section, &tools()).unwrap();
-        assert_eq!(building.flows().map(|(name, _)| name).last(), Some("ask_when_missing"));
-        assert_eq!(building.ask_when_missing.as_ref().unwrap().action.as_deref(), Some("apply_level"));
+        assert_eq!(building.flows().map(|(name, _)| name).last(), Some("between_levels"));
+        assert_eq!(building.between_levels.as_ref().unwrap().action.as_deref(), Some("apply_level"));
         let gift = building.all_choices().pop().unwrap();
-        assert_eq!((gift.0, gift.1.id.as_str()), ("ask_when_missing", "gift"));
+        assert_eq!((gift.0, gift.1.id.as_str()), ("between_levels", "gift"));
         for (key, value, code) in [
             ("action", "nothing", "character_building_action"),
             ("apply", "nothing", "character_building_apply_tool"),
             ("awarded_by", "apply_level", "character_building_unknown_key"),
         ] {
             let mut wrong = section.clone();
-            wrong["ask_when_missing"][key] = json!(value);
+            wrong["between_levels"][key] = json!(value);
             let found = parse(&wrong, &tools()).unwrap_err();
             assert!(
                 found.iter().any(|found| found.code == code
-                    && found.path == format!("character_building.ask_when_missing.{key}")),
+                    && found.path == format!("character_building.between_levels.{key}")),
                 "{key}: {found:?}"
             );
         }
-        section["ask_when_missing"]["choices"][0]["default"] = json!("'ring'");
+        section["between_levels"]["choices"][0]["default"] = json!("'ring'");
         let found = parse(&section, &tools()).unwrap_err();
-        assert_eq!(found[0].path, "character_building.ask_when_missing.choices[0].default");
+        assert_eq!(found[0].path, "character_building.between_levels.choices[0].default");
     }
 
     /// What only the player's card reads: where a choice starts, an option's edge, and the tools whose

@@ -501,12 +501,12 @@ the wrong kind of value is reported when the choice is offered.
 ## A choice an older version never asked for
 
 A new version of a Ruleset may ask for something at a level that characters are already past. Without
-more, a sailor of rank 3 would never be asked for the knots rank 2 now teaches. `ask_when_missing`
+more, a sailor of rank 3 would never be asked for the knots rank 2 now teaches. `between_levels`
 (optional) offers it outside a level, on a card of its own that the player may leave alone:
 
 ```yaml
 character_building:
-  ask_when_missing:
+  between_levels:
     facts: count_missing_knots         # publishes missing: 2 for this sailor
     choices:
     - id: knots

@@ -380,7 +380,7 @@ fn carries_out(runtime: &RuntimeTables, tool: &str) -> Option<Stage> {
     use sylvia_engine::ruleset::character_building::{flow_actions, SECTION};
     let actions = flow_actions(runtime.section(SECTION)?);
     let (flow, _) = actions.iter().find(|(_, action)| action == tool)?;
-    [Stage::Advancement, Stage::AskWhenMissing].into_iter().find(|stage| stage.name() == *flow)
+    [Stage::Advancement, Stage::BetweenLevels].into_iter().find(|stage| stage.name() == *flow)
 }
 
 /// A runtime's `action_guarantees`, if it declares any. Package admission validated the section,
@@ -418,7 +418,7 @@ impl PackageMechanic {
     /// Whether only the player's card runs this tool: the action of the choices asked outside a level.
     /// The campaign's catalog leaves it out, so the Game Master is not offered it and can't call it.
     pub(crate) fn runs_from_a_card_only(&self) -> bool {
-        self.rules_of(Stage::AskWhenMissing).is_some()
+        self.rules_of(Stage::BetweenLevels).is_some()
     }
 
     /// The runtime's `action_guarantees`, if it declares any. Package admission validated the

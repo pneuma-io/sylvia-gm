@@ -12892,7 +12892,7 @@ fn a_warlock_without_eldritch_mind_loses_hex() {
 /// The player saves `options` of `set` on `character`'s card for choices outside a level.
 fn saves_options(character: &str, set: &str, options: &J, expect: J) -> J {
     let picks = json!({"class_options": {set: options}});
-    let selection = json!({"character": character, "picks": picks, "ask_when_missing": true});
+    let selection = json!({"character": character, "picks": picks, "between_levels": true});
     json!({"kind": "player_action", "source": {"kind": "level_up"}, "selection": selection, "expect": expect})
 }
 
@@ -13099,7 +13099,7 @@ const FORMS_AT_LEVEL_2: [&str; 18] = [
 
 /// `character`'s card for choices outside a level, on the page: the options of its one choice and how many it takes.
 fn card_offers(index: usize, character: &str, most: i64) -> Vec<J> {
-    [("character", json!(character)), ("stage", json!("ask_when_missing")), ("ready", json!(false))]
+    [("character", json!(character)), ("stage", json!("between_levels")), ("ready", json!(false))]
         .into_iter()
         .map(|(key, equals)| json!({"subject": "level_up_offers", "path": [index, key], "equals": equals}))
         .chain([json!({"subject": "level_up_offers", "path": [index, "choices", 0, "count"], "equals": [0, most]})])

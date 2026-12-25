@@ -1,5 +1,5 @@
 //! A flow's answers carried out in a campaign by the Ruleset's own action: a level taken
-//! (`advancement.action`), or a choice made outside one (`ask_when_missing.action`).
+//! (`advancement.action`), or a choice made outside one (`between_levels.action`).
 //!
 //! The action runs as any other: on the campaign's state, with the campaign's dice, in the
 //! ordinary transaction. The engine does the two things a Ruleset can't. Before the action it

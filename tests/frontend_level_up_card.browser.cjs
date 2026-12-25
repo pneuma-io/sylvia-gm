@@ -64,7 +64,7 @@ async function page(browser, width) {
       state: { activeSessionId: 'gm-1', activeCampaignId: 'campaign-1', levelUpDrafts: new Map(),
         displayHistory: { context: { level_up_offers: [${JSON.stringify(cardFor())}] } },
         bridge: {
-          character_offer: (campaign, character, picks, recommended, askWhenMissing) => askWhenMissing
+          character_offer: (campaign, character, picks, recommended, betweenLevels) => betweenLevels
             ? window.ownerMissingCard(JSON.parse(JSON.stringify(picks)), window.known || [])
             : recommended
             ? window.planWith ? window.planWith(JSON.parse(JSON.stringify(picks))) : structuredClone(window.plan)
@@ -455,7 +455,7 @@ test(
       assert.deepEqual(command.selection, {
         character: 'sela',
         picks: { class_options: { wild_shape_forms: ['riding_horse', 'wolf'] } },
-        ask_when_missing: true,
+        between_levels: true,
       });
       assert.equal(await desktop.evaluate(() => window.status), "Sela Marsh's choices are saved");
 

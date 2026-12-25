@@ -177,7 +177,7 @@ with another, and `aside` for a few characters at its edge. Give a choice a `def
 answer is usual and loses nothing, never where the character keeps the pick. Give lasting picks a
 `recommended` list instead, best first: a companion's card shows those picks and takes them in one press.
 Options you would only fall back on go in `last_resort`. When a new version asks for a pick that
-characters past that level never made, offer it in `character_building.ask_when_missing`, with an action
+characters past that level never made, offer it in `character_building.between_levels`, with an action
 of its own.
 
 For a deliberately small Ruleset or advanced low-level control, the guarded direct-runtime layout

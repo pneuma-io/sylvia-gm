@@ -56,12 +56,12 @@
     return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   }
   /** Whether a card is for choices open outside a level, rather than for the next level. @param {JsonRecord} offer */
-  function asksWhenMissing(offer) {
-    return offer.stage === 'ask_when_missing';
+  function betweenLevels(offer) {
+    return offer.stage === 'between_levels';
   }
   /** What tells a character's cards apart: the level, or that there is none. @param {JsonRecord} offer @returns {string | number} */
   function cardOf(offer) {
-    return asksWhenMissing(offer) ? offer.stage : offer.next_level;
+    return betweenLevels(offer) ? offer.stage : offer.next_level;
   }
   /** @param {string} sessionId @param {JsonRecord} offer */
   function draftKey(sessionId, offer) {
@@ -84,7 +84,7 @@
         planFor: null,
         planAsked: 0,
         given: {},
-        own: ownLevel(offer) || asksWhenMissing(offer),
+        own: ownLevel(offer) || betweenLevels(offer),
       };
       state.levelUpDrafts.set(key, draft);
     } else if (!draft.asked) {
@@ -280,12 +280,12 @@
     } else if (choice.pick === 'many') {
       const [least, most] = countOf(choice);
       const taken = chosenIds(answer).length;
-      if (!least && !taken && !asksWhenMissing(card)) progress = 'Optional';
+      if (!least && !taken && !betweenLevels(card)) progress = 'Optional';
       else progress = `${taken} of ${least && least !== most ? `${least} to ${most}` : most}`;
     } else if (choice.pick === 'allocate') {
       body = `<p class="lu-note">Points to place: ${escapeHtml(choice.points)}.</p>${body}`;
     }
-    const open = missing || (asksWhenMissing(card) && !chosenIds(answer).length);
+    const open = missing || (betweenLevels(card) && !chosenIds(answer).length);
     return (
       `<div class="lu-section"><div class="lu-section-head"><b>${escapeHtml(choice.label)}</b>` +
       `<span class="lu-state ${open ? 'need' : 'done'}">${escapeHtml(progress)}</span></div>` +
@@ -296,7 +296,7 @@
   /** What the level gives, as the Ruleset's own summary has it. @param {JsonRecord} card */
   function givesMarkup(card) {
     const rows = records(card.gives).filter((row) => row.value !== card.name);
-    if (!rows.length || asksWhenMissing(card)) return '';
+    if (!rows.length || betweenLevels(card)) return '';
     return (
       '<div class="lu-section lu-gives"><div class="lu-section-head"><b>What this level gives</b></div><dl>' +
       rows.map((row) => `<dt>${escapeHtml(row.label)}</dt><dd>${escapeHtml(row.value)}</dd>`).join('') +
@@ -309,7 +309,7 @@
    * @param {number} [reached] the level the card goes up to, when that isn't the next one
    */
   function shell(sessionId, offer, kicker, aside, body, held, reached) {
-    const between = asksWhenMissing(offer);
+    const between = betweenLevels(offer);
     const levels = between ? '' : `: level ${offer.level} → ${reached ?? offer.next_level}`;
     return (
       `<section class="level-up-card" data-chronology-key="${escapeHtml(`level-up-${offer.character}-${cardOf(offer)}`)}" ` +
@@ -343,11 +343,11 @@
    * @param {JsonRecord} offer @param {string} body
    */
   function folded(offer, body) {
-    if (ownLevel(offer) && !asksWhenMissing(offer)) return body;
+    if (ownLevel(offer) && !betweenLevels(offer)) return body;
     const key = escapeHtml(`level-up-choose-${offer.character}-${cardOf(offer)}`);
     const several = Number(offer.earned_level) > Number(offer.next_level);
     const labels = records(offer.choices).map((choice) => choice.label);
-    const what = asksWhenMissing(offer)
+    const what = betweenLevels(offer)
       ? labels.join(', ')
       : several
         ? `what levels ${offer.next_level} to ${offer.earned_level} give ${offer.name}`
@@ -458,7 +458,7 @@
    */
   function levelUpCardMarkup(sessionId, offer, { busy = false, choicePending = false } = {}) {
     if (offer.old_rules) return oldRulesMarkup(sessionId, offer);
-    const between = asksWhenMissing(offer);
+    const between = betweenLevels(offer);
     const starting = Boolean(pendingCampaignStart(sessionId));
     const last = Number(offer.earned_level) > Number(offer.next_level) ? ` of ${offer.earned_level}` : '';
     const kicker = between
@@ -561,7 +561,7 @@
   function withLevelUpCards(messages, cards, offers, { sessionId = '', busy = false, choicePending = false } = {}) {
     const result = [...cards];
     const list = records(offers).filter(
-      (offer) => typeof offer.character === 'string' && (asksWhenMissing(offer) || Number.isInteger(offer.next_level)),
+      (offer) => typeof offer.character === 'string' && (betweenLevels(offer) || Number.isInteger(offer.next_level)),
     );
     messages.forEach((message, index) => {
       const sent = levelUpSent(message);
@@ -580,7 +580,7 @@
     // Before the opening the story is empty, and the start waits on the player's own levels, one at a time.
     // The player's own cards come first, then the companions'.
     const own = list.filter(ownLevel);
-    const first = pendingCampaignStart(sessionId) ? own.find((offer) => offer.open && !asksWhenMissing(offer)) : null;
+    const first = pendingCampaignStart(sessionId) ? own.find((offer) => offer.open && !betweenLevels(offer)) : null;
     const shown = [...(first ? [first] : own), ...list.filter((offer) => !ownLevel(offer))];
     /** @type {string[]} */
     const atEnd = [];
@@ -669,7 +669,7 @@
         draft.card.character,
         draft.picks,
         false,
-        asksWhenMissing(draft.card),
+        betweenLevels(draft.card),
       );
       if (question !== draft.asked) return false;
       draft.card = card;
@@ -789,7 +789,7 @@
       selection: {
         character: card.character,
         picks: card.picks,
-        ...(asksWhenMissing(card) && { ask_when_missing: true }),
+        ...(betweenLevels(card) && { between_levels: true }),
       },
     };
     const proposal = await state.bridge.preview_player_action(command);
@@ -832,7 +832,7 @@
       }
     } catch (error) {
       draft.error = friendlyCommandError(
-        asksWhenMissing(draft.card) ? 'Your choices were not saved' : 'The level was not taken',
+        betweenLevels(draft.card) ? 'Your choices were not saved' : 'The level was not taken',
         error,
       );
     } finally {
@@ -841,7 +841,7 @@
     }
     if (!taken) return;
     state.levelUpDrafts.delete(key);
-    const saved = asksWhenMissing(draft.card)
+    const saved = betweenLevels(draft.card)
       ? `${draft.card.name}'s choices are saved`
       : `${draft.card.name} is level ${level}`;
     selectedStatus(activity, saved);
@@ -851,7 +851,7 @@
     try {
       await refreshSelectedCampaign();
     } catch {
-      const what = asksWhenMissing(draft.card) ? saved : 'The level is saved';
+      const what = betweenLevels(draft.card) ? saved : 'The level is saved';
       selectedStatus(activity, `${what}; refresh the campaign display`);
     }
     if (draft.error) tellOnNextCard(container, sessionId, draft);

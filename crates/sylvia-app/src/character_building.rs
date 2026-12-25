@@ -60,8 +60,8 @@ const FIGHT: &str = "combat";
 pub enum Stage {
     Creation,
     Advancement,
-    /// Choices open outside a level (`ask_when_missing`).
-    AskWhenMissing,
+    /// Choices open outside a level (`between_levels`).
+    BetweenLevels,
 }
 
 impl Stage {
@@ -69,7 +69,7 @@ impl Stage {
         match self {
             Self::Creation => "creation",
             Self::Advancement => "advancement",
-            Self::AskWhenMissing => "ask_when_missing",
+            Self::BetweenLevels => "between_levels",
         }
     }
 }
@@ -513,14 +513,14 @@ impl Rules {
                 findings[0].code = match stage {
                     Stage::Creation => "creation_closed",
                     Stage::Advancement => "advancement_closed",
-                    Stage::AskWhenMissing => "ask_when_missing_closed",
+                    Stage::BetweenLevels => "between_levels_closed",
                 };
             }
             return Err(findings);
         };
         findings.append(&mut walk.findings);
         findings.extend(misplaced(&walk, picks));
-        if findings.is_empty() && stage == Stage::AskWhenMissing {
+        if findings.is_empty() && stage == Stage::BetweenLevels {
             findings.extend(walk.undecided());
         }
         if findings.is_empty() {
@@ -662,7 +662,7 @@ impl Rules {
         match stage {
             Stage::Creation => self.building.creation.as_ref(),
             Stage::Advancement => self.building.advancement.as_ref().map(|advancement| &advancement.flow),
-            Stage::AskWhenMissing => self.building.ask_when_missing.as_ref().map(|between| &between.flow),
+            Stage::BetweenLevels => self.building.between_levels.as_ref().map(|between| &between.flow),
         }
     }
 
@@ -703,7 +703,7 @@ impl Rules {
             offer.reason = Some(match stage {
                 Stage::Creation => "These rules don't say how to make a character.".into(),
                 Stage::Advancement => "These rules have no advancement rules.".into(),
-                Stage::AskWhenMissing => NOTHING_TO_CHOOSE.into(),
+                Stage::BetweenLevels => NOTHING_TO_CHOOSE.into(),
             });
             return (None, offer);
         };
@@ -1513,7 +1513,7 @@ const NOTHING_TO_CHOOSE: &str = "There's nothing to choose for this character no
 
 /// Closes `offer` when it is for choices outside a level and `walk` found none to make.
 fn closes(stage: Stage, walk: &Walk, offer: &mut Offer) -> bool {
-    let nothing = stage == Stage::AskWhenMissing && walk.offered.is_empty();
+    let nothing = stage == Stage::BetweenLevels && walk.offered.is_empty();
     if nothing {
         offer.open = false;
         offer.reason = Some(NOTHING_TO_CHOOSE.into());
