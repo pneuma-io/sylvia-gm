@@ -1286,7 +1286,11 @@
     if (failed) readProjection = null;
     updateCampaignOpening(opening, 'history', failed ? 'error' : 'ready');
     if (opening && !failed)
-      opening.refreshHistory = () => renderDMHistory(activity, currentContext(), loadedProjection.value || []);
+      // Older messages may have been loaded since, with the details saved for them.
+      opening.refreshHistory = () => {
+        const shown = state.displayHistory?.sessionId === sessionId ? state.displayHistory.projections : null;
+        renderDMHistory(activity, currentContext(), shown || loadedProjection.value || []);
+      };
     renderDMHistory(activity, currentContext(), loadedProjection.value || [], failed ? 'error' : null);
     return !failed;
   }

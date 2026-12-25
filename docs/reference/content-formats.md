@@ -308,6 +308,20 @@ and its tool's character input must have that kind.
              "height": {"range": {"min": "1", "max": "actor_state.rank"}}}}
 ```
 
+The panels draw these answers and hold no rules of their own: a character is shown the controls
+it has, each open or off with the reason the tool gives. The steps waiting in the player's
+queue count first: each runs on a copy of what the player knows, so what it spends and what it
+gives (movement, another action, a resource) both hold for the next button, and nothing is
+saved. A step that rolls dice, asks for a choice or hands the decision to someone else can't be
+known before it runs, so only its tool's declared cost counts.
+
+A campaign whose own version says nothing about who has a control takes the answer from the
+newest later version of the same ruleset this copy of the app has, installed or shipped with
+it, for the same panel and control, worked out on the campaign's own character. A shipped
+version is only read; nothing is installed. It answers only who has the control; what it costs and whether
+it can be used stay with the campaign's version. When no version answers, or the expression can't
+be worked out for that character, who has it isn't known, and the control stays on show.
+
 The ruleset check reports a missing or malformed `granted_when`, a required input no
 params, binding or choice fills, a malformed choice, a missing `reason`, and a character
 input of the wrong kind, each with its file, line and what to change. A package without
