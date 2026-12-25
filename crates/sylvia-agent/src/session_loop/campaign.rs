@@ -347,7 +347,8 @@ fn failure_category(error: &SessionFailure, cancelled: bool) -> String {
 /// `mistake` of a turn that stopped to ask the player, or the `allowance_used` of an account whose allowance
 /// is used up (`resets_at` is null when the provider gave no time), or the connection that needs a sign-in
 /// or a new key (`sign_in`: its id, and what the player is told), or why the service refused this one
-/// request (`request_refused`: what the player is told).
+/// request (`request_refused`: what the player is told), or what else to check of a rate limit that may be
+/// used-up credits (`also_check`).
 fn terminal_detail(error: &SessionFailure) -> Option<(&'static str, Json)> {
     match error {
         SessionFailure::Turn(TurnFailure::Coded(error)) => {
@@ -361,6 +362,9 @@ fn terminal_detail(error: &SessionFailure) -> Option<(&'static str, Json)> {
             }
             if let Some(why) = error.request_refused {
                 return Some(("request_refused", json!({"says": why.after_a_reply()})));
+            }
+            if error.may_be_credits {
+                return Some(("also_check", json!(sylvia_provider::sign_in::CHECK_CREDITS)));
             }
             error.allowance.map(|used| ("allowance_used", json!({"resets_at": used.resets_at})))
         }
@@ -810,7 +814,13 @@ mod tests {
             assert_eq!(terminal_detail(&failed), Some(("allowance_used", json!({"resets_at": kept}))));
         }
         let paused = sylvia_provider::error::ProviderError::rate_limit("a moment", Some(3.0));
-        assert_eq!(terminal_detail(&SessionFailure::Turn(TurnFailure::Provider(paused))), None);
+        assert_eq!(terminal_detail(&SessionFailure::Turn(TurnFailure::Provider(paused.clone()))), None);
+        let unclear = br#"{"error": {"code": "insufficient_quota"}}"#;
+        let failed = SessionFailure::Turn(TurnFailure::Provider(paused.refused_with(429, unclear, None)));
+        assert_eq!(
+            terminal_detail(&failed),
+            Some(("also_check", json!(sylvia_provider::sign_in::CHECK_CREDITS)))
+        );
     }
 
     #[test]

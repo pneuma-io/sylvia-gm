@@ -133,6 +133,41 @@ async fn a_short_pause_is_waited_for() {
     waits_and_answers(429, &too_fast).await;
 }
 
+/// When the waiting didn't help, a service that uses that name may mean the credits: the player is told to
+/// check them too, and only then.
+#[tokio::test(start_paused = true)]
+async fn a_slow_down_that_may_be_used_up_credits_says_what_else_to_check() {
+    const CHECK: &str = "If it keeps happening, check the plan and credits on the account with the provider.";
+    for (body, told) in [
+        (json!({"error": {"type": "insufficient_quota", "code": "insufficient_quota"}}), true),
+        (json!({"error": {"type": "insufficient_quota"}}), true),
+        (json!({"code": "insufficient_quota", "message": WRITTEN}), true),
+        (json!({"error": {"type": "rate_limit_error", "code": "slow_down"}}), false),
+        (json!({}), false),
+    ] {
+        for streamed in [true, false] {
+            let answer = || ScriptedReply::Respond {
+                status: 429,
+                headers: vec![("content-type".into(), "application/json".into())],
+                pieces: vec![Piece::Bytes(body.to_string().into_bytes())],
+            };
+            let transport = ScriptedTransport::new((0..20).map(|_| answer()).collect());
+            let provider = provider("chat_completions", &transport);
+            let mut request = ProviderRequest::new(vec![json!({"role": "user", "content": "Ready?"})]);
+            request.stream = streamed;
+            let error = if streamed {
+                provider.generate_stream(request).next().await.unwrap().unwrap_err()
+            } else {
+                provider.generate(request).await.unwrap_err()
+            };
+            assert!(transport.requests().len() > 1, "{body}: it is waited for");
+            assert_eq!(error.category(), ErrorCategory::RateLimit, "{body}");
+            let said = provider_error_reply(&error, None).message;
+            assert_eq!(said.ends_with(CHECK), told, "{body}: {said}");
+        }
+    }
+}
+
 async fn waits_and_answers(status: u16, body: &Value) {
     let pause = || ScriptedReply::Respond {
         status,

@@ -5,7 +5,7 @@
 //! [`ProviderError::is`] answers `isinstance` by walking the same class tree. The message is
 //! `str(error)` and is behaviour: it is copied byte for byte and never reworded.
 
-use crate::sign_in::{Refusal, RequestRefused};
+use crate::sign_in::{may_be_credits, Refusal, RequestRefused};
 use sylvia_base::Json;
 
 /// `ErrorCategory`: classifies a failure without authorising another request.
@@ -244,6 +244,9 @@ pub struct ProviderError {
     pub busy: bool,
     /// Set on a rate limit that is the account's allowance used up, not a short pause.
     pub allowance: Option<UsedAllowance>,
+    /// Set on a rate limit whose answer may as well mean that the credits have run out: it is waited for,
+    /// and the player is told what else to check.
+    pub may_be_credits: bool,
     /// Set on an authentication failure when nobody is signed in to the account, which is not the
     /// service refusing a sign-in.
     pub signed_out: bool,
@@ -297,6 +300,7 @@ impl ProviderError {
             local_runtime: false,
             busy: false,
             allowance: None,
+            may_be_credits: false,
             signed_out: false,
             sign_in: None,
             request_refused: None,
@@ -373,7 +377,7 @@ impl ProviderError {
                 let retry_after = crate::retry::retry_after_seconds(retry_after_header);
                 Self { kind: ErrorKind::RateLimit, retry_after, ..self }
             }
-            None => self,
+            None => Self { may_be_credits: may_be_credits(status, body), ..self },
         }
     }
 

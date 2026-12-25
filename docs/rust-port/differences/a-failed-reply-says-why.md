@@ -37,7 +37,9 @@ another campaign. `Refusal::of` in `sign_in.rs` tells the two apart:
   long as the service asks, and goes again;
 - 429 is a pause, and the request waits and goes again, unless its `code` names credits or a spending limit
   that has run out (OpenAI's `credit_balance_exhausted`, `project_spend_limit_exceeded` and the like).
-  `insufficient_quota` alone stays a pause, because Alibaba uses that name for too many tokens in a minute;
+  `insufficient_quota` alone stays a pause, because Alibaba uses that name for too many tokens in a minute.
+  When waiting didn't help, the player is also told to check the plan and credits on the account (saved with
+  the turn's end as `also_check`);
 - 403 without a name Sylvia knows is not taken for the key's fault: the words are "it gave no reason that
   Sylvia knows", and that the connection can be checked in Settings if every request is refused.
 

@@ -2725,6 +2725,13 @@ test('a refused request is told in the owner’s words, without a button for the
   assert.doesNotMatch(buttons, /open-connection-settings/);
 });
 
+test('a limit that may be used-up credits says what else to check, after the usual words', () => {
+  const h = harness();
+  const said = (more) => h.retryCardContent({ failure_category: 'rate_limit', ...more }, 'interruption', null).message;
+  const also_check = 'If it keeps happening, check the plan and credits on the account with the provider.';
+  assert.equal(said({ also_check }), `${said({})} ${also_check}`);
+});
+
 test('a used-up allowance says when it resets, on the player’s clock', () => {
   const h = harness();
   const said = (resets_at) => h.retryCardContent(

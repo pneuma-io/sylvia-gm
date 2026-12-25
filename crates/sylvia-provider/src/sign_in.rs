@@ -213,6 +213,21 @@ const KEY_MESSAGES: [&str; 3] =
 /// only as the wider `type`, with the exact reason in `code`.
 const CREDITS_OR_PACE: &str = "insufficient_quota";
 
+/// For a request that was waited for and still not answered, when `may_be_credits`: what else to check.
+pub const CHECK_CREDITS: &str =
+    "If it keeps happening, check the plan and credits on the account with the provider.";
+
+/// Whether an answer that asks to slow down gives [`CREDITS_OR_PACE`] as its reason.
+pub(crate) fn may_be_credits(status: u16, body: &[u8]) -> bool {
+    let read = sylvia_base::json::loads(&String::from_utf8_lossy(body)).ok();
+    let Some(body) = read.filter(|_| status == 429) else { return false };
+    let error = body.get("error").unwrap_or(&body);
+    [error.get("code"), error.get("type"), body.get("code")]
+        .into_iter()
+        .flatten()
+        .any(|name| name.as_str() == Some(CREDITS_OR_PACE))
+}
+
 impl Refusal {
     /// What an answer with this status and body says of the key; `None` when it isn't a refusal.
     ///

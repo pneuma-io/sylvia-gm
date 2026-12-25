@@ -113,6 +113,9 @@ pub fn provider_error_reply(error: &ProviderError, submitted_message_id: Option<
                 text.push_str(&format!(" Retry delay: {} seconds.", seconds_text(delay)));
             }
         }
+        if error.may_be_credits {
+            text.push_str(&format!(" {}", crate::sign_in::CHECK_CREDITS));
+        }
         text
     } else if is(ErrorKind::ModelNotFound) {
         "The selected model was not found or is unavailable to this connection. \

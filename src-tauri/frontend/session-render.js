@@ -2138,7 +2138,7 @@
     // The owner's own words for a connection that needs a sign-in or a new key, or one refused request.
     const told = terminal?.sign_in || terminal?.request_refused;
     if (told) return told.says;
-    if (!used) return FAILURE_REASONS[terminal?.failure_category] || '';
+    if (!used) return [FAILURE_REASONS[terminal?.failure_category], terminal?.also_check].filter(Boolean).join(' ');
     const spent = 'Your allowance with this provider is used up.';
     const another = 'or choose another model for this chat to play on now.';
     if (!Number.isFinite(used.resets_at))
