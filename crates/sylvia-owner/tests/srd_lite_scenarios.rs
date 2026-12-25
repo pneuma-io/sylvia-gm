@@ -8432,21 +8432,32 @@ fn bram_wrestles_the_wolf(
     rolls: Vec<J>,
     expect: J,
 ) -> JsonMap {
+    bram_wrestles(vec![sturdy_wolf()], id, hp, geometry, replies, rolls, expect)
+}
+
+/// The same, after `before` the fight.
+fn bram_wrestles(
+    before: Vec<J>,
+    id: &str,
+    hp: i64,
+    geometry: Vec<J>,
+    replies: Vec<J>,
+    rolls: Vec<J>,
+    expect: J,
+) -> JsonMap {
     let (fighter, mut fighter_state) =
         ready_member("the-cartographers-wake", 1, "bram", Some("player_character"));
     fighter_state["hp"] = json!(hp);
     let mut scene =
         field(vec![body("bram", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [5.0, 0.0, 0.0], "beast")]);
     scene["geometry"] = J::Array(geometry);
-    let mut all = vec![
-        sturdy_wolf(),
-        tool(
-            "start_combat_encounter_entities",
-            json!({
-            "first_actor": "bram", "second_actor": "wolf-1", "first_surprised": false,
-            "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]}),
-        ),
-    ];
+    let mut all = before;
+    all.push(tool(
+        "start_combat_encounter_entities",
+        json!({
+        "first_actor": "bram", "second_actor": "wolf-1", "first_surprised": false,
+        "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]}),
+    ));
     all.extend(replies);
     all.push(json!({"kind": "narration", "text": "Bram and the wolf wrestle."}));
     let mut all_rolls = vec![d20(20), d20(3)];
@@ -8635,7 +8646,7 @@ fn a_grapple_ends_when_the_grappler_is_knocked_out() {
 /// damage dice, and `goes_on` says whether he walks on. Either way the grapple is over.
 fn bram_walks_away_and_is_bitten(id: &str, hp: i64, goes_on: bool, bite: Vec<J>, hp_left: i64) {
     let [conditions, by, running] = wolf_is_held(false);
-    let mut replies = vec![hostile("wolf-1", "bram"), bram_strikes("grapple"), bram_walks_to(-20.0, 0.0)];
+    let mut replies = vec![bram_strikes("grapple"), bram_walks_to(-20.0, 0.0)];
     replies.extend(the_wolf_snaps(goes_on));
     let mut rolls = vec![d20(2)];
     rolls.extend(bite);
@@ -8650,7 +8661,8 @@ fn bram_walks_away_and_is_bitten(id: &str, hp: i64, goes_on: bool, bite: Vec<J>,
         by,
         running
     ]);
-    let result = bram_wrestles_the_wolf(id, hp, vec![], replies, rolls, expect);
+    let before = vec![sturdy_wolf(), hostile("wolf-1", "bram")];
+    let result = bram_wrestles(before, id, hp, vec![], replies, rolls, expect);
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
