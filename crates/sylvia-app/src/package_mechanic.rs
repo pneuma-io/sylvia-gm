@@ -1574,4 +1574,73 @@ mod tests {
         };
         assert!(!Arc::ptr_eq(one, other));
     }
+
+    struct Rules(HashMap<String, ExecTool>, Value);
+
+    impl ToolHost for Rules {
+        fn tool(&self, name: &str) -> Option<&ExecTool> {
+            self.0.get(name)
+        }
+        fn ruleset_config(&self) -> &Value {
+            &self.1
+        }
+        fn definitions(&self) -> &Value {
+            &self.1
+        }
+    }
+
+    /// Runs a rule with these `effects`; `next` is a rule it may call: it counts one round more
+    /// and is refused, with nothing written, after the third.
+    fn play(bridge: &mut PlayerViewBridge, effects: Json) -> ToolResult {
+        let tool = |name: &str, conditions: Json, effects: Json| ExecTool {
+            name: name.into(),
+            parameters: Vec::new(),
+            pre_conditions: Value::from_json(&conditions),
+            effects: Value::from_json(&effects),
+            range: Value::None,
+            spends: None,
+        };
+        let set = |field: &str, value: &str| serde_json::json!({"set": {"field": field, "value": value}});
+        let next = tool(
+            "next",
+            serde_json::json!([{"condition": "state.round < 3", "error": "The third was the last."}]),
+            serde_json::json!([set("state.round", "state.round + 1"), set("_inside", "state.round")]),
+        );
+        let rule = tool("rule", Json::Null, effects);
+        let host = Rules(HashMap::from([("rule".into(), rule), ("next".into(), next)]), Value::None);
+        execute_tool(
+            "rule",
+            &Dict::new(),
+            &host,
+            Some(bridge),
+            Combat::own(Dict::new()),
+            None,
+            &mut Dice::new(),
+            None,
+            None,
+            NestedMode::Package,
+        )
+        .expect("the rule runs")
+    }
+
+    #[test]
+    fn a_rule_reads_what_the_rule_it_called_wrote() {
+        let next = serde_json::json!({"call": {"name": "next"}, "export_context": "*"});
+        let take = |name: &str| serde_json::json!({"set": {"field": name, "value": "state.round"}});
+        let mut bridge = view(2.0, 0);
+
+        let steps = serde_json::json!([take("_first"), next, take("_second"), next, take("_third")]);
+        let result = play(&mut bridge, steps);
+        assert!(result.success, "{:?}", result.error);
+        let read = ["_first", "_second", "_inside", "_third"].map(|name| result.context[name].to_str());
+        assert_eq!(read, ["1", "2", "3", "3"]);
+
+        // Refused, it wrote nothing, and what is read next is what was there.
+        let refused = play(&mut bridge, serde_json::json!([take("_first"), next]));
+        assert!(!refused.success);
+        let after = play(&mut bridge, serde_json::json!([take("_first")]));
+        assert_eq!(after.context["_first"].to_str(), "3");
+        assert_eq!(bridge.read_field("state", "round").unwrap().to_str(), "3");
+        assert_eq!(seen(&bridge), seen(&view(2.0, 0)));
+    }
 }
