@@ -23,6 +23,7 @@ use sylvia_base::hash::sha256_hex;
 use sylvia_base::json::{dumps, Dump};
 use sylvia_base::testing::json_difference;
 use sylvia_base::{CodedResult, Json, JsonMap};
+use sylvia_domain::authority::LifecycleState;
 use sylvia_domain::model_capability::{model_guidance_payload, ModelCapabilityRegistry};
 use sylvia_domain::session::SessionRecord;
 use sylvia_engine::dice::{install_roll_source, RollSource};
@@ -36,7 +37,7 @@ use sylvia_owner::services::ProviderResolver;
 use sylvia_provider::provider::Provider;
 use sylvia_provider::types::{ModelInfo, ProviderResponse, ProviderStreamChunk};
 use sylvia_provider::{BoxFuture, ChunkStream, ProviderRequest, ProviderResult};
-use sylvia_store::{AuthorityStore, StoreHandle};
+use sylvia_store::{AuthorityStore, StoreHandle, StoreThread};
 use tokio::sync::{mpsc, Semaphore};
 
 fn repository() -> PathBuf {
@@ -62,30 +63,30 @@ struct Play {
     calls: Vec<Json>,
 }
 
-fn plays() -> Vec<Play> {
+/// The fights the browser played, by name, each read as it is asked for: they are large.
+fn plays() -> impl Iterator<Item = Play> {
     let folder = from_environment("LAB_PLAYS");
-    let mut plays: Vec<Play> = std::fs::read_dir(&folder)
+    let mut paths: Vec<PathBuf> = std::fs::read_dir(&folder)
         .unwrap()
         .map(|entry| entry.unwrap().path())
         .filter(|path| path.extension().is_some_and(|kind| kind == "json"))
-        .map(|path| {
-            let mut play: Json = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-            let Json::Array(mut calls) = play["calls"].take() else { panic!("{}: no calls", path.display()) };
-            // How the worker starts the engine; each test opens the fight itself.
-            calls.retain(|call| call["method"] != "open" && call["method"] != "rules");
-            for call in &mut calls {
-                call["reply"] = serde_json::from_str(call["reply"].as_str().unwrap()).unwrap();
-            }
-            Play {
-                name: path.file_stem().unwrap().to_string_lossy().into_owned(),
-                dice: play["dice"].as_i64().unwrap(),
-                calls,
-            }
-        })
         .collect();
-    plays.sort_by(|a, b| a.name.cmp(&b.name));
-    assert!(!plays.is_empty(), "no plays in {}", folder.display());
-    plays
+    paths.sort();
+    assert!(!paths.is_empty(), "no plays in {}", folder.display());
+    paths.into_iter().map(|path| {
+        let mut play: Json = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        let Json::Array(mut calls) = play["calls"].take() else { panic!("{}: no calls", path.display()) };
+        // How the worker starts the engine; each test opens the fight itself.
+        calls.retain(|call| call["method"] != "open" && call["method"] != "rules");
+        for call in &mut calls {
+            call["reply"] = serde_json::from_str(call["reply"].as_str().unwrap()).unwrap();
+        }
+        Play {
+            name: path.file_stem().unwrap().to_string_lossy().into_owned(),
+            dice: play["dice"].as_i64().unwrap(),
+            calls,
+        }
+    })
 }
 
 /// One of the built page's files, by its name in the manifest, opened as the worker opens it.
@@ -173,6 +174,9 @@ fn is_enemy_action(text: &str) -> bool {
 /// What only a control that may be used now has, or that says whether it may: none may while the
 /// desktop's Game Master answers.
 const OFFERS: [&str; 5] = ["available", "direct_actions_available", "map_preview", "preview", "reason"];
+
+/// The page's reads of what is offered now: the panels and their buttons.
+const OFFER_READS: [&str; 2] = ["campaign_panels", "player_action_availability"];
 
 /// Panels and controls without their [`OFFERS`].
 fn unoffered(reply: &Json) -> Json {
@@ -440,6 +444,26 @@ async fn desktop_reply(context: &DispatchContext, method: Method, params: &JsonM
     }
 }
 
+/// What the desktop offers, for one of the [`OFFER_READS`]. Between turns the app finishes its reply and
+/// sees to its model's history, and nothing is offered while it does. The page reads again after, so a
+/// read that differs from the page's `expected` is asked again for as long as that work runs, for 2 s
+/// at most. A control that is off for any other reason is off in the reply this gives.
+async fn offered_reply(context: &DispatchContext, method: Method, params: &JsonMap, expected: &Json) -> Json {
+    let campaign = params["campaign_id"].as_str().unwrap();
+    let working = || context.store.lanes().work.count(campaign) != 0;
+    let mut tries = 0;
+    loop {
+        let before = working();
+        let found = desktop_reply(context, method, params).await;
+        let finishing = before || working();
+        if !finishing || tries == 40 || comparable(expected) == comparable(&found) {
+            return found;
+        }
+        tries += 1;
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+}
+
 /// Every message of the desktop's session, as [`messages`] gives them.
 async fn whole_story(context: &DispatchContext, raw: &Json) -> Vec<Json> {
     let mut story = Vec::new();
@@ -470,8 +494,8 @@ fn the_desktop_app_shows_the_same_fight() {
     assert!(different.is_empty(), "{}", different.join("\n"));
 }
 
-async fn on_the_desktop(play: &Play) -> Vec<String> {
-    let scratch = Scratch::new(&format!("desktop-{}", play.name));
+/// The desktop app on a copy of the page's saved fight, in `scratch`.
+fn desktop_on(scratch: &Scratch) -> (DispatchContext, StoreThread) {
     let saved = scratch.0.join("authority.sqlite3");
     std::fs::write(&saved, page_file("saved")).unwrap();
     let opened = saved.clone();
@@ -481,12 +505,57 @@ async fn on_the_desktop(play: &Play) -> Vec<String> {
     // As the owner does when it starts.
     store.narration().set_disconnect_grace(DEFAULT_DISCONNECT_GRACE_SECONDS).unwrap();
     let bundled = Arc::new(BundledPackages::new(BundledSources::from_repository_root(&repository())));
-    let mut context = DispatchContext::new(OWNER.into(), scratch.0.clone(), store.clone(), bundled);
+    (DispatchContext::new(OWNER.into(), scratch.0.clone(), store, bundled), thread)
+}
+
+/// Buttons asked for while a reply finishes are compared once it has. One that is off for another
+/// reason, or while a reply never finishes, still differs.
+#[test]
+#[ignore = "needs the built page and the browser's plays: check.sh's lab part"]
+fn the_desktop_app_is_asked_for_its_buttons_again_while_a_reply_finishes() {
+    let _one_at_a_time = the_dice();
+    let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+    runtime.block_on(async {
+        let scratch = Scratch::new("desktop-finishing");
+        let (context, _thread) = desktop_on(&scratch);
+        let name = "player_action_availability";
+        // The page's first read of its buttons, before anything is pressed.
+        let calls = plays().next().unwrap().calls;
+        let asked = calls.into_iter().find(|call| call["method"] == name).expect("a play reads its buttons");
+        let params = sylvia_commands::page_params::page_params(name, &asked["params"]).unwrap();
+        let method = Method::parse(name).unwrap();
+        let expected = &asked["reply"];
+        let differs = |found: &Json| json_difference(&comparable(expected), &comparable(found));
+        assert_eq!(differs(&desktop_reply(&context, method, &params).await), None, "nothing is running");
+
+        // What a Game Master's reply holds on its campaign until it has finished.
+        let campaign = params["campaign_id"].as_str().unwrap();
+        let reply = || context.store.lanes().work.begin(campaign, || async { Ok(LifecycleState::Active) });
+        let running = reply().await.unwrap();
+        let early = desktop_reply(&context, method, &params).await;
+        assert!(early.to_string().contains("Sylvia is responding"), "{early}");
+        assert!(differs(&early).is_some(), "asked too early, the buttons are off");
+        let finishes = async {
+            tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+            drop(running);
+        };
+        let (found, ()) = tokio::join!(offered_reply(&context, method, &params, expected), finishes);
+        assert_eq!(differs(&found), None, "the comparison waits for the reply to finish");
+
+        let _never_finishes = reply().await.unwrap();
+        let found = offered_reply(&context, method, &params, expected).await;
+        assert!(differs(&found).is_some(), "buttons that stay off are a difference");
+    });
+}
+
+async fn on_the_desktop(play: &Play) -> Vec<String> {
+    let scratch = Scratch::new(&format!("desktop-{}", play.name));
+    let (mut context, thread) = desktop_on(&scratch);
     let (asked, mut asks) = mpsc::unbounded_channel();
     let go = Arc::new(Semaphore::new(0));
     context.providers = Arc::new(Resolver(Arc::new(FightModel {
         fight: Fight::read(&page_file("fight")).unwrap(),
-        store,
+        store: context.store.clone(),
         model: ModelInfo {
             context_window: Some(1_000_000),
             ..ModelInfo::new("fight", "Fight", "Fight", "fight", "byok")
@@ -553,23 +622,17 @@ async fn on_the_desktop(play: &Play) -> Vec<String> {
             _ => {
                 let method = Method::parse(name).unwrap_or_else(|| panic!("the desktop has no {name}"));
                 let params = sylvia_commands::page_params::page_params(name, raw).unwrap();
-                let mut found = desktop_reply(&context, method, &params).await;
-                // Between turns the app sees to its model's history, and nothing is offered while it
-                // does. The page reads the panels again after; so does this.
-                for _ in 0..40 {
-                    if ended || name != "campaign_panels" || comparable(expected) == comparable(&found) {
-                        break;
-                    }
-                    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-                    found = desktop_reply(&context, method, &params).await;
+                if !ended && OFFER_READS.contains(&name) {
+                    offered_reply(&context, method, &params, expected).await
+                } else {
+                    desktop_reply(&context, method, &params).await
                 }
-                found
             }
         };
         let difference = if name == "session_history_page" {
             let whole = whole_story(&context, raw).await;
             history_difference(raw["beforeSequence"].is_null(), expected, &found, &whole)
-        } else if ended && ["campaign_panels", "player_action_availability"].contains(&name) {
+        } else if ended && OFFER_READS.contains(&name) {
             json_difference(&unoffered(&comparable(expected)), &unoffered(&comparable(&found)))
         } else {
             json_difference(&comparable(expected), &comparable(&found))
