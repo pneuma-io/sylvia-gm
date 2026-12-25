@@ -358,6 +358,16 @@ player_controls:
 A caution is worked out on the campaign as the queued steps leave it. One that reads another input
 still to pick, or can't be worked out, isn't shown.
 
+A tool can say that using it helps its target, in `player_controls.helps`: a condition (`when`), and with
+`per` the input it is worked out for each value of. It reads the ruleset's definitions and that input,
+nothing else. The map then marks the chosen creature, and the line to it, as one to help and lets it go
+once the action is done. A tool that says nothing has its target marked like the target of an attack.
+
+```yaml
+player_controls:
+  helps: {per: charm, when: definitions.charms[charm].effect == 'mends'}
+```
+
 A spell in `castable_spells` says that its caster can be its target with `targeting.self: true`.
 While it is readied, a click on the caster's own token aims it there, and the
 map offers "Cast on yourself". `self: false`, or no `self` on a spell while another of the same
@@ -368,7 +378,8 @@ every spell that takes one target, or of none.
 
 The ruleset check reports a status that doesn't parse or reads what it may not
 (`control_status_invalid`), and a caution without a condition or words, with a `per` that isn't an
-input, or that reads an input still to pick (`control_caution_invalid`). Once one spell has a `self`, it
+input, or that reads an input still to pick (`control_caution_invalid`), and a `helps` without a condition
+or that reads anything but the definitions and the input in `per` (`control_helps_invalid`). Once one spell has a `self`, it
 reports every one-target `targeting` the runtime writes without one (`cast_self_mark_missing`); Builder's
 `check_ruleset_draft` lists those under `warnings` and accepts the draft.
 
