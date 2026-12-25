@@ -16,9 +16,9 @@
 
 use super::bridge::StateBridge;
 use super::context::ExecutionContext;
-use super::effects::refresh_entity_snapshots;
 use super::error::ExecError;
 use super::moments::{as_holder, level_held, not_worked_out, Features, HeldBySource};
+use super::snapshots::refresh_entity_snapshots;
 use super::spending;
 use super::template::{resolve_template, resolve_value};
 use crate::expr::value::{Dict, Value};

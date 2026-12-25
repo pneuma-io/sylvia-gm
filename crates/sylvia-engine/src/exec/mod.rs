@@ -16,6 +16,7 @@ pub mod moments;
 pub mod procedures;
 pub mod shape;
 pub mod shot_effects;
+mod snapshots;
 pub mod spatial_bridge;
 pub mod spending;
 pub mod template;
