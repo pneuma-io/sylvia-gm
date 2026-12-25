@@ -125,7 +125,9 @@ off-by-default developer control in Settings → Admin.
 
 Automatic diagnostics contain fixed action/error categories, generated correlation IDs, version
 and numeric platform metadata, counts and timing. They omit messages, stacks, input, prompts,
-replies, tool arguments, credentials, personal paths and custom names. The owner keeps at most
+replies, tool arguments, credentials, personal paths and custom names. When an error used one of
+Sylvia's own fixed sentences, the record names that sentence, with `[...]` wherever the error said
+something of its own. The owner keeps at most
 512 aggregated records for seven days in `diagnostics/runtime.jsonl`. A snapshot is limited to
 512 KiB; its temporary atomic replacement has the same limit, for at most 1 MiB total. The
 previous journal format is retired during the first successful write. These limits apply only to
