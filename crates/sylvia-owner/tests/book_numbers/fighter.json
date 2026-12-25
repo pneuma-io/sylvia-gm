@@ -1,0 +1,2951 @@
+{
+ "format": "book-numbers/1",
+ "source": {
+  "title": "System Reference Document 5.2.1",
+  "sha256": "8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87",
+  "page_numbers": "printed page = PDF page",
+  "attribution": "This work includes material from the System Reference Document 5.2.1 (\"SRD 5.2.1\") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode."
+ },
+ "class": "fighter",
+ "counts": {
+  "headings": 21,
+  "cases": 128,
+  "stated": 73,
+  "derived": 51,
+  "ruled": 4,
+  "assumed": 0,
+  "points_the_book_leaves_open": 4,
+  "of_those_ruled": 4
+ },
+ "core_traits": {
+  "primary_ability": "Strength or Dexterity",
+  "hit_die": "d10",
+  "saving_throws": [
+   "Strength",
+   "Constitution"
+  ],
+  "skills_chosen": 2,
+  "weapons": "Simple and Martial",
+  "armor": "Light, Medium, Heavy, Shields",
+  "page": 47
+ },
+ "tables": {
+  "second_wind": [
+   2,
+   2,
+   2,
+   3,
+   3,
+   3,
+   3,
+   3,
+   3,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4
+  ],
+  "weapon_mastery": [
+   3,
+   3,
+   3,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   6,
+   6,
+   6,
+   6,
+   6
+  ]
+ },
+ "features": [
+  {
+   "name": "Fighting Style",
+   "ruleset_id": "fighting_style",
+   "subclass": null,
+   "level": 1,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 1: Fighting Style",
+    "pages": [
+     47
+    ],
+    "quotes": [
+     "gain a Fighting Style feat of your choice (see “Feats”). Defense is recommended.",
+     "Whenever you gain a Fighter level, you can replace the feat you chose with a different Fighting Style feat."
+    ],
+    "related": [
+     {
+      "page": 87,
+      "quote": "You gain a +2 bonus to attack rolls you make with Ranged weapons."
+     },
+     {
+      "page": 88,
+      "quote": "you can treat any 1 or 2 on a damage die as a 3"
+     }
+    ]
+   },
+   "numbers": {
+    "gain": "one Fighting Style feat",
+    "options": [
+     "Archery",
+     "Defense",
+     "Great Weapon Fighting",
+     "Two-Weapon Fighting"
+    ],
+    "change": "on gaining a Fighter level"
+   },
+   "cases": [
+    {
+     "id": "fighter.fighting_style/defense",
+     "situation": "Defense, wearing Chain Mail (AC 16).",
+     "inputs": {
+      "fighter_level": 1,
+      "armor_ac": 16
+     },
+     "expected": {
+      "ac": 17
+     },
+     "basis": "derived",
+     "why": "+1 while wearing armor.",
+     "math": [
+      "armor_ac+1==x['ac']"
+     ]
+    },
+    {
+     "id": "fighter.fighting_style/defense-no-armor",
+     "situation": "Defense, no armor, Dexterity 14.",
+     "inputs": {
+      "fighter_level": 1,
+      "dex": 14
+     },
+     "expected": {
+      "ac": 12
+     },
+     "basis": "derived",
+     "why": "It needs Light, Medium or Heavy armor.",
+     "math": [
+      "10+mod(dex)==x['ac']"
+     ]
+    },
+    {
+     "id": "fighter.fighting_style/archery",
+     "situation": "Archery, attacks with a Longbow.",
+     "inputs": {
+      "fighter_level": 1,
+      "dex": 16
+     },
+     "expected": {
+      "attack_bonus": 7,
+      "damage_bonus": 3
+     },
+     "basis": "derived",
+     "why": "+3, +2 and Archery's +2; damage isn't raised.",
+     "math": [
+      "mod(dex)+pb(level)+2==x['attack_bonus']",
+      "mod(dex)==x['damage_bonus']"
+     ]
+    },
+    {
+     "id": "fighter.fighting_style/archery-thrown",
+     "situation": "Archery, throws a Javelin.",
+     "inputs": {
+      "fighter_level": 1,
+      "str": 16
+     },
+     "expected": {
+      "attack_bonus": 5
+     },
+     "basis": "derived",
+     "why": "A Javelin is a Melee weapon, and Archery needs a Ranged one.",
+     "math": [
+      "mod(str)+pb(level)==x['attack_bonus']"
+     ]
+    },
+    {
+     "id": "fighter.fighting_style/great-weapon",
+     "situation": "Great Weapon Fighting, hits with a Greatsword; the dice show 1 and 5.",
+     "inputs": {
+      "fighter_level": 1,
+      "str": 16,
+      "dice": [
+       1,
+       5
+      ]
+     },
+     "expected": {
+      "damage": 11
+     },
+     "basis": "derived",
+     "why": "The 1 counts as 3; 3 + 5 + 3.",
+     "math": [
+      "3+5+mod(str)==x['damage']"
+     ]
+    },
+    {
+     "id": "fighter.fighting_style/two-weapon",
+     "situation": "Two-Weapon Fighting, the Light extra attack hits with a Shortsword; the die shows 4.",
+     "inputs": {
+      "fighter_level": 1,
+      "dex": 16,
+      "die": 4
+     },
+     "expected": {
+      "damage": 7
+     },
+     "basis": "derived",
+     "why": "The modifier is added to the extra attack.",
+     "math": [
+      "die+mod(dex)==x['damage']"
+     ]
+    },
+    {
+     "id": "fighter.fighting_style/replace-on-level",
+     "situation": "Reaches Fighter 2 and swaps Defense for Archery.",
+     "inputs": {
+      "fighter_level": 2
+     },
+     "expected": {
+      "allowed": true,
+      "styles": 1
+     },
+     "basis": "stated",
+     "why": "On gaining a Fighter level.",
+     "math": []
+    },
+    {
+     "id": "fighter.fighting_style/replace-on-rest",
+     "situation": "Tries to swap after a Long Rest.",
+     "inputs": {
+      "fighter_level": 2
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Only on gaining a Fighter level.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "fighter.fighting_style"
+  },
+  {
+   "name": "Second Wind",
+   "ruleset_id": "second_wind",
+   "subclass": null,
+   "level": 1,
+   "repeated": null,
+   "changes": [
+    {
+     "level": 4,
+     "what": "3 uses"
+    },
+    {
+     "level": 10,
+     "what": "4 uses"
+    }
+   ],
+   "book": {
+    "heading": "Level 1: Second Wind",
+    "pages": [
+     48,
+     47
+    ],
+    "quotes": [
+     "As a Bonus Action, you can use it to regain Hit Points equal to 1d10 plus your Fighter level.",
+     "You can use this feature twice. You regain one expended use when you finish a Short Rest, and you regain all expended uses when you finish a Long Rest.",
+     "you gain more uses of this feature, as shown in the Second Wind column of the Fighter Features table"
+    ],
+    "related": [
+     {
+      "page": 10,
+      "quote": "You can take only one Bonus Action on your turn, so you must choose which Bonus Action to use if you have more than one available."
+     }
+    ]
+   },
+   "numbers": {
+    "cost": "Bonus Action",
+    "healing": "1d10 + Fighter level",
+    "uses_total": 2,
+    "refill": "one use on a Short Rest, all on a Long Rest"
+   },
+   "cases": [
+    {
+     "id": "fighter.second_wind/heal",
+     "situation": "At 10 of 28 Hit Points; the d10 shows 7.",
+     "inputs": {
+      "fighter_level": 3,
+      "hp": 10,
+      "hp_max": 28,
+      "d10": 7
+     },
+     "expected": {
+      "healed": 10,
+      "hp": 20,
+      "uses_left": 1
+     },
+     "basis": "stated",
+     "why": "7 + 3.",
+     "math": [
+      "d10+fighter_level==x['healed']",
+      "hp+x['healed']==x['hp']"
+     ]
+    },
+    {
+     "id": "fighter.second_wind/over-maximum",
+     "situation": "At 25 of 28; the d10 shows 7.",
+     "inputs": {
+      "fighter_level": 3,
+      "hp": 25,
+      "hp_max": 28,
+      "d10": 7
+     },
+     "expected": {
+      "hp": 28
+     },
+     "basis": "derived",
+     "why": "Healing stops at the maximum.",
+     "math": [
+      "min(hp+d10+fighter_level,hp_max)==x['hp']"
+     ]
+    },
+    {
+     "id": "fighter.second_wind/none-left",
+     "situation": "No uses left.",
+     "inputs": {
+      "fighter_level": 3,
+      "uses_left": 0
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "stated",
+     "why": "Two uses.",
+     "math": []
+    },
+    {
+     "id": "fighter.second_wind/short-rest",
+     "situation": "No uses left; finishes a Short Rest.",
+     "inputs": {
+      "fighter_level": 3,
+      "uses_left": 0
+     },
+     "expected": {
+      "uses_left": 1
+     },
+     "basis": "stated",
+     "why": "One use comes back.",
+     "math": []
+    },
+    {
+     "id": "fighter.second_wind/long-rest",
+     "situation": "No uses left; finishes a Long Rest.",
+     "inputs": {
+      "fighter_level": 3,
+      "uses_left": 0
+     },
+     "expected": {
+      "uses_left": 2
+     },
+     "basis": "stated",
+     "why": "All come back.",
+     "math": [
+      "T_second_wind[fighter_level-1]==2"
+     ]
+    },
+    {
+     "id": "fighter.second_wind/level-4",
+     "situation": "Uses at level 4.",
+     "inputs": {
+      "fighter_level": 4
+     },
+     "expected": {
+      "uses_total": 3
+     },
+     "basis": "stated",
+     "why": "Table.",
+     "math": [
+      "T_second_wind[fighter_level-1]==3"
+     ]
+    },
+    {
+     "id": "fighter.second_wind/level-10",
+     "situation": "Uses at level 10.",
+     "inputs": {
+      "fighter_level": 10
+     },
+     "expected": {
+      "uses_total": 4
+     },
+     "basis": "stated",
+     "why": "Table.",
+     "math": [
+      "T_second_wind[fighter_level-1]==4"
+     ]
+    },
+    {
+     "id": "fighter.second_wind/two-classes",
+     "situation": "Fighter 3 / Rogue 5; the d10 shows 7.",
+     "inputs": {
+      "fighter_level": 3,
+      "rogue_level": 5,
+      "d10": 7
+     },
+     "expected": {
+      "healed": 10
+     },
+     "basis": "stated",
+     "why": "Fighter level, not character level.",
+     "math": [
+      "d10+fighter_level==x['healed']"
+     ]
+    },
+    {
+     "id": "fighter.second_wind/bonus-action-spent",
+     "situation": "Already made a Bonus Action attack this turn.",
+     "inputs": {
+      "fighter_level": 3
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "derived",
+     "why": "One Bonus Action per turn.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "fighter.second_wind"
+  },
+  {
+   "name": "Weapon Mastery",
+   "ruleset_id": "weapon_mastery",
+   "subclass": null,
+   "level": 1,
+   "repeated": null,
+   "changes": [
+    {
+     "level": 4,
+     "what": "4 kinds"
+    },
+    {
+     "level": 10,
+     "what": "5 kinds"
+    },
+    {
+     "level": 16,
+     "what": "6 kinds"
+    }
+   ],
+   "book": {
+    "heading": "Level 1: Weapon Mastery",
+    "pages": [
+     48,
+     47
+    ],
+    "quotes": [
+     "use the mastery properties of three kinds of Simple or Martial weapons of your choice. Whenever you finish a Long Rest, you can practice weapon drills and change one of those weapon choices.",
+     "you gain the ability to use the mastery properties of more kinds of weapons, as shown in the Weapon Mastery column of the Fighter Features table"
+    ],
+    "related": [
+     {
+      "page": 90,
+      "quote": "DC 8 plus the ability modifier used to make the attack roll and your Proficiency Bonus"
+     },
+     {
+      "page": 90,
+      "quote": "you can deal damage to that creature equal to the ability modifier you used to make the attack roll"
+     }
+    ]
+   },
+   "numbers": {
+    "kinds": 3,
+    "change": "one of them after a Long Rest",
+    "weapons": "Simple or Martial, melee or ranged"
+   },
+   "cases": [
+    {
+     "id": "fighter.weapon_mastery/topple",
+     "situation": "Maul is chosen; it hits and the Fighter uses Topple. The target's save totals 12.",
+     "inputs": {
+      "fighter_level": 1,
+      "str": 16,
+      "save_total": 12
+     },
+     "expected": {
+      "save": "Constitution",
+      "dc": 13,
+      "target_prone": true
+     },
+     "basis": "derived",
+     "why": "8 + 3 + 2.",
+     "math": [
+      "8+mod(str)+pb(level)==x['dc']",
+      "save_total<x['dc']"
+     ]
+    },
+    {
+     "id": "fighter.weapon_mastery/graze",
+     "situation": "Greatsword is chosen; the attack misses.",
+     "inputs": {
+      "fighter_level": 1,
+      "str": 16
+     },
+     "expected": {
+      "damage": 3,
+      "type": "Slashing"
+     },
+     "basis": "derived",
+     "why": "Graze deals the ability modifier on a miss.",
+     "math": [
+      "mod(str)==x['damage']"
+     ]
+    },
+    {
+     "id": "fighter.weapon_mastery/not-chosen",
+     "situation": "Hits with a weapon that isn't a chosen kind.",
+     "inputs": {
+      "fighter_level": 1
+     },
+     "expected": {
+      "mastery": "none"
+     },
+     "basis": "stated",
+     "why": "Only the chosen kinds.",
+     "math": []
+    },
+    {
+     "id": "fighter.weapon_mastery/change-two",
+     "situation": "Tries to change two kinds after one Long Rest.",
+     "inputs": {
+      "fighter_level": 1
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "One choice per Long Rest.",
+     "math": []
+    },
+    {
+     "id": "fighter.weapon_mastery/level-4",
+     "situation": "Kinds at level 4.",
+     "inputs": {
+      "fighter_level": 4
+     },
+     "expected": {
+      "kinds": 4
+     },
+     "basis": "stated",
+     "why": "Table.",
+     "math": [
+      "T_weapon_mastery[fighter_level-1]==4"
+     ]
+    },
+    {
+     "id": "fighter.weapon_mastery/level-10",
+     "situation": "Kinds at level 10.",
+     "inputs": {
+      "fighter_level": 10
+     },
+     "expected": {
+      "kinds": 5
+     },
+     "basis": "stated",
+     "why": "Table.",
+     "math": [
+      "T_weapon_mastery[fighter_level-1]==5"
+     ]
+    },
+    {
+     "id": "fighter.weapon_mastery/level-16",
+     "situation": "Kinds at level 16.",
+     "inputs": {
+      "fighter_level": 16
+     },
+     "expected": {
+      "kinds": 6
+     },
+     "basis": "stated",
+     "why": "Table.",
+     "math": [
+      "T_weapon_mastery[fighter_level-1]==6"
+     ]
+    },
+    {
+     "id": "fighter.weapon_mastery/level-1",
+     "situation": "Kinds of weapon at level 1.",
+     "inputs": {
+      "fighter_level": 1
+     },
+     "expected": {
+      "kinds": 3
+     },
+     "basis": "stated",
+     "why": "Three kinds.",
+     "math": []
+    },
+    {
+     "id": "fighter.weapon_mastery/ranged",
+     "situation": "Chooses Longbow as one of the three kinds.",
+     "inputs": {
+      "fighter_level": 1
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "Any Simple or Martial weapon, Ranged ones too.",
+     "math": []
+    },
+    {
+     "id": "fighter.weapon_mastery/change-one",
+     "situation": "Changes one of the three kinds after a Long Rest.",
+     "inputs": {
+      "fighter_level": 1
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "One each Long Rest.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "fighter.weapon_mastery"
+  },
+  {
+   "name": "Action Surge",
+   "ruleset_id": [
+    "action_surge_one_use",
+    "action_surge_two_uses"
+   ],
+   "subclass": null,
+   "level": 2,
+   "repeated": null,
+   "changes": [
+    {
+     "level": 17,
+     "what": "two uses before a rest, once on a turn"
+    }
+   ],
+   "book": {
+    "heading": "Level 2: Action Surge",
+    "pages": [
+     48
+    ],
+    "quotes": [
+     "On your turn, you can take one additional action, except the Magic action.",
+     "Once you use this feature, you can’t do so again until you finish a Short or Long Rest. Starting at level 17, you can use it twice before a rest but only once on a turn."
+    ],
+    "related": [
+     {
+      "page": 180,
+      "quote": "The increase equals your Speed after applying any modifiers."
+     }
+    ]
+   },
+   "numbers": {
+    "uses_total": 1,
+    "refill": "Short or Long Rest",
+    "effect": "one more action on your turn, not the Magic action",
+    "cost": "none"
+   },
+   "cases": [
+    {
+     "id": "fighter.action_surge/attack-twice",
+     "situation": "Takes the Attack action, then Attack again.",
+     "inputs": {
+      "fighter_level": 2
+     },
+     "expected": {
+      "attacks": 2,
+      "uses_left": 0
+     },
+     "basis": "derived",
+     "why": "One attack in each action before Extra Attack.",
+     "math": []
+    },
+    {
+     "id": "fighter.action_surge/with-extra-attack",
+     "situation": "Level 5: takes the Attack action, then Attack again with Action Surge.",
+     "inputs": {
+      "fighter_level": 5
+     },
+     "expected": {
+      "attacks": 4
+     },
+     "basis": "derived",
+     "why": "Two in each Attack action.",
+     "math": [
+      "2*2==x['attacks']"
+     ]
+    },
+    {
+     "id": "fighter.action_surge/level-20",
+     "situation": "Level 20: takes the Attack action, then Attack again with Action Surge.",
+     "inputs": {
+      "fighter_level": 20
+     },
+     "expected": {
+      "attacks": 8,
+      "uses_left": 1
+     },
+     "basis": "derived",
+     "why": "Four in each, and level 17 gave a second use.",
+     "math": [
+      "2*4==x['attacks']"
+     ]
+    },
+    {
+     "id": "fighter.action_surge/magic-action",
+     "situation": "Tries to cast a spell that takes an action with the extra action.",
+     "inputs": {
+      "fighter_level": 2,
+      "wizard_level": 3
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Not the Magic action.",
+     "math": []
+    },
+    {
+     "id": "fighter.action_surge/dash",
+     "situation": "Speed 30; takes Dash, then Dash again.",
+     "inputs": {
+      "fighter_level": 2,
+      "speed": 30
+     },
+     "expected": {
+      "movement_this_turn": 90
+     },
+     "basis": "derived",
+     "why": "Each Dash adds the Speed.",
+     "math": [
+      "3*speed==x['movement_this_turn']"
+     ]
+    },
+    {
+     "id": "fighter.action_surge/bonus-action",
+     "situation": "Uses it after taking a Bonus Action.",
+     "inputs": {
+      "fighter_level": 2
+     },
+     "expected": {
+      "bonus_actions_left": 0
+     },
+     "basis": "stated",
+     "why": "It gives an action, not a Bonus Action.",
+     "math": []
+    },
+    {
+     "id": "fighter.action_surge/short-rest",
+     "situation": "Used; finishes a Short Rest.",
+     "inputs": {
+      "fighter_level": 2,
+      "uses_left": 0
+     },
+     "expected": {
+      "uses_left": 1
+     },
+     "basis": "stated",
+     "why": "Short or Long Rest.",
+     "math": []
+    },
+    {
+     "id": "fighter.action_surge/twice-one-turn",
+     "situation": "Level 17 with two uses; tries both on one turn.",
+     "inputs": {
+      "fighter_level": 17,
+      "uses_left": 2
+     },
+     "expected": {
+      "allowed": false,
+      "uses_left": 1
+     },
+     "basis": "stated",
+     "why": "Only once on a turn.",
+     "math": []
+    },
+    {
+     "id": "fighter.action_surge/two-turns",
+     "situation": "Level 17; uses it on two turns running.",
+     "inputs": {
+      "fighter_level": 17,
+      "uses_left": 2
+     },
+     "expected": {
+      "allowed": true,
+      "uses_left": 0
+     },
+     "basis": "stated",
+     "why": "Twice before a rest.",
+     "math": []
+    },
+    {
+     "id": "fighter.action_surge/off-turn",
+     "situation": "Tries to use Action Surge on another creature's turn.",
+     "inputs": {
+      "fighter_level": 2
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "On your turn.",
+     "math": []
+    },
+    {
+     "id": "fighter.action_surge/long-rest",
+     "situation": "Used; finishes a Long Rest.",
+     "inputs": {
+      "fighter_level": 2,
+      "uses_left": 0
+     },
+     "expected": {
+      "uses_left": 1
+     },
+     "basis": "stated",
+     "why": "A Short or Long Rest.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "fighter.action_surge"
+  },
+  {
+   "name": "Tactical Mind",
+   "ruleset_id": "tactical_mind",
+   "subclass": null,
+   "level": 2,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 2: Tactical Mind",
+    "pages": [
+     48
+    ],
+    "quotes": [
+     "When you fail an ability check, you can expend a use of your Second Wind to push yourself toward success. Rather than regaining Hit Points, you roll 1d10 and add the number rolled to the ability check, potentially turning it into a success. If the check still fails, this use of Second Wind isn’t expended."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "trigger": "failing an ability check",
+    "cost": "one use of Second Wind, only if the check then succeeds",
+    "bonus": "1d10",
+    "action": "none"
+   },
+   "cases": [
+    {
+     "id": "fighter.tactical_mind/succeeds",
+     "situation": "A check totals 11 against DC 15; the d10 shows 6.",
+     "inputs": {
+      "fighter_level": 2,
+      "total": 11,
+      "dc": 15,
+      "d10": 6,
+      "second_wind": 2
+     },
+     "expected": {
+      "new_total": 17,
+      "success": true,
+      "second_wind": 1
+     },
+     "basis": "stated",
+     "why": "11 + 6.",
+     "math": [
+      "total+d10==x['new_total']",
+      "x['new_total']>=dc"
+     ]
+    },
+    {
+     "id": "fighter.tactical_mind/still-fails",
+     "situation": "A check totals 11 against DC 15; the d10 shows 2.",
+     "inputs": {
+      "fighter_level": 2,
+      "total": 11,
+      "dc": 15,
+      "d10": 2,
+      "second_wind": 2
+     },
+     "expected": {
+      "new_total": 13,
+      "success": false,
+      "second_wind": 2
+     },
+     "basis": "stated",
+     "why": "The use isn't expended.",
+     "math": [
+      "total+d10==x['new_total']",
+      "x['new_total']<dc"
+     ]
+    },
+    {
+     "id": "fighter.tactical_mind/second-try",
+     "situation": "The d10 shows 2 and the check still fails; tries again on the same check.",
+     "inputs": {
+      "fighter_level": 2,
+      "second_wind": 2
+     },
+     "expected": {
+      "allowed": false,
+      "second_wind": 2
+     },
+     "basis": "ruled",
+     "why": "One try per check.",
+     "math": [],
+     "rests_on": "fighter.tactical_mind/again-on-the-same-check"
+    },
+    {
+     "id": "fighter.tactical_mind/none-left",
+     "situation": "No use of Second Wind left.",
+     "inputs": {
+      "fighter_level": 2,
+      "second_wind": 0
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "stated",
+     "why": "It expends a use.",
+     "math": []
+    },
+    {
+     "id": "fighter.tactical_mind/saving-throw",
+     "situation": "Fails a saving throw.",
+     "inputs": {
+      "fighter_level": 2
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "stated",
+     "why": "Ability checks only.",
+     "math": []
+    },
+    {
+     "id": "fighter.tactical_mind/no-healing",
+     "situation": "Uses it while wounded.",
+     "inputs": {
+      "fighter_level": 2,
+      "hp": 8
+     },
+     "expected": {
+      "hp": 8
+     },
+     "basis": "stated",
+     "why": "Rather than regaining Hit Points.",
+     "math": []
+    },
+    {
+     "id": "fighter.tactical_mind/bonus-action",
+     "situation": "Uses it after spending the Bonus Action.",
+     "inputs": {
+      "fighter_level": 2
+     },
+     "expected": {
+      "can_use": true
+     },
+     "basis": "stated",
+     "why": "It names no action.",
+     "math": []
+    }
+   ],
+   "unsettled": [
+    {
+     "id": "fighter.tactical_mind/again-on-the-same-check",
+     "question": "If the check still fails, can the Fighter try again on the same check, since the use wasn't expended?",
+     "readings": [
+      "No: one attempt per failed check.",
+      "Yes: it is still a failed check and a use is still there."
+     ],
+     "page": 48,
+     "ruling": "Project ruling: one try per check; a failed try isn’t spent and can’t be repeated on that check."
+    }
+   ],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "fighter.tactical_mind"
+  },
+  {
+   "name": "Fighter Subclass",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": 3,
+   "repeated": "every class has one",
+   "changes": [
+    {
+     "level": 7,
+     "what": "subclass feature"
+    },
+    {
+     "level": 10,
+     "what": "subclass feature"
+    },
+    {
+     "level": 15,
+     "what": "subclass feature"
+    },
+    {
+     "level": 18,
+     "what": "subclass feature"
+    }
+   ],
+   "book": {
+    "heading": "Level 3: Fighter Subclass",
+    "pages": [
+     48
+    ],
+    "quotes": [
+     "You gain a Fighter subclass of your choice. The Champion subclass is detailed after this class’s description.",
+     "For the rest of your career, you gain each of your subclass’s features that are of your Fighter level or lower."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "choose": 1,
+    "options": [
+     "Champion"
+    ],
+    "feature_levels": [
+     3,
+     7,
+     10,
+     15,
+     18
+    ]
+   },
+   "cases": [
+    {
+     "id": "fighter.fighter_subclass/choose-at-3",
+     "situation": "Reaches Fighter 3 and chooses Champion.",
+     "inputs": {
+      "fighter_level": 3
+     },
+     "expected": {
+      "gains": [
+       "Improved Critical",
+       "Remarkable Athlete"
+      ]
+     },
+     "basis": "stated",
+     "why": "The subclass's level 3 features.",
+     "math": []
+    },
+    {
+     "id": "fighter.fighter_subclass/level-2",
+     "situation": "Tries to choose at Fighter 2.",
+     "inputs": {
+      "fighter_level": 2
+     },
+     "expected": {
+      "can_choose": false
+     },
+     "basis": "stated",
+     "why": "Level 3.",
+     "math": []
+    },
+    {
+     "id": "fighter.fighter_subclass/two-classes",
+     "situation": "Fighter 3 with 6 levels in another class.",
+     "inputs": {
+      "fighter_level": 3,
+      "character_level": 9
+     },
+     "expected": {
+      "highest_subclass_feature_level": 3
+     },
+     "basis": "stated",
+     "why": "The Fighter level counts, not the character level.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "fighter.fighter_subclass"
+  },
+  {
+   "name": "Ability Score Improvement",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": 4,
+   "repeated": "every class has one",
+   "changes": [
+    {
+     "level": 6,
+     "what": "another feat"
+    },
+    {
+     "level": 8,
+     "what": "another feat"
+    },
+    {
+     "level": 12,
+     "what": "another feat"
+    },
+    {
+     "level": 14,
+     "what": "another feat"
+    },
+    {
+     "level": 16,
+     "what": "another feat"
+    }
+   ],
+   "book": {
+    "heading": "Level 4: Ability Score Improvement",
+    "pages": [
+     48
+    ],
+    "quotes": [
+     "You gain the Ability Score Improvement feat (see “Feats”) or another feat of your choice for which you qualify. You gain this feature again at Fighter levels 6, 8, 12, 14, and 16."
+    ],
+    "related": [
+     {
+      "page": 87,
+      "quote": "This feat can’t increase an ability score above 20."
+     },
+     {
+      "page": 23,
+      "quote": "When your Constitution modifier increases by 1, your Hit Point maximum increases by 1 for each level you have attained."
+     }
+    ]
+   },
+   "numbers": {
+    "gain": "one feat",
+    "feat": "+2 to one score or +1 to two",
+    "maximum": 20,
+    "levels": [
+     4,
+     6,
+     8,
+     12,
+     14,
+     16
+    ]
+   },
+   "cases": [
+    {
+     "id": "fighter.ability_score_improvement/two-to-one",
+     "situation": "Strength 16, +2 to Strength.",
+     "inputs": {
+      "fighter_level": 4,
+      "str": 16
+     },
+     "expected": {
+      "str": 18,
+      "modifier": 4
+     },
+     "basis": "derived",
+     "why": "A score of 18 gives +4.",
+     "math": [
+      "str+2==x['str']",
+      "mod(x['str'])==x['modifier']"
+     ]
+    },
+    {
+     "id": "fighter.ability_score_improvement/one-to-two",
+     "situation": "Strength 17 and Constitution 13, +1 to each.",
+     "inputs": {
+      "fighter_level": 4,
+      "str": 17,
+      "con": 13
+     },
+     "expected": {
+      "str": 18,
+      "con": 14,
+      "hit_point_maximum_gain": 4
+     },
+     "basis": "derived",
+     "why": "The Constitution modifier rises from +1 to +2, worth 1 Hit Point for each of 4 levels.",
+     "math": [
+      "(mod(x['con'])-mod(con))*level==x['hit_point_maximum_gain']"
+     ]
+    },
+    {
+     "id": "fighter.ability_score_improvement/maximum",
+     "situation": "Strength 19; puts +2 into Strength.",
+     "inputs": {
+      "fighter_level": 4,
+      "str": 19
+     },
+     "expected": {
+      "str": 20
+     },
+     "basis": "derived",
+     "why": "This feat can't raise a score above 20.",
+     "math": [
+      "min(str+2,20)==x['str']"
+     ]
+    },
+    {
+     "id": "fighter.ability_score_improvement/count",
+     "situation": "Feats from this feature by Fighter 16.",
+     "inputs": {
+      "fighter_level": 16
+     },
+     "expected": {
+      "count": 6
+     },
+     "basis": "stated",
+     "why": "Levels 4, 6, 8, 12, 14, and 16.",
+     "math": []
+    },
+    {
+     "id": "fighter.ability_score_improvement/between",
+     "situation": "Feats from this feature at Fighter 5, the level before the second.",
+     "inputs": {
+      "fighter_level": 5
+     },
+     "expected": {
+      "count": 1
+     },
+     "basis": "stated",
+     "why": "The second comes at level 6.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "fighter.ability_score_improvement"
+  },
+  {
+   "name": "Extra Attack",
+   "ruleset_id": "extra_attack",
+   "subclass": null,
+   "level": 5,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 5: Extra Attack",
+    "pages": [
+     48
+    ],
+    "quotes": [
+     "You can attack twice instead of once whenever you take the Attack action on your turn."
+    ],
+    "related": [
+     {
+      "page": 177,
+      "quote": "you can use some or all of that movement to move between those attacks"
+     }
+    ]
+   },
+   "numbers": {
+    "attacks": 2,
+    "applies_to": "the Attack action on your own turn",
+    "cost": "part of the action"
+   },
+   "cases": [
+    {
+     "id": "fighter.extra_attack/attack-action",
+     "situation": "Takes the Attack action.",
+     "inputs": {
+      "fighter_level": 5
+     },
+     "expected": {
+      "attacks": 2
+     },
+     "basis": "stated",
+     "why": "Stated number.",
+     "math": []
+    },
+    {
+     "id": "fighter.extra_attack/opportunity-attack",
+     "situation": "Makes an Opportunity Attack on another creature's turn.",
+     "inputs": {
+      "fighter_level": 5
+     },
+     "expected": {
+      "attacks": 1
+     },
+     "basis": "derived",
+     "why": "That is a Reaction, not the Attack action.",
+     "math": []
+    },
+    {
+     "id": "fighter.extra_attack/readied",
+     "situation": "Readies the Attack action and it triggers on another creature's turn.",
+     "inputs": {
+      "fighter_level": 5
+     },
+     "expected": {
+      "attacks": 1
+     },
+     "basis": "stated",
+     "why": "It isn't the Attack action on your turn.",
+     "math": []
+    },
+    {
+     "id": "fighter.extra_attack/move-between",
+     "situation": "Speed 30; moves 10 ft, attacks, and moves again before the next attack.",
+     "inputs": {
+      "fighter_level": 5,
+      "speed": 30,
+      "moved": 10
+     },
+     "expected": {
+      "movement_left": 20
+     },
+     "basis": "derived",
+     "why": "Movement can be split between the attacks.",
+     "math": [
+      "speed-moved==x['movement_left']"
+     ]
+    },
+    {
+     "id": "fighter.extra_attack/two-classes",
+     "situation": "Fighter 5 / Barbarian 5, Extra Attack from both.",
+     "inputs": {
+      "fighter_level": 5,
+      "barbarian_level": 5
+     },
+     "expected": {
+      "attacks": 2
+     },
+     "basis": "derived",
+     "why": "The features don't stack.",
+     "math": []
+    },
+    {
+     "id": "fighter.extra_attack/level-4",
+     "situation": "Level 4.",
+     "inputs": {
+      "fighter_level": 4
+     },
+     "expected": {
+      "attacks": 1
+     },
+     "basis": "stated",
+     "why": "Level 5.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "fighter.extra_attack"
+  },
+  {
+   "name": "Tactical Shift",
+   "ruleset_id": "tactical_shift",
+   "subclass": null,
+   "level": 5,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 5: Tactical Shift",
+    "pages": [
+     48
+    ],
+    "quotes": [
+     "Whenever you activate your Second Wind with a Bonus Action, you can move up to half your Speed without provoking Opportunity Attacks."
+    ],
+    "related": [
+     {
+      "page": 187,
+      "quote": "round down if you end up with a fraction"
+     }
+    ]
+   },
+   "numbers": {
+    "trigger": "Second Wind used as a Bonus Action",
+    "movement": "half Speed",
+    "opportunity_attacks": "none provoked"
+   },
+   "cases": [
+    {
+     "id": "fighter.tactical_shift/shift",
+     "situation": "Speed 30, all movement already used; uses Second Wind next to an enemy.",
+     "inputs": {
+      "fighter_level": 5,
+      "speed": 30
+     },
+     "expected": {
+      "extra_movement": 15,
+      "opportunity_attacks_provoked": 0
+     },
+     "basis": "derived",
+     "why": "Half of 30, apart from the turn's own movement.",
+     "math": [
+      "half(speed)==x['extra_movement']"
+     ]
+    },
+    {
+     "id": "fighter.tactical_shift/odd-speed",
+     "situation": "Speed 25.",
+     "inputs": {
+      "fighter_level": 5,
+      "speed": 25
+     },
+     "expected": {
+      "extra_movement": 12
+     },
+     "basis": "derived",
+     "why": "Rounded down.",
+     "math": [
+      "half(speed)==x['extra_movement']"
+     ]
+    },
+    {
+     "id": "fighter.tactical_shift/tactical-mind",
+     "situation": "Expends Second Wind through Tactical Mind.",
+     "inputs": {
+      "fighter_level": 5
+     },
+     "expected": {
+      "extra_movement": 0
+     },
+     "basis": "stated",
+     "why": "Only when activated with a Bonus Action.",
+     "math": []
+    },
+    {
+     "id": "fighter.tactical_shift/level-4",
+     "situation": "Level 4 uses Second Wind.",
+     "inputs": {
+      "fighter_level": 4
+     },
+     "expected": {
+      "extra_movement": 0
+     },
+     "basis": "stated",
+     "why": "Level 5.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "fighter.tactical_shift"
+  },
+  {
+   "name": "Indomitable",
+   "ruleset_id": [
+    "indomitable_one_use",
+    "indomitable_two_uses",
+    "indomitable_three_uses"
+   ],
+   "subclass": null,
+   "level": 9,
+   "repeated": null,
+   "changes": [
+    {
+     "level": 13,
+     "what": "two uses"
+    },
+    {
+     "level": 17,
+     "what": "three uses"
+    }
+   ],
+   "book": {
+    "heading": "Level 9: Indomitable",
+    "pages": [
+     48
+    ],
+    "quotes": [
+     "If you fail a saving throw, you can reroll it with a bonus equal to your Fighter level. You must use the new roll, and you can’t use this feature again until you finish a Long Rest.",
+     "You can use this feature twice before a Long Rest starting at level 13 and three times before a Long Rest starting at level 17."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "trigger": "failing a saving throw",
+    "bonus": "Fighter level",
+    "uses_total": 1,
+    "refill": "Long Rest"
+   },
+   "cases": [
+    {
+     "id": "fighter.indomitable/reroll",
+     "situation": "A Wisdom save (+1) against DC 16 fails; the new d20 shows 8.",
+     "inputs": {
+      "fighter_level": 9,
+      "wis": 12,
+      "dc": 16,
+      "d20": 8
+     },
+     "expected": {
+      "total": 18,
+      "success": true,
+      "uses_left": 0
+     },
+     "basis": "stated",
+     "why": "8 + 1 + 9.",
+     "math": [
+      "d20+mod(wis)+fighter_level==x['total']",
+      "x['total']>=dc"
+     ]
+    },
+    {
+     "id": "fighter.indomitable/worse-roll",
+     "situation": "The new d20 shows 2.",
+     "inputs": {
+      "fighter_level": 9,
+      "wis": 12,
+      "dc": 16,
+      "d20": 2
+     },
+     "expected": {
+      "total": 12,
+      "success": false,
+      "uses_left": 0
+     },
+     "basis": "stated",
+     "why": "The new roll must be used, and the use is spent.",
+     "math": [
+      "d20+mod(wis)+fighter_level==x['total']"
+     ]
+    },
+    {
+     "id": "fighter.indomitable/proficient-save",
+     "situation": "A Constitution save (proficient) fails; the new d20 shows 5.",
+     "inputs": {
+      "fighter_level": 9,
+      "con": 16,
+      "d20": 5
+     },
+     "expected": {
+      "total": 21
+     },
+     "basis": "derived",
+     "why": "5 + 3 + 4 + 9.",
+     "math": [
+      "d20+mod(con)+pb(level)+fighter_level==x['total']"
+     ]
+    },
+    {
+     "id": "fighter.indomitable/short-rest",
+     "situation": "Used; finishes a Short Rest.",
+     "inputs": {
+      "fighter_level": 9,
+      "uses_left": 0
+     },
+     "expected": {
+      "uses_left": 0
+     },
+     "basis": "stated",
+     "why": "Long Rest only.",
+     "math": []
+    },
+    {
+     "id": "fighter.indomitable/level-13",
+     "situation": "Uses at level 13.",
+     "inputs": {
+      "fighter_level": 13
+     },
+     "expected": {
+      "uses_total": 2
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": []
+    },
+    {
+     "id": "fighter.indomitable/level-17",
+     "situation": "Uses at level 17.",
+     "inputs": {
+      "fighter_level": 17
+     },
+     "expected": {
+      "uses_total": 3
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": []
+    },
+    {
+     "id": "fighter.indomitable/second-use-same-save",
+     "situation": "Level 13 with two uses; the first reroll of a save also fails.",
+     "inputs": {
+      "fighter_level": 13,
+      "uses_left": 1
+     },
+     "expected": {
+      "can_reroll_again": true,
+      "uses_left": 0
+     },
+     "basis": "ruled",
+     "why": "It is still a failed save.",
+     "math": [
+      "uses_left-1==x['uses_left']"
+     ],
+     "rests_on": "fighter.indomitable/again-on-the-same-save"
+    },
+    {
+     "id": "fighter.indomitable/ability-check",
+     "situation": "Fails an ability check.",
+     "inputs": {
+      "fighter_level": 9
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "stated",
+     "why": "Saving throws only.",
+     "math": []
+    },
+    {
+     "id": "fighter.indomitable/two-classes",
+     "situation": "Fighter 9 / Rogue 3; a Wisdom save (+1) is rerolled and shows 8.",
+     "inputs": {
+      "fighter_level": 9,
+      "rogue_level": 3,
+      "wis": 12,
+      "d20": 8
+     },
+     "expected": {
+      "total": 18
+     },
+     "basis": "stated",
+     "why": "Fighter level, not character level.",
+     "math": [
+      "d20+mod(wis)+fighter_level==x['total']"
+     ]
+    }
+   ],
+   "unsettled": [
+    {
+     "id": "fighter.indomitable/again-on-the-same-save",
+     "question": "From level 13, can a second use reroll the same save if the first reroll also fails?",
+     "readings": [
+      "Yes: it is a failed saving throw and a use is left.",
+      "No: “you must use the new roll” settles that save."
+     ],
+     "page": 48,
+     "ruling": "Project ruling: yes, and it costs that use."
+    }
+   ],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "fighter.indomitable"
+  },
+  {
+   "name": "Tactical Master",
+   "ruleset_id": "tactical_master",
+   "subclass": null,
+   "level": 9,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 9: Tactical Master",
+    "pages": [
+     48
+    ],
+    "quotes": [
+     "When you attack with a weapon whose mastery property you can use, you can replace that property with the Push, Sap, or Slow property for that attack."
+    ],
+    "related": [
+     {
+      "page": 90,
+      "quote": "you can push the creature up to 10 feet straight away from yourself if it is Large or smaller"
+     }
+    ]
+   },
+   "numbers": {
+    "options": [
+     "Push",
+     "Sap",
+     "Slow"
+    ],
+    "needs": "a weapon whose mastery the Fighter can use",
+    "lasts": "that attack"
+   },
+   "cases": [
+    {
+     "id": "fighter.tactical_master/push",
+     "situation": "Greatsword (Graze) is a chosen kind; swaps in Push and hits a Large target.",
+     "inputs": {
+      "fighter_level": 9
+     },
+     "expected": {
+      "pushed_up_to": 10
+     },
+     "basis": "derived",
+     "why": "Push moves a Large or smaller creature up to 10 ft.",
+     "math": []
+    },
+    {
+     "id": "fighter.tactical_master/push-huge",
+     "situation": "Greatsword (Graze) is a chosen kind; swaps in Push and hits a Huge target.",
+     "inputs": {
+      "fighter_level": 9
+     },
+     "expected": {
+      "pushed_up_to": 0
+     },
+     "basis": "derived",
+     "why": "Large or smaller.",
+     "math": []
+    },
+    {
+     "id": "fighter.tactical_master/swap-and-miss",
+     "situation": "Greatsword; swaps in Sap for the attack and misses.",
+     "inputs": {
+      "fighter_level": 9,
+      "str": 20
+     },
+     "expected": {
+      "graze_damage": 0,
+      "sapped": false
+     },
+     "basis": "derived",
+     "why": "Sap has replaced Graze for that attack, and Sap needs a hit.",
+     "math": []
+    },
+    {
+     "id": "fighter.tactical_master/slow",
+     "situation": "Swaps in Slow; hits and deals damage to a creature with Speed 30.",
+     "inputs": {
+      "fighter_level": 9,
+      "speed": 30
+     },
+     "expected": {
+      "target_speed": 20,
+      "until": "the start of the Fighter's next turn"
+     },
+     "basis": "derived",
+     "why": "Less 10 ft.",
+     "math": [
+      "speed-10==x['target_speed']"
+     ]
+    },
+    {
+     "id": "fighter.tactical_master/not-chosen",
+     "situation": "Attacks with a weapon that isn't a chosen kind.",
+     "inputs": {
+      "fighter_level": 9
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "stated",
+     "why": "It must be a mastery the Fighter can use.",
+     "math": []
+    },
+    {
+     "id": "fighter.tactical_master/next-attack",
+     "situation": "Greatsword (Graze) is a chosen kind; swaps in Push for the first attack of the turn and nothing for the second.",
+     "inputs": {
+      "fighter_level": 9
+     },
+     "expected": {
+      "first_mastery": "Push",
+      "second_mastery": "Graze"
+     },
+     "basis": "stated",
+     "why": "The swap is for that attack only.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "fighter.tactical_master"
+  },
+  {
+   "name": "Two Extra Attacks",
+   "ruleset_id": "two_extra_attacks",
+   "subclass": null,
+   "level": 11,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 11: Two Extra Attacks",
+    "pages": [
+     48
+    ],
+    "quotes": [
+     "You can attack three times instead of once whenever you take the Attack action on your turn."
+    ],
+    "related": [
+     {
+      "page": 177,
+      "quote": "you can use some or all of that movement to move between those attacks"
+     }
+    ]
+   },
+   "numbers": {
+    "attacks": 3,
+    "applies_to": "the Attack action on your own turn",
+    "cost": "part of the action"
+   },
+   "cases": [
+    {
+     "id": "fighter.two_extra_attacks/attack-action",
+     "situation": "Takes the Attack action.",
+     "inputs": {
+      "fighter_level": 11
+     },
+     "expected": {
+      "attacks": 3
+     },
+     "basis": "stated",
+     "why": "Stated number.",
+     "math": []
+    },
+    {
+     "id": "fighter.two_extra_attacks/opportunity-attack",
+     "situation": "Makes an Opportunity Attack on another creature's turn.",
+     "inputs": {
+      "fighter_level": 11
+     },
+     "expected": {
+      "attacks": 1
+     },
+     "basis": "derived",
+     "why": "That is a Reaction, not the Attack action.",
+     "math": []
+    },
+    {
+     "id": "fighter.two_extra_attacks/readied",
+     "situation": "Readies the Attack action and it triggers on another creature's turn.",
+     "inputs": {
+      "fighter_level": 11
+     },
+     "expected": {
+      "attacks": 1
+     },
+     "basis": "stated",
+     "why": "It isn't the Attack action on your turn.",
+     "math": []
+    },
+    {
+     "id": "fighter.two_extra_attacks/move-between",
+     "situation": "Speed 30; moves 10 ft, attacks, and moves again before the next attack.",
+     "inputs": {
+      "fighter_level": 11,
+      "speed": 30,
+      "moved": 10
+     },
+     "expected": {
+      "movement_left": 20
+     },
+     "basis": "derived",
+     "why": "Movement can be split between the attacks.",
+     "math": [
+      "speed-moved==x['movement_left']"
+     ]
+    },
+    {
+     "id": "fighter.two_extra_attacks/action-surge",
+     "situation": "Attack action, then Attack again with Action Surge.",
+     "inputs": {
+      "fighter_level": 11
+     },
+     "expected": {
+      "attacks": 6
+     },
+     "basis": "derived",
+     "why": "Three in each.",
+     "math": [
+      "2*3==x['attacks']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "fighter.two_extra_attacks"
+  },
+  {
+   "name": "Studied Attacks",
+   "ruleset_id": "studied_attacks",
+   "subclass": null,
+   "level": 13,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 13: Studied Attacks",
+    "pages": [
+     48
+    ],
+    "quotes": [
+     "If you make an attack roll against a creature and miss, you have Advantage on your next attack roll against that creature before the end of your next turn."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "trigger": "missing a creature with an attack roll",
+    "effect": "Advantage on the next attack roll against it",
+    "until": "the end of your next turn"
+   },
+   "cases": [
+    {
+     "id": "fighter.studied_attacks/same-turn",
+     "situation": "Misses, then attacks the same creature again and hits, then attacks it a third time.",
+     "inputs": {
+      "fighter_level": 13
+     },
+     "expected": {
+      "second_has_advantage": true,
+      "third_has_advantage": false
+     },
+     "basis": "stated",
+     "why": "Only the next attack roll.",
+     "math": []
+    },
+    {
+     "id": "fighter.studied_attacks/miss-twice",
+     "situation": "Misses with the first and second attacks on the same creature.",
+     "inputs": {
+      "fighter_level": 13
+     },
+     "expected": {
+      "third_has_advantage": true
+     },
+     "basis": "stated",
+     "why": "The second miss sets it up again.",
+     "math": []
+    },
+    {
+     "id": "fighter.studied_attacks/other-creature",
+     "situation": "Misses one creature, then attacks another.",
+     "inputs": {
+      "fighter_level": 13
+     },
+     "expected": {
+      "has_advantage": false
+     },
+     "basis": "stated",
+     "why": "Against that creature only.",
+     "math": []
+    },
+    {
+     "id": "fighter.studied_attacks/next-turn",
+     "situation": "Misses with the last attack; attacks the same creature first on the next turn.",
+     "inputs": {
+      "fighter_level": 13
+     },
+     "expected": {
+      "has_advantage": true
+     },
+     "basis": "stated",
+     "why": "It lasts to the end of the next turn.",
+     "math": []
+    },
+    {
+     "id": "fighter.studied_attacks/expired",
+     "situation": "Misses, makes no attack on the next turn, then attacks the turn after.",
+     "inputs": {
+      "fighter_level": 13
+     },
+     "expected": {
+      "has_advantage": false
+     },
+     "basis": "stated",
+     "why": "It has run out.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "fighter.studied_attacks"
+  },
+  {
+   "name": "Epic Boon",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": 19,
+   "repeated": "every class has one",
+   "changes": [],
+   "book": {
+    "heading": "Level 19: Epic Boon",
+    "pages": [
+     48
+    ],
+    "quotes": [
+     "You gain an Epic Boon feat (see “Feats”) or another feat of your choice for which you qualify. Boon of Combat Prowess is recommended."
+    ],
+    "related": [
+     {
+      "page": 88,
+      "quote": "When you miss with an attack roll, you can hit instead. Once you use this benefit, you can’t use it again until the start of your next turn."
+     }
+    ]
+   },
+   "numbers": {
+    "gain": "one feat",
+    "recommended": "Boon of Combat Prowess",
+    "boon_score": "+1 to one score the feat allows, to a maximum of 30"
+   },
+   "cases": [
+    {
+     "id": "fighter.epic_boon/peerless-aim",
+     "situation": "Boon of Combat Prowess; misses with an attack roll and uses Peerless Aim.",
+     "inputs": {
+      "fighter_level": 19
+     },
+     "expected": {
+      "hits": true
+     },
+     "basis": "derived",
+     "why": "A miss becomes a hit.",
+     "math": []
+    },
+    {
+     "id": "fighter.epic_boon/second-time",
+     "situation": "Misses again before the start of the next turn.",
+     "inputs": {
+      "fighter_level": 19
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "derived",
+     "why": "Once until the start of your next turn.",
+     "math": []
+    },
+    {
+     "id": "fighter.epic_boon/above-20",
+     "situation": "Strength 20; raises Strength with the boon.",
+     "inputs": {
+      "fighter_level": 19,
+      "str": 20
+     },
+     "expected": {
+      "str": 21,
+      "modifier": 5
+     },
+     "basis": "derived",
+     "why": "Maximum 30.",
+     "math": [
+      "str+1==x['str']",
+      "mod(x['str'])==x['modifier']"
+     ]
+    },
+    {
+     "id": "fighter.epic_boon/level-18",
+     "situation": "Tries to take an Epic Boon feat at level 18.",
+     "inputs": {
+      "fighter_level": 18
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "derived",
+     "why": "Epic Boon feats need level 19.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "fighter.epic_boon"
+  },
+  {
+   "name": "Three Extra Attacks",
+   "ruleset_id": "three_extra_attacks",
+   "subclass": null,
+   "level": 20,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 20: Three Extra Attacks",
+    "pages": [
+     48
+    ],
+    "quotes": [
+     "You can attack four times instead of once whenever you take the Attack action on your turn."
+    ],
+    "related": [
+     {
+      "page": 177,
+      "quote": "you can use some or all of that movement to move between those attacks"
+     }
+    ]
+   },
+   "numbers": {
+    "attacks": 4,
+    "applies_to": "the Attack action on your own turn",
+    "cost": "part of the action"
+   },
+   "cases": [
+    {
+     "id": "fighter.three_extra_attacks/attack-action",
+     "situation": "Takes the Attack action.",
+     "inputs": {
+      "fighter_level": 20
+     },
+     "expected": {
+      "attacks": 4
+     },
+     "basis": "stated",
+     "why": "Stated number.",
+     "math": []
+    },
+    {
+     "id": "fighter.three_extra_attacks/opportunity-attack",
+     "situation": "Makes an Opportunity Attack on another creature's turn.",
+     "inputs": {
+      "fighter_level": 20
+     },
+     "expected": {
+      "attacks": 1
+     },
+     "basis": "derived",
+     "why": "That is a Reaction, not the Attack action.",
+     "math": []
+    },
+    {
+     "id": "fighter.three_extra_attacks/readied",
+     "situation": "Readies the Attack action and it triggers on another creature's turn.",
+     "inputs": {
+      "fighter_level": 20
+     },
+     "expected": {
+      "attacks": 1
+     },
+     "basis": "stated",
+     "why": "It isn't the Attack action on your turn.",
+     "math": []
+    },
+    {
+     "id": "fighter.three_extra_attacks/move-between",
+     "situation": "Speed 30; moves 10 ft, attacks, and moves again before the next attack.",
+     "inputs": {
+      "fighter_level": 20,
+      "speed": 30,
+      "moved": 10
+     },
+     "expected": {
+      "movement_left": 20
+     },
+     "basis": "derived",
+     "why": "Movement can be split between the attacks.",
+     "math": [
+      "speed-moved==x['movement_left']"
+     ]
+    },
+    {
+     "id": "fighter.three_extra_attacks/level-19",
+     "situation": "Level 19.",
+     "inputs": {
+      "fighter_level": 19
+     },
+     "expected": {
+      "attacks": 3
+     },
+     "basis": "derived",
+     "why": "Level 20.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "fighter.three_extra_attacks"
+  },
+  {
+   "name": "Improved Critical",
+   "ruleset_id": null,
+   "subclass": "champion",
+   "level": 3,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 3: Improved Critical",
+    "pages": [
+     49
+    ],
+    "quotes": [
+     "Your attack rolls with weapons and Unarmed Strikes can score a Critical Hit on a roll of 19 or 20 on the d20."
+    ],
+    "related": [
+     {
+      "page": 16,
+      "quote": "Roll the attack’s damage dice twice, add them together, and add any relevant modifiers as normal."
+     },
+     {
+      "page": 179,
+      "quote": "If you roll a 20 on the d20 for an attack roll, you score a Critical Hit, and the attack hits regardless of any modifiers or the target’s AC."
+     }
+    ]
+   },
+   "numbers": {
+    "critical_on": [
+     19,
+     20
+    ],
+    "applies_to": "weapons and Unarmed Strikes"
+   },
+   "cases": [
+    {
+     "id": "fighter.champion.improved_critical/nineteen",
+     "situation": "A Greatsword attack shows 19 and hits.",
+     "inputs": {
+      "fighter_level": 3,
+      "str": 16
+     },
+     "expected": {
+      "critical": true,
+      "weapon_dice": "4d6",
+      "flat": 3
+     },
+     "basis": "derived",
+     "why": "2d6 rolled twice, Strength once.",
+     "math": [
+      "mod(str)==x['flat']"
+     ]
+    },
+    {
+     "id": "fighter.champion.improved_critical/eighteen",
+     "situation": "The d20 shows 18.",
+     "inputs": {
+      "fighter_level": 3
+     },
+     "expected": {
+      "critical": false
+     },
+     "basis": "stated",
+     "why": "19 or 20.",
+     "math": []
+    },
+    {
+     "id": "fighter.champion.improved_critical/nineteen-short",
+     "situation": "The d20 shows 19 against AC 25.",
+     "inputs": {
+      "fighter_level": 3,
+      "str": 16,
+      "d20": 19,
+      "ac": 25
+     },
+     "expected": {
+      "total": 24,
+      "hits": false,
+      "critical": false
+     },
+     "basis": "ruled",
+     "why": "19 + 3 + 2 doesn't reach 25.",
+     "math": [
+      "d20+mod(str)+pb(level)==x['total']",
+      "x['total']<ac"
+     ],
+     "rests_on": "fighter.champion.improved_critical/nineteen-always-hits"
+    },
+    {
+     "id": "fighter.champion.improved_critical/spell",
+     "situation": "A spell attack shows 19.",
+     "inputs": {
+      "fighter_level": 3,
+      "wizard_level": 1
+     },
+     "expected": {
+      "critical": false
+     },
+     "basis": "stated",
+     "why": "Weapons and Unarmed Strikes only.",
+     "math": []
+    },
+    {
+     "id": "fighter.champion.improved_critical/disadvantage",
+     "situation": "At Disadvantage; the d20s show 19 and 12.",
+     "inputs": {
+      "fighter_level": 3,
+      "d20": [
+       19,
+       12
+      ]
+     },
+     "expected": {
+      "d20_used": 12,
+      "critical": false
+     },
+     "basis": "derived",
+     "why": "The lower roll is used.",
+     "math": [
+      "min(d20)==x['d20_used']"
+     ]
+    },
+    {
+     "id": "fighter.champion.improved_critical/unarmed",
+     "situation": "An Unarmed Strike shows 19 and hits, Strength 16.",
+     "inputs": {
+      "fighter_level": 3,
+      "str": 16
+     },
+     "expected": {
+      "critical": true,
+      "damage": 4
+     },
+     "basis": "derived",
+     "why": "An Unarmed Strike deals 1 + Strength and has no dice to roll twice.",
+     "math": [
+      "1+mod(str)==x['damage']"
+     ]
+    }
+   ],
+   "unsettled": [
+    {
+     "id": "fighter.champion.improved_critical/nineteen-always-hits",
+     "question": "Does a 19 hit an AC the total doesn't reach?",
+     "readings": [
+      "Yes: it scores a Critical Hit, and a Critical Hit hits regardless of AC.",
+      "No: only a rolled 20 hits regardless; a 19 is critical only if it hits."
+     ],
+     "page": [
+      49,
+      179
+     ],
+     "ruling": "Project ruling: a 19 is a Critical Hit only when the attack hits; only a rolled 20 hits whatever the AC."
+    }
+   ],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "fighter.champion.improved_critical"
+  },
+  {
+   "name": "Remarkable Athlete",
+   "ruleset_id": null,
+   "subclass": "champion",
+   "level": 3,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 3: Remarkable Athlete",
+    "pages": [
+     49
+    ],
+    "quotes": [
+     "you have Advantage on Initiative rolls and Strength (Athletics) checks",
+     "immediately after you score a Critical Hit, you can move up to half your Speed without provoking Opportunity Attacks"
+    ],
+    "related": [
+     {
+      "page": 8,
+      "quote": "If circumstances cause a roll to have both Advantage and Disadvantage, the roll has neither of them, and you roll one d20."
+     }
+    ]
+   },
+   "numbers": {
+    "advantage_on": [
+     "Initiative",
+     "Strength (Athletics) checks"
+    ],
+    "after_critical": "move up to half Speed, no Opportunity Attacks"
+   },
+   "cases": [
+    {
+     "id": "fighter.champion.remarkable_athlete/initiative",
+     "situation": "Dexterity 14; the d20s show 5 and 13.",
+     "inputs": {
+      "fighter_level": 3,
+      "dex": 14,
+      "d20": [
+       5,
+       13
+      ]
+     },
+     "expected": {
+      "initiative": 15
+     },
+     "basis": "stated",
+     "why": "13 + 2.",
+     "math": [
+      "max(d20)+mod(dex)==x['initiative']"
+     ]
+    },
+    {
+     "id": "fighter.champion.remarkable_athlete/surprised",
+     "situation": "Surprised; the d20 shows 5.",
+     "inputs": {
+      "fighter_level": 3,
+      "dex": 14,
+      "d20": 5
+     },
+     "expected": {
+      "d20s_rolled": 1,
+      "initiative": 7
+     },
+     "basis": "derived",
+     "why": "Surprise gives Disadvantage, which cancels it.",
+     "math": [
+      "d20+mod(dex)==x['initiative']"
+     ]
+    },
+    {
+     "id": "fighter.champion.remarkable_athlete/critical-move",
+     "situation": "Speed 30, all movement used; scores a Critical Hit.",
+     "inputs": {
+      "fighter_level": 3,
+      "speed": 30
+     },
+     "expected": {
+      "extra_movement": 15,
+      "opportunity_attacks_provoked": 0
+     },
+     "basis": "stated",
+     "why": "Half of 30.",
+     "math": [
+      "half(speed)==x['extra_movement']"
+     ]
+    },
+    {
+     "id": "fighter.champion.remarkable_athlete/critical-off-turn",
+     "situation": "Scores a Critical Hit with an Opportunity Attack.",
+     "inputs": {
+      "fighter_level": 3,
+      "speed": 30
+     },
+     "expected": {
+      "extra_movement": 15
+     },
+     "basis": "derived",
+     "why": "Immediately after the Critical Hit, on any turn.",
+     "math": [
+      "half(speed)==x['extra_movement']"
+     ]
+    },
+    {
+     "id": "fighter.champion.remarkable_athlete/other-strength-check",
+     "situation": "A plain Strength check to force a door.",
+     "inputs": {
+      "fighter_level": 3
+     },
+     "expected": {
+      "advantage": false
+     },
+     "basis": "stated",
+     "why": "Strength (Athletics) checks only.",
+     "math": []
+    },
+    {
+     "id": "fighter.champion.remarkable_athlete/athletics",
+     "situation": "A Strength (Athletics) check with proficiency; Strength 16, the d20s show 5 and 13.",
+     "inputs": {
+      "fighter_level": 3,
+      "str": 16,
+      "d20": [
+       5,
+       13
+      ]
+     },
+     "expected": {
+      "total": 18
+     },
+     "basis": "derived",
+     "why": "Advantage takes the 13; 13 + 3 + 2.",
+     "math": [
+      "max(d20)+mod(str)+pb(level)==x['total']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "fighter.champion.remarkable_athlete"
+  },
+  {
+   "name": "Additional Fighting Style",
+   "ruleset_id": null,
+   "subclass": "champion",
+   "level": 7,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 7: Additional Fighting Style",
+    "pages": [
+     49
+    ],
+    "quotes": [
+     "You gain another Fighting Style feat of your choice."
+    ],
+    "related": [
+     {
+      "page": 87,
+      "quote": "A feat can be taken only once unless its description states otherwise in a “Repeatable” subsection."
+     }
+    ]
+   },
+   "numbers": {
+    "gain": "a second Fighting Style feat"
+   },
+   "cases": [
+    {
+     "id": "fighter.champion.additional_fighting_style/two-styles",
+     "situation": "Has Defense and takes Archery; wears Chain Mail (AC 16) and shoots a Longbow, Dexterity 16.",
+     "inputs": {
+      "fighter_level": 7,
+      "armor_ac": 16,
+      "dex": 16
+     },
+     "expected": {
+      "ac": 17,
+      "attack_bonus": 8
+     },
+     "basis": "derived",
+     "why": "Both work; +3, +3 and +2.",
+     "math": [
+      "armor_ac+1==x['ac']",
+      "mod(dex)+pb(level)+2==x['attack_bonus']"
+     ]
+    },
+    {
+     "id": "fighter.champion.additional_fighting_style/same-again",
+     "situation": "Tries to take Defense a second time.",
+     "inputs": {
+      "fighter_level": 7
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "derived",
+     "why": "A feat can be taken once unless it says Repeatable.",
+     "math": []
+    },
+    {
+     "id": "fighter.champion.additional_fighting_style/level-6",
+     "situation": "Styles at level 6.",
+     "inputs": {
+      "fighter_level": 6
+     },
+     "expected": {
+      "styles": 1
+     },
+     "basis": "derived",
+     "why": "Level 7.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "fighter.champion.additional_fighting_style"
+  },
+  {
+   "name": "Heroic Warrior",
+   "ruleset_id": null,
+   "subclass": "champion",
+   "level": 10,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 10: Heroic Warrior",
+    "pages": [
+     49
+    ],
+    "quotes": [
+     "During combat, you can give yourself Heroic Inspiration whenever you start your turn without it."
+    ],
+    "related": [
+     {
+      "page": 8,
+      "quote": "You can never have more than one instance of Heroic Inspiration."
+     }
+    ]
+   },
+   "numbers": {
+    "trigger": "starting your turn in combat without Heroic Inspiration",
+    "gain": "Heroic Inspiration",
+    "how_often": "no limit"
+   },
+   "cases": [
+    {
+     "id": "fighter.champion.heroic_warrior/gain",
+     "situation": "Starts a turn in combat without it.",
+     "inputs": {
+      "fighter_level": 10
+     },
+     "expected": {
+      "heroic_inspiration": 1
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": []
+    },
+    {
+     "id": "fighter.champion.heroic_warrior/every-turn",
+     "situation": "Spends it on each turn for three turns.",
+     "inputs": {
+      "fighter_level": 10
+     },
+     "expected": {
+      "rerolls": 3
+     },
+     "basis": "derived",
+     "why": "It comes back at the start of each turn.",
+     "math": []
+    },
+    {
+     "id": "fighter.champion.heroic_warrior/already-has",
+     "situation": "Starts a turn with it.",
+     "inputs": {
+      "fighter_level": 10
+     },
+     "expected": {
+      "heroic_inspiration": 1
+     },
+     "basis": "stated",
+     "why": "Only when without it, and never more than one.",
+     "math": []
+    },
+    {
+     "id": "fighter.champion.heroic_warrior/no-combat",
+     "situation": "Outside combat, without it.",
+     "inputs": {
+      "fighter_level": 10
+     },
+     "expected": {
+      "heroic_inspiration": 0
+     },
+     "basis": "stated",
+     "why": "During combat only.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "fighter.champion.heroic_warrior"
+  },
+  {
+   "name": "Superior Critical",
+   "ruleset_id": null,
+   "subclass": "champion",
+   "level": 15,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 15: Superior Critical",
+    "pages": [
+     49
+    ],
+    "quotes": [
+     "Your attack rolls with weapons and Unarmed Strikes can now score a Critical Hit on a roll of 18–20 on the d20."
+    ],
+    "related": [
+     {
+      "page": 16,
+      "quote": "Roll the attack’s damage dice twice, add them together, and add any relevant modifiers as normal."
+     }
+    ]
+   },
+   "numbers": {
+    "critical_on": [
+     18,
+     19,
+     20
+    ],
+    "applies_to": "weapons and Unarmed Strikes"
+   },
+   "cases": [
+    {
+     "id": "fighter.champion.superior_critical/eighteen",
+     "situation": "A Longsword attack held in one hand shows 18 and hits.",
+     "inputs": {
+      "fighter_level": 15,
+      "str": 20
+     },
+     "expected": {
+      "critical": true,
+      "weapon_dice": "2d8",
+      "flat": 5
+     },
+     "basis": "derived",
+     "why": "1d8 rolled twice.",
+     "math": [
+      "mod(str)==x['flat']"
+     ]
+    },
+    {
+     "id": "fighter.champion.superior_critical/seventeen",
+     "situation": "The d20 shows 17.",
+     "inputs": {
+      "fighter_level": 15
+     },
+     "expected": {
+      "critical": false
+     },
+     "basis": "stated",
+     "why": "18 to 20.",
+     "math": []
+    },
+    {
+     "id": "fighter.champion.superior_critical/eighteen-short",
+     "situation": "The d20 shows 18 against AC 30.",
+     "inputs": {
+      "fighter_level": 15,
+      "str": 20,
+      "d20": 18,
+      "ac": 30
+     },
+     "expected": {
+      "total": 28,
+      "hits": false,
+      "critical": false
+     },
+     "basis": "ruled",
+     "why": "18 + 5 + 5 doesn't reach 30.",
+     "math": [
+      "d20+mod(str)+pb(level)==x['total']",
+      "x['total']<ac"
+     ],
+     "rests_on": "fighter.champion.superior_critical/eighteen-always-hits"
+    },
+    {
+     "id": "fighter.champion.superior_critical/level-14",
+     "situation": "Level 14; the d20 shows 18.",
+     "inputs": {
+      "fighter_level": 14
+     },
+     "expected": {
+      "critical": false
+     },
+     "basis": "stated",
+     "why": "19 or 20 until level 15.",
+     "math": []
+    },
+    {
+     "id": "fighter.champion.superior_critical/spell-attack",
+     "situation": "A Fighter 15 / Wizard 1 hits with Fire Bolt; the d20 shows 18.",
+     "inputs": {
+      "fighter_level": 15,
+      "wizard_level": 1,
+      "d20": 18
+     },
+     "expected": {
+      "critical": false
+     },
+     "basis": "stated",
+     "why": "Weapons and Unarmed Strikes only.",
+     "math": []
+    },
+    {
+     "id": "fighter.champion.superior_critical/unarmed-strike",
+     "situation": "Hits with an Unarmed Strike; the d20 shows 18.",
+     "inputs": {
+      "fighter_level": 15,
+      "d20": 18
+     },
+     "expected": {
+      "critical": true
+     },
+     "basis": "stated",
+     "why": "Unarmed Strikes count.",
+     "math": []
+    }
+   ],
+   "unsettled": [
+    {
+     "id": "fighter.champion.superior_critical/eighteen-always-hits",
+     "question": "Does an 18 or 19 hit an AC the total doesn't reach? (The same point as under Improved Critical.)",
+     "readings": [
+      "Yes: a Critical Hit hits regardless of AC.",
+      "No: only a rolled 20 hits regardless."
+     ],
+     "page": [
+      49,
+      179
+     ],
+     "ruling": "Project ruling: an 18 or 19 is a Critical Hit only when the attack hits; only a rolled 20 hits whatever the AC."
+    }
+   ],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "fighter.champion.superior_critical"
+  },
+  {
+   "name": "Survivor",
+   "ruleset_id": null,
+   "subclass": "champion",
+   "level": 18,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 18: Survivor",
+    "pages": [
+     49
+    ],
+    "quotes": [
+     "Defy Death. You have Advantage on Death Saving Throws. Moreover, when you roll 18–20 on a Death Saving Throw, you gain the benefit of rolling a 20 on it.",
+     "Heroic Rally. At the start of each of your turns, you regain Hit Points equal to 5 plus your Constitution modifier if you are Bloodied and have at least 1 Hit Point."
+    ],
+    "related": [
+     {
+      "page": 18,
+      "quote": "If you roll a 20 on the d20, you regain 1 Hit Point."
+     },
+     {
+      "page": 187,
+      "quote": "if two effects occur at the start of a player character’s turn, the player decides which of the effects happens first"
+     }
+    ]
+   },
+   "numbers": {
+    "death_saves": "Advantage; 18 to 20 counts as a 20",
+    "healing": "5 + Constitution modifier at the start of each of your turns",
+    "needs": "Bloodied and at least 1 Hit Point"
+   },
+   "cases": [
+    {
+     "id": "fighter.champion.survivor/death-save-18",
+     "situation": "At 0 Hit Points; the d20s show 18 and 5.",
+     "inputs": {
+      "fighter_level": 18,
+      "d20": [
+       18,
+       5
+      ]
+     },
+     "expected": {
+      "d20_used": 18,
+      "regained": 1,
+      "conscious": true
+     },
+     "basis": "derived",
+     "why": "The benefit of a 20 is 1 Hit Point.",
+     "math": [
+      "max(d20)==x['d20_used']"
+     ]
+    },
+    {
+     "id": "fighter.champion.survivor/death-save-17",
+     "situation": "The d20s show 17 and 5.",
+     "inputs": {
+      "fighter_level": 18,
+      "d20": [
+       17,
+       5
+      ]
+     },
+     "expected": {
+      "successes": 1,
+      "hp": 0
+     },
+     "basis": "derived",
+     "why": "An ordinary success.",
+     "math": []
+    },
+    {
+     "id": "fighter.champion.survivor/rally",
+     "situation": "82 of 164 Hit Points at the start of the turn.",
+     "inputs": {
+      "fighter_level": 18,
+      "con": 16,
+      "hp": 82,
+      "hp_max": 164
+     },
+     "expected": {
+      "healed": 8,
+      "hp": 90
+     },
+     "basis": "stated",
+     "why": "Half or fewer is Bloodied; 5 + 3.",
+     "math": [
+      "hp<=half(hp_max)",
+      "5+mod(con)==x['healed']",
+      "hp+x['healed']==x['hp']"
+     ]
+    },
+    {
+     "id": "fighter.champion.survivor/not-bloodied",
+     "situation": "83 of 164.",
+     "inputs": {
+      "fighter_level": 18,
+      "con": 16,
+      "hp": 83,
+      "hp_max": 164
+     },
+     "expected": {
+      "healed": 0
+     },
+     "basis": "stated",
+     "why": "More than half.",
+     "math": [
+      "hp>half(hp_max)"
+     ]
+    },
+    {
+     "id": "fighter.champion.survivor/at-zero",
+     "situation": "0 Hit Points.",
+     "inputs": {
+      "fighter_level": 18,
+      "hp": 0
+     },
+     "expected": {
+      "healed": 0
+     },
+     "basis": "stated",
+     "why": "At least 1 Hit Point is needed.",
+     "math": []
+    },
+    {
+     "id": "fighter.champion.survivor/save-then-rally",
+     "situation": "0 Hit Points at the start of the turn; the Death Saving Throw shows 18 and is resolved first.",
+     "inputs": {
+      "fighter_level": 18,
+      "con": 16
+     },
+     "expected": {
+      "hp": 9
+     },
+     "basis": "derived",
+     "why": "1 from the save, then 8; the player orders effects at the start of the turn.",
+     "math": [
+      "1+5+mod(con)==x['hp']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "fighter.champion.survivor"
+  }
+ ]
+}
