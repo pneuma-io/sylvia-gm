@@ -30,16 +30,26 @@ fn rows() -> JsonMap {
     section["character_features"]["features"].as_object().unwrap().clone()
 }
 
-/// The starter of the holder's class at `level`, with the subclass when `subclass`.
+/// The starter of the holder's class at `level`, with the subclass the rules ask for from level 3;
+/// their sheet loses it again unless `subclass`, as one from before subclasses were recorded.
 fn hero(holder: &J, level: i64, subclass: bool) -> (J, J) {
     let class = holder["class"].as_str().unwrap();
-    starter_with(class, HERO, |data, _| {
+    let record = read_json("rulesets/srd-lite/package-record.json");
+    let of_class = record["participant_artifacts"][0]["schema"]["properties"]["subclasses"]["properties"]
+        [class]["enum"][0]
+        .clone();
+    let name = holder.get("subclass").cloned().unwrap_or(of_class);
+    let (mut character, state) = starter_with(class, HERO, |data, _| {
         data.insert("level".into(), json!(level));
         data.insert("classes".into(), json!([{"id": class, "level": level}]));
-        if let Some(name) = holder["subclass"].as_str().filter(|_| subclass) {
+        if level >= 3 {
             data.insert("subclasses".into(), json!({class: name}));
         }
-    })
+    });
+    if !subclass {
+        character["data"].as_object_mut().unwrap().remove("subclasses");
+    }
+    (character, state)
 }
 
 /// The call that makes one of the book's rolls.
@@ -98,9 +108,11 @@ fn plays(id: &str, (character, mut state): (J, J), roll: &J, shown: &Shown, wron
         let total = modifier + if shown.advantage { HIGH } else { low };
         let expect = json!([committed(1),
             {"subject": "state", "path": [COMBAT, "initiative_first_total"], "equals": total}]);
+        let kept = json!({"kind": "resume", "expect": [expect[1].clone()]});
+        // The wolf's 1 leaves the hero the first turn.
         (
-            [rolled(20, &faces), rolled(20, &[5])].concat(),
-            vec![step("I face the wolf.", vec![wolf(), start], expect)],
+            [rolled(20, &faces), rolled(20, &[1])].concat(),
+            vec![step("I face the wolf.", vec![wolf(), start], expect), kept],
         )
     } else {
         let row = |row: usize, label: &str, value: J| {
