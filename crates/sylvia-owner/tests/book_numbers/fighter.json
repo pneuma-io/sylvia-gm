@@ -9,9 +9,9 @@
  "class": "fighter",
  "counts": {
   "headings": 21,
-  "cases": 119,
-  "stated": 65,
-  "derived": 50,
+  "cases": 128,
+  "stated": 73,
+  "derived": 51,
   "ruled": 4,
   "assumed": 0,
   "points_the_book_leaves_open": 4,
@@ -596,6 +596,45 @@
      "math": [
       "T_weapon_mastery[fighter_level-1]==6"
      ]
+    },
+    {
+     "id": "fighter.weapon_mastery/level-1",
+     "situation": "Kinds of weapon at level 1.",
+     "inputs": {
+      "fighter_level": 1
+     },
+     "expected": {
+      "kinds": 3
+     },
+     "basis": "stated",
+     "why": "Three kinds.",
+     "math": []
+    },
+    {
+     "id": "fighter.weapon_mastery/ranged",
+     "situation": "Chooses Longbow as one of the three kinds.",
+     "inputs": {
+      "fighter_level": 1
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "Any Simple or Martial weapon, Ranged ones too.",
+     "math": []
+    },
+    {
+     "id": "fighter.weapon_mastery/change-one",
+     "situation": "Changes one of the three kinds after a Long Rest.",
+     "inputs": {
+      "fighter_level": 1
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "One each Long Rest.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -772,6 +811,33 @@
      },
      "basis": "stated",
      "why": "Twice before a rest.",
+     "math": []
+    },
+    {
+     "id": "fighter.action_surge/off-turn",
+     "situation": "Tries to use Action Surge on another creature's turn.",
+     "inputs": {
+      "fighter_level": 2
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "On your turn.",
+     "math": []
+    },
+    {
+     "id": "fighter.action_surge/long-rest",
+     "situation": "Used; finishes a Long Rest.",
+     "inputs": {
+      "fighter_level": 2,
+      "uses_left": 0
+     },
+     "expected": {
+      "uses_left": 1
+     },
+     "basis": "stated",
+     "why": "A Short or Long Rest.",
      "math": []
     }
    ],
@@ -1700,6 +1766,20 @@
      "basis": "stated",
      "why": "It must be a mastery the Fighter can use.",
      "math": []
+    },
+    {
+     "id": "fighter.tactical_master/next-attack",
+     "situation": "Greatsword (Graze) is a chosen kind; swaps in Push for the first attack of the turn and nothing for the second.",
+     "inputs": {
+      "fighter_level": 9
+     },
+     "expected": {
+      "first_mastery": "Push",
+      "second_mastery": "Graze"
+     },
+     "basis": "stated",
+     "why": "The swap is for that attack only.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -2379,6 +2459,26 @@
      "basis": "stated",
      "why": "Strength (Athletics) checks only.",
      "math": []
+    },
+    {
+     "id": "fighter.champion.remarkable_athlete/athletics",
+     "situation": "A Strength (Athletics) check with proficiency; Strength 16, the d20s show 5 and 13.",
+     "inputs": {
+      "fighter_level": 3,
+      "str": 16,
+      "d20": [
+       5,
+       13
+      ]
+     },
+     "expected": {
+      "total": 18
+     },
+     "basis": "derived",
+     "why": "Advantage takes the 13; 13 + 3 + 2.",
+     "math": [
+      "max(d20)+mod(str)+pb(level)==x['total']"
+     ]
     }
    ],
    "unsettled": [],
@@ -2647,6 +2747,35 @@
      },
      "basis": "stated",
      "why": "19 or 20 until level 15.",
+     "math": []
+    },
+    {
+     "id": "fighter.champion.superior_critical/spell-attack",
+     "situation": "A Fighter 15 / Wizard 1 hits with Fire Bolt; the d20 shows 18.",
+     "inputs": {
+      "fighter_level": 15,
+      "wizard_level": 1,
+      "d20": 18
+     },
+     "expected": {
+      "critical": false
+     },
+     "basis": "stated",
+     "why": "Weapons and Unarmed Strikes only.",
+     "math": []
+    },
+    {
+     "id": "fighter.champion.superior_critical/unarmed-strike",
+     "situation": "Hits with an Unarmed Strike; the d20 shows 18.",
+     "inputs": {
+      "fighter_level": 15,
+      "d20": 18
+     },
+     "expected": {
+      "critical": true
+     },
+     "basis": "stated",
+     "why": "Unarmed Strikes count.",
      "math": []
     }
    ],
