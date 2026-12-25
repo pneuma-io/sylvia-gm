@@ -196,6 +196,9 @@ proptest! {
                 let unknown = format!("'{name}' is not an available function. Available: {}.", whitelist.join(", "));
                 if !whitelist.contains(&name.as_str()) && error.message.starts_with('\'') {
                     prop_assert_eq!(error.message, unknown);
+                } else if name == "if" {
+                    // The one function that counts its values as it is read.
+                    prop_assert!(error.message.starts_with("if() takes exactly three arguments"), "{}", error.message);
                 } else {
                     // Keywords (`in`, `not`, `true`, ...) and forbidden names fail before the call.
                     prop_assert!(!whitelist.contains(&name.as_str()), "{name}: {}", error.message);
