@@ -12418,7 +12418,7 @@ fn summon_dragon_reaches_a_spot_no_lit_zone_holds() {
         &neri,
         vec![],
         json!({"summon_id": "dragon-1", "selected_damage_type": "fire", "created_actor_placement": "In the open.",
-               "created_actor_position": [0.0, 20.0, 0.0], "created_actor_distance": 20,
+               "created_actor_position": [0.0, 20.0, 0.0], "created_actor_height": 8, "created_actor_distance": 20,
                "created_actor_space_unoccupied": true, "created_actor_space_visible": true,
                "created_actor_clear_path": true}),
         json!([committed(1), holds("dragon-1", "hp", json!(50)), slots_left("spell_slot_5", 1)]),
