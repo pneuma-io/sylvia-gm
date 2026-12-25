@@ -3538,41 +3538,219 @@ fn map_shillelagh_empowers_the_held_staff() {
         .passes("map-cast-shillelagh", json!([card_row(3, "Neri Vale", json!("shillelagh: active"))]));
 }
 
-/// Neri casts Shillelagh, then walks 10 feet on the map. The map's look at the route refused every
-/// step while the spell lasted.
+/// Every row the campaign has saved, table by table.
+fn saved_rows(database: &Path) -> Vec<String> {
+    let connection = rusqlite::Connection::open(database).unwrap();
+    let tables: Vec<String> = connection
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    let mut saved = Vec::new();
+    for table in tables {
+        let mut rows = connection.prepare(&format!("SELECT * FROM \"{table}\"")).unwrap();
+        let width = rows.column_count();
+        let mut found = rows.query([]).unwrap();
+        while let Some(row) = found.next().unwrap() {
+            let values: Vec<rusqlite::types::Value> =
+                (0..width).map(|index| row.get(index).unwrap()).collect();
+            saved.push(format!("{table} {values:?}"));
+        }
+    }
+    saved
+}
+
+/// The effects lasting on the fight's creatures, as saved.
+fn lasting_effects(database: &Path) -> J {
+    let state: String = rusqlite::Connection::open(database)
+        .unwrap()
+        .query_row("SELECT value_json FROM campaign_state WHERE state_key = 'state'", [], |row| row.get(0))
+        .unwrap();
+    serde_json::from_str::<J>(&state).unwrap()["turn_effects"].clone()
+}
+
+/// The player looks at ten routes for Neri and leaves each, asks for one that is too long, and
+/// presses one without confirming it. The saved campaign is the same to the last byte. Then she
+/// walks 10 feet, and what lasts on her lasts as long as before.
+fn looks_ten_times_and_walks(directory: &Path) {
+    use sylvia_app::authority::direct_actions::{player_action, PlayerActionAnswer, PlayerActionRequest};
+    const CAMPAIGN: &str = "scenario-campaign";
+    let database = directory.join("campaign.sqlite3");
+    let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
+    runtime.block_on(async {
+        let path = database.clone();
+        let (store, thread) = tokio::task::spawn_blocking(move || {
+            sylvia_store::StoreHandle::spawn(move || {
+                sylvia_store::AuthorityStore::open_for_application_owner(&path, None)
+            })
+        })
+        .await
+        .unwrap()
+        .unwrap();
+        let revision = sylvia_app::authority::snapshots::snapshot(&store, CAMPAIGN).await.unwrap().state.revision;
+        let walk = |to: [i64; 2], id: &str, confirmation: Option<String>, preview_only: bool| PlayerActionRequest {
+            campaign_id: CAMPAIGN.into(),
+            source: json!({"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "move-walk"}),
+            operation_id: id.into(),
+            expected_revision: revision,
+            selection: json!({"actor": "neri", "aim_point": [to[0], to[1], 0], "map_revision": 1}),
+            session_id: Some("scenario-session".into()),
+            confirmation,
+            preview_only,
+        };
+        let (saved, lasting) = (saved_rows(&database), lasting_effects(&database));
+        assert!(lasting.as_array().is_some_and(|effects| !effects.is_empty()), "a spell lasts: {lasting}");
+
+        sylvia_app::authority::options::player_options(&store, CAMPAIGN).await.unwrap();
+        for (index, to) in
+            [[-5, 0], [-10, 0], [0, 5], [0, 10], [0, -5], [0, -10], [-5, 5], [-5, -5], [-10, 5], [-10, -5]]
+                .into_iter()
+                .enumerate()
+        {
+            let look = walk(to, &format!("look-{index}"), None, true);
+            let answer = player_action(&store, "scenario-owner", &look).await;
+            assert!(matches!(answer, Ok(PlayerActionAnswer::Preview(_))), "{to:?}: {answer:?}");
+        }
+        let too_far = player_action(&store, "scenario-owner", &walk([-55, 0], "too-far", None, true)).await;
+        assert!(too_far.is_err(), "{too_far:?}");
+        let unconfirmed = player_action(&store, "scenario-owner", &walk([-10, 0], "walk", None, false)).await;
+        assert!(unconfirmed.is_err(), "{unconfirmed:?}");
+        assert_eq!(saved_rows(&database), saved, "looking changed the saved campaign");
+
+        let Ok(PlayerActionAnswer::Preview(preview)) =
+            player_action(&store, "scenario-owner", &walk([-10, 0], "walk", None, true)).await
+        else {
+            panic!("the walk is offered")
+        };
+        let confirmation = preview["confirmation"].as_str().map(str::to_owned);
+        let walked = player_action(&store, "scenario-owner", &walk([-10, 0], "walk", confirmation, false)).await;
+        assert!(matches!(walked, Ok(PlayerActionAnswer::Receipt(_))), "{walked:?}");
+        assert_eq!(lasting_effects(&database), lasting, "the spell lasts as long as before");
+        drop(store);
+        let _ = tokio::task::spawn_blocking(move || thread.join()).await;
+    });
+    let lines = trace(directory);
+    assert!(lines.contains(&r#"BODY "neri" at [-10,0,0]"#.to_owned()), "{}", lines.join("\n"));
+}
+
+/// Neri, with levels in `class`, has `spell` on her when the player looks at routes and walks:
+/// `before` the fight, or by `turn` in it.
+fn walks_under(
+    spell: &'static str,
+    class: (&'static str, i64, &'static str),
+    slot: &'static str,
+    before: Vec<J>,
+    turn: Vec<J>,
+) {
+    let caster = NeriCast { spell, class, ..NeriCast::new("shillelagh", "cast-self", slot, json!({})) }
+        .edit(holds_a_quarterstaff);
+    let (neri, state) = caster.caster(None);
+    let mut opening = vec![wolf()];
+    opening.extend(before);
+    let casts = opening.len();
+    let bodies = vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [30.0, 0.0, 0.0], "beast")];
+    opening.push(tool(
+        "start_combat_encounter_entities",
+        json!({"first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+               "second_surprised": false, "tie_winner": "first", "combat_scenes": [field(bodies)]}),
+    ));
+    let mut steps = vec![step("I face the wolf.", opening, J::Array((0..=casts).map(committed).collect()))];
+    steps.extend(turn);
+    let result = play_then(
+        json!({
+            "id": format!("walks-under-{spell}"), "description": "Neri walks while a spell lasts on her.",
+            "covers": [], "initial_state": [{"key": "entities", "value": {"neri": state}}],
+            "participants": [neri], "rolls": rolled(20, &[15, 5]), "steps": steps
+        }),
+        looks_ten_times_and_walks,
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Neri casts `spell` on herself in words, with `extra` inputs, by `tool_name`.
+fn on_herself(tool_name: &str, spell: &str, slot: &str, extra: J) -> J {
+    let mut call = json!({"spell": spell, "caster": "neri", "caster_state": "neri", "slot_resource": slot,
+        "verbal_component_available": true, "somatic_component_available": true,
+        "material_component_available": true});
+    call.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+    tool(tool_name, call)
+}
+
+/// One turn of the fight: `spell` on Neri herself.
+fn casts_on_herself(spell: &str, slot: &str, extra: J) -> Vec<J> {
+    vec![step(
+        "I cast it on myself.",
+        vec![
+            on_herself("begin_srd_spell_action", spell, slot, extra),
+            tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+        ],
+        json!([committed(0), committed(1)]),
+    )]
+}
+
+/// Neri walks on the map while Shillelagh lasts. The map's look at a route refused every step then.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn a_caster_under_shillelagh_walks_on_the_map() {
-    let (mut neri, mut state) = rift_member(0, "neri", None);
-    neri["data"]["level"] = json!(2);
-    neri["data"]["classes"].as_array_mut().unwrap().push(json!({"id": "druid", "level": 1}));
-    let grant = json!({"ability": "wisdom", "source": "druid", "spells": ["shillelagh"]});
-    neri["data"]["spellcasting_grants"].as_array_mut().unwrap().push(grant);
-    state["prepared_spells"].as_array_mut().unwrap().push(json!("shillelagh"));
-    holds_a_quarterstaff(&mut state);
-    let bodies = vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [30.0, 0.0, 0.0], "beast")];
-    let result = play(json!({
-        "id": "walks-under-shillelagh", "description": "Neri walks with her staff alight.", "covers": [],
-        "initial_state": [{"key": "entities", "value": {"neri": state}}],
-        "participants": [neri], "rolls": rolled(20, &[15, 5]),
-        "steps": [
-            {"kind": "gm_turn", "message": "I face the wolf.", "replies": [
-                wolf(),
-                tool("start_combat_encounter_entities", json!({
-                    "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
-                    "second_surprised": false, "tie_winner": "first", "combat_scenes": [field(bodies)]})),
-                {"kind": "narration", "text": "The wolf snarls."}],
-                "expect": [{"subject": "receipt", "path": ["status"], "equals": "committed"}]},
-            NeriCast::new("shillelagh", "cast-self", "cantrip", json!({})).commits(json!([])),
-            {"kind": "player_action", "confirm": true,
-                "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "move-walk"},
-                "selection": {"actor": "neri", "aim_point": [-10, 0, 0], "map_revision": 1},
-                "expect": [{"subject": "receipt", "path": ["status"], "equals": "committed"},
-                           {"subject": "state", "path": [LASTING, "spatial_scene", "entities", 0, "position"],
-                            "equals": [-10, 0, 0]}]}
-        ]
-    }));
-    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+fn neri_walks_under_shillelagh() {
+    let cast = NeriCast::new("shillelagh", "cast-self", "cantrip", json!({})).commits(json!([]));
+    walks_under("shillelagh", ("druid", 1, "wisdom"), "cantrip", vec![], vec![cast]);
+}
+
+/// The same under Beacon of Hope.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn neri_walks_under_beacon_of_hope() {
+    let extra = json!({"targets": ["neri"], "all_targets_willing": true, "origin_distance": 0});
+    let turn = casts_on_herself("beacon_of_hope", "spell_slot_3", extra);
+    walks_under("beacon_of_hope", ("cleric", 5, "wisdom"), "spell_slot_3", vec![], turn);
+}
+
+/// The same under Freedom of Movement.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn neri_walks_under_freedom_of_movement() {
+    let extra =
+        json!({"target": "neri", "target_willing": true, "all_targets_willing": true, "origin_distance": 0});
+    let turn = casts_on_herself("freedom_of_movement", "spell_slot_4", extra);
+    walks_under("freedom_of_movement", ("cleric", 7, "wisdom"), "spell_slot_4", vec![], turn);
+}
+
+/// The same under Fire Shield.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn neri_walks_under_fire_shield() {
+    let turn = casts_on_herself(
+        "fire_shield",
+        "spell_slot_4",
+        json!({"target": "neri", "actor_spell_choice": "warm"}),
+    );
+    walks_under("fire_shield", ("sorcerer", 7, "charisma"), "spell_slot_4", vec![], turn);
+}
+
+/// The same under Foresight, which takes a minute to cast and was cast before the fight.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn neri_walks_under_foresight() {
+    let willing = json!({"target": "neri", "all_targets_willing": true});
+    let before = vec![
+        on_herself("begin_srd_spell_cast", "foresight", "spell_slot_9", willing),
+        tool(
+            "continue_srd_spell_cast",
+            json!({"caster_state": "neri", "elapsed_rounds": 10, "uninterrupted": true,
+                   "verbal_component_available": true, "somatic_component_available": true,
+                   "material_component_available": true}),
+        ),
+        on_herself(
+            "cast_spell_outside_combat",
+            "foresight",
+            "spell_slot_9",
+            json!({"target": "neri", "target_willing": true, "all_targets_willing": true, "target_distance": 0,
+                   "caster_can_see_target": true, "caster_can_touch_target": true, "cover": "none"}),
+        ),
+    ];
+    walks_under("foresight", ("druid", 17, "wisdom"), "spell_slot_9", before, vec![]);
 }
 
 /// Shillelagh needs a Club or Quarterstaff in hand; a dagger won't do.

@@ -81,9 +81,33 @@ fn a_look_refreshes_conditions_on_its_copy() {
     assert_eq!(bridge.read_field("state", "conditions").unwrap(), Value::list(vec![Value::str("laden")]));
 }
 
+/// What a look must never do, on its copy or not: roll, tick a clock, count something down, move
+/// anyone, hurt anyone, ask the player or publish.
 #[test]
-fn a_look_still_cannot_roll() {
-    let (result, _) = look(&[json!({"dice": "1d6", "store_as": "_tide"})]);
-    assert!(!result.success);
-    assert!(result.error.unwrap().contains("Effect 'dice' failed: This effect is unavailable"));
+fn a_look_still_only_looks() {
+    for effect in [
+        "dice",
+        "save_throw",
+        "random_table",
+        "shuffle",
+        "advance_time",
+        "clock_tick",
+        "increment",
+        "decrement",
+        "advance_initiative",
+        "spatial_mutation",
+        "apply_damage",
+        "heal",
+        "request_choice",
+        "set_participant",
+        "publish",
+    ] {
+        let (result, bridge) = look(&[json!({ effect: {} })]);
+        let error = result.error.unwrap_or_default();
+        assert!(!result.success && error.contains("This effect is unavailable"), "{effect}: {error}");
+        assert_eq!(
+            bridge.read_field("state", "conditions").unwrap(),
+            Value::list(vec![Value::str("moored")])
+        );
+    }
 }
