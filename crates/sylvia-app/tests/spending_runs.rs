@@ -106,7 +106,7 @@ tools:
       - {name: sailor, type: string, resolve: entity, kind: sailor}
       - {name: mark, type: string, resolve: entity}
     pre_conditions:
-      - {condition: sailor.nerve >= 1, error: The sailor is too shaken to aim.}
+      - {condition: sailor.nerve >= 1, error: The sailor is too shaken to aim., reason: Too shaken to aim., opens: between_levels}
       - {condition: mark.range <= 3, error: The mark is out of range.}
     spends:
       - {resource: shots, amount: 1, holder: sailor}
@@ -522,6 +522,7 @@ fn an_options_check_leaves_what_reads_an_input_still_to_pick_to_the_check_on_the
     // On the pick, the mark's precondition decides.
     let far = watch.decide("aim_shot", json!({"sailor": "ann", "mark": "far"}), &[]);
     assert!(far.reason.is_some_and(|reason| reason.contains("out of range")));
+    assert_eq!(far.opens, None, "only the condition that says so opens anything");
     let near = watch.decide("aim_shot", json!({"sailor": "ann", "mark": "near"}), &[]);
     assert_eq!(near.reason, None);
     // Without the mark and without it open, the check refuses as before.
@@ -532,7 +533,8 @@ fn an_options_check_leaves_what_reads_an_input_still_to_pick_to_the_check_on_the
 fn an_options_check_still_refuses_on_what_it_can_read_now() {
     let shaken = Watch::new(json!({"ann": {"shots": 1, "nerve": 0}})).running();
     let option = shaken.decide("aim_shot", ann(), &["mark"]);
-    assert!(option.reason.is_some_and(|reason| reason.contains("too shaken")));
+    assert_eq!(option.reason.as_deref(), Some("Too shaken to aim."));
+    assert_eq!(option.opens.as_deref(), Some("between_levels"));
     let unloaded = Watch::new(json!({"ann": {"shots": 0, "stamina": 0, "nerve": 1}})).running();
     let option = unloaded.decide("aim_shot", ann(), &["mark"]);
     assert_eq!(option.reason.as_deref(), Some("No Loaded shot left"));

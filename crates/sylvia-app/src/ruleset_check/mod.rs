@@ -187,6 +187,10 @@ pub const RULES: &[Rule] = &[
         requires: "a reason tells the player only of the tool's plain inputs, the character that acts and definitions",
     },
     Rule {
+        code: "precondition_opens",
+        requires: "a precondition that opens the card of choices outside a level has a reason, and the ruleset has such choices",
+    },
+    Rule {
         code: "control_actor_kind",
         requires: "a control's tool takes its character as the entity kind of every character who can see it",
     },

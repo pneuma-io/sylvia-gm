@@ -1211,6 +1211,8 @@ pub fn materialize_player_action_previewer(
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PlayerDecision {
     pub reason: Option<String>,
+    /// What the refusing precondition says answers it (its `opens`).
+    pub opens: Option<String>,
     pub cost: Vec<Cost>,
 }
 
@@ -1254,25 +1256,26 @@ impl PlayerActionChecker {
         if !self.0.policy.available {
             return PlayerDecision {
                 reason: Some("This Ruleset's player controls are unavailable".into()),
-                cost: Vec::new(),
+                ..PlayerDecision::default()
             };
         }
-        let mut cost = Vec::new();
-        let reason = match self.run(parameters, seen, open, &mut cost) {
+        let mut told = PlayerDecision::default();
+        let reason = match self.run(parameters, seen, open, &mut told) {
             Ok(reason) => reason,
             Err(ControlError::Rejected(reason)) => Some(reason),
             // An invalid expression or missing state cannot enable a control or expose its inputs.
             Err(ControlError::Other) => Some("This action's availability could not be determined".into()),
         };
-        PlayerDecision { reason, cost }
+        PlayerDecision { reason, ..told }
     }
 
+    /// Why it can't be done, if it can't; `told` gets the cost, and what answers a refusal.
     fn run(
         &self,
         parameters: &JsonMap,
         seen: &Seen,
         open: &BTreeSet<String>,
-        cost: &mut Vec<Cost>,
+        told: &mut PlayerDecision,
     ) -> Control<Option<String>> {
         let inner = &*self.0;
         let host = inner.host();
@@ -1300,12 +1303,13 @@ impl PlayerActionChecker {
             )?;
             let mut ctx = match prepared {
                 Prepared::Result(result) => {
-                    cost.clone_from(&result.cost);
+                    told.cost.clone_from(&result.cost);
+                    told.opens.clone_from(&result.player_opens);
                     return Ok(Some(unmet_reason(&result, &tool.pre_conditions)));
                 }
                 Prepared::Context(ctx) => ctx,
             };
-            cost.clone_from(&ctx.extras.cost);
+            told.cost.clone_from(&ctx.extras.cost);
             prepare_player_control_values(&inner.policy, &mut ctx)?;
             for check in &inner.policy.checks {
                 if reads_open(&check.condition, open) {

@@ -327,6 +327,21 @@ player reads it, a `reason`'s `{placeholders}` name only the tool's plain inputs
 the character the control acts for, and `definitions`: never another creature, the campaign's
 state or the fight, whose hidden facts it would tell.
 
+When the answer to a precondition is a [choice open outside a level](#a-choice-an-older-version-never-asked-for),
+add `opens: between_levels` (optional). The control is off and shows the `reason`, and pressing it opens
+that character's card of choices. In a panel that has a window of its own the control is only off, since
+the cards are in the story. The ruleset check reports an `opens` without a `reason`, or in a Ruleset without
+`between_levels`:
+
+```yaml
+tie_knot:
+  pre_conditions:
+  - condition: len(sailor_state.knots) > 0
+    error: This sailor has no knots recorded yet.
+    reason: Choose the knots you know first.
+    opens: between_levels
+```
+
 A participant artifact with an entity-state schema names the state kind its entity is with
 `entity_kind`; the ruleset check reports one that declares `state_kinds` and leaves it out. A
 control is checked against the kind of every character who can see it,

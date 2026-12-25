@@ -328,6 +328,8 @@ between_levels:
 - **Give `count` a `min` of `'0'`** when part of the answer is worth recording. The button works once
   anything is picked, and the card comes back for the rest.
 - **When nothing is on offer** there is no card, and the action refuses.
+- **A control that needs the answer first** can open the card: give its precondition
+  [`opens: between_levels`](content-formats.md#who-has-a-control-and-where-its-choices-come-from).
 - **The action** has the same three parameters as [the one that takes a level](#the-action-that-takes-a-level)
   and is held to the same rules, and the two flows can't share one. Declare it as a public tool like any
   other; only the card runs it. The Game Master is never offered it and can't call it, so it adds

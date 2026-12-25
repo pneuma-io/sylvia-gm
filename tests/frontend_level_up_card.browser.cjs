@@ -82,6 +82,7 @@ async function page(browser, width) {
       pendingCampaignStart: () => null,
       refreshSelectedCampaign: async () => { SylviaState.state.displayHistory.context.level_up_offers = []; window.render(); },
       respondToPlayerAction: async () => {},
+      revealStory: () => { window.shown = (window.shown || 0) + 1; },
     };
     window.SylviaDom = { $: (id) => document.getElementById(id), escapeHtml,
       friendlyCommandError: (fallback, error) => fallback + ': ' + String(error.message || error).replace(/^[a-z_]+: /, '') };
@@ -440,6 +441,15 @@ test(
       assert.equal(await save.isDisabled(), true);
       assert.equal(await card.locator('.lu-chip.selected').count(), 0);
       await shot(card, 'choices-to-make');
+
+      // Folded away, it is found again from a control that waits for these choices.
+      await fold.click();
+      assert.equal(await save.isVisible(), false);
+      assert.equal(await desktop.evaluate(() => window.SylviaLevelUpCard.openChoicesCard('sela')), true);
+      await card.getByText('0 of 4').waitFor();
+      assert.equal(await desktop.evaluate(() => document.activeElement.innerText), 'Choose Wild Shape forms');
+      assert.equal(await desktop.evaluate(() => window.shown), 1, 'the story is brought back beside the panels');
+      assert.equal(await desktop.evaluate(() => window.SylviaLevelUpCard.openChoicesCard('neri')), false);
 
       // Part of them can be saved now.
       await card.getByRole('button', { name: 'Riding Horse' }).click();

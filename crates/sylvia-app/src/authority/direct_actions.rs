@@ -514,8 +514,21 @@ pub(super) fn decide_player_action(
     let decision = checker.decide(parameters, seen, open);
     match decision.reason {
         None => Ok(decision.cost),
+        Some(reason) if decision.opens.as_deref() == Some(OPENS) => {
+            Err(rejected_with(&reason, CHOICES_MISSING))
+        }
         Some(reason) => Err(rejected_with(&reason, "player_action_unavailable")),
     }
+}
+
+/// The one card a precondition's `opens` can name: the character's choices outside a level.
+const OPENS: &str = "between_levels";
+/// The code of a refusal that card answers.
+const CHOICES_MISSING: &str = "choices_missing";
+
+/// Whether the character's card of choices outside a level answers this refusal.
+fn answered_by_choices(failure: &Failure) -> bool {
+    matches!(failure, Failure::Domain(DomainError::Rejected { code, .. }) if code == CHOICES_MISSING)
 }
 
 /// The current lock's player UI surfaces, projected with the lock's capabilities.
@@ -1279,6 +1292,7 @@ fn availability_on(
         let mut reason = moment.closed().map(str::to_owned);
         let mut presentation = JsonMap::new();
         let mut cost = Vec::new();
+        let mut opens = false;
         if reason.is_none() {
             match check_one(
                 store,
@@ -1288,12 +1302,19 @@ fn availability_on(
                 request.as_object().expect("validated"),
             ) {
                 Ok((shown, paid)) => (presentation, cost) = (shown, paid),
-                Err(failure) => reason = Some(availability_reason(failure)?),
+                Err(failure) => {
+                    opens = answered_by_choices(&failure);
+                    reason = Some(availability_reason(failure)?);
+                }
             }
         }
         let mut result = JsonMap::new();
         result.insert("available".into(), reason.is_none().into());
         result.insert("reason".into(), reason.map_or(Json::Null, Json::from));
+        // Only a refusal that names the card has one to open.
+        if opens {
+            result.insert("opens".into(), OPENS.into());
+        }
         // Only a tool that declares a cost has one to show; a package without `spends` answers
         // as it always did.
         if let Some(cost) = ShownCost::of(cost) {

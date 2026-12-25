@@ -98,6 +98,7 @@ impl Package<'_> {
         found.extend(resolved.as_ref().map(|resolved| character_building(id, resolved)).unwrap_or_default());
         found
             .extend(resolved.iter().flat_map(|resolved| private_actions(id, &self.manifest.tools, resolved)));
+        found.extend(resolved.iter().flat_map(|resolved| opens_nothing(id, resolved)));
         found.extend(guarantees_missing(id, &raw));
         found.extend(package_problems_at(id, &self.manifest.tools, bytes).into_iter().map(|problem| {
             finding(
@@ -298,6 +299,44 @@ fn private_actions(id: &str, tools: &[ToolDeclaration], resolved: &Data) -> Vec<
     };
     let actions = sylvia_engine::ruleset::character_building::action_tools(resolved);
     actions.into_iter().filter_map(private).collect()
+}
+
+/// Each precondition whose `opens` can't work: the Ruleset has no choices outside a level, or the
+/// control would have nothing to say when it is off.
+fn opens_nothing(id: &str, resolved: &Data) -> Vec<RulesetDiagnostic> {
+    let building = resolved.get_str("character_building");
+    let offered = building.is_some_and(|building| building.get_str("between_levels").is_some());
+    let Some(Data::Dict(tools)) = resolved.get_str("tools") else { return Vec::new() };
+    let mut found = Vec::new();
+    for (name, tool) in tools {
+        let (Data::Str(name), Some(Data::List(conditions))) = (name, tool.get_str("pre_conditions")) else {
+            continue;
+        };
+        for (index, condition) in conditions.iter().enumerate() {
+            let said =
+                matches!(condition.get_str("reason"), Some(Data::Str(reason)) if !reason.trim().is_empty());
+            let (message, guidance) = match condition.get_str("opens") {
+                Some(_) if !offered => (
+                    "the Ruleset has no character_building.between_levels, so there is no card to open",
+                    "Declare the choices in character_building.between_levels, or take opens out.",
+                ),
+                Some(_) if !said => (
+                    "it has no reason, so the player isn't told what to choose",
+                    "Add reason: what the player has to choose first, in the game's own terms.",
+                ),
+                _ => continue,
+            };
+            found.push(finding(
+                "precondition_opens",
+                id,
+                PACKAGE_RUNTIME_PATH,
+                Some(format!("$.tools.{name}.pre_conditions[{index}].opens")),
+                format!("tool '{name}': {message}"),
+                guidance,
+            ));
+        }
+    }
+    found
 }
 
 fn effect_fields(id: &str, raw: &Data) -> Vec<RulesetDiagnostic> {

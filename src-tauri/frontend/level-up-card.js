@@ -24,6 +24,7 @@
     'refreshSelectedCampaign',
   ]);
   const { respondToPlayerAction } = lateBound('SylviaPlayLoop', ['respondToPlayerAction']);
+  const { revealStory } = lateBound('SylviaShell', ['revealStory']);
   // ---- End of imports ----
 
   /**
@@ -1001,8 +1002,28 @@
     /** @type {{ sylviaLevelUpObserver?: IntersectionObserver }} */ (container).sylviaLevelUpObserver = observer;
   }
 
+  // ---- Opening the card from a control ----
+  /**
+   * Show the card with the choices `character` still has open, unfolded and with its summary focused. A
+   * level that is due asks for them too, so its card stands in. False when the story has neither.
+   * @param {string} character
+   */
+  function openChoicesCard(character) {
+    const cards = /** @type {NodeListOf<CardElement>} */ (document.querySelectorAll('[data-level-up-card]'));
+    const theirs = Array.from(cards).filter((card) => offerOf(card)?.character === character);
+    const card = theirs.find((item) => betweenLevels(/** @type {JsonRecord} */ (offerOf(item)))) || theirs[0];
+    if (!card) return false;
+    revealStory();
+    const folds = card.querySelector('details');
+    if (folds) folds.open = true;
+    card.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    folds?.querySelector('summary')?.focus({ preventScroll: true });
+    return true;
+  }
+
   // ---- Public API ----
   window.SylviaLevelUpCard = {
+    openChoicesCard,
     levelUpJumpMarkup,
     wireLevelUpCards,
     withLevelUpCards,

@@ -132,7 +132,7 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "package_runtime",
-            "be830784d93887c6944dcdf12ef821ebe53fa36d7f2c29a439f36121c23a2785",
+            "06ad8f483510b168801d8e25239f72bf141db1aa7c3bcc2ed165dfb2bfb2ee6d",
             "VD11: a runtime may declare action_guarantees (#291); VD16: the play_effect step (#917); \
              VD18: a runtime may declare character_building (#1158); VD19: state kinds and a parameter's kind (#1152); \
              VD20: a precondition's reason (#1152); \

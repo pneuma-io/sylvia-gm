@@ -178,7 +178,8 @@ answer is usual and loses nothing, never where the character keeps the pick. Giv
 `recommended` list instead, best first: a companion's card shows those picks and takes them in one press.
 Options you would only fall back on go in `last_resort`. When a new version asks for a pick that
 characters past that level never made, offer it in `character_building.between_levels`, with an action
-of its own.
+of its own. On a precondition of a control that needs the pick, `opens: between_levels` lets a press open
+that card.
 
 For a deliberately small Ruleset or advanced low-level control, the guarded direct-runtime layout
 (`package.json` plus `files/runtime/ruleset.yaml`) remains available. Treat it as the explicit
