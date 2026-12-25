@@ -553,6 +553,25 @@ impl Leases {
         Ok(interruption)
     }
 
+    /// Stop whatever is being told or asked of a model in `campaign_id`, whose saved data turned
+    /// out to be damaged. Each attempt is interrupted as Stop does; one whose interruption can't be
+    /// saved any more is still cancelled.
+    pub async fn stop_campaign(&self, campaign_id: &str) {
+        let of_campaign = |leases: &Mutex<HashMap<Key, Lease>>| -> Vec<(String, Cancel)> {
+            let leases = locked(leases);
+            let tracked = leases.iter().filter(|(key, _)| key.0 == campaign_id);
+            tracked.map(|(key, lease)| (key.1.clone(), Arc::clone(&lease.cancel))).collect()
+        };
+        for (attempt_id, cancel) in of_campaign(&self.inner.narration) {
+            if self.interrupt_narration(campaign_id, &attempt_id).await.is_err() {
+                cancel();
+            }
+        }
+        for (_, cancel) in of_campaign(&self.inner.provider) {
+            cancel();
+        }
+    }
+
     // ------------------------------------------------------------------
     // Provider work
     // ------------------------------------------------------------------

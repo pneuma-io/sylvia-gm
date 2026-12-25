@@ -333,7 +333,8 @@ async fn copy_and_swap(
     };
     std::fs::create_dir_all(folder)?;
     let current = folder.join(CURRENT);
-    let exported = crate::authority::portable::export_campaign_exact(store, campaign_id, &current).await?;
+    let exported =
+        crate::authority::portable::export_campaign_exact(store, campaign_id, &current, true).await?;
     sync_file(&current)?;
     let replaced = BackupRecord {
         made_at: crate::character_chat::now_isoformat(),

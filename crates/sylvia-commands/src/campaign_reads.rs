@@ -4,6 +4,7 @@
 use crate::params::{params, store_error};
 use crate::CommandHost;
 use sylvia_base::{CodedResult, Json, JsonMap};
+use sylvia_store::set_aside::DamagedCampaign;
 
 params! {
     pub struct CampaignId { campaign_id: String }
@@ -158,5 +159,34 @@ pub fn campaign_entry_value(entry: &sylvia_store::authority::CampaignIndexEntry)
 pub async fn handle_campaign_index(ctx: &CommandHost) -> CodedResult<Json> {
     let _operation = ctx.operation()?;
     let entries = ctx.store.call(|store| store.campaign_index_entries()).await.map_err(store_error)?;
-    Ok(Json::Array(entries.iter().map(campaign_entry_value).collect()))
+    let set_aside = ctx.store.damage().set_aside();
+    let value = |entry: &CampaignIndexEntry| {
+        let mut value = campaign_entry_value(entry);
+        if let (Some(object), Some(damaged)) = (value.as_object_mut(), set_aside.campaign(&entry.campaign_id))
+        {
+            object.insert("damage".into(), damage_explanation(damaged).into());
+        }
+        value
+    };
+    Ok(Json::Array(entries.iter().map(value).collect()))
+}
+
+/// What a damaged campaign's card says, and the refusal of any command for it. When an installed
+/// package is the damage it is named, because importing it again puts that right.
+pub fn damage_explanation(damaged: &DamagedCampaign) -> String {
+    let names: Vec<String> =
+        damaged.packages.iter().map(|package| format!("{} ({})", package.label, package.version)).collect();
+    match names.as_slice() {
+        [] => "This campaign's saved data is damaged, so it can't be opened. Your other campaigns are fine."
+            .to_owned(),
+        [name] => format!(
+            "This campaign can't be opened because Sylvia's copy of {name} is damaged or missing. \
+             Import that package again to put it right. Campaigns that don't use it are fine."
+        ),
+        names => format!(
+            "This campaign can't be opened because Sylvia's copies of {} are damaged or missing. \
+             Import those packages again to put it right. Campaigns that don't use them are fine.",
+            names.join(" and ")
+        ),
+    }
 }

@@ -33,17 +33,18 @@ pub async fn export_campaign(
 }
 
 /// The identity checked, then the store writes the campaign's rows to `target` exactly as they are
-/// saved, whatever their damage: the copy a Builder repair starts from
-/// ([`sylvia_store::exact_export`]).
+/// saved, whatever their damage: the copy a Builder repair starts from, and what a player keeps of a
+/// damaged campaign ([`sylvia_store::exact_export`]).
 pub async fn export_campaign_exact(
     store: &StoreHandle,
     campaign_id: &str,
     target: &Path,
+    include_private: bool,
 ) -> StoreResult<ExactExport> {
     let _operation = store.operation()?;
     validate_authority_identity(campaign_id, "Campaign id", false)?;
     let (campaign_id, target) = (campaign_id.to_owned(), target.to_path_buf());
-    store.call(move |store| store.export_campaign_exact(&campaign_id, &target)).await
+    store.call(move |store| store.export_campaign_exact(&campaign_id, &target, include_private)).await
 }
 
 /// The identity checked, the source staged (`stage_campaign_archive`), the receipt looked up

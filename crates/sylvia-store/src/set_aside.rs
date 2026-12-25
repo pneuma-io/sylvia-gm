@@ -19,7 +19,8 @@ use crate::error::{StoreError, StoreResult};
 use crate::rows::{named_rows, stored_text};
 use rusqlite::types::Value;
 use rusqlite::{Connection, ErrorCode, OptionalExtension};
-use std::sync::{Arc, PoisonError};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 use sylvia_base::CodedError;
 
 /// An installed package by its exact identity.
@@ -28,6 +29,8 @@ pub struct DamagedPackage {
     pub package_id: String,
     pub version: String,
     pub sha256: String,
+    /// Its name as far as one is saved, or its id.
+    pub label: String,
 }
 
 /// A campaign that isn't opened because its saved data fails the verifiers.
@@ -43,15 +46,16 @@ pub struct DamagedCampaign {
 }
 
 /// What the verifiers leave out.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct SetAside {
     campaigns: Vec<DamagedCampaign>,
+    packages: Vec<DamagedPackage>,
     hidden: Hidden,
 }
 
 /// The rows out of sight: campaigns by id, packages by id, version and hash, and imports by
 /// install id, each as it is saved.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 struct Hidden {
     campaigns: Vec<Value>,
     packages: Vec<[Value; 3]>,
@@ -71,9 +75,9 @@ impl SetAside {
         self.campaigns.iter().find(|damaged| damaged.campaign_id == campaign_id)
     }
 
-    /// The damaged packages, readable ones by their identity.
-    pub fn packages(&self) -> Vec<DamagedPackage> {
-        self.hidden.packages.iter().filter_map(|identity| damaged_package(identity)).collect()
+    /// The damaged packages, and the missing ones a campaign set aside uses.
+    pub fn packages(&self) -> &[DamagedPackage] {
+        &self.packages
     }
 
     /// The same without `campaign_id`, whose rows are checked again from here on.
@@ -111,10 +115,68 @@ impl SetAside {
     }
 }
 
-impl AuthorityStore {
+/// What a running owner knows of damage: the campaigns put to one side, and how often store work
+/// has failed the way damaged data makes it fail since ([`DamageWatch::met`]).
+#[derive(Debug, Default)]
+pub struct DamageWatch {
+    set_aside: Mutex<Arc<SetAside>>,
+    met: AtomicU64,
+    meeting: tokio::sync::Notify,
+}
+
+impl DamageWatch {
     /// The damaged campaigns put to one side.
     pub fn set_aside(&self) -> Arc<SetAside> {
         Arc::clone(&self.set_aside.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+
+    /// How many times store work has failed on what looks like damaged data. When it grows, what is
+    /// damaged is decided again ([`AuthorityStore::check_saved_data_again`]).
+    pub fn met(&self) -> u64 {
+        self.met.load(Ordering::SeqCst)
+    }
+
+    /// Wait until [`Self::met`] grows.
+    pub async fn meeting(&self) {
+        self.meeting.notified().await;
+    }
+
+    pub(crate) fn meet<T>(&self, result: &StoreResult<T>) {
+        if result.as_ref().is_err_and(looks_like_damage) {
+            self.meet_now();
+        }
+    }
+
+    pub(crate) fn meet_now(&self) {
+        self.met.fetch_add(1, Ordering::SeqCst);
+        self.meeting.notify_one();
+    }
+}
+
+/// Whether a failure outside a verifier is the kind saved damage causes. A command the player may
+/// not give is refused with a code of its own, which says nothing about what is saved.
+fn looks_like_damage(error: &StoreError) -> bool {
+    match error {
+        StoreError::Coded(coded) => {
+            error.is_schema_identity()
+                || coded.record.is_some()
+                || coded.error_type == Some("JSONDecodeError")
+                // A saved number that isn't one.
+                || coded.message.starts_with("invalid literal for int()")
+        }
+        other => is_damage(other),
+    }
+}
+
+impl AuthorityStore {
+    /// The damaged campaigns put to one side.
+    pub fn set_aside(&self) -> Arc<SetAside> {
+        self.damage.set_aside()
+    }
+
+    /// The watch the store's handle shares.
+    pub(crate) fn damage_watch(&self) -> Arc<DamageWatch> {
+        Arc::clone(&self.damage)
     }
 
     /// The saved campaign `campaign_id` was replaced or deleted whole, so it is damaged no longer.
@@ -123,7 +185,7 @@ impl AuthorityStore {
     }
 
     pub(crate) fn set_aside_only(&self, found: SetAside) {
-        *self.set_aside.lock().unwrap_or_else(PoisonError::into_inner) = Arc::new(found);
+        *self.damage.set_aside.lock().unwrap_or_else(PoisonError::into_inner) = Arc::new(found);
     }
 
     /// Decide again what is damaged, after a check met damage while Sylvia was running or a damaged
@@ -136,6 +198,24 @@ impl AuthorityStore {
         // Nothing was written.
         let _ = connection.execute_batch("ROLLBACK");
         decided.map(|()| self.set_aside())
+    }
+
+    /// The set-aside campaign `session_id` is a session of.
+    pub fn set_aside_campaign_of_session(&self, session_id: &str) -> StoreResult<Option<String>> {
+        let set_aside = self.set_aside();
+        if set_aside.campaigns().is_empty() {
+            return Ok(None);
+        }
+        let campaign_id: Option<Value> = self
+            .connect_read_only()?
+            .query_row("SELECT campaign_id FROM agent_sessions WHERE session_id = ?", [session_id], |row| {
+                row.get(0)
+            })
+            .optional()?;
+        Ok(match campaign_id {
+            Some(Value::Text(id)) if set_aside.campaign(&id).is_some() => Some(id),
+            _ => None,
+        })
     }
 
     /// Run `check`, a verifier of the whole store, over every campaign that isn't set aside.
@@ -345,13 +425,18 @@ pub(crate) fn is_damage(error: &StoreError) -> bool {
     }
 }
 
+/// The campaigns, packages and imports of a store at schema `version` that are damaged.
+pub(crate) fn damaged_campaigns(connection: &Connection, version: i64) -> StoreResult<SetAside> {
+    check(connection, |connection| {
+        crate::stored::verify_every_row(connection, version)?;
+        crate::campaigns::verify_listing(connection)
+    })
+}
+
 /// Run `verify`, which reads the whole store, and when it refuses find the campaigns, packages and
 /// imports that fail it on their own. The refusal itself is returned when the rest would still
 /// fail without them.
-pub(crate) fn check(
-    connection: &Connection,
-    verify: impl Fn(&Connection) -> StoreResult<()>,
-) -> StoreResult<SetAside> {
+fn check(connection: &Connection, verify: impl Fn(&Connection) -> StoreResult<()>) -> StoreResult<SetAside> {
     let refusal = match verify(connection) {
         Ok(()) => return Ok(SetAside::default()),
         Err(error) if is_damage(&error) => error,
@@ -407,6 +492,10 @@ pub(crate) fn check(
         }
         all.installs = damaged;
     }
+    let mut known = Vec::new();
+    for identity in &all.packages {
+        known.extend(damaged_package(connection, identity)?);
+    }
     let mut found = Vec::new();
     let mut damaged = Vec::new();
     for (index, campaign) in campaigns.iter().enumerate() {
@@ -419,7 +508,13 @@ pub(crate) fn check(
             Some((index, _)) => package_refusals[*index].clone(),
             None => error.at_startup(),
         };
-        let packages = used.into_iter().map(|(_, package)| package).collect();
+        let mut packages: Vec<_> = used.into_iter().map(|(_, package)| package).collect();
+        packages.extend(missing_packages_of(connection, campaign_id)?);
+        for package in &packages {
+            if !known.contains(package) {
+                known.push(package.clone());
+            }
+        }
         found.push(DamagedCampaign { campaign_id: campaign_id.clone(), refusal, packages });
         damaged.push(campaign.clone());
     }
@@ -427,13 +522,55 @@ pub(crate) fn check(
     if verified_without(&all)?.is_some() {
         return Err(refusal);
     }
-    Ok(SetAside { campaigns: found, hidden: all })
+    Ok(SetAside { campaigns: found, packages: known, hidden: all })
 }
 
 /// A package's identity as text, or `None` when it isn't saved as text.
-fn damaged_package(identity: &[Value; 3]) -> Option<DamagedPackage> {
-    let [Value::Text(package_id), Value::Text(version), Value::Text(sha256)] = identity else { return None };
-    Some(DamagedPackage { package_id: package_id.clone(), version: version.clone(), sha256: sha256.clone() })
+fn damaged_package(connection: &Connection, identity: &[Value; 3]) -> StoreResult<Option<DamagedPackage>> {
+    let [Value::Text(package_id), Value::Text(version), Value::Text(sha256)] = identity else {
+        return Ok(None);
+    };
+    // Its own name first; when that doesn't read, the name another version of it has.
+    let names = named_rows(
+        connection,
+        "SELECT metadata_json FROM package_manifests WHERE package_id = ? \
+         ORDER BY version = ? AND content_sha256 = ? DESC, version DESC",
+        &[package_id, version, sha256],
+    )?
+    .1;
+    let label = names.iter().find_map(|row| {
+        let metadata = sylvia_base::json::loads(&stored_text(&row[0]).ok()?).ok()?;
+        let label = sylvia_base::text::strip(metadata.get("label")?.as_str()?).to_owned();
+        (!label.is_empty()).then_some(label)
+    });
+    Ok(Some(DamagedPackage {
+        package_id: package_id.clone(),
+        version: version.clone(),
+        sha256: sha256.clone(),
+        label: label.unwrap_or_else(|| package_id.clone()),
+    }))
+}
+
+/// The packages the campaign is or was locked to that aren't installed at all. One saved under the
+/// same version with other content means the campaign's own record of it is what is damaged.
+fn missing_packages_of(connection: &Connection, campaign_id: &str) -> StoreResult<Vec<DamagedPackage>> {
+    let rows = named_rows(
+        connection,
+        "SELECT DISTINCT held.package_id, held.version, held.content_sha256 \
+         FROM campaign_lock_memberships AS held JOIN campaign_locks AS lock ON lock.lock_id = held.lock_id \
+         WHERE lock.campaign_id = ? AND NOT EXISTS (SELECT 1 FROM package_manifests AS saved \
+         WHERE saved.package_id = held.package_id AND saved.version = held.version) \
+         ORDER BY held.package_id, held.version",
+        &[&campaign_id],
+    )?
+    .1;
+    let mut missing = Vec::new();
+    for row in rows {
+        if let Ok(identity) = <[Value; 3]>::try_from(row) {
+            missing.extend(damaged_package(connection, &identity)?);
+        }
+    }
+    Ok(missing)
 }
 
 /// Every item but the one at `index`.
@@ -451,7 +588,7 @@ fn damaged_packages_of(
     let mut used = Vec::new();
     for (index, identity) in damaged.iter().enumerate() {
         let [package_id, version, sha256] = identity;
-        let Some(package) = damaged_package(identity) else { continue };
+        let Some(package) = damaged_package(connection, identity)? else { continue };
         let uses = connection
             .query_row(
                 "SELECT 1 FROM campaign_lock_memberships AS held \

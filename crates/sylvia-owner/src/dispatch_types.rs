@@ -27,6 +27,8 @@ pub struct DispatchContext {
     pub providers: Arc<dyn ProviderResolver>,
     /// The GM turn's session loop over this owner's reads, with the leases as its hooks.
     pub campaign_loop: Arc<CampaignSessionLoop>,
+    /// What came of the damage met since the owner started ([`crate::damaged_campaigns`]).
+    pub(crate) damage: Arc<crate::damaged_campaigns::Decided>,
     /// Writes a `provider_warning` record to local diagnostics.
     pub record_provider_warning: Arc<dyn Fn(&str) + Send + Sync>,
 }
@@ -64,6 +66,7 @@ impl DispatchContext {
             reads,
             leases,
             campaign_loop,
+            damage: Arc::default(),
             record_provider_warning: Arc::new(|_: &str| {}),
         }
     }

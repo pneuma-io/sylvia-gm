@@ -146,11 +146,17 @@ impl Archive {
 
 impl AuthorityStore {
     /// Write the exact copy of `campaign_id` to `target`, a file in a folder only Sylvia uses, in
-    /// one read of the store. A copy that fails leaves no file.
-    pub fn export_campaign_exact(&self, campaign_id: &str, target: &Path) -> StoreResult<ExactExport> {
+    /// one read of the store, with the providers' private records when `include_private`. A copy that
+    /// fails leaves no file.
+    pub fn export_campaign_exact(
+        &self,
+        campaign_id: &str,
+        target: &Path,
+        include_private: bool,
+    ) -> StoreResult<ExactExport> {
         let connection = self.connect_read_only()?;
         connection.execute_batch("BEGIN")?;
-        let written = write_exact(&connection, campaign_id, target);
+        let written = write_exact(&connection, campaign_id, target, include_private);
         // The transaction only read, so ending it changes nothing.
         let _ = connection.execute_batch("ROLLBACK");
         if written.is_err() {
@@ -160,7 +166,12 @@ impl AuthorityStore {
     }
 }
 
-fn write_exact(connection: &Connection, campaign_id: &str, target: &Path) -> StoreResult<ExactExport> {
+fn write_exact(
+    connection: &Connection,
+    campaign_id: &str,
+    target: &Path,
+    include_private: bool,
+) -> StoreResult<ExactExport> {
     let Some(captured_revision) = saved_revision(connection, campaign_id)? else {
         return Err(rejected("Campaign is unavailable", "command_rejected"));
     };
@@ -213,7 +224,9 @@ fn write_exact(connection: &Connection, campaign_id: &str, target: &Path) -> Sto
             Err(_) => missing_blobs.push(sha256.to_owned()),
         }
     }
-    archive.write_whole(PRIVATE_MEMBER_NAME, &private_member(connection, campaign_id)?)?;
+    if include_private {
+        archive.write_whole(PRIVATE_MEMBER_NAME, &private_member(connection, campaign_id)?)?;
+    }
     let migrations =
         provenance_rows(connection, "schema_migrations", &["version", "applied_name", "sql_sha256"])?;
     let extensions = provenance_rows(connection, "authority_schema_extensions", &SCHEMA_EXTENSION_FIELDS)?;

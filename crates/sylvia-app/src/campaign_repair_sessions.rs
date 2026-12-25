@@ -367,7 +367,8 @@ async fn copy_and_lock(
     };
     let saved = if chosen.is_some() { folder.join(CURRENT) } else { original.clone() };
     // Exactly as saved: the campaign that needs a repair is one the ordinary export refuses.
-    let exported = crate::authority::portable::export_campaign_exact(store, campaign_id, &saved).await?;
+    let exported =
+        crate::authority::portable::export_campaign_exact(store, campaign_id, &saved, true).await?;
     // The export is the backup if the repair is applied, so it is on disk before anything else.
     sync_file(&saved)?;
     let saved_sha256 = crate::campaign_repair::file_sha256(&saved).map_err(copy_error)?;

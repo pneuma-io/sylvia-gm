@@ -671,7 +671,7 @@ fn verify_backup_authority(connection: &Connection) -> StoreResult<SetAside> {
     }
     let version = verify_backup_identity(connection)?;
     crate::stored::verify_integrity(connection)?;
-    crate::set_aside::check(connection, |connection| crate::stored::verify_every_row(connection, version))
+    crate::set_aside::damaged_campaigns(connection, version)
 }
 
 /// Unit-test overrides, on this thread: temporary names offered before the random ones, and a

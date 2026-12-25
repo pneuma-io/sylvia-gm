@@ -162,6 +162,11 @@ pub fn generation_session(method: Method, params: &JsonMap) -> CodedResult<Optio
 const INTERNAL_ERROR_MESSAGE: &str = "Sylvia encountered an internal error, not a confirmed provider failure. \
 Previously saved work is kept. Try the action again; if it repeats, report this error with the action you were taking.";
 
+/// Beside a reply's result or error: how many campaigns were put to one side since the last reply,
+/// because their saved data turned out to be damaged. The page then reads the campaign list again
+/// and tells the player why there was a pause.
+pub const CAMPAIGNS_SET_ASIDE: &str = "campaigns_set_aside";
+
 /// Exit code of a clean shutdown.
 pub const EXIT_OK: i32 = 0;
 /// Exit code when startup fails.
@@ -300,7 +305,7 @@ impl Owner {
         let backup: crate::desktop_update::service::Backup = Arc::new(move |target: &Path| {
             let target = target.to_path_buf();
             store
-                .call_blocking(move |store| store.backup_database(&target))
+                .call_blocking(move |store| store.backup_database(&target).map(drop))
                 .map_err(crate::commands::params::store_error)
         });
         let service = Arc::new(DesktopUpdateService::new(
@@ -514,6 +519,14 @@ async fn serve(
                 result
             };
             timed("startup_prepare_storage", &mut || store.prepare_new_campaign_storage())?;
+            // Before the installs, which pass over a damaged package they would otherwise add again.
+            let mut packages = 0;
+            timed("startup_put_back_packages", &mut || {
+                packages = crate::damaged_campaigns::put_back_bundled(store, &bundled)?;
+                Ok(())
+            })?;
+            let campaigns = store.set_aside().campaigns().len();
+            step_diagnostics.record_damage(crate::damaged_campaigns::Found { campaigns, packages });
             let mut installed = None;
             timed("startup_preinstall_srd", &mut || {
                 installed = crate::preinstall::preinstall_bundled_srd(store, &bundled)?;
@@ -614,6 +627,7 @@ async fn serve(
     replies.send(Json::Object(ready));
     warm_package_runtimes(&owner.context.store, &owner.context.bundled);
     warm_bundled_content(&owner.context.bundled);
+    let following = tokio::spawn(crate::damaged_campaigns::follow(owner.context.clone()));
 
     let display_reads = {
         let written = replies.clone();
@@ -747,6 +761,7 @@ async fn serve(
     // Stop writing, let running display reads finish, give workers five seconds, then the
     // last diagnostics write.
     replies.closing.store(true, Ordering::SeqCst);
+    following.abort();
     let updates = owner.updates.lock().expect("updates lock").clone();
     if let Some(updates) = updates {
         updates.close().await;
@@ -969,6 +984,13 @@ async fn execute_request(
     if error.is_some() {
         if let Some(object) = reply.get_mut("error").and_then(Json::as_object_mut) {
             object.insert("diagnostic_id".into(), diagnostic_id.into());
+        }
+    }
+    let found = owner.context.damage.take();
+    owner.diagnostics.record_damage(found);
+    if found.campaigns > 0 {
+        if let Some(reply) = reply.as_object_mut() {
+            reply.insert(CAMPAIGNS_SET_ASIDE.into(), found.campaigns.into());
         }
     }
     reply

@@ -29,7 +29,7 @@ pub struct AuthorityStore {
     /// lock keeps any other writer from taking it back.
     pub(crate) session_schema_ready: std::sync::atomic::AtomicBool,
     /// The damaged campaigns this start put to one side ([`crate::set_aside`]).
-    pub(crate) set_aside: std::sync::Mutex<std::sync::Arc<crate::set_aside::SetAside>>,
+    pub(crate) damage: std::sync::Arc<crate::set_aside::DamageWatch>,
 }
 
 /// A fault seam that receives the stage it is called at.

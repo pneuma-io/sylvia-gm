@@ -37,6 +37,14 @@ macro_rules! methods {
                 }
             }
 
+            /// It works on a damaged campaign: it repairs one, keeps a copy of it or deletes it. Any
+            /// other command for that campaign is refused.
+            pub fn answers_damaged(self) -> bool {
+                match self {
+                    $(Self::$variant => has!(damaged; $($flag)*),)+
+                }
+            }
+
             /// It changes the campaign its `campaign_id` names, or its `session_id`'s campaign,
             /// so an open Builder repair of that campaign refuses it.
             pub fn writes(self) -> bool {
@@ -61,6 +69,9 @@ macro_rules! has {
     (writes; writes $($rest:ident)*) => {
         true
     };
+    (damaged; damaged $($rest:ident)*) => {
+        true
+    };
     ($want:ident; $other:ident $($rest:ident)*) => {
         has!($want; $($rest)*)
     };
@@ -79,15 +90,15 @@ methods! {
     SendCharacterChatMessage = "send_character_chat_message" [webui diagnostics],
     BuilderChatIndex = "builder_chat_index" [webui diagnostics],
     StartImportRepair = "start_import_repair" [webui diagnostics],
-    StartCampaignRepair = "start_campaign_repair" [diagnostics],
-    CancelCampaignRepair = "cancel_campaign_repair" [diagnostics],
-    ApplyCampaignRepair = "apply_campaign_repair" [diagnostics],
+    StartCampaignRepair = "start_campaign_repair" [diagnostics damaged],
+    CancelCampaignRepair = "cancel_campaign_repair" [diagnostics damaged],
+    ApplyCampaignRepair = "apply_campaign_repair" [diagnostics damaged],
     CampaignFileRepairOffer = "campaign_file_repair_offer" [diagnostics],
     StartCampaignFileRepair = "start_campaign_file_repair" [diagnostics],
     ApplyCampaignFileRepair = "apply_campaign_file_repair" [diagnostics],
-    ListRepairBackups = "list_repair_backups" [diagnostics],
-    RestoreRepairBackup = "restore_repair_backup" [diagnostics writes],
-    DeleteRepairBackup = "delete_repair_backup" [diagnostics],
+    ListRepairBackups = "list_repair_backups" [diagnostics damaged],
+    RestoreRepairBackup = "restore_repair_backup" [diagnostics writes damaged],
+    DeleteRepairBackup = "delete_repair_backup" [diagnostics damaged],
     CreateBuilderChat = "create_builder_chat" [webui diagnostics],
     RenameBuilderChat = "rename_builder_chat" [webui diagnostics],
     DeleteBuilderChat = "delete_builder_chat" [webui diagnostics],
@@ -189,13 +200,13 @@ methods! {
     RestoreArchivedCampaign = "restore_archived_campaign" [webui diagnostics],
     TrashCampaign = "trash_campaign" [webui diagnostics writes],
     RestoreTrashedCampaign = "restore_trashed_campaign" [webui diagnostics writes],
-    PurgeCampaign = "purge_campaign" [webui diagnostics writes],
+    PurgeCampaign = "purge_campaign" [webui diagnostics writes damaged],
     BackupDatabase = "backup_database" [diagnostics],
     ExportCampaignPlanFile = "export_campaign_plan_file" [diagnostics],
     ExportPackageCandidate = "export_package_candidate" [diagnostics],
     ExportPackageCandidateFile = "export_package_candidate_file" [diagnostics],
-    ExportCampaign = "export_campaign" [diagnostics],
-    ExportCampaignFile = "export_campaign_file" [diagnostics],
+    ExportCampaign = "export_campaign" [diagnostics damaged],
+    ExportCampaignFile = "export_campaign_file" [diagnostics damaged],
     RecoverCampaign = "recover_campaign" [diagnostics],
     RecoverCampaignFile = "recover_campaign_file" [diagnostics],
     OnePromptBuildStatus = "one_prompt_build_status" [webui],

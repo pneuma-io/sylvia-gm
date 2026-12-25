@@ -2,13 +2,33 @@
 
 use crate::commands::params::parse;
 use crate::commands::{builder, campaigns, character_chat, packages, providers, sessions};
+use crate::damaged_campaigns;
 pub use crate::dispatch_types::{DispatchContext, DispatchResult, Failure};
 use crate::method::Method;
 use sylvia_base::{CodedResult, Json, JsonMap};
 use sylvia_commands::{answer, PlayerCommand};
 
 /// Answer one command. The run loop answers its own methods before this.
+///
+/// A command for a damaged campaign is refused. One that meets damage nothing knew of waits while
+/// what is damaged is decided again and then, when that found something, runs once more.
 pub async fn dispatch(context: &DispatchContext, method: Method, params: &JsonMap) -> DispatchResult {
+    damaged_campaigns::refuse_damaged(context, method, params).await?;
+    let (met, before) = (context.store.damage().met(), context.store.damage().set_aside());
+    let refused = match handle(context, method, params).await {
+        Err(refused) if context.store.damage().met() != met => refused,
+        outcome => return outcome,
+    };
+    damaged_campaigns::decide_again(context).await;
+    damaged_campaigns::refuse_damaged(context, method, params).await?;
+    let found = *context.store.damage().set_aside() != *before;
+    if !found || !damaged_campaigns::runs_again(method) {
+        return Err(refused);
+    }
+    handle(context, method, params).await
+}
+
+async fn handle(context: &DispatchContext, method: Method, params: &JsonMap) -> DispatchResult {
     use Method as M;
     use PlayerCommand as C;
     if method.writes() {

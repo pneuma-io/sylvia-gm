@@ -384,8 +384,15 @@ impl AuthorityStore {
     pub(crate) fn listed_campaigns(&self) -> StoreResult<Vec<Result<CampaignIndexRecord, UnreadCampaign>>> {
         let connection = self.connect_read_only()?;
         connection.execute_batch("BEGIN")?;
-        let result = listed_campaigns_in(&connection, &self.set_aside());
+        let set_aside = self.set_aside();
+        let result = listed_campaigns_in(&connection, &set_aside);
         let _ = connection.execute_batch(if result.is_ok() { "COMMIT" } else { "ROLLBACK" });
+        if let Ok(listed) = &result {
+            let unread = listed.iter().filter_map(|listed| listed.as_ref().err());
+            if unread.into_iter().any(|unread| set_aside.campaign(&unread.campaign_id).is_none()) {
+                self.damage_watch().meet_now();
+            }
+        }
         result
     }
 }
@@ -400,12 +407,7 @@ fn listed_campaigns_in(
     connection: &Connection,
     set_aside: &crate::set_aside::SetAside,
 ) -> StoreResult<Vec<Result<CampaignIndexRecord, UnreadCampaign>>> {
-    let session_schema_available = connection
-        .query_row("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'agent_sessions'", [], |_| {
-            Ok(())
-        })
-        .optional()?
-        .is_some();
+    let session_schema_available = session_schema_available(connection)?;
     let (columns, campaigns) = named_rows(
         connection,
         "SELECT campaign.* FROM campaigns AS campaign \
@@ -439,6 +441,22 @@ fn listed_campaigns_in(
         listed.push(Err(UnreadCampaign { campaign_id, display_name }));
     }
     Ok(listed)
+}
+
+fn session_schema_available(connection: &Connection) -> StoreResult<bool> {
+    let query = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'agent_sessions'";
+    Ok(connection.query_row(query, [], |_| Ok(())).optional()?.is_some())
+}
+
+/// Read every campaign in sight as the rail does, so that one the rail can't show is found damaged
+/// like any other.
+pub(crate) fn verify_listing(connection: &Connection) -> StoreResult<()> {
+    let session_schema_available = session_schema_available(connection)?;
+    let (columns, campaigns) = named_rows(connection, "SELECT * FROM campaigns", &[])?;
+    for values in campaigns {
+        campaign_index_record(connection, &Named { columns: &columns, values }, session_schema_available)?;
+    }
+    Ok(())
 }
 
 fn campaign_index_record(

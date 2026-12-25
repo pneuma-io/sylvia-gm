@@ -68,10 +68,18 @@ async fn a_recovered_campaign_without_a_candidate_purges() {
     assert_eq!(count(&database, "SELECT COUNT(*) FROM package_candidates"), 0, "no installed candidate");
     assert_eq!(count(&database, riichi), 2, "the archive's Ruleset and Setting");
     trash_campaign(&store, "trash-w", WORKSHOP, 0, None).await.unwrap();
-    let purged =
-        purge_campaign(&store, "purge-w", WORKSHOP, 1, &format!("permanently purge {WORKSHOP}"), None, None)
-            .await
-            .unwrap_or_else(|error| panic!("the purge must commit: {error:?}"));
+    let purged = purge_campaign(
+        &store,
+        "purge-w",
+        WORKSHOP,
+        1,
+        &format!("permanently purge {WORKSHOP}"),
+        false,
+        None,
+        None,
+    )
+    .await
+    .unwrap_or_else(|error| panic!("the purge must commit: {error:?}"));
     assert_eq!(purged.resulting_revision, 2);
 
     // Nothing names a deleted blob, and the packages only the workshop held are gone.

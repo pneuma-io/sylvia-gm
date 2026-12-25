@@ -13,6 +13,7 @@ use crate::campaigns::{
 use crate::error::{idempotency_conflict, rejected, schema_identity, StoreError, StoreResult};
 use crate::json_text::dump;
 use crate::rows::{named_rows, stored_text, text_is, value_int, Named};
+use crate::set_aside::DamagedPackage;
 use rusqlite::types::Value;
 use rusqlite::{params, Connection, OptionalExtension};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
@@ -24,8 +25,9 @@ use sylvia_domain::package_library::{
     activation_payload_sha256, canonical_json_bytes, closure_sha256, manifest_from_record,
     parse_campaign_setting_knowledge_bytes, parse_content_declarations_bytes, resolve_exact_closure,
     validate_campaign_setting_knowledge_links, validate_content_declaration_links, ActivationCommand,
-    ActivationResult, ActivationStatus, CandidateStatus, PackageCandidate, PackageLockAvailability,
-    PackageManifest, PackageStagingRecord, ParticipantArtifactDeclaration, CAMPAIGN_SETTING_KNOWLEDGE_PATH,
+    ActivationResult, ActivationStatus, CandidateStatus, PackageCandidate, PackageFile,
+    PackageLockAvailability, PackageManifest, PackageStagingRecord, ParticipantArtifactDeclaration,
+    CAMPAIGN_SETTING_KNOWLEDGE_PATH,
 };
 use sylvia_domain::DomainError;
 
@@ -360,48 +362,26 @@ fn insert_or_compare_manifest(connection: &Connection, manifest: &PackageManifes
     insert_or_compare_declarations(connection, manifest)
 }
 
-/// Validate the staged bytes against the admitted archive and publish the candidate, inside the
-/// caller's transaction.
-fn publish_archive(
+/// The rows and files of every package `admitted` holds, inserted once and compared after, inside
+/// the caller's transaction. `chunks_of` answers a file's bytes by its place in the archive. Returns
+/// the places of the files that aren't empty.
+fn insert_or_compare_packages(
     connection: &Connection,
     admitted: &AdmittedPackageArchive,
-    install_id: &str,
-) -> StoreResult<PackageCandidate> {
-    let status: Option<Value> = connection
-        .query_row("SELECT status FROM package_staging WHERE install_id = ?", [install_id], |row| row.get(0))
-        .optional()?;
-    if !status.is_some_and(|value| text_is(&value, "staging")) {
-        return Err(rejected("Package staging is unavailable", "staging_unavailable"));
-    }
-    let manifests = &admitted.manifests;
-    for manifest in manifests {
+    chunks_of: impl Fn(i64, &PackageFile) -> StoreResult<Vec<Vec<u8>>>,
+) -> StoreResult<BTreeSet<i64>> {
+    for manifest in &admitted.manifests {
         insert_or_compare_package(connection, manifest)?;
     }
-    for manifest in manifests {
+    for manifest in &admitted.manifests {
         insert_or_compare_manifest(connection, manifest)?;
     }
     let mut file_order: i64 = 0;
     let mut expected_chunked: BTreeSet<i64> = BTreeSet::new();
-    for manifest in manifests {
+    for manifest in &admitted.manifests {
         let identity = identity_values(manifest);
         for (index, manifest_file) in manifest.files.iter().enumerate() {
-            let rows = exact_rows(
-                connection,
-                "SELECT chunk_order, chunk_sha256, data FROM package_staging_chunks \
-                 WHERE install_id = ? AND file_order = ? ORDER BY chunk_order",
-                &[&install_id, &file_order],
-            )?;
-            if rows.iter().enumerate().any(|(order, row)| value_int(&row[0]) != Some(order as i64)) {
-                return Err(rejected("Staged chunk order is incomplete", "staging_invalid"));
-            }
-            let chunks: Vec<Vec<u8>> =
-                rows.iter().map(|row| blob_bytes(&row[2])).collect::<StoreResult<_>>()?;
-            if rows.iter().zip(&chunks).any(|(row, chunk)| !text_is(&row[1], &sha(chunk))) {
-                return Err(rejected("Staged chunk hash is invalid", "staging_invalid"));
-            }
-            if chunks.iter().map(Vec::len).sum::<usize>() as i64 != manifest_file.byte_count() {
-                return Err(rejected("Staged file byte count is invalid", "staging_invalid"));
-            }
+            let chunks = chunks_of(file_order, manifest_file)?;
             if manifest_file.byte_count() != 0 {
                 expected_chunked.insert(file_order);
             }
@@ -485,6 +465,42 @@ fn publish_archive(
             }
         }
     }
+    Ok(expected_chunked)
+}
+
+/// Validate the staged bytes against the admitted archive and publish the candidate, inside the
+/// caller's transaction.
+fn publish_archive(
+    connection: &Connection,
+    admitted: &AdmittedPackageArchive,
+    install_id: &str,
+) -> StoreResult<PackageCandidate> {
+    let status: Option<Value> = connection
+        .query_row("SELECT status FROM package_staging WHERE install_id = ?", [install_id], |row| row.get(0))
+        .optional()?;
+    if !status.is_some_and(|value| text_is(&value, "staging")) {
+        return Err(rejected("Package staging is unavailable", "staging_unavailable"));
+    }
+    let manifests = &admitted.manifests;
+    let expected_chunked = insert_or_compare_packages(connection, admitted, |file_order, manifest_file| {
+        let rows = exact_rows(
+            connection,
+            "SELECT chunk_order, chunk_sha256, data FROM package_staging_chunks \
+             WHERE install_id = ? AND file_order = ? ORDER BY chunk_order",
+            &[&install_id, &file_order],
+        )?;
+        if rows.iter().enumerate().any(|(order, row)| value_int(&row[0]) != Some(order as i64)) {
+            return Err(rejected("Staged chunk order is incomplete", "staging_invalid"));
+        }
+        let chunks: Vec<Vec<u8>> = rows.iter().map(|row| blob_bytes(&row[2])).collect::<StoreResult<_>>()?;
+        if rows.iter().zip(&chunks).any(|(row, chunk)| !text_is(&row[1], &sha(chunk))) {
+            return Err(rejected("Staged chunk hash is invalid", "staging_invalid"));
+        }
+        if chunks.iter().map(Vec::len).sum::<usize>() as i64 != manifest_file.byte_count() {
+            return Err(rejected("Staged file byte count is invalid", "staging_invalid"));
+        }
+        Ok(chunks)
+    })?;
     let staged: BTreeSet<i64> = exact_rows(
         connection,
         "SELECT DISTINCT file_order FROM package_staging_chunks WHERE install_id = ? ORDER BY file_order",
@@ -540,7 +556,7 @@ fn publish_archive(
 fn delete_damaged_package_rows(
     connection: &Connection,
     admitted: &AdmittedPackageArchive,
-    damaged: &[crate::set_aside::DamagedPackage],
+    damaged: &[DamagedPackage],
 ) -> StoreResult<()> {
     for (table, sha256) in [
         ("packages", "sha256"),
@@ -1407,22 +1423,54 @@ impl AuthorityStore {
         result
     }
 
+    /// The packages set aside that `admitted` holds exactly.
+    fn damaged_packages_in(&self, admitted: &AdmittedPackageArchive) -> Vec<DamagedPackage> {
+        let mut damaged = self.set_aside().packages().to_vec();
+        damaged.retain(|package| {
+            let identity = (&*package.package_id, &*package.version, &*package.sha256);
+            admitted.manifests.iter().any(|manifest| manifest.identity() == identity)
+        });
+        damaged
+    }
+
+    /// Write the packages set aside that `admitted` holds as they were first saved, and decide again
+    /// what is damaged. The imports they came with stay the only ones: nothing new is published.
+    /// Returns the packages written.
+    pub fn restore_damaged_packages(
+        &self,
+        admitted: &AdmittedPackageArchive,
+    ) -> StoreResult<Vec<DamagedPackage>> {
+        let damaged = self.damaged_packages_in(admitted);
+        if damaged.is_empty() {
+            return Ok(damaged);
+        }
+        let connection = self.connect()?;
+        connection.execute_batch("PRAGMA foreign_keys = OFF")?;
+        let result = (|| -> StoreResult<()> {
+            connection.execute_batch("BEGIN IMMEDIATE")?;
+            delete_damaged_package_rows(&connection, admitted, &damaged)?;
+            insert_or_compare_packages(&connection, admitted, |file_order, _| {
+                file_chunks(admitted, file_order as usize)
+            })?;
+            connection.execute_batch("COMMIT")?;
+            Ok(())
+        })();
+        if !connection.is_autocommit() {
+            let _ = connection.execute_batch("ROLLBACK");
+        }
+        drop(connection);
+        result?;
+        self.check_saved_data_again()?;
+        Ok(damaged)
+    }
+
     /// The staged bytes published as one candidate, or nothing.
     pub fn publish_package_archive(
         &self,
         admitted: &AdmittedPackageArchive,
         install_id: &str,
     ) -> StoreResult<PackageCandidate> {
-        let damaged: Vec<_> = self
-            .set_aside()
-            .packages()
-            .into_iter()
-            .filter(|package| {
-                admitted.manifests.iter().any(|manifest| {
-                    manifest.package_id == package.package_id && manifest.version == package.version
-                })
-            })
-            .collect();
+        let damaged = self.damaged_packages_in(admitted);
         let connection = self.connect()?;
         if !damaged.is_empty() {
             // The damaged rows go before their replacements come, and what campaigns saved about the
@@ -1455,9 +1503,9 @@ impl AuthorityStore {
         read_candidate(&*self.connect()?, candidate_id)
     }
 
-    /// Newest first.
+    /// Newest first, without those that hold a damaged package.
     pub fn package_candidates(&self) -> StoreResult<Vec<PackageCandidate>> {
-        list_candidates(&*self.connect()?)
+        self.verify_others(&*self.connect()?, list_candidates)
     }
 
     /// Whether a published candidate holds this exact package.

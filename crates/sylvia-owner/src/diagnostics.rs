@@ -40,6 +40,10 @@ const EVENTS: &[&str] = &[
     "provider_warning",
     "renderer_error",
     "renderer_rejection",
+    // Damaged campaigns put to one side, and damaged packages written back from the installation,
+    // `count` of them.
+    "campaign_set_aside",
+    "package_put_back",
     // One start-up step's duration before `ready`; its `operation` names the step.
     "startup_step",
 ];
@@ -50,6 +54,8 @@ pub const STARTUP_STEPS: &[&str] = &[
     "startup_open_store",
     // A new profile's migrations from schema 3 to 12, with its pre-migration backup.
     "startup_prepare_storage",
+    // Writing damaged bundled packages back from the installation; nothing to do on most starts.
+    "startup_put_back_packages",
     "startup_preinstall_srd",
     // Within it, when the SRD was installed: its validation, skipped for the pinned archive
     // (`preinstall`), or run in full.
@@ -70,6 +76,7 @@ const ERROR_CODES: &[&str] = &[
     // A tool result longer than Claude Code gives the GM as text.
     "provider_result_over_limit",
     "context_compaction_failed",
+    "campaign_damaged",
     "stale_character",
     "display_load_cancelled",
     "other_rejection",
@@ -197,7 +204,9 @@ pub fn project(fields: &JsonMap) -> JsonMap {
     let error_type = choice(fields.get("error_type"), |text| ERROR_TYPES.contains(&text), "OtherError");
     let severity = if outcome == "error" {
         "error"
-    } else if event == "owner_interrupted" || event == "provider_warning" {
+    } else if ["owner_interrupted", "provider_warning", "campaign_set_aside", "package_put_back"]
+        .contains(&event.as_str())
+    {
         "warning"
     } else {
         "info"
@@ -469,6 +478,18 @@ impl LocalDiagnostics {
                 ..Fields::default()
             },
         );
+    }
+
+    /// Damage found among the saved data: campaigns put to one side and packages written back. A
+    /// count of none records nothing.
+    pub fn record_damage(&self, found: crate::damaged_campaigns::Found) {
+        for (event, count) in [("campaign_set_aside", found.campaigns), ("package_put_back", found.packages)]
+        {
+            if count > 0 {
+                let count_delta = Some(i64::try_from(count).unwrap_or(MAX_COUNT));
+                self.record(event, Fields { count_delta, ..Fields::default() });
+            }
+        }
     }
 
     /// `preview(kind=, reproduction=, feedback=)`: freeze the exact export bytes.

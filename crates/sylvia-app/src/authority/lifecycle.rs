@@ -36,13 +36,17 @@ async fn purge_receipt(
 
 /// Permanently delete one tombstoned campaign after the exact confirmation `permanently purge
 /// <campaign_id>`. `prepare_external` runs after the store's preflight and before its commit;
-/// `rollback_external` runs if the commit then fails, unless its outcome is uncertain.
+/// `rollback_external` runs if the commit then fails, unless its outcome is uncertain. A damaged
+/// campaign set aside at start-up is deleted without having been in the trash, and nothing it holds
+/// is read. `keep_package_files` leaves the files its packages used, which an open repair may need.
+#[allow(clippy::too_many_arguments)]
 pub async fn purge_campaign(
     store: &StoreHandle,
     operation_id: &str,
     campaign_id: &str,
     expected_revision: i64,
     confirmation: &str,
+    keep_package_files: bool,
     mut prepare_external: Option<ExternalPurgeStep<'_>>,
     mut rollback_external: Option<ExternalPurgeStep<'_>>,
 ) -> StoreResult<CampaignPurgeResult> {
@@ -71,7 +75,11 @@ pub async fn purge_campaign(
         return Ok(existing);
     }
     let owned = campaign_id.to_owned();
-    if store.call(move |store| store.mechanics_choice_is_pending(&owned)).await? {
+    let waiting = move |store: &mut AuthorityStore| {
+        let damaged = store.set_aside().campaign(&owned).is_some();
+        Ok(!damaged && store.mechanics_choice_is_pending(&owned)?)
+    };
+    if store.call(waiting).await? {
         return Err(rejected_with("Campaign is awaiting a mechanics choice", "mechanics_choice_pending"));
     }
     let _transition = store.lanes().work.reserve_transition(campaign_id).await?;
@@ -86,6 +94,7 @@ pub async fn purge_campaign(
             campaign_id: &campaign_id,
             expected_revision,
             confirmation: &confirmation,
+            keep_package_files,
         };
         if commit {
             store.commit_campaign_purge(&command).map(Some)

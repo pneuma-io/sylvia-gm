@@ -65,7 +65,7 @@ impl AuthorityStore {
             faults,
             tool_cache: std::sync::Arc::default(),
             session_schema_ready: std::sync::atomic::AtomicBool::new(false),
-            set_aside: std::sync::Mutex::default(),
+            damage: std::sync::Arc::default(),
         };
         // Startup admission stays under the ownership lock through migrations.
         if let Some(before_migration) = before_migration {
@@ -243,10 +243,7 @@ impl AuthorityStore {
     /// decides it: start-up, and again when a check later finds damage.
     pub(crate) fn find_damaged_campaigns(&self, connection: &Connection, version: i64) -> StoreResult<()> {
         crate::stored::verify_integrity(connection)?;
-        let found = crate::set_aside::check(connection, |connection| {
-            crate::stored::verify_every_row(connection, version)
-        })?;
-        self.set_aside_only(found);
+        self.set_aside_only(crate::set_aside::damaged_campaigns(connection, version)?);
         Ok(())
     }
 
