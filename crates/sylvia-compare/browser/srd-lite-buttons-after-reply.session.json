@@ -1,0 +1,250 @@
+{
+ "name": "srd-lite-buttons-after-reply",
+ "description": "tests/srd_lite_buttons_after_reply.cjs against the Rust host and owner: the ready Rift Awakening campaign (SRD Lite) on a stand-in model with a small window that takes three seconds over every answer. The player only writes messages, until the chat has been shortened after a reply, which then takes several seconds; after every reply the panel buttons that were on before it are on again by themselves.",
+ "webui": true,
+ "standin": true,
+ "standin_usage": "measured",
+ "standin_delay_ms": 3000,
+ "steps": [
+  {
+   "http": {
+    "method": "GET",
+    "path": "/app.html",
+    "headers": [
+     [
+      "Sec-Fetch-Site",
+      "none"
+     ],
+     [
+      "Sec-Fetch-Mode",
+      "navigate"
+     ],
+     [
+      "Sec-Fetch-Dest",
+      "document"
+     ]
+    ]
+   },
+   "save_cookie": true
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c31",
+     "method": "save_provider_settings",
+     "params": {
+      "provider_id": "standin",
+      "preset_id": "custom",
+      "display_name": "Synthetic offline test",
+      "base_url": "${standin_url}",
+      "credential": "${standin_key}",
+      "model_id": "${standin_model}",
+      "model_name": "Synthetic offline test",
+      "context_window": 80000,
+      "configured_context_window": 80000,
+      "max_output_tokens": 4096,
+      "transport": "chat_completions"
+     }
+    }
+   }
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c32",
+     "method": "model_choices"
+    }
+   },
+   "save": {
+    "provider_id": "/json/result/0/provider_id",
+    "model_id": "/json/result/0/model_id"
+   }
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c33",
+     "method": "set_default_model",
+     "params": {
+      "provider_id": "${provider_id}",
+      "model_id": "${model_id}"
+     }
+    }
+   }
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c34",
+     "method": "ready_campaign_catalog"
+    }
+   },
+   "save": {
+    "rift": "/json/result/3/content_sha256",
+    "rift_id": "/json/result/3/id"
+   }
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c35",
+     "method": "start_ready_campaign",
+     "params": {
+      "operation_id": "buttons-after-reply",
+      "template_id": "rift-awakening",
+      "expected_content_sha256": "${rift}",
+      "display_name": "Rift Awakening",
+      "provider_id": "${provider_id}",
+      "model_id": "${model_id}",
+      "model_guidance_override": true
+     }
+    }
+   },
+   "save": {
+    "campaign_id": "/json/result/campaign_id"
+   },
+   "timeout_s": 600
+  },
+  {
+   "id": "browser",
+   "run": {
+    "argv": [
+     "node",
+     "--test",
+     "tests/srd_lite_buttons_after_reply.cjs"
+    ],
+    "env": {
+     "SYLVIA_TEST_WEBUI_ORIGIN": "${origin}",
+     "SYLVIA_TEST_CAMPAIGN_ID": "${campaign_id}",
+     "SYLVIA_WEBUI_QA_OUTPUT": "${work}/browser-screenshots"
+    }
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/stop",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {}
+   }
+  }
+ ]
+}
