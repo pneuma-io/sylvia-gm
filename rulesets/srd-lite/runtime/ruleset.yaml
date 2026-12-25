@@ -241789,6 +241789,8 @@ tools:
               == true and _mark_type != 'force') or (target_state.timed_damage_resistances != null and _mark_type
               in target_state.timed_damage_resistances) or 'petrified' in target_state.conditions or _ward_bond_effective
               == true or (_ward_life_effective == true and _mark_type == 'necrotic') or _mark_type in _hallow_resistances
+              or (target_state.spell_fire_shield == 'warm' and _mark_type == 'cold') or (target_state.spell_fire_shield
+              == 'chill' and _mark_type == 'fire')
           - set:
               field: _mark_received
               value: _mark_received * 2
