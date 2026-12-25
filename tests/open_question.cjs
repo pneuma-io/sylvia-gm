@@ -303,14 +303,20 @@ test('a question is answered after typing, and set aside from the card and in wo
     assert.ok(box && box.x >= 0 && box.x + box.width <= 390, `the button is on the screen: ${JSON.stringify(box)}`);
     assert.match(await card.innerText(), /The action that asked does not happen, and nothing is spent\./);
     await shot(page, '4-phone-asked');
-    const turns = page.waitForRequest(
-      (request) => request.postDataJSON?.()?.method === 'respond_to_player_action',
-      { timeout: 4000 },
-    );
+    /** @type {string[]} */
+    const replies = [];
+    const watch = (/** @type {import('playwright').Request} */ request) => {
+      if (new URL(request.url()).pathname !== '/api/command') return;
+      const method = request.postDataJSON()?.method;
+      if (method === 'submit_session_input') replies.push(method);
+    };
+    page.on('request', watch);
     const aside = await press(page, 'set_mechanics_choice_aside', 'Set aside');
     assert.equal(aside.ok, true, JSON.stringify(aside).slice(0, 600));
     await page.locator(CARD).waitFor({ state: 'detached' });
-    await assert.rejects(turns, 'an action that did not happen starts no reply');
+    await page.waitForTimeout(4000);
+    page.off('request', watch);
+    assert.deepEqual(replies, [], 'an action that did not happen starts no reply');
     assert.equal(await page.locator(ENTRY).count(), 1);
     const entry = await page.locator(ENTRY).innerText();
     assert.match(entry, /Question set aside/);
