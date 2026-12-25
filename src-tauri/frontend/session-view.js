@@ -28,10 +28,19 @@
     'hideConstructionPanel',
     'resumeGuidedCampaignDraft',
   ]);
-  const { recheckWaitingStart, refreshSessionInputAdmission, selectedIndexEntry, selectedSessionEntry } = lateBound(
-    'SylviaCampaignActions',
-    ['recheckWaitingStart', 'refreshSessionInputAdmission', 'selectedIndexEntry', 'selectedSessionEntry'],
-  );
+  const {
+    forgetMeasuredStart,
+    recheckWaitingStart,
+    refreshSessionInputAdmission,
+    selectedIndexEntry,
+    selectedSessionEntry,
+  } = lateBound('SylviaCampaignActions', [
+    'forgetMeasuredStart',
+    'recheckWaitingStart',
+    'refreshSessionInputAdmission',
+    'selectedIndexEntry',
+    'selectedSessionEntry',
+  ]);
   const { restoreSelectedSessionDraft, saveSelectedSessionDraft, submitInput } = lateBound('SylviaPlayLoop', [
     'restoreSelectedSessionDraft',
     'saveSelectedSessionDraft',
@@ -155,6 +164,7 @@
     state.campaignOpening = opening;
     $('campaign-loading-status').hidden = true;
     if (openingSelection) {
+      forgetMeasuredStart(state.activeSessionId);
       const openingName = indexEntry?.display_name || 'Campaign';
       $('session-title').textContent = openingName;
       updateChronology(
@@ -201,7 +211,7 @@
         $('session-title').textContent = displayName || 'Campaign';
         updateLifecycleControls(indexEntry, snap);
         updateCampaignOpening(opening, 'snapshot', 'ready');
-        recheckWaitingStart();
+        void recheckWaitingStart();
       } catch {
         if (!stillSelected()) return;
         updateCampaignOpening(opening, 'snapshot', 'error');
@@ -577,6 +587,16 @@
     }
     follow.content = container.scrollHeight;
     updateStoryJump(container);
+  }
+  // A card to be read from its top, such as one the player must answer: Story shows its first line
+  // even where the whole card doesn't fit, and holds it there until the player scrolls.
+  /** @param {HTMLElement} card */
+  function readStoryFrom(card) {
+    const container = /** @type {HTMLElement} */ (card.parentElement);
+    const follow = chronologyFollow(container);
+    follow.latest = false;
+    follow.anchor = { card, key: card.dataset.chronologyKey || '', offset: 20 };
+    settleChronology(container);
   }
   // "Jump to latest" shows while the newest reply is out of view and Story isn't following it.
   /** @param {Element} container */
@@ -1054,6 +1074,7 @@
     chronologyKeyAttribute,
     clearCampaignFrame,
     followStoryLatest,
+    readStoryFrom,
     forgetDrawnMarkup,
     openCampaign,
     participantRejectionDetail,

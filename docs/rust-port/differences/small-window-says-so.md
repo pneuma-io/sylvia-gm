@@ -9,15 +9,20 @@
 
 Before a new campaign's opening is sent, Sylvia measures the real request for its Ruleset, party and
 model. When the model's declared window is smaller, a card in the story names both sizes and offers
-"Choose another model" and "Start anyway". The campaign is already saved and nothing is sent until
+"Choose another model", "Start anyway" and "Check again". The campaign is already saved and nothing is sent until
 the player chooses. A window nobody declared, or one that is large enough, shows no card and the
 opening is sent as before.
 
 While the card waits, Sylvia measures again only when the answer can have changed: another model, the
-model's settings, the campaign's saved state, a restart, or the player coming back to the window. For
-a model on the player's own computer that asks its server which models it has and how large a window
-it loaded; no text goes to the model. In the Trash the card is hidden and nothing is measured or
-started; Restore brings it back, and permanent deletion removes the waiting start.
+model's settings or the campaign's saved state changed, the campaign is opened, or the player presses
+"Check again". For a model on the player's own computer that asks its server which models it has and
+how large a window it loaded, for at most five seconds and with nothing else waiting; no text of the
+campaign goes out. A size that can't be read keeps the card, which says so, and never starts the
+opening. In the Trash the card is hidden and nothing is measured or started; Restore brings it back,
+and permanent deletion removes the waiting start.
+
+A model that LM Studio, or another local server, loads again with a different window is used with that
+window from the next reply on. Before, Sylvia kept the window it first read until it was restarted.
 
 When the model's server refuses a request that cannot be shortened, the player reads the window's
 size and what to do: load the model with a larger window or choose another, then press Retry (in a

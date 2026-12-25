@@ -28,6 +28,7 @@
     chronologyKeyAttribute,
     forgetDrawnMarkup,
     openCampaign,
+    readStoryFrom,
     renderSessionModelState,
     replaceClickHandler,
     selectedCampaignOpening,
@@ -50,12 +51,14 @@
     'updateCampaignReturnControl',
   ]);
   const {
+    checkWaitingStart,
     pendingCampaignStart,
     refreshSessionInputAdmission,
     settlePendingCampaignStart,
     startPendingCampaign,
     waitingSmallWindow,
   } = lateBound('SylviaCampaignActions', [
+    'checkWaitingStart',
     'pendingCampaignStart',
     'refreshSessionInputAdmission',
     'settlePendingCampaignStart',
@@ -2806,16 +2809,21 @@
   /**
    * The card a start waits on when its opening is larger than the model's context window. It has
    * the level-up card's look, and always both ways on.
-   * @param {{ sentence: string }} smallWindow
+   * @param {{ sentence: string, unread?: boolean }} smallWindow
    */
   function smallWindowCardMarkup(smallWindow) {
+    const title = smallWindow.unread
+      ? "This model's size couldn't be read"
+      : 'This model is too small for this campaign';
     return (
       '<section class="level-up-card" data-chronology-key="small-window" data-small-window-card ' +
-      'aria-label="This model is too small for this campaign">' +
+      `aria-label="${title}">` +
       '<div class="level-up-kicker">Before the adventure starts</div>' +
-      '<div class="level-up-head"><h3>This model is too small for this campaign</h3></div>' +
+      '<div class="level-up-head"><h3>' +
+      `${title}</h3></div>` +
       `<p>${escapeHtml(smallWindow.sentence)}</p>` +
       '<div class="lu-footer"><p>Your campaign is saved. Nothing has been sent to the model.</p>' +
+      '<button type="button" class="btn btn-secondary" data-small-window-check>Check again</button>' +
       '<button type="button" class="btn btn-secondary" data-small-window-start>Start anyway</button>' +
       '<button type="button" class="btn btn-primary" data-small-window-model>Choose another model</button></div>' +
       '</section>'
@@ -2825,9 +2833,23 @@
   function wireSmallWindowCard(container) {
     const card = container.querySelector('[data-small-window-card]');
     if (!card) return;
+    // Its first line says what the choice is about, so Story starts there on a small window too.
+    if (!card.dataset.shown) {
+      card.dataset.shown = 'true';
+      readStoryFrom(/** @type {HTMLElement} */ (card));
+    }
     replaceClickHandler(card, (/** @type {MouseEvent} */ event) => {
       const target = /** @type {HTMLElement} */ (event.target);
       const sessionId = state.activeSessionId || '';
+      const check = /** @type {HTMLButtonElement | null} */ (target.closest('[data-small-window-check]'));
+      if (check && !check.disabled) {
+        check.disabled = true;
+        check.textContent = 'Checking…';
+        void Promise.resolve(checkWaitingStart(sessionId)).finally(() => {
+          check.disabled = false;
+          check.textContent = 'Check again';
+        });
+      }
       const start = /** @type {HTMLButtonElement | null} */ (target.closest('[data-small-window-start]'));
       if (start && !start.disabled) {
         start.disabled = true;

@@ -5,6 +5,7 @@ use crate::commands::params::{params, store_error};
 use crate::dispatch_types::DispatchContext;
 use serde_json::json;
 use std::sync::Arc;
+use std::time::Duration;
 use sylvia_agent::provider_session::context::SessionProviderInput;
 use sylvia_agent::session_loop::ProviderControl;
 use sylvia_base::{CodedError, CodedResult, Json};
@@ -16,9 +17,16 @@ params! {
     pub(crate) struct OpeningSize { campaign_id: String, session_id: String }
 }
 
+/// How long a local model's server may take to say what it has loaded. A player is looking at the
+/// card, and a size that comes later than this is asked for again.
+const SERVER_ANSWERS_WITHIN: Duration = Duration::from_secs(5);
+
 /// The window and the size of the opening request that `start_dm_session` would send now, with the
-/// sentence the player reads when it is too large. `null` when nobody has declared the window.
-/// Nothing is saved and nothing is sent.
+/// sentence the player reads when it is too large. `null` when the window isn't known: nobody has
+/// declared it, or a local model's server doesn't say.
+///
+/// Nothing is saved, and nothing of the campaign is sent. A local model's server is asked which
+/// models it has and how large a window it loaded, as before every reply.
 pub(crate) async fn handle_opening_size(ctx: &DispatchContext, p: OpeningSize) -> CodedResult<Json> {
     let OpeningSize { campaign_id, session_id } = p;
     let context = ctx.store.session_context(&session_id).await.map_err(store_error)?;
@@ -26,7 +34,15 @@ pub(crate) async fn handle_opening_size(ctx: &DispatchContext, p: OpeningSize) -
     {
         return Err(CodedError::rejected("Campaign start session authority does not match"));
     }
-    let provider = session_provider(ctx, &context.session, "opening_size").await?;
+    let asked = session_provider(ctx, &context.session, "opening_size");
+    let provider = tokio::time::timeout(SERVER_ANSWERS_WITHIN, asked).await.map_err(|_| {
+        CodedError::new("provider_unavailable", "The model's server did not say what it has loaded")
+    })??;
+    // A size the player typed in stands without the server.
+    let typed = provider.model_info().and_then(|model| model.configured_context_window).is_some();
+    if !typed && !ctx.providers.window_was_read(&context.session.fields().model_id) {
+        return Ok(Json::Null);
+    }
     let (plan_text, plan) = admitted_dm_campaign_plan(ctx, &campaign_id, &session_id).await?;
     let adapter = Arc::into_inner(dm_adapter(ctx, provider, plan_text, plan)?)
         .ok_or_else(|| CodedError::rejected("The Game Master is busy"))?

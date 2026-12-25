@@ -23,6 +23,7 @@ use sylvia_provider::config::{
     load_config, provider_credentials, ConfigFailure, Data, ProviderDef, SylviaGMConfig,
 };
 use sylvia_provider::context_capacity::{resolve_context_capacity, CapacityInputs, CONTEXT_CAPACITY_SOURCES};
+use sylvia_provider::ollama_native::speaks_native;
 use sylvia_provider::provider::{BoxFuture, Provider};
 use sylvia_provider::pyurl::UrlError;
 use sylvia_provider::reasoning::{
@@ -479,6 +480,8 @@ struct State {
     registry: ProviderRegistry,
     /// The providers whose connection is already unlocked.
     configured: HashSet<String>,
+    /// The local models whose server, when last asked, didn't say how large a window they have.
+    window_unread: HashSet<String>,
 }
 
 /// One session resolved through enabled, owner-local provider configuration.
@@ -568,7 +571,7 @@ impl ConfiguredProviderResolver {
         let claude_code_models = runtime_ids(transport::CLAUDE_CODE);
         let registry = ProviderRegistry::new(catalog, factory);
         Ok(Self {
-            state: Mutex::new(State { registry, configured: HashSet::new() }),
+            state: Mutex::new(State { registry, configured: HashSet::new(), window_unread: HashSet::new() }),
             enabled,
             model_providers,
             subscription_models,
@@ -626,19 +629,17 @@ impl ConfiguredProviderResolver {
         Ok(())
     }
 
-    /// A fresh local runtime observation for this GM admission, written into the catalogue entry.
+    /// A fresh local runtime observation for this GM admission, written into the catalogue entry:
+    /// the model's own maximum, and whether the server said how large a window the model has now.
     async fn refresh_local_runtime_capacity(
         &self,
         model: &ModelInfo,
         definition: &ProviderDef,
-    ) -> Result<Option<i64>, ResolverError> {
+    ) -> Result<(Option<i64>, bool), ResolverError> {
         let mut discovered: Option<Data> = None;
+        let preset =
+            if definition.preset_id.is_empty() { model.provider_key.as_str() } else { &definition.preset_id };
         if let Some(path) = &self.user_config_path {
-            let preset = if definition.preset_id.is_empty() {
-                model.provider_key.as_str()
-            } else {
-                &definition.preset_id
-            };
             let request = LocalDiscovery {
                 config_path: path,
                 provider_id: &model.provider_key,
@@ -686,9 +687,17 @@ impl ConfiguredProviderResolver {
             runtime_observed_at: observed_text("runtime_context_observed_at"),
             configured_observed_at: model.configured_context_observed_at.as_deref(),
         });
-        let declared_max = capacity.declared_context_window;
+        // LM Studio lists models it hasn't loaded, with the most they could hold.
+        let window_read = discovered.is_some()
+            && (preset != "lm_studio" || observed_integer("runtime_context_window").is_some());
+        let observed = (capacity.declared_context_window, window_read);
         let mut state = self.lock();
-        let Some(entry) = state.registry.model_mut(&model.id) else { return Ok(declared_max) };
+        if window_read {
+            state.window_unread.remove(&model.id);
+        } else {
+            state.window_unread.insert(model.id.clone());
+        }
+        let Some(entry) = state.registry.model_mut(&model.id) else { return Ok(observed) };
         entry.context_window = capacity.effective_context_window;
         entry.declared_context_window = capacity.declared_context_window;
         entry.declared_context_source = capacity.declared_context_source;
@@ -719,7 +728,13 @@ impl ConfiguredProviderResolver {
             entry.reasoning_control = Some("openai".into());
             entry.reasoning_source = "server_reported".into();
         }
-        Ok(declared_max)
+        Ok(observed)
+    }
+
+    /// Whether the window of this model is what its server said when it was last asked for a
+    /// reply. True for a model no local server answers for.
+    pub fn window_was_read(&self, model_id: &str) -> bool {
+        !self.lock().window_unread.contains(model_id)
     }
 
     /// The configured catalogue choices, without connection details or credentials.
@@ -845,19 +860,20 @@ impl ConfiguredProviderResolver {
         let definition = self.definition(&model.provider_key);
         let mut provider = provider;
         if session.role().as_str() == "dm" && LOCAL_PROVIDER_MODES.contains(&model.provider_mode.as_str()) {
-            let declared_max = self.refresh_local_runtime_capacity(&model, definition).await?;
+            let (declared_max, window_read) = self.refresh_local_runtime_capacity(&model, definition).await?;
             // The provider is cached from its model's first resolve, built from the entry as it
-            // was then; what the server reports it can do (tool calls, thinking) reaches the
-            // session only through a provider built from the refreshed entry.
+            // was then; what the server reports (tool calls, thinking, the window it loaded the
+            // model with) reaches the session only through a provider built from the refreshed
+            // entry. A server that doesn't say changes no window, and Ollama's native route asks
+            // for its own window with every request.
             {
+                let facts = |model: &ModelInfo| {
+                    let window = (window_read && !speaks_native(model)).then_some(model.context_window);
+                    (model.supports_tools, model.supported_reasoning_efforts.clone(), window)
+                };
                 let mut state = self.lock();
-                let refreshed = state
-                    .registry
-                    .model_mut(&model.id)
-                    .map(|entry| (entry.supports_tools, entry.supported_reasoning_efforts.clone()));
-                let built = provider
-                    .model_info()
-                    .map(|built| (built.supports_tools, built.supported_reasoning_efforts.clone()));
+                let refreshed = state.registry.model_mut(&model.id).map(|entry| facts(entry));
+                let built = provider.model_info().map(facts);
                 if refreshed.is_some() && built.is_some() && refreshed != built {
                     state.registry.forget_provider(&model.id);
                     if let Ok((fresh, _)) = state.registry.resolve(&fields.model_id) {

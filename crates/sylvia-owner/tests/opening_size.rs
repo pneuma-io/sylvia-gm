@@ -5,10 +5,11 @@
 
 use serde_json::json;
 use std::collections::BTreeMap;
-use std::io::{Read, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_app::ready_campaigns::ready_campaign_catalog;
@@ -21,10 +22,20 @@ use sylvia_store::{AuthorityStore, StoreHandle};
 
 const REPLY_ROOM: i64 = 4096;
 
+/// What the server has loaded, for the model lists a local server answers with.
+#[derive(Default)]
+struct Loaded {
+    /// The window the model is loaded with, in tokens; 0 when it isn't loaded.
+    window: AtomicUsize,
+    /// It takes connections and never answers.
+    silent: AtomicBool,
+}
+
 /// A Chat Completions server with a context window of `room` bytes.
 struct ModelServer {
     url: String,
     room: Arc<AtomicUsize>,
+    loaded: Arc<Loaded>,
     /// The chat requests' bodies.
     requests: Arc<Mutex<Vec<Json>>>,
     /// Every request of any kind: its first line, and the length of its body.
@@ -39,15 +50,17 @@ impl ModelServer {
         let asked = Arc::new(Mutex::new(Vec::new()));
         let (limit, seen, lines) = (Arc::clone(&room), Arc::clone(&requests), Arc::clone(&asked));
         let answers = Arc::new(Mutex::new(0));
+        let loaded = Arc::new(Loaded::default());
+        let has = Arc::clone(&loaded);
         // Ends with the test's process.
         std::thread::spawn(move || {
             for stream in listener.incoming().flatten() {
                 let (limit, seen, answers) = (Arc::clone(&limit), Arc::clone(&seen), Arc::clone(&answers));
-                let lines = Arc::clone(&lines);
-                std::thread::spawn(move || answer(stream, &limit, &seen, &lines, &answers));
+                let (lines, has) = (Arc::clone(&lines), Arc::clone(&has));
+                std::thread::spawn(move || answer(stream, &limit, &has, &seen, &lines, &answers));
             }
         });
-        Self { url, room, requests, asked }
+        Self { url, room, loaded, requests, asked }
     }
 }
 
@@ -75,6 +88,7 @@ fn reply(request: &Json, answered: usize) -> (Json, &'static str) {
 fn answer(
     mut stream: TcpStream,
     room: &AtomicUsize,
+    loaded: &Loaded,
     seen: &Mutex<Vec<Json>>,
     asked: &Mutex<Vec<(String, usize)>>,
     answers: &Mutex<usize>,
@@ -99,7 +113,22 @@ fn answer(
     };
     let line = head.lines().next().unwrap().trim_end_matches(" http/1.1").to_owned();
     asked.lock().unwrap().push((line.clone(), body.len()));
-    let (status, kind, text) = if line == "get /v1/models" {
+    if loaded.silent.load(Ordering::SeqCst) {
+        std::thread::sleep(std::time::Duration::from_secs(60));
+        return;
+    }
+    let (status, kind, text) = if line == "get /api/v1/models" {
+        // LM Studio's own list: the most a model can hold, and what each loaded copy holds.
+        let window = loaded.window.load(Ordering::SeqCst);
+        let copies = match window {
+            0 => json!([]),
+            _ => json!([{"id": "narrator", "config": {"context_length": window}}]),
+        };
+        let model = json!({"type": "llm", "key": "narrator", "display_name": "Narrator",
+            "max_context_length": 131_072, "loaded_instances": copies,
+            "capabilities": {"trained_for_tool_use": true}});
+        ("200 OK", "application/json", json!({"models": [model]}).to_string())
+    } else if line == "get /v1/models" {
         ("200 OK", "application/json", json!({"data": [{"id": "narrator"}]}).to_string())
     } else if line != "post /v1/chat/completions" && line != "post /api/chat" {
         ("404 Not Found", "application/json", "{}".to_owned())
@@ -267,6 +296,17 @@ async fn with_campaign<F: std::future::Future<Output = ()>>(
     window: Option<i64>,
     play: impl FnOnce(Arc<Game>) -> F,
 ) {
+    let folder = play_campaign(name, server, window, play).await;
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// [`with_campaign`], keeping the folder the campaign is saved in.
+async fn play_campaign<F: std::future::Future<Output = ()>>(
+    name: &str,
+    server: &ModelServer,
+    window: Option<i64>,
+    play: impl FnOnce(Arc<Game>) -> F,
+) -> PathBuf {
     let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("opening-size-{name}"));
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).unwrap();
@@ -306,7 +346,7 @@ async fn with_campaign<F: std::future::Future<Output = ()>>(
     drop(game);
     drop(store);
     tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
-    let _ = std::fs::remove_dir_all(&folder);
+    folder
 }
 
 /// The size named before the start is the size of the request the start then sends.
@@ -373,6 +413,94 @@ async fn a_local_models_server_is_asked_only_what_it_has_loaded() {
         })
         .await;
     }
+}
+
+/// The card's advice is true while Sylvia runs: a model loaded again with a larger window is
+/// measured with it, and one loaded again with a smaller one too.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_model_loaded_again_is_measured_with_its_new_window() {
+    let server = ModelServer::start(usize::MAX);
+    let (url, loaded) = (server.url.clone(), Arc::clone(&server.loaded));
+    with_campaign("loaded-again", &server, Some(200_000), |game| async move {
+        loaded.window.store(8_192, Ordering::SeqCst);
+        declare_as(&game.context, "lm_studio", &url, None).await;
+        for (window, too_large) in [(8_192, true), (65_536, false), (8_192, true), (200_000, false)] {
+            loaded.window.store(window, Ordering::SeqCst);
+            let size = game.size().await;
+            assert_eq!(size["window"], window, "{size}");
+            assert_eq!(size["too_large"], too_large, "{size}");
+        }
+    })
+    .await;
+}
+
+/// A size nobody can read now is never given as one that fits: the server is off, answers too
+/// late, or lists the model without having loaded it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_window_that_cannot_be_read_now_is_not_named() {
+    let server = ModelServer::start(usize::MAX);
+    let (url, loaded) = (server.url.clone(), Arc::clone(&server.loaded));
+    with_campaign("unread", &server, Some(200_000), |game| async move {
+        loaded.window.store(200_000, Ordering::SeqCst);
+        declare_as(&game.context, "lm_studio", &url, None).await;
+        assert_eq!(game.size().await["too_large"], false);
+
+        loaded.window.store(0, Ordering::SeqCst);
+        assert_eq!(game.size().await, Json::Null, "listed, not loaded");
+
+        loaded.silent.store(true, Ordering::SeqCst);
+        let asked = json!({"campaign_id": game.campaign, "session_id": game.session});
+        let started = std::time::Instant::now();
+        game.call("opening_size", asked).await.unwrap_err();
+        assert!(started.elapsed().as_secs() < 10, "it waited {:?}", started.elapsed());
+
+        // Nothing listens there any more.
+        let closed = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
+        declare_as(&game.context, "lm_studio", &format!("http://{closed}/v1"), None).await;
+        assert_eq!(game.size().await, Json::Null, "the server is off");
+    })
+    .await;
+}
+
+/// While a model's server keeps Sylvia waiting for its window, everything else is answered.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn nothing_waits_behind_a_server_that_does_not_answer() {
+    let server = ModelServer::start(usize::MAX);
+    let url = server.url.clone();
+    let chat = Arc::new(Mutex::new(Json::Null));
+    let saved_chat = Arc::clone(&chat);
+    let folder = play_campaign("waiting", &server, Some(200_000), |game| async move {
+        declare_as(&game.context, "lm_studio", &url, None).await;
+        *saved_chat.lock().unwrap() = json!({"campaign_id": game.campaign, "session_id": game.session});
+    })
+    .await;
+    server.loaded.silent.store(true, Ordering::SeqCst);
+
+    let mut owner = Command::new(env!("CARGO_BIN_EXE_sylvia-gm-owner"))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("the owner starts");
+    let mut stdin = owner.stdin.take().unwrap();
+    let mut lines = BufReader::new(owner.stdout.take().unwrap()).lines();
+    let mut read = || serde_json::from_str::<Json>(&lines.next().unwrap().unwrap()).unwrap();
+    let launch = json!({"type": "launch", "secret_hex": "00".repeat(32),
+        "database_path": folder.join("authority.sqlite3"), "owner_id": "opening-size-test"});
+    writeln!(stdin, "{launch}").unwrap();
+    assert_eq!(read()["type"], "ready");
+    let size = json!({"id": "size", "method": "opening_size", "params": *chat.lock().unwrap()});
+    let index = json!({"id": "index", "method": "campaign_index", "params": {}});
+    writeln!(stdin, "{size}\n{index}").unwrap();
+    let first = read();
+    assert_eq!(first["id"], "index", "the list of campaigns doesn't wait: {first}");
+    assert_eq!(first["ok"], true, "{first}");
+    let second = read();
+    assert_eq!(second["id"], "size");
+    assert_eq!(second["ok"], false, "{second}");
+    drop(stdin);
+    owner.wait().unwrap();
+    let _ = std::fs::remove_dir_all(&folder);
 }
 
 /// Without a declared window, or with one that is large enough, the start is as it always was.

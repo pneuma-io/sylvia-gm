@@ -24,6 +24,9 @@ const CATALOG = JSON.parse(
 const OPENING = 'Rain beads on the ferry rail as the far bank comes out of the fog.';
 const SMALL = 'Small Model';
 const LARGE = 'Large Model';
+const UNREAD =
+  "Sylvia couldn't read this model's context window, so it can't tell whether this campaign will start. If the model " +
+  'runs in its own program, open that program and check again, or choose another model.';
 const sentence = (window) =>
   `This model's context window holds ${window} tokens, and Sylvia needs about 32,000 to start this campaign. ` +
   'Load the model with a larger context window, or choose another model.';
@@ -82,9 +85,12 @@ class SmallWindowOwner extends ScriptedOwner {
         this.model = modelId || snake;
         return { status: 'switched' };
       },
-      opening_size: () => {
+      opening_size: async () => {
+        const model = this.model;
+        await new Promise((resolve) => setTimeout(resolve, this.measureTakes || 0));
+        if (this.unknown) return null;
         if (this.unmeasured) throw new Error('provider_error: Sylvia could not connect to the provider.');
-        const window = this.windows[this.model];
+        const window = this.windows[model];
         if (window == null) return null;
         if (this.lifecycle !== 'active') throw new Error('command_rejected: The campaign is not active');
         const shown = window.toLocaleString('en-US');
@@ -153,7 +159,7 @@ class SmallWindowOwner extends ScriptedOwner {
     };
     if (own[command]) {
       this.calls.push({ command, args });
-      return structuredClone(own[command](args));
+      return structuredClone(await own[command](args));
     }
     return this.read(command, args, await super.invoke(command, args));
   }
@@ -203,6 +209,7 @@ async function reopen(page, ui) {
 async function assertBothWaysOn(page) {
   assert.equal(await card(page).getByRole('button', { name: 'Start anyway' }).isEnabled(), true);
   assert.equal(await card(page).getByRole('button', { name: 'Choose another model' }).isEnabled(), true);
+  assert.equal(await card(page).getByRole('button', { name: 'Check again' }).isEnabled(), true);
 }
 
 test(
@@ -249,23 +256,94 @@ test('the card is still there after a restart, with both ways on', { timeout: TE
   });
 });
 
-test('a size that cannot be measured leaves the card as it was', { timeout: TEST_TIMEOUT_MS }, async () => {
+for (const [name, answers] of [
+  ["the model's server is off", { unknown: true }],
+  ['the command fails', { unmeasured: true }],
+]) {
+  test(
+    `a size that can't be read keeps the card and starts nothing: ${name}`,
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const owner = new SmallWindowOwner();
+      await journey(owner, async (page, ui, context) => {
+        await startReadyCampaign(page);
+        await card(page).waitFor();
+        await page.close();
+        Object.assign(owner, answers);
+        const before = measured(owner);
+        const { page: again } = await openSylvia(context);
+        const ui2 = controls(again);
+        await ui2.campaign('Ashfall Ferry').click();
+        await card(again).getByText(UNREAD).waitFor();
+        assert.equal(measured(owner), before + 1, 'asked once');
+        await again.waitForTimeout(500);
+        await assertBothWaysOn(again);
+        assert.equal(starts(owner).length, 0, 'the opening waits for the player');
+        assert.notEqual(await savedStart(again), null);
+        if (SHOTS) await card(again).screenshot({ path: path.join(SHOTS, `small-window-unread.png`) });
+
+        // The server is back, with the model loaded larger: the player asks, and the adventure starts.
+        Object.assign(owner, { unknown: false, unmeasured: false });
+        owner.windows.small = 65536;
+        await card(again).getByRole('button', { name: 'Check again' }).click();
+        await ui2.story.getByText(OPENING).waitFor();
+        assert.equal(starts(owner).length, 1);
+      });
+    },
+  );
+}
+
+test('a model chosen while the size is being measured is measured too', { timeout: TEST_TIMEOUT_MS }, async () => {
   const owner = new SmallWindowOwner();
-  await journey(owner, async (page, ui, context) => {
+  await journey(owner, async (page, ui) => {
     await startReadyCampaign(page);
     await card(page).waitFor();
-    await page.close();
-    // The model's server is off when the app opens again.
-    owner.unmeasured = true;
+    owner.measureTakes = 2000;
     const before = measured(owner);
-    const { page: again } = await openSylvia(context);
-    await controls(again).campaign('Ashfall Ferry').click();
-    await card(again).getByText(sentence('8,192')).waitFor();
-    await until(again, 'the size is asked for again after a restart', () => measured(owner) > before);
-    await again.waitForTimeout(300);
-    await assertBothWaysOn(again);
-    assert.equal(starts(owner).length, 0, 'the opening waits for the player');
+    await card(page).getByRole('button', { name: 'Check again' }).click();
+    await until(page, 'a measurement is running', () => measured(owner) === before + 1);
+    await card(page).getByRole('button', { name: 'Choose another model' }).click();
+    await page.locator('#chat-model-results').getByText(LARGE).click();
+    await ui.story.getByText(OPENING).waitFor();
+    assert.equal(measured(owner), before + 2, 'the model that was chosen was measured');
+    assert.equal(starts(owner).length, 1);
   });
+});
+
+test('the card shows its first line where the whole card does not fit', { timeout: TEST_TIMEOUT_MS }, async () => {
+  for (const viewport of [
+    { width: 420, height: 800 },
+    { width: 420, height: 560 },
+  ]) {
+    const owner = new SmallWindowOwner();
+    await journey(
+      owner,
+      async (page) => {
+        await startReadyCampaign(page);
+        const story = page.locator('#view-switch').getByRole('button', { name: 'Story' });
+        if (await story.isVisible()) await story.click();
+        await card(page).waitFor();
+        await page.waitForTimeout(600);
+        const place = await page.evaluate(() => {
+          const line = document.querySelector('[data-small-window-card] .level-up-kicker').getBoundingClientRect();
+          const view = document.getElementById('chronology').getBoundingClientRect();
+          const bar = document.querySelector('.session-topbar').getBoundingClientRect();
+          return { line: line.top, view: view.top, bar: bar.bottom };
+        });
+        assert.ok(
+          place.line >= place.view && place.line >= place.bar,
+          `the first line is in view: ${JSON.stringify(place)}`,
+        );
+        if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `small-window-420x${viewport.height}.png`) });
+        // Both ways on can still be reached by scrolling.
+        const start = card(page).getByRole('button', { name: 'Start anyway' });
+        await start.scrollIntoViewIfNeeded();
+        await start.click();
+        await page.locator('#chronology').getByText(OPENING).waitFor();
+      },
+      viewport,
+    );
+  }
 });
 
 test(
@@ -279,30 +357,33 @@ test(
       assert.equal(measured(owner), 1, 'before the card');
 
       const draws = drawn(owner);
-      for (let times = 0; times < 5; times += 1) {
-        await reopen(page, ui);
-        await card(page).waitFor();
-      }
+      for (let times = 0; times < 5; times += 1)
+        await page.evaluate(() => window.SylviaCampaignActions.refreshSelectedCampaign());
       await page.waitForTimeout(3000);
       assert.ok(drawn(owner) >= draws + 5, 'the story drew again');
+      await card(page).waitFor();
       assert.equal(measured(owner), 1, 'nothing changed');
+
+      await reopen(page, ui);
+      await card(page).waitFor();
+      await until(page, 'measured as the campaign opens', () => measured(owner) === 2);
 
       await card(page).getByRole('button', { name: 'Choose another model' }).click();
       await page.locator('#chat-model-results').getByText(LARGE).click();
       await card(page).getByText(sentence('16,384')).waitFor();
-      assert.equal(measured(owner), 2, 'another model');
+      assert.equal(measured(owner), 3, 'another model');
 
       // The model's settings are saved with a larger window, still too small.
       owner.windows.large = 20480;
       await page.evaluate(() => window.SylviaSettingsModels.refreshModelChoices());
       await card(page).getByText(sentence('20,480')).waitFor();
-      assert.equal(measured(owner), 3, 'other settings');
+      assert.equal(measured(owner), 4, 'other settings');
 
-      // Loaded with room in its own program: seen as the player comes back to Sylvia.
+      // Loaded with room in its own program, as the card says: the player checks again.
       owner.windows.large = 65536;
-      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await card(page).getByRole('button', { name: 'Check again' }).click();
       await ui.story.getByText(OPENING).waitFor();
-      assert.equal(measured(owner), 4, 'back in the window');
+      assert.equal(measured(owner), 5, 'the player asked');
       assert.equal(starts(owner).length, 1);
     });
   },
@@ -327,7 +408,6 @@ test(
       const before = measured(owner);
       owner.windows.small = 200000;
       await page.evaluate(() => window.SylviaSettingsModels.refreshModelChoices());
-      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
       await page.waitForTimeout(500);
       assert.equal(measured(owner), before, 'nothing is measured in the Trash');
       assert.equal(starts(owner).length, 0, 'nothing starts in the Trash');

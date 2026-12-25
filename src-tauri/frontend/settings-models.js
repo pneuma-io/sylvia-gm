@@ -105,7 +105,7 @@
     renderChatDefaultChoices(true);
     updateModelSwitchButtons();
     renderChatModelPicker();
-    recheckWaitingStart();
+    void recheckWaitingStart();
     status.textContent =
       defaultIndex >= 0
         ? `New chats use ${chatDefaultsSummary(state.modelChoices[defaultIndex])}.`
