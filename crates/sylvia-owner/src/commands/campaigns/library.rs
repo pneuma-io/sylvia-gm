@@ -7,9 +7,11 @@ use crate::commands::params::{
 };
 use crate::dispatch_types::DispatchContext;
 use sylvia_app::character_deletion::{delete_character_profile, picture_original, release_import_original};
+use sylvia_app::character_pictures::{choose, release_choice, shown_looks};
 use sylvia_app::character_profiles::load_character_profile;
 use sylvia_app::reusable_participants::kept_picture;
-use sylvia_base::{CodedResult, Json, JsonMap};
+use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
+use sylvia_domain::DomainError;
 
 /// The failures of a reusable Plan's generalization and snapshot that mean it cannot be
 /// generalized safely: bad values and file, text and JSON errors.
@@ -236,16 +238,43 @@ async fn in_a_campaign(ctx: &DispatchContext, art_id: &str) -> CodedResult<bool>
     }
 }
 
-/// Remove the kept files of pictures something that showed them is gone from, unless still needed.
-async fn release_pictures(ctx: &DispatchContext, art_ids: Vec<String>) -> CodedResult<()> {
-    for art in art_ids {
-        let needed = in_a_campaign(ctx, &art).await?;
-        if let Some(digest) = picture_original(&art) {
-            release_import_original(&ctx.storage_root, digest, needed)
-                .map_err(|error| library_delete_failure(&error))?;
-        }
+/// Remove the kept file of a picture something that showed it is gone from, unless still needed.
+async fn release_picture(ctx: &DispatchContext, art_id: &str) -> CodedResult<()> {
+    let needed = in_a_campaign(ctx, art_id).await?;
+    if let Some(digest) = picture_original(art_id) {
+        release_import_original(&ctx.storage_root, digest, needed)
+            .map_err(|error| library_delete_failure(&error))?;
     }
     Ok(())
+}
+
+/// Drop the player's choice about a character's picture once neither the library nor a campaign has them.
+async fn release_picture_choice(ctx: &DispatchContext, character: &str) -> CodedResult<()> {
+    let id = character.to_owned();
+    let played = ctx.store.call(move |store| store.started_with(&id)).await.map_err(store_error)?;
+    release_choice(&ctx.storage_root, character, played).map_err(|error| library_delete_failure(&error))
+}
+
+params! {
+    pub(crate) struct ShowCharacterPicture { artifact_id: String, shown: bool }
+}
+
+/// The player takes a saved character's picture off, or puts it back: how the character looks now.
+pub(crate) async fn handle_show_character_picture(
+    ctx: &DispatchContext,
+    p: ShowCharacterPicture,
+) -> CodedResult<Json> {
+    let storage_root = ctx.storage_root.clone();
+    let looks = tokio::task::spawn_blocking(move || {
+        let character = load_character_profile(&storage_root, &p.artifact_id, None)?;
+        choose(&storage_root, &p.artifact_id, p.shown)?;
+        let mut looks = serde_json::json!({"artifact_id": p.artifact_id});
+        shown_looks(&storage_root, &character).add_to(&mut looks);
+        Ok(looks)
+    })
+    .await
+    .map_err(|error| CodedError::new("internal_error", error.to_string()))?;
+    looks.map_err(|error: DomainError| store_error(sylvia_store::StoreError::from(error)))
 }
 
 /// One saved local Character, Companion, character card or Campaign Plan deleted after its fences.
@@ -298,7 +327,12 @@ pub(crate) async fn handle_delete_reusable_library_entry(
         }
     }
     .map_err(|error| library_delete_failure(&error))?;
-    release_pictures(ctx, picture.into_iter().collect()).await?;
+    if let Some(picture) = picture {
+        release_picture(ctx, &picture).await?;
+    }
+    if kind == "character_profile" {
+        release_picture_choice(ctx, &artifact_id).await?;
+    }
     let mut value = JsonMap::new();
     value.insert("artifact_id".into(), artifact_id.into());
     value.insert("deleted".into(), deleted.into());
@@ -486,7 +520,12 @@ pub(crate) async fn handle_purge_campaign(ctx: &DispatchContext, p: PurgeCampaig
         Some(staged) => finalize_builder_source_purge(&staged),
     }
     .map_err(store_error)?;
-    release_pictures(ctx, pictures).await?;
+    for picture in pictures {
+        release_picture(ctx, &picture.art_id).await?;
+        if let Some(character) = &picture.character {
+            release_picture_choice(ctx, character).await?;
+        }
+    }
     let mut value = JsonMap::new();
     value.insert("campaign_id".into(), result.campaign_id.as_str().into());
     value.insert("resulting_revision".into(), result.resulting_revision.into());

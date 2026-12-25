@@ -34,7 +34,7 @@ const ITEMS = [
   { kind: 'persona', name: 'Wren', file: 'personas.json', app: 'SillyTavern', source_sha256: sha(5), item: 0, in_library: false, persona: true,
     summary: '', conversion_preview: report() },
   { kind: 'persona', name: 'Captain Hale', file: 'personas.json', app: 'SillyTavern', source_sha256: sha(5), item: 1, in_library: false, persona: true,
-    summary: 'Harbour watch.', conversion_preview: report() },
+    summary: 'Harbour watch.', portrait: 'imported-hale', conversion_preview: report() },
 ];
 const COUNTS = { left_alone: 14, pictures: 3, archives: 1, copies: 2, sillytavern: true };
 
@@ -181,6 +181,16 @@ test('an open row shows what comes over, and its name and note are the player’
   await shot(page, '5-lorebook');
   await page.locator('#world-import-name').fill('  Marsh Lore ');
 
+  // The picture can be left out: the row shows him without it too.
+  const hale = rows(page).nth(4);
+  await hale.getByRole('button').click();
+  const face = () => hale.locator('.world-import-face .character-face').getAttribute('data-portrait-art');
+  assert.equal(await face(), 'imported-hale');
+  await hale.getByLabel('Bring in the picture').uncheck();
+  assert.equal(await face(), '');
+  assert.equal(await hale.locator('input').first().isChecked(), true, 'he still comes in');
+  await shot(page, '5-without-picture');
+
   // One without a name asks for it before anything is saved.
   await rows(page).nth(2).locator('input').first().check();
   await page.locator('#world-import-bring-in').click();
@@ -199,6 +209,7 @@ test('an open row shows what comes over, and its name and note are the player’
   assert.deepEqual((await page.locator('#character-profile-select option').allTextContents()).slice(1).map((text) => text.split(' ')[0]).sort(),
     ['Captain', 'Tamsin', 'The', 'Wren']);
   assert.equal(saved[0].character_note, '');
+  assert.deepEqual(saved.map((one) => Boolean(one.without_picture)), [false, false, false, true, false]);
   assert.equal(saved[0].review_id, 'review-one');
   await page.close();
 });

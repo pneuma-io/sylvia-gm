@@ -763,7 +763,7 @@ pub fn reader_for_references<'a, O: LibraryOwner>(
     }
     if let Some(snapshot) = references.get("character_profile").filter(|value| !value.is_null()) {
         let profile = crate::character_profiles::profile_from_snapshot(snapshot)?;
-        let readable = crate::character_profiles::without_kept_settings(&profile.profile);
+        let readable = crate::character_profiles::for_a_model(&profile.profile);
         put(&mut generated, "character-profile/profile.json".into(), indented(&readable));
     }
     if let Some(Json::Object(plan)) = references.get("plan") {

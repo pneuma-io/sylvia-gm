@@ -47,6 +47,7 @@ pub async fn dispatch(context: &DispatchContext, method: Method, params: &JsonMa
         M::Catalog => campaigns::opening::handle_catalog(context, parse(params)?).await,
         M::ExecuteAction => answer(context, C::ExecuteAction, params).await,
         M::ResolveMechanicsChoice => answer(context, C::ResolveMechanicsChoice, params).await,
+        M::SetMechanicsChoiceAside => answer(context, C::SetMechanicsChoiceAside, params).await,
         M::ExecutePlayerAction => answer(context, C::ExecutePlayerAction, params).await,
         M::PreviewPlayerAction => answer(context, C::PreviewPlayerAction, params).await,
         M::CampaignPanels => answer(context, C::CampaignPanels, params).await,
@@ -59,6 +60,7 @@ pub async fn dispatch(context: &DispatchContext, method: Method, params: &JsonMa
         M::PreviewPanelAction => answer(context, C::PreviewPanelAction, params).await,
         M::ExecutePanelAction => answer(context, C::ExecutePanelAction, params).await,
         M::PanelActionReceipt => answer(context, C::PanelActionReceipt, params).await,
+        M::PlayerOptions => answer(context, C::PlayerOptions, params).await,
         M::PlayerActionAvailability => answer(context, C::PlayerActionAvailability, params).await,
         M::OpenTurn => answer(context, C::OpenTurn, params).await,
         M::CompleteTurn => answer(context, C::CompleteTurn, params).await,
@@ -243,6 +245,9 @@ pub async fn dispatch(context: &DispatchContext, method: Method, params: &JsonMa
         M::DeleteReusableLibraryEntry => {
             campaigns::library::handle_delete_reusable_library_entry(context, parse(params)?).await
         }
+        M::ShowCharacterPicture => {
+            campaigns::library::handle_show_character_picture(context, parse(params)?).await
+        }
         M::SavedLorebook => campaigns::library::handle_saved_lorebook(context, parse(params)?).await,
         M::InspectProviderThinking => {
             providers::handle_inspect_provider_thinking(context, parse(params)?).await
@@ -276,6 +281,8 @@ pub async fn dispatch(context: &DispatchContext, method: Method, params: &JsonMa
         | M::CancelLocalReport
         | M::LoadDesktopDrafts
         | M::PreviewLocalReport
+        | M::ProblemReport
+        | M::OpenIssuePage
         | M::RecordLocalFault
         | M::SaveDesktopDrafts
         | M::SaveLocalReport

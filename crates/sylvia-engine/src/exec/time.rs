@@ -8,7 +8,7 @@ use super::effects::{resolve_value, to_int};
 use super::error::ExecError;
 use super::handlers::{resolve_collection, sort_by_key};
 use super::procedures::{trigger_procedure, TriggerCall};
-use super::template::{resolve_params, resolve_template};
+use super::template::{resolve_params, resolve_template, resolve_wording};
 use super::tool::ToolHost;
 use crate::expr::value::{py_eq, Dict, Value};
 use std::sync::Arc;
@@ -55,18 +55,15 @@ pub(crate) fn handle_trigger(
     let resolved = resolve_params(&context, ctx);
     ctx.budget.enter_call().map_err(|error| ExecError::effect("trigger", error.message))?;
     let budget = ctx.budget;
-    let result = trigger_procedure(
-        &name,
-        &resolved,
-        TriggerCall {
-            host,
-            bridge: ctx.state_bridge.as_deref_mut(),
-            combat: executor.combat.clone(),
-            budget,
-            dice: &mut *ctx.dice,
-            depth: executor.depth,
-        },
-    );
+    let call = TriggerCall {
+        host,
+        bridge: ctx.state_bridge.as_deref_mut(),
+        combat: executor.combat.clone(),
+        budget,
+        dice: &mut *ctx.dice,
+        depth: executor.depth,
+    };
+    let (result, left_empty) = budget.with_own_names(|| trigger_procedure(&name, &resolved, call));
     budget.leave_call().map_err(ExecError::from)?;
     let result = result?;
     if !result.success {
@@ -79,7 +76,8 @@ pub(crate) fn handle_trigger(
     }
     if let Some(Value::Str(store_as)) = effect.get("store_as") {
         if !store_as.is_empty() {
-            ctx.vars.insert(store_as.to_string(), result.to_value());
+            ctx.give(store_as.to_string(), result.to_value());
+            ctx.hand_over_narrative(&left_empty, store_as);
         }
     }
     Ok(())
@@ -114,7 +112,7 @@ pub(crate) fn handle_set_flag(
         _ => return Err(ExecError::effect("set_flag", "Invalid set_flag format")),
     };
     if !name.is_empty() {
-        ctx.vars.insert(format!("_flag_{name}"), value);
+        ctx.give(format!("_flag_{name}"), value);
     }
     Ok(())
 }
@@ -254,7 +252,7 @@ pub(crate) fn handle_initiative(
         }
     }
     let Some((list, _)) = resolve_collection(&combatants, ctx)?.filter(|(list, _)| !list.is_empty()) else {
-        ctx.vars.insert(store_as, Value::list(Vec::new()));
+        ctx.give(store_as, Value::list(Vec::new()));
         return Ok(());
     };
     let mut ids: Vec<String> = Vec::new();
@@ -352,7 +350,7 @@ pub(crate) fn handle_initiative(
         .collect();
     sort_by_key(&mut results, keys, true)?;
     let results = Value::list(results);
-    ctx.vars.insert(store_as, results.clone());
+    ctx.give(store_as, results.clone());
     ctx.set_combat("order", results);
     ctx.set_combat("turn_index", Value::Int(-1));
     Ok(())
@@ -475,7 +473,7 @@ pub(crate) fn handle_advance_initiative(
     if selected == Value::None {
         ctx.set_combat("current_actor", Value::None);
     }
-    ctx.vars.insert(get(effect, "store_as", text("_current_actor")).to_str(), selected);
+    ctx.give(get(effect, "store_as", text("_current_actor")).to_str(), selected);
     Ok(())
 }
 
@@ -492,8 +490,8 @@ pub(crate) fn handle_transition_scene(body: &Value, ctx: &mut ExecutionContext<'
         _ => return Err(ExecError::effect("transition_scene", "Invalid transition_scene format")),
     };
     if !scene.is_empty() {
-        ctx.vars.insert("_current_scene".into(), Value::str(scene.as_str()));
-        ctx.vars.insert("_current_scene_name".into(), Value::str(scene));
+        ctx.give("_current_scene", Value::str(scene.as_str()));
+        ctx.give("_current_scene_name", Value::str(scene));
     }
     Ok(())
 }
@@ -530,7 +528,7 @@ pub(crate) fn handle_defer(
     let call_id = short_uuid();
     // An absent `_deferred_calls` starts as an empty list.
     if !ctx.vars.contains_key("_deferred_calls") {
-        ctx.vars.insert("_deferred_calls".into(), Value::list(Vec::new()));
+        ctx.give("_deferred_calls", Value::list(Vec::new()));
     }
     let mut entry = Dict::new();
     entry.insert("call_id".into(), Value::str(call_id.as_str()));
@@ -539,7 +537,7 @@ pub(crate) fn handle_defer(
     entry.insert("reason".into(), get(map, "reason", text("end_of_turn")));
     entry.insert("priority".into(), get(map, "priority", Value::Int(100)));
     append(ctx, "_deferred_calls", Value::dict(entry))?;
-    ctx.vars.insert(get(effect, "store_as", text("_deferred_id")).to_str(), Value::str(call_id));
+    ctx.give(get(effect, "store_as", text("_deferred_id")).to_str(), Value::str(call_id));
     Ok(())
 }
 
@@ -603,7 +601,7 @@ pub(crate) fn handle_clock_create(body: &Value, ctx: &mut ExecutionContext<'_>) 
     let mut thresholds = Dict::new();
     for (key, value) in &thresholds_raw {
         if let Ok(number) = sylvia_base::text::parse_int(key) {
-            thresholds.insert(number.to_string(), Value::str(resolve_template(&value.to_str(), ctx)));
+            thresholds.insert(number.to_string(), Value::str(resolve_wording(&value.to_str(), ctx)));
         }
     }
     let metadata_raw = match get(map, "metadata", Value::dict(Dict::new())) {
@@ -633,7 +631,7 @@ pub(crate) fn handle_clock_create(body: &Value, ctx: &mut ExecutionContext<'_>) 
     clock.insert("filled_segments".into(), Value::Int(0));
     clock.insert("thresholds".into(), Value::dict(thresholds));
     clock.insert("metadata".into(), Value::dict(metadata));
-    ctx.vars.insert(format!("_clock_{}", clock_id.to_str()), Value::dict(clock));
+    ctx.give(format!("_clock_{}", clock_id.to_str()), Value::dict(clock));
     Ok(())
 }
 
@@ -651,6 +649,7 @@ pub(crate) fn handle_clock_tick(body: &Value, ctx: &mut ExecutionContext<'_>) ->
         return Ok(());
     }
     let key = format!("_clock_{clock_id}");
+    ctx.budget.reads(&key);
     let clock = match ctx.vars.get(&key) {
         None => Arc::new(Dict::new()),
         Some(Value::Dict(map)) => map.clone(),
@@ -667,6 +666,6 @@ pub(crate) fn handle_clock_tick(body: &Value, ctx: &mut ExecutionContext<'_>) ->
     let mut updated = (*clock).clone();
     updated.insert("filled_segments".into(), filled);
     let updated = ctx.replace_dict(&clock, updated);
-    ctx.vars.insert(key, Value::Dict(updated));
+    ctx.give(key, Value::Dict(updated));
     Ok(())
 }

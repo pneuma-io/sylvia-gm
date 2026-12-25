@@ -74,6 +74,7 @@ params! {
     pub(crate) struct SaveImportReviewItem {
         review_id: String, source_sha256: String, item: Option<i64>, name: Option<String>,
         character_note: Option<Text>, lorebook: bool,
+        without_picture: Option<bool>,
     }
 }
 
@@ -88,6 +89,7 @@ pub(crate) async fn handle_save_import_review_item(
             item: p.item.map(|item| usize::try_from(item).unwrap_or(usize::MAX)),
             name: p.name.as_deref(),
             note: p.character_note.as_ref().map(|note| note.0.as_str()),
+            without_picture: p.without_picture.unwrap_or(false),
         };
         reviews.save(storage_root, &p.review_id, &p.source_sha256, p.lorebook, decided)
     })
