@@ -44,7 +44,22 @@ mechanic_families:
     - set: {field: state.port, value: port}
     - set: {field: state.toll, value: 'definitions.tolls[port]'}
     narrative: {}
+  fare:
+    parameters:
+    - {name: port, type: string, source: choice}
+    pre_conditions: []
+    effects:
+    - condition: definitions.tolls[port] != null
+      on_true:
+      - set: {field: state.toll, value: 'definitions.tolls[port]'}
+      on_false:
+      - set: {field: state.toll, value: 0}
+    narrative: {}
 public_actions:
+- {name: ask_fare, family: fare, description: Ask the fare to a port., configure: {},
+   capability: example.ferry.log, state_predicates: [], turn_statuses: [open], writers: [dm],
+   reference_availability: included, gameplay_resolution: engine_family, deterministic_part: null,
+   gm_part: null}
 - {name: log_crossing, family: crossing, description: Log a crossing., configure: {},
    capability: example.ferry.log, state_predicates: [], turn_statuses: [open], writers: [dm],
    reference_availability: included, gameplay_resolution: engine_family, deterministic_part: null,
@@ -179,6 +194,23 @@ async fn an_action_that_must_be_right_is_refused_whole() {
     let [record] = &kept[..] else { panic!("one record, not {kept:?}") };
     assert_eq!((&record["rule"], &record["value"]), (&json!("swear_in"), &json!("definitions.tolls[port]")));
     assert_eq!(record["refused"], true);
+    drop(store);
+    tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
+}
+
+/// A rule that asks whether a toll is posted (`definitions.tolls[port] != null`) gets its answer for
+/// a port with none: the fare is free, and nothing went wrong.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_rule_may_ask_whether_a_row_is_there() {
+    let folder = Scratch::new("fare");
+    let (store, thread) = ferry(&folder.0).await;
+    let Ok(ActionExecution::Receipt(receipt)) = call(&store, "ask_fare").await else {
+        panic!("the fare is given")
+    };
+    assert!(!receipt.result.contains_key("part_not_worked_out"), "{:?}", receipt.result);
+    let after = snapshot(&store).await;
+    assert_eq!(log(&after), json!({"port": "Gull", "toll": 0}));
+    assert!(after.consequences.is_empty(), "{:?}", after.consequences);
     drop(store);
     tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
 }

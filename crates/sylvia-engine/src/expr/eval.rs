@@ -10,7 +10,7 @@ use super::collections as coll;
 use super::compare::{py_order, Order};
 use super::error::ExpressionError;
 use super::ops::{self, PowError};
-use super::parser::{parse_expression, BinaryOp, Function, Literal, Node, UnaryOp};
+use super::parser::{parse_expression, BinaryOp, Function, Literal, Node, Segment, UnaryOp};
 use super::text_cache::TextCache;
 use super::value::{numeric, py_eq, Dict, Method, Numeric, Value};
 use crate::error::{int_range_error, EngineError, ErrorKind};
@@ -187,7 +187,7 @@ pub fn evaluate_condition(expr: &str, ctx: &EvalContext<'_>) -> EvalResult<bool>
 pub fn evaluate(node: &Node, ctx: &EvalContext<'_>) -> EvalResult<Value> {
     match node {
         Node::Literal(literal) => literal_value(literal),
-        Node::Field(segments) => field_access(segments, ctx),
+        Node::Field(segments) => field_access(segments, ctx, false),
         Node::Unary(op, operand) => unary(*op, operand, ctx),
         Node::Binary(op, left, right) => binary(*op, left, right, ctx),
         Node::Call(function, args) => call(*function, args, ctx),
@@ -294,7 +294,10 @@ fn scalar_attribute(value: &Value, name: &str) -> Value {
     }
 }
 
-fn field_access(segments: &[(String, Option<Box<Node>>)], ctx: &EvalContext<'_>) -> EvalResult<Value> {
+/// A field path's value. With `asks`, a key or position that isn't there, or a lookup in null, gives
+/// `None` for the whole path instead of an error. What stands between the brackets is always worked
+/// out as usual.
+fn field_access(segments: &[Segment], ctx: &EvalContext<'_>, asks: bool) -> EvalResult<Value> {
     let path = || segments.iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>().join(".");
     let mut value = Value::None;
     for (index, (name, index_expr)) in segments.iter().enumerate() {
@@ -315,12 +318,20 @@ fn field_access(segments: &[(String, Option<Box<Node>>)], ctx: &EvalContext<'_>)
         value = match &value {
             Value::List(items) | Value::Tuple(items) => {
                 let position = sequence_index(&idx, items.len(), "Index must be integer, got", true)?;
-                position.map_or_else(|| Err(out_of_range()), |p| Ok(items[p].clone()))?
+                match position {
+                    Some(position) => items[position].clone(),
+                    None if asks => return Ok(Value::None),
+                    None => return Err(out_of_range()),
+                }
             }
             Value::Str(text) => {
                 let chars: Vec<char> = text.chars().collect();
                 let position = sequence_index(&idx, chars.len(), "String index must be integer, got", false)?;
-                position.map_or_else(|| Err(out_of_range()), |p| Ok(Value::str(chars[p].to_string())))?
+                match position {
+                    Some(position) => Value::str(chars[position].to_string()),
+                    None if asks => return Ok(Value::None),
+                    None => return Err(out_of_range()),
+                }
             }
             Value::Dict(map) => {
                 let key = match &idx {
@@ -335,6 +346,7 @@ fn field_access(segments: &[(String, Option<Box<Node>>)], ctx: &EvalContext<'_>)
                 };
                 match key.and_then(|key| map.get(&key).cloned()) {
                     Some(found) => found,
+                    None if asks => return Ok(Value::None),
                     None => {
                         return Err(EvalError::Expression(ExpressionError::field_not_found(format!(
                             "Mapping key {} is unavailable for field '{}'",
@@ -344,6 +356,7 @@ fn field_access(segments: &[(String, Option<Box<Node>>)], ctx: &EvalContext<'_>)
                     }
                 }
             }
+            Value::None if asks => return Ok(Value::None),
             Value::None => {
                 return Err(EvalError::Expression(ExpressionError::lookup_in_nothing(format!(
                     "Cannot index into {} ({})",
@@ -427,6 +440,16 @@ fn is_zero(value: &Value) -> bool {
     }
 }
 
+/// The field path that `left == right` or `left != right` asks about, when the other side is `null`
+/// itself: whether anything is there.
+fn asked_about<'a>(left: &'a Node, right: &'a Node) -> Option<&'a [Segment]> {
+    match (left, right) {
+        (Node::Field(path), Node::Literal(Literal::None))
+        | (Node::Literal(Literal::None), Node::Field(path)) => Some(path),
+        _ => None,
+    }
+}
+
 fn binary(op: BinaryOp, left: &Node, right: &Node, ctx: &EvalContext<'_>) -> EvalResult<Value> {
     match op {
         BinaryOp::And => {
@@ -436,6 +459,12 @@ fn binary(op: BinaryOp, left: &Node, right: &Node, ctx: &EvalContext<'_>) -> Eva
         BinaryOp::Or => {
             let result = evaluate(left, ctx)?.truthy() || evaluate(right, ctx)?.truthy();
             return Ok(Value::Bool(result));
+        }
+        BinaryOp::Eq | BinaryOp::Ne => {
+            if let Some(segments) = asked_about(left, right) {
+                let there = !matches!(field_access(segments, ctx, true)?, Value::None);
+                return Ok(Value::Bool(there == (op == BinaryOp::Ne)));
+            }
         }
         _ => {}
     }
@@ -895,6 +924,67 @@ mod tests {
             let judged = eval_with(vars.clone(), &format!("if({text}, true, false)"));
             let condition = eval_with(vars.clone(), text).map(|value| Value::Bool(value.truthy()));
             assert_eq!(judged, condition, "{text}");
+        }
+    }
+
+    #[test]
+    fn a_lookup_compared_with_null_asks_whether_it_is_there() {
+        let vars = Dict::from([
+            (
+                "_slots".into(),
+                Value::dict(Dict::from([("one".into(), Value::Int(2)), ("two".into(), Value::None)])),
+            ),
+            ("_list".into(), Value::list(vec![Value::Int(5)])),
+            ("_word".into(), Value::str("ab")),
+            ("_nothing".into(), Value::None),
+            ("_key".into(), Value::str("one")),
+        ]);
+        let value = |text: &str| eval_with(vars.clone(), text);
+        for (text, there) in [
+            ("_slots[_key]", true),
+            ("_slots['one']", true),
+            ("_slots['two']", false),
+            ("_slots['three']", false),
+            ("_slots[3]", false),
+            ("_slots['three'].uses", false),
+            ("_slots['three'].uses['day']", false),
+            ("_list[0]", true),
+            ("_list[1]", false),
+            ("_list[-2]", false),
+            ("_word[1]", true),
+            ("_word[2]", false),
+            ("_nothing['one']", false),
+            ("_nothing.uses['one']", false),
+        ] {
+            assert_eq!(value(&format!("{text} != null")), Ok(Value::Bool(there)), "{text}");
+            assert_eq!(value(&format!("null != {text}")), Ok(Value::Bool(there)), "{text}");
+            assert_eq!(value(&format!("{text} == null")), Ok(Value::Bool(!there)), "{text}");
+        }
+        assert_eq!(value("_slots['three'] != null and _slots['three'] >= 1"), Ok(Value::Bool(false)));
+    }
+
+    #[test]
+    fn any_other_use_of_a_missing_lookup_is_still_an_error() {
+        let vars = Dict::from([
+            ("_slots".into(), Value::dict(Dict::from([("one".into(), Value::Int(2))]))),
+            ("_number".into(), Value::Int(4)),
+            ("_nothing".into(), Value::None),
+        ]);
+        for text in [
+            "_slots['three']",
+            "_slots['three'] == 1",
+            "_slots['three'] >= 1",
+            "_slots['three'] == _nothing",
+            "_slots['three'] + 1 == null",
+            "not _slots['three']",
+            "_slots['three'] in _slots",
+            // The key itself has to be worked out, and to be a key.
+            "_slots[_slots['three']] == null",
+            "_slots[_nothing] == null",
+            // Nothing can be looked up in a number.
+            "_number['one'] == null",
+        ] {
+            assert!(eval_with(vars.clone(), text).is_err(), "{text}");
         }
     }
 

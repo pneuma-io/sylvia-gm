@@ -656,6 +656,18 @@ the value. A character's creation rules always work this way: a character they c
 A condition, a requirement or a cost that can't be worked out has always refused the whole action, in
 every tool, because the engine can't know which way to go on.
 
+To ask whether something is there, compare the lookup itself with `null`, by `==` or `!=`:
+`definitions.tolls[port] != null`. In that comparison a key or position that isn't there counts as
+null, and so does a lookup in something that is null. That covers the whole path, so
+`definitions.ports[port].tolls[tide] == null` is true when the port has no entry at all. It covers
+nothing else:
+
+- What stands between the brackets has to be worked out. When `state.today` isn't a tide the table has,
+  `tolls[tides[state.today]] == null` is still a mistake, and so is a key that is null.
+- Any other use of a missing lookup is still a mistake: another comparison (`tolls[port] == 3`), a
+  calculation, or an input of a function. After asking, go on with `and`:
+  `tolls[port] != null and tolls[port] > 2`.
+
 Where a value may rightly be missing, say so with `value_or(value, otherwise)`: it gives `value`, or
 `otherwise` when the value is null, was never set, or is under a key or position that isn't there.
 `otherwise` is worked out only then. Any other mistake in `value` is still a mistake. For example, a
