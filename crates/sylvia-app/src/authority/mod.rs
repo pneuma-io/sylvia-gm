@@ -10,6 +10,7 @@ pub mod campaign_panels;
 pub mod campaign_reads;
 pub mod campaign_rules_update;
 pub mod campaign_sequels;
+mod character_lines;
 pub mod common;
 pub mod construction_handoff;
 pub mod content_reads;
