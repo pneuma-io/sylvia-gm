@@ -58,12 +58,14 @@ With `thorough: true` a search that runs out is tried once more, with as many te
 tangents only for pairs so close that the 16 lines alone would close their gap; `tests` is then
 the second try's. It also answers at once when the blocking circles alone part the goal from the
 mover. Every other answer is the same with and without it.
-A route found brings its action more to work with: 3,000 operations and 8 evidence records a leg,
-for up to 48 legs, the operations spent only in a `for_each` over that route's `points`. So one
-action runs at most 20,000 + 48 x 3,000 = 164,000 operations and stores at most 128 + 48 x 8 = 512
-records, and one without a route 20,000 and 128 as ever. Past either limit an action with a route is
-refused with "There is no way there that Sylvia can work out. Choose a nearer place." A Ruleset
-can't set any of these.
+A route found brings its action more to work with. Each leg, for up to 48 legs, brings 8 evidence
+records and 3,000 operations, and 260 operations more for each zone on the map; all legs together
+bring at most 48 x 3,000 = 144,000. The operations can only be spent in a `for_each` over that
+route's `points`. A straight way with nothing in it is a route of one leg. So one action runs at
+most 20,000 + 144,000 = 164,000 operations and stores at most 128 + 48 x 8 = 512 records, and one
+that never asked for a route 20,000 and 128 as ever. An action that asked for a route and goes past
+either limit is refused with "There is no way there that Sylvia can work out. Choose a nearer
+place." A Ruleset can't set any of these.
 For elevation changes, polygon supports use both endpoint elevations and include blockers
 whose body heights overlap the intervening elevation range. Every sloped leg uses the
 same continuous three-dimensional clearance checks and Euclidean distance as direct moves.

@@ -135,6 +135,13 @@ impl SpatialBridge {
         Ok(())
     }
 
+    /// The zones on the map of the scene last read.
+    pub fn zones(&self, scene_path: &str) -> u64 {
+        self.engines.get(scene_path).map_or(0, |engine| {
+            engine.snapshot().payload()["zones"].as_array().map_or(0, |zones| zones.len() as u64)
+        })
+    }
+
     /// The current snapshot's provenance, recorded as evidence once per scene and snapshot.
     pub fn snapshot(&mut self, scene_path: &str, scene: &Json) -> Result<Json, ExecError> {
         let snapshot = self.engine(scene_path, scene)?.snapshot().clone();

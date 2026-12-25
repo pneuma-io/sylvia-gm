@@ -11266,9 +11266,9 @@ fn the_player_walks_round_a_crowd_or_is_told_it_is_too_far() {
     }
 }
 
-/// A hundred patches of mud lie on each other, and working out every leg through them is more than one
-/// action may do. The player and the Game Master are told so in plain words, the turn goes on, and a
-/// nearer place is reached.
+/// Four hundred patches of mud lie on each other, each with its own edges. That is more than a way
+/// round someone can be worked out over: the player and the wolf are told so in plain words, neither
+/// has moved, and the turn goes on. A straight way over the same patches is walked.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_move_that_cannot_be_worked_out_is_refused_in_plain_words() {
@@ -11280,11 +11280,12 @@ fn a_move_that_cannot_be_worked_out_is_refused_in_plain_words() {
         body("wolf-2", [20.0, 0.0, 0.0], "beast"),
     ]);
     let mud = |index| {
+        let edge = f64::from(index) * 0.01;
         json!({"id": format!("mud-{index}"), "map_id": "field",
-               "shape": {"kind": "box", "min": [3, -60, 0], "max": [60, 60, 1]},
+               "shape": {"kind": "box", "min": [-12.0 + edge, -60, 0], "max": [39.0 - edge, 60, 1]},
                "metadata": {"plane": "material", "difficult": true, "player": {"label": "Mud", "kind": "terrain"}}})
     };
-    scene["zones"] = (0..100).map(mud).collect();
+    scene["zones"] = (0..400).map(mud).collect();
     let mut wolves = vec![wolf(), wolf()];
     for (index, prepared) in (1..).zip(&mut wolves) {
         prepared["arguments"]["creature_id"] = json!(format!("wolf-{index}"));
@@ -11310,8 +11311,8 @@ fn a_move_that_cannot_be_worked_out_is_refused_in_plain_words() {
         "participants": [bard], "rolls": rolled(20, &[20, 10, 2]),
         "steps": [
             step("I look at the mud.", wolves, json!([])),
-            walks("through", 1, [15, 0, 0], "error", told),
-            walks("nearer", 1, [-15, 10, 0], "status", "committed"),
+            walks("round", 1, [15, 0, 0], "error", told),
+            walks("straight", 1, [-5, -15, 0], "status", "committed"),
             step("The wolf tries it too.",
                  vec![tool("end_combat_turn", json!({})), goes([40, 0, 0]), goes([0, 10, 0]), ends_the_fight()],
                  json!([refused(1, told), committed(2)])),

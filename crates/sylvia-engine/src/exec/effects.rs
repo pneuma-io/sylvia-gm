@@ -62,7 +62,7 @@ pub(crate) fn execute_effect(
     host: &dyn ToolHost,
 ) -> Result<(), ExecError> {
     ctx.budget.consume_operation().map_err(|error| {
-        if ctx.budget.route.has_route() {
+        if ctx.budget.route.is_sought() {
             ExecError::no_way()
         } else {
             ExecError::effect("budget", error.message)
@@ -652,11 +652,13 @@ fn handle_spatial_query(
     }
     .map_err(|error| in_spatial_handler(error, "spatial_query"))?;
     if &**operation == "circle_route" {
+        ctx.budget.route.seek();
         if let Value::Dict(route) = &result {
             if let Some(points) =
                 route.get("points").filter(|_| route.get("found") == Some(&Value::Bool(true)))
             {
-                ctx.budget.route.found(points);
+                let zones = ctx.state_bridge.as_deref_mut().expect("checked above").spatial_zones(scene);
+                ctx.budget.route.found(points, zones);
             }
         }
     }

@@ -46418,17 +46418,32 @@ tools:
         witness_state_ids: '{witness_state_ids}'
       export_context: '*'
       condition: len(_detour_route.points) > 2
-    - call: qualify_srd_celestial_scene_route
-      params:
-        actor_state: '{_actor_state_id}'
-        destination: '{_detour_first}'
-        mode: '{mode}'
-        difficult_terrain: '{difficult_terrain}'
-        lasting_state: '{_lasting_state_id}'
-        levitate_source_id: '{levitate_source_id}'
-        witness_state_ids: '{witness_state_ids}'
-      export_context: '*'
-      condition: len(_detour_route.points) <= 2
+    - condition: len(_detour_route.points) <= 2
+      on_true:
+      - set:
+          field: _detour_pricing_points
+          value: _detour_route.points
+      - set:
+          field: _detour_settled
+          value: false
+      - for_each:
+          collection: _detour_pricing_points
+          as: _detour_point
+          do:
+          - call: qualify_srd_celestial_scene_route
+            params:
+              actor_state: '{_actor_state_id}'
+              destination: '{_detour_first}'
+              mode: '{mode}'
+              difficult_terrain: '{difficult_terrain}'
+              lasting_state: '{_lasting_state_id}'
+              levitate_source_id: '{levitate_source_id}'
+              witness_state_ids: '{witness_state_ids}'
+            export_context: '*'
+            condition: _detour_settled != true
+          - set:
+              field: _detour_settled
+              value: true
     - condition: len(_detour_route.points) > 2
       on_true:
       - set:
@@ -46651,13 +46666,15 @@ tools:
         field: _detour_missing_plane
         value: _detour_plane == 'material'
     - set:
-        field: _detour_route
-        value:
-          points:
-          - _detour_mover.position
-          - destination
-          found: true
-          truncated: false
+        field: _detour_tests_left
+        value: if(_space_route_blocked == true, 16384, 1)
+    - set:
+        field: _detour_circles
+        value: _space_route_circles
+    - set:
+        field: _detour_circles
+        value: []
+      condition: _space_route_blocked != true
     - spatial_query:
         scene: state.spatial_scene
         operation: circle_route
@@ -46666,15 +46683,27 @@ tools:
           moving_entity_id: '{_detour_mover.id}'
           destination: '{destination}'
           moving_radius: '{_space_route_radius}'
-          circles: '{_space_route_circles}'
+          circles: '{_detour_circles}'
           metadata_filter:
             key: plane
             value: '{_detour_plane}'
             missing_matches: '{_detour_missing_plane}'
-          max_tests: 16384
+          max_tests: '{_detour_tests_left}'
           thorough: true
       store_as: _detour_route
-      condition: _space_route_blocked == true
+      condition: _space_route_blocked == true or (destination[0] >= lasting_state.spatial_scene.map.bounds.min[0]
+        and destination[0] <= lasting_state.spatial_scene.map.bounds.max[0] and destination[1] >= lasting_state.spatial_scene.map.bounds.min[1]
+        and destination[1] <= lasting_state.spatial_scene.map.bounds.max[1] and destination[2] >= lasting_state.spatial_scene.map.bounds.min[2]
+        and destination[2] <= lasting_state.spatial_scene.map.bounds.max[2])
+    - set:
+        field: _detour_route
+        value:
+          points:
+          - _detour_mover.position
+          - destination
+          found: true
+          truncated: false
+      condition: _space_route_blocked != true
     - require:
         condition: _detour_route.truncated != true
         error: There is no way there that Sylvia can work out. Choose a nearer place.
@@ -130058,6 +130087,15 @@ tools:
         field: _route_zones
         value: lasting_state.spatial_scene.zones
     - set:
+        field: _route_quake_zones
+        value: []
+    - set:
+        field: _route_here
+        value:
+          plants: 0
+          growth: 0
+          other: 0
+    - set:
         field: _route_plant_records
         value: []
     - set:
@@ -130101,7 +130139,9 @@ tools:
         collection: _route_zones
         as: _route_zone
         do:
-        - condition: _route_zone.metadata.ground_environment != true or ignore_ground_environments != true
+        - condition: _route_zone.metadata.plane == plane and (_route_zone.metadata.difficult == true or _route_zone.metadata.plants
+            == true or _route_zone.id in _ice_storm_route_zone_ids) and (_route_zone.metadata.ground_environment
+            != true or ignore_ground_environments != true)
           on_true:
           - call: srd_information_segment_interval
             params:
@@ -130115,13 +130155,32 @@ tools:
           - condition: _segment_hit == true
             on_true:
             - list_push:
+                list: _route_quake_zones
+                value: _route_zone
+              condition: _route_zone.metadata.source_spell == 'earthquake'
+            - set:
+                field: _route_zone_slows
+                value: _route_zone.metadata.source_spell != 'earthquake' and (_route_zone.metadata.difficult
+                  == true or _route_zone.id in _ice_storm_route_zone_ids)
+            - set:
+                field: _route_zone_counts
+                value:
+                  plants: if(_route_zone.metadata.source_spell != 'earthquake' and _route_zone.metadata.plants
+                    == true, 1, 0)
+                  growth: if(_route_zone_slows and _route_zone.metadata.plant_growth == true, 1, 0)
+                  other: if(_route_zone_slows and _route_zone.metadata.plant_growth != true, 1, 0)
+            - list_push:
                 list: _route_cuts
                 value:
                   t: _segment_entry
+                  turn: 1
+                  counts: _route_zone_counts
             - list_push:
                 list: _route_cuts
                 value:
                   t: _segment_exit
+                  turn: -1
+                  counts: _route_zone_counts
     - set:
         field: _route_minor_intervals
         value: []
@@ -130369,10 +130428,17 @@ tools:
               - start[1] + (end[1] - start[1]) * _route_mid
               - start[2] + (end[2] - start[2]) * _route_mid
           - set:
+              field: _route_plants
+              value: _route_here.plants > 0
+          - set:
+              field: _route_growth_difficult
+              value: _route_here.growth > 0
+          - set:
+              field: _route_nonplant_difficult
+              value: _route_here.other > 0
+          - set:
               field: _route_piece_difficult
-              value: base_difficult == true
-          - call: initialize_srd_lite_constants_81fd644ea494
-            export_context: '*'
+              value: base_difficult == true or _route_growth_difficult or _route_nonplant_difficult
           - set:
               field: _growth_route_extra
               value: 0
@@ -130408,7 +130474,7 @@ tools:
                 condition: _growth_route_inside == true
             condition: lasting_state.has_plant_growth_terrain == true
           - for_each:
-              collection: _route_zones
+              collection: _route_quake_zones
               as: _route_zone
               do:
               - condition: _route_zone.metadata.ground_environment != true or ignore_ground_environments
@@ -130603,6 +130669,13 @@ tools:
           - set:
               field: _route_cost
               value: _route_cost + _route_piece_cost
+        - set:
+            field: _route_here
+            value:
+              plants: _route_here.plants + _route_cut.turn * _route_cut.counts.plants
+              growth: _route_here.growth + _route_cut.turn * _route_cut.counts.growth
+              other: _route_here.other + _route_cut.turn * _route_cut.counts.other
+          condition: _route_cut.counts != null
         - set:
             field: _route_previous
             value: _route_cut.t

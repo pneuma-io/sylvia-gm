@@ -72,39 +72,53 @@ pub const MAX_ROUTE_LEGS: u64 = 48;
 /// creatures that can't see the mover, among four walls, on four patches of Difficult Terrain), and
 /// 30% more.
 pub const OPERATIONS_PER_LEG: u64 = 3_000;
+/// What each leg brings besides for each zone on the map: the dearest measured, 198 operations (a
+/// patch of Difficult Terrain with edges of its own, priced once and walked once), and 30% more.
+pub const OPERATIONS_PER_ZONE: u64 = 260;
+/// The most a route's legs and the zones they are priced over bring together.
+pub const MAX_ROUTE_OPERATIONS: u64 = MAX_ROUTE_LEGS * OPERATIONS_PER_LEG;
 
 /// Operations for the legs of a route a spatial search of this action found, on top of the
 /// action's own. Only a loop over that route's points spends them, so the most an action can run
-/// is `max_operations + MAX_ROUTE_LEGS * OPERATIONS_PER_LEG`. No ruleset sets them.
+/// is `max_operations + MAX_ROUTE_OPERATIONS`. No ruleset sets them.
 #[derive(Debug, Clone, Default)]
 pub struct RouteAllowance {
+    /// Whether this action has looked for a route.
+    sought: Cell<bool>,
     /// The points of the latest route found.
     points: std::cell::RefCell<Option<Value>>,
-    /// The legs already counted: the longest route's.
-    legs: Cell<u64>,
+    /// What the dearest route found has brought, spent or not.
+    brought: Cell<u64>,
     left: Cell<u64>,
     walking: Cell<bool>,
 }
 
 impl RouteAllowance {
-    /// A search found the route through `points`.
-    pub fn found(&self, points: &Value) {
-        let Value::List(items) = points else { return };
-        let legs = (items.len() as u64).saturating_sub(1).min(MAX_ROUTE_LEGS);
-        let more = legs.saturating_sub(self.legs.get());
-        self.legs.set(self.legs.get() + more);
-        self.left.set(self.left.get() + more * OPERATIONS_PER_LEG);
-        *self.points.borrow_mut() = Some(points.clone());
+    /// A search began, whatever it finds.
+    pub fn seek(&self) {
+        self.sought.set(true);
     }
 
-    /// Whether this action has a route to walk.
-    pub fn has_route(&self) -> bool {
-        self.points.borrow().is_some()
+    /// Whether this action is a move: it has looked for a route.
+    pub fn is_sought(&self) -> bool {
+        self.sought.get()
+    }
+
+    /// A search found the route through `points`, on a map with so many zones.
+    pub fn found(&self, points: &Value, zones: u64) {
+        let Value::List(items) = points else { return };
+        let legs = (items.len() as u64).saturating_sub(1).min(MAX_ROUTE_LEGS);
+        let brings = (legs * (OPERATIONS_PER_LEG + zones * OPERATIONS_PER_ZONE)).min(MAX_ROUTE_OPERATIONS);
+        let more = brings.saturating_sub(self.brought.get());
+        self.brought.set(self.brought.get() + more);
+        self.left.set(self.left.get() + more);
+        *self.points.borrow_mut() = Some(points.clone());
     }
 
     /// Starts on `list` if it is the route found, and says whether it did: then `arrive` ends it.
     pub fn set_out(&self, list: &Value) -> bool {
-        let starts = !self.walking.get() && self.points.borrow().as_ref() == Some(list);
+        let starts =
+            !self.walking.get() && self.points.borrow().as_ref().is_some_and(|points| py_eq(points, list));
         if starts {
             self.walking.set(true);
         }
