@@ -423,6 +423,60 @@ async fn a_single_call_is_unchanged() {
     println!("case a-single-call-is-unchanged ... ok");
 }
 
+/// Words Claude Code writes itself, under its own model name, are never the reply.
+async fn the_programs_own_words_are_not_a_reply() {
+    let mut own = start(&["roll", "look", "narrate"]);
+    own.push(emit(json!({"type": "assistant", "message": {
+        "model": "<synthetic>", "role": "assistant", "content": [{"type": "text", "text": "[Tool use interrupted]"}],
+    }})));
+    own.push(emit(json!({
+        "type": "result", "subtype": "success", "is_error": false, "result": "[Tool use interrupted]",
+        "usage": {"input_tokens": 0, "output_tokens": 0},
+    })));
+    let home = Home::new("own-words", vec![own]);
+    let provider = ClaudeProvider::new(&home.home, model());
+    let reply = send(&provider, request(opening())).await;
+    assert_eq!(reply.text, "");
+    assert_eq!(reply.error.as_deref(), Some("Claude Code ended the step without a reply from the model."));
+    provider.close().await;
+    println!("case the-programs-own-words-are-not-a-reply ... ok");
+}
+
+/// A saved conversation that reuses a call id reaches Claude Code with an id for each call, so
+/// Claude Code has nothing to repair.
+async fn a_reused_call_id_is_sent_once() {
+    let home = Home::new("reused", vec![answers("The door creaks.")]);
+    let provider = ClaudeProvider::new(&home.home, model());
+    let mut messages = opening();
+    for n in [2, 3] {
+        messages.push(json!({"role": "assistant", "content": null, "tool_calls": [{
+            "id": "call_0", "type": "function",
+            "function": {"name": "roll", "arguments": format!("{{\"n\": {n}}}")},
+        }]}));
+        messages.push(json!({"role": "tool", "tool_call_id": "call_0", "content": format!("rolled {n}")}));
+    }
+    messages.push(json!({"role": "user", "content": "I go in."}));
+    let reply = send(&provider, request(messages)).await;
+    assert_eq!((reply.error, reply.text.as_str()), (None, "The door creaks."));
+    let blocks: Vec<Value> = home
+        .resumed(0)
+        .iter()
+        .filter_map(|record| record["message"]["content"].as_array().cloned())
+        .flatten()
+        .collect();
+    let ids = |kind: &str, key: &str| -> Vec<String> {
+        blocks
+            .iter()
+            .filter(|block| block["type"] == kind)
+            .map(|block| block[key].as_str().unwrap().to_owned())
+            .collect()
+    };
+    assert_eq!(ids("tool_use", "id"), ["call_0", "call_0-2"]);
+    assert_eq!(ids("tool_result", "tool_use_id"), ["call_0", "call_0-2"]);
+    provider.close().await;
+    println!("case a-reused-call-id-is-sent-once ... ok");
+}
+
 fn main() {
     let arguments: Vec<String> = std::env::args().collect();
     if arguments.len() == 2 && arguments[1] == "--version" {
@@ -442,6 +496,8 @@ fn main() {
         a_call_outside_the_step_ends_the_taken_calls().await;
         a_malformed_later_call_ends_the_taken_calls().await;
         a_single_call_is_unchanged().await;
+        the_programs_own_words_are_not_a_reply().await;
+        a_reused_call_id_is_sent_once().await;
     });
     println!("\ntest result: ok. ClaudeProvider takes every admitted call of a reply");
 }

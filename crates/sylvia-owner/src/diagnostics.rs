@@ -69,6 +69,9 @@ const ERROR_CODES: &[&str] = &[
     "provider_private_deliberation",
     // A tool result longer than Claude Code gives the GM as text.
     "provider_result_over_limit",
+    // A saved conversation with a tool call sent twice, or without its result, put right before it
+    // went to the model.
+    "provider_history_repaired",
     "context_compaction_failed",
     "stale_character",
     "display_load_cancelled",

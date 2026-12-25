@@ -6,6 +6,9 @@
 
 use std::sync::{Arc, OnceLock};
 
+/// The runtime log's code for a request whose saved conversation was put right before it was sent.
+pub const HISTORY_REPAIRED: &str = "provider_history_repaired";
+
 /// Where coded warnings go: the owner's runtime log, set once at start-up.
 pub type WarningSink = Arc<dyn Fn(&str) + Send + Sync>;
 

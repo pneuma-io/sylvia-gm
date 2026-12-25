@@ -9,6 +9,7 @@
 use futures_util::stream;
 use indexmap::IndexMap;
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
@@ -51,6 +52,10 @@ struct State {
 }
 
 pub struct RulesetTestProvider {
+    /// This provider's number in the process.
+    number: usize,
+    /// The connection the replies come from, when a reply names one.
+    model: Option<ModelInfo>,
     replies: Vec<JsonMap>,
     decision_owner: DecisionOwner,
     state: Mutex<State>,
@@ -95,6 +100,18 @@ fn raised(message: &str) -> ProviderError {
     ProviderError::new(ErrorKind::Internal, message)
 }
 
+/// The model of a reply's `connection` (Sylvia's own scenarios): a transport's name, or `ollama`
+/// for a local model server.
+fn connection_model(connection: &str) -> ModelInfo {
+    let (transport, mode) = match connection {
+        "ollama" => (sylvia_provider::types::transport::CHAT_COMPLETIONS, "ollama"),
+        transport => (transport, "hosted"),
+    };
+    let mut model = ModelInfo::new("scripted/model", "Scripted", "Scripted", connection, mode);
+    model.transport = transport.to_owned();
+    model.post_init()
+}
+
 /// The items of `expected.get(key, ())`; only text can name an available tool.
 fn listed(value: Option<&Json>) -> &[Json] {
     value.and_then(Json::as_array).map_or(&[], Vec::as_slice)
@@ -121,7 +138,10 @@ impl RulesetTestProvider {
         stop_at_end: Option<Arc<tokio::sync::Notify>>,
         story: Option<StoryReader>,
     ) -> Arc<Self> {
+        static MADE: AtomicUsize = AtomicUsize::new(0);
         Arc::new(Self {
+            number: MADE.fetch_add(1, Ordering::Relaxed),
+            model: replies.iter().find_map(|reply| reply.get("connection")?.as_str()).map(connection_model),
             replies: replies.to_vec(),
             decision_owner,
             state: Mutex::new(State::default()),
@@ -225,6 +245,16 @@ impl RulesetTestProvider {
             exposed.retain(|alias, _| changed(alias, named.contains(alias.as_str()) == keep));
         } else {
             exposed.retain(|alias, _| changed(alias, true));
+        }
+        // Every call goes to the model once: a history that repeats one is changed on its way there
+        // by some connections (Claude Code puts words of its own in its place).
+        let mut calls = BTreeSet::new();
+        for call in request.messages.iter().filter_map(|message| message.get("tool_calls")) {
+            for id in call.as_array().into_iter().flatten().filter_map(|call| call.get("id")) {
+                if !calls.insert(python_text(id)) {
+                    return Err(self.fail("The request carries one tool call twice."));
+                }
+            }
         }
         let names: BTreeSet<String> = exposed.values().flatten().cloned().collect();
         let owner = (self.decision_owner)().await.map_err(|error| {
@@ -350,10 +380,13 @@ impl RulesetTestProvider {
             });
             (disposition[0].clone(), arguments)
         };
+        // A played scenario has a provider for each turn, and a model's call ids are its own across
+        // turns.
+        let turn = self.story.as_ref().map_or_else(String::new, |_| format!("{}-", self.number));
         let call = |index: usize, name: &str, arguments: &Json| {
             let id = match index {
-                0 => format!("scenario-call-{position}"),
-                _ => format!("scenario-call-{position}-{index}"),
+                0 => format!("scenario-call-{turn}{position}"),
+                _ => format!("scenario-call-{turn}{position}-{index}"),
             };
             serde_json::json!({
                 "index": index,
@@ -397,7 +430,7 @@ impl RulesetTestProvider {
 
 impl Provider for RulesetTestProvider {
     fn model_info(&self) -> Option<&ModelInfo> {
-        None
+        self.model.as_ref()
     }
 
     /// `generate`: scenarios only stream.

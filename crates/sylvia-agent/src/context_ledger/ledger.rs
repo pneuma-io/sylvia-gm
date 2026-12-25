@@ -144,6 +144,21 @@ fn entry_text<'a>(entry: &'a JsonMap, key: &str) -> Option<&'a str> {
     entry.get(key).and_then(Json::as_str)
 }
 
+/// Whether the journal holds a tool exchange twice: under a key this request's conversation still
+/// has, and under one it no longer has. A provider that uses a call id again for a later call is
+/// not a repeat: both of its keys are still in the conversation.
+fn repeats_an_exchange(entries: &[JsonMap], keys: &HashSet<&String>) -> bool {
+    let calls = |current: bool| {
+        entries
+            .iter()
+            .filter_map(|entry| entry_text(entry, "k"))
+            .filter(move |key| keys.contains(&(*key).to_owned()) == current)
+            .filter_map(|key| key.starts_with("calls:").then(|| key.split('@').next().unwrap_or(key)))
+    };
+    let current: HashSet<&str> = calls(true).collect();
+    calls(false).any(|key| current.contains(key))
+}
+
 fn entry_message(entry: &JsonMap) -> &JsonMap {
     entry.get("m").and_then(Json::as_object).expect("a journal entry's message")
 }
@@ -498,6 +513,13 @@ impl ContextLedger {
             state = JournalState::fresh(&epoch, Json::from(journal_int(&state.generation)? + 1));
             journaled.clear();
             reset = Some("identity_missing".into());
+        }
+        if repeats_an_exchange(&state.entries, &key_set) {
+            // A journal saved when a response's calls were journaled again after it ended.
+            state = JournalState::fresh(&epoch, Json::from(journal_int(&state.generation)? + 1));
+            journaled.clear();
+            reset = Some("exchange_repeated".into());
+            sylvia_provider::log::warning_code(sylvia_provider::log::HISTORY_REPAIRED);
         }
         if native_reset {
             // Claude Code's own context records for an earlier request are unknown.

@@ -20,6 +20,7 @@ use crate::hooks::HookManager;
 use crate::provider::{capability, BoxFuture, ChunkStream, Provider, ProviderRequest};
 use crate::types::{transport, ModelInfo, ProviderResponse};
 use futures_util::StreamExt;
+use std::borrow::Cow;
 use std::sync::{Arc, Mutex};
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::json::{self, Dump};
@@ -310,6 +311,22 @@ impl ContextFittingProvider {
         options
     }
 
+    /// Send a damaged history's missing results as missing rather than have the service refuse the
+    /// player's turn, and leave a line in the runtime log for anything put right.
+    fn put_history_right(&self, request: &mut ProviderRequest) {
+        let whole = match crate::tool_history::complete(&request.messages) {
+            Cow::Borrowed(_) => None,
+            Cow::Owned(whole) => Some(whole),
+        };
+        let connection = self.provider.model_info().map_or("", |model| model.transport.as_str());
+        if whole.is_some() || crate::tool_history::gets_new_ids(&request.messages, connection) {
+            crate::log::warning_code(crate::log::HISTORY_REPAIRED);
+        }
+        if let Some(whole) = whole {
+            request.messages = whole;
+        }
+    }
+
     /// `{"stream": stream, "timeout": timeout, **kwargs}`.
     fn admission_options(stream: bool, timeout: f64, kwargs: &JsonMap) -> JsonMap {
         let mut options = JsonMap::new();
@@ -330,6 +347,7 @@ impl Provider for ContextFittingProvider {
 
     fn generate(&self, mut request: ProviderRequest) -> BoxFuture<'_, ProviderResult<ProviderResponse>> {
         Box::pin(async move {
+            self.put_history_right(&mut request);
             request.options = self.call_options(request.options);
             let options = Self::admission_options(request.stream, request.timeout, &request.options);
             self.admit(&request.messages, request.tools.as_deref(), &options)?;
@@ -340,6 +358,7 @@ impl Provider for ContextFittingProvider {
     fn generate_stream(&self, mut request: ProviderRequest) -> ChunkStream<'_> {
         // An async generator: nothing is measured until the first chunk is asked for.
         let admitted = futures_util::stream::once(async move {
+            self.put_history_right(&mut request);
             request.options = self.call_options(request.options);
             let options = Self::admission_options(true, request.timeout, &request.options);
             self.admit(&request.messages, request.tools.as_deref(), &options).map(|_| request)

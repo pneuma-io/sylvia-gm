@@ -206,6 +206,17 @@ pub fn format_request(
         }
     }
     converted.append(&mut tool_changes);
+    crate::tool_history::make_distinct(
+        converted
+            .iter_mut()
+            .filter_map(|message| message.get_mut("content").and_then(Json::as_array_mut))
+            .flatten()
+            .filter_map(|block| match block.get("type").and_then(Json::as_str) {
+                Some("tool_use") => block.get_mut("id").map(crate::tool_history::Id::Call),
+                Some("tool_result") => block.get_mut("tool_use_id").map(crate::tool_history::Id::Result),
+                _ => None,
+            }),
+    );
 
     let has_cache_blocks =
         system_messages.iter().any(|message| matches!(get(message, "content"), Some(Json::Array(_))));
