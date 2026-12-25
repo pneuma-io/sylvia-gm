@@ -55,6 +55,8 @@ const KEY_FILES: [(&str, &str); 2] = [
          SillyTavern and choose Backup, then choose that file.",
     ),
 ];
+const NOTHING_TO_BRING_IN: &str =
+    "There is no character, persona or lorebook in this file. Export it again from its app.";
 const CLOSED: &str = "This list is closed. Choose the files again.";
 
 fn refused(message: impl Into<String>) -> DomainError {
@@ -463,6 +465,9 @@ impl ImportReviews {
                     work.counts.left_alone += 1;
                 }
                 Err(error) if !found.chosen && error.message() == PICTURE_ONLY => work.counts.pictures += 1,
+                Err(error) if error.message() == NOT_A_CHARACTER => {
+                    work.unread.push(unread(&found.path, NOTHING_TO_BRING_IN));
+                }
                 Err(error) => work.unread.push(unread(&found.path, error.message())),
             }
         }

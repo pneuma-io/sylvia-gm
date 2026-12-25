@@ -365,7 +365,7 @@ fn a_file_the_player_chose_always_gets_an_answer() {
         .collect();
     assert_eq!(told.len(), 6);
     assert!(told["photo.png"].starts_with("This picture has no character in it."));
-    assert!(told["preset.json"].starts_with("This file isn't a character card."));
+    assert!(told["preset.json"].starts_with("There is no character, persona or lorebook in this file."));
     assert!(told["settings.json"].contains("choose Backup"));
     assert!(told["SECRETS.json"].starts_with("Sylvia never opens this file"));
     assert!(told["notes.txt"].contains(".json, .png and .zip"));
