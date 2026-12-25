@@ -408,6 +408,12 @@ as before. The ruleset check reports each control, each named item and each cond
 `conditions` list allows that has no text, and each text no panel can show, with its line; neither keeps
 a package from installing.
 
+Two more fields of a panel say what a spell is before it is chosen, each a literal with a text under
+the spell's id, as a text here is shown: `spell_facts`, how it is cast ("Bonus Action · 60 feet ·
+Concentration, up to 1 minute"), and `spell_summaries`, what it does, in one line. The facts are on
+the spell's card in every panel, the Combat map's small one too. A test in the package's own checks
+should hold them to the table its rules cast by.
+
 ## What a tool costs: resources and spends
 
 A runtime's `resources` names each counted resource a tool can spend. A resource is a field

@@ -348,6 +348,19 @@ test('a spell on the map says what it does when asked, and keeps its card small'
   assert.doesNotMatch(mockery, /data-explain/);
 });
 
+test('a spell on the map shows what it costs, its range and how long it lasts before it is chosen', () => {
+  const { api, map, sheet } = setup();
+  const facts = 'Bonus Action · 60 feet · Concentration, up to 1 minute';
+  sheet.data.spell_facts = { healing_word: facts };
+  sheet.data.spell_summaries = { healing_word: 'A creature you can see regains 2d4 Hit Points.' };
+  const [word] = api.panelMarkup(map).match(/<button[^>]*data-cast-spell="healing_word"[^]*?<\/button>/);
+  assert.ok(word.includes(`<small class="grim-spell-facts">${facts}</small>`), word);
+  // The card's own name leaves its contents out, so the facts are spoken with what the spell does.
+  assert.ok(word.includes(`aria-description="${facts}. A creature you can see regains 2d4 Hit Points."`), word);
+  const [mockery] = api.panelMarkup(map).match(/<button[^>]*data-cast-spell="vicious_mockery"[^]*?<\/button>/);
+  assert.doesNotMatch(mockery, /grim-spell-facts/);
+});
+
 test('with a target picked, a spell card takes the rules check’s refusal as its reason', () => {
   const { api, map, cast } = setup();
   Object.assign(api.tacticalSelection(map), api.tacticalTargetSelection(map, 'guard'));

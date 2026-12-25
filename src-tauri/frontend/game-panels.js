@@ -23,7 +23,7 @@
   const {
     inventoryEquipmentSelection,
     personalResourceMarkup,
-    projectedSpellSummaries,
+    projectedSpellWords,
     renderCharacterPanel,
     renderEncounterPanel,
     renderGenericInventoryPanel,
@@ -34,7 +34,7 @@
   } = lateBound('SylviaPanelCards', [
     'inventoryEquipmentSelection',
     'personalResourceMarkup',
-    'projectedSpellSummaries',
+    'projectedSpellWords',
     'renderCharacterPanel',
     'renderEncounterPanel',
     'renderGenericInventoryPanel',
@@ -1742,15 +1742,15 @@
   }
   /**
    * One spell card, the same in the Character panel and on the Combat map: the spell's full name
-   * (never cut short), its level and school, and how many of the slots it spends are left. A card
+   * (never cut short), its level and school, how it is cast, and how many of the slots it spends are left. A card
    * that can't be readied now is marked off and says why, unless the list says it once.
    * @param {{ attributes: string, icon: string, label: string, level: string, school: string,
-   *   left: number | null, reason: string, summary?: string, sharedReason?: string, compact?: boolean, active?: boolean }} card
+   *   left: number | null, reason: string, facts?: string, summary?: string, sharedReason?: string, compact?: boolean, active?: boolean }} card
    * A compact card has no room for the summary, so it is shown beside the card when it is pointed at.
    */
   function spellCardMarkup(card) {
     const subline = [card.level, card.school].filter(Boolean).join(' · ');
-    const beside = (card.compact && card.summary) || '';
+    const beside = (card.compact && [card.facts, card.summary].filter(Boolean).join('. ')) || '';
     const left = Number.isInteger(card.left)
       ? `<span class="grim-spell-cost" aria-label="${escapeHtml(`${card.left} left`)}">` +
         (card.compact
@@ -1767,6 +1767,7 @@
         : '') +
       `${aboutMarkup({ name: card.label, text: beside, reason: card.reason })}>${card.icon}` +
       `<span class="grim-spell-main"><b>${escapeHtml(card.label)}</b>${subline ? `<small>${escapeHtml(subline)}</small>` : ''}` +
+      (card.facts ? `<small class="grim-spell-facts">${escapeHtml(card.facts)}</small>` : '') +
       (card.summary && !card.compact ? `<small class="grim-spell-summary">${escapeHtml(card.summary)}</small>` : '') +
       `<small class="grim-spell-why" data-grimoire-why ${card.reason && card.reason !== card.sharedReason ? '' : 'hidden'}>${escapeHtml(card.reason)}</small></span>` +
       `${left}</button>`
@@ -2295,7 +2296,7 @@
           typeof item.data.spell_categories === 'object' &&
           !Array.isArray(item.data.spell_categories),
       )?.data.spell_categories || {};
-    const summaries = projectedSpellSummaries(surface);
+    const words = projectedSpellWords(surface);
     /** @type {Parameters<typeof spellCardMarkup>[0][]} */
     const spellChoices = selected.actions.filter(castTemplate).flatMap((/** @type {JsonRecord} */ action) =>
       tacticalCastChoices(surface, actor, action).map((/** @type {JsonRecord} */ choice) => {
@@ -2313,7 +2314,7 @@
           school: school ? panelIdentifierLabel(school).replace(/\b\w/g, (letter) => letter.toUpperCase()) : '',
           left: Number.isInteger(count) ? count : null,
           reason: spellCardBlockedReason(surface, action, actor, { spell: choice.spell, slot }),
-          summary: typeof summaries[choice.spell] === 'string' ? summaries[choice.spell].trim() : '',
+          ...words(choice.spell),
           compact: true,
           active,
         };

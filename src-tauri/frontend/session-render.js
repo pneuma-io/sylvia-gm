@@ -56,7 +56,7 @@
       'settlePendingCampaignStart',
       'startPendingCampaign',
     ]);
-  const { projectedSpellSummaries } = lateBound('SylviaPanelCards', ['projectedSpellSummaries']);
+  const { projectedSpellWords } = lateBound('SylviaPanelCards', ['projectedSpellWords']);
   const { clearAcceptedInput, renderResponseBlocks, respondToPlayerAction, retry, submitInput } = lateBound(
     'SylviaPlayLoop',
     ['clearAcceptedInput', 'renderResponseBlocks', 'respondToPlayerAction', 'retry', 'submitInput'],
@@ -2426,22 +2426,22 @@
       '</button>';
     /**
      * @param {string} path @param {JsonRecord[]} options @param {string[]} picked @param {number} limit
-     * @param {Record<string, unknown>} [lines] a one-line summary by option id, shown under its name
+     * @param {(id: string) => string} [lineOf] a line about an option, shown under its name
      */
-    const chips = (path, options, picked, limit, lines = {}) => {
-      const described = options.some((item) => typeof lines[String(item.id)] === 'string');
+    const chips = (path, options, picked, limit, lineOf = () => '') => {
+      const described = options.some((item) => lineOf(String(item.id)));
       return (
         `<div class="lu-chips${described ? ' lu-described' : ''}">` +
         options
           .map((item) => {
             const selected = picked.includes(String(item.id));
             const note = item.note ? ` title="${escapeHtml(item.note)}"` : '';
-            const line = lines[String(item.id)];
+            const line = lineOf(String(item.id));
             return (
               `<button type="button" class="lu-chip${selected ? ' selected' : ''}" aria-pressed="${selected}"${note} ` +
               `data-lu-toggle="${escapeHtml(path)}" data-lu-value="${escapeHtml(item.id)}" data-lu-limit="${limit}">` +
               `${escapeHtml(item.name || levelUpTitle(item.id))}` +
-              (typeof line === 'string' && line.trim() ? `<small>${escapeHtml(line.trim())}</small>` : '') +
+              (line ? `<small>${escapeHtml(line)}</small>` : '') +
               '</button>'
             );
           })
@@ -2605,10 +2605,12 @@
 
     descriptorSections('choices', levelUpList(level.choices), draft.choices);
 
-    // The Ruleset's one-line spell summaries, from the character panel, by spell id.
-    const summaries = projectedSpellSummaries(null);
-    /** @type {Record<string, unknown>} */
-    const spellLines = summaries && typeof summaries === 'object' && !Array.isArray(summaries) ? summaries : {};
+    // What the character panel says of a spell: how it is cast, then what it does.
+    const words = projectedSpellWords(null);
+    const spellLine = (/** @type {string} */ spell) => {
+      const { facts, summary } = words(spell);
+      return [facts, summary].filter(Boolean).join('. ');
+    };
     for (const source of levelUpSources(level, draft)) {
       const id = String(source.source);
       const picks = draft.spells[id] || {};
@@ -2625,7 +2627,7 @@
         chosen += Math.min(count, picked.length);
         parts.push(
           `<p class="lu-note">${escapeHtml(title)}: choose ${count}.</p>` +
-            chips(`spells:${id}:${key}`, levelUpSpellOrder(options), picked, count, spellLines),
+            chips(`spells:${id}:${key}`, levelUpSpellOrder(options), picked, count, spellLine),
         );
       };
       group('cantrips', say('cantrips'), levelUpList(source.cantrip_options), Number(source.cantrips || 0));

@@ -12670,6 +12670,9 @@ dialog.app-dialog .tutorial-entry {
   outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
+.grim-spell-main small.grim-spell-facts {
+  color: var(--text-bright);
+}
 .grim-spell-main small.grim-spell-summary {
   color: var(--text-dim);
   line-height: 1.35;

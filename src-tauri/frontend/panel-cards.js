@@ -760,22 +760,24 @@
   // surface's map is preferred; any other surface projecting the same map is the fallback. Absent entries show nothing.
   /** @param {JsonRecord} surface */
   function projectedSpellCategories(surface) {
-    const isMap = (/** @type {unknown} */ value) => value && typeof value === 'object' && !Array.isArray(value);
-    if (isMap(surface?.data?.spell_categories)) return surface.data.spell_categories;
-    const other = (state.panelProjection?.surfaces || []).find((/** @type {JsonRecord} */ item) =>
-      isMap(item?.data?.spell_categories),
-    );
-    return other ? other.data.spell_categories : {};
+    return projectedBySpell(surface, 'spell_categories');
   }
-  // What each spell does in one line, from the Ruleset's projected spell summaries.
-  /** @param {JsonRecord} surface @returns {Record<string, string>} */
-  function projectedSpellSummaries(surface) {
+  /** @param {JsonRecord | null} surface @param {string} field @returns {Record<string, any>} */
+  function projectedBySpell(surface, field) {
     const isMap = (/** @type {unknown} */ value) => value && typeof value === 'object' && !Array.isArray(value);
-    if (isMap(surface?.data?.spell_summaries)) return surface.data.spell_summaries;
+    if (isMap(surface?.data?.[field])) return surface?.data[field];
     const other = (state.panelProjection?.surfaces || []).find((/** @type {JsonRecord} */ item) =>
-      isMap(item?.data?.spell_summaries),
+      isMap(item?.data?.[field]),
     );
-    return other ? other.data.spell_summaries : {};
+    return other ? other.data[field] : {};
+  }
+  // What the Ruleset's panels say of a spell, each in one line: `facts`, what it costs, how far it
+  // reaches and how long it lasts, and `summary`, what it does. '' for one it doesn't say.
+  /** @param {JsonRecord | null} surface @returns {(spell: string) => { facts: string, summary: string }} */
+  function projectedSpellWords(surface) {
+    const [facts, summaries] = ['spell_facts', 'spell_summaries'].map((field) => projectedBySpell(surface, field));
+    const text = (/** @type {unknown} */ value) => (typeof value === 'string' ? value.trim() : '');
+    return (spell) => ({ facts: text(facts[spell]), summary: text(summaries[spell]) });
   }
   // Roman numerals for the fantasy sheet's numbered resource tiers (1 to 39); other numbers stay as they are.
   /** @param {number} number */
@@ -789,7 +791,7 @@
   function grimoireMarkup(surface, actorId, { participant, entity, name, details, values }) {
     const { map, casts } = mapCastActions();
     const categories = projectedSpellCategories(surface);
-    const summaries = projectedSpellSummaries(surface);
+    const words = projectedSpellWords(surface);
     const sheet = panelWidget('unit_list');
     const fantasy = sheet.style === 'character-sheet';
     const word = (/** @type {unknown} */ value) =>
@@ -902,7 +904,7 @@
         icon: suiteIcon(suiteActionIcon(action) || 'burstarea'),
         label,
         level: spellLevelLabel(resource),
-        summary: typeof summaries[spell] === 'string' ? summaries[spell].trim() : '',
+        ...words(spell),
         school: category ? word(category) : '',
         left: Number.isInteger(count) ? count : null,
         reason: spellReason(action, choice),
@@ -984,7 +986,7 @@
       `<div class="character-loadout grim-gear">${weaponSetMarkup(entity)}</div>` +
       featureTilesMarkup(surface, actorId, otherResources) +
       characterFeaturesMarkup(surface, actorId) +
-      preparedSpellAskMarkup(entity, mapSpells, spellCards.length > 0, word, categories, summaries) +
+      preparedSpellAskMarkup(entity, mapSpells, spellCards.length > 0, word, categories, words) +
       proficiencyMarkup(details, entity, word) +
       characterActionMarkup(surface, actorId) +
       actionReadinessMarkup(entity || {}, actorId) +
@@ -1003,9 +1005,9 @@
    * @param {boolean} mapListed  whether the sheet already lists spells the map can cast
    * @param {(value: unknown) => string} word
    * @param {Record<string, string>} categories
-   * @param {Record<string, string>} summaries  what each spell does, in one line
+   * @param {(spell: string) => { facts: string, summary: string }} words  what the panels say of a spell
    */
-  function preparedSpellAskMarkup(entity, mapSpells, mapListed, word, categories, summaries) {
+  function preparedSpellAskMarkup(entity, mapSpells, mapListed, word, categories, words) {
     const prepared = Array.isArray(entity.prepared_spells)
       ? entity.prepared_spells.filter((/** @type {unknown} */ spell) => typeof spell === 'string' && spell)
       : [];
@@ -1018,11 +1020,12 @@
         .map((/** @type {string} */ spell) => {
           const label = word(spell);
           const category = typeof categories[spell] === 'string' ? word(categories[spell].trim()) : '';
-          const summary = typeof summaries[spell] === 'string' ? summaries[spell].trim() : '';
+          const { facts, summary } = words(spell);
           return (
             `<button type="button" class="grim-ask" data-grimoire-ask="${escapeHtml(label)}" ` +
             `aria-label="Cast ${escapeHtml(label)}: start the message to the GM">` +
             `<span class="grim-spell-main"><b>${escapeHtml(label)}</b>${category ? `<small>${escapeHtml(category)}</small>` : ''}` +
+            (facts ? `<small class="grim-spell-facts">${escapeHtml(facts)}</small>` : '') +
             `${summary ? `<small class="grim-spell-summary">${escapeHtml(summary)}</small>` : ''}</span>` +
             `<span class="grim-ask-chip">Ask the GM</span></button>`
           );
@@ -1711,7 +1714,7 @@
     inventoryEquipmentSelection,
     inventoryItemLabel,
     personalResourceMarkup,
-    projectedSpellSummaries,
+    projectedSpellWords,
     renderCharacterPanel,
     renderEncounterPanel,
     renderGenericInventoryPanel,
