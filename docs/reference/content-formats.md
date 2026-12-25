@@ -54,6 +54,9 @@ endpoints also avoid passable creatures: a corner inside one moves straight out 
 creature it goes round until it is clear. A goal where the body cannot stand is no way at
 once, without a search. Search is bounded to 16 blocking circles and
 16,384 edge tests; exhaustion is reported, and no continuous-space shortest-path claim is made.
+`spatial_route_pricing.v1` names what a package needs to price such a route and walk it: `thorough`
+and `along_route`, described here. A package that uses either requires it, so a Sylvia without them
+names it when it refuses to import the package.
 With `thorough: true` a search that runs out is tried once more, with as many tests again and
 tangents only for pairs so close that the 16 lines alone would close their gap; `tests` is then
 the second try's. It also answers at once when the blocking circles alone part the goal from the

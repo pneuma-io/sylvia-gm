@@ -1,5 +1,5 @@
 //! A Builder Ruleset's `effects` section: compiled to `ui/effects.json`, required as
-//! `effects.v1`, checked against the `play_effect` steps, and admitted with the package.
+//! `effects.v1` (as a priced route is by its own name), checked against the `play_effect` steps, and admitted with the package.
 
 use serde_json::json;
 use sylvia_app::package_materialization::{materialize_package_archive, NormalizedPackageDraft};
@@ -13,6 +13,11 @@ const VECTORS: &str = include_str!("vectors/package_library_vectors.json");
 
 /// The package library vectors' small Ruleset, made installable, with a `play_effect` step.
 fn source(recipe: &str) -> Json {
+    source_with(json!({"play_effect": {"recipe": recipe}}))
+}
+
+/// The same Ruleset with `step` as the last effect of its roll.
+fn source_with(step: Json) -> Json {
     let vectors = json::loads(VECTORS).unwrap();
     let mut source = vectors["small"].clone();
     for edit in vectors["installable"].as_array().unwrap() {
@@ -27,7 +32,6 @@ fn source(recipe: &str) -> Json {
             .collect();
         *source.pointer_mut(&format!("/{}", path.join("/"))).unwrap() = edit[2].clone();
     }
-    let step = json!({"play_effect": {"recipe": recipe}});
     source["mechanic_families"]["roll"]["effects"].as_array_mut().unwrap().push(step);
     source
 }
@@ -60,6 +64,38 @@ fn an_effects_section_becomes_the_package_file() {
     let (_, bytes) = compiled.draft.payloads.iter().find(|(path, _)| path == "ui/effects.json").unwrap();
     assert_eq!(bytes, &canonical_json_bytes(&effects()));
     materialize_package_archive(&[compiled.draft]).unwrap();
+}
+
+const ROUTE_PRICING: &str = "spatial_route_pricing.v1";
+
+#[test]
+fn what_prices_a_route_is_named_as_a_feature() {
+    let names_it = |step: Json| {
+        let compiled = compile(&source_with(step)).unwrap();
+        compiled.required_engine_features.iter().any(|feature| feature == ROUTE_PRICING)
+    };
+    let mut walk = json!({"for_each": {"collection": [], "as": "point", "do": [
+        {"set": {"field": "seen", "value": true}}
+    ]}});
+    let mut route = json!({"spatial_query": {"operation": "circle_route", "query": {
+        "map_id": "map", "moving_entity_id": "one", "destination": {"x": 1, "y": 1}, "moving_radius": 0.5,
+        "circles": []
+    }}, "store_as": "route"});
+    assert!(!names_it(walk.clone()));
+    assert!(!names_it(route.clone()));
+    walk["for_each"]["along_route"] = json!(true);
+    route["spatial_query"]["query"]["thorough"] = json!(true);
+    assert!(names_it(walk));
+    assert!(names_it(route));
+}
+
+#[test]
+fn srd_lite_names_what_its_moves_need() {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rulesets/srd-lite");
+    let rules = std::fs::read_to_string(folder.join("runtime/ruleset.yaml")).unwrap();
+    let record = json::loads(&std::fs::read_to_string(folder.join("package-record.json")).unwrap()).unwrap();
+    assert!(rules.contains("along_route: true") && rules.contains("thorough: true"));
+    assert!(record["compatibility"]["requires"].as_array().unwrap().contains(&json!(ROUTE_PRICING)));
 }
 
 #[test]
