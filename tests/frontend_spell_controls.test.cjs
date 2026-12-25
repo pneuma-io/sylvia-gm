@@ -338,6 +338,16 @@ test('a spell is readied with its lowest slot the owner allows, or its lowest', 
   assert.equal(api.readySlot(map, cast, 'hero', choice), 'spell_slot_1');
 });
 
+test('a spell on the map says what it does when asked, and keeps its card small', () => {
+  const { api, map, sheet } = setup();
+  sheet.data.spell_summaries = { healing_word: 'A creature you can see regains 2d4 Hit Points.' };
+  const [word] = api.panelMarkup(map).match(/<button[^>]*data-cast-spell="healing_word"[^]*?<\/button>/);
+  assert.match(word, /data-explain="A creature you can see regains 2d4 Hit Points\." data-explain-name="Healing Word"/);
+  assert.doesNotMatch(word, /grim-spell-summary/);
+  const [mockery] = api.panelMarkup(map).match(/<button[^>]*data-cast-spell="vicious_mockery"[^>]*>/);
+  assert.doesNotMatch(mockery, /data-explain/);
+});
+
 test('with a target picked, a spell card takes the rules check’s refusal as its reason', () => {
   const { api, map, cast } = setup();
   Object.assign(api.tacticalSelection(map), api.tacticalTargetSelection(map, 'guard'));
