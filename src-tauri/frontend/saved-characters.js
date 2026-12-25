@@ -13,10 +13,10 @@
     'characterSummary',
     'offerFinder',
   ]);
-  const { checkPartyIsSaved, renderCharacterProfiles } = lateBound('SylviaCampaignConstruction', [
-    'checkPartyIsSaved',
-    'renderCharacterProfiles',
-  ]);
+  const { checkPartyIsSaved, renderCharacterProfiles, updateCampaignLorebooks } = lateBound(
+    'SylviaCampaignConstruction',
+    ['checkPartyIsSaved', 'renderCharacterProfiles', 'updateCampaignLorebooks'],
+  );
   const { dropOwnCard } = lateBound('SylviaOnePrompt', ['dropOwnCard']);
   // ---- End of imports ----
 
@@ -68,6 +68,7 @@
       renderSavedCharacters();
       dropOwnCard(card.id);
       renderCharacterProfiles();
+      updateCampaignLorebooks();
       setCharacterCardOutcome(`Deleted ${card.name}.`);
       await checkPartyIsSaved();
     } catch (error) {
