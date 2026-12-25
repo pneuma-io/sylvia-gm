@@ -103,6 +103,11 @@ function combatOf(projection) {
   return (projection?.surfaces || []).find((surface) => surface.renderer === 'encounter')?.data?.combat || {};
 }
 
+/** Whose turn it is in the fight. @param {any} combat */
+function onTurn(combat) {
+  return combat.current_actor || combat.active_actor;
+}
+
 /** @param {any} projection @param {string} id */
 function entityOf(projection, id) {
   return (projection?.surfaces || []).find((surface) => surface.id === 'dnd-character')?.data?.entities?.[id] || {};
@@ -164,7 +169,7 @@ async function say(page, text, wolfMayAct = '') {
       .then(() => stop.first().click())
       .catch(() => {});
     const combat = combatOf(await panels(page, wolfMayAct));
-    assert.equal(combat.current_actor || combat.active_actor, WOLF, "only the wolf's turn may stop the reply");
+    assert.equal(onTurn(combat), WOLF, "only the wolf's turn may stop the reply");
   } else assert.equal(answer.ok, true, JSON.stringify(answer).slice(0, 600));
   await settled(page);
 }
@@ -284,7 +289,7 @@ async function turnOf(
     const projection = await panels(page, campaignId);
     const combat = combatOf(projection);
     assert.ok(combat.encounter_active, 'the fight is on');
-    if ((combat.current_actor || combat.active_actor) !== id) {
+    if (onTurn(combat) !== id) {
       assert.ok((wolfTurns += 1) <= 6, `${id} never got the turn`);
       // A wolf turn the GM couldn't play waits on Stop here (offered, or already chosen by `say`): the
       // next message ends it with no call of its own, since a GM end-turn call would then end the
