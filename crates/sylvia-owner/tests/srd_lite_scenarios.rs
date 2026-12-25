@@ -2655,6 +2655,60 @@ fn a_sunburst_may_catch_nobody() {
         .passes("map-cast-sunburst-nobody", json!([wolf_hp_is(11)]));
 }
 
+/// A spell cast on yourself needs nobody named, from its card or from the Game Master. Each of
+/// these was refused for want of a target, or for not being cast on the caster.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_spell_cast_on_yourself_needs_nobody_named() {
+    let holds =
+        |field: &str, value: &str| json!({"subject":"state","path":[ENTITIES,"neri",field],"equals":value});
+    NeriCast::new("blur", "cast-self", "spell_slot_2", json!({}))
+        .passes("self-blur-card", json!([holds("concentration_spell_id", "blur")]));
+    for (spell, slot, rounds, choices) in [
+        ("blur", "spell_slot_2", 0, json!({})),
+        (
+            "shillelagh",
+            "cantrip",
+            0,
+            json!({"actor_spell_weapon": "quarterstaff", "actor_spell_weapon_hand": "main"}),
+        ),
+        ("fire_shield", "spell_slot_4", 0, json!({"actor_spell_choice": "warm"})),
+        ("commune", "spell_slot_5", 10, json!({})),
+        ("contact_other_plane", "spell_slot_5", 10, json!({"divination_contact_target": "other_entity"})),
+    ] {
+        let cast = NeriCast::new(spell, "cast-self", slot, json!({}));
+        let (neri, state) =
+            if spell == "shillelagh" { cast.edit(holds_a_quarterstaff) } else { cast }.caster(None);
+        let spoken = json!({"verbal_component_available": true, "somatic_component_available": true,
+                            "material_component_available": true});
+        let with = |more: &[&J]| {
+            let mut inputs = spoken.clone();
+            for more in more {
+                inputs.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+            }
+            inputs
+        };
+        let named = json!({"spell": spell, "caster": "neri", "caster_state": "neri", "slot_resource": slot});
+        let mut replies = vec![];
+        if rounds > 0 {
+            replies.push(tool("begin_srd_spell_cast", with(&[&named, &choices])));
+            let on = json!({"caster_state": "neri", "elapsed_rounds": rounds, "uninterrupted": true});
+            replies.push(tool("continue_srd_spell_cast", with(&[&on])));
+        }
+        replies.push(tool("cast_spell_outside_combat", with(&[&named, &choices])));
+        let last = replies.len();
+        replies.push(json!({"kind": "narration", "text": "It is done."}));
+        let result = play(json!({
+            "id": format!("self-{spell}"), "description": "The bard casts a spell on herself.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {"neri": state}}],
+            "participants": [neri], "rolls": rolled(20, if spell == "contact_other_plane" { &[20] } else { &[] }),
+            "steps": [{"kind": "gm_turn", "message": "I cast it.", "replies": replies,
+                       "expect": (0..last).map(committed).collect::<Vec<J>>()}]
+        }));
+        assert!(passed(&result), "{spell}: {}", said(&result));
+    }
+}
+
 /// Whoever has none of a resource is told so. It answered with a Ruleset defect.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
@@ -3419,11 +3473,12 @@ impl NeriCast {
             "shillelagh" => ("druid", 1, "wisdom"),
             "find_steed" => ("paladin", 5, "charisma"),
             "revivify" => ("cleric", 5, "wisdom"),
-            "mass_cure_wounds" | "flame_strike" => ("cleric", 9, "wisdom"),
+            "mass_cure_wounds" | "flame_strike" | "commune" => ("cleric", 9, "wisdom"),
+            "contact_other_plane" => ("warlock", 9, "charisma"),
             "fog_cloud" | "fire_bolt" | "shield" => ("sorcerer", 1, "charisma"),
-            "web" | "cloud_of_daggers" | "scorching_ray" => ("sorcerer", 3, "charisma"),
+            "web" | "cloud_of_daggers" | "scorching_ray" | "blur" => ("sorcerer", 3, "charisma"),
             "lightning_bolt" | "fireball" => ("sorcerer", 5, "charisma"),
-            "fly" | "vitriolic_sphere" | "ice_storm" => ("sorcerer", 7, "charisma"),
+            "fly" | "vitriolic_sphere" | "ice_storm" | "fire_shield" => ("sorcerer", 7, "charisma"),
             "freezing_sphere" => ("sorcerer", 11, "charisma"),
             "sunburst" => ("sorcerer", 15, "charisma"),
             _ => panic!("no class grants {spell} here"),

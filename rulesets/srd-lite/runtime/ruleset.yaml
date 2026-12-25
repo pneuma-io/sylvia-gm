@@ -84455,8 +84455,8 @@ tools:
         == _caster_state_id) and (targets == null or len(targets) == 0 or (len(targets) == 1 and targets[0]
         == _caster_state_id)))
       error: Shillelagh and Divine Favor affect the actual caster only.
-    - condition: spell != 'fire_shield' or (_target_id == _caster_state_id and (targets == null or len(targets)
-        == 0 or (len(targets) == 1 and targets[0] == _caster_state_id)))
+    - condition: spell != 'fire_shield' or ((_target_id == null or _target_id == _caster_state_id) and
+        (targets == null or len(targets) == 0 or (len(targets) == 1 and targets[0] == _caster_state_id)))
       error: Fire Shield affects its actual caster only.
     - condition: spell != 'fire_shield' or actor_spell_choice == 'warm' or actor_spell_choice == 'chill'
       error: Choose a warm or chill Fire Shield. Check input 'actor_spell_choice'.
@@ -89798,6 +89798,20 @@ tools:
             field: _defense_touch_fact
             value: true
           condition: _defense_touch_fact == null and (definitions.spells[_ms].range_kind == 'self')
+        - condition: _spell_definition.range_kind == 'self'
+          on_true:
+          - set:
+              field: _scalar_target_id
+              value: _caster_state_id
+          - set:
+              field: _defense_dispatch_targets
+              value: []
+          - set:
+              field: _caster_can_touch_target
+              value: true
+          - set:
+              field: _cast_target_willing
+              value: true
         - call: cast_spell_timed_actor_defense
           params:
             spell: '{_ms}'
@@ -91904,11 +91918,12 @@ tools:
     - condition: caster_state.meld_stone_source_id == null or (_target_id == _caster_state_id and (targets
         == null or len(targets) == 0))
       error: A merged caster can cast spells only on the actual caster.
-    - condition: (spell != 'shillelagh' and spell != 'divine_favor') or (_target_id == _caster_state_id
-        and (targets == null or len(targets) == 0 or (len(targets) == 1 and targets[0] == _caster_state_id)))
+    - condition: (spell != 'shillelagh' and spell != 'divine_favor') or ((_target_id == null or _target_id
+        == _caster_state_id) and (targets == null or len(targets) == 0 or (len(targets) == 1 and targets[0]
+        == _caster_state_id)))
       error: Shillelagh and Divine Favor affect the actual caster only.
-    - condition: spell != 'fire_shield' or (_target_id == _caster_state_id and (targets == null or len(targets)
-        == 0 or (len(targets) == 1 and targets[0] == _caster_state_id)))
+    - condition: spell != 'fire_shield' or ((_target_id == null or _target_id == _caster_state_id) and
+        (targets == null or len(targets) == 0 or (len(targets) == 1 and targets[0] == _caster_state_id)))
       error: Fire Shield affects its actual caster only.
     - condition: spell != 'fire_shield' or actor_spell_choice == 'warm' or actor_spell_choice == 'chill'
       error: Choose a warm or chill Fire Shield. Check input 'actor_spell_choice'.
@@ -116963,11 +116978,12 @@ tools:
     - condition: caster_state.meld_stone_source_id == null or (_target_id == _caster_state_id and (targets
         == null or len(targets) == 0))
       error: A merged caster can cast spells only on the actual caster.
-    - condition: (spell != 'shillelagh' and spell != 'divine_favor') or (_target_id == _caster_state_id
-        and (targets == null or len(targets) == 0 or (len(targets) == 1 and targets[0] == _caster_state_id)))
+    - condition: (spell != 'shillelagh' and spell != 'divine_favor') or ((_target_id == null or _target_id
+        == _caster_state_id) and (targets == null or len(targets) == 0 or (len(targets) == 1 and targets[0]
+        == _caster_state_id)))
       error: Shillelagh and Divine Favor affect the actual caster only.
-    - condition: spell != 'fire_shield' or (_target_id == _caster_state_id and (targets == null or len(targets)
-        == 0 or (len(targets) == 1 and targets[0] == _caster_state_id)))
+    - condition: spell != 'fire_shield' or ((_target_id == null or _target_id == _caster_state_id) and
+        (targets == null or len(targets) == 0 or (len(targets) == 1 and targets[0] == _caster_state_id)))
       error: Fire Shield affects its actual caster only.
     - condition: spell != 'fire_shield' or actor_spell_choice == 'warm' or actor_spell_choice == 'chill'
       error: Choose a warm or chill Fire Shield. Check input 'actor_spell_choice'.
@@ -265536,18 +265552,11 @@ tools:
         == 60
       error: This source owner only admits Sunburst's printed Sphere.
     effects:
+    - call: initialize_srd_lite_constants_340dde146c4b
+      export_context: '*'
     - set:
-        field: _spell_area_last_save
-        value: null
-    - set:
-        field: _spell_area_last_save_outcome
-        value: null
-    - set:
-        field: _spell_area_last_save_advantage
-        value: null
-    - set:
-        field: _spell_area_last_save_disadvantage
-        value: null
+        field: _spell_area_last_damage_amount
+        value: 0
     - set:
         field: _visual_original_spell_damage
         value: null
@@ -316653,6 +316662,10 @@ tools:
             field: _caster_id
             value: null
           condition: _casting_pc_actor != true
+        - set:
+            field: _scalar_target_id
+            value: _caster_state_id
+          condition: _spell_definition.range_kind == 'self' and _retained_cast_tail_choices.spell != 'scrying'
         - call: cast_spell_divination_spell
           params:
             message_words: '{_retained_cast_tail_choices.message_words}'
