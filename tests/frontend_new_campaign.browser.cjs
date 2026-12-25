@@ -14,6 +14,8 @@ const repository = path.resolve(__dirname, '..');
 const shots = process.env.SYLVIA_NEW_CAMPAIGN_SHOTS || '';
 
 const RULESET = { id: 'sylvia.srd-lite.bg3', version: '0.3.34', content_sha256: 'a'.repeat(64) };
+// The Plan the tests choose.
+const CART = 'last-cart-through';
 const SETTING = { id: 'pneuma.severed-lands', version: '1.0.0', content_sha256: 'b'.repeat(64) };
 
 // What the creation catalogue offers: SRD Lite with Severed Lands and the shipped Plans.
@@ -59,7 +61,7 @@ const WREN = {
 };
 
 async function openHome(browser, viewport = { width: 1920, height: 1032 },
-  options = { 'last-cart-through': partyOptions('last-cart-through') }) {
+  options = { [CART]: partyOptions(CART) }) {
   const page = await browser.newPage({ viewport });
   loadTolerant(page);
   const errors = [];
@@ -240,7 +242,7 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 1366, height: 76
     { timeout: TEST_TIMEOUT_MS }, async () => {
       const browser = await launch();
       try {
-        const { page, errors } = await openHome(browser, viewport, castApart({ 'last-cart-through': partyOptions('last-cart-through') }));
+        const { page, errors } = await openHome(browser, viewport, castApart({ [CART]: partyOptions(CART) }));
         const pick = async (id) => {
           await page.locator(`[data-plan-choice="${id}"]`).click();
           await page.waitForFunction((id) => window.newCampaignTest.state.campaignPartyOptions?.template_id === id, id);
@@ -265,7 +267,7 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 1366, height: 76
         await begin();
         await shot(page, `second-campaign-${viewport.width}x${viewport.height}`);
         assert.equal(await page.locator('[data-plan-choice][aria-pressed="true"]').count(), 0, 'no Plan is chosen yet');
-        await pick('last-cart-through');
+        await pick(CART);
         await shot(page, `second-campaign-plan-${viewport.width}x${viewport.height}`);
         assert.equal(await visible(page, REPAIR), false, await page.locator(REPAIR).innerText());
         await next(page);
@@ -313,7 +315,7 @@ test('New Campaign reaches Review in five pages with SRD Lite chosen and the hea
       // Page 2: the adventure and its name.
       assert.equal(await progress(page), 'Step 2 of 5');
       assert.equal(await page.locator('#session-subtitle').innerText(), 'SRD Lite · Severed Lands');
-      await page.locator('[data-plan-choice="last-cart-through"]').click();
+      await page.locator(`[data-plan-choice="${CART}"]`).click();
       assert.match(await page.locator('[data-plan-detail]').innerText(), /Your own character/);
       assert.equal(await page.locator('#construction-name').isVisible(), true, 'the name is on the adventure page');
       assert.equal(await page.locator('#construction-name').inputValue(), 'Last Cart Through');
@@ -378,7 +380,7 @@ test('a character made in Builder from the party step comes back chosen and prev
       await page.locator('#construction-panel:not([hidden])').waitFor();
       await page.waitForFunction(() => document.getElementById('construction-package').value !== '');
       await next(page);
-      await page.locator('[data-plan-choice="last-cart-through"]').click();
+      await page.locator(`[data-plan-choice="${CART}"]`).click();
       await next(page);
       assert.equal(await progress(page), 'Step 3 of 5');
       await page.waitForFunction(() => document.getElementById('rift-archetype').options.length > 1);
