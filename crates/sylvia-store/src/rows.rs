@@ -71,11 +71,24 @@ pub(crate) fn parse<T>(text: &str, parse: fn(&str) -> Option<T>, name: &str) -> 
 }
 
 pub(crate) fn require_active_campaign(connection: &Connection, campaign_id: &str) -> StoreResult<()> {
+    require_lifecycle(connection, campaign_id, &[LifecycleState::Active])
+}
+
+/// The campaign is active or archived, not deleted.
+pub(crate) fn require_kept_campaign(connection: &Connection, campaign_id: &str) -> StoreResult<()> {
+    require_lifecycle(connection, campaign_id, &[LifecycleState::Active, LifecycleState::Archived])
+}
+
+fn require_lifecycle(
+    connection: &Connection,
+    campaign_id: &str,
+    allowed: &[LifecycleState],
+) -> StoreResult<()> {
     let lifecycle: Option<Value> = connection
         .query_row("SELECT lifecycle FROM campaigns WHERE campaign_id = ?", [campaign_id], |row| row.get(0))
         .optional()?;
     match lifecycle {
-        Some(value) if text_is(&value, LifecycleState::Active.as_str()) => Ok(()),
+        Some(value) if allowed.iter().any(|state| text_is(&value, state.as_str())) => Ok(()),
         _ => Err(rejected("Campaign lifecycle blocks mutation", "lifecycle_inactive")),
     }
 }

@@ -44,6 +44,7 @@ pub mod handle;
 pub mod interruptions;
 pub mod interview_navigation;
 mod json_text;
+pub mod labelled_entries;
 pub mod lanes;
 pub mod launch;
 pub mod lifecycle;

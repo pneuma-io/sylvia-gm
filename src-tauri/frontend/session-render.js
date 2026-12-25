@@ -37,6 +37,7 @@
   } = window.SylviaSessionView;
   const {
     groupedResultCardMarkup,
+    labelledEntryMarkup,
     packageActivityLabel,
     resultCardGroupMember,
     supersededCheckFailures,
@@ -1619,6 +1620,7 @@
         if (content.kind === 'action_sequence') {
           return actionOutcomeMarkup(sequenceOutcomes.get(messageIndex), key, activity.sessionId);
         }
+        if (content.kind === 'labelled_entry') return labelledEntryMarkup(content, key);
         cardContents[messageIndex] = content;
         return toolResultMarkup(content, key);
       }
