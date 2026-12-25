@@ -32,6 +32,7 @@ const SylviaGMFrontend = (() => {
   const {
     beginModelConnection,
     chatgptAccountSnapshot,
+    claudeAccountSnapshot,
     clearStaleDiscoveredProviderCapacity,
     closeSettings,
     continueModelConnection,
@@ -1041,6 +1042,16 @@ const SylviaGMFrontend = (() => {
     });
   }
 
+  /** Whether a saved model comes from the kind of connection `preset`. @param {string} preset */
+  function savedModelOf(preset) {
+    return state.modelChoices.some((/** @type {{ provider_id: string }} */ choice) =>
+      state.providerSettings?.configured?.some(
+        (/** @type {{ provider_id: string, preset_id?: string }} */ provider) =>
+          provider.provider_id === choice.provider_id && provider.preset_id === preset,
+      ),
+    );
+  }
+
   // Tutorials observe safe projections and navigate existing pages; they own no application commands.
   function initTutorials() {
     if (controllers.tutorials || !window.SylviaTutorials) return;
@@ -1066,12 +1077,9 @@ const SylviaGMFrontend = (() => {
           modelReady: Boolean(defaultModelChoice()),
           hasModels: state.modelChoices.length > 0,
           signedIn: chatgptAccountSnapshot().signed_in === true,
-          subscriptionModel: state.modelChoices.some((/** @type {{ provider_id: string }} */ choice) =>
-            state.providerSettings?.configured?.some(
-              (/** @type {{ provider_id: string, preset_id?: string }} */ provider) =>
-                provider.provider_id === choice.provider_id && provider.preset_id === 'chatgpt_subscription',
-            ),
-          ),
+          claudeSignedIn: claudeAccountSnapshot().signed_in === true,
+          subscriptionModel: savedModelOf('chatgpt_subscription'),
+          claudeModel: savedModelOf('claude_runtime'),
           modelEditorReady: state.modelEditor.step === 'model',
           interviewStep:
             state.activeCampaignId && state.activeCampaignId === state.constructionDraftId
@@ -1108,9 +1116,10 @@ const SylviaGMFrontend = (() => {
           // Retain an already-open editor and anything the player has entered.
           if ($('provider-editor').hidden || state.modelEditor.route !== route) beginModelConnection(route);
         } else {
-          // Account guides target the ChatGPT flow, so the switch shows it.
+          // The switch shows the account the guide is about.
           if (route === 'accounts') state.accountView = 'chatgpt';
-          openSettings(route);
+          if (route === 'claude') state.accountView = 'claude';
+          openSettings(route === 'claude' ? 'accounts' : route);
         }
       },
     });

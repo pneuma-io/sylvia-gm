@@ -875,6 +875,9 @@
   /** @type {JsonRecord | null} */
   let claudeAccountStatus = null;
   let claudeInstallOutcome = false;
+  function claudeAccountSnapshot() {
+    return claudeAccountStatus || {};
+  }
   // The Accounts page shows one subscription flow at a time. Opening the Claude view never starts
   // Claude Code; only its buttons do, plus the read-only poll while a download or sign-in is unfinished.
   /** @param {string} view */
@@ -1790,6 +1793,7 @@
   window.SylviaSettingsProviders = {
     beginModelConnection,
     chatgptAccountSnapshot,
+    claudeAccountSnapshot,
     clearStaleDiscoveredProviderCapacity,
     closeSettings,
     continueModelConnection,

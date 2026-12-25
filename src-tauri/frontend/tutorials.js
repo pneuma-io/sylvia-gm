@@ -7,7 +7,8 @@
   /**
    * @typedef {{ title: string, copy: string, target?: string, ready?: string, interviewUntil?: string, require?: string,
    *   event?: string, click?: string, change?: string, waiting?: string, action?: [string, string],
-   *   actionUnless?: string, routes?: [string, string][] }} TutorialStep
+   *   actionUnless?: string, routes?: [string, string][],
+   *   otherwise?: { without: string, copy: string, back: string } }} TutorialStep
    * @typedef {{ title: string, summary: string, time: string, route: string, steps: TutorialStep[], connection?: boolean }} Lesson
    * @typedef {{ status: string, index: number }} LessonProgress
    * @typedef {{ id: string, index: number, reviewing?: boolean, alreadyDone?: string[] }} ActiveLesson
@@ -62,10 +63,11 @@
         ),
         step(
           'Choose a connection',
-          'Let’s find the connection that suits you. A supported ChatGPT subscription needs no API key. API services have their own accounts and billing. Or we can connect a model server you already run. The service sets its availability and usage limits.',
+          'Let’s find the connection that suits you. With a supported ChatGPT or Claude subscription you need no API key. API services have their own accounts and billing. Or we can connect a model server you already run. The service sets its availability and usage limits.',
           {
             routes: [
               ['subscription', 'ChatGPT subscription'],
+              ['claude', 'Claude subscription'],
               ['api', 'API service'],
               ['local', 'Local model server'],
             ],
@@ -79,6 +81,11 @@
             ready: 'modelReady',
             waiting: 'Save a default model to continue.',
             action: ['models', 'Open Models'],
+            otherwise: {
+              without: 'hasModels',
+              copy: 'There’s no model to choose yet, because nothing is connected. Let’s go back and pick a connection first; then I’ll help you set your default here.',
+              back: 'Choose a connection',
+            },
           },
         ),
       ],
@@ -112,6 +119,49 @@
             ready: 'subscriptionModel',
             waiting: 'Save a ChatGPT model to continue.',
             action: ['accounts', 'Open ChatGPT account'],
+          },
+        ),
+        step(
+          'Use it for new chats',
+          'One last little choice: under Default for new chats, select your saved model and choose Save defaults. Now new chats know what to use. Your existing campaigns keep their own model.',
+          {
+            target: '.chat-default-fields, #model-choice',
+            ready: 'modelReady',
+            waiting: 'Choose and save your default model.',
+            action: ['models', 'Open Models'],
+          },
+        ),
+      ],
+    },
+    claude: {
+      title: 'Connect a Claude subscription',
+      summary: 'Sign in through Claude Code, save a model and choose your default.',
+      time: '2–4 min',
+      route: 'claude',
+      connection: true,
+      steps: [
+        step(
+          'Use your Claude account',
+          'Already have a Claude subscription? We can use it through Claude Code, Anthropic’s official app, without an API key. I keep my own copy of it, so any Claude Code you already use stays as it is. Your account’s access and usage limits still apply. I’ll show you the steps; you decide when to sign in.',
+        ),
+        step(
+          'Set up Claude Code and sign in',
+          'Choose Check Claude Code. If my copy isn’t here yet, choose Install Claude Code for Sylvia; the download is a few hundred MB. Then choose Sign in with Claude Code and finish in your browser. I’ll be right here when you come back.',
+          {
+            target: '#claude-connection-card',
+            ready: 'claudeSignedIn',
+            waiting: 'Waiting for Sylvia to confirm that you are signed in.',
+            action: ['claude', 'Open Claude account'],
+          },
+        ),
+        step(
+          'Add a model',
+          'Now pick a model. Choose one of the names under the box, or type the one you want, then choose Add model. Claude Code checks whether your account can use it when we first play, so saving it here doesn’t confirm that.',
+          {
+            target: '#claude-model-card, #models-overview',
+            ready: 'claudeModel',
+            waiting: 'Save a Claude model to continue.',
+            action: ['claude', 'Open Claude account'],
           },
         ),
         step(
@@ -559,6 +609,7 @@
     home: ['welcome', 'point', 'point', 'sparkle', 'thumbs-up'],
     connect: ['thinking', 'reading', 'listening'],
     subscription: ['reassuring', 'listening', 'reading', 'thumbs-up'],
+    claude: ['reassuring', 'listening', 'reading', 'thumbs-up'],
     api: ['thinking', 'presenting', 'shush', 'reading', 'thumbs-up'],
     local: ['thinking', 'presenting', 'reading', 'thumbs-up'],
     starter: ['presenting', 'warm-smile', 'listening', 'reassuring', 'sparkle'],
@@ -739,6 +790,14 @@
       saveActive();
       render(true);
     }
+    function back() {
+      if (!active || !active.index) return;
+      active.index -= 1;
+      active.reviewing = true;
+      signature = '';
+      saveActive();
+      render(true);
+    }
     function render(focus = false) {
       if (!active) return;
       const item = lessons[active.id],
@@ -756,14 +815,18 @@
         return;
       }
       const admitted = !current.require || ctx[current.require];
-      const target = admitted ? targetFor(current.target) : null;
+      const otherwise = current.otherwise && !ctx[current.otherwise.without] ? current.otherwise : null;
+      const target = admitted && !otherwise ? targetFor(current.target) : null;
       const modal = [...doc.querySelectorAll('dialog[open]')].find((el) => !el.id.startsWith('tutorial-'));
       const parent = modal || doc.body;
       if (overlay.parentElement !== parent) parent.append(overlay);
       overlay.hidden = false;
       overlay.setAttribute('aria-hidden', 'false');
       const actionShown = Boolean(
-        current.action && !routeOpen(current.action[0]) && !(current.actionUnless && ctx[current.actionUnless]),
+        !otherwise &&
+        current.action &&
+        !routeOpen(current.action[0]) &&
+        !(current.actionUnless && ctx[current.actionUnless]),
       );
       const nextSignature = JSON.stringify([
         active.id,
@@ -772,6 +835,7 @@
         Boolean(target),
         satisfied,
         actionShown,
+        Boolean(otherwise),
       ]);
       if (nextSignature !== signature) {
         signature = nextSignature;
@@ -781,7 +845,7 @@
         count.textContent = active.index + 1 + ' / ' + item.steps.length;
         node('tutorial-step').replaceChildren(item.title + ' · ', count);
         node('tutorial-title').textContent = current.title;
-        node('tutorial-copy').textContent = current.copy;
+        node('tutorial-copy').textContent = otherwise?.copy || current.copy;
         const waits = Boolean(
           ((current.ready || current.interviewUntil) && !satisfied) ||
           current.event ||
@@ -796,7 +860,9 @@
             ? current.require === 'combatActive'
               ? 'This step needs a fight on screen. It continues when the combat map appears; you can also pause or skip it.'
               : 'Return to the relevant campaign or chat to continue. You can also pause or skip this step.'
-            : current.waiting || (waits ? 'Take your time. Try the highlighted control, or choose Skip step.' : ''));
+            : otherwise
+              ? ''
+              : current.waiting || (waits ? 'Take your time. Try the highlighted control, or choose Skip step.' : ''));
         node('tutorial-next-btn').disabled = waits;
         node('tutorial-next-btn').textContent = active.index === item.steps.length - 1 ? 'Finish' : 'Next';
         node('tutorial-back-btn').disabled = active.index === 0;
@@ -814,6 +880,14 @@
           button.addEventListener('click', () => void start(id));
           routes.append(button);
         }
+        if (otherwise) {
+          const button = doc.createElement('button');
+          button.type = 'button';
+          button.className = 'btn btn-secondary';
+          button.textContent = otherwise.back;
+          button.addEventListener('click', back);
+          routes.append(button);
+        }
         if (focus) node('tutorial-title').focus({ preventScroll: true });
       }
       position(target);
@@ -823,7 +897,9 @@
     function routeOpen(route) {
       const settings = node('settings-overlay');
       const tab = settings && !settings.hidden ? doc.querySelector('.settings-tab.active')?.dataset.settingsTab : null;
-      if (route === 'models' || route === 'accounts' || route === 'campaign-data') return tab === route;
+      if (route === 'models' || route === 'campaign-data') return tab === route;
+      if (route === 'accounts') return tab === 'accounts' && visible(node('account-view-chatgpt'));
+      if (route === 'claude') return tab === 'accounts' && visible(node('account-view-claude'));
       if (route === 'starter') return visible(node('home-starters'));
       if (route === 'ready') return Boolean(node('ready-campaign-dialog')?.open);
       return false;
@@ -1017,7 +1093,7 @@
       const list = node('tutorial-lesson-list');
       list.replaceChildren();
       const shown = mainLessons.flatMap((id) => (id === 'ready' && context().starter ? ['starter', id] : [id]));
-      for (const id of [...shown, 'subscription', 'api', 'local']) {
+      for (const id of [...shown, 'subscription', 'claude', 'api', 'local']) {
         const item = lessons[id],
           row = doc.createElement('li'),
           button = doc.createElement('button');
@@ -1078,14 +1154,7 @@
       if (!node('tutorial-next-btn').disabled) advance();
     });
     node('tutorial-skip-step-btn').addEventListener('click', () => advance());
-    node('tutorial-back-btn').addEventListener('click', () => {
-      if (!active || !active.index) return;
-      active.index -= 1;
-      active.reviewing = true;
-      signature = '';
-      saveActive();
-      render(true);
-    });
+    node('tutorial-back-btn').addEventListener('click', back);
     node('tutorial-pause-btn').addEventListener('click', () => pause());
     node('tutorial-skip-btn').addEventListener('click', () => {
       journey = null;

@@ -136,7 +136,7 @@ test('optional tutorial suite in the shipped shell', { timeout: 120000 }, async 
       await screenshot(page, 'welcome-desktop');
       await page.locator('#tutorial-welcome-explore').click();
       await page.locator('#home-tutorials-btn').click();
-      assert.equal(await page.locator('.tutorial-lesson').count(), 12);
+      assert.equal(await page.locator('.tutorial-lesson').count(), 13);
       for (const id of mainLessons) assert.ok(await page.getByText(lessons[id].title, { exact: true }).count());
       await screenshot(page, 'tutorial-library-desktop');
       await page.locator('#tutorial-hub-close').click();
@@ -164,6 +164,75 @@ test('optional tutorial suite in the shipped shell', { timeout: 120000 }, async 
       assert.equal(saved.lessons.subscription.index, 1);
       await start(page, 'subscription');
       assert.match(await page.locator('#tutorial-title').innerText(), /Sign in/);
+      assert.deepEqual(errors, []);
+      await context.close();
+    });
+    await t.test('the Claude lesson follows the Accounts page and names its controls as the page does', async () => {
+      const { page, context, errors } = await fixture(browser, { existing: true });
+      await page.evaluate(() => {
+        const { bridge } = window.tutorialTest.state;
+        window.claudeCalls = [];
+        bridge.claude_connection = async action => {
+          window.claudeCalls.push(action);
+          return { supported: true, installed: true, signed_in: action === 'login', auth_method: 'claude.ai', billing: 'subscription' };
+        };
+      });
+      await start(page, 'connect');
+      await next(page);
+      // The same order as the Models page.
+      assert.deepEqual(await page.locator('#tutorial-routes button').allInnerTexts(),
+        ['ChatGPT subscription', 'Claude subscription', 'API service', 'Local model server']);
+      await screenshot(page, 'connect-choices');
+      await page.locator('#tutorial-routes').getByText('Claude subscription', { exact: true }).click();
+      assert.match(await page.locator('#tutorial-title').innerText(), /Use your Claude account/);
+      assert.equal(await page.locator('#account-view-claude').isVisible(), true);
+      assert.equal(await page.locator('#account-view-chatgpt').isVisible(), false);
+      const words = lessons.claude.steps.map(item => item.copy).join(' ');
+      const named = await page.evaluate(() => ['status', 'install', 'login', 'add_model'].map(action =>
+        document.querySelector(`[data-claude-action="${action}"]:not([data-claude-account])`).textContent.trim()));
+      for (const label of named) assert.ok(words.includes(label), label);
+      assert.deepEqual(named, ['Check Claude Code', 'Install Claude Code for Sylvia', 'Sign in with Claude Code', 'Add model']);
+      assert.match(await page.locator('#claude-install-help').textContent(), /few hundred MB/);
+      await next(page);
+      assert.match(await page.locator('#tutorial-title').innerText(), /Set up Claude Code and sign in/);
+      assert.equal(await page.locator('#tutorial-next-btn').isDisabled(), true);
+      // The lesson starts nothing by itself.
+      assert.deepEqual(await page.evaluate(() => window.claudeCalls), []);
+      await screenshot(page, 'claude-sign-in');
+      await page.locator('[data-claude-action="status"]').click();
+      await page.locator('[data-claude-action="login"]:not([data-claude-account])').click();
+      await page.waitForFunction(() => document.getElementById('tutorial-title').textContent === 'Add a model');
+      await screenshot(page, 'claude-add-model');
+      await page.evaluate(() => {
+        const { state, controller } = window.tutorialTest;
+        state.modelChoices = [{ provider_id: 'mine', model_id: 'sonnet' }];
+        state.providerSettings.configured = [{ provider_id: 'mine', preset_id: 'claude_runtime', models: [{ id: 'sonnet' }] }];
+        controller().refresh();
+      });
+      await page.waitForFunction(() => document.getElementById('tutorial-title').textContent === 'Use it for new chats');
+      assert.deepEqual(errors, []);
+      await context.close();
+    });
+    await t.test('with nothing connected the default step leads back to the choices', async () => {
+      const { page, context, errors } = await fixture(browser, { existing: true });
+      await start(page, 'connect');
+      await next(page);
+      await next(page);
+      assert.match(await page.locator('#tutorial-title').innerText(), /Set your default/);
+      assert.match(await page.locator('#tutorial-copy').innerText(), /nothing is connected/);
+      assert.equal(await page.locator('#tutorial-waiting').innerText(), '');
+      await screenshot(page, 'connect-nothing-yet');
+      await page.getByRole('button', { name: 'Choose a connection' }).click();
+      assert.match(await page.locator('#tutorial-title').innerText(), /Choose a connection/);
+      await next(page);
+      await page.evaluate(() => {
+        const { state, controller } = window.tutorialTest;
+        state.modelChoices = [{ provider_id: 'fixture', model_id: 'fixture' }];
+        controller().refresh();
+      });
+      await page.waitForFunction(() => /Found a model you like/.test(document.getElementById('tutorial-copy').textContent));
+      assert.equal(await page.locator('#tutorial-routes button').count(), 0);
+      assert.equal(await page.locator('#tutorial-waiting').innerText(), 'Save a default model to continue.');
       assert.deepEqual(errors, []);
       await context.close();
     });
@@ -228,13 +297,13 @@ test('optional tutorial suite in the shipped shell', { timeout: 120000 }, async 
       await next(page);
       await pause(page);
       await page.locator('#home-tutorials-btn').click();
-      assert.equal(await page.locator('.tutorial-lesson').count(), 12);
+      assert.equal(await page.locator('.tutorial-lesson').count(), 13);
       assert.deepEqual(errors, []);
       await context.close();
     });
-    await t.test('subscription, API and local guides are independently reachable', async () => {
+    await t.test('subscription, Claude, API and local guides are independently reachable', async () => {
       const { page, context, errors } = await fixture(browser, { existing: true });
-      for (const id of ['subscription', 'api', 'local']) {
+      for (const id of ['subscription', 'claude', 'api', 'local']) {
         await start(page, id);
         assert.equal(await page.locator('#home-tutorial').isVisible(), true);
         await pause(page);
