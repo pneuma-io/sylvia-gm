@@ -636,7 +636,9 @@ has the inputs it declares or is passed, the names its steps set, the names it c
 something (`mood == null`), and the names the engine gives every rule (`state`, `combat`,
 `definitions`...). So with a `mood` input, `mood` gives what the caller chose, while `hostile` and
 `fire-bolt` are text. A word with hyphens is a subtraction only when each of its parts is a number or
-a value the rule has, so `mood-ring` and `combat-medic` are text too. Quotes make anything text:
+a value the rule has, so `mood-ring` and `combat-medic` are text too. If the rule has both a `damage`
+and a `bonus`, `damage-bonus` is a subtraction: write `'damage-bonus'` if you mean the word, and
+`damage - bonus` if you don't. The Ruleset check warns about each one. Quotes make anything text:
 `'mood'` is the word. The names are read from the rule as it is written, so the same text means the
 same thing each time the rule runs.
 

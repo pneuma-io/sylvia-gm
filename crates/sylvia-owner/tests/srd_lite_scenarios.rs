@@ -7,14 +7,13 @@
 //! builds it (`verify_initial_character_state` over the Character File's state).
 
 use serde_json::{json, Value as J};
-use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::sync::LazyLock;
 use sylvia_agent::builder::ruleset_tests::{run_scenario, run_scenario_through_updates};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_app::initial_character_state::{
     materialize_initial_character_state, verify_initial_character_state,
 };
+use sylvia_app::shipped_rules;
 use sylvia_base::JsonMap;
 use sylvia_owner::ruleset_test_worker::scenario_owner;
 
@@ -254,67 +253,51 @@ fn play_package(
         println!("{line}");
     }
     saved(&scratch.0);
-    without_known_gaps(result, &[&KNOWN_GAPS])
+    without_known_gaps(result, LIVE_RULES_HAVE_THE_SHIPPED_GAPS)
 }
 
-/// The values the shipped SRD Lite is known not to work out, by rule. Each is one its rule never
-/// uses, or one that may rightly be missing and doesn't say so with `value_or`.
-static KNOWN_GAPS: LazyLock<Gaps> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("vectors/srd_lite_known_failed_values.json")).expect("the known gaps")
-});
+/// Whether SRD Lite's live rules still are the ones 0.4.2 shipped, with their listed gaps. Once
+/// they are corrected, only a scenario that starts on shipped rules may meet one.
+const LIVE_RULES_HAVE_THE_SHIPPED_GAPS: bool = true;
 
-/// The values the rules 0.4.1 and 0.4.2 shipped don't work out, met before a scenario's rules
-/// update. Those rules can't be corrected; only a scenario that starts on them may meet these.
-static SHIPPED_GAPS: LazyLock<Gaps> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("vectors/shipped_rules_failed_values.json")).expect("the shipped gaps")
-});
-
-/// Values by the rule that doesn't work them out.
-type Gaps = BTreeMap<String, BTreeSet<String>>;
-
-/// A scenario whose steps all passed and that met only known gaps passes. Any other value a rule
-/// can't work out keeps failing it.
-fn without_known_gaps(mut result: JsonMap, gaps: &[&Gaps]) -> JsonMap {
+/// A scenario whose steps all passed and that met only gaps the shipped rules are known to have
+/// passes, if its rules may have them. Any other value a rule can't work out keeps failing it.
+fn without_known_gaps(mut result: JsonMap, may_have_them: bool) -> JsonMap {
     let steps_passed = result["steps"]
         .as_array()
         .is_some_and(|steps| !steps.is_empty() && steps.iter().all(|step| step["status"] == "passed"));
     let known = |failure: &J| {
         let text = |key: &str| failure[key].as_str().unwrap_or_default();
-        text("code") == "value_not_worked_out"
-            && gaps
-                .iter()
-                .filter_map(|gaps| gaps.get(text("rule")))
-                .any(|values| values.contains(text("value")))
+        text("code") == "value_not_worked_out" && shipped_rules::is_listed(text("rule"), text("value"))
     };
     let Some(failures) = result.get("failures").and_then(J::as_array) else { return result };
-    if steps_passed && failures.iter().all(known) {
+    if may_have_them && steps_passed && failures.iter().all(known) {
         result.insert("status".into(), "passed".into());
         result.remove("failures");
     }
     result
 }
 
-/// A campaign on the shipped rules may meet those rules' own gaps and no other one, and a scenario
-/// that starts on the live rules may not meet them unless the live rules' list has them too.
+/// Rules that may have the shipped rules' gaps may meet those and no other one, and rules that may
+/// not may meet none.
 #[test]
 fn only_a_listed_gap_is_let_through() {
-    let meets = |gaps: &[(&str, &str)], lists: &[&Gaps]| {
+    let meets = |gaps: &[(&str, &str)], may_have_them: bool| {
         let failures: Vec<J> = gaps
             .iter()
             .map(|(rule, value)| json!({"code": "value_not_worked_out", "rule": rule, "value": value}))
             .collect();
         let result = json!({"status": "failed", "steps": [{"status": "passed"}], "failures": failures});
-        passed(&without_known_gaps(result.as_object().unwrap().clone(), lists))
+        passed(&without_known_gaps(result.as_object().unwrap().clone(), may_have_them))
     };
-    let shipped: Vec<(&str, &str)> = SHIPPED_GAPS
+    let shipped: Vec<(&str, &str)> = shipped_rules::gaps()
         .iter()
         .flat_map(|(rule, values)| values.iter().map(move |value| (rule.as_str(), value.as_str())))
         .collect();
     let one_more = [shipped.clone(), vec![("begin_srd_spell_action", "_another_name")]].concat();
-    assert_eq!(shipped.len(), 6);
-    assert!(meets(&shipped, &[&SHIPPED_GAPS]));
-    assert!(!meets(&one_more, &[&SHIPPED_GAPS]));
-    assert!(!meets(&shipped, &[&Gaps::new()]));
+    assert!(meets(&shipped, true));
+    assert!(!meets(&one_more, true));
+    assert!(!meets(&shipped, false));
 }
 
 /// The startup integrity check of the scenario's saved campaign, as the owner runs it on open.
@@ -2618,7 +2601,7 @@ fn play_through_updates(
         println!("{line}");
     }
     saved(&scratch.0);
-    without_known_gaps(result, &[&KNOWN_GAPS, &SHIPPED_GAPS])
+    without_known_gaps(result, true)
 }
 
 /// SRD Lite as it ships, copied into `folder`, whose character state schema gains the optional
