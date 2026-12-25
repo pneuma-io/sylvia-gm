@@ -76,9 +76,15 @@ impl Game {
                 .iter()
                 .find(|tool| tool.name == name)
                 .unwrap_or_else(|| panic!("the package has no {name}"));
-            let action =
-                materialize_package_mechanic(&package, "1.0.0", &"a".repeat(64), declaration, &self.runtime)
-                    .unwrap_or_else(|failure| panic!("{name}: {failure:?}"));
+            let action = materialize_package_mechanic(
+                &package,
+                "1.0.0",
+                &"a".repeat(64),
+                declaration,
+                &self.runtime,
+                &self.manifest.participant_artifacts,
+            )
+            .unwrap_or_else(|failure| panic!("{name}: {failure:?}"));
             self.actions.insert(name.to_owned(), action);
         }
         let mut participants = JsonMap::new();
@@ -97,6 +103,7 @@ impl Game {
             parameters: inputs.as_object().expect("inputs are an object").clone(),
             participants,
             choice_resolution: None,
+            by_player: false,
         };
         let outcome = self.actions[name].execute(&context).map_err(|failure| format!("{failure:?}"))?;
         if let Some(choice) = outcome.choice {
