@@ -9302,3 +9302,63 @@ fn a_players_move_in_a_later_message_is_attacked_and_finished() {
     ];
     the_player_backs_away("player-move-later", None, steps, rolled(20, &[1]));
 }
+
+/// Two wolves shut the straight way, and the bard is down on the short way past them. Another wolf
+/// can't stop on her, but it can pass: 16 ft, part of it through her space at double cost, so 29 ft
+/// of movement. The way round the far side is 36 ft.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_wolf_takes_the_short_way_round_a_fallen_bard() {
+    let (bard, mut bard_state) = rift_member(0, "neri", None);
+    bard_state["hp"] = json!(0);
+    bard_state["conditions"] = json!(["unconscious", "prone"]);
+    let (cleric, cleric_state) = rift_member(2, "oren", None);
+    let another = |id: &str| {
+        let mut other = wolf();
+        other["arguments"]["creature_id"] = json!(id);
+        other
+    };
+    let result = play_then(
+        json!({
+            "id": "short-way-round", "description": "A wolf goes round a fallen bard.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {"neri": bard_state, "oren": cleric_state}}],
+            "participants": [bard, cleric],
+            "rolls": rolled(20, &[20, 2, 2, 2, 2]),
+            "steps": [step("The wolves close in.", vec![
+                wolf(),
+                another("wolf-2"),
+                another("wolf-3"),
+                tool("start_group_combat_encounter", json!({
+                    "combatants": ["wolf-1", "wolf-2", "wolf-3", "neri", "oren"],
+                    "combat_scenes": [field(vec![body("wolf-1", [-15.0, -5.0, 0.0], "beast"),
+                                                 body("wolf-2", [-15.0, 0.0, 0.0], "beast"),
+                                                 body("wolf-3", [-15.0, 5.0, 0.0], "beast"),
+                                                 body("neri", [-20.0, 0.0, 0.0], "humanoid"),
+                                                 body("oren", [-20.0, 10.0, 0.0], "humanoid")])]})),
+                tool("move_srd_scene_creature", json!({"actor_state": "wolf-1", "destination": [-20, 5, 0]})),
+                ends_the_fight()
+            ], json!([committed(4)]))]
+        }),
+        |directory| {
+            let lines = trace(directory);
+            eprintln!("{}", lines.join("\n"));
+            assert!(lines.contains(&r#"BODY "wolf-1" at [-20.0,5.0,0.0]"#.to_owned()), "it got there");
+            let (moved, spent) = movement(directory);
+            assert!(moved < 17.0 && spent < 29.0, "it went {moved} ft for {spent} ft of movement");
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The feet the one creature that moved went, and the movement that cost.
+fn movement(directory: &Path) -> (f64, f64) {
+    let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+    let result: String = connection
+        .query_row("SELECT result_json FROM actions WHERE tool_name = 'move_srd_scene_creature'", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    let context = &serde_json::from_str::<J>(&result).unwrap()["context"];
+    let feet = |name: &str| context[name].as_f64().unwrap_or_else(|| panic!("no {name} in {context}"));
+    (feet("_scene_movement_distance"), feet("_scene_movement_cost"))
+}
