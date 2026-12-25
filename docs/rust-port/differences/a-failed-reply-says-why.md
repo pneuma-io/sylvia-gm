@@ -27,7 +27,8 @@ request while the key is good: its content check, a model the key may not use, a
 isn't offered. That turn says "The service refused this request" with the kind of reason, saved as
 `request_refused`; it has no **Open Settings** button, and nothing is marked in Settings. What the service
 wrote is never shown. A campaign's opening that the content check stops isn't told to be reworded, because
-the player wrote nothing: it can be tried with another model, or another campaign started. `Refusal::of` in `sign_in.rs` tells the two apart:
+the player wrote nothing: it says where another model is chosen and which button then tries again, or to start
+another campaign. `Refusal::of` in `sign_in.rs` tells the two apart:
 
 - a name the service gives the reason (`error.code`, `error.type`, Google's `reason`, OpenRouter's
   `metadata`) decides first;

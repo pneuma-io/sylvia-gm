@@ -139,11 +139,14 @@ async fn the_story_knows_the_players_failed_action_from_the_game_masters_step() 
 
 /// The model service's content check stops a campaign's opening, then the player's Retry, then a second
 /// Retry. The player wrote nothing that could be reworded: the message line and the story both say what
-/// can be done instead, every time. A message of the player's own keeps its words.
+/// can be done instead, every time. Doing it tells the opening: the chat gets another model, and the next
+/// Retry arrives. A message of the player's own keeps its words.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn an_opening_stopped_by_a_content_check_is_never_told_to_be_reworded() {
-    const OPENING: &str = "The service refused this request: its content check stopped it. Choose another \
-        model for this chat, then retry, or start a different campaign. Saved work is kept.";
+    const OPENING: &str =
+        "The service\u{2019}s content check stopped this request. Choose another model for \
+        this chat with the model button beside Send and press Manual Retry, or start a different campaign.";
+    const TOLD: &str = "A full cart waits under the winch.";
     const MESSAGE: &str = "The service refused this request: its content check stopped it. Reword your \
         message, or choose another model for this chat. Saved work is kept.";
     let refused = |mut step: J, told: &str| {
@@ -160,11 +163,14 @@ async fn an_opening_stopped_by_a_content_check_is_never_told_to_be_reworded() {
     let retry = || json!({"kind": "gm_turn", "retry": true});
     let opening = json!({"kind": "gm_turn", "opening": true});
     let spoken = json!({"kind": "gm_turn", "message": "What does the winch do?"});
-    let opening = vec![refused(opening, OPENING), refused(retry(), OPENING), refused(retry(), OPENING)];
+    let another_model = json!({"kind": "gm_turn", "retry": true, "model": "another-service/another-model",
+        "replies": [{"kind": "narration", "text": TOLD}],
+        "expect": [{"subject": "receipt", "path": ["retried"], "equals": true}]});
+    let opening =
+        vec![refused(opening, OPENING), refused(retry(), OPENING), refused(retry(), OPENING), another_model];
     let spoken = vec![refused(spoken, MESSAGE), refused(retry(), MESSAGE)];
-    for (name, steps, told) in [("opening", opening, OPENING), ("message", spoken, MESSAGE)] {
+    for (name, steps, told, tries) in [("opening", opening, OPENING, 3), ("message", spoken, MESSAGE, 2)] {
         let scratch = Scratch::new(&format!("refused-{name}"));
-        let tries = steps.len();
         let scenario = json!({
             "id": "refused", "description": "The model service's content check.", "covers": [],
             "participants": [{"id": "ann", "kind": "hand", "schema_id": "example.winch.hand.v1",
@@ -180,10 +186,8 @@ async fn an_opening_stopped_by_a_content_check_is_never_told_to_be_reworded() {
         assert_eq!(result["status"], "passed", "{result:#}");
 
         let (store, thread) = reopened(&scratch).await;
-        let saved: Vec<J> = store
-            .session_context("scenario-session")
-            .await
-            .unwrap()
+        let chat = store.session_context("scenario-session").await.unwrap();
+        let saved: Vec<J> = chat
             .messages
             .iter()
             .map(|message| J::Object(message.content().clone()))
@@ -191,6 +195,12 @@ async fn an_opening_stopped_by_a_content_check_is_never_told_to_be_reworded() {
             .map(|content| content["request_refused"]["says"].clone())
             .collect();
         assert_eq!(saved, vec![json!(told); tries], "{name}");
+        // The opening the other model told is the story, and nothing is left to retry.
+        let arrived = name == "opening";
+        assert_eq!(chat.session.fields().model_id == "another-service/another-model", arrived, "{name}");
+        let story = player_projection(&store, "scenario-campaign").await.unwrap();
+        assert_eq!(story.iter().any(|item| item.text.as_deref() == Some(TOLD)), arrived, "{story:?}");
+        assert_eq!(story.iter().any(|item| item.kind == PlayerProjectionKind::Retry), !arrived, "{story:?}");
         drop(store);
         let _ = tokio::task::spawn_blocking(move || thread.join()).await;
     }

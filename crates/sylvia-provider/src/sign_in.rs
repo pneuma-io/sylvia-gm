@@ -116,8 +116,12 @@ impl RequestRefused {
     pub fn after_a_reply(self) -> String {
         let next = match self {
             Self::Content => "Reword your message, or choose another model for this chat.",
+            // The whole of what is said: the player has written nothing yet that could be lost.
             Self::OpeningContent => {
-                "Choose another model for this chat, then retry, or start a different campaign."
+                return "The service’s content check stopped this request. Choose another model for this chat \
+                        with the model button beside Send and press Manual Retry, or start a different \
+                        campaign."
+                    .into();
             }
             Self::NotAllowed => {
                 "Choose another model for this chat, or allow this one on your account page with the service."

@@ -666,7 +666,7 @@ async fn play_turn(
         .with_turn_owner(Arc::clone(context.turn_owner), Arc::new(rank_references)),
     );
     if flag(step, "retry") {
-        return play_retry(context, index, &scripted, &adapter, flag(step, "fails"), played).await;
+        return play_retry(context, index, &scripted, &adapter, step, played).await;
     }
     // `opening` (Sylvia's own scenarios): the campaign's opening, which the player wrote nothing of.
     let opening = flag(step, "opening");
@@ -813,13 +813,14 @@ async fn play_resume(context: &StepContext<'_>, played: &mut Played) -> Result<(
 /// A `retry` turn (Sylvia's own scenarios): the player's Retry of the session's latest
 /// interruption, as the owner's `manual_retry_session` runs it, with the step's replies as the
 /// provider. A refused Retry is the receipt `{refused}`, not a failed step; one the step `fails` has a
-/// failed turn's.
+/// failed turn's. With `model` (`<provider>/<model>`) the player first gives the chat that model, with the
+/// button beside Send.
 async fn play_retry(
     context: &StepContext<'_>,
     index: usize,
     scripted: &Arc<RulesetTestProvider>,
     adapter: &Arc<ProviderSessionAdapter>,
-    fails: bool,
+    step: &JsonMap,
     played: &mut Played,
 ) -> Result<(), ScenarioError> {
     let interruption = context
@@ -828,6 +829,14 @@ async fn play_retry(
         .await?
         .pop()
         .ok_or_else(|| ScenarioError::Script("There is no interruption to Retry.".into()))?;
+    if let Some(model) = step.get("model").and_then(Json::as_str) {
+        let provider = model.split_once('/').map_or(model, |(provider, _)| provider);
+        let (provider, model) = (provider.to_owned(), model.to_owned());
+        context
+            .store
+            .call(move |store| store.update_agent_session_model(SESSION_ID, &provider, &model))
+            .await?;
+    }
     let history = context.store.session_context(SESSION_ID).await?;
     let session = history.session.clone();
     let model_id = session.fields().model_id.clone();
@@ -856,7 +865,7 @@ async fn play_retry(
         Err(SessionFailure::Turn(TurnFailure::Coded(error))) => {
             receipt.insert("refused".into(), error.message.into());
         }
-        Err(failed) if fails => {
+        Err(failed) if flag(step, "fails") => {
             scripted.assert_finished()?;
             receipt = retry_offer(context.store, Some(&failed)).await?;
         }
