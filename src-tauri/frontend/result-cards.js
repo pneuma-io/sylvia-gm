@@ -1330,10 +1330,38 @@
     });
   }
 
+  const WRENCH_MARK =
+    '<svg class="labelled-entry-mark" viewBox="0 0 16 16" aria-hidden="true" focusable="false">' +
+    '<path fill="currentColor" d="M11 1a4 4 0 0 0-3.9 4.9L1.6 11.4a1.4 1.4 0 0 0 2 2l5.5-5.5A4 4 0 0 0 ' +
+    '15 4l-2.2 2.2-2-.6-.6-2L12.4 1.4A4 4 0 0 0 11 1z"/></svg>';
+
+  /**
+   * A labelled entry in the Story, for something that happened to the campaign outside play. Its
+   * words are the saved entry's, shown as text.
+   * @param {JsonRecord} content
+   * @param {string} key
+   */
+  function labelledEntryMarkup(content, key) {
+    /** @type {Record<string, [string, string]>} */
+    const cards = {
+      builder_repair: ['Repaired with Builder', String(content.summary || '')],
+      repair_restored: ['Restored from the backup made before a Builder repair', ''],
+    };
+    const [title, detail] = Object.hasOwn(cards, content.label) ? cards[content.label] : ['', ''];
+    if (!title) return '';
+    return (
+      `<div class="story-card labelled-entry" role="note"${key}>` +
+      `<div class="labelled-entry-header">${WRENCH_MARK}<span>${title}</span></div>` +
+      (detail ? `<div class="labelled-entry-reason">${escapeHtml(detail)}</div>` : '') +
+      `</div>`
+    );
+  }
+
   // ---- Public API ----
   window.SylviaResultCards = {
     applicationResultMarkup,
     groupedResultCardMarkup,
+    labelledEntryMarkup,
     packageActivityLabel,
     partNotWorkedOut,
     resultCardGroupMember,

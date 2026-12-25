@@ -35,6 +35,7 @@ use sylvia_domain::session::{
     SessionActivityBasis, SessionContext, SessionMessage, SessionMessageKind, SessionRecord,
 };
 use sylvia_provider::BoxFuture;
+use sylvia_store::actions::SettledAction;
 
 /// The loop's Retry narrator, as the application's `manual_retry` runs a narrator.
 struct LoopNarration<'n> {
@@ -371,6 +372,30 @@ impl TurnOwner for OwnerReads {
             )
             .await
             .map_err(authority_failure)
+        })
+    }
+
+    fn settled_actions<'a>(
+        &'a self,
+        campaign_id: &'a str,
+        action_ids: Vec<String>,
+    ) -> BoxFuture<'a, CodedResult<Vec<SettledAction>>> {
+        Box::pin(async move {
+            let campaign_id = campaign_id.to_owned();
+            self.store()
+                .call(move |store| store.settled_actions(&campaign_id, &action_ids))
+                .await
+                .map_err(store_error)
+        })
+    }
+
+    fn narration_interruptions<'a>(
+        &'a self,
+        campaign_id: &'a str,
+    ) -> BoxFuture<'a, CodedResult<Vec<NarrationInterruption>>> {
+        Box::pin(async move {
+            let campaign_id = campaign_id.to_owned();
+            self.store().call(move |store| store.interruptions(&campaign_id)).await.map_err(store_error)
         })
     }
 

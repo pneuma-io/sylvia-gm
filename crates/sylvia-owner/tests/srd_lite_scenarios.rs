@@ -5253,6 +5253,29 @@ fn unsettled_beats_are_recorded_by_retry() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// The campaign is repaired after a reply failed, and the player presses Retry on it: the retried
+/// reply is told what was repaired, and the next one isn't told again.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_retry_is_told_of_a_repair_made_since_the_failed_reply() {
+    const REPAIRED: &str = "Repaired with Builder: opened the mill road";
+    let mut told = narrates("The road runs on past the mill.", true);
+    told["expect_request"]["new_contains"].as_array_mut().unwrap().push(json!(REPAIRED));
+    let mut after = the_beat_stays_recorded();
+    after["replies"][0]["expect_request"]["new_omits"].as_array_mut().unwrap().push(json!(REPAIRED));
+    let result = play(shown_then_stopped(
+        "retry-after-repair",
+        None,
+        vec![
+            json!({"kind": "repair", "summary": "opened the mill road", "expect": []}),
+            json!({"kind": "gm_turn", "retry": true, "replies": [told],
+                   "expect": [{"subject": "receipt", "path": ["retried"], "equals": true}]}),
+            after,
+        ],
+    ));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// The player discards the failed response and sends their message ("Discard and send"), which
 /// redirects the interrupted turn and keeps what it saved: that response is told the beat, and its
 /// disposition records it.

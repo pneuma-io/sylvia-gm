@@ -307,12 +307,15 @@ impl ProviderSessionAdapter {
         self: &Arc<Self>,
         input: &SessionProviderInput,
         bridge: Arc<CheckpointBridge>,
-        originals: Vec<Tagged>,
+        mut originals: Vec<Tagged>,
         working: WorkingHandle,
         rejection: Rejection,
     ) -> CodedResult<LedgerHooks> {
         let session_id = input.session.session_id().to_owned();
         let owner = self.ledger_owner(input).await?;
+        if let Some(campaign_id) = input.session.campaign_id() {
+            self.read_open_questions_again(campaign_id, &mut originals).await?;
+        }
         let model = self.provider.model_info();
         let transport = model.map(|model| model.transport.clone());
         let lifts_system = model.is_some_and(|model| model.local_server());

@@ -10,7 +10,7 @@
 
 use super::coverage::{checked_outcomes, is_int};
 use super::plain;
-use super::provider::{DecisionOwner, RulesetTestProvider, StoryReader};
+use super::provider::{DecisionOwner, PlayerAnswer, RulesetTestProvider, StoryReader};
 use crate::builder::is_authority_error;
 use crate::campaign_memory::KnowledgeReference;
 use crate::owner_port::{OpeningReads, TurnOwner};
@@ -29,7 +29,7 @@ use sylvia_app::action_sequences::{
     action_sequence, compose_action_sequence, execute_action_sequence, ComposeRequest, ExecuteRequest,
     PlayerActionAnswer, PlayerActionRequest,
 };
-use sylvia_app::authority::actions::ActionError;
+use sylvia_app::authority::actions::{ActionError, ActionExecution};
 use sylvia_app::authority::campaign_creation::{create_campaign, CampaignCreate};
 use sylvia_app::authority::campaign_rules_update::{
     adopt_campaign_rules_update, campaign_rules_update_options, preview_campaign_rules_update,
@@ -46,12 +46,15 @@ use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::authority::{
     owned_payload, Participant, ParticipantFields, PlayerProjectionKind, StateValue, WriterRole,
 };
-use sylvia_domain::session::{SessionMessage, SessionMessageKind, SessionStatus};
+use sylvia_domain::session::{
+    LabelledEntry, LabelledEntryContent, SessionMessage, SessionMessageKind, SessionStatus,
+};
 use sylvia_domain::DomainError;
 use sylvia_engine::dice::{install_roll_source, RollSource};
 use sylvia_engine::error::{EngineError, EngineResult};
 use sylvia_provider::config::env::Environment;
 use sylvia_provider::Provider;
+use sylvia_store::labelled_entries::SessionEntry;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle};
 
 /// What a scenario raised: `ScenarioScriptError(message)`, or any other exception by its
@@ -731,8 +734,22 @@ async fn play_turn(
             Ok(story)
         })
     });
-    let scripted =
-        RulesetTestProvider::stopping(&replies, Some(index), decision_owner, stop.clone(), Some(story));
+    let answer_store = store.clone();
+    let answer: PlayerAnswer = Arc::new(move |option| {
+        let store = answer_store.clone();
+        Box::pin(async move {
+            let answered = answer_question(&store, index, option).await;
+            answered.map(drop).map_err(|error| failure_message(&error))
+        })
+    });
+    let scripted = RulesetTestProvider::stopping(
+        &replies,
+        Some(index),
+        decision_owner,
+        stop.clone(),
+        Some(story),
+        Some(answer),
+    );
     *provider = Some(Arc::clone(&scripted));
     let adapter = Arc::new(
         ProviderSessionAdapter::new(
@@ -751,7 +768,10 @@ async fn play_turn(
     if flag(step, "retry") {
         return play_retry(context, index, &scripted, &adapter, played).await;
     }
-    let user_text = if responding {
+    // `opening` (Sylvia's own scenarios): the Game Master opens the campaign, before the player has said
+    // anything.
+    let opening = flag(step, "opening");
+    let user_text = if responding || opening {
         String::new()
     } else {
         required(step, "message")?.as_str().unwrap_or_default().to_owned()
@@ -763,8 +783,11 @@ async fn play_turn(
         format!("scenario-message-{index}"),
         user_text,
     );
-    request.input_kind =
-        if responding { SessionInputKind::PlayerActionResponse } else { SessionInputKind::User };
+    request.input_kind = match (responding, opening) {
+        (true, _) => SessionInputKind::PlayerActionResponse,
+        (false, true) => SessionInputKind::CampaignStart,
+        (false, false) => SessionInputKind::User,
+    };
     request.player_action_id = player_action_id;
     request.automatic_response = automatic;
     // `ooc` (Sylvia's own scenarios): what the player writes out of character beside the message.
@@ -984,6 +1007,17 @@ async fn play_choice(
     played: &mut Played,
 ) -> Result<(), ScenarioError> {
     played.tool_results = Vec::new();
+    let option = required(step, "option")?.as_str().unwrap_or_default().to_owned();
+    played.receipt = Some(plain::execution(&answer_question(store, index, option).await?));
+    Ok(())
+}
+
+/// The campaign's open question answered with `option_id`.
+async fn answer_question(
+    store: &StoreHandle,
+    index: usize,
+    option_id: String,
+) -> Result<ActionExecution, ScenarioError> {
     let pending = store
         .call(|store| store.pending_mechanics_action(CAMPAIGN_ID))
         .await?
@@ -995,14 +1029,11 @@ async fn play_choice(
         owner_id: OWNER_ID.into(),
         expected_revision: pending.basis_revision,
         choice_id: pending.choice.choice_id.clone(),
-        option_id: required(step, "option")?.as_str().unwrap_or_default().to_owned(),
+        option_id,
         session_id: Some(SESSION_ID.into()),
         choice_sequence: i64::try_from(pending.prior_answers.len()).unwrap_or(i64::MAX),
     };
-    let execution =
-        sylvia_app::authority::actions::resolve_mechanics_choice(store, OWNER_ID, &command).await?;
-    played.receipt = Some(plain::execution(&execution));
-    Ok(())
+    Ok(sylvia_app::authority::actions::resolve_mechanics_choice(store, OWNER_ID, &command).await?)
 }
 
 /// One `set_choice_aside` step (Sylvia's own scenarios): the player sets the campaign's pending
@@ -1033,6 +1064,26 @@ async fn play_set_aside(store: &StoreHandle, index: usize, played: &mut Played) 
         return Err(ScenarioError::Script("Setting aside twice did not return the first result.".into()));
     }
     played.receipt = Some(plain::execution(&execution));
+    Ok(())
+}
+
+/// One `repair` step (Sylvia's own scenarios): the entry a Builder repair of the campaign leaves in the
+/// session, with the step's `summary`.
+async fn save_repair(store: &StoreHandle, index: usize, step: &JsonMap) -> Result<(), ScenarioError> {
+    let entry = LabelledEntryContent::new(LabelledEntry::BuilderRepair {
+        summary: required(step, "summary")?.as_str().unwrap_or_default().to_owned(),
+        backup_id: format!("scenario-backup-{index}"),
+        changed_files: Vec::new(),
+    });
+    store
+        .call(move |store| {
+            store.append_labelled_entry(&SessionEntry {
+                session_id: SESSION_ID,
+                message_id: &format!("scenario-repair-{index}"),
+                entry: &entry,
+            })
+        })
+        .await?;
     Ok(())
 }
 
@@ -1197,6 +1248,7 @@ async fn play_step(
         Some("resume") => play_resume(context, played).await,
         Some("resolve_choice") => play_choice(store, index, step, played).await,
         Some("set_choice_aside") => play_set_aside(store, index, played).await,
+        Some("repair") => save_repair(store, index, step).await,
         _ => Ok(()),
     };
     refused_as_expected(step, outcome, provider)?;

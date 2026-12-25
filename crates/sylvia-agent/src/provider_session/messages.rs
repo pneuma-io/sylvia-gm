@@ -10,11 +10,12 @@ use super::context::{
     canonical_player_narration as canonical_player_narration_of, saved_action_sequence_results,
     ProviderSessionAdapter, SessionProviderInput,
 };
+use super::question_replies::{Replies, UnansweredRound};
 use super::tagged::{Tagged, HOST_RECORD_KEY, LEDGER_KEY, STABLE_KEY};
 use super::texts::{
-    campaign_opening_task_message, context_contract_update_message, dm_system_prompt,
-    gm_system_contract_version, model_gm_narration_block, player_turn_text, response_format_contract_message,
-    system, STARTING_LEVEL_CHOICES_NOTE,
+    campaign_opening_task_message, changes_outside_play_text, context_contract_update_message,
+    dm_system_prompt, gm_system_contract_version, model_gm_narration_block, player_turn_text,
+    response_format_contract_message, system, STARTING_LEVEL_CHOICES_NOTE,
 };
 use crate::campaign_memory::RankReferences;
 use crate::provider_turn::decisions::looks_like_private_deliberation;
@@ -25,7 +26,7 @@ use sylvia_base::json::{self, Dump};
 use sylvia_base::{CodedError, CodedResult, JsonMap};
 use sylvia_domain::authority::WriterRole;
 use sylvia_domain::json_read::python_text;
-use sylvia_domain::session::{SessionMessage, SessionMessageKind};
+use sylvia_domain::session::{LabelledEntryContent, SessionMessage, SessionMessageKind};
 
 fn kind_of(message: &SessionMessage) -> Option<&str> {
     message.content().get("kind").and_then(Json::as_str)
@@ -282,7 +283,17 @@ impl ProviderSessionAdapter {
                 json::dumps(&actions, Dump::DEFAULT.ascii(false))
             ))));
         }
-        let canonical_narration = match (canonical_player_narration, campaign_id) {
+        if dm {
+            // What happened to the saved campaign outside play (a Builder repair): the GM's own
+            // history can't show it, and the state it reads next follows from it.
+            let entries: Vec<_> = selected
+                .iter()
+                .filter_map(|message| LabelledEntryContent::read(message))
+                .map(|content| content.entry)
+                .collect();
+            messages.extend(changes_outside_play_text(&entries).map(|text| Tagged::plain(system(text))));
+        }
+        let mut canonical_narration = match (canonical_player_narration, campaign_id) {
             (Some(given), _) => given,
             (None, Some(campaign_id)) => canonical_player_narration_of(reads, campaign_id).await?,
             (None, None) => Vec::new(),
@@ -336,6 +347,9 @@ impl ProviderSessionAdapter {
             input.basis_message_id.as_deref().or(current_user_message_id);
 
         type Key = (String, String);
+        // A reply that ended at a question from the rules is as finished as one that ended in words.
+        let replies = Replies::of(&selected);
+        let mut of_finished: HashSet<Key> = HashSet::new();
         let mut tool_calls_by_inference: Vec<(Key, i64, JsonMap)> = Vec::new();
         let mut native_requirements: HashMap<Key, Json> = HashMap::new();
         let mut tool_results_by_inference: Vec<(Key, i64, Vec<JsonMap>)> = Vec::new();
@@ -434,6 +448,9 @@ impl ProviderSessionAdapter {
                     {
                         normalized.insert("content".into(), Json::Null);
                     }
+                    if replies.finished(message) {
+                        of_finished.insert(key.clone());
+                    }
                     if !invalid_historical.contains(&key) {
                         tool_calls_by_inference.push((key, message.sequence(), normalized));
                     }
@@ -481,21 +498,33 @@ impl ProviderSessionAdapter {
                 completed_tool_segments.push((basis, sequence, segment));
             }
         }
+        let mut unanswered: Vec<UnansweredRound> = Vec::new();
         for (key, call_sequence, call_assistant) in &tool_calls_by_inference {
-            let Some((_, result_sequence, results)) =
-                tool_results_by_inference.iter().find(|(existing, _, _)| existing == key)
-            else {
-                continue;
-            };
-            if result_sequence <= call_sequence {
-                continue;
-            }
             let (basis_id, inference_id) = key;
             let mut assistant = call_assistant.clone();
             assistant.insert(
                 "_native_reference".into(),
                 json!({"response_id": inference_id, "requirement": native_requirements.get(key).cloned().unwrap_or_else(|| json!({}))}),
             );
+            let Some((_, result_sequence, results)) =
+                tool_results_by_inference.iter().find(|(existing, _, _)| existing == key)
+            else {
+                let calls = assistant.get("tool_calls").and_then(Json::as_array);
+                if of_finished.contains(key)
+                    && Some(basis_id.as_str()) != resume_basis_message_id
+                    && calls.is_some_and(|calls| !calls.is_empty() && representable_calls(calls).is_some())
+                {
+                    unanswered.push(UnansweredRound {
+                        key: key.clone(),
+                        sequence: *call_sequence,
+                        assistant,
+                    });
+                }
+                continue;
+            };
+            if result_sequence <= call_sequence {
+                continue;
+            }
             let mut segment = vec![assistant];
             segment.extend(results.iter().cloned());
             if Some(basis_id.as_str()) == resume_basis_message_id {
@@ -522,6 +551,14 @@ impl ProviderSessionAdapter {
             }
             completed_tool_segments.push((basis_id.clone(), *call_sequence, segment));
         }
+        if let Some(campaign_id) = campaign_id {
+            let rounds = self.answered_rounds(campaign_id, &selected, unanswered).await?;
+            completed_tool_segments.extend(rounds.segments);
+            canonical_narration.retain(|record| {
+                let place = record.get("canonical_sequence").and_then(Json::as_i64);
+                !place.is_some_and(|place| rounds.question_texts.contains(&place))
+            });
+        }
         resumed_segments.sort_by_key(|(sequence, _)| *sequence);
         let resumed_tool_messages: Vec<JsonMap> =
             resumed_segments.into_iter().flat_map(|(_, segment)| segment).collect();
@@ -533,16 +570,8 @@ impl ProviderSessionAdapter {
         let mut lifecycle_controls: Vec<JsonMap> = Vec::new();
         let mut steering_messages: Vec<Tagged> = Vec::new();
         let mut recent_dialogue: Vec<Tagged> = Vec::new();
-        let mut narration_by_attempt: HashMap<String, Vec<String>> = HashMap::new();
-        for record in &canonical_narration {
-            if let (Some(Json::String(attempt_id)), Some(Json::String(text))) =
-                (record.get("attempt_id"), record.get("text"))
-            {
-                if !attempt_id.is_empty() && !text.is_empty() {
-                    narration_by_attempt.entry(attempt_id.clone()).or_default().push(text.clone());
-                }
-            }
-        }
+        let answered = replies.answered();
+        let words = replies.words(&canonical_narration);
         let historical_dialogue: Vec<&SessionMessage> = selected
             .iter()
             .copied()
@@ -611,6 +640,13 @@ impl ProviderSessionAdapter {
                 && tool_text_responses.get(basis).is_some_and(|set| set.contains(text))
         };
         let mut latest_historical_user_id: Option<String> = None;
+        let gm_messages = |messages: &[Tagged]| {
+            let role =
+                |message: &Tagged| message.message.get("role").and_then(Json::as_str) == Some("assistant");
+            messages.iter().filter(|message| role(message)).count()
+        };
+        // The calls of replies that ended at a question without a word.
+        let mut wordless = 0;
         for message in &selected {
             let content = message.content();
             let id = message.message_id();
@@ -618,7 +654,11 @@ impl ProviderSessionAdapter {
             // them. Moved ahead of the dialogue, they would read as new to the context ledger,
             // which knows an exchange by what it follows, and be sent a second time.
             if historical_basis_ids.contains(&id) {
-                recent_dialogue.extend(plain_all(historical_tools_by_basis.get(id)));
+                let calls: Vec<Tagged> = plain_all(historical_tools_by_basis.get(id)).collect();
+                if answered.contains(id) && !words.contains_key(id) {
+                    wordless += gm_messages(&calls);
+                }
+                recent_dialogue.extend(calls);
             }
             if recent_history_ids.contains(id) {
                 let text = if message.kind() == SessionMessageKind::User {
@@ -651,17 +691,15 @@ impl ProviderSessionAdapter {
                             recent_dialogue.extend(plain_all(historical_tools_by_basis.get(id)));
                         }
                     } else if !skip && message.kind() == SessionMessageKind::User {
-                        let parts = content
-                            .get("attempt_id")
-                            .and_then(Json::as_str)
-                            .and_then(|attempt| narration_by_attempt.get(attempt))
-                            .cloned()
-                            .unwrap_or_default();
-                        if !parts.is_empty() {
-                            let narration = parts.concat();
+                        let narration = words.get(id).cloned().unwrap_or_default();
+                        if !narration.is_empty() || answered.contains(id) {
                             recent_dialogue.push(identity(json_message("user", &text), format!("user:{id}")));
-                            recent_dialogue.extend(plain_all(historical_tools_by_basis.get(id)));
-                            if !in_both(id, &narration) {
+                            let calls: Vec<Tagged> = plain_all(historical_tools_by_basis.get(id)).collect();
+                            if narration.is_empty() {
+                                wordless += gm_messages(&calls);
+                            }
+                            recent_dialogue.extend(calls);
+                            if !narration.is_empty() && !in_both(id, &narration) {
                                 let mut entry = json_message("assistant", &narration);
                                 if let Some(reference) = final_references.get(id) {
                                     entry.insert("_native_reference".into(), reference.clone());
@@ -750,11 +788,8 @@ impl ProviderSessionAdapter {
         }
         messages.extend(lifecycle_controls.into_iter().map(Tagged::plain));
         messages.extend(steering_messages);
-        let has_assistant = recent_dialogue
-            .iter()
-            .any(|message| message.message.get("role").and_then(Json::as_str) == Some("assistant"));
-        messages.extend(recent_dialogue);
-        if !has_assistant {
+        if gm_messages(&recent_dialogue) == wordless {
+            // Nothing in the dialogue has the GM's words, so the latest narration came before it.
             if let Some(Json::String(latest)) =
                 canonical_narration.last().and_then(|record| record.get("text"))
             {
@@ -763,6 +798,7 @@ impl ProviderSessionAdapter {
                 }
             }
         }
+        messages.extend(recent_dialogue);
         if opening_request && opening_task.is_none() {
             opening_task = Some(campaign_opening_task_message(&self.opening_footing_payload(input).await?));
         }

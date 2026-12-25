@@ -3,8 +3,11 @@
 //! `scenario_owner`) on a small made-up Ruleset.
 
 use serde_json::{json, Value as J};
-use std::path::PathBuf;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use sylvia_agent::builder::ruleset_tests::run_scenario;
+use sylvia_agent::context_ledger::journal::{chain, genesis};
 use sylvia_app::package_materialization::materialize_package_archive;
 use sylvia_app::ruleset_source::compile_ruleset_source;
 use sylvia_owner::ruleset_test_worker::scenario_owner;
@@ -208,20 +211,49 @@ static ONE_AT_A_TIME: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(())
 
 /// The scenario's steps played on three coins, one scripted die a bet; its whole result.
 async fn play(name: &str, rolls: J, steps: J) -> J {
+    play_and_read(name, rolls, steps, |_| ()).await.0
+}
+
+/// [`play`], and what `read` finds in the saved campaign afterwards.
+async fn play_and_read<T>(
+    name: &str,
+    rolls: J,
+    steps: J,
+    read: impl FnOnce(&rusqlite::Connection) -> T,
+) -> (J, T) {
+    play_reopened(name, rolls, steps, |_| (), read).await
+}
+
+/// [`play_and_read`], with `reopened` given the saved campaign's file each time it is opened again.
+async fn play_reopened<T>(
+    name: &str,
+    rolls: J,
+    steps: J,
+    reopened: impl Fn(&Path) + Sync + 'static,
+    read: impl FnOnce(&rusqlite::Connection) -> T,
+) -> (J, T) {
     let _one = ONE_AT_A_TIME.lock().await;
     let scratch = Scratch::new(name);
     let scenario = json!({
         "id": name, "description": name, "covers": [], "participants": [], "rolls": rolls,
         "initial_state": [{"key": "state", "value": {"coins": 3, "health": 10, "guards": 1, "stones": 1, "tide": 0}}], "steps": steps
     });
-    let result =
-        J::Object(run_scenario(&archive(), scenario.as_object().unwrap(), &scratch.0, &scenario_owner).await);
+    let file = scratch.0.join("campaign.sqlite3");
+    let (opened, saved_campaign) = (AtomicBool::new(false), file.clone());
+    let owner = move |store: sylvia_store::StoreHandle, id: &str| {
+        if opened.swap(true, Ordering::Relaxed) {
+            reopened(&saved_campaign);
+        }
+        scenario_owner(store, id)
+    };
+    let result = J::Object(run_scenario(&archive(), scenario.as_object().unwrap(), &scratch.0, &owner).await);
     // Whatever happened to the question, the saved campaign passes the check Sylvia opens it with.
-    let saved = rusqlite::Connection::open(scratch.0.join("campaign.sqlite3")).unwrap();
+    let saved = rusqlite::Connection::open(&file).unwrap();
     if let Err(error) = sylvia_store::stored::verify_stored_authority(&saved) {
         panic!("{name}: the saved campaign can't be opened again: {error:?}\n{result:#}");
     }
-    result
+    let found = read(&saved);
+    (result, found)
 }
 
 /// The question is on the page.
@@ -645,4 +677,393 @@ async fn a_question_can_be_set_aside_after_a_typed_message() {
     )
     .await;
     assert_eq!(result["status"], "passed", "{result:#}");
+}
+
+/// What the Game Master's requests were built from, in the order they were sent: each request's own
+/// new part, with why it started the history again if it did. Requests sent while a question was open
+/// have a history of their own and are left out.
+fn requests_sent(saved: &rusqlite::Connection) -> Vec<J> {
+    requests_of(saved, |request| request["context_owner"]["open_question"].is_null())
+}
+
+/// The saved requests that `which` picks.
+fn requests_of(saved: &rusqlite::Connection, which: impl Fn(&J) -> bool) -> Vec<J> {
+    let mut rows = saved
+        .prepare("SELECT content_json FROM agent_session_messages ORDER BY session_id, sequence")
+        .unwrap();
+    let rows = rows.query_map([], |row| row.get::<_, String>(0)).unwrap();
+    rows.map(|row| serde_json::from_str::<J>(&row.unwrap()).unwrap())
+        .filter(|record| record["kind"] == "gm_wire_journal" && which(record))
+        .collect()
+}
+
+/// Every request goes on from the whole history of the one before, and what the last one carries tells
+/// each of `once` once. Claude Code keeps its own records of a request, which these plays don't have, so
+/// its history is built again each time. The whole history the last request carries is returned.
+fn assert_told_once<'a>(name: &str, requests: &'a [J], once: &[&str]) -> Vec<&'a J> {
+    let mut history: Vec<&J> = Vec::new();
+    for (index, request) in requests.iter().enumerate() {
+        let kept = usize::try_from(request["base_count"].as_u64().unwrap()).unwrap();
+        if name.contains("claude_code") {
+            history.truncate(kept);
+        }
+        assert_eq!(kept, history.len(), "{name}: request {index} starts again: {}", request["reset"]);
+        history.extend(request["entries"].as_array().unwrap());
+    }
+    for words in once {
+        let told: Vec<&&J> = history
+            .iter()
+            .filter(|entry| entry["c"] == "conversation")
+            .filter(|entry| entry["m"]["content"].as_str().is_some_and(|text| text.contains(words)))
+            .collect();
+        assert_eq!(told.len(), 1, "{name}: {words:?} is told in {told:#?}");
+    }
+    history
+}
+
+/// How often `history` holds `words`, in messages, calls and results.
+fn times_said(history: &[&J], words: &str) -> usize {
+    history.iter().map(|entry| entry["m"].to_string().matches(words).count()).sum()
+}
+
+/// Every kind of connection a Game Master's request goes out on.
+const CONNECTIONS: [&str; 7] = [
+    "chat_completions",
+    "responses",
+    "anthropic_messages",
+    "claude_code",
+    "codex_app_server",
+    "gemini_generate_content",
+    "ollama",
+];
+
+/// The player says something, and the Game Master answers in words after reading each of `reads`.
+fn talks_on(message: &str, reads: &[&str]) -> J {
+    json!({"kind": "gm_turn", "message": message, "expect": [], "replies": [
+        {"kind": "narration", "text": "The table nods.", "expect_request": {"contains": reads}}]})
+}
+
+/// The player acts, the rules ask a question before the Game Master has said a word, and the player
+/// answers it, also after typing beside it. Every later request carries what the player said, the
+/// action and what the answer brought, once, and goes on from the request before. Without the fix the
+/// message and the action are in no later request, and the next one is sent from the start.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_game_master_remembers_a_message_that_led_to_a_question() {
+    let four = json!({"sides": 6, "value": 4});
+    let answer = "\"player_answer\":{\"answer\":\"keep\",\"question\":\"keep-roll\"}";
+    let answered = ["I bet a coin.", answer];
+    // The reply carries one action out before the one that asks.
+    let mut bet = a_bet_is_asked_about();
+    bet["replies"]
+        .as_array_mut()
+        .unwrap()
+        .insert(0, json!({"kind": "tool", "tool": "tide_goes", "arguments": {}}));
+    let plays = CONNECTIONS.map(|connection| (connection, false)).into_iter().chain([(CONNECTIONS[0], true)]);
+    for (connection, beside) in plays {
+        let name = format!("remembered-{connection}{}", if beside { "-typed" } else { "" });
+        let mut steps = vec![talks_on("Good evening.", &[]), bet.clone()];
+        if beside {
+            steps.push(talks_on(
+                "OOC: what happens if I keep it?",
+                &["I bet a coin.", "\"status\":\"awaiting_choice\"", "You rolled 4. Keep it?"],
+            ));
+        }
+        steps.extend([
+            json!({"kind": "resolve_choice", "option": "keep", "expect": [coins(2), state("shown", 4)]}),
+            talks_on("I take my winnings.", &answered),
+            json!({"kind": "reopen"}),
+            talks_on("I leave the table.", &answered),
+        ]);
+        for step in &mut steps {
+            for reply in step.get_mut("replies").and_then(J::as_array_mut).into_iter().flatten() {
+                reply["connection"] = json!(connection);
+            }
+        }
+        let (result, requests) =
+            play_and_read(&name, json!([four, four]), J::Array(steps), requests_sent).await;
+        assert_eq!(result["status"], "passed", "{name}: {result:#}");
+        assert_told_once(
+            &name,
+            &requests,
+            &["Good evening.", "I bet a coin.", "\"tool\":\"tide_goes\"", answer, "I take my winnings."],
+        );
+    }
+}
+
+/// The model service fails while the Game Master answers `message`, after `done`.
+fn reply_fails(message: &str, done: &[&str]) -> J {
+    let mut replies: Vec<J> =
+        done.iter().map(|tool| json!({"kind": "tool", "tool": tool, "arguments": {}})).collect();
+    replies.push(json!({"kind": "fail"}));
+    json!({"kind": "gm_turn", "message": message, "fails": true, "replies": replies,
+        "expect": [receipt(json!(["retry_offered"]), json!(true))]})
+}
+
+/// The player presses Retry, and the Game Master answers with `reply`.
+fn retried(reply: J) -> J {
+    json!({"kind": "gm_turn", "retry": true, "replies": [reply],
+        "expect": [receipt(json!(["retried"]), json!(true))]})
+}
+
+/// A reply fails and the player presses Retry. Later requests carry the message with the actions of both
+/// tries and the words the player read, also when the Retry ends at a question, and each goes on
+/// from the one before. Without the fix the message, its actions and its reply are in none of them, and
+/// the next request is sent from the start. The reply's words are carried as often as after the same
+/// turn without a Retry.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_game_master_remembers_a_message_whose_reply_was_retried() {
+    let four = json!({"sides": 6, "value": 4});
+    let words = "The dealer waves back.";
+    let waves_back = || json!({"kind": "narration", "text": words});
+    let told = ["I wave to the dealer.", words];
+    let after_an_action = ["I wave to the dealer.", "\"tool\":\"tide_goes\"", words];
+    let answered = ["I bet a coin.", "\"player_answer\":{\"answer\":\"keep\",\"question\":\"keep-roll\"}"];
+    let bets = json!({"kind": "tool", "tool": "place_bet", "arguments": {}});
+    let keeps = json!({"kind": "resolve_choice", "option": "keep", "expect": [coins(2), state("shown", 4)]});
+    let plays: [(&str, J, Vec<J>, &[&str]); 3] = [
+        ("retried", json!([]), vec![reply_fails(told[0], &[]), retried(waves_back())], &told),
+        (
+            "retried-after-an-action",
+            json!([]),
+            vec![reply_fails(told[0], &["tide_goes"]), retried(waves_back())],
+            &after_an_action,
+        ),
+        (
+            "retried-to-a-question",
+            json!([four, four]),
+            vec![reply_fails(answered[0], &[]), retried(bets), keeps],
+            &answered,
+        ),
+    ];
+    for (name, rolls, retried, reads) in plays {
+        // The same turn when nothing fails.
+        let mut as_usual = json!({"kind": "gm_turn", "message": retried[0]["message"], "expect": [],
+            "replies": retried[0]["replies"]});
+        *as_usual["replies"].as_array_mut().unwrap().last_mut().unwrap() = waves_back();
+        let mut said = Vec::new();
+        for mut steps in [retried, vec![as_usual]] {
+            steps.extend([
+                talks_on("I take my seat.", reads),
+                json!({"kind": "reopen"}),
+                talks_on("I leave the table.", reads),
+            ]);
+            let (result, requests) = play_and_read(name, rolls.clone(), J::Array(steps), requests_sent).await;
+            assert_eq!(result["status"], "passed", "{name}: {result:#}");
+            // The Game Master's own words are also in the call that settled them, and in its result.
+            let once: Vec<&str> = reads.iter().copied().filter(|read| *read != words).collect();
+            let history = assert_told_once(name, &requests, &[&once[..], &["I take my seat."]].concat());
+            said.push(times_said(&history, words));
+            if !reads.contains(&words) {
+                // A Retry that ends at a question has no words to compare.
+                break;
+            }
+        }
+        println!("{name}: the reply's words, after a Retry and without one: {said:?}");
+        assert!(
+            said.iter().all(|times| *times == said[0]) && (said[0] > 0) == reads.contains(&words),
+            "{name}: {said:?}"
+        );
+    }
+}
+
+/// A reply fails, and the next one ends at a question from the rules: the player pressed Retry, or sent
+/// another message instead. The Game Master reads the question as it does when nothing failed: with the
+/// action that asked it, never as words of its own, which it could take for a question it has just asked.
+/// The same holds while the question is open and the player types beside it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_question_after_a_failed_reply_is_not_told_as_the_game_masters_words() {
+    let four = json!({"sides": 6, "value": 4});
+    let (text, answer) = ("You rolled 4. Keep it?", "\"player_answer\":{\"answer\":\"keep\"");
+    let mut again = a_bet_is_asked_about();
+    again["redirect"] = json!(true);
+    again["discard"] = json!(true);
+    let bets = json!({"kind": "tool", "tool": "place_bet", "arguments": {}});
+    let plays = [
+        ("question-as-usual", vec![a_bet_is_asked_about()]),
+        ("question-after-a-retry", vec![reply_fails("I bet a coin.", &[]), retried(bets)]),
+        ("question-after-another-message", vec![reply_fails("I wait.", &[]), again]),
+    ];
+    let mut told = Vec::new();
+    for (name, mut steps) in plays {
+        steps.extend([
+            talks_on("OOC: what happens if I keep it?", &["I bet a coin."]),
+            json!({"kind": "resolve_choice", "option": "keep", "expect": [coins(2), state("shown", 4)]}),
+            talks_on("I take my seat.", &[answer]),
+            json!({"kind": "reopen"}),
+            talks_on("I leave the table.", &[answer]),
+        ]);
+        let all_requests = |saved: &rusqlite::Connection| requests_of(saved, |_| true);
+        let (result, requests) =
+            play_and_read(name, json!([four, four]), J::Array(steps), all_requests).await;
+        assert_eq!(result["status"], "passed", "{name}: {result:#}");
+        let content = |entry: &J| entry["m"]["content"].as_str().unwrap_or_default().to_owned();
+        let (mut asked, mut answered) = (0, 0);
+        for request in &requests {
+            for entry in request["entries"].as_array().unwrap() {
+                let own_words = entry["m"]["role"] == "assistant" && content(entry).contains(text);
+                assert!(!own_words, "{name}: {entry:#}");
+                // A request sent while the question is open has a history of its own.
+                if request["context_owner"]["open_question"].is_null() {
+                    asked += content(entry).matches(text).count();
+                    answered += content(entry).matches(answer).count();
+                }
+            }
+        }
+        told.push((name, asked, answered));
+    }
+    println!("the question's text and its answer in the requests after it: {told:?}");
+    assert!(told.iter().all(|(_, asked, answered)| *asked == told[0].1 && *answered == 1), "{told:?}");
+}
+
+/// Writes the campaign's saved request history as 0.4.2 left it: without what `lost` names.
+fn lose_from_history(file: &Path, lost: &str) {
+    let saved = rusqlite::Connection::open(file).unwrap();
+    let mut rows =
+        saved.prepare("SELECT rowid, content_json FROM agent_session_messages ORDER BY sequence").unwrap();
+    let rows: Vec<(i64, String)> =
+        rows.query_map([], |row| Ok((row.get(0)?, row.get(1)?))).unwrap().map(Result::unwrap).collect();
+    let mut heads: HashMap<String, (usize, String)> = HashMap::new();
+    let mut left_out = 0;
+    for (row, content) in rows {
+        let mut record: J = serde_json::from_str(&content).unwrap();
+        if record["kind"] != "gm_wire_journal" {
+            continue;
+        }
+        let (count, head) = heads
+            .entry(format!("{} {}", record["epoch"], record["generation"]))
+            .or_insert_with(|| (0, genesis(record["epoch"].as_str().unwrap(), &record["generation"])));
+        let mut entries = record["entries"].as_array().unwrap().clone();
+        let before = entries.len();
+        entries.retain(|entry| !entry["k"].as_str().is_some_and(|key| key.contains(lost)));
+        left_out += before - entries.len();
+        record["base_count"] = json!(count);
+        record["previous_head"] = json!(head);
+        *head = chain(head, &entries);
+        *count += entries.len();
+        record["head"] = json!(head);
+        record["entries"] = J::Array(entries);
+        let content = sylvia_base::json::dumps(&record, sylvia_base::json::Dump::CANONICAL);
+        saved
+            .execute("UPDATE agent_session_messages SET content_json = ?1 WHERE rowid = ?2", (content, row))
+            .unwrap();
+    }
+    assert!(left_out > 0, "nothing in the saved history names {lost}");
+}
+
+/// Campaigns saved by 0.4.2, whose request history lacks a message with its reply after a Retry, or only
+/// the action when the Game Master wrote words before the question. The first request after opening one
+/// holds what was lost, where it was said and done, and the requests after it go on from that one.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_older_save_gets_back_what_its_history_lost() {
+    let four = json!({"sides": 6, "value": 4});
+    let waves_back = json!({"kind": "narration", "text": "The dealer waves back."});
+    let told = ["I wave to the dealer.", "The dealer waves back."];
+    let answered = ["I bet a coin.", "\"player_answer\":{\"answer\":\"keep\",\"question\":\"keep-roll\"}"];
+    let mut bets = a_bet_is_asked_about();
+    bets["replies"][0]["text"] = json!("The table goes quiet.");
+    let keeps = json!({"kind": "resolve_choice", "option": "keep", "expect": [coins(2), state("shown", 4)]});
+    let plays = [
+        (
+            "lost-at-a-retry",
+            json!([]),
+            [reply_fails(told[0], &[]), retried(waves_back)],
+            "scenario-message-0",
+            told,
+        ),
+        ("lost-at-a-question", json!([four, four]), [bets, keeps], "scenario-call-0-", answered),
+    ];
+    for (name, rolls, begins, lost, reads) in plays {
+        let mut steps = Vec::from(begins);
+        steps.extend([
+            talks_on("I take my seat.", &[]),
+            json!({"kind": "reopen"}),
+            talks_on("I leave the table.", &reads),
+            talks_on("I walk home.", &reads),
+        ]);
+        let forget = move |file: &Path| lose_from_history(file, lost);
+        let (result, requests) = play_reopened(name, rolls, J::Array(steps), forget, requests_sent).await;
+        assert_eq!(result["status"], "passed", "{name}: {result:#}");
+        let restored = |request: &J| request["reset"] == "message_restored";
+        assert_eq!(requests.iter().filter(|request| restored(request)).count(), 1, "{name}");
+        let from = requests.iter().position(restored).unwrap();
+        assert_told_once(name, &requests[from..], &[reads[0], "I take my seat.", "I leave the table."]);
+        let said: Vec<&str> = requests[from]["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|entry| entry["k"].as_str()?.strip_prefix("user:"))
+            .collect();
+        assert!(said.is_sorted() && said.len() == 3, "{name}: {said:?}");
+    }
+}
+
+/// The Game Master opens the campaign with an action that asks the player a question. Later requests
+/// carry that action and what the answer brought, once. Without the fix neither is in any of them.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_game_master_remembers_an_opening_that_led_to_a_question() {
+    let four = json!({"sides": 6, "value": 4});
+    let answered = ["\"player_answer\":{\"answer\":\"keep\",\"question\":\"keep-roll\"}"];
+    let steps = json!([
+        {"kind": "gm_turn", "opening": true, "expect": [asked()],
+         "replies": [{"kind": "tool", "tool": "place_bet", "arguments": {}}]},
+        {"kind": "resolve_choice", "option": "keep", "expect": [coins(2), state("shown", 4)]},
+        talks_on("I take my seat.", &answered),
+        {"kind": "reopen"},
+        talks_on("I leave the table.", &answered),
+    ]);
+    let (result, requests) =
+        play_and_read("opened-with-a-question", json!([four, four]), steps, requests_sent).await;
+    assert_eq!(result["status"], "passed", "{result:#}");
+    assert_told_once("opened-with-a-question", &requests, &[answered[0], "I take my seat."]);
+}
+
+/// The player answers on the card while the Game Master is still replying to a message typed beside the
+/// question. The rest of that reply, and every later request, carries the answer and what it brought, and
+/// none calls the question open. That reply had been given it as open.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_game_master_is_told_an_answer_given_while_it_replies() {
+    let four = json!({"sides": 6, "value": 4});
+    let answered = ["I bet a coin.", "\"player_answer\":{\"answer\":\"keep\",\"question\":\"keep-roll\"}"];
+    let mut at_work = sets_it_aside();
+    at_work["player_chooses"] = json!("keep");
+    let steps = json!([
+        a_bet_is_asked_about(),
+        {"kind": "gm_turn", "message": "OOC: what happens if I keep it?", "expect": [coins(2)], "replies": [
+            at_work,
+            {"kind": "narration", "text": "You keep it.",
+             "expect_request": {"contains": answered, "omits": ["has not answered yet"]}}]},
+        talks_on("I take my winnings.", &answered),
+        {"kind": "reopen"},
+        talks_on("I leave the table.", &answered),
+    ]);
+    let (result, requests) =
+        play_and_read("answered-meanwhile", json!([four, four]), steps, requests_sent).await;
+    assert_eq!(result["status"], "passed", "{result:#}");
+    assert_told_once("answered-meanwhile", &requests, &[answered[0], answered[1], "I take my winnings."]);
+    assert!(!J::from(requests).to_string().contains("has not answered yet"));
+}
+
+/// The same with the question set aside, on its card or in words: the Game Master reads what the player
+/// had asked for and that it did not happen, and no request after that calls the question open. In words,
+/// it is settled in the middle of a reply that was given it as open.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_game_master_remembers_a_message_whose_question_was_set_aside() {
+    let dropped = ["I take the ferry.", "\"code\":\"question_set_aside\"", "the action has not happened"];
+    let in_words = json!({"kind": "gm_turn", "message": "OOC: no, skip that.", "expect": [], "replies": [
+        sets_it_aside(),
+        {"kind": "narration", "text": "The ferry leaves.", "expect_request": {"contains": dropped}}]});
+    for (name, aside) in [("remembered-aside", the_crossing_is_dropped()), ("remembered-in-words", in_words)]
+    {
+        let steps = json!([
+            a_seat_is_asked_about(),
+            aside,
+            talks_on("I'd rather walk.", &dropped),
+            {"kind": "reopen"},
+            talks_on("I follow the river.", &dropped),
+        ]);
+        let (result, requests) = play_and_read(name, json!([]), steps, requests_sent).await;
+        assert_eq!(result["status"], "passed", "{name}: {result:#}");
+        assert_told_once(name, &requests, &["I take the ferry.", dropped[1], "I'd rather walk."]);
+        assert!(!J::from(requests).to_string().contains("has not answered yet"), "{name}");
+    }
 }

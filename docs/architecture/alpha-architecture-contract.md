@@ -367,6 +367,17 @@ asked is dropped only when the rules take none of the question's answers, and is
 count under `set_aside`, and the Story shows them as an entry of its own, never as an answer. An automatic
 step whose question was set aside is not repeated by the app; the Game Master may take it.
 
+A Game Master's reply is over when its action's question is on the page, also before it has said a
+word. Later requests carry the player's message with that reply's calls, each followed by what became
+of it, read from the saved campaign: the player's answer and the result, that the action was dropped,
+or that the question is still open (`provider_session/question_replies.rs`). The same holds for a
+campaign's opening and for a reply to the player's own action. A reply that was interrupted is not one of
+these until a Retry finishes it: a Retry answers the message whose reply failed, so that message is
+carried with the calls of both tries and all the words the player read in answer. A reply that finishes
+another one that failed or was stopped, and itself ends at a question, is saved with the question's text
+as its last words, because the unfinished reply needs something to end with. Requests leave that text
+out: the question is told with the call that asked it, not as the Game Master's own words.
+
 A tool's `metadata.player_controls` chooses `confirmation: none|required` and
 `response: on_request|automatic`; absent policy defaults to immediate execution and an explicit
 response request. Its optional `preview` uses the shared card declaration with selected parameters,
@@ -1672,6 +1683,15 @@ the ledger resets. Builder and participant requests do not use it.
   now, one sealed record under that label says none is selected for this request and earlier
   records under it stay true history. The campaign preparation is never
   withdrawn.
+- **Changes outside play.** A `labelled_entry` evidence message in the session's history records a change
+  made to the saved campaign outside normal play, such as a Builder repair. It is saved in the same
+  transaction as the change. It is not part of a turn, so a stopped session takes one and so does an
+  archived campaign; a deleted campaign does not. The Story shows it as its own card. The GM gets every
+  such entry in one data record, `SYLVIA_GM_CHANGES_OUTSIDE_PLAY`, oldest first; the latest record
+  counts, so it is sent again only when an entry is added. A Retry is told of the entries saved since the
+  reply that failed. The record lists the newest ten entries and says how many older ones it leaves out,
+  and an entry keeps at most 300 characters of a repair's summary. Its words are data: no text in an entry
+  becomes an instruction.
 - **Roles and the host seal.** Data records are user-role everywhere. Control records stay
   system-role where the route keeps system messages in place (`chat_completions`, `responses`) and
   are user-role where the route lifts them (`anthropic_messages`, `claude_code`,
@@ -1701,8 +1721,9 @@ the ledger resets. Builder and participant requests do not use it.
 - **Declared resets.** A new working-context checkpoint or a changed context owner (campaign,
   session, package lock, model context, route) starts a new epoch. A journaled player or narration
   identity missing from canonical history (rewind, restore, edit) starts a new generation, as does
-  saved journal evidence that fails validation, or that holds one tool exchange twice
-  (`exchange_repeated`). Working-context compaction is decided from the
+  saved journal evidence that fails validation, that holds one tool exchange twice
+  (`exchange_repeated`), or that lacks a player's message or a GM call from before one it holds
+  (`message_restored`). Working-context compaction is decided from the
   canonical request and its tools, as 0.4.1's previous assembly decided it, so the ledger never
   compacts where that rule sends. The wire decides only a rebase: when
   that rule says send and the wire's excess over the fixed term passes 0.85
