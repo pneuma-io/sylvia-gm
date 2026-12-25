@@ -46648,7 +46648,7 @@ tools:
               on_true:
               - require:
                   condition: _detour_tests_left > 0
-                  error: There is no way there that Sylvia can work out. Choose a nearer place.
+                  error: The rules can't find a way there. Choose a nearer spot.
               - spatial_query:
                   scene: state.spatial_scene
                   operation: circle_route
@@ -46671,13 +46671,13 @@ tools:
                   value: _detour_tests_left - _detour_route.tests
               - require:
                   condition: _detour_route.truncated != true
-                  error: There is no way there that Sylvia can work out. Choose a nearer place.
+                  error: The rules can't find a way there. Choose a nearer spot.
               - require:
                   condition: _detour_route.found == true
-                  error: There is no way there that Sylvia can work out. Choose a nearer place.
+                  error: The rules can't find a way there. Choose a nearer spot.
       - require:
           condition: _detour_affordable == true
-          error: Not enough movement to go round the creatures in between.
+          error: Not enough movement for the way there. Choose a nearer spot.
       - call: qualify_srd_coordinate_departure_budget
         params:
           actor: '{_actor_state_id}'
@@ -46780,10 +46780,10 @@ tools:
       condition: _space_route_blocked != true
     - require:
         condition: _detour_route.truncated != true
-        error: There is no way there that Sylvia can work out. Choose a nearer place.
+        error: The rules can't find a way there. Choose a nearer spot.
     - require:
         condition: _detour_route.found == true
-        error: There is no way there that Sylvia can work out. Choose a nearer place.
+        error: The rules can't find a way there. Choose a nearer spot.
     metadata:
       category: internal
       visible_to_player: false

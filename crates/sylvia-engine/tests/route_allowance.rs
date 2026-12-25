@@ -192,7 +192,7 @@ fn a_loop_over_the_points_prices_the_route_only_when_it_says_so() {
         budget.route.found(&route(5), 0);
         budget
     };
-    let told = "There is no way there that Sylvia can work out. Choose a nearer place.";
+    let told = "The rules can't find a way there. Choose a nearer spot.";
     assert_eq!(run(&found(40), &looks(true)), None);
     assert_eq!(run(&found(40), &looks(false)).as_deref(), Some(told));
 
@@ -230,7 +230,7 @@ fn a_move_that_runs_out_inside_an_expression_says_the_same_as_between_steps() {
         json!({"for_each": {"collection": search, "as": "_row", "do": []}}),
     ];
     let between = Json::Array(vec![json!({"set": {"field": "_step", "value": 1}}); 11]);
-    let told = "There is no way there that Sylvia can work out. Choose a nearer place.";
+    let told = "The rules can't find a way there. Choose a nearer spot.";
     for effects in inside.into_iter().map(prepared).chain([between]) {
         assert_eq!(refusal(true, effects.clone()), told, "{effects}");
         let other = refusal(false, effects.clone());
