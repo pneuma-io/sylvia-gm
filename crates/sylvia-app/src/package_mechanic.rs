@@ -1134,7 +1134,12 @@ impl PlayerActionChecker {
 
     /// The texts in each list `names` names, as the runtime's tool `rule` leaves them after running on a
     /// copy of the campaign. `None` when it can't run or sets no such list.
-    pub fn lists<const N: usize>(&self, rule: &str, names: [&str; N], seen: &Seen) -> Option<[Vec<String>; N]> {
+    pub fn lists<const N: usize>(
+        &self,
+        rule: &str,
+        names: [&str; N],
+        seen: &Seen,
+    ) -> Option<[Vec<String>; N]> {
         let host = self.0.host();
         let mut bridge = MemoryStateBridge::new(
             &self.0.package_id,

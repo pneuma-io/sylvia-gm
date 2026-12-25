@@ -467,7 +467,10 @@ pub(super) fn check_player_action(
 
 /// The campaign's state and participants as a package check reads them: whole, or as the
 /// player's view, which sees only known geometry. Made once for every check of one read.
-pub(super) fn seen_of(campaign: &sylvia_domain::authority::CampaignState, player_view: bool) -> Result<Seen, Failure> {
+pub(super) fn seen_of(
+    campaign: &sylvia_domain::authority::CampaignState,
+    player_view: bool,
+) -> Result<Seen, Failure> {
     let mut seen = Seen { state: campaign.state.clone(), participants: participants(campaign) };
     if player_view {
         let known = |value: JsonMap| -> Result<JsonMap, Failure> {
