@@ -369,6 +369,9 @@ fn every_declared_feature_speaks_when_its_holder_reaches_its_moment() {
             if let Some(during) = &held.during {
                 night = night.uses(during);
             }
+            if feature.used.as_ref().is_some_and(|used| used.lasts.is_some()) {
+                night = night.uses(name);
+            }
             let heard = ["deliver", "search", "sneak"].iter().any(|errand| {
                 let because = night.errand(errand)["because"].clone();
                 because.as_array().unwrap().contains(&json!(feature.label))
