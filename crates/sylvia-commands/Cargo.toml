@@ -1,0 +1,21 @@
+[package]
+name = "sylvia-commands"
+description = "The player's commands: each request's parameters, the service call that answers it and the reply's shape, for every host"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license = "AGPL-3.0-only"
+publish.workspace = true
+
+[dependencies]
+sylvia-base.workspace = true
+sylvia-domain.workspace = true
+sylvia-store.workspace = true
+# The commands sit above the application services: sylvia-app must never depend on this crate.
+sylvia-app.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+
+[lints]
+workspace = true

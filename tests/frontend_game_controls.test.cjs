@@ -162,3 +162,17 @@ test('coordinate Tab entry retains Map tools and focus only in the same campaign
     await browser.close();
   }
 });
+
+test('The SRD Lite Combat map offers Hide once: as the palette message action, not again in the footer', () => {
+  const { api, surface } = setup();
+  const record = JSON.parse(fs.readFileSync(path.join(__dirname, '../rulesets/srd-lite/package-record.json'), 'utf8'));
+  const map = record.ui_surfaces.find((s) => s.renderer === 'coordinate_map');
+  const hide = map.actions.find((action) => action.id === 'hide');
+  assert.equal(typeof hide?.say, 'string', 'the package declares Hide as a message action');
+  surface.renderer = 'coordinate_map';
+  surface.actions = map.actions;
+  const html = api.panelMarkup(surface);
+  assert.equal((html.match(/data-say-action="hide"/g) || []).length, 1);
+  assert.doesNotMatch(html, /data-panel-action-id="hide"/);
+  assert.match(html, /data-panel-action-id="end-turn"/);
+});

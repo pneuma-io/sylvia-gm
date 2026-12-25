@@ -5,7 +5,7 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
-license-file = "../../LICENSE"
+license = "AGPL-3.0-only"
 publish.workspace = true
 
 [dependencies]
@@ -37,10 +37,21 @@ serde_json.workspace = true
 serde_path_to_error.workspace = true
 tokio = { workspace = true, features = ["sync", "time", "rt", "macros"] }
 
+[features]
+# Comparison tests only: the switches that let the tests replaying 0.4.1's recordings still
+# compare its requests byte for byte. `provider_session::texts::use_frozen_gm_texts` runs the GM
+# on a frozen copy of 0.4.1's fixed texts (`docs/rust-port/differences.md` D51), and
+# `context_ledger::use_041_request_shape` builds 0.4.1's request shape (D52). Only test builds
+# enable it, through `[dev-dependencies]`; `cargo xtask owner-features` refuses a shipped owner
+# that does.
+replay-041 = []
+
 [dev-dependencies]
+# This crate's own tests with `replay-041`.
+sylvia-agent = { workspace = true, features = ["replay-041"] }
 # The Python test-suite audit's turn vectors are stored gzipped.
 flate2.workspace = true
-tokio = { workspace = true, features = ["rt", "macros", "time", "sync", "test-util"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time", "sync", "test-util"] }
 # Model-based tests of the GM turn (#789 B1): random rounds against a plain model of the
 # turn's rules. A test-only dependency; nothing ships with it.
 proptest = "1"

@@ -74,6 +74,8 @@ fn narrowed(variant: &str, case: J) -> J {
 
 #[tokio::test]
 async fn tool_listings_match_python() {
+    // D53: 0.4.1's listings had no `narrate`.
+    common::use_041_request_shape();
     let vectors: J = serde_json::from_str(include_str!("vectors/listing_vectors.json"))
         .expect("vector file is valid JSON");
     let cases = expand(&vectors["cases"], &vectors["shared"]);

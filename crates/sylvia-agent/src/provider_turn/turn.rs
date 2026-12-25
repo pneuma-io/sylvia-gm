@@ -13,22 +13,23 @@
 //!
 //! The control texts are data in `turn_texts.json`.
 
-use super::actor::{execute_required_transition, run_required_actor_decision};
+use super::actor::{execute_required_transition, leave_gm_actor_turn, run_required_actor_decision};
+use super::beats;
 use super::decisions::{
     actor_decision_can_be_requested, buffered_narration_is_settled, campaign_file_must_be_settled,
     campaign_file_needs_narration, held_campaign_file_narration_is_needed,
     narration_needs_private_correction, narration_repeats_previous_player_response,
     required_tool_call_is_missing, required_tool_correction_was_abandoned, required_transition_can_run,
-    round_needs_gm_decision, round_needs_player_intent_resolution,
-    settled_disposition_still_owes_ooc_acknowledgement, tool_round_can_release_narration,
-    tool_round_needs_correction,
+    round_closes_the_response, round_needs_gm_decision, round_needs_player_intent_resolution,
+    settled_disposition_still_owes_ooc_acknowledgement, shown_closing_completes_the_turn,
+    tool_round_can_release_narration, tool_round_needs_correction,
 };
 use super::mistakes::{ask_player, AfterMistake, Mistake, CORRECTIONS};
 use super::narration;
 use super::round::{prepare_provider_round, prepare_round_catalog, stream_provider_round};
-use super::state::ProviderTurnState;
+use super::state::{ProviderTurnState, ShownRefusal};
 use super::tool_batch::{execute_tool_batch, prepare_tool_batch, reconcile_tool_batch};
-use super::tool_checks::retry_rejected_tool_call;
+use super::tool_checks::{retry_rejected_tool_call, REFUSED_AFTER_SHOWN, RULESET_REFUSAL};
 use super::{TurnEvents, TurnResult};
 use crate::json_map::object;
 use crate::provider_session::campaign_file::{
@@ -215,6 +216,11 @@ pub async fn prepare_turn_recovery(
     if let Some(redirected) = redirected.filter(|message| {
         message.content().get("redirect_interruption_id").is_some_and(sylvia_domain::json_read::is_set)
     }) {
+        let turn_id = redirected.content().get("turn_id").and_then(Json::as_str).unwrap_or_default();
+        let left = match input.leave_gm_actor_turn && !turn_id.is_empty() {
+            true => leave_gm_actor_turn(adapter, input, &campaign_id, turn_id, events).await?,
+            false => None,
+        };
         let start = redirected.content().get("canonical_start_sequence").cloned().unwrap_or(json!(0));
         // `isinstance(start_sequence, int)`: a boolean is one too.
         let start = match start {
@@ -245,6 +251,9 @@ pub async fn prepare_turn_recovery(
         }
         let facts = json::dumps(&Json::Array(saved_results), Dump::WIRE.ascii(false));
         state.locals.messages.push(system(format!("{}{facts}", text("redirected_continuation"))));
+        if let Some(name) = left {
+            state.locals.messages.push(system(text("left_gm_actor_turn").replace("{actor_name}", &name)));
+        }
     }
     if post_mechanics {
         let Some(receipt) = &input.retry_action_receipt else {
@@ -270,7 +279,7 @@ pub async fn prepare_turn_recovery(
             .iter()
             .any(|message| matches!(message.kind(), SessionMessageKind::User | SessionMessageKind::Talk));
     state.locals.opening_request = opening_request;
-    state.locals.participants = owner.snapshot(&campaign_id).await?.state.participants;
+    state.locals.participants = owner.campaign_head(&campaign_id).await?.state.participants;
     let footing = if opening_request {
         adapter.opening_footing_payload(input).await?.as_object().cloned()
     } else {
@@ -313,11 +322,15 @@ pub async fn prepare_turn_recovery(
     Ok(())
 }
 
-/// Whether same-turn evidence holds a Campaign File call that records a change.
-fn persisted_campaign_file_mutation_attempted(messages: &[Tagged]) -> bool {
-    messages.iter().any(|message| {
-        let Some(Json::Array(calls)) = message.message.get("tool_calls") else { return false };
-        calls.iter().filter_map(Json::as_object).any(|call| {
+/// The Campaign File change same-turn evidence last attempted, if any: whether the Ruleset's own
+/// conditions refused it.
+fn persisted_campaign_file_change(messages: &[Tagged]) -> Option<bool> {
+    let call_id = messages
+        .iter()
+        .filter_map(|message| message.message.get("tool_calls").and_then(Json::as_array))
+        .flatten()
+        .filter_map(Json::as_object)
+        .filter(|call| {
             let Some(Json::Object(function)) = call.get("function") else { return false };
             if !function.get("name").and_then(Json::as_str).is_some_and(is_campaign_file_tool) {
                 return false;
@@ -325,6 +338,27 @@ fn persisted_campaign_file_mutation_attempted(messages: &[Tagged]) -> bool {
             let raw = function.get("arguments").map_or_else(|| "{}".to_owned(), python_text);
             matches!(sylvia_base::json::loads(&raw), Ok(Json::Object(arguments)) if campaign_file_arguments_establish_changes(&arguments))
         })
+        .map(|call| call.get("id"))
+        .next_back()?;
+    let refused = call_id.is_some()
+        && messages.iter().any(|message| {
+            message.message.get("tool_call_id") == call_id
+                && message.message.get("content").and_then(Json::as_str).is_some_and(|content| {
+                    sylvia_base::json::loads(content)
+                        .is_ok_and(|result| result.get("code") == Some(&json!(RULESET_REFUSAL)))
+                })
+        });
+    Some(refused)
+}
+
+/// Whether same-turn evidence holds a change the Ruleset refused after its scene was shown.
+fn refused_after_shown_scene(messages: &[Tagged]) -> bool {
+    messages.iter().any(|message| {
+        message.message.contains_key("tool_call_id")
+            && message.message.get("content").and_then(Json::as_str).is_some_and(|content| {
+                sylvia_base::json::loads(content)
+                    .is_ok_and(|result| result.get(REFUSED_AFTER_SHOWN) == Some(&json!(true)))
+            })
     })
 }
 
@@ -448,7 +482,12 @@ pub fn restore_saved_turn_progress(
     }
     let suffix: Vec<Tagged> = messages[task_index + 1..].to_vec();
     let prefix: Vec<Tagged> = messages[..task_index].to_vec();
-    state.locals.campaign_file_mutation_attempted = persisted_campaign_file_mutation_attempted(&suffix);
+    let attempted = persisted_campaign_file_change(&suffix);
+    state.locals.campaign_file_mutation_attempted = attempted.is_some();
+    state.locals.campaign_file_change_refused_by_rules = attempted == Some(true);
+    if refused_after_shown_scene(&suffix) {
+        state.locals.shown_refusal = ShownRefusal::Untold;
+    }
     let player_actions: Vec<String> = input
         .history
         .messages
@@ -480,15 +519,19 @@ pub fn resume_exchange_results(state: &mut ProviderTurnState) -> CodedResult<()>
     let resumed = state.locals.resumed_messages.clone();
     for message in resumed.iter().map(|tagged| &tagged.message) {
         if message.get("role") == Some(&json!("assistant")) {
-            if let Some(Json::String(content)) =
-                message.get("content").filter(|content| content != &&json!(""))
-            {
+            let raw_calls = message.get("tool_calls");
+            // A reply without calls is a held draft; words beside calls are the GM's own notes,
+            // never the response.
+            let draft = message
+                .get("content")
+                .filter(|content| content != &&json!(""))
+                .filter(|_| !raw_calls.is_some_and(sylvia_domain::json_read::is_set));
+            if let Some(Json::String(content)) = draft {
                 state.locals.buffered_narration = Some(content.clone());
                 state.locals.buffered_response_blocks = None;
                 state.locals.buffered_raw_response_blocks = None;
                 state.obligations.buffered_narration_needs_disposition = true;
             }
-            let raw_calls = message.get("tool_calls");
             if let Some(Json::Array(calls)) = raw_calls {
                 for call in calls {
                     let Some(Json::Object(function)) = call.as_object().and_then(|call| call.get("function"))
@@ -689,10 +732,13 @@ async fn provider_events(
         }
     }
     state.progress.sequence_execution_stopped = stopped;
+    beats::begin(adapter, state, input, events).await?;
     loop {
         prepare_round_catalog(adapter, state, input, turn_id).await?;
         if required_transition_can_run(state) {
+            input.control.progress.set_closing(false);
             execute_required_transition(adapter, state, input, turn_id, events).await?;
+            beats::show_transition(adapter, state, events).await?;
             continue;
         }
         if actor_decision_can_be_requested(state) {
@@ -702,11 +748,17 @@ async fn provider_events(
             let requested = request.is_some();
             state.locals.actor_request = request;
             if requested {
-                run_required_actor_decision(adapter, state, input, turn_id, events).await?;
+                input.control.progress.set_closing(false);
+                input.control.progress.set_actor(beats::actor_label(state).as_deref());
+                let decided = run_required_actor_decision(adapter, state, input, turn_id, events).await;
+                input.control.progress.set_actor(None);
+                decided?;
+                beats::show_carried_out(adapter, state, events).await?;
                 continue;
             }
         }
         prepare_provider_round(adapter, state, input, turn_id).await?;
+        input.control.progress.set_closing(round_closes_the_response(state));
         stream_provider_round(adapter, state, input, turn_id, events).await?;
         if state.locals.assemblies.is_empty() {
             state.locals.narration = state.locals.assistant_text.concat();
@@ -784,6 +836,9 @@ async fn provider_events(
         execute_tool_batch(adapter, state, input, turn_id, events).await?;
         reconcile_tool_batch(adapter, state, input, turn_id, events).await?;
         if tool_round_needs_correction(state) {
+            // The refused reply's words stay a draft; what its other calls committed is shown
+            // without them.
+            beats::show_carried_out(adapter, state, events).await?;
             input.control.progress.expect_correction();
             if state.locals.round_has_non_narrative_call {
                 state.locals.buffered_narration = None;
@@ -809,7 +864,11 @@ async fn provider_events(
             };
             if state.locals.required_tool_failures.is_empty() {
                 state.obligations.pending_failed_tool_call = false;
-                let control = system(text("optional_reference_recovery").to_owned()).message;
+                let mut recovery = text("optional_reference_recovery").to_owned();
+                if let Some(note) = super::shown_words::unshown_words_note(state) {
+                    recovery = format!("{} {}", recovery.trim_end(), note.trim_end());
+                }
+                let control = system(recovery).message;
                 state.locals.current_application_controls.push(control);
                 continue;
             }
@@ -818,11 +877,65 @@ async fn provider_events(
             continue;
         }
         state.mistakes.clear();
+        // Every call of this batch was carried out, so a correction an earlier round owed is made.
+        state.obligations.pending_failed_tool_call = false;
+        beats::after_carried_out_batch(adapter, state, events).await?;
         if tool_round_can_release_narration(state) {
             let text = state.locals.buffered_narration.clone().unwrap_or_default();
             let response_blocks = state.locals.buffered_response_blocks.clone();
             return events.emit(ProviderEvent::Talk { text, response_blocks, response_id: None }).await;
         }
-        state.obligations.pending_failed_tool_call = false;
+        if shown_closing_completes_the_turn(state) {
+            // The player has read the closing scene since it was shown; the disposition only
+            // recorded the file's changes.
+            return Ok(());
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{object, persisted_campaign_file_change, refused_after_shown_scene, Json, Tagged};
+    use serde_json::json;
+
+    fn change(call_id: &str, code: &str) -> [Tagged; 2] {
+        let arguments = json!({"state_change": "changed", "memories": [{"text": "A debt."}]}).to_string();
+        let call = json!({"id": call_id, "type": "function",
+                          "function": {"name": "update_campaign_file", "arguments": arguments}});
+        let result = json!({"status": "rejected", "code": code}).to_string();
+        [
+            Tagged::plain(object(vec![
+                ("role", json!("assistant")),
+                ("tool_calls", Json::Array(vec![call])),
+            ])),
+            Tagged::plain(object(vec![
+                ("role", json!("tool")),
+                ("tool_call_id", json!(call_id)),
+                ("content", json!(result)),
+            ])),
+        ]
+    }
+
+    /// A turn picked up again knows what its last attempted change was refused for.
+    #[test]
+    fn a_resumed_turn_reads_its_last_attempted_change() {
+        let rules = change("call-1", "ruleset_precondition_failed");
+        let shape = change("call-2", "campaign_file_update_invalid");
+        assert_eq!(persisted_campaign_file_change(&[]), None);
+        assert_eq!(persisted_campaign_file_change(&rules), Some(true));
+        let corrected: Vec<Tagged> = rules.iter().chain(&shape).cloned().collect();
+        assert_eq!(persisted_campaign_file_change(&corrected), Some(false));
+    }
+
+    /// It also knows whether the player had read the scene that told the refused change.
+    #[test]
+    fn a_resumed_turn_reads_that_the_refused_scene_was_shown() {
+        let unshown = change("call-1", "ruleset_precondition_failed");
+        assert!(!refused_after_shown_scene(&unshown));
+        let mut shown = unshown;
+        let result = json!({"status": "rejected", "code": "ruleset_precondition_failed",
+                            "closing_scene_already_shown": true});
+        shown[1].message.insert("content".into(), json!(result.to_string()));
+        assert!(refused_after_shown_scene(&shown));
     }
 }

@@ -1,0 +1,24 @@
+{
+  "components": [
+    {
+      "name": "wasi-libc",
+      "version": "as Rust's wasm32-wasip1 target carries it",
+      "licence": "MIT",
+      "about": "The C library linked into the page's engine. It includes code from musl (MIT), cloudlibc (BSD-2-Clause), musl-fts (BSD-3-Clause) and dlmalloc (CC0).",
+      "files": [
+        "licenses/third-party/lab/wasi-libc-LICENSE",
+        "licenses/third-party/lab/wasi-libc-LICENSE-MIT",
+        "licenses/third-party/lab/musl-COPYRIGHT",
+        "licenses/third-party/lab/cloudlibc-LICENSE",
+        "licenses/third-party/lab/musl-fts-COPYING"
+      ]
+    },
+    {
+      "name": "browser_wasi_shim",
+      "version": "0.4.2",
+      "licence": "MIT",
+      "about": "The page's scripts under wasi/: the system calls the engine makes, over files kept in memory (https://github.com/bjorn3/browser_wasi_shim). Offered under MIT or Apache-2.0; used under MIT.",
+      "files": ["licenses/third-party/lab/browser_wasi_shim-0.4.2-LICENSE-MIT"]
+    }
+  ]
+}

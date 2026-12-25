@@ -64,6 +64,65 @@ fn selection_shape(
     }))
 }
 
+// D73 adds previews for the player's saved characters and a companion form of each
+// starter on eligible Plans. Keep every 0.4.1 row in its original order and check the
+// new forms against the selected files, including their links to the original starters.
+fn with_party_choices(selection: &CampaignLibrarySelection<'_, Owner>, mut expected: Json) -> Json {
+    if expected[0] != "ok" {
+        return expected;
+    }
+    let shape = &mut expected[1];
+    let files = &selection.participants;
+    let builtin_players: Vec<_> =
+        files.iter().filter(|p| p.builtin_starter && p.role == "player_character").collect();
+    let added: Vec<_> = files.iter().filter(|p| p.starter_player_character_id.is_some()).collect();
+    let options = &mut shape["party_options"];
+    let allows = options["starting_party"]["custom_companions"]["maximum"].as_i64().unwrap_or_default() > 0;
+    assert_eq!(added.len(), if allows { builtin_players.len() } else { 0 });
+    for row in options["player_archetypes"].as_array_mut().unwrap() {
+        let Some(file) = files
+            .iter()
+            .chain(selection.required_participants.iter().filter(|_| selection.party_template.is_none()))
+            .find(|p| row["id"] == p.artifact_id)
+        else {
+            continue;
+        };
+        if row.get("starter_preview").is_none() {
+            row["starter_preview"] = if selection.party_template.is_some() {
+                Json::Object(file.rift_source())
+            } else {
+                json!({"participant":file.participant,"entity_state":file.entity_state,"authored_profile":file.authored_profile})
+            };
+        }
+    }
+    for (companion, player) in added.into_iter().zip(builtin_players) {
+        assert_eq!(companion.role, "companion");
+        assert!(companion.builtin_starter);
+        assert_eq!(companion.starter_player_character_id.as_deref(), Some(player.artifact_id.as_str()));
+        assert_ne!(companion.artifact_id, player.artifact_id);
+        let row = if selection.party_template.is_some() {
+            let mut row = json!({"id":companion.artifact_id,"name":companion.name,"summary":companion.summary,"reusable":true,"profile_status":companion.profile_status(),"campaign_ready":companion.authored_profile.is_some()});
+            if let Some(profile) = companion.catalog_payload().get("source_profile").filter(|p| !p.is_null())
+            {
+                row["source_profile"] = profile.clone();
+            }
+            row
+        } else {
+            let mut row = sylvia_app::campaign_library_selection::participant_choice(
+                companion,
+                selection.entity_reference.as_ref(),
+            );
+            row.insert("label".into(), json!(companion.name));
+            row.insert("starter_preview".into(),json!({"authored_profile":companion.authored_profile,"participant":companion.participant,"entity_state":companion.entity_state}));
+            Json::Object(row)
+        };
+        shape["party_options"]["companions"].as_array_mut().unwrap().push(row);
+        shape["participants"].as_array_mut().unwrap().push(json!(companion.artifact_id));
+        shape["builtin"].as_array_mut().unwrap().push(json!(true));
+    }
+    expected
+}
+
 fn check(failures: &mut Vec<String>, label: String, actual: Json, expected: &Json) {
     if actual != *expected {
         let shown: String = actual.to_string().chars().take(900).collect();
@@ -82,7 +141,8 @@ fn selection_matches_python() {
     assert_eq!(archives["cart"].closure, vectors["cart_closure"].as_str().unwrap());
     let work = fresh_work("selection-vectors");
     let storage = work.join("storage");
-    let (sibling, saved) = selection_owner::storage(&bundled, &root, &storage, &archives["cart"]);
+    let (sibling, saved) =
+        selection_owner::storage(&bundled, &root.join(SHIPPED_0_4_1), &storage, &archives["cart"]);
     assert_eq!(sibling, vectors["sibling"]);
     assert_eq!(json!(saved), vectors["saved"]);
 
@@ -108,6 +168,10 @@ fn selection_matches_python() {
         } else {
             resolve_campaign_library_selection(&owner, &bundled, &storage, candidate_id, setting_id, plan_id)
         };
+        let expected = match &result {
+            Ok(selection) => with_party_choices(selection, case["outcome"].clone()),
+            Err(_) => case["outcome"].clone(),
+        };
         let outcome = match result.and_then(|selection| selection_shape(&selection, &bundled)) {
             Ok(shape) => json!(["ok", shape]),
             Err(error) => error_of(&error, &work),
@@ -116,7 +180,7 @@ fn selection_matches_python() {
             "{} {} {} {plan_id} {candidate_id} {setting_id} {}",
             case["kind"], case["owner"], case["variant"], case["setup"]
         );
-        check(&mut failures, label.clone(), outcome, &case["outcome"]);
+        check(&mut failures, label.clone(), outcome, &expected);
         check(
             &mut failures,
             format!("{label} installs"),

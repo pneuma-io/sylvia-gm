@@ -11,10 +11,10 @@ use sylvia_agent::stateless_mcp::ModelMechanicsTool;
 use sylvia_app::authority::{content_reads, guided, player_reads, snapshots};
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::authority::{
-    CampaignConstructionBasis, CampaignDisplaySnapshot, CampaignIndexEntry, CampaignSnapshot,
-    CanonicalReplay, ModelDecisionBoundary,
+    CampaignConstructionBasis, CampaignDisplaySnapshot, CampaignHead, CampaignIndexEntry, CampaignSnapshot,
+    CanonicalEvent, CanonicalReplay, ModelDecisionBoundary,
 };
-use sylvia_domain::session::SessionContext;
+use sylvia_domain::session::{SessionContext, SessionMessage};
 use sylvia_provider::BoxFuture;
 use sylvia_store::{StoreError, StoreHandle};
 
@@ -26,6 +26,7 @@ fn coded(error: StoreError) -> CodedError {
 #[derive(Debug, Clone)]
 pub struct OwnerReads {
     store: StoreHandle,
+    pub(crate) reads: sylvia_app::authority::campaign_reads::CampaignReads,
     /// This owner's own identity, which `execute_action` checks a command's owner against.
     owner_id: String,
 }
@@ -33,7 +34,11 @@ pub struct OwnerReads {
 impl OwnerReads {
     /// The reads of the owner `owner_id`, which may also execute its mechanics.
     pub fn for_owner(store: StoreHandle, owner_id: impl Into<String>) -> Self {
-        Self { store, owner_id: owner_id.into() }
+        Self {
+            reads: sylvia_app::authority::campaign_reads::CampaignReads::new(store.clone()),
+            store,
+            owner_id: owner_id.into(),
+        }
     }
 
     /// This owner's own identity.
@@ -105,6 +110,16 @@ impl OpeningReads for OwnerReads {
         Box::pin(async move { self.store.session_context(session_id).await.map_err(coded) })
     }
 
+    fn session_evidence<'a>(
+        &'a self,
+        session_id: &'a str,
+        content_kinds: &'a [&'a str],
+    ) -> BoxFuture<'a, CodedResult<Vec<SessionMessage>>> {
+        Box::pin(async move {
+            self.store.session_evidence_of_kinds(session_id, content_kinds).await.map_err(coded)
+        })
+    }
+
     fn model_context_owner<'a>(
         &'a self,
         campaign_id: &'a str,
@@ -174,9 +189,7 @@ impl OpeningReads for OwnerReads {
         &'a self,
         campaign_id: &'a str,
     ) -> BoxFuture<'a, CodedResult<(CampaignDisplaySnapshot, Option<ModelDecisionBoundary>)>> {
-        Box::pin(
-            async move { snapshots::model_context_snapshot(&self.store, campaign_id).await.map_err(coded) },
-        )
+        Box::pin(async move { self.reads.model_context_snapshot(campaign_id).await.map_err(coded) })
     }
 
     fn campaign_knowledge_catalog<'a>(&'a self, session_id: &'a str) -> BoxFuture<'a, CodedResult<JsonMap>> {
@@ -203,6 +216,20 @@ impl OpeningReads for OwnerReads {
 
     fn snapshot<'a>(&'a self, campaign_id: &'a str) -> BoxFuture<'a, CodedResult<CampaignSnapshot>> {
         Box::pin(async move { snapshots::snapshot(&self.store, campaign_id).await.map_err(coded) })
+    }
+
+    fn campaign_head<'a>(&'a self, campaign_id: &'a str) -> BoxFuture<'a, CodedResult<CampaignHead>> {
+        Box::pin(async move { self.reads.campaign_head(campaign_id).await.map_err(coded) })
+    }
+
+    fn campaign_action_events<'a>(
+        &'a self,
+        campaign_id: &'a str,
+        action_id: &'a str,
+    ) -> BoxFuture<'a, CodedResult<(CampaignHead, Vec<CanonicalEvent>)>> {
+        Box::pin(async move {
+            snapshots::campaign_action_events(&self.store, campaign_id, action_id).await.map_err(coded)
+        })
     }
 
     fn campaign_construction_basis<'a>(

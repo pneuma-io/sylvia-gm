@@ -204,11 +204,69 @@
     "type": "object",
     "description": "The Ruleset's ui/effects.json: palettes, sounds, recipes and lasting looks (docs/design/effects-system.md, section 8). Checked in full when the source is compiled."
    },
+   "player_changes": {
+    "$ref": "#/$defs/player_changes"
+   },
+   "state_kinds": {
+    "type": "object",
+    "description": "The kinds of state the tools read and write: each a JSON Schema subset (type, properties, items, additionalProperties, required) with the value limits enum, minimum, maximum, minLength, maxLength, minItems, maxItems and uniqueItems. The Ruleset check validates its contents.",
+    "additionalProperties": {
+     "type": "object"
+    }
+   },
+   "resources": {
+    "type": "object",
+    "maxProperties": 64,
+    "description": "The counted resources the tools spend (docs/reference/content-formats.md). The Ruleset check validates them against state_kinds.",
+    "propertyNames": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "additionalProperties": {
+     "$ref": "#/$defs/resource"
+    }
+   },
+   "action_guarantees": {
+    "type": "object",
+    "additionalProperties": true,
+    "description": "Copied to the runtime as is: the host's action guarantees (docs/design/engine-actions.md), among them the boundaries that begin a turn, end one and end a fight. The Ruleset check validates its contents."
+   },
    "tests": {
     "$ref": "urn:sylvia-gm:content:ruleset-tests:1"
    }
   },
   "$defs": {
+   "player_changes": {
+    "type": "array",
+    "maxItems": 20,
+    "description": "What each version changes for the player, newest version first, this version's own entry at the top. Sylvia shows the player the entries their campaign has not had, before they take the update. Keep the earlier versions' entries: a campaign may skip a version. Optional, and a version with nothing the player would notice needs no entry.",
+    "items": {
+     "type": "object",
+     "properties": {
+      "version": {
+       "type": "string",
+       "maxLength": 128,
+       "pattern": "^(?=[\\s\\S]*\\S)[^\\x00-\\x1f\\x7f-\\x9f\\u2028\\u2029]+$(?![\\s\\S])"
+      },
+      "lines": {
+       "type": "array",
+       "minItems": 1,
+       "maxItems": 5,
+       "items": {
+        "type": "string",
+         "maxLength": 200,
+        "pattern": "^(?=[\\s\\S]*\\S)[^\\x00-\\x1f\\x7f-\\x9f\\u2028\\u2029]+$(?![\\s\\S])",
+        "description": "One plain line: what the player can now do or will see, in the game's own words. No internal names, no line breaks."
+       }
+      }
+     },
+     "required": [
+      "version",
+      "lines"
+     ],
+     "additionalProperties": false
+    }
+   },
    "template": {
     "type": "string",
     "pattern": "^\\{[^{}]+\\}$(?![\\s\\S])"
@@ -1108,7 +1166,7 @@
      },
      "actions": {
       "type": "array",
-      "maxItems": 16,
+      "maxItems": 24,
       "items": {
        "$ref": "#/$defs/action"
       },
@@ -1291,9 +1349,7 @@
       "additionalProperties": false,
       "required": [
        "id",
-       "label",
-       "intent",
-       "params"
+       "label"
       ],
       "properties": {
        "id": {
@@ -1337,6 +1393,7 @@
           "link",
           "node",
           "orientation",
+          "party",
           "path",
           "piece",
           "remote_function",
@@ -1344,6 +1401,7 @@
           "slot",
           "spell",
           "target",
+          "targets",
           "zone"
          ]
         }
@@ -1366,8 +1424,130 @@
         "maxLength": 64,
         "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
         "description": "Coordinate map actor binding reads this entity metadata field."
+       },
+       "granted_when": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2000,
+        "description": "Who has this control at all: an expression over the character (actor, the participant's record, and actor_state, its entity). A character for whom it is false isn't shown the control."
+       },
+       "choices": {
+        "type": "object",
+        "minProperties": 1,
+        "maxProperties": 16,
+        "description": "Where each tool input the player picks gets its values: from a list (from, with each value's label) or a bounded number (range). The owner runs the tool's preconditions for each value.",
+        "propertyNames": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 64,
+         "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+        },
+        "additionalProperties": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "from": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 2000
+          },
+          "label": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 2000
+          },
+          "range": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "min",
+            "max"
+           ],
+           "properties": {
+            "min": {
+             "type": "string",
+             "minLength": 1,
+             "maxLength": 2000
+            },
+            "max": {
+             "type": "string",
+             "minLength": 1,
+             "maxLength": 2000
+            }
+           }
+          }
+         }
+        }
+       },
+       "say": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "pattern": "^[^\\u000a\\u000d]*$",
+        "description": "Words a message action puts in the player\u2019s message box for the GM; it runs no tool."
+       },
+       "cost": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "description": "What taking the action costs, so the panels can say in words why it can\u2019t be taken now. The tool\u2019s own checks still decide.",
+        "properties": {
+         "economy": {
+          "enum": [
+           "action",
+           "bonus_action",
+           "reaction",
+           "movement",
+           "none"
+          ]
+         },
+         "resource": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+         },
+         "item": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+         },
+         "class": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+         },
+         "when": {
+          "enum": [
+           "own_turn",
+           "in_combat",
+           "outside_combat",
+           "any"
+          ]
+         }
+        }
        }
-      }
+      },
+      "anyOf": [
+       {
+        "required": [
+         "intent",
+         "params"
+        ]
+       },
+       {
+        "required": [
+         "say"
+        ],
+        "not": {
+         "required": [
+          "intent"
+         ]
+        }
+       }
+      ]
      }
     },
     "allOf": [
@@ -1415,7 +1595,9 @@
              "enum": [
               "actor",
               "target",
+              "targets",
               "aim_point",
+              "orientation",
               "declared_action",
               "spell",
               "slot"
@@ -1447,7 +1629,8 @@
            "bindings": {
             "additionalProperties": {
              "enum": [
-              "actor"
+              "actor",
+              "party"
              ]
             }
            }
@@ -1606,6 +1789,16 @@
           }
          ]
         }
+       },
+       {
+        "$ref": "#/$defs/template"
+       }
+      ]
+     },
+     "spends": {
+      "anyOf": [
+       {
+        "$ref": "#/$defs/spends"
        },
        {
         "$ref": "#/$defs/template"
@@ -1778,6 +1971,17 @@
         "type": "object",
         "description": "Open runtime item schema.",
         "additionalProperties": true
+       },
+       {
+        "$ref": "#/$defs/template"
+       }
+      ]
+     },
+     "kind": {
+      "anyOf": [
+       {
+        "type": "string",
+        "minLength": 1
        },
        {
         "$ref": "#/$defs/template"
@@ -2179,6 +2383,13 @@
       },
       "description": "Ordered Ruleset calculations; authored inputs cannot set their outputs."
      },
+     "entity_kind": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+      "description": "The kind in state_kinds that describes this participant's entity in full. entity_state_schema is the part creation and the player see, and allows nothing the kind does not."
+     },
      "initial_state_validation": {
       "type": "object",
       "required": [
@@ -2210,6 +2421,9 @@
     },
     "additionalProperties": false,
     "dependentRequired": {
+     "entity_kind": [
+      "entity_state_schema"
+     ],
      "entity_state_schema": [
       "initial_state_calculations"
      ],
@@ -2254,6 +2468,240 @@
        }
       }
      }
+    }
+   },
+   "resource": {
+    "type": "object",
+    "description": "A counted resource a tool spends: the field of a state kind that holds the count. The engine spends it, refreshes it and states its cost; a tool writes the field only through spends, granted_by or the refresh. The Ruleset check validates its contents.",
+    "required": [
+     "label",
+     "kind",
+     "field"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "label": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "description": "The resource's name in the player's words."
+     },
+     "kind": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "The state kind (state_kinds) of the entity that holds the resource."
+     },
+     "field": {
+      "type": "string",
+      "maxLength": 200,
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$",
+      "description": "The kind's field that holds the count: an integer, or a map of integers when keyed."
+     },
+     "keyed": {
+      "type": "boolean",
+      "description": "One count per key (a map of integers); a spend names the tool input that picks the key."
+     },
+     "refresh": {
+      "type": "object",
+      "required": [
+       "at",
+       "to"
+      ],
+      "additionalProperties": false,
+      "description": "When the engine sets the count, and to what.",
+      "properties": {
+       "at": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$",
+        "description": "When: turn_start, the holder's own turn start."
+       },
+       "to": {
+        "description": "The count: a number, or an expression over actor_state (the holder's entity).",
+        "anyOf": [
+         {
+          "type": "integer",
+          "minimum": 0
+         },
+         {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+         }
+        ]
+       }
+      }
+     },
+     "refill": {
+      "description": "Paying with none left first converts another resource of the same holder. A list is tried in the author's order: the first source that can pay is the one converted.",
+      "anyOf": [
+       {
+        "$ref": "#/$defs/resource_refill"
+       },
+       {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 8,
+        "items": {
+         "$ref": "#/$defs/resource_refill"
+        }
+       }
+      ]
+     },
+     "granted_by": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9_]*$"
+      },
+      "description": "The tools that may give the resource back (a rest, a feature): each must write the field."
+     }
+    }
+   },
+   "resource_refill": {
+    "type": "object",
+    "required": [
+     "from",
+     "spend",
+     "gives"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "from": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "The resource converted."
+     },
+     "spend": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "How much of it one refill takes."
+     },
+     "gives": {
+      "description": "How many one refill gives: a number, or an expression over actor_state.",
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 0
+       },
+       {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+       }
+      ]
+     }
+    },
+    "description": "One source: spend of it gives this many."
+   },
+   "resource_payment": {
+    "type": "object",
+    "required": [
+     "resource",
+     "amount",
+     "holder"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "resource": {
+      "description": "The resource paid.",
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$"
+       },
+       {
+        "$ref": "#/$defs/template"
+       }
+      ]
+     },
+     "amount": {
+      "description": "How much: a positive number, or the name of an integer input of the tool or an integer measured fact it declares.",
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 1
+       },
+       {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$"
+       },
+       {
+        "$ref": "#/$defs/template"
+       }
+      ]
+     },
+     "holder": {
+      "description": "The tool input that holds the resource; its kind is the resource's.",
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$"
+       },
+       {
+        "$ref": "#/$defs/template"
+       }
+      ]
+     },
+     "key": {
+      "description": "For a keyed resource: the tool input that picks the count.",
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$"
+       },
+       {
+        "$ref": "#/$defs/template"
+       }
+      ]
+     },
+     "when": {
+      "description": "The condition under which this payment is part of the cost, over the tool's inputs and definitions. When it is false the payment isn't charged or stated, and one_of passes over it. Without one it always applies.",
+      "anyOf": [
+       {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+       },
+       {
+        "$ref": "#/$defs/template"
+       }
+      ]
+     }
+    }
+   },
+   "spends": {
+    "type": "array",
+    "maxItems": 8,
+    "description": "What the tool costs. The engine checks it after the preconditions, spends it before the effects and undoes it if the tool is refused. An empty list says the tool costs nothing, though it may run one that has a cost.",
+    "items": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/resource_payment"
+      },
+      {
+       "type": "object",
+       "required": [
+        "one_of"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "one_of": {
+         "type": "array",
+         "minItems": 2,
+         "maxItems": 8,
+         "items": {
+          "$ref": "#/$defs/resource_payment"
+         },
+         "description": "Alternatives in the author's order: the first the holder can pay pays. The player doesn't choose."
+        }
+       }
+      },
+      {
+       "$ref": "#/$defs/template"
+      }
+     ]
     }
    }
   }

@@ -3,6 +3,8 @@
 //! starting grants and schema bounds on the starting-grant characters, and the character rules'
 //! own contracts and prepared programs.
 
+mod shipped;
+
 use serde_json::json;
 use sylvia_app::character_rules::{prepare_character_rules, verify_character_rules};
 use sylvia_app::initial_character_state::{
@@ -18,9 +20,11 @@ fn vectors() -> Json {
     json::loads(include_str!("vectors/character_state_vectors.json")).expect("vector file is valid JSON")
 }
 
+/// A repository file as 0.4.1 shipped it (SRD Lite's record and starters).
 fn repository_json(path: &str) -> Json {
-    let full = format!("{}/../../{path}", env!("CARGO_MANIFEST_DIR"));
-    json::loads(&std::fs::read_to_string(&full).unwrap_or_else(|error| panic!("{full}: {error}"))).unwrap()
+    let full = shipped::recorded(path);
+    json::loads(&std::fs::read_to_string(&full).unwrap_or_else(|error| panic!("{}: {error}", full.display())))
+        .unwrap()
 }
 
 /// The generator's `apply(document, edits)`.

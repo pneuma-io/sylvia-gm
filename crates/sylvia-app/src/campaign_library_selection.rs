@@ -116,6 +116,11 @@ pub trait SelectionOwner: ReferenceOwner {
     ) -> Result<Vec<ParticipantArtifactDeclaration>, Self::Error>;
     /// The written archive bytes.
     fn export_package_candidate(&self, candidate_id: &str) -> Result<Vec<u8>, Self::Error>;
+    /// Whether a published candidate already holds this exact package. Every publication admits
+    /// its packages first, so the same identity's runtime passed the same checks.
+    fn holds_published_package(&self, _identity: (&str, &str, &str)) -> Result<bool, Self::Error> {
+        Ok(false)
+    }
 }
 
 impl SelectionOwner for AuthorityStore {
@@ -132,6 +137,9 @@ impl SelectionOwner for AuthorityStore {
         let mut archive = Vec::new();
         crate::authority::portable::export_package_candidate_on(self, candidate_id, &mut archive)?;
         Ok(archive)
+    }
+    fn holds_published_package(&self, identity: (&str, &str, &str)) -> Result<bool, StoreError> {
+        AuthorityStore::holds_published_package(self, identity)
     }
 }
 
@@ -216,7 +224,8 @@ impl<O: LibraryOwner> CampaignLibrarySelection<'_, O> {
         let row_for = |item: &ReusableParticipant| -> JsonMap {
             let mut row = participant_choice(item, self.entity_reference.as_ref());
             row.insert("label".into(), Json::from(item.name.as_str()));
-            if item.builtin_starter {
+            // The player's own Player Characters show the same preview as the built-in starters.
+            if item.builtin_starter || item.role == "player_character" {
                 row.insert(
                     "starter_preview".into(),
                     json!({
@@ -590,10 +599,10 @@ pub fn resolve_campaign_library_selection<'a, O: SelectionOwner>(
                 None,
             )?);
         }
-        // A Plan whose party needs companions also offers the built-in starters as companions,
+        // A Plan whose party takes companions also offers the built-in starters as companions,
         // after the player's own.
         let policy = parse_starting_party_policy(&selection.plan.plan.payload["starting_party"])?;
-        if policy.custom_companion_minimum > 0 {
+        if policy.custom_companion_maximum > 0 {
             for declaration in &declarations {
                 participants.extend(bundled_starter_companions(
                     storage_root,

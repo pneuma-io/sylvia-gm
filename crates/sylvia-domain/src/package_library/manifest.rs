@@ -16,6 +16,7 @@ use crate::starting_state::{
     STARTING_STATE_FEATURE,
 };
 use serde_json::json;
+use std::collections::BTreeMap;
 use sylvia_base::text::{casefold, repr};
 use sylvia_base::{Json, JsonMap};
 
@@ -89,9 +90,18 @@ impl Renderer {
     fn selections(self) -> Option<&'static [&'static str]> {
         Some(match self {
             Self::PieceTable => &["piece"],
-            Self::Party | Self::UnitList => &["actor"],
+            Self::Party | Self::UnitList => &["actor", "party"],
             Self::Inventory => &["actor", "declared_action"],
-            Self::CoordinateMap => &["actor", "target", "aim_point", "declared_action", "spell", "slot"],
+            Self::CoordinateMap => &[
+                "actor",
+                "target",
+                "targets",
+                "aim_point",
+                "orientation",
+                "declared_action",
+                "spell",
+                "slot",
+            ],
             Self::TacticalGrid => TACTICAL_UI_DYNAMIC_SELECTIONS,
             Self::NetworkGraph => NETWORK_UI_DYNAMIC_SELECTIONS,
             Self::Encounter | Self::Objectives | Self::KeyValue | Self::Text => return None,
@@ -100,6 +110,46 @@ impl Renderer {
 }
 
 const UI_PLACEMENTS: &[&str] = &["docked", "floating", "window"];
+/// The most actions one surface may declare.
+const MAX_SURFACE_ACTIONS: usize = 24;
+/// What a panel action's declared cost may say. The panels read it to explain, in the player's
+/// words, why the action can't be taken now; the package tool's own checks still decide.
+const ACTION_COST_KEYS: &[&str] = &["economy", "resource", "item", "when", "class"];
+const ACTION_ECONOMIES: &[&str] = &["action", "bonus_action", "reaction", "movement", "none"];
+const ACTION_WHEN: &[&str] = &["own_turn", "in_combat", "outside_combat", "any"];
+/// What a rules action may declare about who has it and where its choices come from.
+const CONTROL_DECLARATION_KEYS: &[&str] = &["granted_when", "choices"];
+
+fn validate_action_cost(cost: &Json) -> DomainResult<()> {
+    let cost = object(cost, "UI surface action cost")?;
+    let invalid = || self::value("UI surface action cost is invalid");
+    if cost.is_empty() || cost.keys().any(|key| !ACTION_COST_KEYS.contains(&key.as_str())) {
+        return Err(invalid());
+    }
+    if cost.get("economy").is_some_and(|economy| !text_in(economy, ACTION_ECONOMIES))
+        || cost.get("when").is_some_and(|when| !text_in(when, ACTION_WHEN))
+    {
+        return Err(invalid());
+    }
+    for key in ["resource", "item", "class"] {
+        if let Some(value) = cost.get(key) {
+            validate_authority_identity_value(value, "UI surface action cost", false)?;
+        }
+    }
+    Ok(())
+}
+
+/// The words a message action puts in the player's message box: one short plain line.
+fn validate_action_say(say: &Json) -> DomainResult<()> {
+    match say.as_str() {
+        Some(text)
+            if !text.trim().is_empty() && text.chars().count() <= 200 && !text.contains(['\n', '\r']) =>
+        {
+            Ok(())
+        }
+        _ => Err(self::value("UI surface action message is invalid")),
+    }
+}
 pub const TACTICAL_UI_DYNAMIC_SELECTIONS: &[&str] = &[
     "actor",
     "zone",
@@ -229,6 +279,10 @@ pub struct ParticipantArtifactDeclaration {
     pub entity_state_schema: Option<JsonMap>,
     pub initial_state_calculations: Vec<JsonMap>,
     pub initial_state_validation: Option<JsonMap>,
+    /// The kind in the runtime's `state_kinds` that describes this participant's entity in full:
+    /// every field its tools keep, where `entity_state_schema` is what creation and the player
+    /// see. Outside the schema hash, so naming it moves no saved character's schema identity.
+    pub entity_kind: Option<String>,
 }
 
 impl ParticipantArtifactDeclaration {
@@ -260,8 +314,22 @@ impl ParticipantArtifactDeclaration {
             entity_state_schema,
             initial_state_calculations,
             initial_state_validation,
+            entity_kind: None,
         })
     }
+
+    /// The declaration naming `entity_kind` as its entity's full kind.
+    pub fn with_entity_kind(self, entity_kind: Option<String>) -> Self {
+        Self { entity_kind, ..self }
+    }
+}
+
+/// Whether `name` can name a state kind: lowercase letters, digits and underscores, starting with
+/// a letter.
+fn is_state_kind_name(name: &str) -> bool {
+    let mut chars = name.chars();
+    chars.next().is_some_and(|c| c.is_ascii_lowercase())
+        && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
 }
 
 /// One validated package record (`PackageManifest`).
@@ -293,6 +361,20 @@ impl PackageManifest {
     /// The package's identity: id, version and content SHA-256.
     pub fn identity(&self) -> (&str, &str, &str) {
         (&self.package_id, &self.version, &self.content_sha256)
+    }
+
+    /// What the package calls each carried item, as its inventory panel declares it. A package may
+    /// declare none.
+    pub fn item_names(&self) -> BTreeMap<String, String> {
+        self.ui_surfaces
+            .iter()
+            .filter(|surface| surface.renderer_kind() == Some(Renderer::Inventory))
+            .filter_map(|surface| {
+                surface.source.as_ref()?.get("fields")?.pointer("/item_names/value")?.as_object()
+            })
+            .flatten()
+            .filter_map(|(item, name)| Some((item.clone(), name.as_str()?.to_owned())))
+            .collect()
     }
 }
 
@@ -651,7 +733,39 @@ fn ui_surface(value: &Json, capabilities: &[String], tools: &[String]) -> Domain
     let mut actions: Vec<JsonMap> = Vec::new();
     for action_value in array(&item["actions"], "UI surface actions")? {
         let action = object(action_value, "UI surface action")?;
+        // A message action only offers the player words for the GM; it runs no package tool.
+        if action.contains_key("say") && !action.contains_key("intent") {
+            let mut fields = vec!["id", "label", "say"];
+            if action.contains_key("cost") {
+                fields.push("cost");
+                validate_action_cost(&action["cost"])?;
+            }
+            if action.contains_key("granted_when") {
+                fields.push("granted_when");
+            }
+            exact_keys(action, &fields, "UI surface action")?;
+            validate_authority_identity_value(&action["id"], "UI surface action identity", false)?;
+            safe_small_label(&action["label"], "UI surface action label")?;
+            validate_action_say(&action["say"])?;
+            actions.push(action.clone());
+            continue;
+        }
         let mut action_fields = vec!["id", "label", "intent", "params"];
+        if action.contains_key("cost") {
+            action_fields.push("cost");
+            validate_action_cost(&action["cost"])?;
+        }
+        if action.contains_key("say") {
+            action_fields.push("say");
+            validate_action_say(&action["say"])?;
+        }
+        // Who has the control, and where its list choices come from. The panel declaration's
+        // schema holds their shape; the ruleset check holds what they say.
+        for key in CONTROL_DECLARATION_KEYS {
+            if action.contains_key(*key) {
+                action_fields.push(key);
+            }
+        }
         let binding_values: Option<Vec<&Json>> = match action.get("bindings") {
             Some(Json::Object(bindings)) => Some(bindings.values().collect()),
             _ => None,
@@ -674,7 +788,7 @@ fn ui_surface(value: &Json, capabilities: &[String], tools: &[String]) -> Domain
                 == action.get("actor_reference").unwrap_or(&Json::Null);
             if renderer != Renderer::CoordinateMap
                 || binding_values.is_none()
-                || !bound("target")
+                || !(bound("target") || bound("targets"))
                 || !same_reference
             {
                 return Err(self::value("Target references require the coordinate map actor reference"));
@@ -682,6 +796,9 @@ fn ui_surface(value: &Json, capabilities: &[String], tools: &[String]) -> Domain
         }
         if (bound("spell") || bound("slot")) && !(bound("spell") && bound("slot") && bound("actor")) {
             return Err(self::value("A cast choice binds its spell, its slot and the acting actor"));
+        }
+        if bound("targets") && (!bound("spell") || bound("target")) {
+            return Err(self::value("A recipient list requires a cast choice without a single target"));
         }
         if action.contains_key("spatial_preview") {
             action_fields.push("spatial_preview");
@@ -727,8 +844,12 @@ fn ui_surface(value: &Json, capabilities: &[String], tools: &[String]) -> Domain
                 }
             }
             if !invalid && distinct(&values).len() != bindings.len() {
-                let actor_exception = renderer == Renderer::CoordinateMap
-                    && action.get("actor_reference").and_then(Json::as_str).is_some_and(|r| !r.is_empty())
+                // Only the acting character may fill several parameters (a tool that reads both the
+                // character and its state): on a map that names its actor, and on a Character panel.
+                let names_actor =
+                    action.get("actor_reference").and_then(Json::as_str).is_some_and(|r| !r.is_empty());
+                let actor_exception = (renderer == Renderer::UnitList
+                    || (renderer == Renderer::CoordinateMap && names_actor))
                     && values.iter().all(|source| {
                         source.as_str() == Some("actor")
                             || values.iter().filter(|other| *other == source).count() == 1
@@ -748,7 +869,7 @@ fn ui_surface(value: &Json, capabilities: &[String], tools: &[String]) -> Domain
         }
         actions.push(action.clone());
     }
-    if actions.len() > 16 {
+    if actions.len() > MAX_SURFACE_ACTIONS {
         return Err(self::value("UI surface declares too many actions"));
     }
     let mut actor_references: Vec<Json> = Vec::new();
@@ -1017,6 +1138,19 @@ pub fn manifest_from_record(
         if validation.is_some() {
             expected.push("initial_state_validation");
         }
+        // The kind in the runtime's state_kinds that describes the participant's entity in full;
+        // its entity-state schema is what creation and the player see, and fits within it.
+        let entity_kind = match item.get("entity_kind") {
+            None => None,
+            Some(_) if !has_state_contract => {
+                return Err(value("A participant's entity kind requires its entity-state schema"))
+            }
+            Some(Json::String(name)) if is_state_kind_name(name) => Some(name.clone()),
+            Some(_) => return Err(value("Participant artifact entity kind is not a lowercase name")),
+        };
+        if entity_kind.is_some() {
+            expected.push("entity_kind");
+        }
         exact_keys(item, &expected, "Participant artifact")?;
         let schema = object(&item["schema"], "Participant artifact schema")?;
         let entity_state_schema = if has_state_contract {
@@ -1055,15 +1189,18 @@ pub fn manifest_from_record(
         {
             return Err(value("Participant artifact schema hash does not match canonical schema"));
         }
-        participant_artifacts.push(ParticipantArtifactDeclaration::new(
-            &item["kind"],
-            &item["schema_id"],
-            &item["schema_sha256"],
-            schema.clone(),
-            entity_state_schema,
-            calculations,
-            validation,
-        )?);
+        participant_artifacts.push(
+            ParticipantArtifactDeclaration::new(
+                &item["kind"],
+                &item["schema_id"],
+                &item["schema_sha256"],
+                schema.clone(),
+                entity_state_schema,
+                calculations,
+                validation,
+            )?
+            .with_entity_kind(entity_kind),
+        );
     }
     let mut kinds: Vec<&str> = participant_artifacts.iter().map(|item| item.kind.as_str()).collect();
     kinds.sort_unstable();
@@ -1161,4 +1298,165 @@ fn surfaces(
         return Err(value("Package surface identities must be unique"));
     }
     Ok(values)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{manifest_from_record, ui_surface};
+    use serde_json::{json, Value as Json};
+
+    /// A participant artifact may name the kind describing its entity in full. The name is outside
+    /// the schema hash, so the artifact's schema identity stays as it was; a name that isn't a
+    /// lowercase name is refused.
+    #[test]
+    fn a_participant_artifact_may_name_its_entity_kind() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../rulesets/srd-lite/package-record.json");
+        let mut record: Json = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        let seal = |record: &mut Json| {
+            let root = super::super::content_root_for_record(record.as_object().unwrap());
+            record["content_sha256"] = json!(root);
+        };
+        let named = |record: &mut Json, kind: Json| {
+            record["participant_artifacts"][0]["entity_kind"] = kind;
+            seal(record);
+        };
+        record["participant_artifacts"][0].as_object_mut().unwrap().remove("entity_kind");
+        seal(&mut record);
+        let before = manifest_from_record(&record, None).expect("no entity kind");
+        assert_eq!(before.participant_artifacts[0].entity_kind, None);
+        named(&mut record, json!("hero_2"));
+        let after = manifest_from_record(&record, None).expect("a named entity kind");
+        let (old, new) = (&before.participant_artifacts[0], &after.participant_artifacts[0]);
+        assert_eq!(new.entity_kind.as_deref(), Some("hero_2"));
+        assert_eq!(new.schema_sha256, old.schema_sha256);
+        assert_eq!(old.fields_added_by(new), Some(vec![]), "naming the kind changes no saved character");
+        for bad in [json!("Hero"), json!(""), json!(3), json!("2nd")] {
+            named(&mut record, bad.clone());
+            assert!(manifest_from_record(&record, None).is_err(), "{bad}");
+        }
+    }
+
+    /// SRD Lite's shipped Character surface, with its capabilities and tools.
+    fn shipped_character() -> (Json, Vec<String>, Vec<String>) {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../rulesets/srd-lite/package-record.json");
+        let record: Json = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        let surface =
+            record["ui_surfaces"].as_array().unwrap().iter().find(|s| s["id"] == "dnd-character").unwrap();
+        let tools = record["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| t["name"].as_str().unwrap().to_owned())
+            .collect();
+        let capabilities = vec![surface["capability"].as_str().unwrap().to_owned()];
+        (surface.clone(), capabilities, tools)
+    }
+
+    fn with_action(action: Json) -> Json {
+        let (mut surface, _, _) = shipped_character();
+        surface["actions"] = json!([action]);
+        surface
+    }
+
+    fn admitted(surface: &Json) -> bool {
+        let (_, capabilities, tools) = shipped_character();
+        ui_surface(surface, &capabilities, &tools).is_ok()
+    }
+
+    /// A message action carries only its words and an optional cost; a rules action may carry a
+    /// cost and words too. Unknown cost keys or values, and words that aren't one short line, are refused.
+    #[test]
+    fn message_actions_and_costs_are_checked() {
+        let (surface, capabilities, tools) = shipped_character();
+        ui_surface(&surface, &capabilities, &tools).expect("the shipped Character surface");
+        assert!(admitted(&with_action(
+            json!({"id": "rage", "label": "Rage", "say": "I use Rage.", "cost": {"resource": "rage"}})
+        )));
+        assert!(admitted(&with_action(json!({"id": "rage", "label": "Rage", "say": "I use Rage."}))));
+        assert!(!admitted(&with_action(
+            json!({"id": "rage", "label": "Rage", "say": "I use Rage.", "params": {}})
+        )));
+        assert!(!admitted(&with_action(json!({"id": "rage", "label": "Rage", "say": "Two\nlines"}))));
+        assert!(!admitted(&with_action(json!({"id": "rage", "label": "Rage", "say": " "}))));
+        assert!(!admitted(&with_action(json!({"id": "rage", "label": "Rage", "say": "x".repeat(201)}))));
+        assert!(!admitted(&with_action(
+            json!({"id": "rage", "label": "Rage", "say": "I rage.", "cost": {"economy": "free"}})
+        )));
+        assert!(!admitted(&with_action(
+            json!({"id": "rage", "label": "Rage", "say": "I rage.", "cost": {"when": "sometimes"}})
+        )));
+        assert!(!admitted(&with_action(
+            json!({"id": "rage", "label": "Rage", "say": "I rage.", "cost": {"price": 1}})
+        )));
+        assert!(!admitted(&with_action(
+            json!({"id": "rage", "label": "Rage", "say": "I rage.", "cost": {}})
+        )));
+    }
+
+    /// A Character panel action may give its character to several parameters; no other source
+    /// may repeat there, and a party panel still binds the actor once.
+    #[test]
+    fn a_character_panel_may_bind_its_actor_twice() {
+        let twice = json!({"id": "wind", "label": "Second Wind", "intent": "use_srd_second_wind", "params": {},
+                           "bindings": {"actor": "actor", "actor_state": "actor"}});
+        assert!(admitted(&with_action(twice.clone())));
+        let mut party = with_action(twice);
+        party["renderer"] = json!("party");
+        assert!(!admitted(&party));
+        let members = json!({"id": "rest", "label": "Rest", "intent": "use_srd_second_wind", "params": {},
+                             "bindings": {"a": "party", "b": "party"}});
+        assert!(!admitted(&with_action(members)));
+    }
+
+    /// A made-up crew panel whose one control raises a flag, with `action` as its action.
+    fn crew_panel(action: Json) -> Json {
+        json!({"id": "crew", "capability": "example.crew", "title": "Crew", "icon": "x",
+               "renderer": "unit_list", "source": {"kind": "literal", "value": {}}, "group": null,
+               "order": 0, "default_size": 180, "minimum_size": 96, "default_placement": "docked",
+               "allowed_placements": ["docked"], "actions": [action]})
+    }
+
+    fn crew_admitted(action: Json) -> bool {
+        ui_surface(&crew_panel(action), &["example.crew".to_owned()], &["raise_flag".to_owned()]).is_ok()
+    }
+
+    /// A control may say who has it and where its choices come from; their shapes are checked on
+    /// admission and what they say by the ruleset check.
+    #[test]
+    fn a_control_may_declare_who_has_it_and_its_choices() {
+        let control = |extra: Json| {
+            let mut action = json!({"id": "raise", "label": "Raise a flag", "intent": "raise_flag", "params": {},
+                                    "bindings": {"sailor": "actor"}});
+            for (key, value) in extra.as_object().unwrap() {
+                action[key] = value.clone();
+            }
+            action
+        };
+        assert!(crew_admitted(control(json!({"granted_when": "actor.rank >= 1",
+            "choices": {"flag": {"from": "state.flags", "label": "value"},
+                        "height": {"range": {"min": "1", "max": "actor.rank"}}}}))));
+        assert!(crew_admitted(
+            json!({"id": "hail", "label": "Hail", "say": "I hail.", "granted_when": "true"})
+        ));
+        assert!(!crew_admitted(json!({"id": "hail", "label": "Hail", "say": "I hail.", "choices": {}})));
+        assert!(!crew_admitted(control(json!({"granted_when": ""}))));
+        assert!(!crew_admitted(control(json!({"granted_when": 1}))));
+        assert!(!crew_admitted(control(
+            json!({"choices": {"flag": {"from": "state.flags", "pick": "one"}}})
+        )));
+        assert!(!crew_admitted(control(json!({"choices": {"height": {"range": {"min": "1"}}}}))));
+    }
+
+    /// A surface may declare up to 24 actions.
+    #[test]
+    fn a_surface_declares_at_most_24_actions() {
+        let action = |index: usize| json!({"id": format!("say-{index}"), "label": "Say", "say": "Hello."});
+        let mut surface = with_action(action(0));
+        surface["actions"] = Json::Array((0..24).map(action).collect());
+        assert!(admitted(&surface));
+        surface["actions"] = Json::Array((0..25).map(action).collect());
+        assert!(!admitted(&surface));
+    }
 }

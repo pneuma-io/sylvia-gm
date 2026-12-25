@@ -93,7 +93,9 @@ untruncated paths of 2 to 1,024 finite three-dimensional points within map bound
 The player-spatial bridge computes this drawing; full-scene preflight context is never exported.
 Only map identity/revision, points, cost and found/truncated flags reach the renderer. Snapshot
 hashes, evidence, query inputs, metadata and hidden geometry remain private. This declaration
-is separate from query-based `map_preview` and cannot be combined with it.
+is separate from query-based `map_preview` and cannot be combined with it. An action that
+declares a preflight and none of `preview`, `map_preview` and `preflight_path` has nothing of its
+own to draw, so a panel action's `spatial_preview` line stays.
 Nested state and participant scene reads use the same visible membership as spatial
 queries, including deterministic preflights. Mechanical metadata on visible rows stays
 inside Ruleset evaluation so actor references and visible terrain costs remain usable;
@@ -150,7 +152,7 @@ converted. Declare or repair missing categories explicitly through the existing 
 | `spatial_scene` | Structured scene; spatial admission and later party-placement checks. |
 | `tactical_grid_source` | Map source declaration; package and Plan spatial admission. |
 | `interview_contribution` | Authored questions; owner-kind, question identity and reference checks. |
-| `portable_campaign_export` | Existing campaign archive manifest; export/recovery codec, exact closure, excluded private content and integrity checks. |
+| `portable_campaign_export` | Existing campaign archive manifest; export/recovery codec, exact closure, excluded private content and integrity checks. A campaign started before 0.5 keeps the copy of each party card it saved, with any settings of another app the card held, and exporting it includes that copy. |
 | `portable_campaign_export_v2` | Existing format-2 campaign archive manifest when saved thinking is explicitly included; requires `provider-private.jsonl` and the existing private-record codec. |
 
 `character_creation` is contextual. In a character or Plan chat, retrieve it from
@@ -182,6 +184,258 @@ Safely readable invalid package and Plan imports can open a separate repair copy
 through Fix with Builder. `check_import_repair` and `publish_import_repair` retain
 normal admission. Archive safety failures cannot be bypassed by repair.
 
+## What an update may change
+
+A saved campaign keeps the Ruleset version it has until the player takes an update. The update is
+refused when a saved campaign could hold or name something the new version no longer fits. For an
+action's inputs the question is the same at every depth, for the input itself, the fields of an
+object inside it and the items of a list: is every call that was valid before still valid?
+
+| Change | A tool's own input | A field inside an input |
+| --- | --- | --- |
+| Stops being required | Accepted | Accepted |
+| Optional one added | Accepted | Accepted where the object sets `additionalProperties: false` |
+| Required one added, or an optional one made required | Stops | Stops |
+| Optional one dropped | Accepted | Stops |
+| Required one dropped | Stops | Stops |
+| Choices added to a text, or its list removed | Accepted | Accepted |
+| A choice removed from a list | Stops | Stops |
+| Typed for the first time: any text gets a list, or a bare `type: object` gets its shape | Accepted | Accepted |
+| Type changed, or a limit raised or lowered | Stops | Stops |
+| `oneOf`, `anyOf`, `allOf` or `additionalProperties` changed | Stops | Stops |
+| Description changed | Accepted | Accepted |
+| A Sylvia annotation (`x-sylvia-gm-...`) changed | Accepted | Stops |
+
+How an action works is not compared: its effects, costs, `pre_conditions` and narrative may change, and
+so may the values in `definitions`. Actions, definitions and panels may be added. What a saved
+campaign can name stays: public actions, definitions and their fields, procedures, resources and
+panels. A source document the package cites may be added, and may have a new version and hash, as a
+Ruleset's own `ruleset-source.yaml` and a Setting's own files have in every revision; one that goes,
+or whose id, document id, media type or licence changes, stops the update.
+
+A character contract keeps its schema, its saved state fields and its `initial_state_calculations`.
+The saved state may gain optional fields. `initial_state_validation` may change in any way, or come or
+go: it checks a character being made, loaded from a file or placed in a new campaign, and never one
+already in a campaign. So the new version's actions must still work for a saved character the new
+check would refuse, such as one without a choice it now asks for. A stricter check can refuse an older
+character file when it is loaded for a new campaign.
+
+Two rows are exceptions to the question. A dropped optional input is ignored if a saved call still
+passes it; a dropped field isn't, because a saved object is passed on whole. A value typed for the first time can be refused later, if a campaign saved one that the
+new type leaves out, so list every value the old rules took.
+
+The lines about what a version changes for the player (`player_changes`, below) may be added, changed
+or dropped.
+
+To retire a choice, don't remove it from its list:
+
+- **A spell** on an input with `x-sylvia-gm-castable-spells` can be hidden: the Game Master sees only
+  the spells a character can cast, so one that nobody can prepare isn't offered.
+- **Any other choice** can't be hidden. Keep it in the list, leave it out of the control's `choices`,
+  and refuse it with a `reason` in the tool's `pre_conditions`.
+
+## What a version changes for the player
+
+A Ruleset may say, in its author's words, what each version changes for the player. Sylvia shows the
+lines in the preview, before the player takes the update. In `ruleset-source.yaml`, newest first:
+
+```yaml
+player_changes:
+- version: 1.2.0
+  lines:
+  - You can ring the bell twice.
+- version: 1.1.0
+  lines:
+  - The bell rings louder.
+```
+
+It compiles to `ui/player-changes.json`, the same list as JSON. A package made without a Ruleset source
+carries that file directly, linked in its content declarations like its other files.
+
+- **Limits:** at most 20 versions, each once, with one to five lines of at most 200 characters. A line
+  has no line break. This version's own entry, when there is one, comes first.
+- **Keep the earlier entries.** A campaign may skip a version, and Sylvia has only the newest one's
+  file to read. The player sees the list from the top down to the first version the campaign already
+  has: the one it's on, or one that version's own file names.
+- **It's optional.** A version without lines previews as it always did, and a file that breaks a limit
+  shows nothing. Neither stops an update.
+- **They're the author's own words.** Nothing checks them against what the version changes. Sylvia
+  shows them as plain text, beside its own list of the changes.
+- **They're in no standing prompt and no tool's description.** The Game Master and the Builder can open
+  the file as they can any other file of the Ruleset.
+
+The Ruleset check reports a finished package's file that breaks a limit as `player_changes_invalid`.
+
+## Who has a control, and where its choices come from
+
+A panel action (a control) says who has it with `granted_when`: an expression over the
+character, reading only `actor` (the participant's record) and `actor_state` (its entity).
+A character for whom it is false isn't offered the control; write `"true"` when every
+character has it. It answers "who has this", never "can it be done now": that is the
+tool's own preconditions.
+
+Each tool input the player picks gets a `choices` entry: `from`, an expression giving the
+list of values, with `label` giving each value's player words (`value` is the value), or
+`range`, a number between the expressions `min` and `max`. A choice reads the character,
+`state`, `combat` and `definitions`. The owner runs the tool's preconditions for each value,
+so each is offered with its own availability and reason. A point or direction picked on a
+map stays a binding.
+
+Before the player picks, a control is decided on what is already known: a precondition, check
+or payment that reads an input still to pick, or a measured fact, is left to the check on the
+pick, and everything else can refuse at once. So write a precondition per question ("has a
+flag", "the mast is in reach") rather than one long condition: one that reads the pick can't
+turn the control off beforehand.
+
+Each precondition of a tool a control runs carries a `reason` beside its `error`: `error`
+is the Game Master's words (it may name the input to change), `reason` the player's. Since a
+player reads it, a `reason`'s `{placeholders}` name only the tool's plain inputs, fields of
+the character the control acts for, and `definitions`: never another creature, the campaign's
+state or the fight, whose hidden facts it would tell.
+
+A participant artifact with an entity-state schema names the state kind its entity is with
+`entity_kind`; the ruleset check reports one that declares `state_kinds` and leaves it out. A
+control is checked against the kind of every character who can see it,
+and its tool's character input must have that kind.
+
+```json
+{"id": "raise-flag", "label": "Raise a flag", "intent": "raise_flag", "params": {},
+ "bindings": {"sailor": "actor"},
+ "granted_when": "actor_state.rank >= 1",
+ "choices": {"flag": {"from": "state.flags", "label": "value"},
+             "height": {"range": {"min": "1", "max": "actor_state.rank"}}}}
+```
+
+The ruleset check reports a missing or malformed `granted_when`, a required input no
+params, binding or choice fills, a malformed choice, a missing `reason`, and a character
+input of the wrong kind, each with its file, line and what to change. A package without
+these declarations still installs and plays as before, with the findings listed.
+
+## What a carried item is called
+
+A panel with `renderer: inventory` names the items a character carries from the `item_names`
+field of its data: each item's id and the name a player reads. An item without a name there is
+shown by its id, written as words. The panel shows how many are carried after the name, when
+that is more than one ("Javelin × 8").
+
+A name may say where the number goes with `{count}`. Then the panel puts the number there, also
+when it is one, shows none after the name, and marks the item as an amount: coins and other
+things a player reads as a sum. An item the character's record gives no number for counts as one.
+
+```json
+{"kind": "object", "fields": {
+  "characters": {"kind": "participants", "kinds": ["sailor"]},
+  "item_names": {"kind": "literal", "value": {
+    "rope": "Hemp Rope", "bead": "{count} glass beads"}}}}
+```
+
+`{count}` is the only placeholder a name has, and it is written once. The ruleset check reports
+a name with any other, or with `{count}` twice, with its line: the panel would show it to the
+player as written.
+
+The characters Sylvia ships are held to the same list: each item in a shipped character's
+`inventory` has a name there and a number in `inventory_quantities`, and an amount is a counted
+item ("bead", 9), not an item of its own ("9 glass beads"). A player's own character isn't.
+
+## What a tool costs: resources and spends
+
+A runtime's `resources` names each counted resource a tool can spend. A resource is a field
+of a state kind (`kind`, `field`): an integer, or with `keyed: true` a map of integers, one
+count per key. The engine owns the field. It spends it, refills it, refreshes it and states
+the cost to the player; no tool's effects write it, except the tools the resource lists in
+`granted_by` (a rest, a feature that gives it back). It never goes below zero: a cost the
+holder can't pay refuses the action.
+
+- `refresh: {at: turn_start, to: ...}` sets the count at the holder's own turn start, to a
+  number or an expression over `actor_state` (the holder's entity).
+- `refill: {from, spend, gives}`: paying with none left first converts `spend` of resource
+  `from` (same holder, not itself refilled or keyed) into `gives`, a number or an expression
+  over `actor_state`. A list of two or more is tried in the order written: the first source
+  that can pay is the one converted.
+
+A tool's `spends` lists what it costs. Each entry is a payment, `{resource, amount, holder}`,
+or `one_of`, a list of payments of which the first the holder can pay pays, in the order
+written; the player doesn't choose which. `holder` is the tool input holding the resource,
+and its `kind` must be the resource's. `amount` is a positive number, an integer input of
+the tool, or an integer measured fact the tool declares (`x-sylvia-gm-fact`, such as the
+length of a path). A keyed resource's payment names the input that picks the count in `key`.
+
+A payment may say when it applies: `when` is a condition over the tool's inputs (an entity
+input's fields included, the holder's among them) and `definitions`. A payment whose `when` is
+false is no part of the cost: it isn't charged or stated, and `one_of` passes over it. An
+amount that works out to 0 is the same. A `one_of` in which nothing applies costs nothing; one
+in which something applies but can't be paid is unpaid.
+
+```yaml
+resources:
+  stamina: {label: Stamina, kind: sailor, field: stamina,
+            refresh: {at: turn_start, to: actor_state.max_stamina}}
+  shots:   {label: Loaded shot, kind: sailor, field: loaded_shots,
+            refill: [{from: surge, spend: 1, gives: 1},
+                     {from: stamina, spend: 1, gives: actor_state.hands}]}
+  surge:   {label: Surge, kind: sailor, field: surge, granted_by: [take_shore_leave]}
+  nerve:   {label: Nerve, kind: sailor, field: nerve, granted_by: [take_shore_leave]}
+tools:
+  brace:
+    spends:
+    - one_of:
+      - {resource: nerve, amount: 1, holder: sailor}
+      - {resource: stamina, amount: 2, holder: sailor}
+    - {resource: shots, amount: 1, holder: sailor, when: stance == 'covered'}
+```
+
+The ruleset check reports a resource that isn't an integer field of a declared kind, a
+give-back tool that doesn't write it, a refill entry an earlier one always comes before, a
+spend of an undeclared resource or with a holder, amount or key the tool lacks, a `when` that
+doesn't parse or reads anything but the tool's inputs and `definitions`, a tool that writes a resource's field outside its cost, and a
+control that still states its own `cost`. These can't be declared yet, and each is a
+finding that says so: a resource shared by a party or side (held by `state` or `combat`), a
+refresh at any time but the holder's turn start, and a refill from a resource that is
+itself refilled. A package without `resources` spends and refreshes through its own tools,
+as before; a package never does both.
+
+### Spending in play
+
+The engine checks and takes a tool's cost only on a run someone decided: a player's action,
+a Game Master's call, a queued step or the automatic turn end. Its preconditions pass first;
+then a cost the holder can't pay refuses the action in the player's words ("Not enough Nerve
+or Stamina left", or "No Nerve left" when one is all it takes), and one it can pay is taken
+before the tool's effects run, so the effects see the counts already paid. A tool refused after paying, by its own effects, spends nothing:
+nothing it did is kept. A tool run from another tool's effects, a procedure, a trigger or a
+deferred call never pays, so a tool with `spends` that another tool or a procedure calls is
+a finding: put the cost on the tool the player or Game Master runs. A tool that states its own
+`spends` answers for the tools it calls, and `spends: []` says that running it costs nothing.
+
+### Turn starts
+
+A resource refreshed at `turn_start` needs the ruleset to say which tools begin a turn, in
+`action_guarantees.boundaries.turn_start`, each with the input naming whose turn it is (an
+input whose `kind` is a declared entity kind). When one runs and its preconditions pass, on
+any run, the engine refreshes that holder's `turn_start` resources before its effects. A
+Builder source may declare `action_guarantees` at the top level; its inputs then carry their
+roles (a `choice` input is the player's choice, a `gm_judgment` one the Game Master's ruling).
+
+```yaml
+action_guarantees:
+  format: 1
+  boundaries:
+    turn_start: [{tool: stand_watch, holder: sailor}]
+    fight_end: [end_watch]
+```
+
+Turns are running from the first turn-start run until a `fight_end` run: the engine keeps
+that in the combat state's `turns_running`, which a ruleset may read but not declare. While
+turns aren't running a `turn_start` resource costs nothing and isn't checked; every other
+resource is spent as stored. A `fight_end` run refreshes every entity holding a `turn_start`
+resource's field, so no other kind may keep a field of that name for something else. A
+count is written only when it changes, and a `turn_start` resource whose field is absent
+reads as its refresh, so creating a holder needn't write it; an absent field of any other
+resource reads as 0.
+
+The ruleset check reports a resource refreshed at `turn_start` in a runtime that declares no
+turn start, a turn start whose holder has no declared kind, a tool with a cost that another
+tool or a procedure calls, and a per-turn field another kind holds for itself.
+
 ## Rich unbound profiles
 
 V1 and v2 have distinct published definitions. A v1 source keeps its original
@@ -199,7 +453,7 @@ Its optional areas are:
 | `lore` | Addressable entries, original IDs, keys, ordering, enablement and metadata. |
 | `metadata` | Creator/source notes, tags, revision, languages, dates and multilingual notes. |
 | `assets` | Named inert references; HTTP(S) with a hostname and no credentials, bounded relative `card://` identities, or `asset:sha256:` followed by exactly 64 lowercase hexadecimal digits. |
-| `foreign_configuration` | Bounded typed JSON labelled `preserved_only`. |
+| `foreign_configuration` | Bounded typed JSON labelled `preserved_only`. Stored for the player and never sent anywhere: no model or new campaign is given it. |
 | `import_source` | Optional exact source provenance, when present; external conversion is a separate workflow. |
 
 Keep supplied text, order and identifiers. Omitted, empty and disabled values have
@@ -351,6 +605,30 @@ ChatGPT allowance savings.
 Engine-private action arguments remain canonical in storage for ledger integrity.
 Desktop/player snapshots and public replay projections omit those arguments;
 this does not alter the saved action, its receipt or its idempotency identity.
+
+An expression may choose between two values: `if(condition, a, b)` gives `a` when the
+condition is true and `b` otherwise. It takes exactly three arguments, and works out only the
+value it gives, so the other may read something that isn't there. "True" is the one rule the
+language has, the same for a step's `condition`, a precondition, a payment's `when`, `and`,
+`or` and `not`: null, false, 0, empty text, an empty list and an empty object are false, and
+anything else is true. A field written with an `if` whose values have different types is
+written with both. For example, a sailor who is winded has one shot, and any other as many as
+they have hands:
+
+```yaml
+refill: {from: stamina, spend: 1, gives: "if(actor_state.winded == true, 1, actor_state.hands)"}
+```
+
+An expression may read one record of a list: `lookup(list, key, value, field, default)` gives
+`field` of the first record whose `key` equals `value`. It gives `default` when the list is null,
+when no record matches and when the matching record has no such field; a field that holds null is
+given as null. `key` and `field` are text, and all five arguments are given. Anything but a list
+of at most 1024 items is refused. For example, a control for sailors who have trained as a pilot
+to the second rank, where a sailor's training is a list of `{id, rank}`:
+
+```yaml
+granted_when: lookup(actor_state.training, 'id', 'pilot', 'rank', 0) >= 2
+```
 
 `collection_mechanics.v1` provides bounded pure value operations (`indices`, `portion`,
 `joined`, `replaced`, `without`, `occurrences`, `one`, `ordered`, `text`, `total`),

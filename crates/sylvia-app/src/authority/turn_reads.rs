@@ -3,7 +3,7 @@
 //! boundaries and narrative options, with the character update and inventory tools.
 
 use super::content_reads::{
-    campaign_secret_catalog, catalog_on, optional_dm_structured_plan, retained_preparation,
+    campaign_secret_catalog, catalog_on, optional_dm_session_plan, retained_preparation,
 };
 use crate::common::rejected;
 use sylvia_base::{Json, JsonMap};
@@ -83,14 +83,14 @@ pub(super) fn preparation_boundary_on(
     store: &AuthorityStore,
     campaign_id: &str,
 ) -> StoreResult<Option<ModelDecisionBoundary>> {
-    let snapshot = store.snapshot(campaign_id)?;
-    let Some(declared) = super::content_reads::decision_scope_declaration(store, &snapshot.state)? else {
+    let head = store.campaign_head(campaign_id)?;
+    let Some(declared) = super::content_reads::decision_scope_declaration(store, &head.state)? else {
         return Ok(None);
     };
     if !declared.contains_key("preparation") {
         return Ok(None);
     }
-    crate::decision_scope::project_campaign_preparation_scope(&snapshot.state, &declared)
+    crate::decision_scope::project_campaign_preparation_scope(&head.state, &declared)
         .map_err(super::snapshots::projection_rejected)
 }
 
@@ -105,12 +105,11 @@ pub async fn model_decision_boundary(
     let campaign_id = campaign_id.to_owned();
     store
         .call(move |store| {
-            let snapshot = store.snapshot(&campaign_id)?;
-            let Some(declared) = super::content_reads::decision_scope_declaration(store, &snapshot.state)?
-            else {
+            let head = store.campaign_head(&campaign_id)?;
+            let Some(declared) = super::content_reads::decision_scope_declaration(store, &head.state)? else {
                 return Ok(None);
             };
-            crate::decision_scope::project_model_decision_scope(&snapshot.state, &declared)
+            crate::decision_scope::project_model_decision_scope(&head.state, &declared)
                 .map_err(super::snapshots::projection_rejected)
         })
         .await
@@ -148,13 +147,13 @@ struct NarrativeBasis {
 }
 
 fn narrative_basis(store: &AuthorityStore, session_id: &str) -> StoreResult<NarrativeBasis> {
-    let (context, plan) = optional_dm_structured_plan(store, session_id)?;
-    let campaign_id = context.session.campaign_id().map(str::to_owned).ok_or_else(|| {
+    let (session, plan) = optional_dm_session_plan(store, session_id)?;
+    let campaign_id = session.campaign_id().map(str::to_owned).ok_or_else(|| {
         StoreError::from(sylvia_domain::DomainError::uncaught("AssertionError", String::new()))
     })?;
     let preparation = retained_preparation(store, &campaign_id, &plan)?;
     let acts = sequence(preparation.get("structure"));
-    let snapshot = store.snapshot(&campaign_id)?;
+    let head = store.campaign_head(&campaign_id)?;
     let scene_act_ids = string_ids(acts);
     let objective_ids = string_ids(sequence(preparation.get("objectives")));
     // `list(dict.fromkeys(...))`: first occurrence kept.
@@ -170,7 +169,7 @@ fn narrative_basis(store: &AuthorityStore, session_id: &str) -> StoreResult<Narr
         }
     }
     let player = Json::from("player");
-    let revealed: Vec<&String> = snapshot
+    let revealed: Vec<&String> = head
         .continuity
         .reveals
         .iter()
@@ -187,7 +186,7 @@ fn narrative_basis(store: &AuthorityStore, session_id: &str) -> StoreResult<Narr
     }
     Ok(NarrativeBasis {
         campaign_id,
-        revision: snapshot.state.revision,
+        revision: head.state.revision,
         scene_act_ids,
         plan_item_ids,
         eligible_secret_ids,
@@ -244,7 +243,7 @@ pub(super) fn character_update_options(store: &AuthorityStore, campaign_id: &str
     schema.insert("required".into(), Json::Array(required));
     let mut options = JsonMap::new();
     options.insert("character_update_schema".into(), Json::Object(schema));
-    options.insert("campaign_revision".into(), store.snapshot(campaign_id)?.state.revision.into());
+    options.insert("campaign_revision".into(), store.campaign_head(campaign_id)?.state.revision.into());
     Ok(options)
 }
 
@@ -255,7 +254,7 @@ pub(super) fn inventory_tool(
     campaign_id: &str,
 ) -> StoreResult<Option<ToolDeclaration>> {
     let basis = store.package_catalog_basis(campaign_id)?;
-    let mut tools: Vec<ToolDeclaration> = basis
+    let mut tools: Vec<_> = basis
         .declarations
         .into_iter()
         .map(|(_, tool)| tool)
@@ -264,7 +263,7 @@ pub(super) fn inventory_tool(
     if tools.len() > 1 {
         return Err(rejected("Ruleset inventory declaration is ambiguous"));
     }
-    Ok(tools.pop())
+    Ok(tools.pop().map(|tool| ToolDeclaration::clone(&tool)))
 }
 
 /// The exact narrative-state mutations available to one DM session. The two catalog checks refuse a

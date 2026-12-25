@@ -1,0 +1,268 @@
+// A refused queued step never blocks a turn, and every off Queue in the map strip says why beside it.
+// Real SRD-Lite owner projection (Fire Bolt caster against a guard) with a synthetic queue owner that runs
+// steps in order and stops at a refusal, as the native one does. Shipped shell; not native acceptance.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require('playwright');
+const { loadTolerant, TEST_TIMEOUT_MS } = require('./browser_timeouts.cjs');
+const { frontendFile } = require('./frontend_sources.cjs');
+const frontend = path.resolve(__dirname, '../src-tauri/frontend');
+const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/srd-lite-combat-projection.json'), 'utf8'));
+const MAP = 'srd-coordinate-map';
+
+// refuse: { [action_id]: reason } for the owner's run; unavailable: { [action_id]: reason } for its checks.
+async function open(browser, { queued = [], refuse = {}, unavailable = {}, projection = fixture } = {}) {
+  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  loadTolerant(page);
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.route('https://sylvia-refusals.test/**', async (route) => {
+    const name = new URL(route.request().url()).pathname.slice(1) || 'app.html';
+    const file = path.join(frontend, name);
+    if (!file.startsWith(frontend) || !fs.existsSync(file)) return route.abort();
+    const body = frontendFile(name, { init: false, expose: { refusalQA: ['state', 'wireControls', 'initSidebarResize',
+      'renderRulesetPanelProjection', 'renderSidebarState', 'showSessionView', 'ensureSessionActivity',
+      'updateTacticalSelection', 'tacticalTargetSelection'] } });
+    await route.fulfill({ body, contentType: name.endsWith('.js') ? 'text/javascript' : name.endsWith('.css') ? 'text/css'
+      : name.endsWith('.png') ? 'image/png' : name.endsWith('.svg') ? 'image/svg+xml' : 'text/html' });
+  });
+  await page.goto('https://sylvia-refusals.test/app.html');
+  await page.evaluate(({ projection, queued, refuse, unavailable, MAP }) => {
+    const api = window.refusalQA;
+    const plain = (value) => JSON.parse(JSON.stringify(value));
+    const calls = window.refusalCalls = { compose: [], execute: [], submitted: [] };
+    document.getElementById('connecting-overlay').classList.add('hidden');
+    document.getElementById('session-frame').style.display = 'flex';
+    const map = projection.surfaces.find((item) => item.id === MAP);
+    const actionOf = (step) => map.actions.find((action) => action.id === step.source.action_id);
+    const shape = (step) => ({ ...plain(step), label: actionOf(step)?.label || step.source.action_id, status: 'pending',
+      actor: 'hero', actor_name: 'Lite caster', response_policy: actionOf(step)?.response_policy || 'on_request' });
+    let saved = { campaign_id: projection.campaign_id, session_id: 'refusal-gm', sequence_id: 'q', version: 1, status: 'ready',
+      confirmation: 'consent', expected_revision: projection.revision, committed_action_ids: [], steps: queued.map(shape) };
+    Object.assign(api.state, { view: 'session', activeCampaignId: projection.campaign_id, activeSessionId: 'refusal-gm',
+      activeSessionRole: 'dm', activeSnapshot: { revision: projection.revision }, actionSequence: plain(saved),
+      campaigns: [{ campaign_id: projection.campaign_id, display_name: 'Refusals', lifecycle: 'active', turn_id: 'turn-1',
+        sessions: [{ session_id: 'refusal-gm', role: 'dm', status: 'active' }] }],
+      bridge: {
+        action_sequence: async () => plain(saved),
+        snapshot: async () => ({ campaign_id: projection.campaign_id, revision: projection.revision }),
+        campaign_panels: async () => projection,
+        compose_action_sequence: async (command) => {
+          calls.compose.push(plain(command));
+          // Like the owner, a committed step keeps its record; every other step is pending again.
+          const kept = command.sequence_id === saved.sequence_id ? saved.steps.filter((step) => step.status === 'committed') : [];
+          saved = { ...saved, sequence_id: command.sequence_id, version: command.expected_version + 1, status: 'ready',
+            error: null, steps: command.steps.map((step) => kept.find((old) => old.step_id === step.step_id) || shape(step)) };
+          return plain(saved);
+        },
+        execute_action_sequence: async (command) => {
+          calls.execute.push(saved.steps.map((step) => [step.source.action_id, step.status]));
+          let stopped = null;
+          const steps = saved.steps.map((step) => {
+            if (step.status === 'committed' || stopped) return step;
+            if (refuse[step.source.action_id]) { stopped = refuse[step.source.action_id]; return { ...step, error: stopped }; }
+            return { ...step, status: 'committed', receipt: { action_id: 'saved-' + step.step_id, status: 'committed' } };
+          });
+          saved = { ...saved, version: saved.version + 1, status: stopped ? 'failed' : 'completed', error: stopped, steps,
+            committed_action_ids: steps.filter((step) => step.status === 'committed').map((step) => 'saved-' + step.step_id) };
+          return plain(saved);
+        },
+        submit_session_input: async (command) => { calls.submitted.push(plain(command)); return { accepted: true }; },
+        player_action_availability: async (command) => ({ campaign_id: projection.campaign_id, revision: command.expected_revision,
+          results: command.requests.map((request) => unavailable[request.source.action_id]
+            ? { available: false, reason: unavailable[request.source.action_id] } : { available: true }) }),
+      } });
+    api.ensureSessionActivity({ sessionId: 'refusal-gm', sessionRole: 'dm', campaignId: projection.campaign_id });
+    api.state.tacticalSelections[MAP] = { actor: 'hero' };
+    api.wireControls(); api.initSidebarResize(); api.showSessionView();
+    api.renderRulesetPanelProjection(projection);
+    api.updateTacticalSelection(api.state.panelProjection.surfaces.find((item) => item.id === MAP), { actor: 'hero' });
+    api.renderRulesetPanelProjection(api.state.panelProjection);
+    api.renderSidebarState();
+  }, { projection, queued, refuse, unavailable, MAP });
+  return { page, errors };
+}
+const launch = () => chromium.launch({ headless: true, args: ['--disable-gpu'],
+  channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
+const step = (id, action, selection = {}) => ({ step_id: id, source: { kind: 'panel', surface_id: MAP, action_id: action },
+  selection: { actor: 'hero', ...selection } });
+// The queue is a tab in the panel suite: open it as a player does.
+const queuePanel = (page) => page.locator('.action-sequence').first();
+const openQueue = (page) => page.getByRole('tab', { name: /Queued actions/ }).click();
+
+test('cast cards switch aim modes and queue the exact group, including the caster', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const projection = structuredClone(fixture);
+  const surface = projection.surfaces.find((item) => item.id === MAP);
+  const record = JSON.parse(fs.readFileSync(path.join(__dirname, '../rulesets/srd-lite/package-record.json'), 'utf8'));
+  const casts = record.ui_surfaces.find((item) => item.id === MAP).actions.filter((a) => a.bindings?.spell);
+  surface.actions.push(...casts.map((action) => ({ ...action, actor_parameter: 'caster_state', response_policy: 'on_request',
+    available: true, checks_required: true, map_preview_enabled: true })));
+  const hero = surface.data.entities.find((body) => body.id === 'hero');
+  hero.castable_spells = [
+    { spell: 'bless', label: 'Bless', targeting: { action: 'cast-group', limits: { spell_slot_1: 3 } } },
+    { spell: 'sleep', label: 'Sleep', targeting: { action: 'cast-point', shape: 'sphere', size: 5 } },
+    { spell: 'thunderwave', label: 'Thunderwave', targeting: { action: 'cast-direction', shape: 'cube', size: 15 } },
+    { spell: 'flame_strike', label: 'Flame Strike', targeting: { action: 'cast-point', shape: 'cylinder', size: 10 } },
+    { spell: 'lightning_bolt', label: 'Lightning Bolt', targeting: { action: 'cast-direction', shape: 'line', size: 100 } },
+    { spell: 'speak_with_animals', label: 'Speak with Animals', targeting: { action: 'cast-self' } },
+  ].map((choice) => ({ ...choice, slots: ['spell_slot_1'] }));
+  const browser = await launch();
+  try {
+    const { page, errors } = await open(browser, { projection });
+    const map = page.locator(`[data-panel-id="${MAP}"]`);
+    const queue = map.locator('.map-commit-strip .ruleset-panel-action');
+    const ready = (spell) => map.locator(`[data-cast-spell="${spell}"]`).click({ timeout: 5000 });
+    const click = (id) => map.locator(`[data-tactical-entity="${id}"]`).click({ timeout: 5000 });
+    await ready('speak_with_animals');
+    assert.ok(await queue.isEnabled());
+    for (const [spell, shape] of [['sleep', 'sphere'], ['thunderwave', 'cube'], ['flame_strike', 'cylinder'], ['lightning_bolt', 'line']]) {
+      await ready(spell);
+      assert.ok(await queue.isDisabled());
+      await click('guard');
+      assert.ok(await map.locator(`[data-cast-area="${shape}"]`).isVisible());
+      assert.ok(await queue.isEnabled());
+    }
+    await ready('bless');
+    assert.ok(await queue.isDisabled());
+    await click('hero');
+    await click('guard');
+    assert.match(await map.locator('.tactical-selection-summary').innerText(), /2 of 3/);
+    await queue.click({ timeout: 5000 });
+    await page.waitForFunction(() => window.refusalCalls.compose.length, null, { timeout: 5000 });
+    const saved = await page.evaluate(() => window.refusalCalls.compose.at(-1).steps[0]);
+    assert.equal(saved.source.action_id, 'cast-group');
+    assert.deepEqual(saved.selection.targets, ['hero', 'guard']);
+    assert.equal(saved.selection.spell, 'bless');
+    assert.equal(saved.selection.slot, 'spell_slot_1');
+    assert.equal('aim_point' in saved.selection, false);
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+test('a refused cast with a move and End turn queued behind it drops both and the turn still ends', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await launch();
+  try {
+    const refusal = "Casting needs this creature's available combat action.";
+    const { page, errors } = await open(browser, {
+      queued: [step('cast', 'cast-fire_bolt', { target: 'guard', spell: 'fire_bolt' }), step('move', 'move-walk', { aim_point: [10, 0, 0] })],
+      refuse: { 'cast-fire_bolt': refusal },
+    });
+    const end = page.locator(`[data-panel-id="${MAP}"] button.map-end-turn`, { hasText: 'End combat turn' }).first();
+    await end.waitFor();
+    assert.equal(await end.isDisabled(), false, 'a refusal waiting in the queue never turns End combat turn off');
+    await end.click();
+    await openQueue(page);
+    const note = queuePanel(page).locator('.sequence-dropped');
+    await note.waitFor();
+    assert.equal(await note.innerText(), `Not done: Cast Fire Bolt. ${refusal} Also not done: Move. Your turn still ends.`);
+    const calls = await page.evaluate(() => window.refusalCalls);
+    assert.equal(calls.execute.length, 2, 'the refused run, then the turn end on its own');
+    assert.deepEqual(calls.execute[1], [['end-turn', 'pending']]);
+    assert.deepEqual(calls.compose.at(-2).steps, [], 'the refused cast and the move behind it leave the queue');
+    const after = await page.evaluate(() => window.refusalQA.state.actionSequence);
+    assert.deepEqual(after.steps.map((item) => [item.source.action_id, item.status]), [['end-turn', 'committed']]);
+    assert.equal(after.status, 'completed');
+    assert.equal(calls.submitted.length, 1, 'Sylvia answers the ended turn once');
+    assert.equal(await queuePanel(page).locator('[data-sequence-reconfirm]').count(), 0, 'no stopped queue is left to review');
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+test('Execute stops at a refused middle step, keeps the first, drops the rest with one note, and the turn stays open', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await launch();
+  try {
+    const refusal = 'Ray of Frost needs a target within 60 feet.';
+    const { page, errors } = await open(browser, {
+      queued: [step('move', 'move-walk', { aim_point: [10, 0, 0] }), step('ray', 'cast-ray_of_frost', { target: 'guard', spell: 'ray_of_frost' }),
+        step('attack', 'attack-melee-strength', { target: 'guard' })],
+      refuse: { 'cast-ray_of_frost': refusal },
+    });
+    await openQueue(page);
+    const execute = queuePanel(page).locator('[data-sequence-execute]');
+    await execute.waitFor();
+    assert.equal(await execute.isDisabled(), false);
+    await execute.click();
+    const note = queuePanel(page).locator('.sequence-dropped');
+    await note.waitFor();
+    assert.equal(await note.innerText(), `Not done: Cast Ray Of Frost. ${refusal} Also not done: Melee (Str).`);
+    const calls = await page.evaluate(() => window.refusalCalls);
+    assert.equal(calls.execute.length, 1, 'nothing runs past the refusal and no turn end is invented');
+    const after = await page.evaluate(() => window.refusalQA.state.actionSequence);
+    assert.deepEqual(after.steps.map((item) => [item.source.action_id, item.status]), [['move-walk', 'committed']]);
+    assert.equal(await execute.isDisabled(), true, 'nothing is left for Execute');
+    assert.equal(await queuePanel(page).locator('[data-sequence-reconfirm]').count(), 0);
+    const end = page.locator(`[data-panel-id="${MAP}"] button.map-end-turn`, { hasText: 'End combat turn' }).first();
+    assert.equal(await end.isDisabled(), false, 'the turn is still the player’s to end');
+    // Negative: the off Execute does nothing.
+    await execute.click({ force: true });
+    await page.waitForTimeout(300);
+    assert.equal((await page.evaluate(() => window.refusalCalls.execute.length)), 1);
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+test('every map bar action with Queue off says why beside it, and the off Queue queues nothing', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const actions = fixture.surfaces.find((item) => item.id === MAP).actions.filter((action) => action.id !== 'end-turn');
+  const unavailable = Object.fromEntries(actions.map((action) => [action.id, `${action.label} is spent for this turn.`]));
+  const browser = await launch();
+  try {
+    const { page, errors } = await open(browser, { unavailable });
+    const map = page.locator(`[data-panel-id="${MAP}"]`);
+    const seen = [];
+    for (const action of actions) {
+      const choice = map.locator(`[data-tactical-action="${action.id}"]`).first();
+      if (!(await choice.count())) continue;
+      // A mode the character can't use at all is off in the bar itself, with its reason.
+      if (await choice.isDisabled()) {
+        assert.ok(await choice.getAttribute('aria-description'), `${action.id}: the off choice says why`);
+        continue;
+      }
+      await choice.click();
+      const sources = Object.values(action.bindings || {});
+      await page.evaluate(({ MAP, target, aim }) => {
+        const api = window.refusalQA;
+        const surface = api.state.panelProjection.surfaces.find((item) => item.id === MAP);
+        if (target) api.updateTacticalSelection(surface, api.tacticalTargetSelection(surface, 'guard'));
+        if (aim) api.updateTacticalSelection(surface, { aim_point: [10, 0, 0], target: null, destination: null });
+        api.renderRulesetPanelProjection(api.state.panelProjection);
+      }, { MAP, target: sources.includes('target'), aim: sources.includes('aim_point') });
+      const queue = map.locator('.map-commit-strip .ruleset-panel-action');
+      const reason = map.locator('.map-commit-strip .map-commit-reason');
+      await page.waitForFunction(({ MAP, text }) => document.querySelector(`[data-panel-id="${MAP}"] .map-commit-strip .map-commit-reason`)
+        ?.textContent === text, { MAP, text: unavailable[action.id] }, { timeout: 10000 }).catch(async (error) => {
+        throw new Error(`${action.id}: strip reads ${JSON.stringify(await map.locator('.map-commit-strip').innerText().catch(() => 'nothing'))}; ${error.message}`);
+      });
+      assert.equal(await queue.isDisabled(), true, `${action.id}: Queue is off`);
+      assert.equal(await queue.getAttribute('aria-description'), unavailable[action.id], `${action.id}: the button carries the reason`);
+      assert.equal(await reason.isVisible(), true, `${action.id}: the reason shows in the strip`);
+      await queue.click({ force: true });
+      seen.push(action.id);
+    }
+    await page.waitForTimeout(300);
+    assert.ok(['move-walk', 'attack-melee-strength', 'cast-fire_bolt', 'dash'].every((id) => seen.includes(id)), JSON.stringify(seen));
+    assert.deepEqual(await page.evaluate(() => window.refusalCalls.compose), [], 'no off Queue queued anything');
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+test('an attack after a queued cast says the action is already spoken for, beside its off Queue', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await launch();
+  try {
+    const { page, errors } = await open(browser, { queued: [step('cast', 'cast-fire_bolt', { target: 'guard', spell: 'fire_bolt' })] });
+    const map = page.locator(`[data-panel-id="${MAP}"]`);
+    await map.locator('[data-tactical-action="attack-melee-strength"]').first().click();
+    await page.evaluate((MAP) => {
+      const api = window.refusalQA;
+      const surface = api.state.panelProjection.surfaces.find((item) => item.id === MAP);
+      api.updateTacticalSelection(surface, api.tacticalTargetSelection(surface, 'guard'));
+      api.renderRulesetPanelProjection(api.state.panelProjection);
+    }, MAP);
+    const reason = map.locator('.map-commit-strip .map-commit-reason');
+    await reason.waitFor();
+    assert.match(await reason.innerText(), /^Your action is already queued \(Cast Fire Bolt\)\.$/);
+    assert.equal(await map.locator('.map-commit-strip .ruleset-panel-action').isDisabled(), true);
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});

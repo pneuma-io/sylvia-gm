@@ -8,7 +8,7 @@ use crate::argument_contracts::{
     argument_contract, arguments_tool, envelope_schema, python_text, CONTRACT_KEY,
 };
 use crate::refusals::value_error;
-use crate::stateless_mcp::listing::model_guarantee_annotations;
+use crate::stateless_mcp::listing::{model_guarantee_annotations, NARRATE_CAPABILITY};
 use crate::stateless_mcp::{ModelMechanicsTool, ModelToolBehavior};
 use indexmap::IndexMap;
 use serde_json::{json, Value as Json};
@@ -22,6 +22,8 @@ pub const CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT: &str = "revised_player_facin
 pub const PREPARATION_INTENT_ARGUMENT: &str = "player_intent_after_preparation";
 
 const CAMPAIGN_FILE_CAPABILITY: &str = "narrative_state.update_campaign_file";
+/// The argument of `narrate`: a block list in the Campaign File update's own response shape.
+pub const NARRATE_BLOCKS_ARGUMENT: &str = "blocks";
 
 /// The provider's tool aliases, in the order the tools were listed.
 pub type ToolAliases = IndexMap<String, ModelMechanicsTool>;
@@ -114,8 +116,22 @@ pub(crate) fn guidance() -> &'static JsonMap {
     })
 }
 
-fn guidance_value(key: &str) -> Json {
+pub(crate) fn guidance_value(key: &str) -> Json {
     guidance()[key].clone()
+}
+
+/// The Campaign File update's response shape, described for one beat: the block shape is written
+/// once, and only the list's and the speaker's descriptions say what a beat's words are.
+fn narrate_blocks_schema() -> Json {
+    let notes = &guidance()["narrate_blocks"];
+    let mut schema = guidance_value("campaign_file_revised_narration_argument");
+    schema["description"] = notes["description"].clone();
+    for item in schema["items"]["oneOf"].as_array_mut().into_iter().flatten() {
+        if let Some(speaker) = item["properties"].get_mut("speaker_id") {
+            speaker["description"] = notes["speaker_id"].clone();
+        }
+    }
+    schema
 }
 
 fn default_description(schema: &mut JsonMap, text: String) {
@@ -142,6 +158,9 @@ pub fn model_tool_schema(tool: &ModelMechanicsTool, envelope: bool) -> CodedResu
                 CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT.into(),
                 guidance_value("campaign_file_revised_narration_argument"),
             );
+        }
+        if tool.category == "narrative_state" && tool.capability == NARRATE_CAPABILITY {
+            properties.insert(NARRATE_BLOCKS_ARGUMENT.into(), narrate_blocks_schema());
         }
         for (argument, schema) in properties.iter_mut() {
             let Json::Object(schema) = schema else { continue };

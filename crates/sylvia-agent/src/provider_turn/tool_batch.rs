@@ -7,13 +7,13 @@
 use super::loader::{
     loader_mechanic_names, read_loader_mechanic, refuse_unread_mechanic, unwrap_loader_call,
 };
-use super::state::{chosen, ProviderTurnState, ToolCallAssembly};
+use super::state::{chosen, ProviderTurnState, ShownRefusal, ToolCallAssembly};
 use super::tool_checks::{
     load_arguments, prepare_campaign_file_revision, read_selected_arguments, record_campaign_file_rejection,
     record_fixed_tool_refusal, record_missing_tool_fields, record_unchanged_campaign_file,
     record_updated_campaign_file, reject_invalid_revision, reject_invalid_tool_json,
     reject_ruleless_mechanics, reject_unavailable_tool, restore_unchanged_narration,
-    settle_campaign_file_narration, unwrap_selected_arguments, validate_revision_speakers,
+    settle_campaign_file_narration, unwrap_selected_arguments, validate_revision_speakers, RULESET_REFUSAL,
 };
 use super::{TurnEvents, TurnResult};
 use crate::argument_contracts::ARGUMENTS_TOOL_NAME;
@@ -25,6 +25,7 @@ use crate::provider_session::arguments::{
 };
 use crate::provider_session::campaign_file::{
     campaign_file_arguments_establish_changes, current_referenced_entities, project_response_blocks,
+    unsupported_response_speaker_ids, validated_raw_response_blocks,
 };
 use crate::provider_session::context::{
     is_command_rejected, persisted_selected_party_roles, ProviderSessionAdapter,
@@ -33,11 +34,13 @@ use crate::provider_session::control_texts::preparation_keeps_intent_pending;
 use crate::provider_session::narration_facts::{
     action_sequence_narration_facts, mechanics_narration_facts, PRESENTATION_KEYS,
 };
-use crate::provider_session::request::contains_serialized_tool_call;
 use crate::provider_session::tagged::{Tagged, LEDGER_ENTRY_KEY};
-use crate::provider_session::tools::{resolve_provider_tool_alias, PREPARATION_INTENT_ARGUMENT};
+use crate::provider_session::tools::{
+    resolve_provider_tool_alias, CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT, NARRATE_BLOCKS_ARGUMENT,
+    PREPARATION_INTENT_ARGUMENT,
+};
 use crate::provider_turn::decisions::{
-    buffered_narration_can_be_replaced, committed_tool_resolves_player_boundary,
+    committed_tool_resolves_player_boundary, is_narrate, round_closes_the_response,
     tool_call_needs_fresh_catalog,
 };
 use crate::provider_turn::round::current_combat_state;
@@ -66,7 +69,7 @@ fn batch_instruction(key: &str) -> &'static str {
 /// names no field to correct, such as a target out of range. `code` and `validation` are the
 /// call result's.
 fn refused_by_the_rules(code: Option<&Json>, validation: Option<&Json>) -> bool {
-    code.and_then(Json::as_str) == Some("ruleset_precondition_failed")
+    code.and_then(Json::as_str) == Some(RULESET_REFUSAL)
         && validation
             .and_then(|validation| validation.get("field_paths"))
             .and_then(Json::as_array)
@@ -134,6 +137,7 @@ pub async fn prepare_tool_batch(
     }
     // On the loader, the calls as the model sent them: the in-turn exchange carries these with
     // the provider's native output, which a Responses or Gemini route checks against them.
+    state.locals.mechanic_narration.clear();
     let mut sent_calls = None;
     // `unwrap_loader_calls(...)`: on the loader, a `call_mechanic` call as the mechanic it names.
     if let Some(names) = loader_mechanic_names(adapter, input) {
@@ -141,6 +145,16 @@ pub async fn prepare_tool_batch(
         for (position, key) in keys.iter().enumerate() {
             let assembly = &state.locals.ordered[position].clone();
             let unwrapped = unwrap_loader_call(&names, state, assembly)?;
+            if assembly.name == crate::tool_loader::MECHANIC_TOOL_NAME
+                && resolve_provider_tool_alias(&unwrapped.name, &state.locals.aliases)
+                    .is_some_and(|(_, tool)| tool.category == "mechanic")
+            {
+                if let Ok(wrapper) = load_arguments(&assembly.arguments)? {
+                    if let Some(words) = wrapper.get("narrate").cloned() {
+                        state.locals.mechanic_narration.insert(position, words);
+                    }
+                }
+            }
             set_assembly(state, *key, position, unwrapped)?;
         }
     }
@@ -172,9 +186,20 @@ pub async fn prepare_tool_batch(
             })
             .collect()
     };
-    let raw_calls = call_list(&ordered);
+    // A narrated envelope cannot be reconstructed from mechanic inputs alone. Preserve the
+    // provider call in the journal so a continued thread sees exactly the words it supplied.
+    let mut saved = ordered.clone();
+    if let Some(sent) = &sent_calls {
+        for &position in state.locals.mechanic_narration.keys() {
+            saved[position] = sent[position].clone();
+        }
+    }
+    let raw_calls = call_list(&saved);
     let text: String = state.locals.assistant_text.concat();
-    let content = if non_narrative || text.is_empty() { Json::Null } else { Json::String(text) };
+    // Sylvia's copy keeps the words the model wrote beside its calls, released or not, so it sees
+    // what it wrote (D53); 0.4.1 dropped them beside mechanics.
+    let dropped = non_narrative && !crate::context_ledger::keeps_words_beside_calls();
+    let content = if dropped || text.is_empty() { Json::Null } else { Json::String(text) };
     let assistant_message = object(vec![
         ("role", json!("assistant")),
         ("content", content),
@@ -353,28 +378,22 @@ async fn run_campaign_file_tool(
         return refuse(state, "campaign_file_update_must_be_only_tool", Vec::new());
     }
     state.progress.state_changing_call_submitted = true;
-    let attached = if buffered_narration_can_be_replaced(state) {
-        state.locals.assistant_text.concat()
-    } else {
-        String::new()
-    };
-    let attached = adapter.filter_private_deliberation(&attached);
-    if !text::strip(&attached).is_empty() {
-        if contains_serialized_tool_call(&attached) {
-            let result = object(vec![
-                ("status", json!("rejected")),
-                ("code", json!("provider_serialized_tool_call")),
-                ("state_changed", json!(false)),
-            ]);
-            return leave(state, result, true);
-        }
-        state.locals.buffered_narration = Some(attached);
-        state.locals.buffered_response_blocks = None;
-        state.locals.buffered_raw_response_blocks = None;
-        state.obligations.buffered_narration_needs_disposition = true;
-        state.progress.campaign_file_disposition_in_exchange = false;
-    }
+    // Words written beside the call are the GM's own notes, never the response: the
+    // response is the call's blocks, or narration held from a reply without calls.
     prepare_campaign_file_revision(adapter, state).await?;
+    let shown_refusal = state.locals.shown_refusal;
+    if state.locals.closing_words_shown
+        && state.locals.revised_narration_supplied
+        && shown_refusal != ShownRefusal::Untold
+    {
+        // The closing scene is already the player's story: the disposition records it and can't
+        // replace it. Only a change in it that the rules refused leaves something to add.
+        return refuse(
+            state,
+            "campaign_file_scene_already_shown",
+            vec![("field_paths", json!([CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT]))],
+        );
+    }
     let preparing =
         state.locals.pending_boundary.as_ref().is_some_and(|boundary| boundary.preparation.is_some());
     if preparing {
@@ -405,8 +424,23 @@ async fn run_campaign_file_tool(
     }
     let establishes = state.locals.parameters_establish_changes;
     let attempted = state.locals.campaign_file_mutation_attempted;
-    if !establishes && attempted {
-        return refuse(state, "campaign_file_unchanged_after_rejected_update", Vec::new());
+    // What the rules refused didn't happen, so the turn may end with nothing changed once the player
+    // is told so: in a new scene, since the held one says it did, or in a passage after a shown one.
+    let refused_by_rules = state.locals.campaign_file_change_refused_by_rules;
+    let told = state.locals.revised_narration_supplied || shown_refusal == ShownRefusal::Told;
+    if !establishes && attempted && !(refused_by_rules && told) {
+        let mut result = object(vec![
+            ("status", json!("rejected")),
+            ("code", json!("campaign_file_unchanged_after_rejected_update")),
+            ("state_changed", json!(false)),
+        ]);
+        let key = match shown_refusal {
+            _ if !refused_by_rules => "campaign_file_unchanged_after_rejected_update",
+            ShownRefusal::None => "campaign_file_unchanged_needs_new_scene",
+            _ => "campaign_file_unchanged_needs_passage",
+        };
+        result.insert("instruction".into(), json!(batch_instruction(key)));
+        return leave(state, result, true);
     }
     state.locals.mutation_attempted_before_call = attempted;
     if establishes {
@@ -428,14 +462,10 @@ async fn run_campaign_file_tool(
     if let Some(raw) = state.locals.buffered_raw_response_blocks.clone() {
         let owner = adapter.turn_owner()?;
         let campaign_id = state.locals.campaign_id.clone();
-        let snapshot = owner.snapshot(&campaign_id).await?;
-        let roles = persisted_selected_party_roles(owner, &campaign_id, &snapshot.state.participants).await?;
-        let (settled, blocks) = project_response_blocks(
-            &raw,
-            &snapshot.state.participants,
-            &snapshot.continuity,
-            roles.as_ref(),
-        )?;
+        let head = owner.campaign_head(&campaign_id).await?;
+        let roles = persisted_selected_party_roles(owner, &campaign_id, &head.state.participants).await?;
+        let (settled, blocks) =
+            project_response_blocks(&raw, &head.state.participants, &head.continuity, roles.as_ref())?;
         state.locals.settled_narration = Some(settled.clone());
         state.locals.buffered_response_blocks = Some(blocks);
         state.locals.buffered_narration = Some(settled);
@@ -452,6 +482,95 @@ async fn run_campaign_file_tool(
         return record_unchanged_campaign_file(state);
     }
     record_updated_campaign_file(state)
+}
+
+/// Both forms of explicit narration use the same speaker, visibility and block checks.
+/// A refusal records a failed call so neither the words nor an attached action can escape it.
+async fn stage_narration(
+    adapter: &ProviderSessionAdapter,
+    state: &mut ProviderTurnState,
+    checked: CodedResult<Vec<JsonMap>>,
+) -> CodedResult<bool> {
+    let refuse = |state: &mut ProviderTurnState, code: &str, extra: Vec<(&str, Json)>| {
+        let mut result = object(vec![("status", json!("rejected")), ("code", json!(code))]);
+        for (key, value) in extra {
+            result.insert(key.to_owned(), value);
+        }
+        result.insert("state_changed".into(), json!(false));
+        result.insert("instruction".into(), json!(batch_instruction(code)));
+        leave(state, result, true)?;
+        Ok(false)
+    };
+    let raw = match checked {
+        Ok(raw) => raw,
+        Err(error) => {
+            return refuse(state, "narrate_blocks_invalid", vec![("reason", json!(error.message))]);
+        }
+    };
+    let owner = adapter.turn_owner()?;
+    let campaign_id = state.locals.campaign_id.clone();
+    let head = owner.campaign_head(&campaign_id).await?;
+    // Nothing is recorded here, so a speaker is one the campaign knows now.
+    let unknown = unsupported_response_speaker_ids(
+        &raw,
+        &head.state.participants,
+        &head.continuity,
+        &Default::default(),
+    );
+    if !unknown.is_empty() {
+        return refuse(state, "narrate_speaker_unknown", vec![("speaker_ids", json!(unknown))]);
+    }
+    let roles = persisted_selected_party_roles(owner, &campaign_id, &head.state.participants).await?;
+    let blocks =
+        match project_response_blocks(&raw, &head.state.participants, &head.continuity, roles.as_ref()) {
+            Ok((_, blocks)) => blocks,
+            Err(error) if error.code == "command_rejected" || error.error_type == Some("ValueError") => {
+                return refuse(state, "narrate_blocks_invalid", vec![("reason", json!(error.message))]);
+            }
+            Err(error) => return Err(error),
+        };
+    if state.locals.presented.is_some() {
+        state.locals.beat_blocks.extend(blocks);
+    }
+    Ok(true)
+}
+
+/// `narrate`: check a beat's blocks and speakers now, as the close's are checked, and keep them
+/// projected for the player. [`super::beats`] shows them once the reply's calls are all carried
+/// out; a loop that shows its response once (a Retry) does not show them on their own. A refused
+/// `narrate` shows nothing, and the calls beside it stand.
+async fn run_narrate(adapter: &ProviderSessionAdapter, state: &mut ProviderTurnState) -> CodedResult<()> {
+    let only_blocks = state.locals.parameters.keys().all(|key| key == NARRATE_BLOCKS_ARGUMENT);
+    let checked = match state.locals.parameters.get(NARRATE_BLOCKS_ARGUMENT) {
+        Some(blocks) if only_blocks => validated_raw_response_blocks(blocks, false),
+        _ => Err(CodedError::new("value_error", "narrate takes only blocks")),
+    };
+    if !stage_narration(adapter, state, checked).await? {
+        return Ok(());
+    }
+    let key = if state.locals.presented.is_none() {
+        "narrate_not_shown_here"
+    } else if !state.locals.round_has_non_narrative_call && round_closes_the_response(state) {
+        "narrate_shown_closing"
+    } else if state.locals.ordered.len() > 1 {
+        "narrate_shown_with_batch"
+    } else {
+        "narrate_shown"
+    };
+    let mut instruction = batch_instruction(key).to_owned();
+    if state.locals.presented.is_some() {
+        // One form per beat: the blocks are the beat's words, and words beside the calls are not
+        // shown.
+        if super::shown_words::words_beside_calls(state).is_some() {
+            instruction = format!("{instruction} {}", batch_instruction("narrate_words_beside_not_shown"));
+        }
+    }
+    let result = object(vec![
+        ("status", json!("accepted")),
+        ("state_changed", json!(false)),
+        ("instruction", json!(instruction)),
+    ]);
+    leave(state, result, false)
 }
 
 /// Check and run each of the round's calls in order.
@@ -487,19 +606,30 @@ pub async fn execute_tool_batch(
             reject_unavailable_tool(adapter, state, input, turn_id)?;
             continue;
         };
-        let (alias, tool): (String, _) = (alias.to_string(), tool.clone());
+        let (alias, mut tool): (String, _) = (alias.to_string(), tool.clone());
         state.locals.catalog_tool = Some(tool.clone());
         if refuse_unread_mechanic(adapter, state, input, &alias, turn_id)? {
             continue;
         }
         if tool_call_needs_fresh_catalog(state, position as i64) {
-            let result = object(vec![
-                ("status", json!("superseded_by_catalog_refresh")),
-                ("state_changed", json!(false)),
-                ("instruction", json!(batch_instruction("superseded_by_catalog_refresh"))),
-            ]);
-            leave(state, result, false)?;
-            continue;
+            match super::later_call::refreshed_later_tool(adapter, state, input, &tool, position).await? {
+                Ok(refreshed) => {
+                    tool = refreshed;
+                    state.locals.catalog_tool = Some(tool.clone());
+                }
+                Err(not_run) => {
+                    let mut result = object(vec![
+                        ("status", json!("superseded_by_catalog_refresh")),
+                        ("state_changed", json!(false)),
+                        ("instruction", json!(batch_instruction(not_run.instruction_key()))),
+                    ]);
+                    if let Some(reason) = not_run.reason() {
+                        result.insert("reason".into(), json!(reason));
+                    }
+                    leave(state, result, false)?;
+                    continue;
+                }
+            }
         }
         let parameters = match load_arguments(&assembly.arguments)? {
             Ok(Json::Object(parameters)) => parameters,
@@ -536,7 +666,7 @@ pub async fn execute_tool_batch(
                             .then(|| function.get("parameters").cloned().unwrap_or(Json::Null))
                     })
                 })
-                .unwrap_or_else(|| Json::Object(JsonMap::new()));
+                .unwrap_or_else(|| json!({}));
             let issues = crate::fixed_tool_projection::unavailable_values(
                 &Json::Object(state.locals.parameters.clone()),
                 &Json::Object(tool.input_schema.clone()),
@@ -595,11 +725,11 @@ pub async fn execute_tool_batch(
             }
         }
         let campaign_id = state.locals.campaign_id.clone();
-        let snapshot = adapter.turn_owner()?.snapshot(&campaign_id).await?;
+        let head = adapter.turn_owner()?.campaign_head(&campaign_id).await?;
         let derivations = tool.parameter_derivations.clone().unwrap_or_default();
         let derived =
-            derive_mechanics_parameters(&state.locals.parameters, &derivations, &snapshot.state.participants);
-        state.locals.snapshot = Some(snapshot);
+            derive_mechanics_parameters(&state.locals.parameters, &derivations, &head.state.participants);
+        state.locals.head = Some(head);
         match derived {
             Ok(derived) => state.locals.parameters = derived,
             Err(DerivationError::Rejected { code, message, field_paths }) => {
@@ -619,7 +749,7 @@ pub async fn execute_tool_batch(
         let normalized = normalize_state_references(
             &state.locals.parameters,
             &tool.input_schema,
-            &chosen(&state.locals.snapshot, "snapshot")?.state.state,
+            &chosen(&state.locals.head, "head")?.state.state,
         )?;
         state.locals.parameters = normalized;
         let call_id = state.locals.assembly.call_id.clone();
@@ -646,9 +776,34 @@ pub async fn execute_tool_batch(
             run_reference_tool(state, input).await?;
             continue;
         }
+        if is_narrate(&tool) {
+            run_narrate(adapter, state).await?;
+            continue;
+        }
         if tool.category == "narrative_state" {
             run_campaign_file_tool(adapter, state, input).await?;
             continue;
+        }
+        if let Some(words) = state.locals.mechanic_narration.shift_remove(&position) {
+            if state.locals.presented.is_none() || !state.locals.aliases.values().any(is_narrate) {
+                let code = "mechanic_narration_unavailable";
+                leave(
+                    state,
+                    object(vec![
+                        ("status", json!("rejected")),
+                        ("code", json!(code)),
+                        ("state_changed", json!(false)),
+                        ("instruction", json!(batch_instruction(code))),
+                    ]),
+                    true,
+                )?;
+                continue;
+            }
+            let blocks = json!([{"kind": "narration", "text": words}]);
+            let checked = validated_raw_response_blocks(&blocks, false);
+            if !stage_narration(adapter, state, checked).await? {
+                continue;
+            }
         }
         submit_mechanics_call(adapter, state, input, turn_id, events).await?;
     }
@@ -668,21 +823,21 @@ pub async fn submit_mechanics_call(
     let idempotency_key = format!("provider-{}", adapter.uuid_hex());
     let tool = chosen(&state.locals.catalog_tool, "tool")?.clone();
     let parameters = state.locals.parameters.clone();
-    let snapshot = chosen(&state.locals.snapshot, "snapshot")?;
+    let head = chosen(&state.locals.head, "head")?;
     let command = ActionCommand {
         campaign_id: state.locals.campaign_id.clone(),
         action_id: action_id.clone(),
         idempotency_key,
         owner_id: adapter.owner_id().to_owned(),
         writer: input.session.role(),
-        expected_revision: snapshot.state.revision,
+        expected_revision: head.state.revision,
         turn_id: turn_id.to_owned(),
         package_id: tool.package_id.clone(),
         tool_name: tool.name.clone(),
         parameters: parameters.clone(),
         initiating_session_id: Some(input.session.session_id().to_owned()),
     };
-    let pre_entities = current_referenced_entities(&parameters, &snapshot.state.state);
+    let pre_entities = current_referenced_entities(&parameters, &head.state.state);
     let call_id = state.locals.assembly.call_id.clone();
     state.locals.mechanics_action_ids.insert(call_id.clone(), action_id.clone());
     state.locals.mechanics_parameters.insert(call_id.clone(), parameters);
@@ -832,6 +987,16 @@ fn canonical_text(value: &Json) -> String {
     sylvia_base::json::dumps(value, sylvia_base::json::Dump::CANONICAL)
 }
 
+/// A mechanic result as the GM is given it: without `spatial_evidence`, the canonical query and
+/// replay evidence (hashes, snapshot ids, query echoes). Positions and distances reach the GM in
+/// the result card and the campaign state; the evidence stays in Full Audit and the saved action.
+pub(crate) fn without_replay_evidence(mut result: Json) -> Json {
+    if let (true, Some(fields)) = (crate::context_ledger::sends_once(), result.as_object_mut()) {
+        fields.shift_remove("spatial_evidence");
+    }
+    result
+}
+
 /// One `{"role": "tool", ...}` result message of the round.
 fn tool_message(assembly: &ToolCallAssembly, content: &Json) -> Tagged {
     Tagged::plain(object(vec![
@@ -909,13 +1074,11 @@ pub async fn reconcile_tool_batch(
             continue;
         }
         let campaign_id = state.locals.campaign_id.clone();
-        let snapshot = adapter.turn_owner()?.snapshot(&campaign_id).await?;
-        state.locals.snapshot = Some(snapshot);
         let action_id = entry(&state.locals.mechanics_action_ids, &assembly.call_id)?.clone();
-        let snapshot = chosen(&state.locals.snapshot, "snapshot")?;
+        let (head, action_events) =
+            adapter.turn_owner()?.campaign_action_events(&campaign_id, &action_id).await?;
         let latest = |kinds: &[CanonicalEventType]| {
-            snapshot
-                .events
+            action_events
                 .iter()
                 .rev()
                 .find(|event| {
@@ -934,8 +1097,8 @@ pub async fn reconcile_tool_batch(
             .with_error_type("CommandRejected")
             .into());
         };
-        let revision = snapshot.state.revision;
-        let snapshot_state = snapshot.state.state.clone();
+        let revision = head.state.revision;
+        let snapshot_state = head.state.state.clone();
         let committed = terminal_event.event_type == CanonicalEventType::ActionCommitted;
         if committed {
             round_has_any_commit = true;
@@ -971,6 +1134,14 @@ pub async fn reconcile_tool_batch(
             ),
             _ => result_payload.clone(),
         };
+        let mut model_result = without_replay_evidence(model_result);
+        // In a response shown in beats, the lines the Ruleset chose for the player are shown with
+        // this result; the model is told they were shown in place of receiving them as guidance.
+        let outcome_lines = if committed && state.locals.presented.is_some() {
+            sylvia_app::package_mechanic::take_player_facing_lines(&mut model_result)
+        } else {
+            Vec::new()
+        };
         adapter.turn_owner()?.record_admin_full_audit(object(vec![
             ("kind", json!("gm_mechanic_receipt")),
             ("action_id", json!(tool_result_event.action_id)),
@@ -981,7 +1152,7 @@ pub async fn reconcile_tool_batch(
         ]))?;
         let parameters = entry(&state.locals.mechanics_parameters, &assembly.call_id)?.clone();
         let current_entities = current_referenced_entities(&parameters, &snapshot_state);
-        let round_result = object(vec![
+        let mut round_result = object(vec![
             ("status", json!(terminal_event.event_type.as_str())),
             ("action_id", json!(tool_result_event.action_id)),
             ("campaign_revision", json!(revision)),
@@ -989,6 +1160,11 @@ pub async fn reconcile_tool_batch(
             ("result", model_result),
             ("current_entities", Json::Object(current_entities.clone())),
         ]);
+        if !outcome_lines.is_empty() {
+            round_result.insert("shown_to_player".into(), json!(outcome_lines));
+            round_result.insert("instruction".into(), json!(batch_instruction("outcome_lines_shown")));
+            state.locals.outcome_lines.extend(outcome_lines);
+        }
         if committed {
             let tool_name = entry(&state.locals.mechanics_tool_names, &assembly.call_id)?.clone();
             let transition = tool_name == "end_combat_encounter"

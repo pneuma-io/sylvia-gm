@@ -465,7 +465,7 @@ async fn server_update_campaign_file(
     let options = owner.campaign_narrative_options(request.session_id).await?;
     let updates = campaign_file_updates(parameters, &options)?;
     if updates.is_empty() {
-        let current = owner.snapshot(request.campaign_id).await?;
+        let current = owner.campaign_head(request.campaign_id).await?;
         return Ok(object(vec![
             ("status", json!("campaign_file_unchanged")),
             ("update_id", json!(request.update_id)),

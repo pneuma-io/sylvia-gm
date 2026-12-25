@@ -286,11 +286,12 @@ pub fn archives(bundled: &BundledPackages, root: &Path, riichi: &str) -> HashMap
     archives
 }
 
-/// The generators' storage root: a saved Rift sibling and two saved Characters. Returns the
-/// sibling's id and the Characters' ids.
+/// The generators' storage root: a saved Rift sibling and two saved Characters, copies of the SRD
+/// fighter starter in `content` (the repository root, or the 0.4.1 copy for a parity test).
+/// Returns the sibling's id and the Characters' ids.
 pub fn storage(
     bundled: &BundledPackages,
-    root: &Path,
+    content: &Path,
     storage: &Path,
     cart: &Archive,
 ) -> (String, Vec<String>) {
@@ -307,7 +308,7 @@ pub fn storage(
     )
     .unwrap();
     let rows =
-        json::loads(&std::fs::read_to_string(root.join("app-data/campaign/srd-starters.json")).unwrap())
+        json::loads(&std::fs::read_to_string(content.join("app-data/campaign/srd-starters.json")).unwrap())
             .unwrap();
     let fighter = rows.as_array().unwrap().iter().find(|row| row["id"] == "fighter").unwrap().clone();
     let primary =

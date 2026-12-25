@@ -14,9 +14,12 @@ pub enum Function {
     Ceil,
     Completions,
     Floor,
+    /// Lazy: only the branch the condition picks is evaluated.
+    If,
     Indices,
     Joined,
     Len,
+    Lookup,
     Max,
     Merge,
     Min,
@@ -33,14 +36,16 @@ pub enum Function {
 
 impl Function {
     /// Every function, sorted by name as the unknown-function message lists them.
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 21] = [
         Self::Abs,
         Self::Ceil,
         Self::Completions,
         Self::Floor,
+        Self::If,
         Self::Indices,
         Self::Joined,
         Self::Len,
+        Self::Lookup,
         Self::Max,
         Self::Merge,
         Self::Min,
@@ -61,9 +66,11 @@ impl Function {
             Self::Ceil => "ceil",
             Self::Completions => "completions",
             Self::Floor => "floor",
+            Self::If => "if",
             Self::Indices => "indices",
             Self::Joined => "joined",
             Self::Len => "len",
+            Self::Lookup => "lookup",
             Self::Max => "max",
             Self::Merge => "merge",
             Self::Min => "min",
@@ -385,6 +392,12 @@ impl Parser {
             }
         }
         self.expect(TokenType::RParen)?;
+        if function == Function::If && args.len() != 3 {
+            return Err(ExpressionError::new(format!(
+                "if() takes exactly three arguments, a condition and the value for each answer ({} given)",
+                args.len()
+            )));
+        }
         Ok(Node::Call(function, args))
     }
 }
@@ -399,10 +412,21 @@ pub fn parse_expression(expr: &str) -> Result<Node, ExpressionError> {
 
 #[cfg(test)]
 mod tests {
-    use super::Function;
+    use super::{parse_expression, Function};
 
     #[test]
     fn functions_are_listed_by_name() {
         assert!(Function::ALL.windows(2).all(|pair| pair[0].name() < pair[1].name()));
+    }
+
+    #[test]
+    fn if_takes_exactly_three_arguments() {
+        assert!(parse_expression("if(a, 1, 0)").is_ok());
+        for text in ["if()", "if(a)", "if(a, 1)", "if(a, 1, 2, 3)"] {
+            let error = parse_expression(text).expect_err(text);
+            assert!(error.message.contains("exactly three arguments"), "{}", error.message);
+        }
+        // A field may still be called `if`.
+        assert!(parse_expression("if.a == 1").is_ok());
     }
 }

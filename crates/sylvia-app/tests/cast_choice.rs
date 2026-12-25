@@ -86,6 +86,39 @@ fn a_map_without_the_declaration_projects_no_castable_spells() {
 }
 
 #[test]
+fn a_spell_uses_only_its_own_template_and_visible_distinct_recipients() {
+    let projection = with_castable(json!([
+        {"spell":"ward","label":"Ward","slots":["first","second"],
+         "targeting":{"action":"group","limits":{"first":1,"second":2}}},
+        {"spell":"veil","label":"Veil","slots":["first"],"targeting":{"action":"self"}}
+    ]));
+    let mut group = template();
+    group.insert("id".into(), json!("group"));
+    group["bindings"].as_object_mut().unwrap().remove("target");
+    group["bindings"]["recipients"] = json!("targets");
+    let mut own = group.clone();
+    own.insert("id".into(), json!("self"));
+    own["bindings"].as_object_mut().unwrap().remove("recipients");
+    own.remove("target_reference");
+    let selection = json!({"map_revision":3,"actor":"orc","spell":"veil","slot":"first"});
+    let bound = resolve_tactical_action_parameters(&own, &selection, &projection, None).unwrap();
+    assert_eq!(bound["caster"], "pc.orc");
+    assert!(!bound.contains_key("target"));
+    let mut ward = selection;
+    ward["spell"] = json!("ward");
+    assert!(resolve_tactical_action_parameters(&own, &ward, &projection, None).is_err());
+    ward["targets"] = json!(["elf", "orc"]);
+    assert!(resolve_tactical_action_parameters(&group, &ward, &projection, None).is_err());
+    ward["slot"] = json!("second");
+    let bound = resolve_tactical_action_parameters(&group, &ward, &projection, None).unwrap();
+    assert_eq!(bound["recipients"], json!(["pc.elf", "pc.orc"]));
+    for invalid in [json!([]), json!(["elf", "elf"]), json!(["elf", "hidden"]), json!("elf")] {
+        ward["targets"] = invalid;
+        assert!(resolve_tactical_action_parameters(&group, &ward, &projection, None).is_err());
+    }
+}
+
+#[test]
 fn a_cast_template_binds_a_listed_spell_and_one_of_its_slots() {
     let projection = with_castable(orc_choices());
     let selection = |spell: &str, slot: &str| json!({"map_revision": 3, "actor": "orc", "target": "elf", "spell": spell, "slot": slot});

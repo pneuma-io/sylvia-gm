@@ -1,9 +1,10 @@
 //! The agent's recorded Python outcomes since values are read by type (#628).
 //!
 //! The vectors stay as Python recorded them. `vectors/intended_628.json` lists each case whose
-//! outcome changed on purpose, with the `differences.md` row (`VA…`) that explains it: a damaged
+//! outcome changed on purpose, with the ledger row (`VA…`) that explains it: a damaged
 //! value that Python read with `str()`, iterated, hashed or took as truthy, and the text of an
-//! internal fault; and (`VA5`) a Builder tool's arguments refused by its schema check. A
+//! internal fault; or with the file in `docs/rust-port/differences` that does:
+//! [`WRONG_ARGUMENTS`], a Builder tool's arguments refused by its schema check. A
 //! test passes its recorded outcome through [`expected`], which gives the listed
 //! outcome instead for such a case, and calls [`assert_all_met`] at its end.
 //!
@@ -11,6 +12,9 @@
 //! JSON line each, and lets the test go on, for review.
 
 #![allow(dead_code, reason = "each test binary uses only part of this shared module")]
+
+/// The difference that explains a Builder tool's arguments refused by its schema check.
+const WRONG_ARGUMENTS: &str = "builder-names-wrong-arguments";
 
 /// The Builder tools with optional arguments whose arguments are checked against their schema
 /// before they run.
@@ -58,7 +62,10 @@ fn entries() -> Vec<(String, String, Json)> {
         .expect("a JSON list")
         .iter()
         .map(|entry| {
-            assert!(entry["row"].as_str().is_some_and(|row| row.starts_with("VA")), "a sylvia-agent row");
+            assert!(
+                entry["row"].as_str().is_some_and(|row| row.starts_with("VA") || row == WRONG_ARGUMENTS),
+                "a sylvia-agent row"
+            );
             (
                 entry["test"].as_str().expect("a test").to_owned(),
                 entry["case"].as_str().expect("a case").to_owned(),

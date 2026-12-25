@@ -485,10 +485,22 @@ pub fn participant_file_tool(inline: &ToolSpec, workspace: &Path) -> CodedResult
                 draft.insert(key.into(), Json::String(encoded));
             }
         }
+        // The character the draft is for, so the chat can match this check to the draft's earlier
+        // inline checks.
+        let name = draft
+            .get("participant")
+            .and_then(|participant| participant.get("name"))
+            .and_then(Json::as_str)
+            .map(text::strip)
+            .filter(|name| !name.is_empty())
+            .map(str::to_owned);
         let result = inline_handler(&draft)?;
         let Json::Object(mut result) = result else { return Ok(result) };
         result.insert("draft_path".into(), workspace_path(&guardrail, &target).into());
         result.insert("draft_version".into(), version.into());
+        if let Some(name) = name {
+            result.insert("character_name".into(), name.into());
+        }
         Ok(Json::Object(result))
     });
     let action = if checking { "Check" } else { "Validate and save" };

@@ -82,7 +82,7 @@ async function chooseWith({ reply, repaint = async () => {}, queueRead = null })
   vm.runInNewContext(code, context);
   context.wireMechanicsChoiceControls({ querySelectorAll: () => [button] });
   await button.click();
-  return { calls, statuses, renders, responses, events };
+  return { calls, statuses, renders, responses, events, button };
 }
 
 test('a lost reply after a committed choice is unconfirmed, never "not applied", and is not resent', async () => {
@@ -162,4 +162,44 @@ test('a failed queue read still repaints the saved Story', async () => {
   const result = await chooseWith({ reply: () => ({ status: 'committed' }),
     queueRead: () => { throw new Error('Queue unavailable'); } });
   assert.deepEqual(result.events, ['resolve', 'read:session', 'render', 'narrate']);
+});
+
+// Story draws a choice card again only when its saved choice changes, so a card still on screen
+// after the click keeps these very buttons: the click gives them back on every way out.
+test('every way out of a choice gives its buttons back', async () => {
+  const lost = () => { throw Object.assign(new Error('The local connection was interrupted.'), { code: 'outcome_unknown' }); };
+  const refused = () => { throw new Error('Mechanics choice reservation is unavailable'); };
+  for (const [label, run] of [
+    ['committed', () => chooseWith({ reply: () => ({ status: 'committed' }) })],
+    ['another choice follows', () => chooseWith({ reply: () => ({ status: 'awaiting_choice' }) })],
+    ['refused by the owner', () => chooseWith({ reply: refused })],
+    ['connection lost', () => chooseWith({ reply: lost })],
+    ['campaign left while it repaints', () =>
+      chooseWith({ reply: refused, repaint: async (state) => { state.activeCampaignId = 'other-campaign'; } })],
+  ]) {
+    const result = await run();
+    assert.equal(result.button.disabled, false, label);
+  }
+});
+
+test('a choice whose repaint throws still gives its buttons back', async () => {
+  const code = section('  function wireMechanicsChoiceControls(', '  function renderProjection(');
+  const buttons = ['SUPPRESSION', 'OVERWATCH'].map((optionId) => ({ dataset: { actionId: 'move', basisRevision: '3',
+    choiceId: 'movement-trigger-order', optionId, choiceSequence: '0' }, disabled: false }));
+  const context = {
+    state: { activeCampaignId: 'campaign', activeSessionId: 'session', bridge: {
+      resolve_mechanics_choice: async () => { throw new Error('Mechanics choice reservation is unavailable'); },
+    } },
+    replaceClickHandler: (node, callback) => { node.click = callback; },
+    renderPlayerProjection: async () => { throw new TypeError('Story could not be drawn'); },
+    respondToPlayerAction: async () => {},
+    setInlineStatus: () => {},
+    friendlyCommandError: (fallback) => fallback,
+  };
+  vm.runInNewContext(code, context);
+  context.wireMechanicsChoiceControls({ querySelectorAll: () => buttons });
+  const pending = buttons[0].click();
+  assert.deepEqual(buttons.map((button) => button.disabled), [true, true], 'held while the choice is sent');
+  await assert.rejects(pending, /Story could not be drawn/);
+  assert.deepEqual(buttons.map((button) => button.disabled), [false, false]);
 });

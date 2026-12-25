@@ -1,0 +1,47 @@
+    <header class="lab-bar">
+      <strong>Sylvia Combat Lab</strong>
+      <span>
+        This fight is prebuilt and uses no AI. In the desktop app, the Game Master creates and narrates your encounters.
+      </span>
+      <a href="licences.txt">Credits and source</a>
+      <a href="{download}" data-lab-download>Get Sylvia GM</a>
+    </header>
+    <noscript><p class="lab-noscript">This fight needs JavaScript, which is off in this browser.</p></noscript>
+    <div class="lab-loading" role="status">
+      <progress id="lab-progress" max="100" value="0" aria-labelledby="lab-stage"></progress>
+      <span id="lab-stage">Downloading the fight…</span>
+    </div>
+    <section class="lab-unsupported" aria-labelledby="lab-unsupported-title">
+      <p><strong>Sylvia Combat Lab</strong></p>
+      <h1 id="lab-unsupported-title">The fight can’t start here</h1>
+      <p data-lab-why="computer" hidden>It’s played with a mouse on a wide map. Open this page on a computer to play.</p>
+      <p data-lab-why="window" hidden>This window is too narrow for the map. Make it wider and the fight starts.</p>
+      <p data-lab-why="browser" hidden>This browser is missing something the fight needs. A newer one will play it.</p>
+      <p data-lab-why="memory" hidden>
+        The browser couldn’t get enough memory: the fight needs about 1 GB. Close some tabs, then reload this page.
+      </p>
+      <p data-lab-why="slow" hidden>
+        It’s taking much longer to set up than it should, so it may not play well on this computer.
+        <button class="btn btn-secondary btn-sm" id="lab-wait" type="button">Keep waiting</button>
+      </p>
+      <p data-lab-why="download" hidden>It couldn’t be downloaded. Check your connection, then reload this page.</p>
+      <p data-lab-why="stopped" hidden>Something went wrong in it. Reload this page to start again.</p>
+      <p>
+        The fight is prebuilt and uses no AI. In the desktop app, the Game Master creates and narrates your encounters.
+      </p>
+      <img src="fight.jpg" width="1600" height="900" loading="lazy" alt="{picture}" />
+      <p>
+        It plays in current desktop versions of Chrome, Edge, Firefox and Safari, in a window at least 960 pixels wide.
+      </p>
+      <p><a class="btn btn-primary" href="{download}" data-lab-download>Get Sylvia GM</a></p>
+      <details id="lab-reported" hidden><summary>What went wrong</summary><p id="lab-reason"></p></details>
+    </section>
+    <section class="lab-ending" id="lab-ending" role="status" aria-labelledby="lab-ending-title" hidden>
+      <h2 id="lab-ending-title"></h2>
+      <p id="lab-ending-text"></p>
+      <p>This fight was prebuilt. In the desktop app, the Game Master creates and narrates your encounters.</p>
+      <button class="btn btn-primary" id="lab-again" type="button">Fight again</button>
+      <button class="btn btn-secondary" id="lab-look" type="button">Look at the map</button>
+      <a class="btn btn-secondary" href="{download}" data-lab-download>Get Sylvia GM</a>
+    </section>
+    <script src="can-run.js"></script>

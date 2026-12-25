@@ -3,6 +3,7 @@
 use super::data_ops::{self, is_sequence, sorted, to_str};
 use super::schema_validator::validate_effects;
 use crate::error::EngineResult;
+use crate::expr::parser::parse_expression;
 use sylvia_base::yaml::Data;
 
 /// Each effect's body fields, in declaration order.
@@ -24,7 +25,7 @@ pub const EFFECT_BODY_FIELDS: &[(&str, &[&str])] = &[
     ),
     ("set", &["field", "value"]),
     ("set_participant", &["participant", "field", "value"]),
-    ("create_entity", &["id", "value"]),
+    ("create_entity", &["id", "value", "kind"]),
     ("require", &["condition", "error"]),
     ("request_choice", &["choice_id", "prompt", "options"]),
     ("apply_damage", &["target", "amount"]),
@@ -98,6 +99,22 @@ pub const EFFECT_BODY_FIELDS: &[(&str, &[&str])] = &[
     ("clock_tick", &["id", "clock_id", "segments"]),
 ];
 
+/// The effect fields whose text the executor evaluates as an expression and, when it can't,
+/// keeps as the text itself: every string in them, at any depth of a mapping or list, is an
+/// expression, apart from `true`, `false` and `null`. Literal text there is a quoted string
+/// (`'Fire'`, which single-quoted YAML writes `'''Fire'''`). Every other field is literal text, a `{name}` template, or an
+/// expression whose failure refuses the call, so these are the only fields where a value that
+/// doesn't parse goes unnoticed.
+pub const EVALUATED_VALUE_FIELDS: &[(&str, &[&str])] = &[
+    ("advance_initiative", &["skip_equals"]),
+    ("create_entity", &["id", "value"]),
+    ("list_push", &["value"]),
+    ("publish", &["fields"]),
+    ("set", &["value"]),
+    ("set_participant", &["participant", "value"]),
+    ("shuffle", &["collection"]),
+];
+
 pub const SCALAR_EFFECT_BODIES: &[&str] = &["call", "trigger"];
 
 /// The neutral effect handlers, sorted.
@@ -160,6 +177,26 @@ struct Collector {
     errors: Vec<(String, String)>,
     /// The loop variables (`for_each` and `aoe` `as`) in scope at the current effect.
     loops: Vec<String>,
+    /// The writes [`runtime_dot_less_writes`] reports, which admission doesn't refuse.
+    dot_less: Vec<(String, String)>,
+    /// The expressions [`runtime_unparsed_expressions`] reports.
+    unparsed: Vec<(String, String)>,
+}
+
+/// The effects that write their `field` as `set` does: a `_` variable, or an entity's field
+/// (`actor_state.hp`), or else a combat field.
+const FIELD_WRITES: [&str; 3] = ["set", "increment", "decrement"];
+
+/// Why a dot-less write is a mistake.
+const DOT_LESS_WRITE: &str =
+    "this write's field has no '.' and doesn't start with '_', so it changes nothing \
+     the rules can read: name a variable with a leading '_' (`_spell`), write an entity's field \
+     (`actor_state.hp`) or a combat field (`combat.round`), or drop the write";
+
+/// Whether a written field names nothing the rules can read back: no `.` (so no entity's or
+/// combat field), not a `_` variable, and not a `{template}` whose text is only known in play.
+fn dot_less(field: &str) -> bool {
+    !field.is_empty() && !field.contains('.') && !field.starts_with('_') && !field.contains('{')
 }
 
 /// The list fields a step changes and saves back: (handler, field).
@@ -181,6 +218,67 @@ impl Collector {
         self.errors.push((path, message.to_owned()));
     }
 
+    /// Each string in an evaluated field's `value` that doesn't parse as an expression.
+    fn unparsed_values(&mut self, value: &Data, path: &str) {
+        match value {
+            Data::Str(text) if !matches!(text.as_str(), "true" | "false" | "null") => {
+                if let Err(error) = parse_expression(text) {
+                    self.unparsed.push((
+                        path.to_owned(),
+                        format!(
+                            "{text:?} doesn't parse as an expression ({}), so the rules would use the text \
+                             itself: correct the expression, or write literal text as a quoted string ('text')",
+                            error.message
+                        ),
+                    ));
+                }
+            }
+            Data::Dict(pairs) => {
+                for (key, item) in pairs {
+                    self.unparsed_values(item, &format!("{path}.{}", to_str(key)));
+                }
+            }
+            Data::List(items) | Data::Tuple(items) => {
+                for (index, item) in items.iter().enumerate() {
+                    self.unparsed_values(item, &format!("{path}[{index}]"));
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// A condition (an effect's or a `require`'s, a tool's pre-condition, a procedure's) that
+    /// doesn't parse as an expression.
+    fn unparsed_condition(&mut self, value: &Data, path: &str) {
+        let Data::Str(text) = value else { return };
+        if let Err(error) = parse_expression(text) {
+            self.unparsed.push((
+                path.to_owned(),
+                format!(
+                    "{text:?} doesn't parse as an expression ({}), so the call fails wherever this \
+                     condition is reached: correct the expression",
+                    error.message
+                ),
+            ));
+        }
+    }
+
+    /// An `aoe` filter that doesn't parse as an expression: the executor reads such a filter as
+    /// false, so every creature in the area is left out.
+    fn unparsed_filter(&mut self, value: &Data, path: &str) {
+        let Data::Str(text) = value else { return };
+        if let Err(error) = parse_expression(text) {
+            self.unparsed.push((
+                path.to_owned(),
+                format!(
+                    "{text:?} doesn't parse as an expression ({}), so the area would leave out every \
+                     creature: correct the expression",
+                    error.message
+                ),
+            ));
+        }
+    }
+
     fn effects(&mut self, value: Option<&Data>, path: &str) -> EngineResult<()> {
         let Some(value) = value.filter(|v| is_sequence(v)) else { return Ok(()) };
         let (Data::List(items) | Data::Tuple(items)) = value else { unreachable!() };
@@ -188,6 +286,15 @@ impl Collector {
             let item_path = format!("{path}[{index}]");
             let Data::Dict(pairs) = effect else { continue };
             let condition = effect.get_str("condition");
+            match condition {
+                Some(text @ Data::Str(_)) => self.unparsed_condition(text, &format!("{item_path}.condition")),
+                Some(body @ Data::Dict(_)) => {
+                    if let Some(text) = body.get_str("condition") {
+                        self.unparsed_condition(text, &format!("{item_path}.condition.condition"));
+                    }
+                }
+                _ => {}
+            }
             let handlers: Vec<&str> = pairs
                 .iter()
                 .filter_map(|(key, _)| data_ops::text(Some(key)))
@@ -260,6 +367,16 @@ impl Collector {
                             "undeclared effect-body field",
                         );
                     }
+                    if FIELD_WRITES.contains(handler) {
+                        if let Some(Data::Str(field)) = body.get_str("field") {
+                            if dot_less(field) {
+                                self.dot_less.push((
+                                    format!("{item_path}.{handler}.field"),
+                                    DOT_LESS_WRITE.to_owned(),
+                                ));
+                            }
+                        }
+                    }
                     for (writer, field) in LIST_WRITES {
                         if *handler != writer {
                             continue;
@@ -271,6 +388,24 @@ impl Collector {
                                     "a list step saves its changed list only to a variable, a parameter, a saved \
                                      entity's field or a combat field, not inside a variable, a loop item or an index",
                                 );
+                            }
+                        }
+                    }
+                    if *handler == "require" {
+                        if let Some(text) = body.get_str("condition") {
+                            self.unparsed_condition(text, &format!("{item_path}.require.condition"));
+                        }
+                    }
+                    if *handler == "aoe" {
+                        if let Some(filter) = body.get_str("aoe").and_then(|area| area.get_str("filter")) {
+                            self.unparsed_filter(filter, &format!("{item_path}.aoe.aoe.filter"));
+                        }
+                    }
+                    if let Some((_, fields)) = EVALUATED_VALUE_FIELDS.iter().find(|(name, _)| name == handler)
+                    {
+                        for field in *fields {
+                            if let Some(value) = body.get_str(field) {
+                                self.unparsed_values(value, &format!("{item_path}.{handler}.{field}"));
                             }
                         }
                     }
@@ -306,11 +441,52 @@ impl Collector {
 
 /// `(path, message)` for executable keys the runtime would ignore, at most 16.
 pub fn runtime_authoring_shape_errors(raw: &Data) -> EngineResult<Vec<(String, String)>> {
-    let mut collector = Collector { errors: Vec::new(), loops: Vec::new() };
-    let Data::Dict(_) = raw else { return Ok(collector.errors) };
+    let mut errors = collect(raw)?.errors;
+    errors.truncate(16);
+    Ok(errors)
+}
+
+/// `(path, message)` for every executable key the runtime would ignore: the ruleset check's list,
+/// which admission cuts to its first 16 ([`runtime_authoring_shape_errors`]).
+pub fn runtime_effect_field_errors(raw: &Data) -> EngineResult<Vec<(String, String)>> {
+    Ok(collect(raw)?.errors)
+}
+
+/// `(path, message)` for every `set`, `increment` or `decrement` whose field has no `.` and isn't
+/// a `_` variable. Such a write lands in the combat state under an empty key, where nothing reads
+/// it. Package admission doesn't refuse it, so installed packages keep playing; the
+/// Builder's draft check and `cargo xtask srd-lite check` do.
+pub fn runtime_dot_less_writes(raw: &Data) -> EngineResult<Vec<(String, String)>> {
+    Ok(collect(raw)?.dot_less)
+}
+
+/// `(path, message)` for every expression that doesn't parse: each string in an evaluated field
+/// ([`EVALUATED_VALUE_FIELDS`]), which the executor would keep as its own text so that a broken
+/// expression plays on as a string, and each condition (an effect's, a `require`'s, a tool's
+/// pre-condition, a procedure's), which would fail the call wherever it's reached, and each `aoe`
+/// filter, which would leave every creature out of the area. Package
+/// admission doesn't refuse them; `cargo xtask srd-lite check` does.
+pub fn runtime_unparsed_expressions(raw: &Data) -> EngineResult<Vec<(String, String)>> {
+    Ok(collect(raw)?.unparsed)
+}
+
+fn collect(raw: &Data) -> EngineResult<Collector> {
+    let mut collector =
+        Collector { errors: Vec::new(), loops: Vec::new(), dot_less: Vec::new(), unparsed: Vec::new() };
+    let Data::Dict(_) = raw else { return Ok(collector) };
     if let Some(Data::Dict(tools)) = raw.get_str("tools").or(Some(&Data::Dict(Vec::new()))) {
         for (name, tool) in tools {
             if let (Data::Str(name), Data::Dict(_)) = (name, tool) {
+                if let Some(Data::List(pre_conditions)) = tool.get_str("pre_conditions") {
+                    for (index, pre_condition) in pre_conditions.iter().enumerate() {
+                        if let Some(text) = pre_condition.get_str("condition") {
+                            collector.unparsed_condition(
+                                text,
+                                &format!("$.tools.{name}.pre_conditions[{index}].condition"),
+                            );
+                        }
+                    }
+                }
                 let effects = tool.get_str("effects").cloned().unwrap_or(Data::List(Vec::new()));
                 collector.effects(Some(&effects), &format!("$.tools.{name}.effects"))?;
             }
@@ -319,6 +495,9 @@ pub fn runtime_authoring_shape_errors(raw: &Data) -> EngineResult<Vec<(String, S
     if let Some(Data::Dict(procedures)) = raw.get_str("procedures").or(Some(&Data::Dict(Vec::new()))) {
         for (name, procedure) in procedures {
             if let (Data::Str(name), Data::Dict(_)) = (name, procedure) {
+                if let Some(text) = procedure.get_str("condition") {
+                    collector.unparsed_condition(text, &format!("$.procedures.{name}.condition"));
+                }
                 let steps = procedure.get_str("steps").cloned().unwrap_or(Data::List(Vec::new()));
                 let path = format!("$.procedures.{name}.steps");
                 if let Data::List(step_list) = &steps {
@@ -333,6 +512,5 @@ pub fn runtime_authoring_shape_errors(raw: &Data) -> EngineResult<Vec<(String, S
             }
         }
     }
-    collector.errors.truncate(16);
-    Ok(collector.errors)
+    Ok(collector)
 }

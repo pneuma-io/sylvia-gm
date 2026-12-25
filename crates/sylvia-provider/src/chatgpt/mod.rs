@@ -12,6 +12,13 @@
 //! A turn that ends in prose keeps its thread too, and the next request that repeats the prose
 //! continues it with a further turn.
 //!
+//! A fresh runtime that fails before anything reaches the caller (its start, `account/read`,
+//! `thread/start`, the history, `turn/start`, or a turn whose connection failed before its
+//! first delta) is started again under the one retry policy ([`crate::retry::Retries`]), and
+//! each wait is reported as the HTTP providers report theirs. Whether the network is
+//! unreachable, which earns the policy's hour, is asked of [`network_unreachable`]: Codex's
+//! own error text does not say.
+//!
 //! The stream and each attempt are `generator` bodies whose last steps keep or close the
 //! thread and write the reuse and lifecycle audits: an error or the end runs the same steps. A
 //! stream dropped mid-turn stops and closes the child from a guard, which cannot await those
@@ -34,7 +41,7 @@ use crate::provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
 use crate::runtime_process::resolve_path;
 use crate::types::{LiveContext, ModelInfo, ProviderResponse, ProviderStreamChunk, PyValue, ToolCall};
 use futures_util::StreamExt;
-use process::{CodexConnection, CodexError};
+use process::{CodexConnection, CodexError, RuntimeFault};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -52,6 +59,38 @@ const PROVIDER_KEY: &str = "chatgpt_subscription";
 const CALL_TIMEOUT: Duration = Duration::from_secs(30);
 /// How long one wait for a runtime event lasts, so a stop is noticed promptly.
 const EVENT_WAIT: Duration = Duration::from_millis(250);
+/// The address [`network_unreachable`] asks for: the service Codex talks to.
+pub const REACHABILITY_URL: &str = "https://chatgpt.com/";
+/// How long [`network_unreachable`] waits for an answer, in seconds.
+const REACHABILITY_SECONDS: f64 = 5.0;
+/// The most runtime errors one lifecycle receipt lists; `runtime_error_count` counts them all.
+const RUNTIME_ERRORS_LISTED: usize = 8;
+
+/// Asked after a fresh runtime's connection failure: whether the network or the service's name
+/// is unreachable.
+pub type Reachability = Arc<dyn Fn() -> BoxFuture<'static, bool> + Send + Sync>;
+pub use crate::retry::RetrySleep;
+
+/// Whether [`REACHABILITY_URL`] is unreachable, as the HTTP providers judge it
+/// ([`crate::http::TransportError::Unreachable`]: the name did not resolve, or the network or
+/// host is unreachable or down). One `HEAD` request through Sylvia's own proxies and trust, with
+/// no credentials, cookies or content, no redirects and a 5 s limit. Any answer, any other
+/// failure, or a client that cannot be built is "reachable", so the ordinary retries apply.
+pub async fn network_unreachable() -> bool {
+    use crate::http::{HttpRequest, HttpTransport};
+    let Ok(transport) =
+        crate::net::NetworkTransport::new(crate::net::ClientSettings::plain(REACHABILITY_SECONDS))
+    else {
+        return false;
+    };
+    let request = HttpRequest {
+        method: "HEAD".into(),
+        url: REACHABILITY_URL.into(),
+        headers: Vec::new(),
+        body: Vec::new(),
+    };
+    matches!(transport.send(request).await, Err(error) if error.unreachable())
+}
 
 type Chunks = Co<ProviderResult<ProviderStreamChunk>>;
 
@@ -63,23 +102,51 @@ fn text(value: &str) -> Json {
     Json::String(value.to_owned())
 }
 
-/// A failure of an attempt: the provider error, and for a kept thread that cannot serve the
-/// request, the reason code a fresh thread is started for.
+/// A failure of an attempt: the provider error, for a kept thread that cannot serve the
+/// request the reason code a fresh thread is started for, and why the runtime failed when it
+/// said.
 struct Failure {
     error: ProviderError,
     reason: Option<&'static str>,
+    fault: Option<Box<RuntimeFault>>,
 }
 
 impl From<ProviderError> for Failure {
     fn from(error: ProviderError) -> Self {
-        Self { error, reason: None }
+        Self { error, reason: None, fault: None }
     }
 }
 
 impl From<KeptThreadMismatch> for Failure {
     fn from(mismatch: KeptThreadMismatch) -> Self {
-        Self { error: mismatch.error(), reason: Some(mismatch.reason) }
+        Self { error: mismatch.error(), reason: Some(mismatch.reason), fault: None }
     }
+}
+
+impl Failure {
+    /// Whether a fresh runtime that failed this way, before the caller saw anything, is started
+    /// again under the retry policy: a lost connection, a timeout or a busy service. Not a runtime
+    /// that could not be found or started, a JSON-RPC protocol refusal (this runtime cannot serve
+    /// the call), a sign-in, model or rules refusal, or the subscription's usage limit, which
+    /// lasts hours.
+    fn retryable(&self) -> bool {
+        (self.error.busy || self.error.is(ErrorKind::Connection) || self.error.is(ErrorKind::Timeout))
+            && !self.error.local_runtime
+            && !self.fault.as_deref().is_some_and(RuntimeFault::is_protocol_refusal)
+    }
+}
+
+/// A turn that failed because its connection to the service failed (Codex's `codexErrorInfo`
+/// objects `httpConnectionFailed`, `responseStreamConnectionFailed`,
+/// `responseStreamDisconnected` and `responseTooManyFailedAttempts`), after Codex's own retries.
+fn connection_failed(info: Option<&Json>) -> bool {
+    const CONNECTION: [&str; 4] = [
+        "httpConnectionFailed",
+        "responseStreamConnectionFailed",
+        "responseStreamDisconnected",
+        "responseTooManyFailedAttempts",
+    ];
+    info.and_then(Json::as_object).is_some_and(|map| CONNECTION.iter().any(|key| map.contains_key(*key)))
 }
 
 /// A runtime failure as the attempt meets it: a cancellation, a lost connection, or an
@@ -165,6 +232,21 @@ struct Request {
     usage_reports: Vec<JsonMap>,
     /// Builder research: the thread runs with Codex's live web search.
     web_search: bool,
+    /// The runtime's refusals of this request's calls, scrubbed, the first
+    /// [`RUNTIME_ERRORS_LISTED`] of them; and how many there were.
+    runtime_errors: Vec<Json>,
+    runtime_error_count: usize,
+}
+
+impl Request {
+    /// Note `fault` for the lifecycle receipt; a runtime that could not start is in its spans.
+    fn note_fault(&mut self, fault: &RuntimeFault) {
+        let RuntimeFault::Rejected { method, code, message } = fault else { return };
+        self.runtime_error_count += 1;
+        if self.runtime_errors.len() < RUNTIME_ERRORS_LISTED {
+            self.runtime_errors.push(serde_json::json!({"method": method, "code": code, "message": message}));
+        }
+    }
 }
 
 /// The state of the attempt in progress: usage reports, the usage owed, and whether a second
@@ -210,6 +292,12 @@ pub struct ChatGPTProvider {
     stable_threads: bool,
     keeps_dropped_draft: bool,
     clock: Clock,
+    retry_config: crate::types::RetryConfig,
+    reachability: Reachability,
+    retry_sleep: RetrySleep,
+    /// Bumped by [`Provider::close`], which also wakes a request waiting to retry.
+    closes: std::sync::atomic::AtomicU64,
+    closed: tokio::sync::Notify,
 }
 
 impl ChatGPTProvider {
@@ -238,7 +326,40 @@ impl ChatGPTProvider {
             stable_threads: thread_mode.is_some(),
             keeps_dropped_draft: switch == DRAFT_KEEPING_VALUE,
             clock: Box::new(crate::hooks::utc_now_isoformat),
+            retry_config: crate::types::RetryConfig::default(),
+            reachability: Arc::new(|| Box::pin(network_unreachable())),
+            retry_sleep: Arc::new(|seconds| {
+                Box::pin(tokio::time::sleep(Duration::from_secs_f64(seconds.max(0.0))))
+            }),
+            closes: std::sync::atomic::AtomicU64::new(0),
+            closed: tokio::sync::Notify::new(),
         }
+    }
+
+    /// Replace the retry policy, the reachability check and the wait between retries (tests).
+    pub fn with_retries(
+        mut self,
+        config: crate::types::RetryConfig,
+        reachability: Reachability,
+        sleep: RetrySleep,
+    ) -> Self {
+        self.retry_config = config;
+        self.reachability = reachability;
+        self.retry_sleep = sleep;
+        self
+    }
+
+    /// Wait `seconds` before a retry; `false` when the provider was closed first.
+    async fn wait_to_retry(&self, seconds: f64, closes: u64) -> bool {
+        use std::sync::atomic::Ordering;
+        let closed = self.closed.notified();
+        if self.closes.load(Ordering::SeqCst) != closes {
+            return false;
+        }
+        let sleep = (self.retry_sleep)(seconds);
+        futures_util::pin_mut!(closed);
+        futures_util::future::select(sleep, closed).await;
+        self.closes.load(Ordering::SeqCst) == closes
     }
 
     /// Replace the UTC clock audits are stamped with (tests).
@@ -272,6 +393,41 @@ impl ChatGPTProvider {
             ..HookContext::default()
         };
         self.hooks.fire_on_request(&context).await;
+    }
+
+    /// Each answer this request adds that Codex would still cut, recorded in the Audit and the
+    /// runtime log. It is sent whole. The answers it adds follow the model's last item; those
+    /// before it went with an earlier request.
+    async fn note_results_over_limit(&self, items: &[Json]) {
+        let kind = |item: &Json| item.get("type").and_then(Json::as_str).map(str::to_owned);
+        let from_model = |item: &Json| {
+            matches!(kind(item).as_deref(), Some("function_call" | "reasoning"))
+                || item.get("role").and_then(Json::as_str) == Some("assistant")
+        };
+        let answers = items
+            .iter()
+            .rev()
+            .take_while(|item| !from_model(item))
+            .filter(|item| kind(item).as_deref() == Some("function_call_output"));
+        for answer in answers {
+            let bytes: usize =
+                answer.get("output").map(thread::strings).unwrap_or_default().iter().map(String::len).sum();
+            if !process::codex_cuts(bytes) {
+                continue;
+            }
+            let call_id = answer.get("call_id");
+            let tool = items
+                .iter()
+                .find(|item| kind(item).as_deref() == Some("function_call") && item.get("call_id") == call_id)
+                .and_then(|call| call.get("name"))
+                .cloned()
+                .unwrap_or(Json::Null);
+            let params = serde_json::json!({
+                "tool": tool, "bytes": bytes, "limit_tokens": process::TOOL_OUTPUT_TOKEN_LIMIT,
+            });
+            self.audit("codex/result_over_limit", params, false).await;
+            crate::log::warning_code(crate::claude::RESULT_OVER_LIMIT);
+        }
     }
 
     /// The runtime's reported window, without raising a
@@ -698,6 +854,7 @@ impl ChatGPTProvider {
                     crate::chat::ChatError::Provider(error) => error,
                     crate::chat::ChatError::Malformed(incidental) => local(incidental.0),
                 })?;
+        self.note_results_over_limit(&projected.items).await;
         let mut instructions = Vec::new();
         for instruction in &projected.system_instructions {
             instructions.push(instruction.as_str().ok_or_else(|| local("item 0 is not text"))?.to_owned());
@@ -736,6 +893,8 @@ impl ChatGPTProvider {
             prose_dropped: false,
             usage_reports: Vec::new(),
             web_search: crate::provider::wants_native_web_search(provider_request.tools.as_deref()),
+            runtime_errors: Vec::new(),
+            runtime_error_count: 0,
         };
         let mode = request.thread_mode;
         let mut kept = if mode.is_some() { self.take_kept_thread(&mut request).await } else { None };
@@ -753,15 +912,61 @@ impl ChatGPTProvider {
             reuse.insert("answered_in_place".into(), Json::Bool(waiting));
         }
         let mut outcome: ProviderResult<()> = Ok(());
+        let closes = self.closes.load(std::sync::atomic::Ordering::SeqCst);
+        let mut retries = crate::retry::Retries::new(&self.retry_config);
+        let mut retried = 0u32;
         loop {
             let mut yielded = false;
             match self.attempt(&mut request, &timing, kept.clone(), co, &mut yielded).await {
-                Ok(()) => break,
-                Err(failure) => {
-                    // Retry once, on a fresh thread, only before the caller saw anything.
-                    if kept.is_none() || yielded || !continuation_failed(&failure.error) {
+                Ok(()) => {
+                    retries.recovered();
+                    break;
+                }
+                Err(failure) if kept.is_none() => {
+                    // A fresh runtime that failed before the caller saw anything starts again
+                    // under the retry policy; nothing reached the caller, so nothing was saved.
+                    if yielded || !failure.retryable() {
+                        retries.recovered();
                         outcome = Err(failure.error);
                         break;
+                    }
+                    let mut error = failure.error;
+                    if error.is(ErrorKind::Connection) {
+                        error.unreachable = (self.reachability)().await;
+                    }
+                    let Some(delay) = retries.wait_after(&error) else {
+                        retries.recovered();
+                        outcome = Err(error);
+                        break;
+                    };
+                    if !self.wait_to_retry(delay, closes).await {
+                        retries.recovered();
+                        request.status = Some("cancelled");
+                        outcome = Err(cancelled());
+                        break;
+                    }
+                    retried += 1;
+                }
+                Err(failure) => {
+                    // Retry once, on a fresh thread, only before the caller saw anything. A busy
+                    // service is waited for first, under the retry policy.
+                    let delay = match &failure.error {
+                        _ if yielded => None,
+                        error if error.busy => retries.wait_after(error),
+                        error => continuation_failed(error).then_some(0.0),
+                    };
+                    let Some(delay) = delay else {
+                        outcome = Err(failure.error);
+                        break;
+                    };
+                    if failure.error.busy {
+                        if !self.wait_to_retry(delay, closes).await {
+                            retries.recovered();
+                            request.status = Some("cancelled");
+                            outcome = Err(cancelled());
+                            break;
+                        }
+                        retried += 1;
                     }
                     kept = None;
                     reuse.insert("continued".into(), Json::Bool(false));
@@ -787,6 +992,16 @@ impl ChatGPTProvider {
         }
         if let Some(status) = request.status {
             let mut receipt = timing.snapshot(status);
+            if retried > 0 {
+                receipt.insert("retries".into(), Json::from(retried));
+            }
+            if request.runtime_error_count > 0 {
+                receipt.insert(
+                    "runtime_errors".into(),
+                    Json::Array(std::mem::take(&mut request.runtime_errors)),
+                );
+                receipt.insert("runtime_error_count".into(), Json::from(request.runtime_error_count));
+            }
             if mode.is_some() {
                 if mode == Some("answer") {
                     // In order: a response whose call this request answered, or whose waiting
@@ -835,6 +1050,8 @@ impl ChatGPTProvider {
             Some(kept) => kept.connection.clone(),
         };
         let mut guard = ChildGuard(Some(connection.clone()));
+        // A kept thread's earlier fault is not this attempt's.
+        let _ = connection.take_fault();
         *self.active.lock().expect("active connection") = Some(connection.clone());
         let observer = Arc::clone(timing);
         connection.set_lifecycle_observer(Arc::new(
@@ -869,6 +1086,10 @@ impl ChatGPTProvider {
             .await;
         drop(attempt);
         request.usage_reports = usage_reports;
+        let fault = if outcome.is_err() { connection.take_fault() } else { None };
+        if let Some(fault) = &fault {
+            request.note_fault(fault);
+        }
         let outcome: Result<(), Failure> = match outcome {
             Ok(()) => {
                 status = "completed";
@@ -891,11 +1112,14 @@ impl ChatGPTProvider {
                     status = "cancelled";
                     Err(cancelled().into())
                 } else {
-                    Err(ProviderError::new(ErrorKind::Connection, message).into())
+                    let error = ProviderError::new(ErrorKind::Connection, message);
+                    Err(if fault == Some(RuntimeFault::Local) { error.at_local_runtime() } else { error }
+                        .into())
                 }
             }
             Err(Fault::Runtime(Runtime::Io(message))) => Err(local(message).into()),
         };
+        let outcome = outcome.map_err(|failure| Failure { fault: fault.map(Box::new), ..failure });
         request.status = Some(status);
         // Closing the owned child cancels unresolved runtime calls and ephemeral history.
         if let Some(start) = stream_start.take() {
@@ -1167,12 +1391,21 @@ impl ChatGPTProvider {
                     };
                     if completed.get("status").and_then(Json::as_str) != Some("completed") {
                         let error = completed.get("error").filter(|error| is_set(Some(error))).cloned().unwrap_or(Json::Null);
-                        let code = error.as_object().and_then(|error| error.get("codexErrorInfo")).and_then(Json::as_str);
+                        let info = error.as_object().and_then(|error| error.get("codexErrorInfo"));
+                        if connection_failed(info) {
+                            return Err(ProviderError::new(
+                                ErrorKind::Connection,
+                                "ChatGPT lost its connection. Saved work is retained.",
+                            )
+                            .into());
+                        }
+                        let code = info.and_then(Json::as_str);
                         return Err(match code {
                             Some("serverOverloaded") => ProviderError::new(
                                 ErrorKind::ModelCapacity,
                                 "The selected model is at capacity. Saved work is kept. Try again later or choose another model for this chat.",
-                            ),
+                            )
+                            .at_busy_service(None),
                             Some("usageLimitExceeded") => ProviderError::rate_limit(
                                 "ChatGPT subscription allowance is unavailable. Try after it resets.",
                                 None,
@@ -1216,6 +1449,16 @@ impl ChatGPTProvider {
         }
         let spoken = text_parts.concat();
         response.content = (!spoken.is_empty()).then(|| spoken.clone());
+        if response.usage_reported == Some(true) {
+            // The runtime's count of this request, its own instructions and tools included,
+            // calibrates the context planner against the window that count fills.
+            if let Some(tokens) = response.usage.prompt_tokens.to_json().as_i64().filter(|tokens| *tokens > 0)
+            {
+                crate::token_estimate::token_estimator(self)
+                    .hook()
+                    .record_runtime_prompt_tokens(tokens, &self.model);
+            }
+        }
         let context = HookContext {
             provider_key: PROVIDER_KEY.into(),
             model_id: self.model.id.clone(),
@@ -1360,6 +1603,9 @@ impl Provider for ChatGPTProvider {
 
     fn close(&self) -> BoxFuture<'_, ()> {
         Box::pin(async move {
+            // A request waiting to retry ends now, as a running one is stopped below.
+            self.closes.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            self.closed.notify_waiters();
             let active = self.active.lock().expect("active connection").clone();
             if let Some(active) = active {
                 active.request_stop();

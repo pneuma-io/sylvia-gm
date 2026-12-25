@@ -16,7 +16,7 @@ use crate::tool_args::NoArguments;
 use crate::tool_reply::Reply;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use sylvia_app::package_library::validate_admitted_package_runtimes;
+use sylvia_app::package_library::{validate_admitted_package_authoring, validate_admitted_package_runtimes};
 use sylvia_app::package_materializer::{
     export_ruleset_candidate, materialize_ruleset_draft, ruleset_install_id,
 };
@@ -67,12 +67,13 @@ fn refused_or_raised(error: DomainError) -> Result<Json, String> {
     }
 }
 
-/// `check(params, context)`: the draft through materialization, archive admission and the
-/// runtime checks; the closure identity when all pass.
+/// `check(params, context)`: the draft through materialization, archive admission, the runtime
+/// checks and the authoring corrections; the closure identity when all pass.
 fn check_draft(workspace: &Path) -> Result<String, DomainError> {
     let materialized = materialize_ruleset_draft(workspace)?;
     let admitted = admit_package_archive(&materialized.archive)?;
     validate_admitted_package_runtimes(&admitted)?;
+    validate_admitted_package_authoring(&admitted)?;
     Ok(materialized.closure_sha256)
 }
 
@@ -171,6 +172,7 @@ fn publish_draft(
     let materialized = materialize_ruleset_draft(workspace)?;
     let admitted = admit_package_archive(&materialized.archive)?;
     validate_admitted_package_runtimes(&admitted)?;
+    validate_admitted_package_authoring(&admitted)?;
     let worker = match worker {
         Some(worker) => worker.clone(),
         None => WorkerCommand::current()

@@ -91,9 +91,10 @@ on a copy (`--dictation-model` on Windows adds the two dictation checks). Withou
 | `standin` | A stand-in model service for that check | `scripts/qa/standin_model_endpoint.py` |
 | `srd-lite record\|tools\|version\|rebind\|check` | SRD Lite's package records, tool schemas, version and the bundled Plans bound to it (below) | `scripts/update_srd_lite_spell_repairs.py`, `_tool_schema` in `scripts/build_srd_5_2_1_mechanics.py`, `scripts/refresh_public_lite_plans.py` |
 | `cycles [--list]` | No new import cycle of more than three files | (new, #633) |
-| `ratchet [--update \| --show MEASURE AREA]` | The counts in `xtask/ratchet.txt` may only fall; every harness limit is in `docs/architecture/harness-limits.md`; no difference row id repeats | (new, #789) |
+| `ratchet [--update \| --show MEASURE AREA]` | The counts in `xtask/ratchet.txt` may only fall, but for the changes in [`xtask/ratchet-changes/`](ratchet-changes/README.md); every harness limit is in `docs/architecture/harness-limits.md`; every difference is a file in `docs/rust-port/differences/` | (new, #789) |
 | `owner-features` | The shipped owner enables no test-only features or crates | the `cargo tree` checks in `check.sh` |
 | `deps` | The dependencies between workspace crates are the ones `xtask/crate-deps.txt` allows | (new) |
+| `browser-check` | `sylvia-commands` and the crates below it compile for a browser page (`wasm32-wasip1`); needs no C compiler | (new, #1170) |
 | `affected [BASE]` | The `check.sh` parts a change since BASE (default `origin/main`) needs, from the crates it touches and those built on them | (new) |
 | `audit` | The RustSec advisories for both lockfiles, a report that never fails on a finding (below) | (new) |
 
@@ -142,8 +143,14 @@ After editing it:
    after that archive passes the full runtime validation a pinned launch skips.
 3. `cargo xtask srd-lite rebind`. This rebinds every bundled Lite Plan to the new SRD Lite
    through the Builder's snapshot path (each Plan's revision goes up by one; its authored
-   content and owned Setting must come out unchanged). It then re-pins the two things that
-   follow the shipped Plans:
+   content and owned Setting must come out unchanged). A Plan whose owned Setting is behind
+   its sources is rebuilt too, with only those files updated first: a Character File under the
+   Plan's `setting-files/` replaces the Setting's copy, and in a Rift party template an
+   archetype with no weapon chosen takes its weapon sets, an archetype without item counts takes
+   its pack and counts, and an encounter creature without a `size_rank` takes its size, from
+   `app-data/campaign/the-rift-awakening.json`. An archetype's page comes with its pack, from
+   the bundled Setting's source. It then re-pins the two things that follow the shipped
+   Plans:
    - the ready campaigns;
    - the Builder's worked examples and their compiled-in copies.
 

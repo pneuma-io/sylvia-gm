@@ -28,6 +28,7 @@ fn diagnostic(
         message: message.to_owned(),
         file: None,
         path,
+        line: None,
         package_id: None,
         item_id: None,
         expected,

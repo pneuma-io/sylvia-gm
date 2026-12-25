@@ -399,13 +399,14 @@ pub(super) fn validate_definition_row_schemas(
 }
 
 pub(super) fn validate_definition_lookups(
-    owners: &[(String, Data, Data)],
+    owners: &[(String, String, Data, Data)],
     definitions: &[(Data, Data)],
     row_schemas: &[(Data, Data)],
-) -> EngineResult<Errors> {
-    let mut errors = Errors::new();
+) -> EngineResult<Vec<RulesetProblem>> {
+    let mut problems = Vec::new();
     let allowed = ["table", "key", "default", "required", "exact_selector"];
-    for (owner_label, tool_def, effects) in owners {
+    for (path, owner_label, tool_def, effects) in owners {
+        let mut errors = Errors::new();
         let parameters_value = tool_def.get_str("parameters").cloned().unwrap_or(Data::List(Vec::new()));
         let mut parameters: Vec<(Data, Data)> = Vec::new();
         for parameter in iterate(&parameters_value)? {
@@ -505,6 +506,7 @@ pub(super) fn validate_definition_lookups(
                 }
             }
         }
+        problems.extend(at(path.clone(), errors));
     }
-    Ok(errors)
+    Ok(problems)
 }

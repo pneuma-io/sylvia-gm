@@ -28,8 +28,24 @@ pub const CHECKPOINT_KIND: &str = "working_context_checkpoint";
 /// Ledger mode rebases when the wire's excess over the fixed term passes this share of the
 /// remaining budget.
 pub const REBASE_SHARE: f64 = 0.85;
+/// Compaction ahead of need starts once history passes this share of the remaining budget, below
+/// a request's own line, so the next request starts with room to spare.
+pub const AHEAD_SHARE: f64 = 0.55;
+/// Compaction ahead of need keeps this share of the remaining budget verbatim.
+pub const AHEAD_TARGET_SHARE: f64 = 0.30;
 /// The window planned against when no source knows a model's window.
 pub const UNKNOWN_WINDOW: i64 = 65_536;
+
+/// When [`WorkingContextProvider::prepare`] compacts history.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CompactionMode {
+    /// Only when the request would not otherwise fit.
+    WhenFull,
+    /// Ahead of need, between turns: from [`AHEAD_SHARE`] down to [`AHEAD_TARGET_SHARE`].
+    Ahead,
+    /// Now, as far as the latest exchange (the Compact request).
+    Now,
+}
 /// The longest continuation summary kept, in characters.
 const SUMMARY_LIMIT: usize = 12_000;
 
@@ -783,14 +799,16 @@ impl WorkingContextProvider {
         Ok(terms)
     }
 
-    /// The projected request, after compacting history when it would not fit (or when `force`).
+    /// The projected request, after compacting history as `mode` says: when it would not fit,
+    /// ahead of that, or now.
     pub async fn prepare(
         &self,
         messages: &[JsonMap],
         tools: Option<&[Json]>,
-        force: bool,
+        mode: CompactionMode,
         options: &JsonMap,
     ) -> ProviderResult<Vec<JsonMap>> {
+        let force = mode == CompactionMode::Now;
         self.check_cancelled()?;
         *self.source.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = messages.to_vec();
         let projected = self.project(messages)?;
@@ -806,11 +824,17 @@ impl WorkingContextProvider {
             }
             return Ok(projected);
         }
-        if !force && (self.model().is_none() || terms.history_tokens < terms.threshold) {
+        let (threshold, target) = if mode == CompactionMode::Ahead {
+            let remaining = 256.max(input_budget - terms.fixed_tokens) as f64;
+            ((remaining * AHEAD_SHARE) as i64, (remaining * AHEAD_TARGET_SHARE) as i64)
+        } else {
+            (terms.threshold, terms.target)
+        };
+        if !force && (self.model().is_none() || terms.history_tokens < threshold) {
             // Legacy's rule says send. In ledger mode the wire decides only whether superseded
             // journal records have grown enough to restart the journal from canonical history.
-            if let (Some(rebase), Some((_, excess, rebase_threshold))) =
-                (&self.ledger.rebase_wire, terms.wire)
+            if let (Some(rebase), Some((_, excess, rebase_threshold)), CompactionMode::WhenFull) =
+                (&self.ledger.rebase_wire, terms.wire, mode)
             {
                 if excess > rebase_threshold && rebase_threshold > 0 {
                     rebase();
@@ -839,7 +863,7 @@ impl WorkingContextProvider {
             )
         };
         let mut stop = start + 1;
-        while stop < groups.len() - 1 && self.estimate(&unfixed_after(stop)) > terms.target {
+        while stop < groups.len() - 1 && self.estimate(&unfixed_after(stop)) > target {
             stop += 1;
         }
         if force {
@@ -861,11 +885,13 @@ impl WorkingContextProvider {
                 Some(other) => text::repr_json(other),
                 None => String::new(),
             });
-        (self.progress)(Some("Compacting context · saved conversation is kept"));
+        (self.progress)(Some("The GM is gathering their notes…"));
         let _cleared = ProgressCleared(self.progress.as_ref());
-        // Byte-sized slices also fit conservative non-Codex admission. Half the token capacity
-        // in bytes leaves room for JSON escaping, the prior note and the response.
-        let allowance = 240_000.min(256.max(capacity.div_euclid(2))) as usize;
+        // Byte-sized slices also fit conservative non-Codex admission. The larger of half the
+        // token capacity and the input budget, counted in bytes, is at most about a third of the
+        // budget in tokens: room for JSON escaping, the prior note and the response, and one
+        // piece for a large window's ordinary history.
+        let allowance = 240_000.min(256.max(capacity.div_euclid(2)).max(input_budget)) as usize;
         let source_text = compact(&Json::Array(source.clone()));
         let summary_limit = SUMMARY_LIMIT.min(256.max(capacity.div_euclid(32)) as usize);
         // An old note may itself exceed a smaller model's budget: fold it in as bounded
@@ -1255,7 +1281,8 @@ impl Provider for WorkingContextProvider {
             let messages = messages_of(&request)?;
             let tools = request.tools.clone();
             let options = self.with_context_options(request.options);
-            let mut projected = self.prepare(&messages, tools.as_deref(), false, &options).await?;
+            let mut projected =
+                self.prepare(&messages, tools.as_deref(), CompactionMode::WhenFull, &options).await?;
             let mut stripped = false;
             for attempt in 0..4 {
                 let outcome = async {
@@ -1275,7 +1302,8 @@ impl Provider for WorkingContextProvider {
                         if attempt == 3 {
                             return Err(error);
                         }
-                        projected = self.prepare(&messages, tools.as_deref(), true, &options).await?;
+                        projected =
+                            self.prepare(&messages, tools.as_deref(), CompactionMode::Now, &options).await?;
                     }
                     Err(error) if error.is(ErrorKind::InvalidRequest) => {
                         if !self.retry_without_thinking(&error, stripped) {
@@ -1304,7 +1332,10 @@ impl Provider for WorkingContextProvider {
                             Err(error) => return Some((Err(error), Phase::Done)),
                         };
                         let options = self.with_context_options(request.options);
-                        match self.prepare(&messages, request.tools.as_deref(), false, &options).await {
+                        match self
+                            .prepare(&messages, request.tools.as_deref(), CompactionMode::WhenFull, &options)
+                            .await
+                        {
                             Ok(projected) => Phase::Open {
                                 messages,
                                 tools: request.tools,
@@ -1485,7 +1516,7 @@ impl WorkingContextProvider {
             if emitted || attempt == 3 {
                 return Err(error);
             }
-            let projected = self.prepare(messages, tools, true, options).await?;
+            let projected = self.prepare(messages, tools, CompactionMode::Now, options).await?;
             return Ok(Retry { projected, attempt: attempt + 1, stripped });
         }
         if error.is(ErrorKind::InvalidRequest) {
@@ -1513,6 +1544,7 @@ pub type CompactMessages = Arc<
 struct CompactProvider {
     provider: Arc<dyn Provider>,
     messages: CompactMessages,
+    mode: CompactionMode,
 }
 
 impl crate::session_loop::SessionProvider for CompactProvider {
@@ -1527,6 +1559,7 @@ impl crate::session_loop::SessionProvider for CompactProvider {
                 Arc::clone(&self.provider),
                 &input.history,
                 &messages,
+                self.mode,
                 &input.control,
                 events,
             )
@@ -1540,7 +1573,16 @@ pub fn compact_provider(
     provider: Arc<dyn Provider>,
     messages: CompactMessages,
 ) -> Arc<dyn crate::session_loop::SessionProvider> {
-    Arc::new(CompactProvider { provider, messages })
+    Arc::new(CompactProvider { provider, messages, mode: CompactionMode::Now })
+}
+
+/// `compact_ahead_provider`: the session provider for compaction between turns, which compacts
+/// only when history has passed [`AHEAD_SHARE`] of the remaining budget.
+pub fn compact_ahead_provider(
+    provider: Arc<dyn Provider>,
+    messages: CompactMessages,
+) -> Arc<dyn crate::session_loop::SessionProvider> {
+    Arc::new(CompactProvider { provider, messages, mode: CompactionMode::Ahead })
 }
 
 /// The same checkpoint generator as a turn's, for an explicit, action-free Compact request. Each
@@ -1549,6 +1591,7 @@ pub async fn compact_saved_messages(
     provider: Arc<dyn Provider>,
     context: &sylvia_domain::session::SessionContext,
     messages: &[JsonMap],
+    mode: CompactionMode,
     control: &Arc<crate::session_loop::ProviderControl>,
     events: &mut dyn crate::session_loop::SessionEvents,
 ) -> Result<(), crate::session_loop::SessionProviderError> {
@@ -1580,7 +1623,7 @@ pub async fn compact_saved_messages(
         )
     };
     let no_options = JsonMap::new();
-    let prepare = working.prepare(messages, None, true, &no_options);
+    let prepare = working.prepare(messages, None, mode, &no_options);
     tokio::pin!(prepare);
     // `while not future.done() or not bridge.pending.empty()`: each queued checkpoint becomes
     // evidence before it is accepted; a cancelled control refuses at the next poll.

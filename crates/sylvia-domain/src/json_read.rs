@@ -93,11 +93,23 @@ pub fn same_value(a: &Json, b: &Json) -> bool {
         (Json::Array(x), Json::Array(y)) => {
             x.len() == y.len() && x.iter().zip(y).all(|(p, q)| same_value(p, q))
         }
-        (Json::Object(x), Json::Object(y)) => {
-            x.len() == y.len()
-                && x.iter().all(|(key, value)| y.get(key).is_some_and(|other| same_value(value, other)))
-        }
+        (Json::Object(x), Json::Object(y)) => same_object(x, y),
         _ => a == b,
+    }
+}
+
+/// [`same_value`] for two objects.
+pub fn same_object(a: &JsonMap, b: &JsonMap) -> bool {
+    a.len() == b.len()
+        && a.iter().all(|(key, value)| b.get(key).is_some_and(|other| same_value(value, other)))
+}
+
+/// [`same_object`] for two objects that may each be absent.
+pub fn same_optional_object(a: Option<&JsonMap>, b: Option<&JsonMap>) -> bool {
+    match (a, b) {
+        (None, None) => true,
+        (Some(a), Some(b)) => same_object(a, b),
+        _ => false,
     }
 }
 

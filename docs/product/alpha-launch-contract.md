@@ -12,9 +12,9 @@ does not make individual sentences here conditionally authoritative.
 
 Sylvia GM is an AI game-running platform.
 
-On 16 October 2026, Daniel Young, operating under the Pneuma IO brand, adopted standard
-PolyForm Noncommercial 1.0.0 with Sylvia Additional Permissions revision 3 for material he is
-authorised to license, with the stated scope and exclusions. See [licensing status](../../LICENSING-STATUS.md).
+From Sylvia GM 0.4.2, Daniel Young, operating under the Pneuma IO brand, licenses the material he
+is authorised to license under AGPL-3.0-only, with one section 7 additional permission and the
+stated scope and exclusions. See [licensing status](../../LICENSING-STATUS.md).
 Prior grants and third-party terms remain preserved. Official publication and release acceptance
 remain separate project decisions.
 Optional monetization may be explored after launch but is not required for Alpha readiness.

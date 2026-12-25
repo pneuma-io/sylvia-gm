@@ -4,4 +4,6 @@
 [toolchain]
 channel = "1.100.0"
 components = ["clippy", "rustfmt"]
+# The browser page's target, for `cargo xtask browser-check`.
+targets = ["wasm32-wasip1"]
 profile = "minimal"

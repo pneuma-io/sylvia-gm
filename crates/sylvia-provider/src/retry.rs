@@ -78,7 +78,8 @@ pub const UNREACHABLE_GAP_SECONDS: f64 = 30.0;
 
 /// Run `call` under the retry policy.
 ///
-/// Authentication errors and anything not retryable propagate at once. Rate limits use their
+/// Authentication errors and anything not retryable propagate at once. Rate limits and a busy
+/// service ([`ProviderError::busy`](crate::error::ProviderError::busy)) use their
 /// `retry_after`; timeouts and connection errors use backoff (and a connection error's own
 /// `retry_after`). After `max_retries` retries, or [`MAX_TIMEOUT_RETRIES`] timeouts, the last
 /// error is returned. An unreachable network is retried for [`UNREACHABLE_WINDOW_SECONDS`]
@@ -128,7 +129,7 @@ where
 pub enum RetryReason {
     /// The network or the provider's server cannot be reached.
     Unreachable,
-    /// The provider asked Sylvia to slow down.
+    /// The provider asked Sylvia to slow down, or is too busy to answer.
     RateLimited,
     /// The request failed or timed out in a way that may pass.
     Failed,
@@ -163,18 +164,59 @@ fn notify(reason: Option<RetryReason>) {
     let _ = RETRY_NOTICE.try_with(|notice| notice(reason));
 }
 
+/// The wait before a retry, given in seconds; tests supply one that returns at once.
+pub type RetrySleep = std::sync::Arc<dyn Fn(f64) -> crate::provider::BoxFuture<'static, ()> + Send + Sync>;
+
+/// A runtime's own retry wait inside one attempt (Claude Code retries a request itself before it
+/// reports a failure), shown to the player as Sylvia's waits are. The notice ends when the
+/// runtime goes on, and when the attempt ends however it ends, a failure or a Stop included, so
+/// no "retrying" is left behind.
+#[derive(Default)]
+pub struct RuntimeRetries {
+    shown: bool,
+}
+
+impl RuntimeRetries {
+    /// The runtime is waiting to retry, for `reason`.
+    pub fn waiting(&mut self, reason: RetryReason) {
+        self.shown = true;
+        notify(Some(reason));
+    }
+
+    /// The runtime went on: any wait shown ends.
+    pub fn went_on(&mut self) {
+        if std::mem::take(&mut self.shown) {
+            notify(None);
+        }
+    }
+}
+
+impl Drop for RuntimeRetries {
+    fn drop(&mut self) {
+        self.went_on();
+    }
+}
+
 /// One request's retries under the policy: which failures wait, for how long, and when to stop.
-struct Retries<'a> {
+/// A provider that runs its own attempts (the ChatGPT and Claude runtimes) keeps one for the
+/// request and asks it after each failed attempt. Dropped mid-wait (a Stop), it ends the wait
+/// shown to the player.
+pub struct Retries<'a> {
     config: &'a RetryConfig,
     attempt: u32,
     timeouts: u32,
     unreachable_tries: u32,
     unreachable_waited: f64,
     waiting: bool,
+    /// Whether the whole request is held to [`UNREACHABLE_WINDOW_SECONDS`].
+    bounded: bool,
+    /// The request's attempts ([`Self::spent`]) and waits so far, in seconds.
+    spent: f64,
 }
 
 impl<'a> Retries<'a> {
-    fn new(config: &'a RetryConfig) -> Self {
+    /// No retries yet, under `config`.
+    pub fn new(config: &'a RetryConfig) -> Self {
         Self {
             config,
             attempt: 1,
@@ -182,28 +224,64 @@ impl<'a> Retries<'a> {
             unreachable_tries: 0,
             unreachable_waited: 0.0,
             waiting: false,
+            bounded: false,
+            spent: 0.0,
+        }
+    }
+
+    /// Retries for a runtime that already retries inside each attempt (Claude Code): the time
+    /// each failed attempt took ([`Self::spent`]) and every wait count toward one limit of
+    /// [`UNREACHABLE_WINDOW_SECONDS`] for the whole request, whatever the failure, so the
+    /// runtime's own retries come first and Sylvia's sit on top within the hour. The
+    /// `max_retries` and [`MAX_TIMEOUT_RETRIES`] limits still apply within it, and no wait runs
+    /// past it, so no attempt starts after it.
+    pub fn bounded(config: &'a RetryConfig) -> Self {
+        Self { bounded: true, ..Self::new(config) }
+    }
+
+    /// Count `seconds` that an attempt took toward the request's time.
+    pub fn spent(&mut self, seconds: f64) {
+        if seconds.is_finite() && seconds > 0.0 {
+            self.spent += seconds;
         }
     }
 
     /// The wait before trying again after `error`, or `None` to give up with it.
     ///
-    /// Authentication errors and anything not retryable give up at once. Rate limits use their
+    /// Authentication errors and anything not retryable give up at once. Rate limits and a busy
+    /// service ([`ProviderError::busy`](crate::error::ProviderError::busy)) use their
     /// `retry_after`; timeouts and connection errors use backoff (and a connection error's own
     /// `retry_after`). After `max_retries` retries, or [`MAX_TIMEOUT_RETRIES`] timeouts, the
     /// request gives up. An unreachable network is retried for [`UNREACHABLE_WINDOW_SECONDS`]
-    /// besides.
-    fn wait_after(&mut self, error: &crate::error::ProviderError) -> Option<f64> {
-        if error.is(ErrorKind::Authentication) {
+    /// besides. A runtime on this machine that could not be found or started
+    /// ([`ProviderError::local_runtime`](crate::error::ProviderError::local_runtime)) is not
+    /// waited for: waiting does not install or start it.
+    ///
+    /// A wait is reported to the request's [`RetryNotice`]; [`Self::recovered`] ends it.
+    pub fn wait_after(&mut self, error: &crate::error::ProviderError) -> Option<f64> {
+        if error.is(ErrorKind::Authentication) || error.local_runtime {
             return None;
         }
-        let rate_limited = error.is(ErrorKind::RateLimit);
+        let rate_limited = error.busy || error.is(ErrorKind::RateLimit);
         if !rate_limited && !error.is(ErrorKind::Timeout) && !error.is(ErrorKind::Connection) {
             return None;
         }
+        // A bounded request starts no attempt after its hour.
+        let (bounded, spent) = (self.bounded, self.spent);
+        let past_the_hour = move |delay: f64| {
+            let past = bounded && spent + delay >= UNREACHABLE_WINDOW_SECONDS;
+            if past {
+                crate::log::warning("The request has been retried for an hour; giving up");
+            }
+            past
+        };
         if error.unreachable && self.unreachable_waited < UNREACHABLE_WINDOW_SECONDS {
             self.unreachable_tries += 1;
             let gaps = RetryConfig { max_delay: UNREACHABLE_GAP_SECONDS, ..self.config.clone() };
             let delay = build_delay(self.unreachable_tries, &gaps, None).min(UNREACHABLE_GAP_SECONDS);
+            if past_the_hour(delay) {
+                return None;
+            }
             self.unreachable_waited += delay;
             crate::log::warning(&format!("The network is unreachable, retrying in {delay:.1}s"));
             return Some(self.waits(RetryReason::Unreachable, delay));
@@ -217,10 +295,12 @@ impl<'a> Retries<'a> {
         let attempt = self.attempt;
         let attempts = self.config.max_retries + 1;
         let delay = build_delay(attempt, self.config, error.retry_after);
+        if past_the_hour(delay) {
+            return None;
+        }
         let reason = if rate_limited {
-            crate::log::warning(&format!(
-                "Rate limit hit (attempt {attempt}/{attempts}), retrying in {delay:.1}s"
-            ));
+            let cause = if error.busy { "The service is busy" } else { "Rate limit hit" };
+            crate::log::warning(&format!("{cause} (attempt {attempt}/{attempts}), retrying in {delay:.1}s"));
             RetryReason::RateLimited
         } else {
             crate::log::warning(&format!(
@@ -238,16 +318,23 @@ impl<'a> Retries<'a> {
     }
 
     fn waits(&mut self, reason: RetryReason, delay: f64) -> f64 {
+        self.spent += delay;
         self.waiting = true;
         notify(Some(reason));
         delay
     }
 
     /// The request goes on or gives up: any wait shown to the player ends.
-    fn recovered(&mut self) {
+    pub fn recovered(&mut self) {
         if std::mem::take(&mut self.waiting) {
             notify(None);
         }
+    }
+}
+
+impl Drop for Retries<'_> {
+    fn drop(&mut self) {
+        self.recovered();
     }
 }
 
@@ -356,6 +443,17 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_runtime_on_this_machine_that_cannot_start_is_not_waited_for() {
+        let missing = ProviderError::connection("Install the Codex runtime.", None).at_local_runtime();
+        let (outcome, waits) = run(vec![missing.clone()]).await;
+        assert_eq!(outcome.unwrap_err(), missing);
+        assert!(waits.is_empty());
+        // Even when the network is unreachable too.
+        let (_, waits) = run(vec![ProviderError { unreachable: true, ..missing }]).await;
+        assert!(waits.is_empty());
+    }
+
+    #[tokio::test]
     async fn a_timeout_is_retried_three_times() {
         let timeout = ProviderError::new(ErrorKind::Timeout, "silent");
         let (outcome, waits) = run(vec![timeout.clone(); 3]).await;
@@ -382,6 +480,85 @@ mod tests {
         let waited: f64 = waits.iter().sum();
         assert!(waited >= UNREACHABLE_WINDOW_SECONDS, "{waited}");
         assert!(waited < UNREACHABLE_WINDOW_SECONDS + UNREACHABLE_GAP_SECONDS + 10.0 * 12.5, "{waited}");
+    }
+
+    /// The waits of a bounded request whose every attempt fails with `error` after `attempt`
+    /// seconds, until it gives up; and the seconds by which its last attempt started.
+    fn bounded_waits(error: &ProviderError, attempt: f64) -> (Vec<f64>, f64) {
+        let config = RetryConfig::default();
+        let mut retries = Retries::bounded(&config);
+        let (mut waits, mut clock) = (Vec::new(), 0.0);
+        loop {
+            let started = clock;
+            clock += attempt;
+            retries.spent(attempt);
+            let Some(wait) = retries.wait_after(error) else { return (waits, started) };
+            clock += wait;
+            waits.push(wait);
+        }
+    }
+
+    #[test]
+    fn a_bounded_request_starts_no_attempt_after_the_hour_whatever_the_failure() {
+        // Ordinary failures whose attempts take 400 s each (a runtime retrying inside them): the
+        // hour ends the request before its ten retries do.
+        let (waits, started) = bounded_waits(&connection(), 400.0);
+        assert_eq!(waits.len(), 8, "{waits:?}");
+        assert!(started < UNREACHABLE_WINDOW_SECONDS, "{started}");
+        // Timeouts keep their own limit of three within it.
+        let (waits, _) = bounded_waits(&ProviderError::new(ErrorKind::Timeout, "silent"), 400.0);
+        assert_eq!(waits.len(), 3);
+        // An unreachable network is retried within the same hour, attempts included.
+        let (waits, started) = bounded_waits(&unreachable(), 60.0);
+        assert!(waits.len() > 10 && waits.len() < 60, "{}", waits.len());
+        assert!(started < UNREACHABLE_WINDOW_SECONDS, "{started}");
+        // Quick attempts leave the ordinary limits as they are.
+        let (waits, _) = bounded_waits(&connection(), 1.0);
+        assert_eq!(waits.len(), 10);
+    }
+
+    #[test]
+    fn a_bounded_request_waits_no_further_than_the_hour() {
+        let config = RetryConfig::default();
+        let mut retries = Retries::bounded(&config);
+        retries.spent(UNREACHABLE_WINDOW_SECONDS - 3.0);
+        // The first backoff is 2 s to 2.5 s: within the hour.
+        assert!(retries.wait_after(&connection()).is_some_and(|wait| wait < 3.0));
+        // The next is 4 s or more: past it.
+        assert_eq!(retries.wait_after(&connection()), None);
+        // An unbounded request does not count attempt time.
+        let mut retries = Retries::new(&config);
+        retries.spent(UNREACHABLE_WINDOW_SECONDS * 2.0);
+        assert!(retries.wait_after(&connection()).is_some_and(|wait| wait >= 2.0));
+    }
+
+    #[tokio::test]
+    async fn a_wait_shown_to_the_player_ends_when_the_request_is_dropped() {
+        let notices = Arc::new(Mutex::new(Vec::new()));
+        let seen = Arc::clone(&notices);
+        with_retry_notice(Arc::new(move |reason| seen.lock().unwrap().push(reason)), async {
+            let config = RetryConfig::default();
+            let mut retries = Retries::new(&config);
+            assert!(retries.wait_after(&unreachable()).is_some());
+            drop(retries);
+            let mut runtime = RuntimeRetries::default();
+            runtime.waiting(RetryReason::RateLimited);
+            runtime.waiting(RetryReason::Failed);
+            drop(runtime);
+            // Nothing shown, nothing to end.
+            drop(RuntimeRetries::default());
+        })
+        .await;
+        assert_eq!(
+            *notices.lock().unwrap(),
+            [
+                Some(RetryReason::Unreachable),
+                None,
+                Some(RetryReason::RateLimited),
+                Some(RetryReason::Failed),
+                None
+            ]
+        );
     }
 
     use crate::types::ProviderStreamChunk;

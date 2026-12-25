@@ -186,13 +186,76 @@ test('the actual saved-card listener queues its source identity without a per-se
   assert.equal(composed[0].steps[0].selection,null);
 });
 
-test('native profile validation renders saved field/correction guidance without source values',()=>{
+test('native profile validation reads as one plain line, without field paths, guidance or source values',()=>{
   const h=harness();const presentation=h.api.toolPresentation({tool_name:'check_character_profile_draft',result:{
     success:false,validation_errors:[{path:'$.assets[0].uri',message:'Invalid asset digest.',
       correction:'Use exactly 64 lowercase hexadecimal digits.',submitted_value:'PRIVATE-SOURCE'}],
     raw_source:'PRIVATE-SOURCE',tool_arguments:{secret:'PRIVATE-SOURCE'}}});
   assert.equal(presentation.feedback,true);
-  assert.match(presentation.summary,/\$\.assets\[0\]\.uri: Invalid asset digest\./);
-  assert.match(presentation.summary,/64 lowercase hexadecimal digits/);
+  assert.match(presentation.summary,/Some of this character's details don't fit the rules yet/);
+  assert.doesNotMatch(presentation.summary,/assets|Invalid asset digest|hexadecimal/);
   assert.doesNotMatch(JSON.stringify(presentation),/PRIVATE-SOURCE|tool_arguments|raw_source/);
+});
+
+// Story draws a result card again only when its saved card changes, so a card still on screen after
+// the click keeps this very button: the click gives it back on every way out.
+test('every way out of a card action gives its button back', async () => {
+  const refusal = Object.assign(new Error('Action is not available: AP < 1'), { code: 'command_rejected' });
+  const lost = Object.assign(new Error('The local connection was interrupted.'), { code: 'outcome_unknown' });
+  const cases = [
+    ['refused at preview', (bridge) => { bridge.preview_player_action = async () => { throw refusal; }; }],
+    ['refused at execution', (bridge) => { bridge.execute_player_action = async () => { throw refusal; }; }],
+    ['connection lost', (bridge) => { bridge.snapshot = async () => { throw lost; }; }],
+    ['thrown', (bridge) => { bridge.preview_player_action = async () => { throw new TypeError('broken preview'); }; }],
+    ['committed', () => {}],
+  ];
+  for (const [label, change] of cases) {
+    const h = harness({ confirmationRequired: false });
+    change(h.api.state.bridge);
+    const pending = h.click();
+    assert.equal(h.button.disabled, true, `${label}: held while the action runs`);
+    await pending;
+    assert.equal(h.button.disabled, false, label);
+  }
+  // Stopped: the GM starts working before the action is sent, and the click leaves it unsent.
+  const h = harness({ confirmationRequired: false });
+  h.api.state.bridge.snapshot = async () => {
+    h.activity.phase = 'working';
+    return { revision: 12 };
+  };
+  await h.click();
+  assert.equal(h.executions.length, 0);
+  assert.equal(h.button.disabled, false, 'stopped');
+});
+
+test('every way out of a campaign plan button gives it back', async () => {
+  const vm = require('node:vm');
+  const { section } = require('./frontend_sources.cjs');
+  const code = section('  function wireBuilderResultActions(', '  /** @param {ToolContent} content */');
+  for (const [label, startCampaignBuilder, showConstructionPanel, outcome] of [
+    ['opened', async () => ({ campaign_id: 'draft' }), async () => {}, null],
+    ['Builder refused to start', async () => null, async () => { throw new Error('not reached'); }, null],
+    ['Builder start thrown', async () => { throw new Error('The local connection was interrupted.'); }, async () => {},
+      /connection was interrupted/],
+    ['plan refused', async () => ({ campaign_id: 'draft' }),
+      async () => { throw new Error('command_rejected: That campaign plan is unavailable'); }, /unavailable/],
+  ]) {
+    const button = { dataset: { campaignPlanId: 'plan-1' }, disabled: false };
+    const context = {
+      state: { activeCampaignId: null, constructionDraftId: null },
+      replaceClickHandler: (node, callback) => { node.click = callback; },
+      startCampaignBuilder,
+      showConstructionPanel,
+      finalizeSelectedConstruction: async () => {},
+    };
+    vm.runInNewContext(code, context);
+    context.wireBuilderResultActions({
+      querySelectorAll: (selector) => (selector.includes('configure_campaign') ? [button] : []),
+    });
+    const pending = button.click();
+    assert.equal(button.disabled, true, `${label}: held while the plan opens`);
+    if (outcome) await assert.rejects(pending, outcome);
+    else await pending;
+    assert.equal(button.disabled, false, label);
+  }
 });

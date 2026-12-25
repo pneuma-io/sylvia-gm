@@ -1,41 +1,14 @@
-//! Opening and reading a campaign: the handshake status, snapshots, the catalog, the player
-//! projection and database backups.
+//! Opening a campaign: the handshake status, the catalog and database backups.
 
 use crate::commands::params::{params, store_error, ArtifactId};
 use crate::dispatch_types::DispatchContext;
 use sylvia_base::{CodedResult, Json, JsonMap};
+use sylvia_commands::campaign_reads::CampaignId;
 
 /// The supervisor's view of the launch handshake. Commands run only after the launch handshake
 /// is verified.
 pub(crate) async fn handle_handshake_status() -> CodedResult<Json> {
     Ok(serde_json::json!({"verified": true, "role": "owner", "reason": "launch handshake verified"}))
-}
-
-params! {
-    pub(crate) struct CampaignId { campaign_id: String }
-}
-
-/// The whole campaign's player projection.
-pub(crate) async fn handle_player_projection(ctx: &DispatchContext, p: CampaignId) -> CodedResult<Json> {
-    let projections = sylvia_app::authority::player_projection::player_projection(&ctx.store, &p.campaign_id)
-        .await
-        .map_err(sylvia_app::authority::actions::ActionError::into_coded)?;
-    crate::owner_json::json_value(&Json::Array(
-        projections.iter().map(crate::owner_json::player_projection_value).collect(),
-    ))
-}
-
-/// The desktop's snapshot of a campaign, complete or display-only.
-pub(crate) async fn handle_snapshot(
-    ctx: &DispatchContext,
-    p: CampaignId,
-    display_only: bool,
-) -> CodedResult<Json> {
-    use sylvia_app::authority::snapshots::{desktop_snapshot, DesktopSnapshot};
-    match desktop_snapshot(&ctx.store, &p.campaign_id, display_only).await.map_err(store_error)? {
-        DesktopSnapshot::Full(snapshot) => crate::owner_json::snapshot_value(&snapshot),
-        DesktopSnapshot::Display(snapshot) => crate::owner_json::display_snapshot_value(&snapshot),
-    }
 }
 
 /// The campaign's admitted tools, each as its package identity, name, capability and input
@@ -82,25 +55,4 @@ pub(crate) async fn handle_backup_database(ctx: &DispatchContext, p: BackupDatab
     reply.insert("backup_id".into(), backup_id.into());
     reply.insert("status".into(), "created".into());
     Ok(Json::Object(reply))
-}
-
-params! {
-    pub(crate) struct PlayerProjectionPage { campaign_id: String, after_sequence: Option<i64> }
-}
-
-/// The player projections after a sequence, each with its fields in order.
-pub(crate) async fn handle_player_projection_page(
-    ctx: &DispatchContext,
-    p: PlayerProjectionPage,
-) -> CodedResult<Json> {
-    let after_sequence = p.after_sequence.map(Json::from);
-    let projections = sylvia_app::authority::player_projection::player_projection_page(
-        &ctx.store,
-        &p.campaign_id,
-        after_sequence.as_ref(),
-    )
-    .await
-    .map_err(sylvia_app::authority::actions::ActionError::into_coded)?;
-    let items = projections.iter().map(crate::owner_json::player_projection_value).collect();
-    crate::owner_json::json_value(&Json::Array(items))
 }

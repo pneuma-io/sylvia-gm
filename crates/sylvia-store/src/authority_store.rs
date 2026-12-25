@@ -25,6 +25,9 @@ pub struct AuthorityStore {
     pub(crate) faults: Faults,
     /// The package tool and runtime payload caches, shared with the store handle.
     pub(crate) tool_cache: std::sync::Arc<crate::tool_cache::ToolCache>,
+    /// Set once [`Self::ensure_session_schema`] has found the session schema in place; the owner
+    /// lock keeps any other writer from taking it back.
+    pub(crate) session_schema_ready: std::sync::atomic::AtomicBool,
 }
 
 /// A fault seam that receives the stage it is called at.
@@ -110,8 +113,9 @@ impl AuthorityStore {
         self.created_new_database
     }
 
-    /// A read-write operation connection with the store's connection settings.
-    pub fn connect(&self) -> StoreResult<Connection> {
+    /// A read-write operation connection with the store's connection settings, whose committed
+    /// changes tell the player's page whether to read again (`crate::display_changes`).
+    pub fn connect(&self) -> StoreResult<crate::display_changes::WatchedConnection> {
         if self.closed {
             return Err(StoreError::Other("SQLite authority store is closed".into()));
         }
@@ -124,7 +128,7 @@ impl AuthorityStore {
         connection.busy_timeout(BUSY_TIMEOUT)?;
         connection.execute_batch("PRAGMA foreign_keys = ON")?;
         connection.execute_batch("PRAGMA synchronous = FULL")?;
-        Ok(connection)
+        Ok(crate::display_changes::watch(connection)?)
     }
 
     /// Existing bytes, no persistent settings or side effects.
