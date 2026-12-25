@@ -11772,6 +11772,43 @@ fn coins_received_by_an_amounts_name_are_counted_once_or_written_plainly() {
     );
 }
 
+/// Purses received one by one are each paid, two of the same size included. A purse too big to join
+/// the counted gold stays as it is named, and a second one like it is refused, not lost.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn purses_received_one_by_one_are_each_paid() {
+    let received =
+        |revision, purses: &[J]| vec![save_packs(revision, &[("tavin", json!({"received": purses}))])];
+    let mut full = expect_pack("tavin", &tavin_pack(78, &[("sp", 5), ("9990_gp", 1)])).to_vec();
+    let mut twice = received(3, &[item("9990_gp", 1)]);
+    twice.push(json!({"kind": "narration", "text": "There is no room for more."}));
+    let kept = full.clone();
+    full.push(refused(
+        0,
+        "Correct received: 9990_gp names an amount already. Write gp with the number of coins as its quantity.",
+    ));
+    play_packs(
+        "pack-equal-purses",
+        "Tavin is paid two equal purses, then a mixed lot, then more gold than a pack counts.",
+        vec![tavin()],
+        json!([]),
+        vec![
+            pack_turn(
+                "I take both purses.",
+                received(0, &[item("15_gp", 1), item("15_gp", 1)]),
+                expect_pack("tavin", &tavin_pack(48, &[])).to_vec(),
+            ),
+            pack_turn(
+                "And the rest of the pay.",
+                received(1, &[item("gp", 15), item("15_gp", 1), item("5_sp", 1)]),
+                expect_pack("tavin", &tavin_pack(78, &[("sp", 5)])).to_vec(),
+            ),
+            pack_turn("I haul the hoard out.", received(2, &[item("9990_gp", 1)]), kept),
+            pack_turn("I go back for the other one.", twice, full),
+        ],
+    );
+}
+
 /// What a character's own page says they carry is in the pack from the first turn: the travel cloak
 /// a friend lent Tavin, and the notebook Veya writes in.
 #[test]
@@ -12526,4 +12563,64 @@ fn a_players_move_in_a_later_message_is_attacked_and_finished() {
         ),
     ];
     the_player_backs_away("player-move-later", None, steps, rolled(20, &[1]));
+}
+
+/// Two wolves shut the straight way, and the bard is down on the short way past them. Another wolf
+/// can't stop on her, but it can pass: 16 ft, part of it through her space at double cost, so 29 ft
+/// of movement. The way round the far side is 36 ft.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_wolf_takes_the_short_way_round_a_fallen_bard() {
+    let (bard, mut bard_state) = rift_member(0, "neri", None);
+    bard_state["hp"] = json!(0);
+    bard_state["conditions"] = json!(["unconscious", "prone"]);
+    let (cleric, cleric_state) = rift_member(2, "oren", None);
+    let another = |id: &str| {
+        let mut other = wolf();
+        other["arguments"]["creature_id"] = json!(id);
+        other
+    };
+    let result = play_then(
+        json!({
+            "id": "short-way-round", "description": "A wolf goes round a fallen bard.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {"neri": bard_state, "oren": cleric_state}}],
+            "participants": [bard, cleric],
+            "rolls": rolled(20, &[20, 2, 2, 2, 2]),
+            "steps": [step("The wolves close in.", vec![
+                wolf(),
+                another("wolf-2"),
+                another("wolf-3"),
+                tool("start_group_combat_encounter", json!({
+                    "combatants": ["wolf-1", "wolf-2", "wolf-3", "neri", "oren"],
+                    "combat_scenes": [field(vec![body("wolf-1", [-15.0, -5.0, 0.0], "beast"),
+                                                 body("wolf-2", [-15.0, 0.0, 0.0], "beast"),
+                                                 body("wolf-3", [-15.0, 5.0, 0.0], "beast"),
+                                                 body("neri", [-20.0, 0.0, 0.0], "humanoid"),
+                                                 body("oren", [-20.0, 10.0, 0.0], "humanoid")])]})),
+                tool("move_srd_scene_creature", json!({"actor_state": "wolf-1", "destination": [-20, 5, 0]})),
+                ends_the_fight()
+            ], json!([committed(4)]))]
+        }),
+        |directory| {
+            let lines = trace(directory);
+            eprintln!("{}", lines.join("\n"));
+            assert!(lines.contains(&r#"BODY "wolf-1" at [-20.0,5.0,0.0]"#.to_owned()), "it got there");
+            let (moved, spent) = movement(directory);
+            assert!(moved < 17.0 && spent < 29.0, "it went {moved} ft for {spent} ft of movement");
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The feet the one creature that moved went, and the movement that cost.
+fn movement(directory: &Path) -> (f64, f64) {
+    let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+    let result: String = connection
+        .query_row("SELECT result_json FROM actions WHERE tool_name = 'move_srd_scene_creature'", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    let context = &serde_json::from_str::<J>(&result).unwrap()["context"];
+    let feet = |name: &str| context[name].as_f64().unwrap_or_else(|| panic!("no {name} in {context}"));
+    (feet("_scene_movement_distance"), feet("_scene_movement_cost"))
 }

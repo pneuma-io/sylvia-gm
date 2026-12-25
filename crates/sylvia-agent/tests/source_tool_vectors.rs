@@ -5,6 +5,8 @@
 //! Regenerate with `tests/vectors/generate_source_tool_vectors.py`. Values are compared with
 //! `assert_same_json`, so key order counts.
 
+mod intended;
+
 use serde_json::{json, Value as J};
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -225,7 +227,14 @@ impl Drop for Workspace {
     }
 }
 
-fn answer(tool: &ToolSpec, params: &J) -> J {
+/// The tool's answer to `params`, or with `nulls`, to `params` with each optional argument it
+/// leaves out given as `null`.
+fn answer(tool: &ToolSpec, params: &J, nulls: bool) -> J {
+    let params = if nulls {
+        intended::with_null_optionals(&tool.name, params, tool.parameters_schema.as_ref())
+    } else {
+        params.clone()
+    };
     match (tool.handler)(params.as_object().unwrap()) {
         Ok(result) => json!({"result": result}),
         Err(message) => json!({"message": message}),
@@ -290,10 +299,26 @@ fn build(case: &J, script: &Script, workspace: &std::path::Path) -> Vec<ToolSpec
 
 #[test]
 fn source_tools_match_python() {
+    replay(false);
+}
+
+/// A checked tool answers a call whose unused optional arguments are `null` as it answers the
+/// recorded call: the check leaves them out before the tool runs.
+#[test]
+fn an_optional_argument_given_as_null_counts_as_left_out() {
+    replay(true);
+}
+
+fn replay(nulls: bool) {
+    // An outcome changed on purpose is listed in `vectors/intended_628.json`.
+    let check = |case: String, found: &J, recorded: &J| {
+        let recorded = intended::expected("source_tools", &case, found, recorded);
+        assert_same_json(found, &recorded, case);
+    };
     for (index, case) in vectors()["cases"].as_array().unwrap().iter().enumerate() {
         let label = format!("case {index} ({})", case["tool"]);
         let script = Script::new(&case["outcomes"]);
-        let workspace = Workspace::new(index, &case["files"]);
+        let workspace = Workspace::new(index + usize::from(nulls) * 100_000, &case["files"]);
         let tools = build(case, &script, &workspace.0);
         for (call, recorded) in
             case["calls"].as_array().unwrap().iter().zip(case["answers"].as_array().unwrap())
@@ -301,19 +326,20 @@ fn source_tools_match_python() {
             let found = if case["tool"] == "content" {
                 let name = call[0].as_str().unwrap();
                 let tool = tools.iter().find(|tool| tool.name == name).unwrap();
-                let mut found = map(&answer(tool, &call[1]));
+                let mut found = map(&answer(tool, &call[1], nulls));
                 found.shift_insert(0, "tool".into(), name.into());
                 J::Object(found)
             } else {
-                answer(&tools[0], call)
+                answer(&tools[0], call, nulls)
             };
-            assert_same_json(&found, &expected_answer(recorded), format!("{label} call {call}"));
+            check(format!("{label} call {call}"), &found, &expected_answer(recorded));
         }
-        assert_same_json(
+        check(
+            format!("{label} callbacks"),
             &J::Array(script.calls.lock().unwrap().clone()),
             &case["callback_calls"],
-            format!("{label} callbacks"),
         );
-        assert_same_json(&workspace.files(), &case["files_after"], format!("{label} files"));
+        check(format!("{label} files"), &workspace.files(), &case["files_after"]);
     }
+    intended::assert_all_met("source_tools");
 }
