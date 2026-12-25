@@ -1,0 +1,2755 @@
+{
+ "format": "book-numbers/1",
+ "source": {
+  "title": "System Reference Document 5.2.1",
+  "sha256": "8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87",
+  "page_numbers": "printed page = PDF page",
+  "attribution": "This work includes material from the System Reference Document 5.2.1 (\"SRD 5.2.1\") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode."
+ },
+ "class": "ranger",
+ "counts": {
+  "headings": 22,
+  "cases": 115,
+  "stated": 81,
+  "derived": 33,
+  "ruled": 1,
+  "assumed": 0,
+  "points_the_book_leaves_open": 1,
+  "of_those_ruled": 1
+ },
+ "core_traits": {
+  "primary_ability": "Dexterity and Wisdom",
+  "hit_die": "d10",
+  "saving_throws": [
+   "Strength",
+   "Dexterity"
+  ],
+  "skills_chosen": 3,
+  "weapons": "Simple and Martial",
+  "armor": "Light, Medium, Shields",
+  "page": 57
+ },
+ "tables": {
+  "favored_enemy": [
+   2,
+   2,
+   2,
+   2,
+   3,
+   3,
+   3,
+   3,
+   4,
+   4,
+   4,
+   4,
+   5,
+   5,
+   5,
+   5,
+   6,
+   6,
+   6,
+   6
+  ],
+  "prepared_spells": [
+   2,
+   3,
+   4,
+   5,
+   6,
+   6,
+   7,
+   7,
+   9,
+   9,
+   10,
+   10,
+   11,
+   11,
+   12,
+   12,
+   14,
+   14,
+   15,
+   15
+  ],
+  "spell_slots": [
+   [
+    2
+   ],
+   [
+    2
+   ],
+   [
+    3
+   ],
+   [
+    3
+   ],
+   [
+    4,
+    2
+   ],
+   [
+    4,
+    2
+   ],
+   [
+    4,
+    3
+   ],
+   [
+    4,
+    3
+   ],
+   [
+    4,
+    3,
+    2
+   ],
+   [
+    4,
+    3,
+    2
+   ],
+   [
+    4,
+    3,
+    3
+   ],
+   [
+    4,
+    3,
+    3
+   ],
+   [
+    4,
+    3,
+    3,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    2
+   ],
+   [
+    4,
+    3,
+    3,
+    2
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    2
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    2
+   ]
+  ]
+ },
+ "features": [
+  {
+   "name": "Spellcasting",
+   "ruleset_id": "spellcasting",
+   "subclass": null,
+   "level": 1,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 1: Spellcasting",
+    "pages": [
+     57,
+     58
+    ],
+    "quotes": [
+     "You regain all expended slots when you finish a Long Rest.",
+     "choose two level 1 Ranger spells",
+     "The chosen spells must be of a level for which you have spell slots.",
+     "Whenever you finish a Long Rest, you can replace one spell on your list with another Ranger spell for which you have spell slots.",
+     "Wisdom is your spellcasting ability for your Ranger spells.",
+     "You can use a Druidic Focus as a Spellcasting Focus for your Ranger spells.",
+     "If another Ranger feature gives you spells that you always have prepared, those spells don’t count against the number of spells you can prepare with this feature"
+    ],
+    "related": [
+     {
+      "page": 106,
+      "quote": "Spell save DC = 8 + your spellcasting ability modifier + your Proficiency Bonus"
+     },
+     {
+      "page": 106,
+      "quote": "Spell attack modifier = your spellcasting ability modifier + your Proficiency Bonus"
+     },
+     {
+      "page": 105,
+      "quote": "On a turn, you can expend only one spell slot to cast a spell."
+     },
+     {
+      "page": 188,
+      "quote": "A Spellcasting Focus is an object that certain creatures can use in place of a spell’s Material components if those materials aren’t consumed by the spell and don’t have a cost specified."
+     },
+     {
+      "page": 58,
+      "quote": "always have the Hunter’s Mark spell prepared"
+     }
+    ]
+   },
+   "numbers": {
+    "ability": "Wisdom",
+    "save_dc": "8 + Wisdom modifier + Proficiency Bonus",
+    "attack": "Wisdom modifier + Proficiency Bonus",
+    "cantrips": "none",
+    "prepared_spells": "from the table",
+    "slots": "from the table",
+    "refill": "all slots on a Long Rest",
+    "change_prepared": "one after a Long Rest",
+    "focus": "Druidic Focus",
+    "highest_spell_level": "the highest level with slots",
+    "always_prepared": "don't count against prepared_spells"
+   },
+   "cases": [
+    {
+     "id": "ranger.spellcasting/dc-and-attack",
+     "situation": "Wisdom 17.",
+     "inputs": {
+      "ranger_level": 1,
+      "wis": 17
+     },
+     "expected": {
+      "save_dc": 13,
+      "attack_bonus": 5
+     },
+     "basis": "derived",
+     "why": "8 + 3 + 2, and 3 + 2.",
+     "math": [
+      "8+mod(wis)+pb(level)==x['save_dc']",
+      "mod(wis)+pb(level)==x['attack_bonus']"
+     ]
+    },
+    {
+     "id": "ranger.spellcasting/dc-level-9",
+     "situation": "Wisdom 20 at level 9.",
+     "inputs": {
+      "ranger_level": 9,
+      "wis": 20
+     },
+     "expected": {
+      "save_dc": 17,
+      "attack_bonus": 9
+     },
+     "basis": "derived",
+     "why": "8 + 5 + 4.",
+     "math": [
+      "8+mod(wis)+pb(level)==x['save_dc']",
+      "mod(wis)+pb(level)==x['attack_bonus']"
+     ]
+    },
+    {
+     "id": "ranger.spellcasting/level-1",
+     "situation": "What level 1 has.",
+     "inputs": {
+      "ranger_level": 1
+     },
+     "expected": {
+      "prepared": 2,
+      "slots": [
+       2
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_prepared_spells[1-1]==x['prepared']",
+      "T_spell_slots[1-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "ranger.spellcasting/level-3",
+     "situation": "What level 3 has.",
+     "inputs": {
+      "ranger_level": 3
+     },
+     "expected": {
+      "prepared": 4,
+      "slots": [
+       3
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_prepared_spells[3-1]==x['prepared']",
+      "T_spell_slots[3-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "ranger.spellcasting/level-5",
+     "situation": "What level 5 has.",
+     "inputs": {
+      "ranger_level": 5
+     },
+     "expected": {
+      "prepared": 6,
+      "slots": [
+       4,
+       2
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_prepared_spells[5-1]==x['prepared']",
+      "T_spell_slots[5-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "ranger.spellcasting/level-9",
+     "situation": "What level 9 has.",
+     "inputs": {
+      "ranger_level": 9
+     },
+     "expected": {
+      "prepared": 9,
+      "slots": [
+       4,
+       3,
+       2
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_prepared_spells[9-1]==x['prepared']",
+      "T_spell_slots[9-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "ranger.spellcasting/level-11",
+     "situation": "What level 11 has.",
+     "inputs": {
+      "ranger_level": 11
+     },
+     "expected": {
+      "prepared": 10,
+      "slots": [
+       4,
+       3,
+       3
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_prepared_spells[11-1]==x['prepared']",
+      "T_spell_slots[11-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "ranger.spellcasting/level-17",
+     "situation": "What level 17 has.",
+     "inputs": {
+      "ranger_level": 17
+     },
+     "expected": {
+      "prepared": 14,
+      "slots": [
+       4,
+       3,
+       3,
+       3,
+       1
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_prepared_spells[17-1]==x['prepared']",
+      "T_spell_slots[17-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "ranger.spellcasting/level-20",
+     "situation": "What level 20 has.",
+     "inputs": {
+      "ranger_level": 20
+     },
+     "expected": {
+      "prepared": 15,
+      "slots": [
+       4,
+       3,
+       3,
+       3,
+       2
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_prepared_spells[20-1]==x['prepared']",
+      "T_spell_slots[20-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "ranger.spellcasting/long-rest",
+     "situation": "All slots spent at level 3; finishes a Long Rest.",
+     "inputs": {
+      "ranger_level": 3
+     },
+     "expected": {
+      "slots": [
+       3
+      ]
+     },
+     "basis": "stated",
+     "why": "All come back.",
+     "math": [
+      "T_spell_slots[2]==x['slots']"
+     ]
+    },
+    {
+     "id": "ranger.spellcasting/short-rest",
+     "situation": "All slots spent at level 3; finishes a Short Rest.",
+     "inputs": {
+      "ranger_level": 3
+     },
+     "expected": {
+      "slots_regained": 0
+     },
+     "basis": "stated",
+     "why": "Long Rest only.",
+     "math": []
+    },
+    {
+     "id": "ranger.spellcasting/higher-slot",
+     "situation": "Casts a level 1 spell with a level 2 slot.",
+     "inputs": {
+      "ranger_level": 5
+     },
+     "expected": {
+      "spell_counts_as_level": 2,
+      "level_2_slots_left": 1
+     },
+     "basis": "derived",
+     "why": "The spell takes the slot's level.",
+     "math": [
+      "T_spell_slots[4][1]-1==x['level_2_slots_left']"
+     ]
+    },
+    {
+     "id": "ranger.spellcasting/two-slots-one-turn",
+     "situation": "Casts one spell with a slot as an action, then tries another with a slot as a Bonus Action.",
+     "inputs": {
+      "ranger_level": 5
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "derived",
+     "why": "One spell slot per turn.",
+     "math": []
+    },
+    {
+     "id": "ranger.spellcasting/change-two",
+     "situation": "Tries to replace two spells after one Long Rest.",
+     "inputs": {
+      "ranger_level": 3
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "One spell.",
+     "math": []
+    },
+    {
+     "id": "ranger.spellcasting/two-classes",
+     "situation": "Ranger 5 / Druid 1: slots.",
+     "inputs": {
+      "ranger_level": 5,
+      "druid_level": 1
+     },
+     "expected": {
+      "caster_level": 4,
+      "slots": [
+       4,
+       3
+      ]
+     },
+     "basis": "derived",
+     "why": "Half of 5, rounded up, plus 1 is 4 on the Multiclass Spellcaster table.",
+     "math": [
+      "half(ranger_level+1)+druid_level==x['caster_level']"
+     ]
+    },
+    {
+     "id": "ranger.spellcasting/prepare-too-high",
+     "situation": "Level 4 tries to prepare a level 2 spell.",
+     "inputs": {
+      "ranger_level": 4
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "The highest slots at level 4 are level 1.",
+     "math": [
+      "len(T_spell_slots[4-1])==1"
+     ]
+    },
+    {
+     "id": "ranger.spellcasting/always-prepared",
+     "situation": "Spells ready at level 1: chosen ones, and Hunter's Mark from Favored Enemy.",
+     "inputs": {
+      "ranger_level": 1
+     },
+     "expected": {
+      "chosen": 2,
+      "always_prepared": 1,
+      "total": 3
+     },
+     "basis": "derived",
+     "why": "Spells another feature of the class keeps prepared don't count against the number.",
+     "math": [
+      "T_prepared_spells[1-1]==x['chosen']",
+      "x['chosen']+x['always_prepared']==x['total']"
+     ]
+    },
+    {
+     "id": "ranger.spellcasting/change-one",
+     "situation": "Finishes a Long Rest and replaces one prepared spell.",
+     "inputs": {
+      "ranger_level": 3
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "One each Long Rest.",
+     "math": []
+    },
+    {
+     "id": "ranger.spellcasting/focus",
+     "situation": "Holds a Druidic Focus and has no Component Pouch; casts a Ranger spell whose Material component has no cost and isn't consumed.",
+     "inputs": {
+      "ranger_level": 1
+     },
+     "expected": {
+      "can_cast": true
+     },
+     "basis": "derived",
+     "why": "A Druidic Focus stands in for the Material component.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "ranger.spellcasting"
+  },
+  {
+   "name": "Favored Enemy",
+   "ruleset_id": "favored_enemy",
+   "subclass": null,
+   "level": 1,
+   "repeated": null,
+   "changes": [
+    {
+     "level": 5,
+     "what": "3 free casts"
+    },
+    {
+     "level": 9,
+     "what": "4 free casts"
+    },
+    {
+     "level": 13,
+     "what": "5 free casts"
+    },
+    {
+     "level": 17,
+     "what": "6 free casts"
+    }
+   ],
+   "book": {
+    "heading": "Level 1: Favored Enemy",
+    "pages": [
+     58
+    ],
+    "quotes": [
+     "You always have the Hunter’s Mark spell prepared. You can cast it twice without expending a spell slot, and you regain all expended uses of this ability when you finish a Long Rest.",
+     "The number of times you can cast the spell without a spell slot increases when you reach certain Ranger levels, as shown in the Favored Enemy column of the Ranger Features table."
+    ],
+    "related": [
+     {
+      "page": 141,
+      "quote": "Until the spell ends, you deal an extra 1d6 Force damage to the target whenever you hit it with an attack roll."
+     }
+    ]
+   },
+   "numbers": {
+    "always_prepared": [
+     "Hunter’s Mark"
+    ],
+    "free_casts": "from the table",
+    "refill": "Long Rest",
+    "spell": "Bonus Action, 90 ft, Concentration up to 1 hour; 1d6 Force on each hit against the marked creature"
+   },
+   "cases": [
+    {
+     "id": "ranger.favored_enemy/free",
+     "situation": "Casts it free at level 1.",
+     "inputs": {
+      "ranger_level": 1
+     },
+     "expected": {
+      "free_casts_left": 1,
+      "slots_spent": 0
+     },
+     "basis": "stated",
+     "why": "2 less 1.",
+     "math": [
+      "T_favored_enemy[0]-1==x['free_casts_left']"
+     ]
+    },
+    {
+     "id": "ranger.favored_enemy/hit",
+     "situation": "Hits the marked creature twice in a turn.",
+     "inputs": {
+      "ranger_level": 5
+     },
+     "expected": {
+      "extra_each": "1d6",
+      "type": "Force"
+     },
+     "basis": "derived",
+     "why": "Every hit, by the spell's text.",
+     "math": []
+    },
+    {
+     "id": "ranger.favored_enemy/none-left",
+     "situation": "No free casts left, one level 1 slot.",
+     "inputs": {
+      "ranger_level": 1
+     },
+     "expected": {
+      "can_cast": true,
+      "slots_spent": 1
+     },
+     "basis": "stated",
+     "why": "It stays prepared.",
+     "math": []
+    },
+    {
+     "id": "ranger.favored_enemy/short-rest",
+     "situation": "Both free casts used; Short Rest.",
+     "inputs": {
+      "ranger_level": 1
+     },
+     "expected": {
+      "free_casts": 0
+     },
+     "basis": "stated",
+     "why": "Long Rest.",
+     "math": []
+    },
+    {
+     "id": "ranger.favored_enemy/level-4",
+     "situation": "Free casts at level 4.",
+     "inputs": {
+      "ranger_level": 4
+     },
+     "expected": {
+      "free_casts": 2
+     },
+     "basis": "stated",
+     "why": "Table.",
+     "math": [
+      "T_favored_enemy[4-1]==x['free_casts']"
+     ]
+    },
+    {
+     "id": "ranger.favored_enemy/level-5",
+     "situation": "Free casts at level 5.",
+     "inputs": {
+      "ranger_level": 5
+     },
+     "expected": {
+      "free_casts": 3
+     },
+     "basis": "stated",
+     "why": "Table.",
+     "math": [
+      "T_favored_enemy[5-1]==x['free_casts']"
+     ]
+    },
+    {
+     "id": "ranger.favored_enemy/level-9",
+     "situation": "Free casts at level 9.",
+     "inputs": {
+      "ranger_level": 9
+     },
+     "expected": {
+      "free_casts": 4
+     },
+     "basis": "stated",
+     "why": "Table.",
+     "math": [
+      "T_favored_enemy[9-1]==x['free_casts']"
+     ]
+    },
+    {
+     "id": "ranger.favored_enemy/level-13",
+     "situation": "Free casts at level 13.",
+     "inputs": {
+      "ranger_level": 13
+     },
+     "expected": {
+      "free_casts": 5
+     },
+     "basis": "stated",
+     "why": "Table.",
+     "math": [
+      "T_favored_enemy[13-1]==x['free_casts']"
+     ]
+    },
+    {
+     "id": "ranger.favored_enemy/level-17",
+     "situation": "Free casts at level 17.",
+     "inputs": {
+      "ranger_level": 17
+     },
+     "expected": {
+      "free_casts": 6
+     },
+     "basis": "stated",
+     "why": "Table.",
+     "math": [
+      "T_favored_enemy[17-1]==x['free_casts']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [
+    "Hunter’s Mark"
+   ],
+   "spells_not_in_srd_lite": [],
+   "key": "ranger.favored_enemy"
+  },
+  {
+   "name": "Weapon Mastery",
+   "ruleset_id": "weapon_mastery",
+   "subclass": null,
+   "level": 1,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 1: Weapon Mastery",
+    "pages": [
+     58,
+     59
+    ],
+    "quotes": [
+     "use the mastery properties of two kinds of weapons of your",
+     "choice with which you have proficiency, such as Longbows and Shortswords.",
+     "Whenever you finish a Long Rest, you can change the kinds of weapons you chose."
+    ],
+    "related": [
+     {
+      "page": 90,
+      "quote": "you have Advantage on your next attack roll against that creature before the end of your next turn"
+     }
+    ]
+   },
+   "numbers": {
+    "kinds": 2,
+    "change": "any of them after a Long Rest",
+    "growth": "none for a Ranger"
+   },
+   "cases": [
+    {
+     "id": "ranger.weapon_mastery/vex",
+     "situation": "Shortsword is chosen; it hits and deals damage.",
+     "inputs": {
+      "ranger_level": 1
+     },
+     "expected": {
+      "mastery": "Vex",
+      "effect": "Advantage on the Ranger's next attack roll against that creature before the end of their next turn"
+     },
+     "basis": "derived",
+     "why": "Shortsword's mastery is Vex.",
+     "math": []
+    },
+    {
+     "id": "ranger.weapon_mastery/not-chosen",
+     "situation": "Hits with a Scimitar that isn't chosen.",
+     "inputs": {
+      "ranger_level": 1
+     },
+     "expected": {
+      "mastery": null
+     },
+     "basis": "stated",
+     "why": "Only the chosen kinds.",
+     "math": []
+    },
+    {
+     "id": "ranger.weapon_mastery/level-20",
+     "situation": "Kinds at level 20.",
+     "inputs": {
+      "ranger_level": 20
+     },
+     "expected": {
+      "kinds": 2
+     },
+     "basis": "stated",
+     "why": "No growth.",
+     "math": []
+    },
+    {
+     "id": "ranger.weapon_mastery/change-both",
+     "situation": "Changes both kinds after a Long Rest.",
+     "inputs": {
+      "ranger_level": 1
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "Any of them.",
+     "math": []
+    },
+    {
+     "id": "ranger.weapon_mastery/not-proficient",
+     "situation": "Tries to choose a kind of weapon without having proficiency with it.",
+     "inputs": {
+      "ranger_level": 1
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Weapons with which you have proficiency.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "ranger.weapon_mastery"
+  },
+  {
+   "name": "Deft Explorer",
+   "ruleset_id": "deft_explorer",
+   "subclass": null,
+   "level": 2,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 2: Deft Explorer",
+    "pages": [
+     59
+    ],
+    "quotes": [
+     "Choose one of your skill proficiencies with which you lack Expertise. You gain Expertise in that skill.",
+     "You know two languages of your choice"
+    ],
+    "related": []
+   },
+   "numbers": {
+    "expertise": 1,
+    "languages": 2,
+    "skill": "one you are proficient in and lack Expertise with"
+   },
+   "cases": [
+    {
+     "id": "ranger.deft_explorer/stealth",
+     "situation": "Expertise in Stealth, Dexterity 16.",
+     "inputs": {
+      "ranger_level": 2,
+      "dex": 16
+     },
+     "expected": {
+      "bonus": 7
+     },
+     "basis": "derived",
+     "why": "3 + 2 x 2.",
+     "math": [
+      "mod(dex)+2*pb(level)==x['bonus']"
+     ]
+    },
+    {
+     "id": "ranger.deft_explorer/not-proficient",
+     "situation": "Chooses a skill they aren't proficient in.",
+     "inputs": {
+      "ranger_level": 2
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "One of your skill proficiencies.",
+     "math": []
+    },
+    {
+     "id": "ranger.deft_explorer/languages",
+     "situation": "Languages gained.",
+     "inputs": {
+      "ranger_level": 2
+     },
+     "expected": {
+      "count": 2
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": []
+    },
+    {
+     "id": "ranger.deft_explorer/has-expertise",
+     "situation": "A Rogue 1 / Ranger 2 chooses a skill that already has Expertise.",
+     "inputs": {
+      "rogue_level": 1,
+      "ranger_level": 2
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "A skill with which you lack Expertise.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "ranger.deft_explorer"
+  },
+  {
+   "name": "Fighting Style",
+   "ruleset_id": "fighting_style",
+   "subclass": null,
+   "level": 2,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 2: Fighting Style",
+    "pages": [
+     59
+    ],
+    "quotes": [
+     "You gain a Fighting Style feat of your choice",
+     "Druidic Warrior. You learn two Druid cantrips of your choice",
+     "The chosen cantrips count as Ranger spells for you, and Wisdom is your spellcasting ability for them. Whenever you gain a Ranger level, you can replace one of these cantrips with another Druid cantrip."
+    ],
+    "related": [
+     {
+      "page": 87,
+      "quote": "You gain a +2 bonus to attack rolls you make with Ranged weapons."
+     }
+    ]
+   },
+   "numbers": {
+    "gain": "one Fighting Style feat, or Druidic Warrior",
+    "druidic_warrior": "two Druid cantrips using Wisdom, which count as Ranger spells; one can change on each Ranger level"
+   },
+   "cases": [
+    {
+     "id": "ranger.fighting_style/archery",
+     "situation": "Archery with a Longbow, Dexterity 16.",
+     "inputs": {
+      "ranger_level": 2,
+      "dex": 16
+     },
+     "expected": {
+      "attack_bonus": 7
+     },
+     "basis": "derived",
+     "why": "3 + 2 + 2.",
+     "math": [
+      "mod(dex)+pb(level)+2==x['attack_bonus']"
+     ]
+    },
+    {
+     "id": "ranger.fighting_style/druidic-warrior",
+     "situation": "Druidic Warrior, Wisdom 14.",
+     "inputs": {
+      "ranger_level": 2,
+      "wis": 14
+     },
+     "expected": {
+      "cantrips": 2,
+      "save_dc": 12,
+      "attack_bonus": 4
+     },
+     "basis": "stated",
+     "why": "8 + 2 + 2.",
+     "math": [
+      "8+mod(wis)+pb(level)==x['save_dc']",
+      "mod(wis)+pb(level)==x['attack_bonus']"
+     ]
+    },
+    {
+     "id": "ranger.fighting_style/both",
+     "situation": "Tries to take Druidic Warrior and Archery.",
+     "inputs": {
+      "ranger_level": 2
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Instead of one of the feats.",
+     "math": []
+    },
+    {
+     "id": "ranger.fighting_style/druidic-counts",
+     "situation": "Druidic Warrior; the class the two Druid cantrips count for.",
+     "inputs": {
+      "ranger_level": 2
+     },
+     "expected": {
+      "counts_as": "Ranger spells"
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": []
+    },
+    {
+     "id": "ranger.fighting_style/druidic-replace",
+     "situation": "Druidic Warrior; reaches level 3 and tries to replace both cantrips.",
+     "inputs": {
+      "ranger_level": 3
+     },
+     "expected": {
+      "replaced": 1
+     },
+     "basis": "stated",
+     "why": "One on each Ranger level.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "ranger.fighting_style"
+  },
+  {
+   "name": "Ranger Subclass",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": 3,
+   "repeated": "every class has one",
+   "changes": [
+    {
+     "level": 7,
+     "what": "subclass feature"
+    },
+    {
+     "level": 11,
+     "what": "subclass feature"
+    },
+    {
+     "level": 15,
+     "what": "subclass feature"
+    }
+   ],
+   "book": {
+    "heading": "Level 3: Ranger Subclass",
+    "pages": [
+     59
+    ],
+    "quotes": [
+     "You gain a Ranger subclass of your choice. The Hunter subclass is detailed after this class’s description.",
+     "For the rest of your career, you gain each of your subclass’s features that are of your Ranger level or lower."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "choose": 1,
+    "options": [
+     "Hunter"
+    ],
+    "feature_levels": [
+     3,
+     7,
+     11,
+     15
+    ]
+   },
+   "cases": [
+    {
+     "id": "ranger.ranger_subclass/choose-at-3",
+     "situation": "Reaches Ranger 3 and chooses Hunter.",
+     "inputs": {
+      "ranger_level": 3
+     },
+     "expected": {
+      "gains": [
+       "Hunter’s Lore",
+       "Hunter’s Prey"
+      ]
+     },
+     "basis": "stated",
+     "why": "The subclass's level 3 features.",
+     "math": []
+    },
+    {
+     "id": "ranger.ranger_subclass/level-2",
+     "situation": "Tries to choose at Ranger 2.",
+     "inputs": {
+      "ranger_level": 2
+     },
+     "expected": {
+      "can_choose": false
+     },
+     "basis": "stated",
+     "why": "Level 3.",
+     "math": []
+    },
+    {
+     "id": "ranger.ranger_subclass/two-classes",
+     "situation": "Ranger 3 with 6 levels in another class.",
+     "inputs": {
+      "ranger_level": 3,
+      "character_level": 9
+     },
+     "expected": {
+      "highest_subclass_feature_level": 3
+     },
+     "basis": "stated",
+     "why": "The Ranger level counts, not the character level.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "ranger.ranger_subclass"
+  },
+  {
+   "name": "Ability Score Improvement",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": 4,
+   "repeated": "every class has one",
+   "changes": [
+    {
+     "level": 8,
+     "what": "another feat"
+    },
+    {
+     "level": 12,
+     "what": "another feat"
+    },
+    {
+     "level": 16,
+     "what": "another feat"
+    }
+   ],
+   "book": {
+    "heading": "Level 4: Ability Score Improvement",
+    "pages": [
+     59
+    ],
+    "quotes": [
+     "You gain the Ability Score Improvement feat (see “Feats”) or another feat of your choice for which you qualify. You gain this feature again at Ranger levels 8, 12, and 16."
+    ],
+    "related": [
+     {
+      "page": 87,
+      "quote": "This feat can’t increase an ability score above 20."
+     },
+     {
+      "page": 23,
+      "quote": "When your Constitution modifier increases by 1, your Hit Point maximum increases by 1 for each level you have attained."
+     }
+    ]
+   },
+   "numbers": {
+    "gain": "one feat",
+    "feat": "+2 to one score or +1 to two",
+    "maximum": 20,
+    "levels": [
+     4,
+     8,
+     12,
+     16
+    ]
+   },
+   "cases": [
+    {
+     "id": "ranger.ability_score_improvement/two-to-one",
+     "situation": "Dexterity 16, +2 to Dexterity.",
+     "inputs": {
+      "ranger_level": 4,
+      "dex": 16
+     },
+     "expected": {
+      "dex": 18,
+      "modifier": 4
+     },
+     "basis": "derived",
+     "why": "A score of 18 gives +4.",
+     "math": [
+      "dex+2==x['dex']",
+      "mod(x['dex'])==x['modifier']"
+     ]
+    },
+    {
+     "id": "ranger.ability_score_improvement/one-to-two",
+     "situation": "Dexterity 17 and Constitution 13, +1 to each.",
+     "inputs": {
+      "ranger_level": 4,
+      "dex": 17,
+      "con": 13
+     },
+     "expected": {
+      "dex": 18,
+      "con": 14,
+      "hit_point_maximum_gain": 4
+     },
+     "basis": "derived",
+     "why": "The Constitution modifier rises from +1 to +2, worth 1 Hit Point for each of 4 levels.",
+     "math": [
+      "(mod(x['con'])-mod(con))*level==x['hit_point_maximum_gain']"
+     ]
+    },
+    {
+     "id": "ranger.ability_score_improvement/maximum",
+     "situation": "Dexterity 19; puts +2 into Dexterity.",
+     "inputs": {
+      "ranger_level": 4,
+      "dex": 19
+     },
+     "expected": {
+      "dex": 20
+     },
+     "basis": "derived",
+     "why": "This feat can't raise a score above 20.",
+     "math": [
+      "min(dex+2,20)==x['dex']"
+     ]
+    },
+    {
+     "id": "ranger.ability_score_improvement/count",
+     "situation": "Feats from this feature by Ranger 16.",
+     "inputs": {
+      "ranger_level": 16
+     },
+     "expected": {
+      "count": 4
+     },
+     "basis": "stated",
+     "why": "Levels 4, 8, 12, and 16.",
+     "math": []
+    },
+    {
+     "id": "ranger.ability_score_improvement/between",
+     "situation": "Feats from this feature at Ranger 7, the level before the second.",
+     "inputs": {
+      "ranger_level": 7
+     },
+     "expected": {
+      "count": 1
+     },
+     "basis": "stated",
+     "why": "The second comes at level 8.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "ranger.ability_score_improvement"
+  },
+  {
+   "name": "Extra Attack",
+   "ruleset_id": "extra_attack",
+   "subclass": null,
+   "level": 5,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 5: Extra Attack",
+    "pages": [
+     59
+    ],
+    "quotes": [
+     "You can attack twice instead of once whenever you take the Attack action on your turn."
+    ],
+    "related": [
+     {
+      "page": 177,
+      "quote": "you can use some or all of that movement to move between those attacks"
+     }
+    ]
+   },
+   "numbers": {
+    "attacks": 2,
+    "applies_to": "the Attack action on your own turn",
+    "cost": "part of the action"
+   },
+   "cases": [
+    {
+     "id": "ranger.extra_attack/attack-action",
+     "situation": "Takes the Attack action.",
+     "inputs": {
+      "ranger_level": 5
+     },
+     "expected": {
+      "attacks": 2
+     },
+     "basis": "stated",
+     "why": "Stated number.",
+     "math": []
+    },
+    {
+     "id": "ranger.extra_attack/opportunity-attack",
+     "situation": "Makes an Opportunity Attack on another creature's turn.",
+     "inputs": {
+      "ranger_level": 5
+     },
+     "expected": {
+      "attacks": 1
+     },
+     "basis": "derived",
+     "why": "That is a Reaction, not the Attack action.",
+     "math": []
+    },
+    {
+     "id": "ranger.extra_attack/readied",
+     "situation": "Readies the Attack action and it triggers on another creature's turn.",
+     "inputs": {
+      "ranger_level": 5
+     },
+     "expected": {
+      "attacks": 1
+     },
+     "basis": "stated",
+     "why": "It isn't the Attack action on your turn.",
+     "math": []
+    },
+    {
+     "id": "ranger.extra_attack/move-between",
+     "situation": "Speed 30; moves 10 ft, attacks, and moves again before the next attack.",
+     "inputs": {
+      "ranger_level": 5,
+      "speed": 30,
+      "moved": 10
+     },
+     "expected": {
+      "movement_left": 20
+     },
+     "basis": "derived",
+     "why": "Movement can be split between the attacks.",
+     "math": [
+      "speed-moved==x['movement_left']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "ranger.extra_attack"
+  },
+  {
+   "name": "Roving",
+   "ruleset_id": "roving",
+   "subclass": null,
+   "level": 6,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 6: Roving",
+    "pages": [
+     59
+    ],
+    "quotes": [
+     "Your Speed increases by 10 feet while you aren’t wearing Heavy armor. You also have a Climb Speed and a Swim Speed equal to your Speed."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "speed": "+10 without Heavy armor",
+    "climb_speed": "equal to Speed",
+    "swim_speed": "equal to Speed"
+   },
+   "cases": [
+    {
+     "id": "ranger.roving/light",
+     "situation": "Speed 30 in Studded Leather.",
+     "inputs": {
+      "ranger_level": 6,
+      "speed": 30
+     },
+     "expected": {
+      "speed": 40,
+      "climb_speed": 40,
+      "swim_speed": 40
+     },
+     "basis": "stated",
+     "why": "+10, and both match.",
+     "math": [
+      "speed+10==x['speed']"
+     ]
+    },
+    {
+     "id": "ranger.roving/heavy",
+     "situation": "Speed 30 in Chain Mail, Strength 13.",
+     "inputs": {
+      "ranger_level": 6,
+      "speed": 30
+     },
+     "expected": {
+      "speed": 30,
+      "climb_speed": 30,
+      "swim_speed": 30
+     },
+     "basis": "derived",
+     "why": "No +10; the other sentence has no armor condition.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "ranger.roving"
+  },
+  {
+   "name": "Expertise",
+   "ruleset_id": "expertise",
+   "subclass": null,
+   "level": 9,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 9: Expertise",
+    "pages": [
+     59
+    ],
+    "quotes": [
+     "Choose two of your skill proficiencies with which you lack Expertise. You gain Expertise in those skills."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "skills": 2,
+    "skill": "ones you are proficient in and lack Expertise with"
+   },
+   "cases": [
+    {
+     "id": "ranger.expertise/perception",
+     "situation": "Expertise in Perception, Wisdom 16.",
+     "inputs": {
+      "ranger_level": 9,
+      "wis": 16
+     },
+     "expected": {
+      "bonus": 11
+     },
+     "basis": "derived",
+     "why": "3 + 2 x 4.",
+     "math": [
+      "mod(wis)+2*pb(level)==x['bonus']"
+     ]
+    },
+    {
+     "id": "ranger.expertise/total",
+     "situation": "Skills with Expertise from Ranger features.",
+     "inputs": {
+      "ranger_level": 9
+     },
+     "expected": {
+      "count": 3
+     },
+     "basis": "stated",
+     "why": "1 from Deft Explorer and 2 here.",
+     "math": [
+      "1+2==x['count']"
+     ]
+    },
+    {
+     "id": "ranger.expertise/same-skill",
+     "situation": "Chooses a skill that already has Expertise.",
+     "inputs": {
+      "ranger_level": 9
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "“With which you lack Expertise.”",
+     "math": []
+    },
+    {
+     "id": "ranger.expertise/not-proficient",
+     "situation": "Chooses a skill they aren't proficient in.",
+     "inputs": {
+      "ranger_level": 9
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Two of your skill proficiencies.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "ranger.expertise"
+  },
+  {
+   "name": "Tireless",
+   "ruleset_id": "tireless",
+   "subclass": null,
+   "level": 10,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 10: Tireless",
+    "pages": [
+     59
+    ],
+    "quotes": [
+     "As a Magic action, you can give yourself a number of Temporary Hit Points equal to 1d8 plus your Wisdom modifier (minimum of 1). You can use this action a number of times equal to your Wisdom modifier (minimum of once), and you regain all expended uses when you finish a Long Rest.",
+     "Whenever you finish a Short Rest, your Exhaustion level, if any, decreases by 1."
+    ],
+    "related": [
+     {
+      "page": 18,
+      "quote": "Temporary Hit Points can’t be added together"
+     }
+    ]
+   },
+   "numbers": {
+    "cost": "Magic action",
+    "temporary_hit_points": "1d8 + Wisdom modifier, at least 1",
+    "uses_total": "Wisdom modifier, at least 1",
+    "refill": "Long Rest",
+    "exhaustion": "-1 on a Short Rest"
+   },
+   "cases": [
+    {
+     "id": "ranger.tireless/temporary",
+     "situation": "Wisdom 16; the d8 shows 5.",
+     "inputs": {
+      "ranger_level": 10,
+      "wis": 16,
+      "d8": 5
+     },
+     "expected": {
+      "temporary_hit_points": 8,
+      "uses_total": 3
+     },
+     "basis": "stated",
+     "why": "5 + 3.",
+     "math": [
+      "max(d8+mod(wis),1)==x['temporary_hit_points']",
+      "max(mod(wis),1)==x['uses_total']"
+     ]
+    },
+    {
+     "id": "ranger.tireless/minimum",
+     "situation": "Wisdom 8; the d8 shows 1.",
+     "inputs": {
+      "ranger_level": 10,
+      "wis": 8,
+      "d8": 1
+     },
+     "expected": {
+      "temporary_hit_points": 1,
+      "uses_total": 1
+     },
+     "basis": "stated",
+     "why": "At least 1, and at least once.",
+     "math": [
+      "max(d8+mod(wis),1)==x['temporary_hit_points']",
+      "max(mod(wis),1)==x['uses_total']"
+     ]
+    },
+    {
+     "id": "ranger.tireless/exhaustion",
+     "situation": "Exhaustion 3; two Short Rests.",
+     "inputs": {
+      "ranger_level": 10,
+      "exhaustion": 3
+     },
+     "expected": {
+      "exhaustion": 1
+     },
+     "basis": "stated",
+     "why": "1 for each.",
+     "math": [
+      "exhaustion-2==x['exhaustion']"
+     ]
+    },
+    {
+     "id": "ranger.tireless/already-has",
+     "situation": "Has 9 Temporary Hit Points; the d8 shows 3, with Wisdom 16.",
+     "inputs": {
+      "ranger_level": 10,
+      "wis": 16,
+      "d8": 3,
+      "temporary_hit_points": 9
+     },
+     "expected": {
+      "rolled": 6,
+      "temporary_hit_points": "9 or 6, chosen"
+     },
+     "basis": "derived",
+     "why": "3 + 3; Temporary Hit Points don't add together.",
+     "math": [
+      "d8+mod(wis)==x['rolled']"
+     ]
+    },
+    {
+     "id": "ranger.tireless/cost",
+     "situation": "Uses Tireless with all 3 uses left.",
+     "inputs": {
+      "ranger_level": 10,
+      "uses_left": 3
+     },
+     "expected": {
+      "action_used": true,
+      "bonus_action_used": false,
+      "reaction_used": false,
+      "uses_left": 2
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "ranger.tireless/long-rest",
+     "situation": "All uses spent, Wisdom 16; Long Rest.",
+     "inputs": {
+      "ranger_level": 10,
+      "wis": 16
+     },
+     "expected": {
+      "uses_left": 3
+     },
+     "basis": "stated",
+     "why": "All of them.",
+     "math": [
+      "max(mod(wis),1)==x['uses_left']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "ranger.tireless"
+  },
+  {
+   "name": "Relentless Hunter",
+   "ruleset_id": "relentless_hunter",
+   "subclass": null,
+   "level": 13,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 13: Relentless Hunter",
+    "pages": [
+     59
+    ],
+    "quotes": [
+     "Taking damage can’t break your Concentration on Hunter’s Mark."
+    ],
+    "related": [
+     {
+      "page": 179,
+      "quote": "DC equals 10 or half the damage taken (round down), whichever number is higher, up to a maximum DC of 30"
+     }
+    ]
+   },
+   "numbers": {
+    "effect": "no Concentration save from damage for Hunter’s Mark"
+   },
+   "cases": [
+    {
+     "id": "ranger.relentless_hunter/damage",
+     "situation": "Takes 40 damage while concentrating on Hunter's Mark.",
+     "inputs": {
+      "ranger_level": 13
+     },
+     "expected": {
+      "concentration": true
+     },
+     "basis": "stated",
+     "why": "Damage can't break it.",
+     "math": []
+    },
+    {
+     "id": "ranger.relentless_hunter/other-spell",
+     "situation": "Takes 40 damage while concentrating on a spell other than Hunter's Mark.",
+     "inputs": {
+      "ranger_level": 13,
+      "damage": 40
+     },
+     "expected": {
+      "save_needed": true,
+      "dc": 20
+     },
+     "basis": "derived",
+     "why": "Hunter's Mark only; the DC is half the damage.",
+     "math": [
+      "min(max(10,half(damage)),30)==x['dc']"
+     ]
+    },
+    {
+     "id": "ranger.relentless_hunter/incapacitated",
+     "situation": "Becomes Incapacitated.",
+     "inputs": {
+      "ranger_level": 13
+     },
+     "expected": {
+      "concentration": false
+     },
+     "basis": "derived",
+     "why": "That isn't damage; Incapacitated ends Concentration.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "ranger.relentless_hunter"
+  },
+  {
+   "name": "Nature’s Veil",
+   "ruleset_id": "natures_veil",
+   "subclass": null,
+   "level": 14,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 14: Nature’s Veil",
+    "pages": [
+     59
+    ],
+    "quotes": [
+     "As a Bonus Action, you can give yourself the Invisible condition until the end of your next turn.",
+     "You can use this feature a number of times equal to your Wisdom modifier (minimum of once), and you regain all expended uses when you finish a Long Rest."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "cost": "Bonus Action",
+    "condition": "Invisible",
+    "until": "the end of your next turn",
+    "uses_total": "Wisdom modifier, at least 1",
+    "refill": "Long Rest"
+   },
+   "cases": [
+    {
+     "id": "ranger.natures_veil/attack",
+     "situation": "Uses it, then attacks twice this turn and twice on the next.",
+     "inputs": {
+      "ranger_level": 14
+     },
+     "expected": {
+      "attacks_with_advantage": 4
+     },
+     "basis": "derived",
+     "why": "Nothing in the feature ends it when you attack.",
+     "math": []
+    },
+    {
+     "id": "ranger.natures_veil/uses",
+     "situation": "Uses with Wisdom 18.",
+     "inputs": {
+      "ranger_level": 14,
+      "wis": 18
+     },
+     "expected": {
+      "uses_total": 4
+     },
+     "basis": "stated",
+     "why": "Wisdom modifier.",
+     "math": [
+      "max(mod(wis),1)==x['uses_total']"
+     ]
+    },
+    {
+     "id": "ranger.natures_veil/minimum",
+     "situation": "Wisdom 10.",
+     "inputs": {
+      "ranger_level": 14,
+      "wis": 10
+     },
+     "expected": {
+      "uses_total": 1
+     },
+     "basis": "stated",
+     "why": "At least once.",
+     "math": [
+      "max(mod(wis),1)==x['uses_total']"
+     ]
+    },
+    {
+     "id": "ranger.natures_veil/cost",
+     "situation": "Uses Nature's Veil with all 4 uses left.",
+     "inputs": {
+      "ranger_level": 14,
+      "uses_left": 4
+     },
+     "expected": {
+      "action_used": false,
+      "bonus_action_used": true,
+      "reaction_used": false,
+      "uses_left": 3
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "ranger.natures_veil/long-rest",
+     "situation": "All uses spent, Wisdom 18; Long Rest.",
+     "inputs": {
+      "ranger_level": 14,
+      "wis": 18
+     },
+     "expected": {
+      "uses_left": 4
+     },
+     "basis": "stated",
+     "why": "All of them.",
+     "math": [
+      "max(mod(wis),1)==x['uses_left']"
+     ]
+    },
+    {
+     "id": "ranger.natures_veil/short-rest",
+     "situation": "All uses spent, Wisdom 18; Short Rest.",
+     "inputs": {
+      "ranger_level": 14,
+      "wis": 18
+     },
+     "expected": {
+      "uses_left": 0
+     },
+     "basis": "stated",
+     "why": "Long Rest only.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "ranger.natures_veil"
+  },
+  {
+   "name": "Precise Hunter",
+   "ruleset_id": "precise_hunter",
+   "subclass": null,
+   "level": 17,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 17: Precise Hunter",
+    "pages": [
+     59
+    ],
+    "quotes": [
+     "You have Advantage on attack rolls against the creature currently marked by your Hunter’s Mark."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "effect": "Advantage on attack rolls against the marked creature"
+   },
+   "cases": [
+    {
+     "id": "ranger.precise_hunter/marked",
+     "situation": "Attacks the marked creature.",
+     "inputs": {
+      "ranger_level": 17
+     },
+     "expected": {
+      "advantage": true
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": []
+    },
+    {
+     "id": "ranger.precise_hunter/not-marked",
+     "situation": "Attacks another creature.",
+     "inputs": {
+      "ranger_level": 17
+     },
+     "expected": {
+      "advantage": false
+     },
+     "basis": "stated",
+     "why": "The marked creature only.",
+     "math": []
+    },
+    {
+     "id": "ranger.precise_hunter/moved",
+     "situation": "The mark was moved to a new creature.",
+     "inputs": {
+      "ranger_level": 17
+     },
+     "expected": {
+      "advantage_against": "the new creature"
+     },
+     "basis": "stated",
+     "why": "“Currently marked.”",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "ranger.precise_hunter"
+  },
+  {
+   "name": "Feral Senses",
+   "ruleset_id": "feral_senses",
+   "subclass": null,
+   "level": 18,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 18: Feral Senses",
+    "pages": [
+     59
+    ],
+    "quotes": [
+     "Your connection to the forces of nature grants you Blindsight with a range of 30 feet."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "blindsight": 30
+   },
+   "cases": [
+    {
+     "id": "ranger.feral_senses/invisible",
+     "situation": "An Invisible enemy 25 ft away.",
+     "inputs": {
+      "ranger_level": 18
+     },
+     "expected": {
+      "can_see": true
+     },
+     "basis": "derived",
+     "why": "Blindsight sees Invisible creatures.",
+     "math": []
+    },
+    {
+     "id": "ranger.feral_senses/far",
+     "situation": "An Invisible enemy 35 ft away.",
+     "inputs": {
+      "ranger_level": 18
+     },
+     "expected": {
+      "can_see": false
+     },
+     "basis": "stated",
+     "why": "30 ft.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "ranger.feral_senses"
+  },
+  {
+   "name": "Epic Boon",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": 19,
+   "repeated": "every class has one",
+   "changes": [],
+   "book": {
+    "heading": "Level 19: Epic Boon",
+    "pages": [
+     59
+    ],
+    "quotes": [
+     "You gain an Epic Boon feat (see “Feats”) or another feat of your choice for which you qualify. Boon of Dimensional Travel is recommended."
+    ],
+    "related": [
+     {
+      "page": 88,
+      "quote": "tack action or the Magic action, you can teleport up to 30 feet to an unoccupied space you can see."
+     }
+    ]
+   },
+   "numbers": {
+    "gain": "one feat",
+    "recommended": "Boon of Dimensional Travel",
+    "boon_score": "+1 to one score the feat allows, to a maximum of 30"
+   },
+   "cases": [
+    {
+     "id": "ranger.epic_boon/blink",
+     "situation": "Takes the Attack action, then teleports.",
+     "inputs": {
+      "ranger_level": 19
+     },
+     "expected": {
+      "allowed": true,
+      "max_distance": 30
+     },
+     "basis": "derived",
+     "why": "Right after the Attack or Magic action.",
+     "math": []
+    },
+    {
+     "id": "ranger.epic_boon/level-18",
+     "situation": "Tries to take an Epic Boon feat at level 18.",
+     "inputs": {
+      "ranger_level": 18
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "derived",
+     "why": "Epic Boon feats need level 19.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "ranger.epic_boon"
+  },
+  {
+   "name": "Foe Slayer",
+   "ruleset_id": "foe_slayer",
+   "subclass": null,
+   "level": 20,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 20: Foe Slayer",
+    "pages": [
+     59
+    ],
+    "quotes": [
+     "The damage die of your Hunter’s Mark is a d10 rather than a d6."
+    ],
+    "related": [
+     {
+      "page": 16,
+      "quote": "Roll the attack’s damage dice twice, add them together, and add any relevant modifiers as normal."
+     }
+    ]
+   },
+   "numbers": {
+    "hunters_mark_die": "1d10"
+   },
+   "cases": [
+    {
+     "id": "ranger.foe_slayer/hit",
+     "situation": "Hits the marked creature.",
+     "inputs": {
+      "ranger_level": 20
+     },
+     "expected": {
+      "extra": "1d10"
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": []
+    },
+    {
+     "id": "ranger.foe_slayer/critical-hit",
+     "situation": "A Critical Hit on it.",
+     "inputs": {
+      "ranger_level": 20
+     },
+     "expected": {
+      "extra": "2d10"
+     },
+     "basis": "derived",
+     "why": "Rolled twice.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "ranger.foe_slayer"
+  },
+  {
+   "name": "Hunter’s Lore",
+   "ruleset_id": null,
+   "subclass": "hunter",
+   "level": 3,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 3: Hunter’s Lore",
+    "pages": [
+     61
+    ],
+    "quotes": [
+     "While a creature is marked by your Hunter’s Mark, you know whether that creature has any Immunities, Resistances, or Vulnerabilities, and if the creature has any, you know what they are."
+    ],
+    "related": [
+     {
+      "page": 325,
+      "quote": "Vulnerabilities Bludgeoning Immunities Poison; Exhaustion, Poisoned"
+     }
+    ]
+   },
+   "numbers": {
+    "reveals": [
+     "Immunities",
+     "Resistances",
+     "Vulnerabilities"
+    ],
+    "of": "the creature marked by Hunter’s Mark"
+   },
+   "cases": [
+    {
+     "id": "ranger.hunter.hunters_lore/skeleton",
+     "situation": "Marks a Skeleton.",
+     "inputs": {
+      "ranger_level": 3
+     },
+     "expected": {
+      "knows": [
+       "Vulnerability: Bludgeoning",
+       "Immunity: Poison damage, Exhaustion, Poisoned"
+      ]
+     },
+     "basis": "derived",
+     "why": "From the Skeleton's stat block.",
+     "math": []
+    },
+    {
+     "id": "ranger.hunter.hunters_lore/mark-ends",
+     "situation": "The mark ends.",
+     "inputs": {
+      "ranger_level": 3
+     },
+     "expected": {
+      "reveals_new_creatures": false
+     },
+     "basis": "stated",
+     "why": "Only while marked.",
+     "math": []
+    },
+    {
+     "id": "ranger.hunter.hunters_lore/nothing",
+     "situation": "Marks a creature with no Immunities, Resistances or Vulnerabilities.",
+     "inputs": {
+      "ranger_level": 3
+     },
+     "expected": {
+      "knows": "it has none"
+     },
+     "basis": "stated",
+     "why": "You know whether it has any.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "ranger.hunter.hunters_lore"
+  },
+  {
+   "name": "Hunter’s Prey",
+   "ruleset_id": null,
+   "subclass": "hunter",
+   "level": 3,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 3: Hunter’s Prey",
+    "pages": [
+     61
+    ],
+    "quotes": [
+     "You gain one of the following feature options of your choice. Whenever you finish a Short or Long Rest, you can replace the chosen option with the other one.",
+     "When you hit a creature with a weapon, the weapon deals an extra 1d8 damage to the target if it’s missing any of its Hit Points. You can deal this extra damage only once per turn.",
+     "Once on each of your turns when you make an attack with a weapon, you can make another attack with the same weapon against a different creature that is within 5 feet of the original target, that is within the weapon’s range, and that you haven’t attacked this turn."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "choose_one": [
+     "Colossus Slayer",
+     "Horde Breaker"
+    ],
+    "change": "on a Short or Long Rest",
+    "colossus_slayer": "+1d8 once per turn against a creature missing Hit Points",
+    "horde_breaker": "one more attack on each of your turns, against another creature within 5 ft of the first",
+    "weapon": "Colossus Slayer needs a weapon hit; Horde Breaker uses the same weapon, within its range"
+   },
+   "cases": [
+    {
+     "id": "ranger.hunter.hunters_prey/colossus",
+     "situation": "Colossus Slayer: hits a wounded creature twice in a turn.",
+     "inputs": {
+      "ranger_level": 5
+     },
+     "expected": {
+      "extra_first": "1d8",
+      "extra_second": 0
+     },
+     "basis": "stated",
+     "why": "Once per turn.",
+     "math": []
+    },
+    {
+     "id": "ranger.hunter.hunters_prey/colossus-unhurt",
+     "situation": "Colossus Slayer: hits a creature at full Hit Points.",
+     "inputs": {
+      "ranger_level": 3
+     },
+     "expected": {
+      "extra": 0
+     },
+     "basis": "stated",
+     "why": "It must be missing Hit Points.",
+     "math": []
+    },
+    {
+     "id": "ranger.hunter.hunters_prey/colossus-second-hit",
+     "situation": "Colossus Slayer: first hit on an unhurt creature, then a second hit the same turn.",
+     "inputs": {
+      "ranger_level": 5
+     },
+     "expected": {
+      "extra_first": 0,
+      "extra_second": "1d8"
+     },
+     "basis": "derived",
+     "why": "The first hit wounded it, and the extra die is still unspent.",
+     "math": []
+    },
+    {
+     "id": "ranger.hunter.hunters_prey/horde",
+     "situation": "Horde Breaker: the Attack action at level 5 with a second enemy 5 ft from the target.",
+     "inputs": {
+      "ranger_level": 5
+     },
+     "expected": {
+      "attacks": 3,
+      "bonus_action_left": true
+     },
+     "basis": "derived",
+     "why": "2 + 1; no Bonus Action is named.",
+     "math": [
+      "2+1==x['attacks']"
+     ]
+    },
+    {
+     "id": "ranger.hunter.hunters_prey/horde-far",
+     "situation": "Horde Breaker: the second enemy is 10 ft from the first.",
+     "inputs": {
+      "ranger_level": 3
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Within 5 ft of the original target.",
+     "math": []
+    },
+    {
+     "id": "ranger.hunter.hunters_prey/horde-same",
+     "situation": "Horde Breaker: tries the extra attack on a creature already attacked this turn.",
+     "inputs": {
+      "ranger_level": 5
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "One you haven't attacked this turn.",
+     "math": []
+    },
+    {
+     "id": "ranger.hunter.hunters_prey/colossus-spell",
+     "situation": "Colossus Slayer: a spell attack hits a wounded creature.",
+     "inputs": {
+      "ranger_level": 3
+     },
+     "expected": {
+      "extra": 0
+     },
+     "basis": "stated",
+     "why": "A hit with a weapon.",
+     "math": []
+    },
+    {
+     "id": "ranger.hunter.hunters_prey/horde-other-weapon",
+     "situation": "Horde Breaker: attacks with a Shortsword and tries the extra attack with a different Shortsword in the other hand.",
+     "inputs": {
+      "ranger_level": 3
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "The same weapon.",
+     "math": []
+    },
+    {
+     "id": "ranger.hunter.hunters_prey/horde-out-of-range",
+     "situation": "Horde Breaker: attacks an adjacent enemy with a Shortsword; the second enemy is 5 ft from the first and 10 ft from the Ranger.",
+     "inputs": {
+      "ranger_level": 3
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "derived",
+     "why": "Within the weapon's range; a Shortsword reaches 5 ft.",
+     "math": []
+    },
+    {
+     "id": "ranger.hunter.hunters_prey/swap-short-rest",
+     "situation": "Finishes a Short Rest and swaps Colossus Slayer for Horde Breaker.",
+     "inputs": {
+      "ranger_level": 3
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "A Short or Long Rest.",
+     "math": []
+    },
+    {
+     "id": "ranger.hunter.hunters_prey/both",
+     "situation": "Tries to have Colossus Slayer and Horde Breaker at once.",
+     "inputs": {
+      "ranger_level": 3
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "One option.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "ranger.hunter.hunters_prey"
+  },
+  {
+   "name": "Defensive Tactics",
+   "ruleset_id": null,
+   "subclass": "hunter",
+   "level": 7,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 7: Defensive Tactics",
+    "pages": [
+     61
+    ],
+    "quotes": [
+     "You gain one of the following feature options of your choice. Whenever you finish a Short or Long Rest, you can replace the chosen option with the other one.",
+     "Escape the Horde. Opportunity Attacks have Disadvantage against you.",
+     "Multiattack Defense. When a creature hits you with an attack roll, that creature has Disadvantage on all other attack rolls against you this turn."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "choose_one": [
+     "Escape the Horde",
+     "Multiattack Defense"
+    ],
+    "change": "on a Short or Long Rest"
+   },
+   "cases": [
+    {
+     "id": "ranger.hunter.defensive_tactics/escape",
+     "situation": "Escape the Horde: walks away from an enemy, which makes an Opportunity Attack.",
+     "inputs": {
+      "ranger_level": 7
+     },
+     "expected": {
+      "disadvantage": true
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": []
+    },
+    {
+     "id": "ranger.hunter.defensive_tactics/multiattack",
+     "situation": "Multiattack Defense: a creature makes three attacks; the first misses and the second hits.",
+     "inputs": {
+      "ranger_level": 7
+     },
+     "expected": {
+      "disadvantage": [
+       false,
+       false,
+       true
+      ]
+     },
+     "basis": "stated",
+     "why": "Only the attacks after the hit.",
+     "math": []
+    },
+    {
+     "id": "ranger.hunter.defensive_tactics/another-attacker",
+     "situation": "Multiattack Defense: one creature has hit the Ranger this turn; a different creature then attacks.",
+     "inputs": {
+      "ranger_level": 7
+     },
+     "expected": {
+      "disadvantage": false
+     },
+     "basis": "stated",
+     "why": "“That creature.”",
+     "math": []
+    },
+    {
+     "id": "ranger.hunter.defensive_tactics/next-turn",
+     "situation": "Multiattack Defense: a creature that hit the Ranger attacks again on its next turn.",
+     "inputs": {
+      "ranger_level": 7
+     },
+     "expected": {
+      "disadvantage": false
+     },
+     "basis": "stated",
+     "why": "“This turn.”",
+     "math": []
+    },
+    {
+     "id": "ranger.hunter.defensive_tactics/swap-short-rest",
+     "situation": "Finishes a Short Rest and swaps Escape the Horde for Multiattack Defense.",
+     "inputs": {
+      "ranger_level": 7
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "A Short or Long Rest.",
+     "math": []
+    },
+    {
+     "id": "ranger.hunter.defensive_tactics/both",
+     "situation": "Tries to have Escape the Horde and Multiattack Defense at once.",
+     "inputs": {
+      "ranger_level": 7
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "One option.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "ranger.hunter.defensive_tactics"
+  },
+  {
+   "name": "Superior Hunter’s Prey",
+   "ruleset_id": null,
+   "subclass": "hunter",
+   "level": 11,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 11: Superior Hunter’s Prey",
+    "pages": [
+     61
+    ],
+    "quotes": [
+     "Once per turn when you deal damage to a creature marked by your Hunter’s Mark, you can also deal that spell’s extra damage to a different creature that you can see within 30 feet of the first creature."
+    ],
+    "related": [
+     {
+      "page": 141,
+      "quote": "Until the spell ends, you deal an extra 1d6 Force damage to the target whenever you hit it with an attack roll."
+     }
+    ]
+   },
+   "numbers": {
+    "limit": "once per turn",
+    "trigger": "damaging the marked creature",
+    "effect": "the spell’s extra damage to another creature within 30 ft of it",
+    "other_creature": "one you can see"
+   },
+   "cases": [
+    {
+     "id": "ranger.hunter.superior_hunters_prey/second-creature",
+     "situation": "Hits the marked creature with another enemy 30 ft from it.",
+     "inputs": {
+      "ranger_level": 11
+     },
+     "expected": {
+      "second_damage": "1d6",
+      "type": "Force",
+      "save": null,
+      "attack_roll": null
+     },
+     "basis": "stated",
+     "why": "No roll to hit and no save are named.",
+     "math": []
+    },
+    {
+     "id": "ranger.hunter.superior_hunters_prey/twice",
+     "situation": "Hits the marked creature twice.",
+     "inputs": {
+      "ranger_level": 11
+     },
+     "expected": {
+      "times": 1
+     },
+     "basis": "stated",
+     "why": "Once per turn.",
+     "math": []
+    },
+    {
+     "id": "ranger.hunter.superior_hunters_prey/far",
+     "situation": "The other enemy is 35 ft from the marked creature.",
+     "inputs": {
+      "ranger_level": 11
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Within 30 ft of the first creature.",
+     "math": []
+    },
+    {
+     "id": "ranger.hunter.superior_hunters_prey/level-20",
+     "situation": "At level 20.",
+     "inputs": {
+      "ranger_level": 20
+     },
+     "expected": {
+      "second_damage": "1d10"
+     },
+     "basis": "derived",
+     "why": "Foe Slayer changes the spell's die.",
+     "math": []
+    },
+    {
+     "id": "ranger.hunter.superior_hunters_prey/critical-hit",
+     "situation": "The hit on the marked creature is a Critical Hit.",
+     "inputs": {
+      "ranger_level": 11
+     },
+     "expected": {
+      "first_extra": "2d6",
+      "second_damage": "1d6"
+     },
+     "basis": "ruled",
+     "why": "The attack didn't hit the second creature.",
+     "math": [],
+     "rests_on": "ranger.hunter.superior_hunters_prey/critical-hit"
+    },
+    {
+     "id": "ranger.hunter.superior_hunters_prey/unseen",
+     "situation": "The other enemy, 20 ft from the marked creature, is Invisible.",
+     "inputs": {
+      "ranger_level": 11
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "derived",
+     "why": "A creature you can see.",
+     "math": []
+    }
+   ],
+   "unsettled": [
+    {
+     "id": "ranger.hunter.superior_hunters_prey/critical-hit",
+     "question": "The hit on the marked creature is a Critical Hit. Are the second creature's dice doubled too?",
+     "readings": [
+      "No: the second creature wasn't hit by the attack, so it takes the spell's 1d6.",
+      "Yes: it takes the same extra damage the Critical Hit dealt."
+     ],
+     "page": 61,
+     "ruling": "Project ruling: no, the second creature's dice are not doubled."
+    }
+   ],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "ranger.hunter.superior_hunters_prey"
+  },
+  {
+   "name": "Superior Hunter’s Defense",
+   "ruleset_id": null,
+   "subclass": "hunter",
+   "level": 15,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 15: Superior Hunter’s Defense",
+    "pages": [
+     61
+    ],
+    "quotes": [
+     "When you take damage, you can take a Reaction to give yourself Resistance to that damage and any other damage of the same type until the end of the current turn."
+    ],
+    "related": [
+     {
+      "page": 187,
+      "quote": "round down if you end up with a fraction"
+     },
+     {
+      "page": 186,
+      "quote": "Once you take a Reaction, you can’t take another one until the start of your next turn."
+     }
+    ]
+   },
+   "numbers": {
+    "cost": "Reaction",
+    "effect": "Resistance to that damage and its type",
+    "until": "the end of the current turn"
+   },
+   "cases": [
+    {
+     "id": "ranger.hunter.superior_hunters_defense/claw",
+     "situation": "A creature hits three times for 15 Slashing each; the Reaction is used on the first.",
+     "inputs": {
+      "ranger_level": 15,
+      "damage": 15
+     },
+     "expected": {
+      "taken": [
+       7,
+       7,
+       7
+      ]
+     },
+     "basis": "stated",
+     "why": "Half each, rounded down.",
+     "math": [
+      "[half(damage)]*3==x['taken']"
+     ]
+    },
+    {
+     "id": "ranger.hunter.superior_hunters_defense/other-type",
+     "situation": "Has taken Resistance to Slashing with this feature; then takes 10 Fire the same turn.",
+     "inputs": {
+      "ranger_level": 15
+     },
+     "expected": {
+      "taken": 10
+     },
+     "basis": "stated",
+     "why": "The same type only.",
+     "math": []
+    },
+    {
+     "id": "ranger.hunter.superior_hunters_defense/next-turn",
+     "situation": "Took Resistance to Slashing on one creature's turn; another creature deals Slashing on its own turn.",
+     "inputs": {
+      "ranger_level": 15
+     },
+     "expected": {
+      "resistance": false
+     },
+     "basis": "stated",
+     "why": "It ended with the turn.",
+     "math": []
+    },
+    {
+     "id": "ranger.hunter.superior_hunters_defense/cost",
+     "situation": "Uses it on damage just taken.",
+     "inputs": {
+      "ranger_level": 15
+     },
+     "expected": {
+      "action_used": false,
+      "bonus_action_used": false,
+      "reaction_used": true
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "ranger.hunter.superior_hunters_defense/no-reaction",
+     "situation": "Has already made an Opportunity Attack since their last turn; takes damage.",
+     "inputs": {
+      "ranger_level": 15
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "derived",
+     "why": "One Reaction until your next turn starts.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "ranger.hunter.superior_hunters_defense"
+  }
+ ]
+}
