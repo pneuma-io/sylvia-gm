@@ -451,7 +451,7 @@ test('Ready summary preserves saved package labels through materialized selectio
     assert.match(html, /Ruleset: D&amp;D SRD 5.2.1/);
     assert.match(html, /Setting: Severed Lands/);
     assert.match(html, /Plan: The Rift Awakening/);
-    assert.match(html, /Companions: 2/);
+    assert.match(html, /Companions: chloe, daniel</);
     assert.doesNotMatch(html, /No Ruleset|Create a new Campaign Plan/);
   };
   for (const phase of ['materialized', 'reopened']) {
@@ -684,6 +684,15 @@ test('the No Ruleset party offers character cards, keeps the Player Character ou
   });
   assert.equal(inputs.find((input) => input.value === 'character-profile-quin').disabled, true,
     'a sixth companion cannot be chosen');
+  // The last step names them, as text, and says so when nobody comes along.
+  h.node('construction-package').value = '';
+  h.state.campaignCreationCatalog.find((card) => card.id === 'character-profile-steve').name = '<b>Steve</b>';
+  h.showConstructionStepId('review');
+  assert.match(h.node('construction-review').innerHTML,
+    /Companions: &lt;b&gt;Steve&lt;\/b&gt;, mara, iris, oren, pell</);
+  for (const input of inputs) input.checked = false;
+  h.showConstructionStepId('review');
+  assert.match(h.node('construction-review').innerHTML, /Companions: None</);
 });
 
 test('general profiles require explicit selection and respect Companion capacity and busy state', async () => {

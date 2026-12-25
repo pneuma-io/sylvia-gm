@@ -355,7 +355,7 @@ test('New Campaign reaches Review in five pages with SRD Lite chosen and the hea
       assert.equal(await progress(page), 'Step 5 of 5');
       assert.equal(await page.locator('#begin-construction-btn').isVisible(), true);
       assert.equal(await page.locator('#begin-construction-btn').isEnabled(), true);
-      assert.match(await page.locator('#construction-review').innerText(), /Player Character: Kest Wren/);
+      assert.match(await page.locator('#construction-review').innerText(), /Player Character: Kest Wren\nCompanions: None\n/);
       await shot(page, '5-review');
 
       // Back goes a page at a time and keeps the answers.
@@ -487,12 +487,22 @@ test('a character made in Builder from the party step comes back chosen and prev
       const companions = page.locator('#rift-companions input[type="checkbox"]:not([disabled])');
       await companions.nth(0).check();
       await companions.nth(1).check();
+      const chosen = await page.locator('#rift-companions label:has(input:checked) > strong').allInnerTexts();
       await shot(page, 'b5-party-after-builder');
       await next(page);
       await next(page);
       assert.equal(await progress(page), 'Step 5 of 5');
-      assert.match(await page.locator('#construction-review').innerText(), /Player Character: Wren/);
-      await shot(page, 'b6-review');
+      // At every size the last step names who comes along, whole in its box.
+      assert.equal(chosen.length, 2);
+      for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 }, { width: 1920, height: 1080 }]) {
+        await page.setViewportSize(viewport);
+        const review = page.locator('#construction-review');
+        assert.ok((await review.innerText()).includes(`Player Character: Wren\nCompanions: ${chosen.join(', ')}\n`),
+          await review.innerText());
+        assert.equal(await review.evaluate((box) => box.scrollWidth <= box.clientWidth), true);
+        await review.scrollIntoViewIfNeeded();
+        await shot(page, `b6-review-${viewport.width}x${viewport.height}`);
+      }
 
       // Ready to Begin uses the choice made for Builder: no second dialog.
       await page.locator('#begin-construction-btn').click();

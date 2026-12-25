@@ -817,8 +817,18 @@
   function currentConstructionStepId() {
     return constructionPageStepIds()[0] || 'ruleset';
   }
+  /** The chosen companions by name, in the order the party step lists them. */
+  function chosenCompanionNames() {
+    const noRuleset = isNoRuleset();
+    const { companion_ids: chosen } = noRuleset ? noRulesetPartySelection() : selectedCampaignParty();
+    /** @type {JsonRecord[]} */
+    const records = noRuleset ? characterCards() : state.campaignPartyOptions?.companions || [];
+    return chosen
+      .map((/** @type {string} */ id) => records.find((record) => record.id === id)?.name || '')
+      .filter(Boolean)
+      .join(', ');
+  }
   function constructionReviewText() {
-    const companionCount = $('rift-companions').querySelectorAll('input[type="checkbox"]:checked').length;
     const ruleset = $('construction-package').selectedOptions[0]?.textContent || 'No Ruleset';
     const requests = $('construction-no-requests').checked
       ? 'No additional requests'
@@ -834,10 +844,10 @@
       ...(isNoRuleset() ? [`Plan: ${$('construction-template').selectedOptions[0]?.textContent || ''}`] : []),
       `Campaign: ${$('construction-name').value.trim()}`,
       ...(isNoRuleset()
-        ? [`Player Character: ${noRulesetPartyName()}`, `Companions: ${noRulesetPartySelection().companion_ids.length}`]
+        ? [`Player Character: ${noRulesetPartyName()}`, `Companions: ${chosenCompanionNames() || 'None'}`]
         : []),
       ...($('construction-package').value
-        ? [`Player Character: ${selectedRiftPlayerName()}`, `Companions: ${companionCount}`]
+        ? [`Player Character: ${selectedRiftPlayerName()}`, `Companions: ${chosenCompanionNames() || 'None'}`]
         : []),
       ...(campaignLorebookNames().length ? [`Lorebooks: ${campaignLorebookNames().join(', ')}`] : []),
       `Boundaries: ${$('construction-boundaries').value.trim() || 'None specified'}`,
