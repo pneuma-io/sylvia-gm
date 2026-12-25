@@ -13,7 +13,7 @@ use serde_json::{json, Value as J};
 use std::collections::VecDeque;
 use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock};
-use sylvia_agent::builder::character_profile_tools::character_profile_tools;
+use sylvia_agent::builder::character_profile_tools::{character_profile_tools, OpenedDrafts};
 use sylvia_agent::builder::character_tools::{
     character_draft_tool, participant_artifact_tool, participant_draft_check_tool, participant_file_tool,
     reuse_character_copy_tool, ParticipantInput, ParticipantPublisher, ParticipantReader,
@@ -344,6 +344,7 @@ fn build(case: &J, script: &Script, workspace: &Path) -> Result<Vec<ToolSpec>, S
                     })
                 }),
                 None,
+                OpenedDrafts::new(),
             )
         }
         "card" => {
@@ -368,6 +369,7 @@ fn build(case: &J, script: &Script, workspace: &Path) -> Result<Vec<ToolSpec>, S
                     })
                 }),
                 import_source,
+                OpenedDrafts::new(),
             )
         }
         _ => content_definition_tool(&named, case["setting_character_schema"].as_object().cloned())

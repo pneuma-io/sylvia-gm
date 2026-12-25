@@ -861,7 +861,9 @@ fn assemble_turn(
             Arc::new(move |identity: &str, digest: &str| {
                 sylvia_app::character_profiles::load_character_profile(&read_root, identity, Some(digest))
             });
-        super::character_profile_tools::character_profile_tools(&workspace, save, read, Some(import))
+        let receipts = evidence(context, &["builder_tool_result"], |_| true);
+        let opened = super::character_profile_tools::opened_drafts(receipts);
+        super::character_profile_tools::character_profile_tools(&workspace, save, read, Some(import), opened)
             .map_err(|error| DomainError::uncaught("RuntimeError", error.message))?
     } else {
         Vec::new()
