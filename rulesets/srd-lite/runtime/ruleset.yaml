@@ -57618,7 +57618,7 @@ tools:
       error: This traced proficiency mapping supports official character levels 1 through 20.
     - condition: actor == null or (actor.data.abilities[ability] >= 3 and actor.data.abilities[ability]
         <= 30)
-      error: This traced character-creation modifier mapping supports ability scores 3 through 30.
+      error: An ability score must be from 3 to 30.
     - condition: actor_state == null or actor_state.memory_unaware != true or kind != 'ability_check'
         or skill != 'perception'
       error: Modify Memory leaves this subject unaware of surrounding stimuli.
@@ -327150,7 +327150,7 @@ tools:
       error: This traced proficiency mapping supports official character levels 1 through 20.
     - condition: actor == null or (actor.data.abilities[ability] >= 3 and actor.data.abilities[ability]
         <= 30)
-      error: This traced character-creation modifier mapping supports ability scores 3 through 30.
+      error: An ability score must be from 3 to 30.
     - condition: actor_state == null or actor_state.memory_unaware != true or kind != 'ability_check'
         or skill != 'perception'
       error: Modify Memory leaves this subject unaware of surrounding stimuli.

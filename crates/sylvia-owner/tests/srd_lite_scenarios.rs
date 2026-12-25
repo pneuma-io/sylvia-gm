@@ -10070,6 +10070,45 @@ fn a_charisma_of_21_casts_in_one_step() {
     a_charisma_of_21_casts("charisma-21-one-step", vec![cast]);
 }
 
+/// A score can be above 20 for another reason than a level: as a Hippopotamus, by Polymorph, Bram has
+/// Strength 21 and his check adds 5. His own is 17.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_strength_of_21_from_a_spell_makes_a_check() {
+    let (mut bard, mut bard_state) = rift_member(0, "neri", None);
+    bard["data"]["level"] = json!(8);
+    bard["data"]["classes"] = json!([{"id": "bard", "level": 8}]);
+    for spells in [&mut bard["data"]["spellcasting_grants"][0]["spells"], &mut bard_state["prepared_spells"]]
+    {
+        spells.as_array_mut().unwrap().push(json!("polymorph"));
+    }
+    bard_state["resources"]["spell_slot_4"] = json!(1);
+    bard_state["resource_maxima"]["spell_slot_4"] = json!(1);
+    let (fighter, fighter_state) = fighter_of_level(8);
+    let polymorph = tool(
+        "cast_spell_outside_combat",
+        json!({"spell": "polymorph", "caster": "neri", "caster_state": "neri", "target": "bram",
+               "targets": ["bram"], "slot_resource": "spell_slot_4", "verbal_component_available": true,
+               "somatic_component_available": true, "material_component_available": true,
+               "material_item_ids": ["lute"], "targets_max_distance": 10, "caster_can_see_all_targets": true,
+               "all_targets_have_clear_path": true, "transformation_form": "hippopotamus",
+               "forego_save_targets": ["bram"]}),
+    );
+    let result = play(json!({
+        "id": "strength-21-by-a-spell", "covers": [],
+        "description": "Neri turns Bram into a Hippopotamus, and he forces a door.",
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state, "bram": fighter_state}}],
+        "participants": [bard, fighter], "rolls": rolled(20, &[10]),
+        "steps": [step("Bram, be a Hippopotamus. Now force that door.",
+                       vec![polymorph, skill_check("bram", "strength", "athletics")], json!([
+            committed(0), committed(1),
+            {"subject": "state", "path": [ENTITIES, "bram", "form_ability_scores", "strength"], "equals": 21},
+            {"subject": "tool_results", "path": [1, "result", "result", "context", "_ability_modifier"], "equals": 5}
+        ]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// Bram, his turn first, 5 ft from the sturdy wolf.
 fn bram_meets_the_wolf() -> Vec<J> {
     vec![
