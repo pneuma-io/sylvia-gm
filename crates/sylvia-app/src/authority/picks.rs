@@ -10,7 +10,7 @@
 //! to the same: only an input the control declares is taken, with a value it offers, and none it offers
 //! something for may be left out.
 
-use super::direct_actions::Failure;
+use super::failure::Failure;
 use crate::common::rejected_with;
 use crate::package_mechanic::{ControlNames, PlayerActionChecker};
 use crate::ruleset_check::rules_controls::CHOICE_ROOTS;

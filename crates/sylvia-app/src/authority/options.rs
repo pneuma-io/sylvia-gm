@@ -25,15 +25,15 @@
 //!   gives its range and the player's own words their length, checked on the pick
 //!   ([`super::picks`]). A choice that depends on another input is given for each of its values.
 
-use super::actions::{participant_context, ActionError};
+use super::actions::{character_names, ActionError};
 use super::content_reads::CatalogTool;
 use super::control_grants::{self, Grant, NewerRules};
-use super::direct_actions::{self, Failure, Moment, ShownCost};
+use super::direct_actions::{self, Moment, ShownCost};
+use super::failure::Failure;
 use super::picks::{self, Offer};
 use crate::action_sequences::ResolvedControl;
 use crate::bundled_packages::BundledPackages;
-use crate::package_mechanic::{ControlNames, PlayerActionChecker};
-use crate::ruleset_check::rules_controls::{CHARACTER_ROOTS, CHOICE_ROOTS};
+use crate::package_mechanic::PlayerActionChecker;
 use serde::Serialize;
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
@@ -348,26 +348,6 @@ fn tool_for(reads: &mut Reads<'_>, intent: &str) -> Result<Option<(CatalogTool, 
         return Ok(Some((tool, true)));
     }
     Ok(<[_; 1]>::try_from(named(reads.unexposed()?)).ok().map(|[tool]| (tool, false)))
-}
-
-/// The names a control's own declarations read for a character, as the ruleset check reads them
-/// (`rules_controls`): its participant record and its entity, and for a choice the campaign's
-/// state and fight. `definitions` comes from the Ruleset itself, and `value` is a listed value.
-pub(super) fn character_names(
-    campaign: &CampaignState,
-    package_id: &str,
-    character: Option<&str>,
-) -> ControlNames {
-    let root = |key: &str| campaign.state.get(&format!("{package_id}.{key}")).cloned().unwrap_or(Json::Null);
-    let [record, entity] = CHARACTER_ROOTS;
-    let [state, combat, _, _] = CHOICE_ROOTS;
-    let mut names = ControlNames::from([state, combat].map(|key| (key.to_owned(), root(key))));
-    if let Some(character) = character {
-        let participant = campaign.participants.iter().find(|item| item.participant_id() == character);
-        names.insert(record.to_owned(), participant.map_or(Json::Null, participant_context));
-        names.insert(entity.to_owned(), root("entities").get(character).cloned().unwrap_or(Json::Null));
-    }
-    names
 }
 
 /// The tool whose Ruleset evaluates what a control declares: the one it runs, or for one that runs

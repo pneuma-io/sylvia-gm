@@ -16,6 +16,7 @@ pub mod construction_handoff;
 pub mod content_reads;
 mod control_grants;
 pub mod direct_actions;
+mod failure;
 pub mod guided;
 pub mod knowledge;
 pub mod lifecycle;
