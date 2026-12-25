@@ -24,5 +24,10 @@ opening that ends at a question is kept in the same way. When a Retry, or the me
 failed reply, ends at a question, the Story shows the question's text as well as its card; the Game Master
 is told the question with its action only, so it doesn't take that text for a question of its own.
 
+One case is left (#1623). A reply fails, you press Retry or send another message, and that reply ends the turn
+before yours. Sylvia then starts your turn by itself, and its first step asks you something: which enemy your
+Faithful Hound bites, for example. The Game Master still reads that question as something it said, so it may
+ask you again in the story. Your answer on the card counts as always.
+
 A saved campaign that already lost such messages or actions gets them back at its next turn, and its
 history is sent whole once (`message_restored`); the story and everything saved stay as they are.
