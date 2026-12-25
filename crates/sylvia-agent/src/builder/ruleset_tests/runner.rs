@@ -647,7 +647,8 @@ async fn play_turn(
             Ok(story)
         })
     });
-    let scripted = RulesetTestProvider::stopping(&replies, decision_owner, stop.clone(), Some(story));
+    let scripted =
+        RulesetTestProvider::stopping(&replies, Some(index), decision_owner, stop.clone(), Some(story));
     *provider = Some(Arc::clone(&scripted));
     let adapter = Arc::new(
         ProviderSessionAdapter::new(
@@ -790,6 +791,10 @@ async fn retry_offer(store: &StoreHandle) -> Result<JsonMap, ScenarioError> {
 /// (`handle_resume_agent_session`). The receipt is `{retry_offered}`.
 async fn play_resume(context: &StepContext<'_>, played: &mut Played) -> Result<(), ScenarioError> {
     played.tool_results = Vec::new();
+    // A step that didn't stop the session leaves it to be closed here, then opened again.
+    if context.store.session_context(SESSION_ID).await?.session.fields().status == SessionStatus::Active {
+        stop_session(context, false).await?;
+    }
     context.store.call(|store| store.resume_agent_session(SESSION_ID)).await?;
     played.receipt = Some(retry_offer(context.store).await?);
     Ok(())

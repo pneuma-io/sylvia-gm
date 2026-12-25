@@ -9501,3 +9501,135 @@ fn a_players_move_in_a_later_message_is_attacked_and_finished() {
     ];
     the_player_backs_away("player-move-later", None, steps, rolled(20, &[1]));
 }
+
+/// The steps of a fight in which the player attacks from the Combat map and the GM's response makes
+/// game calls of its own before it narrates, and that fight's scenario. `connection` is the one every
+/// reply comes from.
+fn a_response_that_makes_calls(id: &str, connection: &str, after: Vec<J>) -> J {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let mut steps = vec![
+        json!({"kind": "gm_turn", "message": "I keep my guard up against the wolf.", "replies": [
+            wolf(),
+            tool("start_combat_encounter_entities", json!({
+                "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                "second_surprised": false, "tie_winner": "first",
+                "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                             body("wolf-1", [5.0, 0.0, 0.0], "beast")])]})),
+            tool("take_dodge_action", json!({"actor": "neri"})),
+            tool("end_combat_turn", json!({})),
+            tool("end_combat_turn", json!({})),
+            says("The wolf circles, wary. Your move, Neri.")
+        ], "expect": []}),
+        json!({"kind": "player_action", "confirm": true,
+         "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "attack-melee-dexterity"},
+         "selection": {"map_revision": 1, "actor": "neri", "target": "wolf-1"}, "expect": []}),
+        json!({"kind": "player_action_response", "replies": [
+            tool("end_combat_turn", json!({})),
+            tool("end_combat_turn", json!({})),
+            says("Your blade bites, and the wolf gives ground.")
+        ], "expect": []}),
+    ];
+    steps.extend(after);
+    for step in &mut steps {
+        for reply in step.get_mut("replies").and_then(J::as_array_mut).into_iter().flatten() {
+            reply["connection"] = json!(connection);
+        }
+    }
+    json!({
+        "id": id, "description": "Turns after a response to a map attack.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}, {"sides": 20, "value": 15},
+                  {"sides": 4, "value": 3}],
+        "steps": steps
+    })
+}
+
+fn says(text: &str) -> J {
+    json!({"kind": "narration", "text": text})
+}
+
+fn message(text: &str, reply: &str) -> J {
+    json!({"kind": "gm_turn", "message": text, "replies": [says(reply)], "expect": []})
+}
+
+/// On the turns after a response that made game calls, the GM is still sent each of those calls
+/// once, whatever the connection (the scripted provider refuses a request that carries one twice).
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_calls_of_a_response_to_an_action_are_sent_once_afterwards() {
+    for connection in [
+        "chat_completions",
+        "responses",
+        "anthropic_messages",
+        "codex_app_server",
+        "gemini_generate_content",
+        "claude_code",
+        "ollama",
+    ] {
+        let after = vec![message("I look at the wolf.", "It bleeds."), message("I wait.", "It growls.")];
+        let id = format!("calls-once-{connection}");
+        let result = play(a_response_that_makes_calls(&id, connection, after));
+        assert!(passed(&result), "{connection}: {}", serde_json::to_string_pretty(&result).unwrap());
+    }
+}
+
+/// Two wolves shut the straight way, and the bard is down on the short way past them. Another wolf
+/// can't stop on her, but it can pass: 16 ft, part of it through her space at double cost, so 29 ft
+/// of movement. The way round the far side is 36 ft.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_wolf_takes_the_short_way_round_a_fallen_bard() {
+    let (bard, mut bard_state) = rift_member(0, "neri", None);
+    bard_state["hp"] = json!(0);
+    bard_state["conditions"] = json!(["unconscious", "prone"]);
+    let (cleric, cleric_state) = rift_member(2, "oren", None);
+    let another = |id: &str| {
+        let mut other = wolf();
+        other["arguments"]["creature_id"] = json!(id);
+        other
+    };
+    let result = play_then(
+        json!({
+            "id": "short-way-round", "description": "A wolf goes round a fallen bard.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {"neri": bard_state, "oren": cleric_state}}],
+            "participants": [bard, cleric],
+            "rolls": rolled(20, &[20, 2, 2, 2, 2]),
+            "steps": [step("The wolves close in.", vec![
+                wolf(),
+                another("wolf-2"),
+                another("wolf-3"),
+                tool("start_group_combat_encounter", json!({
+                    "combatants": ["wolf-1", "wolf-2", "wolf-3", "neri", "oren"],
+                    "combat_scenes": [field(vec![body("wolf-1", [-15.0, -5.0, 0.0], "beast"),
+                                                 body("wolf-2", [-15.0, 0.0, 0.0], "beast"),
+                                                 body("wolf-3", [-15.0, 5.0, 0.0], "beast"),
+                                                 body("neri", [-20.0, 0.0, 0.0], "humanoid"),
+                                                 body("oren", [-20.0, 10.0, 0.0], "humanoid")])]})),
+                tool("move_srd_scene_creature", json!({"actor_state": "wolf-1", "destination": [-20, 5, 0]})),
+                ends_the_fight()
+            ], json!([committed(4)]))]
+        }),
+        |directory| {
+            let lines = trace(directory);
+            eprintln!("{}", lines.join("\n"));
+            assert!(lines.contains(&r#"BODY "wolf-1" at [-20.0,5.0,0.0]"#.to_owned()), "it got there");
+            let (moved, spent) = movement(directory);
+            assert!(moved < 17.0 && spent < 29.0, "it went {moved} ft for {spent} ft of movement");
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The feet the one creature that moved went, and the movement that cost.
+fn movement(directory: &Path) -> (f64, f64) {
+    let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+    let result: String = connection
+        .query_row("SELECT result_json FROM actions WHERE tool_name = 'move_srd_scene_creature'", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    let context = &serde_json::from_str::<J>(&result).unwrap()["context"];
+    let feet = |name: &str| context[name].as_f64().unwrap_or_else(|| panic!("no {name} in {context}"));
+    (feet("_scene_movement_distance"), feet("_scene_movement_cost"))
+}
