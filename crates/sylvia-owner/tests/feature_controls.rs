@@ -64,7 +64,7 @@ impl Post {
         let archive = materialize_package_archive(&[draft]).expect("Lantern Post archives").archive;
         let courier = |id: &str, name: &str, trade: &str| {
             json!({"id": id, "kind": "courier", "schema_id": "example.lantern-post.courier.v1",
-                   "data": {"name": name, "trades": [{"id": trade, "rank": 3}]}})
+                   "data": {"name": name, "control": "player", "trades": [{"id": trade, "rank": 3}]}})
         };
         let scenario = json!({
             "participants": [courier("ann", "Ann", "lampwright"), courier("bo", "Bo", "runner")],
