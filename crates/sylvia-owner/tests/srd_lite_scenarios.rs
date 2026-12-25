@@ -272,6 +272,11 @@ fn passed(result: &JsonMap) -> bool {
     result.get("status") == Some(&json!("passed"))
 }
 
+/// What every action that a waiting move holds up is told.
+const MOVE_WAITS: &str =
+    "A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels it. \
+     If nothing happens, ask the Game Master to finish or cancel it.";
+
 /// The harness itself on the shipped SRD Lite: a ready-party fight starts, the engine begins the
 /// bard's turn, and her declared Dodge resolves it.
 #[test]
@@ -11069,7 +11074,7 @@ fn a_creature_shoved_prone_on_its_way_waits_when_it_can_still_crawl_there() {
         json!([
             committed(8),
             {"subject": "tool_results", "path": [9, "result", "reason"],
-             "equals": "A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels it."},
+             "equals": MOVE_WAITS},
             committed(10),
             committed(11),
             {"subject": "state", "path": NO_SAVED_MOVE, "equals": null}
@@ -11179,7 +11184,7 @@ fn a_move_that_can_go_on_waits_for_the_gm() {
         json!([
             committed(8),
             {"subject": "tool_results", "path": [9, "result", "reason"],
-             "equals": "A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels it."},
+             "equals": MOVE_WAITS},
             committed(10),
             committed(11),
             {"subject": "state", "path": NO_SAVED_MOVE, "equals": null}
@@ -12461,11 +12466,13 @@ fn the_player_walks_away_from_the_map(
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn end_turn_is_off_while_the_players_move_can_go_on() {
-    let waits =
-        "A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels it.";
-    let told = [(0, "warning", json!(waits)), (1, "warning", json!(waits)), (0, "error", json!(waits))];
+    let told = [
+        (0, "warning", json!(MOVE_WAITS)),
+        (1, "warning", json!(MOVE_WAITS)),
+        (0, "error", json!(MOVE_WAITS)),
+    ];
     let queue = queues(&["dash", "end-turn"], json!({}), &told);
-    let button = (json!(false), json!(waits));
+    let button = (json!(false), json!(MOVE_WAITS));
     the_player_walks_away_from_the_map(None, rolled(20, &[1]), vec![queue], "map-move-waits", button);
 }
 

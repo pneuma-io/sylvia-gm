@@ -46181,7 +46181,7 @@ tools:
         condition: lasting_state.pending_srd_movement == null or lasting_state.pending_srd_movement.stage
           == 'resuming'
         error: 'A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels
-          it.'
+          it. If nothing happens, ask the Game Master to finish or cancel it.'
     - call: qualify_srd_creature_space_endpoint
       params:
         actor_state: '{_actor_state_id}'
@@ -63964,7 +63964,7 @@ tools:
       error: Combat Speed cannot be negative.
     - condition: lasting_state.pending_srd_movement == null
       error: 'A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels
-        it.'
+        it. If nothing happens, ask the Game Master to finish or cancel it.'
     spends:
     - resource: haste_action
       amount: 1
@@ -70795,7 +70795,7 @@ tools:
     pre_conditions:
     - condition: lasting_state.pending_srd_movement == null
       error: 'A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels
-        it.'
+        it. If nothing happens, ask the Game Master to finish or cancel it.'
   resolve_combat_attack_followup:
     description: Resolve the optional second attack after a primary Light-weapon attack. Use only attack_sequence
       light_bonus or light_nick with a different Light weapon; the Ruleset checks the remaining Bonus
@@ -84522,7 +84522,7 @@ tools:
       error: Choose a warm or chill Fire Shield. Check input 'actor_spell_choice'.
     - condition: lasting_state.pending_srd_movement == null
       error: 'A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels
-        it.'
+        it. If nothing happens, ask the Game Master to finish or cancel it.'
     spends:
     - resource: action
       amount: 1
@@ -135260,7 +135260,8 @@ tools:
         condition: lasting_state.pending_srd_movement == null or lasting_state.pending_srd_movement.stage
           == 'resuming' or lasting_state.pending_srd_movement.stage == 'preparing' or lasting_state.pending_srd_movement.stage
           == 'resolving'
-        error: Resolve the saved coordinate movement Reaction and completion first.
+        error: 'A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels
+          it. If nothing happens, ask the Game Master to finish or cancel it.'
     - require:
         condition: lasting_state.reaction_retreat == null or lasting_state.reaction_retreat.stage == 'moving'
         error: A creature owes its forced Dissonant Whispers retreat. Start it with begin_srd_reaction_retreat
@@ -365166,7 +365167,7 @@ tools:
     pre_conditions:
     - condition: lasting_state.pending_srd_movement == null
       error: 'A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels
-        it.'
+        it. If nothing happens, ask the Game Master to finish or cancel it.'
   activate_srd_weapon_set:
     description: Switch a prepared weapon set freely on this creature's own turn. Switching never restores
       an Action, attack, Light/Nick use or other resource.
@@ -365239,7 +365240,7 @@ tools:
     pre_conditions:
     - condition: lasting_state.pending_srd_movement == null
       error: 'A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels
-        it.'
+        it. If nothing happens, ask the Game Master to finish or cancel it.'
   describe_srd_attack_routes:
     description: For a refusal, what would reach a target this far away, in a few words. The distance,
       melee reach and movement left, each prepared weapon with its modes, and the Unarmed Strike.
@@ -366234,7 +366235,7 @@ tools:
     pre_conditions:
     - condition: lasting_state.pending_srd_movement == null
       error: 'A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels
-        it.'
+        it. If nothing happens, ask the Game Master to finish or cancel it.'
     - condition: actor_state != null
       error: Name the character whose shield changes. Check input 'actor_state'.
       reason: Choose whose shield to change.
@@ -369296,7 +369297,7 @@ tools:
     - require:
         condition: _saved_movement_waits != true
         error: 'A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels
-          it.'
+          it. If nothing happens, ask the Game Master to finish or cancel it.'
     metadata:
       category: internal
       visible_to_player: false

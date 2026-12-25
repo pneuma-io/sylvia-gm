@@ -8,14 +8,15 @@
   `crates/sylvia-owner/tests/srd_lite_scenarios.rs`, and the scenarios beside it.
 
 SRD Lite now ends the rest of the move itself as soon as the creature can no longer move: it is dead
-or at 0 Hit Points, or something holds its Speed at 0. So does a move that a Prone creature hasn't the
-movement for, crawling at twice the cost or standing up for half its Speed. The distance it walked stays, the card says
-the move ends there, and no other enemy is asked about a move that isn't happening. The turn's end
-and the fight's end look once more, so a creature stopped later, or a campaign saved with such a move
-waiting, goes on too.
+or at 0 Hit Points, or something holds its Speed at 0. It does the same when
+a Prone creature hasn't the movement for the rest, crawling at twice the cost or standing up for half its Speed. The distance it
+walked stays, the card says the move ends there, and no other enemy is asked about a move that isn't
+happening. The turn's end and the fight's end look once more, so a creature stopped later, or a
+campaign saved with such a move waiting, goes on too.
 
 A move that can still go on is still the Game Master's to finish or cancel. The refusal now says so:
-"A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels it."
+"A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels it.
+If nothing happens, ask the Game Master to finish or cancel it."
 
 `read_srd_creature_can_move` is the one statement of whether a creature can move,
 `read_srd_saved_movement_halt` says why a waiting move is over, if it is,
