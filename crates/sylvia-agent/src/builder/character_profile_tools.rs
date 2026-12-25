@@ -9,13 +9,16 @@ use super::tools::{ToolHandler, ToolSpec, ToolsetName};
 use super::{py_family, PyFamily};
 use crate::tool_reply::Reply;
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
+use sylvia_app::character_card_import::save_character_card_import;
 use sylvia_app::character_profiles::{
-    is_profile_id, validate_character_profile, without_kept_settings, CharacterProfile, MAX_PROFILE_BYTES,
+    draft_of, draft_to_save, for_a_model, is_profile_id, validate_character_profile, CharacterProfile,
+    MAX_PROFILE_BYTES, OPENED_FROM,
 };
 use sylvia_app::path_guardrail::{platform, PathGuardrail};
 use sylvia_app::workspace_files::{content_version, write_text};
+use sylvia_base::hash::sha256_hex;
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{CodedResult, Json, JsonMap};
 use sylvia_domain::DomainError;
@@ -24,15 +27,25 @@ use sylvia_domain::DomainError;
 pub type ProfileSave = Arc<dyn Fn(&[u8]) -> Result<JsonMap, DomainError> + Send + Sync>;
 /// `read(artifact_id, expected_content_sha256)`: one exact saved profile.
 pub type ProfileRead = Arc<dyn Fn(&str, &str) -> Result<CharacterProfile, DomainError> + Send + Sync>;
-/// `import_source(data)`: store an imported card (`save_character_card_import`).
+/// `import_source(data)`: store an imported card ([`card_import`]).
 pub type ProfileImport = Arc<dyn Fn(&[u8]) -> Result<JsonMap, DomainError> + Send + Sync>;
+
+/// The import of a Builder session: `save_character_card_import`, its answer without the file's checksum,
+/// which is the id of the character's picture.
+pub fn card_import(storage_root: PathBuf, session_id: String) -> ProfileImport {
+    Arc::new(move |data: &[u8]| {
+        let operation = format!("{session_id}:card:{}", sha256_hex(data));
+        let mut saved = save_character_card_import(&storage_root, &operation, data, None)?;
+        saved.shift_remove("import_source_sha256");
+        Ok(saved)
+    })
+}
 
 /// The largest section `read_character_profile_section` returns, 64 KiB of JSON text.
 const MAX_SECTION_BYTES: usize = 65536;
 
-/// The profile sections a model may read. `import_source` says only which file a character came
-/// from: its format, container, size and checksum.
-const SECTIONS: [&str; 11] = [
+/// The profile sections a model may read.
+const SECTIONS: [&str; 10] = [
     "identity",
     "biography",
     "relationships",
@@ -42,7 +55,6 @@ const SECTIONS: [&str; 11] = [
     "lore",
     "metadata",
     "assets",
-    "import_source",
     "authored_profile",
 ];
 
@@ -123,9 +135,8 @@ fn card(owner: &Owner, params: &JsonMap, importing: bool) -> Result<Json, Stop> 
         return Ok(Json::from(Reply::done(vec![
             ("published", Json::Bool(false)),
             ("version", version.into()),
-            ("source_sha256", preview.source_sha256.clone().into()),
             ("conversion_preview", preview.report()),
-            ("profile_preview", without_kept_settings(&Json::Object(preview.profile))),
+            ("profile_preview", for_a_model(&Json::Object(preview.profile))),
             ("campaign_ready", Json::Bool(false)),
             ("adaptation_required", Json::Bool(true)),
         ])));
@@ -144,7 +155,7 @@ fn read_section(owner: &Owner, params: &JsonMap) -> Result<Json, Stop> {
     if !SECTIONS.contains(&section) {
         return Err(Stop::Invalid("Select a declared profile section".into()));
     }
-    let mut value = source.profile.get(section).map_or(Json::Null, without_kept_settings);
+    let mut value = for_a_model(&source.profile).get(section).cloned().unwrap_or(Json::Null);
     let entry_id = text(params, "entry_id");
     if !entry_id.is_empty() {
         let entries = match (&value, section) {
@@ -206,17 +217,25 @@ fn open_profile(owner: &Owner, params: &JsonMap) -> Result<Json, Stop> {
     let source = (owner.read)(artifact_id, text(params, "expected_content_sha256"))?;
     let path =
         owner.guardrail.validate(text(params, "destination_path"), true).map_err(|_| Stop::PathDenied)?;
-    let mut content = json::dumps(&without_kept_settings(&source.profile), Dump::INDENT2.ascii(false));
+    let draft = draft_of(&source);
+    let mut content = json::dumps(&draft, Dump::INDENT2.ascii(false));
     content.push('\n');
     let expected = params.get("expected_version").and_then(Json::as_str);
     let version = write_text(&path, &content, expected)?;
-    Ok(Json::from(Reply::done(vec![
+    let mut answer = vec![
         ("published", Json::Bool(false)),
         ("path", workspace_path(&owner.guardrail, &path).into()),
         ("version", version.into()),
         ("source_artifact_id", source.artifact_id.into()),
         ("source_content_sha256", source.content_sha256.into()),
-    ])))
+    ];
+    if draft.get(OPENED_FROM).is_some() {
+        answer.push((
+            "message",
+            "Keep opened_from in the draft as it is: it links a saved edit to this character.".into(),
+        ));
+    }
+    Ok(Json::from(Reply::done(answer)))
 }
 
 /// `check_character_profile_draft` and `publish_character_profile`.
@@ -227,6 +246,7 @@ fn profile_draft(owner: &Owner, params: &JsonMap, publishing: bool) -> Result<Js
     if publishing && text(params, "expected_version") != version {
         return Err(Stop::Stale);
     }
+    let data = draft_to_save(&data, |id, digest| (owner.read)(id, digest))?;
     validate_character_profile(&data)?;
     if !publishing {
         return Ok(Json::from(Reply::done(vec![
