@@ -303,6 +303,23 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 1366, height: 76
         assert.equal(await page.locator('#rift-archetype').inputValue(), '');
         assert.equal(await page.locator('#rift-companions input:checked').count(), 0);
 
+        // A character picked but not saved, then another adventure: opened again from Home, still nothing to warn about.
+        await page.locator('#rift-archetype').selectOption('starter-ranger');
+        await page.locator('#construction-back-btn').click();
+        await page.waitForFunction(() => document.getElementById('construction-progress').textContent === 'Step 2 of 5');
+        await pick('the-honest-thief');
+        await next(page);
+        await page.evaluate(() => window.newCampaignTest.showHome());
+        await page.locator('#campaign-shelves [data-home-campaign-id="draft-2"]').click();
+        await page.locator('#construction-panel:not([hidden])').waitFor();
+        await page.waitForFunction(() => window.newCampaignTest.state.campaignPartyOptions?.template_id === 'the-honest-thief');
+        assert.equal(await progress(page), 'Step 3 of 5');
+        assert.equal(await visible(page, REPAIR), false, await page.locator(REPAIR).innerText());
+        await page.locator('#construction-back-btn').click();
+        await page.waitForFunction(() => document.getElementById('construction-progress').textContent === 'Step 2 of 5');
+        await pick(CART);
+        await next(page);
+
         // Negative: a party this campaign did save, and its new Plan doesn't have, still asks to be chosen again.
         await page.locator('#rift-archetype').selectOption('starter-ranger');
         await next(page);
@@ -536,6 +553,133 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 1366, height: 76
         await page.locator('#starter-character-preview').waitFor();
         assert.equal((await form()).jump, false);
         assert.ok((await form()).left > 120, `the form isn't pulled to its end (it was at ${top}): ${JSON.stringify(await form())}`);
+        assert.deepEqual(errors, []);
+      } finally {
+        await browser.close();
+      }
+    });
+
+for (const viewport of [{ width: 1920, height: 1080 }, { width: 1366, height: 768 }, { width: 390, height: 844 }])
+  test(`Keep for later brings back what was typed and not saved, at ${viewport.width}x${viewport.height}`,
+    { timeout: TEST_TIMEOUT_MS }, async () => {
+      const browser = await launch();
+      try {
+        const { page, errors } = await openHome(browser, viewport);
+        const size = `${viewport.width}x${viewport.height}`;
+        const keep = page.getByRole('button', { name: 'Keep for later', exact: true });
+        const step = (number) => page.waitForFunction((text) =>
+          document.getElementById('construction-progress').textContent === text, `Step ${number} of 5`);
+        const reopen = async (number) => {
+          await page.locator('#home-view').waitFor();
+          await page.locator('#campaign-shelves [data-home-campaign-id="draft-1"]').click();
+          await page.locator('#construction-panel:not([hidden])').waitFor();
+          await step(number);
+        };
+        const typed = async () => [await page.locator('#construction-boundaries').inputValue(),
+          await page.locator('#construction-preferences').inputValue(), await page.locator('#construction-premise').inputValue()];
+        await page.locator('#home-new-campaign-btn').click();
+        await page.locator('#construction-panel:not([hidden])').waitFor();
+        await page.waitForFunction(() => document.getElementById('construction-package').value !== '');
+        await next(page);
+
+        // The adventure and a name of the player's own.
+        await page.locator(`[data-plan-choice="${CART}"]`).click();
+        await page.locator('#construction-name').fill('The long road');
+        await keep.click();
+        await reopen(2);
+        assert.equal(await page.locator('#construction-template').inputValue(), CART);
+        assert.equal(await page.locator('#construction-name').inputValue(), 'The long road');
+        await next(page);
+        await page.waitForFunction(() => document.getElementById('rift-archetype').options.length > 1);
+        await page.locator('#rift-archetype').selectOption('starter-ranger');
+        await next(page);
+
+        // Boundaries, preferences and requests; nothing of the page was saved with Continue.
+        const words = ['No spiders', 'Quick pacing', 'Start at the ferry'];
+        await page.locator('#construction-boundaries').fill(words[0]);
+        await page.locator('#construction-preferences').fill(words[1]);
+        await page.locator('#construction-no-requests').uncheck();
+        await page.locator('#construction-premise').fill(words[2]);
+        // A page that can't be kept stays open, says so, and still holds the words.
+        await page.evaluate(() => {
+          window.keepsNothing = Storage.prototype.setItem;
+          Storage.prototype.setItem = () => { throw new Error('full'); };
+        });
+        await keep.click();
+        assert.equal(await page.locator('#construction-status').innerText(),
+          'What you typed on this page couldn’t be kept, so the page is still open. Press Continue to save it.');
+        assert.deepEqual(await typed(), words);
+        await shot(page, `not-kept-${size}`);
+        await page.evaluate(() => { Storage.prototype.setItem = window.keepsNothing; });
+        await keep.click();
+        await reopen(4);
+        assert.deepEqual(await typed(), words);
+        assert.equal(await page.locator('#construction-no-requests').isChecked(), false);
+        await shot(page, `kept-words-${size}`);
+
+        // Typed on this page, then Back, then kept from the party step: still there, after a restart of the page's own state.
+        await page.locator('#construction-back-btn').click();
+        await step(3);
+        await keep.click();
+        await page.evaluate(() => {
+          for (const id of ['construction-boundaries', 'construction-preferences', 'construction-premise'])
+            document.getElementById(id).value = '';
+        });
+        await reopen(3);
+        assert.equal(await page.locator('#rift-archetype').inputValue(), 'starter-ranger');
+        await next(page);
+        assert.deepEqual(await typed(), words);
+
+        // Negative: what Continue saved is not replaced by what was kept before it.
+        await page.locator('#construction-boundaries').fill('No spiders or snakes');
+        await page.locator('#construction-no-requests').check();
+        await next(page);
+        await step(5);
+        await page.evaluate(() => window.newCampaignTest.showHome());
+        await reopen(5);
+        assert.match(await page.locator('#construction-review').innerText(),
+          /Campaign: The long road\n[^]*Boundaries: No spiders or snakes\nPreferences: Quick pacing\nSpecific requests: None/);
+        // Negative: another new campaign starts empty.
+        await page.evaluate(() => window.secondDraft());
+        await page.locator('#home-new-campaign-btn').click();
+        await page.locator('#construction-panel:not([hidden])').waitFor();
+        assert.deepEqual(await typed(), ['', '', '']);
+        assert.deepEqual(errors, []);
+      } finally {
+        await browser.close();
+      }
+    });
+
+for (const viewport of [{ width: 960, height: 640 }, { width: 420, height: 800 }])
+  test(`every page of the form opens at its top in a short window, at ${viewport.width}x${viewport.height}`,
+    { timeout: TEST_TIMEOUT_MS }, async () => {
+      const browser = await launch();
+      try {
+        const { page, errors } = await openHome(browser, viewport);
+        const atTop = async (number) => {
+          await page.waitForFunction((text) => document.getElementById('construction-progress').textContent === text,
+            `Step ${number} of 5`);
+          const top = await page.evaluate(() => document.getElementById('construction-panel').getBoundingClientRect().top
+            - document.getElementById('chronology').getBoundingClientRect().top - document.getElementById('chronology').clientTop
+            - parseFloat(getComputedStyle(document.getElementById('chronology')).paddingTop));
+          assert.ok(Math.abs(top) <= 1, `page ${number} opens ${top}px from Story's top`);
+          assert.equal(await page.locator('#story-jump-btn').isVisible(), false);
+        };
+        await page.locator('#home-new-campaign-btn').click();
+        await page.locator('#construction-panel:not([hidden])').waitFor();
+        await page.waitForFunction(() => document.getElementById('construction-package').value !== '');
+        await atTop(1);
+        await next(page);
+        await atTop(2);
+        await page.locator(`[data-plan-choice="${CART}"]`).click();
+        await next(page);
+        await page.waitForFunction(() => document.getElementById('rift-archetype').options.length > 1);
+        await atTop(3);
+        await page.locator('#rift-archetype').selectOption('starter-ranger');
+        await next(page);
+        await atTop(4);
+        await next(page);
+        await atTop(5);
         assert.deepEqual(errors, []);
       } finally {
         await browser.close();

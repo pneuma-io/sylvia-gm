@@ -37,10 +37,10 @@
    * @typedef {{ display_name?: string, session?: IndexSession }} BuilderChat
    * @typedef {HTMLElement & { dataset: Record<string, string> }} DataButton
    */
-  const { hideConstructionPanel, updateCampaignReturnControl } = lateBound('SylviaCampaignConstruction', [
-    'hideConstructionPanel',
-    'updateCampaignReturnControl',
-  ]);
+  const { hideConstructionPanel, keepUnsavedConstruction, updateCampaignReturnControl } = lateBound(
+    'SylviaCampaignConstruction',
+    ['hideConstructionPanel', 'keepUnsavedConstruction', 'updateCampaignReturnControl'],
+  );
   const { refreshSessionInputAdmission } = lateBound('SylviaCampaignActions', ['refreshSessionInputAdmission']);
   const {
     persistDisconnectedActivities,
@@ -675,6 +675,13 @@
   }
   // New Campaign's two ways out: keep the draft, or archive it, which the Archived list can undo.
   async function keepConstructionDraft() {
+    if (!keepUnsavedConstruction()) {
+      setInlineStatus(
+        'What you typed on this page couldn’t be kept, so the page is still open. Press Continue to save it.',
+        'construction',
+      );
+      return;
+    }
     showHome();
     // The draft's name may have been given since the list was last read.
     await refreshCampaignIndex();

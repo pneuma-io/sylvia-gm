@@ -302,8 +302,14 @@
       );
       return !item || item.campaign_ready === false;
     });
-    if (missingRequired)
-      return 'A companion who comes with this adventure isn’t ready to play. Go back and choose another adventure.';
+    if (missingRequired) {
+      // The party step offers Builder for a companion that only needs finishing.
+      const finish = $('complete-required-characters-btn');
+      return finish.hidden
+        ? 'A companion who comes with this adventure couldn’t be found. Go back and choose another adventure.'
+        : 'A companion who comes with this adventure isn’t ready to play. ' +
+            `Press “${finish.textContent.trim()}”, or go back and choose another adventure.`;
+    }
     if (count < minimum) return `Choose at least ${companionsWanted} to continue.`;
     return count > maximum ? `Choose no more than ${maximum} companion${maximum === 1 ? '' : 's'} to continue.` : null;
   }
@@ -888,7 +894,6 @@
       .forEach((/** @type {HTMLElement} */ section) => {
         section.hidden = true;
       });
-    const before = state.constructionStep;
     state.constructionStep = Math.max(0, Math.min(page, pages.length - 1));
     const shown = pages[state.constructionStep];
     shown.forEach((section) => {
@@ -909,10 +914,11 @@
     updateCampaignPartyActionAvailability();
     // The one-prompt box shows on a new No Ruleset Interview's first step.
     updateOnePromptStart();
-    // Each page opens at its heading, wherever the one before was scrolled to.
-    if (state.constructionStep !== before) $('chronology').scrollTop = 0;
+    // Each page opens at its heading, wherever the one before was scrolled to, even when its first field is
+    // below the window.
+    $('chronology').scrollTop = 0;
     const focusable = shown[0].querySelector('select:not([hidden]), input:not([hidden]), textarea:not([hidden])');
-    if (focusable) focusable.focus();
+    if (focusable) focusable.focus({ preventScroll: true });
   }
   /** Show the page that holds `stepId`. @param {string} stepId */
   function showConstructionStepId(stepId) {
@@ -1235,6 +1241,80 @@
     boundaries_preferences: 'Boundaries and preferences',
     specific_requests: 'Requests',
   };
+  // ---- What was typed and not saved ----
+  // Continue saves a page to the campaign. Leaving the form any other way keeps what the player typed or chose
+  // here, for the next time this draft is opened. Anything the campaign saves after that takes its place.
+  const UNSAVED_ANSWERS_KEY = 'sylvia-gm-unsaved-construction-v1';
+  // Typed on one page and still to come back when the draft was left from another.
+  const TYPED_STEPS = ['boundaries_preferences', 'specific_requests'];
+  /** @returns {Record<string, { revision: number, answers: JsonRecord, prompt: string }>} */
+  function unsavedConstructions() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(UNSAVED_ANSWERS_KEY) || '{}');
+      return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+    } catch {
+      return {};
+    }
+  }
+  /** The form's answers that differ from the campaign's saved ones, by step. */
+  function unsavedAnswers() {
+    const page = constructionPageStepIds().filter((stepId) => stepId !== 'review');
+    /** @type {JsonRecord} */
+    const answers = {};
+    for (const stepId of new Set([...page, ...TYPED_STEPS])) {
+      // Nothing is chosen yet, or the name is still the one the adventure suggests.
+      if (stepId === 'plan' && !$('construction-template').value) continue;
+      if (stepId === 'name' && state.constructionNameSuggested) continue;
+      const { value } = constructionStepAnswer(stepId);
+      if (JSON.stringify(state.constructionAnswers[stepId]?.value) !== JSON.stringify(value)) answers[stepId] = value;
+    }
+    return answers;
+  }
+  /** Keep them. Returns whether they are kept, or there was nothing to keep. */
+  function keepUnsavedConstruction() {
+    const campaignId = state.constructionDraftId;
+    const open = $('construction-panel').parentElement === $('chronology') && !$('construction-panel').hidden;
+    // A form still being filled in from the saved draft, or a one-prompt build's own screen, has nothing typed here.
+    if (!open || !campaignId || state.constructionRestoreInProgress || !$('one-prompt-panel').hidden) return true;
+    const kept = unsavedConstructions();
+    // A campaign that has begun has no form to come back to.
+    for (const campaign of state.campaigns)
+      if (campaign.availability === 'available') delete kept[campaign.campaign_id];
+    kept[campaignId] = {
+      revision: state.constructionRevision,
+      answers: unsavedAnswers(),
+      prompt: $('one-prompt-text').value,
+    };
+    try {
+      localStorage.setItem(UNSAVED_ANSWERS_KEY, JSON.stringify(kept));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  /** Put them back in the form. They stay unsaved until Continue. @param {JsonRecord} answers */
+  function restoreUnsavedAnswers(answers) {
+    for (const stepId of constructionStepIds.filter((id) => answers[id])) {
+      const value = answers[stepId];
+      const installed = resolveCampaignCreationOptions(state.campaignCreationCatalog, value.candidate_id).rulesetChoice;
+      if (stepId === 'ruleset' && value.candidate_id && !installed) continue;
+      // A party for a Ruleset's adventure comes back with that adventure's characters; only its lorebooks are here.
+      if (stepId === 'participants' && !isNoRuleset()) {
+        restoreCampaignLorebooks(value);
+        continue;
+      }
+      const saved = state.constructionAnswers[stepId];
+      restoreConstructionAnswer(stepId, { interview_value: value });
+      if (saved) state.constructionAnswers[stepId] = saved;
+      else delete state.constructionAnswers[stepId];
+    }
+    if (answers.ruleset) {
+      showConstructionStepId('ruleset');
+      renderSidebarState();
+    }
+    updateCampaignLorebooks();
+    updateCampaignPartyActionAvailability();
+  }
   // Continue saves the page's answers in step order. An unchanged answer is saved again only when
   // an earlier answer on the page changed, because the owner detaches the answers after a change.
   async function advanceConstructionInterview() {
@@ -1316,6 +1396,13 @@
         state.constructionAnswers[currentStep] = captured;
         if (currentStep === 'ruleset' || currentStep === 'setting') renderSidebarState();
         if (currentStep === 'participants') {
+          clearPendingPartySelection(localStorage, campaignId, sessionId);
+        }
+        // A party picked for another adventure, and never saved, stays behind with it.
+        if (
+          currentStep === 'plan' &&
+          !loadPendingPartySelection(localStorage, campaignId, sessionId, selectedPartySourceIdentity())
+        ) {
           clearPendingPartySelection(localStorage, campaignId, sessionId);
         }
         await loadContribution(result.current_step);
@@ -2350,6 +2437,9 @@
     state.constructionNameSuggested = true;
     state.constructionDraftId = campaignId;
     state.constructionRevision = Number(interviewState.construction_revision || 0);
+    // Kept on leaving, and only while the campaign has saved nothing since.
+    const left = unsavedConstructions()[campaignId];
+    const unsaved = left?.revision === state.constructionRevision ? left : null;
     if (interviewState.active_subflow && interviewState.active_subflow.child_session_id !== sessionId) {
       await refreshCampaignIndex();
       if (!stillSelected()) return;
@@ -2371,6 +2461,7 @@
       $('construction-no-requests').checked = true;
       $('construction-premise').value = '';
       $('construction-premise').disabled = true;
+      $('one-prompt-text').value = unsaved?.prompt || '';
       $('construction-template').value = '';
       renderCampaignPartyOptions(null);
       updateConstructionMode();
@@ -2448,6 +2539,7 @@
       }
     }
     showConstructionStepId(resumeStep);
+    if (unsaved) restoreUnsavedAnswers(unsaved.answers);
     $('construction-panel').hidden = false;
     setInlineStatus(partyChoiceNotice || 'Campaign Draft resumed', 'construction');
     partyChoiceNotice = '';
@@ -2458,6 +2550,7 @@
   }
   function hideConstructionPanel(returnHomeWhenIdle = true) {
     const panel = $('construction-panel');
+    keepUnsavedConstruction();
     panel.hidden = true;
     hideOnePrompt();
     panel.classList.remove('guided-construction');
@@ -2489,6 +2582,7 @@
     exportSelectedCampaignPlan,
     hideConstructionPanel,
     initStarterCharacterControls,
+    keepUnsavedConstruction,
     latestCampaignInterviewState,
     persistSelectedPendingParty,
     renderCharacterProfiles,
