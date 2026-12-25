@@ -119,6 +119,27 @@ async fn a_repair_reaches_the_game_master_as_data_and_not_as_player_speech() {
     }
 }
 
+/// The record's size stays bounded: the newest ten changes, each with a summary of at most 300
+/// characters, and how many older ones there were.
+#[tokio::test]
+async fn a_campaign_repaired_many_times_tells_the_newest_ten() {
+    let long = "The lamp was lit twice. ".repeat(30);
+    let mut history = vec![player(1, "I try the door.")];
+    history.extend((2..=13).map(|sequence| repair(sequence, &format!("Repair {sequence}. {long}"))));
+    history.push(player(14, "I try it again."));
+    let messages = assembled(&history).await;
+    let found = records(messages.into_iter().map(|message| J::Object(message.message)));
+    assert_eq!(found.len(), 1, "{found:?}");
+    let (head, data) = found[0].1.rsplit_once('\n').unwrap();
+    assert!(head.ends_with("Older changes left out: 2."), "{head}");
+    let lines: Vec<String> = serde_json::from_str(data).unwrap();
+    assert_eq!(lines.len(), 10);
+    assert!(lines[0].starts_with("Repaired with Builder: Repair 4. "), "{}", lines[0]);
+    assert!(lines[9].starts_with("Repaired with Builder: Repair 13. "), "{}", lines[9]);
+    assert!(lines.iter().all(|line| line.ends_with('…')), "{lines:?}");
+    assert!(found[0].1.len() < 4_000, "{} bytes", found[0].1.len());
+}
+
 #[tokio::test]
 async fn a_campaign_never_repaired_sends_nothing_new() {
     let messages = assembled(&[player(1, "I try the door.")]).await;

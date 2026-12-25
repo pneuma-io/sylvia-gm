@@ -83,12 +83,17 @@ str_enum! {
     }
 }
 
+/// The most characters a repair's summary keeps in an entry. The Game Master reads it for the rest of
+/// the campaign.
+pub const REPAIR_SUMMARY_LIMIT: usize = 300;
+
 /// An entry in a campaign's history for something that happened outside normal play: an
 /// `evidence` session message whose content kind is `labelled_entry`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "label", rename_all = "snake_case")]
 pub enum LabelledEntry {
-    /// The saved campaign was repaired by Builder, on a copy that then took its place.
+    /// The saved campaign was repaired by Builder, on a copy that then took its place. `summary` is
+    /// Builder's own, cut at [`REPAIR_SUMMARY_LIMIT`].
     BuilderRepair { summary: String, backup_id: String, changed_files: Vec<String> },
     /// The campaign was put back to the backup made before a Builder repair. `backup_id` is the
     /// backup restored, `new_backup_id` the backup of the version it replaced, taken first.
@@ -121,16 +126,23 @@ enum LabelledEntryKind {
 }
 
 impl LabelledEntryContent {
-    pub fn new(entry: LabelledEntry) -> Self {
+    pub fn new(mut entry: LabelledEntry) -> Self {
+        if let LabelledEntry::BuilderRepair { summary, .. } = &mut entry {
+            if summary.chars().count() > REPAIR_SUMMARY_LIMIT {
+                let kept: String = summary.chars().take(REPAIR_SUMMARY_LIMIT - 1).collect();
+                *summary = format!("{}…", kept.trim_end());
+            }
+        }
         Self { kind: LabelledEntryKind::LabelledEntry, entry }
     }
 
-    /// The saved message's content, if it is a labelled entry this version knows.
+    /// The saved message's content, if it is a labelled entry this version knows. A campaign file made
+    /// elsewhere can hold a longer summary: it is cut as a new one is.
     pub fn read(message: &SessionMessage) -> Option<Self> {
         if message.kind() != SessionMessageKind::Evidence {
             return None;
         }
-        Self::deserialize(message.content()).ok()
+        Self::deserialize(message.content()).ok().map(|content| Self::new(content.entry))
     }
 
     pub fn to_json(&self) -> Json {
@@ -751,6 +763,30 @@ mod tests {
         assert_eq!(restored.to_json()["label"], "repair_restored");
         assert_eq!(restored.entry.line(), "Restored from the backup made before a Builder repair");
         assert_eq!(read(restored.to_json()), Some(restored));
+    }
+
+    #[test]
+    fn a_long_repair_summary_is_cut_at_a_whole_character() {
+        let summary_of = |summary: String| {
+            let entry = LabelledEntry::BuilderRepair {
+                summary,
+                backup_id: "backup-1".into(),
+                changed_files: Vec::new(),
+            };
+            let saved = LabelledEntryContent::new(entry.clone()).to_json();
+            // The same limit holds for an entry saved without it.
+            let mut long = saved.clone();
+            if let LabelledEntry::BuilderRepair { summary, .. } = entry {
+                long["summary"] = summary.into();
+            }
+            assert_eq!(read(long), read(saved.clone()));
+            saved["summary"].as_str().unwrap().to_owned()
+        };
+        let whole = "é".repeat(REPAIR_SUMMARY_LIMIT);
+        assert_eq!(summary_of(whole.clone()), whole);
+        let cut = summary_of(format!("{whole}é"));
+        assert_eq!(cut, format!("{}…", "é".repeat(REPAIR_SUMMARY_LIMIT - 1)));
+        assert_eq!(cut.chars().count(), REPAIR_SUMMARY_LIMIT);
     }
 
     #[test]
