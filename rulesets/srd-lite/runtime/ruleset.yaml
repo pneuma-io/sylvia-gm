@@ -369207,23 +369207,92 @@ tools:
     - name: creature_state
       kind: creature
       resolve: entity
+  read_srd_saved_movement_halt:
+    description: Why the rest of a saved movement is over, or null while it can still go on. It is over when
+      the creature can no longer move, and when a Prone one has too little movement left for even the
+      straight way, whether it crawls or first stands up for half its Speed (SRD 5.2.1, Prone).
+    effects:
+    - set:
+        field: _halted_movement_note
+        value: null
+    - call: read_srd_creature_can_move
+      params:
+        creature_state: '{_mover_state_id}'
+      export_context:
+        _creature_can_move: _creature_can_move
+    - condition: _creature_can_move != true
+      on_true:
+      - set:
+          field: _halted_movement_note
+          value: '''Ends here: the creature can no longer move'''
+      on_false:
+      - condition: '''prone'' in mover_state.conditions and mover_state.movement_remaining != null and lasting_state.spatial_scene
+          != null'
+        on_true:
+        - set:
+            field: _halt_movement
+            value: lasting_state.pending_srd_movement
+        - set:
+            field: _halt_reach
+            value: mover_state.movement_remaining * 0.5
+        - set:
+            field: _halt_dashes
+            value: if(mover_state.dashes_taken == null, 0, mover_state.dashes_taken)
+        - set:
+            field: _halt_reach
+            value: max(_halt_reach, mover_state.movement_remaining - _halt_movement.movement_budget_total //
+              (2 * (1 + _halt_dashes)))
+          condition: mover_state.timed_control_cannot_stand != true
+        - set:
+            field: _halt_bodies
+            value: lasting_state.spatial_scene.entities
+        - for_each:
+            collection: _halt_bodies
+            as: _halt_body
+            do:
+            - condition: _halt_body.active == true and (_halt_body.id == _mover_state_id or _halt_body.metadata.participant_ref
+                == _mover_state_id)
+              on_true:
+              - call: measure_srd_information_distance
+                params:
+                  start: '{_halt_body.position}'
+                  end: '{_halt_movement.destination}'
+                export_context:
+                  _halt_distance: _scene_distance
+              - set:
+                  field: _halted_movement_note
+                  value: '''Ends here: not enough movement left to go on while Prone'''
+                condition: _halt_distance > _halt_reach + 0.000001
+    metadata:
+      category: internal
+      visible_to_player: false
+      costs_action: false
+    parameters:
+    - name: mover_state
+      kind: creature
+      resolve: entity
+    - name: lasting_state
+      kind: state
+      resolve: entity
+      required: false
+      default: state
   check_srd_saved_movement_is_over:
-    description: Refuse while a saved movement waits that can still go on. The rest of a movement whose creature
-      can no longer move is over.
+    description: Refuse while a saved movement waits that can still go on.
     effects:
     - set:
         field: _saved_movement_waits
         value: lasting_state.pending_srd_movement != null
     - condition: _saved_movement_waits == true and lasting_state.pending_srd_movement.stage == 'resume'
       on_true:
-      - call: read_srd_creature_can_move
+      - call: read_srd_saved_movement_halt
         params:
-          creature_state: '{lasting_state.pending_srd_movement.actor}'
+          mover_state: '{lasting_state.pending_srd_movement.actor}'
+          lasting_state: '{_lasting_state_id}'
         export_context:
-          _creature_can_move: _creature_can_move
+          _halted_movement_note: _halted_movement_note
       - set:
           field: _saved_movement_waits
-          value: _creature_can_move == true
+          value: _halted_movement_note == null
     - require:
         condition: _saved_movement_waits != true
         error: 'A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels
@@ -369239,8 +369308,8 @@ tools:
       required: false
       default: state
   end_srd_halted_saved_movement:
-    description: End a saved movement whose creature can no longer move. The distance walked stays. A
-      movement that can still continue is left for the Game Master.
+    description: End a saved movement that can't go on. The distance walked stays. A movement that can still
+      continue is left for the Game Master.
     effects:
     - set:
         field: _halted_movement_note
@@ -369248,19 +369317,17 @@ tools:
     - condition: lasting_state.pending_srd_movement != null and lasting_state.pending_srd_movement.stage
         == 'resume'
       on_true:
-      - call: read_srd_creature_can_move
+      - call: read_srd_saved_movement_halt
         params:
-          creature_state: '{lasting_state.pending_srd_movement.actor}'
+          mover_state: '{lasting_state.pending_srd_movement.actor}'
+          lasting_state: '{_lasting_state_id}'
         export_context:
-          _creature_can_move: _creature_can_move
-      - condition: _creature_can_move != true
+          _halted_movement_note: _halted_movement_note
+      - condition: _halted_movement_note != null
         on_true:
         - set:
             field: lasting_state.pending_srd_movement
             value: null
-        - set:
-            field: _halted_movement_note
-            value: '''Ends here: the creature can no longer move'''
     metadata:
       category: internal
       visible_to_player: false

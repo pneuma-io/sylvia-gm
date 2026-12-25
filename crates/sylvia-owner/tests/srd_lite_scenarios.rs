@@ -10916,6 +10916,11 @@ fn the_waiting_move(go_on: bool) -> J {
 /// along it leaves both their reaches at once. Neri and Bram have already had their turns, so each
 /// has a Reaction. The fight ends once `replies` are done.
 fn wolf_walks_out_between_them(id: &str, wolf: J, replies: Vec<J>, rolls: Vec<J>, expect: J) -> JsonMap {
+    wolf_walks_out_to(40.0, id, wolf, replies, rolls, expect)
+}
+
+/// The same, with the wolf on its way to `x`.
+fn wolf_walks_out_to(x: f64, id: &str, wolf: J, replies: Vec<J>, rolls: Vec<J>, expect: J) -> JsonMap {
     let (bard, bard_state) = rift_member(0, "neri", None);
     let (fighter, fighter_state) = rift_member(1, "bram", None);
     let mut all = vec![
@@ -10931,7 +10936,7 @@ fn wolf_walks_out_between_them(id: &str, wolf: J, replies: Vec<J>, rolls: Vec<J>
         ),
         ends_the_turn(),
         ends_the_turn(),
-        wolf_moves_to(40.0),
+        wolf_moves_to(x),
     ];
     all.extend(replies);
     all.push(ends_the_fight());
@@ -11004,6 +11009,69 @@ fn a_creature_grappled_on_its_way_ends_its_move_and_can_still_act() {
             committed(9),
             committed(10),
             {"subject": "state", "path": [ENTITIES, "wolf-1", "conditions"], "equals": ["grappled"]},
+            {"subject": "state", "path": NO_SAVED_MOVE, "equals": null}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Bram shoves the wolf Prone as it walks away.
+fn bram_shoves_it_prone() -> Vec<J> {
+    vec![
+        reactor_strikes("bram", "unarmed_strike"),
+        tool(
+            "resolve_unarmed_opportunity_attack",
+            json!({"effect": "shove_prone", "target_save_ability": "strength", "hand_free": true,
+                   "target_is_charmer": false, "fear_source_in_sight": false}),
+        ),
+    ]
+}
+
+/// The wolf wanted to run nearly all of its Speed and lies Prone part-way. Crawling costs twice as
+/// much and standing up half its Speed, so it can't get there: its move ends where it lies, the card
+/// says so, nobody else is asked, and it can still act.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_creature_shoved_prone_on_its_way_ends_a_move_it_cannot_finish() {
+    let after = vec![wolf_takes("take_dodge_action", json!({})), ends_the_turn()];
+    let result = wolf_walks_out_between_them(
+        "move-prone",
+        wolf(),
+        [bram_shoves_it_prone(), after].concat(),
+        rolled(20, &[1]),
+        json!([
+            committed(8),
+            {"subject": "tool_results", "path": [8, "result", "result", "result_card", "summary", 2],
+             "equals": {"label": "Movement", "emphasis": false,
+                        "value": "Ends here: not enough movement left to go on while Prone"}},
+            committed(9),
+            committed(10),
+            {"subject": "state", "path": [ENTITIES, "wolf-1", "conditions"], "equals": ["prone"]},
+            {"subject": "state", "path": [ENTITIES, "neri", "reaction_available"], "equals": true},
+            {"subject": "state", "path": NO_SAVED_MOVE, "equals": null}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The wolf wanted to go only a little further, and has the movement to crawl there: its move waits
+/// for the GM, as any that can go on.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_creature_shoved_prone_on_its_way_waits_when_it_can_still_crawl_there() {
+    let after = vec![ends_the_turn(), the_waiting_move(false), ends_the_turn()];
+    let result = wolf_walks_out_to(
+        15.0,
+        "move-prone-crawls",
+        wolf(),
+        [bram_shoves_it_prone(), after].concat(),
+        rolled(20, &[1]),
+        json!([
+            committed(8),
+            {"subject": "tool_results", "path": [9, "result", "reason"],
+             "equals": "A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels it."},
+            committed(10),
+            committed(11),
             {"subject": "state", "path": NO_SAVED_MOVE, "equals": null}
         ]),
     );
