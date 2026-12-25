@@ -335,6 +335,9 @@ fn a_choice_outside_a_level_is_recorded_by_its_own_action() {
     let name = |context: &MechanicContext| {
         public_tool(&runtime, "name_keepsakes").run("name_keepsakes", context, None, Rolls::Campaign)
     };
+    // The campaign's catalog leaves out what this says, so the Game Master is never offered the action.
+    assert!(public_tool(&runtime, "name_keepsakes").runs_from_a_card_only());
+    assert!(!action(&runtime).runs_from_a_card_only());
     let asks = |most: i64| {
         [
             "Still to choose: Keepsakes.".to_owned(),

@@ -12449,6 +12449,79 @@ fn a_042_elf_without_a_lineage_is_asked_for_it_at_their_next_level() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// An Elf saved by 0.4.2 with no spellcasting lineage: straight after the update her card offers the three
+/// lineages with nothing filled in. A lineage without its cantrip and ability is refused; the whole answer
+/// is saved, its cantrip is ready beside her own spells and can be changed after a Long Rest, and her next
+/// level no longer asks.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_042_elf_chooses_their_lineage_on_the_card() {
+    let card = |path: J, equals: J| {
+        let path = [vec![json!(0)], path.as_array().unwrap().clone()].concat();
+        json!({"subject": "level_up_offers", "path": path, "equals": equals})
+    };
+    let mut asked = vec![
+        card(json!(["stage"]), json!("between_levels")),
+        card(json!(["ready"]), json!(false)),
+        card(json!(["picks"]), json!({})),
+        card(json!(["choices", 0, "id"]), json!("lineage")),
+        card(json!(["choices", 0, "count"]), json!([0, 1])),
+    ];
+    asked.extend(
+        ["elf_drow", "elf_high", "elf_wood"]
+            .iter()
+            .enumerate()
+            .map(|(index, id)| card(json!(["choices", 0, "options", index, "id"]), json!(id))),
+    );
+    let press = |picks: J, expect: J| {
+        json!({"kind": "player_action", "source": {"kind": "level_up"}, "expect": expect,
+               "selection": {"character": "neri", "picks": picks, "between_levels": true}})
+    };
+    let mut incomplete = press(
+        json!({"lineage": ["elf_high"]}),
+        json!([{"subject": "receipt", "path": ["refused"],
+                "equals": "Still to choose: Lineage cantrips, Lineage spellcasting ability."}]),
+    );
+    incomplete["refused"] = json!(true);
+    let prepares = |cantrip: &str| {
+        let bard = NERI_BARD.iter().chain(NERI_CLERIC.iter()).copied();
+        json!({"subject": "state", "path": [ENTITIES, "neri", "prepared_spells"],
+               "equals": bard.chain([cantrip]).collect::<Vec<_>>()})
+    };
+    let mut rested = rest("neri", "long");
+    rested.push(tool(
+        "prepare_srd_spells",
+        json!({"caster": "neri", "caster_state": "neri", "source": "elf_high", "spells": ["ray_of_frost"]}),
+    ));
+    let result = play_updating(
+        "shipped-0.4.2",
+        saved_by_042(
+            "elf-042-lineage-card",
+            "An elf saved by 0.4.2 without a lineage chooses it on a card after the update.",
+            "Elf",
+            false,
+            vec![
+                step("I listen to the trees.", vec![], json!(asked)),
+                incomplete,
+                press(
+                    json!({"lineage": ["elf_high"], "lineage_cantrips": ["mending"], "lineage_ability": "charisma"}),
+                    json!([prepares("mending")]),
+                ),
+                step(
+                    "I sleep, and wake with Ray of Frost in mind instead of Mending.",
+                    rested,
+                    json!([committed(3), prepares("ray_of_frost"),
+                           {"subject": "level_up_offers", "path": [], "equals": []}]),
+                ),
+                the_road_refuge_award(),
+            ],
+        ),
+        |_| BundledSources::from_repository_root(&repository()),
+        passes_startup_check,
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// An Elf saved by 0.4.2 with no lineage, whom these rules would refuse to make. Her campaign takes
 /// the update without a conflict, and she fights a turn and gains a level on the new rules.
 #[test]

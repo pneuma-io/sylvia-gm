@@ -41582,6 +41582,33 @@ character_building:
   between_levels:
     facts: survey_srd_open_choices
     choices:
+    - id: lineage
+      label: Spellcasting lineage
+      pick: many
+      when: len(facts.lineages) > 0
+      count:
+        min: '0'
+        max: '1'
+      options:
+        from: facts.lineages
+        label: option.name
+    - id: lineage_cantrips
+      label: Lineage cantrips
+      pick: many
+      when: chosen.lineage != null and len(chosen.lineage) > 0 and chosen.lineage[0].cantrips > 0
+      count:
+        min: chosen.lineage[0].cantrips
+        max: chosen.lineage[0].cantrips
+      options:
+        from: chosen.lineage[0].cantrip_options
+        label: option.name
+    - id: lineage_ability
+      label: Lineage spellcasting ability
+      pick: one
+      when: pick.lineage != null and len(pick.lineage) > 0
+      options:
+        from: definitions.srd_lineage_abilities
+        label: definitions.srd_advancement_ability_names[option.id]
     - id: class_options
       label: Class options
       label_from: item.label
@@ -49752,7 +49779,7 @@ tools:
           - survival
   record_srd_class_options:
     description: Record what a character's class levels already gave them when the sheet doesn't have it, such as
-      an Eldritch Invocation, a Metamagic option, a Divine Order or a Druid's Wild Shape forms. The player's card
+      an Eldritch Invocation, a Druid's Wild Shape forms or an Elf's spellcasting lineage. The player's card
       "Choices to make" runs it. It adds no more than the levels give.
     effects:
     - call: take_srd_open_choices
@@ -53454,56 +53481,11 @@ tools:
             list: _survey_sources
             value: _survey_grant.source
           store_as: _survey_sources
-    - set:
-        field: _survey_lineages
-        value: []
-    - set:
-        field: _survey_species
-        value: ''''''
-    - set:
-        field: _survey_species
-        value: definitions.srd_species_ids[character.data.species]
-      condition: character.data.species in definitions.srd_species_ids
-    - condition: _survey_species in definitions.srd_species_lineages
-      on_true:
-      - set:
-          field: _survey_lineage_ids
-          value: definitions.srd_species_lineages[_survey_species]
-      - set:
-          field: _survey_lineage_held
-          value: false
-      - for_each:
-          collection: _survey_lineage_ids
-          as: _survey_lineage
-          do:
-          - set:
-              field: _survey_lineage_held
-              value: true
-            condition: _survey_lineage in _survey_sources
-          - set:
-              field: _survey_lineage_policy
-              value: definitions.spell_grants[_survey_lineage]
-          - call: read_srd_source_spells
-            params:
-              source: '{_survey_lineage}'
-              known: '{_survey_none}'
-              source_level: '{character.data.level}'
-            export_context:
-              _survey_lineage_spells: _source_spells
-          - list_push:
-              list: _survey_lineages
-              value:
-                id: _survey_lineage
-                name: _survey_lineage_policy.free_label
-                cantrips: if(len(_survey_lineage_policy.lists) > 0, _survey_lineage_policy.complete_cantrips[0],
-                  0)
-                cantrip_options: _survey_lineage_spells.cantrips
-            store_as: _survey_lineages
-      - set:
-          field: _survey_lineages
-          value: []
-        condition: _survey_lineage_held == true
-      on_false: []
+    - call: survey_srd_missing_lineages
+      params:
+        character: '{_character_id}'
+      export_context:
+        _survey_lineages: _missing_lineages
     - set:
         field: _survey_full_feats
         value: []
@@ -53626,6 +53608,88 @@ tools:
     - name: character_state
       kind: creature
       resolve: entity
+  survey_srd_missing_lineages:
+    description: The spellcasting lineages a character may still name - those of its species, when it holds none of
+      them. It changes nothing. Exports _missing_lineages.
+    effects:
+    - set:
+        field: _lineage_sources
+        value: []
+    - set:
+        field: _lineage_grants
+        value: null
+    - set:
+        field: _lineage_grants
+        value: character.data.spellcasting_grants
+      condition: character.data.spellcasting_grants != null
+    - for_each:
+        collection: _lineage_grants
+        as: _lineage_grant
+        do:
+        - list_push:
+            list: _lineage_sources
+            value: _lineage_grant.source
+          store_as: _lineage_sources
+      condition: _lineage_grants != null
+    - set:
+        field: _lineage_none
+        value: []
+    - set:
+        field: _missing_lineages
+        value: []
+    - set:
+        field: _lineage_species
+        value: ''''''
+    - set:
+        field: _lineage_species
+        value: definitions.srd_species_ids[character.data.species]
+      condition: character.data.species in definitions.srd_species_ids
+    - condition: _lineage_species in definitions.srd_species_lineages
+      on_true:
+      - set:
+          field: _lineage_ids
+          value: definitions.srd_species_lineages[_lineage_species]
+      - set:
+          field: _lineage_held
+          value: false
+      - for_each:
+          collection: _lineage_ids
+          as: _lineage_id
+          do:
+          - set:
+              field: _lineage_held
+              value: true
+            condition: _lineage_id in _lineage_sources
+          - set:
+              field: _lineage_policy
+              value: definitions.spell_grants[_lineage_id]
+          - call: read_srd_source_spells
+            params:
+              source: '{_lineage_id}'
+              known: '{_lineage_none}'
+              source_level: '{character.data.level}'
+            export_context:
+              _lineage_spells: _source_spells
+          - list_push:
+              list: _missing_lineages
+              value:
+                id: _lineage_id
+                name: _lineage_policy.free_label
+                cantrips: if(len(_lineage_policy.lists) > 0, _lineage_policy.complete_cantrips[0],
+                  0)
+                cantrip_options: _lineage_spells.cantrips
+            store_as: _missing_lineages
+      - set:
+          field: _missing_lineages
+          value: []
+        condition: _lineage_held == true
+      on_false: []
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: character
+      resolve: participant
   read_srd_class_options:
     description: The class options a character has - Eldritch Invocations, Metamagic, Wild Shape forms, a
       Divine Order and the like - from its sheet, or from its recorded levels when the sheet doesn't list them
@@ -54426,8 +54490,13 @@ tools:
   survey_srd_open_choices:
     description: What character_building's between_levels choices read (its facts) - for each set of class
       options the character's levels gave and the sheet doesn't have, how many are missing and which it could have
-      taken. It changes nothing.
+      taken; and the spellcasting lineages of a species whose lineage was never named. It changes nothing.
     effects:
+    - call: survey_srd_missing_lineages
+      params:
+        character: '{_character_id}'
+      export_context:
+        _open_lineages: _missing_lineages
     - call: read_srd_class_options
       params:
         character: '{_character_id}'
@@ -54477,6 +54546,7 @@ tools:
     - publish:
         fields:
           sets: _open_sets
+          lineages: _open_lineages
     metadata:
       category: internal
       visible_to_player: false
@@ -54487,8 +54557,8 @@ tools:
       kind: creature
       resolve: entity
   take_srd_open_choices:
-    description: Put the class options picked outside a level where every rule that reads them looks (the apply tool
-      of character_building's between_levels choices). Exports _open_names.
+    description: Put the class options and the spellcasting lineage picked outside a level where every rule that
+      reads them looks (the apply tool of character_building's between_levels choices). Exports _open_names.
     effects:
     - call: read_srd_class_options
       params:
@@ -54501,6 +54571,9 @@ tools:
         value: ''''''
     - set:
         field: _open_added
+        value: []
+    - set:
+        field: _open_none
         value: []
     - set:
         field: _open_picked
@@ -54570,6 +54643,89 @@ tools:
         field: druid_order
         value: _open_sheet.druid_order
       condition: _open_sheet.druid_order != null
+    - condition: chosen.lineage != null and len(chosen.lineage) > 0
+      on_true:
+      - set:
+          field: _open_lineage
+          value: chosen.lineage[0]
+      - set:
+          field: _open_names
+          value: if(_open_names == '', _open_lineage.name, _open_lineage.name + ', ' + _open_names)
+      - set:
+          field: _open_grants
+          value: []
+      - set:
+          field: _open_grants
+          value: character.data.spellcasting_grants
+        condition: character.data.spellcasting_grants != null
+      - set:
+          field: _open_offer
+          value:
+          - id: ''''''
+            class_level: character.data.level
+            spell_learning: []
+            spell_replacements: []
+      - set:
+          field: _open_answers
+          value:
+          - spell_learning: null
+            subclass_choice: null
+            feat_ability: null
+            option_feat_ability: null
+            lineage: _open_lineage.id
+            lineage_ability: picks.lineage_ability
+            lineage_cantrips: picks.lineage_cantrips
+      - set:
+          field: _open_replaced
+          value:
+          - spell_replacement: null
+      - set:
+          field: _open_subclasses
+          value:
+          - {}
+      - call: build_srd_level_spells
+        params:
+          offered: '{_open_offer}'
+          answers: '{_open_answers}'
+          rows: '{_open_replaced}'
+          held: '{_open_grants}'
+          subclasses: '{_open_subclasses}'
+          character_level: '{character.data.level}'
+        export_context:
+          _open_spells: _built_spells
+      - set:
+          field: _open_built
+          value: _open_spells.prepared
+      - set:
+          field: _open_prepared
+          value: _open_built
+      - set:
+          field: _open_prepared
+          value: joined(character_state.prepared_spells, _open_none)
+        condition: character_state.prepared_spells != null
+      - for_each:
+          collection: _open_built
+          as: _open_spell
+          do:
+          - list_push:
+              list: _open_prepared
+              value: _open_spell
+            store_as: _open_prepared
+            condition: not (_open_spell in _open_prepared)
+        condition: character_state.prepared_spells != null
+      - set_participant:
+          participant: _character_id
+          field: spellcasting_grants
+          value: _open_spells.grants
+      - set:
+          field: '{_character_state_id}.prepared_spells'
+          value: _open_prepared
+      - call: validate_srd_spell_grants
+        params:
+          caster: '{_character_id}'
+          spell: ''
+          selected_source: ''
+      on_false: []
     metadata:
       category: internal
       visible_to_player: false
