@@ -136,14 +136,17 @@
       };
       // Saved before the play screen opens, so its first draw shows the card as the start's.
       const waiting = state.bridge.start_dm_session ? await startWaitsForLevelUp(start) : null;
+      const tooSmall = state.bridge.start_dm_session && !waiting ? await startWaitsForWindow(start) : null;
       if (atPreviousSelection()) await openCampaign(result.campaign_id, result.dm_session_id);
       if (atReadySelection()) {
         setInlineStatus(
-          waiting ? startingLevelStatus(waiting) : 'Campaign ready. The Game Master is preparing the opening.',
+          waiting
+            ? startingLevelStatus(waiting)
+            : tooSmall?.sentence || 'Campaign ready. The Game Master is preparing the opening.',
         );
         controllers.tutorials?.notify('ready-started', result.dm_session_id);
       }
-      if (!state.bridge.start_dm_session || waiting) return;
+      if (!state.bridge.start_dm_session || waiting || tooSmall) return;
       activity = beginCampaignOpening(start);
       selectedStatus(activity, 'Campaign ready. Game Master is opening the adventure.');
       const opening = runCampaignOpening(activity, start, null, 'Opening interrupted');
@@ -397,6 +400,7 @@
             attemptId: result.dm_attempt_id,
           };
           if (await startWaitsForLevelUp(start)) return;
+          if (await startWaitsForWindow(start)) return;
           openingActivity = beginCampaignOpening(start);
           await runCampaignOpening(openingActivity, start);
         }
@@ -434,7 +438,13 @@
   // A Plan that starts above the party's level offers the level-up card before the Game Master's
   // opening. The start waits, saved by Game Master chat, until the card's button sends the choices
   // with it; nothing changes before then, so leaving and coming back shows the card again.
-  /** @typedef {{ campaignId: string, sessionId: string, turnId: string, attemptId: string }} PendingStart */
+  // A start whose opening is larger than the model's context window waits the same way, on a card
+  // that says so: the player switches the chat's model, which measures again, or starts anyway.
+  /**
+   * @typedef {{ sentence: string, window: number, needed: number }} SmallWindow
+   * @typedef {{ campaignId: string, sessionId: string, turnId: string, attemptId: string,
+   *   smallWindow?: SmallWindow, levelUpChoice?: JsonRecord | null }} PendingStart
+   */
   const PENDING_STARTS_KEY = 'sylvia.pendingCampaignStarts.v1';
   /** @returns {Record<string, PendingStart>} */
   function pendingCampaignStarts() {
@@ -483,6 +493,68 @@
     }
     return offers[0];
   }
+  /**
+   * The opening's size when the chat's model is too small for it, or null: it fits, nobody declared
+   * the model's window, or it could not be measured, and the opening is sent as ever.
+   * @param {PendingStart} start @returns {Promise<SmallWindow | null>}
+   */
+  async function openingTooLarge(start) {
+    if (!state.bridge.opening_size) return null;
+    try {
+      const size = await state.bridge.opening_size(start.campaignId, start.sessionId);
+      if (size?.too_large !== true || typeof size.sentence !== 'string' || !size.sentence) return null;
+      return { sentence: size.sentence, window: Number(size.window), needed: Number(size.needed) };
+    } catch {
+      return null;
+    }
+  }
+  /**
+   * Save the start to wait on the card when its opening is too large for the model, with the
+   * level-up choices it will send.
+   * @param {PendingStart} start @param {JsonRecord | null} [levelUpChoice] @returns {Promise<SmallWindow | null>}
+   */
+  async function startWaitsForWindow(start, levelUpChoice = null) {
+    const smallWindow = await openingTooLarge(start);
+    if (!smallWindow) return null;
+    savePendingCampaignStarts({
+      ...pendingCampaignStarts(),
+      [start.sessionId]: { ...start, smallWindow, levelUpChoice },
+    });
+    if (state.activeSessionId === start.sessionId) {
+      await refreshSelectedCampaign();
+      setInlineStatus(smallWindow.sentence);
+    }
+    return smallWindow;
+  }
+  /** The chats whose waiting start is being measured again. @type {Set<string>} */
+  const measuringStarts = new Set();
+  /**
+   * Measure a start waiting on the window card again, as its chat draws: with a model it fits, the
+   * opening goes ahead, since the player has already asked for it; with another too small one the
+   * card says that one's sizes.
+   * @param {PendingStart} start
+   */
+  async function remeasurePendingStart(start) {
+    if (measuringStarts.has(start.sessionId)) return;
+    measuringStarts.add(start.sessionId);
+    try {
+      const smallWindow = await openingTooLarge(start);
+      const waiting = pendingCampaignStart(start.sessionId);
+      if (!waiting?.smallWindow) return;
+      if (!smallWindow) {
+        void startPendingCampaign(start.sessionId, waiting.levelUpChoice || null, { anyway: true });
+        return;
+      }
+      if (smallWindow.sentence === waiting.smallWindow.sentence) return;
+      savePendingCampaignStarts({ ...pendingCampaignStarts(), [start.sessionId]: { ...waiting, smallWindow } });
+      if (state.activeSessionId === start.sessionId) {
+        await refreshSelectedCampaign();
+        setInlineStatus(smallWindow.sentence);
+      }
+    } finally {
+      measuringStarts.delete(start.sessionId);
+    }
+  }
   /** What the waiting start asks of the player, in the Ruleset's words when it gives them. @param {JsonRecord} offer */
   function startingLevelStatus(offer) {
     const name = String(offer.name || 'Your character');
@@ -516,6 +588,10 @@
     );
     if (started) {
       dropPendingCampaignStart(start.sessionId);
+      return;
+    }
+    if (start.smallWindow) {
+      void remeasurePendingStart(start);
       return;
     }
     const offers = context?.level_up_offers;
@@ -585,13 +661,22 @@
    * The level-up card's button before the opening: start the adventure with its choices, on the
    * campaign's open turn. A start that fails with choices waits again, so the card can send them
    * once more; one that has saved its start event is the story's from then on.
-   * @param {string} sessionId @param {JsonRecord | null} levelUpChoice
+   * An opening too large for the model waits on its card first, unless the player starts it anyway.
+   * @param {string} sessionId @param {JsonRecord | null} levelUpChoice @param {{ anyway?: boolean }} [options]
    */
-  async function startPendingCampaign(sessionId, levelUpChoice) {
+  async function startPendingCampaign(sessionId, levelUpChoice, { anyway = false } = {}) {
     const saved = pendingCampaignStart(sessionId);
     if (!saved || !state.bridge.start_dm_session) return;
+    if (!anyway && (await startWaitsForWindow(saved, levelUpChoice))) return;
+    if (!pendingCampaignStart(sessionId)) return;
     const activity = beginCampaignOpening(saved);
-    const start = { ...saved, turnId: await openTurnOf(saved) };
+    /** @type {PendingStart} */
+    const start = {
+      campaignId: saved.campaignId,
+      sessionId: saved.sessionId,
+      turnId: await openTurnOf(saved),
+      attemptId: saved.attemptId,
+    };
     try {
       const opened = await runCampaignOpening(activity, start, levelUpChoice);
       if (selectedActivityMatches(activity)) {
@@ -648,6 +733,8 @@
     if (session && !configured && (!session.provider_id || !session.model_id))
       return 'Choose a model for this chat before sending.';
     if (campaignDisplayPending()) return dm ? 'Loading the campaign…' : 'Loading the chat…';
+    if (dm && pendingCampaignStart(state.activeSessionId)?.smallWindow)
+      return 'Choose another model, or start anyway on the card.';
     if (dm && pendingCampaignStart(state.activeSessionId)) {
       // The Ruleset's words for its level-up card, when it gives them.
       const offers = state.displayHistory?.context?.level_up_offers;

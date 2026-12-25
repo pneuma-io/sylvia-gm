@@ -1,0 +1,280 @@
+//! A campaign whose first request is larger than its model's context window: what Sylvia says
+//! before anything is sent, what the request really takes, and how the player goes on once the
+//! model has room. Played through the owner's own commands against a model server that refuses
+//! every request over a size the test sets, in the words of the OpenAI API.
+
+use serde_json::json;
+use std::io::{Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
+use sylvia_app::ready_campaigns::ready_campaign_catalog;
+use sylvia_base::Json;
+use sylvia_owner::dispatch::{dispatch, DispatchContext};
+use sylvia_owner::method::Method;
+use sylvia_owner::preinstall::preinstall_bundled;
+use sylvia_store::{AuthorityStore, StoreHandle};
+
+const REPLY_ROOM: i64 = 4096;
+
+/// A Chat Completions server with a context window of `room` bytes.
+struct ModelServer {
+    url: String,
+    room: Arc<AtomicUsize>,
+    requests: Arc<Mutex<Vec<Json>>>,
+}
+
+impl ModelServer {
+    fn start(room: usize) -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/v1", listener.local_addr().unwrap());
+        let (room, requests) = (Arc::new(AtomicUsize::new(room)), Arc::new(Mutex::new(Vec::new())));
+        let (limit, seen) = (Arc::clone(&room), Arc::clone(&requests));
+        // Ends with the test's process.
+        std::thread::spawn(move || {
+            for stream in listener.incoming().flatten() {
+                let (limit, seen) = (Arc::clone(&limit), Arc::clone(&seen));
+                std::thread::spawn(move || answer(stream, &limit, &seen));
+            }
+        });
+        Self { url, room, requests }
+    }
+}
+
+fn answer(mut stream: TcpStream, room: &AtomicUsize, seen: &Mutex<Vec<Json>>) {
+    let mut raw = Vec::new();
+    let mut piece = [0u8; 65_536];
+    let (head, body) = loop {
+        let Ok(count) = stream.read(&mut piece) else { return };
+        if count == 0 {
+            return;
+        }
+        raw.extend_from_slice(&piece[..count]);
+        let Some(end) = raw.windows(4).position(|four| four == b"\r\n\r\n") else { continue };
+        let head = String::from_utf8_lossy(&raw[..end]).to_ascii_lowercase();
+        let length = head
+            .lines()
+            .find_map(|line| line.strip_prefix("content-length:"))
+            .map_or(0, |value| value.trim().parse::<usize>().unwrap());
+        if raw.len() >= end + 4 + length {
+            break (head, raw[end + 4..end + 4 + length].to_vec());
+        }
+    };
+    let (status, kind, text) = if !head.starts_with("post ") {
+        ("404 Not Found", "application/json", "{}".to_owned())
+    } else {
+        seen.lock().unwrap().push(serde_json::from_slice(&body).unwrap());
+        if body.len() > room.load(Ordering::SeqCst) {
+            let refusal = json!({"error": {
+                "message": "This model's maximum context length was exceeded.",
+                "type": "invalid_request_error", "param": "messages", "code": "context_length_exceeded",
+            }});
+            ("400 Bad Request", "application/json", refusal.to_string())
+        } else {
+            let chunk = |delta: Json, finish: Json| {
+                let row = json!({"id": "chat-1", "object": "chat.completion.chunk", "created": 0, "model": "m",
+                    "choices": [{"index": 0, "delta": delta, "finish_reason": finish}]});
+                format!("data: {row}\n\n")
+            };
+            let text = chunk(json!({"role": "assistant", "content": "Rain drums on the road."}), Json::Null)
+                + &chunk(json!({}), json!("stop"))
+                + "data: [DONE]\n\n";
+            ("200 OK", "text/event-stream", text)
+        }
+    };
+    let head = format!(
+        "HTTP/1.1 {status}\r\ncontent-type: {kind}\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
+        text.len()
+    );
+    let _ = stream.write_all(head.as_bytes());
+    let _ = stream.write_all(text.as_bytes());
+}
+
+struct Game {
+    context: DispatchContext,
+    campaign: String,
+    session: String,
+    turn: String,
+}
+
+impl Game {
+    async fn call(&self, method: &str, params: Json) -> Result<Json, String> {
+        call(&self.context, method, params).await
+    }
+
+    async fn size(&self) -> Json {
+        self.call("opening_size", json!({"campaign_id": self.campaign, "session_id": self.session}))
+            .await
+            .unwrap()
+    }
+
+    async fn open(&self) -> Result<Json, String> {
+        self.call(
+            "start_dm_session",
+            json!({"campaign_id": self.campaign, "session_id": self.session, "turn_id": self.turn}),
+        )
+        .await
+    }
+
+    async fn say(&self, name: &str, turn: &str, text: &str) -> Result<Json, String> {
+        self.call(
+            "submit_session_input",
+            json!({"session_id": self.session, "turn_id": turn, "attempt_id": format!("attempt-{name}"),
+                "message_id": format!("message-{name}"), "user_text": text, "ooc_text": null,
+                "allow_public_web": false, "builder_start": false, "player_action_id": null,
+                "automatic_response": false, "redirect_interruption_id": null, "campaign_ending_choice": null}),
+        )
+        .await
+    }
+
+    async fn retry(&self, failed: &str, name: &str) -> Result<Json, String> {
+        let basis = self
+            .call(
+                "retryable_interruption",
+                json!({"campaign_id": self.campaign, "failed_attempt_id": failed}),
+            )
+            .await
+            .unwrap();
+        self.call(
+            "manual_retry_session",
+            json!({"session_id": self.session, "interruption_id": basis["interruption_id"],
+                "retry_id": name}),
+        )
+        .await
+    }
+
+    async fn index(&self) -> Json {
+        self.call("campaign_index", json!({})).await.unwrap()
+    }
+}
+
+async fn call(context: &DispatchContext, method: &str, params: Json) -> Result<Json, String> {
+    let known = Method::parse(method).unwrap_or_else(|| panic!("no method {method}"));
+    let params = params.as_object().unwrap().clone();
+    dispatch(context, known, &params).await.map_err(|error| format!("{error:?}"))
+}
+
+async fn declare(context: &DispatchContext, url: &str, window: Option<i64>) {
+    let settings = json!({"provider_id": "served", "preset_id": "custom", "display_name": "Served",
+        "base_url": url, "credential": "none", "model_id": "narrator", "model_name": "Narrator",
+        "context_window": window, "configured_context_window": window, "max_output_tokens": REPLY_ROOM,
+        "transport": "chat_completions"});
+    call(context, "save_provider_settings", settings).await.unwrap();
+}
+
+/// Runs `play` on a new ready-made campaign whose model `server` answers for.
+async fn with_campaign<F: std::future::Future<Output = ()>>(
+    name: &str,
+    server: &ModelServer,
+    window: Option<i64>,
+    play: impl FnOnce(Arc<Game>) -> F,
+) {
+    let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("opening-size-{name}"));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    let database = folder.join("authority.sqlite3");
+    let (store, thread) =
+        StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&database, None)).unwrap();
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
+    let bundled = Arc::new(BundledPackages::new(BundledSources::from_repository_root(&root)));
+    let installing = Arc::clone(&bundled);
+    store.call(move |store| preinstall_bundled(store, &installing)).await.unwrap();
+    let context =
+        DispatchContext::new("owner-size".into(), folder.clone(), store.clone(), Arc::clone(&bundled));
+    declare(&context, &server.url, window).await;
+    let choices = call(&context, "model_choices", json!({})).await.unwrap();
+    let model = choices.as_array().unwrap().iter().find(|row| row["provider_id"] == "served").unwrap();
+    let ready = ready_campaign_catalog(&bundled).unwrap()[0].clone();
+    let started = call(
+        &context,
+        "start_ready_campaign",
+        json!({"operation_id": format!("{name}-start"), "template_id": ready["id"],
+            "expected_content_sha256": ready["content_sha256"], "display_name": "Opening",
+            "provider_id": "served", "model_id": model["model_id"]}),
+    )
+    .await
+    .unwrap();
+    let id = |key: &str| started[key].as_str().unwrap_or_else(|| panic!("no {key}: {started}")).to_owned();
+    let game = Arc::new(Game {
+        context,
+        campaign: id("campaign_id"),
+        session: id("dm_session_id"),
+        turn: id("dm_turn_id"),
+    });
+    play(Arc::clone(&game)).await;
+    drop(game);
+    drop(store);
+    tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// The size named before the start is the size of the request the start then sends.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_size_named_before_the_start_is_the_size_that_is_sent() {
+    let server = ModelServer::start(0);
+    let requests = Arc::clone(&server.requests);
+    with_campaign("named", &server, Some(16_000), |game| async move {
+        let before = game.index().await;
+        let size = game.size().await;
+        assert_eq!(size["window"], 16_000);
+        assert_eq!(size["too_large"], true, "{size}");
+        assert!(size["sentence"].as_str().unwrap().contains("holds 16,000 tokens"), "{size}");
+        assert_eq!(game.size().await, size, "asking again gives the same answer");
+        assert!(requests.lock().unwrap().is_empty(), "nothing is sent to measure it");
+        assert_eq!(game.index().await, before, "nothing is saved to measure it");
+
+        // Started anyway: the server refuses it, and the player reads the sizes plainly.
+        let refusal = game.open().await.unwrap_err();
+        assert!(refusal.contains("too small to start the campaign"), "{refusal}");
+        assert!(refusal.contains("Your campaign is saved"), "{refusal}");
+        let sent = requests.lock().unwrap().clone();
+        let bytes = json!([sent[0]["messages"], sent[0]["tools"]]).to_string().len();
+        let real = i64::try_from(bytes).unwrap() / 4;
+        let needed = size["needed"].as_i64().unwrap() - REPLY_ROOM;
+        assert!((needed - real).abs() * 50 < real, "named {needed} tokens, sent {real}");
+    })
+    .await;
+}
+
+/// Without a declared window, or with one that is large enough, the start is as it always was.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_window_that_is_large_enough_or_not_declared_is_not_too_small() {
+    let server = ModelServer::start(usize::MAX);
+    let url = server.url.clone();
+    with_campaign("enough", &server, Some(200_000), |game| async move {
+        assert_eq!(game.size().await["too_large"], false);
+        declare(&game.context, &url, None).await;
+        assert_eq!(game.size().await, Json::Null);
+        game.open().await.unwrap();
+    })
+    .await;
+}
+
+/// The words of a refusal are true: Retry goes on once the model has room, for the opening and
+/// for a reply, and a new message is not taken before that.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn retry_goes_on_once_the_model_has_room() {
+    let server = ModelServer::start(0);
+    let room = Arc::clone(&server.room);
+    with_campaign("room", &server, Some(16_000), |game| async move {
+        let refusal = game.open().await.unwrap_err();
+        assert!(refusal.contains("then press Retry"), "{refusal}");
+        let opening = format!("attempt-campaign-start-{}", game.campaign.rsplit('-').next().unwrap());
+        room.store(usize::MAX, Ordering::SeqCst);
+        game.retry(&opening, "retry-opening").await.unwrap();
+
+        room.store(0, Ordering::SeqCst);
+        let turn = game.index().await[0]["turn_id"].as_str().unwrap().to_owned();
+        let refusal = game.say("one", &turn, "I look down the road.").await.unwrap_err();
+        assert!(refusal.contains("Your message was saved. This reply has outgrown"), "{refusal}");
+        assert!(refusal.contains("then press Retry"), "{refusal}");
+        room.store(usize::MAX, Ordering::SeqCst);
+        let held = game.say("two", &turn, "I walk on.").await.unwrap_err();
+        assert!(held.contains("Retry or resolve the interrupted turn first"), "{held}");
+        let answered = game.retry("attempt-one", "retry-reply").await.unwrap();
+        assert!(!answered["canonical"].as_array().unwrap().is_empty(), "{answered}");
+    })
+    .await;
+}

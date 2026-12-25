@@ -1,0 +1,21 @@
+# A model whose context window is too small says so, in sizes
+
+- Part: Starting a campaign, playing
+- Why: on a model with a small context window a campaign was made and its opening never came, or a
+  reply stopped partway. The message named "the latest exchange" and "a bounded source read", and no
+  sizes (#1397).
+- Test: `crates/sylvia-owner/tests/opening_size.rs`, `tests/frontend_small_window.browser.cjs`, and
+  the sentences' own tests in `crates/sylvia-provider/src/small_window.rs`.
+
+Before a new campaign's opening is sent, Sylvia measures the real request for its Ruleset, party and
+model. When the model's declared window is smaller, a card in the story names both sizes and offers
+"Choose another model" and "Start anyway". The campaign is already saved and nothing is sent until
+the player chooses. A window nobody declared, or one that is large enough, shows no card and the
+opening is sent as before.
+
+When the model's server refuses a request that cannot be shortened, the player reads the window's
+size and what to do: load the model with a larger window or choose another, then press Retry (in a
+Builder chat, send the message again). `/compact` on a chat with nothing to shorten says that.
+
+The code is `opening_size` in `crates/sylvia-agent/src/provider_session/opening_size.rs`,
+`small_window` in `sylvia-provider`, and `cannot_shorten` in `working_context.rs`.
