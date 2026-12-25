@@ -119,7 +119,8 @@
   function upload(kind, params, files) {
     const body = new FormData();
     body.append('params', JSON.stringify(params));
-    files.forEach((file) => body.append('file', file));
+    // By name: a file from a chosen folder is otherwise sent under its path there.
+    files.forEach((file) => body.append('file', file, file.name));
     return postResponse(`/api/upload/${kind}`, {
       method: 'POST',
       headers,

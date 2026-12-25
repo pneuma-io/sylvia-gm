@@ -242,9 +242,9 @@ test('a folder chosen in the browser is one list, and its other files stay in th
     headless: true,
     channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined),
   });
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+  page.setDefaultTimeout(30000);
   try {
-    const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
-    page.setDefaultTimeout(30000);
     await page.goto(origin + '/app.html');
     await page.locator('#connecting-overlay').waitFor({ state: 'hidden' });
     const welcome = page.locator('#tutorial-welcome-explore');
@@ -272,6 +272,10 @@ test('a folder chosen in the browser is one list, and its other files stay in th
     await page.locator('#world-import-bring-in').click();
     await page.getByText('1 character and 1 lorebook are in Sylvia.').waitFor();
     await shot(page, '12-browser-folder-done');
+  } catch (error) {
+    await shot(page, 'folder-failure');
+    console.error(await page.locator('#world-import-dialog').innerText());
+    throw error;
   } finally {
     await browser.close();
     fs.rmSync(folder, { recursive: true, force: true });
