@@ -46696,8 +46696,7 @@ tools:
       costs_action: false
   preview_srd_creature_space_route:
     description: The route a move takes, and the creatures on the player's map that may make an Opportunity
-      Attack on the way. Its list of places ends with the destination twice, because a loop over the
-      route's own points would count towards what pricing the route may take.
+      Attack on the way.
     parameters:
     - name: actor_state
       kind: creature
@@ -46785,7 +46784,7 @@ tools:
               value: _reach_body
     - set:
         field: _reach_places
-        value: _detour_route.points + [destination]
+        value: _detour_route.points
     - set:
         field: _reach_from
         value: _detour_route.points[0]
