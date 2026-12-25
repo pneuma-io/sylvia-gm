@@ -656,5 +656,29 @@
   "cleric.life_domain.disciple_of_life/later-turn": {
     "told": "No spell a level 5 Cleric can cast here heals again on a later turn.",
     "steps": []
+  },
+  "cleric.divine_order/protector": {
+    "hero": {"level": 1, "abilities": {"strength": 14}, "holds": {"main_hand": "longsword", "off_hand": "shield"}},
+    "fight": true,
+    "rolls": [[20, 15], [8, 1]],
+    "steps": [
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "longsword", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "strength", "circumstantial_modifier": 0, "advantage": false, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._attack_adjusted_total", "above": 15, "book": "attack_bonus"},
+        {"at": "wolf.hp", "equals": 37}
+      ]}
+    ]
+  },
+  "cleric.divine_order/protector-armor": {
+    "hero": {"level": 1, "wears": {"armor_type": "chain_mail", "inventory_item": "chain_mail", "magic_bonus": 0}, "knows": {"cleric": ["cure_wounds"]}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 5}},
+    "rolls": [[8, 1], [8, 1]],
+    "steps": [
+      {"do": [{"cast_spell": {"spell": "cure_wounds", "caster": "hero", "caster_state": "hero", "spell_grant": "cleric", "slot_resource": "spell_slot_1", "verbal_component_available": true, "somatic_component_available": true, "target": "ally"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed", "book": "can_cast"},
+        {"at": "hero.worn_armor.armor_type", "equals": "chain_mail"},
+        {"at": "ally.hp", "equals": 10}
+      ]}
+    ]
   }
 }

@@ -226,5 +226,121 @@
         ]
       }
     ]
+  },
+  "ranger.favored_enemy/free": {
+    "hero": {"level": 1, "pools": {"spell_slot_1": [2, 2]}},
+    "ally": {"class": "fighter", "level": 1},
+    "steps": [
+      {"do": [{"cast_spell": {"spell": "hunters_mark", "caster": "hero", "caster_state": "hero", "spell_grant": "favored_enemy", "slot_resource": "feature", "verbal_component_available": true, "somatic_component_available": true, "target": "ally"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.spell_grant_uses.favored_enemy", "from": 2, "book": "free_casts_left"},
+        {"at": "hero.resources.spell_slot_1", "from": 2, "book": "slots_spent"}
+      ]}
+    ]
+  },
+  "ranger.favored_enemy/hit": {
+    "hero": {"level": 5, "abilities": {"dexterity": 16}, "holds": {"main_hand": "shortsword", "off_hand": null}},
+    "fight": true,
+    "wolf": {"damage_resistances": ["force"]},
+    "rolls": [[20, 15], [6, 4], [6, 2], [20, 15], [6, 5], [6, 3]],
+    "steps": [
+      {"do": [{"cast_spell": {"spell": "hunters_mark", "caster": "hero", "caster_state": "hero", "spell_grant": "favored_enemy", "slot_resource": "feature", "verbal_component_available": true, "somatic_component_available": true, "target": "wolf-1"}}, {"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "shortsword", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": false, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "wolf.hp", "equals": 33}
+      ]},
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "shortsword", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": false, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.hp", "equals": 25, "book": "extra_each"},
+        {"at": "wolf.damage_resistances", "equals": ["force"], "book": "type"}
+      ]}
+    ]
+  },
+  "ranger.favored_enemy/none-left": {
+    "hero": {"level": 1, "pools": {"spell_slot_1": [1, 2]}, "state": {"spell_grant_uses": {"favored_enemy": 2}}},
+    "ally": {"class": "fighter", "level": 1},
+    "steps": [
+      {"do": [{"cast_spell": {"spell": "hunters_mark", "caster": "hero", "caster_state": "hero", "spell_grant": "favored_enemy", "slot_resource": "feature", "verbal_component_available": true, "somatic_component_available": true, "target": "ally"}}, {"cast_spell": {"spell": "hunters_mark", "caster": "hero", "caster_state": "hero", "spell_grant": "favored_enemy", "slot_resource": "spell_slot_1", "verbal_component_available": true, "somatic_component_available": true, "target": "ally"}}], "shows": [
+        {"at": "did.0.status", "equals": "rejected"},
+        {"at": "did.1.status", "equals": "action_committed", "book": "can_cast"},
+        {"at": "hero.resources.spell_slot_1", "from": 1, "book": "slots_spent"}
+      ]}
+    ]
+  },
+  "ranger.favored_enemy/short-rest": {
+    "hero": {"level": 1, "state": {"spell_grant_uses": {"favored_enemy": 2}}},
+    "ally": {"class": "fighter", "level": 1},
+    "steps": [
+      {"do": [{"rest": "short"}, {"cast_spell": {"spell": "hunters_mark", "caster": "hero", "caster_state": "hero", "spell_grant": "favored_enemy", "slot_resource": "feature", "verbal_component_available": true, "somatic_component_available": true, "target": "ally"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "rejected"},
+        {"at": "hero.spell_grant_uses.favored_enemy", "from": 2, "book": "free_casts"}
+      ]}
+    ]
+  },
+  "ranger.favored_enemy/level-4": {
+    "hero": {"level": 4},
+    "ally": {"class": "fighter", "level": 1},
+    "steps": [
+      {"do": [{"cast_spell": {"spell": "hunters_mark", "caster": "hero", "caster_state": "hero", "spell_grant": "favored_enemy", "slot_resource": "feature", "verbal_component_available": true, "somatic_component_available": true, "target": "ally"}}, {"cast_spell": {"spell": "hunters_mark", "caster": "hero", "caster_state": "hero", "spell_grant": "favored_enemy", "slot_resource": "feature", "verbal_component_available": true, "somatic_component_available": true, "target": "ally"}}, {"cast_spell": {"spell": "hunters_mark", "caster": "hero", "caster_state": "hero", "spell_grant": "favored_enemy", "slot_resource": "feature", "verbal_component_available": true, "somatic_component_available": true, "target": "ally"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed", "counts": "free_casts"},
+        {"at": "did.1.status", "equals": "action_committed", "counts": "free_casts"},
+        {"at": "did.2.status", "equals": "rejected"}
+      ]}
+    ]
+  },
+  "ranger.favored_enemy/level-5": {
+    "hero": {"level": 5},
+    "ally": {"class": "fighter", "level": 1},
+    "steps": [
+      {"do": [{"cast_spell": {"spell": "hunters_mark", "caster": "hero", "caster_state": "hero", "spell_grant": "favored_enemy", "slot_resource": "feature", "verbal_component_available": true, "somatic_component_available": true, "target": "ally"}}, {"cast_spell": {"spell": "hunters_mark", "caster": "hero", "caster_state": "hero", "spell_grant": "favored_enemy", "slot_resource": "feature", "verbal_component_available": true, "somatic_component_available": true, "target": "ally"}}, {"cast_spell": {"spell": "hunters_mark", "caster": "hero", "caster_state": "hero", "spell_grant": "favored_enemy", "slot_resource": "feature", "verbal_component_available": true, "somatic_component_available": true, "target": "ally"}}, {"cast_spell": {"spell": "hunters_mark", "caster": "hero", "caster_state": "hero", "spell_grant": "favored_enemy", "slot_resource": "feature", "verbal_component_available": true, "somatic_component_available": true, "target": "ally"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed", "counts": "free_casts"},
+        {"at": "did.1.status", "equals": "action_committed", "counts": "free_casts"},
+        {"at": "did.2.status", "equals": "action_committed", "counts": "free_casts"},
+        {"at": "did.3.status", "equals": "rejected"}
+      ]}
+    ]
+  },
+  "ranger.favored_enemy/level-9": {
+    "hero": {"level": 9},
+    "ally": {"class": "fighter", "level": 1},
+    "steps": [
+      {"do": [{"cast_spell": {"spell": "hunters_mark", "caster": "hero", "caster_state": "hero", "spell_grant": "favored_enemy", "slot_resource": "feature", "verbal_component_available": true, "somatic_component_available": true, "target": "ally"}}, {"cast_spell": {"spell": "hunters_mark", "caster": "hero", "caster_state": "hero", "spell_grant": "favored_enemy", "slot_resource": "feature", "verbal_component_available": true, "somatic_component_available": true, "target": "ally"}}, {"cast_spell": {"spell": "hunters_mark", "caster": "hero", "caster_state": "hero", "spell_grant": "favored_enemy", "slot_resource": "feature", "verbal_component_available": true, "somatic_component_available": true, "target": "ally"}}, {"cast_spell": {"spell": "hunters_mark", "caster": "hero", "caster_state": "hero", "spell_grant": "favored_enemy", "slot_resource": "feature", "verbal_component_available": true, "somatic_component_available": true, "target": "ally"}}, {"cast_spell": {"spell": "hunters_mark", "caster": "hero", "caster_state": "hero", "spell_grant": "favored_enemy", "slot_resource": "feature", "verbal_component_available": true, "somatic_component_available": true, "target": "ally"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed", "counts": "free_casts"},
+        {"at": "did.1.status", "equals": "action_committed", "counts": "free_casts"},
+        {"at": "did.2.status", "equals": "action_committed", "counts": "free_casts"},
+        {"at": "did.3.status", "equals": "action_committed", "counts": "free_casts"},
+        {"at": "did.4.status", "equals": "rejected"}
+      ]}
+    ]
+  },
+  "ranger.favored_enemy/level-13": {
+    "hero": {"level": 13},
+    "ally": {"class": "fighter", "level": 1},
+    "steps": [
+      {"do": [{"cast_spell": {"spell": "hunters_mark", "caster": "hero", "caster_state": "hero", "spell_grant": "favored_enemy", "slot_resource": "feature", "verbal_component_available": true, "somatic_component_available": true, "target": "ally"}}, {"cast_spell": {"spell": "hunters_mark", "caster": "hero", "caster_state": "hero", "spell_grant": "favored_enemy", "slot_resource": "feature", "verbal_component_available": true, "somatic_component_available": true, "target": "ally"}}, {"cast_spell": {"spell": "hunters_mark", "caster": "hero", "caster_state": "hero", "spell_grant": "favored_enemy", "slot_resource": "feature", "verbal_component_available": true, "somatic_component_available": true, "target": "ally"}}, {"cast_spell": {"spell": "hunters_mark", "caster": "hero", "caster_state": "hero", "spell_grant": "favored_enemy", "slot_resource": "feature", "verbal_component_available": true, "somatic_component_available": true, "target": "ally"}}, {"cast_spell": {"spell": "hunters_mark", "caster": "hero", "caster_state": "hero", "spell_grant": "favored_enemy", "slot_resource": "feature", "verbal_component_available": true, "somatic_component_available": true, "target": "ally"}}, {"cast_spell": {"spell": "hunters_mark", "caster": "hero", "caster_state": "hero", "spell_grant": "favored_enemy", "slot_resource": "feature", "verbal_component_available": true, "somatic_component_available": true, "target": "ally"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed", "counts": "free_casts"},
+        {"at": "did.1.status", "equals": "action_committed", "counts": "free_casts"},
+        {"at": "did.2.status", "equals": "action_committed", "counts": "free_casts"},
+        {"at": "did.3.status", "equals": "action_committed", "counts": "free_casts"},
+        {"at": "did.4.status", "equals": "action_committed", "counts": "free_casts"},
+        {"at": "did.5.status", "equals": "rejected"}
+      ]}
+    ]
+  },
+  "ranger.favored_enemy/level-17": {
+    "hero": {"level": 17},
+    "ally": {"class": "fighter", "level": 1},
+    "steps": [
+      {"do": [{"cast_spell": {"spell": "hunters_mark", "caster": "hero", "caster_state": "hero", "spell_grant": "favored_enemy", "slot_resource": "feature", "verbal_component_available": true, "somatic_component_available": true, "target": "ally"}}, {"cast_spell": {"spell": "hunters_mark", "caster": "hero", "caster_state": "hero", "spell_grant": "favored_enemy", "slot_resource": "feature", "verbal_component_available": true, "somatic_component_available": true, "target": "ally"}}, {"cast_spell": {"spell": "hunters_mark", "caster": "hero", "caster_state": "hero", "spell_grant": "favored_enemy", "slot_resource": "feature", "verbal_component_available": true, "somatic_component_available": true, "target": "ally"}}, {"cast_spell": {"spell": "hunters_mark", "caster": "hero", "caster_state": "hero", "spell_grant": "favored_enemy", "slot_resource": "feature", "verbal_component_available": true, "somatic_component_available": true, "target": "ally"}}, {"cast_spell": {"spell": "hunters_mark", "caster": "hero", "caster_state": "hero", "spell_grant": "favored_enemy", "slot_resource": "feature", "verbal_component_available": true, "somatic_component_available": true, "target": "ally"}}, {"cast_spell": {"spell": "hunters_mark", "caster": "hero", "caster_state": "hero", "spell_grant": "favored_enemy", "slot_resource": "feature", "verbal_component_available": true, "somatic_component_available": true, "target": "ally"}}, {"cast_spell": {"spell": "hunters_mark", "caster": "hero", "caster_state": "hero", "spell_grant": "favored_enemy", "slot_resource": "feature", "verbal_component_available": true, "somatic_component_available": true, "target": "ally"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed", "counts": "free_casts"},
+        {"at": "did.1.status", "equals": "action_committed", "counts": "free_casts"},
+        {"at": "did.2.status", "equals": "action_committed", "counts": "free_casts"},
+        {"at": "did.3.status", "equals": "action_committed", "counts": "free_casts"},
+        {"at": "did.4.status", "equals": "action_committed", "counts": "free_casts"},
+        {"at": "did.5.status", "equals": "action_committed", "counts": "free_casts"},
+        {"at": "did.6.status", "equals": "rejected"}
+      ]}
+    ]
   }
 }
