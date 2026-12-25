@@ -12049,7 +12049,8 @@ dialog.app-dialog .tutorial-entry {
 .tactical-world.show-cover-info .tactical-geometry-name {
   display: none;
 }
-/* Bodies stack living over defeated, the acting body over the rest, and the one under the pointer on top. */
+/* Bodies stack living over dead, the acting body over the rest, and the one under the pointer on top. A dead
+   one never rises, so the living one on a shared spot is seen and picked. */
 .ruleset-map-panel .tactical-entity[data-defeated] {
   z-index: 5;
   filter: grayscale(1);
@@ -12067,11 +12068,10 @@ dialog.app-dialog .tutorial-entry {
 .tactical-entity[data-down] > .map-token-facing {
   display: none;
 }
-.map-token-down {
+.map-body-mark {
   position: absolute;
-  right: -7px;
-  bottom: -3px;
-  z-index: 2;
+  z-index: 9;
+  transform: translate(-50%, -50%);
   width: 16px;
   height: 16px;
   border: 1px solid var(--text-bright);
@@ -12080,19 +12080,22 @@ dialog.app-dialog .tutorial-entry {
   color: var(--text-bright);
   pointer-events: none;
 }
-.map-token-down path {
+.map-body-mark.beneath {
+  z-index: 5;
+}
+.map-body-mark path {
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
   stroke-linecap: round;
 }
-.map-token-down circle {
+.map-body-mark circle {
   fill: currentColor;
 }
-.ruleset-map-panel .tactical-entity.actor {
+.ruleset-map-panel .tactical-entity.actor:not([data-defeated]) {
   z-index: 7;
 }
-.ruleset-map-panel .tactical-entity:is(:hover, :focus-visible) {
+.ruleset-map-panel .tactical-entity:not([data-defeated]):is(:hover, :focus-visible) {
   z-index: 8;
 }
 .ruleset-map-panel .coordinate-world .tactical-entity .map-name-label {

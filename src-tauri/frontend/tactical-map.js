@@ -44,10 +44,11 @@
    *   querySelectorAll(selectors: string): NodeListOf<MapElement> } & HTMLElement} MapElement
    */
 
-  // A small lying figure, on the body of a creature that is down.
-  const DOWN_MARK =
-    '<svg class="map-token-down" viewBox="0 0 16 16" aria-hidden="true">' +
-    '<circle cx="4" cy="8" r="2"/><path d="M8 9h5M2.5 12.5h11"/></svg>';
+  // At the corner of a figure: a small lying figure for a creature that is down, a cross for a dead one.
+  const BODY_MARKS = {
+    down: '<circle cx="4" cy="8" r="2"/><path d="M8 9h5M2.5 12.5h11"/>',
+    dead: '<path d="M4 4l8 8M12 4l-8 8"/>',
+  };
 
   /** @param {JsonRecord} data */
   function tacticalDimensions(data, continuous = false) {
@@ -1018,7 +1019,7 @@
             const label = tacticalBodyName(item);
             const space = item.occupied_space;
             const posture = [
-              defeated ? 'defeated' : down,
+              defeated ? 'dead' : down,
               tacticalPostureText(item, data),
               continuous ? `at ${item.position.join(', ')} ${data.map.grid.unit}` : '',
               continuous && space
@@ -1047,7 +1048,6 @@
               )}${continuous ? coordinateBodyStyle(item, dimensions, view.zoom) : ''}">${mapTokenDecorations(surface, item)}<span class="map-token-label" aria-hidden="true">${escapeHtml(actorInitials(label))}</span>` +
               `<span class="map-name-label" aria-hidden="true"${nameSlot?.width ? ` style="--name-room:${nameSlot.width}px"` : ''}>` +
               `${escapeHtml(label)}</span>` +
-              (down ? DOWN_MARK : '') +
               (continuous && space?.status === 'unavailable'
                 ? '<span class="coordinate-space-warning" aria-hidden="true">Space unknown</span>'
                 : '') +
@@ -1198,6 +1198,7 @@
       geometry +
       objectives +
       entities +
+      (Array.isArray(data.entities) ? tacticalBodyMarks(data.entities, dimensions, continuous) : '') +
       (continuous && Array.isArray(selection.aim_point)
         ? `<span class="coordinate-point-marker" ` +
           `style="${tacticalPositionStyle(selection.aim_point, dimensions, 0.35)}" aria-hidden="true">+</span>`
@@ -1223,6 +1224,44 @@
         (networkReturns ? `<div class="network-return-list">${networkReturns}</div>` : '') +
         '</div></details>',
     );
+  }
+  // The marks of the dead and the downed lie over every figure's name, so a crowd doesn't hide them. Where
+  // somebody else's living figure stands on the spot, the mark goes beneath it: that one would seem to be dead.
+  /** @param {JsonRecord[]} entities @param {Dimensions} dimensions @param {boolean} continuous */
+  function tacticalBodyMarks(entities, dimensions, continuous) {
+    const bodies = entities.map((item) => ({
+      id: item.id,
+      dead: creatureDefeated(item.id),
+      x: ((item.position[0] - dimensions.lower[0]) / dimensions.cellSize) * 32,
+      y: ((item.position[1] - dimensions.lower[1]) / dimensions.cellSize) * 32,
+      half: continuous ? tacticalBodyHalf(item, dimensions) : 0.36 * 32,
+    }));
+    return bodies
+      .filter((body) => body.dead || creatureDownText(body.id))
+      .map((body) => {
+        const [x, y] = [body.x + body.half - 1, body.y + body.half - 5];
+        const beneath = bodies.some(
+          (other) =>
+            other !== body &&
+            !other.dead &&
+            Math.hypot(other.x - body.x, other.y - body.y) < Math.max(other.half, body.half),
+        );
+        const kind = body.dead ? 'dead' : 'down';
+        return (
+          `<svg class="map-body-mark${beneath ? ' beneath' : ''}" data-body-mark="${kind}" ` +
+          `data-mark-of="${escapeHtml(body.id)}" viewBox="0 0 16 16" aria-hidden="true" ` +
+          `style="left:${x}px;top:${y}px">${BODY_MARKS[kind]}</svg>`
+        );
+      })
+      .join('');
+  }
+  // Half a figure's height on the map, in world pixels.
+  /** @param {JsonRecord} item @param {Dimensions} dimensions @returns {number} */
+  function tacticalBodyHalf(item, dimensions) {
+    const scale = 32 / dimensions.cellSize;
+    if (item.occupied_space?.status === 'declared') return (item.occupied_space.diameter * scale) / 2;
+    if (item.footprint?.kind === 'circle') return item.footprint.radius * scale;
+    return Array.isArray(item.footprint?.half_extents) ? item.footprint.half_extents[1] * scale : 9;
   }
   // Occupied space uses the owner's declared diameter; physical clearance remains separate.
   /** @param {JsonRecord} entity @param {Dimensions} dimensions */
@@ -1430,14 +1469,7 @@
         item,
         x: ((item.position[0] - dimensions.lower[0]) / dimensions.cellSize) * 32,
         y: ((item.position[1] - dimensions.lower[1]) / dimensions.cellSize) * 32,
-        half:
-          item.occupied_space?.status === 'declared'
-            ? (item.occupied_space.diameter * 16) / dimensions.cellSize
-            : item.footprint?.kind === 'circle'
-              ? (item.footprint.radius * 32) / dimensions.cellSize
-              : Array.isArray(item.footprint?.half_extents)
-                ? (item.footprint.half_extents[1] * 32) / dimensions.cellSize
-                : 9,
+        half: tacticalBodyHalf(item, dimensions),
       }))
       // Living bodies, then the rest, so a defeated body's name gives way.
       .sort(

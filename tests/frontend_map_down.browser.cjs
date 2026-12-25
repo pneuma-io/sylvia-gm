@@ -15,24 +15,26 @@ const MAP = 'srd-coordinate-map';
 const shots = process.env.SYLVIA_DOWN_SHOTS;
 const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml' };
 
-/** The fight with six figures side by side; every one looks east. */
-function fight() {
+// Six figures side by side.
+const SIX = {
+  hero: ['Hero', { hp: 0, conditions: ['unconscious', 'prone'] }],
+  standing: ['Standing', { creature_kind: 'character' }],
+  sleeper: ['Sleeper', { conditions: ['unconscious'] }],
+  fallen: ['Fallen', { creature_kind: 'character', hp: 0, is_alive: false }],
+  guard: ['Guard', {}],
+  beaten: ['Beaten', { hp: 0 }],
+};
+
+/** The fight with these people, `[label, facts, position]` by id; every one looks east. */
+function fight(people = SIX) {
   const projection = structuredClone(fixture);
   const find = (renderer) => projection.surfaces.find((item) => item.renderer === renderer).data;
   const map = find('coordinate_map');
   const records = find('encounter').entities;
   const body = map.entities.find(({ id }) => id === 'hero');
-  const people = {
-    hero: ['Hero', { hp: 0, conditions: ['unconscious', 'prone'] }],
-    standing: ['Standing', { creature_kind: 'character' }],
-    sleeper: ['Sleeper', { conditions: ['unconscious'] }],
-    fallen: ['Fallen', { creature_kind: 'character', hp: 0, is_alive: false }],
-    guard: ['Guard', {}],
-    beaten: ['Beaten', { hp: 0 }],
-  };
-  map.entities = Object.entries(people).map(([id, [label, facts]], index) => {
+  map.entities = Object.entries(people).map(([id, [label, facts, position]], index) => {
     records[id] = { ...structuredClone(records[id] || records.guard), ...facts };
-    return { ...structuredClone(body), id, actor_ref: id, position: [index * 15 - 35, 0, 0], facing: [1, 0],
+    return { ...structuredClone(body), id, actor_ref: id, position: position || [index * 15 - 35, 0, 0], facing: [1, 0],
       display: { label, kind: 'unit', side: ['hero', 'standing', 'fallen'].includes(id) ? 'party' : 'enemy' } };
   });
   return projection;
@@ -83,30 +85,31 @@ test('standing, down and dead look and sound different on the map', { timeout: T
         const node = body.querySelector(selector);
         return node && getComputedStyle(node);
       };
-      const mark = body.querySelector('.map-token-down')?.getBoundingClientRect();
+      const drawn = document.querySelector(`[data-mark-of="${body.dataset.tacticalEntity}"]`);
+      const mark = drawn?.getBoundingClientRect();
       const box = body.getBoundingClientRect();
       return [body.dataset.tacticalEntity, {
         said: body.getAttribute('aria-label').split(/[,;] /)[1],
         // Beside the figure or on it, and big enough to see.
-        marked: Boolean(mark && mark.width >= 10 && mark.left < box.right && mark.top < box.bottom),
+        marked: mark && mark.width >= 10 && mark.left < box.right && mark.top < box.bottom ? drawn.dataset.bodyMark : '',
         lying: style('.map-token-label').transform !== 'none',
         faces: style('.map-token-facing')?.display !== 'none',
         struck: style('.map-name-label').textDecorationLine === 'line-through',
         grey: getComputedStyle(body).filter !== 'none',
       }];
     })));
-    const stands = { marked: false, lying: false, faces: true, struck: false, grey: false };
-    const down = { marked: true, lying: true, faces: false, struck: false, grey: false };
-    const dead = { ...stands, struck: true, grey: true };
+    const stands = { marked: '', lying: false, faces: true, struck: false, grey: false };
+    const down = { marked: 'down', lying: true, faces: false, struck: false, grey: false };
+    const dead = { ...stands, marked: 'dead', struck: true, grey: true };
     for (const id of ['standing', 'guard']) {
       const { said, ...look } = seen[id];
       assert.deepEqual(look, stands, id);
-      assert.doesNotMatch(said, /down|unconscious|defeated/, id);
+      assert.doesNotMatch(said, /down|unconscious|dead/, id);
     }
     assert.deepEqual(seen.hero, { said: 'down at 0 HP', ...down });
     assert.deepEqual(seen.sleeper, { said: 'unconscious', ...down });
-    assert.deepEqual(seen.fallen, { said: 'defeated', ...dead });
-    assert.deepEqual(seen.beaten, { said: 'defeated', ...dead });
+    assert.deepEqual(seen.fallen, { said: 'dead', ...dead });
+    assert.deepEqual(seen.beaten, { said: 'dead', ...dead });
 
     // The mark of a chosen target is still there on a creature that is down.
     const hero = map.locator('[data-tactical-entity="hero"]');
@@ -120,6 +123,57 @@ test('standing, down and dead look and sound different on the map', { timeout: T
       await map.screenshot({ path: path.join(shots, 'down-map-far.png') });
       await page.screenshot({ path: path.join(shots, 'down-page.png') });
     }
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('a dead creature can be told and a living one picked where they stand close', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
+    channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
+  try {
+    // One dead and one downed creature, each with a living neighbour on all eight sides whose name is long.
+    const people = {};
+    const crowd = (id, facts, x) => {
+      people[id] = [`Overgrown ${id}`, facts, [x, 0, 0]];
+      for (const dx of [-5, 0, 5]) for (const dy of [-5, 0, 5])
+        if (dx || dy) people[`${id}${dx}${dy}`] = ['Weathered Gatekeeper', {}, [x + dx, dy, 0]];
+    };
+    crowd('hero', { hp: 0, conditions: ['unconscious', 'prone'] }, -20);
+    crowd('beaten', { hp: 0 }, 20);
+    // And a living creature on the very spot of a dead one.
+    people.under = ['Under', { hp: 0 }, [0, 20, 0]];
+    people.standing = ['Standing', { creature_kind: 'character' }, [0, 20, 0]];
+    const { page, errors, map } = await open(browser, fight(people));
+    await map.locator('[data-tactical-entity="standing"]').scrollIntoViewIfNeeded();
+    if (shots) await map.screenshot({ path: path.join(shots, 'dead-crowd.png') });
+    // What the page draws on top at the middle and near the corners of each mark, once marks can be pointed at.
+    const over = await map.evaluate((panel) => {
+      const style = document.createElement('style');
+      style.textContent = '.map-body-mark, .map-name-label { pointer-events: auto !important }';
+      document.head.append(style);
+      const found = Object.fromEntries(['hero', 'beaten'].map((id) => {
+        const mark = panel.querySelector(`[data-mark-of="${id}"]`);
+        const box = mark.getBoundingClientRect();
+        return [id, [[0.5, 0.5], [0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]].every(([x, y]) =>
+          mark.contains(document.elementFromPoint(box.left + box.width * x, box.top + box.height * y)))];
+      }));
+      style.remove();
+      return found;
+    });
+    assert.deepEqual(over, { hero: true, beaten: true });
+
+    // The living one is on top, and stays there once the dead one had the pointer or the keyboard.
+    const picked = async () => map.evaluate((panel) => {
+      const box = panel.querySelector('[data-tactical-entity="under"]').getBoundingClientRect();
+      return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+        .closest('[data-tactical-entity]')?.dataset.tacticalEntity;
+    });
+    assert.equal(await picked(), 'standing');
+    await map.locator('[data-tactical-entity="under"]').focus();
+    assert.equal(await picked(), 'standing');
+    assert.match(await map.locator('[data-mark-of="under"]').getAttribute('class'), /\bbeneath\b/);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

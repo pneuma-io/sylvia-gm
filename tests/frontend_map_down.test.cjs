@@ -11,7 +11,7 @@ const fixture = JSON.parse(
   fs.readFileSync(path.join(__dirname, 'fixtures/srd-lite-combat-projection.json'), 'utf8'),
 );
 
-/** The hero's and the guard's figure, once `change` was made to the projection. */
+/** The hero's and the guard's figure and mark, once `change` was made to the projection. */
 function figures(/** @type {(entities: any, projection: any) => void} */ change) {
   const projection = structuredClone(fixture);
   const surface = (/** @type {string} */ renderer) =>
@@ -44,26 +44,32 @@ function figures(/** @type {(entities: any, projection: any) => void} */ change)
       button.match(/data-tactical-entity="([^"]+)"/)?.[1],
       {
         said: button.match(/aria-label="([^"]+)"/)?.[1].split(/[,;] /)[1],
-        down: / data-down=""/.test(button) && button.includes('class="map-token-down"'),
+        down: / data-down=""/.test(button),
         dead: / data-defeated=""/.test(button),
       },
-    ]),
+    ]).map(([id, look]) => {
+      // The mark is drawn beside the figures, over their names.
+      const [, beneath, mark] =
+        html.match(new RegExp(`class="map-body-mark( beneath)?" data-body-mark="(\\w+)" data-mark-of="${id}"`)) || [];
+      assert.equal(mark, look.dead ? 'dead' : look.down ? 'down' : undefined, id);
+      return [id, beneath ? { ...look, beneath: true } : look];
+    }),
   );
 }
 
 test('a creature at 0 hit points is down, a dead one is defeated, and a standing one is neither', () => {
   const standing = figures(() => {});
   assert.deepEqual([standing.hero.down, standing.hero.dead], [false, false]);
-  assert.doesNotMatch(standing.hero.said || '', /down|unconscious|defeated/);
+  assert.doesNotMatch(standing.hero.said || '', /down|unconscious|dead/);
 
   const down = figures(({ hero }) => Object.assign(hero, { hp: 0, conditions: ['unconscious', 'prone'] }));
   assert.deepEqual(down.hero, { said: 'down at 0 HP', down: true, dead: false });
   assert.equal(down.guard.down, false);
 
   const dead = figures(({ hero }) => Object.assign(hero, { hp: 0, is_alive: false, conditions: ['unconscious'] }));
-  assert.deepEqual(dead.hero, { said: 'defeated', down: false, dead: true });
+  assert.deepEqual(dead.hero, { said: 'dead', down: false, dead: true });
   const beaten = figures(({ guard }) => Object.assign(guard, { hp: 0, conditions: ['unconscious'] }));
-  assert.deepEqual(beaten.guard, { said: 'defeated', down: false, dead: true });
+  assert.deepEqual(beaten.guard, { said: 'dead', down: false, dead: true });
 });
 
 test('an unconscious creature is down while it still has hit points, whichever side it is on', () => {
@@ -94,4 +100,26 @@ test('a creature the map does not show, or whose record gives no hit points, sho
   assert.equal(unseen.hero.down, false);
   const unstated = figures(({ hero }) => { delete hero.hp; delete hero.conditions; });
   assert.equal(unstated.hero.down, false);
+});
+
+test('a mark that would sit on a living figure goes beneath it, so nobody living seems dead', () => {
+  const place = (/** @type {number[]} */ hero, /** @type {number[]} */ guard, /** @type {any} */ facts) =>
+    figures((entities, projection) => {
+      Object.assign(entities.guard, facts);
+      const { data } = projection.surfaces.find((/** @type {any} */ item) => item.renderer === 'coordinate_map');
+      for (const body of data.entities) {
+        if (body.id === 'hero') body.position = hero;
+        if (body.id === 'guard') body.position = guard;
+      }
+    });
+  const dead = { hp: 0 };
+  assert.deepEqual(place([0, 0, 0], [0, 0, 0], dead).guard, { said: 'dead', down: false, dead: true, beneath: true });
+  assert.deepEqual(place([5, 0, 0], [0, 0, 0], dead).guard, { said: 'dead', down: false, dead: true });
+  const both = figures(({ hero, guard }, projection) => {
+    Object.assign(hero, { hp: 0, is_alive: false });
+    Object.assign(guard, dead);
+    const { data } = projection.surfaces.find((/** @type {any} */ item) => item.renderer === 'coordinate_map');
+    for (const body of data.entities) body.position = [0, 0, 0];
+  });
+  assert.deepEqual([both.hero.beneath, both.guard.beneath], [undefined, undefined]);
 });
