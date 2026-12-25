@@ -25,6 +25,7 @@ pub mod rules_character_lines;
 pub mod rules_controls;
 mod rules_item_names;
 pub mod rules_panel_names;
+pub mod rules_map_sides;
 mod rules_resources;
 mod shipped_characters;
 pub mod state_draft;
@@ -208,6 +209,10 @@ pub const RULES: &[Rule] = &[
     Rule {
         code: "character_lines_invalid",
         requires: "a panel's character lines are well formed and read only the character, the definitions and the row",
+    },
+    Rule {
+        code: "map_sides_invalid",
+        requires: "the rule a map names for its creatures' sides is one of the runtime's and needs no input",
     },
     Rule {
         code: "shipped_item_unnamed",

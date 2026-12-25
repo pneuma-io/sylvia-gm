@@ -19,6 +19,7 @@ pub mod direct_actions;
 pub mod guided;
 pub mod knowledge;
 pub mod lifecycle;
+mod map_sides;
 pub mod narration;
 pub mod narration_attempts;
 pub mod options;

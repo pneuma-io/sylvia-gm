@@ -1248,6 +1248,51 @@ impl PlayerActionChecker {
         json_safe(&value).ok()
     }
 
+    /// The texts in each list `names` names, as the runtime's tool `rule` leaves them after running on a
+    /// copy of the campaign. `None` when it can't run or sets no such list.
+    pub fn lists<const N: usize>(
+        &self,
+        rule: &str,
+        names: [&str; N],
+        seen: &Seen,
+    ) -> Option<[Vec<String>; N]> {
+        let context = self.run_on_a_copy(rule, &JsonMap::new(), seen)?;
+        let mut lists = [const { Vec::new() }; N];
+        for (list, name) in lists.iter_mut().zip(names) {
+            let Value::List(items) = context.get(name)? else { return None };
+            *list = items.iter().map(Value::to_str).collect();
+        }
+        Some(lists)
+    }
+
+    /// What the runtime's tool `rule` leaves in `name` after running with `inputs` on a copy of the
+    /// campaign. `None` when it can't run or leaves nothing there.
+    pub fn left_in(&self, rule: &str, inputs: &JsonMap, name: &str, seen: &Seen) -> Option<Json> {
+        json_safe(self.run_on_a_copy(rule, inputs, seen)?.get(name)?).ok()
+    }
+
+    /// The variables the tool `rule` leaves. The copy is thrown away, and a rule that rolls, asks or
+    /// fails gives `None`.
+    fn run_on_a_copy(&self, rule: &str, inputs: &JsonMap, seen: &Seen) -> Option<Dict> {
+        let host = self.0.host();
+        let mut bridge = seen.bridge(&self.0.package_id).ok()?;
+        let bound = runtime_parameters(host.tool(rule)?, &dict_of(inputs), &bridge, false).ok()?;
+        let budget = ExecutionBudget { preflight_only: true, ..ExecutionBudget::default() };
+        let run = execute_tool(
+            rule,
+            &bound,
+            &*host,
+            Some(&mut bridge),
+            Combat::Bridge,
+            Some(&budget),
+            &mut Dice::new(),
+            None,
+            None,
+            NestedMode::Preflight,
+        );
+        run.ok().filter(|result| result.success).map(|result| result.context)
+    }
+
     /// The decision for these inputs. `open` names the inputs the player hasn't picked yet (an
     /// option's check): what reads one of them is left to the check on the pick.
     pub fn decide(&self, parameters: &JsonMap, seen: &Seen, open: &BTreeSet<String>) -> PlayerDecision {

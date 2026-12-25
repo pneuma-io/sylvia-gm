@@ -322,6 +322,7 @@ fn panels_on(
         .collect();
     super::character_lines::fill(&mut linked, store, &snapshot.state, &available_tools)?;
     super::panel_names::fill(&mut linked, store, campaign_id, &available_tools)?;
+    super::map_sides::fill(&mut linked, &snapshot.state, &available_tools);
     let response_available = actions_available;
     let control_scope =
         super::direct_actions::player_control_scope(store, &snapshot.state).map_err(ActionError::from)?;
