@@ -691,6 +691,19 @@ to the second rank, where a sailor's training is a list of `{id, rank}`:
 granted_when: lookup(actor_state.training, 'id', 'pilot', 'rank', 0) >= 2
 ```
 
+`keys(object)` lists an object's field names in alphabetical order, so a rule can go through an object
+whose names it doesn't know. Null gives an empty list. An object of more than 1024 fields, or anything
+that isn't an object, is refused. For example, a ferry's cargo is an object of counts by the name of each
+thing aboard:
+
+```yaml
+for_each:
+  collection: keys(actor_state.cargo)
+  as: _thing
+  do:
+  - increment: {field: _aboard, amount: "actor_state.cargo[_thing]"}
+```
+
 A value a tool, a procedure or a character's creation rules writes is a formula or plain text.
 **Text is a formula when it reads a name its rule has**; anything else is the text itself. A rule
 has the inputs it declares or is passed, the names its steps set, the names it compares with

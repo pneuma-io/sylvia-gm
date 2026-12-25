@@ -124,10 +124,10 @@ mod before {
         "completions",
     ];
 
-    /// 0.4.1's functions, and those the language has gained since: `if` (D229), `lookup` (D243) and `value_or`.
+    /// 0.4.1's functions, and those the language has gained since: `if` (D229), `lookup` (D243), `value_or` and `keys`.
     pub fn function_whitelist() -> Vec<&'static str> {
         let mut names: Vec<&'static str> =
-            ["max", "min", "abs", "floor", "ceil", "len", "lookup", "merge", "if", "value_or"]
+            ["max", "min", "abs", "floor", "ceil", "len", "lookup", "merge", "if", "value_or", "keys"]
                 .into_iter()
                 .chain(COLLECTION_FUNCTIONS)
                 .collect();

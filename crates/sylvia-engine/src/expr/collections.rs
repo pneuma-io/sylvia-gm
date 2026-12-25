@@ -119,6 +119,20 @@ pub fn total(value: &Value) -> Result<Value, EngineError> {
     }
 }
 
+/// An object's field names in alphabetical order, so a saved and reopened object lists them alike.
+/// Null has none.
+pub fn keys(object: &Value) -> Result<Value, EngineError> {
+    match object {
+        Value::None => Ok(Value::list(Vec::new())),
+        Value::Dict(fields) if fields.len() <= LIMIT => {
+            let mut names: Vec<&str> = fields.keys().map(|name| name.as_str()).collect();
+            names.sort_unstable();
+            Ok(Value::list(names.into_iter().map(Value::str).collect()))
+        }
+        _ => Err(value_error("A bounded object is required")),
+    }
+}
+
 /// `field` of the first record in `list` whose `key` equals `value`. `default` when `list` is null,
 /// no record matches or the matching one has no such field.
 pub fn lookup(

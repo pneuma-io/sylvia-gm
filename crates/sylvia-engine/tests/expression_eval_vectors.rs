@@ -66,7 +66,12 @@ fn a_record_is_looked_up_in_a_list() {
             Err("Error calling lookup(): lookup() missing 1 required positional argument: 'default'"),
         ),
     ];
-    let vars = tagged::decode_dict(&crew);
+    each_gives(&crew, &cases);
+}
+
+/// Each expression, with `vars` to read, with its value or the message it is refused with.
+fn each_gives(vars: &Json, cases: &[(&str, Result<Json, &str>)]) {
+    let vars = tagged::decode_dict(vars);
     let (empty, none) = (tagged::decode_dict(&json!({})), Value::None);
     for (text, expected) in cases {
         let ctx = EvalContext {
@@ -81,10 +86,33 @@ fn a_record_is_looked_up_in_a_list() {
         };
         let answer = evaluate_expression(text, &ctx);
         match expected {
-            Ok(value) => assert_eq!(tagged::encode(&answer.unwrap()), value, "{text}"),
-            Err(message) => assert_eq!(answer.unwrap_err().message(), message, "{text}"),
+            Ok(value) => assert_eq!(&tagged::encode(&answer.unwrap()), value, "{text}"),
+            Err(message) => assert_eq!(&answer.unwrap_err().message(), message, "{text}"),
         }
     }
+}
+
+/// `keys`: an object's field names, in one order however the object was written.
+#[test]
+fn an_objects_field_names_are_listed() {
+    let holds = json!({
+        "cargo": {"tar": 2, "+1 Anchor": 1, "Rope": 0}, "same": {"Rope": 0, "tar": 2, "+1 Anchor": 1},
+        "bare": {}, "absent": null, "crew": ["cook"],
+        "many": (0..1025).map(|n| (n.to_string(), json!(n))).collect::<serde_json::Map<_, _>>()
+    });
+    let not_an_object = "Error calling keys(): A bounded object is required";
+    let cases = [
+        ("keys(cargo)", Ok(json!(["+1 Anchor", "Rope", "tar"]))),
+        ("keys(cargo) == keys(same)", Ok(json!(true))),
+        ("keys(bare)", Ok(json!([]))),
+        ("keys(absent)", Ok(json!([]))),
+        ("keys(crew)", Err(not_an_object)),
+        ("keys('cargo')", Err(not_an_object)),
+        ("keys(3)", Err(not_an_object)),
+        ("keys(many)", Err(not_an_object)),
+        ("keys()", Err("Error calling keys(): keys() missing 1 required positional argument: 'object'")),
+    ];
+    each_gives(&holds, &cases);
 }
 
 /// The first failure for each expression prefix, so one bug does not hide the others.
