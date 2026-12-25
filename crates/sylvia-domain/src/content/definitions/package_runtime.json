@@ -1722,7 +1722,7 @@
           "picks": {
            "type": "object",
            "minProperties": 1,
-           "maxProperties": 4,
+           "maxProperties": 8,
            "description": "Inputs of the tool this use needs picked, each with where its values come from, as a control's choices: from (with label), range or text.",
            "propertyNames": {
             "type": "string",
