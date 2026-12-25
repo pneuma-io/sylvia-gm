@@ -1141,10 +1141,13 @@
   });
   /**
    * The movement left to the creature whose turn it is. Rules that charge a turn's costs keep it on
-   * the creature; older ones kept it on the fight.
+   * the creature; older ones kept it on the fight. A creature whose Speed is 0 has none, whatever its
+   * count says: the count waits for when it can move again. The rules name the condition that stops it,
+   * or say only that something does.
    * @param {JsonRecord | null | undefined} combat @returns {number | undefined}
    */
   function movementLeft(combat) {
+    if (combat?.active_actor_speed_zero) return 0;
     const own = combat?.active_actor ? projectedActorEntity(combat.active_actor)?.movement_remaining : undefined;
     return [own, combat?.movement_remaining].find((left) => Number.isFinite(left));
   }
@@ -1404,6 +1407,10 @@
       if (!(combat.turn_active && combat.active_actor === actorId)) return 'Not your turn.';
       if (economy === 'action' && combat.action_available === false) return 'Action used.';
       if (economy === 'bonus_action' && entity.bonus_action_available === false) return 'Bonus action used.';
+      const stopped = combat.active_actor_speed_zero;
+      if (economy === 'movement' && stopped) {
+        return typeof stopped === 'string' ? `${stopped}: Speed is 0.` : 'Speed is 0.';
+      }
       if (economy === 'movement' && (movementLeft(combat) ?? 1) <= 0) return 'No movement left.';
     }
     if (fighting && actorId && economy === 'reaction' && entity.reaction_available === false) return 'Reaction used.';
