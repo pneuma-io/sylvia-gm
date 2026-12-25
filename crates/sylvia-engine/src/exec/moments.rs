@@ -13,8 +13,8 @@ use std::collections::BTreeMap;
 
 use super::bridge::StateBridge;
 use super::context::ExecutionContext;
-use super::effects::resolve_value;
 use super::error::ExecError;
+use super::template::resolve_value;
 use crate::expr::value::{numeric, numeric_cmp, Dict, Value};
 use crate::expr::{ops, EvalError};
 use crate::ruleset::character_features::{
