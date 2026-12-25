@@ -53023,6 +53023,9 @@ tools:
         message: One d{_rest_die} Hit Die was spent; Short Rest healing was applied.
     metadata:
       model_behavior: resolves_player_intent
+      player_controls:
+        confirmation: none
+        response: automatic
       category: recovery
       result_card:
         version: 1
@@ -55883,6 +55886,18 @@ tools:
       player_controls:
         confirmation: required
         response: automatic
+        preview:
+          version: 1
+          title:
+            path: parameters.kind
+            labels:
+              short: Short Rest
+              long: Long Rest
+          subtitle:
+            path: parameters.kind
+            labels:
+              short: 1 hour passes for the whole party.
+              long: 8 hours pass for the whole party.
       result_card:
         version: 1
         footprint: compact
