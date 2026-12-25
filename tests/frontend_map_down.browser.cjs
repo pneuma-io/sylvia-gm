@@ -68,7 +68,7 @@ async function open(browser, projection) {
           revision: command.expected_revision, results: command.requests.map(() => ({ available: true })) }),
       } });
     api.ensureSessionActivity({ sessionId: 'gm', sessionRole: 'dm', campaignId: projection.campaign_id });
-    api.state.tacticalSelections[map] = { actor: 'standing', target: 'hero' };
+    api.state.tacticalSelections[map] = { actor: 'hero', target: 'sleeper' };
     api.wireControls(); api.initSidebarResize(); api.showSessionView();
     api.renderRulesetPanelProjection(projection); api.renderSidebarState();
   }, { projection, map: MAP });
@@ -112,9 +112,10 @@ test('standing, down and dead look and sound different on the map', { timeout: T
     assert.deepEqual(seen.beaten, { said: 'dead', ...dead });
 
     // The mark of a chosen target is still there on a creature that is down.
-    const hero = map.locator('[data-tactical-entity="hero"]');
-    assert.match(await hero.getAttribute('class'), /\btarget\b/);
-    assert.notEqual(await hero.evaluate((body) => getComputedStyle(body, '::after').content), 'none');
+    const sleeper = map.locator('[data-tactical-entity="sleeper"]');
+    assert.match(await sleeper.getAttribute('class'), /\btarget\b/);
+    assert.notEqual(await sleeper.evaluate((body) => getComputedStyle(body, '::after').content), 'none');
+    assert.equal(await map.getByRole('button', { name: /^Sleeper, unconscious/ }).count(), 1);
     assert.equal(await map.getByRole('button', { name: /^Hero, down at 0 HP/ }).count(), 1);
     if (shots) {
       await map.screenshot({ path: path.join(shots, 'down-map.png') });
