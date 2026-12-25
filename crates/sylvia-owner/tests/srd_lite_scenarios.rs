@@ -7700,14 +7700,20 @@ fn a_level_chosen_on_the_card_applies_with_one_press() {
                 rolling,
                 json!([receipt(json!(["gives"]), gives(json!("11 to 18"), json!("2 to 9"))), still_level_1]),
             ),
-            // Another class keeps no answer that only a bard gives.
+            // Another class keeps the answers it asks for too, such as Expertise, and drops a bard's spells.
             neris_card(
                 other_class,
                 json!([
                     receipt(json!(["ready"]), json!(false)),
-                    receipt(json!(["picks", "class"]), json!("rogue")),
-                    receipt(json!(["picks", "hit_points"]), json!("fixed")),
-                    receipt(json!(["missing"]), json!(["choice.languages", "choice.expertise"]))
+                    receipt(
+                        json!(["picks"]),
+                        json!({"class": "rogue", "hit_points": "fixed",
+                                                     "choice": {"expertise": ["performance", "persuasion"]}})
+                    ),
+                    receipt(
+                        json!(["missing"]),
+                        json!(["choice.languages", "choice.weapon_mastery", "choice.multiclass_skill"])
+                    )
                 ]),
             ),
             neri_takes_bard_2(&bard),
