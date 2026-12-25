@@ -3660,7 +3660,8 @@
       container,
       () => {
         panelChecks = checkButtons();
-        if (state.activeSessionId) void followButtons(projection.campaign_id, state.activeSessionId);
+        const { activeCampaignId, activeSessionId } = state;
+        if (activeCampaignId && activeSessionId) void followButtons(activeCampaignId, activeSessionId);
       },
       () =>
         !state.panelCommitPending &&
