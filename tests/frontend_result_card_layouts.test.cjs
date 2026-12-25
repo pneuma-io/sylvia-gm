@@ -152,6 +152,24 @@ test('only same-kind records about different creatures, with nothing shown betwe
   assert.deepEqual(merge([rest('Neri Vale', 6), refused]), ['<card>', '<card>']);
 });
 
+test('a turn end shows the card of each roll it finished, in the order they happened', () => {
+  const step = (card) => ({ tool: 'finish', result_card: card && { version: 1, details: [], actions: [], ...card } });
+  const landed = { title: 'Fall', footprint: 'compact', summary: [row('Outcome', 'Landed')] };
+  const markup = (result) => toolResultMarkup({ action_id: 'turn-end', result: { status: 'committed', ...result } },
+    ' data-chronology-key="turn-end"');
+  const html = markup({ activity_label: 'End turn', resolved_first: [step(attack('Miss')), step(null)], resolved_after: [step(landed)] });
+  assert.deepEqual(html.match(/data-chronology-key="[^"]*"/g), ['data-chronology-key="turn-end-step-0"', 'data-chronology-key="turn-end-step-1"']);
+  assert.ok(html.indexOf('Training Guard') < html.indexOf('Landed'));
+  assert.match(html, /class="result-die"/, 'the roll shows');
+  // The turn end's own card stands between them, and only it can have buttons.
+  const button = { label: 'Again', tool: 'attack', parameters: {} };
+  const own = markup({ result_card: { version: 1, details: [], actions: [], title: 'Turn over', summary: [row('Next', 'Wolf')] },
+    resolved_first: [step({ ...attack('Hit'), actions: [button] })], resolved_after: [step(landed)] });
+  assert.ok(own.indexOf('Training Guard') < own.indexOf('Turn over') && own.indexOf('Turn over') < own.indexOf('Landed'));
+  assert.doesNotMatch(own, /Again/, "a finished step's card has no buttons");
+  assert.equal(markup({ activity_label: 'End turn' }), '', 'a turn end that finished nothing shows nothing');
+});
+
 test('an action whose rule was partly left out says so, on its card or on a line of its own', () => {
   const sentence = 'Part of this rule couldn’t be worked out. The action went ahead.';
   const told = (card) => ({ status: 'committed', result: { status: 'committed',

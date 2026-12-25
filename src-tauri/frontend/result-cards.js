@@ -557,10 +557,43 @@
    */
   const partNotWorkedOut = (content) => Boolean(content?.result?.part_not_worked_out);
   /**
+   * The cards of the steps an action finished on its way, such as an attack left open when a turn ends: those
+   * finished before it, and those it opened and finished after.
+   * @param {ToolContent | null | undefined} content
+   * @returns {{ before: JsonRecord[], after: JsonRecord[] }}
+   */
+  function finishedStepCards(content) {
+    const cards = (/** @type {unknown} */ steps) =>
+      (Array.isArray(steps) ? steps : []).map((step) => step?.result_card).filter((card) => card != null);
+    return { before: cards(content?.result?.resolved_first), after: cards(content?.result?.resolved_after) };
+  }
+  /**
+   * What a saved result shows in the story: its own card, between the cards of the steps it finished.
+   * @param {ToolContent | null | undefined} content
+   * @param {string} key  the chronology attributes of the result's own card
+   */
+  function toolResultMarkup(content, key) {
+    const { before, after } = finishedStepCards(content);
+    // A step's buttons belong to the action that saved the card, which a finished step has not got.
+    const step = (/** @type {JsonRecord} */ card, /** @type {number} */ index) => {
+      const stepKey = key.replace(/"\s*$/, `-step-${index}"`);
+      return rulesetCardMarkup({ ...card, actions: [] }, stepKey) ?? unreadableCardMarkup(stepKey);
+    };
+    return [
+      ...before.map(step),
+      ownResultMarkup(content, key),
+      ...after.map((card, index) => step(card, before.length + index)),
+    ].join('');
+  }
+  /** @param {string} key */
+  function unreadableCardMarkup(key) {
+    return applicationResultMarkup({ feedback: true, summary: 'The saved Ruleset result cannot be displayed.' }, key);
+  }
+  /**
    * @param {ToolContent | null | undefined} content
    * @param {string} key  the card's chronology attributes
    */
-  function toolResultMarkup(content, key) {
+  function ownResultMarkup(content, key) {
     const aside = questionsSetAsideMarkup(content?.result, key);
     // An action that did not happen has no result of its own to show.
     if (content?.result?.set_aside?.action === 'dropped') return aside;
@@ -639,8 +672,7 @@
     }
     const presentation = toolPresentation(content || {});
     if (presentation) return applicationResultMarkup(presentation, key);
-    if (savedCard !== undefined && savedCard !== null)
-      return applicationResultMarkup({ feedback: true, summary: 'The saved Ruleset result cannot be displayed.' }, key);
+    if (savedCard !== undefined && savedCard !== null) return unreadableCardMarkup(key);
     return '';
   }
   /**
@@ -653,6 +685,8 @@
     if (partNotWorkedOut(content)) return null;
     const card = content?.result?.result_card;
     if (!resultCardValid(card) || card.equation || card.equations || card.actions.length) return null;
+    const steps = finishedStepCards(content);
+    if (steps.before.length || steps.after.length) return null;
     if (['rejected', 'failed', 'error', 'pending'].includes(String(content?.status || ''))) return null;
     if (questionsSetAsideMarkup(content?.result, '')) return null;
     const subject = card.summary.find(
@@ -1333,6 +1367,7 @@
   // ---- Public API ----
   window.SylviaResultCards = {
     applicationResultMarkup,
+    finishedStepCards,
     groupedResultCardMarkup,
     packageActivityLabel,
     partNotWorkedOut,

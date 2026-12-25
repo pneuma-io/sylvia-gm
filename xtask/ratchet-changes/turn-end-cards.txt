@@ -1,0 +1,2 @@
+# The played test of a turn's end finishing a roll sets up a fight in the bundled ruleset: its creature, weapon and spell calls.
+ruleset-names tests +40
