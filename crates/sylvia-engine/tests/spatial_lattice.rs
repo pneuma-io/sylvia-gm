@@ -41,8 +41,18 @@ fn lattice(width: f64, taken: &[(&str, f64)]) -> Json {
 }
 
 fn ask(scene: &AdmittedSpatialScene, origin: [f64; 3], lattice: Json) -> Json {
-    let query = json!({"kind": "placement", "map_id": "field", "moving_entity_id": "mover", "origin": origin,
-        "exclude_entity_ids": [], "max_candidates": 100, "lattice": lattice,
+    ask_for("mover", scene, origin, lattice, &[])
+}
+
+fn ask_for(
+    mover: &str,
+    scene: &AdmittedSpatialScene,
+    origin: [f64; 3],
+    lattice: Json,
+    left_out: &[&str],
+) -> Json {
+    let query = json!({"kind": "placement", "map_id": "field", "moving_entity_id": mover, "origin": origin,
+        "exclude_entity_ids": left_out, "max_candidates": 100, "lattice": lattice,
         "metadata_filter": {"key": "", "value": "", "missing_matches": true}});
     let query = admit_spatial_query(scene, &query).expect("an admissible query");
     let result = Json::Object(resolve_spatial_query(scene, &query).expect("a resolved query"));
@@ -166,6 +176,29 @@ fn a_point_on_a_surface_keeps_its_place_on_that_level() {
     assert_eq!(place(&ask(&ledge, [60.0, 50.5, 0.0], level.clone())), [62.5, 52.5, 0.0]);
     level["reach"] = json!(2.4);
     assert_eq!(why(&ask(&ledge, [50.5, 52.5, 0.0], level)), "surface");
+}
+
+#[test]
+fn fifteen_bodies_on_one_point_each_get_a_place_of_their_own_in_120_looks() {
+    let ids: Vec<String> = (0..15).map(|index| format!("body-{index:02}")).collect();
+    let point = [50.0, 50.0, 0.0];
+    let mut places: Vec<[f64; 3]> = Vec::new();
+    let mut looks = 0;
+    for (index, id) in ids.iter().enumerate() {
+        // Those not placed yet all stand on the point, and are left out.
+        let at = |other: usize| places.get(other).copied().unwrap_or(point);
+        let bodies: Vec<(&str, [f64; 3])> =
+            ids.iter().enumerate().map(|(other, id)| (id.as_str(), at(other))).collect();
+        let taken: Vec<(&str, f64)> = ids[..index].iter().map(|id| (id.as_str(), 5.0)).collect();
+        let waiting: Vec<&str> = ids[index + 1..].iter().map(String::as_str).collect();
+        let result = ask_for(id, &scene(&bodies, &[]), point, lattice(5.0, &taken), &waiting);
+        let found = place(&result);
+        assert!(!places.contains(&found), "{id} has a square of its own");
+        looks += result["examined"].as_u64().unwrap();
+        places.push(found);
+    }
+    // The nth body passes over the n - 1 places already taken.
+    assert_eq!(looks, 120);
 }
 
 #[test]
