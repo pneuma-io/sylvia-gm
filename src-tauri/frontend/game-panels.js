@@ -915,7 +915,7 @@
       return otherTurnReason() || 'Sylvia is responding. Actions return when the reply ends.';
     if (state.panelCommitPending || panelIntentPending()) return 'Sending your last action…';
     if (pendingPanelCommand()) return 'An earlier action is still being confirmed. Retry or dismiss it first.';
-    if (state.sequencePending) return 'Finishing queued actions.';
+    if (state.sequencePending) return 'Sylvia is running your queued actions.';
     if (campaignDisplayPending()) return 'The campaign is still loading.';
     return '';
   }

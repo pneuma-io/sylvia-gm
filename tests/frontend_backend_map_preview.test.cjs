@@ -85,6 +85,15 @@ test('a preview still being checked says why while Sylvia is busy instead of loo
   const busy = api.renderTacticalGridPanel(surface.data, surface.id);
   assert.match(busy, /Sending your last action…/);
   assert.doesNotMatch(busy, /Checking Move preview/);
+  // The answer comes in while the queued move is still being worked out.
+  api.state.panelIntentPending = null;
+  api.state.sequencePending = {};
+  api.state.panelActionChecks.set(api.panelActionCheckKey(surface, action), { available: true });
+  const running = api.renderTacticalGridPanel(surface.data, surface.id);
+  assert.match(running, /Sylvia is running your queued actions\./);
+  assert.doesNotMatch(running, /Preview only/);
+  api.state.sequencePending = false;
+  assert.match(api.renderTacticalGridPanel(surface.data, surface.id), /Preview only/);
 });
 
 test('unavailable and stale records do not draw overlays or execute during selection', () => {

@@ -37,7 +37,7 @@ test('Player-facing disabled reasons preserve the native reason while replacing 
 
 test('Roster preferred height includes controlled entity-only characters',()=>{const {api,projection}=setup();const party=projection.surfaces.find(s=>s.renderer==='party');assert.equal(party.data.participants.length,1);assert.equal(api.panelSize(party),300);});
 
-test('An admitted action without a declared preview makes the cost gap explicit',()=>{const {api,surface}=setup();const action=surface.actions.find(a=>a.id==='stance-standing');api.state.tacticalViews[surface.id].previewActionId=action.id;api.state.panelActionChecks.set(api.panelActionCheckKey(surface,action),{available:true,preview:null,map_preview:null});assert.match(api.tacticalPreviewMarkup(surface,api.state.tacticalViews[surface.id]),/Cost preview unavailable/);});
+test('An admitted action without a declared preview makes the cost gap explicit',()=>{const {api,surface}=setup();Object.assign(api.state,{activeSessionId:'gm',activeSessionRole:'dm'});const action=surface.actions.find(a=>a.id==='stance-standing');api.state.tacticalViews[surface.id].previewActionId=action.id;api.state.panelActionChecks.set(api.panelActionCheckKey(surface,action),{available:true,preview:null,map_preview:null});assert.match(api.tacticalPreviewMarkup(surface,api.state.tacticalViews[surface.id]),/Cost preview unavailable/);});
 
 
 test('coordinate Tab entry retains Map tools and focus only in the same campaign, session and panel', async () => {

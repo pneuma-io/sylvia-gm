@@ -93,6 +93,11 @@
       })),
     };
   }
+  // Whether Execute has been pressed and the queue's steps are being run now.
+  /** @param {ActionQueue | null | undefined} queue */
+  function queueRunning(queue) {
+    return Boolean(state.sequencePending) && ['ready', 'running'].includes(queue?.status);
+  }
   /** @param {JsonRecord | null | undefined} projection */
   function queueProjection(projection) {
     if (!projection || projection.loading) {
@@ -126,6 +131,7 @@
     const data = {
       queue: queueView(),
       busy: Boolean(lane?.pending || state.sequencePending || selectedSessionIsWorking() || campaignDisplayPending()),
+      running: queueRunning(state.actionSequence),
       note: droppedNote(),
     };
     surfaces.push({
@@ -343,7 +349,7 @@
       ? `Cast ${spell.replace(/[_-]+/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())}`
       : step.label || 'an action';
   }
-  /** @param {Set<string>} [previousSteps] @param {{ queue: ActionQueue | null, busy: boolean, note?: string } | null} [view] */
+  /** @param {Set<string>} [previousSteps] @param {{ queue: ActionQueue | null, busy: boolean, note?: string, running?: boolean } | null} [view] */
   function sequenceMarkup(previousSteps = new Set(), view = null) {
     if (
       state.activeSessionRole !== 'dm' ||
@@ -356,6 +362,8 @@
     const queue = value?.session_id === state.activeSessionId ? value : null;
     const busy = view?.busy || state.sequencePending || selectedSessionIsWorking() || campaignDisplayPending();
     const steps = queue?.steps || [];
+    const running = view ? view.running === true : queueRunning(queue);
+    const runningStep = running ? steps.find((step) => step.status === 'pending') : null;
     const pending = steps.filter((step) => step.status !== 'committed').length;
     const multipleActors = new Set(steps.map((step) => step.actor).filter(Boolean)).size > 1;
     const stepReason = (/** @type {QueueStep} */ step) =>
@@ -476,7 +484,9 @@
               ? 'Awaiting choice'
               : step.status === 'executing'
                 ? 'Sending'
-                : 'Pending';
+                : step === runningStep
+                  ? 'Running'
+                  : 'Pending';
         const detail = [
           multipleActors ? step.actor_name : null,
           step.selection?.target ? `Target: ${targetLabel(step.selection.target)}` : '',
@@ -538,9 +548,11 @@
       <div class="sequence-heading"${steps.length ? '' : ' hidden'}><span class="sequence-count" aria-label="${pending} queued actions">${pending}</span><span>queued</span>${
         steps.some((step) => step.status === 'executing')
           ? '<small class="sequence-note">Sending · waiting for Sylvia’s confirmation</small>'
-          : steps.some((step) => step.status === 'pending') && queue?.status === 'ready'
-            ? '<small class="sequence-note">Not run yet. Sylvia checks each action again when you press Execute.</small>'
-            : ''
+          : runningStep
+            ? '<small class="sequence-note">Running now. A long move can take a while to work out.</small>'
+            : steps.some((step) => step.status === 'pending') && queue?.status === 'ready'
+              ? '<small class="sequence-note">Not run yet. Sylvia checks each action again when you press Execute.</small>'
+              : ''
       }</div>
       ${fightOver ? '<p class="sequence-stale" role="status">The fight is over, so these queued actions can’t run.</p>' : ''}
       <ol class="sequence-cards" aria-label="Actions in execution order" ${rows ? 'tabindex="0"' : ''}>${rows}</ol>

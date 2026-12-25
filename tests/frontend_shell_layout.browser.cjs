@@ -699,8 +699,21 @@ test('queue badge truth and reveal, initial framing, map overview and preview-on
     await setSteps(['committed', 'pending'], 'failed');
     assert.equal(await page.locator('#queue-badge').getAttribute('aria-label'), '1 queued · needs review · show queue');
     assert.equal(await page.locator('.sequence-note').count(), 0, 'a stopped queue is not described as ready to run');
-    // The rules stopped the run for the GM: while she settles it there is nothing to review.
     const badge = () => page.locator('#queue-badge').getAttribute('aria-label');
+    const run = (pending) => page.evaluate((pending) => {
+      const api = window.layoutTest;
+      api.state.sequencePending = pending;
+      api.renderRulesetPanelProjection(api.state.panelProjection);
+    }, pending);
+    await setSteps(['committed', 'pending', 'pending']);
+    await run({});
+    assert.equal(await badge(), '2 queued · running · show queue');
+    assert.match(await page.locator('.sequence-note').innerText(), /^Running now\./);
+    assert.deepEqual(await page.locator('.sequence-status').allInnerTexts(), ['COMMITTED', 'RUNNING']);
+    await run(false);
+    assert.equal(await badge(), '2 queued · show queue');
+    assert.match(await page.locator('.sequence-note').innerText(), /^Not run yet\./);
+    // The rules stopped the run for the GM: while she settles it there is nothing to review.
     const working = (phase) => page.evaluate((phase) => {
       const api = window.layoutTest;
       Object.assign(api.state.actionSequence, { pause_reason: 'Required Ruleset decision: opportunity_attack' });

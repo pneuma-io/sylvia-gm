@@ -629,7 +629,7 @@ test('the Queue button is off with a reason while Sylvia is responding, never si
   assert.equal(api.panelActionBlockedReason(map, cast), 'Sending your last action…');
   api.state.panelIntentPending = null;
   api.state.sequencePending = true;
-  assert.equal(api.panelActionBlockedReason(map, cast), 'Finishing queued actions.');
+  assert.equal(api.panelActionBlockedReason(map, cast), 'Sylvia is running your queued actions.');
   api.state.sequencePending = false;
   // Withdrawing the tool clears checks_required. A map preview still supplies its refusal.
   Object.assign(cast, { available: false, checks_required: false, map_preview_enabled: true });

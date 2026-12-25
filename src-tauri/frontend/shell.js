@@ -247,7 +247,13 @@
     // While Sylvia settles what the rules left to her, the player has nothing to review.
     const waiting = queued && view?.busy && decisionPause(queue);
     const review = queued && !waiting && ['failed', 'paused', 'stale'].includes(queue?.status ?? '');
-    const queuedLabel = waiting ? 'queued · waiting for the GM' : review ? 'queued · needs review' : 'queued';
+    const queuedLabel = waiting
+      ? 'queued · waiting for the GM'
+      : review
+        ? 'queued · needs review'
+        : view?.running
+          ? 'queued · running'
+          : 'queued';
     const parts = /** @type {[number, string][]} */ (
       [
         queued ? [queued, queuedLabel] : null,
