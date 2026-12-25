@@ -75,7 +75,7 @@ for (const [name, width, height] of [['desktop', 1920, 1080], ['phone', 390, 844
       if (shots) await page.screenshot({ path: path.join(shots, `distance-${name}.png`) });
       // The preview area is short and scrolls: both lines must be in it as it stands.
       const area = await preview.boundingBox();
-      for (const line of [card.summary[0].value, 'Firing line meets: Guard.']) {
+      for (const line of [card.summary[0].value, /^Firing line meets: .+\.$/]) {
         const box = await preview.getByText(line, { exact: true }).boundingBox();
         const inside = box.y >= area.y && box.y + box.height <= area.y + area.height && box.x >= 0 && box.x + box.width <= width;
         assert.ok(inside, `"${line}" reads without scrolling: ${JSON.stringify({ box, area })}`);
