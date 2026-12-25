@@ -1,7 +1,7 @@
 //! `campaign_portraits` and `portrait_image` on real campaigns, with a placeholder catalogue (no
-//! shipped art): each ready-made campaign's party matches by its Character Files, a new Rift
-//! campaign's opening creature by the Setting file its Plan names, the Open Adventurer keeps
-//! initials, no reply carries an image, and an image comes back once by art id.
+//! shipped art): each ready-made campaign's party matches by its Character Files, in play and on the
+//! card that offers it, a new Rift campaign's opening creature by the Setting file its Plan names, the
+//! Open Adventurer keeps initials, no reply carries an image, and an image comes back once by art id.
 
 use serde_json::json;
 use std::path::{Path, PathBuf};
@@ -13,6 +13,7 @@ use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_app::ready_campaigns::{ready_campaign_catalog, start_ready_campaign, ReadyStart};
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{Json, JsonMap};
+use sylvia_domain::authority::Participant;
 use sylvia_owner::dispatch::{dispatch, DispatchContext};
 use sylvia_owner::method::Method;
 use sylvia_owner::preinstall::preinstall_bundled;
@@ -137,10 +138,14 @@ async fn start_guided_rift(context: &DispatchContext) -> String {
     draft.campaign_id
 }
 
-async fn participant_ids(store: &StoreHandle, campaign_id: &str) -> Vec<String> {
+/// Each participant's id and name, in the order the campaign keeps them.
+async fn participants(store: &StoreHandle, campaign_id: &str) -> Vec<(String, String)> {
     let campaign = campaign_id.to_owned();
     let snapshot = store.call(move |store| store.snapshot(&campaign)).await.unwrap();
-    snapshot.state.participants.iter().map(|participant| participant.participant_id().to_owned()).collect()
+    let named = |participant: &Participant| {
+        (participant.participant_id().to_owned(), participant.data()["name"].as_str().unwrap().to_owned())
+    };
+    snapshot.state.participants.iter().map(named).collect()
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -184,14 +189,23 @@ async fn ready_campaigns_and_a_new_rift_show_their_portraits_by_id() {
         let campaign_id = started["campaign_id"].as_str().unwrap();
         let answer = call(&context, "campaign_portraits", json!({"campaign_id": campaign_id})).await;
         assert_eq!(answer["campaign_id"], json!(campaign_id));
-        let party = participant_ids(&store, campaign_id).await;
+        let party = participants(&store, campaign_id).await;
         assert!(!party.is_empty(), "{template} has a party");
-        for participant in &party {
+        for (participant, _) in &party {
             let art = answer["actors"][participant].as_str();
             assert!(
                 art.is_some_and(|art| answer["art"][art]["frame"].is_object()),
                 "{template}: {participant} in {answer}"
             );
+        }
+        // The card on the Ready campaigns page shows the portrait, framed the same, before it starts.
+        let previews = row["party"].as_array().unwrap();
+        assert_eq!(previews.len(), party.len(), "{template}");
+        for (participant, name) in &party {
+            let preview = previews.iter().find(|preview| preview["name"] == name.as_str()).unwrap();
+            let art = &answer["actors"][participant];
+            assert_eq!(&preview["portrait"]["art_id"], art, "{template}: {name}");
+            assert_eq!(preview["portrait"]["frame"], answer["art"][art.as_str().unwrap()]["frame"]);
         }
         assert!(!answer["speakers"].as_object().unwrap().is_empty(), "{template}: {answer}");
         let text = answer.to_string();
@@ -202,7 +216,7 @@ async fn ready_campaigns_and_a_new_rift_show_their_portraits_by_id() {
     // names its Setting file.
     let rift = start_guided_rift(&context).await;
     let answer = call(&context, "campaign_portraits", json!({"campaign_id": rift})).await;
-    for participant in participant_ids(&store, &rift).await {
+    for (participant, _) in participants(&store, &rift).await {
         assert!(
             answer["actors"].get(&participant).is_none(),
             "the Open Adventurer has no portrait: {answer}"

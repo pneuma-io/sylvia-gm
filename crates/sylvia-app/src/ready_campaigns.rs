@@ -8,7 +8,8 @@
 use crate::builder_references::{DomainOwner, OwnerError, ReferenceOwner};
 use crate::bundled_packages::BundledPackages;
 use crate::campaign_library_selection::{
-    materialize_library_party, resolve_campaign_plan_selection, CampaignLibrarySelection, SelectionOwner,
+    materialize_library_party, required_character_references, resolve_campaign_plan_selection,
+    CampaignLibrarySelection, SelectionOwner,
 };
 use crate::common::rejected_with;
 use crate::compatible_character_copy::authored_character_state;
@@ -17,7 +18,11 @@ use crate::package_materializer::{reject_reparse_chain, resolve};
 use crate::package_runtime::{
     package_model_decision_boundary, PACKAGE_RUNTIME_BYTE_LIMIT, PACKAGE_RUNTIME_PATH,
 };
+use crate::plan_bundle::snapshot_package_file;
+use crate::portraits::{self, Cast, CastMember};
 use crate::reusable_participants::{parse_setting_character, save_reusable_participant, ReusableParticipant};
+use crate::reusable_plans::ReusableCampaignPlan;
+use std::collections::BTreeSet;
 use std::io::Write;
 use std::path::Path;
 use std::sync::Arc;
@@ -28,6 +33,7 @@ use sylvia_domain::authority::{
     CampaignState, LifecycleState, PackageLock, PackageLockEntry, PackageRole, Participant, StateValue,
     WriterRole,
 };
+use sylvia_domain::campaign_plan::parse_starting_party_policy;
 use sylvia_domain::json_read;
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::{
@@ -103,7 +109,7 @@ fn entries(bundled: &BundledPackages) -> DomainResult<Vec<JsonMap>> {
     }
     let payload = as_object(&payload).expect("checked");
     let rows = match payload.get("campaigns") {
-        Some(Json::Array(rows)) if rows.len() == 4 => rows,
+        Some(Json::Array(rows)) => rows,
         _ => return Err(DomainError::value("Prepared campaign inventory is incomplete")),
     };
     let valid = |row: &Json| {
@@ -169,46 +175,83 @@ fn entry(
     Ok(row)
 }
 
-/// Public scenario and character previews, without library discovery or provider work.
+/// The Character File a member of a prepared party names from the adventure itself, as the Plan's own
+/// Setting holds it. Start admits the same file against the Ruleset.
+fn required_character(plan: &ReusableCampaignPlan, setting_id: &str, identity: &Json) -> DomainResult<Json> {
+    let policy = parse_starting_party_policy(&plan.plan.payload["starting_party"])?;
+    let reference = required_character_references(&policy)
+        .into_iter()
+        .map(|(_, reference)| reference)
+        .find(|reference| same_value(&Json::from(reference.character_id.as_str()), identity))
+        .ok_or_else(|| DomainError::uncaught("KeyError", identity.to_string()))?;
+    let snapshot = plan.package_snapshot.as_deref().unwrap_or_default();
+    let file = snapshot_package_file(snapshot, setting_id, &reference.path)?;
+    json::loads_bytes(&file).map_err(crate::reusable_plans::json_error)
+}
+
+/// What a prepared party's card says about one member, from the member's Character File. A Ruleset whose
+/// characters have no level, class, hit points or armour class has none on the card.
+fn member_preview(character: &Json, role: &Json) -> DomainResult<Json> {
+    let participant = json_read::member(character, "participant")?;
+    let state = json_read::member(character, "entity_state")?;
+    let mut preview = JsonMap::new();
+    preview.insert("name".into(), json_read::member(participant, "name")?.clone());
+    preview.insert("role".into(), role.clone());
+    for (key, from, field) in [
+        ("level", participant, "level"),
+        ("classes", participant, "classes"),
+        ("hp", state, "max_hp"),
+        ("armor_class", state, "armor_class"),
+    ] {
+        if let Some(value) = from.get(field) {
+            preview.insert(key.into(), value.clone());
+        }
+    }
+    preview.insert("summary".into(), json_read::member(character, "summary")?.clone());
+    preview.insert("profile".into(), json_read::member(character, "authored_profile")?.clone());
+    Ok(Json::Object(preview))
+}
+
+/// Public scenario and character previews, without library discovery or provider work. A member with a
+/// ready-made portrait names it (`portrait`), the one the campaign shows once it starts.
 pub fn ready_campaign_catalog(bundled: &BundledPackages) -> DomainResult<Vec<JsonMap>> {
     let mut result = Vec::new();
     for inventory in entries(bundled)? {
-        let row = entry(bundled, inventory["id"].as_str().expect("checked"), None)?;
-        let plan = bundled.bundled_plan(row["id"].as_str().expect("checked"))?.expect("bound by entry");
+        let plan_id = inventory["id"].as_str().expect("checked");
+        let row = entry(bundled, plan_id, None)?;
+        let plan = bundled.bundled_plan(plan_id)?.expect("bound by entry");
+        let setting_id = row["bindings"].pointer("/campaign_setting/id").and_then(Json::as_str);
+        let setting_id = setting_id.ok_or_else(|| DomainError::value("The Setting identity is missing"))?;
         let mut party = Vec::new();
-        for member in row["party"].as_array().expect("checked") {
-            let character = member.get("character").filter(|character| !character.is_null());
-            let mut preview = JsonMap::new();
-            match character {
-                None => {
-                    // Tavin's preview is deliberately public; the actual file is re-admitted at Start.
-                    preview.insert("name".into(), "Tavin Bell".into());
-                    preview.insert("role".into(), json_read::member(member, "role")?.clone());
-                    preview.insert("level".into(), 1.into());
-                    preview.insert("classes".into(), serde_json::json!([{"id": "fighter", "level": 1}]));
-                    preview.insert(
-                        "summary".into(),
-                        "The adventure's included Fighter, with his authored equipment and history.".into(),
-                    );
-                }
-                Some(character) => {
-                    let participant = json_read::member(character, "participant")?;
-                    let entity_state = || json_read::member(character, "entity_state");
-                    preview.insert("name".into(), json_read::member(participant, "name")?.clone());
-                    preview.insert("role".into(), json_read::member(member, "role")?.clone());
-                    preview.insert("level".into(), json_read::member(participant, "level")?.clone());
-                    preview.insert("classes".into(), json_read::member(participant, "classes")?.clone());
-                    preview.insert("summary".into(), json_read::member(character, "summary")?.clone());
-                    preview
-                        .insert("profile".into(), json_read::member(character, "authored_profile")?.clone());
-                    preview.insert("hp".into(), json_read::member(entity_state()?, "max_hp")?.clone());
-                    preview.insert(
-                        "armor_class".into(),
-                        json_read::member(entity_state()?, "armor_class")?.clone(),
-                    );
-                }
-            }
-            party.push(Json::Object(preview));
+        let mut cast = Cast {
+            setting_ids: BTreeSet::from([setting_id.to_owned()]),
+            plan_id: Some(plan_id.to_owned()),
+            members: Vec::new(),
+        };
+        for (index, member) in row["party"].as_array().expect("checked").iter().enumerate() {
+            let required = match member.get("required_character_id") {
+                Some(identity) => Some(required_character(&plan, setting_id, identity)?),
+                None => None,
+            };
+            let character = match &required {
+                Some(character) => character,
+                None => json_read::member(member, "character")?,
+            };
+            party.push(member_preview(character, json_read::member(member, "role")?)?);
+            cast.members.push(CastMember {
+                id: index.to_string(),
+                character_file_id: character.get("id").and_then(Json::as_str).map(str::to_owned),
+                id_only: true,
+                ..CastMember::default()
+            });
+        }
+        let portraits = portraits::resolve(bundled.portrait_catalogue(), &cast);
+        for (index, preview) in party.iter_mut().enumerate() {
+            let Some(art_id) = portraits.actors.get(&index.to_string()) else { continue };
+            let frame = portraits.frames[art_id];
+            preview["portrait"] = serde_json::json!({
+                "art_id": art_id, "frame": {"x": frame.x, "y": frame.y, "zoom": frame.zoom},
+            });
         }
         let mut item = JsonMap::new();
         item.insert("id".into(), row["id"].clone());
