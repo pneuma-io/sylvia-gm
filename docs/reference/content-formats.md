@@ -778,12 +778,16 @@ An action that must be right or not happen at all, such as one that writes a cha
 says `failed_values: refuse` beside its `effects`. Then a value that can't be worked out, in that tool
 or in anything it calls, refuses the whole action. Nothing is saved, the player and the Game Master are
 told that the rule couldn't be worked out and nothing has changed, and the private record names the
-value. A value kept in one of the action's own `_` names counts once something reads that name: one
-that nothing reads refuses nothing. A `{name}` with no value in a log line, a narration, a question or
+value. A value kept in one of the action's own `_` names counts once a step or a formula reads that
+name, or another name the value has reached: one that nothing reads refuses nothing. In a record only
+the field that failed counts; a list with one such item counts as a whole. A name given a good value
+since, by any step, is good. A `{name}` with no value in a log line, a narration, a question or
 an error's words is told but refuses nothing.
 
 A character's creation rules can't declare it. A value they can't work out is null, and the character is
-refused only if a `require` then fails; the refusal's diagnostic names the value.
+refused only if a `require` then fails. The player reads that requirement's own sentence, and the
+refusal's diagnostic names the value in `actual`. When no `require` fails the character is made, and
+nothing records the value.
 
 A condition, a requirement or a cost that can't be worked out has always refused the whole action, in
 every tool, because the engine can't know which way to go on.

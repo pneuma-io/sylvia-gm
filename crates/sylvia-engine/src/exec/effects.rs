@@ -108,7 +108,7 @@ pub(crate) fn execute_effect(
     if ctx.budget.preflight_only && !runs_in_preflight(effect_type) {
         return Err(ExecError::effect(name, "This effect is unavailable during a deterministic preflight"));
     }
-    let (failed_before, failures) = (ctx.budget.failed_values.borrow().len(), ctx.budget.failures.get());
+    let failed_before = ctx.budget.failed_values.borrow().len();
     use EffectKind as E;
     let result = match effect_type {
         E::Set => handle_set(&body, ctx),
@@ -157,17 +157,7 @@ pub(crate) fn execute_effect(
         E::PlayEffect => handle_play_effect(&body, ctx),
         E::Aoe => super::aoe::handle_aoe(&body, effect_map, ctx, host),
     };
-    if let Some(name) = kept_in(effect_type, &body) {
-        match effect_type {
-            // A new value takes the old one's place; a list keeps what it had.
-            E::Set if !ctx.budget.keeps(name, failures) => {
-                ctx.budget.empty_names.borrow_mut().remove(name);
-            }
-            E::ListPush => {
-                ctx.budget.keeps(name, failures);
-            }
-            _ => {}
-        }
+    if writes_own_name(effect_type, &body) {
         ctx.budget.failed_values.borrow_mut()[failed_before..]
             .iter_mut()
             .for_each(|failed| failed.felt = false);
@@ -175,21 +165,16 @@ pub(crate) fn execute_effect(
     result.map_err(|error| error.in_effect(name))
 }
 
-/// The one name a step writes, when it is one of the action's own `_` names.
-fn kept_in(kind: EffectKind, body: &Value) -> Option<&str> {
+/// Whether all a step writes is one of the action's own `_` names.
+fn writes_own_name(kind: EffectKind, body: &Value) -> bool {
     use EffectKind as E;
     let target = match kind {
         E::Set => "field",
         E::ListPush | E::ListPop | E::Shuffle => "list",
-        _ => return None,
+        _ => return false,
     };
-    match body {
-        Value::Dict(map) => match map.get(target) {
-            Some(Value::Str(name)) if name.starts_with('_') => Some(name),
-            _ => None,
-        },
-        _ => None,
-    }
+    let Value::Dict(map) = body else { return false };
+    matches!(map.get(target), Some(Value::Str(name)) if name.starts_with('_'))
 }
 
 /// A resolved amount truncated to an integer.
@@ -256,6 +241,7 @@ pub(crate) fn refresh_entity_snapshots(ctx: &mut ExecutionContext<'_>) -> Result
             continue;
         }
         let snapshot = bridge.get_entity(&id)?;
+        ctx.budget.given(&id);
         ctx.entities.insert(id.clone(), snapshot.clone());
         let names: Vec<String> = ctx
             .params
@@ -268,6 +254,7 @@ pub(crate) fn refresh_entity_snapshots(ctx: &mut ExecutionContext<'_>) -> Result
             .map(|(name, _)| name.clone())
             .collect();
         for name in names {
+            ctx.budget.given(&name);
             ctx.vars.insert(name, snapshot.clone());
         }
     }
@@ -288,6 +275,7 @@ fn refresh_participant_snapshots(ctx: &mut ExecutionContext<'_>) -> Result<(), E
             }
         };
         let snapshot = bridge.get_participant(&id)?;
+        ctx.budget.given(&name);
         ctx.vars.insert(name, snapshot.clone());
         if !bridge.entity_exists(&id) {
             ctx.entities.insert(id, snapshot);
@@ -310,6 +298,30 @@ fn field_text(map: &Dict, ctx: &ExecutionContext<'_>) -> String {
     resolve_template(&field, ctx)
 }
 
+/// The value a step keeps in the action's own `name`, and the parts of it that couldn't be worked out.
+fn resolve_kept(
+    expr: &Value,
+    ctx: &ExecutionContext<'_>,
+    may_be_unset: bool,
+    name: &str,
+    empty: &mut Vec<String>,
+) -> Result<Value, ExecError> {
+    if let Value::Dict(map) = expr {
+        let mut out = Dict::new();
+        for (key, item) in map.iter() {
+            let value = resolve_kept(item, ctx, may_be_unset, &format!("{name}.{key}"), empty)?;
+            out.insert(key.clone(), value);
+        }
+        return Ok(Value::dict(out));
+    }
+    let failures = ctx.budget.failures.get();
+    let value = resolve_saying(expr, ctx, may_be_unset)?;
+    if ctx.budget.puts_off(failures) {
+        empty.push(name.to_owned());
+    }
+    Ok(value)
+}
+
 /// A context variable (`_name`), an entity field, or a combat field.
 fn handle_set(body: &Value, ctx: &mut ExecutionContext<'_>) -> Result<(), ExecError> {
     let map = body_dict(body, "set", "set effect body must be a dict")?;
@@ -317,16 +329,17 @@ fn handle_set(body: &Value, ctx: &mut ExecutionContext<'_>) -> Result<(), ExecEr
     if field.is_empty() {
         return Ok(());
     }
-    let value = match map.get("value") {
-        None | Some(Value::None) => Value::None,
-        Some(expr) => resolve_saying(expr, ctx, map.contains_key(UNSET_NAMES))?,
-    };
+    let source = map.get("value").cloned().unwrap_or(Value::None);
+    let may_be_unset = map.contains_key(UNSET_NAMES);
     if field.starts_with('_') {
-        let source = map.get("value").cloned().unwrap_or(Value::None);
+        let mut empty = Vec::new();
+        let value = resolve_kept(&source, ctx, may_be_unset, &field, &mut empty)?;
         protect_spatial_aggregate(&field, &source, &value, ctx);
-        ctx.vars.insert(field, value);
+        ctx.give(field, value);
+        ctx.mark_empty(empty);
         return Ok(());
     }
+    let value = resolve_saying(&source, ctx, may_be_unset)?;
     assign_field(ctx, &field, value)
 }
 
@@ -617,7 +630,7 @@ fn handle_spatial_query(
             .spatial_query(scene, operation, &query, &snapshot)
     }
     .map_err(|error| in_spatial_handler(error, "spatial_query"))?;
-    ctx.vars.insert(store_as.clone(), result);
+    ctx.give(store_as.clone(), result);
     ctx.state_bridge.as_deref_mut().expect("checked above").register_spatial_private_variable(&store_as);
     Ok(())
 }
@@ -684,7 +697,7 @@ fn handle_spatial_mutation(
         .map_err(|error| in_spatial_handler(error, "spatial_mutation"))?;
     // The bridge wrote the advanced scene to package state itself; the context's entity
     // snapshots are not refreshed.
-    ctx.vars.insert(store_as.clone(), result);
+    ctx.give(store_as.clone(), result);
     ctx.state_bridge.as_deref_mut().expect("checked above").register_spatial_private_variable(&store_as);
     Ok(())
 }
@@ -743,7 +756,7 @@ fn handle_nested_call(
     let choice = ctx.choice;
     let procedure = ctx.procedure_executor.clone();
     let mode = ctx.nested_mode;
-    let (result, empty_names) = budget.with_own_names(|| {
+    let (result, left_empty) = budget.with_own_names(|| {
         execute_tool(
             &tool_name,
             &resolved,
@@ -757,14 +770,6 @@ fn handle_nested_call(
             mode,
         )
     });
-    let hands_over = |empty: bool, name: &str| {
-        let mut names = budget.empty_names.borrow_mut();
-        if empty {
-            names.insert(name.to_owned());
-        } else {
-            names.remove(name);
-        }
-    };
     budget.leave_call().map_err(ExecError::from)?;
     let result = result?;
     if !result.success {
@@ -789,8 +794,8 @@ fn handle_nested_call(
         if all {
             for (name, value) in &result.context {
                 if name.starts_with('_') {
-                    ctx.vars.insert(name.clone(), super::context::deep_copy(value));
-                    hands_over(empty_names.contains(name), name);
+                    ctx.give(name.clone(), super::context::deep_copy(value));
+                    ctx.hand_over(&left_empty, name, name);
                 }
             }
         } else if let Value::Dict(pairs) = export {
@@ -813,14 +818,16 @@ fn handle_nested_call(
                         format!("Nested tool context does not contain '{source}'"),
                     ));
                 };
-                ctx.vars.insert(destination.clone(), super::context::deep_copy(value));
-                hands_over(empty_names.contains(&**source), destination);
+                ctx.give(destination.clone(), super::context::deep_copy(value));
+                ctx.hand_over(&left_empty, source, destination);
             }
         }
     }
     if store_as.truthy() {
-        ctx.vars.insert(store_as.to_str(), result.to_value());
-        hands_over(!empty_names.is_empty(), &store_as.to_str());
+        let store_as = store_as.to_str();
+        ctx.give(store_as.as_str(), result.to_value());
+        ctx.mark_empty(left_empty.iter().map(|empty| format!("{store_as}.context.{empty}")));
+        ctx.hand_over_narrative(&left_empty, &store_as);
     }
     Ok(())
 }
