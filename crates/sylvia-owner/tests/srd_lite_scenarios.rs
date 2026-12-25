@@ -6315,27 +6315,26 @@ fn a_move_preview_does_not_tell_that_a_reaction_is_spent() {
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_move_preview_names_no_friend() {
     let away = [-20.0, 0.0, 0.0];
-    the_bard_and_others(
-        "move-preview-friend",
-        &[("wolf-1", "Wolf", [5.0, 0.0, 0.0], true)],
-        |party, scene| {
-            party.push(rift_member(1, "bram", Some("companion")));
-            let mut bram = body("bram", [0.0, 5.0, 0.0], "humanoid");
-            bram["metadata"]["player"]["label"] = json!("Bram");
-            scene["entities"].as_array_mut().unwrap().push(bram);
-        },
-        vec![hostile("bram", "wolf-1")],
-        vec![
-            neri_moves(away, true, move_rows(20.0, Some("Wolf may attack as you leave its reach"))),
-            step("Bram, what is wrong with you?", vec![hostile("bram", "neri")], json!([committed(0)])),
-            neri_moves(
-                away,
-                true,
-                move_rows(20.0, Some("Bram and Wolf may attack as you leave their reach")),
-            ),
-        ],
-        vec![],
-    );
+    for (id, foe, warning) in [
+        ("move-preview-friend", "wolf-1", "Wolf may attack as you leave its reach"),
+        ("move-preview-turned", "neri", "Bram and Wolf may attack as you leave their reach"),
+    ] {
+        the_bard_and_others(
+            id,
+            &[("wolf-1", "Wolf", [5.0, 0.0, 0.0], true)],
+            |party, scene| {
+                let (member, mut state) = rift_member(1, "bram", Some("companion"));
+                state["attitudes"] = json!({foe: "hostile"});
+                party.push((member, state));
+                let mut bram = body("bram", [0.0, 5.0, 0.0], "humanoid");
+                bram["metadata"]["player"]["label"] = json!("Bram");
+                scene["entities"].as_array_mut().unwrap().push(bram);
+            },
+            vec![],
+            vec![neri_moves(away, true, move_rows(20.0, Some(warning)))],
+            vec![],
+        );
+    }
 }
 
 /// The preview doesn't ask whether the enemy sees the mover, which the player isn't told: it says the
@@ -6366,7 +6365,8 @@ fn a_move_preview_does_not_tell_that_the_enemy_cannot_see_you() {
                 ]),
             ),
         ],
-        vec![],
+        // Invisible, she rolls Initiative with Advantage: two dice, then the wolf's.
+        rolled(20, &[5]),
     );
 }
 
