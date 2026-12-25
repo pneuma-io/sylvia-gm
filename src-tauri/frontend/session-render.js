@@ -16,7 +16,7 @@
     selectedStatus,
     setInlineStatus,
   } = window.SylviaSessionActivity;
-  const { refreshBuilderChats } = window.SylviaCampaignIndex;
+  const { refreshBuilderChats, showHome } = window.SylviaCampaignIndex;
   const { refreshQueuePresentation } = window.SylviaActionQueue;
   const { gmCreatureTurn, panelPlayerReason, readRulesetPanels, renderRulesetPanelProjection, renderRulesetPanels } =
     window.SylviaGamePanels;
@@ -1699,6 +1699,9 @@
           '<button type="button" class="btn btn-secondary btn-sm" data-retry-display>Retry loading</button></div>'
         : '';
     const busy = activityIsWorking(activity) || Boolean(activity.retryBasis);
+    const choicePending = (Array.isArray(projections) ? projections : []).some(
+      (projection) => projection.kind === 'mechanics_choice',
+    );
     const levelUpOffers = Array.isArray(context?.level_up_offers) ? context.level_up_offers : [];
     const cards = [
       levelUpOffers.length ? levelUpJumpMarkup() : '',
@@ -1725,12 +1728,13 @@
         {
           sessionId: activity.sessionId,
           busy,
-          choicePending: (Array.isArray(projections) ? projections : []).some(
-            (projection) => projection.kind === 'mechanics_choice',
-          ),
+          choicePending,
         },
       ),
       ...live,
+      busy || choicePending || (context?.campaign_ending && context.campaign_ending.choice !== 'continue')
+        ? ''
+        : whatsNextMarkup(context?.whats_next),
     ].filter(Boolean);
     if (!cards.length) {
       const message =
@@ -1748,6 +1752,7 @@
       });
       wireRetryCard(container, activity, campaignId);
       wireMechanicsChoiceControls(container);
+      wireWhatsNext(container);
       container.querySelectorAll('[data-campaign-ending-choice]').forEach((/** @type {SessionElement} */ button) => {
         replaceClickHandler(button, () => {
           if (!button.disabled)
@@ -2922,6 +2927,49 @@
     wireLevelUpJump(container);
   }
 
+  // ---- What the player can do now ----
+  // The story has left the player no turn of their own to take (`whats_next` on the history page).
+  /** What the page says once every character the player controls is out of play. @param {string[]} names */
+  const outOfPlayWords = (names) => ({
+    lead: `${names.join(names.length > 2 ? ', ' : ' and ')} ${names.length > 1 ? 'have' : 'has'} died.`,
+    rest: 'The story can still go on: tell the Game Master what happens next. Your campaign is saved, and you can start another from Home.',
+  });
+  const NEXT_TURN_WAITS = 'The next turn waits for you. Say something, or let it begin.';
+  /** What letting the next turn begin says in the story, as the player's own message. */
+  const GO_ON = 'Go on.';
+
+  /** @param {JsonRecord | null | undefined} next */
+  function whatsNextMarkup(next) {
+    /** @type {(action: string, label: string, primary?: boolean) => string} */
+    const button = (action, label, primary = false) =>
+      `<button type="button" class="btn ${primary ? 'btn-primary' : 'btn-secondary'} btn-sm" data-whats-next="${action}">${label}</button>`;
+    /** @type {(kind: string, words: string, buttons: string) => string} */
+    const card = (kind, words, buttons) =>
+      `<div class="story-card whats-next-card" data-chronology-key="whats-next-${kind}" role="status">` +
+      `<div>${words}</div><div class="retry-card-choices">${buttons}</div></div>`;
+    if (next?.kind === 'out_of_play') {
+      const { lead, rest } = outOfPlayWords((next.names || []).map(String));
+      return card(
+        'out-of-play',
+        `<strong>${escapeHtml(lead)}</strong> ${escapeHtml(rest)}`,
+        button('write', 'Write to the Game Master', true) + button('home', 'Go to Home'),
+      );
+    }
+    return next?.kind === 'next_turn' ? card('next-turn', NEXT_TURN_WAITS, button('go-on', 'Go on', true)) : '';
+  }
+  /** @param {SessionElement} container */
+  function wireWhatsNext(container) {
+    /** @type {Record<string, () => void>} */
+    const does = {
+      write: () => $('player-input').focus(),
+      home: () => showHome(),
+      'go-on': () => void submitInput(GO_ON),
+    };
+    container.querySelectorAll('[data-whats-next]').forEach((button) => {
+      replaceClickHandler(button, () => does[button.dataset.whatsNext]?.());
+    });
+  }
+
   /** The jump pill's place at the top of the story, shown while an open card is scrolled past. */
   function levelUpJumpMarkup() {
     return (
@@ -2985,6 +3033,7 @@
     tickActivityTime,
     wireThinkingInspection,
     withActMarkers,
+    whatsNextMarkup,
     withCampaignEnding,
     withLevelUpCards,
   };

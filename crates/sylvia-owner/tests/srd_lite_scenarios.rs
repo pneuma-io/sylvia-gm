@@ -9464,7 +9464,7 @@ fn neri_is(field: &str, value: J) -> J {
 }
 
 /// The player's only character has fallen and the GM only ends turns: each reply holds one of her
-/// saves, and the player writes before the next.
+/// saves, the page says that the next turn waits, and the player writes before it.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_fallen_character_alone_makes_one_save_a_reply() {
@@ -9472,13 +9472,14 @@ fn a_fallen_character_alone_makes_one_save_a_reply() {
     opening.push(ends_turn());
     let mut rolls = falling_order(2);
     rolls.extend(rolled(20, &[12, 5]));
+    let waits = json!({"subject": "whats_next", "path": [], "equals": {"kind": "next_turn"}});
     falls(
         "fallen-alone",
         vec![fallen_neri(|_| {})],
         rolls,
         vec![
-            step("I try to hold on.", opening, json!([neri_is("death_successes", json!(1))])),
-            step("I hold on.", vec![ends_turn()], json!([neri_is("death_failures", json!(1))])),
+            step("I try to hold on.", opening, json!([neri_is("death_successes", json!(1)), waits])),
+            step("I hold on.", vec![ends_turn()], json!([neri_is("death_failures", json!(1)), waits])),
         ],
         2,
     );

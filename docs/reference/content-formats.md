@@ -484,6 +484,11 @@ action_guarantees:
 - **Say whose turn it is** with `model_decision_boundary` (`active_actor`, `actor_entities`,
   `participant_control`). A turn is open while its actor is the active one and a tool in `turn_end`
   is offered, so offer that tool only then.
+- **Say when a character is out of play for good** with `model_decision_boundary.out_of_play`:
+  `{field: is_alive, equals: false}` names one field of the character's own state and the plain value it then
+  has. Once every character the player controls is, the page tells them so by name, and that they can write to
+  the Game Master or start another campaign from Home. Without it the page says nothing about it. Sylvia GM
+  0.4.2 and older refuse a Ruleset that has the field.
 - **When the rules decide a whole turn by themselves**, such as a roll for someone who can't act,
   begin that turn like any other, then take the step as a required engine transition of its own.
   Sylvia sees the open turn close and stops there.

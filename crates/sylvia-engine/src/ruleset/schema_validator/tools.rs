@@ -222,6 +222,7 @@ pub(super) fn validate_model_decision_boundary(value: &Data) -> EngineResult<Err
                         "preparation",
                         "advancement",
                         "isolated_participant",
+                        "out_of_play",
                     ],
                 )
                 .is_empty()
@@ -279,6 +280,14 @@ pub(super) fn validate_model_decision_boundary(value: &Data) -> EngineResult<Err
     }
     if !in_str_set(field("default_owner"), &["player", "gm"]) {
         errors.push("Model decision boundary default owner is invalid".into());
+    }
+    if let Some(out) = value.get_str("out_of_play") {
+        let ok = matches!(out, Data::Dict(pairs) if keys_equal(pairs, &["field", "equals"]))
+            && text(out.get_str("field")).is_some_and(is_short_identifier)
+            && !matches!(out.get_str("equals"), Some(Data::None | Data::List(_) | Data::Dict(_)));
+        if !ok {
+            errors.push("Model decision boundary out_of_play must be {field, equals}: a field of the character's state and the value it has once the character is out of play".into());
+        }
     }
     errors.extend(validate_campaign_preparation(value.get_str("preparation")));
     errors.extend(validate_campaign_advancement(value.get_str("advancement")));

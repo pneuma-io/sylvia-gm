@@ -267,6 +267,32 @@ mod tests {
         assert!(invalid(&good.replace("level_up", "")));
     }
 
+    /// What says a character is out of play: one field of its state, and the plain value it then has.
+    #[test]
+    fn out_of_play_names_a_field_and_a_value() {
+        let invalid = |out: &str| {
+            super::validate_ruleset(&format!(
+                "meta:\n  id: ok\nmodel_decision_boundary:\n  active_actor: {{namespace: s, key: a}}\n  \
+                 actor_entities: {{namespace: s, key: e}}\n  participant_control: {{field: control, player_values: \
+                 [player]}}\n  default_owner: gm\n  out_of_play: {out}\n"
+            ))
+            .unwrap()
+            .iter()
+            .any(|error| error.contains("out_of_play"))
+        };
+        assert!(!invalid("{field: afloat, equals: false}") && !invalid("{field: place, equals: ashore}"));
+        for out in [
+            "{field: afloat}",
+            "{field: '', equals: false}",
+            "{field: a.b, equals: 1}",
+            "{field: afloat, equals: null}",
+            "{field: afloat, equals: [false]}",
+            "afloat",
+        ] {
+            assert!(invalid(out), "{out}");
+        }
+    }
+
     /// Each problem names the part it is about as data, in the same order as the messages.
     #[test]
     fn problems_carry_the_path_of_the_tool_procedure_or_section() {

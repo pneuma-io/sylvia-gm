@@ -63,6 +63,7 @@ model_decision_boundary:
   actor_entities: {namespace: example.watch, key: entities}
   participant_control: {field: control, player_values: [player]}
   default_owner: gm
+  out_of_play: {field: lost_at_sea, equals: true}
 ui_surfaces: []
 operating_guide: null
 ";
@@ -101,13 +102,14 @@ fn engine_kept() -> String {
 }
 
 /// The player writes and the GM ends `ends` turns, then tells the scene: the reply is over, with
-/// `breaths` drawn.
-fn night(message: &str, ends: usize, breaths: i64) -> J {
+/// `breaths` drawn, and the page tells the player what is `next`.
+fn night(message: &str, ends: usize, breaths: i64, next: &J) -> J {
     let mut replies = vec![json!({"kind": "tool", "tool": "end_the_turn", "arguments": {}}); ends];
     replies.push(json!({"kind": "narration", "text": "The fire burns low."}));
     json!({
         "kind": "gm_turn", "message": message, "replies": replies,
-        "expect": [{"subject": "state", "path": ["example.watch.combat", "breaths"],
+        "expect": [{"subject": "whats_next", "path": [], "equals": next},
+                   {"subject": "state", "path": ["example.watch.combat", "breaths"],
                     "equals": breaths}]
     })
 }
@@ -115,14 +117,14 @@ fn night(message: &str, ends: usize, breaths: i64) -> J {
 /// One scenario at a time: they share the process's dice.
 static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-/// A watch by the rules in `source`, begun as `combat` says: Ann is the player's and sleeps, the
+/// A watch by the rules in `source`, begun as `ann` and `combat` say: Ann is the player's and sleeps, the
 /// `others` are the GM's.
-fn watch(id: &str, source: &str, others: &[&str], combat: J, steps: Vec<J>) {
+fn watch(id: &str, source: &str, ann: J, others: &[&str], combat: J, steps: Vec<J>) {
     let _alone = ONE_AT_A_TIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let compiled = compile_ruleset_source(source.as_bytes()).expect("the watch's ruleset compiles");
     let archive =
         materialize_package_archive(&[compiled.draft]).expect("the watch's ruleset archives").archive;
-    let mut entities = json!({"ann": {}});
+    let mut entities = json!({"ann": ann});
     let mut watchers = vec![watcher("ann", "Ann", "player")];
     for other in others {
         entities[*other] = json!({});
@@ -150,8 +152,19 @@ fn watch(id: &str, source: &str, others: &[&str], combat: J, steps: Vec<J>) {
 #[test]
 fn a_turn_the_rules_pass_inside_anothers_end_is_the_replys_last() {
     let begins = json!({"whose_watch": "guard", "ann_wakes": false, "breaths": 0});
-    let nights = vec![night("I sleep.", 1, 1), night("I dream of the sea.", 1, 2)];
-    watch("night-watch", SOURCE, &["guard"], begins, nights);
+    let waits = json!({"kind": "next_turn"});
+    let nights = vec![night("I sleep.", 1, 1, &waits), night("I dream of the sea.", 1, 2, &waits)];
+    watch("night-watch", SOURCE, json!({}), &["guard"], begins, nights);
+}
+
+/// The Ruleset says when a character is out of play. The player with nobody left in play is told so by
+/// name, and isn't asked to let the next turn begin.
+#[test]
+fn a_player_with_nobody_left_in_play_is_told_by_name() {
+    let begins = json!({"whose_watch": "guard", "ann_wakes": false, "breaths": 0});
+    let gone = json!({"kind": "out_of_play", "names": ["Ann"]});
+    let nights = vec![night("I am gone.", 1, 1, &gone)];
+    watch("lost-watch", SOURCE, json!({"lost_at_sea": true}), &["guard"], begins, nights);
 }
 
 /// The Ruleset declares no turn end, and the engine keeps the order: the guard and the cook have one
@@ -159,8 +172,9 @@ fn a_turn_the_rules_pass_inside_anothers_end_is_the_replys_last() {
 #[test]
 fn a_turn_order_the_engine_keeps_goes_round_once_a_reply() {
     let begins = json!({"current_actor": "guard", "breaths": 0});
-    let nights = vec![night("I sleep.", 2, 1), night("I dream of the sea.", 2, 2)];
-    watch("engine-watch", &engine_kept(), &["guard", "cook"], begins, nights);
+    let waits = json!({"kind": "next_turn"});
+    let nights = vec![night("I sleep.", 2, 1, &waits), night("I dream of the sea.", 2, 2, &waits)];
+    watch("engine-watch", &engine_kept(), json!({}), &["guard", "cook"], begins, nights);
 }
 
 /// A scratch folder, removed afterwards.

@@ -1,0 +1,72 @@
+{
+ "name": "srd-lite-next-turn-waits",
+ "description": "tests/srd_lite_next_turn_waits.cjs against the Rust host and owner: a new player's SRD Lite fighter falls alone against a wolf. Each reply gives the fallen character one turn, the page says that the next one waits, and Go on lets it begin, down to stable and down to a death; the campaign is closed and opened again on the way.",
+ "webui": true,
+ "standin": true,
+ "steps": [
+  {
+   "http": {
+    "method": "GET",
+    "path": "/app.html",
+    "headers": [
+     [
+      "Sec-Fetch-Site",
+      "none"
+     ],
+     [
+      "Sec-Fetch-Mode",
+      "navigate"
+     ],
+     [
+      "Sec-Fetch-Dest",
+      "document"
+     ]
+    ]
+   },
+   "save_cookie": true
+  },
+  {
+   "id": "browser",
+   "run": {
+    "argv": [
+     "node",
+     "--test",
+     "tests/srd_lite_next_turn_waits.cjs"
+    ],
+    "env": {
+     "SYLVIA_TEST_WEBUI_ORIGIN": "${origin}",
+     "SYLVIA_TEST_STANDIN_URL": "${standin_url}",
+     "SYLVIA_TEST_STANDIN_KEY": "${standin_key}",
+     "SYLVIA_TEST_STANDIN_MODEL": "${standin_model}",
+     "SYLVIA_WEBUI_QA_OUTPUT": "${work}/browser-screenshots"
+    }
+   },
+   "timeout_s": 1500
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/stop",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {}
+   }
+  }
+ ]
+}

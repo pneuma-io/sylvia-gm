@@ -3005,7 +3005,8 @@ html[data-host-platform='linux']
   text-align: right;
 }
 
-.story-card.retry-card {
+.story-card.retry-card,
+.story-card.whats-next-card {
   align-self: center;
   background: var(--bg-card);
   border: 1px dashed var(--accent-primary-dim);
@@ -3015,7 +3016,7 @@ html[data-host-platform='linux']
   color: var(--text-dim);
   text-align: center;
 }
-.story-card.retry-card .retry-card-choices {
+.story-card .retry-card-choices {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
