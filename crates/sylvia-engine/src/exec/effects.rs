@@ -107,7 +107,7 @@ pub(crate) fn execute_effect(
     if ctx.budget.preflight_only && !runs_in_preflight(effect_type) {
         return Err(ExecError::effect(name, "This effect is unavailable during a deterministic preflight"));
     }
-    let failed_before = ctx.budget.failed_values.borrow().len();
+    let (failed_before, failures) = (ctx.budget.failed_values.borrow().len(), ctx.budget.failures.get());
     use EffectKind as E;
     let result = match effect_type {
         E::Set => handle_set(&body, ctx),
@@ -155,7 +155,17 @@ pub(crate) fn execute_effect(
         E::PlayEffect => handle_play_effect(&body, ctx),
         E::Aoe => super::aoe::handle_aoe(&body, effect_map, ctx, host),
     };
-    if keeps_to_itself(effect_type, &body) {
+    if let Some(name) = kept_in(effect_type, &body) {
+        match effect_type {
+            // A new value takes the old one's place; a list keeps what it had.
+            E::Set if !ctx.budget.keeps(name, failures) => {
+                ctx.budget.empty_names.borrow_mut().remove(name);
+            }
+            E::ListPush => {
+                ctx.budget.keeps(name, failures);
+            }
+            _ => {}
+        }
         ctx.budget.failed_values.borrow_mut()[failed_before..]
             .iter_mut()
             .for_each(|failed| failed.felt = false);
@@ -163,16 +173,21 @@ pub(crate) fn execute_effect(
     result.map_err(|error| error.in_effect(name))
 }
 
-/// Whether a step only writes one of the action's own `_` names.
-fn keeps_to_itself(kind: EffectKind, body: &Value) -> bool {
+/// The one name a step writes, when it is one of the action's own `_` names.
+fn kept_in(kind: EffectKind, body: &Value) -> Option<&str> {
     use EffectKind as E;
     let target = match kind {
         E::Set => "field",
         E::ListPush | E::ListPop | E::Shuffle => "list",
-        _ => return false,
+        _ => return None,
     };
-    matches!(body, Value::Dict(map)
-        if matches!(map.get(target), Some(Value::Str(name)) if name.starts_with('_')))
+    match body {
+        Value::Dict(map) => match map.get(target) {
+            Some(Value::Str(name)) if name.starts_with('_') => Some(name),
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
 // ── Value resolution ──────────────────────────────────────────────────────────────────────
@@ -780,18 +795,28 @@ fn handle_nested_call(
     let choice = ctx.choice;
     let procedure = ctx.procedure_executor.clone();
     let mode = ctx.nested_mode;
-    let result = execute_tool(
-        &tool_name,
-        &resolved,
-        host,
-        ctx.state_bridge.as_deref_mut(),
-        combat,
-        Some(budget),
-        &mut *ctx.dice,
-        choice,
-        procedure,
-        mode,
-    );
+    let (result, empty_names) = budget.with_own_names(|| {
+        execute_tool(
+            &tool_name,
+            &resolved,
+            host,
+            ctx.state_bridge.as_deref_mut(),
+            combat,
+            Some(budget),
+            &mut *ctx.dice,
+            choice,
+            procedure,
+            mode,
+        )
+    });
+    let hands_over = |empty: bool, name: &str| {
+        let mut names = budget.empty_names.borrow_mut();
+        if empty {
+            names.insert(name.to_owned());
+        } else {
+            names.remove(name);
+        }
+    };
     budget.leave_call().map_err(ExecError::from)?;
     let result = result?;
     if !result.success {
@@ -817,6 +842,7 @@ fn handle_nested_call(
             for (name, value) in &result.context {
                 if name.starts_with('_') {
                     ctx.vars.insert(name.clone(), super::context::deep_copy(value));
+                    hands_over(empty_names.contains(name), name);
                 }
             }
         } else if let Value::Dict(pairs) = export {
@@ -840,11 +866,13 @@ fn handle_nested_call(
                     ));
                 };
                 ctx.vars.insert(destination.clone(), super::context::deep_copy(value));
+                hands_over(empty_names.contains(&**source), destination);
             }
         }
     }
     if store_as.truthy() {
         ctx.vars.insert(store_as.to_str(), result.to_value());
+        hands_over(!empty_names.is_empty(), &store_as.to_str());
     }
     Ok(())
 }

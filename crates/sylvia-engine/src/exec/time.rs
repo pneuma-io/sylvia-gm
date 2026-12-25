@@ -55,18 +55,15 @@ pub(crate) fn handle_trigger(
     let resolved = resolve_params(&context, ctx);
     ctx.budget.enter_call().map_err(|error| ExecError::effect("trigger", error.message))?;
     let budget = ctx.budget;
-    let result = trigger_procedure(
-        &name,
-        &resolved,
-        TriggerCall {
-            host,
-            bridge: ctx.state_bridge.as_deref_mut(),
-            combat: executor.combat.clone(),
-            budget,
-            dice: &mut *ctx.dice,
-            depth: executor.depth,
-        },
-    );
+    let call = TriggerCall {
+        host,
+        bridge: ctx.state_bridge.as_deref_mut(),
+        combat: executor.combat.clone(),
+        budget,
+        dice: &mut *ctx.dice,
+        depth: executor.depth,
+    };
+    let (result, _) = budget.with_own_names(|| trigger_procedure(&name, &resolved, call));
     budget.leave_call().map_err(ExecError::from)?;
     let result = result?;
     if !result.success {

@@ -298,6 +298,7 @@ pub(crate) fn handle_reroll(
     let found = if is_path(&source.to_str(), ctx) {
         Some(evaluate(&source, ctx)?)
     } else {
+        ctx.budget.reads(&source.to_str());
         ctx.vars.get(&source.to_str()).cloned()
     };
     let previous = match found.as_ref() {
@@ -549,6 +550,7 @@ pub(crate) fn resolve_collection(
     let value = if is_path(&key, ctx) {
         evaluate(reference, ctx)?
     } else {
+        ctx.budget.reads(&key);
         ctx.params.get(&key).or_else(|| ctx.vars.get(&key)).cloned().unwrap_or(Value::None)
     };
     Ok(match value {

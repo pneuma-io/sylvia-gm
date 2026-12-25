@@ -684,10 +684,11 @@ record and the test still do.) A `{name}` with no value leaves nothing in the te
 
 An action that must be right or not happen at all, such as one that writes a character's new level,
 says `failed_values: refuse` beside its `effects`. Then a value that can't be worked out, in that tool
-or in anything it calls, refuses the whole action. Nothing is saved, the player and the Game Master
-are told that the rule couldn't be worked out and nothing has changed, and the private record names
-the value. A `{name}` with no value in a log line, a narration, a question or an error's words is told but
-refuses nothing.
+or in anything it calls, refuses the whole action. Nothing is saved, the player and the Game Master are
+told that the rule couldn't be worked out and nothing has changed, and the private record names the
+value. A value kept in one of the action's own `_` names counts once something reads that name: one
+that nothing reads refuses nothing. A `{name}` with no value in a log line, a narration, a question or
+an error's words is told but refuses nothing.
 
 A character's creation rules can't declare it. A value they can't work out is null, and the character is
 refused only if a `require` then fails; the refusal's diagnostic names the value.
