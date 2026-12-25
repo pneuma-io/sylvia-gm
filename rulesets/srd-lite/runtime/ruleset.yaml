@@ -150771,6 +150771,18 @@ tools:
             - _environment_cast_origin[2] + 20
         condition: wall_axis == 'north_south'
       - set:
+          field: _fire_cast_volume
+          value:
+            kind: '''box'''
+            min:
+            - max(_fire_cast_volume.min[0], lasting_state.spatial_scene.map.bounds.min[0])
+            - max(_fire_cast_volume.min[1], lasting_state.spatial_scene.map.bounds.min[1])
+            - _environment_cast_origin[2]
+            max:
+            - min(_fire_cast_volume.max[0], lasting_state.spatial_scene.map.bounds.max[0])
+            - min(_fire_cast_volume.max[1], lasting_state.spatial_scene.map.bounds.max[1])
+            - min(_fire_cast_volume.max[2], lasting_state.spatial_scene.map.bounds.max[2])
+      - set:
           field: _fire_cast_bounds
           value: _fire_cast_volume
       - condition: fire_wall_shape == 'ring'
@@ -150820,7 +150832,8 @@ tools:
             <= lasting_state.spatial_scene.map.bounds.max[0] and _fire_cast_bounds.min[1] >= lasting_state.spatial_scene.map.bounds.min[1]
             and _fire_cast_bounds.max[1] <= lasting_state.spatial_scene.map.bounds.max[1] and _fire_cast_bounds.min[2]
             >= lasting_state.spatial_scene.map.bounds.min[2] and _fire_cast_bounds.max[2] <= lasting_state.spatial_scene.map.bounds.max[2]
-          error: The whole Wall of Fire must fit the admitted map bounds.
+          error: This ring of fire would reach past the edge of the map or its ceiling. Choose a spot farther
+            from the edge, or a straight wall. Check input 'environment_origin'.
     - condition: _environment_profile.environment_mode == 'thorn'
       on_true:
       - require:
@@ -151073,52 +151086,52 @@ tools:
         - require:
             condition: _web_floor_volume.kind == 'box'
             error: Floor-layered Web requires actual flat Box ground.
+        - require:
+            condition: _environment_cast_origin[0] > lasting_state.spatial_scene.map.bounds.min[0] and _environment_cast_origin[0]
+              < lasting_state.spatial_scene.map.bounds.max[0] and _environment_cast_origin[1] > lasting_state.spatial_scene.map.bounds.min[1]
+              and _environment_cast_origin[1] < lasting_state.spatial_scene.map.bounds.max[1] and _environment_cast_origin[2]
+              >= lasting_state.spatial_scene.map.bounds.min[2] and _environment_cast_origin[2] < lasting_state.spatial_scene.map.bounds.max[2]
+            error: Choose a spot on the map. Check input 'environment_origin'.
         - set:
             field: _web_cast_volume
             value:
               kind: '''box'''
               min:
-              - _environment_cast_origin[0] - 10
-              - _environment_cast_origin[1] - 10
+              - max(_environment_cast_origin[0] - 10, lasting_state.spatial_scene.map.bounds.min[0])
+              - max(_environment_cast_origin[1] - 10, lasting_state.spatial_scene.map.bounds.min[1])
               - _environment_cast_origin[2]
               max:
-              - _environment_cast_origin[0] + 10
-              - _environment_cast_origin[1] + 10
-              - _environment_cast_origin[2] + 5
+              - min(_environment_cast_origin[0] + 10, lasting_state.spatial_scene.map.bounds.max[0])
+              - min(_environment_cast_origin[1] + 10, lasting_state.spatial_scene.map.bounds.max[1])
+              - min(_environment_cast_origin[2] + 5, lasting_state.spatial_scene.map.bounds.max[2])
         - require:
             condition: _web_cast_volume.min[0] >= _web_floor_volume.min[0] and _web_cast_volume.max[0]
               <= _web_floor_volume.max[0] and _web_cast_volume.min[1] >= _web_floor_volume.min[1] and
               _web_cast_volume.max[1] <= _web_floor_volume.max[1] and abs(_environment_cast_origin[2]
               - _web_floor_volume.max[2]) < 0.000000001
             error: The whole20-foot floor layer must lie on the actual flat supporting surface.
-        - require:
-            condition: _web_cast_volume.min[0] >= lasting_state.spatial_scene.map.bounds.min[0] and _web_cast_volume.max[0]
-              <= lasting_state.spatial_scene.map.bounds.max[0] and _web_cast_volume.min[1] >= lasting_state.spatial_scene.map.bounds.min[1]
-              and _web_cast_volume.max[1] <= lasting_state.spatial_scene.map.bounds.max[1] and _web_cast_volume.min[2]
-              >= lasting_state.spatial_scene.map.bounds.min[2] and _web_cast_volume.max[2] <= lasting_state.spatial_scene.map.bounds.max[2]
-            error: The whole actual Web must fit the admitted map bounds.
         on_false:
         - set:
             field: _environment_ground_id
             value: null
+        - require:
+            condition: _environment_cast_origin[0] > lasting_state.spatial_scene.map.bounds.min[0] and _environment_cast_origin[0]
+              < lasting_state.spatial_scene.map.bounds.max[0] and _environment_cast_origin[1] > lasting_state.spatial_scene.map.bounds.min[1]
+              and _environment_cast_origin[1] < lasting_state.spatial_scene.map.bounds.max[1] and _environment_cast_origin[2]
+              >= lasting_state.spatial_scene.map.bounds.min[2] and _environment_cast_origin[2] < lasting_state.spatial_scene.map.bounds.max[2]
+            error: Choose a spot on the map. Check input 'environment_origin'.
         - set:
             field: _web_cast_volume
             value:
               kind: '''box'''
               min:
-              - _environment_cast_origin[0] - 10
-              - _environment_cast_origin[1] - 10
+              - max(_environment_cast_origin[0] - 10, lasting_state.spatial_scene.map.bounds.min[0])
+              - max(_environment_cast_origin[1] - 10, lasting_state.spatial_scene.map.bounds.min[1])
               - _environment_cast_origin[2]
               max:
-              - _environment_cast_origin[0] + 10
-              - _environment_cast_origin[1] + 10
-              - _environment_cast_origin[2] + 20
-        - require:
-            condition: _web_cast_volume.min[0] >= lasting_state.spatial_scene.map.bounds.min[0] and _web_cast_volume.max[0]
-              <= lasting_state.spatial_scene.map.bounds.max[0] and _web_cast_volume.min[1] >= lasting_state.spatial_scene.map.bounds.min[1]
-              and _web_cast_volume.max[1] <= lasting_state.spatial_scene.map.bounds.max[1] and _web_cast_volume.min[2]
-              >= lasting_state.spatial_scene.map.bounds.min[2] and _web_cast_volume.max[2] <= lasting_state.spatial_scene.map.bounds.max[2]
-            error: The whole actual Web must fit the admitted map bounds.
+              - min(_environment_cast_origin[0] + 10, lasting_state.spatial_scene.map.bounds.max[0])
+              - min(_environment_cast_origin[1] + 10, lasting_state.spatial_scene.map.bounds.max[1])
+              - min(_environment_cast_origin[2] + 20, lasting_state.spatial_scene.map.bounds.max[2])
         - require:
             condition: len(environment_web_anchor_ids) == 0 or len(environment_web_anchor_ids) == 2
             error: Select no supports for a temporary cube, or two actual opposing solid supports.
@@ -151802,29 +151815,32 @@ tools:
                       field: _web_new_cell_id
                       value: _info_projection_message
                   - set:
-                      field: lasting_state.persistent_spell_areas.{_environment_cast_id}.web_cells.{_web_new_cell_id}
+                      field: _web_new_cell_min
                       value:
-                        volume:
-                          kind: '''box'''
-                          min:
-                          - lasting_state.persistent_spell_areas[_environment_cast_id].volume.min[0] +
-                            5 * _web_x
-                          - lasting_state.persistent_spell_areas[_environment_cast_id].volume.min[1] +
-                            5 * _web_y
-                          - lasting_state.persistent_spell_areas[_environment_cast_id].volume.min[2] +
-                            5 * _web_z
-                          max:
-                          - lasting_state.persistent_spell_areas[_environment_cast_id].volume.min[0] +
-                            5 * (_web_x + 1)
-                          - lasting_state.persistent_spell_areas[_environment_cast_id].volume.min[1] +
-                            5 * (_web_y + 1)
-                          - lasting_state.persistent_spell_areas[_environment_cast_id].volume.min[2] +
-                            5 * (_web_z + 1)
-                        source_sequence: lasting_state.persistent_spell_areas[_environment_cast_id].sequence
-                        status: '''intact'''
-                  - list_push:
-                      list: _web_new_cell_ids
-                      value: _web_new_cell_id
+                      - max(_environment_cast_origin[0] - 10 + 5 * _web_x, _web_cast_volume.min[0])
+                      - max(_environment_cast_origin[1] - 10 + 5 * _web_y, _web_cast_volume.min[1])
+                      - _environment_cast_origin[2] + 5 * _web_z
+                  - set:
+                      field: _web_new_cell_max
+                      value:
+                      - min(_environment_cast_origin[0] - 5 + 5 * _web_x, _web_cast_volume.max[0])
+                      - min(_environment_cast_origin[1] - 5 + 5 * _web_y, _web_cast_volume.max[1])
+                      - min(_environment_cast_origin[2] + 5 + 5 * _web_z, _web_cast_volume.max[2])
+                  - condition: _web_new_cell_max[0] > _web_new_cell_min[0] and _web_new_cell_max[1] >
+                      _web_new_cell_min[1] and _web_new_cell_max[2] > _web_new_cell_min[2]
+                    on_true:
+                    - set:
+                        field: lasting_state.persistent_spell_areas.{_environment_cast_id}.web_cells.{_web_new_cell_id}
+                        value:
+                          volume:
+                            kind: '''box'''
+                            min: _web_new_cell_min
+                            max: _web_new_cell_max
+                          source_sequence: lasting_state.persistent_spell_areas[_environment_cast_id].sequence
+                          status: '''intact'''
+                    - list_push:
+                        list: _web_new_cell_ids
+                        value: _web_new_cell_id
       - set:
           field: lasting_state.persistent_spell_areas.{_environment_cast_id}.web_cell_ids
           value: _web_new_cell_ids
@@ -248796,7 +248812,8 @@ tools:
           <= lasting_state.spatial_scene.map.bounds.max[0] and _solid_wall_min[1] >= lasting_state.spatial_scene.map.bounds.min[1]
           and _solid_wall_max[1] <= lasting_state.spatial_scene.map.bounds.max[1] and _solid_wall_min[2]
           >= lasting_state.spatial_scene.map.bounds.min[2] and _solid_wall_max[2] <= lasting_state.spatial_scene.map.bounds.max[2]
-        error: All ten actual Stone panels must fit the admitted map.
+        error: Wall of Stone is 100 feet long and would reach past the edge of the map. Choose a spot farther
+          from the edge, or turn the wall. Check input 'solid_wall_origin'.
     - set:
         field: _solid_wall_existing_bodies
         value: lasting_state.spatial_scene.entities
@@ -318789,11 +318806,10 @@ tools:
         field: _retained_ice_bounds
         value: lasting_state.spatial_scene.map.bounds
     - require:
-        condition: origin[0] - radius_feet >= _retained_ice_bounds.min[0] and origin[0] + radius_feet <= _retained_ice_bounds.max[0]
-          and origin[1] - radius_feet >= _retained_ice_bounds.min[1] and origin[1] + radius_feet <= _retained_ice_bounds.max[1]
-          and origin[2] >= _retained_ice_bounds.min[2] and origin[2] < _retained_ice_bounds.max[2]
-        error: This spell's Cylinder must lie within the map. Choose a point at least {radius_feet} feet from
-          its edge.
+        condition: origin[0] >= _retained_ice_bounds.min[0] and origin[0] <= _retained_ice_bounds.max[0]
+          and origin[1] >= _retained_ice_bounds.min[1] and origin[1] <= _retained_ice_bounds.max[1] and
+          origin[2] >= _retained_ice_bounds.min[2] and origin[2] < _retained_ice_bounds.max[2]
+        error: Choose a spot on the map.
     - set:
         field: _retained_ice_height
         value: min(height_feet, _retained_ice_bounds.max[2] - origin[2])
@@ -323956,52 +323972,52 @@ tools:
         - require:
             condition: _web_floor_volume.kind == 'box'
             error: Floor-layered Web requires actual flat Box ground.
+        - require:
+            condition: _environment_cast_origin[0] > lasting_state.spatial_scene.map.bounds.min[0] and _environment_cast_origin[0]
+              < lasting_state.spatial_scene.map.bounds.max[0] and _environment_cast_origin[1] > lasting_state.spatial_scene.map.bounds.min[1]
+              and _environment_cast_origin[1] < lasting_state.spatial_scene.map.bounds.max[1] and _environment_cast_origin[2]
+              >= lasting_state.spatial_scene.map.bounds.min[2] and _environment_cast_origin[2] < lasting_state.spatial_scene.map.bounds.max[2]
+            error: Choose a spot on the map. Check input 'environment_origin'.
         - set:
             field: _web_cast_volume
             value:
               kind: '''box'''
               min:
-              - _environment_cast_origin[0] - 10
-              - _environment_cast_origin[1] - 10
+              - max(_environment_cast_origin[0] - 10, lasting_state.spatial_scene.map.bounds.min[0])
+              - max(_environment_cast_origin[1] - 10, lasting_state.spatial_scene.map.bounds.min[1])
               - _environment_cast_origin[2]
               max:
-              - _environment_cast_origin[0] + 10
-              - _environment_cast_origin[1] + 10
-              - _environment_cast_origin[2] + 5
+              - min(_environment_cast_origin[0] + 10, lasting_state.spatial_scene.map.bounds.max[0])
+              - min(_environment_cast_origin[1] + 10, lasting_state.spatial_scene.map.bounds.max[1])
+              - min(_environment_cast_origin[2] + 5, lasting_state.spatial_scene.map.bounds.max[2])
         - require:
             condition: _web_cast_volume.min[0] >= _web_floor_volume.min[0] and _web_cast_volume.max[0]
               <= _web_floor_volume.max[0] and _web_cast_volume.min[1] >= _web_floor_volume.min[1] and
               _web_cast_volume.max[1] <= _web_floor_volume.max[1] and abs(_environment_cast_origin[2]
               - _web_floor_volume.max[2]) < 0.000000001
             error: The whole20-foot floor layer must lie on the actual flat supporting surface.
-        - require:
-            condition: _web_cast_volume.min[0] >= lasting_state.spatial_scene.map.bounds.min[0] and _web_cast_volume.max[0]
-              <= lasting_state.spatial_scene.map.bounds.max[0] and _web_cast_volume.min[1] >= lasting_state.spatial_scene.map.bounds.min[1]
-              and _web_cast_volume.max[1] <= lasting_state.spatial_scene.map.bounds.max[1] and _web_cast_volume.min[2]
-              >= lasting_state.spatial_scene.map.bounds.min[2] and _web_cast_volume.max[2] <= lasting_state.spatial_scene.map.bounds.max[2]
-            error: The whole actual Web must fit the admitted map bounds.
         on_false:
         - set:
             field: _environment_ground_id
             value: null
+        - require:
+            condition: _environment_cast_origin[0] > lasting_state.spatial_scene.map.bounds.min[0] and _environment_cast_origin[0]
+              < lasting_state.spatial_scene.map.bounds.max[0] and _environment_cast_origin[1] > lasting_state.spatial_scene.map.bounds.min[1]
+              and _environment_cast_origin[1] < lasting_state.spatial_scene.map.bounds.max[1] and _environment_cast_origin[2]
+              >= lasting_state.spatial_scene.map.bounds.min[2] and _environment_cast_origin[2] < lasting_state.spatial_scene.map.bounds.max[2]
+            error: Choose a spot on the map. Check input 'environment_origin'.
         - set:
             field: _web_cast_volume
             value:
               kind: '''box'''
               min:
-              - _environment_cast_origin[0] - 10
-              - _environment_cast_origin[1] - 10
+              - max(_environment_cast_origin[0] - 10, lasting_state.spatial_scene.map.bounds.min[0])
+              - max(_environment_cast_origin[1] - 10, lasting_state.spatial_scene.map.bounds.min[1])
               - _environment_cast_origin[2]
               max:
-              - _environment_cast_origin[0] + 10
-              - _environment_cast_origin[1] + 10
-              - _environment_cast_origin[2] + 20
-        - require:
-            condition: _web_cast_volume.min[0] >= lasting_state.spatial_scene.map.bounds.min[0] and _web_cast_volume.max[0]
-              <= lasting_state.spatial_scene.map.bounds.max[0] and _web_cast_volume.min[1] >= lasting_state.spatial_scene.map.bounds.min[1]
-              and _web_cast_volume.max[1] <= lasting_state.spatial_scene.map.bounds.max[1] and _web_cast_volume.min[2]
-              >= lasting_state.spatial_scene.map.bounds.min[2] and _web_cast_volume.max[2] <= lasting_state.spatial_scene.map.bounds.max[2]
-            error: The whole actual Web must fit the admitted map bounds.
+              - min(_environment_cast_origin[0] + 10, lasting_state.spatial_scene.map.bounds.max[0])
+              - min(_environment_cast_origin[1] + 10, lasting_state.spatial_scene.map.bounds.max[1])
+              - min(_environment_cast_origin[2] + 20, lasting_state.spatial_scene.map.bounds.max[2])
         - require:
             condition: len(environment_web_anchor_ids) == 0 or len(environment_web_anchor_ids) == 2
             error: Select no supports for a temporary cube, or two actual opposing solid supports.

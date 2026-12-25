@@ -3962,6 +3962,35 @@ fn map_ice_storm_falls_on_the_chosen_point() {
         );
 }
 
+/// Two feet from the map's edge, Web covers the squares that are on the map and Ice Storm strikes the
+/// wolf there. A Wall of Fire that would run past the edge ends at it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_spell_at_the_maps_edge_stops_there() {
+    NeriCast::new("web", "cast-point", "spell_slot_2", json!({"aim_point":[58,0,0]})).wolf_at(55.0).passes(
+        "map-edge-web",
+        json!([
+            neri_area("volume", json!({"kind": "box", "min": [48, -10, 0], "max": [60, 10, 20]})),
+            neri_area("active", json!(true))
+        ]),
+    );
+    NeriCast::new("ice_storm", "cast-point", "spell_slot_4", json!({"aim_point":[58,0,0]}))
+        .wolf_at(45.0)
+        .dice([rolled(10, &[1, 1]), rolled(6, &[1; 4]), rolled(20, &[1])].concat())
+        .passes("map-edge-ice-storm", json!([wolf_hp_is(5)]));
+    casts_on_a_bare_map(
+        "map-edge-wall-of-fire",
+        &NeriCast::new("wall_of_fire", "", "spell_slot_4", json!({})),
+        vec![],
+        json!({"environment_origin": [50.0, 20.0, 0.0], "environment_wall_axis": "east_west"}),
+        json!([
+            committed(1),
+            neri_area("volume", json!({"kind": "box", "min": [20, 19.5, 0], "max": [60, 20.5, 20]})),
+            slots_left("spell_slot_4", 1)
+        ]),
+    );
+}
+
 /// A Flame Strike point beyond its 60-foot range is refused.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]

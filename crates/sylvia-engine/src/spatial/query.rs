@@ -223,16 +223,16 @@ fn area_shape(value: &Json, bounds: &Bounds, code: &'static str, path: &str) -> 
         return area_prism(value, bounds, code, path);
     }
     let kind = match kind.and_then(Json::as_str) {
-        Some(kind @ ("sphere" | "cone")) => kind,
+        Some(kind @ ("sphere" | "cone" | "cylinder")) => kind,
         _ => return shape(value, bounds, code, path),
     };
-    let fields: &[&str] = if kind == "sphere" {
-        &["kind", "center", "radius"]
-    } else {
-        &["kind", "apex", "direction", "length", "radius"]
+    let fields: &[&str] = match kind {
+        "sphere" => &["kind", "center", "radius"],
+        "cylinder" => &["kind", "center", "radius", "height"],
+        _ => &["kind", "apex", "direction", "length", "radius"],
     };
     let item = object(value, fields, code, path)?;
-    let origin_field = if kind == "sphere" { "center" } else { "apex" };
+    let origin_field = if kind == "cone" { "apex" } else { "center" };
     let origin = coordinate(&item[origin_field], 3, code, &format!("{path}.{origin_field}"))?;
     if !bounds.inside(&floats(&origin)) {
         return reject("Area origin is outside map bounds", OUT_OF_BOUNDS, format!("{path}.{origin_field}"));
@@ -253,6 +253,11 @@ fn area_shape(value: &Json, bounds: &Bounds, code: &'static str, path: &str) -> 
         extent += float(&length);
         normalized.insert("direction".into(), json!(direction));
         normalized.insert("length".into(), length);
+    }
+    if kind == "cylinder" {
+        let height = number(&item["height"], Some(POSITIVE), code, &format!("{path}.height"))?;
+        extent = extent.max(float(&height));
+        normalized.insert("height".into(), height);
     }
     if !floats(&origin)
         .iter()
@@ -304,7 +309,8 @@ fn exclusions(value: &Json, active: &[String], message: &'static str) -> Admit<V
 }
 
 /// An effect's area against one admitted scene, admitted and normalized as a query's area is:
-/// a sphere, cone, prism, box or cylinder inside the map; `None` for any other value.
+/// a sphere, cone, cylinder or prism that starts on the map, or a box inside it; `None` for any
+/// other value.
 pub fn admit_effect_area(scene: &AdmittedSpatialScene, value: &Json) -> Option<Json> {
     area_shape(value, &scene_bounds(scene.payload()), QUERY_INVALID, "$.area").ok()
 }
