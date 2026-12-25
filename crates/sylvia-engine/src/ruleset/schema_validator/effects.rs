@@ -2,7 +2,9 @@
 //! procedures.
 
 use crate::error::EngineResult;
-use crate::ruleset::data_ops::{contains, declared, has_keys, keys_equal, keys_except, repr, sorted, to_str};
+use crate::ruleset::data_ops::{
+    contains, declared, get, has_keys, keys_equal, keys_except, repr, sorted, to_str,
+};
 use sylvia_base::yaml::Data;
 
 use super::common::*;
@@ -205,6 +207,97 @@ fn validate_request_choice_effect(
         }
     }
     Ok(errors)
+}
+
+// ── Attempts ───────────────────────────────────────────────────────────────────
+
+/// Each step of `effects` and of the steps inside them: its kind and what it says.
+fn each_step<'a>(effects: &'a Data, visit: &mut dyn FnMut(EffectKind, &'a Data)) {
+    let Data::List(steps) = effects else { return };
+    for step in steps {
+        let Data::Dict(pairs) = step else { continue };
+        for branch in BRANCHES {
+            if let Some(inner) = step.get_str(branch) {
+                each_step(inner, visit);
+            }
+        }
+        for (key, body) in pairs {
+            let Some(kind) = text(Some(key)).and_then(EffectKind::parse) else { continue };
+            visit(kind, body);
+            for branch in BRANCHES {
+                if let Some(inner) = get(body, branch) {
+                    each_step(inner, visit);
+                }
+            }
+        }
+    }
+}
+
+/// The tool a `call` step names, when it is written out.
+fn called(body: &Data) -> Option<&str> {
+    text(Some(body)).or_else(|| text(get(body, "call").or_else(|| get(body, "name"))))
+}
+
+/// The first step that does more than look among those `tool` runs whatever happens, and the tool that
+/// has it.
+fn always_does<'a>(
+    tool: &'a str,
+    tools: &'a [(Data, Data)],
+    seen: &mut Vec<&'a str>,
+) -> Option<(&'a str, EffectKind)> {
+    if seen.contains(&tool) {
+        return None;
+    }
+    seen.push(tool);
+    let (_, definition) = tools.iter().find(|(name, _)| text(Some(name)) == Some(tool))?;
+    let Some(Data::List(steps)) = get(definition, "effects") else { return None };
+    for step in steps {
+        let Data::Dict(pairs) = step else { continue };
+        if get(step, "condition").is_some() {
+            continue;
+        }
+        for (key, body) in pairs {
+            match text(Some(key)).and_then(EffectKind::parse) {
+                Some(EffectKind::Call) => {
+                    if let Some(found) = called(body).and_then(|name| always_does(name, tools, seen)) {
+                        return Some(found);
+                    }
+                }
+                Some(kind) if !kind.only_looks() => return Some((tool, kind)),
+                _ => {}
+            }
+        }
+    }
+    None
+}
+
+/// The `do` steps of each `attempt` in `effects` that do more than look. One that a called tool only
+/// sometimes runs is refused as it runs.
+pub(super) fn validate_attempts(owner: &str, effects: &Data, tools: &[(Data, Data)]) -> Errors {
+    let mut errors = Errors::new();
+    each_step(effects, &mut |kind, body| {
+        let Some(tried) = get(body, "do").filter(|_| kind == EffectKind::Attempt) else { return };
+        each_step(tried, &mut |kind, body| {
+            if !kind.only_looks() {
+                errors.push(format!(
+                    "{owner}: an attempt can't run '{}'. Its 'do' steps may only look; do it after the attempt",
+                    kind.name()
+                ));
+            } else if kind == EffectKind::Call {
+                if let Some((tool, found)) =
+                    called(body).and_then(|name| always_does(name, tools, &mut Vec::new()))
+                {
+                    errors.push(format!(
+                        "{owner}: an attempt can't call '{}', because '{tool}' always runs '{}'. Its 'do' \
+                         steps may only look; call it after the attempt",
+                        called(body).unwrap_or_default(),
+                        found.name()
+                    ));
+                }
+            }
+        });
+    });
+    errors
 }
 
 // ── Procedures ─────────────────────────────────────────────────────────────────
