@@ -241668,6 +241668,104 @@ tools:
     - param_attacker_state_2bddc090a7763f44
     - param_target_state_cb03a83d0b3e524f
     - param_critical_hit_c66e922090478bac
+  resolve_srd_damage_after_defenses:
+    description: Gives what a creature's defenses leave of one damage type. Pass everything of that type in the hit,
+      added together, so that it is halved and rounded once.
+    effects:
+    - call: resolve_srd_superior_defense
+      params:
+        target_state: '{_target_state_id}'
+      export_context:
+        _superior_defense_active: _superior_defense_active
+    - set:
+        field: _actor_defense_damage_immunities
+        value: []
+    - call: resolve_srd_timed_actor_defenses
+      params:
+        target_state: '{_target_state_id}'
+        lasting_state: state
+      export_context:
+        _actor_defense_damage_immunities: _actor_defense_damage_immunities
+      condition: target_state.has_timed_actor_defenses == true
+    - set:
+        field: _ward_bond_effective
+        value: false
+    - set:
+        field: _ward_life_effective
+        value: false
+    - call: resolve_srd_spell_ward_benefits
+      params:
+        target_state: '{_target_state_id}'
+      export_context:
+        _ward_bond_effective: _ward_bond_effective
+        _ward_life_effective: _ward_life_effective
+      condition: lasting_state.has_spell_wards == true
+    - set:
+        field: _hallow_resistances
+        value: []
+    - set:
+        field: _hallow_vulnerabilities
+        value: []
+    - call: resolve_srd_hallow_benefits
+      params:
+        target_state: '{_target_state_id}'
+      export_context:
+        _hallow_resistances: _hallow_resistances
+        _hallow_vulnerabilities: _hallow_vulnerabilities
+      condition: lasting_state.has_hallow_sources == true
+    - set:
+        field: _damage_after_defenses
+        value: amount
+    - set:
+        field: _damage_after_defenses
+        value: 0
+      condition: damage_type in target_state.damage_immunities or damage_type in _actor_defense_damage_immunities
+    - set:
+        field: _defense_resisted
+        value: false
+    - condition: _damage_after_defenses > 0 and target_state.concentration_resistance_source_ids != null
+      on_true:
+      - call: resolve_srd_concentration_damage_resistance
+        params:
+          target_state: '{_target_state_id}'
+          lasting_state: state
+          damage_type: '{damage_type}'
+        export_context:
+          _defense_resisted: _lasting_damage_resistance
+          _defense_reduction_source_id: _lasting_damage_reduction_source_id
+          _defense_reduction_die: _lasting_damage_reduction_die
+      - call: apply_srd_once_per_turn_damage_reduction
+        params:
+          target_state: '{_target_state_id}'
+          lasting_state: state
+          damage_amount: '{_damage_after_defenses}'
+          reduction_die: '{_defense_reduction_die}'
+        export_context:
+          _damage_after_defenses: _damage_after_reduction
+        condition: _defense_reduction_source_id != null
+    - set:
+        field: _damage_after_defenses
+        value: _damage_after_defenses // 2
+      condition: _defense_resisted == true or damage_type in target_state.damage_resistances or (_superior_defense_active
+        == true and damage_type != 'force') or (target_state.timed_damage_resistances != null and damage_type
+        in target_state.timed_damage_resistances) or 'petrified' in target_state.conditions or _ward_bond_effective
+        == true or (_ward_life_effective == true and damage_type == 'necrotic') or damage_type in _hallow_resistances
+        or (target_state.spell_fire_shield == 'warm' and damage_type == 'cold') or (target_state.spell_fire_shield
+        == 'chill' and damage_type == 'fire')
+    - set:
+        field: _damage_after_defenses
+        value: _damage_after_defenses * 2
+      condition: damage_type in target_state.damage_vulnerabilities or damage_type in _hallow_vulnerabilities
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - param_lasting_state_f791c68f01bb49c8
+    - name: damage_type
+    - name: amount
+      type: integer
+      minimum: 0
   resolve_srd_attack_mark_damage:
     effects:
     - set:
@@ -241698,47 +241796,6 @@ tools:
       condition: attacker_state.has_attack_rider_owned_sources == true
     - condition: len(_rider_components) > 0
       on_true:
-      - call: resolve_srd_superior_defense
-        params:
-          target_state: '{_target_state_id}'
-        export_context:
-          _superior_defense_active: _superior_defense_active
-      - set:
-          field: _actor_defense_damage_immunities
-          value: []
-      - call: resolve_srd_timed_actor_defenses
-        params:
-          target_state: '{_target_state_id}'
-          lasting_state: state
-        export_context:
-          _actor_defense_damage_immunities: _actor_defense_damage_immunities
-        condition: target_state.has_timed_actor_defenses == true
-      - set:
-          field: _ward_bond_effective
-          value: false
-      - set:
-          field: _ward_life_effective
-          value: false
-      - call: resolve_srd_spell_ward_benefits
-        params:
-          target_state: '{_target_state_id}'
-        export_context:
-          _ward_bond_effective: _ward_bond_effective
-          _ward_life_effective: _ward_life_effective
-        condition: lasting_state.has_spell_wards == true
-      - set:
-          field: _hallow_resistances
-          value: []
-      - set:
-          field: _hallow_vulnerabilities
-          value: []
-      - call: resolve_srd_hallow_benefits
-        params:
-          target_state: '{_target_state_id}'
-        export_context:
-          _hallow_resistances: _hallow_resistances
-          _hallow_vulnerabilities: _hallow_vulnerabilities
-        condition: lasting_state.has_hallow_sources == true
       - for_each:
           collection: _rider_components
           as: _mark_component
@@ -241752,49 +241809,13 @@ tools:
           - set:
               field: _mark_remaining_penalty
               value: max(0, _mark_remaining_penalty - _mark_component.amount)
-          - set:
-              field: _mark_received
-              value: _mark_amount
-          - set:
-              field: _mark_received
-              value: 0
-            condition: _mark_type in target_state.damage_immunities or _mark_type in _actor_defense_damage_immunities
-          - set:
-              field: _mark_resisted
-              value: false
-          - condition: _mark_received > 0 and target_state.concentration_resistance_source_ids != null
-            on_true:
-            - call: resolve_srd_concentration_damage_resistance
-              params:
-                target_state: '{_target_state_id}'
-                lasting_state: state
-                damage_type: '{_mark_type}'
-              export_context:
-                _mark_resisted: _lasting_damage_resistance
-                _mark_reduction_source_id: _lasting_damage_reduction_source_id
-                _mark_reduction_die: _lasting_damage_reduction_die
-            - call: apply_srd_once_per_turn_damage_reduction
-              params:
-                target_state: '{_target_state_id}'
-                lasting_state: state
-                damage_amount: '{_mark_received}'
-                reduction_die: '{_mark_reduction_die}'
-              export_context:
-                _mark_received: _damage_after_reduction
-              condition: _mark_reduction_source_id != null
-          - set:
-              field: _mark_received
-              value: _mark_received // 2
-            condition: _mark_resisted == true or _mark_type in target_state.damage_resistances or (_superior_defense_active
-              == true and _mark_type != 'force') or (target_state.timed_damage_resistances != null and _mark_type
-              in target_state.timed_damage_resistances) or 'petrified' in target_state.conditions or _ward_bond_effective
-              == true or (_ward_life_effective == true and _mark_type == 'necrotic') or _mark_type in _hallow_resistances
-              or (target_state.spell_fire_shield == 'warm' and _mark_type == 'cold') or (target_state.spell_fire_shield
-              == 'chill' and _mark_type == 'fire')
-          - set:
-              field: _mark_received
-              value: _mark_received * 2
-            condition: _mark_type in target_state.damage_vulnerabilities or _mark_type in _hallow_vulnerabilities
+          - call: resolve_srd_damage_after_defenses
+            params:
+              target_state: '{_target_state_id}'
+              damage_type: '{_mark_type}'
+              amount: '{_mark_amount}'
+            export_context:
+              _mark_received: _damage_after_defenses
           - set:
               field: _mark_incoming_damage
               value: _mark_incoming_damage + _mark_amount
