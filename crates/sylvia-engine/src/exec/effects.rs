@@ -373,9 +373,9 @@ fn handle_conditional(
     Ok(())
 }
 
-/// A look partway through an action: runs `do`, which may use only what a look may. When a rule
-/// refuses one of its steps, nothing they did stands and `on_refusal` runs instead. A mistake in the
-/// ruleset passes through.
+/// A look partway through an action: runs `do`, which may use only what a look may. Nothing saved
+/// that they change stays changed; the rule's own names they set do, unless a rule refuses one of them:
+/// then `on_refusal` runs instead. A mistake in the ruleset passes through.
 fn handle_attempt(
     body: &Value,
     ctx: &mut ExecutionContext<'_>,
@@ -391,6 +391,11 @@ fn handle_attempt(
         Err(ExecError::PreCondition { .. }) => {
             ctx.put_back(held);
             execute_effects(&steps("on_refusal"), ctx, host)
+        }
+        Ok(()) => {
+            let looked = ctx.hold();
+            ctx.put_back(held.with_names_of(looked));
+            refresh_entity_snapshots(ctx)
         }
         other => other,
     }

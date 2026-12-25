@@ -186,6 +186,19 @@ pub struct HeldContext {
     bridge: Option<Held>,
 }
 
+impl HeldContext {
+    /// This, with the rule's own names as `later` has them, and what marks some of them private.
+    pub(super) fn with_names_of(self, later: Self) -> Self {
+        Self {
+            entities: self.entities,
+            extras: self.extras,
+            own_combat: self.own_combat,
+            bridge: self.bridge.zip(later.bridge).map(|(held, later)| held.with_names_of(later)),
+            ..later
+        }
+    }
+}
+
 impl<'a> ExecutionContext<'a> {
     /// What the action has now. The containers are shared, so this copies no saved value.
     pub(super) fn hold(&self) -> HeldContext {
