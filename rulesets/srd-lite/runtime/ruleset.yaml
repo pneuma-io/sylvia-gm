@@ -74896,7 +74896,7 @@ tools:
         value:
           sides: _bi_sides
           source: _actor_state_id
-          expires_tick: _rest_now + 600
+          expires_tick: _rest_now + 1200
     - set:
         field: _bi_die_label
         value: '''d'' + text(_bi_sides)'

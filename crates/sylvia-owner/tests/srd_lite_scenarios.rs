@@ -925,6 +925,38 @@ fn the_bard_gives_bardic_inspiration_in_a_fight() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// The die lasts one hour. 59 minutes after the bard gave it, the wolf misses a save by 4 and its
+/// d6 makes it; a second die is gone after the full hour, so the same save fails with no d6 rolled.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_bardic_inspiration_die_lasts_an_hour() {
+    let (participants, entities) = bard_and_fighter();
+    let later = |rounds: i64| tool("advance_srd_lasting_time", json!({"elapsed_rounds": rounds}));
+    let save = || saves("wolf-1", "wisdom", "frightened");
+    let outcome = |index: usize, die: J, outcome: &str| {
+        json!([
+            committed(index),
+            {"subject": "tool_results", "path": [index, "result", "result", "context", "_outcome"], "equals": outcome},
+            {"subject": "state", "path": [ENTITIES, "wolf-1", "bardic_inspiration_die"], "equals": die}
+        ])
+    };
+    let result = play(json!({
+        "id": "bardic-inspiration-hour",
+        "description": "The wolf holds a Bardic Inspiration die for 59 minutes, then another for the whole hour.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": entities}],
+        "participants": participants,
+        "rolls": [d20(10), d6(4), d20(10)],
+        "steps": [
+            step("I sing to the wolf, and we wait most of an hour.",
+                 vec![wolf(), inspire("wolf-1", 10.0), later(590), save()], outcome(3, J::Null, "success")),
+            step("I sing to it again, and we wait the hour out.",
+                 vec![inspire("wolf-1", 10.0), later(600), save()], outcome(2, J::Null, "failure")),
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// A creature holds one die at a time, and the ally must be within 60 feet; each refusal
 /// says why and spends nothing.
 #[test]
