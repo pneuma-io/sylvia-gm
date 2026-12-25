@@ -29,7 +29,7 @@ use std::collections::{HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::{Json, JsonMap};
+use sylvia_base::Json;
 use sylvia_domain::{DomainError, DomainResult};
 
 /// Files one review reads, and their size together.
@@ -304,7 +304,7 @@ impl Review {
         let lorebook =
             if extension(&found.path) == "json" { preview_lorebook(&source, &stem)? } else { None };
         let (digest, mut rows) = if let Some(lorebook) = lorebook {
-            let mut row = Json::Object(lorebook.reply());
+            let mut row = serde_json::json!(lorebook.reply());
             row["in_library"] = is_saved_from(storage_root, &lorebook.source_sha256)?.into();
             self.hold(&lorebook.source_sha256, &lorebook.kept, work)?;
             (lorebook.source_sha256, vec![row])
@@ -477,7 +477,7 @@ impl ImportReviews {
         digest: &str,
         lorebook: bool,
         decided: Decided<'_>,
-    ) -> DomainResult<JsonMap> {
+    ) -> DomainResult<Json> {
         let review = self.review(review_id)?;
         if !is_hex64(digest) || !locked(&review.work).held.contains(digest) {
             return Err(refused(CLOSED));
@@ -487,13 +487,11 @@ impl ImportReviews {
             return Err(refused(CLOSED));
         }
         if lorebook {
-            return save_named_lorebook(storage_root, digest, &source, decided.name.unwrap_or_default());
+            let name = decided.name.unwrap_or_default();
+            return Ok(save_named_lorebook(storage_root, digest, &source, name)?.into());
         }
         let saved = save_decided(storage_root, &confirmation(digest, decided.item), &source, decided)?;
-        let mut reply = JsonMap::new();
-        reply.insert("status".into(), "imported".into());
-        reply.insert("profile".into(), Json::Object(saved));
-        Ok(reply)
+        Ok(serde_json::json!({"status": "imported", "profile": saved}))
     }
 
     /// The review closed and its copies removed. Saved items stay.

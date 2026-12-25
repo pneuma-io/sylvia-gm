@@ -6,14 +6,14 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_app::character_profiles::load_character_profile;
-use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
-use sylvia_owner::dispatch::{dispatch, DispatchContext};
+use sylvia_base::{Json, JsonMap};
+use sylvia_owner::dispatch::{dispatch, DispatchContext, DispatchResult, Failure};
 use sylvia_owner::method::Method;
 use sylvia_store::{AuthorityStore, StoreHandle};
 
 const SECRET: &str = "an-ordinary-looking-secret";
 
-async fn ask(context: &DispatchContext, method: &str, params: Json) -> CodedResult<Json> {
+async fn ask(context: &DispatchContext, method: &str, params: Json) -> DispatchResult {
     let params: JsonMap = params.as_object().unwrap().clone();
     let known = Method::parse(method).unwrap_or_else(|| panic!("{method} is an owner method"));
     dispatch(context, known, &params).await
@@ -103,7 +103,7 @@ async fn a_page_that_sends_everything_brings_in_no_keys() {
     let saved = call(&context, "save_import_review_item", bram).await;
     assert_eq!(saved["profile"]["name"], "As I named it");
     let saved = load_character_profile(&storage, saved["profile"]["id"].as_str().unwrap(), None).unwrap();
-    assert_eq!(saved.profile["description"], "Mends nets.");
+    assert_eq!(saved.profile["biography"]["description"], "Mends nets.");
     let saved = call(&context, "save_import_review_item", item(1)).await;
     assert_eq!(saved["lorebook"]["name"], "As I named it");
 
@@ -114,8 +114,11 @@ async fn a_page_that_sends_everything_brings_in_no_keys() {
     for (method, params) in
         [("save_import_review_item", item(0)), ("read_import_review", json!({"review_id": id}))]
     {
-        let CodedError { code, message, .. } = ask(&context, method, params).await.unwrap_err();
-        assert_eq!(code, "import_review_invalid", "{method}: {message}");
+        let error = ask(&context, method, params).await.unwrap_err();
+        assert!(
+            matches!(&error, Failure::Rejected(error) if error.code == "import_review_invalid"),
+            "{method}: {error:?}"
+        );
     }
     let listed = call(&context, "campaign_creation_catalog", json!({})).await;
     let ours = listed.as_array().unwrap().iter().filter(|item| item["name"] == "As I named it").count();

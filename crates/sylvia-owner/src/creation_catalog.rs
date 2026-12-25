@@ -389,15 +389,42 @@ pub fn campaign_creation_catalog(
 }
 
 /// [`campaign_creation_catalog`] for the player's own page: each saved character also says whether it
-/// has a picture and whether it is the player's persona.
+/// has a picture and whether it is the player's persona, and each Ruleset names the items it
+/// declares, so the page can name what a character carries.
 pub(crate) fn player_creation_catalog(
     storage_root: &Path,
     store_owner: &AuthorityStore,
     bundled: &BundledPackages,
     include_participants: bool,
 ) -> StoreResult<Json> {
-    let items = catalog(storage_root, store_owner, bundled, include_participants, true)?;
-    Ok(items.into())
+    let mut rows = Json::from(catalog(storage_root, store_owner, bundled, include_participants, true)?);
+    for row in rows.as_array_mut().into_iter().flatten() {
+        let names = declared_item_names(row, store_owner, bundled)?;
+        if !names.is_empty() {
+            row["item_names"] = serde_json::json!(names);
+        }
+    }
+    Ok(rows)
+}
+
+/// The names a Ruleset row's package declares for carried items, so New Campaign can name a
+/// character's pack before any campaign exists. A Ruleset that declares none, or whose package
+/// can't be read, has none; the page then shows the ids tidied.
+pub fn declared_item_names(
+    row: &Json,
+    store_owner: &AuthorityStore,
+    bundled: &BundledPackages,
+) -> StoreResult<BTreeMap<String, String>> {
+    let part = |key: &str| row.get(key).and_then(Json::as_str).unwrap_or_default();
+    let identity = (part("id"), part("version"), part("content_sha256"));
+    if part("kind") != "ruleset" {
+        return Ok(BTreeMap::new());
+    }
+    if let Some(manifest) = bundled.bundled_rift_manifest(identity)? {
+        return Ok(manifest.item_names());
+    }
+    let installed = store_owner.exact_package_manifest_shared(identity.0, identity.1, identity.2);
+    Ok(installed.map(|manifest| manifest.item_names()).unwrap_or_default())
 }
 
 /// `if application_owner.legacy_builder_contexts(): migrate_legacy_builder_chats(owner,

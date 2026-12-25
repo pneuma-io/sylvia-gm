@@ -89,7 +89,7 @@ pub(crate) async fn handle_save_import_review_item(
             name: p.name.as_deref(),
             note: p.character_note.as_ref().map(|note| note.0.as_str()),
         };
-        reviews.save(storage_root, &p.review_id, &p.source_sha256, p.lorebook, decided).map(Json::Object)
+        reviews.save(storage_root, &p.review_id, &p.source_sha256, p.lorebook, decided)
     })
     .await
 }

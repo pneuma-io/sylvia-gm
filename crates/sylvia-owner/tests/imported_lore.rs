@@ -126,8 +126,8 @@ async fn lore_of(context: &DispatchContext, campaign_id: &str) -> CodedResult<Ve
     Ok(lore)
 }
 
-/// Whatever the Game Master finds when it looks up her saved card, and when it searches for her lore.
-async fn looked_up(context: &DispatchContext, campaign_id: &str) -> (String, String) {
+/// Her saved card as the Game Master looks it up, and the records a search for her lore names.
+async fn looked_up(context: &DispatchContext, campaign_id: &str) -> (String, Vec<Json>) {
     let (source, path) = (json!("campaign_state"), json!("pc-wren/card"));
     let card = read_campaign_reference(&context.store, campaign_id, &source, &path, None).await.unwrap();
     let search = KnowledgeSearch {
@@ -137,7 +137,10 @@ async fn looked_up(context: &DispatchContext, campaign_id: &str) -> (String, Str
         offset: json!(0),
     };
     let found = search_campaign_knowledge(&context.store, campaign_id, &search).await.unwrap();
-    (card["content"].as_str().unwrap().to_owned(), found["matches"].to_string())
+    (
+        card["content"].as_str().unwrap().to_owned(),
+        found["matches"].as_array().unwrap().iter().map(|found| found["label"].clone()).collect(),
+    )
 }
 
 /// Nothing the player's screens read holds the lore.
@@ -199,7 +202,7 @@ async fn chosen_lorebooks_start_either_kind_of_campaign_as_the_game_masters_own(
     let emptied = json!({"source_sha256": preview["source_sha256"], "character_note": ""});
     let saved = call(&context, "confirm_character_card_import", emptied).await;
     let saved = load_character_profile(&folder, saved["profile"]["id"].as_str().unwrap(), None).unwrap();
-    assert_eq!(saved.profile["description"], "Keeps the ferry.");
+    assert_eq!(saved.profile["biography"]["description"], "Keeps the ferry.");
 
     // The library lists the lorebook, and the character with what the page needs to offer hers.
     let listed = call(&context, "campaign_creation_catalog", json!({"include_participants": false})).await;
@@ -261,7 +264,7 @@ async fn chosen_lorebooks_start_either_kind_of_campaign_as_the_game_masters_own(
     // Her own is there once, as a record, and not in her saved card too.
     let (card, found) = looked_up(&context, &quay).await;
     assert!(card.contains("A courier.") && !card.contains(LORE), "{card}");
-    assert_eq!(found.matches("Quillmere licence").count(), 1, "{found}");
+    assert_eq!(found, ["D licence"]);
 
     let rift = start(&context, ruleset).await.unwrap();
     let lore = lore_of(&context, &rift).await.unwrap();
@@ -278,7 +281,7 @@ async fn chosen_lorebooks_start_either_kind_of_campaign_as_the_game_masters_own(
     assert!(lore_of(&context, &unticked).await.unwrap().is_empty());
     let (card, found) = looked_up(&context, &unticked).await;
     assert!(card.contains("A courier.") && !card.contains(LORE), "{card}");
-    assert!(!found.contains(LORE), "{found}");
+    assert!(found.is_empty(), "{found:?}");
 
     // A campaign started before there was a choice: it has no lore records, and keeps the look-up.
     let older = start(&context, no_ruleset("Older", Json::Null)).await.unwrap();
