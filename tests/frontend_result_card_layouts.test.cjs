@@ -80,6 +80,15 @@ test('an inline card about no one is a band across Story; about a creature, one 
   assert.equal(layout(ended), 'scene');
   assert.match(ended, /role="note"/);
   assert.match(ended, /Combat ended[\s\S]*Fighting stopped/);
+  // What the last turn did is on the card with its dice, once.
+  const burnt = { ...row('Wolf · Wall of Fire', '15 fire damage taken'),
+    equation: { die_sides: 8, rolls: [3, 3, 3, 3, 3], roll: 15, modifier: 0, total: 15 } };
+  const harmed = show({ footprint: 'inline', title: 'Combat ended', summary: [row('Reason', 'Fighting stopped')],
+    details: [burnt], equations: [burnt], details_label: 'Saving throws and effects' });
+  assert.equal(layout(harmed), 'scene');
+  const [inSight, folded] = harmed.split('<details');
+  assert.match(inSight, /15 fire damage taken[\s\S]*class="result-die"/, 'the damage and its dice are in sight');
+  assert.doesNotMatch(folded, /class="result-die"/, 'and its dice show once');
   const disengage = show({ footprint: 'inline', title: 'Disengage', summary: [row('Actor', 'Journey Hero'),
     row('Effect', 'Movement does not provoke Opportunity Attacks this turn')] });
   assert.equal(layout(disengage), 'event');
