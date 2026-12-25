@@ -175,11 +175,11 @@ fn answer(
         let failures = ctx.budget.failures.get();
         let level = level_held(&features.declared, feature, &mut held, ctx)?;
         // One that lasts speaks for whoever it is in effect on, whether or not it is their own.
-        let level = match &feature.used {
-            Some(used) if used.lasts.is_some() => {
+        let level = match feature.lasts() {
+            Some(_) => {
                 super::feature_use::in_effect(&features.declared, name, ctx)?.then(|| level.unwrap_or(0))
             }
-            _ => level,
+            None => level,
         };
         if ctx.budget.puts_off(failures) {
             gaps.extend(answer.changes.keys().cloned());
