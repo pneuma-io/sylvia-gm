@@ -597,6 +597,7 @@ pub fn save_reusable_participant(
     record.insert("summary".into(), Json::from(summary));
     record.insert("content_sha256".into(), Json::from(content_sha256.as_str()));
     insert_bindings(&mut record, package, declaration, Some(campaign_setting));
+    let made_from = source_profile.as_ref().and_then(|source| source["artifact_id"].as_str());
     let target = library_root(storage_root).join(&artifact_id);
     let load = || {
         load_reusable_participant(
@@ -629,6 +630,10 @@ pub fn save_reusable_participant(
         atomic_write(&staged.join("profile.md"), profile.as_bytes())?;
         atomic_write(&staged.join("payload.json"), &canonical_json_bytes(&payload))?;
         atomic_write(&staged.join("record.json"), &canonical_json_bytes(&Json::Object(record)))?;
+        if let Some(art_id) = made_from.and_then(|id| picture_kept_from(storage_root, id)) {
+            std::fs::write(staged.join(PICTURE_NAME), art_id)
+                .map_err(|error| os_error(&error, &staged.join(PICTURE_NAME)))?;
+        }
         std::fs::rename(&staged, &target).map_err(|error| os_error(&error, &staged))
     })();
     let cleaned = std::fs::remove_dir_all(&temporary).map_err(|error| os_error(&error, &temporary));
@@ -726,6 +731,14 @@ fn participant_ids(storage_root: &Path) -> Vec<String> {
         .filter_map(|entry| Some(entry.ok()?.file_name().to_string_lossy().into_owned()))
         .filter(|name| is_artifact_id(name))
         .collect()
+}
+
+/// The picture other participants keep of this deleted character.
+fn picture_kept_from(storage_root: &Path, profile_id: &str) -> Option<String> {
+    participant_ids(storage_root)
+        .iter()
+        .filter(|id| source_profile_id(storage_root, id).as_deref() == Some(profile_id))
+        .find_map(|id| kept_picture(storage_root, id))
 }
 
 /// Whether a participant keeps this picture.
