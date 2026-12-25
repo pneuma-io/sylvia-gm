@@ -343,6 +343,19 @@ fn cautions(declared: Option<&Json>) -> Vec<ControlCaution> {
     listed.filter_map(|item| serde_json::from_value(item.clone()).ok()).collect()
 }
 
+/// A tool's player controls with what its `player_notes` add. The notes stand beside `player_controls`,
+/// not in it: Sylvia up to 0.4.2 takes a tool with a control key it doesn't know off the panels, and
+/// passes over a metadata key it doesn't know.
+pub(crate) fn controls_and_notes(controls: Option<&Json>, notes: Option<&Json>) -> PlayerControls {
+    let noted = |name: &str| notes.and_then(|notes| notes.get(name));
+    PlayerControls {
+        cautions: cautions(noted("cautions")),
+        // The ruleset check reports one that can't be read; the target then keeps its ordinary mark.
+        helps: noted("helps").and_then(|helps| serde_json::from_value(helps.clone()).ok()),
+        ..parse_player_controls(controls)
+    }
+}
+
 /// Disable malformed direct controls without withdrawing the underlying chat mechanic. `None`
 /// stands for an absent declaration.
 pub fn parse_player_controls(value: Option<&Json>) -> PlayerControls {
@@ -351,7 +364,7 @@ pub fn parse_player_controls(value: Option<&Json>) -> PlayerControls {
         Some(Json::Object(value)) => value,
         Some(_) => return PlayerControls::unavailable(),
     };
-    const ALLOWED: [&str; 12] = [
+    const ALLOWED: [&str; 10] = [
         "confirmation",
         "response",
         "preview",
@@ -359,8 +372,6 @@ pub fn parse_player_controls(value: Option<&Json>) -> PlayerControls {
         "checks",
         "queries",
         "calculations",
-        "cautions",
-        "helps",
         "map_preview",
         "preflight",
         "preflight_path",
@@ -483,9 +494,8 @@ pub fn parse_player_controls(value: Option<&Json>) -> PlayerControls {
                 condition: item.get("condition").and_then(Json::as_str).map(str::to_owned),
             })
             .collect(),
-        cautions: cautions(value.get("cautions")),
-        // The ruleset check reports one that can't be read; the target then keeps its ordinary mark.
-        helps: field("helps").and_then(|helps| serde_json::from_value(helps.clone()).ok()),
+        cautions: Vec::new(),
+        helps: None,
         map_preview: map_preview.and_then(Json::as_object).map(|drawn| {
             drawn
                 .iter()

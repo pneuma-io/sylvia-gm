@@ -78,7 +78,7 @@ mechanic_families:
     - log: {message: A flag is raised.}
     narrative: {}
     metadata:
-      player_controls:
+      player_notes:
         cautions:
         - {per: flag, when: flag == 'blue' and rower.strokes < 1, text: '{rower.name} has no stroke left to turn the boat.'}
         - {when: rower.nerve < 2, text: 'A signal takes a steady hand.'}
@@ -118,7 +118,7 @@ mechanic_families:
     - log: {message: A rower hails the shore.}
     narrative: {}
     metadata:
-      player_controls:
+      player_notes:
         helps: {when: 'true'}
   password:
     parameters:

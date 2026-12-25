@@ -342,13 +342,16 @@ with its button, on every card that shows the character, and not among the ordin
             "confirm": "'Put out the ' + actor_state.lamp + '? It goes dark now.'"}}
 ```
 
-A tool can name up to 8 things to read before it is used, in `player_controls.cautions`. A caution
+What the player reads or sees about a tool, beyond using it, goes in the tool's `metadata` under
+`player_notes`, beside `player_controls`. A Sylvia that doesn't know a note passes over it.
+
+A tool can name up to 8 things to read before it is used, in `player_notes.cautions`. A caution
 never turns a control off. Each has a condition (`when`) and its words (`text`, written like a
 precondition's `reason`). With `per` it is worked out for each value of that input and shown only
 while that value is picked; without it, it is about the control as a whole.
 
 ```yaml
-player_controls:
+player_notes:
   cautions:
   - per: charm
     when: bearer_state.lamp != none and definitions.charms[charm].needs_dark == true
@@ -358,13 +361,13 @@ player_controls:
 A caution is worked out on the campaign as the queued steps leave it. One that reads another input
 still to pick, or can't be worked out, isn't shown.
 
-A tool can say that using it helps its target, in `player_controls.helps`: a condition (`when`), and with
+A tool can say that using it helps its target, in `player_notes.helps`: a condition (`when`), and with
 `per` the input it is worked out for each value of. It reads the ruleset's definitions and that input,
 nothing else. The map then marks the chosen creature, and the line to it, as one to help and lets it go
 once the action is done. A tool that says nothing has its target marked like the target of an attack.
 
 ```yaml
-player_controls:
+player_notes:
   helps: {per: charm, when: definitions.charms[charm].effect == 'mends'}
 ```
 

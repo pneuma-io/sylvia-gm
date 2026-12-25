@@ -9,7 +9,7 @@
   `a_status_that_cant_be_worked_out_is_found`, `a_caution_that_cant_be_shown_is_found` and
   `a_spell_may_say_it_can_be_cast_on_its_caster`.
 
-A control can declare `status`, a tool can declare `player_controls.cautions`, and a castable spell
+A control can declare `status`, a tool can declare `player_notes.cautions`, and a castable spell
 can declare `targeting.self`. The owner works the words out for each character
 (`authority/options.rs`), and the page draws them without knowing what they are about. A Ruleset that
 declares none of them shows what it showed before. See "A line a character keeps, and what to read
@@ -27,3 +27,6 @@ attack's target over; before, the old target stayed chosen with Queue lit (#1537
 Once one spell is marked, the ruleset check reports every spell that takes one target and isn't, marked yes or no
 (`cast_self_mark_missing`). Builder's draft check lists the same under `warnings` and still accepts the draft; a
 draft without any gets the reply it always got. The Builder's skill says so in one sentence (162 bytes).
+
+`player_notes` stands beside `player_controls`, not in it, because 0.4.2 takes a tool with a control key it doesn't
+know off the panels. A campaign on a Builder's ruleset made here still has its buttons there, without the warning.

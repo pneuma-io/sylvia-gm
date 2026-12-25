@@ -6,7 +6,7 @@
 - Test: `frontend_held_lines.browser.cjs` (its last test), `a_control_says_which_picks_help_its_target` and
   `a_help_that_cant_be_worked_out_is_found`.
 
-A tool can declare `player_controls.helps`. The owner works it out for each spell or value the player can pick
+A tool can declare `player_notes.helps`. The owner works it out for each spell or value the player can pick
 (`authority/options.rs`), and the map marks the chosen creature by it: a double ring with a plus and a dotted line
 in the party's colour, "Chosen to help" in place of "Target", the same words when the creature is read aloud, and
 an entry in the map's key. The mark goes when the action is queued or done. A Ruleset that declares nothing shows

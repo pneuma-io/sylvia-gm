@@ -505,11 +505,11 @@ fn reasons(id: &str, name: &str, tool: &Data) -> Vec<RulesetDiagnostic> {
 /// Each line a tool has the player read before using it: its shape, that `per` is an input, that
 /// `when` parses, and that it reads no input still to pick.
 fn cautions(id: &str, name: &str, tool: &Data, picked: &BTreeSet<String>) -> Vec<RulesetDiagnostic> {
-    let controls = tool.get_str("metadata").and_then(|metadata| metadata.get_str("player_controls"));
-    let Some(declared) = controls.and_then(|controls| controls.get_str("cautions")) else {
+    let notes = tool.get_str("metadata").and_then(|metadata| metadata.get_str("player_notes"));
+    let Some(declared) = notes.and_then(|notes| notes.get_str("cautions")) else {
         return Vec::new();
     };
-    let at = format!("$.tools.{name}.metadata.player_controls.cautions");
+    let at = format!("$.tools.{name}.metadata.player_notes.cautions");
     let invalid = |at: String, message: String, guidance: &str| {
         finding(CAUTION_INVALID, id, PACKAGE_RUNTIME_PATH, Some(at), message, guidance)
     };
@@ -581,9 +581,9 @@ fn input_names(tool: &Data) -> BTreeSet<&str> {
 /// What a tool says of helping its target: its shape, and that `when` parses and reads nothing but the
 /// ruleset's definitions and the input `per` names.
 fn helps(id: &str, name: &str, tool: &Data) -> Option<RulesetDiagnostic> {
-    let declared = tool.get_str("metadata")?.get_str("player_controls")?.get_str("helps")?;
+    let declared = tool.get_str("metadata")?.get_str("player_notes")?.get_str("helps")?;
     let invalid = |message: String, guidance: &str| {
-        let at = format!("$.tools.{name}.metadata.player_controls.helps");
+        let at = format!("$.tools.{name}.metadata.player_notes.helps");
         Some(finding(HELPS_INVALID, id, PACKAGE_RUNTIME_PATH, Some(at), message, guidance))
     };
     let per = declared.get_str("per").map(|per| text(Some(per)).unwrap_or_default());
