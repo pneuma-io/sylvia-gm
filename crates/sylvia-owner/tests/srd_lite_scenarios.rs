@@ -12215,6 +12215,7 @@ fn a_spot_in_a_dark_zone_stays_dark() {
 
 /// A spot outside every zone is as light as the nearest creature stands: beside a wolf in magical
 /// darkness, Neri can't see it. The words are the same when the player doesn't know the wolf is there.
+/// Neri carries a light: away from the wolf, the spot is as light as she stands, and she steps there.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_spot_beside_a_creature_in_the_dark_is_dark() {
@@ -12238,13 +12239,20 @@ fn a_spot_beside_a_creature_in_the_dark_is_dark() {
             ]),
         );
     }
+    casts_on_a_bare_map(
+        "misty-step-carried-light",
+        &NeriCast::new("misty_step", "", "spell_slot_2", json!({})).wolf_at(40.0).stage(known),
+        vec![],
+        json!({"travel_destination": [0.0, 25.0, 0.0]}),
+        json!([committed(1), neri_stands_at([0.0, 25.0, 0.0]), slots_left("spell_slot_2", 1)]),
+    );
 }
 
-/// A fight that 0.4.2 saved on a map with no floor takes the rules update. Until a turn ends, a Wall of
-/// Fire there is refused in plain words; after that it stands. The player's map never shows the floor.
+/// A fight that 0.4.2 saved on a map with no floor takes the rules update. The first Wall of Fire cast
+/// there stands. The player's map never shows the floor.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn a_042_fight_on_a_bare_map_has_its_floor_after_a_turn() {
+fn a_042_fight_on_a_bare_map_has_its_floor_at_the_first_cast() {
     let neri = NeriCast::new("wall_of_fire", "", "spell_slot_4", json!({}));
     let (bard, state) = neri.caster(None);
     let bodies = vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [10.0, 0.0, 0.0], "beast")];
@@ -12274,16 +12282,10 @@ fn a_042_fight_on_a_bare_map_has_its_floor_after_a_turn() {
                     {"subject": "receipt", "path": ["state_kept"], "equals": true}]},
                 {"kind": "resume", "expect": []},
                 step("I raise a wall of fire.", vec![
-                    cast.clone(),
-                    tool("end_combat_turn", json!({})),
-                    tool("end_combat_turn", json!({})),
                     cast,
                     tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
                 ], json!([
-                    refused(0, "Choose a spot on the ground, on the map. Check input 'environment_origin'."),
                     committed(1),
-                    committed(2),
-                    committed(4),
                     holds("neri", "concentration_spell_id", json!("wall_of_fire")),
                     slots_left("spell_slot_4", 1)
                 ]))
@@ -12381,7 +12383,7 @@ fn wall_of_stone_stands_once_the_floor_is_recorded_as_stone() {
         vec![],
         wall.clone(),
         json!([
-            refused(0, "Wall of Stone has to stand on stone along its whole base, and the ground there isn't recorded as stone. The Game Master can record what the ground is made of. Check input 'solid_wall_origin'."),
+            refused(0, "Wall of Stone needs stone ground under its whole length. Ask the Game Master whether the ground here is stone. Check input 'solid_wall_origin'."),
             slots_left("spell_slot_5", 2)
         ]),
     );
@@ -12397,6 +12399,55 @@ fn wall_of_stone_stands_once_the_floor_is_recorded_as_stone() {
             slots_left("spell_slot_5", 1)
         ]),
     );
+}
+
+/// The floor of a map drawn without one is at height 0, or lower where a creature stands lower. Under
+/// creatures in the air below that, it is the map's bottom. A wolf held up 15 feet lands on it and takes
+/// 1d6.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_fight_that_starts_in_the_air_has_its_floor_below() {
+    fn stands(scene: &mut J, bottom: i64, heights: [(i64, bool); 2]) {
+        scene["map"]["bounds"]["min"][2] = json!(bottom);
+        scene["map"]["layers"][0]["min_elevation"] = json!(bottom);
+        for (row, (height, flying)) in heights.into_iter().enumerate() {
+            scene["entities"][row]["position"][2] = json!(height);
+            scene["entities"][row]["metadata"]["flying"] = json!(flying);
+        }
+    }
+    let floor_at = |height: i64| {
+        json!({"subject": "state", "path": [LASTING, "spatial_scene", "geometry", 0, "volume", "max", 2],
+               "equals": height})
+    };
+    let cases: [(&str, fn(&mut J), i64); 4] = [
+        ("all-in-the-air", |scene| stands(scene, -40, [(15, true), (15, true)]), 0),
+        ("all-over-a-chasm", |scene| stands(scene, -40, [(-10, true), (-10, true)]), -40),
+        ("one-in-a-pit", |scene| stands(scene, -40, [(-5, false), (15, true)]), -5),
+        ("one-flies-below", |scene| stands(scene, -40, [(0, false), (-10, true)]), -40),
+    ];
+    for (id, stage, height) in cases {
+        let neri = NeriCast::new("misty_step", "", "spell_slot_2", json!({})).stage(stage);
+        let result = neri.play_steps(id, vec![step("I look down.", vec![], json!([floor_at(height)]))]);
+        assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    }
+    let neri = NeriCast::new("misty_step", "", "spell_slot_2", json!({}))
+        .dice(rolled(6, &[4]))
+        .stage(|scene| stands(scene, 0, [(0, false), (15, true)]));
+    let result = neri.play_steps(
+        "falls-from-the-air",
+        vec![step(
+            "The wind that held the wolf up drops.",
+            vec![
+                tool(
+                    "begin_srd_scene_fall",
+                    json!({"target_states": ["wolf-1"], "fall_cause": "support_lost"}),
+                ),
+                tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+            ],
+            json!([committed(1), floor_at(0), holds("wolf-1", "hp", json!(7))]),
+        )],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
 /// A creature that falls on a map with no floor drawn lands at the bottom of it.

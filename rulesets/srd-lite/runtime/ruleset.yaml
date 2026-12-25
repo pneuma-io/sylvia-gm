@@ -61688,7 +61688,7 @@ tools:
       required: false
       default: false
   start_combat_encounter_entities:
-    description: "Roll Initiative and establish an encounter between two canonical creature states. When combat is inactive and the player declares a hostile weapon attack against a known present creature, including a companion, you MUST call this operation before any player-facing prose and before resolving the attack, then follow the freshly exposed combat lifecycle and weapon-attack operations. Do not decide in prose that the attack misses, is deflected, or is de-escalated. Do not restate the scene or ask what the player does instead. Do not substitute an Athletics or other skill check for the attack.\nCoordinate combat requires a saved spatial scene. For the first encounter, supply one scene in combat_scenes using the spatial_scene format 1 content definition: format=1; map with id, revision, bounds.min/max (three coordinates), grid.cell_size/unit='ft'/origin (two coordinates), and layers (id/min_elevation/max_elevation); entities, geometry, zones and terrain arrays. Each combatant needs exactly one active creature body: id, map_id, position (three coordinates), footprint (box.half_extents or circle.radius), height, facing (two coordinates), active, movement, visibility, and metadata with participant_ref equal to its saved actor ID, creature_type, plane and lighting. Choose physical positions and body dimensions from the encounter fiction; do not invent a target-distance substitute. Include known blockers and terrain. A map drawn without ground gets a plain floor under its lowest body; draw the floor yourself, as blocking geometry with metadata ground=true, plane and material, when part of the map has no floor or its material matters. Declare metadata.player.label/kind only on bodies and geometry the player knows. \nCoordinate combat uses the saved spatial scene. Supply one combat_scenes entry when admitting a later roster or an actual new arena. Omit it to reuse the scene. For the same map ID, keep the existing bounds, grid and layers: all saved bodies, objects, blockers, zones and terrain remain authoritative; supplied rows with existing IDs do not edit or relocate them. New IDs add genuinely present scene facts. For a new map ID, explicitly place every accompanying saved body/object by its exact ID. Existing dimensions, activity and mechanic metadata are retained; only actual destination position, facing, plane and ambient lighting are admitted. Include active summons, carried/worn objects, and a live Mage Hand with its cargo and caster. Arena replacement is unavailable while an anchored object, wall panel including permanent Stone, retained coordinate area/terrain or anchored light needs its current scene. Those effects are preserved and the operation clearly rejects before initiative; do not remove them or substitute a different map ID to bypass this limit. Exploration does not require map movement."
+    description: "Roll Initiative and establish an encounter between two canonical creature states. When combat is inactive and the player declares a hostile weapon attack against a known present creature, including a companion, you MUST call this operation before any player-facing prose and before resolving the attack, then follow the freshly exposed combat lifecycle and weapon-attack operations. Do not decide in prose that the attack misses, is deflected, or is de-escalated. Do not restate the scene or ask what the player does instead. Do not substitute an Athletics or other skill check for the attack.\nCoordinate combat requires a saved spatial scene. For the first encounter, supply one scene in combat_scenes using the spatial_scene format 1 content definition: format=1; map with id, revision, bounds.min/max (three coordinates), grid.cell_size/unit='ft'/origin (two coordinates), and layers (id/min_elevation/max_elevation); entities, geometry, zones and terrain arrays. Each combatant needs exactly one active creature body: id, map_id, position (three coordinates), footprint (box.half_extents or circle.radius), height, facing (two coordinates), active, movement, visibility, and metadata with participant_ref equal to its saved actor ID, creature_type, plane and lighting. Choose physical positions and body dimensions from the encounter fiction; do not invent a target-distance substitute. Include known blockers and terrain. A map drawn without ground gets a plain floor at height 0, or lower under a body standing lower; draw the floor yourself, as blocking geometry with metadata ground=true, plane and material, when part of the map has no floor or its material matters. Declare metadata.player.label/kind only on bodies and geometry the player knows. \nCoordinate combat uses the saved spatial scene. Supply one combat_scenes entry when admitting a later roster or an actual new arena. Omit it to reuse the scene. For the same map ID, keep the existing bounds, grid and layers: all saved bodies, objects, blockers, zones and terrain remain authoritative; supplied rows with existing IDs do not edit or relocate them. New IDs add genuinely present scene facts. For a new map ID, explicitly place every accompanying saved body/object by its exact ID. Existing dimensions, activity and mechanic metadata are retained; only actual destination position, facing, plane and ambient lighting are admitted. Include active summons, carried/worn objects, and a live Mage Hand with its cargo and caster. Arena replacement is unavailable while an anchored object, wall panel including permanent Stone, retained coordinate area/terrain or anchored light needs its current scene. Those effects are preserved and the operation clearly rejects before initiative; do not remove them or substitute a different map ID to bypass this limit. Exploration does not require map movement."
     pre_conditions:
     - condition: combat.encounter_active != true
       error: A combat encounter is already active.
@@ -62188,7 +62188,7 @@ tools:
     parameters:
     - param_combatants_85d2d4fa700e5f64
   start_group_combat_encounter:
-    description: "Roll Initiative once for every living creature taking part in a group encounter. Supply all player characters, GM-controlled companions, and hostiles that are present when combat starts. The engine owns the resulting order; never omit a present companion merely to fit the two-creature encounter operation.\nCoordinate combat requires a saved spatial scene. For the first encounter, supply one scene in combat_scenes using the spatial_scene format 1 content definition: format=1; map with id, revision, bounds.min/max (three coordinates), grid.cell_size/unit='ft'/origin (two coordinates), and layers (id/min_elevation/max_elevation); entities, geometry, zones and terrain arrays. Each combatant needs exactly one active creature body: id, map_id, position (three coordinates), footprint (box.half_extents or circle.radius), height, facing (two coordinates), active, movement, visibility, and metadata with participant_ref equal to its saved actor ID, creature_type, plane and lighting. Choose physical positions and body dimensions from the encounter fiction; do not invent a target-distance substitute. Include known blockers and terrain. A map drawn without ground gets a plain floor under its lowest body; draw the floor yourself, as blocking geometry with metadata ground=true, plane and material, when part of the map has no floor or its material matters. Declare metadata.player.label/kind only on bodies and geometry the player knows. \nCoordinate combat uses the saved spatial scene. Supply one combat_scenes entry when admitting a later roster or an actual new arena. Omit it to reuse the scene. For the same map ID, keep the existing bounds, grid and layers: all saved bodies, objects, blockers, zones and terrain remain authoritative; supplied rows with existing IDs do not edit or relocate them. New IDs add genuinely present scene facts. For a new map ID, explicitly place every accompanying saved body/object by its exact ID. Existing dimensions, activity and mechanic metadata are retained; only actual destination position, facing, plane and ambient lighting are admitted. Include active summons, carried/worn objects, and a live Mage Hand with its cargo and caster. Arena replacement is unavailable while an anchored object, wall panel including permanent Stone, retained coordinate area/terrain or anchored light needs its current scene. Those effects are preserved and the operation clearly rejects before initiative; do not remove them or substitute a different map ID to bypass this limit. Exploration does not require map movement."
+    description: "Roll Initiative once for every living creature taking part in a group encounter. Supply all player characters, GM-controlled companions, and hostiles that are present when combat starts. The engine owns the resulting order; never omit a present companion merely to fit the two-creature encounter operation.\nCoordinate combat requires a saved spatial scene. For the first encounter, supply one scene in combat_scenes using the spatial_scene format 1 content definition: format=1; map with id, revision, bounds.min/max (three coordinates), grid.cell_size/unit='ft'/origin (two coordinates), and layers (id/min_elevation/max_elevation); entities, geometry, zones and terrain arrays. Each combatant needs exactly one active creature body: id, map_id, position (three coordinates), footprint (box.half_extents or circle.radius), height, facing (two coordinates), active, movement, visibility, and metadata with participant_ref equal to its saved actor ID, creature_type, plane and lighting. Choose physical positions and body dimensions from the encounter fiction; do not invent a target-distance substitute. Include known blockers and terrain. A map drawn without ground gets a plain floor at height 0, or lower under a body standing lower; draw the floor yourself, as blocking geometry with metadata ground=true, plane and material, when part of the map has no floor or its material matters. Declare metadata.player.label/kind only on bodies and geometry the player knows. \nCoordinate combat uses the saved spatial scene. Supply one combat_scenes entry when admitting a later roster or an actual new arena. Omit it to reuse the scene. For the same map ID, keep the existing bounds, grid and layers: all saved bodies, objects, blockers, zones and terrain remain authoritative; supplied rows with existing IDs do not edit or relocate them. New IDs add genuinely present scene facts. For a new map ID, explicitly place every accompanying saved body/object by its exact ID. Existing dimensions, activity and mechanic metadata are retained; only actual destination position, facing, plane and ambient lighting are admitted. Include active summons, carried/worn objects, and a live Mage Hand with its cargo and caster. Arena replacement is unavailable while an anchored object, wall panel including permanent Stone, retained coordinate area/terrain or anchored light needs its current scene. Those effects are preserved and the operation clearly rejects before initiative; do not remove them or substitute a different map ID to bypass this limit. Exploration does not require map movement."
     pre_conditions:
     - condition: combat.encounter_active != true
       error: A combat encounter is already active.
@@ -74494,17 +74494,9 @@ tools:
       - call: save_srd_otherworldly_turn_budget
         params:
           actor_state: '{_actor_id}'
-    - condition: lasting_state.spatial_scene != null
-      on_true:
-      - call: give_srd_lite_map_its_floor
-        params:
-          lasting_state: '{_lasting_state_id}'
-        export_context:
-          _floor_added: _floor_added
-      - increment:
-          field: lasting_state.spatial_scene.map.revision
-          amount: 1
-        condition: _floor_added == true
+    - call: give_srd_lite_saved_map_its_floor
+      params:
+        lasting_state: '{_lasting_state_id}'
     - narrate:
         text: '{narration}'
         style: player_facing
@@ -117059,6 +117051,10 @@ tools:
       when: caster_state.spell_slow == true and definitions.spells[if(spell in definitions.srd_lite_aliases,
         definitions.srd_lite_aliases[spell], spell)].casting_time == 'bonus_action'
     effects:
+    - call: give_srd_lite_saved_map_its_floor
+      params:
+        lasting_state: '{_lasting_state_id}'
+      condition: combat.encounter_active == true
     - call: initialize_srd_lite_constants_67df34cdeb2e
       export_context: '*'
     - set:
@@ -162523,7 +162519,8 @@ tools:
     - param_direction_d5a21cd608cb30dc
     - param_include_origin_bab731739bb299a2
   give_srd_lite_map_its_floor:
-    description: Give a map drawn without any ground a plain floor under its lowest body.
+    description: Give a map drawn without any ground a plain floor at height 0, or under its lowest standing
+      body when that is lower. Under a body in the air below that height, the floor is the map's bottom.
     effects:
     - set:
         field: _floor_added
@@ -162556,6 +162553,9 @@ tools:
           field: _floor_lowest
           value: 0
       - set:
+          field: _floor_lowest_aloft
+          value: 0
+      - set:
           field: _floor_plane
           value: null
       - set:
@@ -162570,6 +162570,11 @@ tools:
             - set:
                 field: _floor_lowest
                 value: min(_floor_lowest, _floor_body.position[2])
+              condition: _floor_body.metadata.flying != true and _floor_body.metadata.levitate_source_id == null
+            - set:
+                field: _floor_lowest_aloft
+                value: min(_floor_lowest_aloft, _floor_body.position[2])
+              condition: _floor_body.metadata.flying == true or _floor_body.metadata.levitate_source_id != null
             - set:
                 field: _floor_plane
                 value: _floor_body.metadata.plane
@@ -162578,6 +162583,10 @@ tools:
           field: _floor_plane
           value: '''material'''
         condition: _floor_plane == null
+      - set:
+          field: _floor_lowest
+          value: _floor_map.bounds.min[2]
+        condition: _floor_lowest_aloft < _floor_lowest
       - set:
           field: _floor_top
           value: max(_floor_map.bounds.min[2], _floor_lowest)
@@ -162626,6 +162635,25 @@ tools:
       - set:
           field: lasting_state.spatial_scene
           value: merge(lasting_state.spatial_scene, _floor_patch)
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_lasting_state_f791c68f01bb49c8
+  give_srd_lite_saved_map_its_floor:
+    description: Give the map of a fight that an earlier version saved its floor.
+    effects:
+    - condition: lasting_state.spatial_scene != null
+      on_true:
+      - call: give_srd_lite_map_its_floor
+        params:
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _floor_added: _floor_added
+      - increment:
+          field: lasting_state.spatial_scene.map.revision
+          amount: 1
+        condition: _floor_added == true
     metadata:
       category: internal
       visible_to_player: false
@@ -248835,8 +248863,8 @@ tools:
               <= _solid_wall_min[1] and _stone_support.volume.max[1] >= _solid_wall_max[1]
     - require:
         condition: _stone_support_found == true
-        error: Wall of Stone has to stand on stone along its whole base, and the ground there isn't recorded
-          as stone. The Game Master can record what the ground is made of. Check input 'solid_wall_origin'.
+        error: Wall of Stone needs stone ground under its whole length. Ask the Game Master whether the ground
+          here is stone. Check input 'solid_wall_origin'.
     - call: resolve_srd_illumination_point_sight
       params:
         observer_state: '{_caster_state_id}'
@@ -295834,6 +295862,10 @@ tools:
   begin_srd_scene_fall:
     description: Open a Feather Fall Reaction window for actual airborne scene creatures.
     effects:
+    - call: give_srd_lite_saved_map_its_floor
+      params:
+        lasting_state: '{_lasting_state_id}'
+      condition: combat.encounter_active == true
     - require:
         condition: lasting_state.pending_srd_action_stack == null or len(lasting_state.pending_srd_action_stack)
           == 0
