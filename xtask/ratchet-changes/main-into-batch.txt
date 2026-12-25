@@ -1,0 +1,4 @@
+# Tests from main and the batch meet here. The batch's rules name more things than main's do, so some of main's lines count now.
+# The Web scenario names its spell and what it saves; three of main's scenarios read the batch's own places.
+ruleset-names crates/sylvia-owner +13
+ruleset-names tests +4
