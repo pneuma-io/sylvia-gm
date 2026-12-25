@@ -58,6 +58,10 @@
       "equals": "It runs 40 feet away."
      },
      {
+      "at": "answered.result.logs.0.message",
+      "equals": "Zombie is Turned by Oren Reed. It runs 40 feet away. Its turn isn’t over."
+     },
+     {
       "at": "map.entities.1.position",
       "equals": [
        50.0,
@@ -147,6 +151,10 @@
      {
       "at": "answered.context._turn_effect_rows",
       "equals": []
+     },
+     {
+      "at": "answered.result.logs.0.message",
+      "equals": "Zombie is Turned by Oren Reed. It runs 40 feet away. Its turn isn’t over. The player can’t see it."
      },
      {
       "at": "map.entities.1.position",
@@ -456,6 +464,10 @@
       "equals": "It starts to run."
      },
      {
+      "at": "answered.result.logs.0.message",
+      "equals": "Zombie is Turned by Oren Reed. It starts to run. An Opportunity Attack holds it up; it runs on afterwards. Its turn isn’t over."
+     },
+     {
       "at": "combat.opportunity_attack_pending",
       "equals": true
      }
@@ -499,6 +511,10 @@
      {
       "at": "did.3.status",
       "equals": "action_committed"
+     },
+     {
+      "at": "did.3.card.summary.1.label",
+      "equals": "Turned"
      },
      {
       "at": "map.entities.1.position",

@@ -78286,7 +78286,8 @@ tools:
   flee_srd_turned_creature:
     description: Runs a turned creature as far from the character who turned it as its movement allows,
       at the start of its turn and again when a Reaction that paused it is settled. Exports _flee_row,
-      the turn card's row for it, or null when it isn't turned or the player's map doesn't show it.
+      the turn card's row for it, or null when it isn't turned or the player's map doesn't show it. The
+      log line tells the Game Master the whole run either way; the player never sees it.
     effects:
     - set:
         field: _flee_row
@@ -78307,6 +78308,9 @@ tools:
       - set:
           field: _away_distance
           value: 0
+      - set:
+          field: _away_from
+          value: null
       - call: run_srd_creature_away
         params:
           target_state: '{_target_state_id}'
@@ -78314,6 +78318,7 @@ tools:
         export_context:
           _away_free: _away_free
           _away_distance: _away_distance
+          _away_from: _away_from
         condition: target_state.control_dancing != true and target_state.control_fear_active != true and
           (target_state.control_confusion_active != true or target_state.control_confusion_mode == 'free')
           and target_state.control_order_movement_pending != true and target_state.affliction_movement_pending
@@ -78345,13 +78350,23 @@ tools:
             condition: _flee_token.active == true and _flee_token.metadata.participant_ref == _target_state_id
               and _flee_token.metadata.player != null
       - set:
+          field: _flee_told
+          value: if(_away_free != true, 'It tries to run, but can’t move.', if(_away_distance > 0, 'It runs
+            ' + text(floor(_away_distance + 0.5)) + ' feet away.', if(state.pending_srd_movement != null,
+            'It starts to run.', 'It has nowhere farther to run.')))
+      - set:
           field: _flee_row
           value:
             label: "'Turned'"
-            value: if(_away_free != true, 'It tries to run, but can’t move.', if(_away_distance > 0, 'It runs
-              ' + text(floor(_away_distance + 0.5)) + ' feet away.', if(state.pending_srd_movement != null,
-              'It starts to run.', 'It has nowhere farther to run.')))
+            value: _flee_told
         condition: _flee_shown == true
+      - set:
+          field: _flee_log
+          value: target_state.name + if(_away_from == null, ' is Turned. ', ' is Turned by ' + _away_from + '. ') + _flee_told
+            + if(state.pending_srd_movement != null, ' An Opportunity Attack holds it up; it runs on afterwards.', '')
+            + ' Its turn isn’t over.' + if(_flee_shown == true, '', ' The player can’t see it.')
+      - log:
+          message: '{_flee_log}'
     metadata:
       category: internal
       visible_to_player: false
@@ -78361,8 +78376,12 @@ tools:
     description: Moves a creature as far from another as the movement it has left allows, by a way the rules
       pick. It is never nearer on the way while the creature is Frightened, and goes on foot or flying, whichever
       is faster, or swimming when it is in water. It takes no Dash; a rule that gives one calls apply_srd_dash
-      first. Exports _away_free (false when it can't move at all) and _away_distance in feet.
+      first. Exports _away_free (false when it can't move at all), _away_distance in feet and _away_from,
+      the other creature's name.
     effects:
+    - set:
+        field: _away_from
+        value: source_state.name
     - set:
         field: _flee_body
         value: null
@@ -372769,6 +372788,8 @@ tools:
       - call: flee_srd_turned_creature
         params:
           target_state: '{combat.active_actor}'
+        export_context:
+          _flee_row: _flee_row
     metadata:
       category: combat
       model_behavior: required_ruleset_decision
@@ -372782,6 +372803,10 @@ tools:
         - label: Status
           value:
             path: context._opportunity_status
+        - label: Turned
+          value:
+            path: context._flee_row.value
+          optional: true
     parameters:
     - name: continue_movement
       type: boolean
