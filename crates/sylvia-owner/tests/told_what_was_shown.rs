@@ -107,6 +107,35 @@ async fn two_events_told_in_the_same_words_are_both_shown() {
     .await;
 }
 
+/// A passage that tells the one before it again and goes on is shown whole, beside a call or as the reply's
+/// closing words: a part of it could begin in the middle of a sentence.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_longer_telling_is_shown_from_its_beginning() {
+    for (first, longer) in [
+        (
+            r#"The door bursts open. "Run!" he shouts."#,
+            r#"The door bursts open. "Run!" he shouts, and pulls you up."#,
+        ),
+        ("It rains. You wait for Capt. Hale.", "It rains. You wait for Capt. Hale and his dog."),
+    ] {
+        play(
+            "longer-telling",
+            json!([
+                {"kind": "gm_turn", "message": "I hold still.", "expect": [], "replies": [
+                    moves("come_closer", first),
+                    moves("strike", longer),
+                    when(says(longer), "Shown to the player.",
+                         json!([first, "card: come_closer", longer, "card: strike"])),
+                ]},
+                {"kind": "gm_turn", "message": "I still hold still.", "expect": [], "replies": [
+                    when(says("What now?"), "I still hold still.",
+                         json!([first, "card: come_closer", longer, "card: strike", longer]))]}
+            ]),
+        )
+        .await;
+    }
+}
+
 /// Words sent on their own tell the last passage again. They are said to be shown, and they are.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_scene_in_words_already_told_is_shown() {
