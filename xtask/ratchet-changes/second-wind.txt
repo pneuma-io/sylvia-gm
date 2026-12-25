@@ -1,2 +1,2 @@
 # The Second Wind and Rage scenarios play classes by name and check what each one's printed rules give.
-ruleset-names crates/sylvia-owner +47
+ruleset-names crates/sylvia-owner +56
