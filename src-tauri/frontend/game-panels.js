@@ -1492,6 +1492,20 @@
   function panelActionAvailable(surface, action, partyActorId = null, pieceId = null) {
     return !panelActionBlockedReason(surface, action, partyActorId, pieceId);
   }
+  /**
+   * What an equipment button says when the change it makes is past what the turn gives for free, or
+   * ''. The price is the rules' own answer for this exact change; the words are the policy's.
+   * @param {JsonRecord} surface @param {JsonRecord} action @param {string | null} [partyActorId]
+   * @returns {string}
+   */
+  function paidChangeNote(surface, action, partyActorId = null) {
+    const { paid_change_note: note, changes_resource: free } = surface.data?.equipment || {};
+    const check = state.panelActionChecks.get(panelActionCheckKey(surface, action, partyActorId));
+    if (!note || !free || check?.available !== true) return '';
+    const prices = (check.cost?.spends || []).flatMap((/** @type {JsonRecord} */ entry) => entry.alternatives || []);
+    const paid = prices.some((/** @type {JsonRecord} */ price) => price.resource !== free && price.amount > 0);
+    return paid ? String(note) : '';
+  }
   // A panel action button's state: disabled with its reason, or nothing.
   /**
    * @param {JsonRecord} surface @param {JsonRecord} action
@@ -1839,6 +1853,8 @@
           button.classList.toggle('is-off', Boolean(reason));
           return;
         }
+        const paid = button.querySelector?.('[data-paid-change]');
+        if (paid) paid.textContent = paidChangeNote(surface, action, actor);
         const strip = button.closest('.map-commit-strip');
         if (strip) showStripReason(strip, stripReason(surface, action));
         // Show only a current owner-derived price; keep native no-confirmation policy unchanged.
@@ -1959,6 +1975,7 @@
           reason: typeof response.results[index].reason === 'string' ? response.results[index].reason : '',
           preview: response.results[index].preview || null,
           map_preview: response.results[index].map_preview || null,
+          cost: response.results[index].cost || null,
         });
       });
     } catch {
@@ -3955,6 +3972,7 @@
     ownerOption,
     panelActionAvailable,
     panelActionBlockedReason,
+    paidChangeNote,
     panelActionCheckKey,
     panelActionState,
     panelFeatureReason,

@@ -7354,6 +7354,14 @@ html[data-host-platform='linux']
   color: var(--accent, #c4a7e7);
   font-size: 12px;
 }
+.equipment-paid-change {
+  display: block;
+  font-weight: 400;
+  white-space: normal;
+}
+.equipment-paid-change:empty {
+  display: none;
+}
 /* Main hand and Off hand side by side only when each has room for an item's name; otherwise one under the other. */
 .equipment-slots {
   display: grid;
