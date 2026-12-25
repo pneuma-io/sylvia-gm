@@ -202,6 +202,28 @@ async function until(page, hero, check, what) {
   }
 }
 
+/** Every card the app previews an action with, from its real answers, as the page's own drawing of it. */
+function previewCards(page) {
+  const cards = [];
+  page.on('response', async (response) => {
+    if (new URL(response.url()).pathname !== '/api/command') return;
+    const method = response.request().postDataJSON()?.method;
+    if (!/^(player_action_availability|preview_player_action|preview_panel_action)$/.test(method || '')) return;
+    const result = (await response.json().catch(() => null))?.result;
+    for (const answer of result?.results || [result]) if (answer?.preview) cards.push(answer.preview);
+  });
+  return cards;
+}
+/** No card the app sent is one the page turns away: it would show the player nothing of it. */
+async function everyCardIsDrawn(page, cards) {
+  assert.ok(cards.length > 0, 'the app sent preview cards');
+  const refused = await page.evaluate(
+    (cards) => cards.filter((card) => !window.SylviaResultCards.rulesetCardMarkup(card, 'preview')),
+    cards,
+  );
+  assert.deepEqual(refused, [], 'the page draws every preview card the app sent');
+}
+
 const strip = (page) => page.locator('.ruleset-map-panel .map-commit-strip [data-panel-action-id]');
 const mapPanel = (page) => page.locator('.ruleset-map-panel');
 const token = (page, id) => mapPanel(page).locator(`[data-tactical-entity="${id}"]`).first();
@@ -454,6 +476,7 @@ test('click-through basic play: a caster and a martial character each play a who
     const page = await context.newPage();
     page.setDefaultTimeout(20000);
     page.on('pageerror', (error) => errors.push(error.message));
+    const cards = previewCards(page);
 
     // The caster: a cantrip from the Character panel, a refused second cast, a move, End turn.
     const caster = { ...CASTER, wolfDistance: 20 };
@@ -470,6 +493,8 @@ test('click-through basic play: a caster and a martial character each play a who
     await token(page, WOLF).click();
     const castLabel = await stripReady(page);
     assert.match(castLabel, /Vicious Mockery/, 'the commit strip names the spell');
+    await mapSays(page, /Distance\s+20 ft/);
+    await shot(page, 'caster-distance');
     const castRow = await commit(page);
     if (castRow) {
       assert.match(castRow, /Vicious Mockery/, 'the queued row names the spell');
@@ -665,6 +690,7 @@ test('click-through basic play: a caster and a martial character each play a who
     const sleep = await castAtWolf(page, sleeper, 'sleep', 'Sleep');
     assert.match(sleep, /Grey Wolf/, 'Sleep reaches the wolf it was aimed at');
     await shot(page, 'area-sleep');
+    await everyCardIsDrawn(page, cards);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
