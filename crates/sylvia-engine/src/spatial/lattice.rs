@@ -17,6 +17,8 @@ use sylvia_base::{Json, JsonMap};
 
 /// How far off a whole step a place's number may be before the next one is meant.
 const WHOLE: f64 = 1e-9;
+/// How far beside a way it is tried again, to tell a gap from two solids that only touch.
+const HAIR: f64 = 1e-5;
 
 /// The lattice's places within `reach` of `origin` on each axis, nearest first. Equally near
 /// places go by how near they are to `toward`, then by the higher first and second coordinate.
@@ -88,6 +90,8 @@ struct Tests<'s> {
     scene: &'s CompiledScene,
     mover: &'s SpatialObject,
     origin: V3,
+    /// Where a way starts: the origin, or a hair from it on the side the query names.
+    start: V3,
     half_width: f64,
     half_extents: [f64; 2],
     height: f64,
@@ -109,6 +113,28 @@ impl Tests<'_> {
             .map(|solid| if solid.kind == ObjectKind::Geometry { "geometry" } else { "entity" })
     }
 
+    /// The solid across the way straight to `place`. A way with a solid close on both sides
+    /// leads through where two of them touch, so it is no way.
+    fn across(&self, place: V3) -> Option<&'static str> {
+        let start = self.start;
+        if let Some(solid) = self.meets(start, place, true) {
+            return Some(solid);
+        }
+        let way = [place[0] - start[0], place[1] - start[1]];
+        let length = dist(&place[..2], &start[..2]);
+        if length <= 4.0 * HAIR {
+            return None;
+        }
+        let [x, y] = way.map(|part| part / length * HAIR);
+        // It begins a little on, so that a corner the point stands in is not in the way.
+        let beside = |side: f64| {
+            let moved =
+                |point: V3, on: f64| [point[0] + on * x - side * y, point[1] + on * y + side * x, point[2]];
+            self.meets(moved(start, 2.0), moved(place, 0.0), true)
+        };
+        beside(1.0).and_then(|solid| beside(-1.0).map(|_| solid))
+    }
+
     /// What keeps the mover from `place`, or `None` when it is free.
     fn blocked_by(&self, place: V3) -> Option<&'static str> {
         let (scene, half) = (self.scene, self.half_width);
@@ -121,8 +147,7 @@ impl Tests<'_> {
         if outside {
             return Some("bounds");
         }
-        if let Some(solid) = self.meets(self.origin, place, true).or_else(|| self.meets(place, place, false))
-        {
+        if let Some(solid) = self.across(place).or_else(|| self.meets(place, place, false)) {
             return Some(solid);
         }
         let lower = [place[0] - half, place[1] - half, place[2]];
@@ -171,7 +196,7 @@ pub(crate) fn resolve_lattice(scene: &CompiledScene, query: &JsonMap) -> JsonMap
         lattice.get("toward").map(pair),
         maximum,
     ) else {
-        return answer(false, "candidate_limit", 0, None);
+        return answer(false, "candidate_limit", 0, Some("places"));
     };
     let mover = entity(&query["moving_entity_id"]);
     let taken: Vec<(&SpatialObject, f64)> = lattice["taken"]
@@ -215,10 +240,11 @@ pub(crate) fn resolve_lattice(scene: &CompiledScene, query: &JsonMap) -> JsonMap
             .collect(),
     };
     let (lower, upper) = (mover.shape.lower, mover.shape.upper);
-    let tests = Tests {
+    let mut tests = Tests {
         scene,
         mover,
         origin,
+        start: origin,
         half_width: number(&lattice["width"]) / 2.0,
         half_extents: [0, 1].map(|i| (upper[i] - lower[i]) / 2.0),
         height: lattice.get("height").map_or(upper[2] - lower[2], number),
@@ -242,6 +268,17 @@ pub(crate) fn resolve_lattice(scene: &CompiledScene, query: &JsonMap) -> JsonMap
     if tests.meets(origin, origin, true).is_some() {
         return answer(true, "no_placement", 0, Some("origin"));
     }
+    // A point where solids meet is on every side of them; the one named says which is meant.
+    if let Some(toward) = lattice.get("toward").map(pair) {
+        let far = dist(&toward, &origin[..2]);
+        if far > 4.0 * HAIR {
+            let near = |i: usize| origin[i] + (toward[i] - origin[i]) / far * 4.0 * HAIR;
+            let start = [near(0), near(1), origin[2]];
+            if tests.meets(start, start, true).is_none() {
+                tests.start = start;
+            }
+        }
+    }
     let mut nearest = None;
     for (index, place) in places.iter().enumerate() {
         match tests.blocked_by(*place) {
@@ -259,5 +296,5 @@ pub(crate) fn resolve_lattice(scene: &CompiledScene, query: &JsonMap) -> JsonMap
             }
         }
     }
-    answer(true, "no_placement", places.len(), nearest)
+    answer(true, "no_placement", places.len(), nearest.or(Some("reach")))
 }

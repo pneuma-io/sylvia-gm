@@ -43,20 +43,25 @@ after admission. Admitted inputs, recorded queries and returned provenance remai
 
 A `placement` query takes an optional `lattice`, which limits it to points a fixed step apart:
 `{step, offset, width, reach, taken}`. Places are `offset` plus whole steps, no farther than
-`reach` from `origin` on each axis. `width` is the side of the square space that must be free
-about a place, and `taken` lists up to 64 bodies, each `{entity_id, width}`, with the space each
-fills about where it stands. The nearest free place wins; equally near ones go by how near they
-are to an optional `toward` point, then by the higher first and second coordinate. A place is
-free when its space is on the map and overlaps no taken space, the body is clear of blocking
-objects, and the way straight from `origin` crosses none. With an optional `surface` metadata
-selector, a point that lies on the top of such a geometry keeps its place on that level. The
-result adds `blocked_by`: `null` when a place was found, else what keeps the body from the nearest
-one (`bounds`, `geometry`, `entity` or `surface`), or `origin` when the point itself is inside a
-blocking object. It names nothing. More places than `max_candidates` is `candidate_limit`. A
-lattice takes no `containing_zone_id` and no `reference_face`. Two more optional parts: `height`,
+`reach` from `origin` on each axis. `width` is the side of the square space about a place that must
+be on the map and overlap no taken space, and `taken` lists up to 64 bodies, each
+`{entity_id, width}`, with the space each fills about where it stands, as high as that body. The nearest free place wins; equally near ones go by how near they
+are to an optional `toward` point, then by the higher first and second coordinate. The
+other blocking objects are tested against the body's own outline, not the whole space, so a wall may
+stand in part of the space. The way straight from `origin` to a place must cross none of them either.
+It is a line without width, so it may pass a gap the body wouldn't, but not a corner where two objects
+touch; bodies in `taken` don't block it. A point exactly on such a corner is on both sides of it:
+with `toward`, the side of that point is meant, and without it a place on either side may be chosen.
+With an optional `surface` metadata selector, when the point lies on the top of such a geometry the
+middle of its place does too; a wide body may still stand partly over an edge. The
+result adds `blocked_by`: `null` when a place was found and only then, else what keeps the body from
+the nearest one (`bounds`, `geometry`, `entity` or `surface`), `origin` when the point itself is off
+the map or inside a blocking object, `reach` when no place is that near, or `places` with
+`candidate_limit`, when there are more than `max_candidates`. It names nothing. A lattice takes no `containing_zone_id` and no `reference_face`. Two more optional parts: `height`,
 when what is placed is higher than the body itself (a mount with its rider), and
 `without_geometry`, up to 64 geometries to leave out as if they weren't there, as
-`exclude_entity_ids` does for bodies: a preview and the action it shows can then choose the same
+`exclude_entity_ids` does for bodies. An id the map doesn't hold is accepted, since a player's map
+leaves hidden geometry out: a preview and the action it shows can then choose the same
 place without telling what only the action knows.
 
 `spatial_circle_route.v1` adds the neutral `circle_route` query. Packages supply the

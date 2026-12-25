@@ -174,7 +174,8 @@ fn lattice_ok(lattice: &Data) -> bool {
     );
     let part = |name: &str| lattice.get_str(name);
     keys_equal(pairs, &expected)
-        && ["step", "width", "reach"].iter().all(|name| positive_number_or_template(part(name)))
+        && ["step", "width"].iter().all(|name| positive_number_or_template(part(name)))
+        && (positive_number_or_template(part("reach")) || part("reach").and_then(finite_number) == Some(0.0))
         && coordinate(part("offset"), 2, false)
         && (part("toward").is_none() || coordinate(part("toward"), 2, false))
         && part("surface").is_none_or(metadata_filter_ok)

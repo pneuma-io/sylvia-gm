@@ -434,11 +434,11 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialRes
             if lattice {
                 let blocked_by = &item["blocked_by"];
                 if !blocked_by.is_null() {
-                    let blockers = ["origin", "bounds", "geometry", "entity", "surface"];
+                    let blockers = ["origin", "bounds", "geometry", "entity", "surface", "reach", "places"];
                     choice(blocked_by, &blockers, code, "$.blocked_by")?;
-                    if found {
-                        return reject("Placement result is inconsistent", code, "$.blocked_by");
-                    }
+                }
+                if found != blocked_by.is_null() {
+                    return reject("Placement result is inconsistent", code, "$.blocked_by");
                 }
                 put("blocked_by", blocked_by.clone());
             }
