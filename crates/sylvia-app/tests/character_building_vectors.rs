@@ -774,21 +774,74 @@ fn every_class_reaches_level_20_on_the_recommended_choices() {
     let classes: BTreeSet<&str> = rows.iter().map(|row| row[0].as_str()).collect();
     assert_eq!(classes.len(), 12);
     let mut wrong = Vec::new();
-    let mut open = Vec::new();
     for class in classes {
         let mut character = starting(&table, class, &json!({}));
         for level in 2..=20 {
-            let (next, card, faults) = recommended_level(&table, &character, class, level);
+            let (next, _, faults) = recommended_level(&table, &character, class, level);
             wrong.extend(faults);
-            if !card.card.missing.is_empty() {
-                open.push(format!("  {class} {level}: {}", card.card.missing.join(", ")));
-            }
             character = next;
         }
     }
-    // Each list goes in with the change that makes its options work; the number is 0 in the end.
-    eprintln!("{} of 228 levels leave a pick to the player:\n{}", open.len(), open.join("\n"));
+    // Each list goes in with the change that makes its options work; the number is 0 in the end. The levels
+    // listed are exactly the ones with an open pick: this test holds 2 to 20 to it, the next one the entries.
+    let open: BTreeSet<_> =
+        NOTHING_RECOMMENDED.iter().flat_map(|row| row.1.iter().map(|level| (row.0, *level))).collect();
+    let entries = open.iter().filter(|(_, level)| *level == 1).count();
+    eprintln!(
+        "{} of 240 level-ups leave a pick to the player: {} levels of a class, {entries} entries into a second \
+         class\n{open:?}",
+        open.len(),
+        open.len() - entries
+    );
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// A Fighter raises an ability at seven levels. To level 20 each of them has a recommendation with something in
+/// it, also for one whose Strength, Dexterity and Constitution are at 20 from the start.
+#[test]
+fn a_fighter_never_gets_an_empty_recommendation() {
+    let table = srd_lite();
+    for scores in [
+        json!({}),
+        json!({"abilities": {"strength": 20, "dexterity": 20, "constitution": 20, "intelligence": 8,
+                             "wisdom": 10, "charisma": 8}}),
+    ] {
+        let mut character = starting(&table, "fighter", &scores);
+        let mut raises = 0;
+        for level in 2..=20 {
+            let earned = table.rules.earn(&character, &table.campaign).expect("the level is earned");
+            let card = table.rules.recommend(Stage::Advancement, &earned, &json!({}), &table.campaign).card;
+            let recommended: Vec<_> = card
+                .offer
+                .choices
+                .iter()
+                .filter(|choice| ["feat", "increase"].contains(&&*choice.id))
+                .collect();
+            for choice in recommended {
+                let answer = &card.picks[&choice.id];
+                let empty = [J::Null, json!({})].contains(answer);
+                assert!(!empty, "{level}: {} in {}", choice.label, card.picks);
+                raises += i32::from(choice.id == "increase");
+            }
+            character = recommended_level(&table, &character, "fighter", level).0;
+        }
+        assert_eq!(raises, 7);
+    }
+}
+
+/// The recommendation goes on in the class the character started in, and the card names that class: a
+/// Fighter with a level of Wizard is offered Fighter 2.
+#[test]
+fn a_character_with_two_classes_goes_on_in_the_first() {
+    let table = srd_lite();
+    let able = json!({"abilities": {"strength": 15, "dexterity": 13, "constitution": 13, "intelligence": 14,
+                                    "wisdom": 10, "charisma": 8}});
+    let (character, _, faults) = recommended_level(&table, &starting(&table, "fighter", &able), "wizard", 1);
+    assert!(faults.is_empty(), "{faults:?}");
+    let earned = table.rules.earn(&character, &table.campaign).expect("the level is earned");
+    let level = table.rules.recommend(Stage::Advancement, &earned, &json!({}), &table.campaign);
+    let class = level.choices.iter().find(|choice| choice.key == "class").expect("the class is shown");
+    assert_eq!((&*class.label, &*class.options), ("Class", ["Fighter 2".to_owned()].as_slice()));
 }
 
 /// So can a second class, and the level after it.
@@ -836,17 +889,22 @@ fn the_recommended_lists_name_options_the_rules_have() {
     let abilities = tables["srd_advancement_ability_names"].as_object().expect("the abilities");
     let mut wrong = Vec::new();
     for (class, lists) in tables["srd_recommended_choices"].as_object().expect("the lists") {
+        let on = |list: &str| sorted_spells(&tables["srd_advancement_spell_lists"][list]);
         // At level 10 a Bard learns from three other classes too.
         let taught = &tables["srd_advancement_extra_spell_lists"][class]["lists"];
         let taught = taught.as_array().cloned().unwrap_or_else(|| vec![json!(class)]);
-        let spells: BTreeSet<String> = taught
-            .iter()
-            .flat_map(|list| sorted_spells(&tables["srd_advancement_spell_lists"][list.as_str().unwrap()]))
+        let spells: BTreeSet<String> = taught.iter().flat_map(|list| on(list.as_str().unwrap())).collect();
+        let feats: BTreeSet<String> = lists["spell_list"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .flat_map(|list| on(list.as_str().unwrap()))
             .collect();
         for (choice, listed) in lists.as_object().expect("lists by choice") {
             let listed: Vec<&str> = listed.as_array().unwrap().iter().filter_map(J::as_str).collect();
             let known = |id: &&&str| match choice.as_str() {
                 "spells" | "spells_left" => spells.contains(**id),
+                "magic_initiate" => feats.contains(**id),
                 "increase" | "increase_by_dexterity" => abilities.contains_key(**id),
                 _ => options.contains(**id),
             };

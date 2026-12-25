@@ -20497,6 +20497,8 @@ definitions:
         deception, acrobatics, history, arcana, medicine, nature, religion, animal_handling, sleight_of_hand,
         performance]
       spell_list: [wizard]
+      magic_initiate: [ray_of_frost, shocking_grasp, fire_bolt, chill_touch, acid_splash, poison_spray,
+        magic_missile, thunderwave, burning_hands, shield, ray_of_sickness]
     wizard:
       feat: [ability_score_improvement]
       increase: [intelligence, constitution, dexterity, wisdom, charisma, strength]
@@ -41384,7 +41386,7 @@ character_building:
         count:
           min: definitions.spell_grants[definitions.srd_advancement_feat_spells.magic_initiate.sources[pick.option_feat_choice.spell_list[0]]].complete_cantrips[0]
           max: definitions.spell_grants[definitions.srd_advancement_feat_spells.magic_initiate.sources[pick.option_feat_choice.spell_list[0]]].complete_cantrips[0]
-        recommended: definitions.srd_recommended_choices[pick.option_feat_choice.spell_list[0]].spells
+        recommended: definitions.srd_recommended_choices[pick.class].magic_initiate
         options:
           from: facts.feat_spells[pick.option_feat_choice.spell_list[0]].cantrips
           label: option.name
@@ -41395,7 +41397,7 @@ character_building:
         count:
           min: definitions.spell_grants[definitions.srd_advancement_feat_spells.magic_initiate.sources[pick.option_feat_choice.spell_list[0]]].complete_spells[0]
           max: definitions.spell_grants[definitions.srd_advancement_feat_spells.magic_initiate.sources[pick.option_feat_choice.spell_list[0]]].complete_spells[0]
-        recommended: definitions.srd_recommended_choices[pick.option_feat_choice.spell_list[0]].spells
+        recommended: definitions.srd_recommended_choices[pick.class].magic_initiate
         options:
           from: facts.feat_spells[pick.option_feat_choice.spell_list[0]].spells
           label: option.name
