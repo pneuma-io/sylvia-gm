@@ -12660,8 +12660,8 @@ fn a_042_clerics_missing_divine_order_is_recorded_once() {
                         committed(2),
                         refused(3, on_the_sheet),
                         holds("oren", "class_options", J::Null)])),
-                step("Dawn, and the next level.", vec![level],
-                    json!([{"subject": "receipt", "path": ["choice", "choice_id"], "equals": "srd-level-up"}])),
+                {"kind": "gm_turn", "message": "Dawn, and the next level.", "replies": [level],
+                 "expect": [{"subject": "receipt", "path": ["choice", "choice_id"], "equals": "srd-level-up"}]},
                 {"kind": "resolve_choice", "option": "apply", "expect": [holds("oren", "class_options", J::Null)]},
                 step("(OOC: Thaumaturge, then?)", vec![records(json!(["Thaumaturge"]))],
                     json!([refused(0, on_the_sheet)]))
