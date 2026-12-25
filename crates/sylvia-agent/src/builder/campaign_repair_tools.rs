@@ -13,10 +13,12 @@
 //! Arguments and replies are serde types, parsed and written at the tool boundary.
 
 use super::context::exported_definition;
-use super::tools::{ToolHandler, ToolSpec, ToolsetName};
+use super::tools::{ToolSpec, ToolsetName};
+use crate::tool_args::{NoArguments, NonBlank, OneOrMore};
 use crate::tool_reply::Reply;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
+use std::num::NonZeroU64;
 use std::sync::Arc;
 use sylvia_app::campaign_repair::{
     CampaignRepairCheck, CheckStatus, DropRefused, DroppedRecord, RepairChange, RepairChanges, RepairCheck,
@@ -43,18 +45,14 @@ pub struct RepairRuns {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct CheckCampaignRepair {}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct ProposeCampaignRepair {
-    summary: String,
+    summary: NonBlank,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DropPrivateRecords {
-    lines: Vec<u64>,
+    lines: OneOrMore<NonZeroU64>,
 }
 
 /// `drop_private_records`'s reply: what went, then a fresh check.
@@ -92,28 +90,26 @@ fn answer<T: Serialize>(success: bool, reply: T) -> Result<Json, String> {
     serde_json::to_value(Answer { success, reply }).map_err(|error| error.to_string())
 }
 
-/// The arguments as `T`, or the refusal the model reads when they don't fit.
-fn arguments<T: DeserializeOwned>(params: Json) -> Result<T, Json> {
-    serde_json::from_value(params)
-        .map_err(|error| Json::from(Reply::coded("builder_tool_parameters_invalid", error.to_string())))
+/// A tool of the repair chat, whose handler takes its arguments as `T`.
+fn tool<T: DeserializeOwned>(
+    name: &str,
+    run: impl Fn(T) -> Result<Json, String> + Send + Sync + 'static,
+) -> CodedResult<ToolSpec> {
+    ToolSpec::typed(
+        exported_definition(name),
+        &[ToolsetName::BUILDER_TOOLS],
+        "builder_tool_parameters_invalid",
+        run,
+    )
 }
 
 /// The repair chat's tools.
 pub fn campaign_repair_tools(runs: RepairRuns) -> CodedResult<Vec<ToolSpec>> {
     let RepairRuns { check, changes, drop, propose } = runs;
-    let dropping: ToolHandler = {
+    let dropping = {
         let check = Arc::clone(&check);
-        Arc::new(move |params| {
-            let DropPrivateRecords { lines } = match arguments(Json::from(params.clone())) {
-                Ok(arguments) => arguments,
-                Err(refused) => return Ok(refused),
-            };
-            if lines.is_empty() {
-                return Ok(Json::from(Reply::coded(
-                    "builder_tool_parameters_invalid",
-                    "lines names at least one private record line",
-                )));
-            }
+        move |DropPrivateRecords { lines }| {
+            let lines: Vec<u64> = lines.0.iter().map(|line| line.get()).collect();
             let dropped = match drop(&lines) {
                 Ok(dropped) => dropped,
                 Err(DropRefused::NoSuchLines(missing)) => {
@@ -129,29 +125,16 @@ pub fn campaign_repair_tools(runs: RepairRuns) -> CodedResult<Vec<ToolSpec>> {
                 Err(DropRefused::Copy(error)) => return Err(error.to_string()),
             };
             answer(true, DroppedPrivateRecords { dropped, check: CampaignRepairCheck::from(&check()?) })
-        })
+        }
     };
-    let checking: ToolHandler = {
+    let checking = {
         let check = Arc::clone(&check);
-        Arc::new(move |params| {
-            if let Err(refused) = arguments::<CheckCampaignRepair>(Json::from(params.clone())) {
-                return Ok(refused);
-            }
+        move |NoArguments {}| {
             let result = CampaignRepairCheck::from(&check()?);
             answer(result.status == CheckStatus::Passes, result)
-        })
-    };
-    let proposing: ToolHandler = Arc::new(move |params| {
-        let ProposeCampaignRepair { summary } = match arguments(Json::from(params.clone())) {
-            Ok(arguments) => arguments,
-            Err(refused) => return Ok(refused),
-        };
-        if summary.trim().is_empty() {
-            return Ok(Json::from(Reply::coded(
-                "builder_tool_parameters_invalid",
-                "summary says what the repair changes and why",
-            )));
         }
+    };
+    let proposing = move |ProposeCampaignRepair { summary: NonBlank(summary) }| {
         let checked = check()?;
         let result = CampaignRepairCheck::from(&checked);
         let passes = result.status == CheckStatus::Passes;
@@ -172,9 +155,6 @@ pub fn campaign_repair_tools(runs: RepairRuns) -> CodedResult<Vec<ToolSpec>> {
                 rewritten_note,
             },
         )
-    });
-    let tool = |name: &str, handler: ToolHandler| {
-        ToolSpec::from_openai_schema(exported_definition(name), handler, &[ToolsetName::BUILDER_TOOLS])
     };
     Ok(vec![
         tool("check_campaign_repair", checking)?,
@@ -186,6 +166,7 @@ pub fn campaign_repair_tools(runs: RepairRuns) -> CodedResult<Vec<ToolSpec>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tool_args;
     use serde_json::json;
     use sylvia_app::campaign_repair::{CheckStage, RepairLocation, RepairProblem, RowChange};
 
@@ -314,6 +295,13 @@ mod tests {
     }
 
     #[test]
+    fn the_typed_arguments_agree_with_their_schemas() {
+        tool_args::assert_agrees::<NoArguments>(exported_definition("check_campaign_repair"));
+        tool_args::assert_agrees::<ProposeCampaignRepair>(exported_definition("propose_campaign_repair"));
+        tool_args::assert_agrees::<DropPrivateRecords>(exported_definition("drop_private_records"));
+    }
+
+    #[test]
     fn arguments_outside_the_schema_are_refused() {
         let tools = repair_tools(passing());
         for (tool, params) in [
@@ -324,7 +312,7 @@ mod tests {
         ] {
             let reply = call(tool, params.clone());
             assert_eq!(reply["success"], false, "{params}");
-            assert_eq!(reply["error_code"], "builder_tool_parameters_invalid", "{params}");
+            assert_eq!(reply["code"], "builder_tool_parameters_invalid", "{params}");
         }
     }
 
@@ -339,9 +327,9 @@ mod tests {
         assert_eq!(missing["success"], false);
         assert_eq!(missing["error_code"], "private_record_line_missing");
         assert_eq!(missing["error"], "The GM's private records have no line 9, 12; nothing was dropped");
-        for params in [json!({"lines": []}), json!({}), json!({"lines": ["3"]})] {
+        for params in [json!({"lines": []}), json!({}), json!({"lines": ["3"]}), json!({"lines": [0]})] {
             let refused = call(&tools[2], params.clone());
-            assert_eq!(refused["error_code"], "builder_tool_parameters_invalid", "{params}");
+            assert_eq!(refused["code"], "builder_tool_parameters_invalid", "{params}");
         }
     }
 }
