@@ -118,6 +118,7 @@ character_features:
         - set: {field: state.lit_by, value: _courier_id}
     dazzled:
       label: Dazzled
+      text: Spots dance before your eyes, and errands go worse for a while.
       held_by: {trade: lampwright, level: 2}
       lasts: {minutes: 5 * level}
       answers: {at: errand_roll, changes: {bonus: -1}}

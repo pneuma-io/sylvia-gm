@@ -629,6 +629,7 @@ its `held_by`, which nobody uses and a step starts on whoever it reaches:
 ```yaml
     dazzled:
       label: Dazzled
+      text: Spots dance before your eyes, and errands go worse for a while.
       held_by: {trade: lampwright, level: 2}
       lasts: {minutes: 1}
       answers: {at: errand_roll, changes: {bonus: -1}}
