@@ -68,7 +68,7 @@ impl ProviderSessionAdapter {
         let campaign_id = input
             .session
             .campaign_id()
-            .ok_or_else(|| CodedError::new("internal_error", "").with_error_type("AssertionError"))?;
+            .ok_or_else(|| CodedError::new("internal_error", "The opening has no campaign"))?;
         let mut messages = self.messages(input, self.ranker()?).await?;
         if let Some(boundary) = owner.campaign_preparation_boundary(campaign_id).await? {
             if boundary.preparation.is_some() {
@@ -97,10 +97,9 @@ impl ProviderSessionAdapter {
         )
         .await?;
         let context_id = self.gm_request_context_id(input).await?;
-        let shared = self.session_ledger(session_id).ok_or_else(|| {
-            CodedError::new("internal_error", "The opening has no context ledger")
-                .with_error_type("RuntimeError")
-        })?;
+        let shared = self
+            .session_ledger(session_id)
+            .ok_or_else(|| CodedError::new("internal_error", "The opening has no context ledger"))?;
         let mut shared = shared.lock().unwrap_or_else(PoisonError::into_inner);
         let planned = shared.ledger.plan(&messages, &context_id, &Vec::new, Some(&offered), false, false);
         let sent = shared.ledger.sent_tools(Some(&offered), &Vec::new);
@@ -108,9 +107,7 @@ impl ProviderSessionAdapter {
         if !started {
             self.ledger_store().lock().unwrap_or_else(PoisonError::into_inner).remove(session_id);
         }
-        let frame = planned.map_err(|error| {
-            CodedError::new("internal_error", error.message()).with_error_type(error.python_class())
-        })?;
+        let frame = planned.map_err(|error| CodedError::new("internal_error", error.message()))?;
         Ok(json!({
             "messages": crate::request_data::strip_data_markers(&frame.wire),
             "tools": sent.unwrap_or_default(),

@@ -1,6 +1,6 @@
 # A model whose context window is too small says so, in sizes
 
-- Part: Starting a campaign, playing
+- Part: Playing
 - Why: on a model with a small context window a campaign was made and its opening never came, or a
   reply stopped partway. The message named "the latest exchange" and "a bounded source read", and no
   sizes (#1397).
