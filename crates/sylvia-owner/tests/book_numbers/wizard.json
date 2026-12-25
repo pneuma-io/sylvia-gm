@@ -9,9 +9,9 @@
  "class": "wizard",
  "counts": {
   "headings": 15,
-  "cases": 82,
-  "stated": 57,
-  "derived": 22,
+  "cases": 88,
+  "stated": 62,
+  "derived": 23,
   "ruled": 3,
   "assumed": 0,
   "points_the_book_leaves_open": 2,
@@ -252,7 +252,9 @@
      "Intelligence is your spellcasting ability for your Wizard spells.",
      "You can use an Arcane Focus or your spellbook as a Spellcasting Focus for your Wizard spells.",
      "For each level of the spell, the transcription takes 2 hours and costs 50 GP.",
-     "You need spend only 1 hour and 10 GP for each level of the copied spell."
+     "You need spend only 1 hour and 10 GP for each level of the copied spell.",
+     "It is a Tiny object that weighs 3 pounds, contains 100 pages, and can be read only by you or someone casting Identify.",
+     "If you lose your spellbook, you can use the same procedure to transcribe the Wizard spells that you have prepared into a new spellbook."
     ],
     "related": [
      {
@@ -274,6 +276,10 @@
      {
       "page": 79,
       "quote": "You always have these spells prepared"
+     },
+     {
+      "page": 188,
+      "quote": "A Spellcasting Focus is an object that certain creatures can use in place of a spell’s Material components if those materials aren’t consumed by the spell and don’t have a cost specified."
      }
     ]
    },
@@ -292,7 +298,9 @@
     "always_prepared": "don't count against prepared_spells",
     "spellbook": "6 level 1 spells, +2 for each later Wizard level",
     "copy_new": "2 hours and 50 GP per spell level",
-    "copy_own": "1 hour and 10 GP per spell level"
+    "copy_own": "1 hour and 10 GP per spell level",
+    "the_book": "Tiny, 3 pounds, 100 pages; read only by you or with Identify",
+    "lost_book": "write the prepared spells into a new one, as when copying your own book"
    },
    "cases": [
     {
@@ -720,6 +728,78 @@
       "T_prepared_spells[19]==x['chosen']",
       "x['chosen']+x['always_prepared']==x['total']"
      ]
+    },
+    {
+     "id": "wizard.spellcasting/change-all",
+     "situation": "Finishes a Long Rest at level 3 and replaces all six prepared spells with others from the spellbook.",
+     "inputs": {
+      "wizard_level": 3
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "Any of them.",
+     "math": []
+    },
+    {
+     "id": "wizard.spellcasting/focus",
+     "situation": "Holds the spellbook and has no Component Pouch; casts a Wizard spell whose Material component has no cost and isn't consumed.",
+     "inputs": {
+      "wizard_level": 1
+     },
+     "expected": {
+      "can_cast": true
+     },
+     "basis": "derived",
+     "why": "The spellbook stands in for the Material component.",
+     "math": []
+    },
+    {
+     "id": "wizard.spellcasting/lost-book",
+     "situation": "Loses the spellbook with four level 1 spells prepared; writes them into a new one.",
+     "inputs": {
+      "wizard_level": 1,
+      "spells": 4
+     },
+     "expected": {
+      "hours": 4,
+      "gp": 40
+     },
+     "basis": "stated",
+     "why": "1 hour and 10 GP for each spell level.",
+     "math": [
+      "1*spells==x['hours']",
+      "10*spells==x['gp']"
+     ]
+    },
+    {
+     "id": "wizard.spellcasting/the-book",
+     "situation": "What the spellbook is.",
+     "inputs": {
+      "wizard_level": 1
+     },
+     "expected": {
+      "size": "Tiny",
+      "pounds": 3,
+      "pages": 100
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": []
+    },
+    {
+     "id": "wizard.spellcasting/reading-it",
+     "situation": "Another Wizard opens the spellbook without casting Identify.",
+     "inputs": {
+      "wizard_level": 1
+     },
+     "expected": {
+      "can_read": false
+     },
+     "basis": "stated",
+     "why": "Only you, or someone casting Identify.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -931,6 +1011,19 @@
      },
      "basis": "stated",
      "why": "Expended slots only.",
+     "math": []
+    },
+    {
+     "id": "wizard.arcane_recovery/unfinished-rest",
+     "situation": "Starts a Short Rest that is interrupted before it ends.",
+     "inputs": {
+      "wizard_level": 5
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "stated",
+     "why": "Only on finishing a Short Rest.",
      "math": []
     }
    ],

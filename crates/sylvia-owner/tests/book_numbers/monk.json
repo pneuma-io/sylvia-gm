@@ -9,9 +9,9 @@
  "class": "monk",
  "counts": {
   "headings": 26,
-  "cases": 119,
-  "stated": 83,
-  "derived": 34,
+  "cases": 127,
+  "stated": 90,
+  "derived": 35,
   "ruled": 2,
   "assumed": 0,
   "points_the_book_leaves_open": 2,
@@ -1713,6 +1713,43 @@
      "basis": "derived",
      "why": "A Monk weapon is a Melee weapon.",
      "math": []
+    },
+    {
+     "id": "monk.stunning_strike/save",
+     "situation": "A target with +5 on Constitution saves and +0 on Wisdom saves; its d20 shows 10.",
+     "inputs": {
+      "monk_level": 5,
+      "wis": 16,
+      "con_save": 5,
+      "d20": 10
+     },
+     "expected": {
+      "dc": 14,
+      "save_total": 15,
+      "stunned": false
+     },
+     "basis": "stated",
+     "why": "A Constitution save: 10 + 5.",
+     "math": [
+      "8+mod(wis)+pb(level)==x['dc']",
+      "d20+con_save==x['save_total']",
+      "x['save_total']>=x['dc']"
+     ]
+    },
+    {
+     "id": "monk.stunning_strike/succeeded-ends",
+     "situation": "A target with Speed 30 succeeded last turn and nobody has attacked it since; the Monk's next turn starts, then an ally attacks it.",
+     "inputs": {
+      "monk_level": 5,
+      "speed": 30
+     },
+     "expected": {
+      "speed": 30,
+      "attack_has_advantage": false
+     },
+     "basis": "stated",
+     "why": "Both last until the start of your next turn.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -1956,6 +1993,19 @@
      },
      "basis": "stated",
      "why": "No Shield.",
+     "math": []
+    },
+    {
+     "id": "monk.acrobatic_movement/armor",
+     "situation": "Wears Leather Armor and tries to run up a wall.",
+     "inputs": {
+      "monk_level": 9
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Not while wearing armor.",
      "math": []
     }
    ],
@@ -2722,6 +2772,54 @@
      "basis": "stated",
      "why": "Up to 15 ft.",
      "math": []
+    },
+    {
+     "id": "monk.warrior_of_the_open_hand.open_hand_technique/push-save",
+     "situation": "Push on a target with +0 on Strength saves and +6 on Dexterity saves; its d20 shows 8.",
+     "inputs": {
+      "monk_level": 3,
+      "wis": 16,
+      "str_save": 0,
+      "d20": 8
+     },
+     "expected": {
+      "dc": 13,
+      "save_total": 8,
+      "pushed_up_to": 15
+     },
+     "basis": "derived",
+     "why": "A Strength save: 8 + 0.",
+     "math": [
+      "8+mod(wis)+pb(level)==x['dc']",
+      "d20+str_save==x['save_total']",
+      "x['save_total']<x['dc']"
+     ]
+    },
+    {
+     "id": "monk.warrior_of_the_open_hand.open_hand_technique/topple-failed",
+     "situation": "Topple; the target fails the Dexterity save.",
+     "inputs": {
+      "monk_level": 3
+     },
+     "expected": {
+      "prone": true
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": []
+    },
+    {
+     "id": "monk.warrior_of_the_open_hand.open_hand_technique/addle-ends",
+     "situation": "Addled an enemy; after the start of that enemy's next turn an ally leaves its reach.",
+     "inputs": {
+      "monk_level": 3
+     },
+     "expected": {
+      "opportunity_attack": true
+     },
+     "basis": "stated",
+     "why": "It lasts until the start of the target's next turn.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -2805,6 +2903,39 @@
      "basis": "stated",
      "why": "Long Rest.",
      "math": []
+    },
+    {
+     "id": "monk.warrior_of_the_open_hand.wholeness_of_body/cost",
+     "situation": "Uses Wholeness of Body with 3 uses left.",
+     "inputs": {
+      "monk_level": 6,
+      "uses_left": 3
+     },
+     "expected": {
+      "action_used": false,
+      "bonus_action_used": true,
+      "reaction_used": false,
+      "uses_left": 2
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "monk.warrior_of_the_open_hand.wholeness_of_body/long-rest",
+     "situation": "All uses spent, Wisdom 16; Long Rest.",
+     "inputs": {
+      "monk_level": 6,
+      "wis": 16
+     },
+     "expected": {
+      "uses_left": 3
+     },
+     "basis": "stated",
+     "why": "All of them.",
+     "math": [
+      "max(mod(wis),1)==x['uses_left']"
+     ]
     }
    ],
    "unsettled": [],

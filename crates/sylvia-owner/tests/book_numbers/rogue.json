@@ -9,8 +9,8 @@
  "class": "rogue",
  "counts": {
   "headings": 23,
-  "cases": 148,
-  "stated": 69,
+  "cases": 149,
+  "stated": 70,
   "derived": 70,
   "ruled": 9,
   "assumed": 0,
@@ -1987,6 +1987,25 @@
      "basis": "stated",
      "why": "Ability checks only.",
      "math": []
+    },
+    {
+     "id": "rogue.reliable_talent/tool",
+     "situation": "Picks a lock with Thieves' Tools: proficient with the tools, but not in Sleight of Hand; the d20 shows 3.",
+     "inputs": {
+      "rogue_level": 7,
+      "dex": 18,
+      "d20": 3
+     },
+     "expected": {
+      "d20_counts_as": 10,
+      "total": 17
+     },
+     "basis": "stated",
+     "why": "A tool proficiency is enough; 10 + 4 + 3.",
+     "math": [
+      "max(d20,10)==x['d20_counts_as']",
+      "x['d20_counts_as']+mod(dex)+pb(level)==x['total']"
+     ]
     }
    ],
    "unsettled": [],

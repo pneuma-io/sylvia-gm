@@ -9,9 +9,9 @@
  "class": "barbarian",
  "counts": {
   "headings": 24,
-  "cases": 133,
-  "stated": 91,
-  "derived": 41,
+  "cases": 165,
+  "stated": 117,
+  "derived": 47,
   "ruled": 1,
   "assumed": 0,
   "points_the_book_leaves_open": 1,
@@ -150,6 +150,10 @@
      {
       "page": 16,
       "quote": "Roll the attack’s damage dice twice, add them together, and add any relevant modifiers as normal."
+     },
+     {
+      "page": 190,
+      "quote": "On a hit, the target takes Bludgeoning damage equal to 1 plus your Strength modifier."
      }
     ]
    },
@@ -479,6 +483,119 @@
      "math": [
       "T_rages[barbarian_level-1]==6"
      ]
+    },
+    {
+     "id": "barbarian.rage/cost",
+     "situation": "Enters a Rage with both uses left.",
+     "inputs": {
+      "barbarian_level": 1,
+      "uses_left": 2
+     },
+     "expected": {
+      "action_used": false,
+      "bonus_action_used": true,
+      "reaction_used": false,
+      "uses_left": 1
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "barbarian.rage/unarmed-strike",
+     "situation": "Raging, hits with an Unarmed Strike.",
+     "inputs": {
+      "barbarian_level": 1,
+      "str": 16
+     },
+     "expected": {
+      "damage": 6,
+      "type": "Bludgeoning"
+     },
+     "basis": "derived",
+     "why": "1 + 3, and 2 for the Rage.",
+     "math": [
+      "1+mod(str)+T_rage_damage[0]==x['damage']"
+     ]
+    },
+    {
+     "id": "barbarian.rage/strength-check",
+     "situation": "Raging, a Strength (Athletics) check with proficiency; the d20s show 4 and 11.",
+     "inputs": {
+      "barbarian_level": 1,
+      "str": 16,
+      "d20": [
+       4,
+       11
+      ]
+     },
+     "expected": {
+      "total": 16
+     },
+     "basis": "derived",
+     "why": "Advantage takes the 11; 11 + 3 + 2.",
+     "math": [
+      "max(d20)+mod(str)+pb(level)==x['total']"
+     ]
+    },
+    {
+     "id": "barbarian.rage/bludgeoning-and-piercing",
+     "situation": "Raging, takes 13 Bludgeoning damage, then 13 Piercing damage.",
+     "inputs": {
+      "barbarian_level": 1,
+      "damage": 13
+     },
+     "expected": {
+      "bludgeoning_taken": 6,
+      "piercing_taken": 6
+     },
+     "basis": "derived",
+     "why": "Resistance to both, like Slashing.",
+     "math": [
+      "half(damage)==x['bludgeoning_taken']",
+      "half(damage)==x['piercing_taken']"
+     ]
+    },
+    {
+     "id": "barbarian.rage/extend-by-save",
+     "situation": "On the next turn makes no attack roll and forces an enemy to make a saving throw.",
+     "inputs": {
+      "barbarian_level": 1
+     },
+     "expected": {
+      "rage_active_after_turn": true,
+      "bonus_action_used": false
+     },
+     "basis": "stated",
+     "why": "One of the three ways to extend it.",
+     "math": []
+    },
+    {
+     "id": "barbarian.rage/ten-minutes",
+     "situation": "Has extended the Rage on every turn for 10 minutes; tries to extend it again.",
+     "inputs": {
+      "barbarian_level": 1
+     },
+     "expected": {
+      "allowed": false,
+      "rage_active": false
+     },
+     "basis": "stated",
+     "why": "10 minutes at most.",
+     "math": []
+    },
+    {
+     "id": "barbarian.rage/don-heavy-armor",
+     "situation": "Dons Heavy armor while raging.",
+     "inputs": {
+      "barbarian_level": 1
+     },
+     "expected": {
+      "rage_active": false
+     },
+     "basis": "stated",
+     "why": "It ends early.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -720,6 +837,34 @@
      "math": [
       "T_weapon_mastery[barbarian_level-1]==4"
      ]
+    },
+    {
+     "id": "barbarian.weapon_mastery/level-1",
+     "situation": "Kinds of weapon at level 1.",
+     "inputs": {
+      "barbarian_level": 1
+     },
+     "expected": {
+      "kinds": 2
+     },
+     "basis": "stated",
+     "why": "Table.",
+     "math": [
+      "T_weapon_mastery[0]==x['kinds']"
+     ]
+    },
+    {
+     "id": "barbarian.weapon_mastery/change-one",
+     "situation": "Changes one of the two kinds after a Long Rest.",
+     "inputs": {
+      "barbarian_level": 1
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "One each Long Rest.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -953,6 +1098,32 @@
      },
      "basis": "derived",
      "why": "Poisoned gives Disadvantage; they cancel.",
+     "math": []
+    },
+    {
+     "id": "barbarian.reckless_attack/own-advantage-ends",
+     "situation": "Attacked recklessly last turn; on the next turn attacks with Strength without declaring it again.",
+     "inputs": {
+      "barbarian_level": 2
+     },
+     "expected": {
+      "has_advantage": false
+     },
+     "basis": "stated",
+     "why": "It lasted until the start of this turn.",
+     "math": []
+    },
+    {
+     "id": "barbarian.reckless_attack/enemy-advantage-ends",
+     "situation": "Attacked recklessly last turn and not on this one; an enemy attacks after this turn.",
+     "inputs": {
+      "barbarian_level": 2
+     },
+     "expected": {
+      "enemy_has_advantage": false
+     },
+     "basis": "stated",
+     "why": "The price ends when the gain does.",
      "math": []
     }
    ],
@@ -1685,6 +1856,10 @@
      {
       "page": 16,
       "quote": "Roll the attack’s damage dice twice, add them together, and add any relevant modifiers as normal."
+     },
+     {
+      "page": 187,
+      "quote": "round down if you end up with a fraction"
      }
     ]
    },
@@ -1831,6 +2006,93 @@
      },
      "basis": "derived",
      "why": "It is one of the attack's damage dice.",
+     "math": []
+    },
+    {
+     "id": "barbarian.brutal_strike/same-type",
+     "situation": "Raging and reckless, gives up Advantage on one Greataxe attack; it hits a target with Resistance to Slashing. The d12 shows 8 and the d10 shows 6.",
+     "inputs": {
+      "barbarian_level": 9,
+      "str": 18,
+      "d12": 8,
+      "d10": 6
+     },
+     "expected": {
+      "extra_damage_type": "Slashing",
+      "damage_taken": 10
+     },
+     "basis": "derived",
+     "why": "8 + 6 + 4 + 3 is 21, all of it Slashing; half is 10.",
+     "math": [
+      "half(d12+d10+mod(str)+T_rage_damage[8])==x['damage_taken']"
+     ]
+    },
+    {
+     "id": "barbarian.brutal_strike/two-attacks",
+     "situation": "Reckless, uses Brutal Strike on the first attack of the turn and tries it on the second.",
+     "inputs": {
+      "barbarian_level": 9
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "One attack roll on your turn.",
+     "math": []
+    },
+    {
+     "id": "barbarian.brutal_strike/second-attack",
+     "situation": "Reckless, keeps Advantage on the first attack of the turn and chooses the second for Brutal Strike.",
+     "inputs": {
+      "barbarian_level": 9
+     },
+     "expected": {
+      "allowed": true,
+      "first_has_advantage": true,
+      "second_has_advantage": false
+     },
+     "basis": "stated",
+     "why": "Any one attack roll of your choice.",
+     "math": []
+    },
+    {
+     "id": "barbarian.brutal_strike/dexterity",
+     "situation": "Reckless, tries Brutal Strike on an attack using Dexterity.",
+     "inputs": {
+      "barbarian_level": 9
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "stated",
+     "why": "A Strength-based attack only.",
+     "math": []
+    },
+    {
+     "id": "barbarian.brutal_strike/two-effects",
+     "situation": "Tries Forceful Blow and Hamstring Blow on one hit at level 9.",
+     "inputs": {
+      "barbarian_level": 9
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "One effect.",
+     "math": []
+    },
+    {
+     "id": "barbarian.brutal_strike/hamstring-ends",
+     "situation": "Hamstring Blow hit a creature with Speed 30 last turn; the Barbarian's next turn starts.",
+     "inputs": {
+      "barbarian_level": 9,
+      "target_speed": 30
+     },
+     "expected": {
+      "target_speed": 30
+     },
+     "basis": "stated",
+     "why": "It lasts until the start of your next turn.",
      "math": []
     }
    ],
@@ -1980,6 +2242,19 @@
      "math": [
       "2*barbarian_level==x['hp']"
      ]
+    },
+    {
+     "id": "barbarian.relentless_rage/long-rest",
+     "situation": "Used Relentless Rage twice, then finished a Long Rest; the DC of the next save.",
+     "inputs": {
+      "barbarian_level": 11
+     },
+     "expected": {
+      "dc": 10
+     },
+     "basis": "stated",
+     "why": "Resets on a Short or Long Rest.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -2127,6 +2402,19 @@
      "basis": "derived",
      "why": "One effect until level 17.",
      "math": []
+    },
+    {
+     "id": "barbarian.improved_brutal_strike.13/sundering-late",
+     "situation": "Nobody attacks the sundered target until after the start of the Barbarian's next turn; then an ally does.",
+     "inputs": {
+      "barbarian_level": 13
+     },
+     "expected": {
+      "bonus": 0
+     },
+     "basis": "stated",
+     "why": "Only before the start of your next turn.",
+     "math": []
     }
    ],
    "unsettled": [
@@ -2240,6 +2528,32 @@
      },
      "basis": "stated",
      "why": "Stated.",
+     "math": []
+    },
+    {
+     "id": "barbarian.persistent_rage/ten-minutes",
+     "situation": "Entered a Rage 10 minutes ago and has done nothing to extend it.",
+     "inputs": {
+      "barbarian_level": 15
+     },
+     "expected": {
+      "rage_active": false
+     },
+     "basis": "stated",
+     "why": "It lasts 10 minutes.",
+     "math": []
+    },
+    {
+     "id": "barbarian.persistent_rage/don-heavy-armor",
+     "situation": "Dons Heavy armor while raging.",
+     "inputs": {
+      "barbarian_level": 15
+     },
+     "expected": {
+      "rage_active": false
+     },
+     "basis": "stated",
+     "why": "It ends early.",
      "math": []
     }
    ],
@@ -2415,6 +2729,26 @@
      "basis": "stated",
      "why": "Checks and saves only.",
      "math": []
+    },
+    {
+     "id": "barbarian.indomitable_might/save",
+     "situation": "A Strength save totals 14 against DC 20.",
+     "inputs": {
+      "barbarian_level": 18,
+      "str": 20,
+      "total": 14,
+      "dc": 20
+     },
+     "expected": {
+      "total": 20,
+      "success": true
+     },
+     "basis": "stated",
+     "why": "The score replaces the total.",
+     "math": [
+      "max(total,str)==x['total']",
+      "x['total']>=dc"
+     ]
     }
    ],
    "unsettled": [],
@@ -2624,6 +2958,10 @@
      {
       "page": 16,
       "quote": "Roll the attack’s damage dice twice, add them together, and add any relevant modifiers as normal."
+     },
+     {
+      "page": 187,
+      "quote": "round down if you end up with a fraction"
      }
     ]
    },
@@ -2753,6 +3091,54 @@
      "basis": "derived",
      "why": "Rolled twice.",
      "math": []
+    },
+    {
+     "id": "barbarian.berserker.frenzy/same-type",
+     "situation": "Raging and reckless, the first hit of the turn is with a Greataxe on a target with Resistance to Slashing; the d12 shows 6 and the d6s show 3 and 5.",
+     "inputs": {
+      "barbarian_level": 5,
+      "str": 18,
+      "d12": 6,
+      "d6": [
+       3,
+       5
+      ]
+     },
+     "expected": {
+      "extra_damage_type": "Slashing",
+      "damage_taken": 10
+     },
+     "basis": "derived",
+     "why": "6 + 4 + 2 + 8 is 20, all of it Slashing; half is 10.",
+     "math": [
+      "half(d12+mod(str)+T_rage_damage[4]+sum(d6))==x['damage_taken']"
+     ]
+    },
+    {
+     "id": "barbarian.berserker.frenzy/not-raging",
+     "situation": "Reckless but not raging; hits with a Greataxe.",
+     "inputs": {
+      "barbarian_level": 3
+     },
+     "expected": {
+      "frenzy_dice": "none"
+     },
+     "basis": "stated",
+     "why": "Only while the Rage is active.",
+     "math": []
+    },
+    {
+     "id": "barbarian.berserker.frenzy/dexterity",
+     "situation": "Raging and reckless; the first hit of the turn uses Dexterity.",
+     "inputs": {
+      "barbarian_level": 3
+     },
+     "expected": {
+      "frenzy_dice": "none"
+     },
+     "basis": "stated",
+     "why": "A Strength-based attack only.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -2837,6 +3223,19 @@
      },
      "basis": "stated",
      "why": "The two named conditions only.",
+     "math": []
+    },
+    {
+     "id": "barbarian.berserker.mindless_rage/charmed",
+     "situation": "Raging, fails a save against being Charmed.",
+     "inputs": {
+      "barbarian_level": 6
+     },
+     "expected": {
+      "charmed": false
+     },
+     "basis": "stated",
+     "why": "Immune while raging.",
      "math": []
     }
    ],
@@ -2951,6 +3350,45 @@
      },
      "basis": "stated",
      "why": "It needs damage taken.",
+     "math": []
+    },
+    {
+     "id": "barbarian.berserker.retaliation/unarmed-strike",
+     "situation": "An adjacent enemy deals damage; the Barbarian retaliates with an Unarmed Strike.",
+     "inputs": {
+      "barbarian_level": 10
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "A weapon or an Unarmed Strike.",
+     "math": []
+    },
+    {
+     "id": "barbarian.berserker.retaliation/ranged",
+     "situation": "An adjacent enemy deals damage; the Barbarian tries to answer with a Longbow.",
+     "inputs": {
+      "barbarian_level": 10
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "A melee attack.",
+     "math": []
+    },
+    {
+     "id": "barbarian.berserker.retaliation/another-target",
+     "situation": "Two enemies are adjacent and one deals damage; the Barbarian tries to retaliate against the other.",
+     "inputs": {
+      "barbarian_level": 10
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Only against the creature that dealt the damage.",
      "math": []
     }
    ],
@@ -3074,6 +3512,56 @@
      },
      "basis": "stated",
      "why": "Nothing left to restore it.",
+     "math": []
+    },
+    {
+     "id": "barbarian.berserker.intimidating_presence/cost",
+     "situation": "Uses Intimidating Presence.",
+     "inputs": {
+      "barbarian_level": 14
+     },
+     "expected": {
+      "action_used": false,
+      "bonus_action_used": true,
+      "reaction_used": false
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "barbarian.berserker.intimidating_presence/save",
+     "situation": "An enemy in the area has +1 on Wisdom saves and +6 on Constitution saves; its d20 shows 14.",
+     "inputs": {
+      "barbarian_level": 14,
+      "str": 20,
+      "wis_save": 1,
+      "d20": 14
+     },
+     "expected": {
+      "dc": 18,
+      "total": 15,
+      "frightened": true
+     },
+     "basis": "derived",
+     "why": "A Wisdom save: 14 + 1.",
+     "math": [
+      "8+mod(str)+pb(level)==x['dc']",
+      "d20+wis_save==x['total']",
+      "x['total']<x['dc']"
+     ]
+    },
+    {
+     "id": "barbarian.berserker.intimidating_presence/one-minute",
+     "situation": "A Frightened enemy fails every repeated save; 1 minute has passed.",
+     "inputs": {
+      "barbarian_level": 14
+     },
+     "expected": {
+      "frightened": false
+     },
+     "basis": "stated",
+     "why": "1 minute at most.",
      "math": []
     }
    ],
