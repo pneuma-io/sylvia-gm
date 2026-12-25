@@ -415,6 +415,11 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
         .then(|| format!("{id}: {}\n{}", case["situation"], serde_json::to_string_pretty(&result).unwrap())))
 }
 
+/// A case about something SRD Lite doesn't have, such as a potion.
+fn never_happens(case: &J) -> bool {
+    case["srd_lite"]["kind"] == "can't happen in SRD Lite"
+}
+
 /// The features all of whose cases have a play, by the last part of the book's name for them, and
 /// the ones a play uses.
 pub(super) fn features_played() -> std::collections::BTreeSet<String> {
@@ -429,8 +434,8 @@ pub(super) fn features_played() -> std::collections::BTreeSet<String> {
         let book = read_json(&format!("crates/sylvia-owner/tests/book_numbers/{class}.json"));
         for feature in book["features"].as_array().unwrap() {
             let cases = feature["cases"].as_array().unwrap();
-            if !cases.is_empty() && cases.iter().all(|case| plays.contains_key(case["id"].as_str().unwrap()))
-            {
+            let seen = |case: &J| never_happens(case) || plays.contains_key(case["id"].as_str().unwrap());
+            if !cases.is_empty() && cases.iter().all(seen) {
                 found.insert(feature["key"].as_str().unwrap().rsplit('.').next().unwrap().to_owned());
             }
         }
@@ -469,12 +474,13 @@ fn comes_out_as_the_book_says(class: &str) {
             let id = case["id"].as_str().unwrap();
             count.1 += 1;
             let Some(one) = plays.get(id) else {
-                not_played.push(id.to_owned());
+                let never = if never_happens(case) { " (it can't happen in SRD Lite)" } else { "" };
+                not_played.push(format!("{id}{never}"));
                 continue;
             };
-            // No rule reads what the case is about, so there is nothing to play.
-            if let Some(why) = one["told"].as_str() {
-                not_played.push(format!("{id} (told, not played: {why})"));
+            // No rule reads what the case is about, or it needs one that isn't there yet.
+            if let Some(why) = one["told"].as_str().or(one["waits"].as_str()) {
+                not_played.push(format!("{id} (not played: {why})"));
                 continue;
             }
             match played(class, case, one) {

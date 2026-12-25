@@ -413,5 +413,153 @@
         {"at": "wolf.hp", "from": 40, "book": "damage_taken"}
       ]}
     ]
+  },
+  "cleric.life_domain.disciple_of_life/slot-1": {
+    "hero": {"level": 3, "abilities": {"wisdom": 16}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
+    "rolls": [[8, 2], [8, 4]],
+    "steps": [
+      {"do": [{"cast_spell_outside_combat": {"spell": "cure_wounds", "caster": "hero", "caster_state": "hero", "target": "ally", "slot_resource": "spell_slot_1", "verbal_component_available": true, "somatic_component_available": true, "caster_can_touch_target": true, "target_distance": 5}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "ally.hp", "above": 1, "book": "healed"}
+      ]}
+    ]
+  },
+  "cleric.life_domain.disciple_of_life/slot-3": {
+    "hero": {"level": 5, "abilities": {"wisdom": 16}, "pools": {"spell_slot_3": [2, 2]}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
+    "rolls": [[8, 3], [8, 3], [8, 3], [8, 3], [8, 3], [8, 2]],
+    "steps": [
+      {"do": [{"cast_spell_outside_combat": {"spell": "cure_wounds", "caster": "hero", "caster_state": "hero", "target": "ally", "slot_resource": "spell_slot_3", "verbal_component_available": true, "somatic_component_available": true, "caster_can_touch_target": true, "target_distance": 5}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "ally.hp", "above": 1, "book": "healed"}
+      ]}
+    ]
+  },
+  "cleric.life_domain.disciple_of_life/several": {
+    "hero": {"level": 5, "abilities": {"wisdom": 16}, "pools": {"spell_slot_3": [2, 2]}, "max_hp": 60, "state": {"hp": 10}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
+    "fight": true,
+    "others": [{"creature_id": "friend-1", "name": "Villager", "creature_type": "humanoid", "at": [0, 10]}, {"creature_id": "friend-2", "name": "Villager", "creature_type": "humanoid", "at": [0, -10]}, {"creature_id": "friend-3", "name": "Villager", "creature_type": "humanoid", "at": [10, 10]}, {"creature_id": "friend-4", "name": "Villager", "creature_type": "humanoid", "at": [10, -10]}],
+    "rolls": [[4, 3], [4, 2]],
+    "steps": [
+      {"do": [{"cast_spell": {"spell": "mass_healing_word", "caster": "hero", "caster_state": "hero", "targets": ["ally", "hero", "friend-1", "friend-2"], "slot_resource": "spell_slot_3", "verbal_component_available": true, "somatic_component_available": true}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "ally.hp", "above": 1, "book": "each"},
+        {"at": "hero.hp", "above": 10, "book": "each"}
+      ]}
+    ]
+  },
+  "cleric.life_domain.disciple_of_life/channel-divinity": {
+    "hero": {"level": 3, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
+    "rolls": [[8, 5]],
+    "steps": [
+      {"do": [{"use": {"divine_spark": {"spark_as": "heal", "target_state": "ally"}}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "ally.hp", "above": 9, "book": "bonus"}
+      ]}
+    ]
+  },
+  "cleric.life_domain.blessed_healer/one-other": {
+    "hero": {"level": 6, "abilities": {"wisdom": 16}, "pools": {"spell_slot_2": [3, 3]}, "max_hp": 60, "state": {"hp": 10}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
+    "rolls": [[8, 1], [8, 1], [8, 1], [8, 1]],
+    "steps": [
+      {"do": [{"cast_spell_outside_combat": {"spell": "cure_wounds", "caster": "hero", "caster_state": "hero", "target": "ally", "slot_resource": "spell_slot_2", "verbal_component_available": true, "somatic_component_available": true, "caster_can_touch_target": true, "target_distance": 5}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "ally.hp", "equals": 12},
+        {"at": "hero.hp", "above": 10, "book": "self_healed"}
+      ]}
+    ]
+  },
+  "cleric.life_domain.blessed_healer/several-others": {
+    "hero": {"level": 6, "abilities": {"wisdom": 16}, "pools": {"spell_slot_3": [3, 3]}, "max_hp": 60, "state": {"hp": 10}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
+    "fight": true,
+    "others": [{"creature_id": "friend-1", "name": "Villager", "creature_type": "humanoid", "at": [0, 10]}, {"creature_id": "friend-2", "name": "Villager", "creature_type": "humanoid", "at": [0, -10]}, {"creature_id": "friend-3", "name": "Villager", "creature_type": "humanoid", "at": [10, 10]}, {"creature_id": "friend-4", "name": "Villager", "creature_type": "humanoid", "at": [10, -10]}],
+    "rolls": [[4, 3], [4, 2]],
+    "steps": [
+      {"do": [{"cast_spell": {"spell": "mass_healing_word", "caster": "hero", "caster_state": "hero", "targets": ["ally", "friend-1", "friend-2", "friend-3", "friend-4"], "slot_resource": "spell_slot_3", "verbal_component_available": true, "somatic_component_available": true}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "ally.hp", "equals": 14},
+        {"at": "hero.hp", "above": 10, "book": "self_healed"}
+      ]}
+    ]
+  },
+  "cleric.life_domain.blessed_healer/only-self": {
+    "hero": {"level": 6, "abilities": {"wisdom": 16}, "pools": {"spell_slot_1": [4, 4]}, "max_hp": 60, "state": {"hp": 10}},
+    "rolls": [[8, 1], [8, 1]],
+    "steps": [
+      {"do": [{"cast_spell_outside_combat": {"spell": "cure_wounds", "caster": "hero", "caster_state": "hero", "target": "hero", "slot_resource": "spell_slot_1", "verbal_component_available": true, "somatic_component_available": true, "caster_can_touch_target": true, "target_distance": 5}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.hp", "above": 18, "book": "self_healed_by_this"}
+      ]}
+    ]
+  },
+  "cleric.life_domain.blessed_healer/channel-divinity": {
+    "hero": {"level": 6, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [3, 3]}, "max_hp": 60, "state": {"hp": 10}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
+    "rolls": [[8, 5]],
+    "steps": [
+      {"do": [{"use": {"divine_spark": {"spark_as": "heal", "target_state": "ally"}}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "ally.hp", "equals": 9},
+        {"at": "hero.hp", "above": 10, "book": "self_healed"}
+      ]}
+    ]
+  },
+  "cleric.life_domain.blessed_healer/level-5": {
+    "hero": {"level": 5, "abilities": {"wisdom": 16}, "pools": {"spell_slot_1": [4, 4]}, "max_hp": 60, "state": {"hp": 10}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
+    "rolls": [[8, 1], [8, 1]],
+    "steps": [
+      {"do": [{"cast_spell_outside_combat": {"spell": "cure_wounds", "caster": "hero", "caster_state": "hero", "target": "ally", "slot_resource": "spell_slot_1", "verbal_component_available": true, "somatic_component_available": true, "caster_can_touch_target": true, "target_distance": 5}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "ally.hp", "equals": 9},
+        {"at": "hero.hp", "above": 10, "book": "self_healed"}
+      ]}
+    ]
+  },
+  "cleric.life_domain.supreme_healing/spell": {
+    "hero": {"level": 17, "abilities": {"wisdom": 20}, "pools": {"spell_slot_1": [4, 4]}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
+    "steps": [
+      {"do": [{"cast_spell_outside_combat": {"spell": "cure_wounds", "caster": "hero", "caster_state": "hero", "target": "ally", "slot_resource": "spell_slot_1", "verbal_component_available": true, "somatic_component_available": true, "caster_can_touch_target": true, "target_distance": 5}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "ally.hp", "above": 1, "book": "healed"}
+      ]}
+    ]
+  },
+  "cleric.life_domain.supreme_healing/divine-spark": {
+    "hero": {"level": 17, "abilities": {"wisdom": 20}, "pools": {"channel_divinity": [3, 3]}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
+    "steps": [
+      {"do": [{"use": {"divine_spark": {"spark_as": "heal", "target_state": "ally"}}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "ally.hp", "above": 1, "book": "healed"}
+      ]}
+    ]
+  },
+  "cleric.life_domain.supreme_healing/divine-spark-damage": {
+    "hero": {"level": 17, "abilities": {"wisdom": 20}, "pools": {"channel_divinity": [3, 3]}},
+    "fight": true,
+    "wolf": {"name": "Bandit", "creature_type": "humanoid"},
+    "rolls": [[8, 2], [8, 1], [8, 4], [20, 1]],
+    "steps": [
+      {"do": [{"use": {"divine_spark": {"spark_as": "radiant", "target_state": "wolf-1"}}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.card.details.0.value", "equals": 12, "book": "dice_rolled"},
+        {"at": "wolf.hp", "equals": 28}
+      ]}
+    ]
+  },
+  "cleric.life_domain.disciple_of_life/divine-intervention": {
+    "waits": "Divine Intervention has no button yet.",
+    "steps": []
+  },
+  "cleric.life_domain.disciple_of_life/later-turn": {
+    "told": "No spell a level 5 Cleric can cast here heals again on a later turn.",
+    "steps": []
   }
 }

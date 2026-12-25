@@ -12323,6 +12323,7 @@ definitions:
     land_temperate: [lightning]
     land_tropical: [poison]
   srd_mindless_rage: [charmed, frightened]
+  srd_die_sides: {d4: 4, d6: 6, d8: 8, d10: 10, d12: 12}
   srd_resilience_types: [acid, bludgeoning, cold, fire, lightning, necrotic, piercing, poison, psychic, radiant, slashing, thunder]
   srd_feature_conditions:
     turn_undead: [incapacitated, frightened]
@@ -45839,6 +45840,14 @@ character_features:
     rage_begins:
       changes:
         conditions_ended: list
+    heals:
+      gives:
+        by: [spell, class_feature]
+        slot_level: number
+      changes:
+        bonus: sum
+        highest_dice: any
+        healer_regains: sum
   uses: {tool: use_srd_feature, holder: actor_state, feature: feature}
   clock:
     now: if(state.lasting_tick == null, 0, floor(state.lasting_tick))
@@ -46582,9 +46591,24 @@ character_features:
         - set:
             field: _spark_dice
             value: 1 + if(_feature.level >= 7, 1, 0) + if(_feature.level >= 13, 1, 0) + if(_feature.level >= 18, 1, 0)
+        - moment:
+            name: heals
+            holder: actor_state
+            gives:
+              by: "'class_feature'"
+              slot_level: 0
+          store_as: _heals
+        - set:
+            field: _spark_most
+            value: max(0, _spark_dice * 8 + (actor.data.abilities.wisdom - 10) // 2)
         - dice:
             expression: '{_spark_dice}d8'
           store_as: _spark_roll
+          condition: spark_as != 'heal' or _heals.highest_dice != true
+        - set:
+            field: _spark_roll
+            value: {total: _spark_dice * 8}
+          condition: spark_as == 'heal' and _heals.highest_dice == true
         - set:
             field: _spark_total
             value: max(0, _spark_roll.total + (actor.data.abilities.wisdom - 10) // 2)
@@ -46600,7 +46624,7 @@ character_features:
             params:
               target: '{_target_state_id}'
               amount: '{_spark_total}'
-              maximum_amount: '{_spark_total}'
+              maximum_amount: '{_spark_most}'
             condition: _spark_total >= 1
           - list_push:
               list: _feature_rows
@@ -46920,6 +46944,31 @@ character_features:
         - set:
             field: _feature_rows
             value: _sensed_rows
+    disciple_of_life:
+      label: Disciple of Life
+      text: A healing spell you cast with a spell slot restores 2 more Hit Points plus the slot's level, to each
+        creature it heals as you cast it.
+      held_by: {subclass: life_domain, level: 3}
+      answers:
+        at: heals
+        when: by == 'spell' and slot_level >= 1
+        changes: {bonus: 2 + slot_level}
+    blessed_healer:
+      label: Blessed Healer
+      text: When a spell you cast with a spell slot restores Hit Points to somebody else, you regain 2 plus the
+        slot's level.
+      held_by: {subclass: life_domain, level: 6}
+      answers:
+        at: heals
+        when: by == 'spell' and slot_level >= 1
+        changes: {healer_regains: 2 + slot_level}
+    supreme_healing:
+      label: Supreme Healing
+      text: When you restore Hit Points with a spell or Channel Divinity, every die counts as its highest number.
+      held_by: {subclass: life_domain, level: 17}
+      answers:
+        at: heals
+        changes: {highest_dice: true}
     natures_ward:
       label: Nature's Ward
       text: You are immune to the Poisoned condition and have Resistance to the damage type of your land.
@@ -101933,9 +101982,25 @@ tools:
     - set:
         field: _spell_healing_dice
         value: base_dice + (slot_level - base_level) * dice_per_slot_level
+    - moment:
+        name: heals
+        holder: caster_state
+        gives:
+          by: "'spell'"
+          slot_level: if(slot_resource == 'no_slot', 0, slot_level)
+      store_as: _heals
     - dice:
         expression: '{_spell_healing_dice}{healing_die}'
       store_as: _spell_healing
+      condition: _heals.highest_dice != true
+    - set:
+        field: _spell_healing
+        value:
+          count: _spell_healing_dice
+          sides: definitions.srd_die_sides[healing_die]
+          total: _spell_healing_dice * definitions.srd_die_sides[healing_die]
+          results: '''at their highest'''
+      condition: _heals.highest_dice == true
     - set:
         field: _spell_healing_amount
         value: max(0, _spell_healing.total + _spell_healing_modifier)
@@ -101971,6 +102036,17 @@ tools:
         - set:
             field: _spell_healing_amount
             value: max(0, _spell_healing_dice * _spell_healing_die_max + _spell_healing_modifier)
+    - set:
+        field: _spell_healing_note
+        value: ''''''
+    - condition: _heals.bonus != null
+      on_true:
+      - set:
+          field: _spell_healing_amount
+          value: _spell_healing_amount + _heals.bonus
+      - set:
+          field: _spell_healing_note
+          value: "' + ' + text(_heals.bonus)"
     - condition: _spell_healing_amount > 0
       on_true:
       - set:
@@ -102024,7 +102100,7 @@ tools:
         target: '{_target_id}'
         brief: HP restored {_card_restored}
         detail: HP restored {_card_restored}. Healing dice {_spell_healing.results}; {_spell_healing.total}
-          + ({_spell_healing_modifier}) = {_spell_healing_amount} before the HP cap.
+          + ({_spell_healing_modifier}){_spell_healing_note} = {_spell_healing_amount} before the HP cap.
       export_context:
         _spell_target_summary: _spell_target_summary
         _spell_target_detail: _spell_target_detail
@@ -102034,6 +102110,26 @@ tools:
     - list_push:
         list: _spell_detail_rows
         value: _spell_target_detail
+    - condition: _heals.healer_regains != null and caster_state.is_alive == true and _target_id != _caster_state_id
+      on_true:
+      - call: restore_shared_spell_healing_target
+        params:
+          target: '{_caster_state_id}'
+          amount: '{_heals.healer_regains}'
+          maximum_amount: '{_heals.healer_regains}'
+        export_context:
+          _healer_summary_rows: _spell_summary_rows
+          _healer_detail_rows: _spell_detail_rows
+      - condition: _spell_summary_rows != null
+        on_true:
+        - list_push:
+            list: _spell_summary_rows
+            value: _healer_summary_rows[0]
+      - condition: _spell_detail_rows != null
+        on_true:
+        - list_push:
+            list: _spell_detail_rows
+            value: _healer_detail_rows[0]
     narrative:
       on_success: The package-defined spell restores the selected creature's Hit Points.
       on_failure: The spell-healing family cannot be resolved.
@@ -104341,23 +104437,52 @@ tools:
     - set:
         field: _spell_healing_dice
         value: base_dice + (slot_level - base_level) * dice_per_slot_level
+    - moment:
+        name: heals
+        holder: caster_state
+        gives:
+          by: "'spell'"
+          slot_level: if(slot_resource == 'no_slot', 0, slot_level)
+      store_as: _heals
     - dice:
         expression: '{_spell_healing_dice}{healing_die}'
       store_as: _spell_healing
+      condition: _heals.highest_dice != true
+    - set:
+        field: _spell_healing
+        value:
+          count: _spell_healing_dice
+          sides: definitions.srd_die_sides[healing_die]
+          total: _spell_healing_dice * definitions.srd_die_sides[healing_die]
+          results: '''at their highest'''
+      condition: _heals.highest_dice == true
     - set:
         field: _spell_healing_amount
         value: max(0, _spell_healing.total + _spell_healing_modifier)
+    - set:
+        field: _healing_bonus
+        value: if(_heals.bonus == null, 0, _heals.bonus)
+    - set:
+        field: _spell_healing_each
+        value: _spell_healing_amount + _healing_bonus
+    - set:
+        field: _healed_others
+        value: false
     - for_each:
         collection: targets
         as: _healing_target
         do:
         - set:
             field: _actor_call_expression_1
-            value: max(0, (_spell_healing.count * _spell_healing.sides) + _spell_healing_modifier)
+            value: max(0, (_spell_healing.count * _spell_healing.sides) + _spell_healing_modifier) + _healing_bonus
+        - set:
+            field: _healed_others
+            value: true
+          condition: _healing_target != _caster_state_id
         - call: restore_shared_spell_healing_target
           params:
             target: '{_healing_target}'
-            amount: '{_spell_healing_amount}'
+            amount: '{_spell_healing_each}'
             maximum_amount: '{_actor_call_expression_1}'
             life_bond_spell_level: '{slot_level}'
           export_context:
@@ -104377,6 +104502,26 @@ tools:
             - list_push:
                 list: _spell_detail_rows
                 value: _nested_spell_row
+    - condition: _heals.healer_regains != null and caster_state.is_alive == true and _healed_others == true
+      on_true:
+      - call: restore_shared_spell_healing_target
+        params:
+          target: '{_caster_state_id}'
+          amount: '{_heals.healer_regains}'
+          maximum_amount: '{_heals.healer_regains}'
+        export_context:
+          _healer_summary_rows: _spell_summary_rows
+          _healer_detail_rows: _spell_detail_rows
+      - condition: _spell_summary_rows != null
+        on_true:
+        - list_push:
+            list: _spell_summary_rows
+            value: _healer_summary_rows[0]
+      - condition: _spell_detail_rows != null
+        on_true:
+        - list_push:
+            list: _spell_detail_rows
+            value: _healer_detail_rows[0]
     narrative:
       on_success: One shared healing roll restores every creature in the authoritative target list.
       on_failure: The instantaneous multi-target healing family cannot be resolved.
@@ -104614,6 +104759,13 @@ tools:
     - set:
         field: _card_conditions_before
         value: target.conditions
+    - moment:
+        name: heals
+        holder: caster_state
+        gives:
+          by: "'spell'"
+          slot_level: if(slot_resource == 'no_slot', 0, slot_level)
+      store_as: _heals
     - set:
         field: _spell_restoration_healing_amount
         value: 0
@@ -104621,6 +104773,10 @@ tools:
         field: _spell_restoration_healing_amount
         value: base_healing + (slot_level - base_level) * healing_per_slot_level
       condition: healing_mode == 'fixed_scaled'
+    - set:
+        field: _spell_restoration_healing_amount
+        value: _spell_restoration_healing_amount + _heals.bonus
+      condition: healing_mode == 'fixed_scaled' and _heals.bonus != null
     - set:
         field: _spell_restoration_healing_amount
         value: max(0, target.max_hp - target.hp)
@@ -104777,6 +104933,26 @@ tools:
     - list_push:
         list: _spell_detail_rows
         value: _spell_target_detail
+    - condition: _heals.healer_regains != null and caster_state.is_alive == true and _target_id != _caster_state_id and healing_mode != 'none'
+      on_true:
+      - call: restore_shared_spell_healing_target
+        params:
+          target: '{_caster_state_id}'
+          amount: '{_heals.healer_regains}'
+          maximum_amount: '{_heals.healer_regains}'
+        export_context:
+          _healer_summary_rows: _spell_summary_rows
+          _healer_detail_rows: _spell_detail_rows
+      - condition: _spell_summary_rows != null
+        on_true:
+        - list_push:
+            list: _spell_summary_rows
+            value: _healer_summary_rows[0]
+      - condition: _spell_detail_rows != null
+        on_true:
+        - list_push:
+            list: _spell_detail_rows
+            value: _healer_detail_rows[0]
     - call: clear_srd_befuddlement
       params:
         target_state: '{_target_id}'
@@ -112850,17 +113026,55 @@ tools:
         lasting_state: '{_lasting_state_id}'
     - condition: mode == 'regenerate'
       on_true:
+      - moment:
+          name: heals
+          holder: caster_state
+          gives:
+            by: "'spell'"
+            slot_level: actual_spell_level
+        store_as: _heals
       - dice:
           expression: 4d8
         store_as: _regenerate_initial_healing_roll
+        condition: _heals.highest_dice != true
+      - set:
+          field: _regenerate_initial_healing_roll
+          value: {total: 32}
+        condition: _heals.highest_dice == true
+      - set:
+          field: _regenerate_bonus
+          value: 15 + if(_heals.bonus == null, 0, _heals.bonus)
       - set:
           field: _regenerate_initial_healing
-          value: _regenerate_initial_healing_roll.total + 15
+          value: _regenerate_initial_healing_roll.total + _regenerate_bonus
+      - set:
+          field: _regenerate_initial_most
+          value: 32 + _regenerate_bonus
       - call: restore_hit_points
         params:
           target: '{_target_state_id}'
           amount: '{_regenerate_initial_healing}'
-          maximum_amount: 47
+          maximum_amount: '{_regenerate_initial_most}'
+      - condition: _heals.healer_regains != null and caster_state.is_alive == true and _target_state_id != _caster_state_id
+        on_true:
+        - call: restore_shared_spell_healing_target
+          params:
+            target: '{_caster_state_id}'
+            amount: '{_heals.healer_regains}'
+            maximum_amount: '{_heals.healer_regains}'
+          export_context:
+            _healer_summary_rows: _spell_summary_rows
+            _healer_detail_rows: _spell_detail_rows
+        - condition: _spell_summary_rows != null
+          on_true:
+          - list_push:
+              list: _spell_summary_rows
+              value: _healer_summary_rows[0]
+        - condition: _spell_detail_rows != null
+          on_true:
+          - list_push:
+              list: _spell_detail_rows
+              value: _healer_detail_rows[0]
       - set:
           field: lasting_state.has_regenerate
           value: true
@@ -149929,13 +150143,28 @@ tools:
       - set:
           field: target_state.short_rest_hit_dice_tick
           value: lasting_state.lasting_tick
+      - moment:
+          name: heals
+          holder: caster_state
+          gives:
+            by: "'spell'"
+            slot_level: slot_level
+        store_as: _heals
       - dice:
           expression: '{slot_level}d8'
         store_as: _prayer_healing
+        condition: _heals.highest_dice != true
+      - set:
+          field: _prayer_healing
+          value: {total: slot_level * 8}
+        condition: _heals.highest_dice == true
+      - set:
+          field: _prayer_healed
+          value: _prayer_healing.total + if(_heals.bonus == null, 0, _heals.bonus)
       - call: restore_hit_points
         params:
           target: '{_target_state_id}'
-          amount: '{_prayer_healing.total}'
+          amount: '{_prayer_healed}'
       - set:
           field: target_state.prayer_of_healing_used
           value: true
@@ -149944,6 +150173,7 @@ tools:
       visible_to_player: false
     parameters:
     - param_target_state_cb03a83d0b3e524f
+    - param_caster_state_5310b8b23a525eea
     - param_lasting_state_7bff8d20c3cf7d0f
     - param_slot_level_27369e66d1ea5889
   resolve_srd_prayer_recovery:
@@ -149957,6 +150187,9 @@ tools:
     - set:
         field: _prayer_rows
         value: caster_state.prayer_cast_targets
+    - set:
+        field: _healed_others
+        value: false
     - for_each:
         collection: _prayer_rows
         as: _prayer_row
@@ -149964,9 +150197,41 @@ tools:
         - call: grant_srd_prayer_recovery
           params:
             target_state: '{_prayer_row.target}'
+            caster_state: '{_caster_state_id}'
             slot_level: '{slot_level}'
             lasting_state: '{_lasting_state_id}'
           condition: _prayer_row.eligible == true
+        - set:
+            field: _healed_others
+            value: true
+          condition: _prayer_row.eligible == true and _prayer_row.target != _caster_state_id
+    - moment:
+        name: heals
+        holder: caster_state
+        gives:
+          by: "'spell'"
+          slot_level: slot_level
+      store_as: _heals
+    - condition: _heals.healer_regains != null and caster_state.is_alive == true and _healed_others == true
+      on_true:
+      - call: restore_shared_spell_healing_target
+        params:
+          target: '{_caster_state_id}'
+          amount: '{_heals.healer_regains}'
+          maximum_amount: '{_heals.healer_regains}'
+        export_context:
+          _healer_summary_rows: _spell_summary_rows
+          _healer_detail_rows: _spell_detail_rows
+      - condition: _spell_summary_rows != null
+        on_true:
+        - list_push:
+            list: _spell_summary_rows
+            value: _healer_summary_rows[0]
+      - condition: _spell_detail_rows != null
+        on_true:
+        - list_push:
+            list: _spell_detail_rows
+            value: _healer_detail_rows[0]
     - set:
         field: caster_state.prayer_cast_targets
         value: null
