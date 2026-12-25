@@ -88,13 +88,14 @@ pub fn segment_preview(
     let unit = projected["map"]["grid"]["unit"].as_str().expect("an admitted unit");
     // Built as a declared preview is, so the page gets every part it asks of a card. The page names the
     // action and what the line meets beside it.
+    let none = JsonMap::new();
     let card = project_result_card(
         Some(&serde_json::json!({
             "version": 1, "footprint": "compact",
             "summary": [{"label": "Distance", "value": format!("{distance} {unit}")}],
         })),
-        &JsonMap::new(),
-        &JsonMap::new(),
+        &none,
+        &none,
     );
     let mut presentation = JsonMap::new();
     presentation.insert("map_preview".into(), Json::Object(drawing));

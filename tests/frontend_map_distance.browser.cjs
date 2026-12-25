@@ -14,7 +14,10 @@ const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 const read = (file) => JSON.parse(fs.readFileSync(path.join(__dirname, file), 'utf8'));
 const projection = read('fixtures/srd-lite-combat-projection.json');
 const card = read('../crates/sylvia-app/tests/vectors/preview_cards.json').segment.at(-1);
-const MAP = 'srd-coordinate-map';
+const surface = projection.surfaces.find(({ actions }) => actions.some((action) => action.spatial_preview));
+const MAP = surface.id;
+// The first action aimed at a creature.
+const ATTACK = surface.actions.find((action) => action.bindings?.target).id;
 const shots = process.env.SYLVIA_DISTANCE_SHOTS;
 const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml' };
 
@@ -64,7 +67,7 @@ for (const [name, width, height] of [['desktop', 1920, 1080], ['phone', 390, 844
       }, { projection, card, MAP });
 
       const map = page.locator(`[data-panel-id="${MAP}"]`);
-      await map.locator('[data-tactical-action="attack-melee-strength"]').click();
+      await map.locator(`[data-tactical-action="${ATTACK}"]`).click();
       await map.locator('[data-tactical-entity="guard"]').first().click();
       const preview = map.locator('[data-tactical-preview]');
       await preview.scrollIntoViewIfNeeded();

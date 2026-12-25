@@ -123,7 +123,7 @@ fn wanted(case: &Json) -> Json {
     if case["function"] != "segment" {
         return expected;
     }
-    if let Some(card) = expected.pointer_mut("/ok/preview").filter(|card| card.is_object()) {
+    if let Some(card) = expected.pointer_mut("/ok/preview").filter(|card| !card.is_null()) {
         assert_eq!(card["summary"][0]["label"], "Distance");
         let recorded = card["summary"][0]["value"].as_str().unwrap().to_owned();
         let distance = recorded.replace(".0 ", " ");
