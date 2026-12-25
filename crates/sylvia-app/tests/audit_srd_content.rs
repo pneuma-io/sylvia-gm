@@ -25,9 +25,13 @@ fn record() -> Json {
     serde_json::from_str(&std::fs::read_to_string(ruleset().join("package-record.json")).unwrap()).unwrap()
 }
 
-fn runtime_tools() -> Json {
+fn runtime() -> Json {
     let text = std::fs::read_to_string(ruleset().join("runtime").join("ruleset.yaml")).unwrap();
-    safe_load(&text).unwrap().to_json().unwrap()["tools"].clone()
+    safe_load(&text).unwrap().to_json().unwrap()
+}
+
+fn runtime_tools() -> Json {
+    runtime()["tools"].clone()
 }
 
 /// The GM operating guide with its whitespace collapsed.
@@ -193,4 +197,121 @@ fn every_tool_a_player_uses_on_their_turn_is_offered_on_it() {
     }
     let missing: Vec<&String> = players.iter().filter(|name| !offered(name)).collect();
     assert!(missing.is_empty(), "no player-intent model_behavior: {missing:?}");
+}
+
+/// Each rule a tool's effects call, with the kind of roll it asks for.
+fn calls(node: &Json, found: &mut Vec<(String, Option<String>)>) {
+    match node {
+        Json::Object(map) => {
+            if let Some(name) = map.get("call").and_then(Json::as_str) {
+                let kind = map.get("params").and_then(|params| params.get("kind")).and_then(Json::as_str);
+                found.push((name.to_owned(), kind.map(str::to_owned)));
+            }
+            map.values().for_each(|value| calls(value, found));
+        }
+        Json::Array(items) => items.iter().for_each(|item| calls(item, found)),
+        _ => {}
+    }
+}
+
+/// A saving throw made because a turn ends stands on the End of turn card once, written by
+/// `show_srd_end_turn_save`. Every rule that rolls one is either shown by the rule named here, or
+/// belongs to spells SRD Lite doesn't have. Adding one of those spells, or another rule that
+/// rolls when a turn ends, fails here until its throw is shown.
+#[test]
+fn every_saving_throw_at_the_end_of_a_turn_is_shown_by_one_rule() {
+    const SHOW: &str = "show_srd_end_turn_save";
+    // The rule that rolls, and the rule that shows its throw.
+    const SHOWN: [(&str, &str); 3] = [
+        ("resolve_srd_timed_condition_end_turn", "resolve_srd_timed_condition_end_turn"),
+        ("resolve_srd_control_behavior_save", "end_srd_control_behavior_turn"),
+        ("resolve_srd_environment_sphere_event", "resolve_srd_environment_hazard_end_turn"),
+    ];
+    // The rule that rolls, and the spells it rolls for at the end of a turn without showing it.
+    const NOT_IN_LITE: [(&str, &[&str]); 17] = [
+        ("resolve_srd_control_behavior_save", &["nightmare", "weird", "antipathy_sympathy"]),
+        ("resolve_srd_environment_sphere_event", &["cloudkill", "moonbeam", "incendiary_cloud"]),
+        (
+            "resolve_srd_progressive_save",
+            &["contagion", "flesh_to_stone", "prismatic_spray", "prismatic_wall"],
+        ),
+        ("resolve_srd_slow_end_turn", &["slow"]),
+        ("repeat_srd_enfeeblement_save", &["ray_of_enfeeblement"]),
+        ("apply_srd_grease_save", &["grease"]),
+        ("resolve_srd_gust_save", &["gust_of_wind"]),
+        ("resolve_srd_woodland_event", &["conjure_woodland_beings", "conjure_animals"]),
+        ("resolve_srd_spirit_guardians_event", &["spirit_guardians"]),
+        ("resolve_srd_black_tentacles_event", &["black_tentacles"]),
+        ("resolve_srd_blade_barrier_event", &["blade_barrier"]),
+        ("resolve_srd_flaming_sphere_event", &["flaming_sphere"]),
+        ("resolve_srd_whirlpool_event", &["control_water"]),
+        ("resolve_srd_wall_of_thorns_event", &["wall_of_thorns"]),
+        ("resolve_srd_celestial_save", &["conjure_celestial"]),
+        ("resolve_srd_divination_save", &["tsunami"]),
+        ("resolve_srd_earthquake_save", &["earthquake"]),
+    ];
+    // These roll only when the spell appears, or for a spell above.
+    const NO_THROW_AT_A_TURN_END: [&str; 3] = [
+        "resolve_srd_wall_of_fire_event",
+        "resolve_srd_earthquake_fissure_save",
+        "resolve_srd_earthquake_collapse_save",
+    ];
+    // A throw that damage, a condition or a move brings is that event's own.
+    const OWN_EVENTS: [&str; 12] = [
+        "apply_srd_qualifying_damage",
+        "apply_srd_damage",
+        "apply_srd_condition",
+        "remove_srd_condition",
+        "gain_srd_exhaustion",
+        "resolve_srd_symbol_boundary",
+        "resolve_srd_symbol_exploration_round",
+        "resolve_srd_scene_relation",
+        "resolve_srd_scene_geometry_relation",
+        "drain_srd_contingency_releases",
+        "resolve_srd_delayed_blast_detonations",
+        "move_srd_travel_subject",
+    ];
+
+    let runtime = runtime();
+    let tools = runtime["tools"].as_object().unwrap();
+    let called = |name: &str| {
+        let mut found = Vec::new();
+        calls(&tools[name]["effects"], &mut found);
+        found
+    };
+    let mut reached = vec!["end_combat_turn".to_owned()];
+    let mut rolling = std::collections::BTreeSet::new();
+    let mut next = 0;
+    while next < reached.len() {
+        let rule = reached[next].clone();
+        next += 1;
+        for (name, kind) in called(&rule) {
+            if name == "d20_test" && kind.as_deref() == Some("saving_throw") {
+                rolling.insert(rule.clone());
+            }
+            if tools.contains_key(&name) && !OWN_EVENTS.contains(&name.as_str()) && !reached.contains(&name) {
+                reached.push(name);
+            }
+        }
+    }
+    let named: std::collections::BTreeSet<String> = SHOWN
+        .iter()
+        .map(|(rule, _)| *rule)
+        .chain(NOT_IN_LITE.iter().map(|(rule, _)| *rule))
+        .chain(NO_THROW_AT_A_TURN_END)
+        .map(str::to_owned)
+        .collect();
+    assert_eq!(rolling, named, "the rules that roll a saving throw as a turn ends");
+    for (rule, shower) in SHOWN {
+        assert!(called(shower).iter().any(|(name, _)| name == SHOW), "{rule}'s throw is shown by {shower}");
+    }
+    let spells = runtime["definitions"]["spells"].as_object().unwrap();
+    for (rule, absent) in NOT_IN_LITE {
+        for spell in absent {
+            assert!(
+                !spells.contains_key(*spell),
+                "{spell} rolls in {rule} as a turn ends: show it with {SHOW}"
+            );
+        }
+    }
 }
