@@ -3894,7 +3894,8 @@ fn looks_ten_times_and_walks(directory: &Path) {
         let (saved, lasting) = (saved_rows(&database), lasting_effects(&database));
         assert!(lasting.as_array().is_some_and(|effects| !effects.is_empty()), "a spell lasts: {lasting}");
 
-        sylvia_app::authority::options::player_options(&store, CAMPAIGN).await.unwrap();
+        let bundled = std::sync::Arc::new(BundledPackages::new(BundledSources::from_repository_root(&repository())));
+        sylvia_app::authority::options::player_options(&store, &bundled, CAMPAIGN, &json!([])).await.unwrap();
         for (index, to) in
             [[-5, 0], [-10, 0], [0, 5], [0, 10], [0, -5], [0, -10], [-5, 5], [-5, -5], [-10, 5], [-10, -5]]
                 .into_iter()
