@@ -77,6 +77,7 @@ first") is also on this list. Claude Code and Codex queue the message instead (#
 | `SPEAKER_NAME_MAX_LENGTH`, `MAX_SETTING_SOURCE_EXCERPT_CHARS`, `DEFAULT_MAXIMUM_BYTES` | `sylvia-agent` `provider_session/` | 80; 2,000; 64 KB | Size of one speaker name, setting excerpt or package read in the request |
 | `RELEASE_IDLE_TIMEOUT` | `sylvia-agent` `provider_session/request.rs` | 5 s | Releasing an idle request slot |
 | `MAX_SNAPSHOT_BYTES`, `MAX_STORAGE_BYTES`, `MAX_RECORDS`, `MAX_AGE_SECONDS`, `RETRY_INTERVAL`, `MAX_REPORT_TEXT`, `MAX_REPORT_BYTES`, `MAX_CLIENT_FAULT_DELTA`, `MAX_COUNT` | `sylvia-owner` `diagnostics.rs` | (see file) | Local diagnostics storage and support reports |
+| `DEFAULT_ATTACHMENT_LEASE_SECONDS`, `DEFAULT_INITIAL_ATTACHMENT_LEASE_SECONDS`, `DEFAULT_DISCONNECT_GRACE_SECONDS` | `sylvia-owner` `leases.rs` | 15 s, 120 s before the page's first beat; then 30 s | How long a page may be silent before it counts as away, and how long a reply then goes on without it. The page beats every 2 s, and a beat is answered however busy Sylvia is, so neither wait measures the computer's speed. An open page that is late with a beat loses nothing: the reply goes on, and the next beat takes it back |
 | `CANCELLED_LIMIT` | `sylvia-owner` `display_reads.rs` | 128 | Remembered cancelled reads |
 | `MAX_MESSAGE_BYTES` | `sylvia-owner` `protocol.rs` | 64 MB | One owner protocol message |
 | `ARCHIVE_LIMIT` | `sylvia-owner` `ruleset_test_worker.rs` | 128 MB | A Ruleset test archive |

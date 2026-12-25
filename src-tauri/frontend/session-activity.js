@@ -44,6 +44,7 @@
  * @property {boolean} projectionPollBusy
  * @property {ReturnType<typeof setInterval> | null} heartbeatTimer
  * @property {boolean} heartbeatBusy
+ * @property {{ context: any, projections: any[] }} [drawn] what the story last showed
  */
 (() => {
   'use strict';

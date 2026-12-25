@@ -586,59 +586,6 @@
     },
     {
      "step": {
-      "op": "emit",
-      "attempt": "a1",
-      "channel": "talk",
-      "token": "x"
-     },
-     "outcome": {
-      "error": "CommandRejected",
-      "code": "command_rejected",
-      "message": "Disconnected narration cannot accept tokens"
-     },
-     "cancels": {
-      " a1": 0,
-      "a0": 0,
-      "a1": 0,
-      "a2": 0
-     }
-    },
-    {
-     "step": {
-      "op": "flush",
-      "attempt": "a1"
-     },
-     "outcome": {
-      "error": "CommandRejected",
-      "code": "command_rejected",
-      "message": "Disconnected narration cannot flush"
-     },
-     "cancels": {
-      " a1": 0,
-      "a0": 0,
-      "a1": 0,
-      "a2": 0
-     }
-    },
-    {
-     "step": {
-      "op": "complete",
-      "attempt": "a1"
-     },
-     "outcome": {
-      "error": "CommandRejected",
-      "code": "command_rejected",
-      "message": "Disconnected narration cannot complete"
-     },
-     "cancels": {
-      " a1": 0,
-      "a0": 0,
-      "a1": 0,
-      "a2": 0
-     }
-    },
-    {
-     "step": {
       "op": "expire",
       "attempt": "a1",
       "now": 12

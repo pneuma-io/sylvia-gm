@@ -1384,8 +1384,11 @@
     });
     return outcomes;
   }
-  /** @param {JsonRecord | undefined} outcome @param {string} key @param {string} sessionId */
-  function actionOutcomeMarkup(outcome, key, sessionId) {
+  /**
+   * @param {JsonRecord | undefined} outcome @param {string} key @param {string} sessionId
+   * @param {Set<unknown>} told the attempts with words in the story
+   */
+  function actionOutcomeMarkup(outcome, key, sessionId, told) {
     if (!outcome) return '';
     const card = (
       /** @type {string} */ tone,
@@ -1419,7 +1422,8 @@
           narrationNotices.get(narrationNoticeKey(sessionId, step.receipt?.action_id || step.operation_id)),
         )
         .find(Boolean);
-      if (notice)
+      // A reply cut off after some of its words stands below, and its own card says so.
+      if (notice && !told.has(notice.attemptId))
         cards.push(
           card(
             'narration',
@@ -1522,6 +1526,10 @@
     const container = $('chronology');
     if (!selectedActivityMatches(activity) || state.activeSessionRole !== 'dm' || state.activeCampaignId !== campaignId)
       return;
+    // From the press of Stop until the stop is saved, the story stays as the player saw it: a read
+    // that comes back meanwhile may carry more of the reply.
+    if (activity.phase === 'stopping' && activity.drawn) ({ context, projections } = activity.drawn);
+    else activity.drawn = { context, projections };
     showContextHint(activity, context);
     renderSessionModelState(context);
     let messages = context && Array.isArray(context.messages) ? context.messages : [];
@@ -1583,6 +1591,12 @@
       context?.latest_canonical_sequence ?? (canonicalSequences.length ? Math.max(...canonicalSequences) : 0);
     if (!displayStatus) activity.retryBasis = null;
     const notDrawn = repeatedReplies(messages, projectionsBySequence);
+    const told = new Set(
+      messages
+        .filter((message) => message.kind === 'canonical_reference' && message.content?.event_type === 'talk')
+        .map((message) => projectionsBySequence.get(message.canonical_sequence)?.attempt_id)
+        .filter(Boolean),
+    );
 
     const sequenceOutcomes = actionSequenceOutcomes(messages);
     /** @type {(JsonRecord | null)[]} */
@@ -1616,7 +1630,7 @@
         // The authoritative retry projection owns this notice; evidence only enriches it.
         if (content.kind === 'session_attempt_terminal') return '';
         if (content.kind === 'action_sequence') {
-          return actionOutcomeMarkup(sequenceOutcomes.get(messageIndex), key, activity.sessionId);
+          return actionOutcomeMarkup(sequenceOutcomes.get(messageIndex), key, activity.sessionId, told);
         }
         cardContents[messageIndex] = content;
         return toolResultMarkup(content, key);
@@ -2019,9 +2033,11 @@
     const interrupted =
       payload.recovery_kind === 'opening'
         ? 'Campaign opening narration was interrupted. The campaign is saved; retry the opening.'
-        : payload.saved_changes === true
-          ? `Game changes were saved, but Sylvia couldn't finish ${unfinished || 'the narration'}.`
-          : `No game changes were saved for this turn. Sylvia couldn't finish ${unfinished || 'the response'}.`;
+        : payload.failure_category === 'user_cancelled'
+          ? 'You stopped this reply. Everything up to here is saved.'
+          : payload.saved_changes === true
+            ? `Game changes were saved, but Sylvia couldn't finish ${unfinished || 'the narration'}.`
+            : `No game changes were saved for this turn. Sylvia couldn't finish ${unfinished || 'the response'}.`;
     if (choice?.kind === 'held')
       return creature
         ? {

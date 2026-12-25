@@ -409,6 +409,7 @@
           // The desktop bridge rejects with "owner_code: message"; show only the owner's words.
           {
             uncertain,
+            attemptId: command.attempt_id,
             reason: String(error?.message || e || '')
               .replace(/^Error:\s*/, '')
               .replace(/^[a-z]+(?:_[a-z]+)+:\s+/, '')

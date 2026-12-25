@@ -2534,6 +2534,72 @@ test('stopped GM accepts replacement input while preserving its saved continuati
   assert.equal(h.state.sessionActivities.get('gm').retryBasis, null);
 });
 
+test('Stop answers at once and holds the story still until the stop is saved', async () => {
+  const h = harness();
+  configureGM(h);
+  const changes = { epoch: 7, messages: 0, campaign: 0, gated: 0, held: false,
+    live: { run: { active: 'a' }, activity_progress: null, context_status_hint: null, provisional: [] } };
+  const words = ['The door gives way.'];
+  let ending = [];
+  h.state.bridge.session_history_page = async () => ({ latest_sequence: 1 + words.length + ending.length, messages: [
+    { sequence: 1, message_id: 'user-1', kind: 'user', content: { text: 'I shoulder the door.' } },
+    ...words.map((text, index) => ({ sequence: 2 + index, message_id: `beat-${index}`, kind: 'canonical_reference',
+      canonical_sequence: 1 + index, content: { event_type: 'talk', safe_payload: { text } } })),
+    ...ending] });
+  h.state.bridge.player_projection_page = async () => ending.length ? [{ kind: 'retry', safe_payload: {
+    failed_attempt_id: ending[0].content.attempt_id, interruption_id: 'stopped', saved_changes: true } }] : [];
+  h.state.bridge.campaign_panels = async () => ({ campaign_id: 'campaign', revision: 1, surfaces: [] });
+  h.state.bridge.display_changes = async () => structuredClone(changes);
+  // The save that Stop waits for is held until `saved` settles.
+  const saved = deferred();
+  const presses = [];
+  h.state.bridge.interrupt_stream = (...args) => { presses.push(args); return saved.promise; };
+  await h.openCampaign('campaign', 'gm');
+  const running = h.submitInput('I shoulder the door.');
+  await h.flush();
+  const story = () => h.node('chronology').dataset.chronologyHtml;
+  const activity = h.state.sessionActivities.get('gm');
+  const poll = async () => {
+    changes.messages++;
+    h.timers.get(activity.projectionTimer).fn();
+    for (let n = 0; n < 20 && (n === 0 || activity.projectionPollBusy); n++) await h.flush();
+  };
+  await poll();
+  assert.match(story(), /The door gives way/);
+  // A read is under way when Stop is pressed, and comes back with more of the reply.
+  const late = deferred();
+  const read = h.state.bridge.display_changes;
+  h.state.bridge.display_changes = async () => { await late.promise; return read(); };
+  h.timers.get(activity.projectionTimer).fn();
+  await h.flush();
+
+  const stopping = h.stop();
+  await h.flush();
+  assert.equal(h.node('stop-btn').disabled, true, 'the press is answered at once');
+  assert.match(h.node('session-status-text').textContent, /Stopping/);
+  await h.stop();
+  assert.equal(presses.length, 1, 'a second press sends nothing');
+  words.push('Beyond it, something breathes.');
+  changes.messages++;
+  late.resolve();
+  for (let n = 0; n < 20 && activity.projectionPollBusy; n++) await h.flush();
+  await poll();
+  await poll();
+  assert.doesNotMatch(story(), /something breathes/, 'the reply grows no further');
+  assert.doesNotMatch(story(), /You stopped this reply/, 'nothing is called saved before it is');
+
+  const attempt = h.calls.submissions[0].attempt_id;
+  ending = [{ sequence: 4, message_id: 'terminal', kind: 'evidence', content: { kind: 'session_attempt_terminal',
+    attempt_id: attempt, status: 'interrupted', failure_category: 'user_cancelled' } }];
+  saved.resolve();
+  h.pending.get(attempt).resolve({ interruption: { interruption_id: 'stopped' } });
+  await stopping;
+  await running;
+  assert.match(story(), /something breathes[\s\S]*You stopped this reply\. Everything up to here is saved\./);
+  assert.equal(activity.phase, 'stopped');
+  assert.equal(h.node('player-input').disabled, false);
+});
+
 test('sending past a failed GM turn asks to Retry it or discard it and send', async () => {
   const h = harness();
   configureGM(h);
@@ -3270,6 +3336,31 @@ for (const [uncertain, nativeString] of [[false, false], [true, false], [false, 
     assert.equal(h.calls.submissions.length, 1, 'narration is never retried silently');
   });
 }
+
+test('a reply cut off after some of its words is never said to have written nothing', async () => {
+  const h = harness();
+  configureGM(h);
+  const sequence = queueSnapshot('completed', [queueStep('Aim', 'committed')], { committed_action_ids: ['op-Aim'] });
+  storyHistory(h, [sequence]);
+  await h.openCampaign('campaign', 'gm');
+  const narration = h.submitInput('', { playerAction: { campaignId: 'campaign', sessionId: 'gm',
+    actionId: 'op-Aim', automatic: false } });
+  const attempt = h.calls.submissions[0].attempt_id;
+  const words = { text: 'The arrow flies.' };
+  h.state.bridge.session_history_page = async () => ({ latest_sequence: 2, messages: [
+    { sequence: 1, message_id: 'queue-1-1', kind: 'evidence', content: sequence },
+    { sequence: 2, message_id: 'talk-1', kind: 'canonical_reference', canonical_sequence: 7,
+      content: { event_type: 'talk', safe_payload: words } }] });
+  h.state.bridge.player_projection = async () => [
+    { kind: 'talk', sequence: 7, attempt_id: attempt, text: words.text, safe_payload: words }];
+  h.pending.get(attempt).reject(new Error('The reply was cut off'));
+  await narration;
+  await h.flush();
+  const html = h.node('chronology').dataset.chronologyHtml;
+  assert.match(html, /The arrow flies\./);
+  assert.match(html, /Action saved/);
+  assert.doesNotMatch(html, /Narration unavailable|No narration was written/);
+});
 
 test('Builder without a configured model explains itself in Models, not in the open campaign chat', async () => {
   const h = harness();

@@ -701,7 +701,9 @@ This adds no model call, portrait generation, or model-authored markup.
 
 An interrupted turn shows one notice. Authoritative saved results determine its wording: when game
 changes saved, say "Game changes were saved, but Sylvia couldn't finish the narration." When nothing
-saved, say so. Rendering or reopening a notice never repeats an action, retries automatically or
+saved, say so. A reply the player stopped says "You stopped this reply. Everything up to here is saved."
+Stop answers the press at once, takes no second press, and the story shows no more of the reply while
+the stop is being saved. Rendering or reopening a notice never repeats an action, retries automatically or
 changes saved rolls, HP or inventory.
 
 ### 3.2 Ruleset-specific resolution breadth
@@ -952,8 +954,10 @@ not a retry of a failed request or a provider switch, and the GM rule below is u
   results or an additional technical readout;
 
 Alpha does not automatically retry inference or switch providers. Incomplete prose is discarded;
-committed mechanics survive; the player sees **Narration interrupted—Retry**. After a short
-disconnect grace period, unfinished inference is cancelled rather than spending invisibly.
+committed mechanics survive; the player sees **Narration interrupted—Retry**. When the page goes
+away, a reply goes on for a short disconnect grace period and is saved if it ends within it; after
+that, unfinished inference is cancelled rather than spending invisibly. A page that is still open is
+never taken for one that has gone because Sylvia itself is busy.
 Manual Retry never repeats a committed action.
 
 After the player presses Stop and generation has stopped, the composer accepts a new message;
