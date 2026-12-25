@@ -935,7 +935,10 @@ async fn execute_request(
             let text = problem_report(&owner.diagnostics, &owner.context, open).await.text();
             Ok(keep_report(owner, text))
         }
-        Some(Method::OpenIssuePage) => open_issue_page(owner, params).await,
+        Some(Method::OpenIssuePage) => match field(params, "report_id") {
+            Ok(report_id) => open_issue_page(owner, report_id).await,
+            Err(error) => Err(Failure::from(error)),
+        },
         Some(method) => {
             // A task of its own, so a handler's panic is an internal error, not a dead owner.
             let mut context = owner.context.clone();
@@ -1065,8 +1068,7 @@ fn keep_report(owner: &Owner, text: String) -> Json {
 
 /// Opens the project's new-issue page in the player's browser, for a report this owner wrote. The
 /// page names the report and never gives its text or an address.
-async fn open_issue_page(owner: &Owner, params: &JsonMap) -> DispatchResult {
-    let report_id: String = field(params, "report_id")?;
+async fn open_issue_page(owner: &Owner, report_id: String) -> DispatchResult {
     let link = {
         let reports = owner.reports.lock().unwrap_or_else(PoisonError::into_inner);
         let written = reports.iter().find(|(id, _)| *id == report_id);
