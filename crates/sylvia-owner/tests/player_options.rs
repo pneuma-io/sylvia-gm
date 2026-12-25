@@ -323,7 +323,7 @@ fn water() -> J {
                    "layers": [{"id": "sea", "min_elevation": 0, "max_elevation": 5}]},
            "entities": [
                body("ann", -15.0, None), body("cy", -10.0, None), body("di", -5.0, None),
-               body("el", 0.0, Some("ally")), body("fay", 5.0, Some("hostile")), body("gus", 10.0, Some("rowdy")),
+               body("bo", 0.0, Some("ally")), body("fay", 5.0, Some("hostile")), body("gus", 10.0, Some("rowdy")),
                unseen,
            ],
            "geometry": [], "zones": [], "terrain": []})
@@ -346,7 +346,7 @@ async fn crew(directory: &Path) -> (StoreHandle, StoreThread) {
             {"rower": "ann", "side": "", "crew": true, "racing": true},
             {"rower": "cy", "side": "", "crew": false, "racing": true},
             {"rower": "di", "side": "", "crew": false, "racing": false},
-            {"rower": "el", "side": "ally", "crew": false, "racing": true},
+            {"rower": "bo", "side": "ally", "crew": false, "racing": true},
             {"rower": "fay", "side": "hostile", "crew": true, "racing": true},
             {"rower": "gus", "side": "neutral", "crew": false, "racing": true},
             {"rower": "unseen", "side": "hostile", "crew": false, "racing": true},
@@ -500,7 +500,8 @@ fn a_map_shows_the_sides_the_rules_work_out() {
         let directory = scratch("options-sides");
         let (store, thread) = crew(directory.path()).await;
         let panels = json!(campaign_panels(&store, CAMPAIGN, None).await.unwrap());
-        let map = panels["surfaces"].as_array().unwrap().iter().find(|surface| surface["id"] == "water").unwrap();
+        let map =
+            panels["surfaces"].as_array().unwrap().iter().find(|surface| surface["id"] == "water").unwrap();
         let shown: Vec<(J, J)> = map["data"]["entities"]
             .as_array()
             .unwrap()
@@ -509,9 +510,9 @@ fn a_map_shows_the_sides_the_rules_work_out() {
             .collect();
         let sides = [
             ("ann", "ally"),
+            ("bo", "ally"),
             ("cy", "hostile"),
             ("di", "neutral"),
-            ("el", "ally"),
             ("fay", "hostile"),
             ("gus", "neutral"),
         ];
@@ -590,8 +591,14 @@ fn an_option_and_the_availability_check_give_one_answer() {
         let revision = options["revision"].as_i64().unwrap();
         for who in ["ann", "bo"] {
             for listed in character(&options, who).iter().filter(|option| option["open"] == json!([])) {
+                // A map's control is used with the creature's body, any other with the character.
+                let selection = if listed["surface"] == "water" {
+                    json!({"actor": format!("boat-{who}"), "map_revision": 1})
+                } else {
+                    json!({"actor": who})
+                };
                 let request = json!([{"source": {"kind": "panel", "surface_id": listed["surface"], "action_id": listed["action"]},
-                                      "selection": {"actor": who}}]);
+                                      "selection": selection}]);
                 let checked = player_action_availability(&store, CAMPAIGN, revision, &request).await.unwrap();
                 let result = &checked["results"][0];
                 let cost = result.get("cost").cloned().unwrap_or(J::Null);
