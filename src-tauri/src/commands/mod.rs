@@ -10,5 +10,6 @@ pub(crate) mod files;
 pub(crate) mod packages;
 pub(crate) mod panels;
 pub(crate) mod providers;
+pub(crate) mod repairs;
 pub(crate) mod sessions;
 pub(crate) mod updates;

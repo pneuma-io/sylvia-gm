@@ -10,6 +10,7 @@
   const { ACTION_QUEUE_PANEL_ID, gamePanels, panelLayout, savePanelLayout } = window.SylviaGamePanels;
   const { openCampaign } = window.SylviaSessionView;
   const { startBuilderChat } = window.SylviaCampaignActions;
+  const { isDamaged, renderRepairCards } = window.SylviaCampaignRepair;
   // ---- End of imports ----
 
   // ---- Shell navigation and the game panels / Story split ----
@@ -185,6 +186,7 @@
     }
     if (narrowShell()) toggleNarrowDrawer(false);
     renderShellNavigation();
+    renderRepairCards();
   }
   // Narrow windows show the sessions drawer as a temporary overlay without changing desktop preferences.
   function toggleNarrowDrawer(open = !$('session-frame').classList.contains('narrow-drawer-open')) {
@@ -226,7 +228,7 @@
   function playLatestCampaign() {
     if (state.view === 'session' && state.activeCampaignId && state.activeSessionRole === 'dm') return;
     const campaign = recentCampaign(
-      state.campaigns.filter((/** @type {{ lifecycle?: string }} */ item) => item.lifecycle === 'active'),
+      state.campaigns.filter((/** @type {{ lifecycle?: string }} */ item) => item.lifecycle === 'active' && !isDamaged(item)),
     );
     if (!campaign) {
       showHome();

@@ -4,6 +4,7 @@ use super::{token_hex, WebUIError, MAX_BYTES, OWNER_EXIT_TIMEOUT};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use sylvia_base::json::{self, Dump};
@@ -26,6 +27,8 @@ pub struct OwnerProcess {
     stdin: tokio::sync::Mutex<Option<ChildStdin>>,
     pending: Pending,
     reader: Mutex<Option<tokio::task::JoinHandle<()>>>,
+    /// Campaigns the owner's replies said were put to one side, until the page is told.
+    set_aside: AtomicU64,
 }
 
 /// `line.decode()` then `json.loads`, for one reply line.
@@ -71,6 +74,7 @@ impl OwnerProcess {
             stdin: tokio::sync::Mutex::new(None),
             pending: Arc::new(Mutex::new(HashMap::new())),
             reader: Mutex::new(None),
+            set_aside: AtomicU64::new(0),
         }
     }
 
@@ -174,6 +178,10 @@ impl OwnerProcess {
             self.write(&Json::Object(request), Some((identity.clone(), sender))).await?;
             let reply =
                 receiver.await.map_err(|_| WebUIError::new(DISCONNECTED_UNKNOWN, "outcome_unknown"))??;
+            // Beside a result or an error alike.
+            if let Some(campaigns) = reply.get(crate::run::CAMPAIGNS_SET_ASIDE).and_then(Json::as_u64) {
+                self.set_aside.fetch_add(campaigns, Ordering::AcqRel);
+            }
             if reply.get("ok").and_then(Json::as_bool) != Some(true) {
                 let error = reply.get("error").and_then(Json::as_object);
                 let field = |key: &str| error.and_then(|error| error.get(key)).and_then(Json::as_str);
@@ -187,6 +195,11 @@ impl OwnerProcess {
         .await;
         self.pending.lock().expect("pending lock").remove(&identity);
         outcome
+    }
+
+    /// Whether a campaign was put to one side since this was last asked.
+    pub fn take_set_aside(&self) -> bool {
+        self.set_aside.swap(0, Ordering::AcqRel) > 0
     }
 
     /// `close()`: collect the child, reporting a nonzero exit or forced cleanup as failure.

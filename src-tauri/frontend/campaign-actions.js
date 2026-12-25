@@ -65,6 +65,7 @@
     'stopProjectionPolling',
     'stopStreamHeartbeat',
   ]);
+  const { isDamaged, offerFileRepair } = lateBound('SylviaCampaignRepair', ['isDamaged', 'offerFileRepair']);
   // ---- End of imports ----
 
   /**
@@ -647,6 +648,9 @@
       return dm ? 'Session stopped. Press Resume Session to keep playing.' : 'This chat is stopped.';
     if (session && !configured && (!session.provider_id || !session.model_id))
       return 'Choose a model for this chat before sending.';
+    const campaign = selectedIndexEntry();
+    if (campaign?.repair) return 'Builder is repairing this campaign. Apply or cancel the repair to play again.';
+    if (isDamaged(campaign)) return 'This campaign can’t be played until it is repaired.';
     if (campaignDisplayPending()) return dm ? 'Loading the campaign…' : 'Loading the chat…';
     if (dm && pendingCampaignStart(state.activeSessionId)) {
       // The Ruleset's words for its level-up card, when it gives them.
@@ -677,6 +681,7 @@
     const canSubmit =
       configured &&
       !campaignDisplayPending() &&
+      !selectedIndexEntry()?.repair &&
       !pendingCampaignStart(state.activeSessionId) &&
       !state.deletingBuilderChats.has(state.activeSessionId) &&
       !state.archivingItems.has(state.activeSessionId);
@@ -1271,6 +1276,7 @@
   async function recoverCampaignFile() {
     if (!state.bridge || !state.bridge.recover_campaign_file) return;
     const recoveryId = `recover-file-${Date.now()}`;
+    void offerFileRepair(null);
     setCampaignDataStatus('Choose campaign archive…');
     // The desktop host, or the browser's own file picker, says when a file is chosen and being read.
     /** @typedef {{ recovery_id?: string, file_name?: string | null }} RecoveryReading */
@@ -1316,6 +1322,7 @@
           ? 'This campaign already exists here. Your current campaign is unchanged.'
           : uploadCommandError('Recovery', e),
       );
+      await offerFileRepair(recoveryId);
     } finally {
       window.removeEventListener?.('campaign-recovery-reading', chosenInBrowser);
       if (typeof unlisten === 'function') unlisten();

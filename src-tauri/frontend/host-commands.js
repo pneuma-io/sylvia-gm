@@ -234,6 +234,30 @@
     preview_character_card_file: [],
     confirm_character_card_import: ['sourceSha256', 'item?', 'characterNote?', 'lorebookName?'],
     start_import_repair: ['repairId', 'operationId', 'providerId?', 'modelId?', 'reasoningEffort?', 'speed?'],
+    start_campaign_repair: [
+      'campaignId',
+      'operationId',
+      'entry',
+      'providerId?',
+      'modelId?',
+      'reasoningEffort?',
+      'speed?',
+    ],
+    cancel_campaign_repair: ['campaignId'],
+    apply_campaign_repair: ['campaignId'],
+    campaign_file_repair_offer: ['recoveryId'],
+    start_campaign_file_repair: [
+      'recoveryId',
+      'operationId',
+      'providerId?',
+      'modelId?',
+      'reasoningEffort?',
+      'speed?',
+    ],
+    apply_campaign_file_repair: ['sessionId'],
+    list_repair_backups: ['campaignId'],
+    restore_repair_backup: ['campaignId', 'backupId', 'operationId'],
+    delete_repair_backup: ['campaignId', 'backupId'],
     ingest_builder_sources: ['sessionId', 'ingestionId'],
     campaign_party_options: ['rulesetSelection', 'settingId', 'planId'],
     ready_campaign_catalog: [],
@@ -659,6 +683,23 @@
    * @property {string | null} [reasoning_effort]
    * @property {string | null} [speed]
    */
+
+  /**
+   * What the player starts a repair from: a campaign that won't open, one that opens with something
+   * wrong, or a version an earlier repair kept.
+   * @typedef {{ kind: 'open_failed' } | { kind: 'menu', description: string }
+   *   | { kind: 'backup', backup_id: string } | { kind: 'rules_update', snapshot: string }} RepairEntry
+   */
+  /**
+   * @typedef {object} RepairChatStart
+   * @property {string} operation_id
+   * @property {string | null} [provider_id]
+   * @property {string | null} [model_id]
+   * @property {string | null} [reasoning_effort]
+   * @property {string | null} [speed]
+   */
+  /** @typedef {RepairChatStart & { campaign_id: string, entry: RepairEntry }} StartCampaignRepairCommand */
+  /** @typedef {RepairChatStart & { recovery_id: string }} StartCampaignFileRepairCommand */
 
   /**
    * @typedef {object} CreateGuidedCampaignDraftCommand
@@ -1511,6 +1552,42 @@
           reasoningEffort: command.reasoning_effort || null,
           speed: command.speed || null,
         }),
+      /** @param {StartCampaignRepairCommand} command */
+      start_campaign_repair: (command) =>
+        invoke('start_campaign_repair', {
+          campaignId: command.campaign_id,
+          operationId: command.operation_id,
+          entry: command.entry,
+          providerId: command.provider_id,
+          modelId: command.model_id,
+          reasoningEffort: command.reasoning_effort || null,
+          speed: command.speed || null,
+        }),
+      /** @param {string} campaignId */
+      cancel_campaign_repair: (campaignId) => invoke('cancel_campaign_repair', { campaignId }),
+      /** @param {string} campaignId */
+      apply_campaign_repair: (campaignId) => invoke('apply_campaign_repair', { campaignId }),
+      /** @param {string} recoveryId */
+      campaign_file_repair_offer: (recoveryId) => invoke('campaign_file_repair_offer', { recoveryId }),
+      /** @param {StartCampaignFileRepairCommand} command */
+      start_campaign_file_repair: (command) =>
+        invoke('start_campaign_file_repair', {
+          recoveryId: command.recovery_id,
+          operationId: command.operation_id,
+          providerId: command.provider_id,
+          modelId: command.model_id,
+          reasoningEffort: command.reasoning_effort || null,
+          speed: command.speed || null,
+        }),
+      /** @param {string} sessionId */
+      apply_campaign_file_repair: (sessionId) => invoke('apply_campaign_file_repair', { sessionId }),
+      /** @param {string} campaignId */
+      list_repair_backups: (campaignId) => invoke('list_repair_backups', { campaignId }),
+      /** @param {string} campaignId @param {string} backupId @param {string} operationId */
+      restore_repair_backup: (campaignId, backupId, operationId) =>
+        invoke('restore_repair_backup', { campaignId, backupId, operationId }),
+      /** @param {string} campaignId @param {string} backupId */
+      delete_repair_backup: (campaignId, backupId) => invoke('delete_repair_backup', { campaignId, backupId }),
       /**
        * @param {CreateGuidedCampaignDraftCommand} command
        */

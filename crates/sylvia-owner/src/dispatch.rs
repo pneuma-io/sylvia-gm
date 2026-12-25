@@ -81,7 +81,9 @@ async fn handle(context: &DispatchContext, method: Method, params: &JsonMap) -> 
         M::ApplyCampaignFileRepair => {
             builder::handle_apply_campaign_file_repair(context, parse(params)?).await
         }
-        M::CampaignIndex => answer(context, C::CampaignIndex, params).await,
+        M::CampaignIndex => answer(context, C::CampaignIndex, params)
+            .await
+            .map(|campaigns| builder::with_repairs(context, campaigns)),
         M::PlayerProjectionPage => answer(context, C::PlayerProjectionPage, params).await,
         M::PlayerProjectionUpdate => answer(context, C::PlayerProjectionUpdate, params).await,
         M::Catalog => campaigns::opening::handle_catalog(context, parse(params)?).await,

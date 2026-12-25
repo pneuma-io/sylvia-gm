@@ -44,6 +44,10 @@ const UNHANDLED_TEXT: &str = "500 Internal Server Error\n\nServer got itself in 
 type Outcome = Result<Json, WebUIError>;
 
 /// The headers the guard adds to every response it handles.
+/// On the reply after a campaign was put to one side because its saved data is damaged: the page
+/// then reads the campaign list again and says why there was a pause.
+const SET_ASIDE_HEADER: &str = "X-Sylvia-Campaigns-Set-Aside";
+
 const SECURITY_HEADERS: &[(&str, &str)] = &[
     ("Cache-Control", "no-store"),
     ("X-Content-Type-Options", "nosniff"),
@@ -357,6 +361,8 @@ impl LocalWebUI {
 
     /// Answer one request.
     pub async fn handle(self: Arc<Self>, request: Request<Incoming>) -> Result<Response<Body>, Infallible> {
+        // Only a signed-in page's own request is told, so no other can use the news up.
+        let (api, authenticated) = (request.uri().path().starts_with("/api/"), self.authenticated(&request));
         let hosts = header_values(&request, "Host");
         // aiohttp's request parser refuses these before any middleware runs.
         let framing = match hosts.len() {
@@ -390,6 +396,9 @@ impl LocalWebUI {
             headers.insert(*name, HeaderValue::from_static(value));
         }
         headers.insert("Server", HeaderValue::from_static(SERVER));
+        if api && authenticated && self.owner.take_set_aside() {
+            headers.insert(SET_ASIDE_HEADER, HeaderValue::from_static("1"));
+        }
         Ok(reply)
     }
 

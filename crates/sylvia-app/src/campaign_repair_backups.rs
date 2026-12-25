@@ -32,6 +32,10 @@ const PENDING: &str = "pending-backup.json";
 pub const DAMAGED: &str = "This version was damaged when it was saved, so it can't be played as it is. \
      Builder can try repairing it again. Your campaign stays as it is until you apply the repair.";
 
+/// What the list says beside a version whose check couldn't run.
+pub const UNCHECKED: &str =
+    "Sylvia couldn't check this version just now. Close this list and open it again to try again.";
+
 /// What replaced the version a backup holds.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
@@ -75,6 +79,8 @@ pub struct Backup {
     pub byte_count: u64,
     pub replaced_by: ReplacedBy,
     pub state: BackupState,
+    /// What the list says beside a version that can't be put back.
+    pub note: Option<&'static str>,
 }
 
 /// What putting a backup back did.
@@ -107,6 +113,13 @@ fn read_backup(folder: &Path) -> Option<BackupRecord> {
     let record: BackupRecord = serde_json::from_slice(&std::fs::read(folder.join(BACKUP)).ok()?).ok()?;
     // The name is Sylvia's own; anything that leaves the folder isn't.
     (Path::new(&record.file).file_name()? == record.file.as_str()).then_some(record)
+}
+
+/// Whether any version of the campaign is kept, for the campaign list: nothing is checked.
+pub fn has_backups(storage_root: &Path, campaign_id: &str) -> bool {
+    subfolders(&campaign_folder(storage_root, campaign_id))
+        .iter()
+        .any(|(_, folder)| folder.join(BACKUP).is_file())
 }
 
 fn gone() -> StoreError {
@@ -217,7 +230,12 @@ pub async fn list_backups(
             Err(_) => BackupState::Unchecked,
         };
         let BackupRecord { made_at, replaced_by, .. } = record;
-        backups.push(Backup { backup_id, made_at, byte_count, replaced_by, state });
+        let note = match state {
+            BackupState::Ready => None,
+            BackupState::Damaged => Some(DAMAGED),
+            BackupState::Unchecked => Some(UNCHECKED),
+        };
+        backups.push(Backup { backup_id, made_at, byte_count, replaced_by, state, note });
     }
     backups.sort_by(|a, b| (&b.made_at, &b.backup_id).cmp(&(&a.made_at, &a.backup_id)));
     Ok(backups)

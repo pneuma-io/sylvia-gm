@@ -166,6 +166,8 @@ pub async fn handle_campaign_index(ctx: &CommandHost) -> CodedResult<Json> {
         if let (Some(object), Some(damaged)) = (value.as_object_mut(), set_aside.campaign(&entry.campaign_id))
         {
             object.insert("damage".into(), damage_explanation(damaged).into());
+            // Importing the packages named again puts the campaign right.
+            object.insert("damaged_packages".into(), (!damaged.packages.is_empty()).into());
         }
         value
     };

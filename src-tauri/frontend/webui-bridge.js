@@ -20,6 +20,8 @@
         ),
         { code: 'authentication_required' },
       );
+    if (response.headers?.get('X-Sylvia-Campaigns-Set-Aside'))
+      window.dispatchEvent(new CustomEvent('campaigns-set-aside'));
     let envelope;
     try {
       envelope = await response.json();

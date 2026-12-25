@@ -14,7 +14,7 @@ use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
-use tauri::{Manager, WebviewWindow};
+use tauri::{Emitter, Manager, WebviewWindow};
 
 pub(crate) const HANDSHAKE_TRANSCRIPT: &[u8] = b"sylvia-gm-f6-local-owner-handshake-v1";
 
@@ -64,6 +64,8 @@ pub struct OwnerBridge {
     pub(crate) exit_code: Arc<AtomicI64>,
     pub(crate) exit_notice: Mutex<Option<mpsc::Receiver<Result<i32, String>>>>,
     pub(crate) close_requested: Arc<AtomicBool>,
+    /// Campaigns the owner's replies said were put to one side, until the page is told.
+    pub(crate) set_aside: AtomicU64,
     #[cfg(windows)]
     pub(crate) job: Arc<dictation::ProcessJob>,
 }
@@ -307,6 +309,7 @@ impl OwnerBridge {
             exit_code,
             exit_notice: Mutex::new(Some(exit_receiver)),
             close_requested: Arc::new(AtomicBool::new(false)),
+            set_aside: AtomicU64::new(0),
             #[cfg(windows)]
             job,
         })
@@ -379,6 +382,10 @@ impl OwnerBridge {
             receiver.recv().map_err(|_| "Sylvia GM authority response channel closed".to_string())??;
         if reply.get("id").and_then(Value::as_str) != Some(request_id.as_str()) {
             return Err("Sylvia GM authority response identity did not match".to_string());
+        }
+        // Beside a result or an error alike.
+        if let Some(campaigns) = reply.get("campaigns_set_aside").and_then(Value::as_u64) {
+            self.set_aside.fetch_add(campaigns, Ordering::AcqRel);
         }
         if reply.get("ok") == Some(&Value::Bool(true)) {
             return Ok(reply.get("result").cloned().unwrap_or(Value::Null));
@@ -612,7 +619,14 @@ pub(crate) async fn owner_request_async(
     params: Value,
 ) -> Result<Value, String> {
     let app = window.app_handle().clone();
-    tauri::async_runtime::spawn_blocking(move || app.state::<OwnerBridge>().request(method, params))
-        .await
-        .map_err(|_| "Sylvia GM authority worker could not complete".to_string())?
+    let asked = app.clone();
+    let answer =
+        tauri::async_runtime::spawn_blocking(move || asked.state::<OwnerBridge>().request(method, params))
+            .await
+            .map_err(|_| "Sylvia GM authority worker could not complete".to_string())?;
+    // The page then reads the campaign list again and says why there was a pause.
+    if app.state::<OwnerBridge>().set_aside.swap(0, Ordering::AcqRel) > 0 {
+        let _ = app.emit("campaigns-set-aside", ());
+    }
+    answer
 }

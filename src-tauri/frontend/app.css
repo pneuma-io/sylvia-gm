@@ -1192,6 +1192,92 @@ html[data-host-platform='linux']
   opacity: 0.45;
 }
 
+/* A campaign that is damaged or being repaired: what is wrong and what the player can do. */
+.home-damaged {
+  margin-top: 24px;
+}
+.home-damaged[hidden],
+.session-damaged[hidden] {
+  display: none;
+}
+.home-damaged-status,
+.damaged-campaign-status {
+  margin: 0 0 10px;
+  color: var(--text-narration);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.home-damaged-status:empty,
+.damaged-campaign-status[hidden] {
+  display: none;
+}
+.damaged-campaign {
+  padding: 16px 20px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--bg-secondary);
+  box-shadow: inset 3px 0 0 var(--intent);
+  color: var(--text-narration);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.damaged-campaign + .damaged-campaign {
+  margin-top: 12px;
+}
+.damaged-campaign:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.damaged-campaign h2 {
+  color: var(--text-bright);
+  font-family: var(--font-sans);
+  font-size: 17px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.damaged-campaign p {
+  margin: 6px 0 0;
+}
+.damaged-campaign .damaged-campaign-note {
+  color: var(--text-dim);
+  font-size: 12.5px;
+}
+.damaged-campaign-actions,
+.repair-backup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.damaged-campaign-actions {
+  margin-top: 12px;
+}
+.damaged-campaign .damaged-campaign-status {
+  margin: 10px 0 0;
+}
+.session-damaged {
+  max-height: 45vh;
+  margin: 8px 0;
+  overflow: auto;
+}
+.repair-backups-list {
+  max-height: 50vh;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.repair-backup {
+  padding: 12px 0;
+  border-top: 1px solid var(--border-color);
+  overflow-wrap: anywhere;
+}
+.repair-backup small {
+  color: var(--text-dim);
+}
+.repair-backup-actions {
+  margin-top: 8px;
+}
+
 /* Continue card: the most recently played campaign. */
 .home-recent {
   display: grid;

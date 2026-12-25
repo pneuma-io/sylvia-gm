@@ -359,8 +359,42 @@ pub(crate) async fn handle_start_campaign_repair(
         let state = serde_json::to_value(state)
             .map_err(|error| CodedError::new("internal_error", error.to_string()))?;
         reply.insert("repair_state".into(), state);
+        // Builder has the chat already, so the page doesn't start it again.
+        reply.insert("already_open".into(), replayed.into());
     }
     Ok(value)
+}
+
+/// The campaign list with what the campaigns' repairs left. An open repair is under `repair`: its
+/// chat, whether an apply was cut short, and whether Builder has proposed a repaired version. The
+/// chat is `null` when the repair's record can't be read; Cancel repair still ends such a repair.
+/// `repair_backups` says that an earlier version is kept.
+pub(crate) fn with_repairs(ctx: &DispatchContext, mut campaigns: Json) -> Json {
+    use sylvia_app::campaign_repair_apply::{open_repair_state, read_proposal};
+    use sylvia_app::campaign_repair_backups::has_backups;
+    use sylvia_app::campaign_repair_sessions::{is_repairing, open_repair, repair_folder};
+    let root = &ctx.storage_root;
+    for entry in campaigns.as_array_mut().into_iter().flatten() {
+        let Some(campaign_id) = entry.get("campaign_id").and_then(Json::as_str).map(str::to_owned) else {
+            continue;
+        };
+        if has_backups(root, &campaign_id) {
+            entry["repair_backups"] = true.into();
+        }
+        if !is_repairing(root, &campaign_id) {
+            continue;
+        }
+        let open = open_repair(root, &campaign_id).ok().flatten();
+        let proposed = open.as_ref().is_some_and(|open| {
+            matches!(read_proposal(&repair_folder(root, &campaign_id, &open.repair_id)), Ok(Some(_)))
+        });
+        entry["repair"] = serde_json::json!({
+            "session_id": open.as_ref().map(|open| &open.session_id),
+            "state": open.as_ref().map(|open| open_repair_state(root, open)),
+            "proposed": proposed,
+        });
+    }
+    campaigns
 }
 
 params! {

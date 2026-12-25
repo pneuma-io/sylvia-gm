@@ -388,7 +388,13 @@ async fn copy_and_lock(
         captured_revision: Some(exported.captured_revision),
         entry: entry.clone(),
     };
-    let name = format!("Repair {campaign_id}");
+    let named = campaign_id.to_owned();
+    let name = store
+        .call(|store| store.campaign_index_entries())
+        .await?
+        .into_iter()
+        .find(|campaign| campaign.campaign_id == named)
+        .map_or_else(|| "Repair".to_owned(), |campaign| format!("Repair {}", campaign.display_name));
     open_repair_chat(store, storage_root, &original, &context, session_id, &name, model).await?;
     let record = RepairRecord {
         repair_id: repair_id.to_owned(),

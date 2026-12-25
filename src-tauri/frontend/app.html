@@ -239,6 +239,10 @@
             <button type="button" class="btn btn-secondary" id="tutorial-resume-btn" hidden>Resume tutorial</button>
           </div>
         </section>
+        <section class="home-damaged" id="home-damaged" aria-label="Campaigns that need attention" hidden>
+          <p class="home-damaged-status" id="home-damaged-status" role="status"></p>
+          <div id="home-damaged-list"></div>
+        </section>
         <section class="home-recent" id="home-recent" aria-labelledby="home-recent-title">
           <h2 class="visually-hidden" id="home-recent-title">Most recently updated campaign</h2>
           <div class="home-empty-copy">Your most recently active campaign will appear here.</div>
@@ -284,6 +288,12 @@
                 Compact context
               </button>
               <button class="btn btn-secondary btn-sm" id="campaign-sequel-btn" hidden>Add another adventure…</button>
+              <button class="btn btn-secondary btn-sm" id="repair-campaign-btn" type="button" hidden>
+                Fix with Builder…
+              </button>
+              <button class="btn btn-secondary btn-sm" id="repair-backups-btn" type="button" hidden>
+                Repair backups…
+              </button>
             </div>
           </details>
           <span class="play-header-spacer" aria-hidden="true"></span>
@@ -881,6 +891,7 @@
                   Guide: arrange panels
                 </button>
               </div>
+              <div class="session-damaged" id="session-damaged" hidden></div>
               <div class="input-composer">
                 <button
                   id="composer-resize-handle"
@@ -2265,6 +2276,17 @@
                     </button>
                   </div>
                   <p class="settings-help" id="campaign-data-status" role="status" aria-live="polite"></p>
+                  <div class="settings-row" id="repair-campaign-file" hidden>
+                    <div>
+                      <strong>Fix this file with Builder</strong>
+                      <p>
+                        Builder works on a copy; your file isn’t changed. The repair chat may show the campaign’s secrets.
+                      </p>
+                    </div>
+                    <button class="btn btn-secondary" id="repair-campaign-file-btn" type="button">
+                      Fix with Builder…
+                    </button>
+                  </div>
                 </div>
               </section>
               <section class="settings-section" aria-labelledby="campaign-manage-heading">
@@ -2570,6 +2592,7 @@
     <script src="campaign-construction.js"></script>
     <script src="one-prompt.js"></script>
     <script src="campaign-actions.js"></script>
+    <script src="campaign-repair.js"></script>
     <script src="play-loop.js"></script>
     <script src="shell.js"></script>
     <script src="app.js"></script>
