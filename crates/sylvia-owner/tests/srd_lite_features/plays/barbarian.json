@@ -314,9 +314,29 @@
     ]
   },
   "barbarian.rage/concentrating": {
-    "hero": {"level": 1},
-    "waits": "a hero of two classes",
-    "steps": []
+    "hero": {"level": 1, "holds": {"main_hand": null, "off_hand": null}, "data": {
+      "origin_feats": ["savage_attacker", "magic_initiate"],
+      "skill_proficiencies": ["athletics", "intimidation", "perception", "survival", "nature"],
+      "spellcasting_grants": [{"source": "magic_initiate_cleric", "ability": "wisdom", "spells": ["guidance", "light", "bless"]}]
+    }},
+    "fight": true,
+    "rolls": [],
+    "steps": [
+      {"do": [{"cast_spell": {"spell": "guidance", "caster": "hero", "caster_state": "hero", "spell_grant": "magic_initiate_cleric", "slot_resource": "cantrip", "verbal_component_available": true, "somatic_component_available": true, "target": "hero", "target_willing": true, "caster_can_touch_target": true, "selected_skill": "stealth"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.concentration_spell_id", "equals": "guidance"}
+      ]},
+      {"do": [{"use_srd_rage": {"actor": "hero"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.rage_active", "equals": true},
+        {"at": "hero.concentration_spell_id", "equals": null, "book": "concentration"}
+      ]},
+      {"do": [{"ends_the_turn": true}, {"ends_the_turn": true}, {"cast_spell": {"spell": "guidance", "caster": "hero", "caster_state": "hero", "spell_grant": "magic_initiate_cleric", "slot_resource": "cantrip", "verbal_component_available": true, "somatic_component_available": true, "target": "hero", "target_willing": true, "caster_can_touch_target": true, "selected_skill": "stealth"}}], "shows": [
+        {"at": "hero.rage_active", "equals": true},
+        {"at": "did.2.status", "equals": "rejected", "book": "can_cast"},
+        {"at": "hero.action", "equals": 1}
+      ]}
+    ]
   },
   "barbarian.rage/extend-by-missing": {
     "hero": {"level": 1},

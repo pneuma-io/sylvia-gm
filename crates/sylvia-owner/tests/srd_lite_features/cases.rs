@@ -35,6 +35,7 @@
 //!
 //! A hero holds what the class's starter does, unless `"holds": {"main_hand": "rapier", "off_hand": null}`
 //! says otherwise, and wears what it does, unless `wears` names other armor.
+//! `data` replaces what the starter chose: their feats and the spells those give, say.
 //!
 //! A feature used on somebody is given them as `"target_state": "wolf-1"`, or, beside `press`,
 //! `"on": "wolf-1"`: the player chooses them on the map. A play's fight is with a wolf, `at` so many
@@ -142,6 +143,9 @@ fn cast(id: &str, class: &str, hero: &J) -> Result<(J, J), String> {
             data["abilities"][ability] = score.clone();
         }
         learn(class, hero, data, &record);
+        for (field, value) in hero["data"].as_object().into_iter().flatten() {
+            data.insert(field.clone(), value.clone());
+        }
         let grants = data.get("spellcasting_grants").and_then(J::as_array).into_iter().flatten();
         let mut prepared: Vec<J> =
             grants.flat_map(|grant| grant["spells"].as_array().unwrap()).cloned().collect();
