@@ -6137,7 +6137,7 @@ fn neri_levels(picks: J) -> J {
 fn neri_bard_2_picks(bard: &[&str]) -> J {
     let changed: Vec<usize> =
         (0..NERI_BARD.len()).filter(|index| !bard.contains(&NERI_BARD[*index])).collect();
-    let replaced: Vec<&str> = changed.iter().map(|index| NERI_BARD[*index]).collect();
+    let replaced: Vec<String> = changed.iter().map(|index| format!("bard_{}", NERI_BARD[*index])).collect();
     let learned: Vec<&&str> = bard.iter().filter(|spell| !NERI_BARD.contains(spell)).collect();
     let mut picks = json!({
         "class": "bard", "hit_points": "fixed",
@@ -11009,12 +11009,10 @@ fn a_companion_levels_from_the_refusal_alone() {
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn the_old_level_up_tool_called_from_memory_changes_nothing() {
     let bard = [NERI_BARD.as_slice(), &["bane"]].concat();
-    let levelled = a_companion_level(
-        "Neri has earned her next level.",
-        vec![neri_bard_2_by_042(&bard), neri_bard_2(&bard)],
-        &bard,
-        &[],
-    );
+    let mut old = neri_bard_2_by_042(&bard);
+    old["from_memory"] = json!(true);
+    let levelled =
+        a_companion_level("Neri has earned her next level.", vec![old, neri_bard_2(&bard)], &bard, &[]);
     let result = play(with_a_companion(
         "level-up-old-tool",
         "The old level-up tool is gone and the new one applies the level.",
@@ -11169,7 +11167,6 @@ fn a_level_up_waiting_for_its_answer_holds_the_update_until_it_is_given() {
                     {"subject": "receipt", "path": ["preview", "conflicts"], "equals": [{"path": "session",
                      "message": "A choice is still waiting for your answer in the story. Answer it, then update."}]},
                     {"subject": "receipt", "path": ["state_kept"], "equals": true}]}),
-                resumes(),
                 the_level_applies(&bard),
                 updates_the_rules(),
             ],

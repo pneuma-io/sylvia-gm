@@ -1440,17 +1440,17 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
     if state.lifecycle != LifecycleState::Active || state.writer != WriterRole::Dm {
         report.report("campaign", "Select an active, playable campaign.");
     }
-    if store.current_open_turn(campaign_id)?.is_some()
-        || !snapshot.turns.iter().any(|(_, status)| *status == TurnStatus::Completed)
-    {
-        report
-            .report("session", "Use Stop Session to reach a completed TURN checkpoint, then preview again.");
-    }
+    // A waiting choice keeps the session open, so it is the one thing to put right first.
     if store.pending_mechanics_action(campaign_id)?.is_some() {
         report.report(
             "session",
             "A choice is still waiting for your answer in the story. Answer it, then update.",
         );
+    } else if store.current_open_turn(campaign_id)?.is_some()
+        || !snapshot.turns.iter().any(|(_, status)| *status == TurnStatus::Completed)
+    {
+        report
+            .report("session", "Use Stop Session to reach a completed TURN checkpoint, then preview again.");
     }
     for context in store.campaign_session_contexts(campaign_id, &[])? {
         let queue = context.messages.iter().rev().find(|message| {
