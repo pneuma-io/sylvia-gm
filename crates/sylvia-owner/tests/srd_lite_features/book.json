@@ -11,6 +11,14 @@
       {"initiative": true, "advantage": false}
     ]
   },
+  "feral_instinct": {
+    "book": "SRD 5.2.1, Barbarian, level 7: Feral Instinct. Your instincts are so honed that you have Advantage on Initiative rolls.",
+    "holder": {"class": "barbarian", "level": 7},
+    "rolls": [
+      {"initiative": true, "advantage": true},
+      {"check": "dexterity", "skill": "acrobatics", "advantage": false}
+    ]
+  },
   "remarkable_athlete": {
     "book": "SRD 5.2.1, Fighter, Champion, level 3: Remarkable Athlete. You have Advantage on Initiative rolls and Strength (Athletics) checks. (The move after a Critical Hit isn't in the game yet.)",
     "holder": {"class": "fighter", "subclass": "champion", "level": 3},

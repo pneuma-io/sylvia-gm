@@ -45749,6 +45749,12 @@ character_features:
           or 'paralyzed' in actor_state.conditions or 'petrified' in actor_state.conditions or 'stunned'
           in actor_state.conditions or 'unconscious' in actor_state.conditions)
         changes: {advantage: true}
+    feral_instinct:
+      label: Feral Instinct
+      held_by: {class: barbarian, level: 7}
+      answers:
+        at: initiative_roll
+        changes: {advantage: true}
     remarkable_athlete:
       label: Remarkable Athlete
       held_by: {subclass: champion, level: 3}
