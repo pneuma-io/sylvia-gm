@@ -710,6 +710,7 @@ test('queue badge truth and reveal, initial framing, map overview and preview-on
     assert.equal(await badge(), '2 queued · running · show queue');
     assert.match(await page.locator('.sequence-note').innerText(), /^Running now\./);
     assert.deepEqual(await page.locator('.sequence-status').allInnerTexts(), ['COMMITTED', 'RUNNING']);
+    assert.equal((await page.locator('.sequence-step').nth(1).innerText()).match(/running/gi).length, 1);
     await run(false);
     assert.equal(await badge(), '2 queued · show queue');
     assert.match(await page.locator('.sequence-note').innerText(), /^Not run yet\./);

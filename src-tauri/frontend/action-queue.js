@@ -503,7 +503,7 @@
         return `<li class="sequence-step sequence-${step.status}">
         <span class="sequence-number" aria-label="Step ${index + 1}: ${status}" data-sequence-step="${escapeHtml(step.step_id)}" ${previousSteps.has(step.step_id) ? '' : 'data-sequence-enter'}>${index + 1}</span>
         <div class="sequence-card-copy"><div class="sequence-card-heading"><strong title="${escapeHtml(step.actor_name ? step.actor_name + ': ' + title : title)}">${escapeHtml(title)}</strong>${status === 'Pending' ? '' : `<span class="sequence-status">${status}</span>`}</div>
-          <small title="${escapeHtml(detail)}">${detail ? `<span class="sequence-detail">${escapeHtml(detail)}</span>` : status}</small></div>
+          <small title="${escapeHtml(detail)}">${detail ? `<span class="sequence-detail">${escapeHtml(detail)}</span>` : status === 'Running' ? '' : status}</small></div>
         ${
           step.status === 'pending'
             ? `<span class="sequence-step-controls">${moveButton(step, 'up', title)}${moveButton(step, 'down', title)}` +

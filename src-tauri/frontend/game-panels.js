@@ -913,9 +913,10 @@
     // The press that started a reply waits for all of it, other creatures' turns included, long after it was sent.
     if (selectedSessionIsWorking())
       return otherTurnReason() || 'Sylvia is responding. Actions return when the reply ends.';
+    // Execute can be pressed while the press that queued its last step is still finishing.
+    if (state.sequencePending) return 'Sylvia is running your queued actions.';
     if (state.panelCommitPending || panelIntentPending()) return 'Sending your last action…';
     if (pendingPanelCommand()) return 'An earlier action is still being confirmed. Retry or dismiss it first.';
-    if (state.sequencePending) return 'Sylvia is running your queued actions.';
     if (campaignDisplayPending()) return 'The campaign is still loading.';
     return '';
   }
