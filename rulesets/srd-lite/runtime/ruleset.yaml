@@ -46680,7 +46680,7 @@ character_features:
       label: Turn Undead
       text: As a Magic action, spend a use of Channel Divinity. Each enemy that is Undead within 30 feet
         makes a Wisdom save. One that fails is Frightened and Incapacitated for 1 minute, or until it
-        takes damage.
+        takes damage, and runs from you on its turns.
       held_by: {class: cleric, level: 2}
       use:
         needs:
@@ -78231,6 +78231,365 @@ tools:
       visible_to_player: false
     parameters:
     - param_target_state_cb03a83d0b3e524f
+  read_srd_turner:
+    description: Who turned this creature. Exports _turner, null when nobody's Turn Undead holds it.
+    effects:
+    - set:
+        field: _turner
+        value: null
+    - condition: target_state.is_alive == true and target_state.timed_condition_source_ids != null
+      on_true:
+      - for_each:
+          collection: target_state.timed_condition_source_ids
+          as: _turner_source_id
+          do:
+          - set:
+              field: _turner_source
+              value: state.timed_condition_sources[_turner_source_id]
+          - set:
+              field: _turner
+              value: _turner_source.caster_state_id
+            condition: _turner == null and _turner_source.installed == true and _turner_source.suppressed
+              != true and _turner_source.control_profile == 'turned'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+  flee_srd_turned_creature:
+    description: Runs a turned creature as far from the character who turned it as its movement allows,
+      at the start of its turn and again when a Reaction that paused it is settled. Exports _flee_row,
+      the turn card's row for it, or null when it isn't turned.
+    effects:
+    - set:
+        field: _flee_row
+        value: null
+    - call: read_srd_turner
+      params:
+        target_state: '{_target_state_id}'
+      export_context:
+        _turner: _turner
+    - condition: _turner != null and combat.turn_active == true and combat.active_actor == _target_state_id
+        and combat.opportunity_attack_pending != true and state.pending_srd_movement == null and state.reaction_retreat
+        == null and (state.pending_srd_action_stack == null or len(state.pending_srd_action_stack) ==
+        0)
+      on_true:
+      - call: run_srd_turned_creature
+        params:
+          target_state: '{_target_state_id}'
+          source_state: '{_turner}'
+        export_context:
+          _flee_row: _flee_row
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+  run_srd_turned_creature:
+    description: The run of flee_srd_turned_creature. The way is the farthest the map allows, never nearer
+      while the creature is Frightened, on foot or flying, whichever is faster. It takes no Dash. What is
+      left of its movement is spent, so nothing brings it back this turn.
+    effects:
+    - set:
+        field: _flee_body
+        value: null
+    - set:
+        field: _flee_threat
+        value: null
+    - set:
+        field: _flee_creatures
+        value: []
+    - for_each:
+        collection: state.spatial_scene.entities
+        as: _flee_entity
+        do:
+        - condition: _flee_entity.active == true and _flee_entity.metadata.participant_ref != null
+          on_true:
+          - list_push:
+              list: _flee_creatures
+              value: _flee_entity.id
+          - set:
+              field: _flee_body
+              value: _flee_entity
+            condition: _flee_entity.metadata.participant_ref == _target_state_id
+          - set:
+              field: _flee_threat
+              value: _flee_entity
+            condition: _flee_entity.metadata.participant_ref == _source_state_id
+    - set:
+        field: _flee_free
+        value: _flee_body != null and _flee_threat != null and target_state.size_rank != null and _flee_body.metadata.levitate_source_id
+          == null and _flee_body.metadata.telekinesis_source_id == null and target_state.meld_stone_source_id
+          == null and target_state.binding_waiting_at_origin != true and target_state.earthquake_buried
+          != true and target_state.form_cloud != true and target_state.spell_flight_fall_pending != true
+          and target_state.control_dancing != true and target_state.control_fear_active != true and (target_state.control_confusion_active
+          != true or target_state.control_confusion_mode == 'free') and target_state.control_order_movement_pending
+          != true and target_state.affliction_movement_pending != true and (target_state.timed_control_speed_zero
+          != true or target_state.spell_freedom_of_movement == true) and not ('grappled' in target_state.conditions
+          or 'paralyzed' in target_state.conditions or 'petrified' in target_state.conditions or 'restrained'
+          in target_state.conditions or 'stunned' in target_state.conditions or 'unconscious' in target_state.conditions)
+    - condition: _flee_free == true
+      on_true:
+      - set:
+          field: _flee_plane
+          value: if(_flee_body.metadata.plane == null, 'material', _flee_body.metadata.plane)
+      - set:
+          field: _flee_free
+          value: _flee_plane == if(_flee_threat.metadata.plane == null, 'material', _flee_threat.metadata.plane)
+      - for_each:
+          collection: state.spatial_scene.zones
+          as: _flee_zone
+          do:
+          - set:
+              field: _flee_free
+              value: false
+            condition: _flee_zone.metadata.plane == _flee_plane and (_flee_zone.metadata.kind == 'srd_demiplane_room'
+              or _flee_zone.metadata.kind == 'srd_dwelling_room')
+    - set:
+        field: _flee_distance
+        value: 0
+    - condition: _flee_free == true
+      on_true:
+      - set:
+          field: _flee_wings
+          value: max(if(target_state.flying_speed == null, 0, target_state.flying_speed), if(target_state.spell_flying_speed
+            == null, 0, target_state.spell_flying_speed))
+      - set:
+          field: _flee_mode
+          value: if('prone' not in target_state.conditions and _flee_wings > 0 and (_flee_wings > target_state.speed
+            or target_state.flying_aloft == true), 'fly', 'walk')
+      - set:
+          field: combat.movement_mode
+          value: _flee_mode
+      - call: refresh_srd_movement_budget
+        params:
+          actor_state: '{_target_state_id}'
+      - set:
+          field: _flee_grid
+          value: state.spatial_scene.map.grid
+      - set:
+          field: _flee_reach
+          value: target_state.movement_remaining * if('prone' in target_state.conditions, 0.5, 1) * _flee_grid.cell_size
+            ** -1
+      - call: find_srd_flight_places
+        params:
+          target_state: '{_target_state_id}'
+          body: '{_flee_body}'
+          threat: '{_flee_threat}'
+          creatures: '{_flee_creatures}'
+          plane: '{_flee_plane}'
+          mode: '{_flee_mode}'
+          reach: '{_flee_reach}'
+        export_context:
+          _flight_corners: _flight_corners
+        condition: _flee_reach >= 1
+      - condition: _flee_reach >= 1
+        on_true:
+        - set:
+            field: _flee_running
+            value: true
+        - for_each:
+            collection: _flight_corners
+            as: _flight_corner
+            do:
+            - condition: _flee_running == true
+              on_true:
+              - call: move_srd_scene_creature
+                params:
+                  actor_state: '{_target_state_id}'
+                  destination: '{_flight_corner}'
+                  mode: '{_flee_mode}'
+                export_context:
+                  _scene_movement_distance: _scene_movement_distance
+                  _scene_actor_position: _scene_actor_position
+              - set:
+                  field: _flee_distance
+                  value: _flee_distance + _scene_movement_distance
+              - call: read_srd_turner
+                params:
+                  target_state: '{_target_state_id}'
+                export_context:
+                  _turner: _turner
+              - set:
+                  field: _flee_running
+                  value: _turner != null and state.pending_srd_movement == null and combat.opportunity_attack_pending
+                    != true and (state.pending_srd_action_stack == null or len(state.pending_srd_action_stack)
+                    == 0) and abs(_scene_actor_position[0] - _flight_corner[0]) <= 0.000001 and abs(_scene_actor_position[1]
+                    - _flight_corner[1]) <= 0.000001
+    - call: read_srd_turner
+      params:
+        target_state: '{_target_state_id}'
+      export_context:
+        _turner: _turner
+    - condition: _turner != null and state.pending_srd_movement == null and target_state.movement_remaining
+        != null and target_state.movement_remaining > 0
+      on_true:
+      - set:
+          field: target_state.movement_spent
+          value: if(target_state.movement_spent == null, 0, target_state.movement_spent) + target_state.movement_remaining
+      - set:
+          field: target_state.movement_remaining
+          value: 0
+    - set:
+        field: _flee_row
+        value:
+          label: "'Turned'"
+          value: if(_flee_free != true, 'It tries to run, but can’t move.', if(_flee_distance > 0, 'It runs
+            ' + text(floor(_flee_distance + 0.5)) + ' feet away.', if(state.pending_srd_movement != null,
+            'It starts to run.', 'It has nowhere farther to run.')))
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - param_source_state_cbad7fcd1a5c7410
+  find_srd_flight_places:
+    description: The way from a body to the farthest place its movement reaches from a threat, as the corners
+      it turns at. Every step is priced as the creature will pay for it, and the way ends where its movement
+      does. Exports _flight_corners, empty when it is best off where it stands.
+    effects:
+    - set:
+        field: _flight_corners
+        value: []
+    - set:
+        field: _flight_at
+        value: body.position
+    - call: collect_srd_creature_space_intervals
+      params:
+        actor_state: '{_target_state_id}'
+        destination: '{_flight_at}'
+        endpoint: false
+        passage: false
+      export_context:
+        _space_route_circles: _space_route_circles
+        _space_route_radius: _space_route_radius
+    - set:
+        field: _flight_grid
+        value: state.spatial_scene.map.grid
+    - set:
+        field: _flight_start
+        value:
+        - floor((_flight_at[0] - _flight_grid.origin[0]) * _flight_grid.cell_size ** -1)
+        - floor((_flight_at[1] - _flight_grid.origin[1]) * _flight_grid.cell_size ** -1)
+    - set:
+        field: _flight_from
+        value:
+        - threat.position[0]
+        - threat.position[1]
+    - set:
+        field: _flight_afraid
+        value: '''frightened'' in target_state.conditions'
+    - set:
+        field: _flight_missing_plane
+        value: plane == 'material'
+    - spatial_query:
+        scene: state.spatial_scene
+        operation: path
+        query:
+          map_id: '{state.spatial_scene.map.id}'
+          start: '{_flight_start}'
+          away_from: '{_flight_from}'
+          max_cost: '{reach}'
+          never_nearer: '{_flight_afraid}'
+          moving_radius: '{_space_route_radius}'
+          circles: '{_space_route_circles}'
+          exclude_entity_ids: '{creatures}'
+          allow_diagonal: true
+          corner_policy: forbid_cutting
+          include_entities: true
+          moving_entity_id: '{body.id}'
+          metadata_filter:
+            key: plane
+            value: '{plane}'
+            missing_matches: '{_flight_missing_plane}'
+          max_steps: 10000
+      store_as: _flight_way
+    - set:
+        field: _flight_spent
+        value: 0
+    - set:
+        field: _flight_going
+        value: _flight_way.found == true
+    - set:
+        field: _flight_last_step
+        value: null
+    - for_each:
+        collection: _flight_way.cells
+        as: _flight_cell
+        do:
+        - set:
+            field: _flight_place
+            value:
+            - body.position[0] + (_flight_cell[0] - _flight_start[0]) * _flight_grid.cell_size
+            - body.position[1] + (_flight_cell[1] - _flight_start[1]) * _flight_grid.cell_size
+            - body.position[2]
+        - set:
+            field: _flight_step
+            value:
+            - _flight_place[0] - _flight_at[0]
+            - _flight_place[1] - _flight_at[1]
+        - condition: _flight_going == true and (_flight_step[0] != 0 or _flight_step[1] != 0)
+          on_true:
+          - call: srd_information_movement_cost
+            params:
+              start: '{_flight_at}'
+              end: '{_flight_place}'
+              base_difficult: false
+              plane: '{plane}'
+              actor_subject: '{_target_state_id}'
+              movement_mode: '{mode}'
+            export_context:
+              _route_cost: _route_cost
+              _route_distance: _route_distance
+          - set:
+              field: _route_cost
+              value: _route_distance
+            condition: target_state.spell_freedom_of_movement == true
+          - set:
+              field: _flight_spent
+              value: _flight_spent + _route_cost + if('prone' in target_state.conditions, _route_distance,
+                0)
+          - set:
+              field: _flight_going
+              value: _flight_spent <= target_state.movement_remaining + 0.000000001
+          - condition: _flight_going == true
+            on_true:
+            - condition: _flight_last_step != null
+              on_true:
+              - list_pop:
+                  list: _flight_corners
+                store_as: _flight_passed
+                condition: abs(_flight_step[0] * _flight_last_step[1] - _flight_step[1] * _flight_last_step[0])
+                  < 0.000001 and _flight_step[0] * _flight_last_step[0] + _flight_step[1] * _flight_last_step[1]
+                  > 0
+            - list_push:
+                list: _flight_corners
+                value: _flight_place
+            - set:
+                field: _flight_last_step
+                value: _flight_step
+            - set:
+                field: _flight_at
+                value: _flight_place
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - name: body
+      type: object
+    - name: threat
+      type: object
+    - name: creatures
+      type: array
+      items:
+        type: string
+    - name: plane
+      type: string
+    - name: mode
+      type: string
+    - name: reach
+      type: number
   check_srd_feature_holder_stands:
     effects:
     - set:
@@ -349895,6 +350254,21 @@ tools:
       - set:
           field: _aura_life_hp_after
           value: actor.hp
+    - condition: state.has_turned_undead == true
+      on_true:
+      - call: flee_srd_turned_creature
+        params:
+          target_state: '{_actor_id}'
+        export_context:
+          _flee_row: _flee_row
+      - set:
+          field: _turn_effect_rows
+          value: []
+        condition: _turn_effect_rows == null
+      - list_push:
+          list: _turn_effect_rows
+          value: _flee_row
+        condition: _flee_row != null
     - set:
         field: _lite_daggers_event_count
         value: len(_lite_daggers_summary_rows)
@@ -371999,6 +372373,16 @@ tools:
         condition: lasting_state.pending_srd_movement.actor == combat.active_actor and lasting_state.pending_srd_movement.turn_sequence
           == combat.turn_sequence
         error: The saved movement belongs to a different actor or turn.
+    - condition: state.has_turned_undead == true
+      on_true:
+      - call: read_srd_turner
+        params:
+          target_state: '{combat.active_actor}'
+        export_context:
+          _turner: _turner
+      - require:
+          condition: continue_movement == true or _turner == null
+          error: A turned creature keeps running. Continue its movement. Check input 'continue_movement'.
     - set:
         field: _coordinate_done_ignored
         value: lasting_state.pending_srd_movement.ignored
@@ -372074,6 +372458,13 @@ tools:
       - set:
           field: _opportunity_status
           value: '''Remaining movement cancelled; committed movement retained'''
+    - condition: state.has_turned_undead == true and state.pending_srd_movement == null
+      on_true:
+      - call: flee_srd_turned_creature
+        params:
+          target_state: '{combat.active_actor}'
+        export_context:
+          _flee_row: _flee_row
     metadata:
       category: combat
       model_behavior: required_ruleset_decision
