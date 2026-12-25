@@ -12312,6 +12312,75 @@ definition_row_schemas:
     - creature_type
     additionalProperties: false
 definitions:
+  srd_level_save_proficiencies:
+    rogue:
+    - level: 15
+      saves:
+      - wisdom
+      - charisma
+  srd_spell_slots:
+    whole_level_classes:
+    - bard
+    - cleric
+    - druid
+    - sorcerer
+    - wizard
+    half_level_classes:
+    - paladin
+    - ranger
+    by_level:
+    - [2, 0, 0, 0, 0, 0, 0, 0, 0]
+    - [3, 0, 0, 0, 0, 0, 0, 0, 0]
+    - [4, 2, 0, 0, 0, 0, 0, 0, 0]
+    - [4, 3, 0, 0, 0, 0, 0, 0, 0]
+    - [4, 3, 2, 0, 0, 0, 0, 0, 0]
+    - [4, 3, 3, 0, 0, 0, 0, 0, 0]
+    - [4, 3, 3, 1, 0, 0, 0, 0, 0]
+    - [4, 3, 3, 2, 0, 0, 0, 0, 0]
+    - [4, 3, 3, 3, 1, 0, 0, 0, 0]
+    - [4, 3, 3, 3, 2, 0, 0, 0, 0]
+    - [4, 3, 3, 3, 2, 1, 0, 0, 0]
+    - [4, 3, 3, 3, 2, 1, 0, 0, 0]
+    - [4, 3, 3, 3, 2, 1, 1, 0, 0]
+    - [4, 3, 3, 3, 2, 1, 1, 0, 0]
+    - [4, 3, 3, 3, 2, 1, 1, 1, 0]
+    - [4, 3, 3, 3, 2, 1, 1, 1, 0]
+    - [4, 3, 3, 3, 2, 1, 1, 1, 1]
+    - [4, 3, 3, 3, 3, 1, 1, 1, 1]
+    - [4, 3, 3, 3, 3, 2, 1, 1, 1]
+    - [4, 3, 3, 3, 3, 2, 2, 1, 1]
+    pact_magic:
+      warlock:
+      - {level: 1, slots: 1}
+      - {level: 1, slots: 2}
+      - {level: 2, slots: 2}
+      - {level: 2, slots: 2}
+      - {level: 3, slots: 2}
+      - {level: 3, slots: 2}
+      - {level: 4, slots: 2}
+      - {level: 4, slots: 2}
+      - {level: 5, slots: 2}
+      - {level: 5, slots: 2}
+      - {level: 5, slots: 3}
+      - {level: 5, slots: 3}
+      - {level: 5, slots: 3}
+      - {level: 5, slots: 3}
+      - {level: 5, slots: 3}
+      - {level: 5, slots: 3}
+      - {level: 5, slots: 4}
+      - {level: 5, slots: 4}
+      - {level: 5, slots: 4}
+      - {level: 5, slots: 4}
+    resources:
+    - {id: spell_slot_1, level: 1}
+    - {id: spell_slot_2, level: 2}
+    - {id: spell_slot_3, level: 3}
+    - {id: spell_slot_4, level: 4}
+    - {id: spell_slot_5, level: 5}
+    - {id: spell_slot_6, level: 6}
+    - {id: spell_slot_7, level: 7}
+    - {id: spell_slot_8, level: 8}
+    - {id: spell_slot_9, level: 9}
   srd_class_resource_maxima:
   - id: rage
     sources:
@@ -14896,9 +14965,11 @@ definitions:
       - Body and Mind
       feature_ids:
       - body_and_mind
-      ability_budget: 0
-      ability_grants: {}
-      ability_grant_maximum: 20
+      ability_budget: 8
+      ability_grants:
+        dexterity: 4
+        wisdom: 4
+      ability_grant_maximum: 25
       feat_slot: ''
       subclass: false
       fighting_style: ''
@@ -49684,14 +49755,14 @@ tools:
                   value: character_state.resource_maxima[_resource.id]
               on_false: []
             - require:
-                condition: _resource.maximum >= _old_maximum
+                condition: _resource.maximum >= _old_maximum or confirmed_by_rules == true
                 error: A level-up cannot reduce an existing resource maximum.
             - set:
                 field: '{_character_state_id}.resource_maxima.{_resource.id}'
                 value: _resource.maximum
             - set:
                 field: '{_character_state_id}.resources.{_resource.id}'
-                value: _remaining + _resource.maximum - _old_maximum
+                value: min(_resource.maximum, max(0, _remaining + _resource.maximum - _old_maximum))
         on_false: []
       - for_each:
           collection: _class_maxima
@@ -51849,6 +51920,32 @@ tools:
         value: _prior.saving_throw_proficiencies
       condition: _prior.saving_throw_proficiencies != null
     - set:
+        field: _save_rows
+        value: []
+    - set:
+        field: _save_rows
+        value: definitions.srd_level_save_proficiencies[_class_id]
+      condition: _class_id in definitions.srd_level_save_proficiencies
+    - for_each:
+        collection: _save_rows
+        as: _save_row
+        do:
+        - condition: _class_level >= _save_row.level
+          on_true:
+          - set:
+              field: _gained_saves
+              value: _save_row.saves
+          - for_each:
+              collection: _gained_saves
+              as: _gained_save
+              do:
+              - list_push:
+                  list: _saves
+                  value: _gained_save
+                store_as: _saves
+                condition: not (_gained_save in _saves)
+          on_false: []
+    - set:
         field: _expertise
         value: []
     - condition: _offer.multiclass == true
@@ -52354,6 +52451,54 @@ tools:
     - set:
         field: _summary
         value: _summary + '.'
+    - call: derive_srd_spell_slots
+      params:
+        classes: '{_held}'
+      export_context:
+        _slots_before: _spell_slots
+    - call: derive_srd_spell_slots
+      params:
+        classes: '{_classes}'
+      export_context:
+        _slots_after: _spell_slots
+    - set:
+        field: _slot_maxima
+        value: []
+    - set:
+        field: _slot_index
+        value: 0
+    - for_each:
+        collection: _slots_after
+        as: _slot_after
+        do:
+        - set:
+            field: _slot_before
+            value: _slots_before[_slot_index]
+        - set:
+            field: _slot_index
+            value: _slot_index + 1
+        - set:
+            field: _slot_saved
+            value: 0
+        - set:
+            field: _slot_saved
+            value: character_state.resource_maxima[_slot_after.id]
+          condition: _slot_after.id in character_state.resource_maxima
+        - set:
+            field: _slot_new
+            value: _slot_after.maximum
+        - set:
+            field: _slot_new
+            value: max(_slot_saved, _slot_after.maximum)
+          condition: _slot_saved != _slot_before.maximum
+        - list_push:
+            list: _slot_maxima
+            value:
+              id: _slot_after.id
+              maximum: _slot_new
+              source: '''Spell Slots'''
+          store_as: _slot_maxima
+          condition: _slot_new > 0 or _slot_saved > 0
     - set:
         field: _build
         value:
@@ -52368,7 +52513,7 @@ tools:
           feature_hp_gain: 0
           mechanical_sources: '''SRD 5.2.1 '' + _class_name + '' class table, level '' + text(_class_level) + ''.'''
           spellcasting: _grants
-          resources: []
+          resources: _slot_maxima
           prepared_spells: _prepared
           features: _features
     - set:
@@ -122323,6 +122468,101 @@ tools:
       type: string
       required: false
       default: ''
+  derive_srd_spell_slots:
+    description: Internal. The spell slots a list of class levels gives, from definitions.srd_spell_slots (the
+      Multiclass Spellcaster table, which every spellcasting class's own table agrees with, and Pact Magic). Exports
+      _spell_slots, a list of {id, maximum} for slot levels 1 to 9. Pact Magic's slots count with the others of their
+      level.
+    effects:
+    - set:
+        field: _slot_rules
+        value: definitions.srd_spell_slots
+    - set:
+        field: _slot_whole
+        value: 0
+    - set:
+        field: _slot_half
+        value: 0
+    - set:
+        field: _slot_pact_level
+        value: 0
+    - set:
+        field: _slot_pact_count
+        value: 0
+    - for_each:
+        collection: classes
+        as: _slot_class
+        do:
+        - set:
+            field: _slot_whole
+            value: _slot_whole + _slot_class.level
+          condition: _slot_class.id in _slot_rules.whole_level_classes
+        - set:
+            field: _slot_half
+            value: _slot_half + _slot_class.level
+          condition: _slot_class.id in _slot_rules.half_level_classes
+        - condition: _slot_class.id in _slot_rules.pact_magic
+          on_true:
+          - set:
+              field: _slot_pact_rows
+              value: _slot_rules.pact_magic[_slot_class.id]
+          - set:
+              field: _slot_pact
+              value: _slot_pact_rows[_slot_class.level - 1]
+          - set:
+              field: _slot_pact_level
+              value: _slot_pact.level
+          - set:
+              field: _slot_pact_count
+              value: _slot_pact.slots
+          on_false: []
+    - set:
+        field: _slot_caster_level
+        value: _slot_whole + (_slot_half + 1) // 2
+    - set:
+        field: _slot_rows
+        value: _slot_rules.by_level
+    - set:
+        field: _slot_resources
+        value: _slot_rules.resources
+    - set:
+        field: _spell_slots
+        value: []
+    - for_each:
+        collection: _slot_resources
+        as: _slot_resource
+        do:
+        - set:
+            field: _slot_count
+            value: 0
+        - set:
+            field: _slot_row
+            value: _slot_rows[_slot_caster_level - 1]
+          condition: _slot_caster_level > 0
+        - set:
+            field: _slot_count
+            value: _slot_row[_slot_resource.level - 1]
+          condition: _slot_caster_level > 0
+        - set:
+            field: _slot_count
+            value: _slot_count + _slot_pact_count
+          condition: _slot_resource.level == _slot_pact_level
+        - list_push:
+            list: _spell_slots
+            value:
+              id: _slot_resource.id
+              maximum: _slot_count
+          store_as: _spell_slots
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: classes
+      type: array
+      min_items: 1
+      max_items: 12
+      items:
+        type: object
   derive_srd_class_resource_maxima:
     description: The maximum of each class resource a character's class levels, subclasses and abilities
       give, from definitions.srd_class_resource_maxima. Exports _class_maxima, a list of {id, maximum}, and
