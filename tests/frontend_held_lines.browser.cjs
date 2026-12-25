@@ -22,7 +22,9 @@ const find = (renderer) => projection.surfaces.find((surface) => surface.rendere
 const map = find('coordinate_map');
 const sheet = find('unit_list');
 map.actions = [{ id: 'charm', intent: 'work_charm', label: 'Charm', available: true, spatial_preview: 'segment',
-  bindings: { user: 'actor', at: 'target', charm: 'spell', cost: 'slot' } }];
+  bindings: { user: 'actor', at: 'target', charm: 'spell', cost: 'slot' } },
+{ id: 'poke', intent: 'poke_it', label: 'Poke', available: true, spatial_preview: 'segment',
+  bindings: { user: 'actor', at: 'target' } }];
 sheet.actions = [{ id: 'douse', intent: 'put_out_lamp', label: 'Put out', available: true, bindings: { bearer: 'actor' } }];
 map.data.entities.find(({ id }) => id === 'hero').castable_spells = [
   { spell: 'glow', label: 'Glow', slots: ['free'], targeting: { action: 'charm', self: true } },
@@ -33,9 +35,20 @@ const OPTIONS = [
     status: { text: LAMP, confirm: ASKED } },
   { surface: map.id, action: 'charm', granted: true, asks_gm: false, cost_declared: true, available: true,
     cautions: [{ input: 'charm', value: 'glow', text: WARNING }] },
+  { surface: map.id, action: 'poke', granted: true, asks_gm: false, cost_declared: true, available: true },
 ];
+const OTHER = map.data.entities.find(({ id }) => id !== 'hero').id;
+/** The same fight with a second creature of the player's own on the map. */
+function withAFriend() {
+  const shown = structuredClone(projection);
+  const { entities } = shown.surfaces.find(({ id }) => id === map.id).data;
+  const { castable_spells: _, ...friend } = structuredClone(entities.find(({ id }) => id === 'hero'));
+  entities.push({ ...friend, id: 'friend', position: [15, -10, 0] });
+  shown.player_control.actors.push({ id: 'friend', name: 'Friend' });
+  return shown;
+}
 
-async function open(browser) {
+async function open(browser, shown = projection) {
   const page = loadTolerant(await browser.newPage({ viewport: { width: 1920, height: 1080 } }));
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -74,7 +87,7 @@ async function open(browser) {
       queue_asked: api.queueAsked(), queue_counted: true, characters: [{ id: 'hero', turn: [], options }], shared: [] };
     api.wireControls(); api.initSidebarResize(); api.showSessionView();
     api.renderRulesetPanelProjection(projection); api.renderSidebarState();
-  }, { projection, options: OPTIONS });
+  }, { projection: shown, options: OPTIONS });
   return { page, errors, panel: (id) => page.locator(`.ruleset-panel[data-panel-id="${id}"]`) };
 }
 const launch = () => chromium.launch({ headless: true, args: ['--disable-gpu'],
@@ -154,6 +167,62 @@ test('a charm that may be used on its user is aimed there by one click, and warn
     await token.click();
     assert.equal(await other.locator('.tactical-entity.target').count(), 0);
     assert.deepEqual([...errors, ...again.errors], []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('a target already used, or missed by a click, is never what the next charm goes to', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await launch();
+  try {
+    const { page, errors, panel } = await open(browser, withAFriend());
+    const board = panel(map.id);
+    const strip = board.locator('.map-commit-strip');
+    const ready = (charm) => board.locator(`[data-tactical-action="charm"][data-cast-spell="${charm}"]`).first().click();
+    const poke = () => board.locator('[data-tactical-action="poke"]').first().click();
+    const pick = (id) => board.locator(`[data-tactical-entity="${id}"]`).first().click();
+    const aimed = () => board.locator('.tactical-entity.target').evaluateAll((nodes) => nodes.map((node) => node.dataset.tacticalEntity));
+    const act = async (id) => {
+      const before = (await composed(page)).length;
+      await strip.locator(`[data-panel-action-id="${id}"]:not([disabled]):not([aria-disabled="true"])`).click();
+      await page.waitForFunction((count) => window.composed.length > count, before);
+      return (await composed(page)).at(-1).at(-1).selection.target;
+    };
+    // The card aims at its user by itself.
+    await ready('glow');
+    await board.locator('[data-tactical-self]').click();
+    assert.deepEqual(await aimed(), ['hero']);
+    assert.equal(await act('charm'), 'hero');
+    // Used, so the next one is aimed anew.
+    assert.deepEqual(await aimed(), [], 'after the charm went');
+    await ready('glow');
+    assert.deepEqual(await aimed(), [], 'the same charm again');
+    // A creature the player controls too is a target here, not a change of who acts.
+    await pick('friend');
+    assert.deepEqual(await aimed(), ['friend']);
+    assert.deepEqual(await board.locator('.tactical-entity.actor').evaluateAll((nodes) => nodes.map((node) => node.dataset.tacticalEntity)), ['hero']);
+    // A charm that can't be aimed at its user: the click there lets the older target go, and says so.
+    await ready('sting');
+    assert.equal(await board.locator('[data-tactical-self]').count(), 0);
+    await pick(OTHER);
+    assert.deepEqual(await aimed(), [OTHER]);
+    await pick('hero');
+    assert.deepEqual(await aimed(), []);
+    await strip.getByText('Your own character wasn’t picked as the target.').waitFor();
+    if (shots) await board.screenshot({ path: path.join(shots, 'picked-nobody.png') });
+    // An ordinary action keeps its target for the next one, but a charm doesn't take it over.
+    await poke();
+    await pick(OTHER);
+    assert.equal(await act('poke'), OTHER);
+    assert.deepEqual(await aimed(), [OTHER], 'to poke again');
+    await ready('sting');
+    assert.deepEqual(await aimed(), [], 'a charm after the poke');
+    // Picked before the charm and not used yet, it stays.
+    await poke();
+    await pick(OTHER);
+    await ready('sting');
+    assert.deepEqual(await aimed(), [OTHER]);
+    assert.deepEqual(errors, []);
   } finally {
     await browser.close();
   }

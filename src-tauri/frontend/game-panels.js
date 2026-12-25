@@ -55,6 +55,7 @@
     tacticalSelection,
     tacticalSelectionGuidance,
     lostTargetNote,
+    targetUsed,
     tacticalWorldPoint,
     updateTacticalPreviewDisplay,
     wireTacticalGrid,
@@ -73,6 +74,7 @@
     'tacticalSelection',
     'tacticalSelectionGuidance',
     'lostTargetNote',
+    'targetUsed',
     'tacticalWorldPoint',
     'updateTacticalPreviewDisplay',
     'wireTacticalGrid',
@@ -3726,6 +3728,7 @@
                 ? `Queued ${mapCommitLabel(surface, action)}`
                 : button.dataset.queueNote || `Queued ${named || action.label || action.id}`,
             };
+            if (['tactical_grid', 'coordinate_map'].includes(surface.renderer)) targetUsed(surface, action);
             return;
           }
           // Streamed mechanics can advance after the last full campaign refresh.
@@ -3761,6 +3764,8 @@
           if (receipt.status === 'committed') controllers.tutorials?.notify('action-committed', sessionId);
           if (selectedActivityMatches(activity)) clearPanelRecovery();
           if (receipt.status !== 'failed' && surface.renderer === 'inventory') state.equipmentDrafts?.clear();
+          if (receipt.status !== 'failed' && ['tactical_grid', 'coordinate_map'].includes(surface.renderer))
+            targetUsed(surface, action);
           selectedStatus(
             activity,
             receipt.status === 'failed' ? 'Panel action failed' : 'Panel action completed',
