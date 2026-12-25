@@ -7,13 +7,18 @@ use sylvia_engine::spatial::{
     AdmittedSpatialScene,
 };
 
-/// A 100 by 100 map, 20 high, with boxes 0.8 wide and 6 high at `bodies`.
+/// A 100 by 100 map, 20 high, with bodies 0.8 wide and 6 high at `bodies`: boxes, or
+/// round ones for an id that begins with `round`.
 fn scene(bodies: &[(&str, [f64; 3])], geometry: &[Json]) -> AdmittedSpatialScene {
     let entities: Vec<Json> = bodies
         .iter()
         .map(|(id, position)| {
+            let footprint = match id.starts_with("round") {
+                true => json!({"kind": "circle", "radius": 0.4}),
+                false => json!({"kind": "box", "half_extents": [0.4, 0.4]}),
+            };
             json!({"id": id, "map_id": "field", "position": position,
-                   "footprint": {"kind": "box", "half_extents": [0.4, 0.4]}, "height": 6, "facing": [1, 0],
+                   "footprint": footprint, "height": 6, "facing": [1, 0],
                    "active": true, "movement": "blocking", "visibility": "opaque", "metadata": {}})
         })
         .collect();
@@ -219,6 +224,27 @@ fn a_place_is_as_high_as_asked_and_leaves_out_the_geometry_named() {
     assert_eq!(why(&ask(&scene, inside, query.clone())), "origin");
     query["without_geometry"] = json!(["beam", "wall"]);
     assert_eq!(place(&ask(&scene, inside, query)), [52.5, 47.5, 0.0]);
+}
+
+#[test]
+fn round_bodies_and_pillars_are_measured_as_round() {
+    let pillar = |id: &str, center: [f64; 3], radius: f64| {
+        let mut pillar = solid(id, [0.0; 3], [1.0; 3]);
+        pillar["volume"] = json!({"kind": "cylinder", "center": center, "radius": radius, "height": 10});
+        pillar
+    };
+    let (far, near) = (pillar("far", [10.0, 10.0, 0.0], 3.0), pillar("near", [52.5, 52.5, 0.0], 2.0));
+    // One far away changes nothing, and neither does a round body on the far side.
+    let bodies = [MOVER, ("round", [20.0, 80.0, 0.0]), ("round-too", [52.5, 47.5, 0.0])];
+    let clear = scene(&bodies, std::slice::from_ref(&far));
+    let blocked = scene(&bodies, &[far, near]);
+    let origin = [50.5, 50.5, 0.0];
+    for mover in ["mover", "round"] {
+        let ask = |scene| ask_for(mover, scene, origin, lattice(5.0, &[]), &[]);
+        assert_eq!(place(&ask(&clear)), [52.5, 52.5, 0.0], "{mover}");
+        // The pillar fills the nearest square and the round body the next.
+        assert_eq!(place(&ask(&blocked)), [47.5, 52.5, 0.0], "{mover}");
+    }
 }
 
 #[test]
