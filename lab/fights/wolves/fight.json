@@ -261,6 +261,7 @@
     "movement": ["entities", "{turn_of}", "movement_remaining"],
     "left_reach": ["state", "pending_srd_movement", "stage"],
     "reactor": ["state", "pending_srd_movement", "candidates", 0, "actor"],
+    "snap": ["combat", "pending_reaction", "kind"],
     "unfinished": ["state", "pending_srd_action_stack", 0],
     "foe_at": ["state", "spatial_scene", "entities", { "id": "{foe}" }, "position"],
     "hero_at": ["state", "spatial_scene", "entities", { "id": "{hero}" }, "position"],
@@ -300,6 +301,17 @@
   ],
   "turns": [
     {
+      "about": "the bite at someone leaving reach, once it is under way, lands or misses",
+      "when": [{ "value": "{snap}", "is": "opportunity_attack" }],
+      "tool": "resolve_opportunity_attack",
+      "parameters": {
+        "target_is_charmer": false,
+        "fear_source_in_sight": false,
+        "advantage": false,
+        "disadvantage": false
+      }
+    },
+    {
       "about": "a wolf snaps at someone leaving its reach",
       "each": ["foe"],
       "when": [
@@ -329,17 +341,6 @@
         "actor_can_see_target": true,
         "target_can_see_actor": true,
         "take_reaction": false
-      }
-    },
-    {
-      "about": "that bite lands or misses",
-      "when": [{ "value": "{left_reach}", "is": "attack" }],
-      "tool": "resolve_opportunity_attack",
-      "parameters": {
-        "target_is_charmer": false,
-        "fear_source_in_sight": false,
-        "advantage": false,
-        "disadvantage": false
       }
     },
     {

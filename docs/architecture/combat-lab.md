@@ -35,6 +35,10 @@ calls that set it up, the enemy's rules, the endings and a picture of it. `crate
 format. The Lab's code names no Ruleset, creature, spell or tool, so another fight, or another
 Ruleset's, needs no code.
 
+The fight's `names` say where in the Ruleset's state its rules read. A field the rules don't keep would
+read as empty, and the enemies would stand still with no error. So a fight isn't made when it reads a
+field its Ruleset's `state_kinds` don't declare, or compares one with a value it can never have.
+
 `turns` is an ordered list of rules. When the page asks for the response to a saved player action,
 the Lab takes the first rule whose `when` holds and whose call the Ruleset accepts, saves it as the
 Game Master's action, reads the state again, and goes on until no rule applies. A rule `each` of the
@@ -70,6 +74,9 @@ blocks in the page stay refused. `tests/lab_server.cjs` has the whole policy, an
 ## What keeps it the same
 
 - `cargo xtask browser-check`, in `lint`: the crates the page runs compile for it. No C compiler.
+- `crates/sylvia-lab/tests/fights.rs`, in `tests-sylvia-lab`, which every change to a Ruleset's data runs:
+  each fight is made on the rules as they are, and each of its enemies does something in each of two
+  rounds. No browser and no C compiler.
 - `check.sh --part lab`: builds the page, plays whole fights on it in a browser using only the
   controls it offers (`tests/lab_play.cjs`), which must reach a win and a loss with nothing refused
   but for the causes the try-everything record already holds.
