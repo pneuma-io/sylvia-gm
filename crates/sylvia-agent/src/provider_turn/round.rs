@@ -5,12 +5,13 @@ use super::decisions as d;
 use super::state::{ProviderTurnState, ShownRefusal, ToolCallAssembly};
 use crate::json_map::truthy;
 use crate::provider_session::context::{ProviderSessionAdapter, SessionProviderInput};
-use crate::provider_session::control_texts::engine_turn_control_message;
+use crate::provider_session::control_texts::{automatic_step_left_message, engine_turn_control_message};
 use crate::provider_session::tagged::Tagged;
 use crate::provider_session::tools::{
     guidance_value, provider_tools, ToolAliases, CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT,
 };
 use crate::refusals::rejected_with;
+use crate::stateless_mcp::listing::OPEN_QUESTION_CATEGORY;
 use crate::stateless_mcp::{action_sequence_model_tools, ModelMechanicsTool};
 use indexmap::{IndexMap, IndexSet};
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
@@ -134,11 +135,18 @@ pub async fn prepare_round_catalog(
             }
         }
     }
-    if state.locals.participant_ooc_only {
-        state
-            .locals
-            .current_catalog
-            .retain(|tool| matches!(tool.category.as_str(), "reference" | "narrative_state"));
+    let question_open =
+        state.locals.current_catalog.iter().any(|tool| tool.category == OPEN_QUESTION_CATEGORY);
+    state.locals.open_question = if question_open {
+        let campaign_id = state.locals.campaign_id.clone();
+        owner.open_question(&campaign_id).await?
+    } else {
+        None
+    };
+    if state.locals.participant_ooc_only || question_open {
+        state.locals.current_catalog.retain(|tool| {
+            matches!(tool.category.as_str(), "reference" | "narrative_state" | OPEN_QUESTION_CATEGORY)
+        });
     }
     if input.control.cancelled() {
         return Err(cancelled());
@@ -150,6 +158,12 @@ pub async fn prepare_round_catalog(
         .filter(|tool| tool.model_behavior == ModelToolBehavior::RequiredEngineTransition)
         .cloned()
         .collect();
+    state.obligations.automatic_step_left_to_gm = if required.is_empty() {
+        false
+    } else {
+        let dropped = owner.dropped_last(&state.locals.campaign_id).await?;
+        dropped.is_some_and(|dropped| required.iter().any(|tool| tool.name == dropped))
+    };
     state.locals.required_transitions = required;
     if !state.locals.required_transitions.is_empty()
         && state.locals.provider_round == 0
@@ -248,7 +262,9 @@ pub async fn prepare_provider_round(
     assign_tools(state, &model_catalog)?;
     state.locals.decision_boundary = None;
     let campaign_id = state.locals.campaign_id.clone();
-    if !state.locals.participant_ooc_only {
+    // An open question is the player's, whoever's turn it is: the reply is only words until then.
+    let question_open = state.locals.open_question.is_some();
+    if !state.locals.participant_ooc_only && !question_open {
         let boundary = if d::exchange_has_committed_work(state) {
             owner.model_decision_boundary(&campaign_id).await?
         } else {
@@ -256,7 +272,7 @@ pub async fn prepare_provider_round(
         };
         state.locals.decision_boundary = boundary;
     }
-    if d::saved_gm_boundary_should_be_read(state) {
+    if !question_open && d::saved_gm_boundary_should_be_read(state) {
         // An already active private game must resume its GM decision before narration.
         let (_, private_boundary) = owner.model_context_snapshot(&campaign_id).await?;
         if let Some(private_boundary) =
@@ -418,11 +434,14 @@ pub async fn prepare_provider_round(
     adapter.provider().set_audit_context(&audit);
     let inference = state.locals.messages.clone();
     state.locals.inference_messages = inference;
-    if d::engine_transition_needs_review(state) {
-        if let Some(control) = engine_turn_control_message(&state.locals.aliases) {
-            state.locals.inference_messages.push(Tagged::plain(control));
-        }
-    }
+    let control = if d::engine_transition_needs_review(state) {
+        engine_turn_control_message(&state.locals.aliases)
+    } else if state.obligations.automatic_step_left_to_gm {
+        automatic_step_left_message(&state.locals.aliases)
+    } else {
+        None
+    };
+    state.locals.inference_messages.extend(control.map(Tagged::plain));
     Ok(())
 }
 

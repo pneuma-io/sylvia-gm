@@ -16,6 +16,7 @@ pub fn buffered_narration_is_settled(state: &ProviderTurnState) -> bool {
 pub fn required_transition_can_run(state: &ProviderTurnState) -> bool {
     !state.locals.required_transitions.is_empty()
         && !state.obligations.engine_transition_review_pending
+        && !state.obligations.automatic_step_left_to_gm
         && !story_goes_back(state)
 }
 
@@ -26,7 +27,9 @@ pub fn story_goes_back(state: &ProviderTurnState) -> bool {
 
 pub fn actor_decision_can_be_requested(state: &ProviderTurnState) -> bool {
     !state.obligations.engine_transition_review_pending
+        && !state.obligations.automatic_step_left_to_gm
         && !state.locals.participant_ooc_only
+        && state.locals.open_question.is_none()
         && !story_goes_back(state)
 }
 
