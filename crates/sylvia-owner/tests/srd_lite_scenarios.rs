@@ -14759,7 +14759,7 @@ fn a_player_drops_prone_crawls_and_stands_up() {
             press("drop-prone", done(json!(["prone"]), 30)),
             step(
                 "I crawl around it.",
-                vec![bram_walks_to(0.0, 5)],
+                vec![bram_walks_to(0.0, 5.0)],
                 J::Array(on_the_ground("bram", json!(["prone"]), 20).to_vec()),
             ),
             press(
