@@ -11,6 +11,9 @@
 //! authoring check themselves; they move onto `check_package` next, after which no caller runs
 //! a rule on its own.
 //!
+//! [`check_shipped_pack`] holds the characters shipped with the app to their ruleset; only
+//! `cargo xtask ruleset check` runs it.
+//!
 //! The rules are listed in [`RULES`]. Each finding's `code` is its rule's code. A rule reads only
 //! what the package declares; nothing here names a ruleset, a tool or a campaign.
 
@@ -20,14 +23,18 @@ mod rules;
 pub mod rules_controls;
 mod rules_item_names;
 mod rules_resources;
+mod shipped_characters;
 pub mod state_draft;
 
 pub use rules::{input_schema, resolved_runtime_tools};
+pub use shipped_characters::{check_shipped_pack, is_character_of};
 
 use crate::package_runtime::PACKAGE_RUNTIME_PATH;
 use locate::LineIndex;
 use sylvia_domain::error::RulesetDiagnostic;
-use sylvia_domain::package_archive::AdmittedPackageArchive;
+use sylvia_domain::package_archive::{AdmittedPackageArchive, ArchiveFile};
+use sylvia_domain::package_library::PackageManifest;
+use sylvia_domain::player_changes::{parse_player_changes, PLAYER_CHANGES_PATH};
 
 /// The record file of a package's source (`package-record.json`), which record findings name.
 /// In an installed archive the record is the package's entry in `manifest.json`.
@@ -174,6 +181,18 @@ pub const RULES: &[Rule] = &[
         requires: "an item's name has {count} at most once and no other placeholder",
     },
     Rule {
+        code: "shipped_item_unnamed",
+        requires: "every item a shipped character carries has a name in the ruleset's Inventory panel",
+    },
+    Rule {
+        code: "shipped_item_amount",
+        requires: "a shipped character carries an amount as an item and its count, not as an item of its own",
+    },
+    Rule {
+        code: "shipped_item_uncounted",
+        requires: "every item a shipped character carries has a count",
+    },
+    Rule {
         code: "resource_invalid",
         requires: "a resource is an integer field (or a map of integers) of a declared kind, refreshed at turn start \
                    and refilled from other resources that aren't refilled, each entry one that can be reached, and \
@@ -205,6 +224,10 @@ pub const RULES: &[Rule] = &[
         requires: "a resource refreshed at turn start holds a field no other kind uses for something else",
     },
     Rule {
+        code: "player_changes_invalid",
+        requires: "ui/player-changes.json lists at most 20 versions, newest first, each with one to five plain lines",
+    },
+    Rule {
         code: "state_kind_schema_outside_kind",
         requires: "a participant artifact's entity_state_schema fits within the kind its entity_kind names",
     },
@@ -227,8 +250,28 @@ pub fn check_package(admitted: &AdmittedPackageArchive) -> Vec<RulesetDiagnostic
             locate_lines(&mut found, PACKAGE_RUNTIME_PATH, text);
         }
         findings.extend(found);
+        findings.extend(player_changes_findings(admitted, index, manifest));
     }
     order(dedupe(findings))
+}
+
+/// What is wrong with a package's lines about what each version changes for the player.
+fn player_changes_findings(
+    admitted: &AdmittedPackageArchive,
+    index: usize,
+    manifest: &PackageManifest,
+) -> Vec<RulesetDiagnostic> {
+    let file = |file: &&ArchiveFile| file.manifest == index && file.file.path() == PLAYER_CHANGES_PATH;
+    let Some(bytes) = admitted.files.iter().find(file).and_then(|file| admitted.read_file(file).ok()) else {
+        return Vec::new();
+    };
+    let faults = parse_player_changes(&bytes, &manifest.version).err().unwrap_or_default();
+    let finding = |fault| RulesetDiagnostic {
+        code: "player_changes_invalid".into(),
+        package_id: Some(manifest.package_id.clone()),
+        ..fault
+    };
+    faults.into_iter().map(finding).collect()
 }
 
 /// How many calls of each package ask the called tool for a name `runtime_export_name_unknown` can't
@@ -322,3 +365,5 @@ mod tests;
 mod tests_controls;
 #[cfg(test)]
 mod tests_resources;
+#[cfg(test)]
+mod tests_shipped_characters;

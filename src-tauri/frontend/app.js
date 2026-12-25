@@ -96,6 +96,7 @@ const SylviaGMFrontend = (() => {
     installSelectedPackage,
     previewRulesetFile,
     previewSelectedCharacterCard,
+    editCharacterNote,
     renderCharacterCardPreview,
     refreshRulesetBrowser,
     selectRulesetPackage,
@@ -103,6 +104,7 @@ const SylviaGMFrontend = (() => {
     updateRulesetCompareButton,
   } = window.SylviaRulesetBrowser;
   const { initSavedCharacterControls } = window.SylviaSavedCharacters;
+  const { initLorebookControls } = window.SylviaLorebooks;
   const { openBuilderChat, refreshCampaignIndex, refreshNavigationIndexes, showHome } = window.SylviaCampaignIndex;
   const { gamePanels, panelWindowBridge } = window.SylviaGamePanels;
   const { followStoryLatest, openCampaign } = window.SylviaSessionView;
@@ -128,6 +130,7 @@ const SylviaGMFrontend = (() => {
     saveReusableCampaignPlan,
     showConstructionPanel,
     startCreationSubflow,
+    updateCampaignLorebooks,
     updateCampaignPartyActionAvailability,
     updateCharacterProfileControls,
     updateConstructionCompatibility,
@@ -469,6 +472,7 @@ const SylviaGMFrontend = (() => {
       void previewSelectedCharacterCard();
     });
     $('character-card-preview-item').addEventListener('change', renderCharacterCardPreview);
+    $('character-card-preview-note-text').addEventListener('input', editCharacterNote);
     $('confirm-character-card-btn').addEventListener('click', () => {
       void confirmSelectedCharacterCard();
     });
@@ -478,6 +482,7 @@ const SylviaGMFrontend = (() => {
       $('character-card-preview').hidden = true;
     });
     initSavedCharacterControls();
+    initLorebookControls();
     $('repair-import-btn').addEventListener('click', () => {
       void startImportRepair();
     });
@@ -807,6 +812,7 @@ const SylviaGMFrontend = (() => {
       persistSelectedPendingParty();
       updateCampaignPartyActionAvailability();
       updateReusableLibraryDeleteControls();
+      updateCampaignLorebooks();
     });
     initStarterCharacterControls();
     initNoRulesetPartyControls();

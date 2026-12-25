@@ -2,13 +2,14 @@
 //!
 //! A campaign keeps its own copy of a character, but reads the picture from the kept file
 //! ([`crate::character_card_import`]), and so does a Character File made from the character. So the
-//! file stays while one of them shows the picture, or while another character from it is saved. It
-//! goes with the last of them: each deletion ends in [`release_import_original`].
+//! file stays while one of them shows the picture, or while another character or lorebook from it is
+//! saved. It goes with the last of them: each deletion releases it ([`release_leaving`]).
 
 use crate::character_card_import::{is_hex64, preview_root, read_pending_preview, ORIGINALS, ORIGINALS_LOCK};
 use crate::character_profiles::{
     is_profile_id, library_names, library_root, load_character_profile, FILES, IMPORTED_ART, LIBRARY, LOCK,
 };
+use crate::lorebook_library::is_saved_from;
 use crate::reusable_library_deletion::{delete_exact_library_entry, lexists, validated_library_entry};
 use crate::reusable_participants::{keep_pictures, shows_picture};
 use crate::workspace_files::os_error;
@@ -46,24 +47,33 @@ pub fn delete_character_profile(
         keep_pictures(storage_root, artifact_id, &art)?;
     }
     if let Some(digest) = character.profile["import_source"]["sha256"].as_str() {
-        release(storage_root, digest, artifact_id, in_a_campaign)?;
+        release_leaving(storage_root, digest, artifact_id, in_a_campaign)?;
     }
     let _guard = LOCK.lock().unwrap_or_else(PoisonError::into_inner);
     delete_exact_library_entry(storage_root, LIBRARY, artifact_id, &FILES)
 }
 
-/// Remove the kept file with this checksum unless a saved character, a Character File or a campaign
-/// (`in_a_campaign`) still needs it.
+/// Remove the kept file with this checksum unless a saved character or lorebook, a Character File or a
+/// campaign (`in_a_campaign`) still needs it.
 pub fn release_import_original(storage_root: &Path, digest: &str, in_a_campaign: bool) -> DomainResult<()> {
-    release(storage_root, digest, "", in_a_campaign)
+    release_leaving(storage_root, digest, "", in_a_campaign)
 }
 
-/// [`release_import_original`] while the character `leaving` is being deleted.
-fn release(storage_root: &Path, digest: &str, leaving: &str, in_a_campaign: bool) -> DomainResult<()> {
+/// [`release_import_original`] while the character or lorebook `leaving` is being deleted.
+pub(crate) fn release_leaving(
+    storage_root: &Path,
+    digest: &str,
+    leaving: &str,
+    in_a_campaign: bool,
+) -> DomainResult<()> {
+    if !is_hex64(digest) {
+        return Ok(());
+    }
     let _guard = ORIGINALS_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
     if in_a_campaign
         || shows_picture(storage_root, &format!("{IMPORTED_ART}{digest}"))
         || another_character_from(storage_root, digest, leaving)?
+        || is_saved_from(storage_root, digest, leaving)?
     {
         return Ok(());
     }

@@ -4,11 +4,14 @@
 
 use serde_json::json;
 use std::path::{Path, PathBuf};
-use sylvia_app::character_card_import::{confirm_card_preview, imported_portrait, stage_card_preview};
+use sylvia_app::character_card_import::{
+    confirm_card_preview, confirm_lorebook_preview, imported_portrait, stage_card_preview,
+};
 use sylvia_app::character_chat::{chat_projection, create_chat, CreateChat};
 use sylvia_app::character_deletion::{delete_character_profile, picture_original, release_import_original};
+use sylvia_app::lorebook_library::{delete_lorebook, started_with_lore};
 use sylvia_app::reusable_participants::kept_picture;
-use sylvia_base::{b64, Json};
+use sylvia_base::{b64, Json, JsonMap};
 
 struct Folder(PathBuf);
 impl Drop for Folder {
@@ -38,7 +41,7 @@ impl Folder {
 
     fn import(&self, file: &Json, item: Option<usize>) -> Json {
         let digest = self.preview(file)["source_sha256"].as_str().unwrap().to_owned();
-        confirm_card_preview(&self.storage(), &digest, item).unwrap()["profile"].clone()
+        confirm_card_preview(&self.storage(), &digest, item, None).unwrap()["profile"].clone()
     }
 
     fn delete(&self, character: &Json, in_a_campaign: bool) -> bool {
@@ -136,13 +139,63 @@ fn a_file_of_two_personas_stays_until_both_are_deleted() {
         "default_persona": null,
     });
     let digest = folder.preview(&personas)["source_sha256"].as_str().unwrap().to_owned();
-    let [first, second] = [0, 1]
-        .map(|item| confirm_card_preview(&folder.storage(), &digest, Some(item)).unwrap()["profile"].clone());
+    let [first, second] = [0, 1].map(|item| {
+        confirm_card_preview(&folder.storage(), &digest, Some(item), None).unwrap()["profile"].clone()
+    });
     assert!(folder.delete(&first, false));
     let kept = format!("character-card-imports/{digest}/source.bin");
     assert!(folder.files().contains(&kept), "the other persona still has its file");
     assert!(folder.delete(&second, false));
     assert_eq!(folder.files(), Vec::<String>::new());
+}
+
+/// The file saved as a lorebook under this name.
+fn import_lorebook(folder: &Folder, name: &str) -> Json {
+    let file =
+        json!({"entries": {"0": {"uid": 0, "comment": "The bell", "content": "It rings at low tide."}}});
+    let digest = folder.preview(&file)["source_sha256"].as_str().unwrap().to_owned();
+    confirm_lorebook_preview(&folder.storage(), &digest, name).unwrap()["lorebook"].clone()
+}
+
+#[test]
+fn a_deleted_lorebook_leaves_nothing_once_no_other_came_from_its_file() {
+    let folder = Folder::new("lorebook");
+    folder.import(&tamsin(), None);
+    let before = folder.files();
+    let [first, second] = ["Saltmarsh", "Low Tide"].map(|name| import_lorebook(&folder, name));
+    let delete = |book: &Json| {
+        let (id, sha) = (book["id"].as_str().unwrap(), book["content_sha256"].as_str().unwrap());
+        delete_lorebook(&folder.storage(), id, sha, &format!("permanently delete {id}")).unwrap()
+    };
+    assert!(delete(&first));
+    let kept = folder.files().iter().filter(|file| file.starts_with("character-card-imports/")).count();
+    assert_eq!(kept, 4, "the character's file and the other lorebook's, two parts each");
+    assert!(delete(&second));
+    assert_eq!(folder.files(), before);
+    assert!(!delete(&second), "already gone");
+}
+
+/// A Start that was interrupted goes on without the lore of what the player has deleted since.
+#[test]
+fn an_interrupted_start_begins_without_a_deleted_lorebook() {
+    let folder = Folder::new("start");
+    let mut card = tamsin();
+    card["data"]["data"]["character_book"] =
+        json!({"entries": [{"keys": ["ferry"], "content": "It leaks."}]});
+    let (character, book) = (folder.import(&card, None), import_lorebook(&folder, "Saltmarsh"));
+    let input = json!({"lorebooks": [
+        {"character_id": character["id"], "content_sha256": character["content_sha256"]},
+        {"lorebook_id": book["id"], "content_sha256": book["content_sha256"]},
+    ]});
+    let input: JsonMap = input.as_object().unwrap().clone();
+    let lore = || started_with_lore(&folder.storage(), &input).unwrap().len();
+    assert_eq!(lore(), 2);
+    folder.delete(&character, false);
+    assert_eq!(lore(), 1);
+    let id = book["id"].as_str().unwrap();
+    let sha = book["content_sha256"].as_str().unwrap();
+    delete_lorebook(&folder.storage(), id, sha, &format!("permanently delete {id}")).unwrap();
+    assert_eq!(lore(), 0);
 }
 
 #[test]

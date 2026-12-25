@@ -26,11 +26,6 @@
       (/** @type {JsonRecord} */ item) => item.kind === 'character_profile',
     );
   }
-  async function refreshSavedCharacters() {
-    if (state.bridge?.campaign_creation_catalog)
-      state.campaignCreationCatalog = (await state.bridge.campaign_creation_catalog()) || [];
-    renderSavedCharacters();
-  }
   function renderSavedCharacters() {
     const list = $('saved-characters-list');
     $('saved-characters').hidden = !savedCharacters().length;
@@ -89,5 +84,5 @@
   }
 
   // ---- Public API ----
-  window.SylviaSavedCharacters = { initSavedCharacterControls, refreshSavedCharacters, renderSavedCharacters };
+  window.SylviaSavedCharacters = { initSavedCharacterControls, renderSavedCharacters };
 })();

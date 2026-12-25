@@ -15,15 +15,18 @@ use crate::card_shape::{
     asset_uri, read_cards, saved_name, usable_text, Card, MARINARA_CHARACTER, MARINARA_PERSONA,
 };
 use crate::character_profiles::{
-    load_character_profile, parse_json_within, save_character_profile, validate_character_profile,
-    PlayerLooks, IMPORTED_ART, MAX_PROFILE_BYTES, PORTRAIT_URI,
+    is_saved_by, load_character_profile, parse_json_within, save_character_profile,
+    validate_character_profile, PlayerLooks, IMPORTED_ART, LINKED_LOREBOOK, LOREBOOK_ENTRIES,
+    MAX_PROFILE_BYTES, PORTRAIT_URI,
 };
+use crate::lorebook::is_lorebook;
+use crate::lorebook_library::{is_saved_from, preview_lorebook, save_lorebook};
 use crate::reusable_library_deletion::{is_link_or_reparse, validate_owned_files};
 use crate::workspace_files::os_error;
 use std::borrow::Cow;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{text, Json, JsonMap};
 use sylvia_domain::json_read::same_value;
@@ -33,11 +36,15 @@ use sylvia_domain::{DomainError, DomainResult};
 pub const MAX_PENDING_PREVIEWS: usize = 64;
 /// The summary an imported card gets: a placeholder, not a description of the character.
 pub const IMPORTED_SUMMARY: &str = "Imported character source; explicit target adaptation required.";
+/// What a player is told when a file held something that looks like a key.
+pub(crate) const KEY_LEFT_OUT: &str =
+    "This file holds something that looks like a key or password. Sylvia left it \
+    out of its own copy. Your file still has it, so take it out before you share the file.";
 /// One staging or confirmation at a time in this process.
 static PREVIEW_LOCK: Mutex<()> = Mutex::new(());
 /// The kept files, by checksum.
 pub(crate) const ORIGINALS: &str = "character-card-imports";
-/// Held from keeping a file until its character is saved, and while an unneeded one is removed.
+/// Held from keeping a file until its character or lorebook is saved, and while an unneeded one is removed.
 pub(crate) static ORIGINALS_LOCK: Mutex<()> = Mutex::new(());
 
 /// The lorebook entry fields a saved character has a place for.
@@ -91,6 +98,8 @@ pub struct CardPreview {
     pub profile: JsonMap,
     pub source_sha256: String,
     pub conversion: Report,
+    /// The character's note in the file. No part of `profile`: the player reads it first.
+    pub note: Option<String>,
     /// The bytes to keep when they aren't the file's own: a copy without its keys.
     kept: Option<Arc<Vec<u8>>>,
 }
@@ -118,12 +127,12 @@ fn setdefault<'a>(profile: &'a mut JsonMap, key: &str, empty: Json) -> &'a mut J
 /// The file's one character converted to an unbound profile, validated, with its report. Nothing is
 /// executed, fetched or stored.
 pub fn preview_character_card(source: &[u8]) -> DomainResult<CardPreview> {
-    preview_item(source, None)
+    preview_item(source, None, None)
 }
 
-/// The character at `item`, or the only one.
-fn preview_item(source: &[u8], item: Option<usize>) -> DomainResult<CardPreview> {
-    let mut previews = preview_characters(source)?;
+/// The character at `item`, or the only one, with its `note` as the player left it.
+fn preview_item(source: &[u8], item: Option<usize>, note: Option<&str>) -> DomainResult<CardPreview> {
+    let mut previews = previews_with(source, note.map(|note| (item.unwrap_or(0), note)))?;
     match item {
         Some(item) if item < previews.len() => Ok(previews.swap_remove(item)),
         None if previews.len() == 1 => Ok(previews.swap_remove(0)),
@@ -138,6 +147,11 @@ fn preview_item(source: &[u8], item: Option<usize>) -> DomainResult<CardPreview>
 
 /// Every character in the file, each converted and validated.
 pub fn preview_characters(source: &[u8]) -> DomainResult<Vec<CardPreview>> {
+    previews_with(source, None)
+}
+
+/// Every character in the file. The one `note` names has that text as its note, in its description.
+fn previews_with(source: &[u8], note: Option<(usize, &str)>) -> DomainResult<Vec<CardPreview>> {
     let CardFile { kept, container, value, dual, key_removed, mut picture } = read_card_file(source)?;
     let digest = sha256_hex(&kept);
     let byte_count = kept.len();
@@ -147,7 +161,11 @@ pub fn preview_characters(source: &[u8]) -> DomainResult<Vec<CardPreview>> {
     };
     read_cards(value)?
         .into_iter()
-        .map(|card| {
+        .enumerate()
+        .map(|(index, mut card)| {
+            if let Some((_, note)) = note.filter(|(item, _)| *item == index) {
+                card.describe(note)?;
+            }
             let picture = picture.take().or_else(|| card.avatar.as_deref().map(picture_in_address));
             let import_source = serde_json::json!({
                 "sha256": digest, "format": card.format, "container": container, "byte_count": byte_count,
@@ -155,13 +173,10 @@ pub fn preview_characters(source: &[u8]) -> DomainResult<Vec<CardPreview>> {
             let (profile, mut conversion) = fitted(&card, &import_source, dual, picture.as_ref())?;
             if key_removed {
                 conversion.omitted.clear();
-                conversion.warnings.push(
-                    "This file holds something that looks like a key or password. Sylvia left it out of its own \
-                     copy. Your file still has it, so take it out before you share the file."
-                        .into(),
-                );
+                conversion.warnings.push(KEY_LEFT_OUT.into());
             }
-            Ok(CardPreview { profile, source_sha256: digest.clone(), conversion, kept: kept.clone() })
+            let note = card.note().map(str::to_owned);
+            Ok(CardPreview { profile, source_sha256: digest.clone(), conversion, note, kept: kept.clone() })
         })
         .collect()
 }
@@ -317,6 +332,10 @@ fn convert(
         consumed.push(key);
         report.imported.push(key.into());
     }
+    let linked = data.get("extensions").and_then(|extensions| extensions["world"].as_str()).map(text::strip);
+    if let Some(name) = linked.filter(|name| !name.is_empty() && !name.contains('\0')) {
+        p_map["import_source"][LINKED_LOREBOOK] = saved_name(name).into();
+    }
     if !card.aliases.is_empty() {
         p_map.insert("identity".into(), serde_json::json!({"aliases": card.aliases}));
         report.imported.push("other names".into());
@@ -332,6 +351,7 @@ fn convert(
             );
         } else {
             let count = book["entries"].as_array().map_or(0, Vec::len);
+            p_map["import_source"][LOREBOOK_ENTRIES] = count.into();
             report.left_out.push(format!(
                 "Lorebook ({count} entries, too large to save with the character; the kept original has it)"
             ));
@@ -487,7 +507,7 @@ fn other_settings(card: &Card, consumed: &[&str], report: &mut Report) -> JsonMa
     settings
 }
 
-fn lexists(path: &Path) -> bool {
+pub(crate) fn lexists(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok()
 }
 
@@ -594,28 +614,52 @@ fn imported_payload(
     payload
 }
 
-/// The original kept once, then its character saved: the one at `item`, or the file's only one.
+/// The original kept once, then its character saved: the one at `item`, or the file's only one. A
+/// character's note no player has read stays with the other app's settings.
 pub fn save_character_card_import(
     storage_root: &Path,
     operation_id: &str,
     source: &[u8],
     item: Option<usize>,
 ) -> DomainResult<JsonMap> {
-    let preview = preview_item(source, item)?;
-    let source = preview.kept(source);
-    let _guard = ORIGINALS_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    let target = original_path(storage_root, &preview.source_sha256)?;
+    save_with_note(storage_root, operation_id, source, item, None)
+}
+
+/// [`save_character_card_import`], with the character's note as the player left it.
+fn save_with_note(
+    storage_root: &Path,
+    operation_id: &str,
+    source: &[u8],
+    item: Option<usize>,
+    note: Option<&str>,
+) -> DomainResult<JsonMap> {
+    let preview = preview_item(source, item, note)?;
+    let _kept = keep_original(storage_root, &preview.source_sha256, preview.kept(source))?;
+    let saved = save_character_profile(
+        storage_root,
+        operation_id,
+        &canonical_json_bytes(&Json::Object(preview.profile.clone())),
+    )?;
+    Ok(imported_payload(&saved, &preview.source_sha256, &preview))
+}
+
+/// The file's bytes kept once, under their checksum. No kept file is removed while the answer is held:
+/// hold it until what came from the file is saved.
+#[must_use = "the kept file may be removed before anything is saved from it"]
+fn keep_original(storage_root: &Path, digest: &str, source: &[u8]) -> DomainResult<MutexGuard<'static, ()>> {
+    let guard = ORIGINALS_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let target = original_path(storage_root, digest)?;
     if target.exists() {
-        if load_import_original(storage_root, &preview.source_sha256)? != source {
+        if load_import_original(storage_root, digest)? != source {
             return Err(value_error("Original-source conflict"));
         }
     } else {
         let parent = target.parent().expect("a library folder");
         std::fs::create_dir_all(parent).map_err(|error| os_error(&error, parent))?;
         let temporary = crate::plan_bundle::TemporaryDirectory::new(storage_root, ".card-import-")?;
-        let staged = temporary.path.join(&preview.source_sha256);
+        let staged = temporary.path.join(digest);
         std::fs::create_dir(&staged).map_err(|error| os_error(&error, &staged))?;
-        let record = canonical_json_bytes(&source_record(&preview.source_sha256, source.len()));
+        let record = canonical_json_bytes(&source_record(digest, source.len()));
         for (name, data) in [("source.bin", source), ("record.json", record.as_slice())] {
             write_synced(&staged.join(name), data, false)?;
         }
@@ -623,19 +667,14 @@ pub fn save_character_card_import(
             Ok(()) => {}
             // `except FileExistsError`: another save of the same original won the race.
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
-                if load_import_original(storage_root, &preview.source_sha256)? != source {
+                if load_import_original(storage_root, digest)? != source {
                     return Err(value_error("Original-source conflict"));
                 }
             }
             Err(error) => return Err(os_error(&error, &staged)),
         }
     }
-    let saved = save_character_profile(
-        storage_root,
-        operation_id,
-        &canonical_json_bytes(&Json::Object(preview.profile.clone())),
-    )?;
-    Ok(imported_payload(&saved, &preview.source_sha256, &preview))
+    Ok(guard)
 }
 
 pub(crate) fn preview_root(storage_root: &Path) -> DomainResult<PathBuf> {
@@ -666,9 +705,14 @@ fn confirmation(digest: &str, item: Option<usize>) -> String {
 }
 
 /// A prior desktop confirmation verified without creating a profile on a retry.
-fn confirmed_card_result(storage_root: &Path, digest: &str, item: Option<usize>) -> DomainResult<JsonMap> {
+fn confirmed_card_result(
+    storage_root: &Path,
+    digest: &str,
+    item: Option<usize>,
+    note: Option<&str>,
+) -> DomainResult<JsonMap> {
     let original = load_import_original(storage_root, digest)?;
-    let preview = preview_item(&original, item)?;
+    let preview = preview_item(&original, item, note)?;
     let profile_digest = sha256_hex(canonical_json_bytes(&Json::Object(preview.profile.clone())));
     let operation_hash = &sha256_hex(confirmation(digest, item).as_bytes())[..24];
     let profile_id = format!("character-profile-{operation_hash}-{}", &profile_digest[..16]);
@@ -681,13 +725,24 @@ fn retire_pending_preview(storage_root: &Path, digest: &str, source: &[u8]) -> D
     if load_import_original(storage_root, digest)? != source {
         return Err(value_error("Original-source conflict"));
     }
-    match preview_characters(source)?.len() {
-        1 => confirmed_card_result(storage_root, digest, None)?,
-        count => (0..count)
-            .map(|item| confirmed_card_result(storage_root, digest, Some(item)))
-            .find(Result::is_ok)
-            .unwrap_or_else(|| Err(value_error("Pending preview is not confirmed")))?,
-    };
+    if read_card_file(source).is_ok_and(|file| is_lorebook(&file.value)) {
+        if !is_saved_from(storage_root, digest, "")? {
+            return Err(value_error("Pending preview is not confirmed"));
+        }
+        return remove_pending_preview(storage_root, digest, source);
+    }
+    let count = preview_characters(source)?.len();
+    let mut items = (0..count).map(|item| (count > 1).then_some(item));
+    let confirmed = items.try_fold(false, |found, item| {
+        Ok::<_, DomainError>(found || is_saved_by(storage_root, &confirmation(digest, item))?)
+    })?;
+    if !confirmed {
+        return Err(value_error("Pending preview is not confirmed"));
+    }
+    remove_pending_preview(storage_root, digest, source)
+}
+
+fn remove_pending_preview(storage_root: &Path, digest: &str, source: &[u8]) -> DomainResult<()> {
     let target = preview_root(storage_root)?.join(digest);
     if read_pending_preview(&target, digest)? != source {
         return Err(value_error("Pending preview changed; preview the source again"));
@@ -754,17 +809,33 @@ pub fn stage_card_preview(storage_root: &Path, source_path: &Path) -> DomainResu
         return Err(value_error("Select a regular local .json or .png character-card file"));
     }
     let source = read_capped(source_path)?;
+    if suffix.as_deref() == Some("json") {
+        let file_name = source_path.file_stem().map(|name| name.to_string_lossy().into_owned());
+        if let Some(lorebook) = preview_lorebook(&source, &file_name.unwrap_or_default())? {
+            hold_preview(storage_root, &lorebook.source_sha256, &lorebook.kept)?;
+            return Ok(lorebook.reply());
+        }
+    }
     let previews = preview_characters(&source)?;
     let preview = &previews[0];
-    let source = preview.kept(&source);
+    hold_preview(storage_root, &preview.source_sha256, preview.kept(&source))?;
+    let mut reply = preview_reply(preview);
+    if previews.len() > 1 {
+        reply["items"] = previews.iter().map(preview_reply).collect();
+    }
+    Ok(reply.as_object_mut().map(std::mem::take).expect("built as an object"))
+}
+
+/// The file's bytes held until the player confirms or chooses another file.
+fn hold_preview(storage_root: &Path, digest: &str, source: &[u8]) -> DomainResult<()> {
     {
         let _lock = PREVIEW_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let root = preview_root(storage_root)?;
         std::fs::create_dir_all(&root).map_err(|error| os_error(&error, &root))?;
         retire_completed_previews(storage_root, &root)?;
-        let target = root.join(&preview.source_sha256);
+        let target = root.join(digest);
         if lexists(&target) {
-            if read_pending_preview(&target, &preview.source_sha256)? != source {
+            if read_pending_preview(&target, digest)? != source {
                 return Err(value_error("Preview identity conflict"));
             }
         } else {
@@ -777,11 +848,42 @@ pub fn stage_card_preview(storage_root: &Path, source_path: &Path) -> DomainResu
             write_synced(&target, source, true)?;
         }
     }
-    let mut reply = preview_reply(preview);
-    if previews.len() > 1 {
-        reply["items"] = previews.iter().map(preview_reply).collect();
+    Ok(())
+}
+
+/// The previewed lorebook saved under `name`, or a prior confirmation answered again.
+pub fn confirm_lorebook_preview(storage_root: &Path, digest: &str, name: &str) -> DomainResult<JsonMap> {
+    if !is_hex64(digest) {
+        return Err(value_error("Select the exact pending card preview"));
     }
-    Ok(reply.as_object_mut().map(std::mem::take).expect("built as an object"))
+    let _lock = PREVIEW_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let target = preview_root(storage_root)?.join(digest);
+    let pending = lexists(&target);
+    let source = if pending {
+        read_pending_preview(&target, digest)?
+    } else {
+        load_import_original(storage_root, digest)
+            .map_err(|_| value_error("Pending preview unavailable; select and preview the source again"))?
+    };
+    let Some(mut preview) = preview_lorebook(&source, name)? else {
+        return Err(value_error("This file isn't a lorebook"));
+    };
+    let named = text::strip(name);
+    if !named.is_empty() {
+        preview.read.lorebook.name = saved_name(named);
+    }
+    if preview.read.lorebook.name.is_empty() {
+        return Err(value_error("Give the lorebook a name, then save it."));
+    }
+    let _kept = keep_original(storage_root, digest, &source)?;
+    let saved = save_lorebook(storage_root, digest, &preview.read.lorebook)?;
+    if pending {
+        retire_pending_preview(storage_root, digest, &source)?;
+    }
+    let mut reply = JsonMap::new();
+    reply.insert("status".into(), "imported".into());
+    reply.insert("lorebook".into(), saved.catalog_payload());
+    Ok(reply)
 }
 
 /// What the page shows of one character before it is saved.
@@ -797,14 +899,23 @@ fn preview_reply(preview: &CardPreview) -> Json {
         "campaign_ready": false,
         "adaptation_required": true,
     });
+    if let Some(note) = &preview.note {
+        reply["character_note"] = note.as_str().into();
+    }
     PlayerLooks::of(|key| preview.profile.get(key)).add_to(&mut reply);
     reply
 }
 
 /// The exact pending preview imported and its slot retired, or a prior confirmation answered again.
 /// `item` is the character the player chose when the file holds several. Once one is saved the file
-/// is kept, and the others are saved from that.
-pub fn confirm_card_preview(storage_root: &Path, digest: &str, item: Option<usize>) -> DomainResult<JsonMap> {
+/// is kept, and the others are saved from that. `note` is the character's note as the player left it
+/// in the preview, empty when they took it out.
+pub fn confirm_card_preview(
+    storage_root: &Path,
+    digest: &str,
+    item: Option<usize>,
+    note: Option<&str>,
+) -> DomainResult<JsonMap> {
     if !is_hex64(digest) {
         return Err(value_error("Select the exact pending card preview"));
     }
@@ -813,16 +924,15 @@ pub fn confirm_card_preview(storage_root: &Path, digest: &str, item: Option<usiz
         let target = preview_root(storage_root)?.join(digest);
         if lexists(&target) {
             let source = read_pending_preview(&target, digest)?;
-            let result =
-                save_character_card_import(storage_root, &confirmation(digest, item), &source, item)?;
+            let result = save_with_note(storage_root, &confirmation(digest, item), &source, item, note)?;
             retire_pending_preview(storage_root, digest, &source)?;
             result
         } else {
-            let confirmed = confirmed_card_result(storage_root, digest, item).or_else(|error| {
+            let confirmed = confirmed_card_result(storage_root, digest, item, note).or_else(|error| {
                 let kept = item.and_then(|_| load_import_original(storage_root, digest).ok());
                 match kept {
                     Some(kept) => {
-                        save_character_card_import(storage_root, &confirmation(digest, item), &kept, item)
+                        save_with_note(storage_root, &confirmation(digest, item), &kept, item, note)
                     }
                     None => Err(error),
                 }

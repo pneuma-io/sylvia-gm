@@ -134,6 +134,7 @@ test('characters and a persona from other apps are brought in and played with th
           scenario: 'The ferry landing at dusk.',
           first_mes: 'You are the last one tonight, {{user}}.',
           mes_example: '<START>\n{{char}}: Mind the third plank.',
+          extensions: { depth_prompt: { prompt: 'Tamsin never swims.', depth: 4, role: 'system' } },
         }),
       ),
     );
@@ -141,7 +142,10 @@ test('characters and a persona from other apps are brought in and played with th
     await box.scrollIntoViewIfNeeded();
     assert.match(await box.innerText(), /Tamsin Rook/);
     await pictured(page, '#character-card-preview .character-face');
+    const note = page.locator('#character-card-preview-note-text');
+    assert.equal(await note.inputValue(), 'Tamsin never swims.');
     await shot(page, '1-character');
+    await note.fill('Tamsin never swims, and never says why.');
     await save('Saved Tamsin Rook');
 
     // The player's own persona.
@@ -152,6 +156,7 @@ test('characters and a persona from other apps are brought in and played with th
     });
     await page.getByText('Wren — Your persona').waitFor();
     await box.scrollIntoViewIfNeeded();
+    assert.equal(await note.isVisible(), false, 'this file has no note');
     await pictured(page, '#character-card-preview .character-face');
     await shot(page, '2-persona');
     await save('Saved Wren as your persona.');
@@ -177,7 +182,7 @@ test('characters and a persona from other apps are brought in and played with th
 
     // Files that aren't characters are refused in plain words, and nothing is saved.
     for (const [file, content] of /** @type {[string, Buffer | object][]} */ ([
-      ['lorebook.json', { entries: { 0: { uid: 0, key: ['tide'], content: 'The tide turns at noon.' } } }],
+      ['theme.json', { theme: 'Dusk', accent: '#7fa8c9' }],
       ['cut off.png', cardPicture(tamsin, card('Cut Off', {})).subarray(0, 90)],
     ])) {
       const refused = page.waitForResponse(
