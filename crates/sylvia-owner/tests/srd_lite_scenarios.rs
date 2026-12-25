@@ -7588,6 +7588,105 @@ fn sneak_attack_counts_an_ally_beside_the_target_on_the_map() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// Bram, Pip's companion, has fought the wolf and had his turn. That says nothing about Pip: when she
+/// walks away from him her move isn't stopped, and he is offered no Opportunity Attack on her.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn walking_away_from_an_ally_draws_no_attack() {
+    let (rogue, rogue_state) = pip();
+    let (fighter, fighter_state) = ready_member("the-cartographers-wake", 1, "bram", Some("companion"));
+    let result = play(json!({
+        "id": "walk-away-from-ally", "description": "Pip walks away from Bram, her companion.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"pip": rogue_state, "bram": fighter_state}}],
+        "participants": [rogue, fighter],
+        "rolls": [d20(10), d20(18), d20(2)],
+        "steps": [step("I step back from Bram for a clear shot.", vec![
+            sturdy_wolf(),
+            hostile("bram", "wolf-1"),
+            tool("start_group_combat_encounter", json!({
+                "combatants": ["pip", "bram", "wolf-1"],
+                "combat_scenes": [field(vec![body("pip", [0.0, 0.0, 0.0], "humanoid"),
+                                             body("bram", [5.0, 0.0, 0.0], "humanoid"),
+                                             body("wolf-1", [30.0, 0.0, 0.0], "beast")])]})),
+            tool("end_combat_turn", json!({})),
+            tool("move_srd_scene_creature", json!({"actor_state": "pip", "destination": [-10, 0, 0]})),
+            ends_the_fight(),
+        ], json!([
+            committed(1), committed(2), committed(3), committed(4), committed(5),
+            {"subject": "state", "path": [LASTING, "pending_srd_movement"], "equals": null},
+            {"subject": "state", "path": [LASTING, "spatial_scene", "entities", 1, "position"],
+             "equals": [-10.0, 0.0, 0.0]},
+            holds("bram", "reaction_available", json!(true))
+        ]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The wolf Bram has fought still gets its Opportunity Attack when he walks away, though its
+/// recorded attitude names only Pip.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_enemy_with_no_attitude_toward_you_still_strikes_as_you_leave() {
+    let (rogue, rogue_state) = pip();
+    let (fighter, fighter_state) = ready_member("the-cartographers-wake", 1, "bram", None);
+    let mut replies = bram_meets_the_wolf();
+    replies.extend([
+        hostile("wolf-1", "pip"),
+        bram_swings_at_wolf(),
+        tool("move_srd_scene_creature", json!({"actor_state": "bram", "destination": [-10, 0, 0]})),
+        tool(
+            "prepare_srd_coordinate_opportunity",
+            json!({
+            "reactor_state": "wolf-1", "actor_can_see_target": true, "target_can_see_actor": true,
+            "take_reaction": true, "attack_ability": "strength", "attack_modifier": 4,
+            "damage_dice_count": 2, "damage_die_size": "4", "damage_modifier": 2,
+            "damage_type": "piercing"}),
+        ),
+        tool(
+            "resolve_opportunity_attack",
+            json!({
+            "target_is_charmer": false, "fear_source_in_sight": false, "advantage": false,
+            "disadvantage": false}),
+        ),
+        tool("complete_srd_coordinate_movement", json!({"continue_movement": true})),
+        ends_the_fight(),
+    ]);
+    let result = play(json!({
+        "id": "leave-an-enemy", "description": "Bram walks away from a wolf he has fought.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"pip": rogue_state, "bram": fighter_state}}],
+        "participants": [rogue, fighter],
+        "rolls": [d20(15), d20(5), d20(2), d20(1)],
+        "steps": [step("I swing and fall back.", replies, json!([
+            committed(3), committed(4), committed(5), committed(6), committed(7),
+            holds("wolf-1", "last_reaction", json!("opportunity_attack"))
+        ]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Help is no spell, so the effect it leaves on the wolf names nobody as the caster of one.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn help_leaves_an_effect_with_no_spell_caster() {
+    let mut replies = bram_meets_the_wolf();
+    replies.push(tool(
+        "help_srd_attack_action",
+        json!({"actor": "bram", "actor_state": "bram", "target_state": "wolf-1", "target_distance": 5}),
+    ));
+    let (fighter, state) = fighter_of_level(1);
+    let effect = |field: &str, equals: J| json!({"subject": "state", "path": [LASTING, "turn_effects", 0, field], "equals": equals});
+    let result = play(json!({
+        "id": "help-no-spell-caster", "description": "Bram helps whoever strikes the wolf next.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": state}}],
+        "participants": [fighter], "rolls": [d20(15), d20(5)],
+        "steps": [step("I open its guard for the others.", replies, json!([
+            committed(2), effect("spell", json!("help")), effect("caster", json!("bram")),
+            effect("source_caster_id", J::Null)
+        ]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// Bram isn't on the fight's map: the GM names him as the ally beside the wolf.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
@@ -11326,6 +11425,83 @@ fn a_levelled_warlock_gets_their_slots_back_on_a_short_rest() {
         ]))]
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A Barbarian who has every skill on the class's list reaches level 3, where Primal Knowledge adds
+/// one more. The card asks for none, and the level applies without it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_level_with_nothing_left_to_choose_applies() {
+    let (mut hero, mut state) = starter_with("barbarian", "mara", |data, _| {
+        for skill in data["skill_proficiencies"].as_array_mut().unwrap() {
+            if *skill == "insight" {
+                *skill = json!("animal_handling");
+            }
+        }
+    });
+    hero["data"]["level"] = json!(2);
+    hero["data"]["classes"] = json!([{"id": "barbarian", "level": 2}]);
+    state["advancement_target"] = json!(3);
+    for (field, value) in [("max_hp", 23), ("hp", 23)] {
+        state[field] = json!(value);
+    }
+    for pool in ["resources", "resource_maxima"] {
+        state[pool]["hit_die"] = json!(2);
+    }
+    let data = &hero["data"];
+    let level = tool(
+        "level_up_srd_character",
+        json!({
+            "character": "mara", "character_state": "mara", "class_id": "barbarian", "hp_method": "fixed",
+            "choices_summary": "Barbarian 3: Path of the Berserker with Frenzy, a third Rage.",
+            "build": [{
+                "abilities": data["abilities"], "skill_proficiencies": data["skill_proficiencies"],
+                "tool_proficiencies": data["tool_proficiencies"],
+                "weapon_proficiencies": data["weapon_proficiencies"],
+                "weapon_masteries": data["weapon_masteries"],
+                "saving_throw_proficiencies": data["saving_throw_proficiencies"],
+                "armor_class": 14, "speed": 30, "feature_hp_gain": 0,
+                "mechanical_sources": "SRD 5.2.1 Barbarian class table, level 3.",
+                "subclasses": {"barbarian": "berserker"},
+                "spellcasting": [], "prepared_spells": [],
+                "resources": [{"id": "rage", "maximum": 3, "source": "barbarian"}],
+                "features": [{"id": "subclass", "source": "barbarian", "choice": "berserker"},
+                             {"id": "frenzy", "source": "berserker", "choice": "none"},
+                             {"id": "primal_knowledge", "source": "barbarian", "choice": "none left"}]
+            }]
+        }),
+    );
+    let mut ooc = None;
+    let result = play_then(
+        json!({
+            "id": "level-up-nothing-left", "description": "A level with nothing left to choose applies.",
+            "covers": [],
+            "initial_state": [{"key": "entities", "value": {"mara": state}},
+                              {"key": "state", "value": rift_041_state()}],
+            "participants": [hero], "rolls": [],
+            "steps": [
+                {"kind": "gm_turn", "message": "", "replies": [level],
+                 "level_up_choice": {"character": "mara", "level": 3, "class_id": "barbarian",
+                    "hp_method": "fixed", "subclass": "berserker", "subclass_choices": {},
+                    "choices": {"primal_knowledge": []}, "spells": []},
+                 "expect": [
+                    {"subject": "receipt", "path": ["choice", "choice_id"], "equals": "srd-level-up"},
+                    {"subject": "level_up_offers", "path": [0, "classes", 0, "choices", 0, "options"], "equals": []},
+                    {"subject": "level_up_offers", "path": [0, "classes", 0, "choices", 0, "choose"], "equals": 0}]},
+                {"kind": "resolve_choice", "option": "apply", "expect": [
+                    {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                    {"subject": "state", "path": [ENTITIES, "mara", "max_hp"], "equals": 32},
+                    {"subject": "level_up_offers", "path": [], "equals": []}]}
+            ]
+        }),
+        |directory| {
+            passes_startup_check(directory);
+            ooc = Some(last_player_ooc(directory));
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    let Some(ooc) = ooc else { return };
+    assert!(ooc.contains("- Primal Knowledge: nothing left to choose\n"), "{ooc}");
 }
 
 /// The wolf, 5 ft from the player's own bard, and the start of their fight. The bard goes first.
