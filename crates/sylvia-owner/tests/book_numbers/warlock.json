@@ -9,8 +9,8 @@
  "class": "warlock",
  "counts": {
   "headings": 14,
-  "cases": 93,
-  "stated": 69,
+  "cases": 97,
+  "stated": 73,
   "derived": 24,
   "ruled": 0,
   "assumed": 0,
@@ -2007,6 +2007,22 @@
      "math": [
       "mod(cha)+warlock_level==x['temporary_hit_points']"
      ]
+    },
+    {
+     "id": "warlock.fiend_patron.dark_ones_blessing/minimum",
+     "situation": "Drops an enemy; Charisma 3.",
+     "inputs": {
+      "warlock_level": 3,
+      "cha": 3
+     },
+     "expected": {
+      "temporary_hit_points": 1
+     },
+     "basis": "stated",
+     "why": "-4 + 3 is below 1.",
+     "math": [
+      "max(mod(cha)+warlock_level,1)==x['temporary_hit_points']"
+     ]
     }
    ],
    "unsettled": [],
@@ -2217,6 +2233,52 @@
      },
      "basis": "stated",
      "why": "Checks and saves.",
+     "math": []
+    },
+    {
+     "id": "warlock.fiend_patron.dark_ones_own_luck/minimum",
+     "situation": "Charisma 10.",
+     "inputs": {
+      "warlock_level": 6,
+      "cha": 10
+     },
+     "expected": {
+      "uses_total": 1
+     },
+     "basis": "stated",
+     "why": "At least once.",
+     "math": [
+      "max(mod(cha),1)==x['uses_total']"
+     ]
+    },
+    {
+     "id": "warlock.fiend_patron.dark_ones_own_luck/long-rest",
+     "situation": "All uses spent, Charisma 18; Long Rest.",
+     "inputs": {
+      "warlock_level": 6,
+      "cha": 18
+     },
+     "expected": {
+      "uses_left": 4
+     },
+     "basis": "stated",
+     "why": "All of them.",
+     "math": [
+      "max(mod(cha),1)==x['uses_left']"
+     ]
+    },
+    {
+     "id": "warlock.fiend_patron.dark_ones_own_luck/short-rest",
+     "situation": "All uses spent, Charisma 18; Short Rest.",
+     "inputs": {
+      "warlock_level": 6,
+      "cha": 18
+     },
+     "expected": {
+      "uses_left": 0
+     },
+     "basis": "stated",
+     "why": "Long Rest only.",
      "math": []
     }
    ],

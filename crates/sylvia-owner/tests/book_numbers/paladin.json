@@ -9,8 +9,8 @@
  "class": "paladin",
  "counts": {
   "headings": 22,
-  "cases": 101,
-  "stated": 67,
+  "cases": 102,
+  "stated": 68,
   "derived": 34,
   "ruled": 0,
   "assumed": 0,
@@ -704,6 +704,19 @@
      },
      "basis": "stated",
      "why": "No growth.",
+     "math": []
+    },
+    {
+     "id": "paladin.weapon_mastery/not-proficient",
+     "situation": "Tries to choose a kind of weapon without having proficiency with it.",
+     "inputs": {
+      "paladin_level": 1
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Weapons with which you have proficiency.",
      "math": []
     }
    ],

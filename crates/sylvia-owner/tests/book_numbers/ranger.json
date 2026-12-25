@@ -9,8 +9,8 @@
  "class": "ranger",
  "counts": {
   "headings": 22,
-  "cases": 89,
-  "stated": 60,
+  "cases": 91,
+  "stated": 62,
   "derived": 28,
   "ruled": 1,
   "assumed": 0,
@@ -873,7 +873,7 @@
    },
    "numbers": {
     "gain": "one Fighting Style feat, or Druidic Warrior",
-    "druidic_warrior": "two Druid cantrips using Wisdom; one can change on each Ranger level"
+    "druidic_warrior": "two Druid cantrips using Wisdom, which count as Ranger spells; one can change on each Ranger level"
    },
    "cases": [
     {
@@ -922,6 +922,32 @@
      },
      "basis": "stated",
      "why": "Instead of one of the feats.",
+     "math": []
+    },
+    {
+     "id": "ranger.fighting_style/druidic-counts",
+     "situation": "Druidic Warrior; the class the two Druid cantrips count for.",
+     "inputs": {
+      "ranger_level": 2
+     },
+     "expected": {
+      "counts_as": "Ranger spells"
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": []
+    },
+    {
+     "id": "ranger.fighting_style/druidic-replace",
+     "situation": "Druidic Warrior; reaches level 3 and tries to replace both cantrips.",
+     "inputs": {
+      "ranger_level": 3
+     },
+     "expected": {
+      "replaced": 1
+     },
+     "basis": "stated",
+     "why": "One on each Ranger level.",
      "math": []
     }
    ],

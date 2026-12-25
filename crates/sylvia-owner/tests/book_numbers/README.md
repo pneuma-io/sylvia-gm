@@ -1,6 +1,6 @@
 # Book numbers
 
-What the System Reference Document 5.2.1 says each class feature does, level 1 to 20, as worked cases with inputs and expected results. One file per class, for the tests to hold the game to.
+What the System Reference Document 5.2.1 says each class feature does, level 1 to 20, as worked cases with inputs and expected results. One file per class, for the tests to hold the game to, and `general-rules.json` for rules that change what many features do, such as Resistance and falling.
 
 - `expected` is always the book's answer. Where SRD Lite says it differs, the case also has `srd_lite`: what SRD Lite says, and where it says so.
 - `uses_left` is how many uses remain (in `inputs`, before what the case describes; in `expected`, after it). `uses_total` is how many there are when none are spent.
@@ -10,23 +10,24 @@ What the System Reference Document 5.2.1 says each class feature does, level 1 t
 
 ## How complete it is
 
-| Class | Features | Cases | Stated | Derived | Ruled | Features checked | Clauses checked |
-|---|---|---|---|---|---|---|---|
-| Barbarian | 24 | 133 | 91 | 41 | 1 | 4 | 19 |
-| Bard | 16 | 79 | 54 | 25 | 0 | 3 | 19 |
-| Cleric | 16 | 97 | 69 | 28 | 0 | 3 | 31 |
-| Druid | 18 | 102 | 74 | 27 | 1 | 3 | 9 |
-| Fighter | 21 | 119 | 65 | 50 | 4 | 4 | 11 |
-| Monk | 26 | 119 | 83 | 34 | 2 | 5 | 29 |
-| Paladin | 22 | 101 | 67 | 34 | 0 | 4 | 13 |
-| Ranger | 22 | 89 | 60 | 28 | 1 | 4 | 12 |
-| Rogue | 23 | 148 | 69 | 70 | 9 | 4 | 13 |
-| Sorcerer | 15 | 90 | 67 | 23 | 0 | 2 | 8 |
-| Warlock | 14 | 93 | 69 | 24 | 0 | 2 | 11 |
-| Wizard | 15 | 82 | 57 | 22 | 3 | 2 | 26 |
-| **All** | 232 | 1252 | 825 | 406 | 21 | 40 | 201 |
+| File | Entries | Cases | Stated | Derived | Ruled | Entries checked | Clauses checked | Clauses with no case yet |
+|---|---|---|---|---|---|---|---|---|
+| Barbarian | 24 | 165 | 117 | 47 | 1 | 21 | 115 | 0 |
+| Bard | 16 | 101 | 73 | 28 | 0 | 13 | 73 | 0 |
+| Cleric | 16 | 131 | 95 | 36 | 0 | 13 | 89 | 0 |
+| Druid | 18 | 148 | 113 | 34 | 1 | 15 | 115 | 0 |
+| Fighter | 21 | 119 | 65 | 50 | 4 | 18 | 67 | 6 |
+| Monk | 26 | 127 | 90 | 35 | 2 | 23 | 126 | 16 |
+| Paladin | 22 | 102 | 68 | 34 | 0 | 19 | 103 | 26 |
+| Ranger | 22 | 91 | 62 | 28 | 1 | 19 | 83 | 21 |
+| Rogue | 23 | 149 | 70 | 70 | 9 | 20 | 94 | 8 |
+| Sorcerer | 15 | 90 | 67 | 23 | 0 | 12 | 88 | 11 |
+| Warlock | 14 | 97 | 73 | 24 | 0 | 11 | 123 | 32 |
+| Wizard | 15 | 88 | 62 | 23 | 3 | 12 | 76 | 12 |
+| **All classes** | 232 | 1408 | 955 | 432 | 21 | 196 | 1152 | 132 |
+| General rules | 17 | 42 | 18 | 24 | 0 | – | – | – |
 
-Every class feature has cases, but not yet for every clause of its text. For the "checked" columns a second reader listed each clause from the book and looked for a case that tests it. No class is fully checked yet. Some clauses still have no case, so passing every case doesn't prove a feature complete.
+A second reader listed every clause of 196 entries from the book and looked for a case that tests each one. The other 36 are entries every class repeats, such as Ability Score Improvement. The last column counts the clauses that had none and still have none. The check is a person's judgement, so passing every case doesn't prove a feature complete.
 
 Source: System Reference Document 5.2.1, sha256 `8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87`.
 
