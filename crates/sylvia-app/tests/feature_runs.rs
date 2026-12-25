@@ -586,6 +586,9 @@ fn every_declared_feature_speaks_when_its_holder_reaches_its_moment() {
             }
             if feature.used.as_ref().is_some_and(|used| used.lasts.is_some()) {
                 night = night.uses(name);
+            } else if feature.lasts().is_some() {
+                let on_ann = json!({"courier": "ann", "friend": "ann", "does": "dazzle"});
+                night = night.after("tend_lamp", &on_ann);
             }
             let heard = ["deliver", "search", "sneak"].iter().any(|errand| {
                 let because = night.errand(errand)["because"].clone();
@@ -677,6 +680,27 @@ fn a_feature_can_be_in_effect_on_another() {
         json!([{"feature": "hooded_lamp", "from": "ann", "until": 60}])
     );
     assert!(shared.says("ben", "Lamplight") && !shared.says("ann", "Lamplight"));
+}
+
+/// What a courier does to another: nobody uses it, its time is the one's who did it, and it ends
+/// whoever's it is.
+#[test]
+fn an_effect_with_no_use_is_started_on_another_and_ended_by_them() {
+    let mut night = Night::of(&lampwright(3), &json!([]));
+    night.entities["ben"] = json!({"oil": 0, "knacks": []});
+    night.sheets["ben"] = json!({"name": "Ben", "trades": []});
+    let dazzled = night.after("tend_lamp", &json!({"courier": "ann", "friend": "ben", "does": "dazzle"}));
+    assert_eq!(
+        dazzled.entities["ben"]["features_in_effect"],
+        json!([{"feature": "dazzled", "from": "ann", "until": 30}])
+    );
+    let dazzled = dazzled.reopened();
+    assert!(dazzled.says("ben", "Dazzled") && !dazzled.says("ann", "Dazzled"));
+    assert!(!dazzled.passes(&json!({"ticks": 30})).says("ben", "Dazzled"));
+    let better = dazzled.after("tend_lamp", &json!({"courier": "ben", "does": "rub_eyes"}));
+    assert_eq!(better.entities["ben"]["features_in_effect"], json!([]));
+    // It is no use of a feature, so nobody can ask for it.
+    assert!(night.refusal("dazzled").contains("can't be used"), "{}", night.refusal("dazzled"));
 }
 
 #[test]

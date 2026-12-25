@@ -591,6 +591,17 @@ A `use` holds any of these:
 A feature that lasts answers its moments only while it is in effect, for whoever it is in effect on.
 What its holder has all the time is a feature of its own.
 
+What a use does to somebody else is a feature of its own too: one with no `use` and a `lasts` beside
+its `held_by`, which nobody uses and a step starts on whoever it reaches:
+
+```yaml
+    dazzled:
+      label: Dazzled
+      held_by: {trade: lampwright, level: 2}
+      lasts: {minutes: 1}
+      answers: {at: errand_roll, changes: {bonus: -1}}
+```
+
 `held_by` may add `while`, a feature that must be in effect on the holder: `{while: hooded_lamp}`, or
 `{trade: runner, level: 3, while: quick_step}`.
 
@@ -628,8 +639,9 @@ names, and says so when they don't. Two steps move what it keeps:
   period has a step that begins it.
 - `feature: {action, holder, feature}` does one of three things. `start` puts a feature in effect on
   the holder without using it, `end` ends it, and `give_back` returns `uses` of it, 1 unless it says
-  another number and never more than were spent. `from` names whose feature it is, when that isn't
-  the holder: a creature is under one use of a feature by each creature at a time.
+  another number and never more than were spent. `from` names whose feature it is, and how long it
+  lasts is worked out over them: a creature is under one use of a feature by each creature at a time.
+  Without `from`, `start` takes the holder's own and `end` ends it whoever's it is.
 
 What was used and what is in effect are saved on the holder, in two fields its kind declares when a
 feature needs them. Only the engine writes them.

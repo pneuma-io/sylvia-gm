@@ -142,7 +142,8 @@ pub(crate) fn in_effect(
 }
 
 /// The `feature` step: `{action: start|end|give_back, holder, feature}`, with `from` (the creature
-/// whose feature it is, the holder when left out) or `uses` (how many to give back, 1).
+/// whose feature it is; left out, `start` takes the holder's own and `end` ends everyone's) or `uses`
+/// (how many to give back, 1).
 pub(crate) fn handle_feature(
     body: &Value,
     ctx: &mut ExecutionContext<'_>,
@@ -158,13 +159,13 @@ pub(crate) fn handle_feature(
         return Err(refused(format!("no feature is called '{id}'")));
     };
     let from = match body.contains_key(FROM) {
-        true => creature(body, FROM, ctx).ok_or_else(|| refused("from names no entity".into()))?,
-        false => holder.clone(),
+        true => Some(creature(body, FROM, ctx).ok_or_else(|| refused("from names no entity".into()))?),
+        false => None,
     };
     match text(body, "action", ctx).as_str() {
-        "start" => start(declared, &id, &from, &holder, ctx),
+        "start" => start(declared, &id, from.as_deref().unwrap_or(&holder), &holder, ctx),
         "end" => {
-            let kept = kept_rows(declared, &holder, ctx, |row| !row_is(row, &id, Some(&from)))?;
+            let kept = kept_rows(declared, &holder, ctx, |row| !row_is(row, &id, from.as_deref()))?;
             write_rows(&holder, kept, ctx)
         }
         "give_back" => {
@@ -241,7 +242,7 @@ fn start(
 ) -> Result<(), ExecError> {
     let refused = |message: String| ExecError::effect(FEATURE_STEP, message);
     let feature = &declared.features[id];
-    let Some(lasts) = feature.used.as_ref().and_then(|used| used.lasts.as_ref()) else {
+    let Some(lasts) = feature.lasts() else {
         return Err(refused(format!("{} says nothing of how long it lasts", feature.label)));
     };
     let clock = declared.clock.as_ref();

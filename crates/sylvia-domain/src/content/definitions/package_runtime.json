@@ -1652,6 +1652,61 @@
           }
          ]
         },
+        "lasts": {
+         "type": "object",
+         "minProperties": 1,
+         "maxProperties": 1,
+         "additionalProperties": false,
+         "description": "For a feature with no use, which a feature step starts: how long it stays in effect. Written as a use's lasts.",
+         "properties": {
+          "minutes": {
+           "description": "Minutes on the clock, or an expression as for times.",
+           "anyOf": [
+            {
+             "type": "integer",
+             "minimum": 1
+            },
+            {
+             "type": "string",
+             "minLength": 1,
+             "maxLength": 500
+            }
+           ]
+          },
+          "turns": {
+           "description": "To the start of the holder's turn that many turns on.",
+           "anyOf": [
+            {
+             "type": "integer",
+             "minimum": 1
+            },
+            {
+             "type": "string",
+             "minLength": 1,
+             "maxLength": 500
+            }
+           ]
+          },
+          "turn_ends": {
+           "description": "To the end of the holder's turn that many turns on.",
+           "anyOf": [
+            {
+             "type": "integer",
+             "minimum": 1
+            },
+            {
+             "type": "string",
+             "minLength": 1,
+             "maxLength": 500
+            }
+           ]
+          },
+          "this_turn": {
+           "const": true,
+           "description": "To the end of the turn it is used in, whoever's that is."
+          }
+         }
+        },
         "use": {
          "type": "object",
          "minProperties": 1,

@@ -109,6 +109,11 @@ character_features:
         spends: [{resource: oil, amount: 1}]
         steps:
         - set: {field: state.lit_by, value: _courier_id}
+    dazzled:
+      label: Dazzled
+      held_by: {trade: lampwright, level: 2}
+      lasts: {minutes: 5 * level}
+      answers: {at: errand_roll, changes: {bonus: -1}}
     hooded_lamp:
       label: Hooded Lamp
       held_by: {trade: lampwright}
@@ -251,7 +256,7 @@ mechanic_families:
   lamp:
     parameters:
     - {name: courier, type: entity_id, source: choice, resolve: entity, kind: courier}
-    - {name: does, type: enum, enum_values: [share, put_out, refill], source: choice}
+    - {name: does, type: enum, enum_values: [share, put_out, refill, dazzle, rub_eyes], source: choice}
     - {name: friend, type: entity_id, source: choice, resolve: entity, kind: courier, required: false}
     pre_conditions: []
     effects:
@@ -264,6 +269,12 @@ mechanic_families:
     - condition: does == 'refill'
       on_true:
       - feature: {action: give_back, holder: courier, feature: hooded_lamp}
+    - condition: does == 'dazzle'
+      on_true:
+      - feature: {action: start, holder: friend, from: courier, feature: dazzled}
+    - condition: does == 'rub_eyes'
+      on_true:
+      - feature: {action: end, holder: courier, feature: dazzled}
     narrative: {}
 public_actions:
 - name: light_or_douse

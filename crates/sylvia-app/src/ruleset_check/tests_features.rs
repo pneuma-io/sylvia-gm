@@ -576,6 +576,29 @@ fn a_feature_held_during_another_names_one_that_lasts() {
 }
 
 #[test]
+fn an_effect_nothing_starts_is_found() {
+    let start = "{action: start, holder: friend, from: courier, feature: dazzled}";
+    let at = "$.character_features.features.dazzled";
+    only(
+        &findings_with(start, "{action: end, holder: friend, from: courier, feature: dazzled}"),
+        USE_INVALID,
+        &format!("{at}.lasts"),
+        &["no step starts it", "never in effect"],
+    );
+    // How long a use lasts is said in the use.
+    let lasts = "      lasts: {minutes: 5 * level}\n";
+    only(
+        &findings_with(lasts, &format!("{lasts}      use: {{steps: [{{log: {{message: Light}}}}]}}\n"))
+            .into_iter()
+            .filter(|finding| finding.path.as_deref() == Some(&format!("{at}.lasts")))
+            .collect::<Vec<_>>(),
+        FEATURE_INVALID,
+        &format!("{at}.lasts"),
+        &["said there"],
+    );
+}
+
+#[test]
 fn the_holders_kind_declares_what_the_engine_saves() {
     only(
         &of(USE_INVALID, findings_with(
