@@ -284,14 +284,16 @@ fn validate_params(
     params: &Dict,
     bridge: Option<&dyn StateBridge>,
     unknown: &mut Vec<String>,
-    open: &BTreeSet<String>,
+    budget: &ExecutionBudget,
 ) -> Result<Vec<String>, ExecError> {
     let mut errors = Vec::new();
     for parameter in &tool.parameters {
         let name = parameter.name_text();
         let value = params.get(&name).cloned().unwrap_or(Value::None);
+        let open = budget.open_inputs.contains(&name);
+        let name = budget.input_name(&name);
         if parameter.required.truthy() && (value == Value::None || is_text(&value, "")) {
-            if open.contains(&name) {
+            if open {
                 continue;
             }
             errors.push(format!("Missing required parameter '{name}'"));
@@ -670,7 +672,7 @@ pub fn prepare_tool_context<'a>(
         merged.insert(key.clone(), value.clone());
     }
     let mut unknown = Vec::new();
-    let errors = validate_params(tool, &merged, bridge.as_deref(), &mut unknown, &budget.open_inputs)?;
+    let errors = validate_params(tool, &merged, bridge.as_deref(), &mut unknown, budget)?;
     if !errors.is_empty() {
         let mut unique: Vec<String> = Vec::new();
         for id in unknown {
