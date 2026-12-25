@@ -7420,6 +7420,15 @@ fn saved_sheet(directory: &Path, who: &str) -> J {
     serde_json::from_str(&sheet).unwrap()
 }
 
+/// `who`'s saved state.
+fn saved_state(directory: &Path, who: &str) -> J {
+    let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+    let entities: String = connection
+        .query_row("SELECT value_json FROM campaign_state WHERE state_key = 'entities'", [], |row| row.get(0))
+        .unwrap();
+    serde_json::from_str::<J>(&entities).unwrap()[who].clone()
+}
+
 /// The result cards the story saved, in order.
 fn story_cards(directory: &Path) -> Vec<J> {
     let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
@@ -8096,6 +8105,16 @@ fn a_party_levels_on_the_recommended_choices() {
         }
         for companion in COMPANIONS {
             assert_eq!(saved_sheet(directory, companion)["level"], 5, "{companion}");
+            // The levels add to what the companion had: no spell is given up for a recommended one.
+            let had = starter(companion, companion).1["prepared_spells"].as_array().cloned();
+            let has = saved_state(directory, companion)["prepared_spells"].clone();
+            let lost: Vec<_> =
+                had.iter().flatten().filter(|spell| !has.as_array().unwrap().contains(spell)).collect();
+            assert!(lost.is_empty(), "{companion} gave up {lost:?}");
+        }
+        let cleric = saved_state(directory, "cleric")["prepared_spells"].clone();
+        for spell in ["bless", "cure_wounds", "healing_word"] {
+            assert!(cleric.as_array().unwrap().contains(&json!(spell)), "{spell}: {cleric}");
         }
         passes_startup_check(directory);
     });

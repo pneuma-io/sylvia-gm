@@ -20410,12 +20410,13 @@ definitions:
     cleric:
       feat: [boon_of_fate, ability_score_improvement]
       increase: [wisdom, constitution, dexterity, charisma, intelligence, strength]
-      spells: [sacred_flame, guidance, spare_the_dying, light, thaumaturgy, power_word_heal, sunburst,
-        fire_storm, heal, harm, flame_strike, mass_cure_wounds, insect_plague, guardian_of_faith, death_ward,
+      spells: [sacred_flame, guidance, spare_the_dying, light, power_word_heal, sunburst, fire_storm, heal,
+        harm, flame_strike, mass_cure_wounds, insect_plague, guardian_of_faith, death_ward,
         freedom_of_movement, aura_of_life, mass_healing_word, beacon_of_hope, protection_from_energy,
         dispel_magic, aid, hold_person, lesser_restoration, blindness_deafness, enhance_ability, bless,
         cure_wounds, guiding_bolt, shield_of_faith, healing_word, inflict_wounds, bane, greater_restoration,
         revivify, daylight, protection_from_evil_and_good]
+      spells_left: [thaumaturgy]
       divine_order: [protector]
     druid:
       feat: [boon_of_dimensional_travel, ability_score_improvement]
@@ -20488,7 +20489,8 @@ definitions:
       spells: [eldritch_blast, chill_touch, poison_spray, true_strike, power_word_kill, foresight,
         power_word_stun, befuddlement, finger_of_death, hold_monster, blight, counterspell, fly, fear,
         dispel_magic, misty_step, hold_person, cloud_of_daggers, hex, bane, circle_of_death, charm_monster,
-        protection_from_evil_and_good, speak_with_animals]
+        protection_from_evil_and_good]
+      spells_left: [speak_with_animals]
       eldritch_invocations: [eldritch_mind, lessons_of_the_first_ones_skilled,
         lessons_of_the_first_ones_magic_initiate]
       skilled: [perception, athletics, persuasion, stealth, insight, survival, investigation, intimidation,
@@ -41301,6 +41303,8 @@ character_building:
           min: item.gain + if(pick.spell_replacement != null and item.group in pick.spell_replacement and pick.spell_replacement[item.group] in item.replaced_by, 1, 0)
           max: item.gain + if(pick.spell_replacement != null and item.group in pick.spell_replacement and pick.spell_replacement[item.group] in item.replaced_by, 1, 0)
         recommended: definitions.srd_recommended_choices[pick.class].spells
+        last_resort: if('spells_left' in definitions.srd_recommended_choices[pick.class],
+          definitions.srd_recommended_choices[pick.class].spells_left, null)
         options:
           from: if(item.book != true, item.options, if(chosen.spellbook == null, item.options, if(chosen.spellbook_bonus
             == null, joined(item.options, chosen.spellbook), joined(joined(item.options, chosen.spellbook), chosen.spellbook_bonus))))

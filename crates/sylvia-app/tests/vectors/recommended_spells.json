@@ -2,6 +2,8 @@
  "about": "What a spell the rules recommend for a companion needs named to be cast, beyond what first_spell_clock.json already gives.",
  "table": "crates/sylvia-app/tests/vectors/first_spell_clock.json",
  "recommended": "srd_recommended_choices",
- "spells": "spells",
- "choices": {}
+ "spells": ["spells", "spells_left"],
+ "choices": {},
+ "about_removed": "Spells that belong on a list and can't be cast yet, each with its issue. One that can be cast again goes back.",
+ "removed": {}
 }

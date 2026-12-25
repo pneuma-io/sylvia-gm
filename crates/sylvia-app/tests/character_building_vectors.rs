@@ -14,6 +14,7 @@
 
 use serde_json::{json, Value as J};
 use std::collections::BTreeSet;
+use sylvia_app::character_building::recommend::{AnswerFrom, Recommendation};
 use sylvia_app::character_building::{Character, OfferedChoice, Rules, Stage};
 use sylvia_app::initial_character_state::{
     initialize_campaign_character_state, materialize_initial_character_state,
@@ -690,13 +691,13 @@ fn left_to_the_player(class: &str, level: i64) -> Vec<&'static str> {
 }
 
 /// `character` one level higher in `class` on the recommended choices, and what is wrong with them.
-/// What they leave open takes the first options on offer.
+/// What they leave open takes the first options on offer. Nothing the character had is given up for it.
 fn recommended_level(
     table: &Table,
     character: &Character,
     class: &str,
     class_level: i64,
-) -> (Character, Vec<String>) {
+) -> (Character, Recommendation, Vec<String>) {
     let earned = table.rules.earn(character, &table.campaign).expect("the level is earned");
     let given = json!({"class": class});
     let level = table.rules.recommend(Stage::Advancement, &earned, &given, &table.campaign);
@@ -709,14 +710,60 @@ fn recommended_level(
     if level.card.offer.findings.iter().any(|finding| finding.code == "ruleset_recommended") {
         say(format!("{:?}", level.card.offer.findings));
     }
-    let picks = if left.is_empty() { level.card.picks } else { table.complete(&earned, &level.card.picks) };
-    match table.rules.apply(Stage::Advancement, &earned, &picks, &table.campaign, "recommended") {
-        Ok(applied) => (applied.character, wrong),
-        Err(refusal) => {
-            say(format!("{picks}: {:#?}", refusal.findings));
-            (raised(table, character, class), wrong)
+    // Both have to be ruled on by the Game Master, so the card doesn't call them recommended.
+    for choice in &level.choices {
+        let ruled =
+            choice.options.iter().any(|name| ["Thaumaturgy", "Speak with Animals"].contains(&&**name));
+        if ruled && !matches!(choice.from, AnswerFrom::LastResort | AnswerFrom::Only) {
+            say(format!("{:?} are given as {:?}", choice.options, choice.from));
         }
     }
+    let picks =
+        if left.is_empty() { level.card.picks.clone() } else { table.complete(&earned, &level.card.picks) };
+    let next = match table.rules.apply(Stage::Advancement, &earned, &picks, &table.campaign, "recommended") {
+        Ok(applied) => applied.character,
+        Err(refusal) => {
+            say(format!("{picks}: {:#?}", refusal.findings));
+            return (raised(table, character, class), level, wrong);
+        }
+    };
+    let (before, after) = (held(character), held(&next));
+    let lost: Vec<_> = before.difference(&after).collect();
+    if !lost.is_empty() {
+        say(format!("gives up {lost:?}"));
+    }
+    (next, level, wrong)
+}
+
+/// The spells, skills, feats and the rest that a sheet and its state list by id.
+fn held(character: &Character) -> BTreeSet<(&'static str, String)> {
+    fn texts(value: &J, found: &mut Vec<String>) {
+        match value {
+            J::String(text) => found.push(text.clone()),
+            J::Array(items) => items.iter().for_each(|item| texts(item, found)),
+            J::Object(fields) => fields.values().for_each(|field| texts(field, found)),
+            _ => {}
+        }
+    }
+    const SHEET: [&str; 8] = [
+        "spellcasting_grants",
+        "wizard_spellbook",
+        "skill_proficiencies",
+        "saving_throw_proficiencies",
+        "tool_proficiencies",
+        "weapon_proficiencies",
+        "origin_feats",
+        "feats",
+    ];
+    let sheet = SHEET.map(|field| (field, &character.data[field]));
+    let state = ["prepared_spells", "class_options"].map(|field| (field, &character.state[field]));
+    let mut all = BTreeSet::new();
+    for (field, value) in sheet.into_iter().chain(state) {
+        let mut found = Vec::new();
+        texts(value, &mut found);
+        all.extend(found.into_iter().map(|text| (field, text)));
+    }
+    all
 }
 
 /// Every level of every class can be taken on the recommended choices alone, but for the ones listed.
@@ -727,14 +774,20 @@ fn every_class_reaches_level_20_on_the_recommended_choices() {
     let classes: BTreeSet<&str> = rows.iter().map(|row| row[0].as_str()).collect();
     assert_eq!(classes.len(), 12);
     let mut wrong = Vec::new();
+    let mut open = Vec::new();
     for class in classes {
         let mut character = starting(&table, class, &json!({}));
         for level in 2..=20 {
-            let (next, faults) = recommended_level(&table, &character, class, level);
+            let (next, card, faults) = recommended_level(&table, &character, class, level);
             wrong.extend(faults);
+            if !card.card.missing.is_empty() {
+                open.push(format!("  {class} {level}: {}", card.card.missing.join(", ")));
+            }
             character = next;
         }
     }
+    // Each list goes in with the change that makes its options work; the number is 0 in the end.
+    eprintln!("{} of 228 levels leave a pick to the player:\n{}", open.len(), open.join("\n"));
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
@@ -751,9 +804,9 @@ fn every_second_class_is_entered_on_the_recommended_choices() {
     for class in entered {
         let from = if class == "monk" { "fighter" } else { "monk" };
         let first = starting(&table, from, &able);
-        let (second, faults) = recommended_level(&table, &first, class, 1);
+        let (second, _, faults) = recommended_level(&table, &first, class, 1);
         wrong.extend(faults);
-        wrong.extend(recommended_level(&table, &second, class, 2).1);
+        wrong.extend(recommended_level(&table, &second, class, 2).2);
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
@@ -793,7 +846,7 @@ fn the_recommended_lists_name_options_the_rules_have() {
         for (choice, listed) in lists.as_object().expect("lists by choice") {
             let listed: Vec<&str> = listed.as_array().unwrap().iter().filter_map(J::as_str).collect();
             let known = |id: &&&str| match choice.as_str() {
-                "spells" => spells.contains(**id),
+                "spells" | "spells_left" => spells.contains(**id),
                 "increase" | "increase_by_dexterity" => abilities.contains_key(**id),
                 _ => options.contains(**id),
             };

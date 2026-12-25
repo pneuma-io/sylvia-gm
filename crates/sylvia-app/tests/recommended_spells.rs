@@ -89,10 +89,9 @@ fn every_recommended_spell_can_be_cast() {
     }
     let lists = game.rules["definitions"][text(&vectors["recommended"])].clone();
     let lists = lists.as_object().expect("a list for each class").values();
-    let spells: BTreeSet<String> = lists
-        .flat_map(|lists| rows(&lists[text(&vectors["spells"])]).to_vec())
-        .map(|spell| text(&spell).to_owned())
-        .collect();
+    let lists = lists.flat_map(|lists| rows(&vectors["spells"]).iter().map(move |key| &lists[text(key)]));
+    let spells: BTreeSet<String> =
+        lists.filter_map(J::as_array).flatten().map(|spell| text(spell).to_owned()).collect();
     assert!(!spells.is_empty(), "the rules recommend no spell");
     let unused: Vec<&String> =
         vectors["choices"].as_object().into_iter().flatten().map(|(spell, _)| spell).collect();
@@ -105,6 +104,15 @@ fn every_recommended_spell_can_be_cast() {
             Some(format!("{spell} was never cast:\n{refusals}"))
         })
         .collect();
+    let mut back = Vec::new();
+    for (spell, issue) in vectors["removed"].as_object().expect("the spells taken off the lists") {
+        eprintln!("not recommended until {} is fixed: {spell}", text(issue));
+        assert!(!spells.contains(spell), "{spell} is on a list and among the removed ones");
+        if cast(&mut game, &vectors["choices"], spell, &start).is_ok() {
+            back.push(spell);
+        }
+    }
     drop(guard);
+    assert!(back.is_empty(), "these can be cast now, so they go back on their lists: {back:?}");
     assert!(refused.is_empty(), "{} of {} refused\n{}", refused.len(), spells.len(), refused.join("\n"));
 }
