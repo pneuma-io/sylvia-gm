@@ -21,5 +21,5 @@ fn recorded_tool_calls_execute_as_python() {
         .read_to_string(&mut text)
         .expect("a gzip of JSON");
     let vectors = serde_json::from_str(&text).expect("valid JSON");
-    exec_common::check_all(&vectors, 0);
+    exec_common::check_all("execution_runs", &vectors, 0);
 }
