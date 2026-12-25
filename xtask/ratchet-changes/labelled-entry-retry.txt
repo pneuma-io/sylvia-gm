@@ -1,0 +1,5 @@
+# Issue #669: a Retry is told of a repair made since the failed reply, played on SRD Lite; the new line is
+# the scenario's own "ignore" note.
+ruleset-names crates/sylvia-owner +1
+# Issue #669: the scenario runner's `repair` step is read from the scenario's JSON.
+json-maps crates/sylvia-agent +1

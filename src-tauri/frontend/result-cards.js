@@ -550,6 +550,12 @@
           : `${skill || ability || 'D20'} check`;
     return { version: 1, footprint: 'compact', title, summary, details, details_label: 'Calculation', actions: [] };
   }
+  const PART_NOT_WORKED_OUT = 'Part of this rule couldn’t be worked out. The action went ahead.';
+  /**
+   * Whether an action went ahead with part of its rule left out.
+   * @param {ToolContent | null | undefined} content
+   */
+  const partNotWorkedOut = (content) => Boolean(content?.result?.part_not_worked_out);
   /**
    * @param {ToolContent | null | undefined} content
    * @param {string} key  the card's chronology attributes
@@ -620,8 +626,11 @@
       content && content.action_id,
       content && content.result_card_action_availability,
       content && content.result_card_action_reasons,
+      partNotWorkedOut(content) ? `<p class="result-card-note">${PART_NOT_WORKED_OUT}</p>` : '',
     );
     if (cardMarkup !== null) return cardMarkup;
+    if (partNotWorkedOut(content))
+      return applicationResultMarkup({ feedback: true, summary: PART_NOT_WORKED_OUT }, key);
     if (
       ['d20_test', 'unbound_d20_test'].includes(String((content && content.tool_name) || '')) &&
       !Object.hasOwn((content && content.result) || {}, 'result_card')
@@ -641,6 +650,7 @@
    * @returns {{ kind: string, name: string } | null}
    */
   function resultCardGroupMember(content) {
+    if (partNotWorkedOut(content)) return null;
     const card = content?.result?.result_card;
     if (!resultCardValid(card) || card.equation || card.equations || card.actions.length) return null;
     if (['rejected', 'failed', 'error', 'pending'].includes(String(content?.status || ''))) return null;
@@ -1320,11 +1330,40 @@
     });
   }
 
+  const WRENCH_MARK =
+    '<svg class="labelled-entry-mark" viewBox="0 0 16 16" aria-hidden="true" focusable="false">' +
+    '<path fill="currentColor" d="M11 1a4 4 0 0 0-3.9 4.9L1.6 11.4a1.4 1.4 0 0 0 2 2l5.5-5.5A4 4 0 0 0 ' +
+    '15 4l-2.2 2.2-2-.6-.6-2L12.4 1.4A4 4 0 0 0 11 1z"/></svg>';
+
+  /**
+   * A labelled entry in the Story, for something that happened to the campaign outside play. Its
+   * words are the saved entry's, shown as text.
+   * @param {JsonRecord} content
+   * @param {string} key
+   */
+  function labelledEntryMarkup(content, key) {
+    /** @type {Record<string, [string, string]>} */
+    const cards = {
+      builder_repair: ['Repaired with Builder', String(content.summary || '')],
+      repair_restored: ['Restored from the backup made before a Builder repair', ''],
+    };
+    const [title, detail] = Object.hasOwn(cards, content.label) ? cards[content.label] : ['', ''];
+    if (!title) return '';
+    return (
+      `<div class="story-card labelled-entry" role="note"${key}>` +
+      `<div class="labelled-entry-header">${WRENCH_MARK}<span>${title}</span></div>` +
+      (detail ? `<div class="labelled-entry-reason">${escapeHtml(detail)}</div>` : '') +
+      `</div>`
+    );
+  }
+
   // ---- Public API ----
   window.SylviaResultCards = {
     applicationResultMarkup,
     groupedResultCardMarkup,
+    labelledEntryMarkup,
     packageActivityLabel,
+    partNotWorkedOut,
     resultCardGroupMember,
     rulesetCardMarkup,
     supersededCheckFailures,

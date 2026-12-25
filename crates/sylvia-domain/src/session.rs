@@ -9,6 +9,7 @@ use crate::authority::{
 };
 use crate::error::{DomainError, DomainResult};
 use crate::model_capability::ModelGuidanceDecision;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{json, text, Json, JsonMap};
@@ -74,10 +75,78 @@ str_enum! {
         CreationSubflowReturn = "creation_subflow_return",
         GmTurnActivity = "gm_turn_activity",
         ImportRepairContext = "import_repair_context",
+        LabelledEntry = "labelled_entry",
         PlayerActionResponse = "player_action_response",
         PlayerActionResponseRetry = "player_action_response_retry",
         ProviderMechanicsActionContract = "provider_mechanics_action_contract",
         SessionAttemptTerminal = "session_attempt_terminal",
+    }
+}
+
+/// The most characters a repair's summary keeps in an entry. The Game Master reads it for the rest of
+/// the campaign.
+pub const REPAIR_SUMMARY_LIMIT: usize = 300;
+
+/// An entry in a campaign's history for something that happened outside normal play: an
+/// `evidence` session message whose content kind is `labelled_entry`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "label", rename_all = "snake_case")]
+pub enum LabelledEntry {
+    /// The saved campaign was repaired by Builder, on a copy that then took its place. `summary` is
+    /// Builder's own, cut at [`REPAIR_SUMMARY_LIMIT`].
+    BuilderRepair { summary: String, backup_id: String, changed_files: Vec<String> },
+    /// The campaign was put back to the backup made before a Builder repair. `backup_id` is the
+    /// backup restored, `new_backup_id` the backup of the version it replaced, taken first.
+    RepairRestored { backup_id: String, new_backup_id: String },
+}
+
+impl LabelledEntry {
+    /// The entry as one plain line, the form the Game Master reads.
+    pub fn line(&self) -> String {
+        match self {
+            Self::BuilderRepair { summary, .. } => format!("Repaired with Builder: {summary}"),
+            Self::RepairRestored { .. } => "Restored from the backup made before a Builder repair".to_owned(),
+        }
+    }
+}
+
+/// The session message content: `{"kind": "labelled_entry", "label": ..., ...}`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LabelledEntryContent {
+    kind: LabelledEntryKind,
+    #[serde(flatten)]
+    pub entry: LabelledEntry,
+}
+
+/// The one content kind a labelled entry carries.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum LabelledEntryKind {
+    LabelledEntry,
+}
+
+impl LabelledEntryContent {
+    pub fn new(mut entry: LabelledEntry) -> Self {
+        if let LabelledEntry::BuilderRepair { summary, .. } = &mut entry {
+            if summary.chars().count() > REPAIR_SUMMARY_LIMIT {
+                let kept: String = summary.chars().take(REPAIR_SUMMARY_LIMIT - 1).collect();
+                *summary = format!("{}…", kept.trim_end());
+            }
+        }
+        Self { kind: LabelledEntryKind::LabelledEntry, entry }
+    }
+
+    /// The saved message's content, if it is a labelled entry this version knows. A campaign file made
+    /// elsewhere can hold a longer summary: it is cut as a new one is.
+    pub fn read(message: &SessionMessage) -> Option<Self> {
+        if message.kind() != SessionMessageKind::Evidence {
+            return None;
+        }
+        Self::deserialize(message.content()).ok().map(|content| Self::new(content.entry))
+    }
+
+    pub fn to_json(&self) -> Json {
+        serde_json::to_value(self).expect("a labelled entry serialises")
     }
 }
 
@@ -659,4 +728,73 @@ pub fn builder_chat_payload_sha256(record: &BuilderChatRecord) -> String {
         "display_name": record.display_name,
         "created_ordinal": record.created_ordinal,
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn read(value: Json) -> Option<LabelledEntryContent> {
+        let message = |kind| SessionMessage::new("session", 1, "message", kind, &value, None).unwrap();
+        assert_eq!(LabelledEntryContent::read(&message(SessionMessageKind::User)), None, "evidence only");
+        LabelledEntryContent::read(&message(SessionMessageKind::Evidence))
+    }
+
+    #[test]
+    fn a_labelled_entry_is_read_back_as_it_was_saved() {
+        let repair = LabelledEntryContent::new(LabelledEntry::BuilderRepair {
+            summary: "fixed a lock".into(),
+            backup_id: "backup-1".into(),
+            changed_files: vec!["state.json".into()],
+        });
+        let saved = repair.to_json();
+        assert_eq!(
+            saved,
+            json!({"kind": ContentKind::LabelledEntry.as_str(), "label": "builder_repair",
+                "summary": "fixed a lock", "backup_id": "backup-1", "changed_files": ["state.json"]})
+        );
+        assert_eq!(repair.entry.line(), "Repaired with Builder: fixed a lock");
+        assert_eq!(read(saved), Some(repair));
+
+        let restored = LabelledEntryContent::new(LabelledEntry::RepairRestored {
+            backup_id: "backup-1".into(),
+            new_backup_id: "backup-2".into(),
+        });
+        assert_eq!(restored.to_json()["label"], "repair_restored");
+        assert_eq!(restored.entry.line(), "Restored from the backup made before a Builder repair");
+        assert_eq!(read(restored.to_json()), Some(restored));
+    }
+
+    #[test]
+    fn a_long_repair_summary_is_cut_at_a_whole_character() {
+        let summary_of = |summary: String| {
+            let entry = LabelledEntry::BuilderRepair {
+                summary,
+                backup_id: "backup-1".into(),
+                changed_files: Vec::new(),
+            };
+            let saved = LabelledEntryContent::new(entry.clone()).to_json();
+            // The same limit holds for an entry saved without it.
+            let mut long = saved.clone();
+            if let LabelledEntry::BuilderRepair { summary, .. } = entry {
+                long["summary"] = summary.into();
+            }
+            assert_eq!(read(long), read(saved.clone()));
+            saved["summary"].as_str().unwrap().to_owned()
+        };
+        let whole = "é".repeat(REPAIR_SUMMARY_LIMIT);
+        assert_eq!(summary_of(whole.clone()), whole);
+        let cut = summary_of(format!("{whole}é"));
+        assert_eq!(cut, format!("{}…", "é".repeat(REPAIR_SUMMARY_LIMIT - 1)));
+        assert_eq!(cut.chars().count(), REPAIR_SUMMARY_LIMIT);
+    }
+
+    #[test]
+    fn other_content_is_no_labelled_entry() {
+        assert_eq!(read(json!({"kind": "campaign_start"})), None);
+        assert_eq!(read(json!({"kind": "labelled_entry", "label": "from_a_later_version"})), None);
+        let other_kind =
+            json!({"kind": "x", "label": "repair_restored", "backup_id": "a", "new_backup_id": "b"});
+        assert_eq!(read(other_kind), None);
+    }
 }

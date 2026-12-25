@@ -37,7 +37,9 @@
   } = window.SylviaSessionView;
   const {
     groupedResultCardMarkup,
+    labelledEntryMarkup,
     packageActivityLabel,
+    partNotWorkedOut,
     resultCardGroupMember,
     supersededCheckFailures,
     toolResultMarkup,
@@ -502,7 +504,7 @@
         if (stage && status === 'Done') group.lastStage = stage;
         if (label) {
           group.entries.push({ key: message.message_id, label, status, order: correlation?.source_order ?? index });
-          if (routine && !failed && result.result_card == null) hidden.add(index);
+          if (routine && !failed && result.result_card == null && !partNotWorkedOut(content)) hidden.add(index);
         }
       }
     });
@@ -1287,7 +1289,11 @@
     if (failed) readProjection = null;
     updateCampaignOpening(opening, 'history', failed ? 'error' : 'ready');
     if (opening && !failed)
-      opening.refreshHistory = () => renderDMHistory(activity, currentContext(), loadedProjection.value || []);
+      // Older messages may have been loaded since, with the details saved for them.
+      opening.refreshHistory = () => {
+        const shown = state.displayHistory?.sessionId === sessionId ? state.displayHistory.projections : null;
+        renderDMHistory(activity, currentContext(), shown || loadedProjection.value || []);
+      };
     renderDMHistory(activity, currentContext(), loadedProjection.value || [], failed ? 'error' : null);
     return !failed;
   }
@@ -1651,6 +1657,7 @@
         if (content.kind === 'action_sequence') {
           return actionOutcomeMarkup(sequenceOutcomes.get(messageIndex), key, activity.sessionId);
         }
+        if (content.kind === 'labelled_entry') return labelledEntryMarkup(content, key);
         cardContents[messageIndex] = content;
         return toolResultMarkup(content, key);
       }
@@ -2176,7 +2183,8 @@
         payload.status === 'committed' &&
         result.status === 'committed' &&
         result.success !== false &&
-        result.result_card == null
+        result.result_card == null &&
+        !partNotWorkedOut(payload)
       )
         return '';
       return toolResultMarkup(p.safe_payload || {}, key);

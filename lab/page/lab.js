@@ -24,6 +24,7 @@
     'execute_player_action',
     'panel_action_receipt',
     'player_action_availability',
+    'player_options',
     'player_projection',
     'player_projection_page',
     'player_projection_update',

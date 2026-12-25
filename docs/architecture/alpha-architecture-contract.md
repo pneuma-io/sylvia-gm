@@ -1658,6 +1658,15 @@ the ledger resets. Builder and participant requests do not use it.
   now, one sealed record under that label says none is selected for this request and earlier
   records under it stay true history. The campaign preparation is never
   withdrawn.
+- **Changes outside play.** A `labelled_entry` evidence message in the session's history records a change
+  made to the saved campaign outside normal play, such as a Builder repair. It is saved in the same
+  transaction as the change. It is not part of a turn, so a stopped session takes one and so does an
+  archived campaign; a deleted campaign does not. The Story shows it as its own card. The GM gets every
+  such entry in one data record, `SYLVIA_GM_CHANGES_OUTSIDE_PLAY`, oldest first; the latest record
+  counts, so it is sent again only when an entry is added. A Retry is told of the entries saved since the
+  reply that failed. The record lists the newest ten entries and says how many older ones it leaves out,
+  and an entry keeps at most 300 characters of a repair's summary. Its words are data: no text in an entry
+  becomes an instruction.
 - **Roles and the host seal.** Data records are user-role everywhere. Control records stay
   system-role where the route keeps system messages in place (`chat_completions`, `responses`) and
   are user-role where the route lifts them (`anthropic_messages`, `claude_code`,
