@@ -503,11 +503,11 @@ fn reasons(id: &str, name: &str, tool: &Data) -> Vec<RulesetDiagnostic> {
 /// Each line a tool has the player read before using it: its shape, that `per` is an input, that
 /// `when` parses, and that it reads no input still to pick.
 fn cautions(id: &str, name: &str, tool: &Data, picked: &BTreeSet<String>) -> Vec<RulesetDiagnostic> {
-    let controls = tool.get_str("metadata").and_then(|metadata| metadata.get_str("player_controls"));
-    let Some(declared) = controls.and_then(|controls| controls.get_str("cautions")) else {
+    let notes = tool.get_str("metadata").and_then(|metadata| metadata.get_str("player_notes"));
+    let Some(declared) = notes.and_then(|notes| notes.get_str("cautions")) else {
         return Vec::new();
     };
-    let at = format!("$.tools.{name}.metadata.player_controls.cautions");
+    let at = format!("$.tools.{name}.metadata.player_notes.cautions");
     let invalid = |at: String, message: String, guidance: &str| {
         finding(CAUTION_INVALID, id, PACKAGE_RUNTIME_PATH, Some(at), message, guidance)
     };

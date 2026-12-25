@@ -342,13 +342,16 @@ with its button, on every card that shows the character, and not among the ordin
             "confirm": "'Put out the ' + actor_state.lamp + '? It goes dark now.'"}}
 ```
 
-A tool can name up to 8 things to read before it is used, in `player_controls.cautions`. A caution
+What the player reads or sees about a tool, beyond using it, goes in the tool's `metadata` under
+`player_notes`, beside `player_controls`. A Sylvia that doesn't know a note passes over it.
+
+A tool can name up to 8 things to read before it is used, in `player_notes.cautions`. A caution
 never turns a control off. Each has a condition (`when`) and its words (`text`, written like a
 precondition's `reason`). With `per` it is worked out for each value of that input and shown only
 while that value is picked; without it, it is about the control as a whole.
 
 ```yaml
-player_controls:
+player_notes:
   cautions:
   - per: charm
     when: bearer_state.lamp != none and definitions.charms[charm].needs_dark == true
