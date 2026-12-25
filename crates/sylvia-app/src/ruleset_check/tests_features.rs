@@ -331,9 +331,12 @@ fn a_pick_is_an_optional_input_with_values_the_campaign_can_give() {
     let street = "from: definitions.trades.runner.streets, label: \"'The ' + value\"";
     let with = |changed: &str| findings_with(street, changed);
     only(
-        &findings_with(
-            "street, type: string, source: choice, required: false",
-            "street, type: string, source: choice",
+        &of(
+            USE_INVALID,
+            findings_with(
+                "street, type: string, source: choice, required: false",
+                "street, type: string, source: choice",
+            ),
         ),
         USE_INVALID,
         &format!("{picks}.street"),
