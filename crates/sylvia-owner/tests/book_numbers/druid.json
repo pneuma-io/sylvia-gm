@@ -9,9 +9,9 @@
  "class": "druid",
  "counts": {
   "headings": 18,
-  "cases": 101,
+  "cases": 102,
   "stated": 74,
-  "derived": 26,
+  "derived": 27,
   "ruled": 1,
   "assumed": 0,
   "points_the_book_leaves_open": 1,
@@ -872,7 +872,7 @@
    },
    "numbers": {
     "cost": "Bonus Action and one use",
-    "uses": 2,
+    "uses_total": 2,
     "refill": "one use on a Short Rest, all on a Long Rest",
     "duration": "half the Druid level in hours, rounded down",
     "ends_early": [
@@ -1093,7 +1093,7 @@
       "druid_level": 6
      },
      "expected": {
-      "uses": 3
+      "uses_total": 3
      },
      "basis": "stated",
      "why": "Table.",
@@ -1108,7 +1108,7 @@
       "druid_level": 17
      },
      "expected": {
-      "uses": 4
+      "uses_total": 4
      },
      "basis": "stated",
      "why": "Table.",
@@ -2578,7 +2578,16 @@
     "quotes": [
      "You are immune to the Poisoned condition, and you have Resistance to a damage type associated with your current land choice in the Circle Spells feature"
     ],
-    "related": []
+    "related": [
+     {
+      "page": 46,
+      "quote": "Whenever you finish a Long Rest, choose one type of land: arid, polar, temperate, or tropical."
+     },
+     {
+      "page": 187,
+      "quote": "round down if you end up with a fraction"
+     }
+    ]
    },
    "numbers": {
     "immunity": "Poisoned",
@@ -2587,7 +2596,8 @@
      "polar": "Cold",
      "temperate": "Lightning",
      "tropical": "Poison"
-    }
+    },
+    "changes_with": "the land chosen after a Long Rest"
    },
    "cases": [
     {
@@ -2646,6 +2656,24 @@
      "basis": "stated",
      "why": "Immune to the condition, not the damage.",
      "math": []
+    },
+    {
+     "id": "druid.circle_of_land.natures_ward/change-land",
+     "situation": "Was arid; finishes a Long Rest and chooses polar. Then takes 25 Fire damage, and later 25 Cold damage.",
+     "inputs": {
+      "druid_level": 10,
+      "damage": 25
+     },
+     "expected": {
+      "fire_damage_taken": 25,
+      "cold_damage_taken": 12
+     },
+     "basis": "derived",
+     "why": "The Resistance follows the current choice: polar gives Cold, and Fire is lost.",
+     "math": [
+      "half(damage)==x['cold_damage_taken']",
+      "damage==x['fire_damage_taken']"
+     ]
     }
    ],
    "unsettled": [],

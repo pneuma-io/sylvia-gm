@@ -1300,7 +1300,7 @@
    "numbers": {
     "cost": "1 minute",
     "slots": "up to half the maximum, rounded up",
-    "uses": 1,
+    "uses_total": 1,
     "refill": "Long Rest"
    },
    "cases": [
@@ -2167,7 +2167,7 @@
      "saving throws"
     ],
     "when": "after the roll, before its effects",
-    "uses": "Charisma modifier, at least 1",
+    "uses_total": "Charisma modifier, at least 1",
     "limit": "once per roll",
     "refill": "Long Rest"
    },
@@ -2184,13 +2184,13 @@
      "expected": {
       "total": 15,
       "success": true,
-      "uses": 4
+      "uses_total": 4
      },
      "basis": "stated",
      "why": "11 + 4.",
      "math": [
       "total+d10==x['total']",
-      "max(mod(cha),1)==x['uses']"
+      "max(mod(cha),1)==x['uses_total']"
      ]
     },
     {
@@ -2326,7 +2326,7 @@
     "save": "Charisma",
     "dc": "spell save DC",
     "failed": "gone and Incapacitated until the end of your next turn; 8d10 Psychic unless a Fiend",
-    "uses": 1,
+    "uses_total": 1,
     "refill": "Long Rest or a Pact Magic slot"
    },
    "cases": [

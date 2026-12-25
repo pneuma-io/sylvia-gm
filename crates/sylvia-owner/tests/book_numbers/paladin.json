@@ -973,7 +973,7 @@
     "related": []
    },
    "numbers": {
-    "uses": 2,
+    "uses_total": 2,
     "refill": "one use on a Short Rest, all on a Long Rest",
     "dc": "the Paladin spell save DC",
     "divine_sense": {
@@ -1040,7 +1040,7 @@
       "paladin_level": 10
      },
      "expected": {
-      "uses": 2
+      "uses_total": 2
      },
      "basis": "stated",
      "why": "Table.",
@@ -1055,7 +1055,7 @@
       "paladin_level": 11
      },
      "expected": {
-      "uses": 3
+      "uses_total": 3
      },
      "basis": "stated",
      "why": "Stated.",
@@ -2539,7 +2539,7 @@
    "numbers": {
     "cost": "Bonus Action",
     "duration": "10 minutes",
-    "uses": 1,
+    "uses_total": 1,
     "refill": "Long Rest, or expend a level 5 slot",
     "holy_ward": "Advantage on saves forced by a Fiend or Undead",
     "radiant_damage": "Charisma modifier + Proficiency Bonus to an enemy starting its turn in the aura",

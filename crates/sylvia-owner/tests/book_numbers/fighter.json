@@ -288,7 +288,7 @@
    "numbers": {
     "cost": "Bonus Action",
     "healing": "1d10 + Fighter level",
-    "uses": 2,
+    "uses_total": 2,
     "refill": "one use on a Short Rest, all on a Long Rest"
    },
    "cases": [
@@ -382,7 +382,7 @@
       "fighter_level": 4
      },
      "expected": {
-      "uses": 3
+      "uses_total": 3
      },
      "basis": "stated",
      "why": "Table.",
@@ -397,7 +397,7 @@
       "fighter_level": 10
      },
      "expected": {
-      "uses": 4
+      "uses_total": 4
      },
      "basis": "stated",
      "why": "Table.",
@@ -636,7 +636,7 @@
     ]
    },
    "numbers": {
-    "uses": 1,
+    "uses_total": 1,
     "refill": "Short or Long Rest",
     "effect": "one more action on your turn, not the Magic action",
     "cost": "none"
@@ -1429,7 +1429,7 @@
    "numbers": {
     "trigger": "failing a saving throw",
     "bonus": "Fighter level",
-    "uses": 1,
+    "uses_total": 1,
     "refill": "Long Rest"
    },
    "cases": [
@@ -1512,7 +1512,7 @@
       "fighter_level": 13
      },
      "expected": {
-      "uses": 2
+      "uses_total": 2
      },
      "basis": "stated",
      "why": "Stated.",
@@ -1525,7 +1525,7 @@
       "fighter_level": 17
      },
      "expected": {
-      "uses": 3
+      "uses_total": 3
      },
      "basis": "stated",
      "why": "Stated.",
@@ -1540,12 +1540,12 @@
      },
      "expected": {
       "can_reroll_again": true,
-      "uses_left_after": 0
+      "uses_left": 0
      },
      "basis": "ruled",
      "why": "It is still a failed save.",
      "math": [
-      "uses_left-1==x['uses_left_after']"
+      "uses_left-1==x['uses_left']"
      ],
      "rests_on": "fighter.indomitable/again-on-the-same-save"
     },
@@ -2490,7 +2490,7 @@
    "numbers": {
     "trigger": "starting your turn in combat without Heroic Inspiration",
     "gain": "Heroic Inspiration",
-    "uses": "no limit"
+    "how_often": "no limit"
    },
    "cases": [
     {

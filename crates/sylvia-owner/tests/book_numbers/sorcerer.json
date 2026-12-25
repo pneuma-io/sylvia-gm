@@ -9,9 +9,9 @@
  "class": "sorcerer",
  "counts": {
   "headings": 15,
-  "cases": 89,
+  "cases": 90,
   "stated": 67,
-  "derived": 22,
+  "derived": 23,
   "ruled": 0,
   "assumed": 0,
   "points_the_book_leaves_open": 0,
@@ -632,7 +632,7 @@
     "duration": "1 minute",
     "save_dc": "+1 for Sorcerer spells",
     "attack_rolls": "Advantage for Sorcerer spells",
-    "uses": 2,
+    "uses_total": 2,
     "refill": "Long Rest"
    },
    "cases": [
@@ -1621,7 +1621,7 @@
    "numbers": {
     "trigger": "finishing a Short Rest",
     "points": "up to half the Sorcerer level, rounded down",
-    "uses": 1,
+    "uses_total": 1,
     "refill": "Long Rest"
    },
    "cases": [
@@ -1693,10 +1693,16 @@
      "If you have no uses of Innate Sorcery left, you can use it if you spend 2 Sorcery Points when you take the Bonus Action to activate it.",
      "while your Innate Sorcery feature is active, you can use up to two of your Metamagic options on each spell you cast."
     ],
-    "related": []
+    "related": [
+     {
+      "page": 10,
+      "quote": "You can take only one Bonus Action on your turn, so you must choose which Bonus Action to use if you have more than one available."
+     }
+    ]
    },
    "numbers": {
     "innate_sorcery": "2 Sorcery Points when no uses are left",
+    "cost": "the Bonus Action, as always",
     "metamagic_per_spell": "two while Innate Sorcery is active"
    },
    "cases": [
@@ -1731,6 +1737,23 @@
      "basis": "derived",
      "why": "The use is spent, not points.",
      "math": []
+    },
+    {
+     "id": "sorcerer.sorcery_incarnate/no-bonus-action",
+     "situation": "No uses of Innate Sorcery left, 7 points, and the Bonus Action already taken this turn; tries to activate it.",
+     "inputs": {
+      "sorcerer_level": 7,
+      "points": 7
+     },
+     "expected": {
+      "active": false,
+      "points": 7
+     },
+     "basis": "derived",
+     "why": "Paying doesn't remove the Bonus Action it takes, and a turn has only one.",
+     "math": [
+      "points==x['points']"
+     ]
     },
     {
      "id": "sorcerer.sorcery_incarnate/two-options",
@@ -2309,7 +2332,7 @@
     "cost": "Bonus Action",
     "duration": "1 hour",
     "fly_speed": 60,
-    "uses": 1,
+    "uses_total": 1,
     "refill": "Long Rest or 3 Sorcery Points"
    },
    "cases": [

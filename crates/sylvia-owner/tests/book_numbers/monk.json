@@ -912,7 +912,7 @@
     "trigger": "rolling Initiative",
     "points": "all",
     "healing": "Monk level + Martial Arts die",
-    "uses": 1,
+    "uses_total": 1,
     "refill": "Long Rest"
    },
    "cases": [
@@ -2257,7 +2257,7 @@
       "points": 14
      },
      "expected": {
-      "uses": "the new roll",
+      "roll_that_counts": "the new roll",
       "points": 13
      },
      "basis": "stated",
@@ -2751,7 +2751,7 @@
    "numbers": {
     "cost": "Bonus Action",
     "healing": "Martial Arts die + Wisdom modifier, at least 1",
-    "uses": "Wisdom modifier, at least 1",
+    "uses_total": "Wisdom modifier, at least 1",
     "refill": "Long Rest"
    },
    "cases": [
@@ -2765,13 +2765,13 @@
      },
      "expected": {
       "healed": 8,
-      "uses": 3
+      "uses_total": 3
      },
      "basis": "stated",
      "why": "5 + 3.",
      "math": [
       "max(d8+mod(wis),1)==x['healed']",
-      "max(mod(wis),1)==x['uses']"
+      "max(mod(wis),1)==x['uses_total']"
      ]
     },
     {
@@ -2784,13 +2784,13 @@
      },
      "expected": {
       "healed": 1,
-      "uses": 1
+      "uses_total": 1
      },
      "basis": "stated",
      "why": "At least 1, and at least once.",
      "math": [
       "max(d8+mod(wis),1)==x['healed']",
-      "max(mod(wis),1)==x['uses']"
+      "max(mod(wis),1)==x['uses_total']"
      ]
     },
     {
@@ -2800,7 +2800,7 @@
       "monk_level": 6
      },
      "expected": {
-      "uses": 0
+      "uses_left": 0
      },
      "basis": "stated",
      "why": "Long Rest.",

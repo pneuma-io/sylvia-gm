@@ -9,8 +9,8 @@
  "class": "barbarian",
  "counts": {
   "headings": 24,
-  "cases": 132,
-  "stated": 90,
+  "cases": 133,
+  "stated": 91,
   "derived": 41,
   "ruled": 1,
   "assumed": 0,
@@ -156,7 +156,7 @@
    "numbers": {
     "cost": "Bonus Action",
     "needs": "no Heavy armor",
-    "uses": "from the table, 2 at level 1",
+    "uses_total": "from the table, 2 at level 1",
     "refill": "one use on a Short Rest, all on a Long Rest",
     "resistance": [
      "Bludgeoning",
@@ -472,7 +472,7 @@
       "barbarian_level": 17
      },
      "expected": {
-      "uses": 6
+      "uses_total": 6
      },
      "basis": "stated",
      "why": "Table.",
@@ -1695,7 +1695,7 @@
     "effects": 1,
     "forceful_blow": "push 15 ft, then move up to half Speed toward the target",
     "hamstring_blow": "Speed less 15 ft until the start of your next turn",
-    "uses": "one attack roll on your turn"
+    "how_often": "one attack roll on your turn"
    },
    "cases": [
     {
@@ -2008,7 +2008,7 @@
    },
    "numbers": {
     "staggering_blow": "Disadvantage on its next saving throw; no Opportunity Attacks until the start of your next turn",
-    "sundering_blow": "+5 to the next attack roll against it by another creature, before the start of your next turn"
+    "sundering_blow": "+5 to the next attack roll against it by another creature, before the start of your next turn; one such bonus on an attack roll"
    },
    "cases": [
     {
@@ -2096,6 +2096,24 @@
      "basis": "stated",
      "why": "The next attack roll only.",
      "math": []
+    },
+    {
+     "id": "barbarian.improved_brutal_strike.13/sundering-twice",
+     "situation": "Two Barbarians have each used Sundering Blow on the same target; an ally with +7 attacks it and the d20 shows 6.",
+     "inputs": {
+      "barbarian_level": 13,
+      "ally_bonus": 7,
+      "d20": 6
+     },
+     "expected": {
+      "bonus": 5,
+      "total": 18
+     },
+     "basis": "stated",
+     "why": "6 + 7 + 5: an attack roll gains only one Sundering Blow bonus.",
+     "math": [
+      "d20+ally_bonus+x['bonus']==x['total']"
+     ]
     },
     {
      "id": "barbarian.improved_brutal_strike.13/two-effects",
@@ -2969,7 +2987,7 @@
     "effect": "Frightened",
     "duration": "1 minute",
     "repeat_save": "end of each of its turns",
-    "uses": 1,
+    "uses_total": 1,
     "refill": "Long Rest, or expend a use of Rage"
    },
    "cases": [

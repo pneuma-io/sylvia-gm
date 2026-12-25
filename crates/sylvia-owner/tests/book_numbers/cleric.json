@@ -804,7 +804,7 @@
     "related": []
    },
    "numbers": {
-    "uses": 2,
+    "uses_total": 2,
     "refill": "one use on a Short Rest, all on a Long Rest",
     "cost": "Magic action and one use",
     "dc": "the Cleric spell save DC",
@@ -925,7 +925,7 @@
      },
      "expected": {
       "dice": "1d8",
-      "uses": 3
+      "uses_total": 3
      },
      "basis": "stated",
      "why": "The dice grow at 7; the uses grew at 6.",
@@ -967,7 +967,7 @@
      },
      "expected": {
       "dice": "4d8",
-      "uses": 4
+      "uses_total": 4
      },
      "basis": "stated",
      "why": "Stated.",
@@ -1041,7 +1041,7 @@
       "cleric_level": 1
      },
      "expected": {
-      "uses": 0
+      "uses_total": 0
      },
      "basis": "stated",
      "why": "Level 2.",
@@ -1057,8 +1057,8 @@
       "paladin_level": 3
      },
      "expected": {
-      "cleric_uses": 0,
-      "paladin_uses": 2
+      "cleric_uses_left": 0,
+      "paladin_uses_left": 2
      },
      "basis": "derived",
      "why": "“This class's Channel Divinity”: each class counts its own.",
@@ -1549,7 +1549,7 @@
     "spell": "any Cleric spell of level 5 or lower that isn’t a Reaction",
     "slot": "none",
     "materials": "none needed",
-    "uses": 1,
+    "uses_total": 1,
     "refill": "Long Rest"
    },
    "cases": [

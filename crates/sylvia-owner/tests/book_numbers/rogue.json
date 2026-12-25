@@ -260,7 +260,7 @@
     ]
    },
    "numbers": {
-    "uses": "once per turn (each turn, not each round)",
+    "how_often": "once per turn (each turn, not each round)",
     "dice": "d6s from the table: half the Rogue level, rounded up",
     "weapon": "Finesse or Ranged",
     "needs": "Advantage on the roll; or an ally within 5 ft of the target who isn't Incapacitated, and no Disadvantage on the roll",
@@ -810,7 +810,7 @@
      "Disengage",
      "Hide"
     ],
-    "uses": "no limit"
+    "how_often": "no limit"
    },
    "cases": [
     {
@@ -1073,7 +1073,7 @@
     "effect": "Advantage on the next attack roll this turn",
     "needs": "no movement yet this turn",
     "then": "Speed 0 until the end of this turn",
-    "uses": "no limit"
+    "how_often": "no limit"
    },
    "cases": [
     {
@@ -1599,7 +1599,7 @@
     "cost": "Reaction",
     "trigger": "hit by an attack roll from an attacker the Rogue can see",
     "effect": "the attack's damage is halved, rounded down",
-    "uses": "limited only by the Reaction"
+    "how_often": "limited only by the Reaction"
    },
    "cases": [
     {
@@ -2649,7 +2649,7 @@
     ]
    },
    "numbers": {
-    "uses": 1,
+    "uses_total": 1,
     "refill": "Short or Long Rest",
     "trigger": "failing an ability check, attack roll or saving throw",
     "effect": "the roll becomes a 20",
@@ -2840,7 +2840,7 @@
      "Utilize action",
      "Magic action to use a magic item that needs it"
     ],
-    "uses": "no limit"
+    "how_often": "no limit"
    },
    "cases": [
     {

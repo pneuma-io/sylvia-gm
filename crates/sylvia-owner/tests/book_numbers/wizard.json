@@ -9,9 +9,9 @@
  "class": "wizard",
  "counts": {
   "headings": 15,
-  "cases": 78,
-  "stated": 54,
-  "derived": 21,
+  "cases": 82,
+  "stated": 57,
+  "derived": 22,
   "ruled": 3,
   "assumed": 0,
   "points_the_book_leaves_open": 2,
@@ -248,6 +248,7 @@
      "You regain all expended slots when you finish a Long Rest.",
      "choose four spells from your spellbook. The chosen spells must be of a level for which you have spell slots.",
      "Whenever you finish a Long Rest, you can change your list of prepared spells, replacing any of the spells there with spells from your spellbook.",
+     "If another Wizard feature gives you spells that you always have prepared, those spells don’t count against the number of spells you can prepare with this feature",
      "Intelligence is your spellcasting ability for your Wizard spells.",
      "You can use an Arcane Focus or your spellbook as a Spellcasting Focus for your Wizard spells.",
      "For each level of the spell, the transcription takes 2 hours and costs 50 GP.",
@@ -265,6 +266,14 @@
      {
       "page": 105,
       "quote": "On a turn, you can expend only one spell slot to cast a spell."
+     },
+     {
+      "page": 79,
+      "quote": "You always have those spells prepared"
+     },
+     {
+      "page": 79,
+      "quote": "You always have these spells prepared"
      }
     ]
    },
@@ -278,6 +287,9 @@
     "refill": "all slots on a Long Rest",
     "change_prepared": "any or all after a Long Rest, from the spellbook",
     "focus": "Arcane Focus or the spellbook",
+    "change_cantrip": "one after a Long Rest",
+    "highest_spell_level": "the highest level with slots, to prepare or to add to the book",
+    "always_prepared": "don't count against prepared_spells",
     "spellbook": "6 level 1 spells, +2 for each later Wizard level",
     "copy_new": "2 hours and 50 GP per spell level",
     "copy_own": "1 hour and 10 GP per spell level"
@@ -644,6 +656,70 @@
      "basis": "stated",
      "why": "From the spellbook.",
      "math": []
+    },
+    {
+     "id": "wizard.spellcasting/prepare-too-high",
+     "situation": "Level 3; a level 3 spell is in the book. Tries to prepare it.",
+     "inputs": {
+      "wizard_level": 3
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "The highest slots at level 3 are level 2.",
+     "math": [
+      "len(T_spell_slots[wizard_level-1])==2"
+     ]
+    },
+    {
+     "id": "wizard.spellcasting/add-too-high",
+     "situation": "Reaches level 4 and tries to add a level 3 spell to the book as one of the two for the new level.",
+     "inputs": {
+      "wizard_level": 4
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "The highest slots at level 4 are level 2.",
+     "math": [
+      "len(T_spell_slots[wizard_level-1])==2"
+     ]
+    },
+    {
+     "id": "wizard.spellcasting/replace-cantrips",
+     "situation": "Finishes a Long Rest at level 1 and tries to replace two cantrips.",
+     "inputs": {
+      "wizard_level": 1
+     },
+     "expected": {
+      "replaced": 1,
+      "cantrips": 3
+     },
+     "basis": "stated",
+     "why": "One on each Long Rest.",
+     "math": [
+      "T_cantrips[0]==x['cantrips']"
+     ]
+    },
+    {
+     "id": "wizard.spellcasting/always-prepared",
+     "situation": "Level 20, with Spell Mastery and Signature Spells, all four spells different.",
+     "inputs": {
+      "wizard_level": 20
+     },
+     "expected": {
+      "chosen": 25,
+      "always_prepared": 4,
+      "total": 29
+     },
+     "basis": "derived",
+     "why": "Spells another Wizard feature keeps prepared don't count against the number.",
+     "math": [
+      "T_prepared_spells[19]==x['chosen']",
+      "x['chosen']+x['always_prepared']==x['total']"
+     ]
     }
    ],
    "unsettled": [],
@@ -765,7 +841,7 @@
    "numbers": {
     "trigger": "finishing a Short Rest",
     "slots": "combined level up to half the Wizard level, rounded up; none level 6 or higher",
-    "uses": 1,
+    "uses_total": 1,
     "refill": "Long Rest"
    },
    "cases": [

@@ -1415,7 +1415,7 @@
    "numbers": {
     "cost": "Magic action",
     "temporary_hit_points": "1d8 + Wisdom modifier, at least 1",
-    "uses": "Wisdom modifier, at least 1",
+    "uses_total": "Wisdom modifier, at least 1",
     "refill": "Long Rest",
     "exhaustion": "-1 on a Short Rest"
    },
@@ -1430,13 +1430,13 @@
      },
      "expected": {
       "temporary_hit_points": 8,
-      "uses": 3
+      "uses_total": 3
      },
      "basis": "stated",
      "why": "5 + 3.",
      "math": [
       "max(d8+mod(wis),1)==x['temporary_hit_points']",
-      "max(mod(wis),1)==x['uses']"
+      "max(mod(wis),1)==x['uses_total']"
      ]
     },
     {
@@ -1449,13 +1449,13 @@
      },
      "expected": {
       "temporary_hit_points": 1,
-      "uses": 1
+      "uses_total": 1
      },
      "basis": "stated",
      "why": "At least 1, and at least once.",
      "math": [
       "max(d8+mod(wis),1)==x['temporary_hit_points']",
-      "max(mod(wis),1)==x['uses']"
+      "max(mod(wis),1)==x['uses_total']"
      ]
     },
     {
@@ -1598,7 +1598,7 @@
     "cost": "Bonus Action",
     "condition": "Invisible",
     "until": "the end of your next turn",
-    "uses": "Wisdom modifier, at least 1",
+    "uses_total": "Wisdom modifier, at least 1",
     "refill": "Long Rest"
    },
    "cases": [
@@ -1623,12 +1623,12 @@
       "wis": 18
      },
      "expected": {
-      "uses": 4
+      "uses_total": 4
      },
      "basis": "stated",
      "why": "Wisdom modifier.",
      "math": [
-      "max(mod(wis),1)==x['uses']"
+      "max(mod(wis),1)==x['uses_total']"
      ]
     },
     {
@@ -1639,12 +1639,12 @@
       "wis": 10
      },
      "expected": {
-      "uses": 1
+      "uses_total": 1
      },
      "basis": "stated",
      "why": "At least once.",
      "math": [
-      "max(mod(wis),1)==x['uses']"
+      "max(mod(wis),1)==x['uses_total']"
      ]
     }
    ],
