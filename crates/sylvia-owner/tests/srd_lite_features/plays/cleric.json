@@ -190,5 +190,226 @@
         {"at": "hero.resource_maxima.channel_divinity", "book": "uses_total"}
       ]}
     ]
+  },
+  "cleric.channel_divinity/turn-undead": {
+    "hero": {"level": 2, "abilities": {"wisdom": 16}},
+    "fight": true,
+    "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
+    "at": 20,
+    "others": [{"creature_id": "zombie-2", "at": [0, 20], "name": "Zombie", "creature_type": "undead", "wisdom_save": 0}, {"creature_id": "bandit", "at": [0, -10], "name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0}],
+    "rolls": [[20, 9], [20, 13]],
+    "steps": [
+      {"do": [{"use": "turn_undead"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.card.details.0.value", "book": "dc"},
+        {"at": "wolf.conditions", "equals": ["frightened", "incapacitated"], "book": "turned"},
+        {"at": "zombie-2.conditions", "equals": []},
+        {"at": "bandit.conditions", "equals": [], "book": "bandit_affected"},
+        {"at": "did.0.card.details.3", "equals": null}
+      ]}
+    ]
+  },
+  "cleric.channel_divinity/turned-then-hit": {
+    "hero": {"level": 2, "abilities": {"wisdom": 16}},
+    "fight": true,
+    "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
+    "rolls": [[20, 2], [6, 1]],
+    "steps": [
+      {"do": [{"use": "turn_undead"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.conditions", "equals": ["frightened", "incapacitated"]}
+      ]},
+      {"do": [{"resolve_srd_fall": {"target_state": "wolf-1", "distance": 10, "landing": "ground"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.hp", "equals": 39},
+        {"at": "wolf.conditions", "equals": [], "book": "still_turned"}
+      ]}
+    ]
+  },
+  "cleric.channel_divinity/turned-actions": {
+    "hero": {"level": 2, "abilities": {"wisdom": 16}},
+    "fight": true,
+    "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
+    "rolls": [[20, 2]],
+    "steps": [
+      {"do": [{"use": "turn_undead"}, {"ends_the_turn": true}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.conditions", "equals": ["frightened", "incapacitated"]}
+      ]},
+      {"do": [{"begin_srd_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Slam", "attack_modifier": 4, "damage_expression": "1d6", "damage_modifier": 1, "damage_type": "bludgeoning", "advantage": false, "disadvantage": false}}, {"move_srd_scene_creature": {"actor_state": "wolf-1", "destination": [30.0, 0.0, 0.0]}}], "shows": [
+        {"at": "did.0.status", "equals": "rejected", "book": "can_attack"},
+        {"at": "did.1.status", "equals": "action_committed", "book": "moves_away"}
+      ]}
+    ]
+  },
+  "cleric.channel_divinity/turn-cost": {
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "state": {"bonus_action": 1}},
+    "fight": true,
+    "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
+    "rolls": [[20, 2]],
+    "steps": [
+      {"press": "turn_undead", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "hero.action", "equals": 0, "book": "action_used"},
+        {"at": "hero.bonus_action", "equals": 1, "book": "bonus_action_used"},
+        {"at": "hero.reaction_available", "equals": true, "book": "reaction_used"},
+        {"at": "hero.resources.channel_divinity", "book": "uses_left"}
+      ]}
+    ]
+  },
+  "cleric.channel_divinity/turn-far": {
+    "hero": {"level": 2, "abilities": {"wisdom": 16}},
+    "fight": true,
+    "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
+    "at": 35,
+    "rolls": [],
+    "steps": [
+      {"do": [{"use": "turn_undead"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.card.details.1.value", "equals": "None"},
+        {"at": "wolf.conditions", "equals": [], "book": "affected"}
+      ]}
+    ]
+  },
+  "cleric.channel_divinity/turn-save": {
+    "hero": {"level": 2, "abilities": {"wisdom": 16}},
+    "fight": true,
+    "wolf": {"name": "Skeleton", "creature_type": "undead", "wisdom_save": -1, "constitution_save": 2},
+    "rolls": [[20, 13]],
+    "steps": [
+      {"do": [{"use": "turn_undead"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.card.details.0.value", "book": "dc"},
+        {"at": "did.0.card.details.1", "equals": {"label": "Skeleton", "value": "12: turned", "emphasis": false}, "book": "save_total"},
+        {"at": "wolf.conditions", "equals": ["frightened", "incapacitated"], "book": "turned"}
+      ]}
+    ]
+  },
+  "cleric.channel_divinity/turn-incapacitated": {
+    "hero": {"level": 2, "abilities": {"wisdom": 16}},
+    "fight": true,
+    "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
+    "rolls": [[20, 2], [20, 1]],
+    "steps": [
+      {"do": [{"use": "turn_undead"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.conditions", "equals": ["frightened", "incapacitated"]}
+      ]},
+      {"do": [{"resolve_srd_condition_saving_throw": {"target": "hero", "ability": "constitution", "condition": "stunned", "source_save_dc": 20}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.conditions", "equals": [], "book": "still_turned"}
+      ]}
+    ]
+  },
+  "cleric.channel_divinity/turn-cleric-dies": {
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "max_hp": 10, "state": {"hp": 1}},
+    "fight": true,
+    "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
+    "rolls": [[20, 2], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6]],
+    "steps": [
+      {"do": [{"use": "turn_undead"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.conditions", "equals": ["frightened", "incapacitated"]}
+      ]},
+      {"do": [{"resolve_srd_fall": {"target_state": "hero", "distance": 200, "landing": "ground"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.is_alive", "equals": false},
+        {"at": "wolf.conditions", "equals": [], "book": "still_turned"}
+      ]}
+    ]
+  },
+  "cleric.channel_divinity/turn-one-minute": {
+    "hero": {"level": 2, "abilities": {"wisdom": 16}},
+    "fight": true,
+    "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
+    "rolls": [[20, 2]],
+    "steps": [
+      {"do": [{"use": "turn_undead"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.conditions", "equals": ["frightened", "incapacitated"]}
+      ]},
+      {"do": [{"ends_the_fight": true}, {"rounds": 9}], "shows": [
+        {"at": "wolf.conditions", "equals": ["frightened", "incapacitated"]}
+      ]},
+      {"do": [{"rounds": 1}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.conditions", "equals": [], "book": "still_turned"}
+      ]}
+    ]
+  },
+  "cleric.sear_undead/damage": {
+    "hero": {"level": 5, "abilities": {"wisdom": 18}},
+    "fight": true,
+    "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
+    "others": [{"creature_id": "zombie-2", "at": [0, 20], "name": "Zombie", "creature_type": "undead", "wisdom_save": 0}, {"creature_id": "zombie-3", "at": [0, -20], "name": "Zombie", "creature_type": "undead", "wisdom_save": 0}, {"creature_id": "zombie-4", "at": [-20, 0], "name": "Zombie", "creature_type": "undead", "wisdom_save": 0}],
+    "rolls": [[20, 1], [20, 1], [20, 1], [20, 19], [8, 2], [8, 5], [8, 5], [8, 7]],
+    "steps": [
+      {"do": [{"use": "turn_undead"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._features.radiant_dice", "equals": 4, "book": "dice"},
+        {"at": "wolf.hp", "from": 40, "book": "damage_each_failed"},
+        {"at": "zombie-2.hp", "from": 40, "book": "damage_each_failed"},
+        {"at": "zombie-3.hp", "from": 40, "book": "damage_each_failed"},
+        {"at": "zombie-4.hp", "from": 40, "book": "damage_succeeded"},
+        {"at": "wolf.conditions", "equals": ["frightened", "incapacitated"], "book": "still_turned"},
+        {"at": "zombie-3.conditions", "equals": ["frightened", "incapacitated"]}
+      ]}
+    ]
+  },
+  "cleric.sear_undead/minimum": {
+    "hero": {"level": 5, "abilities": {"wisdom": 10}},
+    "fight": true,
+    "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
+    "rolls": [[20, 1], [8, 3]],
+    "steps": [
+      {"do": [{"use": "turn_undead"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._features.radiant_dice", "equals": 1, "book": "dice"},
+        {"at": "wolf.hp", "equals": 37}
+      ]}
+    ]
+  },
+  "cleric.sear_undead/level-4": {
+    "hero": {"level": 4, "abilities": {"wisdom": 16}},
+    "fight": true,
+    "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
+    "rolls": [[20, 1]],
+    "steps": [
+      {"do": [{"use": "turn_undead"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.conditions", "equals": ["frightened", "incapacitated"]},
+        {"at": "wolf.hp", "equals": 40, "book": "dice"}
+      ]}
+    ]
+  },
+  "cleric.sear_undead/later-damage": {
+    "hero": {"level": 5, "abilities": {"wisdom": 16}},
+    "fight": true,
+    "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
+    "rolls": [[20, 1], [8, 1], [8, 1], [8, 1], [6, 1]],
+    "steps": [
+      {"do": [{"use": "turn_undead"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.conditions", "equals": ["frightened", "incapacitated"]},
+        {"at": "wolf.hp", "equals": 37}
+      ]},
+      {"do": [{"resolve_srd_fall": {"target_state": "wolf-1", "distance": 10, "landing": "ground"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.conditions", "equals": [], "book": "still_turned"}
+      ]}
+    ]
+  },
+  "cleric.sear_undead/radiant": {
+    "hero": {"level": 5, "abilities": {"wisdom": 18}},
+    "fight": true,
+    "wolf": {"name": "Shadow", "creature_type": "undead", "wisdom_save": 0, "damage_vulnerabilities": ["radiant"]},
+    "rolls": [[20, 1], [8, 2], [8, 5], [8, 5], [8, 7]],
+    "steps": [
+      {"do": [{"use": "turn_undead"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.card.details.2.label", "equals": "Radiant damage", "book": "type"},
+        {"at": "wolf.hp", "from": 40, "book": "damage_taken"}
+      ]}
+    ]
   }
 }

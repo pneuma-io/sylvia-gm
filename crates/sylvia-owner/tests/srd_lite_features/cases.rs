@@ -35,7 +35,8 @@
 //!
 //! A feature used on somebody is given them as `"target_state": "wolf-1"`, or, beside `press`,
 //! `"on": "wolf-1"`: the player chooses them on the map. A play's fight is with a wolf, `at` so many
-//! feet, whose stat block `wolf` changes. `"ally": {"class": "fighter", "level": 1, ...}`, said as the
+//! feet, whose stat block `wolf` changes; `others` are more creatures, each with its `creature_id` and
+//! where it stands (`"at": [0, 20]`). `"ally": {"class": "fighter", "level": 1, ...}`, said as the
 //! hero is, is a second character, `ally`, who then stands where the wolf would.
 
 use super::*;
@@ -225,7 +226,7 @@ fn calls(done: &J) -> Vec<J> {
     }
 }
 
-/// `hero.hp`, `wolf.conditions`, `combat.turn_active`, or `did.0.card.details.1.value` for what
+/// `hero.hp`, `wolf.conditions` or another creature's by its id, `combat.turn_active`, or `did.0.card.details.1.value` for what
 /// came of the step's first thing done.
 fn place(at: &str, ends: &[usize]) -> (J, Vec<J>) {
     let mut parts = at.split('.').map(|part| part.parse::<u64>().map_or_else(|_| json!(part), J::from));
@@ -241,7 +242,7 @@ fn place(at: &str, ends: &[usize]) -> (J, Vec<J>) {
             ("tool_results".into(), vec![json!(ends[of]), json!("result")])
         }
         "answered" => ("receipt".into(), vec![]),
-        other => panic!("a play looks at hero, ally, wolf, combat, did or answered, not {other}"),
+        other => state(other),
     };
     let mut parts = parts.peekable();
     if parts.next_if(|part| part == "card").is_some() {
@@ -291,13 +292,22 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
         rolls = [rolled(20, &[19]), rolled(20, &[1])].concat();
         let (other, kind) = if ally.is_some() { (ALLY, "humanoid") } else { ("wolf-1", "beast") };
         let there = [play_of_it["at"].as_f64().unwrap_or(5.0), 0.0, 0.0];
-        let bodies = vec![body(HERO, [0.0, 0.0, 0.0], "humanoid"), body(other, there, kind)];
-        if ally.is_none() {
-            let mut wolf = sturdy_wolf();
-            for (field, value) in play_of_it["wolf"].as_object().into_iter().flatten() {
-                wolf["arguments"][field] = value.clone();
+        let mut bodies = vec![body(HERO, [0.0, 0.0, 0.0], "humanoid"), body(other, there, kind)];
+        let creature = |block: &J| {
+            let mut creature = sturdy_wolf();
+            for (field, value) in block.as_object().into_iter().flatten().filter(|(field, _)| *field != "at")
+            {
+                creature["arguments"][field] = value.clone();
             }
-            before.push(wolf);
+            creature
+        };
+        if ally.is_none() {
+            before.push(creature(&play_of_it["wolf"]));
+        }
+        for one in play_of_it["others"].as_array().into_iter().flatten() {
+            before.push(creature(one));
+            let stands = [one["at"][0].as_f64().unwrap(), one["at"][1].as_f64().unwrap(), 0.0];
+            bodies.push(body(one["creature_id"].as_str().unwrap(), stands, "beast"));
         }
         before.push(tool(
             "start_combat_encounter_entities",

@@ -56345,7 +56345,8 @@
               "dismiss_dragon_wings",
               "restore_dragon_wings",
               "arcane_recovery",
-              "divine_spark"
+              "divine_spark",
+              "turn_undead"
             ],
             "type": "string",
             "x-sylvia-gm-role": "choice"
