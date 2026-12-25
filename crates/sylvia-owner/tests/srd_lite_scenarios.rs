@@ -11085,19 +11085,89 @@ fn an_older_packs_arrow_count_becomes_the_shots_left() {
 }
 
 /// 0.4.2 put bought arrows in the pack and never counted them as shots. Bram shot all twenty, bought
-/// twenty more and was refused. They are his: he shoots one, and nineteen are left in both places.
+/// twenty more and was refused. They are his: he shoots one, and nineteen are left in both places. A pack that
+/// says twenty after twenty shots is either his first quiver, shot empty, or twenty bought by somebody whose
+/// first quiver was never listed. Nothing says which, so he has twenty.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn arrows_bought_before_the_update_are_shot() {
-    let (bram, state) = bram_who_shot(0, 40, 20);
-    let mut shot = vec![json!({"subject": "receipt", "path": ["status"], "equals": "committed"})];
-    shot.extend(arrows_left(19).as_array().unwrap().iter().cloned());
-    let result = play(json!({
-        "id": "arrows-bought-before-the-update", "description": "Bram bought arrows under 0.4.2.",
-        "covers": [], "initial_state": [{"key": "entities", "value": {"bram": state}}],
-        "participants": [bram], "rolls": fight_rolls(&[(20, 15), (6, 1)]),
-        "steps": [aims_at_the_wolf("shortbow"), shoots("attack-ranged-dexterity", J::Array(shot))]
-    }));
+    for pack in [40, 20] {
+        let (bram, state) = bram_who_shot(0, pack, 20);
+        let mut shot = vec![json!({"subject": "receipt", "path": ["status"], "equals": "committed"})];
+        shot.extend(arrows_left(19).as_array().unwrap().iter().cloned());
+        let result = play(json!({
+            "id": format!("arrows-bought-before-the-update-{pack}"), "description": "Bram bought arrows under 0.4.2.",
+            "covers": [], "initial_state": [{"key": "entities", "value": {"bram": state}}],
+            "participants": [bram], "rolls": fight_rolls(&[(20, 15), (6, 1)]),
+            "steps": [aims_at_the_wolf("shortbow"), shoots("attack-ranged-dexterity", J::Array(shot))]
+        }));
+        assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    }
+}
+
+/// An older pack is given its arrows once. Bram's quiver of two was shot empty under 0.4.2 and the pack still
+/// says two. After the update he has two, each shot takes one from the pack, and then he is out: the next shot
+/// is refused, and a trade after the fight gives none back.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_older_pack_that_runs_dry_stays_dry() {
+    let (bram, state) = bram_who_shot(0, 2, 2);
+    let mut empty = state["inventory"].as_array().unwrap().clone();
+    empty.retain(|item| item != "arrow");
+    let status = |status: &str| json!({"subject": "receipt", "path": ["status"], "equals": status});
+    let out = |inventory: &[J]| {
+        vec![
+            holds("bram", "inventory", json!(inventory)),
+            json!({"subject": "state", "path": [ENTITIES, "bram", "ammunition", "arrow"], "equals": 0}),
+        ]
+    };
+    let (mut first, mut last) = (vec![status("committed")], vec![status("committed")]);
+    first.extend(arrows_left(1).as_array().unwrap().iter().cloned());
+    last.extend(out(&empty));
+    let around = || {
+        json!({"kind": "gm_turn", "message": "I hold my ground.", "expect": [], "replies": [
+            tool("end_combat_turn", json!({})), tool("end_combat_turn", json!({})),
+            {"kind": "narration", "text": "The wolf circles."}]})
+    };
+    let mut roped = empty.clone();
+    roped.push(json!("rope"));
+    let result = play_updating(
+        "shipped-0.4.2",
+        json!({
+            "id": "an-older-pack-runs-dry", "description": "A saved campaign takes the rules update.",
+            "covers": [], "participants": [bram], "rolls": fight_rolls(&[(20, 2), (20, 2)]),
+            "initial_state": [{"key": "entities", "value": {"bram": state}},
+                              {"key": "state", "value": rift_state("shipped-0.4.2")}],
+            "steps": [
+                {"kind": "gm_turn", "message": "I look around.", "expect": [],
+                 "replies": [{"kind": "narration", "text": "The road is quiet."}]},
+                {"kind": "rules_update", "expect": [
+                    {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"},
+                    {"subject": "receipt", "path": ["state_kept"], "equals": true}]},
+                {"kind": "resume", "expect": []},
+                aims_at_the_wolf("shortbow"),
+                shoots("attack-ranged-dexterity", J::Array(first)),
+                around(),
+                shoots("attack-ranged-dexterity", J::Array(last)),
+                {"kind": "gm_turn", "message": "I shoot again.", "replies": [
+                    tool("end_combat_turn", json!({})), tool("end_combat_turn", json!({})),
+                    tool("begin_srd_character_attack", json!({
+                        "actor": "bram", "target": "wolf-1", "weapon": "shortbow", "attack_sequence": "primary",
+                        "use_graze_on_miss": false, "attack_mode": "ranged", "attack_ability": "dexterity",
+                        "mounted": false, "circumstantial_modifier": 0, "advantage": false, "disadvantage": false,
+                        "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false,
+                        "fear_source_in_sight": false, "attack_distance": 30, "wielding_two_handed": true})),
+                    tool("end_combat_encounter", json!({"end_reason": "fighting_stopped"})),
+                    {"kind": "narration", "text": "The quiver is empty, and the wolf slinks off."}],
+                 "expect": J::Array([vec![
+                    refused(2, "This ranged weapon requires one available piece of its declared ammunition."),
+                    committed(3)], out(&empty)].concat())},
+                trade(0, "bram", &[("rope", 1)], &[], J::Array(out(&roped)))
+            ]
+        }),
+        |_| BundledSources::from_repository_root(&repository()),
+        passes_startup_check,
+    );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
@@ -11139,10 +11209,10 @@ fn arrows_lost_before_the_update_come_back_once() {
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_trade_keeps_the_arrows_bought_before_the_update() {
-    for (shots, spent, left) in [(0, 20, 20), (20, 0, 40)] {
-        let (bram, state) = bram_who_shot(shots, 40, spent);
+    for (shots, spent, pack, left) in [(0, 20, 40, 20), (0, 20, 20, 20), (20, 0, 40, 40)] {
+        let (bram, state) = bram_who_shot(shots, pack, spent);
         let result = play(json!({
-            "id": format!("a-trade-keeps-{left}-arrows"), "description": "Bram buys rope.",
+            "id": format!("a-trade-keeps-{left}-of-{pack}-arrows"), "description": "Bram buys rope.",
             "covers": [], "initial_state": [{"key": "entities", "value": {"bram": state}}],
             "participants": [bram], "rolls": [],
             "steps": [trade(0, "bram", &[("rope", 1)], &[], arrows_left(left))]

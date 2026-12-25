@@ -8,6 +8,7 @@
   `the_last_arrow_shot_leaves_the_pack`, `an_older_packs_arrow_count_becomes_the_shots_left`,
   `arrows_bought_before_the_update_are_shot`, `a_trade_keeps_the_arrows_bought_before_the_update`,
   `arrows_lost_before_the_update_come_back_once`,
+  `an_older_pack_that_runs_dry_stays_dry`,
   `a_fight_starts_with_the_packs_arrows_counted`, `arrows_bought_and_sold_change_the_shots_left`,
   `darts_bought_in_play_are_thrown` and
   `a_spare_of_the_sword_in_hand_is_sold` in `crates/sylvia-owner/tests/srd_lite_scenarios.rs`.
@@ -23,10 +24,13 @@ so the pack less those shots is what the character has.
 up again, the pack still says how many there were at first. Nothing wrote down the ones you lost, so you get them
 back, once.
 
+A character who had run out before the update while the pack still listed some has the number the pack says, once:
+nothing in the save says whether those arrows were shot or bought.
+
 A character who sold every arrow before the update but could still shoot sees those arrows in the pack again: where
 the two numbers disagreed, you keep what you could already do.
 
 The pack's count is put right when a fight starts, or at the next shot or trade. A ready-made character who can
 shoot arrows the pack never listed finds them there then. Two such characters exist (#1551).
-Arrows one of them bought before the update can still be lost: their save looks like that of a character who shot
-as many and bought none.
+Up to twenty arrows that one of them bought before the update can still be lost, because the pack never listed the
+first twenty.

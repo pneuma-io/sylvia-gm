@@ -57278,7 +57278,8 @@ tools:
   read_srd_ammunition:
     description: How many shots of this ammunition, or how many darts, a creature has left. One whose shots
       nobody has counted yet has as many as its pack holds. An older campaign's pack can hold ammunition
-      bought but never counted, and still count the shots taken; those bought are shots left too.
+      bought but never counted, and still count the shots taken; those bought are shots left too. With no
+      shots left, nothing says whether the pack's count was bought or shot, so it is all there to shoot.
     effects:
     - set:
         field: _shots_left
@@ -57314,6 +57315,10 @@ tools:
         - set:
             field: _shots_left
             value: max(_shots_left, actor_state.inventory_quantities[item] - _shots_taken)
+        - set:
+            field: _shots_left
+            value: actor_state.inventory_quantities[item]
+          condition: _shots_left == 0
     metadata:
       category: internal
       visible_to_player: false
