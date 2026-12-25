@@ -294,7 +294,7 @@ fn only_a_listed_gap_is_let_through() {
         .iter()
         .flat_map(|(rule, values)| values.iter().map(move |value| (rule.as_str(), value.as_str())))
         .collect();
-    let one_more = [shipped.clone(), vec![("begin_srd_spell_action", "_another_name")]].concat();
+    let one_more = [shipped.clone(), vec![(shipped[0].0, "_another_name")]].concat();
     assert!(meets(&shipped, true));
     assert!(!meets(&one_more, true));
     assert!(!meets(&shipped, false));
@@ -5499,6 +5499,55 @@ fn an_opportunity_move_stops_on_the_reach_boundary() {
     assert!((gap - 5.0).abs() <= 1e-12, "the bard stopped {gap} ft from the wolf, at {x}, {y}, {z}");
     // On the move's own line, short of its end.
     assert!((x * destination[1] - y * destination[0]).abs() <= 1e-9 && z == 0.0 && x > destination[0]);
+}
+
+/// The bard stabs a wolf and walks away. The wolf has a feeling about another wolf and none about the
+/// bard, whom it is fighting, so it takes its Opportunity Attack.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_creature_with_a_feeling_about_somebody_else_still_takes_its_opportunity_attack() {
+    let (bard, bard_state) = rift_member(0, "neri", Some("companion"));
+    let mut other_wolf = wolf().to_string();
+    other_wolf = other_wolf.replace("wolf-1", "wolf-2");
+    let result = play(json!({
+        "id": "opportunity-feeling-about-another",
+        "description": "The companion bard stabs a wolf and walks away from it.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}, {"sides": 20, "value": 15},
+                  {"sides": 4, "value": 1}, {"sides": 20, "value": 1}],
+        "steps": [{"kind": "gm_turn", "message": "I stab it and go.", "replies": [
+            wolf(),
+            serde_json::from_str::<J>(&other_wolf).unwrap(),
+            tool("start_combat_encounter_entities", json!({
+                "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                "second_surprised": false, "tie_winner": "first",
+                "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                             body("wolf-1", [5.0, 0.0, 0.0], "beast")])]})),
+            bard_dagger_attack("begin_srd_character_attack", "melee", false),
+            tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+            tool("record_srd_creature_relationship",
+                 json!({"actor_state": "wolf-1", "toward_state": "wolf-2", "attitude": "friendly"})),
+            tool("move_srd_scene_creature", json!({"actor_state": "neri", "destination": [-20.0, 0.0, 0.0]})),
+            tool("prepare_srd_coordinate_opportunity", json!({
+                "reactor_state": "wolf-1", "actor_can_see_target": true, "target_can_see_actor": true,
+                "take_reaction": true, "attack_ability": "strength", "attack_modifier": 4,
+                "damage_dice_count": 2, "damage_die_size": "4", "damage_modifier": 2,
+                "damage_type": "piercing"})),
+            tool("resolve_opportunity_attack", json!({
+                "target_is_charmer": false, "fear_source_in_sight": false, "advantage": false,
+                "disadvantage": false})),
+            tool("complete_srd_coordinate_movement", json!({"continue_movement": false})),
+            ends_the_fight(),
+            {"kind": "narration", "text": "The wolf snaps at her heels."}
+        ], "expect": [
+            {"subject": "receipt", "path": ["status"], "equals": "committed"},
+            {"subject": "state", "path": [ENTITIES, "wolf-1", "last_reaction"], "equals": "opportunity_attack"},
+            {"subject": "state", "path": [LASTING, "pending_srd_movement"], "equals": null}
+        ]}]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
 const COMBAT: &str = "sylvia.srd-lite.bg3.combat";

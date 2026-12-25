@@ -118,5 +118,10 @@
   "validate_srd_spell_grants": [
    "definitions.srd_advancement_extra_spell_lists[_grant.source]"
   ]
+ },
+ "stand_as": {
+  "qualify_srd_coordinate_opportunity_reactor": {
+   "(reactor_state.attitudes == null or reactor_state.attitudes[_mover_state_id] != 'friendly') and ((reactor_state.attitudes != null and reactor_state.attitudes[_mover_state_id] == 'hostile') or (reactor_state.fighting_actor_ids != null and _mover_state_id in reactor_state.fighting_actor_ids))": true
+  }
  }
 }

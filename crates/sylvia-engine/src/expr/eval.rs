@@ -79,6 +79,9 @@ pub struct ExecutionBudget {
     /// missing one isn't refused, and a precondition or cost that reads one is left to the
     /// check on the pick. Empty for every run that does something.
     pub open_inputs: std::collections::BTreeSet<String>,
+    /// What a value stands as when it can't be worked out, by its rule and its text. Empty but for
+    /// rules that are already published and can't be corrected.
+    pub stands_as: StandsAs,
     /// The values the action's rules couldn't work out, nested calls included.
     pub failed_values: RefCell<Vec<FailedValue>>,
     /// How many times a value couldn't be worked out, the same one again included.
@@ -86,6 +89,9 @@ pub struct ExecutionBudget {
     /// Whether a tool that declares `failed_values: refuse` refused the run.
     pub refused_failed_value: Cell<bool>,
 }
+
+/// The answers of values that can't be worked out, by rule and by the value as its rule writes it.
+pub type StandsAs = std::collections::BTreeMap<String, std::collections::BTreeMap<String, bool>>;
 
 /// One value a rule couldn't work out.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -110,6 +116,7 @@ impl Default for ExecutionBudget {
             private_random_sampled: Cell::new(false),
             preflight_only: false,
             open_inputs: std::collections::BTreeSet::new(),
+            stands_as: StandsAs::new(),
             failed_values: RefCell::default(),
             failures: Cell::new(0),
             refused_failed_value: Cell::new(false),

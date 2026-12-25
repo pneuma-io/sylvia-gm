@@ -494,7 +494,10 @@ impl PackageMechanic {
         let digest = sylvia_base::hash::sha256(canonical_json_bytes(&Json::Object(basis)));
         let seed = u64::from_be_bytes(digest[..8].try_into().expect("eight bytes"));
         let mut dice = Dice::new();
-        let budget = ExecutionBudget::default();
+        let shipped =
+            shipped_rules::is_shipped(&inner.package_id, &inner.package_version, &inner.package_sha256);
+        let stands_as = if shipped { shipped_rules::stand_as().clone() } else { Default::default() };
+        let budget = ExecutionBudget { stands_as, ..ExecutionBudget::default() };
         let mut execute = |dice: &mut Dice| {
             dice.seeded_rolls(Some(i128::from(seed)), |dice| {
                 execute_tool(
@@ -688,7 +691,7 @@ impl PackageMechanic {
             consequences.push(object(json_safe(&Value::dict(consequence))?));
         }
         let mut failed = budget.failed_values.into_inner();
-        if shipped_rules::is_shipped(&inner.package_id, &inner.package_version, &inner.package_sha256) {
+        if shipped {
             for failed in &mut failed {
                 failed.felt &= !shipped_rules::is_listed(&failed.rule, &failed.value);
             }

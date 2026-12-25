@@ -19,6 +19,10 @@ player can do nothing about it but take the rules update; only the private recor
 and every gap in a corrected or edited package, is told. `crates/sylvia-app/tests/shipped_rules.rs` holds
 the list to those packages and that length.
 
+One of the 68 isn't empty on those packages: whether a creature is hostile to the one moving away from it,
+when its recorded feelings name only somebody else. It counted as hostile, and still does there, so a
+creature in the middle of a fight keeps its Opportunity Attack.
+
 `value_or(value, otherwise)` says that a value may rightly be missing: it gives `otherwise` when the value
 is null, was never set, or is under a key that isn't there.
 
