@@ -684,12 +684,17 @@ fn a_caution_is_read_after_the_queued_steps_and_refuses_nothing() {
     runtime().block_on(async {
         let directory = scratch("options-cautions");
         let (store, thread) = crew(directory.path()).await;
-        let pull = json!([{"source": {"kind": "panel", "surface_id": "crew", "action_id": "pull-oar"},
-                           "selection": {"actor": "ann"}}]);
+        // Ann holds two strokes this turn.
+        call(&store, &mut 0, "take_the_oar", json!({"rower": "ann"})).await;
+        let pull = || step("pull-oar", "ann");
         let hand = json!({"input": null, "value": null, "text": "A signal takes a steady hand."});
         let blue =
             json!({"input": "flag", "value": "blue", "text": "Ann has no stroke left to turn the boat."});
-        for (queued, shown) in [(json!([]), json!([hand])), (pull, json!([hand, blue]))] {
+        for (queued, shown) in [
+            (json!([]), json!([hand])),
+            (json!([pull()]), json!([hand])),
+            (json!([pull(), pull()]), json!([hand, blue])),
+        ] {
             let options = json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &queued).await.unwrap());
             let signal = option(character(&options, "ann"), "raise-signal").unwrap();
             assert_eq!(signal["cautions"], shown);
