@@ -9,6 +9,7 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 use sylvia_agent::builder::character_profile_tools::{card_import, character_profile_tools, OpenedDrafts};
+use sylvia_agent::builder::evidence::{builder_tool_evidence, tool_call_details};
 use sylvia_agent::builder::tools::handlers::{builder_workspace_tools, Workspace};
 use sylvia_app::character_card_import::{
     confirm_card_preview, save_character_card_import, stage_card_preview,
@@ -17,6 +18,8 @@ use sylvia_app::character_chat::persona_prompt;
 use sylvia_app::character_profiles::{load_character_profile, save_character_profile, CharacterProfile};
 use sylvia_app::no_ruleset_party::{resolve_party, saved_card, PlayerChoice, PARTY_INPUT_KEY};
 use sylvia_base::{Json, JsonMap};
+use sylvia_domain::session::SessionMessageKind;
+use sylvia_store::AuthorityStore;
 
 /// In every setting of the test's file, and in nothing the character itself says.
 const SETTING: &str = "Quillon setting";
@@ -169,10 +172,17 @@ fn the_builder_is_not_told_which_file_or_picture_a_character_came_with() {
     let wren = load(&saved["id"]);
     let art = wren.looks().portrait.expect("Wren has a picture");
     let checksum = art.strip_prefix("imported-").unwrap();
-    // The tools of one turn, with the receipts of the turns before it.
-    let receipts: RefCell<Vec<Json>> = RefCell::default();
+    // The tools of the first turn after Sylvia is closed and opened again, with what the chat saved.
+    let open_sylvia = || {
+        let mut store =
+            AuthorityStore::open_for_application_owner(&folder.0.join("authority.sqlite3"), None).unwrap();
+        store.prepare_new_campaign_storage().unwrap();
+        store
+    };
+    open_sylvia().create_builder_chat("chat", "standin", "standin/model", "Wren").unwrap();
     let turn = || {
-        let opened = OpenedDrafts::from_receipts(receipts.borrow().iter().filter_map(Json::as_object));
+        let chat = open_sylvia().session_context("chat").unwrap();
+        let opened = OpenedDrafts::from_receipts(chat.messages.iter().map(|message| message.content()));
         let (saving, reading) = (folder.0.clone(), folder.0.clone());
         let mut tools = character_profile_tools(
             &workspace,
@@ -194,8 +204,7 @@ fn the_builder_is_not_told_which_file_or_picture_a_character_came_with() {
     let call = |name: &str, arguments: Json| {
         let handler = tools.borrow().iter().find(|tool| tool.name == name).unwrap().handler.clone();
         let mut answer = handler(arguments.as_object().unwrap()).unwrap();
-        receipts.borrow_mut().push(json!({"kind": "builder_tool_result", "tool_name": name,
-            "arguments": arguments.to_string(), "result": answer}));
+        save_receipt(&open_sylvia(), name, &arguments, &answer);
         let version = answer.as_object_mut().unwrap().shift_remove("version");
         not_told(&answer.to_string(), checksum);
         (answer, version.unwrap_or(Json::Null))
@@ -251,7 +260,7 @@ fn the_builder_is_not_told_which_file_or_picture_a_character_came_with() {
     let (rook, _) = publish("draft.json", &version);
     assert_eq!((rook.profile["name"].as_str(), rook.looks()), (Some("Rook"), wren.looks()));
 
-    // So she does after more edits in a later turn, by the receipts Sylvia kept.
+    // So she does after more edits once Sylvia was closed and opened again.
     *tools.borrow_mut() = turn();
     let version = edit("draft.json", &version, "Rows the", "Mends the");
     let (later, told) = publish("draft.json", &version);
@@ -275,9 +284,23 @@ fn the_builder_is_not_told_which_file_or_picture_a_character_came_with() {
     assert_eq!(publish("late.json", &version).0.looks().portrait, None);
 }
 
-/// `text` holds neither the checksum of a character's file, which is its picture's id, nor a mention of it.
+/// Save the receipt of a tool's `answer` in the chat, as a Builder turn does.
+fn save_receipt(store: &AuthorityStore, name: &str, arguments: &Json, answer: &Json) {
+    let saved = store.session_context("chat").unwrap().messages.len();
+    let call = json!({"role": "assistant", "tool_calls": [
+        {"id": "call", "function": {"name": name, "arguments": arguments.to_string()}},
+    ]});
+    let result = json!({"role": "tool", "tool_call_id": "call", "content": answer.to_string()});
+    let calls = tool_call_details(&[call.as_object().unwrap().clone()]);
+    let receipt = builder_tool_evidence(result.as_object().unwrap(), &calls).unwrap();
+    let id = format!("receipt-{saved}");
+    store.append_agent_message("chat", &id, SessionMessageKind::Evidence, &receipt, None).unwrap();
+}
+
+/// `text` holds neither the checksum of a character's file, which is its picture's id, nor a mention of
+/// it, nor which character a draft was opened from in the draft's own words.
 fn not_told(text: &str, checksum: &str) {
-    for place in [checksum, "import_source", "card://"] {
+    for place in [checksum, "import_source", "card://", "opened_from"] {
         assert!(!text.contains(place), "the Builder is told of the file: {text}");
     }
 }
