@@ -246,8 +246,8 @@ with `picks` and `chosen`.
 
 ## The level-up card
 
-A Ruleset with an `action` gets a card in the player's story when a character they play has a level
-due. You write no card: it is drawn from the choices.
+A Ruleset with an `action` gets a card in the player's story when anyone in the party has a level
+due, a companion as much as a character the player plays. You write no card: it is drawn from the choices.
 
 - **What it asks** is the offer, read again after every answer, so a `when`, a `then` or a count that
   reads `pick` takes effect at once. An answer whose choice or option is gone is dropped.

@@ -183,6 +183,19 @@ test('the card follows the award that earned it, or ends the story', () => {
   assert.match(end[1], /level-up-card/);
 });
 
+test("a companion's card comes after the player's own, folded", () => {
+  fresh();
+  const bram = cardFor({}, { character: 'bram', name: 'Bram', played: false });
+  const award = { message_id: 'award', kind: 'evidence', content: { tool_name: 'award_srd_advancement' } };
+  const html = withLevelUpCards([award], ['AWARD'], [bram, cardFor()], { sessionId: 's' }).join('');
+  const [, own, companion] = html.split('<section class="level-up-card"');
+  assert.match(own, /Neri Vale: level 1 → 2/);
+  assert.doesNotMatch(own, /<details class="lu-companion"/);
+  assert.match(companion, /Bram: level 1 → 2/);
+  assert.match(companion, /<details class="lu-companion"[^>]*><summary>Choose what level 2 gives Bram<\/summary>/);
+  assert.match(companion, /data-level-up-take/);
+});
+
 test('choices sent from an earlier version keep their marker in the story', () => {
   fresh();
   const sent = {

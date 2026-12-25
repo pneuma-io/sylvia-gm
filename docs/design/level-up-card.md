@@ -19,9 +19,9 @@ those choices, so the GM runs a questionnaire.
 - **The Ruleset** says what can be chosen (`character_building.advancement`) and holds the one action
   that takes a level (`advancement.action`, SRD Lite's `level_up_character`). It works the level out from
   the choices.
-- **Sylvia** takes a companion's level, or the player's when they give their choices in chat, with the
-  same action. A level she takes for a character the player plays waits for the player on the engine's
-  choice card, with "Apply level-up" and "Keep current level". Its prompt says what the level brings:
+- **Sylvia** may propose a companion's level, or the player's when they give their choices in chat, with
+  the same action. Every level she proposes waits for the player on the engine's choice card, with
+  "Apply level-up" and "Keep current level". Its prompt says what the level brings:
 
   ```text
   Neri Vale reaches level 2 (Bard 2): +6 HP (15 total); Expertise, Jack of All Trades; new spell: Bane.
@@ -38,8 +38,11 @@ gains 6 goes to 10 of 15.
 - The level-up card is an app card in the story, placed straight after the latest `Advancement
   earned` result card for that character. That's the same pattern as the campaign-completion card,
   which follows its closing message.
-- There's one card per player character with an earned, unapplied level. A whole-party award gives
-  one card per player character. GM-controlled companions get none: Sylvia levels them.
+- There's one card per party member with an earned, unapplied level. The player's own come first.
+  A companion's card is folded: it names the companion and the level, and opens when the player presses
+  "Choose what level 2 gives Wren". Nothing about the level waits for Sylvia.
+- An adventure that starts above the party's level opens after the player's own starting levels. The
+  companions' can be taken before or after that.
 - If the award isn't in the loaded history (an older page, or an earned level from campaign
   preparation), the card sits at the end of the story.
 - If the reader scrolls past an unsent card, a small "↑ Level 2 earned" pill at the top of the story
@@ -100,7 +103,7 @@ card is made from it, when it shows, and what an author can set.
 
 - `sylvia_app::character_building::Rules::card` gives the offer for the answers so far.
 - `sylvia_app::authority::advancement` adds who it is for and what the level gives, from a run of the
-  action on a copy. `level_up_offers` is each player character's card as it opens, sent with the story's
+  action on a copy. `level_up_offers` is each party member's card as it opens, sent with the story's
   history. `character_offer` is one card with its answers.
 - The button is a direct player action with the source `{kind: "level_up"}` and the selection
   `{character, picks}`.

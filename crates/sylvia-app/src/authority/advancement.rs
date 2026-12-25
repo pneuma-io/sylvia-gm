@@ -1,9 +1,10 @@
-//! The level-up card: a player character's next earned level, chosen in the story.
+//! The level-up card: a party member's next earned level, chosen by the player in the story.
 //!
 //! A Ruleset offers the card by naming the action that takes a level
-//! (`character_building.advancement.action`). [`level_up_offers`] gives each player character's card
-//! as it stands before any answer, and [`character_offer`] gives one with the answers so far; both
-//! are [`Rules::card`], so nothing here knows a class, a feature or a spell. The card's button is a
+//! (`character_building.advancement.action`). [`level_up_offers`] gives the card of everyone those
+//! rules offer a level to, a companion as much as the player's own character (`played` tells them
+//! apart), as it stands before any answer. [`character_offer`] gives one with the answers so far.
+//! Both are [`Rules::card`], so nothing here knows a class, a feature or a spell. The card's button is a
 //! direct player action ([`super::direct_actions`]) with the source `{kind: "level_up"}`:
 //! [`resolve_level_up`] turns it into the Ruleset's action with the character and the picks, and the
 //! level is taken in that one action, with nothing sent to the Game Master.
@@ -38,7 +39,7 @@ const OLD_RULES_EXPORT: &str = "_advancement_options";
 /// The level-up cards of a campaign, in participant order.
 pub type LevelUpOffers = Vec<JsonMap>;
 
-/// Each player character's next earned level, as the card first shows it, in participant order.
+/// Everyone's next earned level, as the card first shows it, in participant order.
 pub async fn level_up_offers(store: &StoreHandle, campaign_id: &str) -> Result<LevelUpOffers, ActionError> {
     let _operation = store.operation()?;
     let id = campaign_id.to_owned();
@@ -57,19 +58,17 @@ pub(crate) fn offers_on(store: &AuthorityStore, campaign_id: &str) -> StoreResul
     let mut offers = Vec::new();
     for participant in &state.participants {
         let id = participant.participant_id();
-        if !players.contains(id) || participant.package_id() != tool.package_id {
+        if participant.package_id() != tool.package_id {
             continue;
         }
-        if let Some(card) = card_of(&tool, &state, id, &json!({})) {
-            if card.offer.open || card.offer.waiting {
-                offers.push(shown(&tool, &state, id, &card));
-            }
+        if let Some(card) = card_of(&tool, &state, id, &json!({})).filter(due) {
+            offers.push(shown(&tool, &state, id, players.contains(id), &card));
         }
     }
     Ok((offers, true))
 }
 
-/// The level-up card of the player's `character` with the answers so far.
+/// `character`'s level-up card with the answers so far.
 pub async fn character_offer(
     store: &StoreHandle,
     campaign_id: &str,
@@ -93,9 +92,20 @@ fn offer_on(
     character: &str,
     picks: &Json,
 ) -> Result<JsonMap, Failure> {
-    let tool = players_level_action(store, state, character)?;
+    let tool = level_action(store, &state.campaign_id)?.ok_or_else(unavailable)?;
     let card = card_of(&tool, state, character, picks).ok_or_else(unavailable)?;
-    Ok(shown(&tool, state, character, &card))
+    let declared = super::content_reads::decision_scope_declaration(store, state)?;
+    let played = crate::decision_scope::player_viewer_ids(state, declared.as_ref()).contains(character);
+    // The player reads another character's sheet here only for a level that is theirs to choose.
+    if !played && !due(&card) {
+        return Err(unavailable());
+    }
+    Ok(shown(&tool, state, character, played, &card))
+}
+
+/// Whether the rules give this character a level now, or once what holds it is over.
+fn due(card: &Card) -> bool {
+    card.offer.open || card.offer.waiting
 }
 
 /// The card's button: the Ruleset's action, for the character and the picks in `selection`. The
@@ -112,7 +122,7 @@ pub(super) fn resolve_level_up(
     ) else {
         return Err(rejected("The level-up card sent something other than a character and picks"));
     };
-    let tool = players_level_action(store, state, character)?;
+    let tool = level_action(store, &state.campaign_id)?.ok_or_else(unavailable)?;
     let [id, state_id, given] = ACTION_PARAMETERS;
     let mut parameters = JsonMap::new();
     parameters.insert(id.into(), character.into());
@@ -123,19 +133,6 @@ pub(super) fn resolve_level_up(
 
 fn unavailable() -> Failure {
     rejected("This level-up card is unavailable")
-}
-
-/// The action that takes a level, for a character the player plays.
-fn players_level_action(
-    store: &AuthorityStore,
-    state: &CampaignState,
-    character: &str,
-) -> Result<CatalogTool, Failure> {
-    let declared = super::content_reads::decision_scope_declaration(store, state)?;
-    if !crate::decision_scope::player_viewer_ids(state, declared.as_ref()).contains(character) {
-        return Err(unavailable());
-    }
-    level_action(store, &state.campaign_id)?.ok_or_else(unavailable)
 }
 
 /// The campaign's primary Ruleset's action that takes a level, if it names one.
@@ -176,9 +173,9 @@ fn participants(state: &CampaignState) -> JsonMap {
     state.participants.iter().map(|held| (held.participant_id().to_owned(), context(held))).collect()
 }
 
-/// The card as the page reads it, with who it is for, the campaign revision it was read at, and the
-/// tools whose result told the story about the level.
-fn shown(tool: &CatalogTool, state: &CampaignState, character: &str, card: &Card) -> JsonMap {
+/// The card as the page reads it, with who it is for and whether the player plays them, the campaign
+/// revision it was read at, and the tools whose result told the story about the level.
+fn shown(tool: &CatalogTool, state: &CampaignState, character: &str, played: bool, card: &Card) -> JsonMap {
     let mut offer = match serde_json::to_value(card) {
         Ok(Json::Object(offer)) => offer,
         _ => JsonMap::new(),
@@ -187,6 +184,7 @@ fn shown(tool: &CatalogTool, state: &CampaignState, character: &str, card: &Card
     offer.remove("findings");
     offer.insert("character".into(), character.into());
     offer.insert("name".into(), name_of(state, character).into());
+    offer.insert("played".into(), played.into());
     offer.insert("campaign_revision".into(), state.revision.into());
     if card.ready {
         match gives(tool, state, character, &card.picks) {
@@ -301,7 +299,7 @@ fn old_rules_offers(
     let mut offers = Vec::new();
     for participant in &state.participants {
         let id = participant.participant_id();
-        if !players.contains(id) || participant.package_id() != tool.package_id {
+        if participant.package_id() != tool.package_id {
             continue;
         }
         let mut parameters = JsonMap::new();
@@ -320,6 +318,7 @@ fn old_rules_offers(
         let mut offer = JsonMap::new();
         offer.insert("character".into(), id.into());
         offer.insert("name".into(), name_of(state, id).into());
+        offer.insert("played".into(), players.contains(id).into());
         offer.insert("campaign_revision".into(), state.revision.into());
         for key in ["level", "next_level"] {
             offer.insert(key.into(), read.get(key).cloned().unwrap_or(Json::Null));

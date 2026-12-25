@@ -44,12 +44,14 @@ const OPENING = 'Rain beads on the ferry rail as the far bank comes out of the f
 
 // The scripted owner, with a ready campaign whose Plan starts the party above its level.
 class StartingLevelOwner extends ScriptedOwner {
-  constructor({ refusal = null, levels = { neri: [2] }, failedStarts = 0 } = {}) {
+  constructor({ refusal = null, levels = { neri: [2] }, companions = [], failedStarts = 0 } = {}) {
     super(['Greyhook']);
     // Why the action refuses the next press, once.
     this.refusal = refusal;
     // The starting levels each character still has to take, in order.
     this.levels = structuredClone(levels);
+    // The characters in `levels` the player doesn't play.
+    this.companions = companions;
     // Starts that fail before anything is saved, as a lost connection does.
     this.failedStarts = failedStarts;
   }
@@ -61,6 +63,7 @@ class StartingLevelOwner extends ScriptedOwner {
     return cardFor(picks, {
       character,
       name: { neri: 'Neri Vale', wren: 'Wren' }[character],
+      played: !this.companions.includes(character),
       level: next - 1,
       next_level: next,
       earned_level: this.levels[character].at(-1),
@@ -355,6 +358,47 @@ test('every starting level is taken before the opening, one card at a time', { t
     assert.equal(await page.locator('[data-level-up-card]').count(), 0);
   });
 });
+
+test(
+  "the opening waits for the player's own level, and a companion's can be taken before or after it",
+  { timeout: TEST_TIMEOUT_MS },
+  async () => {
+    const owner = new StartingLevelOwner({ levels: { wren: [2, 3], neri: [2] }, companions: ['wren'] });
+    await journey(owner, { width: 1920, height: 1032 }, async (page, ui) => {
+      await startReadyCampaign(page);
+      const [mine, companion] = [card(page), card(page, 'wren')];
+      const open = companion.getByText(/^Choose what level \d gives Wren$/);
+      await mine.waitFor();
+      assert.deepEqual(
+        await page.locator('[data-level-up-card] h3').allTextContents(),
+        ['Neri Vale: level 1 → 2', 'Wren: level 1 → 2'],
+        "the player's own card comes first",
+      );
+      assert.equal(await take(companion).isVisible(), false, "a companion's card is folded");
+      await open.click();
+      await pickAll(companion);
+      await shot(page, 'starting-companion');
+      await take(companion).click();
+      await companion.getByRole('heading', { name: 'Wren: level 2 → 3' }).waitFor();
+      assert.equal(starts(owner).length, 0, "the opening still waits for the player's level");
+
+      await pickAll(mine);
+      await take(mine).click();
+      await ui.story.getByText(OPENING).waitFor();
+      assert.equal(starts(owner).length, 1);
+      await open.click();
+      await pickAll(companion);
+      await shot(page, 'companion-after-the-opening');
+      await take(companion).click();
+      await companion.waitFor({ state: 'detached' });
+      assert.deepEqual(
+        presses(owner).map((call) => call.args.selection.character),
+        ['wren', 'neri', 'wren'],
+      );
+      assert.equal(starts(owner).length, 1);
+    });
+  },
+);
 
 test('the setup card fits a narrow window in one column', { timeout: TEST_TIMEOUT_MS }, async () => {
   const owner = new StartingLevelOwner();
