@@ -9,8 +9,8 @@
  "class": "warlock",
  "counts": {
   "headings": 14,
-  "cases": 158,
-  "stated": 129,
+  "cases": 161,
+  "stated": 132,
   "derived": 29,
   "ruled": 0,
   "assumed": 0,
@@ -1325,6 +1325,45 @@
      "situation": "Otherworldly Leap: tries to cast Jump on an ally without a slot.",
      "inputs": {
       "warlock_level": 2
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "On yourself.",
+     "math": []
+    },
+    {
+     "id": "warlock.eldritch_invocations/armor-ally",
+     "situation": "Armor of Shadows: tries to cast Mage Armor on an ally without a slot.",
+     "inputs": {
+      "warlock_level": 1
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "On yourself.",
+     "math": []
+    },
+    {
+     "id": "warlock.eldritch_invocations/vigor-ally",
+     "situation": "Fiendish Vigor: tries to cast False Life on an ally without a slot.",
+     "inputs": {
+      "warlock_level": 2
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "On yourself.",
+     "math": []
+    },
+    {
+     "id": "warlock.eldritch_invocations/shadows-ally",
+     "situation": "One with Shadows: in Dim Light, tries to cast Invisibility on an ally without a slot.",
+     "inputs": {
+      "warlock_level": 5
      },
      "expected": {
       "allowed": false
