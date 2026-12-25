@@ -134,6 +134,7 @@ fn every_campaign_changing_command_is_marked() {
         Method::ExecuteActionSequence,
         Method::ExecutePanelAction,
         Method::ExecuteAction,
+        Method::SetMechanicsChoiceAside,
         Method::AdoptCampaignRulesUpdate,
         Method::SubmitSessionInput,
         Method::ManualRetrySession,
