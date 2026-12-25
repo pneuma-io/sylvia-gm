@@ -89816,7 +89816,7 @@ tools:
             field: _defense_touch_fact
             value: true
           condition: _defense_touch_fact == null and (definitions.spells[_ms].range_kind == 'self')
-        - condition: _spell_definition.range_kind == 'self'
+        - condition: _spell_definition.range_kind == 'self' and _spell_definition.base_targets == 1
           on_true:
           - set:
               field: _scalar_target_id

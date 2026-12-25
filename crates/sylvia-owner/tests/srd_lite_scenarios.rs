@@ -4251,6 +4251,22 @@ fn map_lightning_bolt_runs_along_the_chosen_direction() {
         );
 }
 
+/// Fear's range is Self and it lands on others: the wolf and Bram, both in the Cone, are Frightened. The
+/// caster it starts from isn't.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_self_range_cone_catches_the_others_in_it() {
+    let cone = json!({"orientation": [1, 0]});
+    let fear =
+        NeriCast { spell: "fear", ..NeriCast::new("fireball", "cast-direction", "spell_slot_3", cone) };
+    fear.with_bram([15.0, 0.0, 0.0]).dice(rolled(20, &[1, 1])).passes(
+        "a-self-range-cone",
+        json!([{"subject": "state", "path": [ENTITIES, "wolf-1", "conditions"], "equals": ["frightened"]},
+               {"subject": "state", "path": [ENTITIES, "bram", "conditions"], "equals": ["frightened"]},
+               {"subject": "state", "path": [ENTITIES, "neri", "conditions"], "equals": []}]),
+    );
+}
+
 /// Every ray at the one chosen creature, each its own attack roll: the second misses.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
