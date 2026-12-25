@@ -215,7 +215,8 @@ fn the_builder_is_not_told_which_file_or_picture_a_character_came_with() {
         assert!(!answer.to_string().contains(marsh_checksum), "{name} tells of the file: {answer}");
         save_receipt(&open_sylvia(), name, &arguments, &answer);
         let version = answer.as_object_mut().unwrap().shift_remove("version");
-        not_told(&answer.to_string(), checksum);
+        // The note about a field a draft wrote names that field, and nothing else.
+        not_told(&answer.to_string().replace(LEFT_OUT, ""), checksum);
         (answer, version.unwrap_or(Json::Null))
     };
     let exact = |character: &CharacterProfile, more: Json| {
@@ -264,7 +265,15 @@ fn the_builder_is_not_told_which_file_or_picture_a_character_came_with() {
         assert_eq!(checked["valid"], true, "{checked}");
         let arguments = json!({"path": file, "expected_version": version});
         let (saved, _) = call("publish_character_profile", arguments);
-        (load(&saved["id"]), checked["message"].is_string())
+        let wrote = std::fs::read_to_string(workspace.join(file)).unwrap().contains("import_source");
+        let note = checked["message"].as_str().unwrap_or_default();
+        assert_eq!(
+            (note.ends_with(LEFT_OUT), saved["message"] == LEFT_OUT),
+            (wrote, wrote),
+            "{checked} {saved}"
+        );
+        assert!(wrote || saved.get("message").is_none(), "{saved}");
+        (load(&saved["id"]), note.contains("written anew"))
     };
 
     // Renamed, she is still the character that was opened, so she keeps the picture.
@@ -336,6 +345,9 @@ fn save_receipt(store: &AuthorityStore, name: &str, arguments: &Json, answer: &J
     let id = format!("receipt-{saved}");
     store.append_agent_message("chat", &id, SessionMessageKind::Evidence, &receipt, None).unwrap();
 }
+
+/// What the Builder is told when a draft names the file the character came with.
+const LEFT_OUT: &str = "Sylvia left import_source out: only Sylvia writes it. Remove it from this file.";
 
 /// `text` holds neither the checksum of a character's file, which is its picture's id, nor a mention of
 /// it, nor which character a draft was opened from in the draft's own words.
