@@ -12,3 +12,4 @@ The view the player chose stays marked, and keeps its share of the window, when 
 width the player drags to counts as the view it is nearer to, and stays as dragged. The Party panel puts its
 cards in as many rows as they need instead of scrolling sideways, for a party of any size, and a class and
 level with no room beside the name has a line of its own.
+In a small window a large party takes a second row, and the panel scrolls down to it.
