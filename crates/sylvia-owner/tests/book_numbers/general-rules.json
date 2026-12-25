@@ -244,6 +244,7 @@
      "Grappled",
      "Restrained",
      "Paralyzed",
+     "Petrified",
      "Unconscious"
     ],
     "increase": "none"
@@ -1016,6 +1017,14 @@
      {
       "page": 35,
       "quote": "When you make an ability check or attack roll and fail, you can expend one use of Bardic Inspiration"
+     },
+     {
+      "page": 35,
+      "quote": "On a failure, the Bardic Inspiration isn’t expended."
+     },
+     {
+      "page": 32,
+      "quote": "A Bardic Inspiration die is expended when it’s rolled."
      }
     ]
    },
@@ -1031,16 +1040,19 @@
       "d20": 1,
       "bonus": 11,
       "d10": 10,
-      "ac": 15
+      "ac": 15,
+      "uses_left": 5
      },
      "expected": {
       "total": 22,
-      "hits": false
+      "hits": false,
+      "uses_left": 5
      },
      "basis": "derived",
-     "why": "The total beats 15, but a natural 1 misses.",
+     "why": "The total beats 15, but a natural 1 misses; the attack still fails, so the use isn't expended.",
      "math": [
-      "d20+bonus+d10==x['total']"
+      "d20+bonus+d10==x['total']",
+      "uses_left==x['uses_left']"
      ]
     },
     {
@@ -1050,10 +1062,11 @@
       "bard_level": 5
      },
      "expected": {
-      "hits": false
+      "hits": false,
+      "die_left": false
      },
      "basis": "derived",
-     "why": "A natural 1 misses whatever is added.",
+     "why": "A natural 1 misses whatever is added; the die is expended when it's rolled.",
      "math": []
     }
    ],
