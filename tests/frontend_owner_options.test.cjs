@@ -116,7 +116,11 @@ const has = (html, id) =>
 
 test('a control the owner says the character has is shown and open, whatever the panel’s hints say', () => {
   const { api, sheet, answer, action } = setup();
-  answer([{ action: 'vent', cost: 'Costs 1 Pressure' }, { action: 'sing', asks_gm: true }, { action: 'tar' }]);
+  answer([
+    { action: 'vent', cost: { text: 'Costs 1 Pressure', spends: [] } },
+    { action: 'sing', asks_gm: true },
+    { action: 'tar' },
+  ]);
   const html = api.panelMarkup(sheet);
   assert.match(html, /aria-label="Features and items"/);
   assert.match(html, /Vent the Boiler<\/span><small class="feature-why"[^>]*>Costs 1 Pressure</);
@@ -188,7 +192,10 @@ test('answers for another revision still place a control, and it stays off until
   const { api, sheet, answer, action } = setup();
   answer([{ action: 'vent', available: false, reason: 'The boiler is cold.' }]);
   api.state.panelOptions.revision += 1;
-  assert.equal(api.panelActionBlockedReason(sheet, action('vent'), 'hero'), 'Checking whether this action is available…');
+  assert.equal(
+    api.panelActionBlockedReason(sheet, action('vent'), 'hero'),
+    'Checking whether this action is available…',
+  );
   assert.ok(has(api.panelMarkup(sheet), 'vent'));
   assert.equal(has(api.panelMarkup(sheet), 'dive'), false);
 });
@@ -361,7 +368,10 @@ test('a sheet keeps its stance and weapon groups, and Inventory its Reload, wher
   sheet.data.entities.hero.stance = 'low';
   const drawn = (/** @type {any[]} */ granted) => {
     answer(granted);
-    return { sheet: api.characterActionMarkup(sheet, 'hero'), inventory: api.characterActionMarkup(sheet, 'hero', true) };
+    return {
+      sheet: api.characterActionMarkup(sheet, 'hero'),
+      inventory: api.characterActionMarkup(sheet, 'hero', true),
+    };
   };
   const all = own.map(({ id }) => ({ action: id }));
   const [said, hinted] = [drawn(all), drawn(all.map((item) => ({ ...item, granted: null })))];
@@ -374,7 +384,8 @@ test('a sheet keeps its stance and weapon groups, and Inventory its Reload, wher
   }
   drawn(all);
   const whole = api.panelMarkup(sheet);
-  for (const { id } of own) assert.equal(whole.split(`data-panel-action-id="${id}"`).length - 1, 1, `${id} is drawn once`);
+  for (const { id } of own)
+    assert.equal(whole.split(`data-panel-action-id="${id}"`).length - 1, 1, `${id} is drawn once`);
   const some = drawn([{ action: 'stance-low' }, { action: 'cycle' }]);
   for (const id of ['stance-high', 'reload']) assert.equal(has(some.sheet + some.inventory, id), false, id);
   assert.ok(has(some.sheet, 'stance-low') && has(some.inventory, 'cycle'));
