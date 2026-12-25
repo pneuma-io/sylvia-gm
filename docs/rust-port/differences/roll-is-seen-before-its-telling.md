@@ -12,3 +12,7 @@ Game Master's lead-in still comes first. With two attacks in one reply, each lin
 card. The player's own attacks already read this way.
 
 The Game Master is asked and told exactly what it was before. Stories already saved keep their order.
+
+The Story leaves out a Game Master reply that was saved a second time. It never leaves out one of
+these lines, even when it repeats the words before it, and it ignores them when it looks for such a
+copy: `frontend_saved_sessions.test.cjs`.

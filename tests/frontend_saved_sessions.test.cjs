@@ -2003,8 +2003,9 @@ test('GM history hides the system contract, ready reference and provider records
 
 /**
  * A reopened GM chat whose saved replies are `replies`, each [canonical sequence, attempt, text],
- * after one player message; the Story's markup. `page` adds to the saved history page.
- * @param {[number, string, string][]} replies
+ * after one player message; the Story's markup. An entry with no attempt is a result whose Ruleset
+ * wrote that text for the player. `page` adds to the saved history page.
+ * @param {[number, string | null, string][]} replies
  * @param {Record<string, unknown>} [page]
  */
 async function savedReplies(replies, page = {}) {
@@ -2013,14 +2014,17 @@ async function savedReplies(replies, page = {}) {
   const reply = (/** @type {string} */ text) => ({ text, response_blocks: [{ kind: 'narration', text }] });
   h.state.bridge.session_history_page = async () => ({ ...page, latest_sequence: 1 + replies.length * 2, messages: [
     { sequence: 1, message_id: 'user-1', kind: 'user', content: { text: 'We wake.' } },
-    ...replies.flatMap(([canonical, , text], index) => [
+    ...replies.flatMap(([canonical, attempt, text], index) => [
       { sequence: 2 + index * 2, message_id: `reference-${index}`, kind: 'evidence',
         content: { kind: 'provider_final_response_reference', response_id: `r-${index}` } },
       { sequence: 3 + index * 2, message_id: `reply-${index}`, kind: 'canonical_reference',
-        canonical_sequence: canonical, content: { event_type: 'talk', safe_payload: reply(text) } },
+        canonical_sequence: canonical, content: attempt === null
+          ? { event_type: 'tool_result', safe_payload: { tool_name: 'bite', result: { success: true,
+              narrative_directives: [{ style: 'guidance', text: 'Keep it short.' }, { style: 'player_facing', text }] } } }
+          : { event_type: 'talk', safe_payload: reply(text) } },
     ]),
   ] });
-  h.state.bridge.player_projection_page = async () => replies.map(([sequence, attempt, text]) => (
+  h.state.bridge.player_projection_page = async () => replies.filter(([, attempt]) => attempt !== null).map(([sequence, attempt, text]) => (
     { kind: 'talk', sequence, attempt_id: attempt, provisional: false, text, safe_payload: reply(text) }));
   await h.openCampaign('campaign', 'gm');
   return String(h.node('chronology').dataset.chronologyHtml);
@@ -2081,6 +2085,30 @@ test('a GM reply with any words of its own, or not straight after the replies it
     const html = await savedReplies(/** @type {[number, string, string][]} */ (replies));
     assert.equal(drawn(html, 'The wolf lunges.'), one * 2, String(label));
   }
+});
+
+test('a line the Ruleset wrote for a result is always drawn, and is not taken for a GM reply', async () => {
+  const miss = 'The bite misses.';
+  for (const [replies, cards, label] of /** @type {[[number, string | null, string][], number, string][]} */ ([
+    [[[1, null, miss], [2, 'a', miss], [3, null, miss], [4, 'a', miss]], 2, 'two attacks that miss in the same words'],
+    [[[1, 'a', miss], [2, null, miss], [3, 'a', miss]], 2, 'the same words as the reply before it'],
+    [[[1, null, miss], [2, 'a', miss], [3, 'a', miss]], 2, 'the same words as the reply after it'],
+    [[[1, null, miss], [2, 'a', miss], [3, 'a', miss], [4, 'a', miss]], 2, 'and the reply after it saved twice'],
+  ])) {
+    assert.equal(replyCards(await savedReplies(replies)), cards, label);
+  }
+});
+
+test('a GM reply that repeats the turn\'s earlier replies is not drawn when a Ruleset\'s line came among them', async () => {
+  const html = await savedReplies([
+    [3, 'a', 'The wolf lunges.'],
+    [2, null, 'The bite misses.'],
+    [4, 'a', 'The bite misses.'],
+    [5, 'a', 'Neri steps back.'],
+    [6, 'a', 'The wolf lunges.\n\nNeri steps back.'],
+  ]);
+  assert.equal(replyCards(html), 3);
+  assert.equal(drawn(html, 'Neri steps back.'), drawn(await savedReplies([[1, 'a', 'Neri steps back.']]), 'Neri steps back.'));
 });
 
 test('what follows a GM reply that is not drawn keeps its place', async () => {
