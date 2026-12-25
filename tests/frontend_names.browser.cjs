@@ -20,10 +20,10 @@ const NAMES = {
   backgrounds: { net_mender: 'Mender of Nets' },
   classes: { knot_mate: "Knotmaster's Mate" },
   conditions: { soaked_through: "Soaked, to the Skin's Depth" },
-  feats: { long_watch: 'The Long Watch' },
+  feats: { long_watch: 'Keeper of the Night' },
   proficiencies: { boat_hook: "Bosun's Hook" },
   resources: { rope_yard: 'Yards of Rope', tide_turn: 'Turns of the Tide', tide_turn_1: 'First Turn of the Tide' },
-  schools: { bend: 'Bends & Hitches' },
+  schools: { rope_work: 'Bends & Hitches' },
   skills: { deep_sounding: 'Sounding the Deep' },
   species: { harbour_folk: 'Folk of the Harbour' },
   spells: { hunters_bend: "Hunter's Bend", boat_hook: 'Hook the Boat' },
@@ -36,7 +36,7 @@ function sailor() {
   for (const { renderer, data } of shown.surfaces) {
     if (renderer === 'unit_list') data.names = NAMES;
     if (renderer === 'inventory') data.item_names = ITEMS;
-    if (data.spell_categories) data.spell_categories = { hunters_bend: 'bend' };
+    if (data.spell_categories) data.spell_categories = { hunters_bend: 'rope_work' };
     const record = (data.participants || []).find(({ id }) => id === 'hero')?.data;
     if (record)
       Object.assign(record, { abilities: { sea_legs: 12 }, background: 'net_mender', classes: [{ id: 'knot_mate', level: 3 }],
