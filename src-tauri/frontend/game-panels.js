@@ -3044,9 +3044,10 @@
             : '') +
           `</span>` +
           `<button type="button" class="btn btn-primary ruleset-panel-action" data-panel-action-id="${escapeHtml(selectedAction.id)}" ` +
-          `${panelActionState(surface, selectedAction)}>${sequenceModeActive() ? 'Queue' : 'Commit'} ${escapeHtml(mapCommitLabel(surface, selectedAction))}</button></div>` +
-          queueNoteMarkup(surface)
+          `${panelActionState(surface, selectedAction)}>${sequenceModeActive() ? 'Queue' : 'Commit'} ${escapeHtml(mapCommitLabel(surface, selectedAction))}</button></div>`
         : '';
+    // Said on the map with or without an action chosen there.
+    const queueNote = mapSurface ? queueNoteMarkup(surface) : '';
     return (
       `<section class="ruleset-panel ${surface.id === ACTION_QUEUE_PANEL_ID ? 'ruleset-queue-panel' : ''} ${['tactical_grid', 'coordinate_map'].includes(surface.renderer) ? 'ruleset-map-panel' : surface.renderer === 'party' ? 'ruleset-roster-panel' : surface.renderer === 'unit_list' ? 'ruleset-character-panel' : ''}" data-panel-id="${escapeHtml(surface.id)}" ` +
       `data-panel-widget="${escapeHtml(panelWidget(surface.renderer).style)}" style="min-height:${minimum}px"><div>${header}` +
@@ -3068,7 +3069,7 @@
           : content + queueNoteMarkup(surface)
       }</div>` +
       (mapSurface
-        ? `<div class="map-command-deck">${mapSpellRow(surface)}<div class="map-command-row">${mapActionPalette(surface)}${actions}${content.includes('<!--map-turn-end-->') ? '' : contextual}</div>${commit}</div>`
+        ? `<div class="map-command-deck">${mapSpellRow(surface)}<div class="map-command-row">${mapActionPalette(surface)}${actions}${content.includes('<!--map-turn-end-->') ? '' : contextual}</div>${commit}${queueNote}</div>`
         : actions
           ? `<div class="ruleset-panel-actions contextual-action-bar" aria-label="Available actions">${actions}</div>`
           : '') +
