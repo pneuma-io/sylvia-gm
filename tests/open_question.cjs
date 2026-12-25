@@ -353,12 +353,23 @@ test('a question is answered after typing, and set aside from the card and in wo
 test('after the app is closed and opened again', { skip: phase !== 'reopened' }, async () => {
   await inTheApp(async (page, ids) => {
     assert.equal(await page.locator(CARD).count(), 0, 'no question is open');
-    // The Story opens at its latest part; the rest is loaded when it is asked for.
-    const older = page.locator('[data-load-older]');
-    while ((await page.locator(ENTRY).count()) < 2 && (await older.count())) {
-      await older.click();
-      await settled(page);
-    }
+    // The Story opens at its latest part. The page loads the rest when its button is pressed and also when
+    // the top is reached, so finding the button and pressing it are one step.
+    const loaded = await page.waitForFunction(
+      (entry) => {
+        const older = document.querySelector('#chronology [data-chronology-key="older-history"]');
+        if (!older || document.querySelectorAll(entry).length >= 2) return 'loaded';
+        const button = /** @type {HTMLButtonElement | null} */ (older.querySelector('[data-load-older]'));
+        if (!button) return false;
+        if (/Could not/.test(button.innerText)) return 'refused';
+        button.click();
+        return false;
+      },
+      ENTRY,
+      { timeout: 60000, polling: 100 },
+    );
+    assert.equal(await loaded.jsonValue(), 'loaded', 'the page loads its older messages');
+    await settled(page);
     assert.equal(await page.locator(ENTRY).count(), 2, 'both entries are still told');
     const before = await levels(page);
     assert.deepEqual([before[PLAYER], before[COMPANION]], [2, 1]);
