@@ -56,6 +56,7 @@
     campaign_sequel_context: ['request'],
     preview_campaign_sequel: ['request'],
     append_campaign_sequel: ['request'],
+    show_character_picture: ['artifactId', 'shown'],
     delete_reusable_library_entry: ['kind', 'artifactId', 'expectedContentSha256', 'confirmation'],
     saved_lorebook: ['artifactId', 'contentSha256'],
     builder_chat_index: [],
@@ -234,7 +235,15 @@
     install_package_file: ['installId'],
     open_import_review: ['folder'],
     read_import_review: ['reviewId'],
-    save_import_review_item: ['reviewId', 'sourceSha256', 'item?', 'name?', 'characterNote?', 'lorebook'],
+    save_import_review_item: [
+      'reviewId',
+      'sourceSha256',
+      'item?',
+      'name?',
+      'characterNote?',
+      'lorebook',
+      'withoutPicture?',
+    ],
     close_import_review: ['reviewId'],
     start_import_repair: ['repairId', 'operationId', 'providerId?', 'modelId?', 'reasoningEffort?', 'speed?'],
     ingest_builder_sources: ['sessionId', 'ingestionId'],
@@ -858,6 +867,12 @@
        * @param {unknown} request
        */
       append_campaign_sequel: (request) => invoke('append_campaign_sequel', { request }),
+      /**
+       * Take a saved character's picture off, or put it back: how the character looks now.
+       * @param {string} artifactId
+       * @param {boolean} shown
+       */
+      show_character_picture: (artifactId, shown) => invoke('show_character_picture', { artifactId, shown }),
       /**
        * @param {DeleteReusableLibraryEntryCommand} command
        */
@@ -1517,7 +1532,7 @@
       /**
        * One item saved as the player left it: which of its file's several, its name, and its note.
        * @param {{ review_id: string, source_sha256: string, item: number | null, name: string,
-       *   character_note?: string, lorebook: boolean }} command
+       *   character_note?: string, lorebook: boolean, without_picture?: boolean }} command
        */
       save_import_review_item: (command) =>
         invoke('save_import_review_item', {
@@ -1527,6 +1542,7 @@
           name: command.name,
           characterNote: command.character_note,
           lorebook: command.lorebook,
+          withoutPicture: command.without_picture,
         }),
       /**
        * @param {string} reviewId

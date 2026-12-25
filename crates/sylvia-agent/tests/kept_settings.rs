@@ -15,6 +15,7 @@ use sylvia_app::character_card_import::{
     confirm_card_preview, save_character_card_import, stage_card_preview,
 };
 use sylvia_app::character_chat::persona_prompt;
+use sylvia_app::character_pictures::{choose, follow, shown_looks};
 use sylvia_app::character_profiles::{load_character_profile, save_character_profile, CharacterProfile};
 use sylvia_app::no_ruleset_party::{resolve_party, saved_card, PlayerChoice, PARTY_INPUT_KEY};
 use sylvia_base::{Json, JsonMap};
@@ -186,8 +187,11 @@ fn the_builder_is_not_told_which_file_or_picture_a_character_came_with() {
         let (saving, reading) = (folder.0.clone(), folder.0.clone());
         let mut tools = character_profile_tools(
             &workspace,
-            Arc::new(move |data: &[u8]| {
+            Arc::new(move |data, source| {
                 let saved = save_character_profile(&saving, &format!("copy {}", data.len()), data)?;
+                if let Some(source) = source {
+                    follow(&saving, &source.artifact_id, &saved.artifact_id)?;
+                }
                 Ok(saved.catalog_payload().as_object().unwrap().clone())
             }),
             Arc::new(move |id: &str, digest: &str| load_character_profile(&reading, id, Some(digest))),
@@ -267,6 +271,15 @@ fn the_builder_is_not_told_which_file_or_picture_a_character_came_with() {
     assert_eq!((later.looks(), told), (wren.looks(), false));
     assert_eq!(later.profile["biography"]["description"], "Mends the Saltmarsh ferry.");
 
+    // The player takes her picture off: a copy of her has none either, and the Builder isn't told.
+    choose(&folder.0, &wren.artifact_id, false).unwrap();
+    call("read_character_profile_section", exact(json!({"section": "identity"})));
+    let hidden = open("hidden.json");
+    let hidden = edit("hidden.json", &hidden, "Rows the", "Paints the");
+    let looks = shown_looks(&folder.0, &publish("hidden.json", &hidden).0);
+    assert_eq!((looks.portrait, looks.picture_removed), (None, true));
+    choose(&folder.0, &wren.artifact_id, true).unwrap();
+
     // Someone else gets no picture, written over her draft or at another path. Neither does a draft that
     // says it came with her file, with the right checksum.
     let mut other = wren.profile.clone();
@@ -300,7 +313,7 @@ fn save_receipt(store: &AuthorityStore, name: &str, arguments: &Json, answer: &J
 /// `text` holds neither the checksum of a character's file, which is its picture's id, nor a mention of
 /// it, nor which character a draft was opened from in the draft's own words.
 fn not_told(text: &str, checksum: &str) {
-    for place in [checksum, "import_source", "card://", "opened_from"] {
+    for place in [checksum, "import_source", "card://", "opened_from", "picture_removed", "no picture"] {
         assert!(!text.contains(place), "the Builder is told of the file: {text}");
     }
 }

@@ -63,6 +63,15 @@ pub async fn delete_reusable_library_entry(
 }
 
 #[tauri::command]
+pub async fn show_character_picture(
+    window: WebviewWindow,
+    artifact_id: String,
+    shown: bool,
+) -> Result<Value, String> {
+    owner_call_async(window, "show_character_picture", json!({"artifact_id": artifact_id, "shown": shown})).await
+}
+
+#[tauri::command]
 pub async fn saved_lorebook(
     window: WebviewWindow,
     artifact_id: String,

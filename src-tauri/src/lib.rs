@@ -540,6 +540,7 @@ fn invoke_handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + 
         commands::campaigns::preview_campaign_sequel,
         commands::campaigns::append_campaign_sequel,
         commands::campaigns::delete_reusable_library_entry,
+        commands::campaigns::show_character_picture,
         commands::campaigns::saved_lorebook,
         commands::builder::builder_chat_index,
         commands::builder::create_builder_chat,

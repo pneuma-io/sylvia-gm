@@ -24,8 +24,10 @@ use sylvia_base::json::{self, Dump};
 use sylvia_base::{CodedResult, Json, JsonMap};
 use sylvia_domain::DomainError;
 
-/// `save(data)`: store a validated unbound profile; its result is merged into the answer.
-pub type ProfileSave = Arc<dyn Fn(&[u8]) -> Result<JsonMap, DomainError> + Send + Sync>;
+/// `save(data, source)`: store a validated unbound profile, a copy of the saved character `source` when
+/// it is an edit of one; its result is merged into the answer.
+pub type ProfileSave =
+    Arc<dyn Fn(&[u8], Option<&CharacterProfile>) -> Result<JsonMap, DomainError> + Send + Sync>;
 /// `read(artifact_id, expected_content_sha256)`: one exact saved profile.
 pub type ProfileRead = Arc<dyn Fn(&str, &str) -> Result<CharacterProfile, DomainError> + Send + Sync>;
 /// `import_source(data)`: store an imported card ([`card_import`]).
@@ -329,7 +331,8 @@ fn profile_draft(owner: &Owner, params: &JsonMap, publishing: bool) -> Result<Js
         return Err(Stop::Stale);
     }
     let path = workspace_path(&owner.guardrail, &path);
-    let data = draft_to_save(&data, edited_character(owner, &path, &version)?.as_ref());
+    let source = edited_character(owner, &path, &version)?;
+    let data = draft_to_save(&data, source.as_ref());
     validate_character_profile(&data)?;
     if !publishing {
         let anew = owner.opened.opened_at(&path) && owner.opened.character(&path, &version).is_none();
@@ -343,7 +346,7 @@ fn profile_draft(owner: &Owner, params: &JsonMap, publishing: bool) -> Result<Js
         return Ok(Json::from(Reply::done(answer)));
     }
     let mut answer = Reply::done(vec![("published", Json::Bool(true))]).into_map();
-    answer.extend((owner.save)(&data)?);
+    answer.extend((owner.save)(&data, source.as_ref())?);
     Ok(Json::Object(answer))
 }
 

@@ -334,7 +334,7 @@ fn build(case: &J, script: &Script, workspace: &Path) -> Result<Vec<ToolSpec>, S
             let (save, read) = (script.clone(), script.clone());
             character_profile_tools(
                 workspace,
-                Arc::new(move |data: &[u8]| Ok(map(&save.answer(json!({"save": sha256_hex(data)}))?))),
+                Arc::new(move |data, _| Ok(map(&save.answer(json!({"save": sha256_hex(data)}))?))),
                 Arc::new(move |artifact_id: &str, digest: &str| {
                     let profile = read.answer(json!({"read_profile": [artifact_id, digest]}))?;
                     Ok(CharacterProfile {
@@ -359,7 +359,7 @@ fn build(case: &J, script: &Script, workspace: &Path) -> Result<Vec<ToolSpec>, S
                 };
             character_profile_tools(
                 workspace,
-                Arc::new(move |data: &[u8]| Ok(map(&save.answer(json!({"save": sha256_hex(data)}))?))),
+                Arc::new(move |data, _| Ok(map(&save.answer(json!({"save": sha256_hex(data)}))?))),
                 Arc::new(move |artifact_id: &str, digest: &str| {
                     let profile = read.answer(json!({"read_profile": [artifact_id, digest]}))?;
                     Ok(CharacterProfile {

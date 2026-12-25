@@ -213,6 +213,11 @@
     /** @type {HTMLElement} */ (row.querySelector('.world-import-state')).textContent = rowState(item);
     const tick = /** @type {HTMLInputElement} */ (row.querySelector('input'));
     tick.checked = item.ticked;
+    const face = /** @type {HTMLElement | null} */ (row.querySelector('.world-import-face .character-face'));
+    if (face) {
+      face.dataset.portraitArt = (!item.without_picture && item.portrait) || '';
+      window.SylviaPortraits.fill(face);
+    }
     tick.setAttribute('aria-label', `Bring in ${name}`);
     for (const field of row.querySelectorAll('input, textarea')) {
       /** @type {HTMLInputElement} */ (field).disabled = Boolean(item.saved);
@@ -339,6 +344,10 @@
           .filter(Boolean)
           .join(' '),
       ) +
+      (item.portrait
+        ? `<label class="world-import-picture"><input id="world-import-picture" type="checkbox"` +
+          `${item.without_picture ? '' : ' checked'}> Bring in the picture</label>`
+        : '') +
       (noPicture ? '<p class="world-import-quiet">No picture in this file.</p>' : '') +
       listLine('Not in this file', report.missing) +
       listLine('Left out', report.left_out) +
@@ -400,6 +409,7 @@
           name: item.name.trim(),
           character_note: item.character_note,
           lorebook: item.kind === 'lorebook',
+          without_picture: item.without_picture,
         });
         item.saved = result.profile || result.lorebook;
         if (!item.saved?.id) throw new Error('It was not saved');
@@ -500,7 +510,10 @@
         item.name = input.value;
         updateRow(item);
       } else if (input.id === 'world-import-note') item.character_note = input.value;
-      else if (input.type === 'checkbox') item.ticked = input.checked;
+      else if (input.id === 'world-import-picture') {
+        item.without_picture = !input.checked;
+        updateRow(item);
+      } else if (input.type === 'checkbox') item.ticked = input.checked;
       updateTicked();
     });
     node('more').addEventListener('click', () => {

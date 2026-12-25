@@ -11,6 +11,7 @@
 //! in `character_chat_texts.json`.
 
 use crate::character_list::saved_characters;
+use crate::character_pictures::shown_looks;
 use crate::character_profiles::{greeting, is_profile_id, load_character_profile, CharacterProfile};
 use crate::common::rejected_with;
 use crate::lorebook::imported_framing;
@@ -502,7 +503,7 @@ pub fn chat_projection(storage_root: &Path, chat: &CharacterChat) -> DomainResul
         })).collect::<Vec<_>>(),
     });
     if let Some(card) = card {
-        card.looks().add_to(&mut projection["character"]);
+        shown_looks(storage_root, &card).add_to(&mut projection["character"]);
     }
     Ok(projection)
 }

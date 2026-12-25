@@ -6,6 +6,7 @@
 //! saved. It goes with the last of them: each deletion releases it ([`release_leaving`]).
 
 use crate::character_card_import::{is_hex64, preview_root, read_pending_preview, ORIGINALS, ORIGINALS_LOCK};
+use crate::character_pictures::shown_looks;
 use crate::character_profiles::{
     is_profile_id, library_names, library_root, load_character_profile, FILES, IMPORTED_ART, LIBRARY, LOCK,
 };
@@ -43,7 +44,8 @@ pub fn delete_character_profile(
         return Ok(false);
     }
     let character = load_character_profile(storage_root, artifact_id, Some(expected_content_sha256))?;
-    if let Some(art) = character.looks().portrait {
+    // A picture the player took off isn't kept with them: it would come back once the choice goes.
+    if let Some(art) = shown_looks(storage_root, &character).portrait {
         keep_pictures(storage_root, artifact_id, &art)?;
     }
     if let Some(digest) = character.profile["import_source"]["sha256"].as_str() {

@@ -356,6 +356,7 @@ impl CharacterProfile {
         })
     }
 
+    /// Its looks as it came in; [`crate::character_pictures::shown_looks`] follows the player's choice.
     pub fn looks(&self) -> PlayerLooks {
         PlayerLooks::of(|key| self.profile.get(key))
     }
@@ -388,8 +389,8 @@ impl CharacterProfile {
         })
     }
 
-    /// What Character chat shows of it.
-    pub fn chat_card(&self) -> Json {
+    /// What Character chat shows of it, with these `looks`.
+    pub fn chat_card(&self, looks: PlayerLooks) -> Json {
         let mut card = serde_json::json!({
             "artifact_id": self.artifact_id,
             "content_sha256": self.content_sha256,
@@ -397,7 +398,7 @@ impl CharacterProfile {
             "summary": self.profile.get("summary").cloned().unwrap_or_else(|| "".into()),
             "has_greeting": !greeting(&self.profile).is_empty(),
         });
-        self.looks().add_to(&mut card);
+        looks.add_to(&mut card);
         card
     }
 }
@@ -427,6 +428,8 @@ pub(crate) const LOREBOOK_ENTRIES: &str = "lorebook_entry_count";
 pub struct PlayerLooks {
     /// The art id of its picture, if it has one.
     pub portrait: Option<String>,
+    /// Whether it has a picture the player took off.
+    pub picture_removed: bool,
     /// Whether it came in as the player's own persona.
     pub persona: bool,
 }
@@ -443,14 +446,24 @@ impl PlayerLooks {
                 .as_str()
                 .filter(|_| pictured)
                 .map(|digest| format!("{IMPORTED_ART}{digest}")),
+            picture_removed: false,
             persona: matches!(source["format"].as_str(), Some(MARINARA_PERSONA | SILLYTAVERN_PERSONA)),
         }
     }
 
-    /// `portrait` and `persona`, each only when there is something to say.
+    /// The same without the picture, when there is one and the player took it off (`removed`).
+    pub(crate) fn chosen(mut self, removed: bool) -> Self {
+        self.picture_removed = self.portrait.take_if(|_| removed).is_some();
+        self
+    }
+
+    /// `portrait`, `picture_removed` and `persona`, each only when there is something to say.
     pub fn add_to(self, item: &mut Json) {
         if let Some(portrait) = self.portrait {
             item["portrait"] = portrait.into();
+        }
+        if self.picture_removed {
+            item["picture_removed"] = true.into();
         }
         if self.persona {
             item["persona"] = true.into();

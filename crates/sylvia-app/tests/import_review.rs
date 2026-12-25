@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 use sylvia_app::character_card_import::{imported_portrait, Decided};
+use sylvia_app::character_pictures::{shown_looks, CHOICES};
 use sylvia_app::character_profiles::load_character_profile;
 use sylvia_app::import_review::{ImportReviews, MAX_FILES};
 use sylvia_app::lorebook_library::load_lorebook;
@@ -280,6 +281,32 @@ fn only_what_the_player_brings_in_is_saved_as_they_reviewed_it() {
         .collect();
     waiting.sort_unstable();
     assert_eq!(waiting, ["Corin Ashwell", "Wren"]);
+}
+
+#[test]
+fn a_picture_left_out_stays_with_the_character_until_they_are_brought_in_with_it() {
+    let folders = Folders::new("without-picture");
+    std::fs::write(folders.files().join("tamsin.png"), png(Some(&card("Tamsin Rook")))).unwrap();
+    let storage = folders.storage();
+    let reviews = ImportReviews::default();
+    let done = review(&reviews, &folders, &[folders.files()], true);
+    let bring_in = |without_picture: bool| {
+        let decided = Decided { without_picture, ..Decided::default() };
+        let row = done.named("Tamsin Rook");
+        let saved = reviews.save(&storage, &done.id, digest(row), false, decided).unwrap();
+        let character = load_character_profile(&storage, saved["profile"]["id"].as_str().unwrap(), None);
+        character.unwrap()
+    };
+    let tamsin = bring_in(true);
+    let looks = shown_looks(&storage, &tamsin);
+    assert_eq!((looks.portrait, looks.picture_removed), (None, true));
+    // The choice is all its file says.
+    let choice = storage.join(CHOICES).join(&tamsin.artifact_id);
+    assert_eq!(std::fs::read_to_string(&choice).unwrap(), "no picture");
+
+    assert_eq!(bring_in(false), tamsin, "the same character");
+    assert_eq!(shown_looks(&storage, &tamsin), tamsin.looks());
+    assert!(tamsin.looks().portrait.is_some() && !choice.exists());
 }
 
 #[test]

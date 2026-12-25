@@ -4876,8 +4876,23 @@ html[data-host-platform='linux']
 #saved-characters-list > .companion-choice > :is(strong, small) {
   grid-column: 2;
 }
-#saved-characters-list > .companion-choice > button {
+.saved-character-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
   grid-area: 1 / 3 / span 3;
+  justify-content: flex-end;
+}
+.picture-choice {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+.character-row > :has(> .picture-choice),
+.character-row > .picture-choice,
+.cc-identity > :has(> .picture-choice) {
+  flex: none;
+  margin-left: auto;
 }
 .companion-choice [data-delete-reusable-companion] {
   grid-column: 2;

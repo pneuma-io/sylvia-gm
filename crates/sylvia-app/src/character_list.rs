@@ -3,12 +3,13 @@
 //! A saved character never changes, so what the lists show of one is read and checked once and kept
 //! while its files stay as they were. Whatever uses a character loads it, which checks all of it again.
 
+use crate::character_pictures::removed;
 use crate::character_profiles::{
     is_profile_id, library_names, library_root, load_character_profile, read_profile, reported_in_catalog,
     CharacterProfile, FILES,
 };
 use crate::reusable_library_deletion::is_link;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::SystemTime;
@@ -29,30 +30,31 @@ pub struct ListedCharacter {
 }
 
 impl ListedCharacter {
-    fn of(character: &CharacterProfile) -> Self {
+    fn of(character: &CharacterProfile, removed: bool) -> Self {
+        let looks = character.looks().chosen(removed);
         let item = character.catalog_payload();
         let mut players_item = item.clone();
-        character.looks().add_to(&mut players_item);
+        looks.clone().add_to(&mut players_item);
         character.add_lorebooks_to(&mut players_item);
         Self {
             artifact_id: character.artifact_id.clone(),
             content_sha256: character.content_sha256.clone(),
             item,
             players_item,
-            card: character.chat_card(),
+            card: character.chat_card(looks),
         }
     }
 }
 
-/// The size and time of a saved character's two files.
-type Stamp = [(u64, SystemTime); 2];
+/// The size and time of a saved character's two files, and whether the player took its picture off.
+type Stamp = ([(u64, SystemTime); 2], bool);
 type Known = HashMap<String, (Stamp, Arc<ListedCharacter>)>;
 
 /// The characters of the library listed last.
 static KNOWN: Mutex<Option<(PathBuf, Known)>> = Mutex::new(None);
 
 /// `None` for anything but a folder with exactly the two files: loading it says what is wrong.
-fn stamp(entry: &Path) -> Option<Stamp> {
+fn stamp(entry: &Path, removed: bool) -> Option<Stamp> {
     std::fs::symlink_metadata(entry).ok().filter(|folder| folder.is_dir() && !is_link(folder))?;
     let mut found = [None; FILES.len()];
     for file in std::fs::read_dir(entry).ok()? {
@@ -62,7 +64,7 @@ fn stamp(entry: &Path) -> Option<Stamp> {
         let metadata = file.metadata().ok().filter(|metadata| metadata.is_file() && !is_link(metadata))?;
         found[place] = Some((metadata.len(), metadata.modified().ok()?));
     }
-    Some([found[0]?, found[1]?])
+    Some(([found[0]?, found[1]?], removed))
 }
 
 fn listed(
@@ -70,10 +72,12 @@ fn listed(
     root: &Path,
     name: &str,
     known: &Known,
+    removed: &BTreeSet<String>,
 ) -> DomainResult<(Option<Stamp>, Arc<ListedCharacter>)> {
     // Taken before reading, so a change meanwhile is seen the next time.
     let entry = root.join(name);
-    let stamp = stamp(&entry);
+    let removed = removed.contains(name);
+    let stamp = stamp(&entry, removed);
     if let Some((_, character)) = known.get(name).filter(|(before, _)| Some(*before) == stamp) {
         return Ok((stamp, Arc::clone(character)));
     }
@@ -82,7 +86,7 @@ fn listed(
         Some(_) if is_profile_id(name) => read_profile(&entry, name)?,
         _ => load_character_profile(storage_root, name, None)?,
     };
-    Ok((stamp, Arc::new(ListedCharacter::of(&character))))
+    Ok((stamp, Arc::new(ListedCharacter::of(&character, removed))))
 }
 
 /// Every saved character that can be read, in the order of their folders; one whose files haven't
@@ -96,11 +100,12 @@ pub fn saved_characters(
         return Ok(Vec::new());
     }
     let names = library_names(&root)?;
+    let removed = removed(storage_root);
     let mut kept = KNOWN.lock().unwrap_or_else(PoisonError::into_inner);
     let known = kept.take().filter(|(of, _)| *of == root).map(|(_, known)| known).unwrap_or_default();
     let threads = std::thread::available_parallelism().map_or(1, usize::from).min(8);
     let read = |names: &[String]| -> Vec<_> {
-        names.iter().map(|name| listed(storage_root, &root, name, &known)).collect()
+        names.iter().map(|name| listed(storage_root, &root, name, &known, &removed)).collect()
     };
     let results: Vec<_> = std::thread::scope(|scope| {
         let parts: Vec<_> = names

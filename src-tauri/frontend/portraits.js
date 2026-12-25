@@ -16,6 +16,9 @@
    Outside a campaign, a saved character's own answer names its art: markup with
    data-portrait-art="<art id>" (characterFace in game-panels.js) shows it in the character lists, the import
    preview and Character chat. A long list (offerFinder) and the import's list can hold thousands: there each waits until it is in view.
+
+   The player can take a saved character's picture off and put it back (pictureButton). Everything that shows
+   the character is told by the event 'sylvia-character-picture', and other windows by the channel of that name.
    ============================================================ */
 
 (() => {
@@ -66,10 +69,20 @@
     return Array.from(ids).sort();
   }
 
+  /** The projection shown last. @type {JsonRecord | null | undefined} */
+  let shownProjection = null;
+  /** Ask again who has art: the player took a picture off, or put one back. */
+  function readAgain() {
+    answers.clear();
+    known = { ...known, key: null };
+    if (shownProjection) void update(shownProjection);
+  }
+
   /** Read who has art when the projection's campaign or cast differs from the last one asked about. */
   async function update(/** @type {JsonRecord | null | undefined} */ projection) {
     const campaignId = typeof projection?.campaign_id === 'string' ? projection.campaign_id : null;
     const key = campaignId ? JSON.stringify([campaignId, castIds(projection)]) : null;
+    shownProjection = projection;
     if (key === known.key) {
       fill(document);
       return;
@@ -261,5 +274,61 @@
     observer.observe(document.documentElement, { childList: true, subtree: true });
   }
 
-  window.SylviaPortraits = Object.freeze({ configure, update, fill, artFor, artForSpeaker, castIds });
+  // ---- Taking a picture off ----
+  const CHANGED = 'sylvia-character-picture';
+  const otherWindows = typeof BroadcastChannel === 'function' ? new BroadcastChannel(CHANGED) : null;
+  if (otherWindows) otherWindows.onmessage = readAgain;
+
+  /**
+   * The button that takes a saved character's picture off, or puts it back. Nothing for one that came without.
+   * @param {{ name?: string, portrait?: string, picture_removed?: boolean } | null | undefined} card
+   * @param {string} id
+   */
+  function pictureButton(card, id) {
+    if (!card?.portrait && !card?.picture_removed) return '';
+    const { escapeHtml } = window.SylviaDom;
+    const label = card.portrait ? 'Remove picture' : 'Put the picture back';
+    return (
+      `<span class="picture-choice"><button type="button" class="btn btn-secondary btn-sm" ` +
+      `data-picture-of="${escapeHtml(id)}" data-picture-shown="${card.portrait ? '' : 'yes'}" ` +
+      `aria-label="${escapeHtml(`${label}: ${card.name || ''}`)}">${label}</button></span>`
+    );
+  }
+  /** @param {HTMLButtonElement} button */
+  async function choosePicture(button) {
+    const id = button.dataset.pictureOf || '';
+    // Each place redraws its own button, so the focus goes to the new one there.
+    const place = button.closest('[id]');
+    button.disabled = true;
+    try {
+      const looks = await bridgeOf().show_character_picture(id, button.dataset.pictureShown === 'yes');
+      document.dispatchEvent(new CustomEvent(CHANGED, { detail: looks }));
+      otherWindows?.postMessage(null);
+      readAgain();
+      const buttons = /** @type {HTMLElement[]} */ ([...(place?.querySelectorAll('[data-picture-of]') || [])]);
+      buttons.find((other) => other.dataset.pictureOf === id)?.focus();
+    } catch (error) {
+      button.disabled = false;
+      const said = button.parentElement?.querySelector('small') || document.createElement('small');
+      said.setAttribute('role', 'alert');
+      said.textContent = window.SylviaDom.friendlyCommandError('The picture was not changed', error);
+      button.after(said);
+    }
+  }
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('click', (event) => {
+      const target = event.target instanceof Element ? event.target.closest('[data-picture-of]') : null;
+      if (target) void choosePicture(/** @type {HTMLButtonElement} */ (target));
+    });
+  }
+
+  window.SylviaPortraits = Object.freeze({
+    configure,
+    update,
+    fill,
+    pictureButton,
+    artFor,
+    artForSpeaker,
+    castIds,
+  });
 })();

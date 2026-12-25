@@ -453,6 +453,7 @@
     button.disabled = !allowed || busy || !profile;
     $('rift-create-companion').disabled = busy;
     if (face) face.innerHTML = profile ? characterFace(profile.name, profile.portrait) : '';
+    $('character-profile-picture').innerHTML = profile ? window.SylviaPortraits.pictureButton(profile, profile.id) : '';
     summary.textContent = profile
       ? `${characterSummary(profile)} Builder gives them game stats for this adventure; the card stays as it is.`.trim()
       : profiles.length
@@ -1923,7 +1924,8 @@
     const row = $('no-ruleset-player-card');
     row.hidden = !own;
     row.innerHTML = own
-      ? `${characterFace(own.name, own.portrait)}<p class="construction-summary">${escapeHtml(characterSummary(own) || own.name)}</p>`
+      ? `${characterFace(own.name, own.portrait)}<p class="construction-summary">${escapeHtml(characterSummary(own) || own.name)}</p>` +
+        window.SylviaPortraits.pictureButton(own, own.id)
       : '';
     const inputs = noRulesetCompanionInputs();
     inputs.forEach((input) => {

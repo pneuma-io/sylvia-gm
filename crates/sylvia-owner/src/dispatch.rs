@@ -245,6 +245,9 @@ pub async fn dispatch(context: &DispatchContext, method: Method, params: &JsonMa
         M::DeleteReusableLibraryEntry => {
             campaigns::library::handle_delete_reusable_library_entry(context, parse(params)?).await
         }
+        M::ShowCharacterPicture => {
+            campaigns::library::handle_show_character_picture(context, parse(params)?).await
+        }
         M::SavedLorebook => campaigns::library::handle_saved_lorebook(context, parse(params)?).await,
         M::InspectProviderThinking => {
             providers::handle_inspect_provider_thinking(context, parse(params)?).await

@@ -40,6 +40,7 @@ use sylvia_app::campaign_library_selection::{
 use sylvia_app::campaign_plan_sources::{
     campaign_plan_sources, read_installed_setting, validate_retained_campaign_plan, CampaignPlanToolAuthority,
 };
+use sylvia_app::character_pictures::follow;
 use sylvia_app::library_sources::{LibraryOwner, LibrarySourceReader};
 use sylvia_app::reusable_participants::ReusableParticipant;
 use sylvia_base::hash::sha256_hex;
@@ -844,7 +845,7 @@ fn assemble_turn(
     let profile_tools = if campaign.is_none() {
         let session_id = turn.session_id.clone();
         let save_root = storage_root.clone();
-        let save: super::character_profile_tools::ProfileSave = Arc::new(move |data: &[u8]| {
+        let save: super::character_profile_tools::ProfileSave = Arc::new(move |data, source| {
             // Save unbound content without selecting or mutating a campaign.
             let canonical =
                 canonical_json_bytes(&sylvia_app::character_profiles::validate_character_profile(data)?);
@@ -853,6 +854,9 @@ fn assemble_turn(
                 &format!("{session_id}:{}", sha256_hex(&canonical)),
                 data,
             )?;
+            if let Some(source) = source {
+                follow(&save_root, &source.artifact_id, &saved.artifact_id)?;
+            }
             Ok(saved.catalog_payload().as_object().cloned().unwrap_or_default())
         });
         let session_id = turn.session_id.clone();
