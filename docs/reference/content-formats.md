@@ -321,8 +321,13 @@ the versions the campaign hasn't had. Everything an update corrects is saved tog
 corrected value the new rules or the character's own schema refuse is left as it was, and the player is told.
 Unlike the lines, a correction can't be dropped once a version has it: keep every entry in later versions,
 with its characters and fields. A campaign on the earlier version refuses a new one without them. A campaign
-that skipped the earlier version can't notice, and would never be corrected. The Ruleset check reports a
+that skipped the earlier version can't notice, and would never be corrected. When `player_changes` reaches its
+20 versions, make room by leaving out the oldest entry that corrects nothing. The Ruleset check reports a
 mistake as `character_corrections_invalid`.
+
+A campaign takes each version's corrections once. If a correction's `now` was itself wrong, correct it again
+in a new version, with the wrong value as its `was`; changing the old entry reaches only the campaigns that
+haven't had that version.
 
 Once a campaign has a corrected value, Sylvia 0.4.2 and earlier can't open that player's saved campaigns.
 They say the saved data is from a newer version.
