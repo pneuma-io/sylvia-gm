@@ -10820,9 +10820,8 @@ fn coins_received_by_an_amounts_name_are_counted_once_or_written_plainly() {
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn purses_received_one_by_one_are_each_paid() {
-    let received = |revision, purses: &[J]| {
-        vec![save_packs(revision, &[("tavin", json!({"received": purses}))])]
-    };
+    let received =
+        |revision, purses: &[J]| vec![save_packs(revision, &[("tavin", json!({"received": purses}))])];
     let mut full = expect_pack("tavin", &tavin_pack(78, &[("sp", 5), ("9990_gp", 1)])).to_vec();
     let mut twice = received(3, &[item("9990_gp", 1)]);
     twice.push(json!({"kind": "narration", "text": "There is no room for more."}));
