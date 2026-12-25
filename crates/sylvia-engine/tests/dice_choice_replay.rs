@@ -18,7 +18,7 @@ use std::collections::HashMap;
 use sylvia_engine::dice_stream::seed_from_basis;
 use sylvia_engine::exec::bridge::json_safe;
 use sylvia_engine::exec::context::{ChoiceControl, NestedMode};
-use sylvia_engine::exec::{execute_tool, Combat, ExecError, ExecTool, ToolHost};
+use sylvia_engine::exec::{execute_tool, Combat, ExecError, ExecTool, ToolHost, ToolResult};
 use sylvia_engine::expr::value::{Dict, Value};
 use sylvia_engine::Dice;
 
@@ -84,7 +84,10 @@ impl ToolHost for Host {
 }
 
 fn run(host: &Host, seed: u64, choice: Option<&ChoiceControl>) -> Result<serde_json::Value, ExecError> {
-    run_tool("keep_or_reroll", host, seed, choice)
+    run_tool("keep_or_reroll", host, seed, choice).map(|result| {
+        assert!(result.success, "seed {seed}: {:?}", result.error);
+        json_safe(&Value::Dict(result.context.into())).expect("the result is JSON")
+    })
 }
 
 fn run_tool(
@@ -92,7 +95,7 @@ fn run_tool(
     host: &Host,
     seed: u64,
     choice: Option<&ChoiceControl>,
-) -> Result<serde_json::Value, ExecError> {
+) -> Result<ToolResult, ExecError> {
     let mut dice = Dice::new();
     dice.seeded_rolls(Some(i128::from(seed)), |dice| {
         execute_tool(
@@ -107,10 +110,6 @@ fn run_tool(
             None,
             NestedMode::Package,
         )
-    })
-    .map(|result| {
-        assert!(result.success, "seed {seed}: {:?}", result.error);
-        json_safe(&Value::Dict(result.context.into())).expect("the result is JSON")
     })
 }
 
@@ -198,10 +197,12 @@ fn a_saved_question_with_an_unfilled_placeholder_is_still_answered() {
             prior_answers: Vec::new(),
             replayed_answers: Cell::new(0),
         };
-        run_tool("leave_or_stay", &host, 0, Some(&control))
+        run_tool("leave_or_stay", &host, 0, Some(&control)).unwrap()
     };
-    assert_eq!(answer("{hero.name}: leave as the turn ends?").unwrap()["_answer"], json!("stay"));
-    assert!(answer("Another question?").is_err());
+    let answered = answer("{hero.name}: leave as the turn ends?");
+    assert!(answered.success, "{:?}", answered.error);
+    assert_eq!(answered.context.get("_answer"), Some(&Value::str("stay")));
+    assert!(!answer("Another question?").success);
 }
 
 /// Written down from main at `876ca50b` (the generator 0.4.1 used), before `rand_mt`.
