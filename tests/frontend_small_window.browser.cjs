@@ -321,8 +321,7 @@ test('the card shows its first line where the whole card does not fit', { timeou
       owner,
       async (page) => {
         await startReadyCampaign(page);
-        const story = page.locator('#view-switch').getByRole('button', { name: 'Story' });
-        if (await story.isVisible()) await story.click();
+        await page.locator('#view-switch').getByRole('button', { name: 'Story' }).click();
         await card(page).waitFor();
         await page.waitForTimeout(600);
         const place = await page.evaluate(() => {

@@ -137,7 +137,10 @@
       // Saved before the play screen opens, so its first draw shows the card as the start's.
       const waiting = state.bridge.start_dm_session ? await startWaitsForLevelUp(start) : null;
       const tooSmall = state.bridge.start_dm_session && !waiting ? await startWaitsForWindow(start) : null;
-      if (atPreviousSelection()) await openCampaign(result.campaign_id, result.dm_session_id);
+      if (atPreviousSelection()) {
+        if (tooSmall) noteJustMeasured(start.sessionId);
+        await openCampaign(result.campaign_id, result.dm_session_id);
+      }
       if (atReadySelection()) {
         setInlineStatus(
           waiting
@@ -529,9 +532,8 @@
       ...pendingCampaignStarts(),
       [start.sessionId]: { ...start, smallWindow, levelUpChoice },
     });
-    // Just measured: the first draw only notes what it was measured for.
-    measuredStarts.set(start.sessionId, null);
     if (state.activeSessionId === start.sessionId) {
+      noteJustMeasured(start.sessionId);
       await refreshSelectedCampaign();
       setInlineStatus(smallWindow.sentence);
     }
@@ -588,13 +590,20 @@
     await remeasurePendingStart(start, measuredFor);
     await recheckWaitingStart();
   }
-  /** The next look at this chat's card measures again. @param {string | null} sessionId */
+  /** Its first draw only notes what this start was measured for. @param {string} sessionId */
+  function noteJustMeasured(sessionId) {
+    measuredStarts.set(sessionId, null);
+  }
+  /**
+   * The next look at this chat's card measures again, unless it was measured for that look.
+   * @param {string | null} sessionId
+   */
   function forgetMeasuredStart(sessionId) {
-    if (sessionId) measuredStarts.delete(sessionId);
+    if (sessionId && measuredStarts.get(sessionId) !== null) measuredStarts.delete(sessionId);
   }
   /** The card's "Check again". @param {string} sessionId */
   async function checkWaitingStart(sessionId) {
-    forgetMeasuredStart(sessionId);
+    measuredStarts.delete(sessionId);
     await recheckWaitingStart();
     const still = state.activeSessionId === sessionId && waitingSmallWindow(sessionId);
     if (still) setInlineStatus(still.sentence);

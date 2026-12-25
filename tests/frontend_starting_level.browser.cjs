@@ -541,7 +541,7 @@ test(
       await waiting.getByText(small.sentence).waitFor();
       owner.size = { ...small, window: 200000, too_large: false };
       await waiting.getByRole('button', { name: 'Choose another model' }).click();
-      await page.locator('#chat-model-results').getByText('Large Model').click();
+      await page.locator('#chat-model-results').getByText('Large Model', { exact: true }).click();
       await ui.story.getByText(OPENING).waitFor();
       assert.equal(starts(owner).length, 1, 'the opening ran once');
       assert.equal(starts(owner)[0].args.levelUpChoice.character, 'neri', 'with the picks');
