@@ -15,7 +15,10 @@
 //! The repair chat is an ordinary Builder chat whose workspace is the unpacked repair folder. Its
 //! first message is a `campaign_repair_context` evidence record naming the repair.
 
-use crate::campaign_repair::{unpack_campaign_archive, RepairCopyError};
+use crate::campaign_repair::{
+    check_repair_folder, lacking_package_files, unpack_campaign_archive, RepairCheck, RepairCopyError,
+    PACKAGE_FILES,
+};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use sylvia_base::hash::sha256_hex;
@@ -44,6 +47,8 @@ pub enum RepairEntry {
     RulesUpdate { snapshot: String },
     /// The campaign menu, with the player's description of what's wrong.
     Menu { description: String },
+    /// A campaign file wouldn't import (`campaign_file_repair`): its name, and the refusal.
+    ImportFailed { file_name: String, message: String },
 }
 
 /// An open repair, as `repair.json` records it.
@@ -67,8 +72,11 @@ pub struct RepairRecord {
 pub struct RepairContext {
     pub kind: String,
     pub repair_id: String,
-    pub campaign_id: String,
-    pub captured_revision: i64,
+    /// The saved campaign being repaired, or `None` when it is a file that wouldn't import, which
+    /// becomes a new campaign.
+    pub campaign_id: Option<String>,
+    /// The saved campaign's revision when the copy was taken.
+    pub captured_revision: Option<i64>,
     pub entry: RepairEntry,
 }
 
@@ -77,6 +85,41 @@ impl RepairContext {
     pub fn read(content: &Json) -> Option<Self> {
         let context: Self = serde_json::from_value(content.clone()).ok()?;
         (context.kind == ContentKind::CampaignRepairContext.as_str()).then_some(context)
+    }
+
+    /// The repair the chat `session_id` was opened for, if it was opened for one.
+    pub async fn of_chat(store: &StoreHandle, session_id: &str) -> StoreResult<Option<Self>> {
+        let context = store.session_context(session_id).await?;
+        Ok(context.messages.iter().find_map(|message| Self::read(&Json::from(message.content().clone()))))
+    }
+
+    /// The folder holding this repair's original copy and private records.
+    pub fn folder(&self, storage_root: &Path) -> PathBuf {
+        match &self.campaign_id {
+            Some(campaign_id) => repair_folder(storage_root, campaign_id, &self.repair_id),
+            None => crate::campaign_file_repair::folder(storage_root, &self.repair_id),
+        }
+    }
+
+    /// Whether the repair can still go on: it hasn't been applied or cancelled.
+    pub fn is_open(&self, storage_root: &Path) -> bool {
+        match &self.campaign_id {
+            Some(campaign_id) => matches!(
+                open_repair(storage_root, campaign_id),
+                Ok(Some(open)) if open.repair_id == self.repair_id
+            ),
+            None => self.folder(storage_root).join(ORIGINAL).is_file(),
+        }
+    }
+
+    /// The first message of the repair's chat.
+    pub(crate) async fn save_to(&self, store: &StoreHandle, session_id: &str) -> StoreResult<()> {
+        let evidence = serde_json::to_value(self)
+            .and_then(serde_json::from_value)
+            .expect("a repair context is a JSON object");
+        let message_id = format!("{}-context", self.repair_id);
+        store.append_agent_message(session_id, &message_id, SessionMessageKind::Evidence, &evidence).await?;
+        Ok(())
     }
 }
 
@@ -133,8 +176,59 @@ pub fn open_repair(storage_root: &Path, campaign_id: &str) -> Result<Option<Repa
     serde_json::from_slice(&data).map(Some).map_err(|error| RepairCopyError::Unreadable(error.to_string()))
 }
 
-fn copy_error(error: RepairCopyError) -> StoreError {
-    StoreError::Other(format!("Campaign repair copy failed: {error}"))
+pub(crate) fn copy_error(error: RepairCopyError) -> StoreError {
+    match error {
+        RepairCopyError::Io(error) => error.into(),
+        other => StoreError::Other(format!("Campaign repair copy failed: {other}")),
+    }
+}
+
+/// Unpack `original`, in the repair folder `folder`, into the chat's workspace, open the chat and
+/// give it its context.
+pub(crate) async fn open_repair_chat(
+    store: &StoreHandle,
+    storage_root: &Path,
+    original: &Path,
+    context: &RepairContext,
+    session_id: &str,
+    display_name: &str,
+    model: (&str, &str),
+) -> StoreResult<()> {
+    let workspace = workspace(storage_root, session_id);
+    crate::import_repair_sessions::check_private_path(storage_root, &workspace)?;
+    let private = context.folder(storage_root).join(PRIVATE_RECORDS);
+    unpack_campaign_archive(original, &workspace, &private).map_err(copy_error)?;
+    let (chat, provider_id, model_id) = (session_id.to_owned(), model.0.to_owned(), model.1.to_owned());
+    let display_name: String = display_name.chars().take(120).collect();
+    store.call(move |store| store.create_builder_chat(&chat, &provider_id, &model_id, &display_name)).await?;
+    context.save_to(store, session_id).await
+}
+
+/// Put beside the repair's original copy each package file it lacks that this Sylvia's library
+/// holds whole, for the pack to use. A file imported since the last check is found by the next.
+pub async fn collect_package_files(store: &StoreHandle, workspace: &Path, folder: &Path) -> StoreResult<()> {
+    let lacking = lacking_package_files(workspace, &folder.join(ORIGINAL)).map_err(copy_error)?;
+    for sha256 in lacking {
+        let wanted = sha256.clone();
+        let Some(data) = store.call(move |store| store.whole_package_file(&wanted)).await? else { continue };
+        let supplied = folder.join(PACKAGE_FILES);
+        std::fs::create_dir_all(&supplied)?;
+        std::fs::write(supplied.join(sha256), data)?;
+    }
+    Ok(())
+}
+
+/// The whole check on an open repair's copy, with every package file this Sylvia can supply.
+pub async fn check_open_repair(
+    store: &StoreHandle,
+    workspace: &Path,
+    folder: &Path,
+    scratch: &Path,
+) -> StoreResult<RepairCheck> {
+    collect_package_files(store, workspace, folder).await?;
+    check_repair_folder(workspace, &folder.join(ORIGINAL), &folder.join(PRIVATE_RECORDS), scratch)
+        .await
+        .map_err(copy_error)
 }
 
 /// The repair chat's workspace, as every Builder chat's.
@@ -163,6 +257,43 @@ pub async fn start_campaign_repair(
     let repair_id = format!("repair-{}", &digest[..24]);
     let session_id = format!("session-builder-{}", &digest[24..48]);
     let folder = repair_folder(storage_root, campaign_id, &repair_id);
+    let started = copy_and_lock(
+        store,
+        storage_root,
+        campaign_id,
+        entry,
+        (&repair_id, &session_id),
+        (provider_id, model_id),
+    )
+    .await;
+    if started.is_err() {
+        // A start that failed, on a full disk say, leaves the campaign unlocked and no copy behind.
+        let _ = std::fs::remove_file(record_path(storage_root, campaign_id));
+        forget_start(store, storage_root, &folder, &session_id).await;
+    }
+    started
+}
+
+/// Clear what a repair that couldn't start left: its folder, its chat and the chat's workspace.
+pub(crate) async fn forget_start(store: &StoreHandle, storage_root: &Path, folder: &Path, session_id: &str) {
+    let _ = std::fs::remove_dir_all(folder);
+    let chat = session_id.to_owned();
+    // The chat's own deletion takes the workspace with it; a chat never made has none to delete.
+    if store.call(move |store| store.delete_builder_chat(&chat)).await.is_err() {
+        let _ = std::fs::remove_dir_all(workspace(storage_root, session_id));
+    }
+}
+
+/// Copy the campaign, open the repair chat and write the record that locks the campaign.
+async fn copy_and_lock(
+    store: &StoreHandle,
+    storage_root: &Path,
+    campaign_id: &str,
+    entry: RepairEntry,
+    (repair_id, session_id): (&str, &str),
+    model: (&str, &str),
+) -> StoreResult<RepairRecord> {
+    let folder = repair_folder(storage_root, campaign_id, repair_id);
     std::fs::create_dir_all(&folder)?;
     let original = folder.join(ORIGINAL);
     // Exactly as saved: the campaign that needs a repair is one the ordinary export refuses.
@@ -170,39 +301,19 @@ pub async fn start_campaign_repair(
     // The export is the backup if the repair is applied, so it is on disk before anything else.
     sync_file(&original)?;
     let original_sha256 = crate::campaign_repair::file_sha256(&original).map_err(copy_error)?;
-    let workspace = workspace(storage_root, &session_id);
-    crate::import_repair_sessions::check_private_path(storage_root, &workspace)?;
-    unpack_campaign_archive(&original, &workspace, &folder.join(PRIVATE_RECORDS)).map_err(copy_error)?;
-    let display_name: String = format!("Repair {campaign_id}").chars().take(120).collect();
-    {
-        let (session_id, provider_id, model_id) =
-            (session_id.clone(), provider_id.to_owned(), model_id.to_owned());
-        store
-            .call(move |store| store.create_builder_chat(&session_id, &provider_id, &model_id, &display_name))
-            .await?;
-    }
     let context = RepairContext {
         kind: ContentKind::CampaignRepairContext.as_str().to_owned(),
-        repair_id: repair_id.clone(),
-        campaign_id: campaign_id.to_owned(),
-        captured_revision: exported.captured_revision,
+        repair_id: repair_id.to_owned(),
+        campaign_id: Some(campaign_id.to_owned()),
+        captured_revision: Some(exported.captured_revision),
         entry: entry.clone(),
     };
-    let evidence = serde_json::to_value(&context)
-        .and_then(serde_json::from_value)
-        .expect("a repair context is a JSON object");
-    store
-        .append_agent_message(
-            &session_id,
-            &format!("{repair_id}-context"),
-            SessionMessageKind::Evidence,
-            &evidence,
-        )
-        .await?;
+    let name = format!("Repair {campaign_id}");
+    open_repair_chat(store, storage_root, &original, &context, session_id, &name, model).await?;
     let record = RepairRecord {
-        repair_id,
+        repair_id: repair_id.to_owned(),
         campaign_id: campaign_id.to_owned(),
-        session_id,
+        session_id: session_id.to_owned(),
         captured_revision: exported.captured_revision,
         entry,
         original_sha256,

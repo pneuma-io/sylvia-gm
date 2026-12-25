@@ -38,6 +38,11 @@ const INVALID_DETAIL: &str = "Campaign file is invalid or unsupported. Try anoth
 const NEWER_DETAIL: &str =
     "This campaign file was made by a newer version of Sylvia GM. Update Sylvia GM to open it.";
 
+/// Whether an import refused a file only because a newer Sylvia GM wrote it.
+pub fn is_newer_refusal(error: &CodedError) -> bool {
+    error.message.ends_with(NEWER_DETAIL)
+}
+
 /// A path-free `CommandRejected` with its code.
 pub fn recovery_failure(code: &str, detail: Option<&str>) -> StoreError {
     let mut message = format!("Portable campaign recovery failed ({code})");

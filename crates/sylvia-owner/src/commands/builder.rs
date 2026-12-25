@@ -3,7 +3,7 @@
 use crate::chat_start::{ChatChoice, ChatStart};
 use crate::commands::params::{params, protocol, store_error, ArtifactId, Later, Param};
 use crate::dispatch_types::DispatchContext;
-use sylvia_app::campaign_repair_sessions::{RepairEntry, RepairRecord};
+use sylvia_app::campaign_repair_sessions::{RepairContext, RepairEntry, RepairRecord};
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::session::BuilderChatRecord;
 
@@ -158,7 +158,9 @@ pub(crate) async fn handle_delete_builder_chat(
     ctx: &DispatchContext,
     p: DeleteBuilderChat,
 ) -> CodedResult<Json> {
+    let repair = repair_of(ctx, &p.session_id).await;
     let chat = ctx.store.delete_builder_chat(&p.session_id, &p.confirmation).await.map_err(store_error)?;
+    end_repair_of(ctx, repair).await?;
     Ok(builder_chat_value(&chat))
 }
 
@@ -166,15 +168,37 @@ params! {
     pub(crate) struct BuilderChatSession { session_id: String }
 }
 
-/// Archive or restore a Builder chat. The loop refuses while the chat has admitted or queued
-/// work and holds its state across the write; the write runs on a blocking thread so no runtime
-/// worker waits under the lock.
+/// The repair the chat was opened for, if it was opened for one. A chat that can't be read is the
+/// command's own refusal to give.
+async fn repair_of(ctx: &DispatchContext, session_id: &str) -> Option<RepairContext> {
+    RepairContext::of_chat(&ctx.store, session_id).await.ok().flatten()
+}
+
+/// End the repair of a chat that was just archived or deleted, unless it is over already.
+async fn end_repair_of(ctx: &DispatchContext, repair: Option<RepairContext>) -> CodedResult<()> {
+    let Some(repair) = repair else { return Ok(()) };
+    sylvia_app::campaign_repair_apply::end_repair(&ctx.store, &ctx.storage_root, &repair)
+        .await
+        .map_err(store_error)
+}
+
+/// Archive a Builder chat, or restore it. Archiving a repair chat ends its repair and unlocks the
+/// campaign, unchanged; a restart between the two ends it at start-up.
 pub(crate) async fn handle_archive_builder_chat(
     ctx: &DispatchContext,
     p: BuilderChatSession,
     archived: bool,
 ) -> CodedResult<Json> {
-    let session_id = p.session_id;
+    let repair = if archived { repair_of(ctx, &p.session_id).await } else { None };
+    let chat = set_archived(ctx, p.session_id, archived).await?;
+    end_repair_of(ctx, repair).await?;
+    Ok(chat)
+}
+
+/// Archive or restore a Builder chat. The loop refuses while the chat has admitted or queued
+/// work and holds its state across the write; the write runs on a blocking thread so no runtime
+/// worker waits under the lock.
+async fn set_archived(ctx: &DispatchContext, session_id: String, archived: bool) -> CodedResult<Json> {
     let session_loop = std::sync::Arc::clone(&ctx.campaign_loop);
     let store = ctx.store.clone();
     let runtime = tokio::runtime::Handle::current();
@@ -289,6 +313,17 @@ params! {
     }
 }
 
+async fn repair_chat(ctx: &DispatchContext, session_id: &str) -> CodedResult<BuilderChatRecord> {
+    let _operation = super::operation(ctx)?;
+    ctx.store
+        .call(|store| store.builder_chat_index())
+        .await
+        .map_err(store_error)?
+        .into_iter()
+        .find(|chat| chat.session().fields().session_id == session_id)
+        .ok_or_else(|| CodedError::rejected("The repair's chat is missing"))
+}
+
 /// Builder's repair of a saved campaign, in a new repair chat; or the campaign's open repair,
 /// whose chat is answered unchanged. The reply is the chat, with the repair under `repair`.
 pub(crate) async fn handle_start_campaign_repair(
@@ -310,13 +345,7 @@ pub(crate) async fn handle_start_campaign_repair(
     )
     .await
     .map_err(store_error)?;
-    let chat = {
-        let _operation = super::operation(ctx)?;
-        ctx.store.call(|store| store.builder_chat_index()).await.map_err(store_error)?
-    }
-    .into_iter()
-    .find(|chat| chat.session().fields().session_id == record.session_id)
-    .ok_or_else(|| CodedError::rejected("The campaign's repair chat is missing"))?;
+    let chat = repair_chat(ctx, &record.session_id).await?;
     let mut value = started_builder_chat(ctx, &chat, &start, replayed).await?;
     if let Some(reply) = value.as_object_mut() {
         let repair = serde_json::to_value(&record)
@@ -345,6 +374,10 @@ pub(crate) async fn handle_apply_campaign_repair(
     ctx: &DispatchContext,
     p: ApplyCampaignRepair,
 ) -> CodedResult<Json> {
+    use sylvia_app::campaign_repair_sessions::open_repair;
+    if let Ok(Some(open)) = open_repair(&ctx.storage_root, &p.campaign_id) {
+        refuse_while_builder_works(ctx, &open.session_id)?;
+    }
     let applied = sylvia_app::campaign_repair_apply::apply_campaign_repair(
         &ctx.store,
         &ctx.storage_root,
@@ -352,9 +385,99 @@ pub(crate) async fn handle_apply_campaign_repair(
     )
     .await
     .map_err(store_error)?;
-    let archive = BuilderChatSession { session_id: applied.session_id.clone() };
-    handle_archive_builder_chat(ctx, archive, true).await?;
-    serde_json::to_value(&applied).map_err(|error| CodedError::new("internal_error", error.to_string()))
+    applied_reply(ctx, &applied.session_id, &applied).await
+}
+
+/// Applying a repair while Builder still works on the copy would race its edits.
+fn refuse_while_builder_works(ctx: &DispatchContext, session_id: &str) -> CodedResult<()> {
+    ctx.campaign_loop.assert_idle(session_id).map_err(|_| {
+        CodedError::new(
+            "builder_chat_work_in_progress",
+            "Builder is still working on this repair. Wait for it to finish, or stop it, then apply again",
+        )
+        .with_error_type("CommandRejected")
+    })
+}
+
+/// The reply of a repair that was applied. Its chat is archived as the record of what was done; the
+/// repair stands whether or not that succeeds.
+async fn applied_reply(
+    ctx: &DispatchContext,
+    session_id: &str,
+    applied: &impl serde::Serialize,
+) -> CodedResult<Json> {
+    let _ = set_archived(ctx, session_id.to_owned(), true).await;
+    serde_json::to_value(applied).map_err(|error| CodedError::new("internal_error", error.to_string()))
+}
+
+params! {
+    pub(crate) struct CampaignFileRepairOffer { recovery_id: String }
+}
+
+/// The campaign file the import `recovery_id` refused, when Fix with Builder can work on it, or
+/// `null`.
+pub(crate) async fn handle_campaign_file_repair_offer(
+    ctx: &DispatchContext,
+    p: CampaignFileRepairOffer,
+) -> CodedResult<Json> {
+    serde_json::to_value(sylvia_app::campaign_file_repair::offered(&ctx.storage_root, &p.recovery_id))
+        .map_err(|error| CodedError::new("internal_error", error.to_string()))
+}
+
+params! {
+    pub(crate) struct StartCampaignFileRepair {
+        recovery_id: String, operation_id: String, provider_id: Option<String>, model_id: Option<String>,
+    }
+}
+
+/// Builder's repair of the campaign file the import `recovery_id` refused, in a new repair chat.
+/// The reply is the chat, with the repair's context under `repair`.
+pub(crate) async fn handle_start_campaign_file_repair(
+    ctx: &DispatchContext,
+    p: StartCampaignFileRepair,
+    choice: ChatChoice,
+) -> CodedResult<Json> {
+    let (provider_id, model_id) = chat_model(ctx, p.provider_id, p.model_id)?;
+    let start = crate::chat_start::chat_start_for(ctx, "builder", &provider_id, &model_id, &choice).await?;
+    let (context, session_id) = sylvia_app::campaign_file_repair::start_campaign_file_repair(
+        &ctx.store,
+        &ctx.storage_root,
+        &p.recovery_id,
+        &p.operation_id,
+        &provider_id,
+        &model_id,
+    )
+    .await
+    .map_err(store_error)?;
+    let chat = repair_chat(ctx, &session_id).await?;
+    let mut value = started_builder_chat(ctx, &chat, &start, false).await?;
+    if let Some(reply) = value.as_object_mut() {
+        let repair = serde_json::to_value(&context)
+            .map_err(|error| CodedError::new("internal_error", error.to_string()))?;
+        reply.insert("repair".into(), repair);
+    }
+    Ok(value)
+}
+
+params! {
+    pub(crate) struct ApplyCampaignFileRepair { session_id: String }
+}
+
+/// Import the repaired copy of a campaign file as a new campaign, once the player confirms
+/// Builder's proposal, then archive the repair chat.
+pub(crate) async fn handle_apply_campaign_file_repair(
+    ctx: &DispatchContext,
+    p: ApplyCampaignFileRepair,
+) -> CodedResult<Json> {
+    refuse_while_builder_works(ctx, &p.session_id)?;
+    let applied = sylvia_app::campaign_file_repair::apply_campaign_file_repair(
+        &ctx.store,
+        &ctx.storage_root,
+        &p.session_id,
+    )
+    .await
+    .map_err(store_error)?;
+    applied_reply(ctx, &p.session_id, &applied).await
 }
 
 /// What cancelling a repair did.
@@ -368,14 +491,24 @@ struct CancelledRepair {
     already_applied: bool,
 }
 
-/// End the campaign's open repair and archive its chat. A repair that wasn't applied leaves the
+/// Archive the campaign's repair chat and end its repair. A repair that wasn't applied leaves the
 /// campaign as it was; one that was already applied is only unlocked. Cancelling a campaign with
-/// no open repair answers `repair: null`.
+/// no open repair answers `repair: null`. While Builder is working in the chat nothing changes and
+/// the refusal says to stop it first; a chat that can't be archived for any other reason, one that
+/// is gone say, never keeps the campaign locked.
 pub(crate) async fn handle_cancel_campaign_repair(
     ctx: &DispatchContext,
     p: CancelCampaignRepair,
 ) -> CodedResult<Json> {
     use sylvia_app::campaign_repair_apply::{cancel_campaign_repair, CancelOutcome};
+    if let Ok(Some(open)) =
+        sylvia_app::campaign_repair_sessions::open_repair(&ctx.storage_root, &p.campaign_id)
+    {
+        match set_archived(ctx, open.session_id, true).await {
+            Err(error) if error.code == "builder_chat_work_in_progress" => return Err(error),
+            _ => {}
+        }
+    }
     let outcome =
         cancel_campaign_repair(&ctx.store, &ctx.storage_root, &p.campaign_id).await.map_err(store_error)?;
     let already_applied = matches!(outcome, CancelOutcome::AlreadyApplied(_));
@@ -383,10 +516,6 @@ pub(crate) async fn handle_cancel_campaign_repair(
         CancelOutcome::NotOpen => None,
         CancelOutcome::Cancelled(open) | CancelOutcome::AlreadyApplied(open) => Some(open),
     };
-    if let Some(open) = &repair {
-        let archive = BuilderChatSession { session_id: open.session_id.clone() };
-        handle_archive_builder_chat(ctx, archive, true).await?;
-    }
     serde_json::to_value(CancelledRepair { campaign_id: p.campaign_id, repair, already_applied })
         .map_err(|error| CodedError::new("internal_error", error.to_string()))
 }

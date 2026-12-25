@@ -693,7 +693,21 @@ pub(crate) async fn handle_recover_campaign_file(
     if source.extension().is_none_or(|extension| extension != "sylvia-gm-campaign") || !source.is_file() {
         return Err(protocol("Selected recovery source is not a Sylvia GM campaign archive"));
     }
-    recover_campaign(ctx, &p.recovery_id.get()?, &source).await
+    let recovery_id = p.recovery_id.get()?;
+    let recovered = recover_campaign(ctx, &recovery_id, &source).await;
+    if let Err(error) = &recovered {
+        // The page asks whether Builder can work on the file (`campaign_file_repair_offer`); the
+        // import's own refusal is the reply whether or not the file could be kept for that.
+        let _ = sylvia_app::campaign_file_repair::hold_refused_file(
+            &ctx.store,
+            &ctx.storage_root,
+            &recovery_id,
+            &source,
+            error,
+        )
+        .await;
+    }
+    recovered
 }
 
 async fn recover_campaign(

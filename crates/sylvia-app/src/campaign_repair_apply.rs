@@ -14,16 +14,18 @@
 //! receipt and unlocks it ([`finish_applied_repairs`]), and so does pressing Apply again. A
 //! restart before 2 leaves the original campaign, locked, with the repair still open.
 
+use crate::campaign_file_repair::{active_builder_chats, discard_campaign_file_repair};
 use crate::campaign_repair::{
-    check_repair_folder, file_sha256, pack_repair_folder, repair_changes, RepairCopyError,
+    file_sha256, pack_repair_folder, repair_changes, RepairCopyError, PACKAGE_FILES,
 };
 use crate::campaign_repair_sessions::{
-    check_scratch, discard_repair, open_repair, record_path, repair_folder, repair_lane, repairing_campaigns,
-    sync_file, sync_folder, workspace, write_atomically, RepairRecord, ORIGINAL, PRIVATE_RECORDS,
+    check_open_repair, check_scratch, copy_error, discard_repair, open_repair, record_path, repair_folder,
+    repair_lane, repairing_campaigns, sync_file, sync_folder, workspace, write_atomically, RepairContext,
+    RepairRecord, ORIGINAL, PRIVATE_RECORDS,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use sylvia_domain::session::{LabelledEntry, LabelledEntryContent};
 use sylvia_domain::DomainError;
@@ -36,7 +38,7 @@ use sylvia_store::{StoreError, StoreHandle, StoreResult};
 pub const PROPOSAL: &str = "proposal.json";
 /// The packed repaired copy, kept only while it is applied.
 pub const REPAIRED: &str = "repaired.sylvia-gm-campaign";
-const APPLY_CHECK: &str = "apply";
+pub(crate) const APPLY_CHECK: &str = "apply";
 
 /// What Builder proposed: its summary, and the exact copy the passing check packed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -79,15 +81,8 @@ pub struct AppliedRepair {
     pub already_applied: bool,
 }
 
-fn refused(message: &str, code: &str) -> StoreError {
+pub(crate) fn refused(message: &str, code: &str) -> StoreError {
     DomainError::command_rejected_with(message, code, Vec::new()).into()
-}
-
-fn copy_error(error: RepairCopyError) -> StoreError {
-    match error {
-        RepairCopyError::Io(error) => error.into(),
-        other => StoreError::Other(format!("Campaign repair copy failed: {other}")),
-    }
 }
 
 /// The files a repair changed, as the repair folder names them.
@@ -116,6 +111,7 @@ fn unlock(storage_root: &Path, record: &RepairRecord) -> std::io::Result<()> {
     for leftover in [REPAIRED, PRIVATE_RECORDS] {
         let _ = std::fs::remove_file(folder.join(leftover));
     }
+    let _ = std::fs::remove_dir_all(folder.join(PACKAGE_FILES));
     Ok(())
 }
 
@@ -196,19 +192,7 @@ pub async fn apply_campaign_repair_until(
     let private = folder.join(PRIVATE_RECORDS);
     let copy = workspace(storage_root, &record.session_id);
     let scratch = check_scratch(storage_root, &record.repair_id, APPLY_CHECK);
-    let check = check_repair_folder(&copy, &original, &private, &scratch).await.map_err(copy_error)?;
-    if !check.passes() {
-        return Err(refused(
-            "The repair copy no longer passes Sylvia's checks",
-            "campaign_repair_check_failed",
-        ));
-    }
-    if check.archive_sha256.as_deref() != Some(proposal.archive_sha256.as_str()) {
-        return Err(refused(
-            "Builder changed the copy after proposing it; ask Builder to propose it again",
-            "campaign_repair_proposal_outdated",
-        ));
-    }
+    check_proposed(store, &copy, &folder, &scratch, &proposal).await?;
     stop_after(stop, ApplyStep::Checked)?;
     // Backup first: the original export is the backup, already in its final place.
     if file_sha256(&original).map_err(copy_error)? != record.original_sha256 {
@@ -220,14 +204,7 @@ pub async fn apply_campaign_repair_until(
     sync_file(&original)?;
     sync_folder(&folder)?;
     stop_after(stop, ApplyStep::BackedUp)?;
-    let repaired = folder.join(REPAIRED);
-    pack_repair_folder(&copy, &original, &private, &repaired).map_err(copy_error)?;
-    if file_sha256(&repaired).map_err(copy_error)? != proposal.archive_sha256 {
-        return Err(refused(
-            "Builder changed the copy after proposing it; ask Builder to propose it again",
-            "campaign_repair_proposal_outdated",
-        ));
-    }
+    let repaired = pack_proposed(&copy, &folder, &proposal)?;
     stop_after(stop, ApplyStep::Packed)?;
     let files = changed_files(&original, &copy, &private).map_err(copy_error)?;
     let staged = Arc::new(stage_campaign_archive_blocking(repaired.clone()).await?);
@@ -255,6 +232,45 @@ pub async fn apply_campaign_repair_until(
     stop_after(stop, ApplyStep::Swapped)?;
     unlock(storage_root, &record)?;
     Ok(applied(&record, proposal, files, swapped.resulting_revision, false))
+}
+
+fn outdated() -> StoreError {
+    refused(
+        "Builder changed the copy after proposing it; ask Builder to propose it again",
+        "campaign_repair_proposal_outdated",
+    )
+}
+
+/// Rerun the whole check on the repair copy, and confirm it is the copy Builder proposed.
+pub(crate) async fn check_proposed(
+    store: &StoreHandle,
+    copy: &Path,
+    folder: &Path,
+    scratch: &Path,
+    proposal: &RepairProposal,
+) -> StoreResult<()> {
+    let check = check_open_repair(store, copy, folder, scratch).await?;
+    if !check.passes() {
+        return Err(refused(
+            "The repair copy no longer passes Sylvia's checks",
+            "campaign_repair_check_failed",
+        ));
+    }
+    if check.archive_sha256.as_deref() != Some(proposal.archive_sha256.as_str()) {
+        return Err(outdated());
+    }
+    Ok(())
+}
+
+/// Pack the copy Builder proposed into the repair's folder.
+pub(crate) fn pack_proposed(copy: &Path, folder: &Path, proposal: &RepairProposal) -> StoreResult<PathBuf> {
+    let repaired = folder.join(REPAIRED);
+    pack_repair_folder(copy, &folder.join(ORIGINAL), &folder.join(PRIVATE_RECORDS), &repaired)
+        .map_err(copy_error)?;
+    if file_sha256(&repaired).map_err(copy_error)? != proposal.archive_sha256 {
+        return Err(outdated());
+    }
+    Ok(repaired)
 }
 
 /// What cancelling a campaign's repair did.
@@ -290,17 +306,45 @@ pub async fn cancel_campaign_repair(
     Ok(CancelOutcome::Cancelled(record))
 }
 
-/// At start-up, unlock every campaign whose repair committed before its record was removed. A
-/// repair that didn't commit stays open. Returns the campaigns unlocked.
+/// End the repair `context` names, without applying it: what archiving or deleting its chat means.
+/// A repair that is already over is left as it is.
+pub async fn end_repair(
+    store: &StoreHandle,
+    storage_root: &Path,
+    context: &RepairContext,
+) -> StoreResult<()> {
+    if !context.is_open(storage_root) {
+        return Ok(());
+    }
+    match &context.campaign_id {
+        Some(campaign_id) => cancel_campaign_repair(store, storage_root, campaign_id).await.map(|_| ()),
+        None => discard_campaign_file_repair(store, storage_root, &context.repair_id).await,
+    }
+}
+
+/// At start-up, unlock every campaign whose repair committed before its record was removed, and
+/// every one whose repair chat is archived or gone, which ends the repair unapplied. Any other
+/// repair stays open. Returns the campaigns unlocked.
 pub async fn finish_applied_repairs(store: &StoreHandle, storage_root: &Path) -> StoreResult<Vec<String>> {
     let mut finished = Vec::new();
+    let mut chats: Option<Vec<String>> = None;
     for campaign_id in repairing_campaigns(storage_root) {
         let Some(record) = open_repair(storage_root, &campaign_id).map_err(copy_error)? else { continue };
         let repair_id = record.repair_id.clone();
         if store.call(move |store| store.campaign_repair_receipt(&repair_id)).await?.is_some() {
             unlock(storage_root, &record)?;
             finished.push(campaign_id);
+            continue;
         }
+        let active = match chats.take() {
+            Some(chats) => chats,
+            None => active_builder_chats(store).await?,
+        };
+        if !active.contains(&record.session_id) {
+            discard_repair(storage_root, &record)?;
+            finished.push(campaign_id);
+        }
+        chats = Some(active);
     }
     Ok(finished)
 }

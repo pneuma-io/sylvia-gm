@@ -85,8 +85,8 @@ async fn a_repair_copies_the_campaign_into_a_builder_chat_and_locks_it() {
         .find_map(|message| RepairContext::read(&message.content().clone().into()))
         .unwrap();
     assert_eq!(
-        (repair.repair_id.as_str(), repair.campaign_id.as_str()),
-        (record.repair_id.as_str(), campaign_id.as_str())
+        (repair.repair_id.as_str(), repair.campaign_id.as_deref()),
+        (record.repair_id.as_str(), Some(campaign_id.as_str()))
     );
     assert!(context.session.campaign_id().is_none(), "the repair chat isn't the campaign's own session");
 
