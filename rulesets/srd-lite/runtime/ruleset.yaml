@@ -49631,11 +49631,11 @@ tools:
             collection: _co_sets
             as: _co_set
             do:
-            - condition: _co_set.missing > 0
+            - condition: _co_set.tellable > 0
               on_true:
               - set:
                   field: _co_missing
-                  value: _co_missing + _co_set.missing
+                  value: _co_missing + _co_set.tellable
               - set:
                   field: _co_count
                   value: 0
@@ -49671,8 +49671,8 @@ tools:
                       store_as: _co_added
                     on_false: []
               - require:
-                  condition: _co_count <= _co_set.missing
-                  error: '{_co_set.label} missing from this sheet: {_co_set.missing}. Give no more than that, from:
+                  condition: _co_count <= _co_set.tellable
+                  error: '{_co_set.label} missing from this sheet: {_co_set.tellable}. Give no more than that, from:
                     {_co_open}.'
               on_false: []
     - require:
@@ -53914,6 +53914,9 @@ tools:
             field: _swappable
             value: _set.swap_label != '' and _known_before > 0
         - set:
+            field: _tellable
+            value: if(_set.kind == 'forms' or _set.kind == 'spellbook', max(0, _known_before - len(_held_rows)), _missing)
+        - set:
             field: _options
             value: []
         - set:
@@ -54126,14 +54129,26 @@ tools:
               - set:
                   field: _form
                   value: definitions.beast_forms[_form_id]
+              - set:
+                  field: _open_now
+                  value: _form.execution_supported == true and _form.challenge_rating_eighths <= _set.challenge_rating_eighths[min(_class_level,
+                    len(_set.known)) - 1] and (_form.other_speeds.fly == null or _class_level >= _set.fly_level) and not
+                    (_form_id in _held_ids)
               - list_push:
                   list: _options
                   value:
                     id: _form_id
                     name: _form.name
                 store_as: _options
-                condition: _form.execution_supported == true and _form.challenge_rating_eighths <= _set.challenge_rating_eighths[min(_class_level, len(_set.known)) - 1]
-                  and (_form.other_speeds.fly == null or _class_level >= _set.fly_level) and not (_form_id in _held_ids)
+                condition: _open_now == true
+              - list_push:
+                  list: _recordable
+                  value:
+                    id: _form_id
+                    name: _form.name
+                store_as: _recordable
+                condition: _tellable > 0 and _open_now == true and _form.challenge_rating_eighths <= _set.challenge_rating_eighths[_class_level
+                  - 2] and (_form.other_speeds.fly == null or _class_level > _set.fly_level)
           on_false: []
         - condition: _set.kind == 'spellbook' and _gain > 0
           on_true:
@@ -54150,6 +54165,9 @@ tools:
                 store_as: _options
                 condition: definitions.spell_casting[_spell].level == _set.spell_level and (_set.casting_time == ''
                   or definitions.spell_casting[_spell].casting_time == _set.casting_time) and not (_spell in _held_ids)
+          - set:
+              field: _recordable
+              value: if(_tellable > 0, _options, _recordable)
           on_false: []
         - list_push:
             list: _learning
@@ -54166,6 +54184,7 @@ tools:
               class_level: _class_level
               options: _options
               recordable: _recordable
+              tellable: _tellable
           store_as: _learning
           condition: len(_options) > 0 or (_set.kind == 'spellbook' and _gain > 0)
         - list_push:

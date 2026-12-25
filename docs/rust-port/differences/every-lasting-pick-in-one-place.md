@@ -7,4 +7,6 @@
 They now join the Eldritch Invocations and Metamagic options in the sheet's class options. A character
 saved by an earlier version has them from the levels it recorded. A Divine or Primal Order stays in the
 sheet field it already had. When the sheet says neither, the next level asks for the missing pick,
-which may be left unanswered, and the player can also tell Sylvia at any time.
+which may be left unanswered, and the player can also tell Sylvia at any time. That holds for a Druid's
+Wild Shape forms and a Wizard's Spell Mastery spells too, which earlier versions never asked for. Only
+Beasts Sylvia can run are offered as forms.
