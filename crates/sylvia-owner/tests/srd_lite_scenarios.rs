@@ -7051,11 +7051,6 @@ fn saved_sheet(directory: &Path, who: &str) -> J {
     serde_json::from_str(&sheet).unwrap()
 }
 
-/// The result card titles the session's story holds, in order.
-fn story_results(directory: &Path) -> Vec<String> {
-    story_cards(directory).iter().filter_map(|card| card["title"].as_str().map(str::to_owned)).collect()
-}
-
 /// The result cards the story saved, in order.
 fn story_cards(directory: &Path) -> Vec<J> {
     let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
