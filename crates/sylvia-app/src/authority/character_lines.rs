@@ -21,7 +21,6 @@ use sylvia_store::AuthorityStore;
 /// One group of a character's lines.
 #[derive(Debug, Serialize)]
 struct Group {
-    id: String,
     label: String,
     rows: Vec<Line>,
 }
@@ -47,9 +46,10 @@ pub(super) fn fill(
     let mut every: Option<Vec<CatalogTool>> = None;
     for surface in surfaces {
         let Some(declared) = surface.get("source").and_then(declared_lines) else { continue };
-        let groups: Vec<LineGroup> = serde_json::from_value(declared.clone()).unwrap_or_default();
+        let groups: BTreeMap<String, LineGroup> =
+            serde_json::from_value(declared.clone()).unwrap_or_default();
         let Some(data) = surface.get_mut("data") else { continue };
-        let mut lines: BTreeMap<String, Vec<Group>> = BTreeMap::new();
+        let mut lines: BTreeMap<String, BTreeMap<&str, Group>> = BTreeMap::new();
         for character in shown(data) {
             let Some(participant) =
                 campaign.participants.iter().find(|item| item.participant_id() == character)
@@ -72,8 +72,10 @@ pub(super) fn fill(
                 (record, participant_context(participant)),
                 (entity_name, entity.cloned().unwrap_or(Json::Null)),
             ]);
-            let worked_out =
-                groups.iter().filter_map(|group| worked_out(group, checker, &mut names)).collect();
+            let worked_out = groups
+                .iter()
+                .filter_map(|(id, group)| Some((id.as_str(), worked_out(group, checker, &mut names)?)))
+                .collect();
             lines.insert(character, worked_out);
         }
         data[CHARACTER_LINES] = serde_json::to_value(lines).unwrap_or(Json::Null);
@@ -118,5 +120,5 @@ fn worked_out(group: &LineGroup, checker: &PlayerActionChecker, names: &mut Cont
             marked: read(&group.marked) == Some(Json::Bool(true)),
         });
     }
-    (!rows.is_empty()).then(|| Group { id: group.id.clone(), label: group.label.clone(), rows })
+    (!rows.is_empty()).then(|| Group { label: group.label.clone(), rows })
 }

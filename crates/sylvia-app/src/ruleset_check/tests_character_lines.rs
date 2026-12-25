@@ -56,12 +56,12 @@ ui_surfaces:
       character_lines:
         kind: literal
         value:
-        - id: drills
-          label: Drills
-          from: definitions.drills
-          text: value.label
-          number: actor_state.rank
-          marked: value.id in actor.data.trained
+          drills:
+            label: Drills
+            from: definitions.drills
+            text: value.label
+            number: actor_state.rank
+            marked: value.id in actor.data.trained
   actions: []
 operating_guide: null
 ";
@@ -87,11 +87,11 @@ fn lines_that_read_the_character_and_the_row_have_no_finding() {
 #[test]
 fn a_line_that_can_never_be_worked_out_is_found() {
     for (find, replace, path, says) in [
-        ("text: value.label", "text: value.label +", "[0].text", "doesn't parse"),
-        ("from: definitions.drills", "from: state.drills", "[0].from", "reads 'state'"),
-        ("from: definitions.drills", "from: value.drills", "[0].from", "reads 'value'"),
-        ("number: actor_state.rank", "number: actor_state.rnak", "[0].number", "rnak"),
-        ("in actor.data.trained", "in actor.data.trianed", "[0].marked", "trianed"),
+        ("text: value.label", "text: value.label +", ".drills.text", "doesn't parse"),
+        ("from: definitions.drills", "from: state.drills", ".drills.from", "reads 'state'"),
+        ("from: definitions.drills", "from: value.drills", ".drills.from", "reads 'value'"),
+        ("number: actor_state.rank", "number: actor_state.rnak", ".drills.number", "rnak"),
+        ("in actor.data.trained", "in actor.data.trianed", ".drills.marked", "trianed"),
         ("text: value.label", "words: value.label", "", "words"),
     ] {
         let found = findings_with(find, replace);

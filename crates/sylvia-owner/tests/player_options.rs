@@ -185,17 +185,17 @@ ui_surfaces:
       character_lines:
         kind: literal
         value:
-        - id: drills
-          label: Drills
-          from: definitions.drills
-          text: value.label
-          number: actor_state.rank * value.weight
-          note: value.note
-          marked: actor_state.rank >= value.rank
-        - id: songs
-          label: Songs
-          from: actor_state.songs
-          text: value
+          drills:
+            label: Drills
+            from: definitions.drills
+            text: value.label
+            number: actor_state.rank * value.weight
+            note: value.note
+            marked: actor_state.rank >= value.rank
+          songs:
+            label: Songs
+            from: actor_state.songs
+            text: value
   actions:
   - id: pull-oar
     label: Pull
@@ -406,16 +406,16 @@ fn a_panel_shows_each_characters_lines_worked_out() {
         let panels = json!(campaign_panels(&store, CAMPAIGN, None).await.unwrap());
         let crew = panels["surfaces"].as_array().unwrap().iter().find(|surface| surface["id"] == "crew");
         let drills = |rowing: i64, steering: i64, steers: bool| {
-            json!({"id": "drills", "label": "Drills", "rows": [
+            json!({"label": "Drills", "rows": [
                 {"text": "Rowing", "number": rowing, "note": "Keeps the stroke.", "marked": true},
                 {"text": "Steering", "number": steering, "marked": steers},
             ]})
         };
-        let songs = json!({"id": "songs", "label": "Songs",
+        let songs = json!({"label": "Songs",
                            "rows": [{"text": "The Long Haul", "marked": false}]});
         assert_eq!(
             crew.unwrap()["data"]["character_lines"],
-            json!({"ann": [drills(4, 6, true), songs], "bo": [drills(2, 3, false)]})
+            json!({"ann": {"drills": drills(4, 6, true), "songs": songs}, "bo": {"drills": drills(2, 3, false)}})
         );
         close(store, thread).await;
     });

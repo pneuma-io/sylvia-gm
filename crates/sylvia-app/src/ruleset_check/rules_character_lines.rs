@@ -20,11 +20,10 @@ const EXPRESSION_ADVICE: &str =
     "Write an expression over actor (the character's record), actor_state (its entity), definitions and, in a \
      line's own expressions, value (the row).";
 
-/// One group of lines as a panel declares it.
+/// One group of lines as a panel declares it, under its id.
 #[derive(Debug, Clone, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LineGroup {
-    pub id: String,
     pub label: String,
     /// The rows: an expression that gives a list.
     pub from: String,
@@ -58,15 +57,15 @@ pub(super) fn character_lines(
         let source = surface.source.clone().map_or(Json::Null, Json::from);
         let Some(declared) = declared_lines(&source) else { continue };
         let at = format!("$.ui_surfaces[{index}].source.fields.{CHARACTER_LINES}.value");
-        let groups: Vec<LineGroup> = match serde_json::from_value(declared.clone()) {
+        let groups: BTreeMap<String, LineGroup> = match serde_json::from_value(declared.clone()) {
             Ok(groups) => groups,
             Err(error) => {
                 found.push(invalid(
                     id,
                     at,
-                    format!("panel '{}': its character lines can't be read: {error}", surface.id),
-                    "Write a list of groups, each with id, label, from and text, and number, note or marked where \
-                     the lines have them.",
+                    format!("panel '{}': its character lines can't be read: {error}", surface.identity),
+                    "Write each group under its own id, with label, from and text, and number, note or marked where \
+                     its lines have them.",
                 ));
                 continue;
             }
@@ -76,14 +75,13 @@ pub(super) fn character_lines(
         if kinds.is_empty() {
             kinds.push(None);
         }
-        for (index, group) in groups.iter().enumerate() {
+        for (name, group) in &groups {
             let own = [("text", Some(&group.text)), ("number", group.number.as_ref())];
             let more = [("note", group.note.as_ref()), ("marked", group.marked.as_ref())];
             let texts = std::iter::once(("from", Some(&group.from))).chain(own).chain(more);
             for (key, text) in texts.filter_map(|(key, text)| Some((key, text?))) {
                 for kind in &kinds {
-                    for finding in reads.expression(group, key, text, &format!("{at}[{index}].{key}"), *kind)
-                    {
+                    for finding in reads.expression(name, key, text, &format!("{at}.{name}.{key}"), *kind) {
                         if !found.contains(&finding) {
                             found.push(finding);
                         }
@@ -108,11 +106,11 @@ struct Reads<'a> {
 }
 
 impl Reads<'_> {
-    /// The findings about the expression `key` of `group`, for a character whose entity is of
+    /// The findings about the expression `key` of the group `name`, for a character whose entity is of
     /// `kind` when it is known.
     fn expression(
         &self,
-        group: &LineGroup,
+        name: &str,
         key: &str,
         text: &str,
         at: &str,
@@ -130,7 +128,7 @@ impl Reads<'_> {
         if key != "from" {
             scope.insert(value, Root::Unchecked);
         }
-        let what = format!("character lines '{}': {key} {text:?}", group.id);
+        let what = format!("character lines '{}': {key} {text:?}", name);
         if parse_expression(text).is_err() {
             return vec![invalid(self.id, at.into(), format!("{what} doesn't parse"), EXPRESSION_ADVICE)];
         }
