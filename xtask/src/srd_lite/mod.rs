@@ -445,12 +445,14 @@ fn rebind(root: &Path, check: bool) -> Result<()> {
 
 /// Everything `srd-lite check` checks; `check-release source` runs it too.
 pub(crate) fn check(root: &Path) -> Result<()> {
+    // First, as it names the part that differs: the ruleset check reads the record's archive, which
+    // refuses a record that doesn't match its sources without saying where.
+    record_files(root, true)?;
     absorbed_rules(root)?;
     println!(
         "the ruleset check finds nothing in SRD Lite under the rules srd-lite check held it to: {}",
         ABSORBED_RULES.join(", ")
     );
-    record_files(root, true)?;
     rebind(root, true)?;
     derive_contracts(root, true)?;
     let catalogue = read_json(&root.join(SPELL_CATALOGUE))?;

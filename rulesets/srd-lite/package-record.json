@@ -284,6 +284,44 @@
           "bloodied": {
             "type": "boolean"
           },
+          "class_options": {
+            "description": "Class options this character has, such as a warlock's Eldritch Invocation at level 1. Each names the class, the set it comes from (eldritch_invocations), its option id and its name. Give the picks the starting levels grant here; a later level that brings one adds it through level-up. Leave it out when the character has none.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "class_id": {
+                  "maxLength": 80,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "id": {
+                  "maxLength": 80,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "name": {
+                  "maxLength": 80,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "set": {
+                  "maxLength": 80,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "class_id",
+                "set",
+                "id",
+                "name"
+              ],
+              "type": "object"
+            },
+            "maxItems": 60,
+            "type": "array",
+            "uniqueItems": true
+          },
           "climb_speed": {
             "minimum": 0,
             "type": "integer"
@@ -14345,7 +14383,7 @@
         "type": "object"
       },
       "schema_id": "sylvia.srd-lite.bg3.player-character",
-      "schema_sha256": "ab53ccc8801f39ee1ec00bb440bf30f94d906c3895903369360f0950d042d746"
+      "schema_sha256": "940358544146628ece2ba1c1cd3d192a5d9d3205c85b595974443f76bfebdd3c"
     }
   ],
   "prompt_fragments": [
@@ -49042,6 +49080,50 @@
             "x-sylvia-gm-reference": "entity",
             "x-sylvia-gm-role": "choice"
           },
+          "options": {
+            "description": "The options the character already has, by name, such as Eldritch Mind or Agonizing Blast (Eldritch Blast).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "type": "array",
+            "uniqueItems": true,
+            "x-sylvia-gm-role": "choice"
+          }
+        },
+        "required": [
+          "character",
+          "character_state",
+          "options"
+        ],
+        "type": "object"
+      },
+      "name": "record_srd_class_options",
+      "state_predicates": [],
+      "turn_statuses": [
+        "open"
+      ],
+      "writers": [
+        "dm"
+      ]
+    },
+    {
+      "capability": "dnd.srd.5.2.1.advancement",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "character": {
+            "type": "string",
+            "x-sylvia-gm-reference": "participant",
+            "x-sylvia-gm-role": "choice"
+          },
+          "character_state": {
+            "description": "The same character ID, selecting its live mechanical state.",
+            "type": "string",
+            "x-sylvia-gm-reference": "entity",
+            "x-sylvia-gm-role": "choice"
+          },
           "skills": {
             "description": "The skills the character already has Expertise in.",
             "items": {
@@ -59435,6 +59517,7 @@
               "maul": "Maul",
               "morningstar": "Morningstar",
               "musket": "Musket",
+              "notebook": "Notebook",
               "padded_armor": "Padded Armor",
               "parchment": "Parchment",
               "phosphorescent_moss": "Phosphorescent Moss",
@@ -59465,6 +59548,7 @@
               "studded_leather": "Studded Leather Armor",
               "studded_leather_armor": "Studded Leather Armor",
               "thieves_tools": "Thieves' Tools",
+              "travel_cloak": "Travel Cloak",
               "travelers_clothes": "Traveler's Clothes",
               "trident": "Trident",
               "war_pick": "War Pick",

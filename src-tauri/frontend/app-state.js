@@ -70,6 +70,7 @@
     reusableCampaignPlans: [],
     pendingImportRepair: null,
     pendingCharacterCard: null,
+    pendingLorebook: null,
     characterCardBusy: false,
     hasDerivedCampaignPlan: false,
     activeCreationSubflow: null,

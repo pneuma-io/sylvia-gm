@@ -1601,6 +1601,14 @@
       ]
     },
     "entity_state": {
+      "class_options": [
+        {
+          "class_id": "warlock",
+          "set": "eldritch_invocations",
+          "id": "eldritch_mind",
+          "name": "Eldritch Mind"
+        }
+      ],
       "max_hp": 9,
       "hit_die_size": 8,
       "inventory": [
@@ -1614,6 +1622,7 @@
         "calligraphers_supplies",
         "book_prayers",
         "parchment",
+        "notebook",
         "robe",
         "holy_symbol"
       ],
@@ -1628,6 +1637,7 @@
         "calligraphers_supplies": 1,
         "book_prayers": 1,
         "parchment": 10,
+        "notebook": 1,
         "robe": 1,
         "holy_symbol": 1
       },

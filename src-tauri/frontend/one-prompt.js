@@ -213,7 +213,13 @@
   /** @param {any} card */
   function cardLabel(card) {
     const name = escapeHtml(card?.name || 'Unnamed');
-    const line = card ? window.SylviaGamePanels.characterSummary(card) : '';
+    // A character's own lorebook comes into the campaign with them.
+    const line = [
+      card ? window.SylviaGamePanels.characterSummary(card) : '',
+      card?.lorebook_entry_count ? 'Comes with a lorebook.' : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
     const summary = line ? `<small>${escapeHtml(line)}</small>` : '';
     const face =
       card?.kind === 'character_profile' ? window.SylviaGamePanels.characterFace(card.name, card.portrait) : '';
@@ -264,6 +270,7 @@
           `value="${escapeHtml(value)}"${checked ? ' checked' : ''}>${cardLabel(card)}</label>`,
       )
       .join('');
+    for (const list of ['one-prompt-player', 'one-prompt-companions']) window.SylviaGamePanels.offerFinder($(list));
     $('one-prompt-companion-policy').textContent = '(optional)';
     /** @type {string[]} */
     const notes = Array.isArray(proposal.content_notes) ? proposal.content_notes : [];
