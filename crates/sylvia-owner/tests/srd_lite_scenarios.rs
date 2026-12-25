@@ -14733,8 +14733,8 @@ fn takes_a_stance(actor: &str, stance: &str) -> J {
 }
 
 /// `actor`'s conditions and the feet its turn has left.
-fn on_the_ground(actor: &str, conditions: J, feet: i64) -> [J; 2] {
-    [holds(actor, "conditions", conditions), holds(actor, "movement_remaining", json!(feet))]
+fn on_the_ground(actor: &str, conditions: J, feet: J) -> [J; 2] {
+    [holds(actor, "conditions", conditions), holds(actor, "movement_remaining", feet)]
 }
 
 /// The Combat map's two buttons: dropping Prone is free, a Prone creature crawls at double cost, and
@@ -14742,13 +14742,13 @@ fn on_the_ground(actor: &str, conditions: J, feet: i64) -> [J; 2] {
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_player_drops_prone_crawls_and_stands_up() {
-    let press = |action: &str, more: J| {
-        let mut step = json!({"kind": "player_action", "selection": {"actor": "bram"}, "confirm": true,
+    let press = |action: &str, revision: i64, more: J| {
+        let mut step = json!({"kind": "player_action", "selection": {"map_revision": revision, "actor": "bram"}, "confirm": true,
             "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": action}});
         step.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
         step
     };
-    let done = |conditions: J, feet: i64| {
+    let done = |conditions: J, feet: J| {
         let mut expect = vec![json!({"subject": "receipt", "path": ["status"], "equals": "committed"})];
         expect.extend(on_the_ground("bram", conditions, feet));
         json!({"expect": expect})
@@ -14756,19 +14756,20 @@ fn a_player_drops_prone_crawls_and_stands_up() {
     let result = bram_faces_the_wolf(
         "prone-by-the-buttons",
         vec![
-            press("drop-prone", done(json!(["prone"]), 30)),
+            press("drop-prone", 1, done(json!(["prone"]), json!(30))),
             step(
                 "I crawl around it.",
                 vec![bram_walks_to(0.0, 5.0)],
-                J::Array(on_the_ground("bram", json!(["prone"]), 20).to_vec()),
+                J::Array(on_the_ground("bram", json!(["prone"]), json!(20.0)).to_vec()),
             ),
             press(
                 "stand-up",
+                2,
                 json!({"preview_only": true, "expect": [
                 {"subject": "receipt", "path": ["preview", "summary"],
                  "equals": [{"label": "Movement", "value": "15 feet, then 5 left", "emphasis": false}]}]}),
             ),
-            press("stand-up", done(json!([]), 5)),
+            press("stand-up", 2, done(json!([]), json!(5.0))),
         ],
         vec![],
     );
@@ -14786,7 +14787,7 @@ fn an_enemy_knocked_prone_stands_up_on_its_turn() {
         result_row(3, 1, "Now", "Standing"),
         result_row(3, 2, "Movement", "20 feet, then 20 left"),
     ];
-    expect.extend(on_the_ground("wolf-1", json!([]), 20));
+    expect.extend(on_the_ground("wolf-1", json!([]), json!(20)));
     let result = bram_faces_the_wolf(
         "prone-enemy-stands",
         vec![step(
@@ -14796,6 +14797,7 @@ fn an_enemy_knocked_prone_stands_up_on_its_turn() {
                 takes_a_stance("wolf-1", "standing"),
                 ends_the_turn(),
                 takes_a_stance("wolf-1", "standing"),
+                ends_the_turn(),
             ],
             J::Array(expect),
         )],
@@ -14847,6 +14849,7 @@ fn a_held_creature_cannot_stand_up() {
                 bram_strikes("shove_prone"),
                 ends_the_turn(),
                 takes_a_stance("wolf-1", "standing"),
+                ends_the_turn(),
             ],
             json!([
                 committed(2),

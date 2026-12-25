@@ -65820,12 +65820,14 @@ tools:
             field: _posture_cost
             value: floor(_movement_speed * 0.5)
         - set:
-            field: _posture_left
-            value: actor_state.movement_remaining - _posture_cost
+            field: _posture_feet
+            value: floor(actor_state.movement_remaining)
         - require:
-            condition: _posture_left >= 0
-            error: Standing up takes {_posture_cost} feet, half the Speed. This turn has {actor_state.movement_remaining}
-              left.
+            condition: _posture_feet >= _posture_cost
+            error: Standing up takes {_posture_cost} feet, half the Speed. This turn has {_posture_feet} left.
+        - set:
+            field: _posture_left
+            value: _posture_feet - _posture_cost
         - call: format_srd_information_projection
           params:
             message: '{_posture_cost} feet, then {_posture_left} left'
