@@ -73,9 +73,9 @@
     const visibility = () => {
       viewport();
       if (win.SylviaWebUI?.isStopped()) return;
-      void win.SylviaGMFrontend?.setBrowserVisibility(!doc.hidden).catch(() => {
-        /** @type {HTMLOutputElement} */ (bar.querySelector('output')).textContent =
-          'Connection changed. Reload to inspect saved work.';
+      void win.SylviaGMFrontend?.setBrowserVisibility(!doc.hidden).catch((/** @type {unknown} */ error) => {
+        const { problem, say } = /** @type {any} */ (win).SylviaDom;
+        say(bar.querySelector('output'), problem('Connection changed. Reload to inspect saved work.', error));
       });
     };
     doc.addEventListener('visibilitychange', visibility);

@@ -605,8 +605,11 @@
       if (!route) return;
       try {
         await options.navigate(route);
-      } catch {
-        node('tutorial-waiting').textContent = 'That page could not open. Open it yourself or pause and try again.';
+      } catch (error) {
+        root.SylviaDom.say(
+          node('tutorial-waiting'),
+          root.SylviaDom.problem('That page could not open. Open it yourself or pause and try again.', error),
+        );
       }
       schedule();
     }

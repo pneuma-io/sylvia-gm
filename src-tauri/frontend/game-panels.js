@@ -4,7 +4,7 @@
   'use strict';
   // ---- Imports ----
   const { PANEL_LAYOUT_KEY, controllers, lateBound, state } = window.SylviaState;
-  const { $, escapeHtml, friendlyCommandError, ownerErrorText } = window.SylviaDom;
+  const { $, escapeHtml, friendlyCommandError, Problem, problem, reportMarkup } = window.SylviaDom;
   const {
     ensureSessionActivity,
     selectedActivity,
@@ -155,9 +155,8 @@
         visible: (/** @type {JsonRecord} */ surface) =>
           !['encounter', 'inventory'].includes(surface.renderer) || Boolean(panelContent(surface)),
         busy: () => selectedSessionIsWorking() || campaignDisplayPending(),
-        // A rejected panel request arrives as the host's error; show only the owner's words.
         status: (/** @type {unknown} */ text) => {
-          setInlineStatus(ownerErrorText(text), 'panels');
+          setInlineStatus(text, 'panels');
         },
       });
     return panelHost;
@@ -362,6 +361,12 @@
   // Extra windows submit the same declared panel commands through the currently selected main session.
   /** @param {string} method @param {JsonRecord} args @param {JsonRecord} scope */
   async function dispatchPanelWindowRequest(method, args, scope) {
+    // A panel window has no report of its own: this window shows it, whatever is open here.
+    if (method === 'report_problem') {
+      window.focus();
+      void window.SylviaProblemReport.open({ message: args.message, shownAt: args.shownAt });
+      return null;
+    }
     const current = () =>
       scope.current() &&
       state.activeCampaignId === scope.campaign_id &&
@@ -2839,7 +2844,7 @@
   // button disabled until the exact text is typed.
   let askInAppCount = 0;
   /**
-   * @param {{ title?: string, message?: string, confirmLabel?: string, cancelLabel?: string, danger?: boolean,
+   * @param {{ title?: string, message?: any, confirmLabel?: string, cancelLabel?: string, danger?: boolean,
    *   field?: AskField | null }} [options]
    */
   function askInApp({
@@ -2861,7 +2866,7 @@
       (title ? `<h2 id="${id}-title">${escapeHtml(title)}</h2>` : '') +
       (message
         ? `<p class="ask-dialog-message${title ? '' : ' ask-dialog-lead'}" id="${id}-message">` +
-          `${escapeHtml(message)}</p>`
+          `${escapeHtml(message)}${message instanceof Problem ? reportMarkup(message) : ''}</p>`
         : '') +
       phrase +
       (field
@@ -2952,7 +2957,7 @@
         `<section class="ruleset-panel" data-panel-id="${escapeHtml(surface.id)}">` +
         `<p class="panel-empty" role="status">${
           surface.loading === 'error'
-            ? 'Game panels could not be loaded. Retry loading in the campaign chat.'
+            ? `Game panels could not be loaded. Retry loading in the campaign chat.${reportMarkup(problem('Game panels could not be loaded.'))}`
             : 'Loading game panels…'
         }</p></section>`
       );
@@ -3539,8 +3544,8 @@
           if (selectedActivityMatches(activity)) {
             try {
               await refreshSelectedCampaign();
-            } catch {
-              selectedStatus(activity, 'Action saved; refresh the campaign display', 'panels');
+            } catch (error) {
+              selectedStatus(activity, problem('Action saved; refresh the campaign display', error), 'panels');
             }
           }
           await respondToPlayerAction(campaignId, sessionId, command.operation_id);

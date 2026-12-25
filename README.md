@@ -111,17 +111,18 @@ Origin. This mode requires sign-in, rejects other hosts/origins and disables dir
 bootstrap. Sylvia does not configure Tailscale, certificates, access policies or hosting.
 Browser dictation and detached panel windows are unavailable in this version.
 
-## Local problem reports
+## Report a problem
 
-Settings → About lets you describe an app problem or give model feedback, preview the exact JSON
-and save it using the normal file chooser. Cancel discards the preview before saving. While Save
-is pending, Settings stays open; Close, Escape, backdrop dismissal and Settings tabs cannot hide
-the result. The completion message remains when Settings is reopened. If saving cannot be
-confirmed, check the chosen file before retrying; discarding a preview does not undo a saved file.
-The report stays on your PC;
-Sylvia does not upload it. Only the reproduction steps and feedback you enter can contain prose.
-Campaigns, saved chats and Full Audit records are excluded. Full Audit remains a separate,
-off-by-default developer control in Settings → Admin.
+**Report a problem** is in Settings → About and beside any error Sylvia shows. It opens a report and
+shows you all of it. **Copy report** copies it. **Open a GitHub issue** opens a new issue in your
+own browser with the report filled in, for you to read and post; a report too long for a link is
+copied for you to paste. Sylvia never sends a report itself.
+
+A report has Sylvia's version, your operating system, the ruleset, the provider and model, and the
+recent errors with where in Sylvia's code they came from. It never has story text, anything you or
+the GM wrote, character, campaign or setting names, keys, or your name from a folder path. A ruleset
+you added is called "a ruleset you added", and a model is named only when Sylvia or its service lists that name.
+Full Audit remains a separate, off-by-default developer control in Settings → Admin.
 
 Automatic diagnostics contain fixed action/error categories, generated correlation IDs, version
 and numeric platform metadata, counts and timing. They omit messages, stacks, input, prompts,

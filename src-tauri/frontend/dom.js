@@ -1,7 +1,7 @@
 // @ts-check
 /* Sylvia GM — DOM lookup and the text the page builds from projections (window.SylviaDom):
    HTML escaping, the bounded Markdown subset narration uses, and the owner's words from an error.
-   No state and no host calls. */
+   No host calls. */
 (() => {
   'use strict';
   // ---- Imports ----
@@ -276,16 +276,90 @@
   }
 
   /**
+   * An error as the page shows it. It goes on screen through `say` or beside its `reportMarkup`,
+   * which give it its "Report a problem"; the page's lint refuses one shown as plain text.
+   */
+  class Problem {
+    /**
+     * @param {string} text  what the player reads
+     * @param {string} [message]  the owner's words, when an owner's error is behind it
+     */
+    constructor(text, message = '') {
+      this.text = text;
+      this.message = message;
+      // The script and line that show it, for the report: the first outside this file.
+      const places = [...String(new Error().stack).matchAll(/([\w-]+\.js):(\d+):\d+/g)];
+      const place = places.find(([, script]) => script !== 'dom.js');
+      this.shownAt = place ? `${place[1]}:${place[2]}` : '';
+    }
+    toString() {
+      return this.text;
+    }
+  }
+
+  /**
+   * An error in the page's own words. The owner's error behind it goes to the report, which says it
+   * in Sylvia's words only.
+   * @param {string} text
+   * @param {unknown} [error]  whatever was thrown
+   */
+  function problem(text, error) {
+    const message = ownerErrorText(error);
+    return new Problem(text, message === '[object Object]' ? '' : message);
+  }
+
+  // The errors shown with a link. A link holds only its place in this list: the owner's words can
+  // say more than the page shows, so they stay out of the page.
+  /** @type {Problem[]} */
+  const reported = [];
+
+  /**
+   * "Report a problem" for an error; app.js opens the report when it is pressed. The words are drawn
+   * from the label (app.css), so the line's own text stays the error's. The same error drawn again
+   * has the same link, so a repaint finds nothing changed.
+   * @param {Problem} shown
+   */
+  function reportMarkup(shown) {
+    let at = reported.findIndex((known) => known.message === shown.message && known.shownAt === shown.shownAt);
+    if (at < 0) at = reported.push(shown) - 1;
+    return `<button type="button" class="report-problem" aria-label="Report a problem" data-problem="${at}"></button>`;
+  }
+
+  /**
+   * The error a pressed "Report a problem" belongs to.
+   * @param {Element | null} [target]  where the click landed
+   */
+  function reportedProblem(target) {
+    const link = target?.closest?.('.report-problem');
+    return link && reported[Number(link.getAttribute('data-problem'))];
+  }
+
+  /**
+   * A rules refusal's report: "Not done" is often right, so it waits in the details.
+   * @param {Problem} shown
+   */
+  function refusalDetailsMarkup(shown) {
+    return `<details class="refusal-details"><summary>Details</summary>${reportMarkup(shown)}</details>`;
+  }
+
+  /**
+   * Puts a message on its line, and beside an error the way to report it.
+   * @param {HTMLElement} line
+   * @param {string | Problem} message
+   */
+  function say(line, message) {
+    line.textContent = String(message);
+    if (message instanceof Problem) line.insertAdjacentHTML('beforeend', reportMarkup(message));
+  }
+
+  /**
    * @param {string} fallback
    * @param {unknown} error
    */
   function friendlyCommandError(fallback, error) {
-    const detail = String(error || '')
-      .replace(/^Error:\s*/, '')
-      .replace(/^[a-z]+(?:_[a-z]+)+:\s+/, '')
-      .trim();
-    if (!detail || detail === '[object Object]') return fallback;
-    return `${fallback}: ${detail}`;
+    const detail = ownerErrorText(error);
+    if (!detail || detail === '[object Object]') return problem(fallback);
+    return problem(`${fallback}: ${detail}`, error);
   }
 
   /**
@@ -307,6 +381,12 @@
     friendlyCommandError,
     narrationProjectionIdentity,
     ownerErrorText,
+    Problem,
+    problem,
+    refusalDetailsMarkup,
+    reportedProblem,
+    reportMarkup,
+    say,
     renderNarrationMarkdown,
     uploadCommandError,
   };

@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { pageDom } = require('./frontend_sources.cjs');
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
 function fixture(initial = {}) {
@@ -10,7 +11,8 @@ function fixture(initial = {}) {
   let nextTimer = 0;
   function element(name) {
     if (!elements.has(name)) elements.set(name, {
-      textContent: '', hidden: true, disabled: false, handlers: {}, attrs: {},
+      textContent: '', hidden: true, disabled: false, handlers: {}, attrs: {}, reports: '',
+      insertAdjacentHTML(_where, html) { this.reports += html; },
       addEventListener(event, callback) { this.handlers[event] = callback; },
       setAttribute(key, value) { this.attrs[key] = value; },
       removeAttribute(key) { delete this[key]; },
@@ -20,7 +22,7 @@ function fixture(initial = {}) {
     return elements.get(name);
   }
   const root = { querySelector(selector) { return element(selector.match(/"(.+)"/)[1]); }, setAttribute() {} };
-  const window = { setTimeout(callback) { timers.set(++nextTimer, callback); return nextTimer; }, clearTimeout(id) { timers.delete(id); } };
+  const window = { SylviaDom: pageDom(), setTimeout(callback) { timers.set(++nextTimer, callback); return nextTimer; }, clearTimeout(id) { timers.delete(id); } };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src-tauri/frontend/desktop-updates.js'), 'utf8'), { window });
   const f = { value: { phase: 'idle', current_version: '0.3.0-alpha.1', channel: 'alpha',
     distribution: 'portable', target: 'windows-x86_64', busy: false, can_apply: false,

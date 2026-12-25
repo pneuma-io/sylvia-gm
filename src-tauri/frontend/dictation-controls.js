@@ -4,7 +4,7 @@
   'use strict';
   // ---- Imports ----
   const { lateBound, state } = window.SylviaState;
-  const { $ } = window.SylviaDom;
+  const { $, problem, say } = window.SylviaDom;
   // Defined in scripts that load after this one: looked up when called.
   const { openSettings } = lateBound('SylviaSettingsProviders', ['openSettings']);
   const { saveSelectedSessionDraft } = lateBound('SylviaPlayLoop', ['saveSelectedSessionDraft']);
@@ -155,11 +155,18 @@
       if (dictationModelJob === job) /** @type {DictationController} */ (dictation).clearError();
     } catch (error) {
       if (dictationModelJob !== job) return;
-      $('dictation-model-status').textContent =
+      const full =
         (typeof error === 'string' ? error : /** @type {{ code?: string } | null | undefined} */ (error)?.code) ===
-        'storage'
-          ? 'Not enough space for the speech model. Free some space and retry. Your draft is kept.'
-          : 'Speech model download failed. Check your connection and retry. Your draft is kept.';
+        'storage';
+      say(
+        $('dictation-model-status'),
+        problem(
+          full
+            ? 'Not enough space for the speech model. Free some space and retry. Your draft is kept.'
+            : 'Speech model download failed. Check your connection and retry. Your draft is kept.',
+          error,
+        ),
+      );
     } finally {
       if (dictationModelJob === job) {
         dictationModelJob = null;
@@ -327,7 +334,8 @@
             : 'Start dictation',
     );
     $('dictation-toggle-text').textContent = recording ? 'Stop dictation' : 'Dictate';
-    if ($('dictation-status').textContent !== value.message) $('dictation-status').textContent = value.message;
+    if ($('dictation-status').textContent !== value.message)
+      say($('dictation-status'), value.phase === 'error' ? problem(value.message) : value.message);
     $('dictation-status').hidden = value.phase === 'idle' && !value.message;
     $('dictation-language').disabled = busy;
     $('dictation-device').disabled = busy || Boolean(dictationModelJob);

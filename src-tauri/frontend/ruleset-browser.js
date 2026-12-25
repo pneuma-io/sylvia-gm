@@ -4,7 +4,7 @@
   'use strict';
   // ---- Imports ----
   const { lateBound, state } = window.SylviaState;
-  const { $, escapeHtml, friendlyCommandError, uploadCommandError } = window.SylviaDom;
+  const { $, escapeHtml, friendlyCommandError, say, uploadCommandError } = window.SylviaDom;
   const { closeSettings, openSettings } = window.SylviaSettingsProviders;
   const { chooseChatStart, newChatModelChoice } = window.SylviaSettingsModels;
   // Defined in scripts that load after this one: looked up when called.
@@ -79,14 +79,14 @@
   // Keep import outcomes visible in Settings, including when opened from Home.
   /** @param {string} message */
   function setPackageInstallStatus(message) {
-    $('package-install-status').textContent = message;
+    say($('package-install-status'), message);
   }
   /**
    * How a character card's import went, brought into view.
    * @param {string} message
    */
   function setCharacterCardOutcome(message) {
-    $('character-card-outcome').textContent = message;
+    say($('character-card-outcome'), message);
     $('character-card-outcome').scrollIntoView({ block: 'nearest' });
   }
   /** @param {boolean} busy */
@@ -357,7 +357,7 @@
   function resetRulesetBrowser(message) {
     state.rulesetInspection = null;
     state.rulesetPackageIndex = 0;
-    $('ruleset-inspection-status').textContent = message;
+    say($('ruleset-inspection-status'), message);
     $('ruleset-identity').hidden = true;
     $('ruleset-support-counts').parentElement.hidden = true;
     $('ruleset-browser-grid').hidden = true;
@@ -552,7 +552,7 @@
         button.classList.toggle('active', button.dataset.rulesetFilePath === path);
       });
     } catch (error) {
-      $('ruleset-inspection-status').textContent = friendlyCommandError('Installed file preview failed', error);
+      say($('ruleset-inspection-status'), friendlyCommandError('Installed file preview failed', error));
     }
   }
   async function compareRulesetCandidates() {
@@ -579,7 +579,7 @@
         : '<strong>The installed packages are identical.</strong>';
       $('ruleset-compare-result').hidden = false;
     } catch (error) {
-      $('ruleset-compare-result').textContent = friendlyCommandError('Ruleset comparison failed', error);
+      say($('ruleset-compare-result'), friendlyCommandError('Ruleset comparison failed', error));
       $('ruleset-compare-result').hidden = false;
     }
   }
@@ -594,7 +594,7 @@
           ? 'Package export cancelled.'
           : `Exported ${result.file_name || 'ruleset package'}.`;
     } catch (error) {
-      $('ruleset-inspection-status').textContent = friendlyCommandError('Package export failed', error);
+      say($('ruleset-inspection-status'), friendlyCommandError('Package export failed', error));
     }
   }
 

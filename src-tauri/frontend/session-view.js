@@ -4,7 +4,7 @@
   'use strict';
   // ---- Imports ----
   const { lateBound, state } = window.SylviaState;
-  const { $, escapeHtml } = window.SylviaDom;
+  const { $, escapeHtml, problem, reportMarkup } = window.SylviaDom;
   const {
     activityIsWorking,
     ensureSessionActivity,
@@ -83,7 +83,8 @@
     notice.hidden = !failed.length && !loading.length;
     notice.innerHTML = failed.length
       ? 'Some campaign data could not be loaded. Saved history is kept. ' +
-        '<button type="button" class="btn btn-secondary btn-sm" data-retry-display>Retry loading</button>'
+        '<button type="button" class="btn btn-secondary btn-sm" data-retry-display>Retry loading</button>' +
+        reportMarkup(problem('Some campaign data could not be loaded.'))
       : loading.length
         ? 'Loading game state and panels…'
         : '';
@@ -201,10 +202,10 @@
         $('session-title').textContent = displayName || 'Campaign';
         updateLifecycleControls(indexEntry, snap);
         updateCampaignOpening(opening, 'snapshot', 'ready');
-      } catch {
+      } catch (error) {
         if (!stillSelected()) return;
         updateCampaignOpening(opening, 'snapshot', 'error');
-        if (!opening) setInlineStatus('Snapshot unavailable');
+        if (!opening) setInlineStatus(problem('Snapshot unavailable', error));
         updateLifecycleControls(null, null);
         return;
       }
@@ -222,6 +223,8 @@
       renderPlayerProjection(campaignId, openingSessionId, { loadPanels: false, opening }),
     ]);
     if (!stillSelected()) return;
+    // The report kept for when the owner stops names what is open now.
+    window.SylviaProblemReport?.remember();
     const canSubmit = refreshSessionInputAdmission();
     const builderCanSubmit = canSubmit && state.activeSessionRole === 'builder';
     $('attach-builder-sources-btn').disabled = !builderCanSubmit || selectedSessionIsWorking();
@@ -233,7 +236,7 @@
         activityIsWorking(activity)
           ? `${state.activeSessionRole === 'builder' ? 'Builder' : 'Game Master'} is working…`
           : activity && ['interrupted', 'stopped'].includes(activity.phase)
-            ? activity.terminalLabel || 'Generation was interrupted'
+            ? activity.terminalLabel || problem('Generation was interrupted')
             : '',
       );
       if (state.panelProjection) renderRulesetPanelProjection(state.panelProjection);
@@ -247,9 +250,9 @@
     ) {
       try {
         await resumeGuidedCampaignDraft(campaignId, state.activeSessionId);
-      } catch {
+      } catch (error) {
         if (!stillSelected()) return;
-        setInlineStatus('Campaign Draft could not be resumed');
+        setInlineStatus(problem('Campaign Draft could not be resumed', error));
       }
     }
   }

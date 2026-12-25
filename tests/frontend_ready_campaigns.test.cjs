@@ -4,12 +4,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { create } = require('../src-tauri/frontend/ready-campaigns.js');
-const { section, appText, hostSource } = require('./frontend_sources.cjs');
+const { section, appText, hostSource, pageDom } = require('./frontend_sources.cjs');
+globalThis.SylviaDom = pageDom();
 
 class Node {
   constructor() { this.children = []; this.value = ''; this.events = {}; }
   replaceChildren(...children) { this.children = children; }
   append(...children) { this.children.push(...children); }
+  insertAdjacentHTML(_where, html) { this.reports = html; }
   addEventListener(name, action) { this.events[name] = action; }
   showModal() { this.open = true; }
   close() { this.open = false; }

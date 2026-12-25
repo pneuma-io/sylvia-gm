@@ -2,7 +2,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
-const { section } = require('./frontend_sources.cjs');
+const { pageDom, section } = require('./frontend_sources.cjs');
 
 test('successive choices carry their sequence and narrate only after commit', async () => {
   const code = section('  function wireMechanicsChoiceControls(', '  function renderProjection(');
@@ -50,8 +50,8 @@ test('a refused choice says it was not applied while the saved result repaints',
     replaceClickHandler: (node, callback) => { node.click = callback; },
     renderPlayerProjection: async (...args) => renders.push(args),
     respondToPlayerAction: async (...args) => responses.push(args),
-    setInlineStatus: (message) => statuses.push(message),
-    friendlyCommandError: (fallback, error) => fallback + ': ' + error.message,
+    setInlineStatus: (message) => statuses.push(String(message)),
+    ...pageDom(),
   };
   vm.runInNewContext(code, context);
   context.wireMechanicsChoiceControls({ querySelectorAll: () => [button] });
@@ -76,8 +76,8 @@ async function chooseWith({ reply, repaint = async () => {}, queueRead = null })
     replaceClickHandler: (node, callback) => { node.click = callback; },
     renderPlayerProjection: async (...args) => { renders.push(args); events.push('render'); await repaint(context.state); },
     respondToPlayerAction: async (...args) => { responses.push(args); events.push('narrate'); },
-    setInlineStatus: (message) => statuses.push(message),
-    friendlyCommandError: (fallback, error) => fallback + ': ' + error.message,
+    setInlineStatus: (message) => statuses.push(String(message)),
+    ...pageDom(),
   };
   vm.runInNewContext(code, context);
   context.wireMechanicsChoiceControls({ querySelectorAll: () => [button] });

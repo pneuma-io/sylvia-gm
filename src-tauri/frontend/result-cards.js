@@ -4,7 +4,7 @@
   'use strict';
   // ---- Imports ----
   const { lateBound, state } = window.SylviaState;
-  const { escapeHtml, friendlyCommandError } = window.SylviaDom;
+  const { escapeHtml, friendlyCommandError, problem, refusalDetailsMarkup, reportMarkup } = window.SylviaDom;
   const { selectedActivity, selectedActivityMatches, selectedSessionIsWorking, selectedStatus } =
     window.SylviaSessionActivity;
   const { confirmPlayerAction, presentNumber } = window.SylviaGamePanels;
@@ -29,6 +29,8 @@
    * How an application result shows in the chronology.
    * @typedef {object} ResultPresentation
    * @property {boolean} [feedback]  a one-line notice instead of a card
+   * @property {any} [failed]  what didn't work, as SylviaDom's `problem`: the notice carries its report
+   * @property {any} [refused]  a rules refusal, the same way: its report is in the notice's details
    * @property {string} [title]
    * @property {string} [summary]
    * @property {string} [detail]
@@ -140,6 +142,7 @@
       return {
         feedback: true,
         summary: 'Sylvia could not complete this action. Try again.',
+        failed: problem('Sylvia could not complete this action.', result.message || result.error),
       };
     }
     if (tests && typeof tests === 'object') {
@@ -406,6 +409,7 @@
       return {
         feedback: true,
         summary: 'This action did not run because a selected source could not be read. Saved work is kept.',
+        failed: problem('A selected source could not be read.', result.message || result.error),
       };
     }
     if (
@@ -432,6 +436,7 @@
           result.reason === 'package_file_oversized'
             ? 'The selected source file exceeds Builder’s supported size. Saved work is kept. Check the selected content before continuing.'
             : `Builder could not ${toolName === 'copy_builder_reference' ? 'copy' : 'read'} a selected reference. Saved work is kept. Check the selected source${toolName === 'copy_builder_reference' ? ' and draft workspace' : ''} before continuing.`,
+        failed: problem('A selected reference could not be read.', result.message || result.error),
       };
     }
     // A draft that fails its check is work in progress the Builder goes on to correct, not a refused action.
@@ -450,6 +455,7 @@
         summary: failed
           ? 'Sylvia could not complete this action. Try again.'
           : 'This action was rejected. It is unavailable with these choices. Check them and try again.',
+        [failed ? 'failed' : 'refused']: problem('This action was not done.', result.message || result.error),
       };
     }
     // A persisted status is not a player-facing outcome. The declared Ruleset card,
@@ -580,7 +586,14 @@
     const presentation = toolPresentation(content || {});
     if (presentation) return applicationResultMarkup(presentation, key);
     if (savedCard !== undefined && savedCard !== null)
-      return applicationResultMarkup({ feedback: true, summary: 'The saved Ruleset result cannot be displayed.' }, key);
+      return applicationResultMarkup(
+        {
+          feedback: true,
+          summary: 'The saved Ruleset result cannot be displayed.',
+          failed: problem('The saved Ruleset result cannot be displayed.'),
+        },
+        key,
+      );
     return '';
   }
   /**
@@ -651,7 +664,14 @@
   function applicationResultMarkup(presentation, key) {
     if (!presentation) return '';
     if (presentation.feedback) {
-      return `<div class="inline-feedback" role="status"${key}>` + `${escapeHtml(presentation.summary || '')}</div>`;
+      const report = presentation.failed
+        ? reportMarkup(presentation.failed)
+        : presentation.refused
+          ? refusalDetailsMarkup(presentation.refused)
+          : '';
+      return (
+        `<div class="inline-feedback" role="status"${key}>` + `${escapeHtml(presentation.summary || '')}${report}</div>`
+      );
     }
     const actions = Array.isArray(presentation.actions) ? presentation.actions : [];
     const actionMarkup = actions.length
@@ -1253,8 +1273,8 @@
           if (selectedActivityMatches(activity)) {
             try {
               await refreshSelectedCampaign();
-            } catch {
-              selectedStatus(activity, 'Action saved; refresh the campaign display');
+            } catch (error) {
+              selectedStatus(activity, problem('Action saved; refresh the campaign display', error));
             }
           }
           await respondToPlayerAction(campaignId, sessionId, command.operation_id);

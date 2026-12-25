@@ -13,14 +13,19 @@ use crate::dispatch_types::DispatchContext;
 use crate::sentences::{self, Said};
 use std::borrow::Cow;
 use std::fmt::Write;
+use std::sync::LazyLock;
 use sylvia_app::bundled_packages::BundledPackages;
 use sylvia_base::Json;
 use sylvia_domain::authority::PackageRole;
 use sylvia_provider::config::presets::{preset, Preset};
 use sylvia_provider::config::provider_settings::model_was_listed;
 
-/// Where a player reports a problem. Nothing is filled in there.
+/// Where a player reports a problem.
 pub const ISSUE_PAGE: &str = "https://github.com/pneuma-io/sylvia-gm/issues/new";
+
+/// The longest link to it that brings a report along, measured with a player who has to sign in
+/// first: at 5,500 characters GitHub's sign-in page fails, and from 5,800 it drops the text.
+const LONGEST_LINK: usize = 5_000;
 
 /// The most different errors a report lists, newest first.
 const MOST_ERRORS: usize = 20;
@@ -55,6 +60,19 @@ impl Shown {
 
     fn sentence(said: Said) -> Self {
         Self(Cow::Owned(said.text()))
+    }
+
+    /// A line of one of the page's own scripts, by the list of files the app ships.
+    fn page_line(place: &str) -> Option<Self> {
+        static PAGE: LazyLock<Json> = LazyLock::new(|| {
+            serde_json::from_str(include_str!("../../../src-tauri/webui-data-files.json"))
+                .expect("the shipped list is JSON")
+        });
+        let (script, line) = place.split_once(':')?;
+        let line: u32 = line.parse().ok()?;
+        let script =
+            PAGE["files"].as_array()?.iter().filter_map(Json::as_str).find(|name| *name == script)?;
+        Some(Self(Cow::Owned(format!("src-tauri/frontend/{script}:{line}"))))
     }
 
     /// A version written as numbers and dots. Anything else could be a word someone chose.
@@ -148,6 +166,7 @@ impl std::fmt::Display for Shown {
 }
 
 /// One line of the report: its heading and the words after it.
+#[derive(Clone)]
 struct Line {
     heading: &'static str,
     said: Vec<Shown>,
@@ -173,6 +192,14 @@ pub struct Open<'a> {
     pub session_id: Option<&'a str>,
     /// The message of the error the player opened the report from.
     pub message: Option<&'a str>,
+    /// The page script and line that showed it, as `<script>.js:<line>`.
+    pub shown_at: Option<&'a str>,
+}
+
+/// The issue page with this text filled in, unless the link would be too long to keep it.
+pub fn issue_link(text: &str) -> Option<String> {
+    let text: String = url::form_urlencoded::byte_serialize(text.as_bytes()).collect();
+    Some(format!("{ISSUE_PAGE}?body={text}")).filter(|link| link.len() <= LONGEST_LINK)
 }
 
 /// The report on this copy of Sylvia, with what the player has open.
@@ -189,7 +216,8 @@ pub async fn problem_report(
         Line { heading: "Service", said: service },
         Line { heading: "Model", said: vec![model] },
     ];
-    ProblemReport { about, faults: faults(&diagnostics.faults(), open.message) }
+    let shown_at = open.shown_at.and_then(Shown::page_line);
+    ProblemReport { about, faults: faults(&diagnostics.faults(), open.message, shown_at) }
 }
 
 impl ProblemReport {
@@ -327,7 +355,8 @@ async fn model(context: &DispatchContext, session_id: Option<&str>) -> (Vec<Show
 }
 
 /// The log's errors as the report shows them, newest first, and the one the player opened it from.
-fn faults(kept: &[KeptFault], message: Option<&str>) -> Vec<Fault> {
+fn faults(kept: &[KeptFault], message: Option<&str>, shown_at: Option<Shown>) -> Vec<Fault> {
+    let shown_at = shown_at.map(|place| Line { heading: "Shown by", said: vec![place] });
     let opened = message.filter(|message| !message.trim().is_empty());
     let opened_said = opened.and_then(sentences::of_message);
     let mut found = false;
@@ -338,6 +367,7 @@ fn faults(kept: &[KeptFault], message: Option<&str>) -> Vec<Fault> {
         .map(|kept| {
             let opened_from = !found && kept.said.is_some() && kept.said == opened_said;
             found |= opened_from;
+            let shown_at = shown_at.clone().filter(|_| opened_from);
             let mut lines = vec![
                 Line { heading: "While", said: words([kept.event, kept.operation]) },
                 Line { heading: "Error", said: words([kept.error_code, kept.error_type]) },
@@ -345,12 +375,15 @@ fn faults(kept: &[KeptFault], message: Option<&str>) -> Vec<Fault> {
             if kept.failed {
                 lines.extend(message_lines(kept.said));
             }
+            lines.extend(shown_at);
             let seen = Some((Shown::time(kept.last_seen), Shown::number(kept.count)));
             Fault { seen, opened_from, lines }
         })
         .collect();
-    if opened.is_some() && !found {
-        faults.insert(0, Fault { seen: None, opened_from: true, lines: message_lines(opened_said) });
+    if (opened.is_some() || shown_at.is_some()) && !found {
+        let mut lines = opened.map(|_| message_lines(opened_said)).unwrap_or_default();
+        lines.extend(shown_at);
+        faults.insert(0, Fault { seen: None, opened_from: true, lines });
     }
     faults
 }
@@ -474,6 +507,29 @@ mod tests {
                 assert_eq!(listed(service.id, &name), None, "{} {name}", service.id);
             }
         }
+    }
+
+    #[test]
+    fn only_a_line_of_the_pages_own_scripts_is_shown() {
+        let shown = Shown::page_line("dom.js:12").map(|shown| shown.to_string());
+        assert_eq!(shown.as_deref(), Some("src-tauri/frontend/dom.js:12"));
+        for other in ["mira-vale.js:12", "dom.js:mira", "dom.js", "../dom.js:1", ""] {
+            assert_eq!(Shown::page_line(other), None, "{other}");
+        }
+    }
+
+    /// The link holds the text to the letter, or there is no link with text.
+    #[test]
+    fn a_link_to_the_issue_page_holds_exactly_the_report() {
+        let text = "Report\n   Message: \"[...] can't reach\" 50% + 1 & ünder #2?\n";
+        let link = issue_link(text).unwrap();
+        let read = url::Url::parse(&link).unwrap();
+        assert_eq!(link.split('?').next(), Some(ISSUE_PAGE));
+        let held: Vec<_> = read.query_pairs().into_owned().collect();
+        assert_eq!(held, [("body".to_owned(), text.to_owned())]);
+        let fits = "a".repeat(LONGEST_LINK - ISSUE_PAGE.len() - "?body=".len());
+        assert_eq!(issue_link(&fits).unwrap().len(), LONGEST_LINK);
+        assert_eq!(issue_link(&format!("{fits}a")), None);
     }
 
     #[test]

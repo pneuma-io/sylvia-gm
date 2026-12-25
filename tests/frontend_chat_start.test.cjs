@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const { webcrypto } = require('node:crypto');
 const chatStartModule = require('../src-tauri/frontend/chat-start.js');
+globalThis.SylviaDom = require('./frontend_sources.cjs').pageDom();
 const readyCampaigns = require('../src-tauri/frontend/ready-campaigns.js');
 const { section } = require('./frontend_sources.cjs');
 

@@ -93,6 +93,7 @@
 
   /** @param {CharacterChatOptions} options */
   function create(options) {
+    const { problem, say } = root.SylviaDom;
     const document = options.document;
     const dialog = /** @type {HTMLDialogElement} */ (
       document.getElementById('character-chat-dialog') || markup(document)
@@ -115,8 +116,8 @@
     /** @type {Reply | null} */
     let replying = null;
 
-    const status = (/** @type {string} */ text, kind = '') => {
-      node('character-chat-status').textContent = text;
+    const status = (/** @type {any} */ text, kind = '') => {
+      say(node('character-chat-status'), text);
       node('character-chat-status').dataset.kind = kind;
     };
     const fail = (/** @type {string} */ fallback, /** @type {unknown} */ error) =>
@@ -338,7 +339,10 @@
             /* The message below still says what to do. */
           }
           status(
-            'That character card changed or was removed. The list is refreshed; choose a card and start again.',
+            problem(
+              'That character card changed or was removed. The list is refreshed; choose a card and start again.',
+              error,
+            ),
             'error',
           );
         } else {
@@ -445,7 +449,10 @@
         if (code === 'outcome_unknown') {
           // Keep the same identity: if the message was saved, sending again returns it unrepeated.
           status(
-            'Sylvia could not confirm whether your message was saved. Send it again: if it was saved, it will not be repeated.',
+            problem(
+              'Sylvia could not confirm whether your message was saved. Send it again: if it was saved, it will not be repeated.',
+              error,
+            ),
             'error',
           );
         } else if (code === 'character_chat_stale' || code === 'character_card_unavailable') {
@@ -460,13 +467,17 @@
             /* The message below still says what to do. */
           }
           status(
-            code === 'character_chat_stale'
-              ? 'This chat changed in another window. It now shows the saved messages, and your text is still here.'
-              : 'This character card is no longer in your library, so the chat is read-only. Your text is still here.',
+            problem(
+              code === 'character_chat_stale'
+                ? 'This chat changed in another window. It now shows the saved messages, and your text is still here.'
+                : 'This character card is no longer in your library, so the chat is read-only. Your text is still here.',
+              error,
+            ),
             'error',
           );
         } else if (code === 'character_chat_stopped') {
           pendingSend = null;
+          // eslint-disable-next-line no-restricted-syntax -- the player pressed Stop
           status('Stopped. Nothing was saved, and your text is still here.');
         } else {
           fail('Your message was not sent. Your text is still here, so you can send it again', error);

@@ -100,6 +100,8 @@
         node('review').hidden = value.can_recover !== true;
       } catch {
         node('status').setAttribute('role', 'alert');
+        // Sylvia isn't running here to write a report: the page gives the issue page's address.
+        // eslint-disable-next-line no-restricted-syntax
         node('status').textContent =
           'Recovery status could not be verified. Your data stays closed. Close any other Sylvia copy using this data, then check again. Retained recovery files must be preserved.';
       } finally {
@@ -160,6 +162,8 @@
         node('choices').hidden = true;
         node('review').hidden = true;
         node('status').setAttribute('role', 'alert');
+        // Sylvia isn't running here to write a report: the page gives the issue page's address.
+        // eslint-disable-next-line no-restricted-syntax
         node('status').textContent =
           'Recovery was not admitted. Check the retained status again before choosing a new recovery attempt.';
       } finally {

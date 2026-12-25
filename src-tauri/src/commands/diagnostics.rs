@@ -55,50 +55,27 @@ pub async fn record_local_fault(
     owner_call_async(window, "record_local_fault", json!({"category": category, "delta": delta})).await
 }
 
+/// The problem report's text and its issue page, for what the page has open.
 #[tauri::command]
-pub async fn preview_local_report(
+pub async fn problem_report(
     window: WebviewWindow,
-    kind: String,
-    reproduction: String,
-    feedback: String,
+    campaign_id: Option<String>,
+    session_id: Option<String>,
+    message: Option<String>,
+    shown_at: Option<String>,
 ) -> Result<Value, String> {
     trusted_caller(&window)?;
-    owner_call_async(
-        window,
-        "preview_local_report",
-        json!({
-            "kind": kind, "reproduction": reproduction, "feedback": feedback,
-        }),
-    )
-    .await
+    let open = json!({
+        "campaign_id": campaign_id, "session_id": session_id, "message": message, "shown_at": shown_at,
+    });
+    owner_call_async(window, "problem_report", open).await
 }
 
+/// Opens the issue page for a report the owner wrote, in the player's browser.
 #[tauri::command]
-pub async fn cancel_local_report(window: WebviewWindow, preview_id: String) -> Result<Value, String> {
+pub async fn open_issue_page(window: WebviewWindow, report_id: String) -> Result<Value, String> {
     trusted_caller(&window)?;
-    owner_call_async(window, "cancel_local_report", json!({"preview_id": preview_id})).await
-}
-
-#[tauri::command]
-pub async fn save_local_report(window: WebviewWindow, preview_id: String) -> Result<Value, String> {
-    trusted_caller(&window)?;
-    let Some(destination) = file_dialog(&window)
-        .add_filter("Sylvia local report JSON", &["json"])
-        .set_file_name("sylvia-local-report.json")
-        .save_file()
-        .await
-    else {
-        owner_call_async(window, "cancel_local_report", json!({"preview_id": preview_id})).await?;
-        return Ok(json!({"status": "cancelled"}));
-    };
-    owner_call_async(
-        window,
-        "save_local_report",
-        json!({
-            "preview_id": preview_id, "destination_path": destination.path().to_string_lossy(),
-        }),
-    )
-    .await
+    owner_call_async(window, "open_issue_page", json!({"report_id": report_id})).await
 }
 
 #[tauri::command]

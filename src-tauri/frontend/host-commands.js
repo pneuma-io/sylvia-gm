@@ -336,10 +336,9 @@
     recover_campaign: ['exportId', 'recoveryId'],
     recover_campaign_file: ['recoveryId'],
     export_admin_audit_file: [],
-    preview_local_report: ['kind', 'reproduction', 'feedback'],
+    problem_report: ['campaignId?', 'sessionId?', 'message?', 'shownAt?'],
+    open_issue_page: ['reportId'],
     record_local_fault: ['category', 'delta'],
-    cancel_local_report: ['previewId'],
-    save_local_report: ['previewId'],
   });
   // ---- End of host commands ----
 
@@ -762,17 +761,13 @@
        */
       record_local_fault: (category, delta) => invoke('record_local_fault', { category, delta }),
       /**
-       * @param {Record<string, unknown>} report
+       * @param {{ campaignId: string | null, sessionId: string | null, message: string | null, shownAt: string | null }} open
        */
-      preview_local_report: (report) => invoke('preview_local_report', report),
+      problem_report: (open) => invoke('problem_report', open),
       /**
-       * @param {string} previewId
+       * @param {string} reportId
        */
-      cancel_local_report: (previewId) => invoke('cancel_local_report', { previewId }),
-      /**
-       * @param {string} previewId
-       */
-      save_local_report: (previewId) => invoke('save_local_report', { previewId }),
+      open_issue_page: (reportId) => invoke('open_issue_page', { reportId }),
       /**
        * @param {string | null} [id]
        */

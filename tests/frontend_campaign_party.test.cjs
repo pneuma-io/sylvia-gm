@@ -14,6 +14,7 @@ function basicElement() {
   const attributes = new Map();
   const listeners = new Map();
   return {
+    insertAdjacentHTML() {},
     value: '', textContent: '', innerHTML: '', outerHTML: '', className: '',
     dataset: {}, style: { setProperty(name, value) { this[name] = value; } }, children: [],
     disabled: false, hidden: false, open: false,

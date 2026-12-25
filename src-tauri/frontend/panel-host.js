@@ -22,20 +22,14 @@
    * @typedef {{ querySelectorAll(selectors: string): NodeListOf<DataElement> } & HTMLElement} PanelContainer
    */
 
-  // The desktop host rejects with "owner_code: message"; show only the owner's words.
-  /** @param {any} error */
-  function ownerWords(error) {
-    return String(error?.message || error || '')
-      .replace(/^Error:\s*/, '')
-      .replace(/^[a-z]+(?:_[a-z]+)+:\s+/, '')
-      .trim();
-  }
-
   /**
    * @param {{ state: any, renderPanel: any, render: any, dispatch: any, selection: any, busy: any,
    *   status: any, visible?: (surface: any) => boolean }} options
    */
   function create({ state, renderPanel, render, dispatch, selection, busy, status, visible = () => true }) {
+    const { ownerErrorText, problem, reportMarkup } = window.SylviaDom;
+    // What a panel request was refused with, in the owner's words.
+    const failed = (/** @type {unknown} */ error) => status(problem(ownerErrorText(error), error));
     const store = window.SylviaPanelWorkspace.createStore(localStorage);
     const effects = window.SylviaShotPlayback.create({ storage: localStorage });
     const child = window.__sylviaPanelContext || null;
@@ -343,7 +337,7 @@
             presentation_sequence: pendingEffect.workspace,
             playback_sequence: pendingEffect.playback,
           },
-        }).catch(status);
+        }).catch(failed);
       }
       if (timedOut) status('A panel window was not ready for shot effects.');
     }
@@ -398,12 +392,12 @@
           if (sameContext(captured) && result?.failed_window_ids?.length) {
             for (const windowId of result.failed_window_ids) layout = store.change({ type: 'close-window', windowId });
             render();
-            status('A panel window could not be opened. Its panels have been returned to the sidebar.');
+            status(problem('A panel window could not be opened. Its panels have been returned to the sidebar.'));
             return;
           }
           if (sameContext(captured)) await publishRegistered();
         })
-        .catch((error) => status(`Panel windows could not be updated: ${ownerWords(error)}`));
+        .catch((error) => status(problem(`Panel windows could not be updated: ${ownerErrorText(error)}`, error)));
     }
 
     function leave() {
@@ -574,7 +568,7 @@
         window.requestAnimationFrame(() => {
           if (sequence !== presentationSequence || !pendingEffects || !sameContext(captured)) return;
           const pendingEffect = pendingEffects;
-          void preparePendingEffects(pendingEffect).catch(status);
+          void preparePendingEffects(pendingEffect).catch(failed);
         });
       };
       window.requestAnimationFrame(afterFrame);
@@ -664,7 +658,7 @@
       }
       pendingEffects = null;
       effects.skip();
-      void publish().catch(status);
+      void publish().catch(failed);
     }
 
     /** @param {JsonRecord} surface @param {JsonRecord} view */
@@ -678,7 +672,7 @@
         selectedGeometry: view.selectedGeometry,
       };
       if (child) {
-        void request('view', { surfaceId: surface.id, mapId, view: safe }).catch(status);
+        void request('view', { surfaceId: surface.id, mapId, view: safe }).catch(failed);
       } else if (context) {
         store.saveView(mapId, safe);
         layout = store.snapshot();
@@ -688,10 +682,10 @@
     /** @param {string} surfaceId @param {JsonRecord} patch */
     function choose(surfaceId, patch) {
       if (child) {
-        void request('selection', { surfaceId, patch }).catch(status);
+        void request('selection', { surfaceId, patch }).catch(failed);
       } else {
         selection(surfaceId, patch);
-        void publish().catch(status);
+        void publish().catch(failed);
       }
     }
 
@@ -721,7 +715,7 @@
           .then(() => {
             if (sameContext(captured)) return native('focus_panel_window', { context: captured, windowId });
           })
-          .catch(status);
+          .catch(failed);
     }
 
     /** @param {string} method @param {JsonRecord} args */
@@ -939,7 +933,7 @@
                     type: 'effects-ready',
                     ...prepared,
                   },
-                }).catch(status);
+                }).catch(failed);
               });
             });
           }
@@ -947,7 +941,7 @@
         await native('panel_window_message', { context, payload: { type: 'ready' } });
       } else {
         await listen('panel-window-message', (/** @type {{ payload: JsonRecord }} */ { payload }) => {
-          void handleMessage(payload).catch(status);
+          void handleMessage(payload).catch(failed);
         });
         await listen('panel-window-closed', (/** @type {{ payload: JsonRecord }} */ { payload }) => {
           if (sameContext(payload.context)) changed({ type: 'close-window', windowId: payload.window_id });
@@ -1071,7 +1065,7 @@
           contents ||
           `<p class="panel-empty" role="status">${
             projection.loading === 'error'
-              ? 'Game panels could not be loaded. Retry loading in the campaign chat.'
+              ? `Game panels could not be loaded. Retry loading in the campaign chat.${reportMarkup(problem('Game panels could not be loaded.'))}`
               : 'Loading game panels…'
           }</p>`
         );
@@ -1606,7 +1600,7 @@
                   )
                   ?.focus();
             })
-            .catch((error) => status(`Panel tab could not be selected: ${ownerWords(error)}`));
+            .catch((error) => status(problem(`Panel tab could not be selected: ${ownerErrorText(error)}`, error)));
         });
         button.addEventListener('dragstart', (event) => {
           const surface = state.panelProjection.surfaces.find(

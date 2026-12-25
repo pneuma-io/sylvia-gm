@@ -4,7 +4,7 @@
   'use strict';
   // ---- Imports ----
   const { controllers, lateBound, state } = window.SylviaState;
-  const { $, escapeHtml, friendlyCommandError } = window.SylviaDom;
+  const { $, escapeHtml, friendlyCommandError, problem, say } = window.SylviaDom;
   const { selectedActivity, selectedActivityMatches, selectedSessionIsWorking, setInlineStatus } =
     window.SylviaSessionActivity;
   const { refreshProviderSettings } = window.SylviaSettingsProviders;
@@ -460,21 +460,24 @@
       return;
     state.reasoningPending = sessionId;
     updateModelSwitchButtons();
-    let failed = false;
+    /** @type {unknown} */
+    let failure = null;
     try {
       const result = await state.bridge.switch_session_speed({ session_id: sessionId, speed });
       if (state.sessionReasoning?.sessionId === sessionId && state.activeSessionId === sessionId)
         state.sessionReasoning.speed = result.speed_state;
-    } catch {
-      failed = true;
+    } catch (error) {
+      failure = error || 'failed';
     } finally {
       state.reasoningPending = null;
       updateModelSwitchButtons();
     }
     if (state.sessionReasoning !== saved || state.activeSessionId !== sessionId) return;
-    if (failed) {
-      $('chat-speed-hint').textContent =
-        'Speed could not be changed. Wait for the reply to finish, then choose an available speed.';
+    if (failure) {
+      say(
+        $('chat-speed-hint'),
+        problem('Speed could not be changed. Wait for the reply to finish, then choose an available speed.', failure),
+      );
     }
     $('chat-reasoning-popover').hidden = false;
     $('chat-reasoning-btn').setAttribute('aria-expanded', 'true');
@@ -496,21 +499,27 @@
       return;
     state.reasoningPending = sessionId;
     updateModelSwitchButtons();
-    let failed = false;
+    /** @type {unknown} */
+    let failure = null;
     try {
       const result = await state.bridge.switch_session_reasoning({ session_id: sessionId, mode, effort });
       if (state.sessionReasoning?.sessionId === sessionId && state.activeSessionId === sessionId)
         state.sessionReasoning.value = result.reasoning_state;
-    } catch {
-      failed = true;
+    } catch (error) {
+      failure = error || 'failed';
     } finally {
       state.reasoningPending = null;
       updateModelSwitchButtons();
     }
     if (state.sessionReasoning !== saved || state.activeSessionId !== sessionId) return;
-    if (failed) {
-      $('chat-reasoning-hint').textContent =
-        'Reasoning could not be changed. Wait for the reply to finish, then choose an available level or Mode default.';
+    if (failure) {
+      say(
+        $('chat-reasoning-hint'),
+        problem(
+          'Reasoning could not be changed. Wait for the reply to finish, then choose an available level or Mode default.',
+          failure,
+        ),
+      );
     }
     $('chat-reasoning-popover').hidden = false;
     $('chat-reasoning-btn').setAttribute('aria-expanded', 'true');
@@ -537,7 +546,7 @@
         'Chats you already have keep their own settings.';
       $('set-added-model-default-btn').hidden = true;
     } catch (e) {
-      status.textContent = friendlyCommandError('The defaults for new chats could not be changed', e);
+      say(status, friendlyCommandError('The defaults for new chats could not be changed', e));
     }
   }
   /** @param {string} mode  'current' for this chat, 'global' to make it the default too */
@@ -583,7 +592,7 @@
       closeChatModelPicker();
       renderChatModelPicker();
       return result;
-    } catch {
+    } catch (error) {
       if (!selectedActivityMatches(activity)) return null;
       const current = state.sessionReasoning?.modelState?.current;
       const index = state.modelChoices.findIndex(
@@ -594,9 +603,12 @@
         $('chat-model-choice').value = String(index);
         renderChatModelPicker();
       }
-      status.textContent =
-        'The model could not be changed. Wait for the reply to finish. If its reasoning levels differ, select Mode default before switching.';
-      $('chat-model-hint').textContent = status.textContent;
+      const refused = problem(
+        'The model could not be changed. Wait for the reply to finish. If its reasoning levels differ, select Mode default before switching.',
+        error,
+      );
+      say(status, refused);
+      say($('chat-model-hint'), refused);
       return null;
     }
   }

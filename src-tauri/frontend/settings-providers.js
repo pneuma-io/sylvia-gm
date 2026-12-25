@@ -4,7 +4,7 @@
   'use strict';
   // ---- Imports ----
   const { VALID_SETTINGS_TABS, VALID_THEMES, controllers, lateBound, state } = window.SylviaState;
-  const { $, escapeHtml, friendlyCommandError, ownerErrorText } = window.SylviaDom;
+  const { $, escapeHtml, friendlyCommandError, ownerErrorText, problem, say } = window.SylviaDom;
   const { anySessionIsWorking } = window.SylviaSessionActivity;
   const { dictationModelDownloading, refreshDictationOptions } = window.SylviaDictationControls;
   // Defined in scripts that load after this one: looked up when called.
@@ -56,13 +56,16 @@
     state.desktopUpdater?.setVisible(tab === 'about');
     controllers.tutorials?.refresh();
     if (tab === 'dictation' && !dictationModelDownloading()) {
-      void refreshDictationOptions(state.bridge).catch(() => {
+      void refreshDictationOptions(state.bridge).catch((/** @type {unknown} */ error) => {
         // The browser never offers recording; only the desktop app can lack its speech runtime.
-        $('dictation-model-status').textContent = window.__sylviaBrowserInvoke
-          ? 'Dictation is only available in the Sylvia desktop app. You can keep typing here.'
-          : state.applicationInfo?.platform === 'linux'
-            ? 'Dictation is not available in the Linux app yet. You can keep typing.'
-            : 'Local speech isn’t available in this copy of Sylvia. You can keep typing.';
+        say(
+          $('dictation-model-status'),
+          window.__sylviaBrowserInvoke
+            ? 'Dictation is only available in the Sylvia desktop app. You can keep typing here.'
+            : state.applicationInfo?.platform === 'linux'
+              ? 'Dictation is not available in the Linux app yet. You can keep typing.'
+              : problem('Local speech isn’t available in this copy of Sylvia. You can keep typing.', error),
+        );
       });
     }
   }
@@ -80,7 +83,6 @@
   }
   function closeSettings() {
     if ($('settings-overlay').hidden) return;
-    if (controllers.localSupportReport?.close() === false) return;
     $('settings-overlay').hidden = true;
     // An unsaved model setup ends with Settings, so Models (and any Builder refusal) reopens on its overview.
     resetModelsPage();
@@ -149,11 +151,13 @@
             ? 'Publisher signature: unsigned'
             : 'Windows publisher signature: unsigned';
       applyPlatformCopy(info.platform);
-    } catch {
+    } catch (error) {
       state.applicationInfo = null;
-      version.textContent = 'Version unavailable';
+      say(version, problem('Version unavailable', error));
+      /* eslint-disable no-restricted-syntax -- the same failure, reported beside the version */
       channel.textContent = 'Release information unavailable';
       signing.textContent = 'Signing status unavailable';
+      /* eslint-enable no-restricted-syntax */
     }
   }
   /** @param {string} theme */
@@ -690,9 +694,9 @@
       $('provider-settings-status').textContent = result.opened
         ? 'Service setup opened in your browser. Return here when ready.'
         : `Could not open your browser. Visit ${result.url}`;
-    } catch {
+    } catch (error) {
       if (editor === state.modelEditor)
-        $('provider-settings-status').textContent = 'Could not open the service setup page.';
+        say($('provider-settings-status'), problem('Could not open the service setup page.', error));
     }
   }
   let chatgptRequestBusy = false;
@@ -845,11 +849,11 @@
       } else if (result.signed_in) {
         status.textContent = `Signed in${result.email ? ` as ${result.email}` : ''}.`;
       } else {
-        status.textContent = result.login_failed ? 'Sign-in did not complete. Try again.' : 'Signed out.';
+        say(status, result.login_failed ? problem('Sign-in did not complete. Try again.') : 'Signed out.');
       }
     } catch (error) {
       refreshPendingLogin = false;
-      status.textContent = ownerErrorText(error) || 'ChatGPT connection unavailable.';
+      say(status, problem(ownerErrorText(error) || 'ChatGPT connection unavailable.', error));
     } finally {
       buttons.forEach((button) => {
         button.disabled = false;
@@ -1158,7 +1162,7 @@
       }
     } catch (error) {
       pollAgain = false;
-      status.textContent = ownerErrorText(error) || 'Claude Code connection unavailable.';
+      say(status, problem(ownerErrorText(error) || 'Claude Code connection unavailable.', error));
     } finally {
       buttons.forEach((button) => {
         button.disabled = false;
@@ -1177,8 +1181,11 @@
       status.textContent = result.opened
         ? 'Anthropic’s terms for Claude Code opened in your browser.'
         : `Could not open your browser. Visit ${result.url}`;
-    } catch {
-      status.textContent = 'Could not open your browser. Visit https://code.claude.com/docs/en/legal-and-compliance';
+    } catch (error) {
+      say(
+        status,
+        problem('Could not open your browser. Visit https://code.claude.com/docs/en/legal-and-compliance', error),
+      );
     }
   }
   async function refreshProviderSettings() {
@@ -1187,9 +1194,9 @@
     try {
       state.providerSettings = await state.bridge.provider_settings();
       renderConfiguredProviders();
-    } catch {
+    } catch (error) {
       state.providerSettings = null;
-      status.textContent = 'Provider settings are unavailable.';
+      say(status, problem('Provider settings are unavailable.', error));
     }
   }
   /** @param {string} providerId */
@@ -1294,7 +1301,8 @@
     try {
       command = providerEditorCommand();
     } catch (/** @type {any} */ e) {
-      status.textContent = e.message;
+      // What the form still needs, not a fault.
+      say(status, e.message);
       return;
     }
     command.query = $('provider-model-search').value.trim();
@@ -1338,7 +1346,7 @@
       return true;
     } catch (e) {
       if (editor !== state.modelEditor) return false;
-      status.textContent = providerSetupError(e, 'load models');
+      say(status, problem(providerSetupError(e, 'load models'), e));
       return false;
     }
   }
@@ -1483,15 +1491,15 @@
       $('provider-credential').value = '';
       showModelsOverview({ ...saved, name: command.model_name });
     } catch (e) {
-      const message = providerSetupError(e, 'save the model');
+      const message = problem(providerSetupError(e, 'save the model'), e);
       if (editor !== state.modelEditor) {
         // The failure replaces any earlier saved notice, so its default offer goes with it.
         state.savedModelNotice = null;
         $('set-added-model-default-btn').hidden = true;
-        $('models-action-status').textContent = message;
+        say($('models-action-status'), message);
         return;
       }
-      status.textContent = message;
+      say(status, message);
       status.scrollIntoView?.({ block: 'nearest' });
     }
   }
@@ -1512,9 +1520,9 @@
         $('provider-preset').value = detected[0].provider_id;
         renderSelectedProviderPreset();
       }
-    } catch {
+    } catch (error) {
       if (editor !== state.modelEditor) return;
-      status.textContent = 'Local detection was unavailable. Enter the server address manually.';
+      say(status, problem('Local detection was unavailable. Enter the server address manually.', error));
     }
   }
   /** @param {string} key @param {string} value */
@@ -1603,7 +1611,8 @@
     try {
       command = providerEditorCommand();
     } catch (/** @type {any} */ e) {
-      status.textContent = e.message;
+      // What the form still needs, not a fault.
+      say(status, e.message);
       return;
     }
     status.textContent = 'Testing the connection, streaming replies, and agent tools...';
@@ -1615,9 +1624,9 @@
         report && report.agent_ready
           ? 'Model test complete.'
           : 'Model test complete. Review the warning above before using it for a chat.';
-    } catch {
+    } catch (error) {
       if (editor !== state.modelEditor) return;
-      status.textContent = 'The model test could not run. Check that the service is available.';
+      say(status, problem('The model test could not run. Check that the service is available.', error));
     }
   }
   /** @param {string} providerId */
@@ -1638,8 +1647,8 @@
       await refreshProviderSettings();
       await refreshModelChoices();
       status.textContent = 'Connection removed.';
-    } catch {
-      status.textContent = 'Connection could not be removed.';
+    } catch (error) {
+      say(status, problem('Connection could not be removed.', error));
     }
   }
   let adminAuditRefreshing = false;
@@ -1693,8 +1702,8 @@
       state.adminAuditTraces = [...safeDiagnostics.slice(-50), ...traces];
       $('admin-audit-output').hidden = state.adminAuditTraces.length === 0;
       renderAdminAuditTraces();
-    } catch {
-      status.textContent = 'Full Audit status is unavailable.';
+    } catch (error) {
+      say(status, problem('Full Audit status is unavailable.', error));
     } finally {
       adminAuditRefreshing = false;
     }
@@ -1704,10 +1713,7 @@
     try {
       await state.bridge.open_admin_audit_window();
     } catch (error) {
-      $('admin-audit-status').textContent = friendlyCommandError(
-        'The live Full Audit inspector could not be opened',
-        error,
-      );
+      say($('admin-audit-status'), friendlyCommandError('The live Full Audit inspector could not be opened', error));
     }
   }
   function visibleAdminAuditTraces() {
@@ -1752,8 +1758,8 @@
     try {
       await navigator.clipboard.writeText(JSON.stringify(traces, null, 2));
       $('admin-audit-status').textContent = `Copied ${traces.length} visible audit record(s).`;
-    } catch {
-      $('admin-audit-status').textContent = 'Audit entries could not be copied.';
+    } catch (error) {
+      say($('admin-audit-status'), problem('Audit entries could not be copied.', error));
     }
   }
   async function exportAdminAudit() {
@@ -1768,7 +1774,7 @@
           ? 'Model log export cancelled.'
           : `Model logs exported as ${result.file_name || 'JSON'}.`;
     } catch (error) {
-      $('admin-audit-status').textContent = friendlyCommandError('Model log export failed', error);
+      say($('admin-audit-status'), friendlyCommandError('Model log export failed', error));
     }
   }
   async function toggleAdminAudit() {
@@ -1781,8 +1787,8 @@
       await state.bridge.set_admin_full_audit(!state.adminAuditEnabled);
       if (state.adminAuditEnabled) state.adminAuditTraces = [];
       await refreshAdminAudit();
-    } catch {
-      $('admin-audit-status').textContent = 'Full Audit could not be changed.';
+    } catch (error) {
+      say($('admin-audit-status'), problem('Full Audit could not be changed.', error));
     }
   }
 

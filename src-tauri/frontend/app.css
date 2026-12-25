@@ -8207,18 +8207,43 @@ html[data-host-platform='linux']
   gap: 0.5rem;
   line-height: 1.5;
 }
-#local-report-content {
-  max-height: 20rem;
+#problem-report-dialog {
+  width: min(640px, calc(100vw - 32px));
+}
+#problem-report-text {
+  max-height: 48vh;
   overflow: auto;
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-primary);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-size: 0.75rem;
 }
-
-#local-report-reproduction,
-#local-report-feedback {
-  width: 100%;
-  resize: vertical;
+/* The words are the label's, so an error's own text stays the error's. */
+.report-problem {
+  margin-left: 0.4em;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.refusal-details .report-problem {
+  margin-left: 0;
+}
+.report-problem::before {
+  content: attr(aria-label);
+}
+.report-problem:hover,
+.report-problem:focus-visible {
+  color: var(--text-bright);
 }
 /* Prepared adventures: the shared app dialog shell (see App dialogs). */
 /* The adventure pitch and its prepared party: a summary card, then one card per character. */

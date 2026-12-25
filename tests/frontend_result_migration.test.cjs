@@ -43,6 +43,8 @@ test('generic committed and pending receipts are absent without mutating saved e
   }
 });
 
+const withoutReport = html => html.replace(/<details class="refusal-details">.*?<\/details>/g, '');
+
 test('failed, rejected and invalid saved results retain visible feedback without generic receipt chrome', () => {
   const render = app().toolResultMarkup;
   for (const status of ['failed', 'error', 'rejected']) {
@@ -51,7 +53,10 @@ test('failed, rejected and invalid saved results retain visible feedback without
     const html = render(content, ' data-chronology-key="saved-failure"');
     assert.match(html, /class="inline-feedback" role="status"/);
     assert.match(html, /Try again|try again/);
-    assert.doesNotMatch(html, /Operation |result-card|Details|PRIVATE DETAIL|Hit|Victory/);
+    // Only a refusal's report link waits in details of its own.
+    assert.doesNotMatch(withoutReport(html), /Operation |result-card|Details|PRIVATE DETAIL|Hit|Victory/);
+    assert.equal(html.includes('refusal-details'), status === 'rejected');
+    assert.match(html, /class="report-problem"/);
     assert.equal(JSON.stringify(content), before);
   }
   const html = render({ tool_name: 'advance', result: { status: 'committed', result_card: { version: 999 } } }, '');
@@ -162,7 +167,7 @@ test('saved routine package results use one escaped activity entry and keep mean
       assert.match(html, /result-card/);
     } else {
       assert.match(html, /inline-feedback/);
-      assert.doesNotMatch(html, /Operation |result-card|<summary>Details/);
+      assert.doesNotMatch(withoutReport(html), /Operation |result-card|<summary>Details/);
     }
   }
 });

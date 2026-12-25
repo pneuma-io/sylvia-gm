@@ -24,12 +24,13 @@ use crate::dispatch;
 use crate::dispatch_types::{DispatchContext, DispatchResult, Failure};
 use crate::display_reads::DisplayReads;
 use crate::method::Method;
-use crate::problem_report::{problem_report, Open, ISSUE_PAGE};
+use crate::problem_report::{issue_link, problem_report, Open, ISSUE_PAGE};
 use crate::protocol::{self, Frame};
+use std::collections::VecDeque;
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 use sylvia_base::{CodedResult, Json, JsonMap};
 use sylvia_store::launch::{acquire_owner, derive_owner_response};
@@ -272,6 +273,8 @@ struct Owner {
     /// The update restart this owner was started to confirm.
     update_startup: Mutex<Option<AuthorizedStartup>>,
     update_start_confirmed: AtomicBool,
+    /// The problem reports the player may still have on screen, newest last, by id.
+    reports: Mutex<VecDeque<(String, String)>>,
     /// Set once the owner is closing; the updater's reservation check reads it.
     closing: Arc<AtomicBool>,
 }
@@ -500,6 +503,7 @@ async fn serve(
         update_installation: installation,
         update_startup: Mutex::new(startup),
         update_start_confirmed: AtomicBool::new(false),
+        reports: Mutex::default(),
         closing: Arc::clone(&replies.closing),
     });
     // Prepare storage, preinstall the bundled SRD and Riichi packages, then migrate any former
@@ -926,11 +930,12 @@ async fn execute_request(
                 campaign_id: text("campaign_id"),
                 session_id: text("session_id"),
                 message: text("message"),
+                shown_at: text("shown_at"),
             };
-            let report = problem_report(&owner.diagnostics, &owner.context, open).await;
-            Ok(serde_json::json!({"text": report.text(), "issue_page": ISSUE_PAGE}))
+            let text = problem_report(&owner.diagnostics, &owner.context, open).await.text();
+            Ok(keep_report(owner, text))
         }
-        Some(Method::OpenIssuePage) => open_issue_page().await,
+        Some(Method::OpenIssuePage) => open_issue_page(owner, params).await,
         Some(method) => {
             // A task of its own, so a handler's panic is an internal error, not a dead owner.
             let mut context = owner.context.clone();
@@ -1038,10 +1043,40 @@ fn drafts(owner: &Owner, request: Drafts<'_>) -> DispatchResult {
     }
 }
 
-/// Opens the project's issue page in the player's browser: that address and no other.
-async fn open_issue_page() -> DispatchResult {
-    let opened = blocking(|| sylvia_provider::config::host_browser::open_in_browser(ISSUE_PAGE)).await;
-    Ok(serde_json::json!({"opened": matches!(opened, Some(Ok(true))), "issue_page": ISSUE_PAGE}))
+/// The most reports kept at once: a page that lost one asks for it again.
+const MOST_REPORTS: usize = 8;
+
+/// The report's reply, its text kept for [`open_issue_page`]. `issue_page` is the project's
+/// new-issue page, with exactly this text filled in unless that would be too long for a link.
+fn keep_report(owner: &Owner, text: String) -> Json {
+    let report_id = crate::util::uuid4_hex();
+    let link = issue_link(&text);
+    let reply = serde_json::json!({
+        "report_id": report_id, "text": text, "filled": link.is_some(),
+        "issue_page": link.as_deref().unwrap_or(ISSUE_PAGE),
+    });
+    let mut reports = owner.reports.lock().unwrap_or_else(PoisonError::into_inner);
+    reports.push_back((report_id, text));
+    while reports.len() > MOST_REPORTS {
+        reports.pop_front();
+    }
+    reply
+}
+
+/// Opens the project's new-issue page in the player's browser, for a report this owner wrote. The
+/// page names the report and never gives its text or an address.
+async fn open_issue_page(owner: &Owner, params: &JsonMap) -> DispatchResult {
+    let report_id: String = field(params, "report_id")?;
+    let link = {
+        let reports = owner.reports.lock().unwrap_or_else(PoisonError::into_inner);
+        let written = reports.iter().find(|(id, _)| *id == report_id);
+        let Some((_, text)) = written else {
+            return Err(Failure::protocol("This report has closed. Open it again."));
+        };
+        issue_link(text).unwrap_or_else(|| ISSUE_PAGE.to_owned())
+    };
+    let opened = blocking(move || sylvia_provider::config::host_browser::open_in_browser(&link)).await;
+    Ok(serde_json::json!({"opened": matches!(opened, Some(Ok(true)))}))
 }
 
 /// The destination must be an absolute file path.

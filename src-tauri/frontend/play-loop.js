@@ -5,7 +5,7 @@
   'use strict';
   // ---- Imports ----
   const { DISCONNECTED_STREAM_KEY, controllers, lateBound, state } = window.SylviaState;
-  const { $, escapeHtml, friendlyCommandError, renderNarrationMarkdown } = window.SylviaDom;
+  const { $, escapeHtml, friendlyCommandError, problem, renderNarrationMarkdown } = window.SylviaDom;
   const {
     activityForSession,
     activityIsWorking,
@@ -286,8 +286,8 @@
         }
         selectedStatus(activity, 'Steering accepted…');
         if (selectedActivityMatches(activity)) await renderBuilderSession(sessionId);
-      } catch {
-        selectedStatus(activity, 'Steering rejected');
+      } catch (error) {
+        selectedStatus(activity, problem('Steering rejected', error));
       }
       return;
     }
@@ -561,13 +561,14 @@
   /**
    * @param {SessionActivity | null} activity
    * @param {'completed' | 'stopped' | 'interrupted'} phase
-   * @param {string} label
+   * @param {any} label  text, or an error (SylviaDom's `problem`)
    */
   function finishSessionActivity(activity, phase, label) {
     if (!activity || !currentActivity(activity)) return;
     if (state.displayHistory?.sessionId === activity.sessionId) state.displayHistory.generation++;
     activity.phase = phase;
-    activity.terminalLabel = label;
+    // An interruption is an error; its label may come as one already.
+    activity.terminalLabel = phase === 'interrupted' && typeof label === 'string' ? problem(label) : label;
     activity.restored = false;
     activity.attachmentGeneration = null;
     stopStreamHeartbeat(activity);
@@ -575,7 +576,7 @@
     activity.contextCompaction = false;
     activity.ownerId = activity.sessionRole === 'builder' ? activity.sessionId : activity.campaignId;
     persistDisconnectedActivities();
-    selectedStatus(activity, phase === 'completed' ? '' : label);
+    selectedStatus(activity, phase === 'completed' ? '' : activity.terminalLabel);
     refreshActivityControls(activity);
     renderActivityIndexes();
   }
@@ -723,9 +724,9 @@
         await renderPlayerProjection(activity.campaignId, activity.sessionId);
         refreshActivityControls(activity);
       }
-    } catch {
+    } catch (error) {
       if (activity.phase === 'stopping') activity.phase = 'working';
-      selectedStatus(activity, 'Stop failed');
+      selectedStatus(activity, problem('Stop failed', error));
       refreshActivityControls(activity);
     }
   }

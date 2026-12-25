@@ -151,9 +151,8 @@
       'dictation_cancel',
       'open_admin_audit_window',
       'export_admin_audit_file',
-      'preview_local_report',
-      'save_local_report',
-      'cancel_local_report',
+      // The page opens the address itself, on the player's own device.
+      'open_issue_page',
     ])
       delete bridge[key];
     return bridge;
@@ -207,7 +206,8 @@
           '<input id="webui-reauth-key" type="password" autocomplete="current-password" ' +
           'required maxlength="128" spellcheck="false" autocapitalize="none">' +
           '<button type="submit">Sign in</button>' +
-          '<output role="status" aria-live="polite"></output></form>';
+          '<output role="status" aria-live="polite"></output>' +
+          '<a href="https://github.com/pneuma-io/sylvia-gm/issues/new" target="_blank" rel="noopener noreferrer">Report a problem</a></form>';
         recoveryDialog.addEventListener('cancel', (event) => event.preventDefault());
         const form = /** @type {HTMLFormElement} */ (recoveryDialog.querySelector('form'));
         const input = /** @type {HTMLInputElement} */ (form.querySelector('input'));
@@ -261,6 +261,8 @@
               : 'Private WebUI · Signed in · Drafts saved · Requests were not repeated.';
           } catch (/** @type {any} */ error) {
             if (error.code === 'authentication_required') authenticated = false;
+            // Not signed in, so there is no report to read: the dialog links to the issue page.
+            // eslint-disable-next-line no-restricted-syntax
             message.textContent = authenticated
               ? 'Signed in, but drafts could not be saved. Keep this tab open and try saving again.'
               : error instanceof TypeError
@@ -268,6 +270,7 @@
                 : error.message;
             input.disabled = authenticated;
             input.required = !authenticated;
+            // eslint-disable-next-line no-restricted-syntax -- a button's label
             button.textContent = authenticated ? 'Save drafts and reconnect' : 'Sign in';
             button.disabled = false;
             if (!authenticated) input.focus();
@@ -331,7 +334,7 @@
         location.reload();
       } catch (/** @type {any} */ error) {
         if (remote && error.code === 'authentication_required') recoverAuthentication();
-        else status.textContent = error.message;
+        else window.SylviaDom.say(status, window.SylviaDom.problem(error.message, error));
       }
     };
     // Each desktop-only Settings page says what the browser cannot do, under its own heading.
@@ -375,7 +378,7 @@
           ' · Saved work retained · Launch again to continue.';
         /** @type {HTMLElement} */ (document.getElementById('session-frame')).inert = true;
       } catch (/** @type {any} */ error) {
-        status.textContent = error.message;
+        window.SylviaDom.say(status, window.SylviaDom.problem(error.message, error));
         stopButton.disabled = false;
       }
     };
@@ -386,7 +389,7 @@
           : 'Local WebUI · This computer only · Closing a tab keeps saved sessions available.';
       })
       .catch((error) => {
-        status.textContent = error.message;
+        window.SylviaDom.say(status, window.SylviaDom.problem(error.message, error));
       });
   });
 

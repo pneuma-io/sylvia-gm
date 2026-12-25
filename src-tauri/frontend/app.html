@@ -1119,6 +1119,20 @@
         </section>
       </div>
     </div>
+    <dialog id="problem-report-dialog" class="app-dialog" aria-labelledby="problem-report-title">
+      <h2 id="problem-report-title">Report a problem</h2>
+      <pre id="problem-report-text" tabindex="0" aria-label="The report"></pre>
+      <p>
+        This is everything in the report. It has no story text, no character, campaign or setting names, and no keys.
+        Nothing is sent unless you choose to.
+      </p>
+      <p id="problem-report-status" role="status" aria-live="polite"></p>
+      <div class="app-dialog-actions">
+        <button class="btn btn-secondary" id="problem-report-close" type="button">Close</button>
+        <button class="btn btn-secondary" id="problem-report-issue" type="button">Open a GitHub issue</button>
+        <button class="btn btn-primary" id="problem-report-copy" type="button">Copy report</button>
+      </div>
+    </dialog>
     <dialog class="tutorial-dialog" id="tutorial-welcome" aria-labelledby="tutorial-welcome-title">
       <div class="tutorial-welcome-heading">
         <img src="assets/tutorial/sylvia-welcome.png" width="116" height="144" alt="" />
@@ -2389,7 +2403,7 @@
             >
               <header class="settings-page-head">
                 <h2>About &amp; support</h2>
-                <p class="settings-lead">Version, updates, local problem reports and the Home tour.</p>
+                <p class="settings-lead">Version, updates, problem reports and the Home tour.</p>
               </header>
               <section class="settings-section" aria-labelledby="application-version">
                 <div class="settings-card settings-identity">
@@ -2455,54 +2469,15 @@
                   </div>
                 </div>
               </section>
-              <section class="settings-section" aria-labelledby="local-report-heading">
-                <h3 class="settings-eyebrow" id="local-report-heading">Local problem report</h3>
-                <div class="settings-card settings-action-list">
-                  <p>
-                    Describe an app problem or give feedback on a model. You preview the exact file and save it
-                    yourself; nothing is uploaded, and Full Audit is not needed.
-                  </p>
-                  <div class="settings-field-grid">
-                    <div>
-                      <label for="local-report-kind">Report type</label>
-                      <select id="local-report-kind">
-                        <option value="app_problem">App problem</option>
-                        <option value="model_feedback">Model feedback</option>
-                      </select>
-                    </div>
+              <section class="settings-section" aria-labelledby="problem-report-heading">
+                <h3 class="settings-eyebrow" id="problem-report-heading">Problems</h3>
+                <div class="settings-card settings-row">
+                  <div>
+                    <p>Something went wrong? See a report you can share. Nothing is sent unless you choose to.</p>
                   </div>
-                  <label for="local-report-reproduction"
-                    >Steps to reproduce <span class="label-optional">(optional)</span></label
-                  >
-                  <textarea id="local-report-reproduction" rows="3" maxlength="4000"></textarea>
-                  <label for="local-report-feedback"
-                    >Your feedback <span class="label-optional">(optional)</span></label
-                  >
-                  <textarea id="local-report-feedback" rows="3" maxlength="4000"></textarea>
-                  <details class="settings-disclosure">
-                    <summary>What the report contains</summary>
-                    <p>
-                      Small app diagnostics Sylvia keeps on this PC for up to seven days, within 1 MiB: action
-                      categories, error codes, counts and timing. No chat, prompts, model replies, tool arguments, names
-                      or personal paths. Campaigns and Full Audit records are not included. Add only details you want in
-                      the file.
-                    </p>
-                  </details>
-                  <div class="settings-button-row">
-                    <button class="btn btn-secondary" id="preview-local-report-btn" type="button">
-                      Preview local report
-                    </button>
-                  </div>
-                  <p id="local-report-status" class="inline-feedback" role="status" aria-live="polite"></p>
-                  <div id="local-report-preview" class="settings-confirm" hidden>
-                    <h4>Exact file contents</h4>
-                    <p>Save opens the file chooser. Settings stays open until saving finishes.</p>
-                    <div class="settings-button-row">
-                      <button class="btn btn-primary" id="save-local-report-btn" type="button">Save report…</button>
-                      <button class="btn btn-secondary" id="cancel-local-report-btn" type="button">Cancel</button>
-                    </div>
-                    <pre id="local-report-content" tabindex="0" aria-label="Exact local report contents"></pre>
-                  </div>
+                  <button type="button" class="btn btn-secondary" id="settings-problem-report-btn">
+                    Report a problem
+                  </button>
                 </div>
               </section>
               <section class="settings-section" aria-labelledby="home-tour-heading">
@@ -2531,7 +2506,7 @@
     <script src="campaign-plan-browser.js"></script>
     <script src="campaign-rules-update.js"></script>
     <script src="dictation.js"></script>
-    <script src="support-report.js"></script>
+    <script src="problem-report.js"></script>
     <script src="local-diagnostics.js"></script>
     <script src="chat-start.js"></script>
     <script src="ready-campaigns.js"></script>

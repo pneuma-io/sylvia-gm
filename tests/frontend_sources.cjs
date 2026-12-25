@@ -231,7 +231,16 @@ function frontendFile(name, options) {
   return fs.readFileSync(path.join(FRONTEND, name));
 }
 
+// The page's own error helpers (dom.js), for a test of a script or a section that runs without the
+// rest of the page. A stand-in line needs `insertAdjacentHTML`, where an error's report link goes.
+function pageDom() {
+  const context = { window: {} };
+  vm.runInNewContext(read('dom.js'), context);
+  return context.window.SylviaDom;
+}
+
 module.exports = {
+  pageDom,
   FRONTEND, APP_PARTS, INIT_LINE, read, scripts, appParts, appText, section, appFiles, appSource, runFrontend,
   frontendFile, hostSource, locate, hasCode, withoutCode: (text, find) => replaceOnce(text, find, ''),
 };

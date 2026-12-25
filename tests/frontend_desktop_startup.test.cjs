@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
-const { section } = require('./frontend_sources.cjs');
+const { pageDom, section } = require('./frontend_sources.cjs');
 
 // Run the real composer initialization with only its external UI/owner dependencies replaced.
 const initialize = section('  async function init() {', '\n  // Restore presentation');
@@ -15,7 +15,7 @@ function fixture(startup, confirmation = { status: 'confirmed' }) {
   const node = id => {
     if (!nodes.has(id)) {
       const classes = new Set();
-      const text = { textContent: '' };
+      const text = { textContent: '', insertAdjacentHTML() {} };
       nodes.set(id, {
         style: {}, inert: false, text, classList: {
           add: name => classes.add(name), remove: name => classes.delete(name),
@@ -44,14 +44,16 @@ function fixture(startup, confirmation = { status: 'confirmed' }) {
     updateView: operation => drafts.view?.operation_id === operation ? drafts.view : null,
   };
   const context = {
+    ...pageDom(),
     state: { sessionDrafts: new Map(), builderQuestionDrafts: new Map(), campaigns: [], builderChats: [] }, $: node,
     window: {
+      SylviaProblemReport: { init() {}, remember() {} },
       __sylviaGMBridge: bridge,
       SylviaDesktopDrafts: { mount: () => drafts },
       SylviaDesktopUpdates: { mount: (_root, _bridge, install) => { installer = install; return {}; } },
     },
     gamePanels: () => ({ init: async () => { calls.push('panels-ready'); } }),
-    createHostBridge: () => null, controllers: { localSupportReport: null },
+    createHostBridge: () => null, controllers: {},
     setInterval: () => { calls.push('timer'); },
     setTimeout: () => { throw new Error('unexpected automatic retry'); },
     wireControls: () => { calls.push('controls'); },

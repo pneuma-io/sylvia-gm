@@ -7,6 +7,7 @@ const { runFrontend } = require('./frontend_sources.cjs');
 function element() {
   const listeners = new Map();
   return {
+    insertAdjacentHTML() {},
     listeners, dataset: {}, style: { setProperty(name, value) { this[name] = value; } },
     children: [], innerHTML: '', hidden: false, disabled: false,
     classList: { add() {}, remove() {}, toggle() {} },

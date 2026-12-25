@@ -4,7 +4,7 @@
   'use strict';
   // ---- Imports ----
   const { PENDING_PARTY_SELECTION_KEY, lateBound, state } = window.SylviaState;
-  const { $, escapeHtml, friendlyCommandError } = window.SylviaDom;
+  const { $, escapeHtml, friendlyCommandError, problem, say } = window.SylviaDom;
   const { selectedSessionIsWorking, setInlineStatus } = window.SylviaSessionActivity;
   const { requireTextLength } = window.SylviaSettingsProviders;
   const { chooseChatStart, newChatModelChoice, selectedModelChoice } = window.SylviaSettingsModels;
@@ -106,12 +106,12 @@
       );
       if (!stillViewingSetup()) return;
       updateConstructionPlans();
-    } catch {
+    } catch (error) {
       if (!stillViewingSetup()) return;
       setInlineStatus(
         result?.deleted
           ? `Deleted saved ${typeLabel} “${name}”; refresh the library to update this list`
-          : `Saved ${typeLabel} “${name}” was already absent; library refresh failed`,
+          : problem(`Saved ${typeLabel} “${name}” was already absent; library refresh failed`, error),
         'construction',
       );
     }
@@ -140,8 +140,8 @@
           'construction',
         );
       }
-    } catch {
-      if (stillSelected()) setInlineStatus('Campaign Plan export failed', 'construction');
+    } catch (error) {
+      if (stillSelected()) setInlineStatus(problem('Campaign Plan export failed', error), 'construction');
     } finally {
       $('export-campaign-plan-btn').disabled = false;
     }
@@ -1677,7 +1677,7 @@
       ...(template?.player_archetypes || []),
       ...(template?.companions || []),
     ].some((item) => item.campaign_ready === false && item.source_ref);
-    $('rift-description').textContent = template?.description || fallbackDescription;
+    say($('rift-description'), template?.description || fallbackDescription);
     $('rift-archetype').innerHTML =
       '<option value="">Choose a Player Character</option>' +
       ownCharactersFirst(template?.player_archetypes || [])
@@ -2115,11 +2115,11 @@
           .join('');
       } catch (e) {
         if (!stillSelected()) return;
-        setInlineStatus('Campaign Plan library unavailable', 'construction');
+        setInlineStatus(problem('Campaign Plan library unavailable', e), 'construction');
         $('construction-library-warnings').hidden = false;
-        $('construction-library-warning-items').textContent = friendlyCommandError(
-          'The content library could not be loaded. Reopen this Interview to try again',
-          e,
+        say(
+          $('construction-library-warning-items'),
+          friendlyCommandError('The content library could not be loaded. Reopen this Interview to try again', e),
         );
       }
     }
@@ -2182,8 +2182,8 @@
         $('construction-template').value = requestedPlan.id;
         updateConstructionMode();
       }
-    } catch {
-      setInlineStatus('Package library unavailable', 'construction');
+    } catch (error) {
+      setInlineStatus(problem('Package library unavailable', error), 'construction');
     }
     if (stillSelected() && !state.constructionRestoreInProgress) {
       panel.hidden = false;

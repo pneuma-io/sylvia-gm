@@ -17,6 +17,7 @@ function element() {
   const classes = new Set();
   const listeners = new Map();
   return {
+    insertAdjacentHTML() {},
     value: '', textContent: '', innerHTML: '', dataset: {}, style: { setProperty(name, value) { this[name] = value; } }, options: [], children: [],
     disabled: false, hidden: false, open: false, scrollTop: 0, scrollHeight: 0, clientHeight: 100,
     classList: {
@@ -1350,7 +1351,9 @@ test('bookkeeping classification preserves failure and authored result cards', a
         routine_activity: 'character_update' } }];
     await h.openCampaign('campaign', 'gm');
     const html = h.node('chronology').dataset.chronologyHtml;
-    assert.doesNotMatch(html, /agent-operation|Operation |<summary>Details/);
+    // A refusal's report link waits in details of its own.
+    assert.doesNotMatch(html.replace(/<details class="refusal-details">.*?<\/details>/g, ''),
+      /agent-operation|Operation |<summary>Details/);
     if (result.result_card) {
       assert.match(html, /story-card/);
       assert.match(html, /Inventory outcome/);

@@ -106,12 +106,11 @@
   };
 
   // The page's controllers, set once init and wireControls make them: the tutorials, the ready
-  // campaign and chat-start dialogs, and the local support report.
+  // campaign and chat-start dialogs.
   const controllers = {
     tutorials: null,
     readyCampaigns: null,
     chatStart: null,
-    localSupportReport: null,
   };
 
   // How the page's scripts call one another regardless of load order: a script reaches a function

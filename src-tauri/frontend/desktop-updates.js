@@ -86,6 +86,7 @@
    * @param {((operationId: string) => Promise<void>) | undefined} install
    */
   function mount(root, bridge, install) {
+    const { problem, say } = window.SylviaDom;
     /** @param {string} name */
     const node = (name) => /** @type {HTMLElement} */ (root.querySelector(`[data-update-role="${name}"]`));
     let visible = false,
@@ -112,7 +113,8 @@
       node('version').textContent = typeof value.version === 'string' ? `Available ${value.version}` : '';
       node('notes').textContent = typeof value.notes === 'string' ? value.notes.slice(0, 65536) : '';
       node('notes').hidden = !node('notes').textContent;
-      node('status').textContent = value.message || view.label || 'Updates are unavailable in this build.';
+      const words = value.message || view.label || 'Updates are unavailable in this build.';
+      say(node('status'), value.phase === 'error' ? problem(words) : words);
       if (!value.message && value.phase === 'downloading' && value.transfer_kind === 'previous_installer')
         node('status').textContent = 'Retaining the authenticated current installer for recovery.';
       node('status').setAttribute('role', value.phase === 'error' ? 'alert' : 'status');
@@ -218,8 +220,11 @@
       node('confirm-install').disabled = true;
       try {
         await install(identity);
-      } catch {
-        node('status').textContent = 'Restart preparation failed. Keep this app open and retry when work has finished.';
+      } catch (error) {
+        say(
+          node('status'),
+          problem('Restart preparation failed. Keep this app open and retry when work has finished.', error),
+        );
       } finally {
         pending = false;
         node('confirm-install').disabled = false;

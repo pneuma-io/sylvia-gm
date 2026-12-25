@@ -30,10 +30,10 @@ function harness(mode) {
     expose: {uploadQA: ['state', 'attachBuilderSources', 'installSelectedPackage', 'recoverCampaignFile']},
     inject: [['selectedSessionIsWorking', 'selectedSessionIsWorking = () => false;'],
       ['selectedActivity', 'selectedActivity = () => ({});'], ['selectedActivityMatches', 'selectedActivityMatches = () => true;'],
-      ['setInlineStatus', 'setInlineStatus = (...args) => window.statuses.push(args.at(-1));'],
-      ['selectedStatus', 'selectedStatus = (...args) => window.statuses.push(args.at(-1));'],
-      ['setPackageInstallStatus', 'setPackageInstallStatus = value => window.statuses.push(value);'],
-      ['setCampaignDataStatus', 'setCampaignDataStatus = value => window.statuses.push(value);']],
+      ['setInlineStatus', 'setInlineStatus = (...args) => window.statuses.push(String(args.at(-1)));'],
+      ['selectedStatus', 'selectedStatus = (...args) => window.statuses.push(String(args.at(-1)));'],
+      ['setPackageInstallStatus', 'setPackageInstallStatus = value => window.statuses.push(String(value));'],
+      ['setCampaignDataStatus', 'setCampaignDataStatus = value => window.statuses.push(String(value));']],
   });
   const api = context.window.uploadQA;
   Object.assign(api.state, {activeSessionRole: 'builder', activeSessionId: 'synthetic', bridge: {

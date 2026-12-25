@@ -4,7 +4,7 @@
   'use strict';
   // ---- Imports ----
   const { controllers, lateBound, state } = window.SylviaState;
-  const { $, escapeHtml, friendlyCommandError, uploadCommandError } = window.SylviaDom;
+  const { $, escapeHtml, friendlyCommandError, problem, say, uploadCommandError } = window.SylviaDom;
   const {
     activityIsWorking,
     beginSessionActivity,
@@ -108,8 +108,8 @@
       }
       setInlineStatus('');
       $('player-input').focus();
-    } catch {
-      setInlineStatus('Builder chat could not start');
+    } catch (error) {
+      setInlineStatus(problem('Builder chat could not start', error));
     }
   }
   /** @param {{ campaign_id: string, dm_session_id: string, dm_turn_id: string, dm_attempt_id: string }} result */
@@ -836,8 +836,8 @@
       );
       await refreshSelectedCampaign();
       setInlineStatus('Campaign renamed', 'campaign-management');
-    } catch {
-      setInlineStatus('Rename rejected', 'campaign-management');
+    } catch (error) {
+      setInlineStatus(problem('Rename rejected', error), 'campaign-management');
     }
   }
   async function stopSelectedSession() {
@@ -850,8 +850,8 @@
       await state.bridge.stop_agent_session(sessionId);
       if (state.activeSessionId === sessionId) await refreshSelectedCampaign();
       selectedStatus(activity, 'DM stopped · Builder remains available', 'campaign-management');
-    } catch {
-      selectedStatus(activity, 'Stop Session rejected', 'campaign-management');
+    } catch (error) {
+      selectedStatus(activity, problem('Stop Session rejected', error), 'campaign-management');
     }
   }
   async function resumeSelectedSession() {
@@ -861,8 +861,8 @@
       await state.bridge.resume_agent_session(state.activeSessionId);
       await refreshSelectedCampaign();
       setInlineStatus('Session resumed', 'campaign-management');
-    } catch {
-      setInlineStatus('Resume Session rejected', 'campaign-management');
+    } catch (error) {
+      setInlineStatus(problem('Resume Session rejected', error), 'campaign-management');
     }
   }
   async function archiveSelectedCampaign() {
@@ -881,8 +881,8 @@
       );
       await refreshSelectedCampaign();
       setInlineStatus('Campaign archived', 'campaign-management');
-    } catch {
-      setInlineStatus('Archive rejected', 'campaign-management');
+    } catch (error) {
+      setInlineStatus(problem('Archive rejected', error), 'campaign-management');
     }
   }
   async function restoreSelectedCampaign() {
@@ -907,8 +907,8 @@
       }
       await refreshSelectedCampaign();
       setInlineStatus('Campaign restored', 'campaign-management');
-    } catch {
-      setInlineStatus('Restore rejected', 'campaign-management');
+    } catch (error) {
+      setInlineStatus(problem('Restore rejected', error), 'campaign-management');
     }
   }
   async function trashSelectedCampaign() {
@@ -922,8 +922,8 @@
       );
       await refreshSelectedCampaign();
       setInlineStatus('Campaign moved to Trash', 'campaign-management');
-    } catch {
-      setInlineStatus('Trash rejected', 'campaign-management');
+    } catch (error) {
+      setInlineStatus(problem('Trash rejected', error), 'campaign-management');
     }
   }
   async function purgeSelectedCampaign() {
@@ -963,8 +963,8 @@
       $('chronology').innerHTML =
         '<div class="empty-state"><div class="empty-icon">◆</div><div>Campaign permanently deleted.</div></div>';
       setInlineStatus('Campaign permanently deleted', 'campaign-deletion');
-    } catch {
-      setInlineStatus('Permanent deletion could not be completed', 'campaign-deletion');
+    } catch (error) {
+      setInlineStatus(problem('Permanent deletion could not be completed', error), 'campaign-deletion');
     }
   }
   // ---- Start a no-rules campaign through the standard Builder construction path ----
@@ -982,7 +982,7 @@
   // Keep archive results visible in the Settings panel where the operation began.
   /** @param {string} message */
   function setCampaignDataStatus(message) {
-    $('campaign-data-status').textContent = message;
+    say($('campaign-data-status'), message);
   }
   function sequelSelectionIsCurrent(dialog = state.sequelDialog) {
     return (
@@ -1046,7 +1046,7 @@
         'Choose an adventure to check its exact world and rules. You can also author a compatible next adventure in Builder.';
     } catch (error) {
       if (sequelSelectionIsCurrent(dialog))
-        $('campaign-sequel-status').textContent = friendlyCommandError('Adventure library could not load', error);
+        say($('campaign-sequel-status'), friendlyCommandError('Adventure library could not load', error));
     }
   }
   async function previewCampaignSequel() {
@@ -1138,7 +1138,7 @@
         'Review the adventure against your history. Resolve incompatible assumptions in Builder before appending.';
     } catch (error) {
       if (sequelSelectionIsCurrent(dialog))
-        $('campaign-sequel-status').textContent = friendlyCommandError('This adventure cannot be appended', error);
+        say($('campaign-sequel-status'), friendlyCommandError('This adventure cannot be appended', error));
     } finally {
       dialog.busy = false;
       if (sequelSelectionIsCurrent(dialog)) refreshSequelConfirmation();
@@ -1171,10 +1171,14 @@
       setInlineStatus('Adventure added. Continue with your Game Master when you are ready.');
     } catch (error) {
       if (sequelSelectionIsCurrent(dialog)) {
-        $('campaign-sequel-status').textContent = friendlyCommandError(
-          'Append was not confirmed. Retry this exact request to recover its result; if the review is stale, cancel and review again',
-          error,
+        say(
+          $('campaign-sequel-status'),
+          friendlyCommandError(
+            'Append was not confirmed. Retry this exact request to recover its result; if the review is stale, cancel and review again',
+            error,
+          ),
         );
+        // eslint-disable-next-line no-restricted-syntax -- a button's label
         $('campaign-sequel-append').textContent = 'Retry append';
       }
     } finally {

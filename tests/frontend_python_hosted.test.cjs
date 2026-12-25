@@ -62,7 +62,7 @@ test('secret patterns are absent from frontend files', () => {
 
 test('the renderer loads no remote content', () => {
   const visibleTextUrls = [
-    "status.textContent = 'Could not open your browser. Visit https://code.claude.com/docs/en/legal-and-compliance';",
+    "'Could not open your browser. Visit https://code.claude.com/docs/en/legal-and-compliance'",
   ];
   for (const statement of visibleTextUrls) {
     assert.equal(appText().split(statement).length - 1, 1, 'reviewed visible-text URL changed in the page script');

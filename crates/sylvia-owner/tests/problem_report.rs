@@ -238,14 +238,25 @@ impl Owner {
     fn report(&mut self, params: J) -> String {
         let reply = self.ask("problem_report", params);
         assert_eq!(reply["ok"], true, "{reply}");
-        assert_eq!(reply["result"]["issue_page"], "https://github.com/pneuma-io/sylvia-gm/issues/new");
-        reply["result"]["text"].as_str().unwrap().to_owned()
+        let text = reply["result"]["text"].as_str().unwrap().to_owned();
+        assert_link_holds(&text, &reply["result"]);
+        text
     }
 
     fn close(mut self) {
         assert_eq!(self.ask("shutdown", json!({}))["ok"], true);
         assert_eq!(self.child.wait().unwrap().code(), Some(0));
     }
+}
+
+/// The issue page's link holds the text the player reads to the letter, or the bare page opens.
+fn assert_link_holds(text: &str, reply: &J) {
+    let link = url::Url::parse(reply["issue_page"].as_str().unwrap()).unwrap();
+    let held: Vec<(String, String)> = link.query_pairs().into_owned().collect();
+    let filled = reply["filled"].as_bool().unwrap();
+    assert_eq!(held, if filled { vec![("body".into(), text.into())] } else { vec![] });
+    assert_eq!(&link[..url::Position::AfterPath], "https://github.com/pneuma-io/sylvia-gm/issues/new");
+    assert!(filled || text.len() > 3000, "a short report is filled in: {text}");
 }
 
 struct Scratch(PathBuf);
@@ -285,6 +296,7 @@ fn assert_every_line_is_allowed(report: &str) {
         r"   While: \w+( \w+)?",
         r"   Error: \w+ \w+",
         r"   Message: (?P<message>.+)",
+        r"   Shown by: src-tauri/frontend/[\w-]+\.js:\d+",
         r"   Source: (crates|src-tauri)/[\w./-]+\.rs:\d+( (or|and) (crates|src-tauri)/[\w./-]+\.rs:\d+)*",
     ]
     .map(|line| regex::Regex::new(&format!("^{line}$")).unwrap());
@@ -371,7 +383,8 @@ fn a_report_names_the_errors_and_nothing_of_the_story() {
     let carried = messages.iter().filter(|message| !telling_words(message).is_empty()).count();
     assert!(carried >= 2, "the errors carry the seeds to the player: {messages:#?}");
 
-    let open = json!({"campaign_id": CAMPAIGN, "session_id": SESSION, "message": messages[0]});
+    let open = json!({"campaign_id": CAMPAIGN, "session_id": SESSION, "message": messages[0],
+                      "shown_at": "dom.js:12"});
     let report = owner.report(open);
     assert_eq!(telling_words(&report), [""; 0], "{report}");
     assert_every_line_is_allowed(&report);
@@ -383,6 +396,7 @@ fn a_report_names_the_errors_and_nothing_of_the_story() {
         "Message: Unsupported owner method: [...]",
         "Message: Your message was saved. The provider rejected the request. Check this connection's model",
         "(the report was opened from this one)",
+        "Shown by: src-tauri/frontend/dom.js:12",
         "submit_session_input",
         "execute_action",
     ] {
@@ -393,6 +407,21 @@ fn a_report_names_the_errors_and_nothing_of_the_story() {
     assert!(unknown.contains("1. (the report was opened from this one)\n   Message: left out"), "{unknown}");
     assert_eq!(telling_words(&unknown), [""; 0], "{unknown}");
     assert_every_line_is_allowed(&unknown);
+
+    // The page can name a script of its own, and no other text gets in that way; nor can it open a
+    // report that this owner didn't write.
+    let page = owner.report(json!({"shown_at": "app.js:7"}));
+    assert!(
+        page.contains("1. (the report was opened from this one)\n   Shown by: src-tauri/frontend/app.js:7\n"),
+        "{page}"
+    );
+    for place in [format!("{CHARACTER}.js:7"), format!("dom.js:{PLAYER_SAID}"), format!("{FOLDER}:7")] {
+        let forged = owner.report(json!({"shown_at": place}));
+        assert!(!forged.contains("opened from this one"), "{forged}");
+        assert_eq!(telling_words(&forged), [""; 0], "{forged}");
+        assert_every_line_is_allowed(&forged);
+    }
+    owner.refused("open_issue_page", json!({"report_id": PLAYER_SAID}));
 
     owner.close();
     let log = std::fs::read_to_string(folder.0.join("diagnostics/runtime.jsonl")).unwrap();

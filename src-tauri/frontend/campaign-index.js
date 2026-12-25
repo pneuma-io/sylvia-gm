@@ -4,7 +4,7 @@
   'use strict';
   // ---- Imports ----
   const { controllers, lateBound, state } = window.SylviaState;
-  const { $, escapeHtml, friendlyCommandError } = window.SylviaDom;
+  const { $, escapeHtml, friendlyCommandError, problem, reportMarkup, say } = window.SylviaDom;
   const {
     activityForSession,
     activityIsWorking,
@@ -338,7 +338,8 @@
       state.campaignIndexStatus === 'error'
         ? '<p class="settings-note settings-note-warn" role="status"><strong>Campaign list could not be loaded.</strong> ' +
           'Sylvia couldn’t load your campaign list just now and will try again shortly. ' +
-          '<button class="btn btn-secondary btn-sm" type="button" id="campaign-index-retry-btn">Retry</button></p>'
+          '<button class="btn btn-secondary btn-sm" type="button" id="campaign-index-retry-btn">Retry</button>' +
+          `${reportMarkup(problem('Campaign list could not be loaded.'))}</p>`
         : state.campaignIndexStatus === 'loading'
           ? '<p class="settings-note" role="status">Loading campaigns…</p>'
           : '';
@@ -588,9 +589,9 @@
       });
     });
   }
-  /** @param {string} id @param {string} message */
+  /** @param {string} id @param {any} message */
   function archiveStatus(id, message) {
-    $(id).textContent = message;
+    say($(id), message);
     $(id).hidden = !message;
   }
   // Stopped independent chats use the existing durable inactive lifecycle; stopping generation
@@ -661,10 +662,13 @@
       );
       if (archived && state.activeSessionId === sessionId) showHome();
       archiveStatus(statusId, `“${chat.display_name}” ${archived ? 'archived' : 'restored'}.`);
-    } catch {
+    } catch (error) {
       archiveStatus(
         statusId,
-        `${archived ? 'Archive' : 'Restore'} failed. Finish or stop any work in this chat, then try again. Your saved chat is kept.`,
+        problem(
+          `${archived ? 'Archive' : 'Restore'} failed. Finish or stop any work in this chat, then try again. Your saved chat is kept.`,
+          error,
+        ),
       );
     } finally {
       state.archivingItems.delete(sessionId);
@@ -703,10 +707,13 @@
       }
       await refreshCampaignIndex();
       archiveStatus('archive-action-status', `“${campaign.display_name}” ${archived ? 'archived' : 'restored'}.`);
-    } catch {
+    } catch (error) {
       archiveStatus(
         'archive-action-status',
-        `${archived ? 'Archive' : 'Restore'} failed. Finish any outstanding campaign turn or Interview work, then try again. Your campaign is kept.`,
+        problem(
+          `${archived ? 'Archive' : 'Restore'} failed. Finish any outstanding campaign turn or Interview work, then try again. Your campaign is kept.`,
+          error,
+        ),
       );
     } finally {
       state.archivingItems.delete(campaignId);
@@ -846,7 +853,7 @@
       activityIsWorking(activity)
         ? 'Builder is working…'
         : activity && ['interrupted', 'stopped'].includes(activity.phase)
-          ? activity.terminalLabel || 'Builder generation was interrupted'
+          ? activity.terminalLabel || problem('Builder generation was interrupted')
           : isCampaignSetup
             ? 'Choose content with Builder, then Configure Campaign'
             : '',
@@ -865,7 +872,7 @@
       updateChronology(
         $('chronology'),
         '<div class="empty-state" data-chronology-key="builder-history-error">' +
-          '<div>Saved history could not be loaded.</div>' +
+          `<div>Saved history could not be loaded.${reportMarkup(problem('Saved history could not be loaded.'))}</div>` +
           '<button class="btn-ghost" data-retry-builder-history>Retry loading</button>' +
           '</div>',
         () =>

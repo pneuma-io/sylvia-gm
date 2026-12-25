@@ -10,6 +10,9 @@
 use std::fs::{File, TryLockError};
 use std::path::{Path, PathBuf};
 
+/// Where a player reports a problem (`sylvia_owner::problem_report::ISSUE_PAGE`).
+pub(crate) const ISSUE_PAGE: &str = "https://github.com/pneuma-io/sylvia-gm/issues/new";
+
 /// Why the owner did not start, as the player is told.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum StartFailure {

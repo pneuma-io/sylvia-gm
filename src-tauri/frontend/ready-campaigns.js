@@ -44,13 +44,14 @@
    * @property {(command: object) => Promise<any>} customize
    * @property {() => Promise<any>} model  the chosen start, `{ cancelled: true }`, or null without a model
    * @property {() => { provider_id: string, model_id: string } | null} [customizationModel]
-   * @property {(fallback: string, error: unknown) => string} error
+   * @property {(fallback: string, error: unknown) => unknown} error
    * @property {(result: any) => Promise<void>} onStarted
    * @property {(row: { id: string, title: string }, result: any, draftRequest: object) => Promise<void>} onCustomize
    */
 
   /** @param {ReadyCampaignOptions} options */
   function create(options) {
+    const { problem, say } = root.SylviaDom;
     // Typed loosely, as SylviaDom's $: each caller knows which control it asked for.
     /** @type {(id: string) => any} */
     const node = (id) => options.document.getElementById(id);
@@ -72,8 +73,8 @@
         /* The in-memory request still permits an exact retry. */
       }
     };
-    const status = (/** @type {string} */ text) => {
-      node('ready-campaign-status').textContent = text;
+    const status = (/** @type {any} */ text) => {
+      say(node('ready-campaign-status'), text);
     };
     const selected = () => entries.find((row) => row.id === node('ready-campaign-choice').value);
     // `value` is saved JSON or the in-memory request; only a complete Start comes back.
@@ -405,9 +406,12 @@
           persist(null);
           await refreshCatalog(command);
           status(
-            entries.length
-              ? 'No campaign was created. The adventure was updated; check it and the party, then start again.'
-              : 'No campaign was created, and ready campaigns can’t be loaded right now. Try again later, or start a New Campaign from Home.',
+            problem(
+              entries.length
+                ? 'No campaign was created. The adventure was updated; check it and the party, then start again.'
+                : 'No campaign was created, and ready campaigns can’t be loaded right now. Try again later, or start a New Campaign from Home.',
+              error,
+            ),
           );
         } else status(options.error('Campaign could not start; retry resumes the same copy', error));
       } finally {

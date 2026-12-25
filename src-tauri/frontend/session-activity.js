@@ -30,7 +30,7 @@
  * @property {string | null} attemptId
  * @property {number | null} [startedAt] when the player sent this turn (`Date.now()`); none when restored
  * @property {string} [activityPhase]
- * @property {string | null} [terminalLabel]
+ * @property {any} [terminalLabel]  how it ended, in words: text, or an error (SylviaDom's `problem`)
  * @property {number} acknowledgedSequence
  * @property {number | null} attachmentGeneration
  * @property {boolean} restored
@@ -49,7 +49,7 @@
   'use strict';
   // ---- Imports ----
   const { lateBound, state } = window.SylviaState;
-  const { $ } = window.SylviaDom;
+  const { $, say } = window.SylviaDom;
   // Defined in scripts that load after this one: looked up when called.
   const {
     finishSessionActivity,
@@ -203,7 +203,7 @@
   }
   /**
    * Put feedback beside its action; collapsed panels fall back to the visible composer.
-   * @param {unknown} message
+   * @param {unknown} message  text, or an error (SylviaDom's `problem`)
    * @param {string} [target]
    */
   function setInlineStatus(message, target = 'chat') {
@@ -222,12 +222,12 @@
       $('session-status-text').hidden = true;
     }
     const output = $(id);
-    output.textContent = String(message || '');
+    say(output, message || '');
     output.hidden = !message;
   }
   /**
    * @param {SessionActivity | null | undefined} activity
-   * @param {string} text
+   * @param {unknown} text  text, or an error (SylviaDom's `problem`)
    * @param {string} [target]
    */
   function selectedStatus(activity, text, target = 'chat') {

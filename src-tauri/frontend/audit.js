@@ -170,7 +170,10 @@
       $('audit-status').textContent =
         `Records ${records.length ? start + 1 : 0}–${end} of ${traceCount} · Export all from Settings → Admin`;
     } catch {
-      $('audit-status').textContent = 'Full Audit is temporarily unavailable.';
+      // No report in this window: its one status line says where to find it.
+      // eslint-disable-next-line no-restricted-syntax
+      $('audit-status').textContent =
+        'Full Audit is temporarily unavailable. If it stays that way, report it from Settings → About in the main window.';
       $('audit-status').classList.add('disabled');
     } finally {
       polling = false;

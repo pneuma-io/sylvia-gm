@@ -9,6 +9,7 @@ function element() {
   return {
     listeners, dataset: {}, children: [], innerHTML: '', disabled: false, hidden: false,
     classList: { add() {}, remove() {}, toggle() {} }, style: { setProperty(name, value) { this[name] = value; } },
+    insertAdjacentHTML() {},
     addEventListener(name, handler) { listeners.set(name, handler); },
     removeEventListener() {}, querySelectorAll() { return []; }, querySelector() { return null; },
     setAttribute(name, value) { this[name] = value; },

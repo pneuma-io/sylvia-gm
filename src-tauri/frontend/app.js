@@ -24,8 +24,16 @@ const SylviaGMFrontend = (() => {
 
   // ---- Imports ----
   const { controllers, state } = window.SylviaState;
-  const { $, friendlyCommandError, narrationProjectionIdentity, ownerErrorText, renderNarrationMarkdown } =
-    window.SylviaDom;
+  const {
+    $,
+    friendlyCommandError,
+    narrationProjectionIdentity,
+    ownerErrorText,
+    problem,
+    renderNarrationMarkdown,
+    reportedProblem,
+    say,
+  } = window.SylviaDom;
   const { anySessionIsWorking, setInlineStatus, setWebResearchPermission, webResearchPermission } =
     window.SylviaSessionActivity;
   const { initDictation } = window.SylviaDictationControls;
@@ -209,6 +217,16 @@ const SylviaGMFrontend = (() => {
     },
     { capture: true },
   );
+  // "Report a problem" beside any error (dom.js). A panel window asks the main window to show it.
+  document.addEventListener('click', (event) => {
+    const shown = reportedProblem(event.target);
+    if (!shown) return;
+    if (window.__sylviaPanelContext)
+      void gamePanels()
+        .request('report_problem', { ...shown })
+        .catch(() => {});
+    else void window.SylviaProblemReport.open(shown);
+  });
   let characterChat = null;
 
   // The main window's bridge to the desktop host (or the local WebUI): host-commands.js.
@@ -224,7 +242,10 @@ const SylviaGMFrontend = (() => {
         await gamePanels().init();
       } catch (error) {
         setInlineStatus(
-          `Could not load campaign panels: ${ownerErrorText(error)}. Close this window to return the panels to the sidebar, then try again.`,
+          problem(
+            `Could not load campaign panels: ${ownerErrorText(error)}. Close this window to return the panels to the sidebar, then try again.`,
+            error,
+          ),
           'panels',
         );
       }
@@ -244,6 +265,13 @@ const SylviaGMFrontend = (() => {
       }, 500);
       return;
     }
+    window.SylviaProblemReport.init(state.bridge, () => {
+      const open = state.view === 'session';
+      return {
+        campaignId: (open && state.activeCampaignId) || null,
+        sessionId: (open && state.activeSessionId) || null,
+      };
+    });
     /** @type {{ pending: false } | { pending: true, operation_id: string }} */
     let updateStartup = { pending: false };
     try {
@@ -256,10 +284,12 @@ const SylviaGMFrontend = (() => {
         )
           throw new Error('Invalid startup state');
       }
-    } catch {
+    } catch (error) {
       $('connecting-overlay').classList.remove('hidden');
-      $('connecting-overlay').querySelector('.connecting-text').textContent =
-        'Update startup status is unavailable. Close Sylvia and use update recovery.';
+      say(
+        $('connecting-overlay').querySelector('.connecting-text'),
+        problem('Update startup status is unavailable. Close Sylvia and use update recovery.', error),
+      );
       return;
     }
     const startupFrameWasInert = $('session-frame').inert;
@@ -314,7 +344,7 @@ const SylviaGMFrontend = (() => {
           }
         },
       );
-      controllers.localSupportReport = window.SylviaSupportReport?.init(state.bridge);
+      window.SylviaProblemReport.remember();
       initTheme();
       initSidebarResize();
       await gamePanels().init();
@@ -325,8 +355,13 @@ const SylviaGMFrontend = (() => {
     } catch (error) {
       if (!updateStartup.pending) throw error;
       $('connecting-overlay').classList.remove('hidden');
-      $('connecting-overlay').querySelector('.connecting-text').textContent =
-        'The updated app could not finish opening your saved state. Close Sylvia and use update recovery.';
+      say(
+        $('connecting-overlay').querySelector('.connecting-text'),
+        problem(
+          'The updated app could not finish opening your saved state. Close Sylvia and use update recovery.',
+          error,
+        ),
+      );
       return;
     }
     if (updateStartup.pending) {
@@ -342,10 +377,13 @@ const SylviaGMFrontend = (() => {
         }
         try {
           await restoreUpdateView(updateStartup.operation_id);
-        } catch {
+        } catch (error) {
           showHome();
           setInlineStatus(
-            'The application updated, but the previous view could not load. Open it from Home; saved history is retained.',
+            problem(
+              'The application updated, but the previous view could not load. Open it from Home; saved history is retained.',
+              error,
+            ),
           );
         }
       } catch (error) {
@@ -353,9 +391,14 @@ const SylviaGMFrontend = (() => {
           typeof error === 'string' ? error : /** @type {{ message?: unknown } | null | undefined} */ (error)?.message;
         const code = typeof rejection === 'string' ? /^([a-z_]{1,64}):/.exec(rejection)?.[1] : null;
         $('connecting-overlay').classList.remove('hidden');
-        $('connecting-overlay').querySelector('.connecting-text').textContent =
-          'Update startup could not be confirmed. Close Sylvia and use update recovery.' +
-          (code ? ` Error code: ${code}.` : '');
+        say(
+          $('connecting-overlay').querySelector('.connecting-text'),
+          problem(
+            'Update startup could not be confirmed. Close Sylvia and use update recovery.' +
+              (code ? ` Error code: ${code}.` : ''),
+            error,
+          ),
+        );
         return;
       }
       $('session-frame').inert = startupFrameWasInert;
@@ -409,6 +452,7 @@ const SylviaGMFrontend = (() => {
     });
     $('open-settings-btn').addEventListener('click', () => openSettings());
     $('close-settings-btn').addEventListener('click', closeSettings);
+    $('settings-problem-report-btn').addEventListener('click', () => window.SylviaProblemReport.open());
     document.querySelectorAll('[data-settings-tab]').forEach((button) => {
       button.addEventListener('click', () => {
         showSettingsTab(button.dataset.settingsTab);

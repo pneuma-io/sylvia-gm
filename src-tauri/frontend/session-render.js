@@ -4,8 +4,17 @@
   'use strict';
   // ---- Imports ----
   const { lateBound, state } = window.SylviaState;
-  const { $, escapeHtml, friendlyCommandError, narrationProjectionIdentity, renderNarrationMarkdown } =
-    window.SylviaDom;
+  const {
+    $,
+    escapeHtml,
+    friendlyCommandError,
+    narrationProjectionIdentity,
+    problem,
+    renderNarrationMarkdown,
+    say,
+    refusalDetailsMarkup,
+    reportMarkup,
+  } = window.SylviaDom;
   const {
     activityIsWorking,
     ensureSessionActivity,
@@ -642,9 +651,9 @@
           if (state.activeSessionId !== sessionId || !element.isConnected) return;
           body.textContent = typeof response?.text === 'string' ? response.text : 'Thinking unavailable.';
           body.dataset.loaded = 'true';
-        } catch {
+        } catch (error) {
           if (state.activeSessionId === sessionId && element.isConnected) {
-            body.textContent = 'Could not load thinking. Close and reopen to retry.';
+            say(body, problem('Could not load thinking. Close and reopen to retry.', error));
           }
         } finally {
           delete body.dataset.loading;
@@ -1038,7 +1047,7 @@
         ? '<div class="story-card builder-interruption" data-chronology-key="builder-restart-interruption">' +
           '<div class="story-header">Generation interrupted</div>' +
           '<div class="story-text">The previous response did not finish. Saved work is retained. ' +
-          'Send a message when you are ready to continue.</div></div>'
+          `Send a message when you are ready to continue.${reportMarkup(problem('Generation interrupted'))}</div></div>`
         : '';
     updateChronology(
       container,
@@ -1392,6 +1401,7 @@
       /** @type {string} */ title,
       /** @type {JsonRecord[]} */ steps,
       /** @type {string} */ detail,
+      report = '',
     ) =>
       `<div class="story-card action-outcome" ` +
       `data-action-outcome="${tone}" role="status"><div class="action-outcome-title">${escapeHtml(title)}</div>` +
@@ -1407,7 +1417,7 @@
             .join('') +
           '</ul>'
         : '') +
-      (detail ? `<div class="action-outcome-detail">${escapeHtml(detail)}</div>` : '') +
+      (detail ? `<div class="action-outcome-detail">${escapeHtml(detail)}${report}</div>` : '') +
       '</div>';
     const cards = [];
     if (outcome.committed.length) {
@@ -1430,6 +1440,7 @@
             notice.uncertain
               ? 'The saved action stands and was not repeated. Reload to see any narration Sylvia saved.'
               : 'The saved action stands and was not repeated. No narration was written for it.',
+            reportMarkup(problem('Narration unavailable')),
           ),
         );
     }
@@ -1441,6 +1452,7 @@
           outcome.refused.steps,
           `${(panelPlayerReason(outcome.refused.reason) || 'Sylvia’s rules did not accept this queued action').replace(/([^.!?])$/, '$1.')} ` +
             (outcome.status === 'stale' ? 'The queued actions were not run.' : 'This step was not saved.'),
+          refusalDetailsMarkup(problem('Not done', outcome.refused.reason)),
         ),
       );
     if (outcome.unconfirmed.length)
@@ -1450,6 +1462,7 @@
           'Awaiting confirmation',
           outcome.unconfirmed,
           'Sylvia has not confirmed whether this was saved. It has not been sent again.',
+          reportMarkup(problem('Awaiting confirmation')),
         ),
       );
     return cards.length ? `<div class="action-outcomes"${key}>${cards.join('')}</div>` : '';
@@ -1664,7 +1677,8 @@
       displayStatus === 'error' && selectedCampaignOpening()?.history !== 'error'
         ? '<div class="story-card" data-chronology-key="loading-error" role="status">' +
           'Some campaign data could not be loaded. Saved history is kept. ' +
-          '<button type="button" class="btn btn-secondary btn-sm" data-retry-display>Retry loading</button></div>'
+          '<button type="button" class="btn btn-secondary btn-sm" data-retry-display>Retry loading</button>' +
+          `${reportMarkup(problem('Some campaign data could not be loaded.'))}</div>`
         : '';
     const busy = activityIsWorking(activity) || Boolean(activity.retryBasis);
     const levelUpOffers = Array.isArray(context?.level_up_offers) ? context.level_up_offers : [];
@@ -1957,9 +1971,12 @@
           if (!selected()) return;
           // A lost reply does not prove the choice failed; only an owner rejection does. Nothing is resent.
           setInlineStatus(
-            error?.code === 'outcome_unknown'
-              ? 'Sylvia did not confirm your choice before the connection was lost. It was not sent again; the saved result is shown.'
-              : `${friendlyCommandError('Your choice was not applied', error)}. The saved result is shown.`,
+            problem(
+              error?.code === 'outcome_unknown'
+                ? 'Sylvia did not confirm your choice before the connection was lost. It was not sent again; the saved result is shown.'
+                : `${friendlyCommandError('Your choice was not applied', error)}. The saved result is shown.`,
+              error,
+            ),
           );
         } finally {
           held.forEach((item) => {
@@ -2014,6 +2031,7 @@
           ? `Stopped here. When you send your next message, ${creature} takes no new action, its turn ends and the game goes on. ${saved}`
           : `Stopped here. ${saved} Your next message continues the game.`,
         buttons: button('manual-retry', 'Retry instead'),
+        left: true,
       };
     const unfinished = creature ? `${creature}’s turn` : null;
     const interrupted =
@@ -2156,11 +2174,11 @@
           needs_player: payload.failure_category === 'provider_turn_needs_player',
         };
       const interruptionId = p.safe_payload && p.safe_payload.interruption_id;
-      const { message, buttons } = retryCardContent(payload, interruptionId, activity);
+      const { message, buttons, left } = retryCardContent(payload, interruptionId, activity);
       const controls = working ? buttons.replaceAll('<button ', '<button disabled ') : buttons;
       return (
         `<div class="story-card retry-card"${key}>` +
-        `<div>${escapeHtml(message)}</div>` +
+        `<div>${escapeHtml(message)}${left ? '' : reportMarkup(problem(message))}</div>` +
         `<div class="retry-card-choices">${controls}</div>` +
         `</div>`
       );

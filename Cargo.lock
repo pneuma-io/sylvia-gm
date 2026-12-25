@@ -3772,6 +3772,7 @@ dependencies = [
  "tokenizers",
  "tokio",
  "tokio-rustls",
+ "url",
  "winapi-util",
  "windows-sys 0.61.2",
  "windows-version",

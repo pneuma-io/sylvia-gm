@@ -52,6 +52,7 @@
 
   /** @param {RulesUpdateMount} options */
   function mount({ root, bridge, campaign, adopted }) {
+    const { ownerErrorText, problem, say } = window.SylviaDom;
     /** @type {RulesPreview | null} */
     let reviewed = null;
     /** @type {string | null} */
@@ -72,16 +73,10 @@
       '<p data-rules="status" role="status" aria-live="polite"></p>';
     /** @param {string} name */
     const el = (name) => /** @type {HTMLElement} */ (root.querySelector(`[data-rules="${name}"]`));
-    /** @param {string} text */
+    /** @param {any} text */
     const status = (text) => {
-      el('status').textContent = text;
+      say(el('status'), text);
     };
-    // The desktop host rejects with "owner_code: message"; show only the owner's words.
-    const words = (/** @type {any} */ error) =>
-      String(error?.message || error || '')
-        .replace(/^Error:\s*/, '')
-        .replace(/^[a-z]+(?:_[a-z]+)+:\s+/, '')
-        .trim();
     /**
      * @param {HTMLElement} parent
      * @param {string} tag
@@ -138,7 +133,7 @@
               : 'No other eligible snapshot is installed for this Ruleset and Setting.'),
         );
       } catch (error) {
-        if (request === generation) status(words(error));
+        if (request === generation) status(problem(ownerErrorText(error), error));
       }
     });
     el('versions').addEventListener('change', () => {
@@ -190,7 +185,7 @@
             : 'No changes applied. Resolve these conflicts before previewing again.',
         );
       } catch (error) {
-        if (request === generation) status(words(error));
+        if (request === generation) status(problem(ownerErrorText(error), error));
       }
     });
     el('cancel').addEventListener('click', () => {
@@ -226,14 +221,24 @@
             status(
               `Rules updated. Campaign revision ${receipt.resulting_revision}. Previous versions remain retained.`,
             );
-        } catch {
+        } catch (error) {
           if (campaign() === preview.campaign_id)
-            status('Rules updated. Reopen this campaign to refresh its display. Previous versions remain retained.');
+            status(
+              problem(
+                'Rules updated. Reopen this campaign to refresh its display. Previous versions remain retained.',
+                error,
+              ),
+            );
         }
       } catch (error) {
         // Keep the exact operation identity for an acknowledgement-loss retry.
         if (current(preview.campaign_id, request))
-          status(`${words(error)} Review again if the campaign changed; retry uses the same adoption request.`);
+          status(
+            problem(
+              `${ownerErrorText(error)} Review again if the campaign changed; retry uses the same adoption request.`,
+              error,
+            ),
+          );
       } finally {
         ['load', 'versions', 'preview', 'adopt', 'cancel'].forEach((name) => {
           el(name).disabled = false;

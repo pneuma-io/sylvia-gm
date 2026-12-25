@@ -125,8 +125,10 @@ fn message_box(kind: BoxKind, title: &str, description: impl Into<String>) -> bo
         == rfd::MessageDialogResult::Yes
 }
 
-/// Shows an error box and waits until it is dismissed.
+/// Shows an error box and waits until it is dismissed. There may be no page to show a report in,
+/// so the box gives the issue page's address.
 fn error_box(title: &str, description: impl Into<String>) {
+    let description = format!("{}\n\nReport a problem: {}", description.into(), startup::ISSUE_PAGE);
     message_box(BoxKind::Error, title, description);
 }
 
@@ -653,10 +655,9 @@ fn invoke_handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + 
         commands::campaigns::recover_campaign,
         commands::campaigns::recover_campaign_file,
         commands::diagnostics::export_admin_audit_file,
-        commands::diagnostics::preview_local_report,
+        commands::diagnostics::problem_report,
+        commands::diagnostics::open_issue_page,
         commands::diagnostics::record_local_fault,
-        commands::diagnostics::cancel_local_report,
-        commands::diagnostics::save_local_report,
     ]
 }
 

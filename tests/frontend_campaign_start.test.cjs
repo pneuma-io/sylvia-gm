@@ -3,15 +3,15 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const { webcrypto } = require('node:crypto');
-const { section } = require('./frontend_sources.cjs');
+const { pageDom, section } = require('./frontend_sources.cjs');
 
 for (const homeVisible of [true, false]) {
   test(`Campaign creation failure is visible with Home ${homeVisible ? 'open' : 'closed'}`, async () => {
     const builder = section('  async function startCampaignBuilder(', '  async function beginConstruction()');
     const nodes = {
       'home-view': { hidden: !homeVisible },
-      'session-status-text': { textContent: '' },
-      'home-action-status': { textContent: '', hidden: true },
+      'session-status-text': { textContent: '', insertAdjacentHTML() {} },
+      'home-action-status': { textContent: '', hidden: true, insertAdjacentHTML() {} },
     };
     const notices = [];
     const context = {
@@ -19,10 +19,10 @@ for (const homeVisible of [true, false]) {
       state: { view: homeVisible ? 'home' : 'session', bridge: { create_guided_campaign_draft: async () => {
         throw new Error('Saved campaign could not be verified');
       } } },
-      $: (id) => nodes[id],
       hideConstructionPanel() {},
       newChatModelChoice: () => ({ provider_id: 'provider', model_id: 'model' }),
-      friendlyCommandError: (label, error) => `${label}: ${error.message}`,
+      ...pageDom(),
+      $: (id) => nodes[id],
       window: { alert: (message) => notices.push(message) },
     };
     vm.runInNewContext(section('  function setInlineStatus(', '  function selectedStatus(') + builder, context);
