@@ -129,7 +129,7 @@
           {"at": "did.3.context._effective_advantage", "equals": true, "counts": "attacks_with_advantage"}
         ]
       },
-      {"do": [{"ends_the_turn": true}], "shows": [{"at": "hero.conditions", "equals": []}]}
+      {"do": [{"ends_the_turn": true}, {"ends_the_turn": true}], "shows": [{"at": "hero.conditions", "equals": []}]}
     ]
   },
   "ranger.natures_veil/uses": {
