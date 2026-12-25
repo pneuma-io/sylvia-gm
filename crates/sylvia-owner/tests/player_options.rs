@@ -520,7 +520,7 @@ fn a_pick_that_cannot_be_measured_is_off_alone() {
 }
 
 /// A tool that takes its creature from the turn has none to take before anyone has a turn. What the
-/// Ruleset says about the fight itself is still the reason.
+/// Ruleset says about the fight itself is still the reason, in the words that are for the player.
 #[test]
 fn an_action_of_the_turn_says_the_rulesets_reason_when_nobody_has_a_turn() {
     runtime().block_on(async {
@@ -535,6 +535,8 @@ fn an_action_of_the_turn_says_the_rulesets_reason_when_nobody_has_a_turn() {
     pre_conditions:
     - condition: caller.nerve >= 1
       error: The caller is too shaken.
+    - condition: combat.under_way == true
+      error: No package race is under way.
     - condition: combat.under_way == true
       error: Signals wait for the race. Check input 'caller'.
 ",
