@@ -22,7 +22,7 @@ use sylvia_domain::session::{
     SessionMessageKind, SessionRecord, SessionRecordFields, SessionStatus,
 };
 
-fn table_exists(connection: &Connection, name: &str) -> StoreResult<bool> {
+pub(crate) fn table_exists(connection: &Connection, name: &str) -> StoreResult<bool> {
     Ok(connection
         .query_row("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", [name], |_| Ok(()))
         .optional()?

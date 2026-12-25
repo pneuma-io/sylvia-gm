@@ -31,6 +31,7 @@
 //! words) is unchanged. A No Ruleset campaign commits no mechanics, so its response is released
 //! whole, after `ruleless_play`'s check of the complete response.
 
+use super::decisions::is_ooc;
 use super::round::current_combat_state;
 use super::state::{PresentedPoint, ProviderTurnState, ShownRefusal};
 use super::{TurnEvents, TurnResult};
@@ -45,7 +46,9 @@ use sylvia_base::Json;
 use sylvia_domain::authority::{
     response_blocks_text, CampaignSnapshot, CampaignState, CanonicalEvent, CanonicalEventType,
 };
-use sylvia_domain::session::{SessionMessage, SessionMessageKind};
+use sylvia_domain::session::{
+    ContentKind, SessionMessage, SessionMessageKind, RECORDS_SAVED_ID, RECORDS_UNSAVED_ID,
+};
 
 /// The lines the Ruleset chose for the player that are still to be shown, as paragraphs of one
 /// text: shown in the same words as the beat they follow, since words shown one after another
@@ -85,6 +88,7 @@ pub async fn begin(
 ) -> TurnResult<()> {
     let messages = &input.whole_session.as_deref().unwrap_or(&input.history).messages;
     let interrupted = interrupted_attempts(messages);
+    state.locals.unsaved_replies = unsaved_replies(messages);
     if !events.shows_beats() && interrupted.is_empty() {
         return Ok(());
     }
@@ -109,17 +113,39 @@ pub async fn begin(
     Ok(())
 }
 
-/// The attempts that stopped (Stop, or a failure) before they completed.
+/// The attempts that stopped (Stop, or a failure) before they completed, and the replies that ended
+/// with their records refused ([`super::narration::end_told_reply`]).
 fn interrupted_attempts(messages: &[SessionMessage]) -> BTreeSet<&str> {
     messages
         .iter()
         .filter(|message| message.kind() == SessionMessageKind::Evidence)
-        .map(SessionMessage::content)
-        .filter(|content| {
-            content.get("kind").and_then(Json::as_str) == Some("session_attempt_terminal")
-                && content.get("status").and_then(Json::as_str) == Some("interrupted")
+        .filter_map(|message| {
+            let content = message.content();
+            match message.content_kind()? {
+                ContentKind::SessionAttemptTerminal
+                    if content.get("status")?.as_str() == Some("interrupted") =>
+                {
+                    content.get("attempt_id")?.as_str()
+                }
+                ContentKind::ReplyRecordsUnsaved => content.get("activity")?.get("attempt_id")?.as_str(),
+                _ => None,
+            }
         })
-        .filter_map(|content| content.get("attempt_id").and_then(Json::as_str))
+        .collect()
+}
+
+/// The replies that ended with their records refused and that no later one has recorded.
+fn unsaved_replies(messages: &[SessionMessage]) -> Vec<String> {
+    let of = |kind: ContentKind, prefix: &'static str| {
+        messages
+            .iter()
+            .filter(move |message| message.content_kind() == Some(kind))
+            .filter_map(move |message| message.message_id().strip_prefix(prefix))
+    };
+    let saved: BTreeSet<&str> = of(ContentKind::ReplyRecordsSaved, RECORDS_SAVED_ID).collect();
+    of(ContentKind::ReplyRecordsUnsaved, RECORDS_UNSAVED_ID)
+        .filter(|reply| !saved.contains(reply))
+        .map(str::to_owned)
         .collect()
 }
 
@@ -209,6 +235,9 @@ pub async fn after_carried_out_batch(
     if !blocks.is_empty() {
         if let Some(text) = take_outcome_text(state) {
             blocks.push(object(vec![("kind", json!("narration")), ("text", json!(text))]));
+        }
+        if blocks.iter().any(is_ooc) {
+            state.locals.ooc_answer_shown = true;
         }
         let listed = Json::from(blocks.clone());
         let text = response_blocks_text(&listed).map_err(domain_error)?;

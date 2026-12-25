@@ -70,6 +70,10 @@ const ERROR_CODES: &[&str] = &[
     // A tool result longer than Claude Code gives the GM as text.
     "provider_result_over_limit",
     "context_compaction_failed",
+    // A reply told to its end that its record refused to end.
+    "reply_not_ended",
+    // A reply that ended without an answer to the player's out-of-character message.
+    "ooc_answer_not_given",
     "stale_character",
     "display_load_cancelled",
     "other_rejection",

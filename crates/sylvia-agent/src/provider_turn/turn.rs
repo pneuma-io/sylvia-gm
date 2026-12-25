@@ -17,20 +17,20 @@ use super::actor::{execute_required_transition, leave_gm_actor_turn, run_require
 use super::beats;
 use super::decisions::{
     actor_decision_can_be_requested, buffered_narration_is_settled, campaign_file_must_be_settled,
-    campaign_file_needs_narration, held_campaign_file_narration_is_needed,
-    narration_needs_private_correction, narration_repeats_previous_player_response,
+    campaign_file_needs_narration, held_campaign_file_narration_is_needed, is_ooc,
+    narration_needs_private_correction, narration_repeats_previous_player_response, ooc_answer_is_owed,
     required_tool_call_is_missing, required_tool_correction_was_abandoned, required_transition_can_run,
     round_closes_the_response, round_needs_gm_decision, round_needs_player_intent_resolution,
     settled_disposition_still_owes_ooc_acknowledgement, shown_closing_completes_the_turn,
     tool_round_can_release_narration, tool_round_needs_correction,
 };
-use super::mistakes::{ask_player, AfterMistake, Mistake, CORRECTIONS};
+use super::mistakes::{ask_player, asked_player_about, AfterMistake, Mistake, ASKS_THE_PLAYER, CORRECTIONS};
 use super::narration;
 use super::round::{prepare_provider_round, prepare_round_catalog, stream_provider_round};
-use super::state::{ProviderTurnState, ShownRefusal};
+use super::state::{ProviderTurnState, ShownRefusal, TurnObligations, REFUSED_ACTION};
 use super::tool_batch::{execute_tool_batch, prepare_tool_batch, reconcile_tool_batch};
-use super::tool_checks::{retry_rejected_tool_call, REFUSED_AFTER_SHOWN, RULESET_REFUSAL};
-use super::{TurnEvents, TurnResult};
+use super::tool_checks::{retry_rejected_tool_call, ANSWER_OWED, REFUSED_AFTER_SHOWN, RULESET_REFUSAL};
+use super::{TurnEvents, TurnFailure, TurnResult};
 use crate::json_map::object;
 use crate::provider_session::campaign_file::{
     campaign_file_arguments_establish_changes, validated_raw_response_blocks,
@@ -250,7 +250,8 @@ pub async fn prepare_turn_recovery(
             saved_results.push(json!({"action_id": event.action_id, "tool_result": tool_result}));
         }
         let facts = json::dumps(&Json::Array(saved_results), Dump::WIRE.ascii(false));
-        state.locals.messages.push(system(format!("{}{facts}", text("redirected_continuation"))));
+        let went_on = if direct_response { "pressed_action_continuation" } else { "redirected_continuation" };
+        state.locals.messages.push(system(format!("{}{facts}", text(went_on))));
         if let Some(name) = left {
             state.locals.messages.push(system(text("left_gm_actor_turn").replace("{actor_name}", &name)));
         }
@@ -608,7 +609,8 @@ pub fn resume_exchange_results(state: &mut ProviderTurnState) -> CodedResult<()>
                 state.progress.campaign_file_commit_in_exchange = true;
             }
             state.progress.campaign_file_disposition_in_exchange = true;
-            if state.locals.buffered_narration.is_some() {
+            state.locals.closing_words_shown = result.get(ANSWER_OWED) == Some(&json!(true));
+            if state.locals.buffered_narration.is_some() || state.locals.closing_words_shown {
                 state.obligations.buffered_narration_needs_disposition = false;
                 state.obligations.campaign_file_narration_pending = false;
             } else {
@@ -631,7 +633,8 @@ pub fn resume_exchange_results(state: &mut ProviderTurnState) -> CodedResult<()>
             state.obligations.buffered_narration_needs_disposition = false;
         }
     }
-    if settled_disposition_still_owes_ooc_acknowledgement(state) {
+    if state.locals.buffered_narration.is_some() && settled_disposition_still_owes_ooc_acknowledgement(state)
+    {
         return Err(invalid("Persisted OOC turn response omits its acknowledgement"));
     }
     let held =
@@ -658,6 +661,20 @@ fn only_definitions_delivered(state: &ProviderTurnState) -> bool {
             results.get(call_id).and_then(|result| result.get("code")).and_then(Json::as_str)
                 == Some(crate::tool_loader::UNREAD_CODE)
         })
+}
+
+/// A game call refused after the closing scene may be something the scene told. The Campaign File
+/// update names its own collections.
+fn note_refused_action(state: &mut ProviderTurnState) {
+    let locals = &mut state.locals;
+    let refused = locals
+        .required_tool_failures
+        .iter()
+        .filter_map(|id| locals.mechanics_tool_names.get(id))
+        .any(|name| !is_campaign_file_tool(name));
+    if locals.closing_words_shown && refused && !locals.unsaved.iter().any(|name| name == REFUSED_ACTION) {
+        locals.unsaved.push(REFUSED_ACTION.into());
+    }
 }
 
 /// Asks the provider to release its between-request state unless the turn ended narrated.
@@ -699,7 +716,92 @@ async fn provider_events(
     events: &mut dyn TurnEvents,
 ) -> TurnResult<()> {
     let mut state = ProviderTurnState::default();
-    let state = &mut state;
+    match play_rounds(adapter, input, turn_id, &mut state, events).await {
+        // The player has the whole reply: records the GM couldn't put right don't undo it.
+        Err(TurnFailure::Coded(error))
+            if state.locals.closing_words_shown && error.code == ASKS_THE_PLAYER =>
+        {
+            let mistake = asked_player_about(&error);
+            narration::end_told_reply(&mut state, mistake, turn_id, events).await?;
+        }
+        outcome => outcome?,
+    }
+    if state.locals.closing_words_shown && ooc_answer_is_owed(&state) {
+        return answer_after_the_scene(adapter, input, turn_id, &mut state, events).await;
+    }
+    Ok(())
+}
+
+/// The player has the whole reply, and nothing in it answers what they wrote out of character: get
+/// that answer and show it after the scene. The reply is told either way, so a provider that fails
+/// here, or gives no answer within the limit of mistakes, only leaves the answer out.
+async fn answer_after_the_scene(
+    adapter: &Arc<ProviderSessionAdapter>,
+    input: &SessionProviderInput,
+    turn_id: &str,
+    state: &mut ProviderTurnState,
+    events: &mut dyn TurnEvents,
+) -> TurnResult<()> {
+    // The answer may have come with a disposition that was refused.
+    let held = state
+        .locals
+        .buffered_raw_response_blocks
+        .take()
+        .filter(|blocks| !blocks.is_empty() && blocks.iter().all(is_ooc));
+    if let Some(blocks) = held {
+        return narration::show_ooc_answer(blocks, events).await;
+    }
+    match ask_for_the_answer(adapter, input, turn_id, state, events).await {
+        Ok(true) => narration::record_final_narration(state, input, events).await,
+        Err(error) if input.control.cancelled() => Err(error),
+        Ok(false) | Err(_) => {
+            sylvia_provider::log::warning_code(sylvia_provider::log::ANSWER_NOT_GIVEN);
+            Ok(())
+        }
+    }
+}
+
+/// Ask for the out-of-character answer alone, as the turn's narration. `false` when none came
+/// within the limit.
+async fn ask_for_the_answer(
+    adapter: &Arc<ProviderSessionAdapter>,
+    input: &SessionProviderInput,
+    turn_id: &str,
+    state: &mut ProviderTurnState,
+    events: &mut dyn TurnEvents,
+) -> TurnResult<bool> {
+    state.obligations = TurnObligations { campaign_file_narration_pending: true, ..Default::default() };
+    state.locals.buffered_narration = None;
+    state.locals.buffered_response_blocks = None;
+    state.locals.answering_ooc = true;
+    state.mistakes.clear();
+    loop {
+        prepare_round_catalog(adapter, state, input, turn_id).await?;
+        prepare_provider_round(adapter, state, input, turn_id).await?;
+        input.control.progress.set_closing(true);
+        state.locals.current_application_controls.push(system(text("owed_answer").to_owned()).message);
+        stream_provider_round(adapter, state, input, turn_id, events).await?;
+        let answer = adapter.filter_private_deliberation(&state.locals.assistant_text.concat());
+        if state.locals.assemblies.is_empty()
+            && !sylvia_base::text::strip(&answer).is_empty()
+            && !contains_serialized_tool_call(&answer)
+        {
+            state.locals.narration = answer;
+            return Ok(true);
+        }
+        if let AfterMistake::AskPlayer = state.mistakes.record() {
+            return Ok(false);
+        }
+    }
+}
+
+async fn play_rounds(
+    adapter: &Arc<ProviderSessionAdapter>,
+    input: &SessionProviderInput,
+    turn_id: &str,
+    state: &mut ProviderTurnState,
+    events: &mut dyn TurnEvents,
+) -> TurnResult<()> {
     prepare_turn_recovery(adapter, state, input, events).await?;
     restore_saved_turn_progress(state, input)?;
     resume_exchange_results(state)?;
@@ -733,6 +835,10 @@ async fn provider_events(
     }
     state.progress.sequence_execution_stopped = stopped;
     beats::begin(adapter, state, input, events).await?;
+    if shown_closing_completes_the_turn(state) {
+        // The stopped reply had told its story and recorded it.
+        return Ok(());
+    }
     loop {
         prepare_round_catalog(adapter, state, input, turn_id).await?;
         if required_transition_can_run(state) {
@@ -855,6 +961,7 @@ async fn provider_events(
             let attempt = if only_definitions_delivered(state) {
                 None
             } else {
+                note_refused_action(state);
                 let mistake = if state.progress.ruleset_failed {
                     Mistake::RulesetFailure
                 } else {
@@ -880,9 +987,15 @@ async fn provider_events(
         // Every call of this batch was carried out, so a correction an earlier round owed is made.
         state.obligations.pending_failed_tool_call = false;
         beats::after_carried_out_batch(adapter, state, events).await?;
+        if state.progress.campaign_file_disposition_in_exchange {
+            narration::record_unsaved_replies(state, turn_id, events).await?;
+        }
         if tool_round_can_release_narration(state) {
             let text = state.locals.buffered_narration.clone().unwrap_or_default();
             let response_blocks = state.locals.buffered_response_blocks.clone();
+            if response_blocks.iter().flatten().any(is_ooc) {
+                state.locals.ooc_answer_shown = true;
+            }
             return events.emit(ProviderEvent::Talk { text, response_blocks, response_id: None }).await;
         }
         if shown_closing_completes_the_turn(state) {

@@ -77,9 +77,17 @@ str_enum! {
         PlayerActionResponse = "player_action_response",
         PlayerActionResponseRetry = "player_action_response_retry",
         ProviderMechanicsActionContract = "provider_mechanics_action_contract",
+        ReplyRecordsSaved = "reply_records_saved",
+        ReplyRecordsUnsaved = "reply_records_unsaved",
         SessionAttemptTerminal = "session_attempt_terminal",
     }
 }
+
+/// The message id of [`ContentKind::ReplyRecordsUnsaved`] evidence, before its reply's identity.
+pub const RECORDS_UNSAVED_ID: &str = "reply-records-unsaved-";
+/// The same for the [`ContentKind::ReplyRecordsSaved`] evidence that answers it, with the same
+/// reply's identity.
+pub const RECORDS_SAVED_ID: &str = "reply-records-saved-";
 
 fn value(message: &str) -> DomainError {
     DomainError::value(message)

@@ -43,7 +43,9 @@ use sylvia_domain::authority::{
 };
 use sylvia_domain::json_read::python_text;
 use sylvia_domain::provider_records::ProviderPrivateRecord;
-use sylvia_domain::session::{SessionContext, SessionMessage, SessionMessageKind, SessionRecord};
+use sylvia_domain::session::{
+    ContentKind, SessionContext, SessionMessage, SessionMessageKind, SessionRecord,
+};
 use sylvia_provider::BoxFuture;
 
 mod builder;
@@ -202,6 +204,17 @@ fn owner_failure(error: AuthorityFailure) -> SessionFailure {
     failure(error.into_coded())
 }
 
+/// What the player reads when the owner refuses to end a reply: its own reasons are about its
+/// records, so they go to the log as a code. The unwind saves the words the reply still held.
+fn ending_failure(error: AuthorityFailure) -> SessionFailure {
+    let error = error.into_coded();
+    if !is_command_rejected(&error) && error.code != "idempotency_conflict" {
+        return failure(error);
+    }
+    sylvia_provider::log::warning_code(sylvia_provider::log::REPLY_NOT_ENDED);
+    failure(rejected("The Game Master's reply was cut off. Everything up to here is saved."))
+}
+
 /// The message's content holds `value` as text under `key`.
 fn content_is(message: &SessionMessage, key: &str, value: &str) -> bool {
     message.content().get(key).and_then(Json::as_str) == Some(value)
@@ -289,7 +302,8 @@ pub fn resolve_interruption_basis(
     interruption: &NarrationInterruption,
 ) -> CodedResult<SessionMessage> {
     let replacement = context.messages.iter().find(|message| {
-        message.kind() == SessionMessageKind::User
+        (message.kind() == SessionMessageKind::User
+            || message.content_kind() == Some(ContentKind::PlayerActionResponse))
             // `content.get("attempt_id") == interruption.resolving_retry_id`: a missing id equals `None`.
             && message.content().get("attempt_id").cloned().unwrap_or(Json::Null) == json!(interruption.resolving_retry_id)
             && content_is(message, "redirect_interruption_id", &interruption.interruption_id)
