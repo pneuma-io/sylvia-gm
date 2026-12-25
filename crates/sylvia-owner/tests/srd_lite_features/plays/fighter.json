@@ -24,7 +24,7 @@
     "hero": {"level": 10},
     "fight": true,
     "initiative": [19, 18, 1],
-    "rolls": [[20, 2], [20, 1], [20, 2], [20, 1], [20, 2], [20, 1]],
+    "rolls": [[20, 2], [20, 2], [20, 1], [20, 2], [20, 2], [20, 1], [20, 2], [20, 2], [20, 1]],
     "steps": [
       {
         "do": [{"attacks": {"weapon": "greatsword", "ability": "strength", "mode": "melee"}}],
@@ -39,7 +39,11 @@
         ]
       },
       {
-        "do": [{"ends_the_turn": true}, {"ends_the_turn": true}, {"attacks": {"weapon": "greatsword", "ability": "strength", "mode": "melee"}}],
+        "do": [
+          {"ends_the_turn": true},
+          {"ends_the_turn": true},
+          {"attacks": {"weapon": "greatsword", "ability": "strength", "mode": "melee"}}
+        ],
         "asks": true,
         "shows": [{"at": "answered.choice.choice_id", "equals": "srd-heroic-inspiration"}]
       },
@@ -51,7 +55,11 @@
         ]
       },
       {
-        "do": [{"ends_the_turn": true}, {"ends_the_turn": true}, {"attacks": {"weapon": "greatsword", "ability": "strength", "mode": "melee"}}],
+        "do": [
+          {"ends_the_turn": true},
+          {"ends_the_turn": true},
+          {"attacks": {"weapon": "greatsword", "ability": "strength", "mode": "melee"}}
+        ],
         "asks": true,
         "shows": [{"at": "answered.choice.choice_id", "equals": "srd-heroic-inspiration"}]
       },
@@ -65,7 +73,11 @@
     ]
   },
   "fighter.champion.survivor/death-save-18": {
-    "hero": {"level": 18, "max_hp": 1, "state": {"hp": 0, "bloodied": true, "conditions": ["unconscious", "prone"]}},
+    "hero": {
+      "level": 18,
+      "max_hp": 1,
+      "state": {"hp": 0, "bloodied": true, "conditions": ["unconscious", "prone"]}
+    },
     "fight": true,
     "initiative": [19, 18, 1],
     "rolls": [[20, 18], [20, 5]],
@@ -92,13 +104,25 @@
     ]
   },
   "fighter.champion.survivor/rally": {
-    "hero": {"level": 18, "abilities": {"constitution": 16}, "max_hp": 164, "state": {"hp": 82, "bloodied": true}},
+    "hero": {
+      "level": 18,
+      "abilities": {"constitution": 16},
+      "max_hp": 164,
+      "state": {"hp": 82, "bloodied": true}
+    },
     "fight": true,
     "initiative": [19, 18, 1],
-    "steps": [{"shows": [{"at": "hero.hp", "book": "hp"}, {"at": "hero.hp", "above": 82, "book": "healed"}]}]
+    "steps": [
+      {"shows": [{"at": "hero.hp", "book": "hp"}, {"at": "hero.hp", "above": 82, "book": "healed"}]}
+    ]
   },
   "fighter.champion.survivor/not-bloodied": {
-    "hero": {"level": 18, "abilities": {"constitution": 16}, "max_hp": 164, "state": {"hp": 83, "bloodied": false}},
+    "hero": {
+      "level": 18,
+      "abilities": {"constitution": 16},
+      "max_hp": 164,
+      "state": {"hp": 83, "bloodied": false}
+    },
     "fight": true,
     "initiative": [19, 18, 1],
     "steps": [{"shows": [{"at": "hero.hp", "above": 83, "book": "healed"}]}]

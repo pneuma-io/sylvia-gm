@@ -28,7 +28,8 @@
 //! Saving Throw as their turn begins, without being asked, so a play of one only looks at them.
 //!
 //! A step may be `{"answer": "use", "shows": [...]}`, the player's answer to the question the
-//! step before ended on (`"asks": true`), or `{"press": "tireless", "shows": [...]}`, the player's
+//! step before ended on (`"asks": true`; the action runs again from its start with the answer, so
+//! `rolls` lists the dice before the question twice), or `{"press": "tireless", "shows": [...]}`, the player's
 //! own button on the character panel. A feature that asks for picks is given them:
 //! `{"use": {"font_of_magic": {"slot_level": 3}}}`, or `"picks": {"slot_level": 3}` beside `press`.
 
