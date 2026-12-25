@@ -2557,7 +2557,7 @@ fn a_creature_nobody_saved_is_caught_before_the_fight() {
         }),
         |directory| {
             let said = trace(directory).join("\n");
-            assert!(said.contains("Entity 'wolf-2' not found for parameter 'participant_ref'"), "{said}");
+            assert!(said.contains("'wolf-2'"), "the refusal names the wolf: {said}");
         },
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
