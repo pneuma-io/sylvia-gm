@@ -55,6 +55,7 @@ effect_kinds! {
     ApplyAbilityDamage = "apply_ability_damage",
     ApplyCondition = "apply_condition",
     ApplyDamage = "apply_damage",
+    Attempt = "attempt",
     Call = "call",
     ClockCreate = "clock_create",
     ClockTick = "clock_tick",
@@ -102,6 +103,28 @@ impl EffectKind {
     pub fn parse(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|kind| kind.name() == name)
     }
+
+    /// Whether a look may run the step: a check before an action (a deterministic preflight), or the
+    /// `do` steps of an `attempt`.
+    pub fn only_looks(self) -> bool {
+        matches!(
+            self,
+            Self::Set
+                | Self::Require
+                | Self::Call
+                | Self::Condition
+                | Self::Attempt
+                | Self::ForEach
+                | Self::Sort
+                | Self::ListPush
+                | Self::ListPop
+                | Self::TableLookup
+                | Self::SpatialQuery
+                | Self::Moment
+                | Self::Feature
+                | Self::Period
+        )
+    }
 }
 
 const EFFECT_NAMES: [&str; EffectKind::ALL.len()] = {
@@ -135,7 +158,7 @@ pub const VALID_TRIGGERS: &[&str] = &[
     "on_death",
 ];
 
-pub(super) const BRANCHES: [&str; 4] = ["on_true", "on_false", "do", "consequence"];
+pub(super) const BRANCHES: [&str; 5] = ["on_true", "on_false", "do", "consequence", "on_refusal"];
 
 pub(super) fn is_effect_key(key: &Data) -> bool {
     matches!(key, Data::Str(text) if VALID_EFFECT_KEYS.contains(&text.as_str()))

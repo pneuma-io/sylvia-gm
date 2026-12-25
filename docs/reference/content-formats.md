@@ -77,6 +77,66 @@ Its first and last points retain the actor position and requested destination, i
 elevation. Full-scene execution can take a different route without exposing hidden creatures
 in advance.
 
+The grid `path` query leads to a `goal` cell. For a creature that must run from something, give
+`away_from` and `max_cost` in its place, and the path leads as far from that point as so much
+movement, in cells, allows. A creature with nowhere farther to go gets its own cell back. The
+ruleset then walks it there with its own movement rules:
+
+```yaml
+- spatial_query:
+    scene: state.scene
+    operation: path
+    query:
+      map_id: '{_scene.map.id}'
+      start: '{_runner_cell}'
+      away_from: '{_feared_point}'
+      max_cost: '{_cells_of_movement}'
+      never_nearer: true
+      moving_radius: '{_runner_radius}'
+      circles: '{_other_creatures}'
+      exclude_entity_ids: '{_creature_ids}'
+      allow_diagonal: true
+      corner_policy: forbid_cutting
+      include_entities: true
+      moving_entity_id: '{_runner_id}'
+      max_steps: 10000
+  store_as: _way
+```
+
+`never_nearer`, the spaces and `exclude_entity_ids` are optional. With `never_nearer` no step comes
+closer to the point, even to get farther later. `moving_radius` and `circles` are the creatures'
+spaces of a `circle_route` query: the runner passes through a creature that is not `blocking`, but
+never stops inside one. `exclude_entity_ids` lists the bodies that don't fill their cells, so that a
+creature counts by its space alone. The cells of the answer are the places it may stop, in order.
+Its position in each is where it stands now, moved by whole cells.
+
+An `attempt` step is a look partway through an action. It asks whether the rules allow something and
+does something else when they don't, so what a creature does by itself can't stop its turn:
+
+```yaml
+- attempt:
+    do:
+    - call: check_the_way
+      params: {creature_id: '{_runner_id}', destination: '{_place}'}
+    - set: {field: _clear, value: true}
+    on_refusal:
+    - set: {field: _clear, value: false}
+- call: move_creature
+  params: {creature_id: '{_runner_id}', destination: '{_place}'}
+  condition: _clear == true
+```
+
+The `do` steps, and those of every tool they call, may use only what a check before an action may
+use: `set`, `require`, `call`, `condition`, `for_each`, `sort`, `list_push`, `list_pop`,
+`table_lookup`, `spatial_query`, `moment`, `feature`, `period` and another `attempt`. Rolls, damage, questions, clocks and moves
+come after the attempt. The ruleset check reports any other step written in `do`, and a call to a
+tool that always runs one; a tool that runs one only sometimes fails the action when it does.
+
+When a `require` or an opening condition refuses, everything the `do` steps set goes back and the
+steps of `on_refusal` run. `on_refusal` is optional. When nothing refuses, what they set stands. A
+mistake in the ruleset, a wrong input among them, fails the action as anywhere else. The steps count
+towards the action's limit whether or not they stand, so try a fixed, small number of times.
+
 The runtime admission and Lite builder limits are 501,000 structural nodes. The additional
 1,000 nodes accommodate route declarations above the retained 499,980-node package; depth,
 member, byte and per-action execution limits are unchanged.

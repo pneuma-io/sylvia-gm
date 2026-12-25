@@ -132,12 +132,13 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "package_runtime",
-            "0c79b84df7e2e52a19d99af9f7d1898fb08e5650f39d20d87545fefdbb7c048d",
+            "2b8768e2c821f172aa804add40702b7b2ad0a1b055c21c3313167b110d24fdb7",
             "VD11: a runtime may declare action_guarantees (#291); VD16: the play_effect step (#917); \
              VD18: a runtime may declare character_building (#1158); VD19: state kinds and a parameter's kind (#1152); \
              VD20: a precondition's reason (#1152); \
              VD21: resources and what a tool spends (#1152); VD22: when a payment applies, a list of refills (#1152); \
              VD23: the turn starts (#1152); VD24: a tool may say it costs nothing (#1152); \
+             a step that may be refused (docs/rust-port/differences/a-refused-step-can-be-undone.md); \
              what characters have (docs/rust-port/differences/features-are-declared-as-data.md); \
              features that are used (docs/rust-port/differences/features-can-be-used.md); \
              a tool may be refused whole, and value_or (docs/rust-port/differences/action-refused-whole.md, \
@@ -166,7 +167,7 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "ruleset_source",
-            "dc50ac4cd58568882a8d1da6d86b62e58686c175a10a14e714f1d4eb6b088b14",
+            "5c68e84aecf83396d8f1c1d4858b6c71067857b0eabcd20c8c65548c404b0f6d",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
              VD16: the play_effect step (#917); VD17: the effects section (#917); VD19: state kinds and a parameter's kind (#1152); \
              VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
@@ -174,6 +175,7 @@ fn catalogue_matches_python_bytes() {
              VD23: a source may declare the action guarantees, among them the turn starts (#1152); \
              VD24: a tool may say it costs nothing (#1152); \
              what a version changes for the player (docs/rust-port/differences/update-says-what-changes.md); \
+             a step that may be refused (docs/rust-port/differences/a-refused-step-can-be-undone.md); \
              what characters have (docs/rust-port/differences/features-are-declared-as-data.md); \
              features that are used (docs/rust-port/differences/features-can-be-used.md); \
              a control asks for its picks (docs/rust-port/differences/a-button-asks-for-its-picks.md); \

@@ -2934,6 +2934,7 @@
       "apply_ability_damage",
       "apply_condition",
       "apply_damage",
+      "attempt",
       "call",
       "clock_create",
       "clock_tick",

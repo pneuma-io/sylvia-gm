@@ -91,6 +91,7 @@
      "advance_time",
      "aoe",
      "apply_condition",
+     "attempt",
      "call",
      "clock_create",
      "clock_tick",
@@ -292,6 +293,10 @@
      "collection",
      "as",
      "do"
+    ],
+    "attempt": [
+     "do",
+     "on_refusal"
     ],
     "sort": [
      "collection",

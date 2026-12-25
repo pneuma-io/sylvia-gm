@@ -71,6 +71,17 @@ pub struct SpatialBridge {
     effects_unavailable: bool,
 }
 
+/// What the spatial part held when an `attempt` step began, all but its engines: a map only ever moves
+/// on to a later revision, so going back means building them again from the saved scene.
+pub struct HeldSpatial {
+    recorded: HashSet<(String, String)>,
+    private: HashSet<String>,
+    evidence: usize,
+    query_results: HashMap<(String, String, bool, Vec<u8>), JsonMap>,
+    state_parameters: IndexMap<String, String>,
+    aggregates: IndexMap<String, Vec<String>>,
+}
+
 impl std::fmt::Debug for SpatialBridge {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
@@ -99,6 +110,28 @@ impl SpatialBridge {
             }
         }
         Ok(&mut self.engines[scene_path])
+    }
+
+    pub(super) fn hold(&self) -> HeldSpatial {
+        HeldSpatial {
+            recorded: self.recorded.clone(),
+            private: self.private.clone(),
+            evidence: self.evidence.len(),
+            query_results: self.query_results.clone(),
+            state_parameters: self.state_parameters.clone(),
+            aggregates: self.aggregates.clone(),
+        }
+    }
+
+    /// Goes back to what it held then: what was proved since is gone with the steps that asked for it.
+    pub(super) fn put_back(&mut self, held: HeldSpatial) {
+        self.engines.clear();
+        self.recorded = held.recorded;
+        self.private = held.private;
+        self.evidence.truncate(held.evidence);
+        self.query_results = held.query_results;
+        self.state_parameters = held.state_parameters;
+        self.aggregates = held.aggregates;
     }
 
     fn record_evidence(&mut self, operation: &str, query: &Json, result: &JsonMap) -> Result<(), ExecError> {

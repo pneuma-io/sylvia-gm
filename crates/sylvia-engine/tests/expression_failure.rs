@@ -230,6 +230,22 @@ fn a_tool_that_declares_it_is_refused_whole() {
 
 /// A value kept in one of the rule's own names refuses when a step reads that name, in the rule or in
 /// the one that called it, and not before.
+/// An `attempt` takes its steps back, never what they couldn't work out.
+#[test]
+fn an_attempt_hides_no_gap() {
+    let unknown_port = "definitions.home_ports['Heron']";
+    let no = json!({"require": {"condition": "mood == 'wild'", "error": "The sea is calm."}});
+    let on_the_gap =
+        json!({"require": {"condition": format!("{unknown_port} == 'Saltmouth'"), "error": "No berth."}});
+    let attempt = |steps: Json| json!([{"attempt": {"do": steps, "on_refusal": [set("_out", "mood")]}}]);
+    for steps in [json!([set("combat.berth", unknown_port), no]), json!([on_the_gap])] {
+        let strict = json!({
+            "failed_values": "refuse", "parameters": [{"name": "mood"}], "effects": attempt(steps),
+        });
+        refused(json!({"hail": strict}), unknown_port);
+    }
+}
+
 #[test]
 fn a_gap_nothing_reads_refuses_no_action() {
     let gap = set("_berth", "definitions.home_ports['Heron']");
