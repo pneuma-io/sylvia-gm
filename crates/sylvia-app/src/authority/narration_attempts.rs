@@ -29,7 +29,7 @@ use sylvia_domain::session::{SessionContext, SessionMessageKind};
 use sylvia_domain::value_ops::py_type_name;
 use sylvia_domain::DomainError;
 use sylvia_store::interruptions::{new_interruption_id, NarrationSegment};
-use sylvia_store::StoreHandle;
+use sylvia_store::{AuthorityStore, StoreError, StoreHandle, StoreResult};
 
 type Key = (String, String);
 
@@ -475,26 +475,15 @@ async fn complete_attempt(
                     attempt.ordinal += 1;
                     attempt.buffer.clear();
                 })?;
-            } else if let Some(last_action_id) = last_action_id {
+            } else {
                 let (campaign, retry) = (campaign_id.to_owned(), attempt_id.to_owned());
                 store
                     .call(move |store| {
-                        let snapshot = store.snapshot(&campaign)?;
-                        let Some(last) = snapshot
-                            .events
-                            .iter()
-                            .rev()
-                            .find(|event| event.action_id.as_deref() == Some(last_action_id.as_str()))
-                        else {
-                            return Err(sylvia_store::StoreError::from(DomainError::command_rejected(
-                                "Retry action result is unavailable",
-                            )));
-                        };
-                        store.resolve_interruption(&campaign, &interruption_id, &retry, last.sequence)
+                        let sequence =
+                            last_saved_of(store, &campaign, &interruption_id, &retry, last_action_id)?;
+                        store.resolve_interruption(&campaign, &interruption_id, &retry, sequence)
                     })
                     .await?;
-            } else {
-                return Err(rejected("A successful Retry must produce TALK or an action result"));
             }
         }
     }
@@ -517,6 +506,40 @@ async fn complete_attempt(
                 .collect())
         })
         .await?)
+}
+
+/// The event that ends an unfinished turn for the attempt `retry` that carried it on, when the
+/// attempt has no words left to save: the unfinished turn's own last action when the attempt
+/// committed nothing after it, else the attempt's last words, which the player has already read
+/// (a closing scene shown before the turn's records, words before a tool call).
+fn last_saved_of(
+    store: &AuthorityStore,
+    campaign_id: &str,
+    interruption_id: &str,
+    retry: &str,
+    last_action_id: Option<String>,
+) -> StoreResult<i64> {
+    let events = store.snapshot(campaign_id)?.events;
+    let rejected = |message: &str| StoreError::from(DomainError::command_rejected(message));
+    let by_action = match &last_action_id {
+        None => None,
+        Some(action) => Some(
+            events
+                .iter()
+                .rev()
+                .find(|event| event.action_id.as_deref() == Some(action.as_str()))
+                .ok_or_else(|| rejected("Retry action result is unavailable"))?,
+        ),
+    };
+    let words = events
+        .iter()
+        .rev()
+        .find(|event| event.attempt_id.as_deref() == Some(retry))
+        .filter(|event| event.event_type == CanonicalEventType::Talk);
+    let stopped_after = store.interruption(campaign_id, interruption_id)?.last_action_id;
+    let last =
+        if by_action.is_some() && last_action_id == stopped_after { by_action } else { words.or(by_action) };
+    Ok(last.ok_or_else(|| rejected("A successful Retry must produce TALK or an action result"))?.sequence)
 }
 
 /// Start the attempt's grace, once; the deadline.
@@ -770,6 +793,10 @@ pub async fn redirect_narration(
     let Some(Json::String(attempt_id)) = content.get("attempt_id") else {
         return Err(rejected("Replacement input requires an attempt identity"));
     };
+    let kind = match content.get("kind").and_then(Json::as_str).and_then(ContentKind::parse) {
+        Some(ContentKind::PlayerActionResponse) => SessionMessageKind::Evidence,
+        _ => SessionMessageKind::User,
+    };
     let (session_id, message_id, content, record, attempt_id) = (
         session_id.to_owned(),
         message_id.to_owned(),
@@ -779,7 +806,7 @@ pub async fn redirect_narration(
     );
     store
         .call(move |store| {
-            store.redirect_interruption(&session_id, &message_id, &content, &record, &attempt_id)
+            store.redirect_interruption(&session_id, &message_id, kind, &content, &record, &attempt_id)
         })
         .await?;
     Ok(interruption)
@@ -1046,7 +1073,8 @@ pub fn can_redirect_interruption(interruption: &NarrationInterruption, context: 
             let stopped = message.content_kind() == Some(ContentKind::SessionAttemptTerminal)
                 && content.get("attempt_id") == Some(&Json::from(interruption.failed_attempt_id.as_str()))
                 && content.get("failure_category") == Some(&Json::from("user_cancelled"));
-            let redirected = message.kind() == SessionMessageKind::User
+            let redirected = (message.kind() == SessionMessageKind::User
+                || message.content_kind() == Some(ContentKind::PlayerActionResponse))
                 && text(content, "redirect_interruption_id").as_deref()
                     == Some(interruption.interruption_id.as_str())
                 && equals_optional(content.get("attempt_id"), interruption.resolving_retry_id.as_deref());
