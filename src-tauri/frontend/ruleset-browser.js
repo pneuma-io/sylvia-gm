@@ -13,6 +13,7 @@
     'refreshBuilderChats',
   ]);
   const { panelIdentifierLabel } = lateBound('SylviaGamePanels', ['panelIdentifierLabel']);
+  const { renderSavedCharacters } = lateBound('SylviaSavedCharacters', ['renderSavedCharacters']);
   const { refreshLorebookLibrary, renderLorebookLibrary } = lateBound('SylviaLorebooks', [
     'refreshLorebookLibrary',
     'renderLorebookLibrary',
@@ -195,8 +196,9 @@
   }
   /** @param {string | null} [preferredCandidateId] */
   async function refreshRulesetBrowser(preferredCandidateId = null) {
-    // The player's lorebooks are on the same page; without the library, those already read stay listed.
-    void refreshLorebookLibrary().catch(renderLorebookLibrary);
+    // The player's characters and lorebooks are on the same page, read once for both. Without the
+    // library, those already read stay listed.
+    void refreshLorebookLibrary().catch(renderLorebookLibrary).finally(renderSavedCharacters);
     if (!state.bridge || typeof state.bridge.package_candidates !== 'function') return;
     resetRulesetBrowser('Loading installed rulesets…');
     const candidateSelect = $('ruleset-candidate-select');

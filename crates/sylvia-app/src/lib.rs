@@ -31,6 +31,7 @@ mod card_shape;
 pub mod character_building;
 pub mod character_card_import;
 pub mod character_chat;
+pub mod character_deletion;
 pub mod character_profiles;
 pub mod character_rules;
 mod common;

@@ -253,7 +253,7 @@
       node('character-chat-face').innerHTML = characterFace(current.character.name, current.character.portrait);
       node('character-chat-name').textContent = current.character.name;
       node('character-chat-summary').textContent = current.card_available
-        ? current.character.summary || ''
+        ? characterSummary(current.character)
         : 'This character card is no longer in your library. You can read this chat, but not continue it.';
       const log = node('character-chat-log');
       log.replaceChildren(...current.messages.map((message) => messageItem(message.role, message.text)));

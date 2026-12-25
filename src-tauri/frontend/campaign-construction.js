@@ -1990,6 +1990,23 @@
     if (isNoRuleset() && !$('no-ruleset-player').options.length) renderNoRulesetPartyOptions();
     updateCampaignLorebooks();
   }
+  /**
+   * Go back to the party step when the library lacks a character chosen in the saved answers.
+   * Those answers name it, so the campaign couldn't start until the party is chosen again.
+   */
+  async function checkPartyIsSaved() {
+    const party = state.constructionAnswers.participants?.value;
+    if (!isNoRuleset() || !party || $('construction-panel').hidden) return;
+    const saved = new Set(characterCards().map((/** @type {JsonRecord} */ card) => card.id));
+    const chosen = [party.player_character_id, ...(party.companion_ids || [])].filter(Boolean);
+    if (chosen.every((id) => saved.has(id))) return;
+    if (constructionStepIds.indexOf(currentConstructionStepId()) > constructionStepIds.indexOf('participants'))
+      await navigateConstructionInterview('participants');
+    setInlineStatus(
+      'A character you chose is no longer in your library. Check your party, then Continue.',
+      'construction',
+    );
+  }
   function savedNoRulesetPlans() {
     return (state.reusableCampaignPlans || []).filter(
       (/** @type {JsonRecord} */ plan) => plan.ruleset == null && plan.campaign_setting == null,
@@ -2397,6 +2414,8 @@
     $('construction-panel').hidden = false;
     setInlineStatus(partyChoiceNotice || 'Campaign Draft resumed', 'construction');
     partyChoiceNotice = '';
+    await checkPartyIsSaved();
+    if (!stillSelected()) return;
     // A one-prompt build reopens on its build or setup screen.
     await resumeOnePrompt(campaignId, sessionId);
   }
@@ -2419,6 +2438,7 @@
     newCampaignChatStart,
     applyStartingPartyPolicy,
     campaignPartySelectionProblem,
+    checkPartyIsSaved,
     initNoRulesetPartyControls,
     isNoRuleset,
     noRulesetPartySelection,

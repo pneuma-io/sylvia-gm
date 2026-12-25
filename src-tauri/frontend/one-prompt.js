@@ -281,6 +281,19 @@
     setInlineStatus('', 'construction');
   }
 
+  /** Take a deleted character off the review's lists. @param {string} id */
+  function dropOwnCard(id) {
+    const panel = $('one-prompt-panel');
+    for (const input of panel.querySelectorAll('.companion-choice input')) {
+      if (/** @type {HTMLInputElement} */ (input).value === `card:${id}`) input.closest('.companion-choice')?.remove();
+    }
+    const players = panel.querySelectorAll('input[name="one-prompt-player"]');
+    if (players.length && ![...players].some((input) => /** @type {HTMLInputElement} */ (input).checked)) {
+      /** @type {HTMLInputElement} */ (players[0]).checked = true;
+      keepPlayerOutOfCompanions();
+    }
+  }
+
   /** The Player Character's card is hidden from the companions, as the party step does. */
   function keepPlayerOutOfCompanions() {
     const player = reviewSelection().player;
@@ -603,6 +616,7 @@
 
   // ---- Public API ----
   window.SylviaOnePrompt = {
+    dropOwnCard,
     hideOnePrompt,
     initOnePromptControls,
     resumeOnePrompt,
