@@ -684,7 +684,7 @@ fn read_snapshot(path: &Path, now: f64) -> Option<Vec<(Key, JsonMap)>> {
     Some(records)
 }
 
-/// The last record's event.
+/// What a snapshot ends with: `owner_stopped` when the owner that wrote it closed normally.
 fn last_event(records: &[(Key, JsonMap)]) -> Option<String> {
     records.last().and_then(|(_, row)| row.get("event").and_then(Json::as_str).map(str::to_owned))
 }
