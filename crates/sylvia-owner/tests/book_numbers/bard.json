@@ -1,0 +1,2497 @@
+{
+ "format": "book-numbers/1",
+ "source": {
+  "title": "System Reference Document 5.2.1",
+  "sha256": "8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87",
+  "page_numbers": "printed page = PDF page",
+  "attribution": "This work includes material from the System Reference Document 5.2.1 (\"SRD 5.2.1\") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode."
+ },
+ "class": "bard",
+ "counts": {
+  "headings": 16,
+  "cases": 101,
+  "stated": 73,
+  "derived": 28,
+  "ruled": 0,
+  "assumed": 0,
+  "points_the_book_leaves_open": 0,
+  "of_those_ruled": 0
+ },
+ "core_traits": {
+  "primary_ability": "Charisma",
+  "hit_die": "d8",
+  "saving_throws": [
+   "Dexterity",
+   "Charisma"
+  ],
+  "skills_chosen": 3,
+  "weapons": "Simple",
+  "tools": "three Musical Instruments",
+  "armor": "Light",
+  "page": 31
+ },
+ "tables": {
+  "bardic_die": [
+   "1d6",
+   "1d6",
+   "1d6",
+   "1d6",
+   "1d8",
+   "1d8",
+   "1d8",
+   "1d8",
+   "1d8",
+   "1d10",
+   "1d10",
+   "1d10",
+   "1d10",
+   "1d10",
+   "1d12",
+   "1d12",
+   "1d12",
+   "1d12",
+   "1d12",
+   "1d12"
+  ],
+  "cantrips": [
+   2,
+   2,
+   2,
+   3,
+   3,
+   3,
+   3,
+   3,
+   3,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4
+  ],
+  "prepared_spells": [
+   4,
+   5,
+   6,
+   7,
+   9,
+   10,
+   11,
+   12,
+   14,
+   15,
+   16,
+   16,
+   17,
+   17,
+   18,
+   18,
+   19,
+   20,
+   21,
+   22
+  ],
+  "spell_slots": [
+   [
+    2
+   ],
+   [
+    3
+   ],
+   [
+    4,
+    2
+   ],
+   [
+    4,
+    3
+   ],
+   [
+    4,
+    3,
+    2
+   ],
+   [
+    4,
+    3,
+    3
+   ],
+   [
+    4,
+    3,
+    3,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    2
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    2
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    2,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    2,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    2,
+    1,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    2,
+    1,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    2,
+    1,
+    1,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    2,
+    1,
+    1,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    2,
+    1,
+    1,
+    1,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    3,
+    1,
+    1,
+    1,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    3,
+    2,
+    1,
+    1,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    3,
+    2,
+    2,
+    1,
+    1
+   ]
+  ]
+ },
+ "features": [
+  {
+   "name": "Bardic Inspiration",
+   "ruleset_id": "bardic_inspiration",
+   "subclass": null,
+   "level": 1,
+   "repeated": null,
+   "changes": [
+    {
+     "level": 5,
+     "what": "1d8"
+    },
+    {
+     "level": 10,
+     "what": "1d10"
+    },
+    {
+     "level": 15,
+     "what": "1d12"
+    }
+   ],
+   "book": {
+    "heading": "Level 1: Bardic Inspiration",
+    "pages": [
+     31,
+     32
+    ],
+    "quotes": [
+     "This inspiration is represented by your Bardic Inspiration die, which is a d6.",
+     "As a Bonus Action, you can inspire another creature within 60 feet of yourself who can see or hear you.",
+     "A creature can have only one Bardic Inspiration die at a time.",
+     "Once within the next hour when the creature fails a D20 Test, the creature can roll the Bardic Inspiration die and add the number rolled to the d20, potentially turning the failure into a success. A Bardic Inspiration die is expended when it’s rolled.",
+     "You can confer a Bardic Inspiration die a number of times equal to your Charisma modifier (minimum of once), and you regain all expended uses when you finish a Long Rest.",
+     "The die becomes a d8 at level 5, a d10 at level 10, and a d12 at level 15."
+    ],
+    "related": [
+     {
+      "page": 177,
+      "quote": "You can’t see and automatically fail any ability check that requires sight."
+     },
+     {
+      "page": 181,
+      "quote": "You can’t hear and automatically fail any ability check that requires hearing."
+     }
+    ]
+   },
+   "numbers": {
+    "cost": "Bonus Action",
+    "range": 60,
+    "target": "another creature that can see or hear you",
+    "lasts": "1 hour",
+    "use": "after failing a D20 Test, add the die",
+    "uses_total": "Charisma modifier, at least 1",
+    "refill": "Long Rest",
+    "die": "from the table"
+   },
+   "cases": [
+    {
+     "id": "bard.bardic_inspiration/attack",
+     "situation": "An inspired ally's attack totals 13 against AC 16; the d6 shows 4.",
+     "inputs": {
+      "bard_level": 1,
+      "total": 13,
+      "d6": 4
+     },
+     "expected": {
+      "total": 17,
+      "hits": true,
+      "die_left": false
+     },
+     "basis": "stated",
+     "why": "13 + 4.",
+     "math": [
+      "total+d6==x['total']"
+     ]
+    },
+    {
+     "id": "bard.bardic_inspiration/still-fails",
+     "situation": "The d6 shows 2.",
+     "inputs": {
+      "bard_level": 1,
+      "total": 13,
+      "d6": 2
+     },
+     "expected": {
+      "total": 15,
+      "hits": false,
+      "die_left": false
+     },
+     "basis": "stated",
+     "why": "The die is expended when rolled.",
+     "math": [
+      "total+d6==x['total']"
+     ]
+    },
+    {
+     "id": "bard.bardic_inspiration/uses",
+     "situation": "Charisma 17.",
+     "inputs": {
+      "bard_level": 1,
+      "cha": 17
+     },
+     "expected": {
+      "uses_total": 3
+     },
+     "basis": "stated",
+     "why": "Charisma modifier.",
+     "math": [
+      "max(mod(cha),1)==x['uses_total']"
+     ]
+    },
+    {
+     "id": "bard.bardic_inspiration/minimum",
+     "situation": "Charisma 10.",
+     "inputs": {
+      "bard_level": 1,
+      "cha": 10
+     },
+     "expected": {
+      "uses_total": 1
+     },
+     "basis": "stated",
+     "why": "At least once.",
+     "math": [
+      "max(mod(cha),1)==x['uses_total']"
+     ]
+    },
+    {
+     "id": "bard.bardic_inspiration/self",
+     "situation": "Tries to inspire themselves.",
+     "inputs": {
+      "bard_level": 1
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Another creature.",
+     "math": []
+    },
+    {
+     "id": "bard.bardic_inspiration/second-die",
+     "situation": "Inspires an ally who already has a die.",
+     "inputs": {
+      "bard_level": 1
+     },
+     "expected": {
+      "dice_held": 1
+     },
+     "basis": "stated",
+     "why": "One at a time.",
+     "math": []
+    },
+    {
+     "id": "bard.bardic_inspiration/succeeded",
+     "situation": "The ally succeeds on a check and wants to add the die.",
+     "inputs": {
+      "bard_level": 1
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Only after failing.",
+     "math": []
+    },
+    {
+     "id": "bard.bardic_inspiration/short-rest-4",
+     "situation": "All uses spent at level 4; Short Rest.",
+     "inputs": {
+      "bard_level": 4
+     },
+     "expected": {
+      "uses_left": 0
+     },
+     "basis": "stated",
+     "why": "Long Rest until level 5.",
+     "math": []
+    },
+    {
+     "id": "bard.bardic_inspiration/die-4",
+     "situation": "The die at level 4.",
+     "inputs": {
+      "bard_level": 4
+     },
+     "expected": {
+      "die": "1d6"
+     },
+     "basis": "stated",
+     "why": "Table.",
+     "math": [
+      "T_bardic_die[4-1]==x['die']"
+     ]
+    },
+    {
+     "id": "bard.bardic_inspiration/die-5",
+     "situation": "The die at level 5.",
+     "inputs": {
+      "bard_level": 5
+     },
+     "expected": {
+      "die": "1d8"
+     },
+     "basis": "stated",
+     "why": "Table.",
+     "math": [
+      "T_bardic_die[5-1]==x['die']"
+     ]
+    },
+    {
+     "id": "bard.bardic_inspiration/die-9",
+     "situation": "The die at level 9.",
+     "inputs": {
+      "bard_level": 9
+     },
+     "expected": {
+      "die": "1d8"
+     },
+     "basis": "stated",
+     "why": "Table.",
+     "math": [
+      "T_bardic_die[9-1]==x['die']"
+     ]
+    },
+    {
+     "id": "bard.bardic_inspiration/die-10",
+     "situation": "The die at level 10.",
+     "inputs": {
+      "bard_level": 10
+     },
+     "expected": {
+      "die": "1d10"
+     },
+     "basis": "stated",
+     "why": "Table.",
+     "math": [
+      "T_bardic_die[10-1]==x['die']"
+     ]
+    },
+    {
+     "id": "bard.bardic_inspiration/die-14",
+     "situation": "The die at level 14.",
+     "inputs": {
+      "bard_level": 14
+     },
+     "expected": {
+      "die": "1d10"
+     },
+     "basis": "stated",
+     "why": "Table.",
+     "math": [
+      "T_bardic_die[14-1]==x['die']"
+     ]
+    },
+    {
+     "id": "bard.bardic_inspiration/die-15",
+     "situation": "The die at level 15.",
+     "inputs": {
+      "bard_level": 15
+     },
+     "expected": {
+      "die": "1d12"
+     },
+     "basis": "stated",
+     "why": "Table.",
+     "math": [
+      "T_bardic_die[15-1]==x['die']"
+     ]
+    },
+    {
+     "id": "bard.bardic_inspiration/cost",
+     "situation": "Inspires an ally with all 3 uses left.",
+     "inputs": {
+      "bard_level": 1,
+      "uses_left": 3
+     },
+     "expected": {
+      "action_used": false,
+      "bonus_action_used": true,
+      "reaction_used": false,
+      "uses_left": 2
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "bard.bardic_inspiration/far",
+     "situation": "Tries to inspire an ally 65 ft away.",
+     "inputs": {
+      "bard_level": 1
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Within 60 feet.",
+     "math": []
+    },
+    {
+     "id": "bard.bardic_inspiration/neither-sees-nor-hears",
+     "situation": "Tries to inspire an ally who is both Blinded and Deafened.",
+     "inputs": {
+      "bard_level": 1
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "derived",
+     "why": "The creature must see or hear you.",
+     "math": []
+    },
+    {
+     "id": "bard.bardic_inspiration/deafened",
+     "situation": "Inspires an ally who is Deafened but sees the Bard.",
+     "inputs": {
+      "bard_level": 1
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "Seeing is enough.",
+     "math": []
+    },
+    {
+     "id": "bard.bardic_inspiration/after-an-hour",
+     "situation": "An ally given a die 61 minutes ago fails a check and wants to use it.",
+     "inputs": {
+      "bard_level": 1
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Within the next hour.",
+     "math": []
+    },
+    {
+     "id": "bard.bardic_inspiration/long-rest",
+     "situation": "All uses spent, Charisma 17; Long Rest.",
+     "inputs": {
+      "bard_level": 1,
+      "cha": 17
+     },
+     "expected": {
+      "uses_left": 3
+     },
+     "basis": "stated",
+     "why": "All of them.",
+     "math": [
+      "max(mod(cha),1)==x['uses_left']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "bard.bardic_inspiration"
+  },
+  {
+   "name": "Spellcasting",
+   "ruleset_id": "spellcasting",
+   "subclass": null,
+   "level": 1,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 1: Spellcasting",
+    "pages": [
+     32
+    ],
+    "quotes": [
+     "You know two cantrips of your choice from the Bard spell list.",
+     "Whenever you gain a Bard level, you can replace one of your cantrips with another cantrip of your choice from the Bard spell list.",
+     "When you reach Bard levels 4 and 10, you learn another cantrip of your choice",
+     "You regain all expended slots when you finish a Long Rest.",
+     "choose four level 1 spells from the Bard spell list",
+     "The chosen spells must be of a level for which you have spell slots.",
+     "Whenever you gain a Bard level, you can replace one spell on your list with another Bard spell for which you have spell slots.",
+     "Charisma is your spellcasting ability for your Bard spells.",
+     "If another Bard feature gives you spells that you always have prepared, those spells don’t count against the number of spells you can prepare with this feature",
+     "You can use a Musical Instrument as a Spellcasting Focus for your Bard spells."
+    ],
+    "related": [
+     {
+      "page": 106,
+      "quote": "Spell save DC = 8 + your spellcasting ability modifier + your Proficiency Bonus"
+     },
+     {
+      "page": 106,
+      "quote": "Spell attack modifier = your spellcasting ability modifier + your Proficiency Bonus"
+     },
+     {
+      "page": 105,
+      "quote": "On a turn, you can expend only one spell slot to cast a spell."
+     },
+     {
+      "page": 35,
+      "quote": "You always have the chosen spells prepared"
+     },
+     {
+      "page": 188,
+      "quote": "A Spellcasting Focus is an object that certain creatures can use in place of a spell’s Material components if those materials aren’t consumed by the spell and don’t have a cost specified."
+     }
+    ]
+   },
+   "numbers": {
+    "ability": "Charisma",
+    "save_dc": "8 + Charisma modifier + Proficiency Bonus",
+    "attack": "Charisma modifier + Proficiency Bonus",
+    "cantrips": "from the table",
+    "prepared_spells": "from the table",
+    "slots": "from the table",
+    "refill": "all slots on a Long Rest",
+    "change_prepared": "one when gaining a Bard level",
+    "focus": "Musical Instrument",
+    "change_cantrip": "one when gaining a Bard level",
+    "highest_spell_level": "the highest level with slots",
+    "always_prepared": "don't count against prepared_spells"
+   },
+   "cases": [
+    {
+     "id": "bard.spellcasting/dc-and-attack",
+     "situation": "Charisma 17.",
+     "inputs": {
+      "bard_level": 1,
+      "cha": 17
+     },
+     "expected": {
+      "save_dc": 13,
+      "attack_bonus": 5
+     },
+     "basis": "derived",
+     "why": "8 + 3 + 2, and 3 + 2.",
+     "math": [
+      "8+mod(cha)+pb(level)==x['save_dc']",
+      "mod(cha)+pb(level)==x['attack_bonus']"
+     ]
+    },
+    {
+     "id": "bard.spellcasting/dc-level-9",
+     "situation": "Charisma 20 at level 9.",
+     "inputs": {
+      "bard_level": 9,
+      "cha": 20
+     },
+     "expected": {
+      "save_dc": 17,
+      "attack_bonus": 9
+     },
+     "basis": "derived",
+     "why": "8 + 5 + 4.",
+     "math": [
+      "8+mod(cha)+pb(level)==x['save_dc']",
+      "mod(cha)+pb(level)==x['attack_bonus']"
+     ]
+    },
+    {
+     "id": "bard.spellcasting/level-1",
+     "situation": "What level 1 has.",
+     "inputs": {
+      "bard_level": 1
+     },
+     "expected": {
+      "cantrips": 2,
+      "prepared": 4,
+      "slots": [
+       2
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_cantrips[1-1]==x['cantrips']",
+      "T_prepared_spells[1-1]==x['prepared']",
+      "T_spell_slots[1-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "bard.spellcasting/level-3",
+     "situation": "What level 3 has.",
+     "inputs": {
+      "bard_level": 3
+     },
+     "expected": {
+      "cantrips": 2,
+      "prepared": 6,
+      "slots": [
+       4,
+       2
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_cantrips[3-1]==x['cantrips']",
+      "T_prepared_spells[3-1]==x['prepared']",
+      "T_spell_slots[3-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "bard.spellcasting/level-5",
+     "situation": "What level 5 has.",
+     "inputs": {
+      "bard_level": 5
+     },
+     "expected": {
+      "cantrips": 3,
+      "prepared": 9,
+      "slots": [
+       4,
+       3,
+       2
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_cantrips[5-1]==x['cantrips']",
+      "T_prepared_spells[5-1]==x['prepared']",
+      "T_spell_slots[5-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "bard.spellcasting/level-9",
+     "situation": "What level 9 has.",
+     "inputs": {
+      "bard_level": 9
+     },
+     "expected": {
+      "cantrips": 3,
+      "prepared": 14,
+      "slots": [
+       4,
+       3,
+       3,
+       3,
+       1
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_cantrips[9-1]==x['cantrips']",
+      "T_prepared_spells[9-1]==x['prepared']",
+      "T_spell_slots[9-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "bard.spellcasting/level-11",
+     "situation": "What level 11 has.",
+     "inputs": {
+      "bard_level": 11
+     },
+     "expected": {
+      "cantrips": 4,
+      "prepared": 16,
+      "slots": [
+       4,
+       3,
+       3,
+       3,
+       2,
+       1
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_cantrips[11-1]==x['cantrips']",
+      "T_prepared_spells[11-1]==x['prepared']",
+      "T_spell_slots[11-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "bard.spellcasting/level-17",
+     "situation": "What level 17 has.",
+     "inputs": {
+      "bard_level": 17
+     },
+     "expected": {
+      "cantrips": 4,
+      "prepared": 19,
+      "slots": [
+       4,
+       3,
+       3,
+       3,
+       2,
+       1,
+       1,
+       1,
+       1
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_cantrips[17-1]==x['cantrips']",
+      "T_prepared_spells[17-1]==x['prepared']",
+      "T_spell_slots[17-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "bard.spellcasting/level-20",
+     "situation": "What level 20 has.",
+     "inputs": {
+      "bard_level": 20
+     },
+     "expected": {
+      "cantrips": 4,
+      "prepared": 22,
+      "slots": [
+       4,
+       3,
+       3,
+       3,
+       3,
+       2,
+       2,
+       1,
+       1
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_cantrips[20-1]==x['cantrips']",
+      "T_prepared_spells[20-1]==x['prepared']",
+      "T_spell_slots[20-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "bard.spellcasting/long-rest",
+     "situation": "All slots spent at level 3; finishes a Long Rest.",
+     "inputs": {
+      "bard_level": 3
+     },
+     "expected": {
+      "slots": [
+       4,
+       2
+      ]
+     },
+     "basis": "stated",
+     "why": "All come back.",
+     "math": [
+      "T_spell_slots[2]==x['slots']"
+     ]
+    },
+    {
+     "id": "bard.spellcasting/short-rest",
+     "situation": "All slots spent at level 3; finishes a Short Rest.",
+     "inputs": {
+      "bard_level": 3
+     },
+     "expected": {
+      "slots_regained": 0
+     },
+     "basis": "stated",
+     "why": "Long Rest only.",
+     "math": []
+    },
+    {
+     "id": "bard.spellcasting/higher-slot",
+     "situation": "Casts a level 1 spell with a level 2 slot.",
+     "inputs": {
+      "bard_level": 5
+     },
+     "expected": {
+      "spell_counts_as_level": 2,
+      "level_2_slots_left": 2
+     },
+     "basis": "derived",
+     "why": "The spell takes the slot's level.",
+     "math": [
+      "T_spell_slots[4][1]-1==x['level_2_slots_left']"
+     ]
+    },
+    {
+     "id": "bard.spellcasting/two-slots-one-turn",
+     "situation": "Casts one spell with a slot as an action, then tries another with a slot as a Bonus Action.",
+     "inputs": {
+      "bard_level": 5
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "derived",
+     "why": "One spell slot per turn.",
+     "math": []
+    },
+    {
+     "id": "bard.spellcasting/change-on-rest",
+     "situation": "Tries to replace a prepared spell after a Long Rest.",
+     "inputs": {
+      "bard_level": 3
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Only when gaining a Bard level.",
+     "math": []
+    },
+    {
+     "id": "bard.spellcasting/prepare-too-high",
+     "situation": "Reaches level 4 and chooses a level 3 spell for the new place on the list.",
+     "inputs": {
+      "bard_level": 4
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "The highest slots at level 4 are level 2.",
+     "math": [
+      "len(T_spell_slots[bard_level-1])==2"
+     ]
+    },
+    {
+     "id": "bard.spellcasting/always-prepared",
+     "situation": "College of Lore, level 6; both Magical Discoveries are level 1 or higher.",
+     "inputs": {
+      "bard_level": 6
+     },
+     "expected": {
+      "chosen": 10,
+      "always_prepared": 2,
+      "total": 12
+     },
+     "basis": "derived",
+     "why": "Spells another Bard feature keeps prepared don't count against the number.",
+     "math": [
+      "T_prepared_spells[bard_level-1]==x['chosen']",
+      "x['chosen']+x['always_prepared']==x['total']"
+     ]
+    },
+    {
+     "id": "bard.spellcasting/replace-on-level",
+     "situation": "Reaches level 4 and replaces one prepared spell with another Bard spell of level 2.",
+     "inputs": {
+      "bard_level": 4
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "One on each Bard level.",
+     "math": []
+    },
+    {
+     "id": "bard.spellcasting/replace-cantrip",
+     "situation": "Reaches level 3 and tries to replace both cantrips.",
+     "inputs": {
+      "bard_level": 3
+     },
+     "expected": {
+      "replaced": 1,
+      "cantrips": 2
+     },
+     "basis": "stated",
+     "why": "One on each Bard level.",
+     "math": [
+      "T_cantrips[2]==x['cantrips']"
+     ]
+    },
+    {
+     "id": "bard.spellcasting/focus",
+     "situation": "Holds a Musical Instrument and has no Component Pouch; casts a Bard spell whose Material component has no cost and isn't consumed.",
+     "inputs": {
+      "bard_level": 1
+     },
+     "expected": {
+      "can_cast": true
+     },
+     "basis": "derived",
+     "why": "A Musical Instrument stands in for the Material component.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "bard.spellcasting"
+  },
+  {
+   "name": "Expertise",
+   "ruleset_id": "expertise",
+   "subclass": null,
+   "level": 2,
+   "repeated": null,
+   "changes": [
+    {
+     "level": 9,
+     "what": "two more skills"
+    }
+   ],
+   "book": {
+    "heading": "Level 2: Expertise",
+    "pages": [
+     32
+    ],
+    "quotes": [
+     "You gain Expertise (see “Rules Glossary”) in two of your skill proficiencies of your choice.",
+     "At Bard level 9, you gain Expertise in two more of your skill proficiencies of your choice."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "skills": 2,
+    "at_level_9": 4
+   },
+   "cases": [
+    {
+     "id": "bard.expertise/persuasion",
+     "situation": "Expertise in Persuasion, Charisma 16.",
+     "inputs": {
+      "bard_level": 2,
+      "cha": 16
+     },
+     "expected": {
+      "bonus": 7
+     },
+     "basis": "derived",
+     "why": "3 + 2 x 2.",
+     "math": [
+      "mod(cha)+2*pb(level)==x['bonus']"
+     ]
+    },
+    {
+     "id": "bard.expertise/level-9",
+     "situation": "Skills at level 9.",
+     "inputs": {
+      "bard_level": 9
+     },
+     "expected": {
+      "count": 4
+     },
+     "basis": "stated",
+     "why": "2 + 2.",
+     "math": [
+      "2+2==x['count']"
+     ]
+    },
+    {
+     "id": "bard.expertise/not-proficient",
+     "situation": "Chooses a skill they aren't proficient in.",
+     "inputs": {
+      "bard_level": 2
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Your skill proficiencies.",
+     "math": []
+    },
+    {
+     "id": "bard.expertise/level-2",
+     "situation": "Skills with Expertise at level 2.",
+     "inputs": {
+      "bard_level": 2
+     },
+     "expected": {
+      "count": 2
+     },
+     "basis": "stated",
+     "why": "Two skills.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "bard.expertise"
+  },
+  {
+   "name": "Jack of All Trades",
+   "ruleset_id": "jack_of_all_trades",
+   "subclass": null,
+   "level": 2,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 2: Jack of All Trades",
+    "pages": [
+     32
+    ],
+    "quotes": [
+     "You can add half your Proficiency Bonus (round down) to any ability check you make that uses a skill proficiency you lack and that doesn’t otherwise use your Proficiency Bonus."
+    ],
+    "related": [
+     {
+      "page": 93,
+      "quote": "If you have proficiency with a tool, add your Proficiency Bonus to any ability check you make that uses the tool."
+     }
+    ]
+   },
+   "numbers": {
+    "bonus": "half the Proficiency Bonus, rounded down",
+    "on": "ability checks with a skill you lack",
+    "not_when": "the check already uses the Proficiency Bonus, such as for a tool"
+   },
+   "cases": [
+    {
+     "id": "bard.jack_of_all_trades/level-2",
+     "situation": "Strength (Athletics) without proficiency, Strength 10.",
+     "inputs": {
+      "bard_level": 2,
+      "str": 10
+     },
+     "expected": {
+      "bonus": 1
+     },
+     "basis": "stated",
+     "why": "Half of 2.",
+     "math": [
+      "mod(str)+half(pb(level))==x['bonus']"
+     ]
+    },
+    {
+     "id": "bard.jack_of_all_trades/level-5",
+     "situation": "Strength (Athletics) without proficiency, Strength 10, at level 5.",
+     "inputs": {
+      "bard_level": 5,
+      "str": 10
+     },
+     "expected": {
+      "bonus": 1
+     },
+     "basis": "stated",
+     "why": "Half of 3, rounded down.",
+     "math": [
+      "mod(str)+half(pb(level))==x['bonus']"
+     ]
+    },
+    {
+     "id": "bard.jack_of_all_trades/level-17",
+     "situation": "Strength (Athletics) without proficiency, Strength 10, at level 17.",
+     "inputs": {
+      "bard_level": 17,
+      "str": 10
+     },
+     "expected": {
+      "bonus": 3
+     },
+     "basis": "stated",
+     "why": "Half of 6.",
+     "math": [
+      "mod(str)+half(pb(level))==x['bonus']"
+     ]
+    },
+    {
+     "id": "bard.jack_of_all_trades/proficient",
+     "situation": "A check with a skill they have.",
+     "inputs": {
+      "bard_level": 5
+     },
+     "expected": {
+      "extra": 0
+     },
+     "basis": "stated",
+     "why": "A skill you lack.",
+     "math": []
+    },
+    {
+     "id": "bard.jack_of_all_trades/tool",
+     "situation": "Picks a lock with Thieves' Tools: proficient with the tools, but not in Sleight of Hand; Dexterity 14.",
+     "inputs": {
+      "bard_level": 5,
+      "dex": 14
+     },
+     "expected": {
+      "extra": 0,
+      "bonus": 5
+     },
+     "basis": "derived",
+     "why": "2 + 3 for the tool. The check already uses the Proficiency Bonus, so half of it isn't added too.",
+     "math": [
+      "mod(dex)+pb(level)+x['extra']==x['bonus']"
+     ]
+    },
+    {
+     "id": "bard.jack_of_all_trades/initiative",
+     "situation": "Rolls Initiative.",
+     "inputs": {
+      "bard_level": 5
+     },
+     "expected": {
+      "extra": 0
+     },
+     "basis": "derived",
+     "why": "Initiative is a Dexterity check that uses no skill.",
+     "math": []
+    },
+    {
+     "id": "bard.jack_of_all_trades/save",
+     "situation": "Makes a saving throw.",
+     "inputs": {
+      "bard_level": 5
+     },
+     "expected": {
+      "extra": 0
+     },
+     "basis": "stated",
+     "why": "Ability checks only.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "bard.jack_of_all_trades"
+  },
+  {
+   "name": "Bard Subclass",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": 3,
+   "repeated": "every class has one",
+   "changes": [
+    {
+     "level": 6,
+     "what": "subclass feature"
+    },
+    {
+     "level": 14,
+     "what": "subclass feature"
+    }
+   ],
+   "book": {
+    "heading": "Level 3: Bard Subclass",
+    "pages": [
+     32
+    ],
+    "quotes": [
+     "You gain a Bard subclass of your choice. The College of Lore subclass is detailed after this class’s description.",
+     "For the rest of your career, you gain each of your subclass’s features that are of your Bard level or lower."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "choose": 1,
+    "options": [
+     "College of Lore"
+    ],
+    "feature_levels": [
+     3,
+     6,
+     14
+    ]
+   },
+   "cases": [
+    {
+     "id": "bard.bard_subclass/choose-at-3",
+     "situation": "Reaches Bard 3 and chooses College of Lore.",
+     "inputs": {
+      "bard_level": 3
+     },
+     "expected": {
+      "gains": [
+       "Bonus Proficiencies",
+       "Cutting Words"
+      ]
+     },
+     "basis": "stated",
+     "why": "The subclass's level 3 features.",
+     "math": []
+    },
+    {
+     "id": "bard.bard_subclass/level-2",
+     "situation": "Tries to choose at Bard 2.",
+     "inputs": {
+      "bard_level": 2
+     },
+     "expected": {
+      "can_choose": false
+     },
+     "basis": "stated",
+     "why": "Level 3.",
+     "math": []
+    },
+    {
+     "id": "bard.bard_subclass/two-classes",
+     "situation": "Bard 3 with 6 levels in another class.",
+     "inputs": {
+      "bard_level": 3,
+      "character_level": 9
+     },
+     "expected": {
+      "highest_subclass_feature_level": 3
+     },
+     "basis": "stated",
+     "why": "The Bard level counts, not the character level.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "bard.bard_subclass"
+  },
+  {
+   "name": "Ability Score Improvement",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": 4,
+   "repeated": "every class has one",
+   "changes": [
+    {
+     "level": 8,
+     "what": "another feat"
+    },
+    {
+     "level": 12,
+     "what": "another feat"
+    },
+    {
+     "level": 16,
+     "what": "another feat"
+    }
+   ],
+   "book": {
+    "heading": "Level 4: Ability Score Improvement",
+    "pages": [
+     32
+    ],
+    "quotes": [
+     "You gain the Ability Score Improvement feat (see “Feats”) or another feat of your choice for which you qualify. You gain this feature again at Bard levels 8, 12, and 16."
+    ],
+    "related": [
+     {
+      "page": 87,
+      "quote": "This feat can’t increase an ability score above 20."
+     },
+     {
+      "page": 23,
+      "quote": "When your Constitution modifier increases by 1, your Hit Point maximum increases by 1 for each level you have attained."
+     }
+    ]
+   },
+   "numbers": {
+    "gain": "one feat",
+    "feat": "+2 to one score or +1 to two",
+    "maximum": 20,
+    "levels": [
+     4,
+     8,
+     12,
+     16
+    ]
+   },
+   "cases": [
+    {
+     "id": "bard.ability_score_improvement/two-to-one",
+     "situation": "Charisma 16, +2 to Charisma.",
+     "inputs": {
+      "bard_level": 4,
+      "cha": 16
+     },
+     "expected": {
+      "cha": 18,
+      "modifier": 4
+     },
+     "basis": "derived",
+     "why": "A score of 18 gives +4.",
+     "math": [
+      "cha+2==x['cha']",
+      "mod(x['cha'])==x['modifier']"
+     ]
+    },
+    {
+     "id": "bard.ability_score_improvement/one-to-two",
+     "situation": "Charisma 17 and Constitution 13, +1 to each.",
+     "inputs": {
+      "bard_level": 4,
+      "cha": 17,
+      "con": 13
+     },
+     "expected": {
+      "cha": 18,
+      "con": 14,
+      "hit_point_maximum_gain": 4
+     },
+     "basis": "derived",
+     "why": "The Constitution modifier rises from +1 to +2, worth 1 Hit Point for each of 4 levels.",
+     "math": [
+      "(mod(x['con'])-mod(con))*level==x['hit_point_maximum_gain']"
+     ]
+    },
+    {
+     "id": "bard.ability_score_improvement/maximum",
+     "situation": "Charisma 19; puts +2 into Charisma.",
+     "inputs": {
+      "bard_level": 4,
+      "cha": 19
+     },
+     "expected": {
+      "cha": 20
+     },
+     "basis": "derived",
+     "why": "This feat can't raise a score above 20.",
+     "math": [
+      "min(cha+2,20)==x['cha']"
+     ]
+    },
+    {
+     "id": "bard.ability_score_improvement/count",
+     "situation": "Feats from this feature by Bard 16.",
+     "inputs": {
+      "bard_level": 16
+     },
+     "expected": {
+      "count": 4
+     },
+     "basis": "stated",
+     "why": "Levels 4, 8, 12, and 16.",
+     "math": []
+    },
+    {
+     "id": "bard.ability_score_improvement/between",
+     "situation": "Feats from this feature at Bard 7, the level before the second.",
+     "inputs": {
+      "bard_level": 7
+     },
+     "expected": {
+      "count": 1
+     },
+     "basis": "stated",
+     "why": "The second comes at level 8.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "bard.ability_score_improvement"
+  },
+  {
+   "name": "Font of Inspiration",
+   "ruleset_id": "font_of_inspiration",
+   "subclass": null,
+   "level": 5,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 5: Font of Inspiration",
+    "pages": [
+     32
+    ],
+    "quotes": [
+     "You now regain all your expended uses of Bardic Inspiration when you finish a Short or Long Rest.",
+     "you can expend a spell slot (no action required) to regain one expended use of Bardic Inspiration."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "refill": "Short or Long Rest",
+    "slot": "any spell slot gives back one use, no action"
+   },
+   "cases": [
+    {
+     "id": "bard.font_of_inspiration/short-rest",
+     "situation": "All uses spent, Charisma 18; Short Rest.",
+     "inputs": {
+      "bard_level": 5,
+      "cha": 18
+     },
+     "expected": {
+      "uses_left": 4
+     },
+     "basis": "stated",
+     "why": "All of them.",
+     "math": [
+      "mod(cha)==x['uses_left']"
+     ]
+    },
+    {
+     "id": "bard.font_of_inspiration/slot",
+     "situation": "Expends a level 3 slot.",
+     "inputs": {
+      "bard_level": 5
+     },
+     "expected": {
+      "uses_regained": 1
+     },
+     "basis": "stated",
+     "why": "One, whatever the slot's level.",
+     "math": []
+    },
+    {
+     "id": "bard.font_of_inspiration/no-action",
+     "situation": "Has taken an action and a Bonus Action this turn; expends a spell slot to regain a use.",
+     "inputs": {
+      "bard_level": 5
+     },
+     "expected": {
+      "allowed": true,
+      "uses_regained": 1
+     },
+     "basis": "stated",
+     "why": "No action required.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "bard.font_of_inspiration"
+  },
+  {
+   "name": "Countercharm",
+   "ruleset_id": "countercharm",
+   "subclass": null,
+   "level": 7,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 7: Countercharm",
+    "pages": [
+     33
+    ],
+    "quotes": [
+     "If you or a creature within 30 feet of you fails a saving throw against an effect that applies the Charmed or Frightened condition, you can take a Reaction to cause the save to be rerolled, and the new roll has Advantage."
+    ],
+    "related": [
+     {
+      "page": 186,
+      "quote": "Once you take a Reaction, you can’t take another one until the start of your next turn."
+     }
+    ]
+   },
+   "numbers": {
+    "cost": "Reaction",
+    "range": 30,
+    "trigger": "a failed save against Charmed or Frightened",
+    "effect": "reroll with Advantage"
+   },
+   "cases": [
+    {
+     "id": "bard.countercharm/ally",
+     "situation": "An ally 30 ft away fails against a dragon's Frightful Presence.",
+     "inputs": {
+      "bard_level": 7
+     },
+     "expected": {
+      "reroll": true,
+      "advantage": true
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": []
+    },
+    {
+     "id": "bard.countercharm/far",
+     "situation": "The ally is 35 ft away.",
+     "inputs": {
+      "bard_level": 7
+     },
+     "expected": {
+      "reroll": false
+     },
+     "basis": "stated",
+     "why": "30 ft.",
+     "math": []
+    },
+    {
+     "id": "bard.countercharm/hold-person",
+     "situation": "An ally fails against Hold Person.",
+     "inputs": {
+      "bard_level": 7
+     },
+     "expected": {
+      "reroll": false
+     },
+     "basis": "derived",
+     "why": "Hold Person applies Paralyzed.",
+     "math": []
+    },
+    {
+     "id": "bard.countercharm/two-allies",
+     "situation": "Two allies fail the same effect.",
+     "inputs": {
+      "bard_level": 7
+     },
+     "expected": {
+      "rerolls": 1
+     },
+     "basis": "derived",
+     "why": "One Reaction, one save.",
+     "math": []
+    },
+    {
+     "id": "bard.countercharm/succeeded",
+     "situation": "An ally within 30 ft succeeds on a save against being Frightened; the Bard wants it rerolled.",
+     "inputs": {
+      "bard_level": 7
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Only a failed save.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "bard.countercharm"
+  },
+  {
+   "name": "Magical Secrets",
+   "ruleset_id": "magical_secrets",
+   "subclass": null,
+   "level": 10,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 10: Magical Secrets",
+    "pages": [
+     33
+    ],
+    "quotes": [
+     "Whenever you reach a Bard level (including this level) and the Prepared Spells number in the Bard Features table increases, you can choose any of your new prepared spells from the Bard, Cleric, Druid, and Wizard spell lists, and the chosen spells count as Bard spells for you",
+     "whenever you replace a spell prepared for this class, you can replace it with a spell from those lists."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "lists": [
+     "Bard",
+     "Cleric",
+     "Druid",
+     "Wizard"
+    ],
+    "when": "new prepared spells and replacements, from level 10"
+   },
+   "cases": [
+    {
+     "id": "bard.magical_secrets/level-10",
+     "situation": "Reaches level 10.",
+     "inputs": {
+      "bard_level": 10
+     },
+     "expected": {
+      "new_spells": 1,
+      "plus_replacement": 1
+     },
+     "basis": "derived",
+     "why": "14 to 15, and one replacement.",
+     "math": [
+      "T_prepared_spells[9]-T_prepared_spells[8]==x['new_spells']"
+     ]
+    },
+    {
+     "id": "bard.magical_secrets/level-12",
+     "situation": "Reaches level 12.",
+     "inputs": {
+      "bard_level": 12
+     },
+     "expected": {
+      "new_spells": 0,
+      "plus_replacement": 1
+     },
+     "basis": "derived",
+     "why": "The number stays 16.",
+     "math": [
+      "T_prepared_spells[11]-T_prepared_spells[10]==x['new_spells']"
+     ]
+    },
+    {
+     "id": "bard.magical_secrets/charisma",
+     "situation": "Casts a Cleric spell chosen this way, Charisma 20.",
+     "inputs": {
+      "bard_level": 10,
+      "cha": 20
+     },
+     "expected": {
+      "save_dc": 17
+     },
+     "basis": "derived",
+     "why": "It counts as a Bard spell: 8 + 5 + 4.",
+     "math": [
+      "8+mod(cha)+pb(level)==x['save_dc']"
+     ]
+    },
+    {
+     "id": "bard.magical_secrets/sorcerer",
+     "situation": "Chooses a spell only Sorcerers have.",
+     "inputs": {
+      "bard_level": 10
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Four lists.",
+     "math": []
+    },
+    {
+     "id": "bard.magical_secrets/replacement",
+     "situation": "Reaches level 12 and replaces a prepared Bard spell with a Wizard spell of level 6.",
+     "inputs": {
+      "bard_level": 12
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "Replacements can come from those lists too; level 12 has level 6 slots.",
+     "math": [
+      "len(T_spell_slots[11])==6"
+     ]
+    },
+    {
+     "id": "bard.magical_secrets/cantrip",
+     "situation": "Reaches level 10 and tries to choose the new cantrip from the Cleric list.",
+     "inputs": {
+      "bard_level": 10
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "derived",
+     "why": "It covers prepared spells; cantrips still come from the Bard list.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "bard.magical_secrets"
+  },
+  {
+   "name": "Superior Inspiration",
+   "ruleset_id": "superior_inspiration",
+   "subclass": null,
+   "level": 18,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 18: Superior Inspiration",
+    "pages": [
+     33
+    ],
+    "quotes": [
+     "When you roll Initiative, you regain expended uses of Bardic Inspiration until you have two if you have fewer than that."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "trigger": "rolling Initiative",
+    "uses_left": "up to 2, if you have fewer"
+   },
+   "cases": [
+    {
+     "id": "bard.superior_inspiration/none",
+     "situation": "0 uses.",
+     "inputs": {
+      "bard_level": 18,
+      "uses_left": 0
+     },
+     "expected": {
+      "uses_left": 2
+     },
+     "basis": "stated",
+     "why": "Up to two.",
+     "math": [
+      "max(uses_left,2)==x['uses_left']"
+     ]
+    },
+    {
+     "id": "bard.superior_inspiration/one",
+     "situation": "1 use.",
+     "inputs": {
+      "bard_level": 18,
+      "uses_left": 1
+     },
+     "expected": {
+      "uses_left": 2
+     },
+     "basis": "stated",
+     "why": "Up to two.",
+     "math": [
+      "max(uses_left,2)==x['uses_left']"
+     ]
+    },
+    {
+     "id": "bard.superior_inspiration/three",
+     "situation": "3 uses.",
+     "inputs": {
+      "bard_level": 18,
+      "uses_left": 3
+     },
+     "expected": {
+      "uses_left": 3
+     },
+     "basis": "stated",
+     "why": "Only with fewer than two.",
+     "math": [
+      "max(uses_left,2)==x['uses_left']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "bard.superior_inspiration"
+  },
+  {
+   "name": "Epic Boon",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": 19,
+   "repeated": "every class has one",
+   "changes": [],
+   "book": {
+    "heading": "Level 19: Epic Boon",
+    "pages": [
+     33
+    ],
+    "quotes": [
+     "You gain an Epic Boon feat (see “Feats”) or another feat of your choice for which you qualify. Boon of Spell Recall is recommended."
+    ],
+    "related": [
+     {
+      "page": 88,
+      "quote": "Whenever you cast a spell with a level 1–4 spell slot, roll 1d4. If the number you roll is the same as the slot’s level, the slot isn’t expended."
+     }
+    ]
+   },
+   "numbers": {
+    "gain": "one feat",
+    "recommended": "Boon of Spell Recall",
+    "boon_score": "+1 to one score the feat allows, to a maximum of 30"
+   },
+   "cases": [
+    {
+     "id": "bard.epic_boon/free-casting",
+     "situation": "Casts with a level 4 slot; the d4 shows 4.",
+     "inputs": {
+      "bard_level": 19
+     },
+     "expected": {
+      "slot_expended": false
+     },
+     "basis": "derived",
+     "why": "The number matches the slot's level.",
+     "math": []
+    },
+    {
+     "id": "bard.epic_boon/level-5-slot",
+     "situation": "Casts with a level 5 slot.",
+     "inputs": {
+      "bard_level": 19
+     },
+     "expected": {
+      "slot_expended": true
+     },
+     "basis": "derived",
+     "why": "Slots of levels 1 to 4.",
+     "math": []
+    },
+    {
+     "id": "bard.epic_boon/level-18",
+     "situation": "Tries to take an Epic Boon feat at level 18.",
+     "inputs": {
+      "bard_level": 18
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "derived",
+     "why": "Epic Boon feats need level 19.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "bard.epic_boon"
+  },
+  {
+   "name": "Words of Creation",
+   "ruleset_id": "words_of_creation",
+   "subclass": null,
+   "level": 20,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 20: Words of Creation",
+    "pages": [
+     33
+    ],
+    "quotes": [
+     "You therefore always have the Power Word Heal and Power Word Kill spells prepared. When you cast either spell, you can target a second creature with it if that creature is within 10 feet of the first target."
+    ],
+    "related": [
+     {
+      "page": 154,
+      "quote": "If the target has 100 Hit Points or fewer, it dies. Otherwise, it takes 12d12 Psychic damage."
+     }
+    ]
+   },
+   "numbers": {
+    "always_prepared": [
+     "Power Word Heal",
+     "Power Word Kill"
+    ],
+    "second_target": "within 10 ft of the first"
+   },
+   "cases": [
+    {
+     "id": "bard.words_of_creation/kill",
+     "situation": "Power Word Kill on enemies with 90 and 120 Hit Points, 10 ft apart.",
+     "inputs": {
+      "bard_level": 20
+     },
+     "expected": {
+      "first": "dies",
+      "second": "takes 12d12 Psychic",
+      "slots_spent": 1
+     },
+     "basis": "derived",
+     "why": "100 or fewer dies; more takes the damage.",
+     "math": []
+    },
+    {
+     "id": "bard.words_of_creation/far",
+     "situation": "The second enemy is 15 ft from the first.",
+     "inputs": {
+      "bard_level": 20
+     },
+     "expected": {
+      "targets": 1
+     },
+     "basis": "stated",
+     "why": "Within 10 ft.",
+     "math": []
+    },
+    {
+     "id": "bard.words_of_creation/always-prepared",
+     "situation": "Power Word spells ready at level 20 without choosing them.",
+     "inputs": {
+      "bard_level": 20
+     },
+     "expected": {
+      "always_prepared": [
+       "Power Word Heal",
+       "Power Word Kill"
+      ]
+     },
+     "basis": "stated",
+     "why": "Both, always.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [
+    "Power Word Heal",
+    "Power Word Kill"
+   ],
+   "spells_not_in_srd_lite": [],
+   "key": "bard.words_of_creation"
+  },
+  {
+   "name": "Bonus Proficiencies",
+   "ruleset_id": null,
+   "subclass": "college_of_lore",
+   "level": 3,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 3: Bonus Proficiencies",
+    "pages": [
+     35
+    ],
+    "quotes": [
+     "You gain proficiency with three skills of your choice."
+    ],
+    "related": [
+     {
+      "page": 31,
+      "quote": "Choose any 3 skills"
+     }
+    ]
+   },
+   "numbers": {
+    "skills": 3
+   },
+   "cases": [
+    {
+     "id": "bard.college_of_lore.bonus_proficiencies/count",
+     "situation": "Skills from Bard and this feature.",
+     "inputs": {
+      "bard_level": 3
+     },
+     "expected": {
+      "count": 6
+     },
+     "basis": "derived",
+     "why": "3 at level 1 and 3 here.",
+     "math": [
+      "3+3==x['count']"
+     ]
+    },
+    {
+     "id": "bard.college_of_lore.bonus_proficiencies/jack",
+     "situation": "Chooses Athletics at level 3, Strength 10.",
+     "inputs": {
+      "bard_level": 3,
+      "str": 10
+     },
+     "expected": {
+      "bonus": 2
+     },
+     "basis": "derived",
+     "why": "Proficiency replaces the half bonus.",
+     "math": [
+      "mod(str)+pb(level)==x['bonus']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "bard.college_of_lore.bonus_proficiencies"
+  },
+  {
+   "name": "Cutting Words",
+   "ruleset_id": null,
+   "subclass": "college_of_lore",
+   "level": 3,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 3: Cutting Words",
+    "pages": [
+     35
+    ],
+    "quotes": [
+     "When a creature that you can see within 60 feet of yourself makes a damage roll or succeeds on an ability check or attack roll, you can take a Reaction to expend one use of your Bardic Inspiration; roll your Bardic Inspiration die, and subtract the number rolled from the creature’s roll, reducing the damage or potentially turning the success into a failure."
+    ],
+    "related": [
+     {
+      "page": 179,
+      "quote": "If you roll a 20 on the d20 for an attack roll, you score a Critical Hit, and the attack hits regardless of any modifiers or the target’s AC."
+     },
+     {
+      "page": 186,
+      "quote": "Once you take a Reaction, you can’t take another one until the start of your next turn."
+     }
+    ]
+   },
+   "numbers": {
+    "cost": [
+     "Reaction",
+     "one use of Bardic Inspiration"
+    ],
+    "range": 60,
+    "trigger": "a damage roll, or a successful ability check or attack roll",
+    "effect": "subtract the Bardic Inspiration die"
+   },
+   "cases": [
+    {
+     "id": "bard.college_of_lore.cutting_words/attack",
+     "situation": "An attack of 17 hits AC 15; the d6 shows 3.",
+     "inputs": {
+      "bard_level": 3,
+      "total": 17,
+      "d6": 3
+     },
+     "expected": {
+      "total": 14,
+      "hits": false
+     },
+     "basis": "stated",
+     "why": "17 - 3.",
+     "math": [
+      "total-d6==x['total']"
+     ]
+    },
+    {
+     "id": "bard.college_of_lore.cutting_words/damage",
+     "situation": "A damage roll of 11; the d6 shows 5.",
+     "inputs": {
+      "bard_level": 3,
+      "damage": 11,
+      "d6": 5
+     },
+     "expected": {
+      "damage": 6
+     },
+     "basis": "stated",
+     "why": "11 - 5.",
+     "math": [
+      "damage-d6==x['damage']"
+     ]
+    },
+    {
+     "id": "bard.college_of_lore.cutting_words/natural-20",
+     "situation": "A natural 20 hits; the d6 is subtracted.",
+     "inputs": {
+      "bard_level": 3
+     },
+     "expected": {
+      "hits": true,
+      "critical_hit": true
+     },
+     "basis": "derived",
+     "why": "A 20 on the d20 hits regardless of modifiers.",
+     "math": []
+    },
+    {
+     "id": "bard.college_of_lore.cutting_words/save",
+     "situation": "An enemy succeeds on a saving throw.",
+     "inputs": {
+      "bard_level": 3
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Damage, checks and attacks only.",
+     "math": []
+    },
+    {
+     "id": "bard.college_of_lore.cutting_words/unseen",
+     "situation": "The attacker is Invisible.",
+     "inputs": {
+      "bard_level": 3
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "A creature you can see.",
+     "math": []
+    },
+    {
+     "id": "bard.college_of_lore.cutting_words/cost",
+     "situation": "Uses Cutting Words on an enemy's attack with 3 uses of Bardic Inspiration left.",
+     "inputs": {
+      "bard_level": 3,
+      "uses_left": 3
+     },
+     "expected": {
+      "action_used": false,
+      "bonus_action_used": false,
+      "reaction_used": true,
+      "uses_left": 2
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "bard.college_of_lore.cutting_words/far",
+     "situation": "The attacker is 65 ft away.",
+     "inputs": {
+      "bard_level": 3
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Within 60 feet.",
+     "math": []
+    },
+    {
+     "id": "bard.college_of_lore.cutting_words/check",
+     "situation": "An enemy's ability check of 16 beats DC 15; the d6 shows 3.",
+     "inputs": {
+      "bard_level": 3,
+      "total": 16,
+      "dc": 15,
+      "d6": 3
+     },
+     "expected": {
+      "total": 13,
+      "success": false
+     },
+     "basis": "stated",
+     "why": "16 - 3.",
+     "math": [
+      "total-d6==x['total']",
+      "x['total']<dc"
+     ]
+    },
+    {
+     "id": "bard.college_of_lore.cutting_words/failed-check",
+     "situation": "An enemy fails an ability check.",
+     "inputs": {
+      "bard_level": 3
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "The check must succeed first.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "bard.college_of_lore.cutting_words"
+  },
+  {
+   "name": "Magical Discoveries",
+   "ruleset_id": null,
+   "subclass": "college_of_lore",
+   "level": 6,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 6: Magical Discoveries",
+    "pages": [
+     35
+    ],
+    "quotes": [
+     "You learn two spells of your choice. These spells can come from the Cleric, Druid, or Wizard spell list or any combination thereof",
+     "A spell you choose must be a cantrip or a spell for which you have spell slots, as shown in the Bard Features table.",
+     "You always have the chosen spells prepared, and whenever you gain a Bard level, you can replace one of the spells with another spell that meets these requirements."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "spells": 2,
+    "lists": [
+     "Cleric",
+     "Druid",
+     "Wizard"
+    ],
+    "highest_level": "the highest Bard slot",
+    "always_prepared": true,
+    "change": "one on each Bard level"
+   },
+   "cases": [
+    {
+     "id": "bard.college_of_lore.magical_discoveries/fireball",
+     "situation": "Chooses Fireball at level 6.",
+     "inputs": {
+      "bard_level": 6
+     },
+     "expected": {
+      "allowed": true,
+      "ready": 12
+     },
+     "basis": "derived",
+     "why": "Level 3 slots; 10 chosen spells and these 2.",
+     "math": [
+      "len(T_spell_slots[5])>=3",
+      "T_prepared_spells[5]+2==x['ready']"
+     ]
+    },
+    {
+     "id": "bard.college_of_lore.magical_discoveries/level-4-spell",
+     "situation": "Chooses a level 4 spell at level 6.",
+     "inputs": {
+      "bard_level": 6
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "derived",
+     "why": "No level 4 slots yet.",
+     "math": [
+      "len(T_spell_slots[5])<4"
+     ]
+    },
+    {
+     "id": "bard.college_of_lore.magical_discoveries/cantrip",
+     "situation": "Chooses a cantrip and a level 1 spell.",
+     "inputs": {
+      "bard_level": 6
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "Either kind.",
+     "math": []
+    },
+    {
+     "id": "bard.college_of_lore.magical_discoveries/other-list",
+     "situation": "Tries to choose a spell that is on the Sorcerer list only.",
+     "inputs": {
+      "bard_level": 6
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Cleric, Druid or Wizard.",
+     "math": []
+    },
+    {
+     "id": "bard.college_of_lore.magical_discoveries/replace",
+     "situation": "Reaches level 7 and tries to replace both spells.",
+     "inputs": {
+      "bard_level": 7
+     },
+     "expected": {
+      "replaced": 1
+     },
+     "basis": "stated",
+     "why": "One on each Bard level.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "bard.college_of_lore.magical_discoveries"
+  },
+  {
+   "name": "Peerless Skill",
+   "ruleset_id": null,
+   "subclass": "college_of_lore",
+   "level": 14,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 14: Peerless Skill",
+    "pages": [
+     35
+    ],
+    "quotes": [
+     "When you make an ability check or attack roll and fail, you can expend one use of Bardic Inspiration; roll the Bardic Inspiration die, and add the number rolled to the d20, potentially turning a failure into a success. On a failure, the Bardic Inspiration isn’t expended."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "cost": "one use of Bardic Inspiration, kept if the roll still fails",
+    "rolls": [
+     "ability checks",
+     "attack rolls"
+    ],
+    "when": "after failing"
+   },
+   "cases": [
+    {
+     "id": "bard.college_of_lore.peerless_skill/succeeds",
+     "situation": "A check of 14 against DC 20; the d10 shows 7.",
+     "inputs": {
+      "bard_level": 14,
+      "total": 14,
+      "d10": 7,
+      "uses_left": 5
+     },
+     "expected": {
+      "total": 21,
+      "success": true,
+      "uses_left": 4
+     },
+     "basis": "stated",
+     "why": "14 + 7.",
+     "math": [
+      "total+d10==x['total']",
+      "uses_left-1==x['uses_left']"
+     ]
+    },
+    {
+     "id": "bard.college_of_lore.peerless_skill/fails",
+     "situation": "The d10 shows 3.",
+     "inputs": {
+      "bard_level": 14,
+      "total": 14,
+      "d10": 3,
+      "uses_left": 5
+     },
+     "expected": {
+      "total": 17,
+      "success": false,
+      "uses_left": 5
+     },
+     "basis": "stated",
+     "why": "The use isn't expended.",
+     "math": [
+      "total+d10==x['total']",
+      "uses_left==x['uses_left']"
+     ]
+    },
+    {
+     "id": "bard.college_of_lore.peerless_skill/save",
+     "situation": "Fails a saving throw.",
+     "inputs": {
+      "bard_level": 14
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Checks and attacks.",
+     "math": []
+    },
+    {
+     "id": "bard.college_of_lore.peerless_skill/attack",
+     "situation": "An attack of 14 misses AC 18; the d10 shows 5.",
+     "inputs": {
+      "bard_level": 14,
+      "total": 14,
+      "ac": 18,
+      "d10": 5,
+      "uses_left": 5
+     },
+     "expected": {
+      "total": 19,
+      "hits": true,
+      "uses_left": 4
+     },
+     "basis": "stated",
+     "why": "14 + 5.",
+     "math": [
+      "total+d10==x['total']",
+      "x['total']>=ac",
+      "uses_left-1==x['uses_left']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "bard.college_of_lore.peerless_skill"
+  }
+ ]
+}
