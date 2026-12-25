@@ -70,7 +70,8 @@ async function openHome(browser, viewport = { width: 1920, height: 1032 },
     const name = new URL(route.request().url()).pathname.slice(1) || 'app.html';
     const file = path.join(frontend, name);
     if (!file.startsWith(frontend) || !fs.existsSync(file)) return route.abort();
-    const body = frontendFile(name, { init: false, expose: { newCampaignTest: ['state', 'wireControls', 'showHome'] } });
+    const body = frontendFile(name, { init: false, expose: { newCampaignTest: ['state', 'wireControls', 'showHome',
+      'refreshCampaignIndex'] } });
     await route.fulfill({ body, contentType: name.endsWith('.js') ? 'text/javascript' : name.endsWith('.css')
       ? 'text/css' : name.endsWith('.png') ? 'image/png' : 'text/html' });
   });
@@ -133,6 +134,7 @@ async function openHome(browser, viewport = { width: 1920, height: 1032 },
       providerSettings: { default_model: { provider_id: 'synthetic', model_id: 'synthetic-model' } },
       bridge: {
         campaign_index: async () => {
+          if (window.indexFails) throw new Error('index unavailable');
           draftEntry.revision = revision;
           return state.campaigns;
         },
@@ -142,9 +144,13 @@ async function openHome(browser, viewport = { width: 1920, height: 1032 },
           window.calls.push(['archive', id]);
           draftEntry.lifecycle = 'archived';
         },
+        trash_campaign: async () => { draftEntry.lifecycle = 'tombstoned'; },
+        purge_campaign: async (_operation, id) => {
+          state.campaigns = state.campaigns.filter((campaign) => campaign.campaign_id !== id);
+        },
         builder_chat_index: async () => window.builderChats,
         ready_campaign_catalog: async () => [],
-        snapshot: async (id) => ({ campaign_id: id, revision, lifecycle: 'active', writer: 'builder',
+        snapshot: async (id) => ({ campaign_id: id, revision, lifecycle: draftEntry.lifecycle, writer: 'builder',
           display_name: draftEntry.display_name }),
         session_context: async (sessionId) => ({ session: sessionFor(sessionId), messages: history(sessionId) }),
         session_history_page: async (sessionId) => {
@@ -631,6 +637,131 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 1366, height: 76
         await browser.close();
       }
     });
+
+test('what was kept of a draft goes when the draft is deleted for good, and an archived or trashed draft keeps it',
+  { timeout: TEST_TIMEOUT_MS }, async () => {
+    const browser = await launch();
+    try {
+      const { page, errors } = await openHome(browser, { width: 1366, height: 768 });
+      const kept = () => page.evaluate(() =>
+        Object.keys(JSON.parse(localStorage.getItem('sylvia-gm-unsaved-construction-v1') || '{}')).sort());
+      const reread = () => page.evaluate(() => window.newCampaignTest.refreshCampaignIndex());
+      const words = page.locator('#construction-name');
+      const begin = async () => {
+        await page.locator('#home-new-campaign-btn').click();
+        await page.locator('#construction-panel:not([hidden])').waitFor();
+        await page.waitForFunction(() => document.getElementById('construction-package').value !== '');
+        await next(page);
+        await page.locator(`[data-plan-choice="${CART}"]`).click();
+      };
+      const reopen = async (draft) => {
+        await page.locator(`#campaign-shelves [data-home-campaign-id="${draft}"]`).click();
+        await page.locator('#construction-panel:not([hidden])').waitFor();
+        await page.waitForFunction(() => document.getElementById('construction-progress').textContent === 'Step 2 of 5');
+      };
+      const keep = () => page.getByRole('button', { name: 'Keep for later', exact: true }).click();
+      const lifecycle = async (value) => {
+        await page.evaluate((value) => { window.newCampaignTest.state.campaigns.find(
+          (campaign) => campaign.campaign_id === 'draft-1').lifecycle = value; }, value);
+        await reread();
+      };
+      await begin();
+      await words.fill('The long road');
+      await keep();
+      assert.deepEqual(await kept(), ['draft-1']);
+
+      // Archived, in Trash, or in a list that can't be read: the draft can come back, and so can its words.
+      for (const value of ['archived', 'tombstoned', 'active']) {
+        await lifecycle(value);
+        assert.deepEqual(await kept(), ['draft-1'], value);
+      }
+      await page.evaluate(() => { window.indexFails = true; });
+      await reread();
+      assert.deepEqual(await kept(), ['draft-1'], 'the list could not be read');
+      await page.evaluate(() => { window.indexFails = false; });
+      await reread();
+      await reopen('draft-1');
+      assert.equal(await words.inputValue(), 'The long road');
+
+      // Deleted for good from Settings while its form stands in Story: nothing of it stays, and another draft's words do.
+      await keep();
+      await page.evaluate(() => {
+        const key = 'sylvia-gm-unsaved-construction-v1';
+        const all = JSON.parse(localStorage.getItem(key));
+        localStorage.setItem(key, JSON.stringify({ ...all, 'draft-2': { ...all['draft-1'], revision: 0 } }));
+        const { state } = window.newCampaignTest;
+        state.campaigns.push({ ...state.campaigns[0], campaign_id: 'draft-2', sessions: [] });
+      });
+      await reopen('draft-1');
+      await page.locator('#open-settings-btn').click();
+      await page.locator('#settings-tab-campaign-data').click();
+      await page.locator('#trash-campaign-btn').click();
+      await page.waitForFunction(() => !document.getElementById('purge-campaign-btn').disabled);
+      assert.deepEqual(await kept(), ['draft-1', 'draft-2'], 'a draft in Trash can be restored');
+      await page.locator('#purge-campaign-btn').click();
+      await page.locator('.ask-dialog input').fill('DELETE');
+      await page.locator('.ask-dialog button[value="confirm"]').click();
+      await page.waitForFunction(() =>
+        document.getElementById('campaign-deletion-status').textContent === 'Campaign permanently deleted');
+      assert.deepEqual(await kept(), ['draft-2']);
+      await page.locator('#close-settings-btn').click();
+      await page.evaluate(() => window.newCampaignTest.showHome());
+      assert.deepEqual(await kept(), ['draft-2'], 'leaving the deleted draft keeps nothing of it again');
+
+      // Gone from the list by another way.
+      await page.evaluate(() => { window.newCampaignTest.state.campaigns.length = 0; });
+      await reread();
+      assert.equal(await page.evaluate(() => localStorage.getItem('sylvia-gm-unsaved-construction-v1')), null);
+
+      // The form itself outlives the draft that was deleted in it.
+      await page.evaluate(() => window.secondDraft());
+      await begin();
+      assert.equal(await words.inputValue(), 'Last Cart Through');
+      assert.deepEqual(errors, []);
+    } finally {
+      await browser.close();
+    }
+  });
+
+test('a pick low on the party step leaves the page where the player scrolled it, at 390x844',
+  { timeout: TEST_TIMEOUT_MS }, async () => {
+    const browser = await launch();
+    try {
+      const { page, errors } = await openHome(browser, { width: 390, height: 844 });
+      await page.locator('#home-new-campaign-btn').click();
+      await page.locator('#construction-panel:not([hidden])').waitFor();
+      await page.waitForFunction(() => document.getElementById('construction-package').value !== '');
+      await page.evaluate(() => window.newCampaignTest.state.campaignCreationCatalog.push({ kind: 'lorebook',
+        id: 'lorebook-roads', name: 'Roads of the vale', entry_count: 3, always_on_count: 1, off_count: 0,
+        content_sha256: 'e'.repeat(64) }));
+      await next(page);
+      await page.locator(`[data-plan-choice="${CART}"]`).click();
+      await next(page);
+      await page.waitForFunction(() => document.getElementById('rift-archetype').options.length > 1);
+      await page.locator('#rift-archetype').selectOption('starter-ranger');
+      const place = (row) => row.evaluate((element) => ({ row: Math.round(element.getBoundingClientRect().top),
+        story: Math.round(document.getElementById('chronology').scrollTop) }));
+      // Brought into the middle of the window first, so the click itself has nothing to scroll.
+      const pick = async (row) => {
+        await row.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+        const before = await place(row);
+        assert.ok(before.story > 100, `the page is scrolled: ${JSON.stringify(before)}`);
+        await row.click();
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+        assert.equal(await row.locator('input').isChecked(), true);
+        assert.deepEqual(await place(row), before);
+      };
+      // By their own names: a full party disables the rest of the list.
+      const offered = await page.locator('#rift-companions input:not([disabled])').evaluateAll(
+        (inputs) => inputs.map((input) => input.id));
+      for (const id of [offered[3], offered[6]]) await pick(page.locator(`#rift-companions label[for="${id}"]`));
+      await pick(page.locator('#campaign-lorebook-choices label').first());
+      await shot(page, 'party-picks-stay-390x844');
+      assert.deepEqual(errors, []);
+    } finally {
+      await browser.close();
+    }
+  });
 
 for (const viewport of [{ width: 960, height: 640 }, { width: 420, height: 800 }])
   test(`every page of the form opens at its top in a short window, at ${viewport.width}x${viewport.height}`,
