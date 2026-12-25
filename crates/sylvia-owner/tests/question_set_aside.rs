@@ -683,14 +683,17 @@ async fn a_question_can_be_set_aside_after_a_typed_message() {
 /// new part, with why it started the history again if it did. Requests sent while a question was open
 /// have a history of their own and are left out.
 fn requests_sent(saved: &rusqlite::Connection) -> Vec<J> {
+    requests_of(saved, |request| request["context_owner"]["open_question"].is_null())
+}
+
+/// The saved requests that `which` picks.
+fn requests_of(saved: &rusqlite::Connection, which: impl Fn(&J) -> bool) -> Vec<J> {
     let mut rows = saved
         .prepare("SELECT content_json FROM agent_session_messages ORDER BY session_id, sequence")
         .unwrap();
     let rows = rows.query_map([], |row| row.get::<_, String>(0)).unwrap();
     rows.map(|row| serde_json::from_str::<J>(&row.unwrap()).unwrap())
-        .filter(|record| {
-            record["kind"] == "gm_wire_journal" && record["context_owner"]["open_question"].is_null()
-        })
+        .filter(|record| record["kind"] == "gm_wire_journal" && which(record))
         .collect()
 }
 
@@ -861,6 +864,55 @@ async fn the_game_master_remembers_a_message_whose_reply_was_retried() {
             "{name}: {said:?}"
         );
     }
+}
+
+/// A reply fails, and the next one ends at a question from the rules: the player pressed Retry, or sent
+/// another message instead. The Game Master reads the question as it does when nothing failed: with the
+/// action that asked it, never as words of its own, which it could take for a question it has just asked.
+/// The same holds while the question is open and the player types beside it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_question_after_a_failed_reply_is_not_told_as_the_game_masters_words() {
+    let four = json!({"sides": 6, "value": 4});
+    let (text, answer) = ("You rolled 4. Keep it?", "\"player_answer\":{\"answer\":\"keep\"");
+    let mut again = a_bet_is_asked_about();
+    again["redirect"] = json!(true);
+    again["discard"] = json!(true);
+    let bets = json!({"kind": "tool", "tool": "place_bet", "arguments": {}});
+    let plays = [
+        ("question-as-usual", vec![a_bet_is_asked_about()]),
+        ("question-after-a-retry", vec![reply_fails("I bet a coin.", &[]), retried(bets)]),
+        ("question-after-another-message", vec![reply_fails("I wait.", &[]), again]),
+    ];
+    let mut told = Vec::new();
+    for (name, mut steps) in plays {
+        steps.extend([
+            talks_on("OOC: what happens if I keep it?", &["I bet a coin."]),
+            json!({"kind": "resolve_choice", "option": "keep", "expect": [coins(2), state("shown", 4)]}),
+            talks_on("I take my seat.", &[answer]),
+            json!({"kind": "reopen"}),
+            talks_on("I leave the table.", &[answer]),
+        ]);
+        let all_requests = |saved: &rusqlite::Connection| requests_of(saved, |_| true);
+        let (result, requests) =
+            play_and_read(name, json!([four, four]), J::Array(steps), all_requests).await;
+        assert_eq!(result["status"], "passed", "{name}: {result:#}");
+        let content = |entry: &J| entry["m"]["content"].as_str().unwrap_or_default().to_owned();
+        let (mut asked, mut answered) = (0, 0);
+        for request in &requests {
+            for entry in request["entries"].as_array().unwrap() {
+                let own_words = entry["m"]["role"] == "assistant" && content(entry).contains(text);
+                assert!(!own_words, "{name}: {entry:#}");
+                // A request sent while the question is open has a history of its own.
+                if request["context_owner"]["open_question"].is_null() {
+                    asked += content(entry).matches(text).count();
+                    answered += content(entry).matches(answer).count();
+                }
+            }
+        }
+        told.push((name, asked, answered));
+    }
+    println!("the question's text and its answer in the requests after it: {told:?}");
+    assert!(told.iter().all(|(_, asked, answered)| *asked == told[0].1 && *answered == 1), "{told:?}");
 }
 
 /// Writes the campaign's saved request history as 0.4.2 left it: without what `lost` names.

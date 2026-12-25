@@ -296,6 +296,16 @@ pub trait TurnOwner: OpeningReads {
         Box::pin(async { Ok(Vec::new()) })
     }
 
+    /// The campaign's replies that were cut short, with what finished each
+    /// (`AuthorityStore::interruptions`).
+    fn narration_interruptions<'a>(
+        &'a self,
+        campaign_id: &'a str,
+    ) -> BoxFuture<'a, CodedResult<Vec<NarrationInterruption>>> {
+        let _ = campaign_id;
+        Box::pin(async { Ok(Vec::new()) })
+    }
+
     /// The saved attempt facts the activity indicator reads, without the conversation.
     fn session_activity_basis<'a>(
         &'a self,

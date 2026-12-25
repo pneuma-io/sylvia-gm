@@ -293,7 +293,7 @@ impl ProviderSessionAdapter {
                 .collect();
             messages.extend(changes_outside_play_text(&entries).map(|text| Tagged::plain(system(text))));
         }
-        let canonical_narration = match (canonical_player_narration, campaign_id) {
+        let mut canonical_narration = match (canonical_player_narration, campaign_id) {
             (Some(given), _) => given,
             (None, Some(campaign_id)) => canonical_player_narration_of(reads, campaign_id).await?,
             (None, None) => Vec::new(),
@@ -552,7 +552,12 @@ impl ProviderSessionAdapter {
             completed_tool_segments.push((basis_id.clone(), *call_sequence, segment));
         }
         if let Some(campaign_id) = campaign_id {
-            completed_tool_segments.extend(self.answered_rounds(campaign_id, &selected, unanswered).await?);
+            let rounds = self.answered_rounds(campaign_id, &selected, unanswered).await?;
+            completed_tool_segments.extend(rounds.segments);
+            canonical_narration.retain(|record| {
+                let place = record.get("canonical_sequence").and_then(Json::as_i64);
+                !place.is_some_and(|place| rounds.question_texts.contains(&place))
+            });
         }
         resumed_segments.sort_by_key(|(sequence, _)| *sequence);
         let resumed_tool_messages: Vec<JsonMap> =

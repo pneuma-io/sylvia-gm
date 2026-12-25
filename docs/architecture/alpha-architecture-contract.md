@@ -373,7 +373,10 @@ of it, read from the saved campaign: the player's answer and the result, that th
 or that the question is still open (`provider_session/question_replies.rs`). The same holds for a
 campaign's opening and for a reply to the player's own action. A reply that was interrupted is not one of
 these until a Retry finishes it: a Retry answers the message whose reply failed, so that message is
-carried with the calls of both tries and all the words the player read in answer.
+carried with the calls of both tries and all the words the player read in answer. A reply that finishes
+another one that failed or was stopped, and itself ends at a question, is saved with the question's text
+as its last words, because the unfinished reply needs something to end with. Requests leave that text
+out: the question is told with the call that asked it, not as the Game Master's own words.
 
 A tool's `metadata.player_controls` chooses `confirmation: none|required` and
 `response: on_request|automatic`; absent policy defaults to immediate execution and an explicit

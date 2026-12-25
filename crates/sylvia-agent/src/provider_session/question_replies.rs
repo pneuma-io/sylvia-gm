@@ -26,6 +26,17 @@ const NOT_KEPT: &str =
     "The reply ended at a question from the rules before this call's result was kept. The current \
                         campaign state shows what holds now.";
 
+/// What later requests carry of the replies that ended at a question.
+#[derive(Default)]
+pub(super) struct AnsweredRounds {
+    /// Each round's basis message, its place, and the assistant's calls with a result for each.
+    pub segments: Vec<(String, i64, Vec<JsonMap>)>,
+    /// The saved words that are only the text of such a question, by their place in the Story. A Retry
+    /// that ends at a question has them, and so has a message sent on from a stopped reply: the
+    /// unfinished reply they answer needs something to end with. The question is told with its call.
+    pub question_texts: HashSet<i64>,
+}
+
 /// One round of a finished reply whose results were never saved.
 pub(super) struct UnansweredRound {
     pub key: InferenceKey,
@@ -134,6 +145,15 @@ struct Outcomes {
 }
 
 impl Outcomes {
+    /// Whether `action_id` asked the player a question.
+    fn asked(&self, action_id: &str) -> bool {
+        self.open.as_ref().is_some_and(|question| question.action_id == action_id)
+            || self.settled.iter().any(|action| {
+                action.receipt.action_id == action_id
+                    && (action.answer.is_some() || action.receipt.result.contains_key("set_aside"))
+            })
+    }
+
     /// `action_id` as the result of the call that started it.
     fn result_of(&self, action_id: Option<&str>) -> Json {
         let settled = self.settled.iter().find(|action| Some(action.receipt.action_id.as_str()) == action_id);
@@ -205,19 +225,50 @@ impl ProviderSessionAdapter {
         Ok(())
     }
 
-    /// `rounds` as the segments a later request carries: the assistant's calls, then a result for each.
+    /// The saved words that are only the question's text, of the replies whose `rounds` asked one.
+    async fn question_texts(
+        &self,
+        campaign_id: &str,
+        messages: &[&SessionMessage],
+        asked: &HashSet<&str>,
+    ) -> CodedResult<HashSet<i64>> {
+        let attempts: HashSet<&str> = messages
+            .iter()
+            .filter(|message| text(message.content(), "inference_id").is_some_and(|id| asked.contains(id)))
+            .filter_map(|message| {
+                text(message.content().get("activity").and_then(Json::as_object)?, "attempt_id")
+            })
+            .collect();
+        if attempts.is_empty() {
+            return Ok(HashSet::new());
+        }
+        let cut_short = self.turn_owner()?.narration_interruptions(campaign_id).await?;
+        Ok(cut_short
+            .iter()
+            .filter(|reply| reply.resolving_retry_id.as_deref().is_some_and(|id| attempts.contains(id)))
+            .filter_map(|reply| reply.resolved_sequence)
+            .collect())
+    }
+
+    /// `rounds` as a later request carries them.
     pub(super) async fn answered_rounds(
         &self,
         campaign_id: &str,
         messages: &[&SessionMessage],
         rounds: Vec<UnansweredRound>,
-    ) -> CodedResult<Vec<(String, i64, Vec<JsonMap>)>> {
+    ) -> CodedResult<AnsweredRounds> {
         if rounds.is_empty() {
-            return Ok(Vec::new());
+            return Ok(AnsweredRounds::default());
         }
         let started = actions_started(messages, &rounds);
         let outcomes =
             self.outcomes(campaign_id, started.values().map(|id| (*id).to_owned()).collect()).await?;
+        let asked: HashSet<&str> = started
+            .iter()
+            .filter(|(_, id)| outcomes.asked(id))
+            .map(|((inference, _), _)| *inference)
+            .collect();
+        let question_texts = self.question_texts(campaign_id, messages, &asked).await?;
         let mut segments = Vec::with_capacity(rounds.len());
         for UnansweredRound { key: (basis, inference), sequence, assistant } in rounds {
             let calls = assistant.get("tool_calls").and_then(Json::as_array).cloned().unwrap_or_default();
@@ -235,6 +286,6 @@ impl ProviderSessionAdapter {
             }
             segments.push((basis, sequence, segment));
         }
-        Ok(segments)
+        Ok(AnsweredRounds { segments, question_texts })
     }
 }

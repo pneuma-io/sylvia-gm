@@ -389,6 +389,16 @@ impl TurnOwner for OwnerReads {
         })
     }
 
+    fn narration_interruptions<'a>(
+        &'a self,
+        campaign_id: &'a str,
+    ) -> BoxFuture<'a, CodedResult<Vec<NarrationInterruption>>> {
+        Box::pin(async move {
+            let campaign_id = campaign_id.to_owned();
+            self.store().call(move |store| store.interruptions(&campaign_id)).await.map_err(store_error)
+        })
+    }
+
     fn dropped_last<'a>(&'a self, campaign_id: &'a str) -> BoxFuture<'a, CodedResult<Option<String>>> {
         Box::pin(async move { set_aside::dropped_last(self.store(), campaign_id).await.map_err(store_error) })
     }

@@ -9,7 +9,8 @@
 - Test: `the_game_master_remembers_a_message_that_led_to_a_question`,
   `the_game_master_remembers_a_message_whose_question_was_set_aside`,
   `the_game_master_remembers_a_message_whose_reply_was_retried`,
-  `the_game_master_remembers_an_opening_that_led_to_a_question` and
+  `the_game_master_remembers_an_opening_that_led_to_a_question`,
+  `a_question_after_a_failed_reply_is_not_told_as_the_game_masters_words` and
   `an_older_save_gets_back_what_its_history_lost` in
   `crates/sylvia-owner/tests/question_set_aside.rs`; `a_journal_that_lacks_an_earlier_message_starts_again`
   and `a_journal_that_lacks_an_earlier_call_starts_again` in
@@ -19,6 +20,9 @@ The message stays in the conversation with the action, and with what became of i
 result, that the question was set aside, or that it is still open. The next request goes on from the one
 before; until now the whole history was sent again after every such question, and after every Retry. A
 message and its Retry are one exchange: the actions of both tries, and the words you read in answer. An
-opening that ends at a question is kept in the same way. A saved campaign that already lost such messages
-or actions gets them back at its next turn, and its history is sent whole once
-(`message_restored`); the story and everything saved stay as they are.
+opening that ends at a question is kept in the same way. When a Retry, or the message you send after a
+failed reply, ends at a question, the Story shows the question's text as well as its card; the Game Master
+is told the question with its action only, so it doesn't take that text for a question of its own.
+
+A saved campaign that already lost such messages or actions gets them back at its next turn, and its
+history is sent whole once (`message_restored`); the story and everything saved stay as they are.
