@@ -57,10 +57,15 @@ async fn open(path: &Path) -> (StoreHandle, StoreThread) {
 impl Post {
     /// Ann, a lampwright of rank 3, and Bo, a runner of rank 3, on a dark night.
     async fn new(name: &str) -> Self {
+        Self::of(name, SOURCE).await
+    }
+
+    /// The same post, by the rules in `source`.
+    async fn of(name: &str, source: &str) -> Self {
         let folder = std::env::temp_dir().join(format!("sylvia-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).unwrap();
-        let draft = compile_ruleset_source(SOURCE.as_bytes()).expect("Lantern Post compiles").draft;
+        let draft = compile_ruleset_source(source.as_bytes()).expect("Lantern Post compiles").draft;
         let archive = materialize_package_archive(&[draft]).expect("Lantern Post archives").archive;
         let courier = |id: &str, name: &str, trade: &str| {
             json!({"id": id, "kind": "courier", "schema_id": "example.lantern-post.courier.v1",
@@ -107,11 +112,16 @@ impl Post {
         state[&format!("{PACKAGE}.entities")][id].clone()
     }
 
-    /// The options of a courier for features, after the steps in `queued`.
-    async fn offered(&self, courier: &str, queued: &J) -> Vec<J> {
+    /// Every option of a courier, after the steps in `queued`.
+    async fn options(&self, courier: &str, queued: &J) -> Vec<J> {
         let options = json!(player_options(&self.store, &nothing_bundled(), CAMPAIGN, queued).await.unwrap());
         let of = options["characters"].as_array().unwrap().iter().find(|item| item["id"] == courier);
-        let mut listed = of.and_then(|item| item["options"].as_array()).cloned().unwrap_or_default();
+        of.and_then(|item| item["options"].as_array()).cloned().unwrap_or_default()
+    }
+
+    /// Those for features.
+    async fn offered(&self, courier: &str, queued: &J) -> Vec<J> {
+        let mut listed = self.options(courier, queued).await;
         listed.retain(|option| option["action"].as_str().unwrap().starts_with(&format!("{USE}.")));
         listed
     }
@@ -351,5 +361,36 @@ fn a_feature_already_queued_counts_as_used() {
         // Another feature, and another courier's, are as they were.
         assert_eq!(answer("ann", "flare", json!([lamp(), lamp()])).await, J::Null);
         assert_eq!(answer("bo", "quick_step", json!([lamp(), lamp()])).await, J::Null);
+    });
+}
+
+/// A control may be for whoever has a feature that makes a change, whichever feature that is and whether
+/// or not it speaks now.
+#[test]
+fn a_control_may_be_for_who_has_a_feature_that_makes_a_change() {
+    run(async {
+        let everyone = "    granted_when: 'true'\n";
+        assert_eq!(SOURCE.matches(everyone).count(), 1);
+        let mut climbs = Vec::new();
+        for change in ["oil", "bonus", "least"] {
+            let asks = format!("    granted_when: {{answers: {{errand_roll: {change}}}}}\n");
+            let mut post = Post::of(&format!("answers-{change}"), &SOURCE.replace(everyone, &asks)).await;
+            for courier in ["ann", "bo"] {
+                let listed = post.options(courier, &json!([])).await;
+                climbs.push(listed.iter().any(|option| option["action"] == "climb"));
+            }
+            let whose = climbs[climbs.len() - 2..].to_vec();
+            post.reopen().await;
+            for (courier, has) in ["ann", "bo"].into_iter().zip(whose) {
+                let listed = post.options(courier, &json!([])).await;
+                assert_eq!(
+                    listed.iter().any(|option| option["action"] == "climb"),
+                    has,
+                    "{change}, {courier}"
+                );
+            }
+        }
+        // oil: Bo's Dash. bonus: Ann's Night Eyes and Bo's Light Feet. least: Bo's Deep Breath.
+        assert_eq!(climbs, [false, true, true, true, false, true]);
     });
 }

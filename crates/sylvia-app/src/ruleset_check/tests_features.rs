@@ -736,3 +736,15 @@ fn a_control_for_every_feature_runs_the_tool_that_uses_them() {
         &["held_by"],
     );
 }
+
+#[test]
+fn a_control_may_ask_for_an_answer_some_feature_gives() {
+    let asking = |moment: &str, change: &str| {
+        let asked = format!("    granted_when: {{answers: {{{moment}: {change}}}}}\n");
+        findings_with("    granted_when: 'true'\n", &asked)
+    };
+    assert_eq!(asking("errand_roll", "oil"), []);
+    let at = "$.ui_surfaces[0].actions[0].granted_when.answers";
+    only(&asking("nightfall", "oil"), "control_granted_when_invalid", at, &["'nightfall'"]);
+    only(&asking("errand_roll", "luck"), "control_granted_when_invalid", at, &["'luck'"]);
+}

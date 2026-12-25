@@ -123,14 +123,14 @@ impl Package<'_> {
         found.extend(state_found);
         let record: Json = serde_json::from_str(&self.manifest.canonical_json).unwrap_or(Json::Null);
         let declarations = Declarations::read(raw, &super::state_draft::declared(&record));
-        let uses = character_features::declared(raw).and_then(|declared| declared.uses);
+        let features = character_features::declared(raw);
         found.extend(super::rules_controls::controls(
             id,
             self.manifest,
             &record,
             declarations.as_ref(),
             &runtime_tools,
-            uses.as_ref(),
+            features.as_ref(),
         ));
         found.extend(super::rules_character_lines::character_lines(
             id,
