@@ -745,7 +745,7 @@ pub fn prepare_tool_context<'a>(
         }
     }
     // A look isn't told no while another condition couldn't be worked out: the answer isn't known.
-    let unknown = budget.attempting.get() && evaluation_error.is_some();
+    let unknown = budget.dry_run.get() && evaluation_error.is_some();
     if !failures.is_empty() && !unknown {
         if evaluation_error.is_some() && failures.len() < 64 {
             failures.push(
@@ -818,10 +818,10 @@ fn settle(
     let Some(bridge) = ctx.state_bridge.as_deref_mut() else {
         return Ok(None);
     };
-    if ctx.budget.attempting.get()
+    if ctx.budget.dry_run.get()
         && (ledger.ends_fight(&tool.name) || ledger.turn_start.contains_key(&tool.name))
     {
-        return Err(ExecError::effect("call", "This effect is unavailable inside an attempt"));
+        return Err(ExecError::effect("call", "This effect is unavailable inside a dry run"));
     }
     let mut wrote = false;
     if ledger.ends_fight(&tool.name) {
@@ -904,7 +904,7 @@ pub fn execute_tool(
         }
         refresh_entity_snapshots(&mut ctx)?;
     }
-    if mode != NestedMode::Preflight && !budget.attempting.get() {
+    if mode != NestedMode::Preflight && !budget.dry_run.get() {
         super::feature_use::begin(tool_name, host.features(), &mut ctx)?;
     }
     let tool = host.tool(tool_name).expect("prepared tools exist");

@@ -117,7 +117,7 @@ pub trait StateBridge {
         Err(ExecError::Python { class: "AttributeError", message: "spatial_mutation".into() })
     }
     /// What it holds now, for [`StateBridge::put_back`]. Neither has a default: a bridge that did
-    /// nothing would keep what an `attempt` step takes back.
+    /// nothing would keep what a `dry_run` step takes back.
     fn hold(&self) -> Held;
     /// Goes back to what it held then.
     fn put_back(&mut self, held: Held);
@@ -236,7 +236,7 @@ pub fn nested_set(value: &mut Dict, path: &str, replacement: Value) -> Result<()
     Ok(())
 }
 
-/// What a bridge held when an `attempt` step began.
+/// What a bridge held when a `dry_run` step began.
 pub struct Held {
     state: Dict,
     entities: Dict,

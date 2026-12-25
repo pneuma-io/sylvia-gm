@@ -78405,7 +78405,7 @@ tools:
           field: _flee_mode
           value: if('prone' not in target_state.conditions and _flee_wings > 0 and (_flee_wings > target_state.speed
             or target_state.flying_aloft == true), 'fly', 'walk')
-      - attempt:
+      - dry_run:
           do:
           - call: resolve_srd_water_point
             params:
@@ -78492,7 +78492,7 @@ tools:
               - set:
                   field: _flee_clear
                   value: false
-              - attempt:
+              - dry_run:
                   do:
                   - call: check_srd_flight_leg
                     params:

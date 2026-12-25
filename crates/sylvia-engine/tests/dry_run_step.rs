@@ -1,4 +1,4 @@
-//! An `attempt` step is a look partway through an action: its steps may only look, and nothing saved
+//! A `dry_run` step is a look partway through an action: its steps may only look, and nothing saved
 //! that they change stays changed. When a rule refuses one, the rule's own names go back too and its
 //! `on_refusal` steps run instead.
 
@@ -13,7 +13,7 @@ use sylvia_engine::expr::ExecutionBudget;
 use sylvia_engine::ruleset::schema_validator::validate_ruleset;
 use sylvia_engine::Dice;
 
-const NAMESPACE: &str = "attempt-test";
+const NAMESPACE: &str = "dry-run-test";
 
 struct Host {
     tools: HashMap<String, ExecTool>,
@@ -62,7 +62,7 @@ fn scene(revision: u32, x: f64) -> Json {
 
 fn state() -> Json {
     json!({
-        "state": {"bell": 0, "names": ["one", "two"], "scene": scene(0, 2.5), "scene_ahead": scene(1, 8.5)},
+        "state": {"bell": 0, "areas": {}, "names": ["one", "two"], "scene": scene(0, 2.5), "scene_ahead": scene(1, 8.5)},
         "entities": {"runner": {"name": "Runner", "stamina": 5, "marks": ["old"]}},
         "combat": {"round": 1},
     })
@@ -209,7 +209,7 @@ fn a_later_field() -> Json {
 #[test]
 fn steps_that_nothing_refuses_hand_on_names_and_save_nothing() {
     let (error, bridge) = run(json!([
-        {"attempt": {
+        {"dry_run": {
             "do": [
                 {"set": {"field": "state.bell", "value": "1"}},
                 {"set": {"field": "combat.round", "value": "7"}},
@@ -217,11 +217,12 @@ fn steps_that_nothing_refuses_hand_on_names_and_save_nothing() {
             ],
             "on_refusal": [{"set": {"field": "_kept", "value": "99"}}],
         }},
-        {"set": {"field": "state.told", "value": "_kept"}},
+        // The name keeps what the look found; the counts are read as they are.
+        {"set": {"field": "state.told", "value": ["_kept", "state.bell", "combat.round"]}},
     ]));
     assert_eq!(error, None);
     let changed = changed(&bridge);
-    assert_eq!((&changed["state"]["told"], &changed["state"]["bell"]), (&json!(8), &json!(0)));
+    assert_eq!((&changed["state"]["told"], &changed["state"]["bell"]), (&json!([8, 0, 1]), &json!(0)));
     assert!(!changed.contains_key("combat"), "the fight is as it was: {changed:?}");
 }
 
@@ -231,14 +232,14 @@ fn a_creature_is_as_it_was_to_the_rule_that_looked() {
     for ending in [json!({"set": {"field": "_way", "value": "1"}}), refusal()] {
         let (error, bridge) = run(json!([
             {"set": {"field": "_seen", "value": "0"}},
-            {"attempt": {"do": [{"call": "tires", "params": {"who": "'runner'"}}, ending]}},
+            {"dry_run": {"do": [{"call": "tires", "params": {"who": "'runner'"}}, ending]}},
             {"call": "tells", "params": {"who": "'runner'"}},
         ]));
         assert_eq!(error, None);
         assert_eq!(changed(&bridge)["state"]["told"], json!(5));
     }
     let look = json!([
-        {"attempt": {"do": [
+        {"dry_run": {"do": [
             {"set": {"field": "who.stamina", "value": "1"}},
             {"set": {"field": "_seen", "value": "who.stamina"}},
         ]}},
@@ -252,11 +253,33 @@ fn a_creature_is_as_it_was_to_the_rule_that_looked() {
     assert!(!changed.contains_key("entities"), "{changed:?}");
 }
 
+/// A name can outlive the row it is of. Reading that row is then a mistake, never another row.
+#[test]
+fn a_row_added_inside_is_gone_after_it() {
+    let look = json!({"dry_run": {"do": [
+        {"set": {"field": "_area", "value": "'mist'"}},
+        {"set": {"field": "state.areas.mist", "value": {"wide": 20}}},
+        {"set": {"field": "_wide", "value": "state.areas[_area].wide"}},
+    ]}});
+    let smoke = json!({"set": {"field": "state.areas.smoke", "value": {"wide": 5}}});
+    let (error, bridge) = run(json!([
+        look, smoke, {"set": {"field": "state.told", "value": ["_wide", "_area in state.areas"]}},
+    ]));
+    assert_eq!(error, None);
+    let changed = changed(&bridge);
+    assert_eq!(changed["state"]["told"], json!([20, false]));
+    assert_eq!(changed["state"]["areas"], json!({"smoke": {"wide": 5}}));
+
+    let read = json!({"require": {"condition": "state.areas[_area].wide > 0", "error": "No area."}});
+    let (error, _) = run(json!([look, smoke, read]));
+    assert!(error.is_some(), "the other area isn't read for it");
+}
+
 #[test]
 fn a_refused_step_leaves_nothing_behind_and_the_other_steps_run() {
     let (error, bridge) = run(json!([
         {"set": {"field": "_way", "value": "'before'"}},
-        {"attempt": {
+        {"dry_run": {
             "do": [
                 {"set": {"field": "state.bell", "value": "1"}},
                 {"set": {"field": "combat.round", "value": "7"}},
@@ -276,7 +299,7 @@ fn a_refused_step_leaves_nothing_behind_and_the_other_steps_run() {
 #[test]
 fn a_rule_the_steps_call_may_refuse_too() {
     let (error, bridge) = run(json!([
-        {"attempt": {"do": [{"call": "refuses"}]}},
+        {"dry_run": {"do": [{"call": "refuses"}]}},
         {"set": {"field": "state.told", "value": "state.bell"}},
     ]));
     assert_eq!(error, None);
@@ -299,7 +322,7 @@ fn the_map_goes_back_and_answers_as_it_did() {
     };
     let (error, bridge) = run(json!([
         far_end("_first"),
-        {"attempt": {"do": [a_later_field(), far_end("_there"), refusal()]}},
+        {"dry_run": {"do": [a_later_field(), far_end("_there"), refusal()]}},
         far_end("_last"),
         {"set": {"field": "state.told", "value": "_last.distance == _first.distance"}},
     ]));
@@ -314,7 +337,7 @@ fn the_map_goes_back_and_answers_as_it_did() {
 #[test]
 fn a_step_after_a_refusal_can_move_the_same_body() {
     let (error, bridge) = run(json!([
-        {"attempt": {"do": [a_later_field(), refusal()], "on_refusal": [steps_away()]}},
+        {"dry_run": {"do": [a_later_field(), refusal()], "on_refusal": [steps_away()]}},
     ]));
     assert_eq!(error, None);
     let changed = changed(&bridge);
@@ -324,30 +347,30 @@ fn a_step_after_a_refusal_can_move_the_same_body() {
 
 #[test]
 fn a_mistake_in_the_ruleset_still_fails_the_action() {
-    let attempt = |step: Json| {
+    let dry_run = |step: Json| {
         run(json!([
-            {"attempt": {"do": [step], "on_refusal": [{"set": {"field": "state.bell", "value": "99"}}]}},
+            {"dry_run": {"do": [step], "on_refusal": [{"set": {"field": "state.bell", "value": "99"}}]}},
         ]))
         .0
         .expect("the action fails")
     };
-    let missing = attempt(json!({"call": "nothing_by_this_name"}));
+    let missing = dry_run(json!({"call": "nothing_by_this_name"}));
     assert!(missing.contains("nothing_by_this_name"), "{missing}");
-    let wrong = attempt(json!({"call": "counts", "params": {"steps": "many"}}));
+    let wrong = dry_run(json!({"call": "counts", "params": {"steps": "many"}}));
     assert!(wrong.contains("Parameter validation failed"), "{wrong}");
     // One condition says no, and nobody can tell what the other says.
-    let doubtful = attempt(json!({"call": "doubtful"}));
+    let doubtful = dry_run(json!({"call": "doubtful"}));
     assert!(doubtful.contains("Pre-condition evaluation error"), "{doubtful}");
     let outside = run(json!([{"call": "doubtful"}])).0.expect("it refuses");
-    assert_eq!(outside, "The gate is shut.", "outside an attempt it is told as before");
+    assert_eq!(outside, "The gate is shut.", "outside a dry run it is told as before");
 }
 
-/// A rule called from another never pays its own cost, in an attempt or out of one.
+/// A rule called from another never pays its own cost, in a dry run or out of one.
 #[test]
 fn a_called_rules_cost_is_not_paid() {
     let call = json!({"call": "costs", "params": {"who": "'runner'"}});
     let rang = json!({"set": {"field": "_rang", "value": "state.bell"}});
-    for steps in [json!([call, rang]), json!([{"attempt": {"do": [call, rang]}}])] {
+    for steps in [json!([call, rang]), json!([{"dry_run": {"do": [call, rang]}}])] {
         let mut steps = steps;
         steps.as_array_mut().expect("steps").push(json!({"set": {"field": "state.told", "value": "_rang"}}));
         let (error, bridge) = run(steps);
@@ -364,16 +387,16 @@ fn a_called_rules_cost_is_not_paid() {
 fn no_turn_begins_inside() {
     let who = json!({"who": "'runner'"});
     for rule in ["dawn", "wakes"] {
-        let (error, bridge) = run(json!([{"attempt": {
+        let (error, bridge) = run(json!([{"dry_run": {
             "do": [{"call": rule, "params": who}],
             "on_refusal": [{"set": {"field": "state.bell", "value": "99"}}],
         }}]));
-        assert!(error.is_some_and(|error| error.contains("unavailable inside an attempt")), "{rule}");
+        assert!(error.is_some_and(|error| error.contains("unavailable inside a dry run")), "{rule}");
         assert!(changed(&bridge).is_empty(), "{rule}: {:?}", changed(&bridge));
     }
 }
 
-/// An action keeps the answers of 128 map questions, those of its attempts among them. One more fails it.
+/// An action keeps the answers of 128 map questions, those of its dry runs among them. One more fails it.
 #[test]
 fn an_action_asks_the_map_so_many_questions() {
     for (questions, fails) in [(128, false), (129, true)] {
@@ -389,7 +412,7 @@ fn an_action_asks_the_map_so_many_questions() {
             {"set": {"field": "_places", "value": places}},
             {"for_each": {"collection": "_places", "as": "_place", "do": [
                 {"set": {"field": "_there", "value": ["_place", 2.5, 0.0]}},
-                {"attempt": {"do": [sweep], "on_refusal": [{"set": {"field": "state.bell", "value": "99"}}]}},
+                {"dry_run": {"do": [sweep], "on_refusal": [{"set": {"field": "state.bell", "value": "99"}}]}},
             ]}},
         ]));
         assert_eq!(bridge.spatial().evidence().len(), 128);
@@ -407,7 +430,7 @@ fn a_list_that_grew_inside_is_as_long_as_it_was() {
     let (error, bridge) = run(json!([
         {"set": {"field": "_rows", "value": "state.names"}},
         {"for_each": {"collection": "_rows", "as": "_row", "do": [
-            {"attempt": {"do": [more, refusal()]}},
+            {"dry_run": {"do": [more, refusal()]}},
             {"set": {"field": "state.bell", "value": "state.bell + 1"}},
         ]}},
     ]));
@@ -416,8 +439,8 @@ fn a_list_that_grew_inside_is_as_long_as_it_was() {
 }
 
 #[test]
-fn an_attempt_inside_another_leaves_its_limits_on() {
-    let inner = |on_refusal: Json| json!({"attempt": {"do": [refusal()], "on_refusal": [on_refusal]}});
+fn a_dry_run_inside_another_leaves_its_limits_on() {
+    let inner = |on_refusal: Json| json!({"dry_run": {"do": [refusal()], "on_refusal": [on_refusal]}});
     let told = json!({"set": {"field": "_told", "value": "'inner'"}});
     for (steps, expected) in [
         (json!([inner(told.clone())]), "inner"),
@@ -426,7 +449,7 @@ fn an_attempt_inside_another_leaves_its_limits_on() {
     ] {
         let (error, bridge) = run(json!([
             {"set": {"field": "_told", "value": "'none'"}},
-            {"attempt": {"do": steps}},
+            {"dry_run": {"do": steps}},
             {"set": {"field": "state.told", "value": "_told"}},
         ]));
         assert_eq!(error, None);
@@ -436,9 +459,9 @@ fn an_attempt_inside_another_leaves_its_limits_on() {
     let rolls = json!({"call": "rolls"});
     for steps in [json!([inner(told), rolls]), json!([inner(rolls.clone())])] {
         let budget = ExecutionBudget::default();
-        let (error, _) = run_as(json!([{"attempt": {"do": steps}}]), &budget);
-        assert!(error.is_some_and(|error| error.contains("unavailable inside an attempt")));
-        assert!(!budget.attempting.get(), "a mistake ends the limits too");
+        let (error, _) = run_as(json!([{"dry_run": {"do": steps}}]), &budget);
+        assert!(error.is_some_and(|error| error.contains("unavailable inside a dry run")));
+        assert!(!budget.dry_run.get(), "a mistake ends the limits too");
     }
 }
 
@@ -451,6 +474,10 @@ fn the_steps_may_only_look() {
         json!({"apply_damage": {}}),
         json!({"heal": {}}),
         json!({"request_choice": {}}),
+        json!({"create_entity": {"id": "'stranger'", "value": {"stamina": 1}}}),
+        json!({"set_participant": {}}),
+        json!({"clock_create": {}}),
+        json!({"defer": {}}),
         json!({"advance_time": {}}),
         json!({"publish": {}}),
         json!({"narrate": "Something happens."}),
@@ -458,13 +485,13 @@ fn the_steps_may_only_look() {
         steps_away(),
     ] {
         let (error, bridge) = run(json!([
-            {"attempt": {
+            {"dry_run": {
                 "do": [{"set": {"field": "_way", "value": "1"}}, step],
                 "on_refusal": [{"set": {"field": "state.bell", "value": "99"}}],
             }},
         ]));
         let error = error.unwrap_or_default();
-        assert!(error.contains("unavailable inside an attempt"), "{step}: {error}");
+        assert!(error.contains("unavailable inside a dry run"), "{step}: {error}");
         assert!(!changed(&bridge).contains_key("state"), "{step}: a mistake is no refusal");
     }
 }
@@ -472,8 +499,8 @@ fn the_steps_may_only_look() {
 #[test]
 fn the_same_steps_run_after_it() {
     let (error, bridge) = run(json!([
-        {"attempt": {"do": [{"call": "refuses"}], "on_refusal": [{"call": "rolls"}, steps_away()]}},
-        {"attempt": {"do": [{"set": {"field": "_clear", "value": "true"}}]}},
+        {"dry_run": {"do": [{"call": "refuses"}], "on_refusal": [{"call": "rolls"}, steps_away()]}},
+        {"dry_run": {"do": [{"set": {"field": "_clear", "value": "true"}}]}},
         {"condition": "_clear == true", "call": "rolls"},
     ]));
     assert_eq!(error, None);
@@ -481,17 +508,17 @@ fn the_same_steps_run_after_it() {
 }
 
 #[test]
-fn a_check_before_an_action_may_make_an_attempt() {
+fn a_check_before_an_action_may_make_a_dry_run() {
     let budget = ExecutionBudget { preflight_only: true, ..ExecutionBudget::default() };
     let steps = json!([
-        {"attempt": {"do": [{"call": "refuses"}], "on_refusal": [{"set": {"field": "state.told", "value": "1"}}]}},
+        {"dry_run": {"do": [{"call": "refuses"}], "on_refusal": [{"set": {"field": "state.told", "value": "1"}}]}},
     ]);
     let (error, bridge) = run_as(steps, &budget);
     assert_eq!(error, None);
     let changed = changed(&bridge);
     assert_eq!((&changed["state"]["told"], &changed["state"]["bell"]), (&json!(1), &json!(0)));
     let (error, _) =
-        run_as(json!([{"attempt": {"do": [refusal()], "on_refusal": [{"call": "rolls"}]}}]), &budget);
+        run_as(json!([{"dry_run": {"do": [refusal()], "on_refusal": [{"call": "rolls"}]}}]), &budget);
     assert!(error.is_some_and(|error| error.contains("during a deterministic preflight")));
 }
 
@@ -517,12 +544,12 @@ fn problems(steps: Json) -> Vec<String> {
 
 #[test]
 fn a_ruleset_check_reads_the_steps_inside() {
-    let attempt = |inner: Json| {
-        problems(json!([{"attempt": {"do": [inner], "on_refusal": [{"log": {"message": "Quiet."}}]}}]))
+    let dry_run = |inner: Json| {
+        problems(json!([{"dry_run": {"do": [inner], "on_refusal": [{"log": {"message": "Quiet."}}]}}]))
     };
-    let right = attempt(json!({"set": {"field": "state.bell", "value": "1"}}));
+    let right = dry_run(json!({"set": {"field": "state.bell", "value": "1"}}));
     let wrong =
-        attempt(json!({"set": {"field": "state.bell", "value": "1"}, "sort": {"collection": "state.bells"}}));
+        dry_run(json!({"set": {"field": "state.bell", "value": "1"}, "sort": {"collection": "state.bells"}}));
     assert_eq!(wrong.len(), right.len() + 1, "right: {right:?}, wrong: {wrong:?}");
 }
 
@@ -530,15 +557,15 @@ fn a_ruleset_check_reads_the_steps_inside() {
 fn a_ruleset_check_names_a_step_that_does_more_than_look() {
     let new = |inner: Json| {
         let known = problems(json!([{"set": {"field": "_way", "value": "1"}}]));
-        let attempt = json!([
-            {"condition": "true", "on_true": [{"attempt": {"do": [inner]}}], "on_false": []},
+        let dry_run = json!([
+            {"condition": "true", "on_true": [{"dry_run": {"do": [inner]}}], "on_false": []},
         ]);
         let found: Vec<String> =
-            problems(attempt).into_iter().filter(|problem| !known.contains(problem)).collect();
+            problems(dry_run).into_iter().filter(|problem| !known.contains(problem)).collect();
         found
     };
-    let rolls = "Tool 'ring': an attempt can't run 'dice'. Its 'do' steps may only look; do it after the \
-                 attempt";
+    let rolls = "Tool 'ring': a dry run can't run 'dice'. Its 'do' steps may only look; do it after the \
+                 dry run";
     let die = json!({"dice": {"expression": "1d6"}, "store_as": "_die"});
     assert_eq!(new(die.clone()), [rolls]);
     assert_eq!(
@@ -546,8 +573,8 @@ fn a_ruleset_check_names_a_step_that_does_more_than_look() {
         [rolls],
         "however deep it is written"
     );
-    let calls = "Tool 'ring': an attempt can't call 'swing', because 'swing_harder' always runs 'dice'. \
-                 Its 'do' steps may only look; call it after the attempt";
+    let calls = "Tool 'ring': a dry run can't call 'swing', because 'swing_harder' always runs 'dice'. \
+                 Its 'do' steps may only look; call it after the dry run";
     assert_eq!(new(json!({"call": "swing"})), [calls]);
     let none: [&str; 0] = [];
     assert_eq!(new(json!({"call": "listen"})), none, "a roll it may never reach is refused as it runs");

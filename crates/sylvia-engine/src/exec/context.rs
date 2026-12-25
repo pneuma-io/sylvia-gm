@@ -174,7 +174,7 @@ fn repoint(value: &mut Value, old: &Arc<Vec<Value>>, new: &Arc<Vec<Value>>) {
     }
 }
 
-/// What an action had when an `attempt` step began.
+/// What an action had when a `dry_run` step began.
 pub struct HeldContext {
     params: Dict,
     vars: Dict,

@@ -32,7 +32,7 @@ use sylvia_base::yaml::{self, Data, YamlError};
 
 use common::*;
 use definitions::{validate_definition_lookups, validate_definition_row_schemas};
-use effects::{validate_attempts, validate_procedures};
+use effects::{validate_dry_runs, validate_procedures};
 use tools::{
     validate_model_decision_boundary, validate_model_decision_scope, validate_model_tool_availability,
     validate_tools,
@@ -163,7 +163,7 @@ pub fn validate_ruleset_problems(data: &Data) -> EngineResult<Vec<RulesetProblem
             for (name, definition) in owners {
                 let name = to_str(name);
                 if let Some(effects) = get(definition, steps) {
-                    let errors = validate_attempts(&format!("{label} '{name}'"), effects, tool_pairs);
+                    let errors = validate_dry_runs(&format!("{label} '{name}'"), effects, tool_pairs);
                     problems.extend(at(format!("$.{part}.{name}"), errors));
                 }
             }

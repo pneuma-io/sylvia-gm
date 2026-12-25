@@ -241,7 +241,7 @@ fn validate_request_choice_effect(
     Ok(errors)
 }
 
-// ── Attempts ───────────────────────────────────────────────────────────────────
+// ── Dry runs ───────────────────────────────────────────────────────────────────
 
 /// Each step of `effects` and of the steps inside them: its kind and what it says.
 fn each_step<'a>(effects: &'a Data, visit: &mut dyn FnMut(EffectKind, &'a Data)) {
@@ -303,16 +303,16 @@ fn always_does<'a>(
     None
 }
 
-/// The `do` steps of each `attempt` in `effects` that do more than look. One that a called tool only
+/// The `do` steps of each `dry_run` in `effects` that do more than look. One that a called tool only
 /// sometimes runs is refused as it runs.
-pub(super) fn validate_attempts(owner: &str, effects: &Data, tools: &[(Data, Data)]) -> Errors {
+pub(super) fn validate_dry_runs(owner: &str, effects: &Data, tools: &[(Data, Data)]) -> Errors {
     let mut errors = Errors::new();
     each_step(effects, &mut |kind, body| {
-        let Some(tried) = get(body, "do").filter(|_| kind == EffectKind::Attempt) else { return };
+        let Some(tried) = get(body, "do").filter(|_| kind == EffectKind::DryRun) else { return };
         each_step(tried, &mut |kind, body| {
             if !kind.only_looks() {
                 errors.push(format!(
-                    "{owner}: an attempt can't run '{}'. Its 'do' steps may only look; do it after the attempt",
+                    "{owner}: a dry run can't run '{}'. Its 'do' steps may only look; do it after the dry run",
                     kind.name()
                 ));
             } else if kind == EffectKind::Call {
@@ -320,8 +320,8 @@ pub(super) fn validate_attempts(owner: &str, effects: &Data, tools: &[(Data, Dat
                     called(body).and_then(|name| always_does(name, tools, &mut Vec::new()))
                 {
                     errors.push(format!(
-                        "{owner}: an attempt can't call '{}', because '{tool}' always runs '{}'. Its 'do' \
-                         steps may only look; call it after the attempt",
+                        "{owner}: a dry run can't call '{}', because '{tool}' always runs '{}'. Its 'do' \
+                         steps may only look; call it after the dry run",
                         called(body).unwrap_or_default(),
                         found.name()
                     ));
