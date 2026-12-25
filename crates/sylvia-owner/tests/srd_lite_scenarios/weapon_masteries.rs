@@ -169,55 +169,174 @@ fn a_companion_and_the_player_each_have_their_own_mastery_choice() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// Bram Alder, a level 5 fighter with a greataxe in both hands and its mastery.
+fn axe_fighter() -> (J, J) {
+    let (mut bram, mut state) = wields("bram", "Bram Alder", "greataxe", [true, true]);
+    bram["data"]["level"] = json!(5);
+    bram["data"]["classes"] = json!([{"id": "fighter", "level": 5}]);
+    state["fighter_level"] = json!(5);
+    (bram, state)
+}
+
+/// A die of the greataxe.
+fn axe(value: i64) -> J {
+    json!({"sides": 12, "value": value})
+}
+
+/// Bram, first in the order, against a wolf and the others of its pack, `names`, who stand beside
+/// it and in his reach.
+fn meets_a_pack(id: &str, (bram, state): (J, J), names: &[&str], rolls: Vec<J>, turns: Vec<J>) -> JsonMap {
+    let mut wolves = vec![sturdy_wolf()];
+    let mut combatants = vec!["bram".to_owned(), "wolf-1".to_owned()];
+    let mut bodies =
+        vec![body("bram", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [5.0, 0.0, 0.0], "beast")];
+    for (index, (name, at)) in names.iter().zip([[5.0, 5.0, 0.0], [0.0, 5.0, 0.0]]).enumerate() {
+        let wolf = format!("wolf-{}", index + 2);
+        let mut other = sturdy_wolf();
+        other["arguments"]["creature_id"] = json!(wolf);
+        other["arguments"]["name"] = json!(name);
+        wolves.push(other);
+        bodies.push(body(&wolf, at, "beast"));
+        combatants.push(wolf);
+    }
+    let mut opening = wolves.clone();
+    opening.extend(wolves.iter().map(|wolf| {
+        tool(
+            "record_srd_creature_relationship",
+            json!({"actor_state": wolf["arguments"]["creature_id"], "toward_state": "bram",
+                   "attitude": "hostile"}),
+        )
+    }));
+    let starts = opening.len();
+    opening.push(tool(
+        "start_group_combat_encounter",
+        json!({"combatants": combatants, "combat_scenes": [field(bodies)]}),
+    ));
+    let mut order: Vec<J> = [18, 5, 2, 1].into_iter().take(combatants.len()).map(d20).collect();
+    order.extend(rolls);
+    let mut steps = vec![step("Wolves block the path.", opening, json!([committed(starts), wolf_hp(40)]))];
+    steps.extend(turns);
+    play(json!({
+        "id": id, "description": "One swing, and more than one wolf.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": state}}],
+        "participants": [bram], "rolls": order, "steps": steps
+    }))
+}
+
+/// `wolf` has `hp` Hit Points left.
+fn left_with(wolf: &str, hp: i64) -> J {
+    holds(wolf, "hp", json!(hp))
+}
+
+/// The attack card's row for what followed the attack.
+fn followed_by(value: &str) -> J {
+    json!({"subject": "receipt", "path": ["result", "result_card", "summary", 7],
+           "equals": row("Extra attack", json!(value), false)})
+}
+
 /// Bram's greataxe hits a wolf from the attack tile, and goes on to the second wolf of the pack
 /// beside it, which hasn't acted yet. The card says so. His next hit in the same turn stays where
 /// it lands.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_greataxe_tile_goes_on_to_the_second_wolf_once_a_turn() {
-    let (mut bram, mut state) = wields("bram", "Bram Alder", "greataxe", [true, true]);
-    bram["data"]["level"] = json!(5);
-    bram["data"]["classes"] = json!([{"id": "fighter", "level": 5}]);
-    state["fighter_level"] = json!(5);
-    let mut other = sturdy_wolf();
-    other["arguments"]["creature_id"] = json!("wolf-2");
-    other["arguments"]["name"] = json!("Grey Wolf");
-    let hates = |wolf: &str| {
-        tool(
-            "record_srd_creature_relationship",
-            json!({"actor_state": wolf, "toward_state": "bram", "attitude": "hostile"}),
-        )
-    };
-    let start = tool(
-        "start_group_combat_encounter",
-        json!({"combatants": ["bram", "wolf-1", "wolf-2"],
-               "combat_scenes": [field(vec![body("bram", [0.0, 0.0, 0.0], "humanoid"),
-                                            body("wolf-1", [5.0, 0.0, 0.0], "beast"),
-                                            body("wolf-2", [5.0, 5.0, 0.0], "beast")])]}),
+    let result = meets_a_pack(
+        "mastery-cleave-tile",
+        axe_fighter(),
+        &["Grey Wolf"],
+        vec![d20(15), axe(6), d20(14), axe(4), d20(15), axe(2)],
+        vec![
+            shoots(
+                "attack-melee-strength",
+                json!([
+                    {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                    followed_by("Cleave hits Grey Wolf, 4 damage"),
+                    wolf_hp(31),
+                    left_with("wolf-2", 36)
+                ]),
+            ),
+            shoots("attack-melee-strength", json!([wolf_hp(26), left_with("wolf-2", 36)])),
+        ],
     );
-    let axe = |value: i64| json!({"sides": 12, "value": value});
-    let other_hp = |hp: i64| holds("wolf-2", "hp", json!(hp));
-    let card = |index: usize, label: &str, value: &str| {
-        json!({"subject": "receipt", "path": ["result", "result_card", "summary", index],
-               "equals": row(label, json!(value), false)})
-    };
-    let result = play(json!({
-        "id": "mastery-cleave-tile", "description": "One swing, two wolves.", "covers": [],
-        "initial_state": [{"key": "entities", "value": {"bram": state}}],
-        "participants": [bram],
-        "rolls": [d20(18), d20(5), d20(2), d20(15), axe(6), d20(14), axe(4), d20(15), axe(2)],
-        "steps": [
-            step("Two wolves block the path.",
-                 vec![sturdy_wolf(), other, hates("wolf-1"), hates("wolf-2"), start],
-                 json!([committed(4), wolf_hp(40), other_hp(40)])),
-            shoots("attack-melee-strength", json!([
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The second attack has its own roll, which can miss. The card says so, with the roll under
+/// Calculation.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_greataxe_tile_shows_a_second_attack_that_misses() {
+    let result = meets_a_pack(
+        "mastery-cleave-miss",
+        axe_fighter(),
+        &["Grey Wolf"],
+        vec![d20(15), axe(6), d20(2)],
+        vec![shoots(
+            "attack-melee-strength",
+            json!([
                 {"subject": "receipt", "path": ["status"], "equals": "committed"},
-                card(7, "Extra attack", "Cleave hits Grey Wolf, 4 damage"),
+                followed_by("Cleave misses Grey Wolf"),
+                {"subject": "receipt", "path": ["result", "result_card", "details", 0, "value"],
+                 "equals": "Cleave: 2 + (6) = 8 against Armor Class 12"},
                 wolf_hp(31),
-                other_hp(36)
-            ])),
-            shoots("attack-melee-strength", json!([wolf_hp(26), other_hp(36)]))
-        ]
-    }));
+                left_with("wolf-2", 40)
+            ]),
+        )],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Bram, who has also learned True Strike as a sorcerer, casts it on the wolf from the map.
+fn strikes_true(id: &str, names: &[&str], rolls: Vec<J>, expect: J) -> JsonMap {
+    let (mut bram, mut state) = axe_fighter();
+    bram["data"]["classes"] = json!([{"id": "fighter", "level": 4}, {"id": "sorcerer", "level": 1}]);
+    bram["data"]["spellcasting_grants"] =
+        json!([{"ability": "charisma", "source": "sorcerer", "spells": ["true_strike"]}]);
+    state["fighter_level"] = json!(4);
+    state["prepared_spells"] = json!(["true_strike"]);
+    let mut cast = shoots("cast-spell", expect);
+    cast["selection"]["spell"] = json!("true_strike");
+    cast["selection"]["slot"] = json!("cantrip");
+    meets_a_pack(id, (bram, state), names, rolls, vec![cast])
+}
+
+/// True Strike's attack is one with the weapon, so its hit goes on to the second wolf. That attack
+/// is Bram's own: his Strength, not his Charisma, and none of the spell's extra damage.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn true_strike_goes_on_as_a_plain_weapon_attack() {
+    // 15 - 1 Charisma + 3 hits for 6 - 1 and 1d6 of the spell's own; 6 + 3 Strength + 3 hits for 4.
+    let result = strikes_true(
+        "mastery-cleave-true-strike",
+        &["Grey Wolf"],
+        vec![d20(15), axe(6), d6(3), d20(6), axe(4)],
+        json!([
+            {"subject": "receipt", "path": ["status"], "equals": "committed"},
+            wolf_hp(32),
+            left_with("wolf-2", 36),
+            card_row(5, "Extra attack", json!("Cleave hits Grey Wolf, 4 damage"))
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The spell has nowhere to say which of two wolves comes next, so neither is attacked, and the
+/// card says why.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn true_strike_goes_on_to_neither_of_two() {
+    let result = strikes_true(
+        "mastery-cleave-true-strike-two",
+        &["Grey Wolf", "Old Wolf"],
+        vec![d20(15), axe(6), d6(3)],
+        json!([
+            {"subject": "receipt", "path": ["status"], "equals": "committed"},
+            wolf_hp(32),
+            left_with("wolf-2", 40),
+            left_with("wolf-3", 40),
+            card_row(5, "Extra attack",
+                json!("No Cleave: it can go on to only one of Grey Wolf, Old Wolf, and none was chosen"))
+        ]),
+    );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }

@@ -1262,7 +1262,8 @@
   ],
   "lost": {
    "brute": 4,
-   "second": 1
+   "second": 1,
+   "third": 1
   },
   "cases": [
    {
@@ -1334,10 +1335,10 @@
     ]
    },
    {
-    "name": "too far from the first",
+    "name": "in reach, but more than 5 feet from the first",
     "beside_at": [
-     "$distance",
-     -15,
+     -5,
+     0,
      0
     ],
     "attacks": [
@@ -1347,6 +1348,139 @@
       ],
       "hurt": [
        "brute"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "within 5 feet of the first, but out of reach",
+    "beside_at": [
+     "$farther",
+     0,
+     0
+    ],
+    "attacks": [
+     {
+      "d20": [
+       15
+      ],
+      "hurt": [
+       "brute"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "with two in place none is attacked until one is chosen",
+    "third_at": [
+     "$nearer",
+     -5,
+     0
+    ],
+    "attacks": [
+     {
+      "refuses": [
+       "only one of these creatures: ",
+       "second",
+       "third"
+      ]
+     },
+     {
+      "again": true,
+      "with": {
+       "weapon_mastery_choice": "on"
+      },
+      "refuses": [
+       "'second'",
+       "'third'"
+      ]
+     },
+     {
+      "again": true,
+      "with": {
+       "weapon_mastery_choice": "third"
+      },
+      "d20": [
+       15,
+       15
+      ],
+      "hurt": [
+       "brute",
+       "third"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "with two in place and Cleave turned off, the attack is only itself",
+    "third_at": [
+     "$nearer",
+     -5,
+     0
+    ],
+    "attacks": [
+     {
+      "with": {
+       "weapon_mastery_choice": "off"
+      },
+      "d20": [
+       15
+      ],
+      "hurt": [
+       "brute"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "one the attacker can't see is neither attacked nor named",
+    "third_at": [
+     "$nearer",
+     -5,
+     0
+    ],
+    "unseen": true,
+    "attacks": [
+     {
+      "d20": [
+       15,
+       15
+      ],
+      "hurt": [
+       "brute",
+       "second"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "a negative ability modifier counts on both",
+    "sheet": {
+     "abilities": {
+      "strength": 8,
+      "dexterity": 14,
+      "constitution": 14,
+      "intelligence": 10,
+      "wisdom": 12,
+      "charisma": 8
+     }
+    },
+    "other_dice": 4,
+    "lost": {
+     "brute": 3,
+     "second": 3
+    },
+    "attacks": [
+     {
+      "d20": [
+       15,
+       15,
+       15,
+       15
+      ],
+      "hurt": [
+       "brute",
+       "second"
       ]
      }
     ]
@@ -1472,8 +1606,8 @@
     "name": "naming one out of place is refused, and nothing is spent",
     "asks": true,
     "beside_at": [
-     "$distance",
-     -15,
+     -5,
+     0,
      0
     ],
     "attacks": [
@@ -1481,7 +1615,9 @@
       "with": {
        "weapon_mastery_choice": "second"
       },
-      "refuses": "close enough to the first"
+      "refuses": [
+       "close enough to the first"
+      ]
      },
      {
       "d20": [
@@ -1509,10 +1645,13 @@
       "with": {
        "weapon_mastery_choice": "nobody"
       },
-      "refuses": "one in this fight"
+      "refuses": [
+       "one in this fight"
+      ]
      }
     ]
    }
-  ]
+  ],
+  "third": "third"
  }
 }
