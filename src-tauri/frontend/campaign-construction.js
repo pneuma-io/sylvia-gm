@@ -611,6 +611,7 @@
           : 'No companions are ready to choose yet. They are optional here; Create New Companion below makes one ' +
             'with Builder.';
     }
+    offerFinder($('rift-companions'));
     enforceCompanionMaximum();
     updateCampaignPartyActionAvailability();
   }
@@ -1743,7 +1744,6 @@
       .forEach((/** @type {HTMLInputElement} */ input) => {
         input.checked = companionIds.has(input.value) && input.dataset.profileRequired !== 'true';
       });
-    offerFinder($('rift-companions'));
     const chosen = applyPendingPartyChoice(template);
     applyStartingPartyPolicy();
     updateReusableLibraryDeleteControls();
@@ -1944,6 +1944,10 @@
       : 'No character cards yet. Create one in Builder, or import a card ' + 'into your Library, and it appears here.';
     updateCampaignLorebooks();
   }
+  function updateNoRulesetPlayer() {
+    updateNoRulesetParty();
+    offerFinder($('no-ruleset-companions'));
+  }
   /**
    * Fill the No Ruleset party step from the character cards, keeping `selection` when given.
    * @param {JsonRecord | null} [selection]
@@ -1979,8 +1983,7 @@
           '</label>',
       )
       .join('');
-    offerFinder($('no-ruleset-companions'));
-    updateNoRulesetParty();
+    updateNoRulesetPlayer();
   }
   /** Show the No Ruleset party block or the ruleset one, whichever the selected Ruleset uses. */
   function applyNoRulesetPartyMode() {
@@ -2038,7 +2041,7 @@
       kept.includes(previous) && [...select.options].some((option) => option.value === previous) ? previous : '';
   }
   function initNoRulesetPartyControls() {
-    $('no-ruleset-player').addEventListener('change', updateNoRulesetParty);
+    $('no-ruleset-player').addEventListener('change', updateNoRulesetPlayer);
     $('no-ruleset-companions').addEventListener('change', updateNoRulesetParty);
     $('no-ruleset-create-card').addEventListener('click', () => {
       void startBuilderChat({

@@ -270,7 +270,7 @@
           `value="${escapeHtml(value)}"${checked ? ' checked' : ''}>${cardLabel(card)}</label>`,
       )
       .join('');
-    for (const list of ['one-prompt-player', 'one-prompt-companions']) window.SylviaGamePanels.offerFinder($(list));
+    window.SylviaGamePanels.offerFinder($('one-prompt-player'));
     $('one-prompt-companion-policy').textContent = '(optional)';
     /** @type {string[]} */
     const notes = Array.isArray(proposal.content_notes) ? proposal.content_notes : [];
@@ -290,8 +290,9 @@
     const players = panel.querySelectorAll('input[name="one-prompt-player"]');
     if (players.length && ![...players].some((input) => /** @type {HTMLInputElement} */ (input).checked)) {
       /** @type {HTMLInputElement} */ (players[0]).checked = true;
-      keepPlayerOutOfCompanions();
     }
+    window.SylviaGamePanels.offerFinder($('one-prompt-player'));
+    keepPlayerOutOfCompanions();
   }
 
   /** The Player Character's card is hidden from the companions, as the party step does. */
@@ -307,6 +308,7 @@
         const choice = /** @type {HTMLElement | null} */ (box.closest('.companion-choice'));
         if (choice) choice.hidden = chosen;
       });
+    window.SylviaGamePanels.offerFinder($('one-prompt-companions'));
   }
 
   /** The setup the review screen shows: the Player Character and companions as choices, and the typed fields. */
