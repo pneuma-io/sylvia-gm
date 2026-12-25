@@ -45,7 +45,7 @@ fn hero(holder: &J, level: i64, subclass: bool) -> (J, J) {
 /// The call that makes one of the book's rolls.
 fn call(roll: &J) -> J {
     if let Some(ability) = roll["save"].as_str() {
-        return saves(HERO, ability, "restrained");
+        return saves(HERO, ability, "blinded");
     }
     let ability = roll["check"].as_str().expect("a roll is a save, a check or Initiative");
     match roll["skill"].as_str() {
