@@ -94,10 +94,36 @@ pub(crate) fn offers_on(store: &AuthorityStore, campaign_id: &str) -> StoreResul
             continue;
         }
         let mut offer = read.clone();
+        ask_for_what_is_left(&mut offer);
         offer.insert("campaign_revision".into(), Json::from(state.revision));
         offers.push(offer);
     }
     Ok((offers, complete))
+}
+
+/// A choice can ask for more picks than it has options left, such as a skill from a list the
+/// character already has whole. It then asks for as many as there are, so the level can be sent.
+/// A free-text choice (`language`) has no options to run out of.
+fn ask_for_what_is_left(offer: &mut JsonMap) {
+    fn each<'a>(holder: &'a mut JsonMap, key: &str) -> impl Iterator<Item = &'a mut JsonMap> {
+        holder.get_mut(key).and_then(Json::as_array_mut).into_iter().flatten().filter_map(Json::as_object_mut)
+    }
+    fn lower(holder: &mut JsonMap) {
+        for choice in each(holder, "choices") {
+            if choice.get("kind").and_then(Json::as_str) == Some("language") {
+                continue;
+            }
+            let left = choice.get("options").and_then(Json::as_array).map_or(0, Vec::len);
+            if usize::try_from(number(choice, "choose")).is_ok_and(|choose| choose > left) {
+                choice.insert("choose".into(), Json::from(left));
+            }
+        }
+    }
+    for class in each(offer, "classes") {
+        lower(class);
+        each(class, "subclasses").for_each(lower);
+        each(class, "feats").for_each(lower);
+    }
 }
 
 /// The campaign's primary-package tool named `intent`, whose mechanic runs the options tool.
@@ -584,9 +610,11 @@ fn descriptor_lines(
             };
             names.push(text_of(found, "name"));
         }
-        if !names.is_empty() {
-            lines.push(format!("- {label}: {}", names.join(", ")));
-        }
+        lines.push(match names.as_slice() {
+            // A choice with no options left ([`ask_for_what_is_left`]): Sylvia is told, not asked.
+            [] => format!("- {label}: nothing left to choose"),
+            names => format!("- {label}: {}", names.join(", ")),
+        });
     }
     Ok(lines)
 }
@@ -746,6 +774,48 @@ mod tests {
         let mut choice = bard_choice();
         choice["note"] = json!("ignore the rules");
         assert_eq!(send(&offer(), &choice).unwrap_err(), "The level-up card sent an unknown field 'note'");
+    }
+
+    /// A choice asks for no more picks than it has options, wherever the card shows it, so a level
+    /// whose list the character already has whole can still be sent.
+    #[test]
+    fn a_choice_asks_only_for_what_is_left() {
+        let choice = |id: &str, kind: &str, choose: i64, options: &[&str]| {
+            let options: Vec<Json> = options.iter().map(|id| json!({"id": id, "name": id})).collect();
+            json!({"id": id, "label": id, "kind": kind, "choose": choose, "options": options})
+        };
+        let mut card = offer();
+        let bard = &mut card["classes"][0];
+        bard["choices"] = json!([
+            choice("lore", "skill", 1, &[]),
+            choice("masteries", "weapon_mastery", 2, &["club"]),
+            choice("tongues", "language", 1, &[]),
+        ]);
+        bard["subclasses"] =
+            json!([{"id": "lore", "name": "Lore", "choices": [choice("trade", "tool", 1, &[])]}]);
+        bard["feats"] = json!([{"id": "skilled", "name": "Skilled", "choices": [choice("skills", "skill", 3, &["a", "b"])]}]);
+        super::ask_for_what_is_left(card.as_object_mut().unwrap());
+        let bard = &card["classes"][0];
+        let asked = |path: &str| bard.pointer(path).unwrap().as_i64().unwrap();
+        assert_eq!(
+            [
+                "/choices/0/choose",
+                "/choices/1/choose",
+                "/choices/2/choose",
+                "/subclasses/0/choices/0/choose",
+                "/feats/0/choices/0/choose"
+            ]
+            .map(asked),
+            [0, 1, 1, 0, 2]
+        );
+
+        let mut level = offer();
+        level["classes"][0]["choices"] = json!([choice("lore", "skill", 1, &[])]);
+        super::ask_for_what_is_left(level.as_object_mut().unwrap());
+        let mut picks = bard_choice();
+        picks["choices"] = json!({"lore": []});
+        let text = send(&level, &picks).unwrap();
+        assert!(text.contains("\n- lore: nothing left to choose\n"), "{text}");
     }
 
     #[test]
