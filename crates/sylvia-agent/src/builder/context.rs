@@ -36,3 +36,37 @@ pub(crate) fn domain_coded(error: DomainError) -> CodedError {
         .rejection()
         .unwrap_or_else(|| CodedError::new("internal_error", error.message()).with_error_type(class))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Each Builder tool's arguments are checked against its schema before the tool runs, and a
+    /// schema the checker can't read would leave them unchecked.
+    #[test]
+    fn the_argument_check_reads_every_builder_schema() {
+        let shared = sylvia_app::builder_tools::builder_tool_definitions()
+            .iter()
+            .chain(sylvia_app::builder_tools::interview_tool_definitions())
+            .chain([
+                sylvia_app::builder_tools::public_web_tool_definition(),
+                sylvia_app::builder_tools::campaign_source_tool_definition(),
+                sylvia_app::builder_tools::create_campaign_plan_draft_tool_definition(),
+                sylvia_app::builder_tools::campaign_plan_tool_definition(),
+            ]);
+        for definition in specs().values().chain(shared) {
+            assert!(
+                crate::tool_args::readable(&definition["function"]["parameters"]),
+                "the checker can't read {}'s schema",
+                definition["function"]["name"]
+            );
+        }
+    }
+
+    #[test]
+    fn the_tools_without_arguments_agree_with_their_schemas() {
+        for name in ["check_campaign_plan_draft", "check_ruleset_draft", "test_ruleset_draft"] {
+            crate::tool_args::assert_agrees::<crate::tool_args::NoArguments>(definition(name));
+        }
+    }
+}
