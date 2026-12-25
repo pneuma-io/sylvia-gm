@@ -197,7 +197,7 @@ fn what_a_list_of_one_opens_is_told_in_the_same_refusal() {
 ";
     let runtime = playable().replace("    - id: drop\n", packs).replace("definitions:\n", tables);
     let context = in_play("ally", json!({"oath": "ward"}));
-    let lines = refusal(action(&runtime).run("take_rank", &context, None, false));
+    let lines = refusal(action(&runtime).run("take_rank", &context, None, Rolls::Campaign));
     assert_eq!(
         lines[lines.len() - 4..],
         [
