@@ -1251,6 +1251,7 @@ impl Planner<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::context_ledger::LEDGER_KEY;
 
     fn ledger(transport: &str) -> ContextLedger {
         ContextLedger::new(
@@ -1281,6 +1282,31 @@ mod tests {
             tool_list: Vec::new(),
         };
         assert_eq!(frame.prefix_len(), 3);
+    }
+
+    /// A campaign's earlier reply, read back with other spacing than the ledger first sent it in:
+    /// the history stays as it was sent, and the reply isn't sent a second time.
+    #[test]
+    fn a_reply_read_back_in_other_words_is_not_sent_again() {
+        let said = |role: &str, text: &str, identity: &str| {
+            let message = object(vec![("role", json!(role)), ("content", json!(text))]);
+            Tagged::with(message, LEDGER_KEY, json!(identity))
+        };
+        let mut ledger = ledger("chat_completions");
+        let mut plan = |reply: &str, asks: &[&str]| {
+            let mut canonical =
+                vec![said("user", "I wait.", "user:1"), said("assistant", reply, "narration:1")];
+            let identities = ["user:2", "user:3"];
+            canonical.extend(asks.iter().zip(identities).map(|(ask, identity)| said("user", ask, identity)));
+            let frame = ledger.plan(&canonical, "context", &Vec::new, None, false, false).unwrap();
+            ledger.commit(&frame);
+            frame.wire
+        };
+        let first = plan("The wolf lunges.It misses.", &["I step back."]);
+        let next = plan("The wolf lunges.\n\nIt misses.", &["I step back.", "I run."]);
+        assert_eq!(next[..first.len()], first[..], "what was sent stays as it was");
+        assert_eq!(next.len(), first.len() + 1, "only the player's new words follow it");
+        assert_eq!(next[first.len()]["role"], json!("user"));
     }
 
     #[test]
