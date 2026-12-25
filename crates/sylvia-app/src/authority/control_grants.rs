@@ -135,6 +135,13 @@ impl<'a> NewerRules<'a> {
     }
 }
 
+/// The moment and the change a `granted_when` asks for, where it asks for a feature that answers
+/// (`{answers: {<moment>: <change>}}`) and not with an expression.
+pub(super) fn answer_asked(granted_when: &Json) -> Option<(&str, &str)> {
+    let (moment, change) = granted_when.get("answers")?.as_object()?.iter().next()?;
+    Some((moment, change.as_str()?))
+}
+
 /// A `granted_when` over a character's names, by `tool`'s Ruleset; `None` when it doesn't evaluate.
 pub(super) fn evaluated(tool: &CatalogTool, granted_when: &Json, names: &ControlNames) -> Option<Grant> {
     let value = match granted_when.as_str() {

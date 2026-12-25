@@ -14,7 +14,8 @@
 //! - A control whose `granted_when` is false for a character isn't listed for it. One whose rules
 //!   are from before the declaration asks the newest version of the same Ruleset this app has
 //!   ([`super::control_grants`]); what that doesn't answer either is listed with `granted` null.
-//! - A feature's own control ([`super::feature_controls`]) is listed for who has the feature.
+//! - A feature's own control ([`super::feature_controls`]) is listed for who has the feature, and one
+//!   whose `granted_when` names an answer for who has a feature that gives it.
 //! - A control that binds the character is listed under it; a control that binds no character
 //!   (a party's rest, a table's pieces) is listed once, under `shared`, if any character has it.
 //! - A control that only gives the player words for the Game Master runs nothing, so there is
@@ -397,6 +398,12 @@ fn granted(reads: &mut Reads<'_>, control: &Control<'_>, character: &str) -> Res
         return Ok(if reads.held[&key].contains(feature) { Grant::Yes } else { Grant::No });
     }
     if let Some(granted_when) = control.action.get("granted_when") {
+        if let Some((moment, change)) = control_grants::answer_asked(granted_when) {
+            let seen = direct_actions::seen_of(campaign, false)?;
+            let has = |checker: &PlayerActionChecker| checker.has_answer(character, &seen, moment, change);
+            let granted = tool.check_player_action.as_ref().is_some_and(has);
+            return Ok(if granted { Grant::Yes } else { Grant::No });
+        }
         let names = character_names(campaign, &tool.package_id, Some(character));
         return Ok(control_grants::evaluated(&tool, granted_when, &names).unwrap_or(Grant::No));
     }
