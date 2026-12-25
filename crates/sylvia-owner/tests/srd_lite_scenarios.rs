@@ -9393,9 +9393,9 @@ fn saved_results(directory: &Path, tools: &[&str]) -> Vec<J> {
 }
 
 /// Without lines, a wolf's attack and the end of its turn give exactly the engine results SRD
-/// Lite gave before the lines existed (apart from the context's echo of the unset inputs), and
-/// write nothing for the player. `SYLVIA_WRITE_OUTCOME_VECTOR=1` writes the vector instead, on a
-/// checkout of the earlier SRD Lite.
+/// Lite gave before the lines existed (apart from the context's echo of the unset inputs, and the
+/// Reaction the start of a fight gives), and write nothing for the player.
+/// `SYLVIA_WRITE_OUTCOME_VECTOR=1` writes the vector instead, on a checkout of the earlier SRD Lite.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn an_attack_without_lines_gives_todays_results() {
