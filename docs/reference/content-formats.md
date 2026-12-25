@@ -61,7 +61,9 @@ mover. Every other answer is the same with and without it.
 A route found brings its action more to work with. Each leg, for up to 48 legs, brings 8 evidence
 records and 3,000 operations, and 260 operations more for each zone on the map; all legs together
 bring at most 48 x 3,000 = 144,000. The operations can only be spent in a `for_each` over that
-route's `points`. A straight way with nothing in it is a route of one leg. So one action runs at
+route's `points`, and until something on the map has moved at most a quarter of the 144,000 is for
+such loops: a route priced within that can be walked with the rest, so a check answers as the move
+does. A straight way with nothing in it is a route of one leg. So one action runs at
 most 20,000 + 144,000 = 164,000 operations and stores at most 128 + 48 x 8 = 512 records, and one
 that never asked for a route 20,000 and 128 as ever. An action that asked for a route and goes past
 either limit is refused with "There is no way there that Sylvia can work out. Choose a nearer

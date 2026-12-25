@@ -584,8 +584,8 @@ pub(crate) fn handle_for_each(
         index += 1;
     };
     let walked = walk();
-    if route {
-        ctx.budget.route.arrive();
+    if route && !ctx.budget.route.arrive() {
+        return walked.and(Err(ExecError::no_way()));
     }
     walked
 }

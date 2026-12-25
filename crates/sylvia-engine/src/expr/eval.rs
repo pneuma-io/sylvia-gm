@@ -77,6 +77,12 @@ pub const OPERATIONS_PER_ZONE: u64 = 260;
 /// The most a route's legs and the zones they are priced over bring together.
 pub const MAX_ROUTE_OPERATIONS: u64 = MAX_ROUTE_LEGS * OPERATIONS_PER_LEG;
 
+/// The most of them that may be spent on a route before anything on the map has moved, that is on
+/// pricing it: a quarter. Walking a leg takes the price of its zones again, a fifth more at most, and
+/// a cost of its own (1,400 operations, measured as above). So whatever is priced within this can be
+/// walked with what is left, and a check, which ends before the walk, refuses what the move would.
+pub const MAX_PRICING_OPERATIONS: u64 = MAX_ROUTE_OPERATIONS / 4;
+
 /// Operations for the legs of a route a spatial search of this action found, on top of the
 /// action's own. Only a loop over that route's points spends them, so the most an action can run
 /// is `max_operations + MAX_ROUTE_OPERATIONS`. No ruleset sets them.
@@ -90,6 +96,13 @@ pub struct RouteAllowance {
     brought: Cell<u64>,
     left: Cell<u64>,
     walking: Cell<bool>,
+    /// Whether anything on the map has moved in this action.
+    moved: Cell<bool>,
+    /// What the loops that moved nothing have spent, and the loop under way.
+    priced: Cell<u64>,
+    in_loop: Cell<u64>,
+    /// What the dearest leg may take. A loop that is walking spends up to this before it moves.
+    a_leg: Cell<u64>,
 }
 
 impl RouteAllowance {
@@ -107,7 +120,9 @@ impl RouteAllowance {
     pub fn found(&self, points: &Value, zones: u64) {
         let Value::List(items) = points else { return };
         let legs = (items.len() as u64).saturating_sub(1).min(MAX_ROUTE_LEGS);
-        let brings = (legs * (OPERATIONS_PER_LEG + zones * OPERATIONS_PER_ZONE)).min(MAX_ROUTE_OPERATIONS);
+        let a_leg = OPERATIONS_PER_LEG + zones * OPERATIONS_PER_ZONE;
+        self.a_leg.set(a_leg);
+        let brings = (legs * a_leg).min(MAX_ROUTE_OPERATIONS);
         let more = brings.saturating_sub(self.brought.get());
         self.brought.set(self.brought.get() + more);
         self.left.set(self.left.get() + more);
@@ -120,18 +135,37 @@ impl RouteAllowance {
             !self.walking.get() && self.points.borrow().as_ref().is_some_and(|points| py_eq(points, list));
         if starts {
             self.walking.set(true);
+            self.in_loop.set(0);
         }
         starts
     }
 
-    pub fn arrive(&self) {
+    /// The loop has ended. Whether what is priced so far leaves enough to walk it.
+    pub fn arrive(&self) -> bool {
         self.walking.set(false);
+        if self.moved.get() {
+            return true;
+        }
+        self.priced.set(self.priced.get() + self.in_loop.get());
+        self.priced.get() <= MAX_PRICING_OPERATIONS
+    }
+
+    /// Something on the map moved: from here the route's operations are for walking.
+    pub fn moves(&self) {
+        self.moved.set(true);
+    }
+
+    /// Whether pricing has gone past what [`Self::arrive`] would allow, however the loop ends.
+    fn is_too_dear(&self) -> bool {
+        let spent = self.priced.get() + self.in_loop.get();
+        self.walking.get() && !self.moved.get() && spent >= MAX_PRICING_OPERATIONS + self.a_leg.get()
     }
 
     fn spend(&self) -> bool {
         let spends = self.walking.get() && self.left.get() > 0;
         if spends {
             self.left.set(self.left.get() - 1);
+            self.in_loop.set(self.in_loop.get() + 1);
         }
         spends
     }
@@ -171,11 +205,12 @@ impl Default for ExecutionBudget {
 
 impl ExecutionBudget {
     pub fn consume_operation(&self) -> Result<(), EngineError> {
-        if self.route.spend() {
+        let too_dear = self.route.is_too_dear();
+        if !too_dear && self.route.spend() {
             return Ok(());
         }
         self.operations.set(self.operations.get() + 1);
-        if self.operations.get() > self.max_operations {
+        if too_dear || self.operations.get() > self.max_operations {
             return Err(EngineError::of(
                 ErrorKind::RuntimeError,
                 "Package runtime operation budget exceeded",

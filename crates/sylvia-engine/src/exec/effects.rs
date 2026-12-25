@@ -727,6 +727,7 @@ fn handle_spatial_mutation(
         .expect("checked above")
         .spatial_mutation(scene, &request)
         .map_err(|error| in_spatial_handler(error, "spatial_mutation"))?;
+    ctx.budget.route.moves();
     // The bridge wrote the advanced scene to package state itself; the context's entity
     // snapshots are not refreshed.
     ctx.vars.insert(store_as.clone(), result);
