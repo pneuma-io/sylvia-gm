@@ -1,7 +1,7 @@
 # What an SRD Lite level asks
 
 Every lasting choice the SRD 5.2.1 gives a character on gaining a level, for the twelve classes and
-their SRD subclasses, and the choice of `character_building` that asks it. `srd_level_choices.rs`
+their SRD subclasses, and the choice of `character_building` that asks it. `character_building_vectors.rs`
 reads these tables and holds the rules to them: a level that asks something else, or leaves something
 out, fails.
 
