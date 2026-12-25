@@ -19,6 +19,16 @@
       {"check": "dexterity", "skill": "acrobatics", "advantage": false}
     ]
   },
+  "indomitable_might": {
+    "book": "SRD 5.2.1, Barbarian, level 18: Indomitable Might. If your total for a Strength check or Strength saving throw is less than your Strength score, you can use that score in place of the total. (The hero's Strength is 17.)",
+    "holder": {"class": "barbarian", "level": 18},
+    "rolls": [
+      {"save": "strength", "die": 3, "raised": "total", "total": 17, "early_total": 12},
+      {"check": "strength", "die": 3, "raised": "total", "total": 17, "early_total": 6},
+      {"check": "strength", "skill": "athletics", "die": 15, "total": 24},
+      {"check": "dexterity", "skill": "acrobatics", "die": 3, "total": 11}
+    ]
+  },
   "remarkable_athlete": {
     "book": "SRD 5.2.1, Fighter, Champion, level 3: Remarkable Athlete. You have Advantage on Initiative rolls and Strength (Athletics) checks. (The move after a Critical Hit isn't in the game yet.)",
     "holder": {"class": "fighter", "subclass": "champion", "level": 3},
@@ -28,6 +38,17 @@
       {"check": "strength", "advantage": false},
       {"save": "strength", "advantage": false},
       {"initiative": true, "advantage": true}
+    ]
+  },
+  "reliable_talent": {
+    "book": "SRD 5.2.1, Rogue, level 7: Reliable Talent. Whenever you make an ability check that uses one of your skill or tool proficiencies, you can treat a d20 roll of 9 or lower as a 10. (The hero has Dexterity 17, and no training in Athletics or Animal Handling.)",
+    "holder": {"class": "rogue", "level": 7},
+    "rolls": [
+      {"check": "dexterity", "skill": "acrobatics", "die": 4, "raised": "die", "total": 16, "early_total": 10},
+      {"check": "dexterity", "tool": "thieves_tools", "die": 9, "raised": "die", "total": 16, "early_total": 15},
+      {"check": "dexterity", "skill": "acrobatics", "die": 10, "total": 16},
+      {"check": "strength", "skill": "athletics", "die": 4, "total": 3},
+      {"save": "dexterity", "die": 4, "total": 10}
     ]
   }
 }

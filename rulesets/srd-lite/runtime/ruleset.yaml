@@ -45736,6 +45736,25 @@ character_features:
         tool: text
       changes:
         advantage: any
+    test_die:
+      gives:
+        kind: [ability_check, saving_throw, attack_roll]
+        ability: [strength, dexterity, constitution, intelligence, wisdom, charisma]
+        skill: text
+        tool: text
+        proficient: boolean
+        die: number
+      changes:
+        least_die: highest
+    test_total:
+      gives:
+        kind: [ability_check, saving_throw, attack_roll]
+        ability: [strength, dexterity, constitution, intelligence, wisdom, charisma]
+        skill: text
+        tool: text
+        total: number
+      changes:
+        least_total: highest
     initiative_roll:
       changes:
         advantage: any
@@ -45755,6 +45774,18 @@ character_features:
       answers:
         at: initiative_roll
         changes: {advantage: true}
+    indomitable_might:
+      label: Indomitable Might
+      held_by: {class: barbarian, level: 18}
+      answers:
+        at: test_total
+        when: ability == 'strength' and kind != 'attack_roll' and total < if(actor_state.form_statistics_replaced
+          == true, actor_state.form_ability_scores.strength, if(actor_state.has_recovery_ability_reductions
+          == true, actor_state.ability_scores.strength, actor.data.abilities.strength))
+        changes:
+          least_total: if(actor_state.form_statistics_replaced == true, actor_state.form_ability_scores.strength,
+            if(actor_state.has_recovery_ability_reductions == true, actor_state.ability_scores.strength,
+            actor.data.abilities.strength))
     remarkable_athlete:
       label: Remarkable Athlete
       held_by: {subclass: champion, level: 3}
@@ -45764,6 +45795,13 @@ character_features:
         changes: {advantage: true}
       - at: initiative_roll
         changes: {advantage: true}
+    reliable_talent:
+      label: Reliable Talent
+      held_by: {class: rogue, level: 7}
+      answers:
+        at: test_die
+        when: kind == 'ability_check' and proficient and die < 10
+        changes: {least_die: 10}
 tools:
   prepare_srd_creature_space_route:
     pre_conditions:
@@ -58171,6 +58209,12 @@ tools:
         field: _features_said
         value: null
     - set:
+        field: _die_said
+        value: null
+    - set:
+        field: _total_said
+        value: null
+    - set:
         field: _features_said
         value: _features.said
       condition: len(_features.said) > 0
@@ -58319,6 +58363,30 @@ tools:
           _d20_test: _lucky_roll
           _luck_note: _luck_note
         condition: actor_state != null
+      - moment:
+          name: test_die
+          holder: actor_state
+          gives:
+            kind: kind
+            ability: ability
+            skill: skill
+            tool: tool
+            proficient: _d20_proficiency_factor == 'normal' or _d20_proficiency_factor == 'double'
+            die: _d20_test.total
+        store_as: _die_features
+      - condition: _die_features.least_die != null and _d20_test.total < _die_features.least_die
+        on_true:
+        - set:
+            field: _d20_test
+            value:
+              count: _d20_test.count
+              sides: _d20_test.sides
+              results: _d20_test.results
+              modifier: _d20_test.modifier
+              total: _die_features.least_die
+        - set:
+            field: _die_said
+            value: _die_features.said
       - condition: actor_state != null and actor_state.spell_glibness == true and kind == 'ability_check'
           and ability == 'charisma' and use_glibness == true and _d20_test.total < 15
         on_true:
@@ -58368,7 +58436,18 @@ tools:
       - set:
           field: _combined_modifier
           value: _adjusted_total - _d20_test.total
-      - condition: actor_state.heroic_inspiration == true
+      - moment:
+          name: test_total
+          holder: actor_state
+          gives:
+            kind: kind
+            ability: ability
+            skill: skill
+            tool: tool
+            total: _adjusted_total
+        store_as: _total_features
+      - condition: actor_state.heroic_inspiration == true and (_total_features.least_total == null or
+          _total_features.least_total < target_number)
         on_true:
         - set:
             field: _heroic_modifier
@@ -58388,6 +58467,33 @@ tools:
           export_context:
             _d20_test: _heroic_roll
             _heroic_note: _heroic_note
+        - set:
+            field: _die_said
+            value: null
+        - moment:
+            name: test_die
+            holder: actor_state
+            gives:
+              kind: kind
+              ability: ability
+              skill: skill
+              tool: tool
+              proficient: _d20_proficiency_factor == 'normal' or _d20_proficiency_factor == 'double'
+              die: _d20_test.total
+          store_as: _die_features
+        - condition: _die_features.least_die != null and _d20_test.total < _die_features.least_die
+          on_true:
+          - set:
+              field: _d20_test
+              value:
+                count: _d20_test.count
+                sides: _d20_test.sides
+                results: _d20_test.results
+                modifier: _d20_test.modifier
+                total: _die_features.least_die
+          - set:
+              field: _die_said
+              value: _die_features.said
         - set:
             field: _d20_test
             value:
@@ -58439,6 +58545,27 @@ tools:
           - set:
               field: _adjusted_total
               value: _d20_test.total + _combined_modifier
+      - set:
+          field: _rolled_total
+          value: _adjusted_total
+      - moment:
+          name: test_total
+          holder: actor_state
+          gives:
+            kind: kind
+            ability: ability
+            skill: skill
+            tool: tool
+            total: _adjusted_total
+        store_as: _total_features
+      - condition: _total_features.least_total != null and _adjusted_total < _total_features.least_total
+        on_true:
+        - set:
+            field: _adjusted_total
+            value: _total_features.least_total
+        - set:
+            field: _total_said
+            value: _total_features.said
       - condition: _adjusted_total >= target_number
         on_true:
         - set:
@@ -58486,7 +58613,7 @@ tools:
         on_true:
         - set:
             field: _bardic_shortfall
-            value: target_number - _adjusted_total
+            value: target_number - _rolled_total
         - call: resolve_srd_bardic_inspiration_die
           params:
             holder_state: '{_actor_state_id}'
@@ -58496,7 +58623,11 @@ tools:
             _bardic_inspiration_roll: _bardic_inspiration_roll
         - set:
             field: _adjusted_total
-            value: _adjusted_total + _bardic_inspiration_roll
+            value: _rolled_total + _bardic_inspiration_roll
+        - set:
+            field: _adjusted_total
+            value: _total_features.least_total
+          condition: _total_features.least_total != null and _adjusted_total < _total_features.least_total
         - set:
             field: _outcome
             value: success
@@ -58710,6 +58841,14 @@ tools:
           value:
             path: context._features_said
           optional: true
+        - label: Die raised by
+          value:
+            path: context._die_said
+          optional: true
+        - label: Total raised by
+          value:
+            path: context._total_said
+          optional: true
         - label: Luck
           value:
             path: context._luck_note
@@ -58856,6 +58995,8 @@ tools:
         finding_target: '{_rider_native_finding_id}'
       export_context:
         _features_said: _features_said
+        _die_said: _die_said
+        _total_said: _total_said
         _luck_note: _luck_note
         _heroic_note: _heroic_note
         _d20_test: _d20_test
@@ -59089,6 +59230,14 @@ tools:
           value:
             path: context._features_said
           optional: true
+        - label: Die raised by
+          value:
+            path: context._die_said
+          optional: true
+        - label: Total raised by
+          value:
+            path: context._total_said
+          optional: true
         - label: Luck
           value:
             path: context._luck_note
@@ -59194,6 +59343,8 @@ tools:
         save_avoids_condition: '{condition}'
       export_context:
         _features_said: _features_said
+        _die_said: _die_said
+        _total_said: _total_said
         _luck_note: _luck_note
         _heroic_note: _heroic_note
         _d20_test: _d20_test
@@ -59418,6 +59569,14 @@ tools:
         - label: Advantage from
           value:
             path: context._features_said
+          optional: true
+        - label: Die raised by
+          value:
+            path: context._die_said
+          optional: true
+        - label: Total raised by
+          value:
+            path: context._total_said
           optional: true
         - label: Luck
           value:
@@ -63935,6 +64094,8 @@ tools:
         forego_save: false
       export_context:
         _features_said: _features_said
+        _die_said: _die_said
+        _total_said: _total_said
         _luck_note: _luck_note
         _heroic_note: _heroic_note
         _d20_total: _adjusted_total
@@ -67697,6 +67858,8 @@ tools:
         forego_save: false
       export_context:
         _features_said: _features_said
+        _die_said: _die_said
+        _total_said: _total_said
         _luck_note: _luck_note
         _heroic_note: _heroic_note
         _escape_outcome: _outcome
@@ -67783,6 +67946,14 @@ tools:
         - label: Advantage from
           value:
             path: context._features_said
+          optional: true
+        - label: Die raised by
+          value:
+            path: context._die_said
+          optional: true
+        - label: Total raised by
+          value:
+            path: context._total_said
           optional: true
         - label: Luck
           value:
@@ -68759,6 +68930,14 @@ tools:
           value:
             path: context._features_said
           optional: true
+        - label: Die raised by
+          value:
+            path: context._die_said
+          optional: true
+        - label: Total raised by
+          value:
+            path: context._total_said
+          optional: true
         - label: Luck
           value:
             path: context._luck_note
@@ -68932,6 +69111,8 @@ tools:
         forego_save: false
       export_context:
         _features_said: _features_said
+        _die_said: _die_said
+        _total_said: _total_said
         _luck_note: _luck_note
         _heroic_note: _heroic_note
         _d20_total: _adjusted_total
@@ -69168,6 +69349,14 @@ tools:
           value:
             path: context._features_said
           optional: true
+        - label: Die raised by
+          value:
+            path: context._die_said
+          optional: true
+        - label: Total raised by
+          value:
+            path: context._total_said
+          optional: true
         - label: Luck
           value:
             path: context._luck_note
@@ -69365,6 +69554,8 @@ tools:
         finding_target: '{_rider_native_finding_id}'
       export_context:
         _features_said: _features_said
+        _die_said: _die_said
+        _total_said: _total_said
         _luck_note: _luck_note
         _heroic_note: _heroic_note
         _d20_total: _adjusted_total
@@ -69609,6 +69800,14 @@ tools:
           value:
             path: context._features_said
           optional: true
+        - label: Die raised by
+          value:
+            path: context._die_said
+          optional: true
+        - label: Total raised by
+          value:
+            path: context._total_said
+          optional: true
         - label: Luck
           value:
             path: context._luck_note
@@ -69774,6 +69973,8 @@ tools:
         forego_save: false
       export_context:
         _features_said: _features_said
+        _die_said: _die_said
+        _total_said: _total_said
         _luck_note: _luck_note
         _heroic_note: _heroic_note
         _d20_total: _adjusted_total
@@ -70009,6 +70210,14 @@ tools:
         - label: Advantage from
           value:
             path: context._features_said
+          optional: true
+        - label: Die raised by
+          value:
+            path: context._die_said
+          optional: true
+        - label: Total raised by
+          value:
+            path: context._total_said
           optional: true
         - label: Luck
           value:
@@ -327854,6 +328063,27 @@ tools:
           _d20_test: _lucky_roll
           _luck_note: _luck_note
         condition: actor_state != null
+      - moment:
+          name: test_die
+          holder: actor_state
+          gives:
+            kind: kind
+            ability: ability
+            skill: skill
+            tool: tool
+            proficient: _d20_proficiency_factor == 'normal' or _d20_proficiency_factor == 'double'
+            die: _d20_test.total
+        store_as: _die_features
+      - condition: _die_features.least_die != null and _d20_test.total < _die_features.least_die
+        on_true:
+        - set:
+            field: _d20_test
+            value:
+              count: _d20_test.count
+              sides: _d20_test.sides
+              results: _d20_test.results
+              modifier: _d20_test.modifier
+              total: _die_features.least_die
       - condition: actor_state != null and actor_state.spell_glibness == true and kind == 'ability_check'
           and ability == 'charisma' and use_glibness == true and _d20_test.total < 15
         on_true:
@@ -327946,6 +328176,21 @@ tools:
             - set:
                 field: _adjusted_total
                 value: _adjusted_total + actor_state.revival_penalty
+      - moment:
+          name: test_total
+          holder: actor_state
+          gives:
+            kind: kind
+            ability: ability
+            skill: skill
+            tool: tool
+            total: _adjusted_total
+        store_as: _total_features
+      - condition: _total_features.least_total != null and _adjusted_total < _total_features.least_total
+        on_true:
+        - set:
+            field: _adjusted_total
+            value: _total_features.least_total
       - condition: _adjusted_total >= target_number
         on_true:
         - set:
