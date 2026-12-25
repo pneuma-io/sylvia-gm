@@ -952,5 +952,53 @@
         {"at": "hero.rage_active", "equals": false}
       ]}
     ]
+  },
+  "turn_undead/in-a-crowd": {
+    "situation": "A turned Zombie runs down a lane between sixteen villagers, with ten patches of hard ground beyond them: the longest look the rules take before a run.",
+    "class": "cleric",
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
+    "at": 10,
+    "others": [
+      {"creature_id": "villager-1", "name": "Villager", "at": [15, -10]},
+      {"creature_id": "villager-2", "name": "Villager", "at": [15, 10]},
+      {"creature_id": "villager-3", "name": "Villager", "at": [20, -10]},
+      {"creature_id": "villager-4", "name": "Villager", "at": [20, 10]},
+      {"creature_id": "villager-5", "name": "Villager", "at": [25, -10]},
+      {"creature_id": "villager-6", "name": "Villager", "at": [25, 10]},
+      {"creature_id": "villager-7", "name": "Villager", "at": [30, -10]},
+      {"creature_id": "villager-8", "name": "Villager", "at": [30, 10]},
+      {"creature_id": "villager-9", "name": "Villager", "at": [35, -10]},
+      {"creature_id": "villager-10", "name": "Villager", "at": [35, 10]},
+      {"creature_id": "villager-11", "name": "Villager", "at": [40, -10]},
+      {"creature_id": "villager-12", "name": "Villager", "at": [40, 10]},
+      {"creature_id": "villager-13", "name": "Villager", "at": [45, -10]},
+      {"creature_id": "villager-14", "name": "Villager", "at": [45, 10]},
+      {"creature_id": "villager-15", "name": "Villager", "at": [50, -10]},
+      {"creature_id": "villager-16", "name": "Villager", "at": [50, 10]}
+    ],
+    "field": {"hard": [
+      {"min": [15, 15, 0], "max": [20, 20, 20]},
+      {"min": [20, 15, 0], "max": [25, 20, 20]},
+      {"min": [25, 15, 0], "max": [30, 20, 20]},
+      {"min": [30, 15, 0], "max": [35, 20, 20]},
+      {"min": [35, 15, 0], "max": [40, 20, 20]},
+      {"min": [15, -20, 0], "max": [20, -15, 20]},
+      {"min": [20, -20, 0], "max": [25, -15, 20]},
+      {"min": [25, -20, 0], "max": [30, -15, 20]},
+      {"min": [30, -20, 0], "max": [35, -15, 20]},
+      {"min": [35, -20, 0], "max": [40, -15, 20]}
+    ]},
+    "rolls": [[20, 2]],
+    "steps": [
+      {"do": [{"use": "turn_undead"}, {"ends_the_turn": true}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "wolf.conditions", "equals": ["frightened", "incapacitated"]},
+        {"at": "map.entities.1.position", "equals": [50.0, 0.0, 0.0]},
+        {"at": "wolf.movement_remaining", "equals": 0}
+      ]}
+    ]
   }
 }
