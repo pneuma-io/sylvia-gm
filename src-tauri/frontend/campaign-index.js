@@ -673,6 +673,27 @@
       refreshSessionInputAdmission();
     }
   }
+  // New Campaign's two ways out: keep the draft, or archive it, which the Archived list can undo.
+  async function keepConstructionDraft() {
+    showHome();
+    // The draft's name may have been given since the list was last read.
+    await refreshCampaignIndex();
+  }
+  async function discardConstructionDraft() {
+    const campaignId = state.activeCampaignId;
+    if (!campaignId || state.archivingItems.has(campaignId)) return;
+    const buttons = [$('discard-construction-btn'), $('cancel-construction-btn')];
+    buttons.forEach((button) => (button.disabled = true));
+    try {
+      // Each finished step moved the draft on, so the list is read again before the draft is archived.
+      await refreshCampaignIndex();
+      await setCampaignArchived(campaignId, true);
+      if (state.activeCampaignId === campaignId)
+        setInlineStatus($('archive-action-status').textContent || 'The draft could not be discarded.', 'construction');
+    } finally {
+      buttons.forEach((button) => (button.disabled = false));
+    }
+  }
   /** @param {string} campaignId @param {boolean} archived */
   async function setCampaignArchived(campaignId, archived) {
     const campaign = state.campaigns.find((/** @type {IndexCampaign} */ entry) => entry.campaign_id === campaignId);
@@ -922,6 +943,8 @@
   window.SylviaCampaignIndex = {
     campaignOpenSession,
     concisePackageLabel,
+    discardConstructionDraft,
+    keepConstructionDraft,
     openBuilderChat,
     recentCampaign,
     refreshBuilderChats,

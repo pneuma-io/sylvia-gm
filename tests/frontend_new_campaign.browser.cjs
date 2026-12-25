@@ -120,7 +120,16 @@ async function openHome(browser, viewport = { width: 1920, height: 1032 },
         reasoning_mode_defaults: { dm: 'high', builder: 'xhigh' } }],
       providerSettings: { default_model: { provider_id: 'synthetic', model_id: 'synthetic-model' } },
       bridge: {
-        campaign_index: async () => state.campaigns,
+        campaign_index: async () => {
+          draftEntry.revision = revision;
+          return state.campaigns;
+        },
+        // The owner refuses a revision that is behind the campaign's own.
+        archive_campaign: async (_operation, id, expected) => {
+          if (window.archiveFails || expected !== revision) throw new Error('Stale revision');
+          window.calls.push(['archive', id]);
+          draftEntry.lifecycle = 'archived';
+        },
         builder_chat_index: async () => window.builderChats,
         ready_campaign_catalog: async () => [],
         snapshot: async (id) => ({ campaign_id: id, revision, lifecycle: 'active', writer: 'builder',
@@ -289,6 +298,70 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 1366, height: 76
       }
     });
 
+for (const viewport of [{ width: 1920, height: 1080 }, { width: 1366, height: 768 }, { width: 390, height: 844 }])
+  test(`the party step says what is still missing, and the draft can be kept or discarded, at ${viewport.width}x${viewport.height}`,
+    { timeout: TEST_TIMEOUT_MS }, async () => {
+      const browser = await launch();
+      const size = `${viewport.width}x${viewport.height}`;
+      try {
+        const options = partyOptions(CART);
+        options.starting_party.custom_companions = { minimum: 1, maximum: 1 };
+        const { page, errors } = await openHome(browser, viewport, { [CART]: options });
+        await page.locator('#home-new-campaign-btn').click();
+        await page.locator('#construction-panel:not([hidden])').waitFor();
+        await page.waitForFunction(() => document.getElementById('construction-package').value !== '');
+        const needed = page.locator('#construction-party-needed');
+        assert.equal(await needed.isVisible(), false, 'nothing is missing before the party step');
+        await next(page);
+        await page.locator(`[data-plan-choice="${CART}"]`).click();
+        await next(page);
+
+        await page.waitForFunction(() => document.getElementById('rift-archetype').options.length > 1);
+        const button = page.locator('#construction-next-btn');
+        const companions = page.locator('#rift-companions input[type="checkbox"]');
+        assert.equal(await needed.innerText(), 'Choose a Player Character and at least one companion to continue.');
+        assert.equal(await button.isDisabled(), true);
+        await button.scrollIntoViewIfNeeded();
+        await shot(page, `party-needed-${size}`);
+        // The reason is beside the button, not up at the list.
+        const [line, box] = [await needed.boundingBox(), await button.boundingBox()];
+        assert.ok(Math.abs(box.y - (line.y + line.height)) < 60, `${JSON.stringify(line)} ${JSON.stringify(box)}`);
+        await page.locator('#rift-archetype').selectOption('starter-ranger');
+        assert.equal(await needed.innerText(), 'Choose at least one companion to continue.');
+        await companions.first().check();
+        assert.equal(await needed.isVisible(), false);
+        assert.equal(await button.isEnabled(), true);
+        await page.locator('#rift-archetype').selectOption('');
+        assert.equal(await needed.innerText(), 'Choose a Player Character to continue.');
+
+        // Kept: the button says so, and the draft opens again from Home.
+        await page.getByRole('button', { name: 'Keep for later', exact: true }).click();
+        await page.locator('#home-view').waitFor();
+        await shot(page, `draft-kept-${size}`);
+        assert.equal(await page.evaluate(() => window.calls.some(([call]) => call === 'archive')), false);
+
+        // Discarded: a refusal keeps the player where they are and says why, then the draft leaves Home's list.
+        await page.locator('#campaign-shelves [data-home-campaign-id="draft-1"]').click();
+        await page.locator('#construction-panel:not([hidden])').waitFor();
+        await page.waitForFunction(() => document.getElementById('construction-progress').textContent === 'Step 3 of 5');
+        const discard = page.getByRole('button', { name: 'Discard draft', exact: true });
+        await page.evaluate(() => { window.archiveFails = true; });
+        await discard.click();
+        await page.waitForFunction(() => /Archive failed/.test(document.getElementById('construction-status').textContent));
+        assert.equal(await page.locator('#construction-panel').isVisible(), true);
+        await page.evaluate(() => { window.archiveFails = false; });
+        await discard.click();
+        await page.locator('#home-view').waitFor();
+        await page.waitForFunction(() => document.getElementById('archive-action-status').textContent.endsWith('archived.'));
+        assert.equal(await page.locator('#campaign-shelves [data-home-campaign-id="draft-1"]').count(), 0);
+        assert.equal(await page.locator('#archived-items-count').textContent(), '(1)');
+        await shot(page, `draft-discarded-${size}`);
+        assert.deepEqual(errors, []);
+      } finally {
+        await browser.close();
+      }
+    });
+
 test('New Campaign reaches Review in five pages with SRD Lite chosen and the header following the answers',
   { timeout: TEST_TIMEOUT_MS }, async () => {
     const browser = await launch();
@@ -398,7 +471,7 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 1366, height: 76
         await page.locator('#construction-panel:not([hidden])').waitFor();
         await page.waitForFunction(() => document.getElementById('construction-package').value !== '');
         await next(page);
-        await page.locator('[data-plan-choice="last-cart-through"]').click();
+        await page.locator(`[data-plan-choice="${CART}"]`).click();
         for (const step of ['Step 2 of 5', 'Step 3 of 5']) {
           assert.equal(await progress(page), step);
           if (step === 'Step 3 of 5') {

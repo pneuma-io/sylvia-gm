@@ -250,6 +250,7 @@
     const confirmationControls = [
       $('begin-construction-btn'),
       $('cancel-construction-btn'),
+      $('discard-construction-btn'),
       $('construction-next-btn'),
       $('construction-back-btn'),
     ].filter(Boolean);

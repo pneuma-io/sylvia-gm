@@ -278,16 +278,22 @@
     if (currentCampaignPartyRepair()) return currentCampaignPartyRepair().message;
     if (!campaignPartyOptionsReady()) {
       return state.campaignPartyOptionsStatus === 'loading'
-        ? 'Campaign party choices are still loading'
-        : 'Campaign party choices are unavailable for the current selections';
+        ? 'The characters are still loading…'
+        : 'The characters for this adventure couldn’t be loaded. Go back and choose it again.';
     }
     const options = state.campaignPartyOptions || {};
     const policy = selectedStartingPartyPolicy();
+    const minimum = Number(policy.custom_companions?.minimum ?? 0);
+    const maximum = Number(policy.custom_companions?.maximum ?? 0);
+    const count = selectedCustomCompanionInputs().length;
+    const companionsWanted = minimum === 1 ? 'one companion' : `${minimum} companions`;
     const player = (options.player_archetypes || []).find(
       (/** @type {JsonRecord} */ item) => item.id === $('rift-archetype').value,
     );
     if (!player || player.campaign_ready === false) {
-      return 'A campaign-ready Player Character is required';
+      return count < minimum
+        ? `Choose a Player Character and at least ${companionsWanted} to continue.`
+        : 'Choose a Player Character to continue.';
     }
     const required = Array.isArray(policy.required_companions) ? policy.required_companions : [];
     const missingRequired = required.some((/** @type {JsonRecord} */ reference) => {
@@ -297,22 +303,24 @@
       return !item || item.campaign_ready === false;
     });
     if (missingRequired) return 'A required Companion is unavailable or incomplete';
-    const minimum = Number(policy.custom_companions?.minimum ?? 0);
-    const maximum = Number(policy.custom_companions?.maximum ?? 0);
-    const count = selectedCustomCompanionInputs().length;
-    return count < minimum || count > maximum ? `Choose between ${minimum} and ${maximum} custom companions` : null;
+    if (count < minimum) return `Choose at least ${companionsWanted} to continue.`;
+    return count > maximum ? `Choose no more than ${maximum} companion${maximum === 1 ? '' : 's'} to continue.` : null;
   }
   function updateCampaignPartyActionAvailability() {
     const repair = currentCampaignPartyRepair();
     $('construction-party-repair').hidden = !repair;
     $('construction-party-repair-message').textContent = repair?.message || '';
     updateCharacterProfileControls();
-    const ready =
-      !selectedPlanRequiresPartyOptions() || (campaignPartyOptionsReady() && !campaignPartySelectionProblem());
-    if (currentConstructionStepId() === 'participants') {
+    const step = currentConstructionStepId();
+    const problem = campaignPartySelectionProblem();
+    const ready = !problem;
+    // A grey button says why beside it; the repair notice above already carries its own reason.
+    $('construction-party-needed').textContent =
+      problem && !repair && (step === 'participants' || step === 'review') ? problem : '';
+    if (step === 'participants') {
       $('construction-next-btn').disabled = !ready;
     }
-    if (currentConstructionStepId() === 'review') {
+    if (step === 'review') {
       $('begin-construction-btn').disabled = !ready || state.campaignConfirmationPending;
     }
   }
@@ -937,15 +945,6 @@
       const partyProblem = campaignPartySelectionProblem();
       if (partyProblem) {
         setInlineStatus(partyProblem, 'construction');
-        return false;
-      }
-      if (!selectedPlanRequiresPartyOptions()) return true;
-      const policy = selectedStartingPartyPolicy();
-      const minimum = Number(policy.custom_companions?.minimum ?? 0);
-      const maximum = Number(policy.custom_companions?.maximum ?? 0);
-      const count = selectedCustomCompanionInputs().length;
-      if (count < minimum || count > maximum) {
-        setInlineStatus(`Choose between ${minimum} and ${maximum} custom companions`, 'construction');
         return false;
       }
     }
