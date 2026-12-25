@@ -318,8 +318,8 @@ player_changes:
   whose copy is missing or different is then left alone, instead of being right only until the effect ends.
 - **`add`**, instead of `was` and `now`, is for something the character should have had as well, when play
   has changed the value since and no `was` fits everyone. A number is added to the one the character has by
-  now, and a text is put on a list that lacks it. A missing value counts as 0 or as an empty list. It is
-  passed over when the thing the field is in is missing. If the character has something else there, such as
+  now, and a text is put on a list that lacks it. A missing value counts as 0 or as an empty list, and the
+  thing it is kept in is made when that is missing too. If the character has something else there, such as
   a text where you add a number, nothing about that character changes and the player is told.
 - **`reason`** is one plain line the player reads in the preview, with the character's name. No model is
   given it.

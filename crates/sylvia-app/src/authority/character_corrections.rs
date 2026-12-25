@@ -160,13 +160,27 @@ impl Records {
         value_at(self.record(&record)?, &path)
     }
 
-    /// Whether one member has what `value`'s field is kept in, so that a missing one can be added.
-    fn has_room(&self, participant_id: &str, value: &PlacedValue) -> bool {
-        let Some((record, path)) = self.locate(participant_id, value.place, &value.field) else {
-            return false;
-        };
-        let holder = self.record(&record).and_then(|record| value_at(record, &path[..path.len() - 1]));
-        holder.is_some_and(Json::is_object)
+    /// What `add` changes in one member's `field`: a missing or null value is 0 or an empty list, and
+    /// what it is kept in is made with it. `None` for a member without the record, or with something
+    /// else there.
+    fn added(&self, participant_id: &str, place: Place, field: &str, add: &Json) -> Option<Added> {
+        let (record, path) = self.locate(participant_id, place, field)?;
+        let kept = self.record(&record)?;
+        let own = path.len() - field_path(field).len();
+        let missing = (own + 1..=path.len())
+            .find(|end| value_at(kept, &path[..*end]).is_none_or(Json::is_null))
+            .unwrap_or(path.len());
+        value_at(kept, &path[..missing - 1])?.as_object()?;
+        let was = value_at(kept, &path[..missing]).cloned();
+        let now = with_added(value_at(kept, &path), add)?;
+        if was.as_ref() == Some(&now) {
+            return Some(Added::There);
+        }
+        let now = path[missing..]
+            .iter()
+            .rev()
+            .fold(now, |inner, name| Json::Object(JsonMap::from_iter([(name.clone(), inner)])));
+        Some(Added::Change(ValueCorrection { record, path: path[..missing].to_vec(), was, now: Some(now) }))
     }
 
     /// Whether one member holds everything `value`'s `while` asks for.
@@ -284,8 +298,34 @@ enum Decision {
     Change(Vec<ValueCorrection>),
 }
 
-/// `held` with `add`: a number more, or a text on the list that lacks it. A missing or null value is 0
-/// or an empty list. `None` when `held` is something else.
+enum Added {
+    /// The list names it already.
+    There,
+    Change(ValueCorrection),
+}
+
+/// Put `change` with `changes`. Two values added to one thing that wasn't there make it together.
+fn put_added(changes: &mut Vec<ValueCorrection>, change: ValueCorrection) {
+    let made = changes.iter_mut().find(|made| (&made.record, &made.path) == (&change.record, &change.path));
+    match made {
+        Some(made) => join(made.now.get_or_insert_default(), change.now.unwrap_or_default()),
+        None => changes.push(change),
+    }
+}
+
+fn join(into: &mut Json, more: Json) {
+    match (into, more) {
+        (Json::Object(into), Json::Object(more)) => {
+            for (name, value) in more {
+                join(into.entry(name).or_insert(Json::Null), value);
+            }
+        }
+        (into, more) => *into = more,
+    }
+}
+
+/// `held` with `add`: a number more, or a text on the list that lacks it. `None` when `held` is
+/// something else.
 fn with_added(held: Option<&Json>, add: &Json) -> Option<Json> {
     match (add, held.filter(|held| !held.is_null())) {
         (Json::Number(_), None) => Some(add.clone()),
@@ -318,18 +358,10 @@ fn decide(records: &Records, member_id: &str, correction: &CharacterCorrection) 
         let holds =
             correction.values[at..].iter().filter(same).find(|value| records.applies(member_id, value));
         if let Some(add) = holds.and_then(|value| value.add.as_ref()) {
-            let Some(now) = with_added(held, add) else { return Decision::Leave(UNDESCRIBED) };
-            if !records.has_room(member_id, value) {
-                if at == 0 {
-                    return Decision::Leave(UNDESCRIBED);
-                }
-                continue;
-            }
-            if held == Some(&now) {
-                continue;
-            }
-            if let Some((record, path)) = records.locate(member_id, value.place, &value.field) {
-                changes.push(ValueCorrection { record, path, was: held.cloned(), now: Some(now) });
+            match records.added(member_id, value.place, &value.field, add) {
+                Some(Added::Change(change)) => put_added(&mut changes, change),
+                Some(Added::There) => {}
+                None => return Decision::Leave(UNDESCRIBED),
             }
             continue;
         }

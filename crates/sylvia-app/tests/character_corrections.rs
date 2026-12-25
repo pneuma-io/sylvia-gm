@@ -111,6 +111,7 @@ state_kinds:
       lent: {type: integer}
       candles: {type: integer, minimum: 0}
       gear: {type: array, items: {type: string}}
+      chest: {type: object, additionalProperties: {type: integer}}
       stowed: {type: object, properties: {ropes: {type: integer}}, additionalProperties: false}
       pledged: {type: object, properties: {ropes: {type: integer}}, additionalProperties: false}
     additionalProperties: false
@@ -479,14 +480,19 @@ async fn a_value_an_effect_is_changing_is_corrected_under_it() {
 }
 
 /// Something the character should have had as well is added to whatever play has made of it, once: a
-/// missing count or list starts empty, and what the list already names isn't put there twice.
+/// missing count, list or chest starts empty, and what the list already names isn't put there twice.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn what_a_character_should_have_had_is_added_to_what_they_have() {
     let party = [
         sailor(COOK, starter("cook"), 1, json!({"ropes": 1, "candles": 2, "gear": ["knife"]})),
-        sailor(MATE, starter("cook"), 1, json!({"ropes": 1, "stowed": {"ropes": 0}})),
-        sailor(GUEST, starter("cook"), 1, json!({"ropes": 1, "candles": 0, "gear": ["candle", "knife"]})),
-        sailor("participant-owl", starter("cook"), 1, json!({"ropes": 1, "candles": 3, "gear": "a knife"})),
+        sailor(MATE, starter("cook"), 1, json!({"ropes": 1})),
+        sailor(
+            GUEST,
+            starter("cook"),
+            1,
+            json!({"ropes": 1, "candles": 0, "gear": ["candle", "knife"], "chest": {"candles": 2}}),
+        ),
+        sailor("participant-owl", starter("cook"), 1, json!({"ropes": 1, "candles": 3, "chest": "locked"})),
     ];
     let mut voyage = Voyage::sail("added", "stormy-crossing", &party).await;
     voyage.act("tie_rope", COOK).await;
@@ -494,18 +500,24 @@ async fn what_a_character_should_have_had_is_added_to_what_they_have() {
     let candles = json!({"characters": ["cook"], "reason": reason, "values": [
         {"in": "state", "field": "candles", "add": 6},
         {"in": "state", "field": "gear", "add": "candle"},
-        {"in": "state", "field": "stowed.ropes", "add": 1},
+        {"in": "state", "field": "chest.candles", "add": 1},
+        {"in": "state", "field": "chest.matches", "add": 9},
     ]});
     let first = entry("1.1.0", &json!([candles]));
     let next = voyage.install("1.1.0", &json!([first])).await;
     let listed = voyage.update(&next).await;
     let applied: Vec<&Json> = listed.as_array().unwrap().iter().map(|item| &item["applied"]).collect();
     assert_eq!(json!(applied), json!([true, true, true, false]), "{listed}");
+    let chest = json!({"candles": 1, "matches": 9});
     let after = [
-        (COOK, json!({"ropes": 2, "candles": 8, "gear": ["knife", "candle"]})),
-        (MATE, json!({"ropes": 1, "candles": 6, "gear": ["candle"], "stowed": {"ropes": 1}})),
-        (GUEST, json!({"ropes": 1, "candles": 6, "gear": ["candle", "knife"]})),
-        ("participant-owl", json!({"ropes": 1, "candles": 3, "gear": "a knife"})),
+        (COOK, json!({"ropes": 2, "candles": 8, "gear": ["knife", "candle"], "chest": chest})),
+        (MATE, json!({"ropes": 1, "candles": 6, "gear": ["candle"], "chest": chest})),
+        (
+            GUEST,
+            json!({"ropes": 1, "candles": 6, "gear": ["candle", "knife"],
+                       "chest": {"candles": 3, "matches": 9}}),
+        ),
+        ("participant-owl", json!({"ropes": 1, "candles": 3, "chest": "locked"})),
     ];
     for (id, state) in &after {
         assert_eq!(voyage.member(id).await.1, *state, "{id}");
@@ -516,7 +528,8 @@ async fn what_a_character_should_have_had_is_added_to_what_they_have() {
     assert!(!voyage.preview(&later).await.contains_key("corrections"));
     voyage.update(&later).await;
     voyage.reopen().await;
-    assert_eq!(voyage.member(COOK).await.1, json!({"ropes": 1, "candles": 8, "gear": ["knife", "candle"]}));
+    let kept = json!({"ropes": 1, "candles": 8, "gear": ["knife", "candle"], "chest": chest});
+    assert_eq!(voyage.member(COOK).await.1, kept);
 }
 
 /// A character whose value is another one by now is left alone, and the player is told; one that
