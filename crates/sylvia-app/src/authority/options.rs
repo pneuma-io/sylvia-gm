@@ -349,8 +349,8 @@ pub(super) fn character_names(
     let mut names = ControlNames::from([(state, root("state")), (combat, root("combat"))]);
     if let Some(character) = character {
         let participant = campaign.participants.iter().find(|item| item.participant_id() == character);
-        names.insert(record, participant.map_or(Json::Null, participant_context));
-        names.insert(entity, root("entities").get(character).cloned().unwrap_or(Json::Null));
+        names.insert(record, &participant.map_or(Json::Null, participant_context));
+        names.insert(entity, root("entities").get(character).unwrap_or(&Json::Null));
     }
     names
 }
@@ -605,7 +605,7 @@ fn choice(
     let [_, _, _, value_name] = CHOICE_ROOTS;
     let mut listed = Vec::new();
     for value in values {
-        names.insert(value_name, value.clone());
+        names.insert(value_name, &value);
         let label = python_text(&evaluated(declared, "label", &names).unwrap_or_else(|| value.clone()));
         let mut picked = unpicked.clone();
         picked.open.remove(input);
