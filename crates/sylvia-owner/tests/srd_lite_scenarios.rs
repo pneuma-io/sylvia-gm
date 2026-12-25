@@ -11042,7 +11042,6 @@ fn a_levelled_bard_casts_with_the_slot_the_level_gave() {
             json!({"class": "bard", "hit_points": "fixed", "choice": {"expertise": ["performance", "persuasion"]},
                    "spell_learning": {"bard_spells": ["bane"]}}),
             json!({"class": "bard", "hit_points": "fixed", "subclass": "college_of_lore",
-                   "subclass_choice": {"bonus_proficiencies": ["arcana", "history", "nature"]},
                    "spell_learning": {"bard_spells": ["suggestion"]}}),
         ],
     );
