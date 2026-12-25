@@ -457,7 +457,7 @@ fn bay_source() -> String {
     - condition: creature.nerve >= 1
       on_true:
       - set: {field: _guard, value: _guard + 2}
-      - list_push: {list: _lasting, value: {label: \"'Steady'\", ends: \"'{creature.nerve} strokes left'\"}}
+      - list_push: {list: _lasting, value: {label: \"'Steady'\", left: creature.nerve}}
     narrative: {}
   raise:
     parameters:
@@ -488,7 +488,7 @@ fn bay_source() -> String {
             worked_out_by: work_out_guard
             from: found._lasting
             text: value.label
-            ends: value.ends
+            ends: \"'{value.left} strokes left'\"
           raised:
             label: Raised
             for: creatures

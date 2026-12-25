@@ -24,6 +24,7 @@ use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::CampaignState;
+use sylvia_engine::ruleset::expression_names::placeholders;
 use sylvia_store::AuthorityStore;
 
 /// One group of a creature's lines.
@@ -163,16 +164,13 @@ fn worked_out(group: &LineGroup, checker: &PlayerActionChecker, names: &mut Cont
     for value in values {
         names.insert(value_name, &value);
         let read = |expression: &Option<String>| checker.evaluate(expression.as_deref()?, names);
-        let words = |found: Option<Json>| {
-            found.and_then(|found| found.as_str().map(str::to_owned)).filter(|text| !text.is_empty())
-        };
-        let Some(text) = words(checker.evaluate(&group.text, names)) else { continue };
+        let Some(text) = words(&group.text, checker, names) else { continue };
         rows.push(Line {
             text,
             number: read(&group.number).filter(Json::is_number),
-            note: words(read(&group.note)),
+            note: group.note.as_deref().and_then(|text| words(text, checker, names)),
             marked: read(&group.marked) == Some(Json::Bool(true)),
-            ends: words(read(&group.ends)),
+            ends: group.ends.as_deref().and_then(|text| words(text, checker, names)),
         });
     }
     (!rows.is_empty()).then(|| Group {
@@ -180,4 +178,19 @@ fn worked_out(group: &LineGroup, checker: &PlayerActionChecker, names: &mut Cont
         creatures: group.who == Who::Creatures,
         rows,
     })
+}
+
+/// A line's words: its expression, with each `{path}` it holds replaced by the value there. `None`
+/// when it gives no text or a value is missing.
+fn words(expression: &str, checker: &PlayerActionChecker, names: &ControlNames) -> Option<String> {
+    let mut words = checker.evaluate(expression, names)?.as_str()?.to_owned();
+    for path in placeholders(expression) {
+        let value = match checker.evaluate(&path, names)? {
+            Json::String(text) => text,
+            Json::Number(number) => number.to_string(),
+            _ => return None,
+        };
+        words = words.replace(&format!("{{{path}}}"), &value);
+    }
+    (!words.is_empty()).then_some(words)
 }

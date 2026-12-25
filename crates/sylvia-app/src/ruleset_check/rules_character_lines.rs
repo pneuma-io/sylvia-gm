@@ -168,7 +168,8 @@ fn never_set(
     run: &ReadingRun,
     at: &str,
 ) -> Option<RulesetDiagnostic> {
-    let read = fields_read(text, FOUND_ROOT);
+    let mut read = fields_read(text, FOUND_ROOT);
+    read.extend(placeholders(text).iter().flat_map(|path| fields_read(path, FOUND_ROOT)));
     let missing = read.into_iter().find(|field| !run.sets.contains(field) && !run.sets_any)?;
     let message =
         format!("character lines '{name}': {key} {text:?} reads '{missing}', which its procedure never sets");
@@ -222,13 +223,12 @@ impl Reads<'_> {
         if parse_expression(text).is_err() {
             return vec![invalid(self.id, at.into(), format!("{what} doesn't parse"), advice)];
         }
-        if let Some(path) = placeholders(text).first() {
-            let message = format!("{what} shows '{{{path}}}' to the player as it is written");
-            let advice =
-                "Only a tool's text fills a placeholder: set the sentence in worked_out_by and read it here.";
-            return vec![invalid(self.id, at.into(), message, advice)];
+        let (mut fields, mut outside) = self.read.reads(text, at, &scope);
+        for path in placeholders(text) {
+            let (more_fields, more_outside) = self.read.reads(&path, at, &scope);
+            fields.extend(more_fields);
+            outside.extend(more_outside);
         }
-        let (fields, outside) = self.read.reads(text, at, &scope);
         let outside = outside.into_iter().map(|root| {
             let message = format!("{what} reads '{root}', which it can't, so the player would never see it");
             invalid(self.id, at.into(), message, advice)

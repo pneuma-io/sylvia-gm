@@ -360,6 +360,8 @@ bonus or a trait with what it does. Its data (a source of kind `object`) declare
 - Each is an expression over `actor` (the character's record), `actor_state` (its entity) and
   `definitions`; all but `from` also read `value`, the row.
 - `ends` (how long a row still lasts, in words) is optional too.
+- `text`, `note` and `ends` may hold placeholders, filled with the value at that path:
+  `"'{value.left} rounds left'"`.
 - The page gets the finished lines by character id and group id, in place of the declaration, and works out
   no number itself.
 
@@ -387,8 +389,6 @@ instead of a second copy of the rule:
 - It reads the campaign with the maps as the player knows them, as a control's preview does. What
   else the player may be told about a creature is for the procedure to decide: leave out a cause
   the player hasn't seen.
-- A sentence with a number in it (`'{_left} rounds left'`) is set here: a tool's text fills its
-  placeholders, and a panel's expression doesn't.
 - When it can't be worked out, or a `require` in it fails, its groups are left out.
 
 A row without a name, a number, note or time that can't be worked out, and a group with no rows are
