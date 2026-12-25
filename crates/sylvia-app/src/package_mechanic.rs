@@ -1106,8 +1106,26 @@ pub struct Seen {
     pub participants: JsonMap,
 }
 
-/// The names a control's own declaration reads, with their values.
-pub type ControlNames = BTreeMap<&'static str, Json>;
+/// The names a control's own declaration reads, with their values. They are kept as the evaluator
+/// reads them: a character's whole record is converted once, not for every expression over it.
+#[derive(Debug, Clone)]
+pub struct ControlNames(Dict);
+
+impl<const N: usize> From<[(&'static str, Json); N]> for ControlNames {
+    fn from(names: [(&'static str, Json); N]) -> Self {
+        Self(names.iter().map(|(name, value)| ((*name).to_owned(), Value::from_json(value))).collect())
+    }
+}
+
+impl ControlNames {
+    pub fn insert(&mut self, name: &'static str, value: &Json) {
+        self.0.insert(name.to_owned(), Value::from_json(value));
+    }
+
+    pub fn remove(&mut self, name: &str) {
+        self.0.shift_remove(name);
+    }
+}
 
 impl PlayerActionChecker {
     /// An expression of the control's own declaration (who has it, where a choice's values come
@@ -1115,12 +1133,12 @@ impl PlayerActionChecker {
     /// doesn't evaluate: such an expression can't grant a control or offer a value.
     pub fn evaluate(&self, expression: &str, names: &ControlNames) -> Option<Json> {
         let host = self.0.host();
-        let vars = dict_of(&names.iter().map(|(name, value)| ((*name).to_owned(), value.clone())).collect());
+        let ControlNames(vars) = names;
         let combat = vars.get("combat").cloned().unwrap_or_else(|| Value::dict(Dict::new()));
         let empty = Dict::new();
         let eval = sylvia_engine::expr::eval::EvalContext {
             params: &empty,
-            vars: &vars,
+            vars,
             entities: &empty,
             combat_state: &combat,
             ruleset_config: host.ruleset_config(),
