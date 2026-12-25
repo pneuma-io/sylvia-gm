@@ -10935,6 +10935,7 @@ fn a_042_character_of_an_unknown_species_levels_up_unasked() {
 }
 
 /// `member` after the levels `picks` choose, each worked out by the package's own character rules.
+/// A choice the picks leave out and the rules let them take none of is answered with none.
 fn levelled((mut participant, state): (J, J), picks: &[J]) -> (J, J) {
     let manifest = manifest_from_record(&read_json("rulesets/srd-lite/package-record.json"), None).unwrap();
     let declaration = &manifest.participant_artifacts[0];
@@ -10946,8 +10947,15 @@ fn levelled((mut participant, state): (J, J), picks: &[J]) -> (J, J) {
     let mut character = Character { data: participant["data"].take(), state, ..rules.blank_character() };
     for picks in picks {
         character.state["advancement_target"] = json!(character.data["level"].as_i64().unwrap() + 1);
+        let mut picks = picks.clone();
+        for choice in rules.offer(Stage::Advancement, &character, &picks, &campaign).choices {
+            let (Some(row), Some((0, _))) = (&choice.row, choice.count) else { continue };
+            let answers =
+                picks.as_object_mut().unwrap().entry(choice.id.clone()).or_insert_with(|| json!({}));
+            answers.as_object_mut().unwrap().entry(row.clone()).or_insert_with(|| json!([]));
+        }
         character = rules
-            .apply(Stage::Advancement, &character, picks, &campaign, "levels")
+            .apply(Stage::Advancement, &character, &picks, &campaign, "levels")
             .unwrap_or_else(|refusal| panic!("{picks}: {:#?}", refusal.findings))
             .character;
     }
