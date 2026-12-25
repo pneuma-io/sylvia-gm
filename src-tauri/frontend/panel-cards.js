@@ -1032,17 +1032,19 @@
   }
   /**
    * The groups of finished lines the Ruleset gives for this character, by group id. The page works
-   * out none of them.
+   * out none of them. A group for every creature is no part of a character's sheet.
    * @param {JsonRecord} surface @param {string} actorId
    * @returns {[string, { label: string, rows: JsonRecord[] }][]}
    */
   function characterLineGroups(surface, actorId) {
     const lines = surface.data?.character_lines;
     if (!lines || !Object.hasOwn(lines, actorId)) return [];
-    return Object.entries(lines[actorId]).map(([id, group]) => [
-      id,
-      { label: String(group?.label ?? ''), rows: Array.isArray(group?.rows) ? group.rows : [] },
-    ]);
+    return Object.entries(lines[actorId])
+      .filter(([, group]) => group?.creatures !== true)
+      .map(([id, group]) => [
+        id,
+        { label: String(group?.label ?? ''), rows: Array.isArray(group?.rows) ? group.rows : [] },
+      ]);
   }
   /**
    * A row's name and number. `bonus` shows the number with its sign.

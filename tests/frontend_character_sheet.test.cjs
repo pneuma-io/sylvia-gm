@@ -230,6 +230,17 @@ test('a character the Ruleset gives no lines keeps the sheet it had', () => {
   }
 });
 
+test('a group of lines for every creature stays off the sheet’s own lines', () => {
+  const { api, sheet } = setup({ fight: false });
+  const rows = [{ text: 'Steady', marked: false }];
+  sheet.data.character_lines = {
+    hero: { lasting: { label: 'Lasting', creatures: true, rows }, drills: { label: 'Drills', rows } },
+  };
+  const html = api.panelMarkup(sheet);
+  assert.match(html, /data-character-lines="drills"/);
+  assert.doesNotMatch(html, /data-character-lines="lasting"/);
+});
+
 test('a character’s lines are text, never markup', () => {
   const { api, sheet } = setup({ fight: false });
   const markup = '<img src=x onerror="alert(1)">';
