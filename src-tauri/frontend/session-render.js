@@ -38,6 +38,7 @@
   const {
     groupedResultCardMarkup,
     packageActivityLabel,
+    partNotWorkedOut,
     resultCardGroupMember,
     supersededCheckFailures,
     toolResultMarkup,
@@ -292,6 +293,7 @@
       ].includes(name)
     )
       return 'Update campaign records';
+    if (name === 'set_question_aside') return 'Set a question aside';
     return null;
   }
   /**
@@ -501,7 +503,7 @@
         if (stage && status === 'Done') group.lastStage = stage;
         if (label) {
           group.entries.push({ key: message.message_id, label, status, order: correlation?.source_order ?? index });
-          if (routine && !failed && result.result_card == null) hidden.add(index);
+          if (routine && !failed && result.result_card == null && !partNotWorkedOut(content)) hidden.add(index);
         }
       }
     });
@@ -1286,7 +1288,11 @@
     if (failed) readProjection = null;
     updateCampaignOpening(opening, 'history', failed ? 'error' : 'ready');
     if (opening && !failed)
-      opening.refreshHistory = () => renderDMHistory(activity, currentContext(), loadedProjection.value || []);
+      // Older messages may have been loaded since, with the details saved for them.
+      opening.refreshHistory = () => {
+        const shown = state.displayHistory?.sessionId === sessionId ? state.displayHistory.projections : null;
+        renderDMHistory(activity, currentContext(), shown || loadedProjection.value || []);
+      };
     renderDMHistory(activity, currentContext(), loadedProjection.value || [], failed ? 'error' : null);
     return !failed;
   }
@@ -1668,8 +1674,9 @@
           String(content.kind || '').startsWith('provider_')
         )
           return '';
-        // The authoritative retry projection owns this notice; evidence only enriches it.
-        if (content.kind === 'session_attempt_terminal') return '';
+        // The projections own these notices; the evidence only enriches them.
+        if (['session_attempt_terminal', 'reply_records_unsaved', 'reply_records_saved'].includes(content.kind))
+          return '';
         if (content.kind === 'action_sequence') {
           return actionOutcomeMarkup(sequenceOutcomes.get(messageIndex), key, activity.sessionId);
         }
@@ -1705,7 +1712,8 @@
     );
     const live = (Array.isArray(projections) ? projections : [])
       .filter(
-        (projection) => projection.provisional || projection.kind === 'retry' || projection.kind === 'mechanics_choice',
+        (projection) =>
+          projection.provisional || ['retry', 'mechanics_choice', 'unsaved_records'].includes(projection.kind),
       )
       .map((projection) => renderProjection(projection, activity));
     if (activity.pendingInput && messages.some((message) => message.message_id === activity.pendingInput.messageId)) {
@@ -1967,54 +1975,64 @@
     );
     await renderRulesetPanels(campaignId);
   }
+  // The open question's card: an answer, or the question set aside instead of answered.
   /** @param {SessionElement} container */
   function wireMechanicsChoiceControls(container) {
-    container.querySelectorAll('[data-action="resolve-mechanics-choice"]').forEach((button) => {
+    const controls = '[data-action="resolve-mechanics-choice"], [data-action="set-mechanics-choice-aside"]';
+    container.querySelectorAll(controls).forEach((button) => {
       replaceClickHandler(button, async () => {
-        if (!state.bridge || !state.bridge.resolve_mechanics_choice || !state.activeCampaignId) {
-          return;
-        }
-        const command = {
+        const aside = button.dataset.action === 'set-mechanics-choice-aside';
+        const send = aside ? state.bridge?.set_mechanics_choice_aside : state.bridge?.resolve_mechanics_choice;
+        if (!send || !state.activeCampaignId) return;
+        const sequence = button.dataset.choiceSequence || '0';
+        const question = {
           campaignId: state.activeCampaignId,
           actionId: button.dataset.actionId,
-          resolutionId: `choice-${button.dataset.actionId}-${button.dataset.choiceSequence || '0'}-${button.dataset.optionId}`,
-          expectedRevision: Number(button.dataset.basisRevision),
           choiceId: button.dataset.choiceId,
-          choiceSequence: Number(button.dataset.choiceSequence || 0),
-          optionId: button.dataset.optionId,
+          choiceSequence: Number(sequence),
           sessionId: state.activeSessionId || null,
         };
+        const command = aside
+          ? { ...question, requestId: `aside-${question.actionId}-${sequence}` }
+          : {
+              ...question,
+              resolutionId: `choice-${question.actionId}-${sequence}-${button.dataset.optionId}`,
+              expectedRevision: Number(button.dataset.basisRevision),
+              optionId: button.dataset.optionId,
+            };
         // Held while the choice is sent. A redraw draws the card again only when the saved choice
         // changed it, so every way out lets go of the buttons still on screen.
-        const held = Array.from(container.querySelectorAll('[data-action="resolve-mechanics-choice"]')).filter(
-          (item) => !item.disabled,
-        );
+        const held = Array.from(container.querySelectorAll(controls)).filter((item) => !item.disabled);
         held.forEach((item) => {
           item.disabled = true;
         });
         const selected = () =>
           state.activeCampaignId === command.campaignId && state.activeSessionId === command.sessionId;
         try {
-          const resolved = await state.bridge.resolve_mechanics_choice(command);
+          const resolved = await send(command);
           if (selected()) {
             await readSavedQueue(command.sessionId);
             if (selected()) await renderPlayerProjection(command.campaignId, command.sessionId);
           }
-          if (resolved?.status !== 'awaiting_choice') {
+          // An action dropped with its question has no outcome to tell: the player goes on.
+          if (resolved?.status !== 'awaiting_choice' && resolved?.status !== 'failed') {
             await respondToPlayerAction(command.campaignId, command.sessionId, command.actionId);
           }
         } catch (/** @type {any} */ error) {
           if (!selected()) return;
+          // An answer the rules refuse brings the card's "Set aside" button, in case none works.
+          if (error?.code !== 'outcome_unknown') state.refusedQuestion = aside ? null : questionKey(question);
           // The repaint shows the saved result: possibly this choice, possibly another window's.
           await readSavedQueue(command.sessionId);
           if (!selected()) return;
           await renderPlayerProjection(command.campaignId, command.sessionId);
           if (!selected()) return;
           // A lost reply does not prove the choice failed; only an owner rejection does. Nothing is resent.
+          const refused = aside ? 'The question was not set aside' : 'Your choice was not applied';
           setInlineStatus(
             error?.code === 'outcome_unknown'
-              ? 'Sylvia did not confirm your choice before the connection was lost. It was not sent again; the saved result is shown.'
-              : `${friendlyCommandError('Your choice was not applied', error)}. The saved result is shown.`,
+              ? `Sylvia did not confirm ${aside ? 'that the question was set aside' : 'your choice'} before the connection was lost. It was not sent again; the saved result is shown.`
+              : `${friendlyCommandError(refused, error)}. The saved result is shown.`,
           );
         } finally {
           held.forEach((item) => {
@@ -2139,6 +2157,20 @@
       });
     });
   }
+  /** @param {JsonRecord} question */
+  function questionKey({ actionId, choiceSequence }) {
+    return `${actionId}/${choiceSequence}`;
+  }
+  /**
+   * What setting an open question aside does, said before the click. `goesOnWith` is the "no" an
+   * offer declares, which the action goes on with.
+   * @param {unknown} goesOnWith
+   */
+  function setAsideMeans(goesOnWith) {
+    return typeof goesOnWith === 'string' && goesOnWith
+      ? `Go on without this offer, as with “${goesOnWith}”.`
+      : 'Go on without answering. The action that asked does not happen, and nothing is spent.';
+  }
   /** @param {JsonRecord} p */
   function renderProjection(p, activity = selectedActivity()) {
     // p is a PlayerProjection-shaped object: {kind, sequence, text,
@@ -2174,21 +2206,30 @@
         payload.status === 'committed' &&
         result.status === 'committed' &&
         result.success !== false &&
-        result.result_card == null
+        result.result_card == null &&
+        !partNotWorkedOut(payload)
       )
         return '';
       return toolResultMarkup(p.safe_payload || {}, key);
     }
     if (kind === 'mechanics_choice') {
       const options = Array.isArray(payload.options) ? payload.options : [];
+      const question =
+        `data-action-id="${escapeHtml(payload.action_id || p.action_id || '')}" ` +
+        `data-basis-revision="${escapeHtml(String(payload.basis_revision ?? ''))}" ` +
+        `data-choice-id="${escapeHtml(payload.choice_id || '')}" ` +
+        `data-choice-sequence="${escapeHtml(String(payload.choice_sequence ?? 0))}"`;
+      // Dice the player has seen are not taken back: an answer is the way on, unless none works.
+      const asked = { actionId: payload.action_id || p.action_id, choiceSequence: payload.choice_sequence ?? 0 };
+      const rollStands = payload.roll_stands === true && state.refusedQuestion !== questionKey(asked);
+      const aside = rollStands
+        ? '<span>The dice are already rolled, so the roll stands. Choose one of the answers to go on.</span>'
+        : `<button class="btn btn-secondary btn-sm" data-action="set-mechanics-choice-aside" ${question}>` +
+          `Set aside</button><span>${escapeHtml(setAsideMeans(payload.goes_on_with))}</span>`;
       const buttons = options
         .map(
           (/** @type {JsonRecord} */ option) =>
-            `<button class="btn btn-primary btn-sm" data-action="resolve-mechanics-choice" ` +
-            `data-action-id="${escapeHtml(payload.action_id || p.action_id || '')}" ` +
-            `data-basis-revision="${escapeHtml(String(payload.basis_revision ?? ''))}" ` +
-            `data-choice-id="${escapeHtml(payload.choice_id || '')}" ` +
-            `data-choice-sequence="${escapeHtml(String(payload.choice_sequence ?? 0))}" ` +
+            `<button class="btn btn-primary btn-sm" data-action="resolve-mechanics-choice" ${question} ` +
             `data-option-id="${escapeHtml(option.option_id || '')}">` +
             `${escapeHtml(option.label || option.option_id || '')}</button>`,
         )
@@ -2197,8 +2238,12 @@
         `<div class="story-card mechanics-choice-card"${key}>` +
         `<div class="story-header">Choice required</div>` +
         `<div class="story-text">${escapeHtml(payload.prompt || '')}</div>` +
-        `<div class="mechanics-choice-options">${buttons}</div></div>`
+        `<div class="mechanics-choice-options">${buttons}</div>` +
+        `<div class="mechanics-choice-aside">${aside}</div></div>`
       );
+    }
+    if (kind === 'unsaved_records') {
+      return `<div class="story-card" role="status"${key}>${escapeHtml(p.text || '')}</div>`;
     }
     if (kind === 'retry') {
       const working = activityIsWorking(activity);
