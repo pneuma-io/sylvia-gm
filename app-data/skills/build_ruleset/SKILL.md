@@ -167,12 +167,13 @@ out internal names, file names and anything the player won't meet. Keep the earl
 campaign may skip a version: when you revise from an installed package, carry them forward from its
 `ui/player-changes.json`. If nothing changes for the player, add no entry.
 
-When a character that came with the Ruleset or its Campaign Plan started with a wrong value, correct its
-file for new campaigns, and add `corrections` to this version's entry for the ones already being played:
-the characters, a plain `reason`, and every place the value is kept, each with what it `was` and is `now`,
-or `keep: true` with the `while` in which an effect sets it. A character in any other state is left alone.
-Never correct a character the player made. Carry earlier corrections forward from
-`ui/character-corrections.json`: a version without them can't be taken as an update.
+When a character that came with one of the Ruleset's Campaign Plans started with a wrong value, correct
+its file for new campaigns, and add `corrections` to this version's entry for the ones already being
+played: the `characters`, each as `plan-id/character-id`, a plain `reason`, and every place the value
+is kept, each with what it `was` and is `now`, or `keep: true` with the `while` in which an effect sets
+it. A character in any other state is left alone. Never correct a character the player made. Carry
+earlier corrections forward from `ui/character-corrections.json`: a version without them can't be taken
+as an update.
 
 For a deliberately small Ruleset or advanced low-level control, the guarded direct-runtime layout
 (`package.json` plus `files/runtime/ruleset.yaml`) remains available. Treat it as the explicit

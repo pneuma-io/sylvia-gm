@@ -280,7 +280,7 @@ player_changes:
   lines:
   - A ship's cook carries two ropes, as the book says.
   corrections:
-  - characters: [cook, stormy-crossing/first-mate]
+  - characters: [stormy-crossing/cook, stormy-crossing/first-mate]
     reason: Cooks and mates started with one rope. The book gives them two.
     values:
     - {in: sheet, field: ropes, was: 1, now: 2}
@@ -290,8 +290,9 @@ player_changes:
     - {in: state, field: ropes, keep: true, while: {stowed.ropes: 1}}
 ```
 
-- **`characters`** names shipped characters by their files' ids: a ready-made character's id, or a
-  Campaign Plan's id, a slash and its character's id. The campaign's own record of where each member came
+- **`characters`** names shipped characters by their files' ids: a Campaign Plan's id, a slash and its
+  character's id. The Ruleset check refuses an id without a Plan; only the twelve ready-made characters
+  Sylvia itself has for SRD Lite go by their own. The campaign's own record of where each member came
   from decides. A character the player made, imported or copied has a file of its own, so no correction
   reaches it.
 - **`values`** lists every place the value is kept: `in: sheet` is the character's record, `in: state` its

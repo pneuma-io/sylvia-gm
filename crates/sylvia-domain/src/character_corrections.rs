@@ -51,7 +51,7 @@ pub struct PlacedValue {
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct CharacterCorrection {
-    /// A ready-made character's id, or a Plan's id, a slash and its character's id.
+    /// Each a Plan's id, a slash and its character's id, or the id of one of the game's own starters.
     pub characters: Vec<String>,
     pub reason: String,
     /// Every place the value is kept, the sheet's or the state's own first. A character is corrected

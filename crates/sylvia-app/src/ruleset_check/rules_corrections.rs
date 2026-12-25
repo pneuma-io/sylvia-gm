@@ -1,8 +1,9 @@
 //! The rule about the values a version corrects on shipped characters
-//! (`ui/character-corrections.json`): its shape and limits, versions the player is told about, and
-//! fields the Ruleset's characters have, with values they can hold.
+//! (`ui/character-corrections.json`): its shape and limits, versions the player is told about,
+//! characters that come with the Ruleset, and fields they have, with values they can hold.
 
 use super::finding::finding;
+use crate::bundled_starter_characters::has_starters;
 use crate::package_runtime::load_authored_runtime_yaml;
 use std::collections::BTreeMap;
 use sylvia_base::Json;
@@ -48,6 +49,15 @@ pub(super) fn corrections(
             );
         }
         for (at, correction) in entry.corrections.iter().enumerate() {
+            for (row, character) in correction.characters.iter().enumerate() {
+                if !character.contains('/') && !has_starters(id) {
+                    report(
+                        format!("$[{index}].corrections[{at}].characters[{row}]"),
+                        format!("'{character}' names no character, so the update would correct no one"),
+                        "Name a Campaign Plan's character as the Plan's id, a slash and the character's id.",
+                    );
+                }
+            }
             for (row, value) in correction.values.iter().enumerate() {
                 let path = format!("$[{index}].corrections[{at}].values[{row}]");
                 let now = value.now.as_ref();

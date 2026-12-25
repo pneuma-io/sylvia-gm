@@ -553,8 +553,8 @@ fn lines_for_the_player_past_their_limits_are_found() {
     only(&with_player_changes(b"Heads wins."), "player_changes_invalid");
 }
 
-/// Corrections name fields a hero has, with values they can hold, in versions the player is told
-/// about. A finished package's file is held to that whether or not a source made it.
+/// Corrections name a Plan's heroes and fields they have, with values they can hold, in versions the
+/// player is told about. A finished package's file is held to that whether or not a source made it.
 #[test]
 fn corrections_a_hero_cant_take_are_found() {
     let heroes = "participant_artifacts:
@@ -582,16 +582,17 @@ state_kinds:
       cursed: {type: boolean}
 ";
     let source = SOURCE.replace("participant_artifacts: []\n", heroes);
-    let found = |values: Json, told: &str| {
+    let found_on = |character: &str, values: Json, told: &str| {
         let lines = format!(r#"[{{"version": "{told}", "lines": ["Heroes have more luck."]}}]"#);
         let corrections = serde_json::json!([{"version": "1.0.0", "corrections": [
-            {"characters": ["gambler"], "reason": "The gambler starts with two coins.", "values": values}]}]);
+            {"characters": [character], "reason": "The gambler starts with two coins.", "values": values}]}]);
         let file = serde_json::to_vec(&corrections).unwrap();
         let files = [(CHARACTER_CORRECTIONS_PATH, &file[..]), (PLAYER_CHANGES_PATH, lines.as_bytes())];
         let mut found = with_files(&source, &files);
         found.retain(|finding| finding.code == "character_corrections_invalid");
         found
     };
+    let found = |values, told| found_on("first-night/gambler", values, told);
     let value = |place: &str, field: &str, now: Json| serde_json::json!({"in": place, "field": field, "was": 1, "now": now});
     let mut while_cursed = value("state", "luck", 2.into());
     while_cursed["while"] = serde_json::json!({"cursed": null});
@@ -599,6 +600,9 @@ state_kinds:
         serde_json::json!({"in": "state", "field": "luck", "keep": true, "while": {"cursed": true}});
     let good = serde_json::json!([value("sheet", "coins", 2.into()), while_cursed, kept]);
     assert_eq!(found(good.clone(), "1.0.0"), Vec::new());
+    let unnamed = found_on("gambler", good.clone(), "1.0.0");
+    assert_eq!(unnamed.len(), 1, "{unnamed:#?}");
+    assert_eq!(unnamed[0].path.as_deref(), Some("$[0].corrections[0].characters[0]"));
     kept["field"] = "fate".into();
     while_cursed["while"] = serde_json::json!({"blessed": true});
     for (values, told, path) in [

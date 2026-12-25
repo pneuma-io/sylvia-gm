@@ -283,7 +283,7 @@
        "minItems": 1,
        "maxItems": 40,
        "uniqueItems": true,
-       "description": "The characters by their files' ids: a ready-made character's id, or a Campaign Plan's id, a slash and its character's id.",
+       "description": "The characters by their files' ids: a Campaign Plan's id, a slash and its character's id.",
        "items": {
         "type": "string",
         "maxLength": 200,

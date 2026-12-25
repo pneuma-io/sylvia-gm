@@ -155,7 +155,7 @@ fn starter_roster(
     role: &str,
 ) -> DomainResult<Vec<ReusableParticipant>> {
     if declaration.kind != "player_character"
-        || package.package_id() != SRD_PACKAGE_ID
+        || !has_starters(package.package_id())
         || campaign_setting.package_id != SEVERED_LANDS_PACKAGE_ID
     {
         return Ok(Vec::new());
@@ -223,6 +223,12 @@ fn starter_roster(
     }
     rosters.push((key, roster.clone()));
     Ok(roster)
+}
+
+/// Whether the game has starters for this Ruleset. A character of any other comes from a Campaign
+/// Plan.
+pub fn has_starters(ruleset_id: &str) -> bool {
+    ruleset_id == SRD_PACKAGE_ID
 }
 
 /// How the character file ids of the starter `id` begin, whatever its content: as a Player Character
