@@ -125,9 +125,12 @@ impl LabelledEntryContent {
         Self { kind: LabelledEntryKind::LabelledEntry, entry }
     }
 
-    /// The saved content, if it is a labelled entry this version knows.
-    pub fn read(content: &JsonMap) -> Option<Self> {
-        serde_json::from_value(Json::Object(content.clone())).ok()
+    /// The saved message's content, if it is a labelled entry this version knows.
+    pub fn read(message: &SessionMessage) -> Option<Self> {
+        if message.kind() != SessionMessageKind::Evidence {
+            return None;
+        }
+        Self::deserialize(message.content()).ok()
     }
 
     pub fn to_json(&self) -> Json {
@@ -720,7 +723,9 @@ mod tests {
     use super::*;
 
     fn read(value: Json) -> Option<LabelledEntryContent> {
-        LabelledEntryContent::read(value.as_object().unwrap())
+        let message = |kind| SessionMessage::new("session", 1, "message", kind, &value, None).unwrap();
+        assert_eq!(LabelledEntryContent::read(&message(SessionMessageKind::User)), None, "evidence only");
+        LabelledEntryContent::read(&message(SessionMessageKind::Evidence))
     }
 
     #[test]

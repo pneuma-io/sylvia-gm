@@ -12,7 +12,7 @@ use super::context::{
 };
 use super::tagged::{Tagged, HOST_RECORD_KEY, LEDGER_KEY, STABLE_KEY};
 use super::texts::{
-    campaign_opening_task_message, changes_outside_play_message, context_contract_update_message,
+    campaign_opening_task_message, changes_outside_play_text, context_contract_update_message,
     dm_system_prompt, gm_system_contract_version, model_gm_narration_block, player_turn_text,
     response_format_contract_message, system, STARTING_LEVEL_CHOICES_NOTE,
 };
@@ -287,11 +287,10 @@ impl ProviderSessionAdapter {
             // history can't show it, and the state it reads next follows from it.
             let entries: Vec<_> = selected
                 .iter()
-                .filter(|message| message.kind() == SessionMessageKind::Evidence)
-                .filter_map(|message| LabelledEntryContent::read(message.content()))
+                .filter_map(|message| LabelledEntryContent::read(message))
                 .map(|content| content.entry)
                 .collect();
-            messages.extend(changes_outside_play_message(&entries).map(Tagged::plain));
+            messages.extend(changes_outside_play_text(&entries).map(|text| Tagged::plain(system(text))));
         }
         let canonical_narration = match (canonical_player_narration, campaign_id) {
             (Some(given), _) => given,

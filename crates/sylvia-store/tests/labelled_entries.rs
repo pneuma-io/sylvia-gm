@@ -32,11 +32,7 @@ fn store(name: &str) -> AuthorityStore {
         provider_id: "stand-in".into(),
         model_id: "stand-in".into(),
         status: SessionStatus::Active,
-        parent_session_id: None,
-        selected_skill: None,
-        scope: Default::default(),
-        reasoning_effort: None,
-        reasoning_effort_once: None,
+        ..SessionRecordFields::default()
     });
     store.create_agent_session(&session.unwrap()).unwrap();
     store
@@ -65,8 +61,7 @@ fn a_stopped_session_takes_a_labelled_entry_and_nothing_else_new() {
 
     let context = store.session_context("gm").unwrap();
     assert_eq!(context.session.fields().status, SessionStatus::Stopped, "the session stays stopped");
-    let entries: Vec<_> =
-        context.messages.iter().filter_map(|message| LabelledEntryContent::read(message.content())).collect();
+    let entries: Vec<_> = context.messages.iter().filter_map(LabelledEntryContent::read).collect();
     assert_eq!(entries, [content]);
 
     assert!(play(&store).unwrap_err().to_string().contains("not active"));
