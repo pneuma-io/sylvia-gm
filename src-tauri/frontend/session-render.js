@@ -1654,8 +1654,9 @@
           String(content.kind || '').startsWith('provider_')
         )
           return '';
-        // The authoritative retry projection owns this notice; evidence only enriches it.
-        if (content.kind === 'session_attempt_terminal') return '';
+        // The projections own these notices; the evidence only enriches them.
+        if (['session_attempt_terminal', 'reply_records_unsaved', 'reply_records_saved'].includes(content.kind))
+          return '';
         if (content.kind === 'action_sequence') {
           return actionOutcomeMarkup(sequenceOutcomes.get(messageIndex), key, activity.sessionId);
         }
@@ -1692,7 +1693,8 @@
     );
     const live = (Array.isArray(projections) ? projections : [])
       .filter(
-        (projection) => projection.provisional || projection.kind === 'retry' || projection.kind === 'mechanics_choice',
+        (projection) =>
+          projection.provisional || ['retry', 'mechanics_choice', 'unsaved_records'].includes(projection.kind),
       )
       .map((projection) => renderProjection(projection, activity));
     if (activity.pendingInput && messages.some((message) => message.message_id === activity.pendingInput.messageId)) {
@@ -2220,6 +2222,9 @@
         `<div class="mechanics-choice-options">${buttons}</div>` +
         `<div class="mechanics-choice-aside">${aside}</div></div>`
       );
+    }
+    if (kind === 'unsaved_records') {
+      return `<div class="story-card" role="status"${key}>${escapeHtml(p.text || '')}</div>`;
     }
     if (kind === 'retry') {
       const working = activityIsWorking(activity);
