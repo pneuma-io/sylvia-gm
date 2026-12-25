@@ -2,6 +2,7 @@
   "barbarian.berserker.intimidating_presence/dc": {
     "hero": {"level": 14, "abilities": {"strength": 20}, "pools": {"rage": [5, 5]}},
     "fight": true,
+    "initiative": [19, 19, 1],
     "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
     "at": 25,
     "others": [{"creature_id": "bandit-2", "at": [0, 25], "name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0}],
@@ -18,6 +19,7 @@
   "barbarian.berserker.intimidating_presence/out-of-range": {
     "hero": {"level": 14, "abilities": {"strength": 18}, "pools": {"rage": [5, 5]}},
     "fight": true,
+    "initiative": [19, 19, 1],
     "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
     "at": 35,
     "rolls": [],
@@ -32,6 +34,7 @@
   "barbarian.berserker.intimidating_presence/repeat": {
     "hero": {"level": 14, "abilities": {"strength": 18}, "pools": {"rage": [5, 5]}},
     "fight": true,
+    "initiative": [19, 19, 1],
     "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
     "rolls": [[20, 1], [20, 19]],
     "steps": [
@@ -52,6 +55,7 @@
   "barbarian.berserker.intimidating_presence/again": {
     "hero": {"level": 14, "abilities": {"strength": 18}, "pools": {"rage": [2, 5]}},
     "fight": true,
+    "initiative": [19, 19, 1],
     "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
     "rolls": [[20, 1], [20, 1]],
     "steps": [
@@ -73,6 +77,7 @@
   "barbarian.berserker.intimidating_presence/again-no-rage": {
     "hero": {"level": 14, "abilities": {"strength": 18}, "pools": {"rage": [0, 5]}},
     "fight": true,
+    "initiative": [19, 19, 1],
     "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
     "rolls": [[20, 1], [20, 1]],
     "steps": [
@@ -88,6 +93,7 @@
   "barbarian.berserker.intimidating_presence/cost": {
     "hero": {"level": 14, "abilities": {"strength": 18}, "state": {"action": 1}, "pools": {"rage": [5, 5]}},
     "fight": true,
+    "initiative": [19, 19, 1],
     "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
     "rolls": [[20, 1]],
     "steps": [
@@ -102,6 +108,7 @@
   "barbarian.berserker.intimidating_presence/save": {
     "hero": {"level": 14, "abilities": {"strength": 20}, "pools": {"rage": [5, 5]}},
     "fight": true,
+    "initiative": [19, 19, 1],
     "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 1, "constitution_save": 6},
     "rolls": [[20, 14]],
     "steps": [
@@ -116,6 +123,7 @@
   "barbarian.berserker.intimidating_presence/one-minute": {
     "hero": {"level": 14, "abilities": {"strength": 18}, "pools": {"rage": [5, 5]}},
     "fight": true,
+    "initiative": [19, 19, 1],
     "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
     "rolls": [[20, 1]],
     "steps": [
@@ -136,6 +144,7 @@
     "hero": {"level": 14, "abilities": {"strength": 18}, "pools": {"rage": [5, 5]}},
     "ally": {"class": "fighter", "level": 1},
     "fight": true,
+    "initiative": [19, 19, 1],
     "rolls": [],
     "steps": [
       {"do": [{"use": "intimidating_presence"}], "shows": [
