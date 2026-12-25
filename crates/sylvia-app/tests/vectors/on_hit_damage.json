@@ -104,7 +104,8 @@
     {
      "source": "cleric",
      "spells": [
-      "sacred_flame"
+      "sacred_flame",
+      "aura_of_life"
      ]
     }
    ]
@@ -1010,6 +1011,167 @@
       "target_is_charmer": false,
       "fear_source_in_sight": false
      }
+    }
+   ]
+  }
+ ],
+ "defended_routes": [
+  "the Game Master's two steps",
+  "the Attack button",
+  "an Unarmed Strike",
+  "a spell attack with the weapon"
+ ],
+ "defenses": [
+  {
+   "name": "resistance",
+   "state": {
+    "damage_resistances": [
+     "acid",
+     "bludgeoning",
+     "cold",
+     "fire",
+     "force",
+     "lightning",
+     "necrotic",
+     "piercing",
+     "poison",
+     "psychic",
+     "radiant",
+     "slashing",
+     "thunder"
+    ]
+   },
+   "leaves": 2
+  },
+  {
+   "name": "immunity",
+   "state": {
+    "damage_immunities": [
+     "acid",
+     "bludgeoning",
+     "cold",
+     "fire",
+     "force",
+     "lightning",
+     "necrotic",
+     "piercing",
+     "poison",
+     "psychic",
+     "radiant",
+     "slashing",
+     "thunder"
+    ]
+   },
+   "leaves": 0
+  },
+  {
+   "name": "vulnerability",
+   "state": {
+    "damage_vulnerabilities": [
+     "acid",
+     "bludgeoning",
+     "cold",
+     "fire",
+     "force",
+     "lightning",
+     "necrotic",
+     "piercing",
+     "poison",
+     "psychic",
+     "radiant",
+     "slashing",
+     "thunder"
+    ]
+   },
+   "leaves": 10
+  },
+  {
+   "name": "resistance, then vulnerability",
+   "state": {
+    "damage_resistances": [
+     "acid",
+     "bludgeoning",
+     "cold",
+     "fire",
+     "force",
+     "lightning",
+     "necrotic",
+     "piercing",
+     "poison",
+     "psychic",
+     "radiant",
+     "slashing",
+     "thunder"
+    ],
+    "damage_vulnerabilities": [
+     "acid",
+     "bludgeoning",
+     "cold",
+     "fire",
+     "force",
+     "lightning",
+     "necrotic",
+     "piercing",
+     "poison",
+     "psychic",
+     "radiant",
+     "slashing",
+     "thunder"
+    ]
+   },
+   "leaves": 4
+  },
+  {
+   "name": "a friend's Aura of Life",
+   "only": "necrotic",
+   "leaves": 2,
+   "steps": [
+    {
+     "action": "record_srd_creature_relationship",
+     "inputs": {
+      "actor_state": "friend",
+      "toward_state": "bandit",
+      "attitude": "friendly",
+      "is_ally": true
+     }
+    },
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ],
+     "times": 2
+    },
+    {
+     "action": "cast_spell",
+     "casts_as": "friend",
+     "inputs": {
+      "spell": "aura_of_life",
+      "slot_resource": "spell_slot_4"
+     }
+    },
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ],
+     "times": 2
     }
    ]
   }

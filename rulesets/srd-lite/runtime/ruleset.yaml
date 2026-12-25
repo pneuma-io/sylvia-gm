@@ -82999,6 +82999,13 @@ tools:
         text: '{_added_damage_name} dice {dice}; {amount} {damage_type}.'
       export_context:
         _recorded_result_text: _recorded_result_text
+      condition: received == null or received == amount
+    - call: record_srd_result_text
+      params:
+        text: '{_added_damage_name} dice {dice}; {amount} {damage_type}, {received} after defenses.'
+      export_context:
+        _recorded_result_text: _recorded_result_text
+      condition: received != null and received != amount
     metadata:
       category: internal
       visible_to_player: false
@@ -83011,6 +83018,10 @@ tools:
     - name: amount
       type: integer
     - name: damage_type
+    - name: received
+      type: integer
+      required: false
+      default: null
   record_srd_spell_target_result:
     effects:
     - set:
@@ -116657,6 +116668,7 @@ tools:
             dice: '{_hit_card_component.roll.results}'
             amount: '{_hit_card_component.amount}'
             damage_type: '{_hit_card_component.damage_type}'
+            received: '{_hit_card_component.effective}'
           export_context:
             _recorded_result_text: _recorded_result_text
         - list_push:
@@ -241798,6 +241810,7 @@ tools:
               dice: '{_mark_component.roll.results}'
               amount: '{_mark_amount}'
               damage_type: '{_mark_type}'
+              received: '{_mark_received}'
             export_context:
               _mark_component_text: _recorded_result_text
           - call: record_srd_result_text

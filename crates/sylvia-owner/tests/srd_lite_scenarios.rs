@@ -3608,6 +3608,8 @@ struct MarkFight {
     /// Neri's levels in the class that grants the mark, beside one as a Bard.
     levels: i64,
     bram_hit_points: Option<i64>,
+    /// The first wolf's stat block names the mark's damage type here.
+    defense: Option<&'static str>,
     /// Where the second wolf stands on the line through Neri and the first.
     second_wolf_at: f64,
     /// What else Neri has with them.
@@ -3639,6 +3641,7 @@ impl MarkFight {
             hit_points: 1,
             levels: 1,
             bram_hit_points: None,
+            defense: None,
             second_wolf_at: -20.0,
             carries: |_| {},
         }
@@ -3686,7 +3689,11 @@ impl MarkFight {
                                                 body("wolf-1", [5.0, 0.0, 0.0], "beast"),
                                                 body("wolf-2", [self.second_wolf_at, 0.0, 0.0], "beast")])]}),
         );
-        let opening = vec![a_wolf("wolf-1", self.hit_points), a_wolf("wolf-2", 11), start];
+        let mut first_wolf = a_wolf("wolf-1", self.hit_points);
+        if let Some(defense) = self.defense {
+            first_wolf["arguments"][defense] = json!([mark_kind(self.mark).1]);
+        }
+        let opening = vec![first_wolf, a_wolf("wolf-2", 11), start];
         let steps = [vec![step("Two wolves. I'm ready.", opening, json!([committed(2)]))], steps].concat();
         let dice = [rolled(20, &[18, 14, 9, 2]), dice].concat();
         play(json!({
@@ -3781,9 +3788,18 @@ fn a_chromatic_orb_with_two_matching_dice_leaps_to_a_creature_within_reach() {
 
 const MARKS: [&str; 2] = ["hex", "hunters_mark"];
 
+/// A mark's name and its damage type.
+fn mark_kind(mark: &str) -> (&'static str, &'static str) {
+    if mark == "hex" {
+        ("Hex", "necrotic")
+    } else {
+        ("Hunter’s Mark", "force")
+    }
+}
+
 /// What a hit's result says of a mark's `dice` d6s, each showing 1.
 fn mark_line(mark: &str, dice: usize) -> String {
-    let (name, kind) = if mark == "hex" { ("Hex", "necrotic") } else { ("Hunter’s Mark", "force") };
+    let (name, kind) = mark_kind(mark);
     format!("{name} dice {}; {dice} {kind}.", vec!["1"; dice].join(", "))
 }
 
@@ -3811,6 +3827,40 @@ fn a_mark_adds_its_die_to_the_attack_button() {
             fight.play(&format!("{mark}-attack-button"), hit, vec![fight.marks("wolf-1"), stab(7, 1)]),
             fight.play(&format!("{mark}-critical-hit"), critical, vec![fight.marks("wolf-1"), stab(5, 2)]),
         ]);
+    }
+}
+
+/// Against a creature that resists the mark's damage, is immune or is vulnerable, the result says
+/// what the mark's die left. The knife's 1 + 2 is Piercing and stays whole.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_marks_line_says_what_the_creatures_defenses_left() {
+    let dice = || [rolled(20, &[15]), rolled(4, &[1]), rolled(6, &[5])].concat();
+    for mark in MARKS {
+        let (name, kind) = mark_kind(mark);
+        for (defense, left) in
+            [("damage_resistances", 2), ("damage_immunities", 0), ("damage_vulnerabilities", 10)]
+        {
+            let fight = MarkFight { hit_points: 20, defense: Some(defense), ..MarkFight::new(mark, &[]) };
+            let says = |row: usize| {
+                let line = format!("{name} dice 5; 5 {kind}, {left} after defenses.");
+                json!([committed(0), wolf_hp_is(20 - 3 - left), detail_says(row, line)])
+            };
+            let attack = |action: &str| bard_dagger_attack(action, "melee", false);
+            let button = step("I stab it.", vec![attack("resolve_combat_attack")], says(5));
+            let begins =
+                step("I stab it.", vec![attack("begin_srd_character_attack")], json!([committed(0)]));
+            let finish = tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"}));
+            let finishes = step("And the knife goes in.", vec![finish], says(2));
+            all_pass(vec![
+                fight.play(&format!("{mark}-{defense}"), dice(), vec![fight.marks("wolf-1"), button]),
+                fight.play(
+                    &format!("{mark}-{defense}-two-steps"),
+                    dice(),
+                    vec![fight.marks("wolf-1"), begins, finishes],
+                ),
+            ]);
+        }
     }
 }
 
