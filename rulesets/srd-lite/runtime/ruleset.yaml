@@ -347793,6 +347793,9 @@ tools:
     - set:
         field: combat.turn_active
         value: true
+    - call: refresh_srd_feature_effects
+      params:
+        target_state: '{_actor_id}'
     - condition: actor.has_attack_rider_sources == true
       on_true:
       - call: start_srd_damage_rider_turn

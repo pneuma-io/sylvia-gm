@@ -5,7 +5,7 @@
 //!
 //! A case nobody wrote a play for is listed as not played, and so is one whose play doesn't look
 //! at everything the book expects. The campaign is closed and opened again between the steps of
-//! every play.
+//! every play, except while a question waits for its answer: the game asks for that first.
 //!
 //! A play:
 //!
@@ -275,8 +275,10 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
     }
     let mut steps = Vec::new();
     let mut counted = std::collections::BTreeMap::<&str, i64>::new();
-    for (index, one) in play_of_it["steps"].as_array().unwrap().iter().enumerate() {
-        if index > 0 {
+    let of_the_play = play_of_it["steps"].as_array().unwrap();
+    for (index, one) in of_the_play.iter().enumerate() {
+        // A session isn't stopped while a question waits for its answer.
+        if index > 0 && of_the_play[index - 1]["asks"] != json!(true) {
             steps.push(json!({"kind": "resume", "expect": []}));
         }
         let mut replies = std::mem::take(&mut before);
