@@ -75,7 +75,7 @@ pub(crate) fn check(
     let (level, times, spent) = as_holder(&holder, Dict::new(), ctx, |ctx| {
         let level = level_held(declared, feature, &mut HeldBySource::new(), ctx)?;
         let Some(held) = level else { return Ok((None, None, 0)) };
-        ctx.vars.insert(LEVEL.into(), Value::Int(held));
+        ctx.give(LEVEL, Value::Int(held));
         let times = used.limit.as_ref().map(|limit| count(&limit.times, ctx)).transpose()?;
         Ok((level, times, uses_of(&id, ctx)))
     })?;
@@ -251,7 +251,7 @@ fn start(
     row.insert(FROM.into(), Value::str(from));
     let amount = as_holder(from, Dict::new(), ctx, |ctx| {
         let level = level_held(declared, feature, &mut HeldBySource::new(), ctx)?.unwrap_or(0);
-        ctx.vars.insert(LEVEL.into(), Value::Int(level));
+        ctx.give(LEVEL, Value::Int(level));
         match lasts {
             Lasts::Minutes(amount) | Lasts::Turns(amount) | Lasts::TurnEnds(amount) => count(amount, ctx),
             Lasts::ThisTurn(_) => Ok(0),

@@ -181,11 +181,15 @@ fn answer(
             }
             None => level,
         };
+<<<<<<< HEAD
         if ctx.budget.puts_off(failures) {
             gaps.extend(answer.changes.keys().cloned());
         }
         let Some(level) = level else { continue };
-        ctx.vars.insert(LEVEL.into(), Value::Int(level));
+        ctx.give(LEVEL, Value::Int(level));
+=======
+        ctx.give(LEVEL, Value::Int(level));
+>>>>>>> class-features/features-on-failed-values
         ctx.current_tool = format!("{tool}, feature {name}");
         let failures = ctx.budget.failures.get();
         let changes = worked_out(answer, result.moment, ctx)?;
@@ -331,7 +335,7 @@ fn rows_held(source: &Source, ctx: &mut ExecutionContext<'_>) -> Result<Held, Ex
     };
     let mut held = Vec::with_capacity(rows.len());
     for row in rows.iter() {
-        ctx.vars.insert(ROW.into(), row.clone());
+        ctx.give(ROW, row.clone());
         let id = match evaluate(&source.id, ctx)? {
             Value::Str(id) => id,
             Value::None => continue,
