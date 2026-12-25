@@ -3,7 +3,6 @@
 //! author.
 
 use super::finding::finding;
-use super::rules::runtime_tool;
 use super::PACKAGE_RECORD_PATH;
 use sylvia_base::yaml::Data;
 use sylvia_base::Json;
@@ -43,13 +42,17 @@ pub(super) fn map_sides(
         let Some(declared) = declared_sides(&source) else { continue };
         let what = match serde_json::from_value::<MapSides>(declared.clone()) {
             Err(error) => format!("can't be read: {error}"),
-            Ok(sides) => match runtime_tool(runtime_tools, &sides.rule) {
-                None => format!("name the rule '{}', which the runtime doesn't have", sides.rule),
-                Some(rule) => match needed_input(rule) {
-                    None => continue,
-                    Some(input) => format!("name the rule '{}', which needs the input '{input}'", sides.rule),
-                },
-            },
+            Ok(sides) => {
+                match runtime_tools.iter().find(|(name, _)| *name == sides.rule).map(|(_, tool)| tool) {
+                    None => format!("name the rule '{}', which the runtime doesn't have", sides.rule),
+                    Some(rule) => match needed_input(rule) {
+                        None => continue,
+                        Some(input) => {
+                            format!("name the rule '{}', which needs the input '{input}'", sides.rule)
+                        }
+                    },
+                }
+            }
         };
         found.push(finding(
             INVALID,
