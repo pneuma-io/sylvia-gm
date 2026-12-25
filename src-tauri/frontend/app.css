@@ -12731,6 +12731,50 @@ dialog.app-dialog .tutorial-entry {
   color: var(--text-muted);
   font-size: 11px;
 }
+.grim-lines ul,
+.grim-skills {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.grim-lines li {
+  font-size: 12.5px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.grim-lines li small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+.grim-skills {
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 2px 14px;
+}
+.grim-skills li {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+.grim-skills b {
+  font-weight: 400;
+}
+.grim-skills .marked b,
+.grim-skills .marked .grim-line-number {
+  font-weight: 700;
+}
+.grim-skills .marked b::before {
+  content: '●';
+  margin-right: 4px;
+  color: var(--look-accent);
+  font-size: 8px;
+  vertical-align: 2px;
+}
+.grim-line-number {
+  font-family: var(--font-number);
+}
 .grim-crystals,
 .grim-tier {
   display: inline-flex;
