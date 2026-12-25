@@ -33,6 +33,9 @@
 //! own button on the character panel. A feature that asks for picks is given them:
 //! `{"use": {"font_of_magic": {"slot_level": 3}}}`, or `"picks": {"slot_level": 3}` beside `press`.
 //!
+//! A hero holds what the class's starter does, unless `"holds": {"main_hand": "rapier", "off_hand": null}`
+//! says otherwise, and wears what it does, unless `wears` names other armor.
+//!
 //! A feature used on somebody is given them as `"target_state": "wolf-1"`, or, beside `press`,
 //! `"on": "wolf-1"`: the player chooses them on the map. A play's fight is with a wolf, `at` so many
 //! feet, whose stat block `wolf` changes; `others` are more creatures, each with its `creature_id` and
@@ -146,11 +149,40 @@ fn cast(id: &str, class: &str, hero: &J) -> Result<(J, J), String> {
         if let Some(most) = hero.get("max_hp") {
             state.insert("max_hp".into(), most.clone());
         }
+        if let Some(held) = hero.get("holds") {
+            holds(held, state);
+        }
+        if let Some(armor) = hero.get("wears") {
+            owns(&armor["inventory_item"], state);
+            state.insert("worn_armor".into(), armor.clone());
+        }
     })?;
     for (field, value) in hero["state"].as_object().into_iter().flatten() {
         state[field] = value.clone();
     }
     Ok((character, state))
+}
+
+/// Puts something among what a hero carries, unless it's there.
+fn owns(item: &J, state: &mut JsonMap) {
+    let carried = state["inventory"].as_array_mut().unwrap();
+    if !carried.contains(item) {
+        carried.push(item.clone());
+        state["inventory_quantities"][item.as_str().unwrap()] = json!(1);
+    }
+}
+
+/// What a hero has in each hand, in place of what the starter holds: a weapon, `"shield"` or nothing.
+fn holds(held: &J, state: &mut JsonMap) {
+    for item in held.as_object().unwrap().values().filter(|item| !item.is_null()) {
+        owns(item, state);
+    }
+    state["weapon_sets"]["active_set"] = json!("melee");
+    state["weapon_sets"]["melee"] = held.clone();
+    if held["off_hand"] == "shield" {
+        let shield = json!({"armor_type": "shield", "inventory_item": "shield", "magic_bonus": 0});
+        state.insert("worn_shield".into(), shield);
+    }
 }
 
 /// Gives a hero each Fighting Style the class and subclass grant by this level that the starter
