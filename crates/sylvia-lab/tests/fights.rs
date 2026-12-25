@@ -117,7 +117,11 @@ fn every_enemy_acts_in_every_round() {
 #[test]
 fn a_wolf_snaps_once_at_a_hero_who_walks_away() {
     let case = Case::read(repository().join("lab/fights/wolves"));
-    let (mut fight, _) = with_idle_heroes(&case.fight, 3.0);
+    let (mut fight, _) = with_idle_heroes(&case.fight, 1.0);
+    // The grey wolf stands beside Bram.
+    let start = fight.setup.iter_mut().find_map(|call| call.parameters.get_mut("combat_scenes")).unwrap();
+    let wolf = start[0]["entities"].as_array_mut().unwrap().iter_mut().find(|one| one["id"] == "grey-wolf");
+    wolf.unwrap()["position"] = json!([-22.5, -2.5, 0]);
     let walks_away = json!({
         "about": "a hero beside a wolf walks away from it",
         "each": ["foe", "hero"],
