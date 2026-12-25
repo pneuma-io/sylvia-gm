@@ -57078,11 +57078,14 @@ tools:
         - set:
             field: _trade_item
             value: _trade_entry.inventory_item
+        - set:
+            field: _trade_quantity
+            value: _trade_entry.quantity
         - for_each:
             collection: definitions.srd_coins
             as: _trade_coin
             do:
-            - condition: _trade_entry.quantity > 1 and ('_' + _trade_coin.id) in _trade_item
+            - condition: ('_' + _trade_coin.id) in _trade_item
               on_true:
               - call: read_srd_coin_amount
                 params:
@@ -57090,15 +57093,30 @@ tools:
                   coin: '{_trade_coin.id}'
                 export_context:
                   _trade_amount: _coin_amount
-              - require:
-                  condition: _trade_amount == null
-                  error: 'Correct received: {_trade_item} names an amount already. Write {_trade_coin.id} with
-                    the number of coins as its quantity.'
+              - condition: _trade_amount != null
+                on_true:
+                - set:
+                    field: _trade_have
+                    value: if(_trade_coin.id in _trade_pack, actor_state.inventory_quantities[_trade_coin.id],
+                      0)
+                - require:
+                    condition: _trade_quantity <= 1 and (_trade_item not in _trade_pack or _trade_have + _trade_amount
+                      <= 10000)
+                    error: 'Correct received: {_trade_item} names an amount already. Write {_trade_coin.id} with
+                      the number of coins as its quantity.'
+                - condition: _trade_have + _trade_amount <= 10000
+                  on_true:
+                  - set:
+                      field: _trade_item
+                      value: _trade_coin.id
+                  - set:
+                      field: _trade_quantity
+                      value: _trade_amount * _trade_quantity
         - call: settle_srd_ammunition
           params:
             actor_state: '{_actor_state_id}'
             item: '{_trade_item}'
-            change: '{_trade_entry.quantity}'
+            change: '{_trade_quantity}'
         - set:
             field: _trade_have
             value: 0
@@ -57114,7 +57132,7 @@ tools:
               value: _trade_item
         - set:
             field: _trade_quantity
-            value: _trade_have + _trade_entry.quantity
+            value: _trade_have + _trade_quantity
         - require:
             condition: _trade_quantity <= 10000
             error: 'Correct received: a pack counts at most 10000 {_trade_item}.'

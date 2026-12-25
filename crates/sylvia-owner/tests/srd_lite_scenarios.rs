@@ -11463,6 +11463,43 @@ fn coins_received_by_an_amounts_name_are_counted_once_or_written_plainly() {
     );
 }
 
+/// Purses received one by one are each paid, two of the same size included. A purse too big to join
+/// the counted gold stays as it is named, and a second one like it is refused, not lost.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn purses_received_one_by_one_are_each_paid() {
+    let received =
+        |revision, purses: &[J]| vec![save_packs(revision, &[("tavin", json!({"received": purses}))])];
+    let mut full = expect_pack("tavin", &tavin_pack(78, &[("sp", 5), ("9990_gp", 1)])).to_vec();
+    let mut twice = received(3, &[item("9990_gp", 1)]);
+    twice.push(json!({"kind": "narration", "text": "There is no room for more."}));
+    let kept = full.clone();
+    full.push(refused(
+        0,
+        "Correct received: 9990_gp names an amount already. Write gp with the number of coins as its quantity.",
+    ));
+    play_packs(
+        "pack-equal-purses",
+        "Tavin is paid two equal purses, then a mixed lot, then more gold than a pack counts.",
+        vec![tavin()],
+        json!([]),
+        vec![
+            pack_turn(
+                "I take both purses.",
+                received(0, &[item("15_gp", 1), item("15_gp", 1)]),
+                expect_pack("tavin", &tavin_pack(48, &[])).to_vec(),
+            ),
+            pack_turn(
+                "And the rest of the pay.",
+                received(1, &[item("gp", 15), item("15_gp", 1), item("5_sp", 1)]),
+                expect_pack("tavin", &tavin_pack(78, &[("sp", 5)])).to_vec(),
+            ),
+            pack_turn("I haul the hoard out.", received(2, &[item("9990_gp", 1)]), kept),
+            pack_turn("I go back for the other one.", twice, full),
+        ],
+    );
+}
+
 /// What a character's own page says they carry is in the pack from the first turn: the travel cloak
 /// a friend lent Tavin, and the notebook Veya writes in.
 #[test]
