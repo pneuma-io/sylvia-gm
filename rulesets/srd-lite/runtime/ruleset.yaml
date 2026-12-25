@@ -161537,7 +161537,8 @@ tools:
                       + _cone_axis3[1] ** 2) ** 0.5
               - set:
                   field: _srd_cone_intersects
-                  value: include_origin == true or _cone_forward_extent > 0.000000001
+                  value: include_origin == true or (_cone_target.id != _cone_source.id and _cone_forward_extent
+                    > 0.000000001)
             - condition: _srd_cone_intersects == true
               on_true:
               - require:

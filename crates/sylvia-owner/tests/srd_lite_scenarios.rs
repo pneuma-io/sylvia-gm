@@ -3226,7 +3226,9 @@ impl NeriCast {
             "find_steed" => ("paladin", 5, "charisma"),
             "revivify" => ("cleric", 5, "wisdom"),
             "mass_cure_wounds" | "flame_strike" => ("cleric", 9, "wisdom"),
-            "fog_cloud" | "fire_bolt" | "shield" => ("sorcerer", 1, "charisma"),
+            "fog_cloud" | "fire_bolt" | "shield" | "thunderwave" | "burning_hands" => {
+                ("sorcerer", 1, "charisma")
+            }
             "web" | "cloud_of_daggers" | "scorching_ray" => ("sorcerer", 3, "charisma"),
             "lightning_bolt" | "fireball" => ("sorcerer", 5, "charisma"),
             "fly" | "vitriolic_sphere" | "ice_storm" => ("sorcerer", 7, "charisma"),
@@ -3971,6 +3973,30 @@ fn map_lightning_bolt_runs_along_the_chosen_direction() {
             "map-cast-lightning-bolt",
             json!([wolf_hp_is(3), card_row(7, "Wolf", json!("Save failure; damage 8"))]),
         );
+}
+
+/// An area that starts at its caster leaves her out, whichever way she turns it: only the wolf is hit.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_area_that_starts_at_its_caster_leaves_her_out() {
+    let hp = rift_member(0, "neri", None).1["hp"].clone();
+    let turns: [(&str, fn(&mut J), J); 4] = [
+        ("slantwise", |scene| scene["entities"][1]["position"] = json!([10, 5, 0]), json!([2, 1])),
+        ("steep", |scene| scene["entities"][1]["position"] = json!([5, 10, 0]), json!([1, 2])),
+        ("corner", |scene| scene["entities"][1]["position"] = json!([10, 10, 0]), json!([1, 1])),
+        ("back", |scene| scene["entities"][1]["position"] = json!([-10, -5, 0]), json!([-2, -1])),
+    ];
+    let spells: [(&str, i64, &[i64], i64); 2] =
+        [("thunderwave", 8, &[1, 2], 10), ("burning_hands", 6, &[1, 1, 1], 10)];
+    for (spell, sides, dice, left) in spells {
+        for (turn, stage, orientation) in &turns {
+            let id = format!("caster-left-out-{spell}-{turn}");
+            NeriCast::new(spell, "cast-direction", "spell_slot_1", json!({"orientation": orientation}))
+                .stage(*stage)
+                .dice([rolled(sides, dice), rolled(20, &[19])].concat())
+                .passes(&id, json!([wolf_hp_is(left), holds("neri", "hp", hp.clone())]));
+        }
+    }
 }
 
 /// Every ray at the one chosen creature, each its own attack roll: the second misses.
