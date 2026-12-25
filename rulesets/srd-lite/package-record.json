@@ -56321,17 +56321,81 @@
             },
             "x-sylvia-gm-reference": "entity"
           },
+          "created_slot": {
+            "description": "The level of the spell slot Font of Magic makes.",
+            "maximum": 5,
+            "minimum": 1,
+            "type": "integer",
+            "x-sylvia-gm-role": "choice"
+          },
           "feature": {
             "enum": [
+              "font_of_inspiration",
+              "wild_resurgence",
+              "wild_resurgence_slot",
+              "natural_recovery",
+              "nature_magician",
               "tireless",
               "natures_veil",
               "magical_cunning",
+              "font_of_magic",
+              "font_of_magic_slot",
               "sorcerous_restoration",
               "dragon_wings",
               "dismiss_dragon_wings",
-              "restore_dragon_wings"
+              "restore_dragon_wings",
+              "arcane_recovery"
             ],
             "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
+          "slot_level": {
+            "description": "The level of the spell slot the feature expends.",
+            "maximum": 9,
+            "minimum": 1,
+            "type": "integer",
+            "x-sylvia-gm-role": "choice"
+          },
+          "slots_back_1": {
+            "description": "How many level 1 spell slots the feature brings back.",
+            "maximum": 10,
+            "minimum": 0,
+            "type": "integer",
+            "x-sylvia-gm-role": "choice"
+          },
+          "slots_back_2": {
+            "description": "How many level 2 spell slots the feature brings back.",
+            "maximum": 10,
+            "minimum": 0,
+            "type": "integer",
+            "x-sylvia-gm-role": "choice"
+          },
+          "slots_back_3": {
+            "description": "How many level 3 spell slots the feature brings back.",
+            "maximum": 10,
+            "minimum": 0,
+            "type": "integer",
+            "x-sylvia-gm-role": "choice"
+          },
+          "slots_back_4": {
+            "description": "How many level 4 spell slots the feature brings back.",
+            "maximum": 10,
+            "minimum": 0,
+            "type": "integer",
+            "x-sylvia-gm-role": "choice"
+          },
+          "slots_back_5": {
+            "description": "How many level 5 spell slots the feature brings back.",
+            "maximum": 10,
+            "minimum": 0,
+            "type": "integer",
+            "x-sylvia-gm-role": "choice"
+          },
+          "uses_turned": {
+            "description": "How many uses of Wild Shape Nature Magician turns into a spell slot.",
+            "maximum": 4,
+            "minimum": 1,
+            "type": "integer",
             "x-sylvia-gm-role": "choice"
           }
         },
