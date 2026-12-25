@@ -27,6 +27,7 @@
     ownerOption,
     panelActionAvailable,
     panelActionBlockedReason,
+    paidChangeNote,
     panelActionCheckKey,
     panelActionState,
     panelFeatureReason,
@@ -1454,7 +1455,8 @@
             ? `<button type="button" class="btn btn-secondary btn-sm ruleset-panel-action" ` +
               `data-panel-action-id="${escapeHtml(action.id)}" data-panel-actor-id="${escapeHtml(participant.id)}" ` +
               `data-queue-note="${escapeHtml(note)}" ` +
-              `${panelActionState(surface, action, participant.id)}>${escapeHtml(label)}</button>`
+              `${panelActionState(surface, action, participant.id)}>${escapeHtml(label)}` +
+              `<small class="equipment-paid-change" data-paid-change>${escapeHtml(paidChangeNote(surface, action, participant.id))}</small></button>`
             : '',
         )
         .join('');
