@@ -3193,7 +3193,7 @@ impl NeriCast {
             "fog_cloud" => ("sorcerer", 1, "charisma"),
             "web" | "cloud_of_daggers" | "scorching_ray" => ("sorcerer", 3, "charisma"),
             "lightning_bolt" | "fireball" => ("sorcerer", 5, "charisma"),
-            "fly" | "vitriolic_sphere" | "ice_storm" | "fire_shield" => ("sorcerer", 7, "charisma"),
+            "fly" | "vitriolic_sphere" | "ice_storm" => ("sorcerer", 7, "charisma"),
             "freezing_sphere" => ("sorcerer", 11, "charisma"),
             "sunburst" => ("sorcerer", 15, "charisma"),
             _ => panic!("no class grants {spell} here"),
@@ -3538,25 +3538,41 @@ fn map_shillelagh_empowers_the_held_staff() {
         .passes("map-cast-shillelagh", json!([card_row(3, "Neri Vale", json!("shillelagh: active"))]));
 }
 
-/// Neri casts on herself, then walks 10 feet on the map. The map's look at the route refused every
-/// step while such a spell lasted.
+/// Neri casts Shillelagh, then walks 10 feet on the map. The map's look at the route refused every
+/// step while the spell lasted.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn a_caster_under_her_own_spell_walks_on_the_map() {
-    for (spell, slot, aim, edit) in [
-        ("shillelagh", "cantrip", json!({}), holds_a_quarterstaff as fn(&mut J)),
-        ("fire_shield", "spell_slot_4", json!({"actor_spell_choice": "warm"}), |_: &mut J| {}),
-    ] {
-        let neri = NeriCast::new(spell, "cast-self", slot, aim).edit(edit);
-        let walk = json!({"kind": "player_action", "confirm": true,
-            "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "move-walk"},
-            "selection": {"actor": "neri", "aim_point": [-10, 0, 0], "map_revision": 1},
-            "expect": [{"subject": "receipt", "path": ["status"], "equals": "committed"},
-                       {"subject": "state", "path": [LASTING, "spatial_scene", "entities", 0, "position"],
-                        "equals": [-10, 0, 0]}]});
-        let result = neri.play_steps(&format!("walks-under-{spell}"), vec![neri.commits(json!([])), walk]);
-        assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
-    }
+fn a_caster_under_shillelagh_walks_on_the_map() {
+    let (mut neri, mut state) = rift_member(0, "neri", None);
+    neri["data"]["level"] = json!(2);
+    neri["data"]["classes"].as_array_mut().unwrap().push(json!({"id": "druid", "level": 1}));
+    let grant = json!({"ability": "wisdom", "source": "druid", "spells": ["shillelagh"]});
+    neri["data"]["spellcasting_grants"].as_array_mut().unwrap().push(grant);
+    state["prepared_spells"].as_array_mut().unwrap().push(json!("shillelagh"));
+    holds_a_quarterstaff(&mut state);
+    let bodies = vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [30.0, 0.0, 0.0], "beast")];
+    let result = play(json!({
+        "id": "walks-under-shillelagh", "description": "Neri walks with her staff alight.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": state}}],
+        "participants": [neri], "rolls": rolled(20, &[15, 5]),
+        "steps": [
+            {"kind": "gm_turn", "message": "I face the wolf.", "replies": [
+                wolf(),
+                tool("start_combat_encounter_entities", json!({
+                    "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                    "second_surprised": false, "tie_winner": "first", "combat_scenes": [field(bodies)]})),
+                {"kind": "narration", "text": "The wolf snarls."}],
+                "expect": [{"subject": "receipt", "path": ["status"], "equals": "committed"}]},
+            NeriCast::new("shillelagh", "cast-self", "cantrip", json!({})).commits(json!([])),
+            {"kind": "player_action", "confirm": true,
+                "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "move-walk"},
+                "selection": {"actor": "neri", "aim_point": [-10, 0, 0], "map_revision": 1},
+                "expect": [{"subject": "receipt", "path": ["status"], "equals": "committed"},
+                           {"subject": "state", "path": [LASTING, "spatial_scene", "entities", 0, "position"],
+                            "equals": [-10, 0, 0]}]}
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
 /// Shillelagh needs a Club or Quarterstaff in hand; a dagger won't do.

@@ -3,7 +3,7 @@
 - Part: Playing
 - Why: every move was refused on the Combat map while Shillelagh or another spell of its kind lasted
   (#1435).
-- Test: `a_caster_under_her_own_spell_walks_on_the_map` in
+- Test: `a_caster_under_shillelagh_walks_on_the_map` in
   `crates/sylvia-owner/tests/srd_lite_scenarios.rs`, and `a_look_refreshes_conditions_on_its_copy` in
   `crates/sylvia-engine/tests/preflight_conditions.rs`.
 
