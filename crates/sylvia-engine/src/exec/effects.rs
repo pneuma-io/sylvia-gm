@@ -94,8 +94,8 @@ pub(crate) fn execute_effect(
                 "This effect is unavailable during a deterministic preflight",
             ));
         }
-        if ctx.budget.attempting.get() {
-            return Err(ExecError::effect(name, "This effect is unavailable inside an attempt"));
+        if ctx.budget.dry_run.get() {
+            return Err(ExecError::effect(name, "This effect is unavailable inside a dry run"));
         }
     }
     let failed_before = ctx.budget.failed_values.borrow().len();
@@ -106,7 +106,7 @@ pub(crate) fn execute_effect(
         E::Decrement => handle_modify_field(&body, ctx, -1),
         E::Require => handle_require(&body, ctx),
         E::Condition => handle_conditional(&body, ctx, host),
-        E::Attempt => handle_attempt(&body, ctx, host),
+        E::DryRun => handle_dry_run(&body, ctx, host),
         E::Log => handle_log(&body, ctx),
         E::Moment => super::moments::handle_moment(&body, effect_map, ctx, host.features()),
         E::Feature => super::feature_use::handle_feature(&body, ctx, host.features()),
@@ -376,17 +376,17 @@ fn handle_conditional(
 /// A look partway through an action: runs `do`, which may use only what a look may. Nothing saved
 /// that they change stays changed; the rule's own names they set do, unless a rule refuses one of them:
 /// then `on_refusal` runs instead. A mistake in the ruleset passes through.
-fn handle_attempt(
+fn handle_dry_run(
     body: &Value,
     ctx: &mut ExecutionContext<'_>,
     host: &dyn ToolHost,
 ) -> Result<(), ExecError> {
-    let map = body_dict(body, "attempt", "body must be a dict")?;
+    let map = body_dict(body, "dry_run", "body must be a dict")?;
     let steps = |name: &str| map.get(name).cloned().unwrap_or_else(|| Value::list(Vec::new()));
     let held = ctx.hold();
-    let around = ctx.budget.attempting.replace(true);
+    let around = ctx.budget.dry_run.replace(true);
     let done = execute_effects(&steps("do"), ctx, host);
-    ctx.budget.attempting.set(around);
+    ctx.budget.dry_run.set(around);
     match done {
         Err(ExecError::PreCondition { .. }) => {
             ctx.put_back(held);
@@ -742,9 +742,9 @@ fn handle_nested_call(
     let result = result?;
     if !result.success {
         let kind = result.failure_kind.as_deref();
-        // Inside an attempt only a rule's own refusal is one: a wrong input is the ruleset's mistake.
-        let refused = kind == Some("precondition")
-            || kind == Some("parameter_validation") && !ctx.budget.attempting.get();
+        // Inside a dry run only a rule's own refusal is one: a wrong input is the ruleset's mistake.
+        let refused =
+            kind == Some("precondition") || kind == Some("parameter_validation") && !ctx.budget.dry_run.get();
         if refused && result.error.as_deref().is_some_and(|e| !e.is_empty()) {
             return Err(ExecError::precondition(tool_name, result.error.unwrap()));
         }

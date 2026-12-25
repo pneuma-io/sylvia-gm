@@ -228,9 +228,9 @@ fn a_tool_that_declares_it_is_refused_whole() {
     }
 }
 
-/// An `attempt` takes its steps back, never what they couldn't work out.
+/// A `dry_run` takes its steps back, never what they couldn't work out.
 #[test]
-fn an_attempt_hides_no_gap() {
+fn a_dry_run_hides_no_gap() {
     let unknown_port = "definitions.home_ports['Heron']";
     let no = json!({"require": {"condition": "mood == 'wild'", "error": "The sea is calm."}});
     let on_the_gap =
@@ -240,18 +240,18 @@ fn an_attempt_hides_no_gap() {
             "failed_values": "refuse", "parameters": [{"name": "mood"}], "effects": effects,
         }})
     };
-    let attempt = |steps: Json| json!({"attempt": {"do": steps, "on_refusal": [set("_out", "mood")]}});
+    let dry_run = |steps: Json| json!({"dry_run": {"do": steps, "on_refusal": [set("_out", "mood")]}});
     for steps in [json!([set("combat.berth", unknown_port), no]), json!([on_the_gap])] {
-        refused(strict(json!([attempt(steps)])), unknown_port);
+        refused(strict(json!([dry_run(steps)])), unknown_port);
     }
 
     // A gap from before is one again when the value that filled it is taken back.
     let gap = set("_berth", unknown_port);
-    let filled = attempt(json!([set("_berth", "mood"), no]));
+    let filled = dry_run(json!([set("_berth", "mood"), no]));
     refused(strict(json!([gap, filled, set("state.berth", "_berth")])), unknown_port);
 
     // One made and taken back inside is nothing the action reads, and is still recorded.
-    let (result, failed) = run_all(strict(json!([attempt(json!([gap, no]))])));
+    let (result, failed) = run_all(strict(json!([dry_run(json!([gap, no]))])));
     assert_eq!(out(&result), Value::str("calm"));
     assert_eq!(failed.len(), 1, "{failed:?}");
 }

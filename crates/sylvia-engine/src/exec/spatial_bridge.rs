@@ -71,7 +71,7 @@ pub struct SpatialBridge {
     effects_unavailable: bool,
 }
 
-/// What the spatial part held of an action's names when an `attempt` step began. The evidence stays, with
+/// What the spatial part held of an action's names when a `dry_run` step began. The evidence stays, with
 /// what says it is recorded already: the questions were asked, and the answers decided what came next.
 pub struct HeldSpatial {
     private: HashSet<String>,

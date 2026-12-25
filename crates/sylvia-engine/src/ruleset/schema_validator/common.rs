@@ -55,7 +55,6 @@ effect_kinds! {
     ApplyAbilityDamage = "apply_ability_damage",
     ApplyCondition = "apply_condition",
     ApplyDamage = "apply_damage",
-    Attempt = "attempt",
     Call = "call",
     ClockCreate = "clock_create",
     ClockTick = "clock_tick",
@@ -65,6 +64,7 @@ effect_kinds! {
     Decrement = "decrement",
     Defer = "defer",
     Dice = "dice",
+    DryRun = "dry_run",
     Feature = "feature",
     ForEach = "for_each",
     Heal = "heal",
@@ -105,7 +105,7 @@ impl EffectKind {
     }
 
     /// Whether a look may run the step: a check before an action (a deterministic preflight), or the
-    /// `do` steps of an `attempt`.
+    /// `do` steps of a `dry_run`.
     pub fn only_looks(self) -> bool {
         matches!(
             self,
@@ -113,7 +113,7 @@ impl EffectKind {
                 | Self::Require
                 | Self::Call
                 | Self::Condition
-                | Self::Attempt
+                | Self::DryRun
                 | Self::ForEach
                 | Self::Sort
                 | Self::ListPush

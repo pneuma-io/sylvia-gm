@@ -91,7 +91,6 @@
      "advance_time",
      "aoe",
      "apply_condition",
-     "attempt",
      "call",
      "clock_create",
      "clock_tick",
@@ -101,6 +100,7 @@
      "decrement",
      "defer",
      "dice",
+     "dry_run",
      "feature",
      "for_each",
      "increment",
@@ -294,7 +294,7 @@
      "as",
      "do"
     ],
-    "attempt": [
+    "dry_run": [
      "do",
      "on_refusal"
     ],

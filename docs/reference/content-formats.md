@@ -110,11 +110,12 @@ never stops inside one. `exclude_entity_ids` lists the bodies that don't fill th
 creature counts by its space alone. The cells of the answer are the places it may stop, in order.
 Its position in each is where it stands now, moved by whole cells.
 
-An `attempt` step is a look partway through an action. It asks whether the rules allow something and
-does something else when they don't, so what a creature does by itself can't stop its turn:
+A `dry_run` step asks whether the rules allow something and saves nothing, whatever the answer. It is a
+look partway through an action. When the answer is no, the rule does something else, so what a creature
+does by itself can't stop its turn:
 
 ```yaml
-- attempt:
+- dry_run:
     do:
     - call: check_the_way
       params: {creature_id: '{_runner_id}', destination: '{_place}'}
@@ -128,14 +129,17 @@ does something else when they don't, so what a creature does by itself can't sto
 
 The `do` steps, and those of every tool they call, may use only what a check before an action may
 use: `set`, `require`, `call`, `condition`, `for_each`, `sort`, `list_push`, `list_pop`,
-`table_lookup`, `spatial_query`, `moment`, `feature`, `period` and another `attempt`. Rolls, damage, questions, clocks and moves
-come after the attempt. The ruleset check reports any other step written in `do`, and a call to a
+`table_lookup`, `spatial_query`, `moment`, `feature`, `period` and another `dry_run`. Rolls, damage, questions, clocks and moves
+come after the dry run. The ruleset check reports any other step written in `do`, and a call to a
 tool that always runs one; a tool that runs one only sometimes fails the action when it does.
 
 Nothing saved that the `do` steps change stays changed: when they are done, every creature, count and
-place is as it was. The rule's own names they set, such as `_clear`, stay, and that is how the attempt
-hands on what it found. When a `require` or an opening condition refuses, those names go back too and
-the steps of `on_refusal` run. `on_refusal` is optional.
+place is as it was, and the rule reads it so. The rule's own names they set, such as `_clear`, stay, and
+that is how the dry run hands on what it found. When a `require` or an opening condition refuses, those
+names go back too and the steps of `on_refusal` run. `on_refusal` is optional.
+
+Hand on answers, not ids. A row the steps added to a saved list is gone after them, and so is the count
+its id was made from, so the next row may get the same id. A creature can't be added there at all.
 
 A mistake in the ruleset, a wrong input among them, fails the action as anywhere else, and so does a
 rule whose one condition refuses while another couldn't be worked out. A called rule's cost is neither

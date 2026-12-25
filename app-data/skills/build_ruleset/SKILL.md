@@ -116,8 +116,8 @@ For each parameter, declare whether its authority is `choice`, `gm_judgment`, or
 model interface. Put spatial queries inside family effects; Builder derives the corresponding engine
 feature requirement. Do not ask the user to supply package hashes, runtime contracts, archive fields,
 manifest tool declarations, content roots, or generated content declarations.
-What a creature does by itself must never stop its turn: ask the rule first in an `attempt` step,
-whose `do` steps may only look, then act, or take its `on_refusal` steps instead.
+What a creature does by itself must never stop its turn: ask the rule first in a `dry_run` step,
+whose `do` steps may only look and save nothing, then act, or take its `on_refusal` steps instead.
 
 For game panels, add optional `ui_surfaces` entries with `id`, `capability`, `renderer`, and `source`.
 The compiler supplies a title from the ID, a neutral icon, source order, 180px default height, 96px

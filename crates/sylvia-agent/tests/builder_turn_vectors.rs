@@ -289,8 +289,8 @@ fn with_later_skill_text(vectors: &mut Json) {
     const MANIFEST: &str = "manifest tool declarations, content roots, or generated content declarations.\n";
     let by_itself = format!(
         "{MANIFEST}{}{}",
-        "What a creature does by itself must never stop its turn: ask the rule first in an `attempt` step,\n",
-        "whose `do` steps may only look, then act, or take its `on_refusal` steps instead.\n",
+        "What a creature does by itself must never stop its turn: ask the rule first in a `dry_run` step,\n",
+        "whose `do` steps may only look and save nothing, then act, or take its `on_refusal` steps instead.\n",
     );
     type Edits<'a> = [(&'a str, &'a str); 3];
     let edits: Edits<'_> = [(OLD, NEW), (ADVANCED, &revising), (MANIFEST, &by_itself)];

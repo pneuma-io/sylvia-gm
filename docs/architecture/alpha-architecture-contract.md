@@ -746,10 +746,11 @@ never ends in one, never enters a blocking one, and goes straight on through one
 leaving out the cells inside it. `exclude_entity_ids` names the bodies that don't fill their cells,
 as those creatures' own bodies should not.
 
-The `attempt` effect is a deterministic preflight partway through an action. Its `do` effects, at any
+The `dry_run` effect is a deterministic preflight partway through an action. Its `do` effects, at any
 depth of nested calls, are limited to the preflight's, and package admission rejects one that is
 written there or that a called tool always runs. When they end, the saved roots and participants
-return to what they were when it began; the rule's own names keep what they were given. When a
+return to what they were when it began, whether or not a requirement refused, and entity snapshots are
+read again; the rule's own names keep what they were given. When a
 requirement refuses one of them, those names return too and its `on_refusal` effects run. Spatial
 evidence and consumed operations stay. A nested tool that begins a turn or ends a fight, execution
 faults and invalid nested parameters fail the action.
