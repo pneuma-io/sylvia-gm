@@ -7331,6 +7331,7 @@ dialog.world-import .world-import-warning {
 }
 .story-dialog .story-messages {
   max-height: 56vh;
+  padding: 0 8px;
   overflow-y: auto;
 }
 .story-messages li {
@@ -7339,14 +7340,16 @@ dialog.world-import .world-import-warning {
 .story-messages li + li {
   border-top: 1px solid var(--border-color);
 }
-.story-messages p {
+.story-messages [data-voice] p {
   margin: 4px 0 0;
+  color: var(--text-narration);
   white-space: pre-wrap;
 }
 .story-messages [data-voice='narrator'] p {
   font-style: italic;
 }
-.story-messages .story-aside {
+.story-messages .story-aside,
+.story-messages .story-aside p {
   color: var(--text-dim);
 }
 .story-pages {

@@ -78,6 +78,9 @@ test('a chat is read page by page, as text, with what was hidden set apart', asy
   assert.deepEqual((await messages.locator('strong').allInnerTexts()).slice(0, 4),
     ['Tamsin Rook', 'Tamsin Rook hidden in your chat', 'Narrator', 'Note']);
   assert.equal(await messages.nth(1).evaluate((item) => item.classList.contains('story-aside')), true);
+  const colours = await messages.locator('p').evaluateAll((all) => all.slice(0, 4).map((text) => getComputedStyle(text).color));
+  assert.notEqual(colours[0], colours[1], 'a hidden message is greyer than the story');
+  assert.deepEqual([colours[2], colours[3]], [colours[0], colours[1]]);
   assert.equal(await page.locator('#story-earlier').isDisabled(), true);
   await shot(page, '1-story');
   await page.locator('#story-later').click();
