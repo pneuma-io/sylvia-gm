@@ -247,6 +247,13 @@ pub struct Held {
     pub shown_combat: Option<Dict>,
 }
 
+impl Held {
+    /// This, with what `later` knows of the rule's own names, such as which are private.
+    pub(super) fn with_names_of(self, later: Self) -> Self {
+        Self { spatial: later.spatial, ..self }
+    }
+}
+
 #[derive(Debug)]
 pub struct MemoryStateBridge {
     pub namespace: String,

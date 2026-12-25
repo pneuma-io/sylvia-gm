@@ -1,5 +1,6 @@
-//! An `attempt` step is a look partway through an action: its steps may only look, and when a rule
-//! refuses one, nothing they did stands and its `on_refusal` steps run instead.
+//! An `attempt` step is a look partway through an action: its steps may only look, and nothing saved
+//! that they change stays changed. When a rule refuses one, the rule's own names go back too and its
+//! `on_refusal` steps run instead.
 
 use serde_json::{json, Value as Json};
 use std::collections::{BTreeMap, HashMap};
@@ -104,6 +105,15 @@ fn run(effects: Json) -> (Option<String>, MemoryStateBridge) {
 }
 
 fn run_as(effects: Json, budget: &ExecutionBudget) -> (Option<String>, MemoryStateBridge) {
+    run_all(effects, json!([]), budget)
+}
+
+/// With one more rule, `looks`, which is given a creature as `who`.
+fn run_with(effects: Json, looks: Json) -> (Option<String>, MemoryStateBridge) {
+    run_all(effects, looks, &ExecutionBudget::default())
+}
+
+fn run_all(effects: Json, looks: Json, budget: &ExecutionBudget) -> (Option<String>, MemoryStateBridge) {
     let refuses = json!([
         {"set": {"field": "state.bell", "value": "state.bell + 10"}},
         {"require": {"condition": "false", "error": "The gate is shut."}},
@@ -126,6 +136,13 @@ fn run_as(effects: Json, budget: &ExecutionBudget) -> (Option<String>, MemorySta
         {"condition": "false", "error": "The gate is shut."},
         {"condition": "1 // 0 == 1", "error": "Nobody can tell."},
     ]));
+    let of_who = |name: &str, effects: Json| {
+        let mut rule = tool(name, effects);
+        rule.parameters = vec![ExecParameter { resolve: Value::str("entity"), ..input("who", "creature") }];
+        rule
+    };
+    let tires = of_who("tires", json!([{"set": {"field": "who.stamina", "value": "0"}}]));
+    let tells = of_who("tells", json!([{"set": {"field": "state.told", "value": "who.stamina"}}]));
     let stamina = json!({"stamina": {"label": "Stamina", "kind": "runner", "field": "stamina"}});
     let ledger = Ledger {
         resources: serde_json::from_value(stamina).expect("a resource"),
@@ -136,7 +153,7 @@ fn run_as(effects: Json, budget: &ExecutionBudget) -> (Option<String>, MemorySta
     let host = Host {
         tools: rules
             .into_iter()
-            .chain([counts, costs, dawn, doubtful])
+            .chain([counts, costs, dawn, doubtful, tires, tells, of_who("looks", looks)])
             .map(|tool| (tool.name.clone(), tool))
             .collect(),
         ledger,
@@ -188,17 +205,49 @@ fn a_later_field() -> Json {
 }
 
 #[test]
-fn steps_that_nothing_refuses_stand() {
+fn steps_that_nothing_refuses_hand_on_names_and_save_nothing() {
     let (error, bridge) = run(json!([
         {"attempt": {
-            "do": [{"set": {"field": "state.bell", "value": "1"}}, {"set": {"field": "_kept", "value": "4"}}],
-            "on_refusal": [{"set": {"field": "state.bell", "value": "99"}}],
+            "do": [
+                {"set": {"field": "state.bell", "value": "1"}},
+                {"set": {"field": "combat.round", "value": "7"}},
+                {"set": {"field": "_kept", "value": "state.bell + combat.round"}},
+            ],
+            "on_refusal": [{"set": {"field": "_kept", "value": "99"}}],
         }},
-        {"set": {"field": "combat.round", "value": "_kept"}},
+        {"set": {"field": "state.told", "value": "_kept"}},
     ]));
     assert_eq!(error, None);
     let changed = changed(&bridge);
-    assert_eq!((&changed["state"]["bell"], &changed["combat"]["round"]), (&json!(1), &json!(4)));
+    assert_eq!((&changed["state"]["told"], &changed["state"]["bell"]), (&json!(8), &json!(0)));
+    assert!(!changed.contains_key("combat"), "the fight is as it was: {changed:?}");
+}
+
+/// The rule reads a creature again as it is, not as a look left it.
+#[test]
+fn a_creature_is_as_it_was_to_the_rule_that_looked() {
+    for ending in [json!({"set": {"field": "_way", "value": "1"}}), refusal()] {
+        let (error, bridge) = run(json!([
+            {"set": {"field": "_seen", "value": "0"}},
+            {"attempt": {"do": [{"call": "tires", "params": {"who": "'runner'"}}, ending]}},
+            {"call": "tells", "params": {"who": "'runner'"}},
+        ]));
+        assert_eq!(error, None);
+        assert_eq!(changed(&bridge)["state"]["told"], json!(5));
+    }
+    let look = json!([
+        {"attempt": {"do": [
+            {"set": {"field": "who.stamina", "value": "1"}},
+            {"set": {"field": "_seen", "value": "who.stamina"}},
+        ]}},
+        {"set": {"field": "state.seen", "value": "_seen"}},
+        {"set": {"field": "state.told", "value": "who.stamina"}},
+    ]);
+    let (error, bridge) = run_with(json!([{"call": "looks", "params": {"who": "'runner'"}}]), look);
+    assert_eq!(error, None);
+    let changed = changed(&bridge);
+    assert_eq!((&changed["state"]["seen"], &changed["state"]["told"]), (&json!(1), &json!(5)));
+    assert!(!changed.contains_key("entities"), "{changed:?}");
 }
 
 #[test]
@@ -294,15 +343,15 @@ fn a_mistake_in_the_ruleset_still_fails_the_action() {
 /// A rule called from another never pays its own cost, in an attempt or out of one.
 #[test]
 fn a_called_rules_cost_is_not_paid() {
-    for (ending, bell) in [(json!({"set": {"field": "_way", "value": "1"}}), 1), (refusal(), 0)] {
-        let call = json!({"call": "costs", "params": {"who": "'runner'"}});
-        let (error, bridge) = run(json!([
-            {"attempt": {"do": [call, ending]}},
-            {"set": {"field": "state.told", "value": "state.bell"}},
-        ]));
+    let call = json!({"call": "costs", "params": {"who": "'runner'"}});
+    let rang = json!({"set": {"field": "_rang", "value": "state.bell"}});
+    for steps in [json!([call, rang]), json!([{"attempt": {"do": [call, rang]}}])] {
+        let mut steps = steps;
+        steps.as_array_mut().expect("steps").push(json!({"set": {"field": "state.told", "value": "_rang"}}));
+        let (error, bridge) = run(steps);
         assert_eq!(error, None);
         let changed = changed(&bridge);
-        assert_eq!(changed["state"]["told"], json!(bell));
+        assert_eq!(changed["state"]["told"], json!(1), "it ran");
         assert!(!changed.contains_key("entities"), "the runner's stamina is as it was: {changed:?}");
     }
 }
@@ -333,13 +382,20 @@ fn a_list_that_grew_inside_is_as_long_as_it_was() {
 #[test]
 fn an_attempt_inside_another_leaves_its_limits_on() {
     let inner = |on_refusal: Json| json!({"attempt": {"do": [refusal()], "on_refusal": [on_refusal]}});
-    let told = json!({"set": {"field": "state.told", "value": "'inner'"}});
-    let (error, bridge) = run(json!([{"attempt": {"do": [inner(told.clone())]}}]));
-    assert_eq!(error, None);
-    assert_eq!(changed(&bridge)["state"]["told"], json!("inner"), "only the inner one was refused");
-    let (error, bridge) = run(json!([{"attempt": {"do": [inner(told.clone()), refusal()]}}]));
-    assert_eq!(error, None);
-    assert!(changed(&bridge).is_empty(), "the outer one takes back both");
+    let told = json!({"set": {"field": "_told", "value": "'inner'"}});
+    for (steps, expected) in [
+        (json!([inner(told.clone())]), "inner"),
+        // The outer one takes back both.
+        (json!([inner(told.clone()), refusal()]), "none"),
+    ] {
+        let (error, bridge) = run(json!([
+            {"set": {"field": "_told", "value": "'none'"}},
+            {"attempt": {"do": steps}},
+            {"set": {"field": "state.told", "value": "_told"}},
+        ]));
+        assert_eq!(error, None);
+        assert_eq!(changed(&bridge)["state"]["told"], json!(expected));
+    }
 
     let rolls = json!({"call": "rolls"});
     for steps in [json!([inner(told), rolls]), json!([inner(rolls.clone())])] {

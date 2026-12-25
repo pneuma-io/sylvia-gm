@@ -132,13 +132,16 @@ use: `set`, `require`, `call`, `condition`, `for_each`, `sort`, `list_push`, `li
 come after the attempt. The ruleset check reports any other step written in `do`, and a call to a
 tool that always runs one; a tool that runs one only sometimes fails the action when it does.
 
-When a `require` or an opening condition refuses, everything the `do` steps set goes back and the
-steps of `on_refusal` run. `on_refusal` is optional. When nothing refuses, what they set stands. A
-mistake in the ruleset, a wrong input among them, fails the action as anywhere else, and so does a rule
-whose one condition refuses while another couldn't be worked out. A called rule's cost is neither
+Nothing saved that the `do` steps change stays changed: when they are done, every creature, count and
+place is as it was. The rule's own names they set, such as `_clear`, stay, and that is how the attempt
+hands on what it found. When a `require` or an opening condition refuses, those names go back too and
+the steps of `on_refusal` run. `on_refusal` is optional.
+
+A mistake in the ruleset, a wrong input among them, fails the action as anywhere else, and so does a
+rule whose one condition refuses while another couldn't be worked out. A called rule's cost is neither
 checked nor paid, as in any call, and a rule that begins a turn or ends a fight can't be called there.
-The steps count towards the action's limit whether or not they stand, and so do their map questions,
-so try a fixed, small number of times.
+The steps and their map questions count towards the action's limits all the same, so try a fixed,
+small number of times.
 
 The runtime admission and Lite builder limits are 501,000 structural nodes. The additional
 1,000 nodes accommodate route declarations above the retained 499,980-node package; depth,
