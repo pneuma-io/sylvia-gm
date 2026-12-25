@@ -18,6 +18,9 @@ use sylvia_base::JsonMap;
 use sylvia_domain::package_library::manifest_from_record;
 use sylvia_owner::ruleset_test_worker::scenario_owner;
 
+#[path = "srd_lite_scenarios/weapon_masteries.rs"]
+mod weapon_masteries;
+
 fn repository() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
@@ -1542,7 +1545,7 @@ fn bard_attacks_wolf_at(id: &str, bard_at: [f64; 3], wolf_body: J, mode: &str, r
             {"kind": "narration", "text": "The dagger flashes."}
         ], "expect": [
             {"subject": "tool_results", "path": [2, "result", "status"], "equals": "action_committed"},
-            {"subject": "tool_results", "path": [2, "result", "result", "result_card", "summary", 4],
+            {"subject": "tool_results", "path": [2, "result", "result", "result_card", "summary", 5],
              "equals": {"label": "Attack", "value": if mode == "thrown" { "Thrown" } else { "Melee" }, "emphasis": false}}
         ]}]
     }))
@@ -7969,6 +7972,7 @@ fn a_weapon_attack_card_shows_the_target_ac() {
             {"label": "Actor", "value": "Neri Vale", "emphasis": false},
             {"label": "Target", "value": "Wolf", "emphasis": false},
             {"label": "Target AC", "value": 12, "emphasis": false},
+            {"label": "Weapon", "value": "Dagger", "emphasis": false},
             {"label": "Attack", "value": "Melee", "emphasis": false},
             {"label": "Damage", "value": 5, "emphasis": true}]))]}]
     }));

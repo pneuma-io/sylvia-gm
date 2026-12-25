@@ -45626,6 +45626,7 @@ state_kinds:
       ward_source_id: {}
       water_walk_in_liquid: {type: boolean}
       weapon_copy_refs: {type: object}
+      weapon_mastery_choices: {type: object}
       weapon_sets:
         type: [object, 'null']
         properties:
@@ -65097,6 +65098,13 @@ tools:
     - set:
         field: _stunning_weapon
         value: combat.pending_reaction.weapon
+    - set:
+        field: _reaction_weapon_name
+        value: null
+    - set:
+        field: _reaction_weapon_name
+        value: definitions.srd_weapon_names[_stunning_weapon]
+      condition: _stunning_weapon != null and _stunning_weapon in definitions.srd_weapon_names
     - require:
         condition: use_stunning_strike == false or actor_state.creature_kind == 'character'
         error: Stunning Strike requires a character with the Monk feature.
@@ -65299,6 +65307,50 @@ tools:
     - set:
         field: _critical_hit
         value: _attack_outcome == 'critical_hit'
+    - set:
+        field: _graze_damage
+        value: 0
+    - set:
+        field: _mastery_ability_modifier
+        value: 0
+    - call: derive_srd_attack_mastery
+      params:
+        actor_state: '{_actor_state_id}'
+        weapon: '{_stunning_weapon}'
+      export_context:
+        _weapon_mastery: _weapon_mastery
+    - condition: _weapon_mastery != null and _reaction_ability != null
+      on_true:
+      - call: read_srd_character_sheet
+        params:
+          sheet: '{_actor_state_id}'
+        export_context:
+          _mastery_sheet: _character_sheet
+      - set:
+          field: _mastery_ability_modifier
+          value: (_mastery_sheet.data.abilities[_reaction_ability] - 10) // 2
+    - condition: _attack_outcome == 'miss' and _weapon_mastery == 'graze' and _mastery_ability_modifier > 0 and target_state.is_alive
+        == true
+      on_true:
+      - set:
+          field: _graze_damage
+          value: _mastery_ability_modifier
+      - call: apply_srd_qualifying_damage
+        params:
+          target: '{_target_state_id}'
+          amount: '{_graze_damage}'
+          adjustment: 0
+          damage_type: '{damage_type}'
+          critical_hit: false
+          source_state_id: '{_actor_state_id}'
+          witness_state_ids: '{witness_state_ids}'
+        export_context:
+          _damage_applied: _effective_damage
+          _damage_hp_lost: _hp_lost
+          _damage_absorbed: _temp_hp_absorbed
+          _damage_incoming: _incoming_damage
+          _affliction_trigger_damage: _effective_damage
+          _affliction_trigger_alive: _is_alive_after
     - condition: _attack_outcome != 'miss'
       on_true:
       - call: resolve_srd_mirror_image_hit
@@ -65431,6 +65483,18 @@ tools:
     - set:
         field: _attack_card_modifier
         value: _attack_adjusted_total - _attack_roll.total
+    - call: resolve_srd_weapon_mastery
+      params:
+        actor_state: '{_actor_state_id}'
+        target_state: '{_target_state_id}'
+        mastery: '{_weapon_mastery}'
+        attack_outcome: '{_attack_outcome}'
+        ability_modifier: '{_mastery_ability_modifier}'
+        damage_applied: '{_damage_applied}'
+        graze_damage: '{_graze_damage}'
+        redirected: '{_mirror_redirected}'
+      export_context:
+        _mastery_text: _mastery_text
     - set:
         field: _attack_exhaustion_modifier
         value: 0 - _exhaustion_penalty
@@ -65552,10 +65616,18 @@ tools:
           value:
             path: context._effective_target_armor_class
           optional: true
+        - label: Weapon
+          value:
+            path: context._reaction_weapon_name
+          optional: true
         - label: Damage
           value:
             path: context._damage_applied
           emphasis: true
+        - label: Weapon Mastery
+          value:
+            path: context._mastery_text
+          optional: true
         - label: Sneak Attack
           value:
             path: context._sneak_attack_damage
@@ -70422,6 +70494,16 @@ tools:
           or 'restrained' in actor_state.conditions or ('frightened' in actor_state.conditions and fear_source_in_sight
           == true) or ('prone' in target_state.conditions and attack_distance > 5) or target_state.spell_foresight
           == true) or actor_state.resurrection_tax == true
+    - call: consume_srd_next_attack_disadvantage
+      params:
+        actor_state: '{_actor_state_id}'
+        lasting_state: state
+      export_context:
+        _turn_effect_attack_disadvantage: _turn_effect_attack_disadvantage
+    - set:
+        field: _condition_disadvantage
+        value: true
+      condition: _turn_effect_attack_disadvantage == true
     - set:
         field: _dodge_speed_available
         value: target_state.speed - target_state.exhaustion_level * 5 > 0 and (target_state.spell_speed_reduction
@@ -70573,6 +70655,320 @@ tools:
       required: false
       default: unknown
     - param_lasting_state_f791c68f01bb49c8
+  derive_srd_attack_mastery:
+    description: 'The one place that says which weapon mastery an attack uses. Exports _weapon_mastery: null
+      when the attacker hasn''t the mastery of this weapon, wears another creature''s form, or has turned off a
+      mastery that is a choice. A choice made with the attack is remembered for the next ones.'
+    effects:
+    - set:
+        field: _weapon_mastery
+        value: null
+    - condition: actor_state.creature_kind == 'character' and actor_state.form_statistics_replaced != true and
+        weapon != null and weapon in definitions.weapons
+      on_true:
+      - call: read_srd_character_sheet
+        params:
+          sheet: '{_actor_state_id}'
+        export_context:
+          _mastery_sheet: _character_sheet
+      - set:
+          field: _weapon_mastery
+          value: definitions.weapons[weapon].mastery
+        condition: _mastery_sheet.data.weapon_masteries != null and weapon in _mastery_sheet.data.weapon_masteries
+    - condition: _weapon_mastery == 'push' or _weapon_mastery == 'topple'
+      on_true:
+      - condition: weapon_mastery_choice != null
+        on_true:
+        - require:
+            condition: weapon_mastery_choice == 'on' or weapon_mastery_choice == 'off'
+            error: This weapon's mastery is on or off. Check input 'weapon_mastery_choice'.
+        - set:
+            field: actor_state.weapon_mastery_choices
+            value: {}
+          condition: actor_state.weapon_mastery_choices == null
+        - set:
+            field: actor_state.weapon_mastery_choices.{_weapon_mastery}
+            value: weapon_mastery_choice
+      - set:
+          field: _weapon_mastery
+          value: null
+        condition: actor_state.weapon_mastery_choices != null and actor_state.weapon_mastery_choices[_weapon_mastery]
+          == 'off'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: weapon
+      required: false
+    - param_weapon_mastery_choice
+  install_srd_mastery_effect:
+    description: Put one mastery's lasting effect on the creature hit, in place of the same attacker's earlier
+      one.
+    effects:
+    - set:
+        field: _mastery_effects
+        value: []
+    - set:
+        field: _mastery_effects_kept
+        value: []
+    - set:
+        field: _mastery_effects
+        value: lasting_state.turn_effects
+      condition: lasting_state.turn_effects != null
+    - for_each:
+        collection: _mastery_effects
+        as: _mastery_effect
+        do:
+        - list_push:
+            list: _mastery_effects_kept
+            value: _mastery_effect
+          condition: not (_mastery_effect.spell == mastery and _mastery_effect.caster == _actor_state_id and _mastery_effect.target
+            == _target_state_id)
+    - set:
+        field: lasting_state.turn_effects
+        value: _mastery_effects_kept
+    - call: install_srd_turn_effect
+      params:
+        caster_state: '{_actor_state_id}'
+        target_state: '{_target_state_id}'
+        lasting_state: '{_lasting_state_id}'
+        spell: '{mastery}'
+        effect_label: '{label}'
+        kind: '{kind}'
+        expiry_owner: caster
+        expiry_phase: '{expiry_phase}'
+        magnitude: '{magnitude}'
+        dice_count: 0
+        damage_die: d4
+        damage_type: bludgeoning
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_target_state_cb03a83d0b3e524f
+    - param_lasting_state_f791c68f01bb49c8
+    - name: mastery
+      type: string
+    - name: label
+      type: string
+    - name: kind
+      type: string
+    - name: expiry_phase
+      type: string
+    - name: magnitude
+      type: integer
+  resolve_srd_weapon_mastery:
+    description: 'What a weapon''s mastery does once its attack is settled, the same for every kind of weapon
+      attack. Exports _mastery_text, one line for the attack''s card, or null. Graze''s damage is dealt where the
+      attack misses; Nick changes the action cost of the extra attack.'
+    effects:
+    - set:
+        field: _mastery_text
+        value: null
+    - condition: mastery == 'graze' and graze_damage > 0
+      on_true:
+      - call: record_srd_result_text
+        params:
+          text: '{graze_damage} damage on a miss (Graze)'
+        export_context:
+          _mastery_text: _recorded_result_text
+    - condition: mastery != null and attack_outcome != 'miss' and redirected != true and target_state.is_alive ==
+        true
+      on_true:
+      - condition: mastery == 'vex' and damage_applied > 0
+        on_true:
+        - call: install_srd_mastery_effect
+          params:
+            actor_state: '{_actor_state_id}'
+            target_state: '{_target_state_id}'
+            mastery: vex
+            label: Vex
+            kind: own_next_attack_advantage
+            expiry_phase: end
+            magnitude: 0
+        - call: record_srd_result_text
+          params:
+            text: Advantage on {actor_state.name}'s next attack against {target_state.name} (Vex)
+          export_context:
+            _mastery_text: _recorded_result_text
+      - condition: mastery == 'sap'
+        on_true:
+        - call: install_srd_mastery_effect
+          params:
+            actor_state: '{_actor_state_id}'
+            target_state: '{_target_state_id}'
+            mastery: sap
+            label: Sap
+            kind: next_attack_disadvantage
+            expiry_phase: start
+            magnitude: 0
+        - call: record_srd_result_text
+          params:
+            text: Disadvantage on {target_state.name}'s next attack (Sap)
+          export_context:
+            _mastery_text: _recorded_result_text
+      - condition: mastery == 'slow' and damage_applied > 0
+        on_true:
+        - call: install_srd_mastery_effect
+          params:
+            actor_state: '{_actor_state_id}'
+            target_state: '{_target_state_id}'
+            mastery: slow
+            label: Slow
+            kind: speed_reduction
+            expiry_phase: start
+            magnitude: 10
+        - call: record_srd_result_text
+          params:
+            text: '{target_state.name}''s Speed is 10 feet lower until {actor_state.name}''s next turn (Slow)'
+          export_context:
+            _mastery_text: _recorded_result_text
+      - condition: mastery == 'push' and target_state.size_rank != null and target_state.size_rank > 3
+        on_true:
+        - call: record_srd_result_text
+          params:
+            text: '{target_state.name} is too large to push (Push)'
+          export_context:
+            _mastery_text: _recorded_result_text
+      - condition: mastery == 'push' and (target_state.size_rank == null or target_state.size_rank <= 3)
+        on_true:
+        - call: push_srd_creature_away
+          params:
+            target_state: '{_target_state_id}'
+            source: '{_actor_state_id}'
+            feet: 10
+          export_context:
+            _push_text: _push_text
+        - call: record_srd_result_text
+          params:
+            text: '{_push_text} (Push)'
+          export_context:
+            _mastery_text: _recorded_result_text
+      - condition: mastery == 'topple' and 'prone' not in target_state.conditions
+        on_true:
+        - call: check_srd_target_condition_immunity
+          params:
+            target_state: '{_target_state_id}'
+            condition: prone
+            source_state_id: '{_actor_state_id}'
+          export_context:
+            _topple_immune: _source_condition_immune
+        - condition: _topple_immune == true
+          on_true:
+          - call: record_srd_result_text
+            params:
+              text: '{target_state.name} can''t be knocked Prone (Topple)'
+            export_context:
+              _mastery_text: _recorded_result_text
+          on_false:
+          - call: read_srd_character_sheet
+            params:
+              sheet: '{_actor_state_id}'
+            export_context:
+              _mastery_sheet: _character_sheet
+          - set:
+              field: _topple_dc
+              value: 8 + ability_modifier + 2 + (_mastery_sheet.data.level - 1) // 4
+          - set:
+              field: _topple_modifier
+              value: 0
+          - set:
+              field: _topple_modifier
+              value: target_state.saving_throw_modifiers.constitution
+            condition: target_state.saving_throw_modifiers != null and target_state.saving_throw_modifiers.constitution
+              != null
+          - call: d20_test
+            params:
+              actor_state: '{_target_state_id}'
+              ability: constitution
+              kind: saving_throw
+              proficiency_factor: none
+              circumstantial_modifier: 0
+              target_number: '{_topple_dc}'
+              advantage: false
+              disadvantage: false
+              forego_save: false
+              ability_modifier: '{_topple_modifier}'
+              proficiency_bonus: 0
+            export_context:
+              _topple_total: _adjusted_total
+              _topple_outcome: _outcome
+          - condition: _topple_outcome == 'failure'
+            on_true:
+            - call: apply_srd_condition
+              params:
+                target: '{_target_state_id}'
+                condition: prone
+                source_state_id: '{_actor_state_id}'
+            - call: record_srd_result_text
+              params:
+                text: '{target_state.name} falls Prone (Topple, Constitution save {_topple_total} against {_topple_dc})'
+              export_context:
+                _mastery_text: _recorded_result_text
+            on_false:
+            - call: record_srd_result_text
+              params:
+                text: '{target_state.name} stays standing (Topple, Constitution save {_topple_total} against {_topple_dc})'
+              export_context:
+                _mastery_text: _recorded_result_text
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_target_state_cb03a83d0b3e524f
+    - name: mastery
+      required: false
+    - name: attack_outcome
+      type: string
+    - name: ability_modifier
+      type: integer
+      required: false
+      default: 0
+    - name: damage_applied
+      required: false
+      default: 0
+    - name: graze_damage
+      type: integer
+      required: false
+      default: 0
+    - name: redirected
+      required: false
+      default: false
+    - param_lasting_state_f791c68f01bb49c8
+  list_srd_attack_weapon_rows:
+    description: The attack card's rows for the weapon used and what its mastery did, for an attack settled in
+      two steps.
+    effects:
+    - set:
+        field: _attack_weapon_rows
+        value: rows
+    - condition: weapon in definitions.srd_weapon_names
+      on_true:
+      - list_push:
+          list: _attack_weapon_rows
+          value:
+            label: '''Weapon'''
+            value: definitions.srd_weapon_names[weapon]
+    - condition: mastery_text != null
+      on_true:
+      - list_push:
+          list: _attack_weapon_rows
+          value:
+            label: '''Weapon Mastery'''
+            value: mastery_text
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: rows
+      type: array
+    - name: weapon
+      required: false
+    - name: mastery_text
+      required: false
   resolve_combat_attack:
     description: Resolve one SRD weapon attack, spending a new Attack action only when no Extra Attack
       remains from the traced weapon catalog.
@@ -70644,6 +71040,7 @@ tools:
         target: '{_target_id}'
         attack_sequence: '{attack_sequence}'
         use_graze_on_miss: '{use_graze_on_miss}'
+        weapon_mastery_choice: '{weapon_mastery_choice}'
         weapon: '{_equipped_weapon}'
         attack_mode: '{attack_mode}'
         attack_ability: '{attack_ability}'
@@ -70738,7 +71135,7 @@ tools:
           optional: true
         - label: Weapon
           value:
-            path: parameters.weapon
+            path: context._equipped_weapon
             labels:
               battleaxe: Battleaxe
               blowgun: Blowgun
@@ -70794,6 +71191,10 @@ tools:
           value:
             path: context._damage_applied
           emphasis: true
+        - label: Weapon Mastery
+          value:
+            path: context._mastery_text
+          optional: true
         - label: Sneak Attack
           value:
             path: context._sneak_attack_damage
@@ -70956,6 +71357,7 @@ tools:
     - param_target_36c2c24d9d69fc48
     - param_attack_sequence_2cbfb64ceec23e4b
     - param_use_graze_on_miss_5ae349031a5239f1
+    - param_weapon_mastery_choice
     - param_weapon_c61fa3c940527756
     - param_attack_mode_492be2171e52c072
     - param_attack_ability_8ad8df8d4806a546
@@ -71101,10 +71503,6 @@ tools:
         condition: attack_sequence != 'light_nick' or (_equipped_weapon_info.mastery == 'nick' and actor.data.weapon_masteries
           != null and _equipped_weapon in actor.data.weapon_masteries)
         error: A Nick extra attack requires the Nick mastery to be unlocked for the extra attack weapon.
-    - require:
-        condition: use_graze_on_miss == false or (_equipped_weapon_info.mastery == 'graze' and actor.data.weapon_masteries
-          != null and _equipped_weapon in actor.data.weapon_masteries)
-        error: Graze requires the Graze mastery to be unlocked for this weapon.
     - require:
         condition: target.is_alive == true
         error: The target must be alive.
@@ -71383,13 +71781,13 @@ tools:
     - set:
         field: _weapon_damage_type
         value: _equipped_weapon_info.damage_type
-    - set:
-        field: _weapon_mastery
-        value: _equipped_weapon_info.mastery
-    - set:
-        field: _weapon_mastery
-        value: null
-      condition: _shapechange_weapon_allowed == true
+    - call: derive_srd_attack_mastery
+      params:
+        actor_state: '{_actor_state_id}'
+        weapon: '{_equipped_weapon}'
+        weapon_mastery_choice: '{weapon_mastery_choice}'
+      export_context:
+        _weapon_mastery: _weapon_mastery
     - set:
         field: _weapon_normal_range
         value: _equipped_weapon_info.normal_range
@@ -71796,7 +72194,8 @@ tools:
     - set:
         field: _graze_damage
         value: 0
-    - condition: _attack_outcome == 'miss' and use_graze_on_miss == true and _ability_modifier > 0
+    - condition: _attack_outcome == 'miss' and _weapon_mastery == 'graze' and _ability_modifier > 0 and target.is_alive ==
+        true
       on_true:
       - set:
           field: _graze_damage
@@ -72156,6 +72555,18 @@ tools:
                 game_damage_roll: true
                 actual_attack_hit: true
                 minor_elementals_damage_type: '{minor_elementals_damage_type}'
+    - call: resolve_srd_weapon_mastery
+      params:
+        actor_state: '{_actor_state_id}'
+        target_state: '{_target_id}'
+        mastery: '{_weapon_mastery}'
+        attack_outcome: '{_attack_outcome}'
+        ability_modifier: '{_ability_modifier}'
+        damage_applied: '{_damage_applied}'
+        graze_damage: '{_graze_damage}'
+        redirected: '{_mirror_redirected}'
+      export_context:
+        _mastery_text: _mastery_text
     - set:
         field: _attack_exhaustion_modifier
         value: 0 - _exhaustion_penalty
@@ -72285,7 +72696,7 @@ tools:
           optional: true
         - label: Weapon
           value:
-            path: parameters.weapon
+            path: context._equipped_weapon
             labels:
               battleaxe: Battleaxe
               blowgun: Blowgun
@@ -72341,6 +72752,10 @@ tools:
           value:
             path: context._damage_applied
           emphasis: true
+        - label: Weapon Mastery
+          value:
+            path: context._mastery_text
+          optional: true
         - label: Sneak Attack
           value:
             path: context._sneak_attack_damage
@@ -72503,6 +72918,7 @@ tools:
     - param_target_36c2c24d9d69fc48
     - param_attack_sequence_2cbfb64ceec23e4b
     - param_use_graze_on_miss_5ae349031a5239f1
+    - param_weapon_mastery_choice
     - param_weapon_c61fa3c940527756
     - param_attack_mode_492be2171e52c072
     - param_attack_ability_8ad8df8d4806a546
@@ -81477,8 +81893,10 @@ tools:
         do:
         - set:
             field: _consumed_attack_effect
-            value: _attack_effect.kind == 'next_attack_advantage' and _attack_effect.target == _target_state_id
-              and not (_attack_effect.spell == 'help' and attacker_id != null and _attack_effect.caster == attacker_id)
+            value: _attack_effect.target == _target_state_id and ((_attack_effect.kind == 'next_attack_advantage'
+              and not (_attack_effect.spell == 'help' and attacker_id != null and _attack_effect.caster == attacker_id))
+              or (_attack_effect.kind == 'own_next_attack_advantage' and attacker_id != null and _attack_effect.caster
+              == attacker_id))
         - set:
             field: _turn_effect_attack_advantage
             value: true
@@ -81499,7 +81917,7 @@ tools:
     - name: attacker_id
       required: false
       description: The attacking creature's entity ID. Help's Advantage serves the helper's allies, not
-        the helper.
+        the helper; an own_next_attack_advantage serves only the creature that earned it.
   consume_srd_next_attack_disadvantage:
     effects:
     - set:
@@ -111823,10 +112241,6 @@ tools:
           != null and _equipped_weapon in actor.data.weapon_masteries)
         error: A Nick extra attack requires the Nick mastery to be unlocked for the extra attack weapon.
     - require:
-        condition: use_graze_on_miss == false or (_equipped_weapon_info.mastery == 'graze' and actor.data.weapon_masteries
-          != null and _equipped_weapon in actor.data.weapon_masteries)
-        error: Graze requires the Graze mastery to be unlocked for this weapon.
-    - require:
         condition: target.is_alive == true
         error: The target must be alive.
     - require:
@@ -112073,13 +112487,13 @@ tools:
     - set:
         field: _weapon_damage_type
         value: _equipped_weapon_info.damage_type
-    - set:
-        field: _weapon_mastery
-        value: _equipped_weapon_info.mastery
-    - set:
-        field: _weapon_mastery
-        value: null
-      condition: _shapechange_weapon_allowed == true
+    - call: derive_srd_attack_mastery
+      params:
+        actor_state: '{_actor_state_id}'
+        weapon: '{_equipped_weapon}'
+        weapon_mastery_choice: '{weapon_mastery_choice}'
+      export_context:
+        _weapon_mastery: _weapon_mastery
     - set:
         field: _weapon_normal_range
         value: _equipped_weapon_info.normal_range
@@ -112638,6 +113052,7 @@ tools:
     - param_target_36c2c24d9d69fc48
     - param_attack_sequence_2cbfb64ceec23e4b
     - param_use_graze_on_miss_5ae349031a5239f1
+    - param_weapon_mastery_choice
     - param_weapon_c61fa3c940527756
     - param_attack_mode_492be2171e52c072
     - param_attack_ability_8ad8df8d4806a546
@@ -112837,9 +113252,19 @@ tools:
         field: _critical_hit
         value: _attack_outcome == 'critical_hit'
     - set:
+        field: _mastery_text
+        value: null
+    - call: derive_srd_attack_mastery
+      params:
+        actor_state: '{_actor_state_id}'
+        weapon: '{weapon}'
+      export_context:
+        _weapon_mastery: _weapon_mastery
+    - set:
         field: _graze_damage
         value: 0
-    - condition: _attack_outcome == 'miss' and use_graze_on_miss == true and _ability_modifier > 0
+    - condition: _attack_outcome == 'miss' and _weapon_mastery == 'graze' and _ability_modifier > 0 and target.is_alive ==
+        true
       on_true:
       - set:
           field: _graze_damage
@@ -112972,6 +113397,12 @@ tools:
         - key: '''_great_weapon_damage_bonus'''
           missing: _great_weapon_damage_bonus == null
           value: _great_weapon_damage_bonus
+        - key: '''_damage_applied'''
+          missing: _damage_applied == null
+          value: _damage_applied
+        - key: '''_graze_damage'''
+          missing: _graze_damage == null
+          value: _graze_damage
         - key: '''_hit_holy_source_ids'''
           missing: _hit_holy_source_ids == null
           value: _hit_holy_source_ids
@@ -114948,6 +115379,7 @@ tools:
           _damage_incoming: _damage_incoming
           _damage_absorbed: _damage_absorbed
           _damage_hp_lost: _damage_hp_lost
+          _mastery_text: _mastery_text
           _weapon_damage_type: _weapon_damage_type
           _hit_rider_deferred: _hit_rider_deferred
           _hit_rider_receipts: _hit_rider_receipts
@@ -114979,6 +115411,13 @@ tools:
             value: _pending_attack_outcome
           - label: '''Damage'''
             value: _recorded_result_text
+      - call: list_srd_attack_weapon_rows
+        params:
+          rows: '{_pending_card_summary}'
+          weapon: '{_pending_action.parameters.weapon}'
+          mastery_text: '{_mastery_text}'
+        export_context:
+          _pending_card_summary: _attack_weapon_rows
       - call: record_srd_result_text
         params:
           text: Attack dice {_attack_roll.results}; selected {_attack_roll.total} + ({_attack_card_modifier})
@@ -116497,6 +116936,7 @@ tools:
           _damage_incoming: _damage_incoming
           _damage_absorbed: _damage_absorbed
           _damage_hp_lost: _damage_hp_lost
+          _mastery_text: _mastery_text
           _weapon_damage_type: _weapon_damage_type
           _hit_rider_deferred: _hit_rider_deferred
           _hit_rider_receipts: _hit_rider_receipts
@@ -116525,6 +116965,13 @@ tools:
             value: _pending_attack_outcome
           - label: '''Damage'''
             value: _recorded_result_text
+      - call: list_srd_attack_weapon_rows
+        params:
+          rows: '{_pending_card_summary}'
+          weapon: '{_pending_action.parameters.weapon}'
+          mastery_text: '{_mastery_text}'
+        export_context:
+          _pending_card_summary: _attack_weapon_rows
       - call: record_srd_result_text
         params:
           text: Attack dice {_attack_roll.results}; selected {_attack_roll.total} + ({_attack_card_modifier})
@@ -299724,6 +300171,12 @@ tools:
     effects:
     - call: initialize_srd_lite_constants_f2c093ca7dae
       export_context: '*'
+    - set:
+        field: _graze_damage
+        value: 0
+    - set:
+        field: _damage_applied
+        value: 0
     - for_each:
         collection: _hit_suffix_context
         as: _retained_cast_tail_row
@@ -300082,6 +300535,27 @@ tools:
                   game_damage_roll: true
                   actual_attack_hit: true
                   minor_elementals_damage_type: '{minor_elementals_damage_type}'
+    - call: derive_srd_attack_mastery
+      params:
+        actor_state: '{_actor_state_id}'
+        weapon: '{weapon}'
+      export_context:
+        _weapon_mastery: _weapon_mastery
+    - set:
+        field: _mastery_ability_modifier
+        value: lasting_state.pending_srd_actions[pending_action_id].context._ability_modifier
+    - call: resolve_srd_weapon_mastery
+      params:
+        actor_state: '{_actor_state_id}'
+        target_state: '{_target_id}'
+        mastery: '{_weapon_mastery}'
+        attack_outcome: '{_attack_outcome}'
+        ability_modifier: '{_mastery_ability_modifier}'
+        damage_applied: '{_damage_applied}'
+        graze_damage: '{_graze_damage}'
+        redirected: '{_mirror_redirected}'
+      export_context:
+        _mastery_text: _mastery_text
     - set:
         field: _attack_exhaustion_modifier
         value: 0 - _exhaustion_penalty
@@ -308523,10 +308997,6 @@ tools:
           != null and _equipped_weapon in actor.data.weapon_masteries)
         error: A Nick extra attack requires the Nick mastery to be unlocked for the extra attack weapon.
     - require:
-        condition: use_graze_on_miss == false or (_equipped_weapon_info.mastery == 'graze' and actor.data.weapon_masteries
-          != null and _equipped_weapon in actor.data.weapon_masteries)
-        error: Graze requires the Graze mastery to be unlocked for this weapon.
-    - require:
         condition: target.is_alive == true
         error: The target must be alive.
     - require:
@@ -308829,13 +309299,13 @@ tools:
     - set:
         field: _weapon_damage_type
         value: _equipped_weapon_info.damage_type
-    - set:
-        field: _weapon_mastery
-        value: _equipped_weapon_info.mastery
-    - set:
-        field: _weapon_mastery
-        value: null
-      condition: _shapechange_weapon_allowed == true
+    - call: derive_srd_attack_mastery
+      params:
+        actor_state: '{_actor_state_id}'
+        weapon: '{_equipped_weapon}'
+        weapon_mastery_choice: '{weapon_mastery_choice}'
+      export_context:
+        _weapon_mastery: _weapon_mastery
     - set:
         field: _weapon_normal_range
         value: _equipped_weapon_info.normal_range
@@ -309284,7 +309754,8 @@ tools:
     - set:
         field: _graze_damage
         value: 0
-    - condition: _attack_outcome == 'miss' and use_graze_on_miss == true and _ability_modifier > 0
+    - condition: _attack_outcome == 'miss' and _weapon_mastery == 'graze' and _ability_modifier > 0 and target.is_alive ==
+        true
       on_true:
       - set:
           field: _graze_damage
@@ -309701,6 +310172,18 @@ tools:
                   game_damage_roll: true
                   actual_attack_hit: true
                   minor_elementals_damage_type: '{minor_elementals_damage_type}'
+    - call: resolve_srd_weapon_mastery
+      params:
+        actor_state: '{_actor_state_id}'
+        target_state: '{_target_id}'
+        mastery: '{_weapon_mastery}'
+        attack_outcome: '{_attack_outcome}'
+        ability_modifier: '{_ability_modifier}'
+        damage_applied: '{_damage_applied}'
+        graze_damage: '{_graze_damage}'
+        redirected: '{_mirror_redirected}'
+      export_context:
+        _mastery_text: _mastery_text
     - set:
         field: _attack_exhaustion_modifier
         value: 0 - _exhaustion_penalty
@@ -309807,6 +310290,7 @@ tools:
     - param_target_36c2c24d9d69fc48
     - param_attack_sequence_2cbfb64ceec23e4b
     - param_use_graze_on_miss_5ae349031a5239f1
+    - param_weapon_mastery_choice
     - param_weapon_d7939724d503fce0
     - param_attack_mode_492be2171e52c072
     - param_attack_ability_8ad8df8d4806a546
@@ -380365,6 +380849,7 @@ parameter_declarations:
     - speed_zero
     - blinded
     - next_attack_advantage
+    - own_next_attack_advantage
     - next_attack_disadvantage
     - delayed_damage
     - healing_block
@@ -382936,6 +383421,13 @@ parameter_declarations:
     name: true_polymorph_object
     required: false
     resolve: entity
+  param_weapon_mastery_choice:
+    name: weapon_mastery_choice
+    type: string
+    required: false
+    description: For a weapon whose mastery is Push or Topple, 'on' uses it when the attack hits and 'off'
+      doesn't. Leave it out unless the player chose for this attack; it then follows their last choice, which
+      starts on.
   param_use_graze_on_miss_5ae349031a5239f1:
     name: use_graze_on_miss
     type: boolean

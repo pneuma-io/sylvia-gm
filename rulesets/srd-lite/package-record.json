@@ -21508,6 +21508,11 @@
             "type": "string",
             "x-sylvia-gm-role": "choice"
           },
+          "weapon_mastery_choice": {
+            "description": "For a weapon whose mastery is Push or Topple, 'on' uses it when the attack hits and 'off' doesn't. Leave it out unless the player chose for this attack; it then follows their last choice, which starts on.",
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
           "wielding_two_handed": {
             "description": "Saved equipped weapons determine actual hands; this legacy input cannot override an active prepared set.",
             "type": "boolean",
@@ -51740,6 +51745,11 @@
             "type": "string",
             "x-sylvia-gm-role": "choice"
           },
+          "weapon_mastery_choice": {
+            "description": "For a weapon whose mastery is Push or Topple, 'on' uses it when the attack hits and 'off' doesn't. Leave it out unless the player chose for this attack; it then follows their last choice, which starts on.",
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
           "wielding_two_handed": {
             "description": "Saved equipped weapons determine actual hands; this legacy input cannot override an active prepared set.",
             "type": "boolean",
@@ -52021,6 +52031,11 @@
               "main",
               "off"
             ],
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
+          "weapon_mastery_choice": {
+            "description": "For a weapon whose mastery is Push or Topple, 'on' uses it when the attack hits and 'off' doesn't. Leave it out unless the player chose for this attack; it then follows their last choice, which starts on.",
             "type": "string",
             "x-sylvia-gm-role": "choice"
           },

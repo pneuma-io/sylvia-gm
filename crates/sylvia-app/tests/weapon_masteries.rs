@@ -1,0 +1,288 @@
+//! What a weapon's mastery does happens on every way to attack with it, for every weapon of the
+//! package.
+//!
+//! `vectors/weapon_masteries.json` says what each mastery does and lists the ways to attack. Which
+//! weapons there are, and the mastery of each, come from the package.
+
+#[path = "table_play/mod.rs"]
+mod table_play;
+
+#[path = "table_play/fight.rs"]
+mod fight;
+
+use fight::{take, Fight};
+use serde_json::{json, Value as J};
+use std::collections::VecDeque;
+use std::sync::Mutex;
+use table_play::{extend, read_json, rows, text, Game, People};
+
+/// What the next d20s show. After them a d20 shows 10; every other die shows 1.
+static D20S: Mutex<VecDeque<i128>> = Mutex::new(VecDeque::new());
+
+struct Dice;
+
+impl sylvia_engine::dice::RollSource for Dice {
+    fn randint(&mut self, a: i128, b: i128) -> sylvia_engine::EngineResult<i128> {
+        Ok(if b == 20 { D20S.lock().unwrap().pop_front().unwrap_or(10) } else { a })
+    }
+}
+
+fn shows(d20s: &[&J]) {
+    *D20S.lock().unwrap() = d20s.iter().map(|value| value.as_i64().expect("a d20").into()).collect();
+}
+
+/// The dice are the process's, so the tests that roll them take turns.
+static TURNS: Mutex<()> = Mutex::new(());
+
+fn game() -> Game {
+    let own = read_json("crates/sylvia-app/tests/vectors/weapon_masteries.json");
+    let mut table = read_json(text(&own["shares"]));
+    extend(&mut table, &own);
+    Game::new(table)
+}
+
+/// `value` with each name of `with` replaced by what it stands for.
+fn filled(value: &J, with: &J) -> J {
+    match value {
+        J::String(name) => with.get(name).cloned().unwrap_or_else(|| value.clone()),
+        J::Array(items) => items.iter().map(|item| filled(item, with)).collect(),
+        J::Object(fields) => {
+            J::Object(fields.iter().map(|(key, field)| (key.clone(), filled(field, with))).collect())
+        }
+        _ => value.clone(),
+    }
+}
+
+/// How a weapon is used: its name, what it is, and what `$mode`, `$ability` and `$distance` stand
+/// for.
+struct Use {
+    weapon: String,
+    info: J,
+    with: J,
+}
+
+/// Every weapon of the package in each way it can be used: as what it is, and thrown.
+fn uses(game: &Game) -> Vec<Use> {
+    let weapons = &game.rules["definitions"][text(&game.table["weapons"])];
+    let mut uses = Vec::new();
+    for (weapon, info) in weapons.as_object().expect("weapons") {
+        let has = |property: &str| rows(&info["properties"]).iter().any(|held| held == property);
+        let ranged = info["kind"] == "ranged";
+        let near = if has("reach") { 10 } else { 5 };
+        let mut modes = Vec::new();
+        if !(ranged && has("thrown")) {
+            modes.push(if ranged { ("ranged", "dexterity", 15) } else { ("melee", "strength", near) });
+        }
+        if has("thrown") {
+            modes.push(("thrown", "strength", 15));
+        }
+        for (mode, ability, distance) in modes {
+            uses.push(Use {
+                weapon: weapon.clone(),
+                info: info.clone(),
+                with: json!({"$weapon": weapon, "$mode": mode, "$ability": ability, "$distance": distance,
+                             "$size": 2}),
+            });
+        }
+    }
+    uses
+}
+
+/// A fight in which both characters hold `weapon`, up to the first turn. `knows` says whether they
+/// have its mastery.
+fn opening(game: &mut Game, weapon: &str, info: &J, with: &J, knows: bool) -> Fight {
+    let (mut sheet, mut state) = game.caster.clone();
+    extend(&mut sheet, &game.table["sheet"]);
+    extend(&mut state, &game.table["state"]);
+    sheet["weapon_masteries"] = if knows { json!([weapon]) } else { json!([]) };
+    state["resources"]["darts"] = game.table["darts"].clone();
+    state["inventory"].as_array_mut().expect("an inventory").retain(|item| item != weapon);
+    state["inventory"].as_array_mut().expect("an inventory").push(json!(weapon));
+    state["inventory_quantities"][weapon] = json!(2);
+    let property = |name: &str| rows(&info["properties"]).iter().any(|held| held == name);
+    let both = ["two_handed", "two_handed_unless_mounted", "light"].iter().any(|name| property(name));
+    let set = if info["kind"] == "ranged" { "ranged" } else { "melee" };
+    state["weapon_sets"]["active_set"] = json!(set);
+    state["weapon_sets"][set] = json!({"main_hand": weapon, "off_hand": both.then_some(weapon)});
+    let mut fight = Fight {
+        saved: [("state", json!({})), ("entities", json!({})), ("combat", json!({}))]
+            .map(|(key, value)| (key.to_owned(), value))
+            .into(),
+        people: People::new(),
+    };
+    for who in ["hero", "friend"] {
+        let id = text(&game.table[who]).to_owned();
+        fight.people.insert(id.clone(), sheet.clone());
+        fight.saved.get_mut("entities").expect("creatures")[&id] = state.clone();
+    }
+    shows(&[]);
+    let steps = filled(&game.table["opening"], with);
+    take(game, &mut fight, &steps).unwrap_or_else(|refusal| panic!("{weapon}, the opening: {refusal}"));
+    fight
+}
+
+/// End turns until `who`'s next one begins.
+fn to_the_turn_of(game: &mut Game, fight: &mut Fight, who: &J) -> Result<(), String> {
+    for _ in 0..4 {
+        take(game, fight, &game.table["next_turn"].clone())?;
+        if fight.at(&game.table["whose_turn"]) == *who {
+            return Ok(());
+        }
+    }
+    Err(format!("{who}'s turn never came"))
+}
+
+/// Where the creature the attacks are made at stands on the map.
+fn place(game: &Game, fight: &Fight) -> [f64; 2] {
+    let bodies = fight.at(&game.table["bodies"]);
+    let body = rows(&bodies).iter().find(|body| body["id"] == game.table["target"]).expect("on the map");
+    [0, 1].map(|axis| body["position"][axis].as_f64().expect("a position"))
+}
+
+/// What the attacks have left on the creature they were made at, which stood at `stood`.
+fn left(game: &Game, fight: &Fight, stood: [f64; 2]) -> J {
+    let creature = &fight.saved["entities"][text(&game.table["target"])];
+    let effects: Vec<J> = rows(&fight.at(&game.table["effects"]))
+        .iter()
+        .filter(|effect| effect["target"] == game.table["target"])
+        .map(|effect| json!([effect["kind"], effect["phase"], effect["magnitude"]]))
+        .collect();
+    #[expect(clippy::cast_possible_truncation, reason = "a distance on a five-foot grid")]
+    let moved = (place(game, fight)[0] - stood[0]).abs().max((place(game, fight)[1] - stood[1]).abs()) as i64;
+    json!({"effects": effects, "moved": moved,
+           "slower": creature[text(&game.table["slower"])].as_i64().unwrap_or(0),
+           "conditions": rows(&creature["conditions"])})
+}
+
+/// Attack by `route` with a d20 of `roll`, and say what it did: the Hit Points a miss cost, or what
+/// a hit left behind.
+fn attack(game: &mut Game, used: &Use, route: &J, knows: bool, roll: &str) -> Result<J, String> {
+    let mut fight = opening(game, &used.weapon, &used.info, &used.with, knows);
+    if fight.at(&game.table["whose_turn"]) != route["turn"] {
+        to_the_turn_of(game, &mut fight, &route["turn"])?;
+    }
+    let dice = game.table["dice"].clone();
+    if let J::Array(_) = &route["before"] {
+        shows(&[&dice["misses"]]);
+        take(game, &mut fight, &filled(&route["before"], &used.with))?;
+    }
+    let target = text(&game.table["target"]).to_owned();
+    let (stood, had) = (place(game, &fight), fight.hit_points(&target));
+    shows(&[&dice[roll], &dice["fails_the_save"]]);
+    take(game, &mut fight, &filled(&route["steps"], &used.with))?;
+    let lost = had - fight.hit_points(&target);
+    let left = left(game, &fight, stood);
+    if roll == "hits" {
+        return if lost > 0 { Ok(left) } else { Err("the hit did no damage".into()) };
+    }
+    if left != game.table["nothing"] {
+        return Err(format!("the miss left {left}"));
+    }
+    Ok(json!(lost))
+}
+
+#[test]
+fn every_weapons_mastery_works_on_every_way_to_attack() {
+    let _turn = TURNS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let guard = sylvia_engine::dice::install_roll_source(Box::new(Dice)).expect("no other roll source");
+    let mut game = game();
+    let (mut wrong, mut played) = (Vec::new(), 0);
+    for used in uses(&game) {
+        for route in rows(&game.table["routes"].clone()) {
+            let fits = rows(&route["modes"]).contains(&used.with["$mode"])
+                && (route["property"].is_null()
+                    || rows(&used.info["properties"]).contains(&route["property"]));
+            if !fits {
+                continue;
+            }
+            for (roll, says) in [("misses", "miss"), ("hits", "hit")] {
+                let nothing = if says == "miss" { json!(0) } else { game.table["nothing"].clone() };
+                let does = &game.table["does"][text(&used.info[text(&game.table["mastery"])])][says];
+                let does = if does.is_null() { nothing.clone() } else { does.clone() };
+                for (knows, expected) in [(true, does), (false, nothing)] {
+                    played += 1;
+                    let found = attack(&mut game, &used, route, knows, roll);
+                    if found.as_ref() != Ok(&expected) {
+                        wrong.push(format!(
+                            "{} {}, {}, {roll}, mastery {knows}: {found:?}, not {expected}",
+                            used.weapon, used.with["$mode"], route["name"]
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    drop(guard);
+    assert!(wrong.is_empty(), "{} of {played}:\n{}", wrong.len(), wrong.join("\n"));
+    assert!(played > 0, "the package has no weapons");
+}
+
+#[test]
+fn a_mastery_follows_its_wielders_choice_and_ends_when_it_should() {
+    let _turn = TURNS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let guard = sylvia_engine::dice::install_roll_source(Box::new(Dice)).expect("no other roll source");
+    let mut game = game();
+    let mut wrong = Vec::new();
+    for case in rows(&game.table["turns_it_down"].clone()) {
+        if let Err(why) = plays(&mut game, case) {
+            wrong.push(format!("{}: {why}", text(&case["name"])));
+        }
+    }
+    drop(guard);
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+fn begun(game: &mut Game, case: &J) -> Fight {
+    let weapon = text(&case["weapon"]);
+    let info = game.rules["definitions"][text(&game.table["weapons"])][weapon].clone();
+    let with = json!({"$distance": 5, "$size": case["size"].as_i64().unwrap_or(2)});
+    let mut fight = opening(game, weapon, &info, &with, true);
+    let creature = text(&game.table["target"]);
+    fight.saved.get_mut("entities").expect("creatures")[creature]["condition_immunities"] =
+        json!(rows(&case["immune"]));
+    let hero = game.table["hero"].clone();
+    if fight.at(&game.table["whose_turn"]) != hero {
+        to_the_turn_of(game, &mut fight, &hero).expect("the first turn");
+    }
+    fight
+}
+
+fn plays(game: &mut Game, case: &J) -> Result<(), String> {
+    let mut fight = begun(game, case);
+    for (index, step) in rows(&case["steps"]).iter().enumerate() {
+        if !step["turn"].is_null() {
+            to_the_turn_of(game, &mut fight, &step["turn"])?;
+        }
+        let stood = place(game, &fight);
+        let unhurt = step["unhurt"].as_str().map(|who| (who, fight.hit_points(who)));
+        shows(&rows(&step["d20"]).iter().collect::<Vec<_>>());
+        take(game, &mut fight, &step["take"])?;
+        let left_over = D20S.lock().unwrap().len();
+        if left_over != 0 {
+            return Err(format!("step {index} left {left_over} d20s unrolled"));
+        }
+        let found = left(game, &fight, stood);
+        if found != step["then"] {
+            return Err(format!("step {index}: {found}, not {}", step["then"]));
+        }
+        if let Some((who, had)) = unhurt.filter(|(who, had)| fight.hit_points(who) != *had) {
+            return Err(format!(
+                "step {index}: {who} had {had} Hit Points and has {}",
+                fight.hit_points(who)
+            ));
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_choice_that_is_neither_on_nor_off_is_refused() {
+    let _turn = TURNS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let guard = sylvia_engine::dice::install_roll_source(Box::new(Dice)).expect("no other roll source");
+    let mut game = game();
+    let case = game.table["refuses"].clone();
+    let mut fight = begun(&mut game, &case);
+    let refusal = take(&mut game, &mut fight, &json!([case["step"]])).expect_err("refused");
+    drop(guard);
+    assert!(refusal.contains(text(&case["says"])), "{refusal}");
+}
