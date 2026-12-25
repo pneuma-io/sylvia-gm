@@ -46407,43 +46407,41 @@ tools:
     - set:
         field: _detour_first
         value: _detour_route.points[1]
-    - call: prepare_srd_creature_space_route
-      params:
-        actor_state: '{_actor_state_id}'
-        destination: '{_detour_first}'
-        mode: '{mode}'
-        difficult_terrain: '{difficult_terrain}'
-        lasting_state: '{_lasting_state_id}'
-        levitate_source_id: '{levitate_source_id}'
-        witness_state_ids: '{witness_state_ids}'
-      export_context: '*'
-      condition: len(_detour_route.points) > 2
-    - condition: len(_detour_route.points) <= 2
-      on_true:
-      - set:
-          field: _detour_pricing_points
-          value: _detour_route.points
-      - set:
-          field: _detour_settled
-          value: false
-      - for_each:
-          collection: _detour_pricing_points
-          as: _detour_point
-          do:
-          - call: qualify_srd_celestial_scene_route
-            params:
-              actor_state: '{_actor_state_id}'
-              destination: '{_detour_first}'
-              mode: '{mode}'
-              difficult_terrain: '{difficult_terrain}'
-              lasting_state: '{_lasting_state_id}'
-              levitate_source_id: '{levitate_source_id}'
-              witness_state_ids: '{witness_state_ids}'
-            export_context: '*'
-            condition: _detour_settled != true
-          - set:
-              field: _detour_settled
-              value: true
+    - set:
+        field: _detour_pricing_points
+        value: _detour_route.points
+    - set:
+        field: _detour_settled
+        value: false
+    - for_each:
+        collection: _detour_pricing_points
+        as: _detour_point
+        do:
+        - call: prepare_srd_creature_space_route
+          params:
+            actor_state: '{_actor_state_id}'
+            destination: '{_detour_first}'
+            mode: '{mode}'
+            difficult_terrain: '{difficult_terrain}'
+            lasting_state: '{_lasting_state_id}'
+            levitate_source_id: '{levitate_source_id}'
+            witness_state_ids: '{witness_state_ids}'
+          export_context: '*'
+          condition: _detour_settled != true and len(_detour_route.points) > 2
+        - call: qualify_srd_celestial_scene_route
+          params:
+            actor_state: '{_actor_state_id}'
+            destination: '{_detour_first}'
+            mode: '{mode}'
+            difficult_terrain: '{difficult_terrain}'
+            lasting_state: '{_lasting_state_id}'
+            levitate_source_id: '{levitate_source_id}'
+            witness_state_ids: '{witness_state_ids}'
+          export_context: '*'
+          condition: _detour_settled != true and len(_detour_route.points) <= 2
+        - set:
+            field: _detour_settled
+            value: true
     - condition: len(_detour_route.points) > 2
       on_true:
       - set:

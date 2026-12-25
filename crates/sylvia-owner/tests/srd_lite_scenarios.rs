@@ -11002,12 +11002,24 @@ struct Crowd {
     unseen: bool,
     /// How far east and west the map goes.
     reach: f64,
+    /// Patches of mud lying on each other over the whole field.
+    mud: usize,
+}
+
+/// So many patches of mud lying on each other over the whole field.
+fn mud(patches: usize) -> J {
+    let patch = |index| {
+        json!({"id": format!("mud-{index}"), "map_id": "field",
+               "shape": {"kind": "box", "min": [-60, -60, 0], "max": [60, 60, 1]},
+               "metadata": {"plane": "material", "difficult": true, "player": {"label": "Mud", "kind": "terrain"}}})
+    };
+    (0..patches).map(patch).collect()
 }
 
 impl Crowd {
     fn new(others: &[[f64; 2]]) -> Self {
         let others = others.to_vec();
-        Self { from: [-40.0, 0.0], speed: 750, others, walls: vec![], unseen: false, reach: 60.0 }
+        Self { from: [-40.0, 0.0], speed: 750, others, walls: vec![], unseen: false, reach: 60.0, mud: 0 }
     }
 
     /// Its turn comes, and it goes to `to`: the scenario's result, and what `saved` read in the
@@ -11043,6 +11055,7 @@ impl Crowd {
                 })
                 .collect(),
         );
+        scene["zones"] = mud(self.mud);
         let mut initiative = vec![20];
         initiative.resize(names.len(), 2);
         let mut steps = vec![step("They gather.", gather, json!([]))];
@@ -11214,11 +11227,11 @@ fn the_furthest_move_of_a_turn_crosses_a_crowd() {
     crowd.crosses_to("crowd-furthest", [375.0, 0.0], 3, |_, _| ());
 }
 
-/// Three wolves and a friend stand round the bard, and the player presses a place behind them on the
-/// Combat map. The way there is longer than her Speed, and she is told so; after a Dash she walks it.
-/// Both were refused with "This action's availability could not be determined".
-fn neri_walks_round(id: &str, to: [i64; 2], dashes: bool, answer: J) {
-    let (bard, bard_state) = rift_member(0, "neri", None);
+/// Three wolves and a friend stand round the bard, on so many patches of mud, and the player presses
+/// each of `places` on the Combat map, with the answer it gives.
+fn neri_walks(id: &str, speed: i64, patches: usize, dashes: bool, places: &[([i64; 2], J)]) {
+    let (bard, mut bard_state) = rift_member(0, "neri", None);
+    bard_state["speed"] = json!(speed);
     let (cleric, cleric_state) = rift_member(2, "oren", None);
     let mut bodies =
         vec![body("neri", [-15.0, -5.0, 0.0], "humanoid"), body("oren", [-20.0, 10.0, 0.0], "humanoid")];
@@ -11233,27 +11246,32 @@ fn neri_walks_round(id: &str, to: [i64; 2], dashes: bool, answer: J) {
         bodies.push(body(name, at, "beast"));
         order.push(name.to_owned());
     }
-    replies.push(tool(
-        "start_group_combat_encounter",
-        json!({"combatants": order, "combat_scenes": [field(bodies)]}),
-    ));
+    let mut scene = field(bodies);
+    scene["zones"] = mud(patches);
+    replies
+        .push(tool("start_group_combat_encounter", json!({"combatants": order, "combat_scenes": [scene]})));
     if dashes {
         replies.push(tool("dash_combat_action", json!({"actor": "neri"})));
+    }
+    let mut steps = vec![step("I look for a way round them.", replies, json!([]))];
+    for (index, (to, answer)) in places.iter().enumerate() {
+        steps.push(json!({
+            "kind": "action_sequence",
+            "steps": [{"step_id": format!("walk-{index}"),
+                       "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "move-walk"},
+                       "selection": {"map_revision": 1, "actor": "neri", "aim_point": [to[0], to[1], 0]}}],
+            "expect": [answer]}));
     }
     let result = play(json!({
         "id": id, "description": "The player walks round a crowd.", "covers": [],
         "initial_state": [{"key": "entities", "value": {"neri": bard_state, "oren": cleric_state}}],
-        "participants": [bard, cleric], "rolls": rolled(20, &[20, 2, 2, 2, 2]),
-        "steps": [step("I look for a way round them.", replies, json!([])),
-                  {"kind": "action_sequence", "steps": [{
-                       "step_id": "walk",
-                       "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "move-walk"},
-                       "selection": {"map_revision": 1, "actor": "neri", "aim_point": [to[0], to[1], 0]}}],
-                   "expect": [answer]}]
+        "participants": [bard, cleric], "rolls": rolled(20, &[20, 2, 2, 2, 2]), "steps": steps
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// The way round them is longer than her Speed, and she is told so; after a Dash she walks it. Both
+/// were refused with "This action's availability could not be determined".
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn the_player_walks_round_a_crowd_or_is_told_it_is_too_far() {
@@ -11261,62 +11279,21 @@ fn the_player_walks_round_a_crowd_or_is_told_it_is_too_far() {
         "Not enough movement: the way round the creatures in between is longer than the movement left."});
     let walks = json!({"subject": "receipt", "path": ["steps", 0, "status"], "equals": "committed"});
     for (place, to) in [("near", [-20, 15]), ("far", [-20, 20])] {
-        neri_walks_round(&format!("round-the-crowd-{place}"), to, false, too_far.clone());
-        neri_walks_round(&format!("round-the-crowd-{place}-dash"), to, true, walks.clone());
+        neri_walks(&format!("round-the-crowd-{place}"), 30, 0, false, &[(to, too_far.clone())]);
+        neri_walks(&format!("round-the-crowd-{place}-dash"), 30, 0, true, &[(to, walks.clone())]);
     }
 }
 
-/// Four hundred patches of mud lie on each other, each with its own edges. That is more than a way
-/// round someone can be worked out over: the player and the wolf are told so in plain words, neither
-/// has moved, and the turn goes on. A straight way over the same patches is walked.
+/// Patches of mud lie on each other over the whole field, so many that a way of eleven or 33 legs
+/// takes more than one move may use. The player and the Game Master are told so in plain words, and
+/// the turn goes on: from the same place, with nothing spent, the player walks straight over as many.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_move_that_cannot_be_worked_out_is_refused_in_plain_words() {
     let told = "There is no way there that Sylvia can work out. Choose a nearer place.";
-    let (bard, bard_state) = rift_member(0, "neri", None);
-    let mut scene = field(vec![
-        body("neri", [-15.0, 0.0, 0.0], "humanoid"),
-        body("wolf-1", [0.0, 0.0, 0.0], "beast"),
-        body("wolf-2", [20.0, 0.0, 0.0], "beast"),
-    ]);
-    let mud = |index| {
-        let edge = f64::from(index) * 0.01;
-        json!({"id": format!("mud-{index}"), "map_id": "field",
-               "shape": {"kind": "box", "min": [-12.0 + edge, -60, 0], "max": [39.0 - edge, 60, 1]},
-               "metadata": {"plane": "material", "difficult": true, "player": {"label": "Mud", "kind": "terrain"}}})
-    };
-    scene["zones"] = (0..400).map(mud).collect();
-    let mut wolves = vec![wolf(), wolf()];
-    for (index, prepared) in (1..).zip(&mut wolves) {
-        prepared["arguments"]["creature_id"] = json!(format!("wolf-{index}"));
-        prepared["arguments"]["speed"] = json!(200);
-    }
-    wolves.push(tool(
-        "start_group_combat_encounter",
-        json!({"combatants": ["neri", "wolf-1", "wolf-2"], "combat_scenes": [scene]}),
-    ));
-    wolves.push(tool("dash_combat_action", json!({"actor": "neri"})));
-    let walks = |id: &str, revision: i64, to: [i64; 3], field: &str, answer: &str| {
-        json!({"kind": "action_sequence",
-               "steps": [{"step_id": id,
-                          "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "move-walk"},
-                          "selection": {"map_revision": revision, "actor": "neri", "aim_point": to}}],
-               "expect": [{"subject": "receipt", "path": ["steps", 0, field], "equals": answer}]})
-    };
-    let goes =
-        |to: [i64; 3]| tool("move_srd_scene_creature", json!({"actor_state": "wolf-1", "destination": to}));
-    let result = play(json!({
-        "id": "beyond-working-out", "description": "A move that can't be worked out.", "covers": [],
-        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
-        "participants": [bard], "rolls": rolled(20, &[20, 10, 2]),
-        "steps": [
-            step("I look at the mud.", wolves, json!([])),
-            walks("round", 1, [15, 0, 0], "error", told),
-            walks("straight", 1, [-5, -15, 0], "status", "committed"),
-            step("The wolf tries it too.",
-                 vec![tool("end_combat_turn", json!({})), goes([40, 0, 0]), goes([0, 10, 0]), ends_the_fight()],
-                 json!([refused(1, told), committed(2)])),
-        ]
-    }));
-    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    let refusal = json!({"subject": "receipt", "path": ["steps", 0, "error"], "equals": told});
+    let walks = json!({"subject": "receipt", "path": ["steps", 0, "status"], "equals": "committed"});
+    neri_walks("beyond-working-out", 200, 200, false, &[([-20, 15], refusal), ([-15, -40], walks)]);
+    let crowd = Crowd { mud: 100, ..Crowd::new(&OPEN_GROUND) };
+    crowd.goes_to("beyond-working-out-crowd", [40.0, 0.0], json!([refused(1, told), committed(2)]), |_| ());
 }
