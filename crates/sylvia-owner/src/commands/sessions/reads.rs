@@ -26,9 +26,8 @@ params! { pub(crate) struct DisplayChanges { campaign_id: String, session_id: St
 /// holds the campaign's work, which turns the player's buttons off (`busy`), and the
 /// session loop's live parts of the history read, which the page takes from here.
 pub(crate) async fn handle_display_changes(ctx: &DispatchContext, p: DisplayChanges) -> CodedResult<Json> {
-    let work = &ctx.store.lanes().work;
     // Before the counters: the end of a hold moves the count, so one that ends in between is still seen.
-    let busy = work.count(&p.campaign_id) != 0 || work.ensure_not_transitioning(&p.campaign_id).is_err();
+    let busy = ctx.store.lanes().work.busy(&p.campaign_id);
     // Before the live parts: a change after this read shows at the next check.
     let changes = sylvia_store::display_changes::display_changes();
     let session_loop = &ctx.campaign_loop;
@@ -185,4 +184,50 @@ pub(crate) async fn handle_narration_attempt_status(
     let mut reply = JsonMap::new();
     reply.insert("status".into(), status.into());
     Ok(Json::Object(reply))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The player's buttons come back when `busy` turns false, whichever of the two held them.
+    #[tokio::test]
+    async fn a_campaign_is_busy_while_work_or_a_transition_holds_it() {
+        let folder = std::env::temp_dir().join(format!("sylvia-page-busy-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        let database = folder.join("authority.sqlite3");
+        let (store, thread) = sylvia_store::StoreHandle::spawn(move || {
+            sylvia_store::AuthorityStore::open_for_application_owner(&database, None)
+        })
+        .unwrap();
+        let work = store.lanes().work.clone();
+        let bundled = std::sync::Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
+            sylvia_app::bundled_packages::BundledSources::from_repository_root(&crate::util::source_root()),
+        ));
+        let context = DispatchContext::new("owner".into(), folder.clone(), store, bundled);
+        let busy = async |campaign: &str| {
+            let asked = DisplayChanges { campaign_id: campaign.into(), session_id: "session".into() };
+            handle_display_changes(&context, asked).await.unwrap()["busy"].clone()
+        };
+        let begin =
+            || work.begin("campaign", || async { Ok(sylvia_domain::authority::LifecycleState::Active) });
+
+        assert_eq!(busy("campaign").await, false, "at rest");
+        let (first, second) = (begin().await.unwrap(), begin().await.unwrap());
+        assert_eq!(busy("campaign").await, true, "while work is registered");
+        assert_eq!(busy("another").await, false, "only the campaign the work is on");
+        drop(first);
+        assert_eq!(busy("campaign").await, true, "until the last of it is over");
+        drop(second);
+        assert_eq!(busy("campaign").await, false, "after it");
+        let transition = work.reserve_transition("campaign").await.unwrap();
+        assert_eq!(busy("campaign").await, true, "during a transition");
+        drop(transition);
+        assert_eq!(busy("campaign").await, false, "after the transition");
+
+        drop(context);
+        tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
+        let _ = std::fs::remove_dir_all(&folder);
+    }
 }

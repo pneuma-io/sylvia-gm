@@ -41,9 +41,8 @@ pub(crate) fn display_changes(
     response: Option<&Response>,
     campaign_id: &str,
 ) -> CodedResult<Json> {
-    let work = &host.store.lanes().work;
     // Before the counters, as the owner reads it.
-    let busy = work.count(campaign_id) != 0 || work.ensure_not_transitioning(campaign_id).is_err();
+    let busy = host.store.lanes().work.busy(campaign_id);
     let changes = sylvia_store::display_changes::display_changes();
     Ok(json!({
         "epoch": changes.epoch,
