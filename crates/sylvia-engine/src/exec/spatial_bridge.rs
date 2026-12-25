@@ -71,8 +71,8 @@ pub struct SpatialBridge {
     effects_unavailable: bool,
 }
 
-/// What the spatial part held when an `attempt` step began. Its engines follow the scene in package
-/// state, so they need no copy.
+/// What the spatial part held when an `attempt` step began, all but its engines: a map only ever moves
+/// on to a later revision, so going back means building them again from the saved scene.
 pub struct HeldSpatial {
     recorded: HashSet<(String, String)>,
     private: HashSet<String>,
@@ -134,6 +134,7 @@ impl SpatialBridge {
     /// Goes back to what it held then: what was shown and proved since is gone with the steps that
     /// asked for it.
     pub(super) fn put_back(&mut self, held: HeldSpatial) {
+        self.engines.clear();
         self.recorded = held.recorded;
         self.private = held.private;
         self.evidence.truncate(held.evidence);

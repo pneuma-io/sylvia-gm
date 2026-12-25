@@ -244,6 +244,8 @@ pub struct Held {
     combat: Dict,
     participants: Dict,
     spatial: super::spatial_bridge::HeldSpatial,
+    /// The fight as a bridge around the one that made this shows it, when that one keeps its own.
+    pub shown_combat: Option<Dict>,
 }
 
 #[derive(Debug)]
@@ -562,6 +564,7 @@ impl StateBridge for MemoryStateBridge {
             combat: self.combat.clone(),
             participants: self.participants.clone(),
             spatial: self.spatial.hold(),
+            shown_combat: None,
         })
     }
 
