@@ -8235,12 +8235,12 @@ fn defense_is_used() {
 /// An Order's armor training: its `class` casts in `armor`, which stops a spell for the untrained. Healing
 /// Word gives back 2 + 2 + 3 Hit Points.
 fn an_orders_armor_is_worn(class: &str, armor: &str) {
-    let (character, state) = starter_with(class, "bram", |_, state| {
-        state["hp"] = json!(1);
+    let (character, mut state) = starter_with(class, "bram", |_, state| {
         state["inventory"].as_array_mut().unwrap().push(json!(armor));
         state["inventory_quantities"][armor] = json!(1);
         state["worn_armor"] = json!({"armor_type": armor, "inventory_item": armor, "magic_bonus": 0});
     });
+    state["hp"] = json!(1);
     let mut opening = bram_meets_the_wolf();
     opening.push(json!({"kind": "narration", "text": "The wolf bares its teeth."}));
     let result = play(json!({
