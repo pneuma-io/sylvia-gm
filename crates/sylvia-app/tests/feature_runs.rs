@@ -190,6 +190,23 @@ fn any_of_several_holders_gives_a_feature_once() {
     assert_eq!((&too_new["bonus"], &too_new["reroll_ones"]), (&json!(0), &json!(false)));
 }
 
+/// A trade's guild is looked up by the trade. A courier of another trade, of no guild, or whose
+/// sheet is older than guilds, has none, and every errand still runs.
+#[test]
+fn a_lookup_that_finds_nothing_is_a_feature_not_held() {
+    let because = |guilds: Option<Json>| {
+        let mut night = Night::of(&lampwright(4), &json!([])).by_day();
+        if let Some(guilds) = guilds {
+            night.sheets["ann"]["guilds"] = guilds;
+        }
+        night.errand("search")["because"].clone()
+    };
+    assert_eq!(because(Some(json!({"lampwright": "night_watch"}))), json!(["The Watch's Ear"]));
+    for guilds in [None, Some(json!(null)), Some(json!({})), Some(json!({"runner": "night_watch"}))] {
+        assert_eq!(because(guilds.clone()), json!([]), "{guilds:?}");
+    }
+}
+
 #[test]
 fn several_features_changes_combine_as_the_moment_declares() {
     let mut night = Night::of(
@@ -289,9 +306,11 @@ fn every_declared_feature_speaks_when_its_holder_reaches_its_moment() {
             let (trades, knacks) = match by.source.as_str() {
                 "trade" => (json!([{"id": by.id, "rank": by.level.unwrap_or(1)}]), json!([])),
                 "knack" => (json!([]), json!([by.id])),
+                "guild" => (lampwright(by.level.unwrap_or(1)), json!([])),
                 other => panic!("no holder is made through '{other}'"),
             };
-            let night = Night::of(&trades, &knacks);
+            let mut night = Night::of(&trades, &knacks);
+            night.sheets["ann"]["guilds"] = json!({"lampwright": by.id});
             let heard = ["deliver", "search", "sneak"].iter().any(|errand| {
                 let because = night.errand(errand)["because"].clone();
                 because.as_array().unwrap().contains(&json!(feature.label))

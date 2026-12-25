@@ -14,8 +14,8 @@ use std::collections::BTreeMap;
 use super::bridge::StateBridge;
 use super::context::ExecutionContext;
 use super::error::ExecError;
-use crate::expr::ops;
 use crate::expr::value::{numeric, numeric_cmp, Dict, Value};
+use crate::expr::{ops, EvalError};
 use crate::ruleset::character_features::{
     self, CharacterFeatures, Combine, HeldBy, Moment, Source, LEVEL, MOMENT_STEP, RECORD_ROOT, ROW, SAID,
     SECTION,
@@ -188,8 +188,13 @@ fn meets(by: &HeldBy, held: &Held) -> Option<i64> {
 
 /// The rows of one source. Anything but a list or null is the declaration's mistake.
 fn rows_held(source: &Source, ctx: &mut ExecutionContext<'_>) -> Result<Held, ExecError> {
-    let evaluate = |expression: &str, ctx: &ExecutionContext<'_>| {
-        ctx.with_eval(|eval| crate::expr::evaluate_expression(expression, eval))
+    // A lookup by the row (`actor.data.guilds[row.id]`) finds nothing for a holder who has no such
+    // entry: they don't have it, and no tool may fail over it.
+    let evaluate = |expression: &str, ctx: &ExecutionContext<'_>| match ctx
+        .with_eval(|eval| crate::expr::evaluate_expression(expression, eval))
+    {
+        Err(EvalError::Expression(error)) if error.found_nothing() => Ok(Value::None),
+        other => other,
     };
     let rows = match evaluate(&source.from, ctx)? {
         Value::None => return Ok(Vec::new()),

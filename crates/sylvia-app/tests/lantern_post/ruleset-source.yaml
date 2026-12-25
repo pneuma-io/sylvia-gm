@@ -36,6 +36,7 @@ character_features:
   sources:
     trade: {from: actor.data.trades, id: row.id, level: row.rank, names: trades}
     knack: {from: actor_state.knacks, id: row, names: knacks}
+    guild: {from: actor.data.trades, id: 'actor.data.guilds[row.id]', level: row.rank}
   moments:
     errand_roll:
       gives:
@@ -70,6 +71,10 @@ character_features:
       label: Friends in Town
       held_by: {trade: runner}
       answers: {at: errand_roll, changes: {help: definitions.trades.runner.friends}}
+    watchs_ear:
+      label: The Watch's Ear
+      held_by: {guild: night_watch, level: 4}
+      answers: {at: errand_roll, when: errand == 'search', changes: {help: "'The night watch'"}}
 action_guarantees:
   format: 1
 mechanic_families:
@@ -238,6 +243,7 @@ participant_artifacts:
             id: {type: string}
             rank: {type: integer}
           additionalProperties: false
+      guilds: {type: object, additionalProperties: {type: string}}
     additionalProperties: false
   entity_kind: courier
   entity_state_schema:

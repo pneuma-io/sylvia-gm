@@ -319,11 +319,11 @@ fn field_access(segments: &[(String, Option<Box<Node>>)], ctx: &EvalContext<'_>)
                 }
             }
             other => {
-                return Err(expression_error(format!(
-                    "Cannot index into {} ({})",
-                    other.type_name(),
-                    other.repr()
-                )))
+                let message = format!("Cannot index into {} ({})", other.type_name(), other.repr());
+                return Err(EvalError::Expression(match other {
+                    Value::None => ExpressionError::null_indexed(message),
+                    _ => ExpressionError::new(message),
+                }));
             }
         };
     }

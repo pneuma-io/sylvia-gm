@@ -10,6 +10,8 @@ pub enum ExpressionErrorKind {
     Expression,
     /// A field path could not be resolved.
     FieldNotFound,
+    /// A lookup in a map or list that is null.
+    NullIndexed,
 }
 
 /// An expression parse or evaluation error.
@@ -49,6 +51,16 @@ impl ExpressionError {
         Self::build(message.into(), String::new(), -1, ExpressionErrorKind::FieldNotFound)
     }
 
+    pub fn null_indexed(message: impl Into<String>) -> Self {
+        Self::build(message.into(), String::new(), -1, ExpressionErrorKind::NullIndexed)
+    }
+
+    /// Whether this is a lookup that found nothing: no such key, no such position, or no map or
+    /// list to look in.
+    pub const fn found_nothing(&self) -> bool {
+        matches!(self.kind, ExpressionErrorKind::FieldNotFound | ExpressionErrorKind::NullIndexed)
+    }
+
     fn build(message: String, expr: String, position: i64, kind: ExpressionErrorKind) -> Self {
         let message = if !expr.is_empty() && position >= 0 {
             format!("{message} at position {position} in '{expr}'")
@@ -62,7 +74,7 @@ impl ExpressionError {
 
     pub const fn class_name(&self) -> &'static str {
         match self.kind {
-            ExpressionErrorKind::Expression => "ExpressionError",
+            ExpressionErrorKind::Expression | ExpressionErrorKind::NullIndexed => "ExpressionError",
             ExpressionErrorKind::FieldNotFound => "FieldNotFoundError",
         }
     }
