@@ -2130,24 +2130,22 @@
   function capitalized(text) {
     return text ? text.charAt(0).toUpperCase() + text.slice(1) : text;
   }
-  // What the last Queue press added, in the panel where the player pressed it, while the queue
-  // still holds steps that haven't run, with a way to the queue wherever it sits.
-  /** @param {string} surfaceId */
-  function queueNoteMarkup(surfaceId) {
+  // The step a Queue press added, while it waits in the queue, with a way to the queue wherever it
+  // sits: in the panel where the player pressed it, and on the map whichever panel or tile queued it.
+  // The words of the press are used only for the step that press added, so the line never names a
+  // step that has run.
+  /** @param {JsonRecord} surface */
+  function queueNoteMarkup(surface) {
+    const queue = state.actionSequence?.session_id === state.activeSessionId ? state.actionSequence : null;
+    const waiting = (queue?.steps || []).filter((/** @type {JsonRecord} */ step) => step.status === 'pending');
     const note = state.queueNote;
-    const waiting = (state.actionSequence?.steps || []).filter(
-      (/** @type {JsonRecord} */ step) => step.status === 'pending',
-    ).length;
-    if (
-      !note ||
-      note.sessionId !== state.activeSessionId ||
-      note.surfaceId !== surfaceId ||
-      !waiting ||
-      window.__sylviaPanelContext
-    )
+    const pressed = waiting.some((/** @type {JsonRecord} */ step) => step.step_id === note?.operationId);
+    const onMap = ['tactical_grid', 'coordinate_map'].includes(surface.renderer);
+    if (!waiting.length || window.__sylviaPanelContext || !(onMap || (pressed && note.surfaceId === surface.id)))
       return '';
+    const text = pressed ? note.text : `Queued ${queuedStepName(waiting.at(-1), null)}`;
     return (
-      `<div class="map-queue-note" role="status"><span>${escapeHtml(note.text)} · ${waiting} waiting in the queue.</span>` +
+      `<div class="map-queue-note" role="status"><span>${escapeHtml(text)} · ${waiting.length} waiting in the queue.</span>` +
       `<button type="button" class="btn btn-secondary btn-sm" data-show-queue>Show queue</button></div>`
     );
   }
@@ -3236,9 +3234,10 @@
             : '') +
           `</span>` +
           `<button type="button" class="btn btn-primary ruleset-panel-action" data-panel-action-id="${escapeHtml(selectedAction.id)}" ` +
-          `${panelActionState(surface, selectedAction)}>${sequenceModeActive() ? 'Queue' : 'Commit'} ${escapeHtml(mapCommitLabel(surface, selectedAction))}</button></div>` +
-          queueNoteMarkup(surface.id)
+          `${panelActionState(surface, selectedAction)}>${sequenceModeActive() ? 'Queue' : 'Commit'} ${escapeHtml(mapCommitLabel(surface, selectedAction))}</button></div>`
         : '';
+    // Said on the map with or without an action chosen there.
+    const queueNote = mapSurface ? queueNoteMarkup(surface) : '';
     return (
       `<section class="ruleset-panel ${surface.id === ACTION_QUEUE_PANEL_ID ? 'ruleset-queue-panel' : ''} ${['tactical_grid', 'coordinate_map'].includes(surface.renderer) ? 'ruleset-map-panel' : surface.renderer === 'party' ? 'ruleset-roster-panel' : surface.renderer === 'unit_list' ? 'ruleset-character-panel' : ''}" data-panel-id="${escapeHtml(surface.id)}" ` +
       `data-panel-widget="${escapeHtml(panelWidget(surface.renderer).style)}" style="min-height:${minimum}px"><div>${header}` +
@@ -3257,10 +3256,10 @@
                     .join('')}</span>`
                 : '',
             )
-          : content + queueNoteMarkup(surface.id)
+          : content + queueNoteMarkup(surface)
       }</div>` +
       (mapSurface
-        ? `<div class="map-command-deck">${mapSpellRow(surface)}<div class="map-command-row">${mapActionPalette(surface)}${actions}${content.includes('<!--map-turn-end-->') ? '' : contextual}</div>${commit}</div>`
+        ? `<div class="map-command-deck">${mapSpellRow(surface)}<div class="map-command-row">${mapActionPalette(surface)}${actions}${content.includes('<!--map-turn-end-->') ? '' : contextual}</div>${commit}${queueNote}</div>`
         : actions
           ? `<div class="ruleset-panel-actions contextual-action-bar" aria-label="Available actions">${actions}</div>`
           : '') +
@@ -3677,6 +3676,16 @@
               operation_id: `panel-${crypto.randomUUID()}`,
               selection,
             };
+            // Said before the step is saved: the panels are drawn again as soon as it is.
+            // A feature tile is named by its name alone, not with the uses left beside it.
+            const named = button.querySelector?.('.feature-name')?.textContent?.trim() || button.textContent?.trim();
+            state.queueNote = {
+              operationId: command.operation_id,
+              surfaceId: surface.id,
+              text: ['tactical_grid', 'coordinate_map'].includes(surface.renderer)
+                ? `Queued ${mapCommitLabel(surface, action)}`
+                : button.dataset.queueNote || `Queued ${named || action.label || action.id}`,
+            };
             if (window.__sylviaPanelContext) await state.bridge.queue_panel_action(command);
             else
               await appendQueuedAction(
@@ -3687,15 +3696,6 @@
                 },
                 { flush: action.response_policy === 'automatic' },
               );
-            // A feature tile is named by its name alone, not with the uses left beside it.
-            const named = button.querySelector?.('.feature-name')?.textContent?.trim() || button.textContent?.trim();
-            state.queueNote = {
-              sessionId,
-              surfaceId: surface.id,
-              text: ['tactical_grid', 'coordinate_map'].includes(surface.renderer)
-                ? `Queued ${mapCommitLabel(surface, action)}`
-                : button.dataset.queueNote || `Queued ${named || action.label || action.id}`,
-            };
             return;
           }
           // Streamed mechanics can advance after the last full campaign refresh.

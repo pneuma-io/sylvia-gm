@@ -627,6 +627,12 @@ test('click-through basic play: a caster and a martial character each play a who
       /Queued a switch to the Ranged set · 1 waiting in the queue/,
       'the Inventory says what is queued',
     );
+    // The map says the same.
+    await comes(
+      () => mapPanel(page).locator('.map-queue-note').innerText(),
+      /Queued a switch to the Ranged set · 1 waiting/,
+      'the map says what is queued',
+    );
     await page.waitForFunction(
       () =>
         document.querySelector('[data-panel-id="dnd-inventory"] [data-equipment-row="ranged"] [data-panel-action-id]')
