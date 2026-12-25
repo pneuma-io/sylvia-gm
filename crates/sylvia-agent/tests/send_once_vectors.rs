@@ -952,6 +952,50 @@ fn a_journal_that_lacks_an_earlier_message_starts_again() {
     }
 }
 
+/// A campaign saved while the calls of a reply that ended at a question were left out, with the message
+/// itself kept because the Game Master had written words first, or in a reply to the player's own action,
+/// which has no message. The next request starts the journal again with those calls in their place.
+#[test]
+fn a_journal_that_lacks_an_earlier_call_starts_again() {
+    let [first, second, third] =
+        [1, 2, 3].map(|turn| exchange(&format!("user:message-{turn}"), &format!("call-{turn}")));
+    let words = Tagged::with(
+        map(json!({"role": "assistant", "content": "The table waits."})),
+        LEDGER_KEY,
+        json!("narration:message-1"),
+    );
+    // What the conversation holds, and which of it was left out.
+    let after_words = [&first[..], std::slice::from_ref(&words), &second[..]].concat();
+    let own_action = [&first[..], &second[1..], &third[..]].concat();
+    for (name, whole, left_out) in [("after words", after_words, 1..3), ("own action", own_action, 3..5)] {
+        for (transport, mut route) in routes() {
+            let name = format!("{name}, {transport}");
+            let fixed: Vec<Tagged> = canonical(0);
+            let mut saved = whole.clone();
+            saved.drain(left_out.clone());
+            route.request_with(
+                "context-1",
+                &fixed.iter().chain(&saved).cloned().collect::<Vec<_>>(),
+                &catalog(),
+            );
+            let whole: Vec<Tagged> = fixed.iter().chain(&whole).cloned().collect();
+            let repaired = route.request_with("context-1", &whole, &catalog());
+            assert_eq!(reset_of(&repaired), Some("message_restored"), "{name}");
+            let next: Vec<Tagged> =
+                whole.iter().cloned().chain(exchange("user:message-4", "call-4")).collect();
+            let after = route.request_with("context-1", &next, &catalog());
+            assert_eq!(reset_of(&after), None, "{name}");
+            let sent: Vec<&str> = after
+                .state
+                .entries
+                .iter()
+                .filter_map(|entry| entry["m"]["tool_calls"][0]["id"].as_str())
+                .collect();
+            assert!(sent.is_sorted() && sent.first() == Some(&"call-1"), "{name}: {sent:?}");
+        }
+    }
+}
+
 /// A model that used one call id twice after the same message, in a reply that then failed: the retry
 /// carries only the first of the calls, and the journal goes on as it was.
 #[test]

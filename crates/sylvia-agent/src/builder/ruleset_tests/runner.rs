@@ -757,7 +757,10 @@ async fn play_turn(
     if flag(step, "retry") {
         return play_retry(context, index, &scripted, &adapter, played).await;
     }
-    let user_text = if responding {
+    // `opening` (Sylvia's own scenarios): the Game Master opens the campaign, before the player has said
+    // anything.
+    let opening = flag(step, "opening");
+    let user_text = if responding || opening {
         String::new()
     } else {
         required(step, "message")?.as_str().unwrap_or_default().to_owned()
@@ -769,8 +772,11 @@ async fn play_turn(
         format!("scenario-message-{index}"),
         user_text,
     );
-    request.input_kind =
-        if responding { SessionInputKind::PlayerActionResponse } else { SessionInputKind::User };
+    request.input_kind = match (responding, opening) {
+        (true, _) => SessionInputKind::PlayerActionResponse,
+        (false, true) => SessionInputKind::CampaignStart,
+        (false, false) => SessionInputKind::User,
+    };
     request.player_action_id = player_action_id;
     request.automatic_response = automatic;
     // `level_up_choice` (Sylvia's own scenarios): the player sends the story's level-up card, whose

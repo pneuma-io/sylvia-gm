@@ -10,7 +10,7 @@ use super::context::{
     canonical_player_narration as canonical_player_narration_of, saved_action_sequence_results,
     ProviderSessionAdapter, SessionProviderInput,
 };
-use super::question_replies::{finished_attempts, of_a_finished_reply, UnansweredRound};
+use super::question_replies::{Replies, UnansweredRound};
 use super::tagged::{Tagged, HOST_RECORD_KEY, LEDGER_KEY, STABLE_KEY};
 use super::texts::{
     campaign_opening_task_message, changes_outside_play_text, context_contract_update_message,
@@ -348,7 +348,7 @@ impl ProviderSessionAdapter {
 
         type Key = (String, String);
         // A reply that ended at a question from the rules is as finished as one that ended in words.
-        let finished = finished_attempts(&selected);
+        let replies = Replies::of(&selected);
         let mut of_finished: HashSet<Key> = HashSet::new();
         let mut tool_calls_by_inference: Vec<(Key, i64, JsonMap)> = Vec::new();
         let mut native_requirements: HashMap<Key, Json> = HashMap::new();
@@ -448,7 +448,7 @@ impl ProviderSessionAdapter {
                     {
                         normalized.insert("content".into(), Json::Null);
                     }
-                    if of_a_finished_reply(message, &finished) {
+                    if replies.finished(message) {
                         of_finished.insert(key.clone());
                     }
                     if !invalid_historical.contains(&key) {
@@ -565,16 +565,8 @@ impl ProviderSessionAdapter {
         let mut lifecycle_controls: Vec<JsonMap> = Vec::new();
         let mut steering_messages: Vec<Tagged> = Vec::new();
         let mut recent_dialogue: Vec<Tagged> = Vec::new();
-        let mut narration_by_attempt: HashMap<String, Vec<String>> = HashMap::new();
-        for record in &canonical_narration {
-            if let (Some(Json::String(attempt_id)), Some(Json::String(text))) =
-                (record.get("attempt_id"), record.get("text"))
-            {
-                if !attempt_id.is_empty() && !text.is_empty() {
-                    narration_by_attempt.entry(attempt_id.clone()).or_default().push(text.clone());
-                }
-            }
-        }
+        let answered = replies.answered();
+        let words = replies.words(&canonical_narration);
         let historical_dialogue: Vec<&SessionMessage> = selected
             .iter()
             .copied()
@@ -657,7 +649,11 @@ impl ProviderSessionAdapter {
             // them. Moved ahead of the dialogue, they would read as new to the context ledger,
             // which knows an exchange by what it follows, and be sent a second time.
             if historical_basis_ids.contains(&id) {
-                recent_dialogue.extend(plain_all(historical_tools_by_basis.get(id)));
+                let calls: Vec<Tagged> = plain_all(historical_tools_by_basis.get(id)).collect();
+                if answered.contains(id) && !words.contains_key(id) {
+                    wordless += gm_messages(&calls);
+                }
+                recent_dialogue.extend(calls);
             }
             if recent_history_ids.contains(id) {
                 let text = if message.kind() == SessionMessageKind::User {
@@ -690,13 +686,8 @@ impl ProviderSessionAdapter {
                             recent_dialogue.extend(plain_all(historical_tools_by_basis.get(id)));
                         }
                     } else if !skip && message.kind() == SessionMessageKind::User {
-                        let attempt = content.get("attempt_id").and_then(Json::as_str);
-                        let parts = attempt
-                            .and_then(|attempt| narration_by_attempt.get(attempt))
-                            .cloned()
-                            .unwrap_or_default();
-                        if !parts.is_empty() || attempt.is_some_and(|attempt| finished.contains(attempt)) {
-                            let narration = parts.concat();
+                        let narration = words.get(id).cloned().unwrap_or_default();
+                        if !narration.is_empty() || answered.contains(id) {
                             recent_dialogue.push(identity(json_message("user", &text), format!("user:{id}")));
                             let calls: Vec<Tagged> = plain_all(historical_tools_by_basis.get(id)).collect();
                             if narration.is_empty() {

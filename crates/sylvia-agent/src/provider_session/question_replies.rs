@@ -37,24 +37,67 @@ fn text<'a>(content: &'a JsonMap, key: &str) -> Option<&'a str> {
     content.get(key).and_then(Json::as_str)
 }
 
-/// The replies that ended as they should, by attempt: with narration, or at a question from the rules.
-/// An interrupted reply is not among them.
-pub(super) fn finished_attempts<'a>(messages: &[&'a SessionMessage]) -> HashSet<&'a str> {
-    messages
-        .iter()
-        .filter(|message| {
-            message.kind() == SessionMessageKind::Evidence
-                && message.content_kind() == Some(ContentKind::GmTurnActivity)
-                && text(message.content(), "activity") == Some("turn_completed")
-        })
-        .filter_map(|message| text(message.content(), "attempt_id"))
-        .collect()
+/// The Game Master's replies as saved: which message each one answers, and which are finished. A Retry
+/// answers the message whose reply failed, under an attempt of its own.
+#[derive(Default)]
+pub(super) struct Replies<'a> {
+    /// The message, opening or player's action behind each attempt.
+    answers: HashMap<&'a str, &'a str>,
+    /// The attempts that ended as they should: with narration, or at a question from the rules. An
+    /// interrupted reply is not among them.
+    finished: HashSet<&'a str>,
 }
 
-/// Whether the reply that saved `evidence` is one of `finished`.
-pub(super) fn of_a_finished_reply(evidence: &SessionMessage, finished: &HashSet<&str>) -> bool {
-    let activity = evidence.content().get("activity").and_then(Json::as_object);
-    activity.and_then(|activity| text(activity, "attempt_id")).is_some_and(|id| finished.contains(id))
+impl<'a> Replies<'a> {
+    pub(super) fn of(messages: &[&'a SessionMessage]) -> Self {
+        let mut replies = Self::default();
+        for message in messages {
+            let content = message.content();
+            let Some(attempt) = text(content, "attempt_id") else { continue };
+            let ended = matches!(text(content, "activity"), Some("turn_completed" | "campaign_opened"));
+            let answers = match (message.kind(), message.content_kind()) {
+                (SessionMessageKind::User, _) => Some(message.message_id()),
+                (SessionMessageKind::Evidence, Some(ContentKind::GmTurnActivity)) if ended => {
+                    replies.finished.insert(attempt);
+                    text(content, "basis_message_id")
+                }
+                (SessionMessageKind::Evidence, Some(ContentKind::SessionAttemptTerminal)) => {
+                    text(content, "message_id")
+                }
+                _ => None,
+            };
+            if let Some(answers) = answers {
+                replies.answers.insert(attempt, answers);
+            }
+        }
+        replies
+    }
+
+    /// Whether the reply that saved `evidence` is finished.
+    pub(super) fn finished(&self, evidence: &SessionMessage) -> bool {
+        let activity = evidence.content().get("activity").and_then(Json::as_object);
+        activity
+            .and_then(|activity| text(activity, "attempt_id"))
+            .is_some_and(|attempt| self.finished.contains(attempt))
+    }
+
+    /// The messages, openings and player's actions with a finished reply.
+    pub(super) fn answered(&self) -> HashSet<&'a str> {
+        self.finished.iter().filter_map(|attempt| self.answers.get(attempt).copied()).collect()
+    }
+
+    /// The words the player read in answer to each message, in order: those of a reply that failed and
+    /// those of its Retry are one answer.
+    pub(super) fn words(&self, narration: &[JsonMap]) -> HashMap<&'a str, String> {
+        let mut words: HashMap<&'a str, String> = HashMap::new();
+        for record in narration {
+            let message = text(record, "attempt_id").and_then(|attempt| self.answers.get(attempt));
+            if let (Some(&message), Some(said)) = (message, text(record, "text")) {
+                words.entry(message).or_default().push_str(said);
+            }
+        }
+        words
+    }
 }
 
 /// The action each call of `rounds` started, by inference and call.

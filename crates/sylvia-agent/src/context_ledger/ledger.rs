@@ -175,13 +175,25 @@ fn repeats_an_exchange(entries: &[JsonMap], keys: &HashSet<&String>) -> bool {
     })
 }
 
-/// Whether the journal holds a later message of the player's and lacks an earlier one. Added now, the
-/// earlier one would read as said last.
-fn lacks_an_earlier_message(journaled: &[Json], keys: &[String]) -> bool {
-    let players = |key: &&String| key.starts_with("user:");
-    let held = |key: &String| journaled.iter().any(|seen| seen.as_str() == Some(key));
-    let mut after_a_gap = keys.iter().filter(players).skip_while(|key| held(key));
-    after_a_gap.any(held)
+/// Whether the journal lacks a message of the player's or a call of the Game Master's from before
+/// something it holds. Added now, it would read as said or done last. A call the journal holds under a
+/// key the conversation no longer has is not lacking, only moved ([`repeats_an_exchange`]).
+fn lacks_an_earlier_part(journaled: &[Json], keys: &[String]) -> bool {
+    let held: HashSet<&str> = journaled.iter().filter_map(Json::as_str).collect();
+    let current: HashSet<&str> = keys.iter().map(String::as_str).collect();
+    let calls = |key: &str| key.rsplit_once('@').map(|(calls, _)| calls.to_owned());
+    let moved = |key: &str| {
+        let mut others = held.iter().filter(|other| other.starts_with("calls:") && !current.contains(*other));
+        others.any(|other| calls(other) == calls(key))
+    };
+    let lacking = |key: &str| {
+        !held.contains(key) && (key.starts_with("user:") || (key.starts_with("calls:") && !moved(key)))
+    };
+    let said_or_done = |key: &str| {
+        key.starts_with("calls:") || IDENTITY_PREFIXES.iter().any(|prefix| key.starts_with(prefix))
+    };
+    let mut from_the_gap = keys.iter().map(String::as_str).skip_while(|key| !lacking(key));
+    from_the_gap.any(|key| said_or_done(key) && held.contains(key))
 }
 
 fn entry_message(entry: &JsonMap) -> &JsonMap {
@@ -539,8 +551,9 @@ impl ContextLedger {
             journaled.clear();
             reset = Some("identity_missing".into());
         }
-        if lacks_an_earlier_message(&journaled, &keys) {
-            // A journal saved when a message whose reply ended at a question was left out.
+        if lacks_an_earlier_part(&journaled, &keys) {
+            // A journal saved when a message whose reply was retried, or the calls of a reply that ended
+            // at a question, were left out.
             state = JournalState::fresh(&epoch, Json::from(journal_int(&state.generation)? + 1));
             journaled.clear();
             reset = Some("message_restored".into());
