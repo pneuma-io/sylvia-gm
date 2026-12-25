@@ -78259,7 +78259,7 @@ tools:
   flee_srd_turned_creature:
     description: Runs a turned creature as far from the character who turned it as its movement allows,
       at the start of its turn and again when a Reaction that paused it is settled. Exports _flee_row,
-      the turn card's row for it, or null when it isn't turned.
+      the turn card's row for it, or null when it isn't turned or the player's map doesn't show it.
     effects:
     - set:
         field: _flee_row
@@ -78306,12 +78306,25 @@ tools:
             field: target_state.movement_remaining
             value: 0
       - set:
+          field: _flee_shown
+          value: false
+      - for_each:
+          collection: state.spatial_scene.entities
+          as: _flee_token
+          do:
+          - set:
+              field: _flee_shown
+              value: true
+            condition: _flee_token.active == true and _flee_token.metadata.participant_ref == _target_state_id
+              and _flee_token.metadata.player != null
+      - set:
           field: _flee_row
           value:
             label: "'Turned'"
             value: if(_away_free != true, 'It tries to run, but can’t move.', if(_away_distance > 0, 'It runs
               ' + text(floor(_away_distance + 0.5)) + ' feet away.', if(state.pending_srd_movement != null,
               'It starts to run.', 'It has nowhere farther to run.')))
+        condition: _flee_shown == true
     metadata:
       category: internal
       visible_to_player: false
@@ -372714,8 +372727,6 @@ tools:
       - call: flee_srd_turned_creature
         params:
           target_state: '{combat.active_actor}'
-        export_context:
-          _flee_row: _flee_row
     metadata:
       category: combat
       model_behavior: required_ruleset_decision

@@ -53,7 +53,8 @@
 //!
 //! `plays/beside_the_book.json` holds plays of what the book has no number for, each with its
 //! `class` and `situation`. `"field"` there is the map: its size, `min` to `max`, its `walls`, its
-//! still `water` and the `hard` ground a spell leaves, each a box of the same two corners.
+//! still `water` and the `hard` ground a spell leaves, each a box of the same two corners. With
+//! `"not_on_the_map": true` the player's map doesn't show the other creature.
 
 use super::*;
 
@@ -463,6 +464,9 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
         let (other, kind) = if ally.is_some() { (ALLY, "humanoid") } else { ("wolf-1", "beast") };
         let there = [play_of_it["at"].as_f64().unwrap_or(5.0), 0.0, 0.0];
         let mut bodies = vec![body(HERO, [0.0, 0.0, 0.0], "humanoid"), body(other, there, kind)];
+        if play_of_it["not_on_the_map"] == json!(true) {
+            bodies[1]["metadata"]["player"] = J::Null;
+        }
         let creature = |block: &J| {
             let mut creature = sturdy_wolf();
             for (field, value) in block.as_object().into_iter().flatten().filter(|(field, _)| *field != "at")

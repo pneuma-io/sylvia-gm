@@ -50,6 +50,105 @@
       ]
      },
      {
+      "at": "answered.card.details.0.label",
+      "equals": "Turned"
+     },
+     {
+      "at": "answered.card.details.0.value",
+      "equals": "It runs 40 feet away."
+     },
+     {
+      "at": "map.entities.1.position",
+      "equals": [
+       50.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "at": "wolf.movement_remaining",
+      "equals": 0
+     }
+    ]
+   },
+   {
+    "do": [
+     {
+      "ends_the_turn": true
+     },
+     {
+      "ends_the_turn": true
+     }
+    ],
+    "shows": [
+     {
+      "at": "map.entities.1.position",
+      "equals": [
+       90.0,
+       0.0,
+       0.0
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "turn_undead/not-on-the-map": {
+  "situation": "The player's map doesn't show a turned Zombie: it runs all the same, and no card says so.",
+  "class": "cleric",
+  "hero": {
+   "level": 2,
+   "abilities": {
+    "wisdom": 16
+   },
+   "pools": {
+    "channel_divinity": [
+     2,
+     2
+    ]
+   }
+  },
+  "fight": true,
+  "not_on_the_map": true,
+  "wolf": {
+   "name": "Zombie",
+   "creature_type": "undead",
+   "wisdom_save": 0
+  },
+  "at": 10,
+  "rolls": [
+   [
+    20,
+    2
+   ]
+  ],
+  "steps": [
+   {
+    "do": [
+     {
+      "use": "turn_undead"
+     },
+     {
+      "ends_the_turn": true
+     }
+    ],
+    "shows": [
+     {
+      "at": "did.0.status",
+      "equals": "action_committed"
+     },
+     {
+      "at": "wolf.conditions",
+      "equals": [
+       "frightened",
+       "incapacitated"
+      ]
+     },
+     {
+      "at": "answered.context._turn_effect_rows",
+      "equals": []
+     },
+     {
       "at": "map.entities.1.position",
       "equals": [
        50.0,
@@ -146,6 +245,14 @@
        "frightened",
        "incapacitated"
       ]
+     },
+     {
+      "at": "answered.card.details.0.label",
+      "equals": "Turned"
+     },
+     {
+      "at": "answered.card.details.0.value",
+      "equals": "It has nowhere farther to run."
      },
      {
       "at": "map.entities.1.position",
@@ -254,6 +361,14 @@
       "equals": "wolf-1"
      },
      {
+      "at": "answered.card.details.0.label",
+      "equals": "Turned"
+     },
+     {
+      "at": "answered.card.details.0.value",
+      "equals": "It tries to run, but can’t move."
+     },
+     {
       "at": "map.entities.1.position",
       "equals": [
        20.0,
@@ -331,6 +446,14 @@
      {
       "at": "did.2.status",
       "equals": "action_committed"
+     },
+     {
+      "at": "answered.card.details.0.label",
+      "equals": "Turned"
+     },
+     {
+      "at": "answered.card.details.0.value",
+      "equals": "It starts to run."
      },
      {
       "at": "combat.opportunity_attack_pending",
