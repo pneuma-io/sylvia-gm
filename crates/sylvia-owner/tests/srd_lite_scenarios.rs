@@ -2488,13 +2488,13 @@ fn a_second_attack_names_the_spent_action() {
 // (the second creature at a guardian, a rider with no recorded attitude, a resource nobody has),
 // and a list that names one creature several times.
 
-/// `members` of the party on a mapped field with the wolf at `wolf_at`: the fight starts, then
-/// the GM's `calls`, in one turn.
+/// `members` of the party on a mapped field with the wolf at `wolf_at`, each side in its own light: the
+/// fight starts, then the GM's `calls`, in one turn.
 fn field_turn(
     id: &str,
     members: Vec<(J, J)>,
     extra: Vec<J>,
-    wolf_at: [f64; 3],
+    (wolf_at, party_light, wolf_light): ([f64; 3], &str, &str),
     calls: Vec<J>,
     rolls: Vec<J>,
     expect: J,
@@ -2508,6 +2508,10 @@ fn field_turn(
         .collect();
     let mut wolf_body = body("wolf-1", wolf_at, "beast");
     wolf_body["metadata"]["enemy_of"] = json!(names);
+    wolf_body["metadata"]["lighting"] = json!(wolf_light);
+    for hero in &mut bodies {
+        hero["metadata"]["lighting"] = json!(party_light);
+    }
     bodies.push(wolf_body);
     let mut combatants = names.clone();
     combatants.push("wolf-1".into());
@@ -2584,7 +2588,7 @@ fn a_guardian_strikes_the_second_creature_too() {
         "guardian-strikes-the-second",
         vec![caster(2, "oren", "cleric", "wisdom", 7, &["guardian_of_faith"], &[4])],
         vec![second],
-        [40.0, 0.0, 0.0],
+        ([40.0, 0.0, 0.0], "bright", "bright"),
         vec![
             tool(
                 "begin_srd_spell_action",
@@ -2609,30 +2613,35 @@ fn a_guardian_strikes_the_second_creature_too() {
     assert!(passed(&result), "{}", said(&result));
 }
 
-/// Two beams at one wolf within 5 feet: the engine measures each creature once, however many beams
-/// go at it. The cast was refused because the wolf was listed twice.
-#[test]
-#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn every_beam_can_go_at_one_adjacent_enemy() {
-    let mut rolls: Vec<J> = [18, 12, 5].iter().map(|value| json!({"sides": 20, "value": value})).collect();
-    for _ in 0..2 {
-        // Disadvantage: the wolf is within 5 feet of the caster.
-        rolls.extend([12, 14].iter().map(|value| json!({"sides": 20, "value": value})));
-        rolls.push(json!({"sides": 10, "value": 4}));
+/// Every beam of `spell` goes at one wolf, `place` as [`field_turn`] takes it. Each rolls two d20s and keeps
+/// the higher with `advantage`, the lower without: two hit for 4 each, and a third ray misses. The rules
+/// measure each creature once; the cast was refused because the wolf was listed once for each beam.
+fn beams_at_one_wolf(id: &str, spell: &str, place: ([f64; 3], &str, &str), advantage: bool) {
+    let (class, slot, beams, damage) = match spell {
+        "eldritch_blast" => ("warlock", "cantrip", 2, rolled(10, &[4])),
+        _ => ("sorcerer", "spell_slot_2", 3, rolled(6, &[2, 2])),
+    };
+    let mut rolls = rolled(20, &[18, 12, 5]);
+    for beam in 0..beams {
+        if beam < 2 {
+            rolls.extend([rolled(20, if advantage { &[2, 14] } else { &[12, 14] }), damage.clone()].concat());
+        } else {
+            rolls.extend(rolled(20, if advantage { &[3, 2] } else { &[14, 2] }));
+        }
     }
     let result = field_turn(
-        "beams-at-one-adjacent-enemy",
+        &format!("{spell}-{id}"),
         vec![
-            caster(0, "neri", "warlock", "charisma", 5, &["eldritch_blast"], &[]),
+            caster(0, "neri", class, "charisma", 5, &[spell], &[2]),
             rift_member(2, "oren", Some("companion")),
         ],
         vec![],
-        [5.0, 0.0, 0.0],
+        place,
         vec![
             tool(
                 "begin_srd_spell_action",
-                json!({"spell": "eldritch_blast", "caster": "neri", "caster_state": "neri",
-                       "slot_resource": "cantrip", "attack_targets": ["wolf-1", "wolf-1"],
+                json!({"spell": spell, "caster": "neri", "caster_state": "neri",
+                       "slot_resource": slot, "attack_targets": vec!["wolf-1"; beams],
                        "verbal_component_available": true, "somatic_component_available": true}),
             ),
             tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
@@ -2642,6 +2651,26 @@ fn every_beam_can_go_at_one_adjacent_enemy() {
                {"subject": "state", "path": [ENTITIES, "wolf-1", "hp"], "equals": 3}]),
     );
     assert!(passed(&result), "{}", said(&result));
+}
+
+/// Being beside the wolf gives every beam Disadvantage.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn every_beam_can_go_at_one_adjacent_enemy() {
+    for spell in ["eldritch_blast", "scorching_ray"] {
+        beams_at_one_wolf("beside-the-wolf", spell, ([5.0, 0.0, 0.0], "bright", "bright"), false);
+    }
+}
+
+/// Neri can't see the wolf 30 feet off in the dark: Disadvantage. From the dark herself, unseen by a wolf
+/// in the light, she has Advantage.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn every_beam_can_go_at_one_enemy_in_the_dark() {
+    for spell in ["eldritch_blast", "scorching_ray"] {
+        beams_at_one_wolf("wolf-in-the-dark", spell, ([30.0, 0.0, 0.0], "bright", "darkness"), false);
+        beams_at_one_wolf("neri-in-the-dark", spell, ([30.0, 0.0, 0.0], "darkness", "bright"), true);
+    }
 }
 
 /// Sunburst where nobody stands is still cast: its light is a reason of its own. The cast failed,
