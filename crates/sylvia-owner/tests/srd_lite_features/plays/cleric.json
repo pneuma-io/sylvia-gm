@@ -1,6 +1,6 @@
 {
   "cleric.channel_divinity/spark-heal": {
-    "hero": {"level": 2, "abilities": {"wisdom": 16}},
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
     "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 5}},
     "rolls": [[8, 6]],
     "steps": [
@@ -13,7 +13,7 @@
     ]
   },
   "cleric.channel_divinity/spark-damage": {
-    "hero": {"level": 2, "abilities": {"wisdom": 16}},
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
     "fight": true,
     "at": 30,
     "rolls": [[8, 6], [20, 11]],
@@ -27,7 +27,7 @@
     ]
   },
   "cleric.channel_divinity/spark-saved": {
-    "hero": {"level": 2, "abilities": {"wisdom": 16}},
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
     "fight": true,
     "rolls": [[8, 6], [20, 12]],
     "steps": [
@@ -39,7 +39,7 @@
     ]
   },
   "cleric.channel_divinity/spark-self": {
-    "hero": {"level": 2, "abilities": {"wisdom": 16}, "state": {"hp": 5}},
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "state": {"hp": 5}, "pools": {"channel_divinity": [2, 2]}},
     "steps": [
       {"do": [{"use": {"divine_spark": {"spark_as": "heal", "target_state": "hero"}}}], "shows": [
         {"at": "did.0.status", "equals": "rejected", "book": "allowed"},
@@ -49,7 +49,7 @@
     ]
   },
   "cleric.channel_divinity/spark-far": {
-    "hero": {"level": 2, "abilities": {"wisdom": 16}},
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
     "fight": true,
     "at": 35,
     "steps": [
@@ -62,7 +62,7 @@
     ]
   },
   "cleric.channel_divinity/spark-unseen": {
-    "hero": {"level": 2, "abilities": {"wisdom": 16}},
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
     "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 5, "conditions": ["invisible"]}},
     "fight": true,
     "steps": [
@@ -73,7 +73,7 @@
     ]
   },
   "cleric.channel_divinity/spark-cost": {
-    "hero": {"level": 2, "abilities": {"wisdom": 16}, "state": {"bonus_action": 1}},
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "state": {"bonus_action": 1}, "pools": {"channel_divinity": [2, 2]}},
     "fight": true,
     "rolls": [[8, 6], [20, 1]],
     "steps": [
@@ -87,7 +87,7 @@
     ]
   },
   "cleric.channel_divinity/spark-save": {
-    "hero": {"level": 2, "abilities": {"wisdom": 16}},
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
     "fight": true,
     "wolf": {"constitution_save": 5, "wisdom_save": 0},
     "rolls": [[8, 6], [20, 9]],
@@ -101,7 +101,7 @@
     ]
   },
   "cleric.channel_divinity/spark-types": {
-    "hero": {"level": 2, "abilities": {"wisdom": 16}},
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
     "fight": true,
     "rolls": [[8, 6], [20, 1], [8, 6], [20, 1]],
     "steps": [
@@ -146,6 +146,7 @@
     "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 1}},
     "rolls": [[8, 1]],
     "steps": [
+      {"do": [{"rest": "long"}], "shows": []},
       {"do": [{"use": {"divine_spark": {"spark_as": "heal", "target_state": "ally"}}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
         {"at": "did.0.context._spark_dice", "equals": 1, "book": "dice"},
@@ -155,7 +156,7 @@
     ]
   },
   "cleric.channel_divinity/spark-level-7": {
-    "hero": {"level": 7, "abilities": {"wisdom": 16}},
+    "hero": {"level": 7, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [3, 3]}},
     "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 1}},
     "rolls": [[8, 1], [8, 1]],
     "steps": [
@@ -167,7 +168,7 @@
     ]
   },
   "cleric.channel_divinity/spark-level-13": {
-    "hero": {"level": 13, "abilities": {"wisdom": 16}},
+    "hero": {"level": 13, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [3, 3]}},
     "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 1}},
     "rolls": [[8, 1], [8, 1], [8, 1]],
     "steps": [
@@ -183,6 +184,7 @@
     "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 1}},
     "rolls": [[8, 1], [8, 1], [8, 1], [8, 1]],
     "steps": [
+      {"do": [{"rest": "long"}], "shows": []},
       {"do": [{"use": {"divine_spark": {"spark_as": "heal", "target_state": "ally"}}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
         {"at": "did.0.context._spark_dice", "equals": 4, "book": "dice"},
@@ -192,7 +194,7 @@
     ]
   },
   "cleric.channel_divinity/turn-undead": {
-    "hero": {"level": 2, "abilities": {"wisdom": 16}},
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
     "fight": true,
     "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
     "at": 20,
@@ -210,7 +212,7 @@
     ]
   },
   "cleric.channel_divinity/turned-then-hit": {
-    "hero": {"level": 2, "abilities": {"wisdom": 16}},
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
     "fight": true,
     "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
     "rolls": [[20, 2], [6, 1]],
@@ -227,7 +229,7 @@
     ]
   },
   "cleric.channel_divinity/turned-actions": {
-    "hero": {"level": 2, "abilities": {"wisdom": 16}},
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
     "fight": true,
     "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
     "rolls": [[20, 2]],
@@ -243,7 +245,7 @@
     ]
   },
   "cleric.channel_divinity/turn-cost": {
-    "hero": {"level": 2, "abilities": {"wisdom": 16}, "state": {"bonus_action": 1}},
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "state": {"bonus_action": 1}, "pools": {"channel_divinity": [2, 2]}},
     "fight": true,
     "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
     "rolls": [[20, 2]],
@@ -258,7 +260,7 @@
     ]
   },
   "cleric.channel_divinity/turn-far": {
-    "hero": {"level": 2, "abilities": {"wisdom": 16}},
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
     "fight": true,
     "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
     "at": 35,
@@ -272,7 +274,7 @@
     ]
   },
   "cleric.channel_divinity/turn-save": {
-    "hero": {"level": 2, "abilities": {"wisdom": 16}},
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
     "fight": true,
     "wolf": {"name": "Skeleton", "creature_type": "undead", "wisdom_save": -1, "constitution_save": 2},
     "rolls": [[20, 13]],
@@ -286,7 +288,7 @@
     ]
   },
   "cleric.channel_divinity/turn-incapacitated": {
-    "hero": {"level": 2, "abilities": {"wisdom": 16}},
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
     "fight": true,
     "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
     "rolls": [[20, 2], [20, 1]],
@@ -302,7 +304,7 @@
     ]
   },
   "cleric.channel_divinity/turn-cleric-dies": {
-    "hero": {"level": 2, "abilities": {"wisdom": 16}, "max_hp": 10, "state": {"hp": 1}},
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "max_hp": 10, "state": {"hp": 1}, "pools": {"channel_divinity": [2, 2]}},
     "fight": true,
     "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
     "rolls": [[20, 2], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6]],
@@ -319,7 +321,7 @@
     ]
   },
   "cleric.channel_divinity/turn-one-minute": {
-    "hero": {"level": 2, "abilities": {"wisdom": 16}},
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
     "fight": true,
     "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
     "rolls": [[20, 2]],
@@ -338,7 +340,7 @@
     ]
   },
   "cleric.sear_undead/damage": {
-    "hero": {"level": 5, "abilities": {"wisdom": 18}},
+    "hero": {"level": 5, "abilities": {"wisdom": 18}, "pools": {"channel_divinity": [2, 2]}},
     "fight": true,
     "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
     "others": [{"creature_id": "zombie-2", "at": [0, 20], "name": "Zombie", "creature_type": "undead", "wisdom_save": 0}, {"creature_id": "zombie-3", "at": [0, -20], "name": "Zombie", "creature_type": "undead", "wisdom_save": 0}, {"creature_id": "zombie-4", "at": [-20, 0], "name": "Zombie", "creature_type": "undead", "wisdom_save": 0}],
@@ -357,7 +359,7 @@
     ]
   },
   "cleric.sear_undead/minimum": {
-    "hero": {"level": 5, "abilities": {"wisdom": 10}},
+    "hero": {"level": 5, "abilities": {"wisdom": 10}, "pools": {"channel_divinity": [2, 2]}},
     "fight": true,
     "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
     "rolls": [[20, 1], [8, 3]],
@@ -370,7 +372,7 @@
     ]
   },
   "cleric.sear_undead/level-4": {
-    "hero": {"level": 4, "abilities": {"wisdom": 16}},
+    "hero": {"level": 4, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
     "fight": true,
     "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
     "rolls": [[20, 1]],
@@ -383,7 +385,7 @@
     ]
   },
   "cleric.sear_undead/later-damage": {
-    "hero": {"level": 5, "abilities": {"wisdom": 16}},
+    "hero": {"level": 5, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
     "fight": true,
     "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
     "rolls": [[20, 1], [8, 1], [8, 1], [8, 1], [6, 1]],
@@ -400,7 +402,7 @@
     ]
   },
   "cleric.sear_undead/radiant": {
-    "hero": {"level": 5, "abilities": {"wisdom": 18}},
+    "hero": {"level": 5, "abilities": {"wisdom": 18}, "pools": {"channel_divinity": [2, 2]}},
     "fight": true,
     "wolf": {"name": "Shadow", "creature_type": "undead", "wisdom_save": 0, "damage_vulnerabilities": ["radiant"]},
     "rolls": [[20, 1], [8, 2], [8, 5], [8, 5], [8, 7]],

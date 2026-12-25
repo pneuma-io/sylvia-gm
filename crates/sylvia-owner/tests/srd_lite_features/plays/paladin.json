@@ -1,6 +1,6 @@
 {
   "paladin.channel_divinity/sense": {
-    "hero": {"level": 3},
+    "hero": {"level": 3, "pools": {"channel_divinity": [2, 2]}},
     "fight": true,
     "wolf": {"name": "Zombie", "creature_type": "undead"},
     "at": 50,
@@ -32,7 +32,7 @@
     ]
   },
   "paladin.channel_divinity/sense-cost": {
-    "hero": {"level": 3, "state": {"action": 1}},
+    "hero": {"level": 3, "state": {"action": 1}, "pools": {"channel_divinity": [2, 2]}},
     "fight": true,
     "wolf": {"name": "Zombie", "creature_type": "undead"},
     "rolls": [],
@@ -47,7 +47,7 @@
     ]
   },
   "paladin.channel_divinity/sense-incapacitated": {
-    "hero": {"level": 3},
+    "hero": {"level": 3, "pools": {"channel_divinity": [2, 2]}},
     "fight": true,
     "wolf": {"name": "Zombie", "creature_type": "undead"},
     "rolls": [[20, 1]],
@@ -66,7 +66,7 @@
     ]
   },
   "paladin.channel_divinity/sense-over": {
-    "hero": {"level": 3},
+    "hero": {"level": 3, "pools": {"channel_divinity": [2, 2]}},
     "fight": true,
     "wolf": {"name": "Zombie", "creature_type": "undead"},
     "at": 20,
@@ -81,7 +81,7 @@
     ]
   },
   "paladin.channel_divinity/sense-far": {
-    "hero": {"level": 3},
+    "hero": {"level": 3, "pools": {"channel_divinity": [2, 2]}},
     "fight": true,
     "wolf": {"name": "Wolf", "creature_type": "beast"},
     "others": [{"creature_id": "imp", "name": "Imp", "creature_type": "fiend", "at": [65, 0]}],
@@ -96,7 +96,7 @@
   "paladin.channel_divinity/level-10": {
     "hero": {"level": 10},
     "steps": [
-      {"do": [{"minutes": 1}], "shows": [
+      {"do": [{"rest": "long"}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
         {"at": "hero.resource_maxima.channel_divinity", "book": "uses_total"}
       ]}
@@ -105,7 +105,7 @@
   "paladin.channel_divinity/level-11": {
     "hero": {"level": 11},
     "steps": [
-      {"do": [{"minutes": 1}], "shows": [
+      {"do": [{"rest": "long"}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
         {"at": "hero.resource_maxima.channel_divinity", "book": "uses_total"}
       ]}
