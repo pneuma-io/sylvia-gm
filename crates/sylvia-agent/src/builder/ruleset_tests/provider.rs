@@ -38,6 +38,10 @@ pub type DecisionOwner = Arc<dyn Fn() -> BoxFuture<'static, CodedResult<String>>
 /// `card: <tool>` (Sylvia's own scenarios' `shown`), or why it could not be read.
 pub type StoryReader = Arc<dyn Fn() -> BoxFuture<'static, Result<Vec<String>, String>> + Send + Sync>;
 
+/// Answers the open question on its card with an option, as the player (Sylvia's own scenarios'
+/// `player_chooses`), or says why it could not be done.
+pub type PlayerAnswer = Arc<dyn Fn(String) -> BoxFuture<'static, Result<(), String>> + Send + Sync>;
+
 #[derive(Default)]
 struct State {
     /// Provider name to Ruleset tool name, from the latest discovery.
@@ -63,6 +67,8 @@ pub struct RulesetTestProvider {
     stop_at_end: Option<Arc<tokio::sync::Notify>>,
     /// What a reply's `shown` expectation reads.
     story: Option<StoryReader>,
+    /// What a reply's `player_chooses` does.
+    answer: Option<PlayerAnswer>,
 }
 
 /// The names `record` lists after `opening`, up to the sentence's full stop; none without it.
@@ -125,18 +131,19 @@ impl RulesetTestProvider {
     /// `RulesetTestProvider(replies, decision_owner=decision_owner)`: the step's saved replies,
     /// copied.
     pub fn new(replies: &[JsonMap], decision_owner: DecisionOwner) -> Arc<Self> {
-        Self::stopping(replies, None, decision_owner, None, None)
+        Self::stopping(replies, None, decision_owner, None, None, None)
     }
 
     /// [`Self::new`], for `step` of a played scenario, with a `stopped` step's signal (a request past the script's end notifies
-    /// `stop_at_end` and then waits for the turn to be stopped) and the story a `shown`
-    /// expectation reads.
+    /// `stop_at_end` and then waits for the turn to be stopped), the story a `shown`
+    /// expectation reads and what a reply's `player_chooses` does.
     pub fn stopping(
         replies: &[JsonMap],
         step: Option<usize>,
         decision_owner: DecisionOwner,
         stop_at_end: Option<Arc<tokio::sync::Notify>>,
         story: Option<StoryReader>,
+        answer: Option<PlayerAnswer>,
     ) -> Arc<Self> {
         Arc::new(Self {
             step,
@@ -146,6 +153,7 @@ impl RulesetTestProvider {
             state: Mutex::new(State::default()),
             stop_at_end,
             story,
+            answer,
         })
     }
 
@@ -337,6 +345,14 @@ impl RulesetTestProvider {
                     self.fail(&format!("The player's story shows {shown}, not the saved expectation."))
                 );
             }
+        }
+        // `player_chooses` (Sylvia's own scenarios): the player answers the open question on its card
+        // while the model is still at work on this reply.
+        if let Some(option) = reply.get("player_chooses").and_then(Json::as_str) {
+            let Some(answer) = &self.answer else {
+                return Err(self.fail("The player can't answer a question in this scenario."));
+            };
+            answer(option.to_owned()).await.map_err(|message| self.fail(&message))?;
         }
         // `fail` (Sylvia's own scenarios): the model service fails here, ending the turn with an
         // interruption the player can Retry.

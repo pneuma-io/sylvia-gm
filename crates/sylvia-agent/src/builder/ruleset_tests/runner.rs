@@ -10,7 +10,7 @@
 
 use super::coverage::{checked_outcomes, is_int};
 use super::plain;
-use super::provider::{DecisionOwner, RulesetTestProvider, StoryReader};
+use super::provider::{DecisionOwner, PlayerAnswer, RulesetTestProvider, StoryReader};
 use crate::builder::is_authority_error;
 use crate::campaign_memory::KnowledgeReference;
 use crate::owner_port::{OpeningReads, TurnOwner};
@@ -28,7 +28,7 @@ use sylvia_app::action_sequences::{
     action_sequence, compose_action_sequence, execute_action_sequence, ComposeRequest, ExecuteRequest,
     PlayerActionAnswer, PlayerActionRequest,
 };
-use sylvia_app::authority::actions::ActionError;
+use sylvia_app::authority::actions::{ActionError, ActionExecution};
 use sylvia_app::authority::campaign_creation::{create_campaign, CampaignCreate};
 use sylvia_app::authority::campaign_rules_update::{
     adopt_campaign_rules_update, campaign_rules_update_options, preview_campaign_rules_update,
@@ -670,8 +670,22 @@ async fn play_turn(
                 .collect())
         })
     });
-    let scripted =
-        RulesetTestProvider::stopping(&replies, Some(index), decision_owner, stop.clone(), Some(story));
+    let answer_store = store.clone();
+    let answer: PlayerAnswer = Arc::new(move |option| {
+        let store = answer_store.clone();
+        Box::pin(async move {
+            let answered = answer_question(&store, index, option).await;
+            answered.map(drop).map_err(|error| failure_message(&error))
+        })
+    });
+    let scripted = RulesetTestProvider::stopping(
+        &replies,
+        Some(index),
+        decision_owner,
+        stop.clone(),
+        Some(story),
+        Some(answer),
+    );
     *provider = Some(Arc::clone(&scripted));
     let adapter = Arc::new(
         ProviderSessionAdapter::new(
@@ -921,6 +935,17 @@ async fn play_choice(
     played: &mut Played,
 ) -> Result<(), ScenarioError> {
     played.tool_results = Vec::new();
+    let option = required(step, "option")?.as_str().unwrap_or_default().to_owned();
+    played.receipt = Some(plain::execution(&answer_question(store, index, option).await?));
+    Ok(())
+}
+
+/// The campaign's open question answered with `option_id`.
+async fn answer_question(
+    store: &StoreHandle,
+    index: usize,
+    option_id: String,
+) -> Result<ActionExecution, ScenarioError> {
     let pending = store
         .call(|store| store.pending_mechanics_action(CAMPAIGN_ID))
         .await?
@@ -932,14 +957,11 @@ async fn play_choice(
         owner_id: OWNER_ID.into(),
         expected_revision: pending.basis_revision,
         choice_id: pending.choice.choice_id.clone(),
-        option_id: required(step, "option")?.as_str().unwrap_or_default().to_owned(),
+        option_id,
         session_id: Some(SESSION_ID.into()),
         choice_sequence: i64::try_from(pending.prior_answers.len()).unwrap_or(i64::MAX),
     };
-    let execution =
-        sylvia_app::authority::actions::resolve_mechanics_choice(store, OWNER_ID, &command).await?;
-    played.receipt = Some(plain::execution(&execution));
-    Ok(())
+    Ok(sylvia_app::authority::actions::resolve_mechanics_choice(store, OWNER_ID, &command).await?)
 }
 
 /// One `set_choice_aside` step (Sylvia's own scenarios): the player sets the campaign's pending

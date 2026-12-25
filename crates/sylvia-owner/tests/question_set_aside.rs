@@ -760,6 +760,32 @@ async fn the_game_master_remembers_a_message_that_led_to_a_question() {
     }
 }
 
+/// The player answers on the card while the Game Master is still replying to a message typed beside the
+/// question. The rest of that reply, and every later request, carries the answer and what it brought, and
+/// none calls the question open. That reply had been given it as open.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_game_master_is_told_an_answer_given_while_it_replies() {
+    let four = json!({"sides": 6, "value": 4});
+    let answered = ["I bet a coin.", "\"player_answer\":{\"answer\":\"keep\",\"question\":\"keep-roll\"}"];
+    let mut at_work = sets_it_aside();
+    at_work["player_chooses"] = json!("keep");
+    let steps = json!([
+        a_bet_is_asked_about(),
+        {"kind": "gm_turn", "message": "OOC: what happens if I keep it?", "expect": [coins(2)], "replies": [
+            at_work,
+            {"kind": "narration", "text": "You keep it.",
+             "expect_request": {"contains": answered, "omits": ["has not answered yet"]}}]},
+        talks_on("I take my winnings.", &answered),
+        {"kind": "reopen"},
+        talks_on("I leave the table.", &answered),
+    ]);
+    let (result, requests) =
+        play_and_read("answered-meanwhile", json!([four, four]), steps, requests_sent).await;
+    assert_eq!(result["status"], "passed", "{result:#}");
+    assert_told_once("answered-meanwhile", &requests, &[answered[0], answered[1], "I take my winnings."]);
+    assert!(!J::from(requests).to_string().contains("has not answered yet"));
+}
+
 /// The same with the question set aside, on its card or in words: the Game Master reads what the player
 /// had asked for and that it did not happen, and no request after that calls the question open. In words,
 /// it is settled in the middle of a reply that was given it as open.
