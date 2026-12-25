@@ -662,3 +662,155 @@ fn a_level_brings_the_scores_and_saves_its_class_gives() {
     rogue.data["saving_throw_proficiencies"] = json!(["dexterity", "intelligence"]);
     assert_eq!(saves(&raised(&table, &rogue, "rogue")), "charisma dexterity intelligence wisdom");
 }
+
+/// The class levels that ask for something the rules can't carry out yet, so nothing is recommended:
+/// `(class, levels, choices)`. A row goes when the option's own rules are built.
+const NOTHING_RECOMMENDED: [(&str, &[i64], &[&str]); 15] = [
+    ("barbarian", &[1, 4, 10], &["choice.weapon_mastery"]),
+    ("cleric", &[7], &["choice.blessed_strikes"]),
+    ("druid", &[2, 4, 8], &["option_learning.wild_shape_forms"]),
+    ("druid", &[7], &["choice.elemental_fury"]),
+    ("fighter", &[1, 4, 10, 16], &["choice.weapon_mastery"]),
+    ("paladin", &[1], &["choice.weapon_mastery"]),
+    ("ranger", &[1], &["choice.weapon_mastery"]),
+    ("ranger", &[3], &["subclass_choice.hunters_prey"]),
+    ("ranger", &[7], &["choice.defensive_tactics"]),
+    ("rogue", &[1], &["choice.weapon_mastery"]),
+    ("sorcerer", &[2, 10, 17], &["option_learning.metamagic"]),
+    ("sorcerer", &[6], &["choice.elemental_affinity"]),
+    ("warlock", &[5, 7, 9, 12, 15, 18], &["option_learning.eldritch_invocations"]),
+    ("wizard", &[18], &["option_learning.spell_mastery_level_1", "option_learning.spell_mastery_level_2"]),
+    ("wizard", &[20], &["option_learning.signature_spells"]),
+];
+
+/// The choices level `level` of `class` leaves to the player.
+fn left_to_the_player(class: &str, level: i64) -> Vec<&'static str> {
+    let rows = NOTHING_RECOMMENDED.iter().filter(|row| row.0 == class && row.1.contains(&level));
+    rows.flat_map(|row| row.2).copied().collect()
+}
+
+/// `character` one level higher in `class` on the recommended choices, and what is wrong with them.
+/// What they leave open takes the first options on offer.
+fn recommended_level(
+    table: &Table,
+    character: &Character,
+    class: &str,
+    class_level: i64,
+) -> (Character, Vec<String>) {
+    let earned = table.rules.earn(character, &table.campaign).expect("the level is earned");
+    let given = json!({"class": class});
+    let level = table.rules.recommend(Stage::Advancement, &earned, &given, &table.campaign);
+    let mut wrong = Vec::new();
+    let mut say = |what: String| wrong.push(format!("{class} {class_level}: {what}"));
+    let left = left_to_the_player(class, class_level);
+    if level.card.missing != left {
+        say(format!("leaves {:?} to the player, listed {left:?}", level.card.missing));
+    }
+    if level.card.offer.findings.iter().any(|finding| finding.code == "ruleset_recommended") {
+        say(format!("{:?}", level.card.offer.findings));
+    }
+    let picks = if left.is_empty() { level.card.picks } else { table.complete(&earned, &level.card.picks) };
+    match table.rules.apply(Stage::Advancement, &earned, &picks, &table.campaign, "recommended") {
+        Ok(applied) => (applied.character, wrong),
+        Err(refusal) => {
+            say(format!("{picks}: {:#?}", refusal.findings));
+            (raised(table, character, class), wrong)
+        }
+    }
+}
+
+/// Every level of every class can be taken on the recommended choices alone, but for the ones listed.
+#[test]
+fn every_class_reaches_level_20_on_the_recommended_choices() {
+    let table = srd_lite();
+    let rows = listed("In a class the character has");
+    let classes: BTreeSet<&str> = rows.iter().map(|row| row[0].as_str()).collect();
+    assert_eq!(classes.len(), 12);
+    let mut wrong = Vec::new();
+    for class in classes {
+        let mut character = starting(&table, class, &json!({}));
+        for level in 2..=20 {
+            let (next, faults) = recommended_level(&table, &character, class, level);
+            wrong.extend(faults);
+            character = next;
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// So can a second class, and the level after it.
+#[test]
+fn every_second_class_is_entered_on_the_recommended_choices() {
+    let table = srd_lite();
+    let able = json!({"abilities": {"strength": 15, "dexterity": 15, "constitution": 15, "intelligence": 15,
+                                    "wisdom": 15, "charisma": 15}});
+    let rows = listed("In a class new to the character");
+    let entered: BTreeSet<&str> = rows.iter().map(|row| row[0].as_str()).chain(["monk"]).collect();
+    assert_eq!(entered.len(), 12);
+    let mut wrong = Vec::new();
+    for class in entered {
+        let from = if class == "monk" { "fighter" } else { "monk" };
+        let first = starting(&table, from, &able);
+        let (second, faults) = recommended_level(&table, &first, class, 1);
+        wrong.extend(faults);
+        wrong.extend(recommended_level(&table, &second, class, 2).1);
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// Every id on a recommended list is an option of its class.
+#[test]
+fn the_recommended_lists_name_options_the_rules_have() {
+    let text =
+        std::fs::read_to_string(repository("rulesets/srd-lite/runtime/ruleset.yaml")).expect("it reads");
+    let rules = sylvia_base::yaml::safe_load(&text).expect("it parses").to_json().expect("as JSON");
+    let tables = &rules["definitions"];
+    fn ids(value: &J, found: &mut BTreeSet<String>) {
+        match value {
+            J::Object(fields) => {
+                found.extend(fields.get("id").and_then(J::as_str).map(str::to_owned));
+                fields.values().for_each(|value| ids(value, found));
+            }
+            J::Array(items) => items.iter().for_each(|item| ids(item, found)),
+            _ => {}
+        }
+    }
+    let mut options =
+        BTreeSet::from(["skilled", "magic_initiate"].map(|feat| format!("lessons_of_the_first_ones_{feat}")));
+    for table in ["option_sets", "class_levels", "multiclass_entry", "subclasses", "feats"] {
+        ids(&tables[format!("srd_advancement_{table}")], &mut options);
+    }
+    let abilities = tables["srd_advancement_ability_names"].as_object().expect("the abilities");
+    let mut wrong = Vec::new();
+    for (class, lists) in tables["srd_recommended_choices"].as_object().expect("the lists") {
+        // At level 10 a Bard learns from three other classes too.
+        let taught = &tables["srd_advancement_extra_spell_lists"][class]["lists"];
+        let taught = taught.as_array().cloned().unwrap_or_else(|| vec![json!(class)]);
+        let spells: BTreeSet<String> = taught
+            .iter()
+            .flat_map(|list| sorted_spells(&tables["srd_advancement_spell_lists"][list.as_str().unwrap()]))
+            .collect();
+        for (choice, listed) in lists.as_object().expect("lists by choice") {
+            let listed: Vec<&str> = listed.as_array().unwrap().iter().filter_map(J::as_str).collect();
+            let known = |id: &&&str| match choice.as_str() {
+                "spells" => spells.contains(**id),
+                "increase" | "increase_by_dexterity" => abilities.contains_key(**id),
+                _ => options.contains(**id),
+            };
+            wrong.extend(listed.iter().filter(|id| !known(id)).map(|id| format!("{class}.{choice}: {id}")));
+            let once: BTreeSet<_> = listed.iter().collect();
+            assert_eq!(once.len(), listed.len(), "{class}.{choice} names one twice");
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// The spells of a class's list, whatever levels it is split by.
+fn sorted_spells(levels: &J) -> Vec<String> {
+    let levels = levels.as_array().into_iter().flatten();
+    levels
+        .flat_map(|spells| spells.as_array().into_iter().flatten())
+        .filter_map(J::as_str)
+        .map(str::to_owned)
+        .collect()
+}
