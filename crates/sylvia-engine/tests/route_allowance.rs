@@ -137,17 +137,13 @@ impl ToolHost for OneTool {
     }
 }
 
-/// What the action says when `effects` take more than the ten operations it has.
-fn refusal(sought: bool, effects: Json) -> String {
-    let budget = ExecutionBudget { max_operations: 10, ..ExecutionBudget::default() };
-    if sought {
-        budget.route.seek();
-    }
+/// Runs a tool of `effects` on `budget`: the refusal, if it is refused.
+fn run(budget: &ExecutionBudget, effects: &Json) -> Option<String> {
     let host = OneTool(ExecTool {
         name: "probe".into(),
         parameters: Vec::new(),
         pre_conditions: Value::None,
-        effects: Value::from_json(&effects),
+        effects: Value::from_json(effects),
         range: Value::None,
         spends: None,
     });
@@ -157,16 +153,59 @@ fn refusal(sought: bool, effects: Json) -> String {
         &host,
         None,
         Combat::own(Dict::new()),
-        Some(&budget),
+        Some(budget),
         &mut Dice::new(),
         None,
         None,
         NestedMode::Package,
     )
     .unwrap();
-    assert!(!result.success, "{result:?}");
+    (!result.success).then(|| result.error.unwrap())
+}
+
+/// What the action says when `effects` take more than the ten operations it has.
+fn refusal(sought: bool, effects: Json) -> String {
+    let budget = ExecutionBudget { max_operations: 10, ..ExecutionBudget::default() };
+    if sought {
+        budget.route.seek();
+    }
+    let said = run(&budget, &effects).expect("ten operations aren't enough");
     assert!(budget.ran_out.get());
-    result.error.unwrap()
+    said
+}
+
+/// A preview may go over the route's points too. Only a loop marked as going along the route spends
+/// what its legs bring, and only such a loop counts as pricing it.
+#[test]
+fn a_loop_over_the_points_prices_the_route_only_when_it_says_so() {
+    let looks = |along: bool| {
+        let mut body = json!({"collection": "_points", "as": "_point",
+                              "do": vec![json!({"set": {"field": "_seen", "value": "_point"}}); 10]});
+        if along {
+            body["along_route"] = json!(true);
+        }
+        json!([{"set": {"field": "_points", "value": [0, 1, 2, 3, 4, 5]}}, {"for_each": body}])
+    };
+    let found = |max_operations: u64| {
+        let budget = ExecutionBudget { max_operations, ..ExecutionBudget::default() };
+        budget.route.seek();
+        budget.route.found(&route(5), 0);
+        budget
+    };
+    let told = "There is no way there that Sylvia can work out. Choose a nearer place.";
+    assert_eq!(run(&found(40), &looks(true)), None);
+    assert_eq!(run(&found(40), &looks(false)).as_deref(), Some(told));
+
+    // What is left for the price after a look at the points.
+    let to_price = |along: bool| {
+        let budget = found(20_000);
+        assert_eq!(run(&budget, &looks(along)), None);
+        assert!(budget.route.set_out(&route(5)));
+        (0..operations_to_price(5)).for_each(|_| budget.consume_operation().unwrap());
+        budget.route.arrive()
+    };
+    assert!(to_price(false), "a preview takes nothing from it");
+    assert!(!to_price(true));
 }
 
 /// The search for patterns takes an operation for each try, inside one expression. Whether the last

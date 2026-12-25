@@ -91,8 +91,8 @@ pub fn operations_to_price(legs: u64) -> u64 {
 }
 
 /// Operations for the legs of a route a spatial search of this action found, on top of the
-/// action's own. Only a loop over that route's points spends them, so the most an action can run
-/// is `max_operations + MAX_ROUTE_OPERATIONS`. No ruleset sets them.
+/// action's own. Only a loop over that route's points that says it goes `along_route` spends them, so
+/// the most an action can run is `max_operations + MAX_ROUTE_OPERATIONS`. No ruleset sets them.
 #[derive(Debug, Clone, Default)]
 pub struct RouteAllowance {
     /// Whether this action has looked for a route.

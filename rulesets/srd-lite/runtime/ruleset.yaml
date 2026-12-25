@@ -46417,9 +46417,8 @@ tools:
       model_hidden: true
   qualify_srd_creature_space_route:
     description: Select an affordable route using actual movement prices without spending or revealing hidden
-      facts. The first leg is looked at once, inside a loop over the route's points, because only such a
-      loop may spend the operations the route's legs bring; _detour_settled makes the loop's other rounds do
-      nothing.
+      facts. The first leg is looked at once, inside an along_route loop, because only such a loop may
+      spend the operations the route's legs bring; _detour_settled makes the loop's other rounds do nothing.
     parameters:
     - name: actor_state
       kind: creature
@@ -46490,6 +46489,7 @@ tools:
     - for_each:
         collection: _detour_pricing_points
         as: _detour_point
+        along_route: true
         do:
         - call: prepare_srd_creature_space_route
           params:
@@ -46568,6 +46568,7 @@ tools:
             - for_each:
                 collection: _detour_pricing_points
                 as: _detour_point
+                along_route: true
                 do:
                 - condition: _detour_point[0] != _detour_previous[0] or _detour_point[1] != _detour_previous[1]
                     or _detour_point[2] != _detour_previous[2]
@@ -131156,6 +131157,7 @@ tools:
     - for_each:
         collection: _detour_walk_points
         as: _detour_waypoint
+        along_route: true
         do:
         - condition: _detour_continue == true and (_detour_waypoint[0] != _detour_walk_origin[0] or _detour_waypoint[1]
             != _detour_walk_origin[1] or _detour_waypoint[2] != _detour_walk_origin[2])
