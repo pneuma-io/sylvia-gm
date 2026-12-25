@@ -47,6 +47,30 @@ test('Inventory chips mark held, worn, weapon and counted items',()=>{
  assert.deepEqual(chips,{'Greatsword':'data-inventory-held="hand" data-inventory-kind="weapon"','Flail':'data-inventory-kind="weapon"',
   'Chain Mail':'data-inventory-held="worn"','Shield':'data-inventory-held="worn"','Rope':'','18 shells':'data-inventory-counted=""','10 Minutes Of Rope':''});
 });
+// A weapon held in both hands is saved in each. It's one weapon when both hands hold the same copy, or, with no
+// copies recorded, when it takes or allows both hands or only one is carried.
+test('The Character panel names a weapon held in both hands once, and two weapons twice',()=>{
+ const policy={sets:[],weapons:[{id:'long_pole',hands:2},{id:'staff',hands:1,versatile:true},{id:'short_knife',hands:1},{id:'club',hands:1}]};
+ const held=(main,off,{refs,carried={}}={})=>{
+  const {api,character,loadout}=setup('vesper');
+  loadout.data.equipment=policy;
+  const entity=character.data.entities.vesper;
+  Object.assign(entity,{inventory:[main,off],inventory_quantities:carried,weapon_sets:{active_set:'melee',melee:{main_hand:main,off_hand:off}}});
+  if(refs)entity.weapon_copy_refs={melee:refs};
+  return /<div class="weapon-set-line"><span>Melee<\/span> ([^<]*)</i.exec(api.renderCharacterPanel(character))[1];
+ };
+ const cases=[
+  ['takes both hands','long_pole','long_pole',{carried:{long_pole:2}},1],
+  ['may take both hands','staff','staff',{carried:{staff:2}},1],
+  ['the same copy in each hand','short_knife','short_knife',{refs:{main_hand:2,off_hand:2},carried:{short_knife:3}},1],
+  ['two copies','short_knife','short_knife',{refs:{main_hand:1,off_hand:2},carried:{short_knife:2}},2],
+  ['two copies nobody numbered','short_knife','short_knife',{carried:{short_knife:2}},2],
+  ['two copies of a weapon that may take both hands','staff','staff',{refs:{main_hand:1,off_hand:2},carried:{staff:2}},2],
+  ['only one carried','unknown_blade','unknown_blade',{carried:{unknown_blade:1}},1],
+  ['two different weapons','short_knife','club',{},2],
+ ];
+ for(const [why,main,off,more,named] of cases)assert.equal(held(main,off,more).split(' / ').length,named,why);
+});
 test('Legacy Stance receipt displays Character without rewriting the native receipt',()=>{
  const {api}=setup('hex'),card={version:1,title:'Stance',summary:[{label:'Actor',value:'Hex',emphasis:false}],details:[],actions:[]};
  assert.match(api.rulesetCardMarkup(card,''),/>Character<\/span>/);assert.equal(card.summary[0].label,'Actor');

@@ -10,10 +10,12 @@ use serde_json::{json, Value as J};
 use std::path::{Path, PathBuf};
 use sylvia_agent::builder::ruleset_tests::{run_scenario, run_scenario_through_updates};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
+use sylvia_app::character_building::{Character, Rules, Stage};
 use sylvia_app::initial_character_state::{
     materialize_initial_character_state, verify_initial_character_state,
 };
 use sylvia_base::JsonMap;
+use sylvia_domain::package_library::manifest_from_record;
 use sylvia_owner::ruleset_test_worker::scenario_owner;
 
 fn repository() -> PathBuf {
@@ -10911,6 +10913,70 @@ fn change_is_made_by_one_rule() {
     );
 }
 
+/// Coins received under a name that already says how many ("15_gp") can't also be counted: the
+/// refusal says how to write them, and one such entry is the coins it names.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn coins_received_by_an_amounts_name_are_counted_once_or_written_plainly() {
+    let mut paid = expect_pack("tavin", &tavin_pack(48, &[])).to_vec();
+    paid.push(refused(
+        0,
+        "Correct received: 15_gp names an amount already. Write gp with the number of coins as its quantity.",
+    ));
+    play_packs(
+        "pack-coins-named-as-an-amount",
+        "Tavin is paid two purses of fifteen gold, then one of five.",
+        vec![tavin()],
+        json!([]),
+        vec![
+            pack_turn(
+                "I take both purses.",
+                vec![
+                    save_packs(0, &[("tavin", json!({"received": [item("15_gp", 2)]}))]),
+                    save_packs(0, &[("tavin", json!({"received": [item("gp", 30)]}))]),
+                ],
+                paid,
+            ),
+            pack_turn(
+                "And the small one.",
+                vec![save_packs(1, &[("tavin", json!({"received": [item("5_gp", 1)]}))])],
+                expect_pack("tavin", &tavin_pack(53, &[])).to_vec(),
+            ),
+        ],
+    );
+}
+
+/// What a character's own page says they carry is in the pack from the first turn: the travel cloak
+/// a friend lent Tavin, and the notebook Veya writes in.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_cloak_and_the_notebook_are_in_the_packs() {
+    let (mut veya, veya_state) = starter("warlock", "veya");
+    veya["data"]["party_role"] = json!("companion");
+    let carried = tavin_pack(18, &[]);
+    assert!(carried.contains(&("travel_cloak".to_owned(), 1)));
+    assert_eq!(veya_state["inventory_quantities"]["notebook"], json!(1));
+    let mut expect = expect_pack("tavin", &carried).to_vec();
+    for field in ["inventory", "inventory_quantities"] {
+        expect.push(holds("veya", field, veya_state[field].clone()));
+    }
+    let without_cloak: Vec<_> = carried.into_iter().filter(|(name, _)| name != "travel_cloak").collect();
+    let gives_it_back = pack_turn(
+        "I hand Pellin the cloak back.",
+        vec![save_packs(0, &[("tavin", json!({"gave": [item("travel_cloak", 1)]}))])],
+        expect_pack("tavin", &without_cloak).to_vec(),
+    );
+    let settles_in =
+        pack_turn("We set out.", vec![json!({"kind": "narration", "text": "The road is cold."})], expect);
+    play_packs(
+        "pack-named-gear",
+        "Tavin sets out in a borrowed cloak with Veya, then gives it back.",
+        vec![tavin(), (veya, veya_state)],
+        json!([]),
+        vec![settles_in, gives_it_back],
+    );
+}
+
 /// Neri as a member of `species`, saved by 0.4.2, takes these rules; then `steps`. The Game Master
 /// plays her as a companion of Bram's when `companion`.
 fn saved_by_042(id: &str, description: &str, species: &str, companion: bool, steps: Vec<J>) -> J {
@@ -11160,4 +11226,281 @@ fn a_042_character_of_an_unknown_species_levels_up_unasked() {
         passes_startup_check,
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// `member` after the levels `picks` choose, each worked out by the package's own character rules.
+/// A choice the picks leave out and the rules let them take none of is answered with none.
+fn levelled((mut participant, state): (J, J), picks: &[J]) -> (J, J) {
+    let manifest = manifest_from_record(&read_json("rulesets/srd-lite/package-record.json"), None).unwrap();
+    let declaration = &manifest.participant_artifacts[0];
+    let runtime = std::fs::read(repository().join("rulesets/srd-lite/runtime/ruleset.yaml")).unwrap();
+    let rules = Rules::load("sylvia.srd-lite.bg3", &runtime, Some(declaration))
+        .unwrap_or_else(|unavailable| panic!("{unavailable:#?}"));
+    let campaign = json!({"advancement": {"method": "milestone", "starting_level": 1, "maximum_level": 20,
+                                          "recipients": "per_character"}});
+    let mut character = Character { data: participant["data"].take(), state, ..rules.blank_character() };
+    for picks in picks {
+        character.state["advancement_target"] = json!(character.data["level"].as_i64().unwrap() + 1);
+        let mut picks = picks.clone();
+        for choice in rules.offer(Stage::Advancement, &character, &picks, &campaign).choices {
+            let (Some(row), Some((0, _))) = (&choice.row, choice.count) else { continue };
+            let answers =
+                picks.as_object_mut().unwrap().entry(choice.id.clone()).or_insert_with(|| json!({}));
+            answers.as_object_mut().unwrap().entry(row.clone()).or_insert_with(|| json!([]));
+        }
+        character = rules
+            .apply(Stage::Advancement, &character, &picks, &campaign, "levels")
+            .unwrap_or_else(|refusal| panic!("{picks}: {:#?}", refusal.findings))
+            .character;
+    }
+    participant["data"] = character.data;
+    (participant, character.state)
+}
+
+fn slot_is(id: &str, field: &str, slot: &str, count: i64) -> J {
+    json!({"subject": "state", "path": [ENTITIES, id, field, slot], "equals": count})
+}
+
+/// Two levels worked out from the player's choices alone bring a bard two level 2 slots, and they
+/// cast a level 2 spell with one.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_levelled_bard_casts_with_the_slot_the_level_gave() {
+    let (bard, bard_state) = levelled(
+        rift_member(0, "neri", None),
+        &[
+            json!({"class": "bard", "hit_points": "fixed", "choice": {"expertise": ["performance", "persuasion"]},
+                   "spell_learning": {"bard_spells": ["bane"]}}),
+            json!({"class": "bard", "hit_points": "fixed", "subclass": "college_of_lore",
+                   "spell_learning": {"bard_spells": ["suggestion"]}}),
+        ],
+    );
+    let (fighter, fighter_state) = rift_member(1, "bram", Some("companion"));
+    let suggestion = tool(
+        "cast_spell_outside_combat",
+        json!({"spell": "suggestion", "caster": "neri", "caster_state": "neri", "target": "bram",
+               "targets": ["bram"], "slot_resource": "spell_slot_2", "verbal_component_available": true,
+               "material_component_available": true, "material_item_ids": ["lute"],
+               "targets_max_distance": 10, "caster_can_see_all_targets": true,
+               "all_targets_have_clear_path": true, "activity_words": ["go", "home", "and", "rest"],
+               "activity_achievable": true, "activity_harmful": false}),
+    );
+    let result = play(json!({
+        "id": "level-slot-cast", "description": "A level 3 bard casts Suggestion.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state, "bram": fighter_state}}],
+        "participants": [bard, fighter], "rolls": rolled(20, &[3]),
+        "steps": [step("\"Go home and rest.\"", vec![suggestion], json!([
+            committed(0),
+            slot_is("neri", "resources", "spell_slot_2", 1), slot_is("neri", "resource_maxima", "spell_slot_2", 2),
+            slot_is("neri", "resources", "spell_slot_1", 4), slot_is("neri", "resource_maxima", "spell_slot_1", 4),
+            {"subject": "state", "path": [ENTITIES, "bram", "conditions"], "equals": ["charmed"]}
+        ]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A Warlock's Pact Magic moves to level 2 slots at level 3. Spent, both come back on a Short Rest.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_levelled_warlock_gets_their_slots_back_on_a_short_rest() {
+    let (warlock, state) = levelled(
+        starter("warlock", "veya"),
+        &[
+            json!({"class": "warlock", "hit_points": "fixed",
+                   "choice": {"eldritch_invocations": ["armor_of_shadows", "devils_sight"]},
+                   "spell_learning": {"warlock_spells": ["bane"]}}),
+            json!({"class": "warlock", "hit_points": "fixed", "subclass": "fiend_patron",
+                   "spell_learning": {"warlock_spells": ["misty_step"]}}),
+        ],
+    );
+    let mut replies = vec![spend("veya", "spell_slot_2", 2)];
+    replies.extend(rest("veya", "short"));
+    let result = play(json!({
+        "id": "level-slot-short-rest", "description": "A level 3 Warlock takes a Short Rest.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"veya": state}}],
+        "participants": [warlock], "rolls": [],
+        "steps": [step("I rest for an hour.", replies, json!([
+            committed(0), committed(3),
+            slot_is("veya", "resources", "spell_slot_2", 2), slot_is("veya", "resource_maxima", "spell_slot_2", 2),
+            slot_is("veya", "resource_maxima", "spell_slot_1", 0)
+        ]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The wolf, 5 ft from the player's own bard, and the start of their fight. The bard goes first.
+fn the_players_fight_starts() -> Vec<J> {
+    vec![
+        wolf(),
+        hostile("wolf-1", "neri"),
+        tool(
+            "start_combat_encounter_entities",
+            json!({
+            "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+            "second_surprised": false, "tie_winner": "first",
+            "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                         body("wolf-1", [5.0, 0.0, 0.0], "beast")])]}),
+        ),
+    ]
+}
+
+/// The GM moves the player's own bard 20 ft out of the wolf's reach.
+fn the_players_bard_backs_away() -> J {
+    tool("move_srd_scene_creature", json!({"actor_state": "neri", "destination": [-20, 0, 0]}))
+}
+
+/// The wolf's Opportunity Attack on the bard, and the bard's move after it.
+fn the_wolf_snaps(goes_on: bool) -> Vec<J> {
+    vec![
+        tool(
+            "prepare_srd_coordinate_opportunity",
+            json!({
+            "reactor_state": "wolf-1", "actor_can_see_target": true, "target_can_see_actor": true,
+            "take_reaction": true, "attack_ability": "strength", "attack_modifier": 4,
+            "damage_dice_count": 2, "damage_die_size": "4", "damage_modifier": 2,
+            "damage_type": "piercing"}),
+        ),
+        tool(
+            "resolve_opportunity_attack",
+            json!({"target_is_charmer": false, "fear_source_in_sight": false, "advantage": false,
+                   "disadvantage": false}),
+        ),
+        tool("complete_srd_coordinate_movement", json!({"continue_movement": goes_on})),
+    ]
+}
+
+/// Each reply's own operation is offered when the GM gets to it.
+fn each_offered(replies: Vec<J>) -> impl Iterator<Item = J> {
+    replies.into_iter().map(|reply| {
+        let tool = reply["tool"].as_str().unwrap().to_owned();
+        offered(reply, &[&tool], &[])
+    })
+}
+
+/// The player's own bard, with `hp` Hit Points, plays `steps` against the wolf. `rolls` follow the
+/// two Initiative rolls. The saved move is gone at the end and the fight is over.
+fn the_player_backs_away(id: &str, hp: Option<i64>, steps: Vec<J>, rolls: Vec<J>) {
+    let (bard, mut bard_state) = rift_member(0, "neri", None);
+    if let Some(hp) = hp {
+        bard_state["hp"] = json!(hp);
+    }
+    let rolls = [rolled(20, &[15, 5]), rolls].concat();
+    let result = play(json!({
+        "id": id, "description": "The player's own character walks out of a wolf's reach.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": rolls,
+        "steps": steps
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The player's first words start the fight and walk the bard away, all in one response: the wolf
+/// attacks, the bard's move is settled, her turn ends and the wolf acts.
+fn the_player_backs_away_at_once(id: &str, hp: Option<i64>, goes_on: bool, rolls: Vec<J>, expect: J) {
+    let mut replies = the_players_fight_starts();
+    replies.push(the_players_bard_backs_away());
+    replies.extend(each_offered(the_wolf_snaps(goes_on)));
+    replies.extend([ends_the_turn(), wolf_takes("take_dodge_action", json!({})), ends_the_fight()]);
+    let mut wanted = vec![
+        committed(4),
+        committed(5),
+        committed(6),
+        committed(7),
+        committed(8),
+        json!({"subject": "state", "path": [LASTING, "pending_srd_movement"], "equals": null}),
+    ];
+    wanted.extend(expect.as_array().unwrap().iter().cloned());
+    the_player_backs_away(id, hp, vec![step("I back away from the wolf.", replies, json!(wanted))], rolls);
+}
+
+/// The rules hold the bard's move until the wolf's Opportunity Attack is settled, so the GM can
+/// settle it on the player's own turn, while what the player asked for is still being carried out.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_players_move_is_attacked_and_finished() {
+    the_player_backs_away_at_once("player-move-finished", None, true, rolled(20, &[1]), json!([]));
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_players_move_is_attacked_and_cancelled() {
+    the_player_backs_away_at_once("player-move-cancelled", None, false, rolled(20, &[1]), json!([]));
+}
+
+/// The bite takes the bard's last Hit Point as she walks away. The rest of her move is cancelled
+/// and her turn ends.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_player_dropped_on_the_move_ends_their_turn() {
+    let rolls = [rolled(20, &[18]), rolled(4, &[1, 1])].concat();
+    the_player_backs_away_at_once("player-move-dropped", Some(1), false, rolls, json!([neri_hp_is(0)]));
+}
+
+/// An Action Surge leaves the player's action open too. The player's fighter surges and walks out of
+/// the wolf's reach in one message, on a turn that began in an earlier one.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_players_move_after_an_action_surge_is_attacked_and_finished() {
+    let (fighter, fighter_state) = ready_member("last-cart-through", 0, "bram", None);
+    let fight = vec![
+        wolf(),
+        hostile("wolf-1", "bram"),
+        tool(
+            "start_combat_encounter_entities",
+            json!({
+            "first_actor": "bram", "second_actor": "wolf-1", "first_surprised": false,
+            "second_surprised": false, "tie_winner": "first",
+            "combat_scenes": [field(vec![body("bram", [0.0, 0.0, 0.0], "humanoid"),
+                                         body("wolf-1", [5.0, 0.0, 0.0], "beast")])]}),
+        ),
+    ];
+    let mut replies = vec![
+        tool("use_srd_action_surge", json!({"actor": "bram", "actor_state": "bram"})),
+        tool("move_srd_scene_creature", json!({"actor_state": "bram", "destination": [-20, 0, 0]})),
+    ];
+    replies.extend(each_offered(the_wolf_snaps(true)));
+    replies.extend([ends_the_turn(), wolf_takes("take_dodge_action", json!({})), ends_the_fight()]);
+    let result = play(json!({
+        "id": "player-surge-move", "description": "The player's fighter surges and walks away.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": fighter_state}}],
+        "participants": [fighter],
+        "rolls": rolled(20, &[15, 5, 1]),
+        "steps": [
+            step("I face the wolf.", fight, json!([committed(2)])),
+            step("I surge, and back away from the wolf.", replies, json!([
+                committed(0),
+                committed(1),
+                committed(2),
+                committed(3),
+                committed(4),
+                committed(5),
+                {"subject": "state", "path": [LASTING, "pending_srd_movement"], "equals": null}
+            ]))
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The fight started in an earlier message; the player then writes the move on their own turn.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_players_move_in_a_later_message_is_attacked_and_finished() {
+    let mut replies = vec![the_players_bard_backs_away()];
+    replies.extend(the_wolf_snaps(true));
+    replies.extend([ends_the_turn(), wolf_takes("take_dodge_action", json!({})), ends_the_fight()]);
+    let steps = vec![
+        step("I face the wolf.", the_players_fight_starts(), json!([committed(2)])),
+        step(
+            "I back away from the wolf.",
+            replies,
+            json!([
+                committed(3),
+                committed(4),
+                committed(5),
+                {"subject": "state", "path": [LASTING, "pending_srd_movement"], "equals": null}
+            ]),
+        ),
+    ];
+    the_player_backs_away("player-move-later", None, steps, rolled(20, &[1]));
 }

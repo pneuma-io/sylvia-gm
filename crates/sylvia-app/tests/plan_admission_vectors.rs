@@ -98,8 +98,8 @@ fn plan_spatial_and_network_admission_match_python() {
         if id == "srd-coordinate-map" {
             fields.shift_remove("castable_spells");
         }
-        // A name that says where the count goes, or is such a name with its number filled in, is newer
-        // than the record; every other is as it was.
+        // An item the record never named is newer than it. So is a name that says where the count goes,
+        // or is such a name with its number filled in. Every other name is as it was.
         if let Some(original) = old["source"]["fields"].get("item_names") {
             let names = fields["item_names"]["value"].as_object_mut().unwrap();
             let patterns: Vec<(String, String)> = names
@@ -107,6 +107,8 @@ fn plan_spatial_and_network_admission_match_python() {
                 .filter_map(|name| name.as_str()?.split_once("{count}"))
                 .map(|(before, after)| (before.to_owned(), after.to_owned()))
                 .collect();
+            assert!(names.values().all(|name| name.as_str().is_some_and(|name| !name.trim().is_empty())));
+            names.retain(|item, _| original["value"].get(item).is_some());
             let is_counted = |name: &str| {
                 patterns.iter().any(|(before, after)| {
                     let count =
@@ -122,10 +124,7 @@ fn plan_spatial_and_network_admission_match_python() {
                 .map(|(item, _)| item.clone())
                 .collect();
             for item in counted {
-                match original["value"].get(&item) {
-                    Some(name) => names[&item] = name.clone(),
-                    None => drop(names.shift_remove(&item)),
-                }
+                names[&item] = original["value"][&item].clone();
             }
         }
         if let Some(original) = old["source"]["fields"].get("spell_categories") {
