@@ -4,7 +4,7 @@
   'use strict';
   // ---- Imports ----
   const { PENDING_PARTY_SELECTION_KEY, lateBound, state } = window.SylviaState;
-  const { $, escapeHtml, friendlyCommandError, problem, say } = window.SylviaDom;
+  const { $, escapeHtml, friendlyCommandError, problem, reportMarkup, say } = window.SylviaDom;
   const { selectedSessionIsWorking, setInlineStatus } = window.SylviaSessionActivity;
   const { requireTextLength } = window.SylviaSettingsProviders;
   const { chooseChatStart, newChatModelChoice, selectedModelChoice } = window.SylviaSettingsModels;
@@ -2113,6 +2113,11 @@
             );
           })
           .join('');
+        if (unavailable.length)
+          $('construction-library-warning-items').insertAdjacentHTML(
+            'beforeend',
+            `<li>${reportMarkup(problem('Saved content needs repair'))}</li>`,
+          );
       } catch (e) {
         if (!stillSelected()) return;
         setInlineStatus(problem('Campaign Plan library unavailable', e), 'construction');

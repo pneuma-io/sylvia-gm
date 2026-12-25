@@ -231,6 +231,8 @@ class ScriptedOwner {
   #handlers = {
     desktop_update_startup_state: () => ({ pending: false }),
     desktop_update_state: () => ({ phase: 'idle', current_version: '0.0.0-scripted' }),
+    problem_report: () => ({ report_id: 'report', text: 'Sylvia GM problem report', filled: false,
+      issue_page: 'https://github.com/pneuma-io/sylvia-gm/issues/new' }),
     load_desktop_drafts: function () { return this.drafts; },
     save_desktop_drafts: function ({ drafts }) { this.drafts = drafts; return { status: 'saved' }; },
     record_local_fault: () => ({ status: 'recorded' }),

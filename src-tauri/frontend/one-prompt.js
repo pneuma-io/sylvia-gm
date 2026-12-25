@@ -4,7 +4,7 @@
   'use strict';
   // ---- Imports ----
   const { lateBound, state } = window.SylviaState;
-  const { $, escapeHtml, friendlyCommandError } = window.SylviaDom;
+  const { $, escapeHtml, friendlyCommandError, problem, say } = window.SylviaDom;
   const { setInlineStatus } = window.SylviaSessionActivity;
   const { chooseChatStart, newChatModelChoice, selectedModelChoice } = window.SylviaSettingsModels;
   const { openBuilderChat, refreshBuilderChats } = window.SylviaCampaignIndex;
@@ -37,6 +37,7 @@
   /** @type {ReturnType<typeof setInterval> | null} */
   let poll = null;
   const POLL_MS = 3000;
+  const BUILD_STOPPED = 'The build stopped. Builder keeps its files, so it carries on from them.';
   const STAGES = {
     not_started: 'Builder is starting…',
     researching: 'Researching the source',
@@ -194,16 +195,21 @@
     const minutes = build ? Math.floor((Date.now() - build.startedAt) / 60000) : null;
     $('one-prompt-elapsed').textContent =
       minutes === null ? '' : minutes < 1 ? 'Started less than a minute ago' : `Building for ${minutes} min`;
+    /** @type {string | ReturnType<typeof problem>} */
     let note = '';
     if (!status.session_id) note = 'This build has not started.';
-    else if (running && !live) note = 'The build was interrupted. Builder keeps its files, so it carries on from them.';
+    else if (running && !live)
+      note = problem('The build was interrupted. Builder keeps its files, so it carries on from them.');
     else if (!running && !starting && status.turn) {
       note =
         status.turn.status === 'completed'
           ? 'Builder stopped before proposing a setup. Open its work to see why, or ask it to carry on.'
-          : 'The build stopped. Builder keeps its files, so it carries on from them.';
+          : status.turn.status === 'stopped'
+            ? BUILD_STOPPED
+            : problem(BUILD_STOPPED);
     }
-    $('one-prompt-note').textContent = note;
+    // The status is read every few seconds: the same note keeps its link, and the link its focus.
+    if ($('one-prompt-note').textContent !== String(note)) say($('one-prompt-note'), note);
     $('one-prompt-note').hidden = !note;
     $('one-prompt-stop').hidden = !(running && live);
     $('one-prompt-continue').hidden = !status.session_id || (running && live) || starting;

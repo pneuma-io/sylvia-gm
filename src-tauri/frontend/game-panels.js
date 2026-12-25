@@ -3164,7 +3164,8 @@
     const markup = gamePanels().markup(projection);
     applySidebarWidth();
     const effectsNotice = projection?.shot_effects?.some((/** @type {JsonRecord} */ record) => record.unavailable)
-      ? '<p class="shot-effects-notice" role="status">Some shot effects are unavailable. The action result is saved.</p>'
+      ? '<p class="shot-effects-notice" role="status">Some shot effects are unavailable. The action result is saved.' +
+        `${reportMarkup(problem('Some shot effects are unavailable.'))}</p>`
       : '';
     const pendingCommand = pendingPanelCommand();
     const recovery =
@@ -3544,7 +3545,7 @@
           if (receipt.status !== 'failed' && surface.renderer === 'inventory') state.equipmentDrafts?.clear();
           selectedStatus(
             activity,
-            receipt.status === 'failed' ? 'Panel action failed' : 'Panel action completed',
+            receipt.status === 'failed' ? problem('Panel action failed') : 'Panel action completed',
             'panels',
           );
           if (selectedActivityMatches(activity)) {

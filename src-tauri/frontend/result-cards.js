@@ -355,6 +355,7 @@
       return {
         feedback: true,
         summary: 'Builder could not use this request. Check it and try again.',
+        report: problem('Builder could not use this request.', result.message || result.error),
       };
     }
     if (toolName === 'publish_ruleset_candidate') {
@@ -422,7 +423,11 @@
         'publish_character_profile',
       ].includes(toolName)
     ) {
-      return { feedback: true, summary: participantRejectionDetail(result) };
+      return {
+        feedback: true,
+        summary: participantRejectionDetail(result),
+        report: problem('This character was not accepted.', result.message || result.error),
+      };
     }
     if (
       result.success === false &&

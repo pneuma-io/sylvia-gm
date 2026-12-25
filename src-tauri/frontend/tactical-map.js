@@ -4,7 +4,7 @@
   'use strict';
   // ---- Imports ----
   const { lateBound, state } = window.SylviaState;
-  const { escapeHtml } = window.SylviaDom;
+  const { escapeHtml, problem, reportMarkup } = window.SylviaDom;
   const {
     actionBindsActor,
     actorInitials,
@@ -853,7 +853,8 @@
       state.panelProjection?.surfaces.find((/** @type {JsonRecord} */ item) => item.id === surfaceId)?.renderer ===
       'coordinate_map';
     const dimensions = tacticalDimensions(data, continuous);
-    if (!dimensions) return '<div class="panel-empty">Tactical map is unavailable or too large.</div>';
+    if (!dimensions)
+      return `<div class="panel-empty">Tactical map is unavailable or too large.${reportMarkup(problem('Tactical map is unavailable.'))}</div>`;
     const surface =
       state.panelProjection &&
       state.panelProjection.surfaces.find((/** @type {JsonRecord} */ entry) => entry.id === surfaceId);

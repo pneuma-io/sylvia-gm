@@ -78,8 +78,9 @@ test('rendered Stop reports an abnormal close and retains drafts; clean close di
             ? { ok: false, error: { code: 'owner_close_failed', message: 'Sylvia owner did not close cleanly (exit 23). Saved work is retained; launch again to inspect it.' } }
             : { ok: true, result: { status: 'closed' } } });
         }
-        if (pathname === '/webui-bridge.js') return route.fulfill({ body: fs.readFileSync(path.join(frontend, 'webui-bridge.js')), contentType: 'text/javascript' });
-        return route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head><script>window.flushes=0;window.SylviaGMFrontend={flushBrowserDrafts:async()=>{window.flushes++}}</script><script src="webui-bridge.js"></script></head><body><main id="session-frame"><textarea id="draft">Synthetic unsent draft</textarea></main></body></html>' });
+        if (pathname === '/webui-bridge.js' || pathname === '/dom.js')
+          return route.fulfill({ body: fs.readFileSync(path.join(frontend, pathname)), contentType: 'text/javascript' });
+        return route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head><script>window.flushes=0;window.SylviaGMFrontend={flushBrowserDrafts:async()=>{window.flushes++}}</script><script src="dom.js"></script><script src="webui-bridge.js"></script></head><body><main id="session-frame"><textarea id="draft">Synthetic unsent draft</textarea></main></body></html>' });
       });
       try {
         await page.goto('https://sylvia-stop.test/');

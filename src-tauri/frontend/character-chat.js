@@ -278,7 +278,7 @@
       renderCards();
       renderSaved();
       if (result.unreadable_count) {
-        status(`${result.unreadable_count} saved card or chat could not be read and is hidden.`, 'warning');
+        status(problem(`${result.unreadable_count} saved card or chat could not be read and is hidden.`), 'warning');
       }
     }
 

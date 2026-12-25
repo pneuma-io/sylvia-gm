@@ -96,6 +96,8 @@
 
       get('problem-report-close').addEventListener('click', () => dialog.close());
       dialog.addEventListener('close', () => {
+        // The browser says so a moment later, when the player may have opened the next report.
+        if (dialog.open) return;
         asked += 1;
         show(null);
       });

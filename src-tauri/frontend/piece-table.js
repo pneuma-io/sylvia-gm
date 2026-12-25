@@ -45,8 +45,11 @@
    * @param {PieceAction[]} [actions]
    */
   function render(data, actions = []) {
-    if (!data || data.format !== 1 || !Array.isArray(data.areas))
-      return '<p class="panel-empty" role="status">Table unavailable.</p>';
+    if (!data || data.format !== 1 || !Array.isArray(data.areas)) {
+      const dom = root.SylviaDom;
+      const report = dom ? dom.reportMarkup(dom.problem('Table unavailable.')) : '';
+      return `<p class="panel-empty" role="status">Table unavailable.${report}</p>`;
+    }
     if (data.layout === 'four_sided' && root.SylviaTileTable && root.SylviaTileFaces)
       return root.SylviaTileTable.render(data, actions);
     /** @type {Map<string | undefined, PieceAction>} */

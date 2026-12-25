@@ -26,10 +26,12 @@ test('review, cancellation, source conflicts and uncertain append retries use th
       }));
       await page.goto('http://localhost/sequel-component');
       await page.addStyleTag({ path: path.join(root, 'src-tauri/frontend/app.css') });
+      await page.addScriptTag({ path: path.join(root, 'src-tauri/frontend/dom.js') });
       const functions = section('  function sequelSelectionIsCurrent(', '  async function exportSelectedCampaign()');
       const wiring = section("    $('campaign-sequel-btn').addEventListener", "    $('home-settings-btn').addEventListener");
       await page.addScriptTag({ content: `
         const $ = id => document.getElementById(id);
+        const { problem, say } = window.SylviaDom;
         const escapeHtml = value => String(value || '').replace(/[&<>"']/g, char => ({
           '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[char]);
         const selectedSessionIsWorking = () => false;

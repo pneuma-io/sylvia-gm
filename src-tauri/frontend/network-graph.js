@@ -4,7 +4,7 @@
   'use strict';
   // ---- Imports ----
   const { lateBound, state } = window.SylviaState;
-  const { escapeHtml } = window.SylviaDom;
+  const { escapeHtml, problem, reportMarkup } = window.SylviaDom;
   const {
     actionBindsActor,
     gamePanels,
@@ -149,7 +149,7 @@
    */
   function renderNetworkGraphPanel(data, surfaceId) {
     if (!data || !Array.isArray(data.nodes) || !Array.isArray(data.links)) {
-      return '<div class="panel-empty">Network graph is unavailable.</div>';
+      return `<div class="panel-empty">Network graph is unavailable.${reportMarkup(problem('Network graph is unavailable.'))}</div>`;
     }
     /** @type {NetworkSurface | undefined} */
     const surface =

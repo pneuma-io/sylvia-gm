@@ -733,10 +733,11 @@
       const explanation =
         (content.status === 'interrupted' && BUILDER_STOP_EXPLANATIONS[content.reason_code]) ||
         'Saved work is retained. Send a message when you are ready to continue.';
+      const report = content.status === 'stopped' ? '' : reportMarkup(problem('Builder was interrupted.'));
       return (
         `<div class="story-card builder-interruption"${key}>` +
         `<div class="story-header">${content.status === 'stopped' ? 'Stopped' : 'Interrupted'}</div>` +
-        `<div class="story-text">${explanation}</div></div>`
+        `<div class="story-text">${explanation}${report}</div></div>`
       );
     }
     const asking = current && !stoppedHere;

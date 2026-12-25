@@ -299,9 +299,11 @@ const SylviaGMFrontend = (() => {
       state.desktopDrafts = window.SylviaDesktopDrafts?.mount(state.bridge, {
         sessionDrafts: state.sessionDrafts,
         builderQuestionDrafts: state.builderQuestionDrafts,
-        failed: () => {
-          $('desktop-draft-status').textContent =
-            'Unsent drafts could not be saved. Keep this window open until saving succeeds.';
+        failed: (/** @type {unknown} */ error) => {
+          say(
+            $('desktop-draft-status'),
+            problem('Unsent drafts could not be saved. Keep this window open until saving succeeds.', error),
+          );
           $('desktop-draft-status').hidden = false;
         },
         saved: () => {
@@ -335,8 +337,12 @@ const SylviaGMFrontend = (() => {
             closing = ['closing', 'owner_closed', 'owner_unavailable'].includes(result?.status);
             if (closing && result?.status !== 'closing') {
               $('connecting-overlay').classList.remove('hidden');
-              $('connecting-overlay').querySelector('.connecting-text').textContent =
-                'Sylvia cannot continue using its data owner, and the update could not finish. Saved work and recovery files are retained. Close this window and use update recovery.';
+              say(
+                $('connecting-overlay').querySelector('.connecting-text'),
+                problem(
+                  'Sylvia cannot continue using its data owner, and the update could not finish. Saved work and recovery files are retained. Close this window and use update recovery.',
+                ),
+              );
             }
             return result;
           } finally {

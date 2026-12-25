@@ -118,7 +118,8 @@ for (const [width, size] of Object.entries(SIZES)) {
     await f.page.waitForFunction(() => document.getElementById('problem-report-status').textContent === 'Copied.');
     assert.equal((await f.page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n'), REPORT);
     await f.press('Close');
-    assert.equal(await f.box.textContent(), '');
+    // The browser reports a closed dialog a moment later.
+    await f.page.waitForFunction(() => !document.getElementById('problem-report-text').textContent);
     assert.deepEqual(f.outside, []);
     assert.deepEqual(f.errors, []);
   });
@@ -152,6 +153,7 @@ for (const [width, size] of Object.entries(SIZES)) {
     await link('#refused-card').click();
     await f.page.waitForFunction(() => document.getElementById('problem-report-text').textContent);
     await f.press('Close');
+    await f.page.waitForFunction(() => !document.getElementById('problem-report-text').textContent);
     await link('#session-status-text').click();
     await f.page.waitForFunction(() => document.getElementById('problem-report-text').textContent);
     const asked = await f.asked();
@@ -197,6 +199,7 @@ test('when Sylvia has stopped, the last report is shown and says so', async (t) 
   assert.ok((await f.status.textContent()).includes(ISSUES));
   assert.equal(await f.page.locator('#problem-report-copy').isDisabled(), true);
   await f.press('Close');
+  await f.page.waitForFunction(() => !document.getElementById('problem-report-text').textContent);
   await f.page.evaluate(async () => {
     window.ownerStopped = false;
     window.SylviaProblemReport.remember();
