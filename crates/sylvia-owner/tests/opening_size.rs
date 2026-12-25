@@ -12,9 +12,10 @@ use std::sync::{Arc, Mutex};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_app::ready_campaigns::ready_campaign_catalog;
 use sylvia_base::Json;
-use sylvia_owner::dispatch::{dispatch, DispatchContext};
+use sylvia_owner::dispatch::{dispatch, DispatchContext, Failure};
 use sylvia_owner::method::Method;
 use sylvia_owner::preinstall::preinstall_bundled;
+use sylvia_provider::reply::provider_error_reply;
 use sylvia_store::{AuthorityStore, StoreHandle};
 
 const REPLY_ROOM: i64 = 4096;
@@ -32,18 +33,40 @@ impl ModelServer {
         let url = format!("http://{}/v1", listener.local_addr().unwrap());
         let (room, requests) = (Arc::new(AtomicUsize::new(room)), Arc::new(Mutex::new(Vec::new())));
         let (limit, seen) = (Arc::clone(&room), Arc::clone(&requests));
+        let answers = Arc::new(Mutex::new(0));
         // Ends with the test's process.
         std::thread::spawn(move || {
             for stream in listener.incoming().flatten() {
-                let (limit, seen) = (Arc::clone(&limit), Arc::clone(&seen));
-                std::thread::spawn(move || answer(stream, &limit, &seen));
+                let (limit, seen, answers) = (Arc::clone(&limit), Arc::clone(&seen), Arc::clone(&answers));
+                std::thread::spawn(move || answer(stream, &limit, &seen, &answers));
             }
         });
         Self { url, room, requests }
     }
 }
 
-fn answer(mut stream: TcpStream, room: &AtomicUsize, seen: &Mutex<Vec<Json>>) {
+/// The scene, and the Campaign File's "nothing changed" after it when the request offers it.
+fn reply(request: &Json, answered: usize) -> (Json, &'static str) {
+    let scene = "Rain drums on the road.";
+    let file = request["tools"].as_array().and_then(|tools| {
+        tools
+            .iter()
+            .filter_map(|tool| tool["function"]["name"].as_str())
+            .find(|name| name.ends_with("update_campaign_file"))
+    });
+    match file {
+        Some(name) if answered % 2 == 1 => {
+            let arguments = json!({"state_change": "unchanged", "state_change_summary": "Nothing changes.",
+                "revised_player_facing_response": [{"kind": "narration", "text": scene}]});
+            let call = json!({"index": 0, "id": format!("call-{answered}"), "type": "function",
+                "function": {"name": name, "arguments": arguments.to_string()}});
+            (json!({"role": "assistant", "tool_calls": [call]}), "tool_calls")
+        }
+        _ => (json!({"role": "assistant", "content": scene}), "stop"),
+    }
+}
+
+fn answer(mut stream: TcpStream, room: &AtomicUsize, seen: &Mutex<Vec<Json>>, answers: &Mutex<usize>) {
     let mut raw = Vec::new();
     let mut piece = [0u8; 65_536];
     let (head, body) = loop {
@@ -73,14 +96,16 @@ fn answer(mut stream: TcpStream, room: &AtomicUsize, seen: &Mutex<Vec<Json>>) {
             }});
             ("400 Bad Request", "application/json", refusal.to_string())
         } else {
+            let request: Json = serde_json::from_slice(&body).unwrap();
+            let mut answered = answers.lock().unwrap();
+            let (delta, finish) = reply(&request, *answered);
+            *answered += 1;
             let chunk = |delta: Json, finish: Json| {
                 let row = json!({"id": "chat-1", "object": "chat.completion.chunk", "created": 0, "model": "m",
                     "choices": [{"index": 0, "delta": delta, "finish_reason": finish}]});
                 format!("data: {row}\n\n")
             };
-            let text = chunk(json!({"role": "assistant", "content": "Rain drums on the road."}), Json::Null)
-                + &chunk(json!({}), json!("stop"))
-                + "data: [DONE]\n\n";
+            let text = chunk(delta, Json::Null) + &chunk(json!({}), json!(finish)) + "data: [DONE]\n\n";
             ("200 OK", "text/event-stream", text)
         }
     };
@@ -97,6 +122,8 @@ struct Game {
     campaign: String,
     session: String,
     turn: String,
+    /// The opening's attempt.
+    opening: String,
 }
 
 impl Game {
@@ -153,7 +180,13 @@ impl Game {
 async fn call(context: &DispatchContext, method: &str, params: Json) -> Result<Json, String> {
     let known = Method::parse(method).unwrap_or_else(|| panic!("no method {method}"));
     let params = params.as_object().unwrap().clone();
-    dispatch(context, known, &params).await.map_err(|error| format!("{error:?}"))
+    dispatch(context, known, &params).await.map_err(|failure| match failure {
+        // The words the player reads.
+        Failure::Provider(error) => {
+            provider_error_reply(&error, params.get("message_id").and_then(Json::as_str)).message
+        }
+        other => format!("{other:?}"),
+    })
 }
 
 async fn declare(context: &DispatchContext, url: &str, window: Option<i64>) {
@@ -181,6 +214,7 @@ async fn with_campaign<F: std::future::Future<Output = ()>>(
     let bundled = Arc::new(BundledPackages::new(BundledSources::from_repository_root(&root)));
     let installing = Arc::clone(&bundled);
     store.call(move |store| preinstall_bundled(store, &installing)).await.unwrap();
+    store.narration().set_disconnect_grace(5.0).unwrap();
     let context =
         DispatchContext::new("owner-size".into(), folder.clone(), store.clone(), Arc::clone(&bundled));
     declare(&context, &server.url, window).await;
@@ -202,6 +236,7 @@ async fn with_campaign<F: std::future::Future<Output = ()>>(
         campaign: id("campaign_id"),
         session: id("dm_session_id"),
         turn: id("dm_turn_id"),
+        opening: id("dm_attempt_id"),
     });
     play(Arc::clone(&game)).await;
     drop(game);
@@ -261,9 +296,8 @@ async fn retry_goes_on_once_the_model_has_room() {
     with_campaign("room", &server, Some(16_000), |game| async move {
         let refusal = game.open().await.unwrap_err();
         assert!(refusal.contains("then press Retry"), "{refusal}");
-        let opening = format!("attempt-campaign-start-{}", game.campaign.rsplit('-').next().unwrap());
         room.store(usize::MAX, Ordering::SeqCst);
-        game.retry(&opening, "retry-opening").await.unwrap();
+        game.retry(&game.opening, "retry-opening").await.unwrap();
 
         room.store(0, Ordering::SeqCst);
         let turn = game.index().await[0]["turn_id"].as_str().unwrap().to_owned();
