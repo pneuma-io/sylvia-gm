@@ -188,7 +188,7 @@ fn street() -> J {
     let courier = |id: &str, x: i64| {
         json!({"id": id, "map_id": "street", "position": [x, 5, 0],
                "footprint": {"kind": "circle", "radius": 1}, "height": 6, "facing": [1, 0], "active": true,
-               "movement": "blocking", "visibility": "transparent",
+               "movement": "blocking", "visibility": "clear",
                "metadata": {"player": {"label": id, "kind": "courier"}}})
     };
     json!({
