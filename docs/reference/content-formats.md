@@ -398,6 +398,35 @@ Let the example allow every level your rules have: a level it closes is one the 
 play. A Ruleset whose levels need no award leaves `earned` out, and one whose character rules read
 nothing of the campaign needs no `example`.
 
+## What a panel says about each character
+
+A panel that shows characters can have lines worked out for each of them, such as a skill with its
+bonus or a trait with what it does. Its data (a source of kind `object`) declares them in
+`character_lines`, a literal: each group of lines under its id.
+
+```json
+{"kind": "object", "fields": {
+  "crew": {"kind": "participants", "kinds": ["sailor"]},
+  "character_lines": {"kind": "literal", "value": {
+    "drills": {"label": "Drills", "from": "definitions.drills",
+     "text": "value.label", "number": "actor_state.rank * value.weight",
+     "note": "value.note", "marked": "value.id in actor.data.trained"}}}}}
+```
+
+- `from` is an expression that gives the group's rows, a list. `text` is a row's name. `number`
+  (a number shown beside it), `note` (what it does, in a line) and `marked` (whether it stands out)
+  are optional.
+- Each is an expression over `actor` (the character's record), `actor_state` (its entity) and
+  `definitions`; all but `from` also read `value`, the row.
+- The page gets the finished lines by character id and group id, in place of the declaration, and works out
+  no number itself.
+
+A row without a name, a number or note that can't be worked out, and a group with no rows are left
+out: nothing is shown as zero for want of an answer. The ruleset check reports a malformed group, an
+expression that doesn't parse, one that reads another name and one that reads a field the
+character's kind doesn't declare, each with its line. A group whose id is the name of a list in
+the character's record stands in for that list on the character sheet.
+
 ## What a tool costs: resources and spends
 
 A runtime's `resources` names each counted resource a tool can spend. A resource is a field

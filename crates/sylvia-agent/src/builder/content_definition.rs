@@ -167,9 +167,10 @@ pub fn content_definition_tool(
             ("definition_sha256", sha256_hex(canonical_json_bytes(definition)).into()),
         ])))
     });
-    ToolSpec::from_openai_schema(
+    Ok(ToolSpec::from_openai_schema(
         super::context::exported_definition("get_content_definition"),
         handler,
         &[ToolsetName::BUILDER_TOOLS],
-    )
+    )?
+    .refusing_arguments_as("content_definition_parameters_invalid"))
 }
