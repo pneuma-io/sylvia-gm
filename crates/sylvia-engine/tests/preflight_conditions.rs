@@ -1,14 +1,16 @@
-//! A look before an action (a preflight) may refresh a creature's conditions on its own copy. It still
-//! can't roll.
+//! A look before an action (a preflight) may bring its own copy up to date: conditions, counts and
+//! the map. It still can't roll, ask or hurt.
 
 use serde_json::{json, Value as Json};
 use std::collections::HashMap;
+use sylvia_engine::exec::bridge::json_safe;
 use sylvia_engine::exec::context::NestedMode;
 use sylvia_engine::exec::{
     execute_tool, Combat, ExecTool, MemoryStateBridge, StateBridge, ToolHost, ToolResult,
 };
 use sylvia_engine::expr::value::{Dict, Value};
 use sylvia_engine::expr::ExecutionBudget;
+use sylvia_engine::ruleset::schema_validator::EffectKind;
 use sylvia_engine::Dice;
 
 struct Harbour {
@@ -26,6 +28,18 @@ impl ToolHost for Harbour {
     fn definitions(&self) -> &Value {
         &self.nothing
     }
+}
+
+/// The harbour, with a chain across it.
+fn chart() -> Json {
+    json!({"format": 1,
+        "map": {"id": "harbour", "revision": 7, "bounds": {"min": [0, 0, 0], "max": [40, 40, 10]},
+                "grid": {"cell_size": 5, "unit": "ft", "origin": [0, 0]},
+                "layers": [{"id": "water", "min_elevation": 0, "max_elevation": 10}]},
+        "entities": [{"id": "chain", "map_id": "harbour", "position": [20, 20, 0],
+            "footprint": {"kind": "box", "half_extents": [1, 10]}, "height": 1, "facing": [1, 0],
+            "active": true, "movement": "blocking", "visibility": "clear", "metadata": {}}],
+        "geometry": [], "zones": [], "terrain": []})
 }
 
 /// Looks at whether the ferry can leave: `steps` run first, then the ferry must not be moored.
@@ -50,7 +64,9 @@ fn look(steps: &[Json]) -> (ToolResult, MemoryStateBridge) {
         ]),
         nothing: Value::None,
     };
-    let Value::Dict(values) = Value::from_json(&json!({"harbour.state": {"conditions": ["moored"]}})) else {
+    let Value::Dict(values) = Value::from_json(&json!({"harbour.state": {
+        "conditions": ["moored"], "bells": 3, "chart": chart()}}))
+    else {
         unreachable!("an object")
     };
     let mut bridge = MemoryStateBridge::new("harbour", &values, None).expect("a bridge over the harbour");
@@ -81,33 +97,56 @@ fn a_look_refreshes_conditions_on_its_copy() {
     assert_eq!(bridge.read_field("state", "conditions").unwrap(), Value::list(vec![Value::str("laden")]));
 }
 
-/// What a look must never do, on its copy or not: roll, tick a clock, count something down, move
-/// anyone, hurt anyone, ask the player or publish.
+#[test]
+fn a_look_counts_and_changes_the_map_on_its_copy() {
+    let (result, bridge) = look(&[
+        json!({"remove_condition": {"target": "state", "condition": "moored"}}),
+        json!({"apply_condition": {"target": "state", "condition": "laden"}}),
+        json!({"increment": {"field": "state.bells", "amount": 2}}),
+        json!({"decrement": {"field": "state.bells", "amount": 1}}),
+        json!({"spatial_mutation": {"scene": "state.chart", "map_id": "harbour", "expected_revision": 7,
+                   "target": {"kind": "entity", "id": "chain"}, "patch": {"active": false}},
+               "store_as": "_lowered"}),
+    ]);
+    assert!(result.success, "{:?}", result.error);
+    assert_eq!(bridge.read_field("state", "bells").unwrap(), Value::Int(4));
+    let chart = json_safe(&bridge.read_field("state", "chart").unwrap()).unwrap();
+    assert_eq!((&chart["entities"][0]["active"], &chart["map"]["revision"]), (&json!(false), &json!(8)));
+}
+
+/// Every kind of step a look may take, by name. No other may run in one, on its copy or not: a look
+/// never rolls, never asks a question, never hurts or heals, and tells nobody anything. A kind that is
+/// added to the engine is refused too, until it is written here.
 #[test]
 fn a_look_still_only_looks() {
-    for effect in [
-        "dice",
-        "save_throw",
-        "random_table",
-        "shuffle",
-        "advance_time",
-        "clock_tick",
-        "increment",
+    const MAY: [&str; 15] = [
+        "apply_condition",
+        "call",
+        "condition",
         "decrement",
-        "advance_initiative",
+        "for_each",
+        "increment",
+        "list_pop",
+        "list_push",
+        "remove_condition",
+        "require",
+        "set",
+        "sort",
         "spatial_mutation",
-        "apply_damage",
-        "heal",
-        "request_choice",
-        "set_participant",
-        "publish",
-    ] {
-        let (result, bridge) = look(&[json!({ effect: {} })]);
+        "spatial_query",
+        "table_lookup",
+    ];
+    for never in ["dice", "save_throw", "reroll", "random_table", "shuffle", "request_choice", "apply_damage"]
+    {
+        assert!(!MAY.contains(&never), "a look must never {never}");
+    }
+    let kinds = EffectKind::ALL.map(EffectKind::name);
+    assert!(MAY.iter().all(|name| kinds.contains(name)), "a name here is no kind of step");
+    for name in kinds.into_iter().filter(|name| !MAY.contains(name)) {
+        let (result, bridge) = look(&[json!({ name: {} })]);
         let error = result.error.unwrap_or_default();
-        assert!(!result.success && error.contains("This effect is unavailable"), "{effect}: {error}");
-        assert_eq!(
-            bridge.read_field("state", "conditions").unwrap(),
-            Value::list(vec![Value::str("moored")])
-        );
+        assert!(!result.success && error.contains("This effect is unavailable"), "{name}: {error}");
+        let conditions = bridge.read_field("state", "conditions").unwrap();
+        assert_eq!(conditions, Value::list(vec![Value::str("moored")]), "{name}");
     }
 }

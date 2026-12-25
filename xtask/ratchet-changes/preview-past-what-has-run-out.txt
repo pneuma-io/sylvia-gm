@@ -1,0 +1,2 @@
+# One played scenario: a caster under Freedom of Movement walks when her Zone of Truth has run out.
+ruleset-names crates/sylvia-owner +12

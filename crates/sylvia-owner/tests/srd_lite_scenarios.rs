@@ -3845,18 +3845,23 @@ fn saved_rows(database: &Path) -> Vec<String> {
     saved
 }
 
+/// `key`'s saved value (`state`, `entities` or `combat`).
+fn saved_value(database: &Path, key: &str) -> J {
+    let read = "SELECT value_json FROM campaign_state WHERE state_key = ?1";
+    let value: String =
+        rusqlite::Connection::open(database).unwrap().query_row(read, [key], |row| row.get(0)).unwrap();
+    serde_json::from_str(&value).unwrap()
+}
+
 /// The effects lasting on the fight's creatures, as saved.
 fn lasting_effects(database: &Path) -> J {
-    let state: String = rusqlite::Connection::open(database)
-        .unwrap()
-        .query_row("SELECT value_json FROM campaign_state WHERE state_key = 'state'", [], |row| row.get(0))
-        .unwrap();
-    serde_json::from_str::<J>(&state).unwrap()["turn_effects"].clone()
+    saved_value(database, "state")["turn_effects"].clone()
 }
 
 /// The player looks at ten routes for Neri and leaves each, asks for one that is too long, and
 /// presses one without confirming it. The saved campaign is the same to the last byte. Then she
-/// walks 10 feet, and what lasts on her lasts as long as before.
+/// walks 10 feet to the place and for the price the map showed, and what lasts on her lasts as long
+/// as before.
 fn looks_ten_times_and_walks(directory: &Path) {
     use sylvia_app::authority::direct_actions::{player_action, PlayerActionAnswer, PlayerActionRequest};
     const CAMPAIGN: &str = "scenario-campaign";
@@ -3873,12 +3878,15 @@ fn looks_ten_times_and_walks(directory: &Path) {
         .unwrap()
         .unwrap();
         let revision = sylvia_app::authority::snapshots::snapshot(&store, CAMPAIGN).await.unwrap().state.revision;
+        let map = saved_value(&database, "state")["spatial_scene"]["map"]["revision"].clone();
+        let movement = || saved_value(&database, "combat")["movement_remaining"].as_f64().unwrap();
+        let had = movement();
         let walk = |to: [i64; 2], id: &str, confirmation: Option<String>, preview_only: bool| PlayerActionRequest {
             campaign_id: CAMPAIGN.into(),
             source: json!({"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "move-walk"}),
             operation_id: id.into(),
             expected_revision: revision,
-            selection: json!({"actor": "neri", "aim_point": [to[0], to[1], 0], "map_revision": 1}),
+            selection: json!({"actor": "neri", "aim_point": [to[0], to[1], 0], "map_revision": map}),
             session_id: Some("scenario-session".into()),
             confirmation,
             preview_only,
@@ -3907,9 +3915,16 @@ fn looks_ten_times_and_walks(directory: &Path) {
         else {
             panic!("the walk is offered")
         };
+        let shown = &preview["map_preview"];
+        assert_eq!(shown["map_revision"], map, "the preview is of the map the player sees");
+        let end = shown["path"]["points"].as_array().and_then(|points| points.last()).cloned();
+        let end: Vec<f64> = end.iter().flat_map(|at| at.as_array().unwrap()).filter_map(J::as_f64).collect();
+        assert_eq!(end, [-10.0, 0.0, 0.0], "{shown}");
+        let price = shown["path"]["cost"].as_f64().expect("the preview has a price");
         let confirmation = preview["confirmation"].as_str().map(str::to_owned);
         let walked = player_action(&store, "scenario-owner", &walk([-10, 0], "walk", confirmation, false)).await;
         assert!(matches!(walked, Ok(PlayerActionAnswer::Receipt(_))), "{walked:?}");
+        assert_eq!(had - movement(), price, "the price shown is the price paid");
         assert_eq!(lasting_effects(&database), lasting, "the spell lasts as long as before");
         drop(store);
         let _ = tokio::task::spawn_blocking(move || thread.join()).await;
@@ -3929,7 +3944,11 @@ fn walks_under(
 ) {
     let caster = NeriCast { spell, class, ..NeriCast::new("shillelagh", "cast-self", slot, json!({})) }
         .edit(holds_a_quarterstaff);
-    let (neri, state) = caster.caster(None);
+    walks_after(spell, caster.caster(None), before, turn, looks_ten_times_and_walks);
+}
+
+/// [`walks_under`] for `neri` as she is given, then `saved` on the campaign's folder.
+fn walks_after(spell: &str, (neri, state): (J, J), before: Vec<J>, turn: Vec<J>, saved: impl FnOnce(&Path)) {
     let mut opening = vec![wolf()];
     opening.extend(before);
     let casts = opening.len();
@@ -3947,7 +3966,7 @@ fn walks_under(
             "covers": [], "initial_state": [{"key": "entities", "value": {"neri": state}}],
             "participants": [neri], "rolls": rolled(20, &[15, 5]), "steps": steps
         }),
-        looks_ten_times_and_walks,
+        saved,
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
@@ -4034,6 +4053,48 @@ fn neri_walks_under_foresight() {
         ),
     ];
     walks_under("foresight", ("druid", 17, "wisdom"), "spell_slot_9", before, vec![]);
+}
+
+/// Neri walks when a Zone of Truth she cast has run out and is still saved as lasting. The look at her
+/// route ends it on its own copy, which takes the zone off that copy's map; the walk then ends it for
+/// good. SRD Lite ends a spell in the same step that moves the clock, so the test sets the zone's end
+/// to now in the saved fight.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn neri_walks_when_a_spell_has_run_out() {
+    let caster = NeriCast {
+        spell: "freedom_of_movement",
+        class: ("cleric", 7, "wisdom"),
+        ..NeriCast::new("shillelagh", "cast-self", "spell_slot_4", json!({}))
+    };
+    let (mut neri, mut state) = caster.caster(None);
+    let grants = neri["data"]["spellcasting_grants"].as_array_mut().unwrap();
+    grants.last_mut().unwrap()["spells"].as_array_mut().unwrap().push(json!("zone_of_truth"));
+    state["prepared_spells"].as_array_mut().unwrap().push(json!("zone_of_truth"));
+    state["resources"]["spell_slot_2"] = json!(1);
+    state["resource_maxima"]["spell_slot_2"] = json!(1);
+    let before = vec![on_herself(
+        "cast_spell_outside_combat",
+        "freedom_of_movement",
+        "spell_slot_4",
+        json!({"target": "neri", "target_willing": true, "all_targets_willing": true, "target_distance": 0,
+               "caster_can_see_target": true, "caster_can_touch_target": true, "cover": "none"}),
+    )];
+    let far_off = json!({"target": "neri", "dialogue_position": [0, 40, 0], "known_area": true});
+    let turn = casts_on_herself("zone_of_truth", "spell_slot_2", far_off);
+    walks_after("spell-that-has-run-out", (neri, state), before, turn, |directory| {
+        let database = directory.join("campaign.sqlite3");
+        assert_eq!(saved_value(&database, "state")["has_truth_zones"], true);
+        change_saved(&rusqlite::Connection::open(&database).unwrap(), "state", |state| {
+            let now = state["lasting_tick"].clone();
+            let sources = state["timed_condition_sources"].as_object_mut().unwrap();
+            let zone =
+                sources.values_mut().find(|source| source["dialogue_profile"] == "truth_zone").unwrap();
+            zone["expires_tick"] = now;
+        });
+        looks_ten_times_and_walks(directory);
+        assert_eq!(saved_value(&database, "state")["has_truth_zones"], false, "the walk ended the zone");
+    });
 }
 
 /// Shillelagh needs a Club or Quarterstaff in hand; a dagger won't do.

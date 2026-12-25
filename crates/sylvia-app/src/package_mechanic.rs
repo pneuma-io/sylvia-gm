@@ -1592,13 +1592,23 @@ impl PlayerActionPreviewer {
         };
         let (calculated, queries, results) = calculated;
         let bound = runtime_parameters(tool, &dict_of(parameters), &bridge, false)?;
+        // The maps as saved: a look may change its own copy, and a preview belongs to the map shown.
+        let path_scene = match &policy.preflight_path {
+            Some(path) => Some(bridge.scene_snapshot(&path.scene)?),
+            None => None,
+        };
+        let mut scenes = JsonMap::new();
+        if policy.map_preview.is_some() {
+            for query in &policy.queries {
+                scenes.insert(query.store_as.clone(), Json::Object(bridge.scene_snapshot(&query.scene)?));
+            }
+        }
         let (preflight, selected_route) =
             player_preflight(&host, policy, &bound, &mut bridge, true, &BTreeSet::new())?;
         let mut map_preview = Json::Null;
-        if let Some(path) = &policy.preflight_path {
+        if let (Some(path), Some(scene)) = (&policy.preflight_path, &path_scene) {
             // The preflight path, projected through its scene's engine.
             let cost = preflight.get(&path.cost).cloned().unwrap_or(Value::None);
-            let scene = bridge.scene_snapshot(&path.scene)?;
             let route = match &selected_route {
                 Value::Dict(_) => Some(json_safe(&selected_route).map_err(|_| ControlError::Other)?),
                 _ => None,
@@ -1610,17 +1620,12 @@ impl PlayerActionPreviewer {
             let projected = crate::spatial_preview::project_preflight_path(
                 route.as_ref().and_then(Json::as_object),
                 cost.as_ref(),
-                &scene,
+                scene,
             )
             .map_err(|_| ControlError::Other)?;
             map_preview = Json::Object(projected);
         }
         if let Some(declaration) = &policy.map_preview {
-            let mut scenes = JsonMap::new();
-            for query in &policy.queries {
-                let scene = bridge.scene_snapshot(&query.scene)?;
-                scenes.insert(query.store_as.clone(), Json::Object(scene));
-            }
             let projected =
                 crate::spatial_preview::project_spatial_preview(declaration, &results, &queries, &scenes)
                     .map_err(|_| ControlError::Other)?;

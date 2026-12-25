@@ -13,7 +13,9 @@ use crate::expr::EvalError;
 use crate::ruleset::authoring_shape::UNSET_NAMES;
 use crate::ruleset::schema_validator::EffectKind;
 
-/// Whether a deterministic preflight may run the effect.
+/// Whether a deterministic preflight, a look before an action, may run the effect. On its own copy
+/// of the campaign a look may write, count, bring conditions up to date and change the map. It never
+/// rolls, asks, hurts, heals or tells.
 fn runs_in_preflight(kind: EffectKind) -> bool {
     use EffectKind as E;
     matches!(
@@ -30,6 +32,9 @@ fn runs_in_preflight(kind: EffectKind) -> bool {
             | E::SpatialQuery
             | E::ApplyCondition
             | E::RemoveCondition
+            | E::Increment
+            | E::Decrement
+            | E::SpatialMutation
     )
 }
 
