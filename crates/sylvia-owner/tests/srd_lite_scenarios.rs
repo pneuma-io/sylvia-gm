@@ -3315,14 +3315,9 @@ impl NeriCast {
                "selection":selection,"expect":expect})
     }
 
-    /// Play `id`: the fight starts, then `cast`.
-    fn play(&self, id: &str, cast: J) -> JsonMap {
-        self.play_steps(id, vec![cast])
-    }
-
-    /// Play `id`: the fight starts, then `then`, in order.
-    fn play_steps(&self, id: &str, then: Vec<J>) -> JsonMap {
-        let (mut bard, mut bard_state) = rift_member(0, "neri", None);
+    /// Neri with the class levels, spell, slots and component pouch the cast needs.
+    fn caster(&self, role: Option<&str>) -> (J, J) {
+        let (mut bard, mut bard_state) = rift_member(0, "neri", role);
         let (class, levels, ability) = self.class;
         bard["data"]["classes"].as_array_mut().unwrap().push(json!({"id": class, "level": levels}));
         bard["data"]["level"] = json!(1 + levels);
@@ -3341,6 +3336,17 @@ impl NeriCast {
             bard_state["resource_maxima"][self.slot] = json!(2);
         }
         (self.edit)(&mut bard_state);
+        (bard, bard_state)
+    }
+
+    /// Play `id`: the fight starts, then `cast`.
+    fn play(&self, id: &str, cast: J) -> JsonMap {
+        self.play_steps(id, vec![cast])
+    }
+
+    /// Play `id`: the fight starts, then `then`, in order.
+    fn play_steps(&self, id: &str, then: Vec<J>) -> JsonMap {
+        let (bard, bard_state) = self.caster(None);
         let mut entities = json!({"neri": bard_state});
         let mut bodies =
             vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", self.wolf_at, "beast")];
