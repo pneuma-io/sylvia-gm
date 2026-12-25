@@ -734,6 +734,12 @@ set:
   unset_names: empty
 ```
 
+When a rule calls another, the called rule checks its own `parameters`, and its refusal goes back to the
+Game Master. An input passed on whole, as `berth: '{port}'` or a field of an object input
+(`berth: '{cargo.place}'`), keeps the action's own name on the way: the refusal says that `port` is
+missing, not `berth`. That holds through every rule in between. A value the caller worked out has no such
+name, so check the input it came from first, with a `reason` in the action's `pre_conditions`.
+
 `collection_mechanics.v1` provides bounded pure value operations (`indices`, `portion`,
 `joined`, `replaced`, `without`, `occurrences`, `one`, `ordered`, `text`, `total`),
 exact multiset `partitions` and `completions`, and a `shuffle` effect. Searches consume
