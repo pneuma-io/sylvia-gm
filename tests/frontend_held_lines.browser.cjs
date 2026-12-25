@@ -172,7 +172,7 @@ test('a charm that may be used on its user is aimed there by one click, and warn
   }
 });
 
-test('a target already used, or missed by a click, is never what the next charm goes to', { timeout: TEST_TIMEOUT_MS }, async () => {
+test('a target already used is never what the next charm goes to, and a click that can’t aim says so', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
     const { page, errors, panel } = await open(browser, withAFriend());
@@ -201,15 +201,15 @@ test('a target already used, or missed by a click, is never what the next charm 
     await pick('friend');
     assert.deepEqual(await aimed(), ['friend']);
     assert.deepEqual(await board.locator('.tactical-entity.actor').evaluateAll((nodes) => nodes.map((node) => node.dataset.tacticalEntity)), ['hero']);
-    // A charm that can't be aimed at its user: the click there lets the older target go, and says so.
+    // A charm that can't be aimed at its user: the click there says so and keeps the target already chosen.
     await ready('sting');
     assert.equal(await board.locator('[data-tactical-self]').count(), 0);
     await pick(OTHER);
     assert.deepEqual(await aimed(), [OTHER]);
     await pick('hero');
-    assert.deepEqual(await aimed(), []);
-    await strip.getByText('Your own character wasn’t picked as the target.').waitFor();
-    if (shots) await board.screenshot({ path: path.join(shots, 'picked-nobody.png') });
+    await page.getByText('This can’t target your own character. Choose another target.').waitFor();
+    assert.deepEqual(await aimed(), [OTHER]);
+    if (shots) await page.screenshot({ path: path.join(shots, 'cant-target-yourself.png') });
     // An ordinary action keeps its target for the next one, but a charm doesn't take it over.
     await poke();
     await pick(OTHER);

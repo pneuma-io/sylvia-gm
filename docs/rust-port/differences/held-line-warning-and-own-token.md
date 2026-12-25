@@ -17,6 +17,7 @@ first" in `docs/reference/content-formats.md`.
 
 On the map, a readied spell that may be cast on its caster has a "Cast on yourself" button beside "Select a
 target", as well as the click on the character's own token. A click there with a spell or attack that
-can't be aimed that way lets the older target go and says "Your own character wasn't picked as the target."
+can't be aimed that way keeps the target already chosen and says "This can't target your own character. Choose
+another target."
 Once a cast is queued or done its target is let go, and a spell readied after an attack doesn't take the
 attack's target over; before, the old target stayed chosen with Queue lit (#1537).

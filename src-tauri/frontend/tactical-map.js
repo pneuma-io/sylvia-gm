@@ -1844,11 +1844,11 @@
           );
           const own = selection.actor === entityId;
           if (needsTarget && own && !aim?.self) {
-            // This click aims at nobody, so it must not leave an older target chosen without a word.
-            updateTacticalSelection(surface, { target: null, aim_point: null });
-            const record = aimRecords.get(aimRecordKey(surface));
-            if (record) record.lost = 'Your own character wasn’t picked as the target.';
-          } else if (
+            // This click aims at nobody: the target already chosen stays, and the player is told what to do.
+            panelStatus('This can’t target your own character. Choose another target.');
+            return;
+          }
+          if (
             // A readied spell that wants a target takes the creature clicked, one the player controls too.
             !(aim && needsTarget) &&
             !aim?.limits &&
