@@ -56344,10 +56344,16 @@
               "dragon_wings",
               "dismiss_dragon_wings",
               "restore_dragon_wings",
-              "arcane_recovery"
+              "arcane_recovery",
+              "divine_spark"
             ],
             "type": "string",
             "x-sylvia-gm-role": "choice"
+          },
+          "lasting_state": {
+            "type": "string",
+            "x-sylvia-gm-model-hidden": true,
+            "x-sylvia-gm-reference": "entity"
           },
           "slot_level": {
             "description": "The level of the spell slot the feature expends.",
@@ -56390,6 +56396,46 @@
             "minimum": 0,
             "type": "integer",
             "x-sylvia-gm-role": "choice"
+          },
+          "spark_as": {
+            "description": "What Divine Spark does to the creature.",
+            "enum": [
+              "heal",
+              "radiant",
+              "necrotic"
+            ],
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
+          "target_distance": {
+            "description": "The distance in feet between the character and that creature.",
+            "minimum": 0,
+            "type": "number",
+            "x-sylvia-gm-fact": {
+              "fact": "space_distance",
+              "from": "actor",
+              "to": "target_state"
+            }
+          },
+          "target_seen": {
+            "description": "Whether the character can see that creature.",
+            "type": "boolean",
+            "x-sylvia-gm-fact": {
+              "fact": "sight",
+              "from": "actor",
+              "to": "target_state"
+            }
+          },
+          "target_state": {
+            "description": "The creature the feature is used on, for one that is used on somebody.",
+            "type": "string",
+            "x-sylvia-gm-reference": "entity",
+            "x-sylvia-gm-role": "choice"
+          },
+          "time_stop_state": {
+            "type": "string",
+            "x-sylvia-gm-model-hidden": true,
+            "x-sylvia-gm-reference": "entity"
           },
           "uses_turned": {
             "description": "How many uses of Wild Shape Nature Magician turns into a spell slot.",
@@ -59948,6 +59994,20 @@
           "intent": "end_combat_turn",
           "label": "End combat turn",
           "params": {}
+        },
+        {
+          "actor_reference": "participant_ref",
+          "bindings": {
+            "actor": "actor",
+            "actor_state": "actor",
+            "target_state": "target"
+          },
+          "id": "feature-on",
+          "intent": "use_srd_feature",
+          "label": "Use a class feature on a creature",
+          "params": {},
+          "per_feature": true,
+          "target_reference": "participant_ref"
         }
       ],
       "allowed_placements": [

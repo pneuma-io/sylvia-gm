@@ -32,6 +32,11 @@
 //! `rolls` lists the dice before the question twice), or `{"press": "tireless", "shows": [...]}`, the player's
 //! own button on the character panel. A feature that asks for picks is given them:
 //! `{"use": {"font_of_magic": {"slot_level": 3}}}`, or `"picks": {"slot_level": 3}` beside `press`.
+//!
+//! A feature used on somebody is given them as `"target_state": "wolf-1"`, or, beside `press`,
+//! `"on": "wolf-1"`: the player chooses them on the map. A play's fight is with a wolf, `at` so many
+//! feet, whose stat block `wolf` changes. `"ally": {"class": "fighter", "level": 1, ...}`, said as the
+//! hero is, is a second character, `ally`, who then stands where the wolf would.
 
 use super::*;
 
@@ -78,14 +83,17 @@ fn plays_of(class: &str) -> JsonMap {
     }
 }
 
-/// The hero of a play: the class's starter at a level, with what the play says of them.
-fn cast(class: &str, hero: &J) -> Result<(J, J), String> {
+/// The second character of a play that has one.
+const ALLY: &str = "ally";
+
+/// The hero of a play, or their ally: the class's starter at a level, with what the play says of them.
+fn cast(id: &str, class: &str, hero: &J) -> Result<(J, J), String> {
     let level = hero["level"].as_i64().expect("the hero's level");
     let record = read_json("rulesets/srd-lite/package-record.json");
     let subclass = record["participant_artifacts"][0]["schema"]["properties"]["subclasses"]["properties"]
         [class]["enum"][0]
         .clone();
-    let (character, mut state) = try_starter_with(class, HERO, |data, state| {
+    let (character, mut state) = try_starter_with(class, id, |data, state| {
         data.insert("level".into(), json!(level));
         data.insert("classes".into(), json!([{"id": class, "level": level}]));
         if level >= 3 {
@@ -225,6 +233,7 @@ fn place(at: &str, ends: &[usize]) -> (J, Vec<J>) {
     let state = |of: &str| ("state".into(), vec![json!(ENTITIES), json!(of)]);
     let (subject, mut path) = match root.as_str().unwrap() {
         "hero" => state(HERO),
+        "ally" => state(ALLY),
         "wolf" => state("wolf-1"),
         "combat" => ("state".into(), vec![json!(COMBAT)]),
         "did" => {
@@ -232,7 +241,7 @@ fn place(at: &str, ends: &[usize]) -> (J, Vec<J>) {
             ("tool_results".into(), vec![json!(ends[of]), json!("result")])
         }
         "answered" => ("receipt".into(), vec![]),
-        other => panic!("a play looks at hero, wolf, combat, did or answered, not {other}"),
+        other => panic!("a play looks at hero, ally, wolf, combat, did or answered, not {other}"),
     };
     let mut parts = parts.peekable();
     if parts.next_if(|part| part == "card").is_some() {
@@ -264,25 +273,37 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
         (None, Some(_)) => panic!("{id}: the book has one answer"),
     };
     let mut unseen: Vec<&String> = expected.as_object().unwrap().keys().collect();
-    let (character, state) = match cast(class, hero) {
+    let (character, state) = match cast(HERO, class, hero) {
         Ok(hero) => hero,
         Err(refused) => return Ok(Some(format!("{id}: the hero can't be made: {refused}"))),
     };
+    let (mut participants, mut entities) = (vec![character], json!({HERO: state}));
+    let ally = play_of_it.get("ally");
+    if let Some(ally) = ally {
+        let (character, state) = cast(ALLY, ally["class"].as_str().expect("the ally's class"), ally)
+            .unwrap_or_else(|refused| panic!("{id}: the ally can't be made: {refused}"));
+        participants.push(character);
+        entities[ALLY] = state;
+    }
     let mut rolls = Vec::new();
     let mut before = Vec::new();
     if play_of_it["fight"] == json!(true) {
         rolls = [rolled(20, &[19]), rolled(20, &[1])].concat();
-        let place =
-            |x: f64| vec![body(HERO, [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [x, 0.0, 0.0], "beast")];
-        before = vec![
-            sturdy_wolf(),
-            tool(
-                "start_combat_encounter_entities",
-                json!({"first_actor": HERO, "second_actor": "wolf-1", "first_surprised": false,
-                       "second_surprised": false, "tie_winner": "first",
-                       "combat_scenes": [field(place(play_of_it["wolf_at"].as_f64().unwrap_or(5.0)))]}),
-            ),
-        ];
+        let (other, kind) = if ally.is_some() { (ALLY, "humanoid") } else { ("wolf-1", "beast") };
+        let there = [play_of_it["at"].as_f64().unwrap_or(5.0), 0.0, 0.0];
+        let bodies = vec![body(HERO, [0.0, 0.0, 0.0], "humanoid"), body(other, there, kind)];
+        if ally.is_none() {
+            let mut wolf = sturdy_wolf();
+            for (field, value) in play_of_it["wolf"].as_object().into_iter().flatten() {
+                wolf["arguments"][field] = value.clone();
+            }
+            before.push(wolf);
+        }
+        before.push(tool(
+            "start_combat_encounter_entities",
+            json!({"first_actor": HERO, "second_actor": other, "first_surprised": false,
+                   "second_surprised": false, "tie_winner": "first", "combat_scenes": [field(bodies)]}),
+        ));
         if play_of_it["initiative"].is_array() {
             rolls =
                 rolled(20, &serde_json::from_value::<Vec<i64>>(play_of_it["initiative"].clone()).unwrap());
@@ -333,8 +354,16 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
             if one["picks"].is_object() {
                 selection["choices"] = one["picks"].clone();
             }
+            let (surface, control) = match one["on"].as_str() {
+                Some(on) => {
+                    selection["target"] = json!(on);
+                    selection["map_revision"] = json!(1);
+                    ("srd-coordinate-map", "feature-on")
+                }
+                None => ("dnd-character", "feature"),
+            };
             steps.push(json!({"kind": "player_action", "confirm": true, "expect": expect,
-                "source": {"kind": "panel", "surface_id": "dnd-character", "action_id": format!("feature.{feature}")},
+                "source": {"kind": "panel", "surface_id": surface, "action_id": format!("{control}.{feature}")},
                 "selection": selection}));
             continue;
         }
@@ -356,8 +385,8 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
     }
     let result = play(json!({
         "id": id.replace(['.', '/', '_'], "-"), "description": case["situation"], "covers": [],
-        "initial_state": [{"key": "entities", "value": {HERO: state}}],
-        "participants": [character], "rolls": rolls, "steps": steps
+        "initial_state": [{"key": "entities", "value": entities}],
+        "participants": participants, "rolls": rolls, "steps": steps
     }));
     Ok((!passed(&result))
         .then(|| format!("{id}: {}\n{}", case["situation"], serde_json::to_string_pretty(&result).unwrap())))

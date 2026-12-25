@@ -12312,6 +12312,9 @@ definition_row_schemas:
     - creature_type
     additionalProperties: false
 definitions:
+  srd_divine_spark:
+    ways: [heal, radiant, necrotic]
+    labels: {heal: Restore Hit Points, radiant: Radiant damage, necrotic: Necrotic damage}
   srd_slot_choices:
   - []
   - [1]
@@ -46512,6 +46515,105 @@ character_features:
           - list_push:
               list: _feature_rows
               value: {label: "'Level 5 spell slots regained'", value: slots_back_5}
+    divine_spark:
+      label: Divine Spark
+      text: As a Magic action, spend a use of Channel Divinity on another creature you can see within 30
+        feet. Restore Hit Points to it, or deal Radiant or Necrotic damage, half on a Constitution save.
+      held_by: {class: cleric, level: 2}
+      use:
+        chosen: {target_state: Choose a creature within 30 feet first.}
+        picks:
+          spark_as: {from: definitions.srd_divine_spark.ways, label: 'definitions.srd_divine_spark.labels[value]'}
+        needs:
+        - condition: actor_state.resources.channel_divinity >= 1
+          reason: Channel Divinity is spent. One use comes back after a Short Rest, all after a Long Rest.
+        - {condition: _target_state_id != _actor_state_id, reason: Choose another creature.}
+        - {condition: target_state.is_alive == true, reason: That creature is dead.}
+        - {condition: target_distance == null or target_distance <= 30, reason: It is more than 30 feet away.}
+        - {condition: target_seen != false, reason: You can't see it.}
+        - condition: spark_as != 'heal' or target_state.max_hp == null or target_state.hp < target_state.max_hp
+          reason: It has all of its Hit Points.
+        spends:
+        - {resource: action, amount: 1}
+        steps:
+        - call: spend_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: channel_divinity
+            amount: 1
+        - set:
+            field: _spark_dice
+            value: 1 + if(_feature.level >= 7, 1, 0) + if(_feature.level >= 13, 1, 0) + if(_feature.level >= 18, 1, 0)
+        - dice:
+            expression: '{_spark_dice}d8'
+          store_as: _spark_roll
+        - set:
+            field: _spark_total
+            value: max(0, _spark_roll.total + (actor.data.abilities.wisdom - 10) // 2)
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Rolled'", value: _spark_total}
+        - condition: spark_as == 'heal'
+          on_true:
+          - set:
+              field: _spark_hp_before
+              value: target_state.hp
+          - call: restore_hit_points
+            params:
+              target: '{_target_state_id}'
+              amount: '{_spark_total}'
+              maximum_amount: '{_spark_total}'
+            condition: _spark_total >= 1
+          - list_push:
+              list: _feature_rows
+              value: {label: "'Hit Points restored'", value: target_state.hp - _spark_hp_before}
+          on_false:
+          - set:
+              field: _spark_dc
+              value: 8 + (actor.data.abilities.wisdom - 10) // 2 + 2 + (actor.data.level - 1) // 4
+          - call: d20_test
+            params:
+              actor_state: '{_target_state_id}'
+              ability: constitution
+              kind: saving_throw
+              ability_modifier: '{target_state.saving_throw_modifiers.constitution}'
+              proficiency_bonus: 0
+              proficiency_factor: none
+              circumstantial_modifier: 0
+              target_number: '{_spark_dc}'
+              advantage: false
+              disadvantage: false
+              forego_save: false
+            export_context:
+              _spark_save_total: _adjusted_total
+              _spark_save: _outcome
+          - set:
+              field: _spark_damage
+              value: if(_spark_save == 'failure', _spark_total, _spark_total // 2)
+          - call: apply_srd_qualifying_damage
+            params:
+              target: '{_target_state_id}'
+              amount: '{_spark_damage}'
+              adjustment: 0
+              damage_type: '{spark_as}'
+              critical_hit: false
+              source_state_id: '{_actor_state_id}'
+            export_context:
+              _spark_dealt: _effective_damage
+          - list_push:
+              list: _feature_rows
+              value: {label: "'Save DC'", value: _spark_dc}
+          - list_push:
+              list: _feature_rows
+              value: {label: "'Constitution save'", value: _spark_save_total}
+          - list_push:
+              list: _feature_rows
+              value: {label: 'definitions.srd_divine_spark.labels[spark_as]', value: _spark_dealt}
+          - call: finish_srd_shared_action_settlements
+            params:
+              lasting_state: '{_lasting_state_id}'
+              known_spell_effect: false
+            export_context: '*'
 tools:
   prepare_srd_creature_space_route:
     pre_conditions:
@@ -77143,6 +77245,8 @@ tools:
     parameters:
     - param_actor_5e96106fc5a7ed88
     - param_actor_state_b3140a3f561ff573
+    - param_lasting_state_f791c68f01bb49c8
+    - param_time_stop_state_ffde41c75687f2dd
     - name: feature
       type: enum
       enum_values:
@@ -77161,6 +77265,26 @@ tools:
       - dismiss_dragon_wings
       - restore_dragon_wings
       - arcane_recovery
+      - divine_spark
+    - name: target_state
+      kind: creature
+      resolve: entity
+      description: The creature the feature is used on, for one that is used on somebody.
+      required: false
+    - name: target_distance
+      type: number
+      minimum: 0
+      description: The distance in feet between the character and that creature.
+      required: false
+    - name: target_seen
+      type: boolean
+      description: Whether the character can see that creature.
+      required: false
+    - name: spark_as
+      type: enum
+      enum_values: [heal, radiant, necrotic]
+      description: What Divine Spark does to the creature.
+      required: false
     - name: slot_level
       type: integer
       description: The level of the spell slot the feature expends.
