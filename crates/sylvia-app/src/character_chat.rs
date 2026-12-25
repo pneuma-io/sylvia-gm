@@ -10,9 +10,8 @@
 //! returns comes back untouched as [`ChatFailure::Reply`]. The persona prompt's fixed framing is
 //! in `character_chat_texts.json`.
 
-use crate::character_profiles::{
-    character_profile_catalog, is_profile_id, load_character_profile, CharacterProfile,
-};
+use crate::character_list::saved_characters;
+use crate::character_profiles::{greeting, is_profile_id, load_character_profile, CharacterProfile};
 use crate::common::rejected_with;
 use crate::lorebook::imported_framing;
 use crate::reusable_library_deletion::is_link_or_reparse;
@@ -461,31 +460,24 @@ fn chat_profile(storage_root: &Path, chat: &CharacterChat) -> DomainResult<Optio
         Err(error) if is_profile_miss(&error) => {}
         Err(error) => return Err(error),
     }
-    let library = match character_profile_catalog(storage_root, &mut |_, _| {}) {
+    let library = match saved_characters(storage_root, &mut |_, _| {}) {
         Ok(library) => library,
         Err(error) if is_os_error(&error) || error.is_value_error() => return Ok(None),
         Err(error) => return Err(error),
     };
-    Ok(library.into_iter().find(|item| item.content_sha256 == chat.content_sha256))
+    let Some(same) = library.iter().find(|item| item.content_sha256 == chat.content_sha256) else {
+        return Ok(None);
+    };
+    match load_character_profile(storage_root, &same.artifact_id, Some(&chat.content_sha256)) {
+        Ok(profile) => Ok(Some(profile)),
+        Err(error) if is_profile_miss(&error) => Ok(None),
+        Err(error) => Err(error),
+    }
 }
 
 /// A profile object's field.
 fn field<'a>(data: &'a Json, key: &str) -> Option<&'a Json> {
     data.as_object().and_then(|map| map.get(key))
-}
-
-/// What the chat view shows of a card.
-pub fn card_projection(profile: &CharacterProfile) -> Json {
-    let data = &profile.profile;
-    let mut card = json!({
-        "artifact_id": profile.artifact_id,
-        "content_sha256": profile.content_sha256,
-        "name": data["name"],
-        "summary": field(data, "summary").cloned().unwrap_or_else(|| json!("")),
-        "has_greeting": !greeting(data).is_empty(),
-    });
-    profile.looks().add_to(&mut card);
-    card
 }
 
 /// Everything the chat view shows; the card is checked on every open.
@@ -557,8 +549,8 @@ fn chat_file_names(root: &Path) -> DomainResult<Vec<String>> {
 /// Chat-ready cards and saved chats; a damaged entry is counted, never fatal.
 pub fn chat_catalog(storage_root: &Path) -> DomainResult<Json> {
     let mut unreadable = 0usize;
-    let profiles = character_profile_catalog(storage_root, &mut |_, _| unreadable += 1)?;
-    let mut cards: Vec<Json> = profiles.iter().map(card_projection).collect();
+    let characters = saved_characters(storage_root, &mut |_, _| unreadable += 1)?;
+    let mut cards: Vec<Json> = characters.iter().map(|character| character.card.clone()).collect();
     cards
         .sort_by_key(|card| (text::casefold(&python_text(&card["name"])), python_text(&card["artifact_id"])));
     let mut chats = Vec::new();
@@ -606,17 +598,6 @@ pub fn substitute(text: &str, character: &str, user: &str) -> String {
     }
     out.push_str(&text[last..]);
     out
-}
-
-fn greeting(profile: &Json) -> String {
-    let Some(Json::Object(greetings)) = field(profile, "greetings") else { return String::new() };
-    if !same_value(field(profile, "format_version").unwrap_or(&Json::Null), &json!(2)) {
-        return String::new();
-    }
-    match greetings.get("default") {
-        Some(Json::String(value)) => text::strip(value).to_owned(),
-        _ => String::new(),
-    }
 }
 
 fn user_name(value: Option<&str>) -> DomainResult<String> {
@@ -669,7 +650,7 @@ pub fn create_chat_at(
         ));
     }
     let character_name = python_text(&data["name"]);
-    let opening = greeting(data);
+    let opening = greeting(data).to_owned();
     let chat = CharacterChat {
         chat_id,
         artifact_id: profile.artifact_id.clone(),
