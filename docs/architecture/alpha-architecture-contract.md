@@ -707,6 +707,19 @@ identity on the queried map and excludes only its current footprint from collisi
 entity and ordinary blocker remains in force. The identity is part of canonical query and replay
 evidence. Omitting it preserves ordinary entity collision.
 
+In place of a `goal`, a path query may give `away_from`, a point `[x, y]` on the map, and
+`max_cost`, the movement it may spend in cells. The path then leads to the cell farthest from the
+point among those in reach, by the same steps, terrain costs and blockers as any other path. Of two
+cells as far, the one that costs less is chosen, and then the one with the lower `y`, then `x`. Where
+no cell in reach is farther than the start, the path is the start alone, at no cost. A search that
+runs out of `max_steps` finds nothing and says it was truncated. A mover keeps its place within its
+cell all the way, so each cell stands for the mover's position moved by whole cells. With
+`never_nearer: true` no step may end nearer to the point than it began. The query may
+also give `moving_radius` and `circles`, the creatures' spaces of a `circle_route` query: the path
+never ends in one, never enters a blocking one, and goes straight on through one that may be passed,
+leaving out the cells inside it. `exclude_entity_ids` names the bodies that don't fill their cells,
+as those creatures' own bodies should not.
+
 The declarative `spatial_mutation` effect changes one exact geometry or entity object through a
 closed, kind-specific patch. It requires the map identity and expected revision, rejects stale,
 missing, duplicate, cross-map, or open-field targets before mutation, and atomically writes the new

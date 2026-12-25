@@ -77,6 +77,39 @@ Its first and last points retain the actor position and requested destination, i
 elevation. Full-scene execution can take a different route without exposing hidden creatures
 in advance.
 
+The grid `path` query leads to a `goal` cell. For a creature that must run from something, give
+`away_from` and `max_cost` in its place, and the path leads as far from that point as so much
+movement, in cells, allows. A creature with nowhere farther to go gets its own cell back. The
+ruleset then walks it there with its own movement rules:
+
+```yaml
+- spatial_query:
+    scene: state.scene
+    operation: path
+    query:
+      map_id: '{_scene.map.id}'
+      start: '{_runner_cell}'
+      away_from: '{_feared_point}'
+      max_cost: '{_cells_of_movement}'
+      never_nearer: true
+      moving_radius: '{_runner_radius}'
+      circles: '{_other_creatures}'
+      exclude_entity_ids: '{_creature_ids}'
+      allow_diagonal: true
+      corner_policy: forbid_cutting
+      include_entities: true
+      moving_entity_id: '{_runner_id}'
+      max_steps: 10000
+  store_as: _way
+```
+
+`never_nearer`, the spaces and `exclude_entity_ids` are optional. With `never_nearer` no step comes
+closer to the point, even to get farther later. `moving_radius` and `circles` are the creatures'
+spaces of a `circle_route` query: the runner passes through a creature that is not `blocking`, but
+never stops inside one. `exclude_entity_ids` lists the bodies that don't fill their cells, so that a
+creature counts by its space alone. The cells of the answer are the places it may stop, in order.
+Its position in each is where it stands now, moved by whole cells.
+
 The runtime admission and Lite builder limits are 501,000 structural nodes. The additional
 1,000 nodes accommodate route declarations above the retained 499,980-node package; depth,
 member, byte and per-action execution limits are unchanged.
