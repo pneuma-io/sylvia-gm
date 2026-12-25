@@ -26,7 +26,7 @@ pub struct StateSchema {
     /// `"public"` (the default) or `"engine"`.
     pub visibility: String,
     /// A made-up state of this shape for the checks to play; no campaign holds it.
-    pub example: Option<JsonMap>,
+    pub example: Option<Json>,
 }
 
 impl StateSchema {
@@ -145,7 +145,7 @@ pub fn parse_state_schemas(value: &Json) -> DomainResult<Vec<StateSchema>> {
             references: parsed,
             required,
             visibility,
-            example: fields.get("example").map(owned_payload).transpose()?,
+            example: fields.get("example").map(owned_payload).transpose()?.map(Json::from),
         });
     }
     let mut keys: Vec<&str> = declarations.iter().map(|item| item.key.as_str()).collect();

@@ -84,11 +84,25 @@ fn every_recorded_spatial_call_answers_as_python() {
     let vectors = vectors();
     let shared = &vectors["shared"];
     let cases = vectors["cases"].as_array().unwrap();
-    let mut failures = Vec::new();
+    let (mut failures, mut not_searched) = (Vec::new(), Vec::new());
     for case in cases {
         let args = expand(&case["args"], shared);
         let wanted = expand(&case["out"], shared);
         let actual = run(case["op"].as_str().unwrap(), args.as_array().unwrap());
+        // 0.4.1 searched for a way to a goal nothing can stand on; the engine now says "no way" after
+        // the direct leg alone (difference `a-fallen-creature-is-walked-round`).
+        if args[1]["kind"] == json!("circle_route") && actual["ok"]["tests"] == json!(1) {
+            let mut searched = actual.clone();
+            searched["ok"]["tests"] = wanted["ok"]["tests"].clone();
+            searched["ok"]["truncated"] = wanted["ok"]["truncated"].clone();
+            if actual["ok"]["found"] == json!(false)
+                && actual != wanted
+                && json_difference(&searched, &wanted).is_none()
+            {
+                not_searched.push(wanted["ok"]["truncated"].clone());
+                continue;
+            }
+        }
         if let Some(difference) = json_difference(&actual, &wanted) {
             failures.push(format!(
                 "{} {} (from {}): {difference}",
@@ -106,4 +120,5 @@ fn every_recorded_spatial_call_answers_as_python() {
         cases.len(),
         &failures[..failures.len().min(8)]
     );
+    assert_eq!(not_searched, [json!(false)], "searches for such a goal, and whether each ran out");
 }

@@ -5,7 +5,7 @@
 use serde_json::{json, Value as J};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use sylvia_agent::builder::ruleset_tests::run_scenario_with;
+use sylvia_agent::builder::ruleset_tests::{run_scenario, run_scenario_with};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_base::JsonMap;
 use sylvia_owner::ruleset_test_worker::scenario_owner;
@@ -199,4 +199,39 @@ fn the_player_reads_what_changes_and_the_model_does_not() {
                "expect": []}),
     ];
     updates_mid_hand("riichi-player-changes", Some(&lines), vec![told], after);
+}
+
+/// A scenario's `resume` step after an ordinary turn closes the campaign and opens it again: the
+/// tiles are where they were, and the next turn plays.
+#[test]
+fn a_scenario_closes_and_opens_a_campaign_between_turns() {
+    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let campaign = Path::new(env!("CARGO_TARGET_TMPDIR")).join("riichi-reopened");
+    let _ = std::fs::remove_dir_all(&campaign);
+    std::fs::create_dir_all(&campaign).unwrap();
+    let archive = std::fs::read(repository().join(SHIPPED_MAHJONG)).unwrap();
+    let dealt =
+        json!([{"subject": "state", "path": ["pneuma.riichi-mahjong.state", "phase"], "equals": "discard"}]);
+    let scenario = json!({
+        "id": "reopened", "description": "A match is closed and opened between two turns.",
+        "covers": [], "initial_state": [], "rolls": [],
+        "participants": [{"id": "you", "kind": "player", "schema_id": "pneuma.riichi-mahjong.player.v1",
+                          "data": {"name": "You", "control": "player"}}],
+        "steps": [
+            {"kind": "gm_turn", "message": "Deal us in, East only.",
+             "replies": [
+                 {"kind": "tool", "tool": "start_game",
+                  "arguments": {"player": "you", "match_format": "east_only"}},
+                 {"kind": "narration", "text": "The tiles are dealt."}],
+             "expect": dealt},
+            {"kind": "resume", "expect": dealt},
+            {"kind": "gm_turn", "message": "How does the table look?",
+             "replies": [{"kind": "narration", "text": "The wall stands ready."}], "expect": dealt}
+        ]
+    });
+    let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(4).enable_all().build().unwrap();
+    let played = run_scenario(&archive, scenario.as_object().unwrap(), &campaign, &scenario_owner);
+    let result = runtime.block_on(played);
+    runtime.shutdown_timeout(std::time::Duration::from_secs(1));
+    assert_eq!(result["status"], "passed", "{}", serde_json::to_string_pretty(&result).unwrap());
 }
