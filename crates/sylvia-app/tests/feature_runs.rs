@@ -357,8 +357,9 @@ fn a_moment_given_what_cant_be_worked_out_is_still_reached() {
 #[test]
 fn a_tool_that_refuses_gaps_refuses_a_features() {
     let refuses = |source: String| {
-        let (before, after) = source.split_once("  errand:\n").expect("the errand's family");
-        searching(&format!("{before}  errand:\n    failed_values: refuse\n{after}"))
+        let family = "\n  errand:\n    parameters:";
+        assert!(source.contains(family));
+        searching(&source.replace(family, "\n  errand:\n    failed_values: refuse\n    parameters:"))
     };
     assert!(refuses(SOURCE.to_owned()).is_ok());
     let refused = refuses(night_eyes("changes: {bonus: 'definitions.rates[level]'}"));
