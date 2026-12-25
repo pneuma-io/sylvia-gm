@@ -12335,10 +12335,23 @@ fn the_maps(action: &str) -> J {
     json!({"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": action})
 }
 
-/// The player presses the Combat map's `action`, and `expect` holds.
-fn presses(action: &str, selection: J, expect: J) -> J {
-    json!({"kind": "action_sequence", "expect": [expect],
-           "steps": [{"step_id": action, "source": the_maps(action), "selection": selection}]})
+/// The player queues the Combat map's `actions` with the bard and executes them. `expect` is what the
+/// receipt says of its steps.
+fn queues(actions: &[&str], aim: J, expect: &[(usize, &str, J)]) -> J {
+    let steps: Vec<J> = actions
+        .iter()
+        .map(|action| {
+            let mut selection = json!({"map_revision": 1, "actor": "neri"});
+            selection.as_object_mut().unwrap().extend(aim.as_object().unwrap().clone());
+            let selection = if *action == "end-turn" { J::Null } else { selection };
+            json!({"step_id": action, "source": the_maps(action), "selection": selection})
+        })
+        .collect();
+    let expect: Vec<J> = expect
+        .iter()
+        .map(|(step, field, says)| json!({"subject": "receipt", "path": ["steps", step, field], "equals": says}))
+        .collect();
+    json!({"kind": "action_sequence", "steps": steps, "expect": expect})
 }
 
 /// The player walks the bard out of the wolf's reach from the map, and the wolf attacks. Then `after`.
@@ -12355,11 +12368,11 @@ fn the_player_walks_away_from_the_map(
     }
     let mut snaps = the_wolf_snaps(true);
     snaps.pop();
-    let walks = json!({"map_revision": 1, "actor": "neri", "aim_point": [-20, 0, 0]});
-    let committed = json!({"subject": "receipt", "path": ["steps", 0, "status"], "equals": "committed"});
+    let walks =
+        queues(&["move-walk"], json!({"aim_point": [-20, 0, 0]}), &[(0, "status", json!("committed"))]);
     let mut steps = vec![
         step("I face the wolf.", the_players_fight_starts(), json!([])),
-        presses("move-walk", walks, committed),
+        walks,
         step("I hope it lets me go.", snaps, json!([])),
     ];
     steps.extend(after);
@@ -12375,16 +12388,17 @@ fn the_player_walks_away_from_the_map(
 }
 
 /// The wolf missed, so the rest of the player's own move waits for the Game Master. Until then End
-/// turn is off on the map, and says why.
+/// turn is off on the map and says why. In a queue it carries the same warning as the action before it:
+/// that is how the page knows to keep the queue instead of dropping its steps.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn end_turn_is_off_while_the_players_move_can_go_on() {
     let waits =
         "A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels it.";
-    let told = json!({"subject": "receipt", "path": ["steps", 0, "error"], "equals": waits});
-    let press = presses("end-turn", J::Null, told);
+    let told = [(0, "warning", json!(waits)), (1, "warning", json!(waits)), (0, "error", json!(waits))];
+    let queue = queues(&["dash", "end-turn"], json!({}), &told);
     let button = (json!(false), json!(waits));
-    the_player_walks_away_from_the_map(None, rolled(20, &[1]), vec![press], "map-move-waits", button);
+    the_player_walks_away_from_the_map(None, rolled(20, &[1]), vec![queue], "map-move-waits", button);
 }
 
 /// The Game Master finishes the move, or the bite drops the bard and the move ends by itself: End turn
