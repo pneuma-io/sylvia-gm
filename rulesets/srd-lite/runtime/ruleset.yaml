@@ -125387,7 +125387,7 @@ tools:
     - set:
         field: _creature_attitude
         value: actor_state.attitudes[_toward_state_id]
-      condition: actor_state.attitudes != null and actor_state.attitudes[_toward_state_id] != null
+      condition: actor_state.attitudes != null and _toward_state_id in actor_state.attitudes
     - set:
         field: _creature_attitude
         value: '''indifferent'''
@@ -321355,8 +321355,9 @@ tools:
             null or steed_state.created_steed_rider_id == '')
           error: This rider and steed must both be unmounted.
       - require:
-          condition: _rider_state_id == steed_state.created_caster_state_id or rider_state.attitudes[steed_state.created_caster_state_id]
-            == 'friendly'
+          condition: _rider_state_id == steed_state.created_caster_state_id or (rider_state.attitudes != null
+            and steed_state.created_caster_state_id in rider_state.attitudes and rider_state.attitudes[steed_state.created_caster_state_id]
+            == 'friendly')
           error: This loyal steed accepts its actual caster or an actual friendly ally.
       - require:
           condition: len(mount_placement) > 0 and len(mount_placement) <= 240 and len(mount_current_plane)
@@ -321523,8 +321524,9 @@ tools:
             null or steed_state.created_steed_rider_id == '')
           error: This rider and steed must both be unmounted.
       - require:
-          condition: _rider_state_id == steed_state.created_caster_state_id or rider_state.attitudes[steed_state.created_caster_state_id]
-            == 'friendly'
+          condition: _rider_state_id == steed_state.created_caster_state_id or (rider_state.attitudes != null
+            and steed_state.created_caster_state_id in rider_state.attitudes and rider_state.attitudes[steed_state.created_caster_state_id]
+            == 'friendly')
           error: This loyal steed accepts its actual caster or an actual friendly ally.
       - set:
           field: _bond_caster_frame
