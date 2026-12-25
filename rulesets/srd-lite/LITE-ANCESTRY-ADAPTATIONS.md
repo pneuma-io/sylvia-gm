@@ -17,3 +17,7 @@ These are product adaptations approved for the fixed117 launch roster. Acquisiti
 | tiefling_infernal | 5 | darkness | blindness_deafness | Second-level vision impairment remains; it affects creatures rather than creating a darkness area. |
 
 Existing per-spell ancestry charges retain their original pool IDs. A spent original charge remains spent; ordinary long-rest recovery restores it. Forest Gnome retains its proficiency-scaled Speak with Animals pool; cantrips remain unlimited. Original policies are kept in the reversible Full archive.
+
+## Spells that differ from the SRD
+
+- Freezing Sphere is the burst; the globe can't be held and water isn't frozen.

@@ -3,7 +3,7 @@
 A byte-for-byte copy of the content Sylvia GM 0.4.1 shipped, in the repository's own layout:
 
 - SRD Lite 0.3.29 and its SRD 5.2.1 reference (`rulesets/srd-lite`);
-- Riichi Mahjong 0.1.1;
+- Riichi Mahjong 0.1.1 and its source;
 - the Severed Lands Setting;
 - the bundled Campaign Plans;
 - `app-data/campaign`;

@@ -1869,3 +1869,72 @@ procedures:
         assert!(Arc::ptr_eq(&read, &parse_runtime(package, &bytes).unwrap()));
     }
 }
+
+/// Every runtime in the repository's `rulesets/` folder: each committed `runtime/ruleset.yaml`,
+/// and each `ruleset-source.yaml` compiled as Builder compiles it, by where it came from.
+#[cfg(test)]
+pub(crate) fn repository_runtimes() -> Vec<(String, Data)> {
+    let rulesets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rulesets");
+    let mut runtimes = Vec::new();
+    let mut folders: Vec<_> = std::fs::read_dir(&rulesets).expect("the rulesets folder").flatten().collect();
+    folders.sort_by_key(|folder| folder.path());
+    for folder in folders {
+        let path = folder.path();
+        if let Ok(bytes) = std::fs::read(path.join(PACKAGE_RUNTIME_PATH)) {
+            runtimes.push((path.join(PACKAGE_RUNTIME_PATH).display().to_string(), bytes));
+        }
+        if let Ok(source) = std::fs::read(path.join("ruleset-source.yaml")) {
+            let compiled = crate::ruleset_source::compile_ruleset_source(&source)
+                .unwrap_or_else(|error| panic!("{}: {}", path.display(), error.message()));
+            let (_, bytes) = compiled
+                .draft
+                .payloads
+                .iter()
+                .find(|(file, _)| file == PACKAGE_RUNTIME_PATH)
+                .expect("a compiled source's runtime");
+            runtimes.push((path.join("ruleset-source.yaml").display().to_string(), bytes.clone()));
+        }
+    }
+    runtimes
+        .into_iter()
+        .map(|(name, bytes)| {
+            let runtime = load_bounded_runtime_yaml(&bytes).unwrap_or_else(|_| panic!("{name}"));
+            (name, runtime)
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod state_declaration_tests {
+    use super::*;
+    use sylvia_engine::ruleset::state_kinds::without_state_declarations;
+
+    /// Declaring state kinds changes no tool's input schema: with `state_kinds` and every `kind`
+    /// taken out, each of the repository's runtimes asks the model for the same inputs.
+    #[test]
+    fn declaring_state_kinds_changes_no_tool_input_schema() {
+        let mut declared = 0;
+        for (name, runtime) in repository_runtimes() {
+            let plain = without_state_declarations(&runtime);
+            if plain == runtime {
+                continue;
+            }
+            declared += 1;
+            let tables = |raw: &Data| {
+                let Data::Dict(pairs) = raw else { panic!("{name} is not a mapping") };
+                load_runtime_tables(pairs).unwrap_or_else(|error| panic!("{name}: {}", error.message))
+            };
+            let (with, without) = (tables(&runtime), tables(&plain));
+            assert_eq!(with.tools.len(), without.tools.len(), "{name}");
+            for ((tool_name, tool), (plain_name, plain_tool)) in with.tools.iter().zip(&without.tools) {
+                assert_eq!(tool_name, plain_name, "{name}");
+                let schema = |tool: &ToolDef| {
+                    runtime_parameter_schema(tool)
+                        .unwrap_or_else(|_| panic!("{name}: {tool_name:?}'s input schema"))
+                };
+                assert_eq!(schema(tool), schema(plain_tool), "{name}: {tool_name:?}");
+            }
+        }
+        assert!(declared > 0, "a repository runtime declares its state");
+    }
+}

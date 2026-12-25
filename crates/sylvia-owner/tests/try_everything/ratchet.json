@@ -60,6 +60,10 @@
           "refused after an earlier step committed: Action already used this turn.",
           "refused after an earlier step committed: Bonus action already used this turn.",
           "refused after an earlier step committed: Help requires the creature's available Action.",
+          "refused after an earlier step committed: No Action left",
+          "refused after an earlier step committed: No Attack left",
+          "refused after an earlier step committed: No Bonus Action left",
+          "refused after an earlier step committed: No Haste action left",
           "refused after an earlier step committed: No attacks left this turn.",
           "refused after an earlier step committed: Prepare a main-hand weapon before activating this set.",
           "refused after an earlier step committed: That creature already holds a Bardic Inspiration die.",
@@ -68,6 +72,7 @@
           "refused after an earlier step committed: The creature has already spent its Bonus Action this turn.",
           "refused after an earlier step committed: The creature has no action remaining on this turn.",
           "refused after an earlier step committed: The selected attack mode is not available for this weapon.",
+          "refused after an earlier step committed: The weapon in your hand isn't a melee weapon.",
           "refused after an earlier step committed: There is no item worn in that slot.",
           "refused after an earlier step committed: This action's prerequisites are not currently met"
         ],
