@@ -39,6 +39,9 @@ function setup({ queueing = false } = {}) {
       SylviaPanelHost: {
         create: () => ({
           snapshot: () => null,
+          publish: async () => {
+            context.published = (context.published || 0) + 1;
+          },
           choose() {},
           effectRevision: () => null,
           effects: { preferences: () => ({ visual: 'off', volume: 0, muted: true }) },
@@ -73,7 +76,8 @@ function setup({ queueing = false } = {}) {
       [
         'renderRulesetPanels',
         'window.spellQA = { renderRulesetPanels, readRulesetPanels }; ' +
-          'renderRulesetPanelProjection = (projection) => { (globalThis.drawn ||= []).push(projection); };',
+          'renderRulesetPanelProjection = (projection) => { (globalThis.drawn ||= []).push(projection); }; ' +
+          'checkButtons = async () => { globalThis.checked = (globalThis.checked || 0) + 1; };',
       ],
     ],
   });
@@ -674,7 +678,7 @@ test('a panel read begun before a newer one never replaces it, even when it answ
  */
 function afterReply() {
   const { api, context, projection } = setup();
-  const owner = { held: false, busy: true, count: 1, reads: 0, asked: 0, fails: false, beginsAfterRead: false };
+  const owner = { held: false, busy: true, count: 1, reads: 0, asked: 0, fails: false, beginsAfterRead: false, briefAfterRead: false };
   /** @type {(() => void)[]} */
   let timers = [];
   context.drawn = [];
@@ -685,6 +689,7 @@ function afterReply() {
       owner.reads++;
       const read = { ...projection, direct_actions_available: !owner.held };
       if (owner.beginsAfterRead) Object.assign(owner, { beginsAfterRead: false, held: true, count: owner.count + 1 });
+      if (owner.briefAfterRead) Object.assign(owner, { briefAfterRead: false, count: owner.count + 2 });
       return read;
     },
     display_changes: async () => {
@@ -750,6 +755,34 @@ test('work that begins just after the panels were read cannot leave a button off
   await chat.wait(2);
   assert.equal(chat.on(), true);
 });
+
+for (const seen of ['by the wait', 'when the panels are asked for again'])
+  test(`checks refused by work that is over already are asked again though the panels look the same, ${seen}`, async () => {
+    const chat = afterReply();
+    const { state } = chat.api;
+    const refused = { available: false, reason: 'Sylvia is responding' };
+    state.panelActionChecks = new Map(Object.entries({ attack: refused, move: { available: true } }));
+    if (seen === 'by the wait') {
+      // It begins and ends between the read of the panels and the first look.
+      chat.owner.briefAfterRead = true;
+      await chat.finish();
+    } else {
+      await chat.finish();
+      await chat.wait(3);
+      chat.hold(true);
+      chat.hold(false);
+      await chat.finish();
+    }
+    await chat.wait(3);
+    assert.equal(chat.waiting(), false);
+    assert.deepEqual([...state.panelActionChecks.keys()], ['move']);
+    assert.deepEqual([chat.context.checked, chat.context.drawn.length], [1, 1]);
+    // The panel windows ask again too.
+    assert.deepEqual([state.panelChecksAgain, chat.context.published], [1, 1]);
+    // Nothing moved since, so nothing is asked again.
+    await chat.wait(5);
+    assert.equal(chat.context.checked, 1);
+  });
 
 test('buttons that are off for a reason that lasts are not asked about without end', async () => {
   const chat = afterReply();

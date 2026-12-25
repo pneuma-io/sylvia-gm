@@ -3659,7 +3659,7 @@
     window.SylviaTileTable?.attach(
       container,
       () => {
-        panelChecks = refreshPanelActionChecks(projection, container).catch(() => {});
+        panelChecks = checkButtons();
         if (state.activeSessionId) void followButtons(projection.campaign_id, state.activeSessionId);
       },
       () =>
@@ -3813,7 +3813,8 @@
     });
     wireTacticalGrid(container, projection, savedPreviewHeights);
     wireNetworkGraph(container, projection);
-    panelChecks = refreshPanelActionChecks(projection, container).catch(() => {});
+    checkButtons = () => refreshPanelActionChecks(projection, container).catch(() => {});
+    panelChecks = checkButtons();
     container.querySelectorAll('[data-panel-size-id]').forEach((content) => {
       if (window.__sylviaPanelContext) return;
       /** @type {number | null} */
@@ -3845,6 +3846,8 @@
   // The rules' checks of the buttons drawn last.
   /** @type {Promise<void>} */
   let panelChecks = Promise.resolve();
+  /** Asks for the rules' checks that the panels drawn last don't have yet. */
+  let checkButtons = () => Promise.resolve();
   /** The chat whose buttons are being followed. @type {{ campaignId: string, sessionId: string } | null} */
   let buttonsFollowed = null;
   // The owner's count from before the panels now shown were read.
@@ -3866,6 +3869,14 @@
       return null;
     }
   }
+  /** Ask again for every check that was refused, here and in the panel windows. */
+  function checkRefusedButtonsAgain() {
+    for (const [key, check] of state.panelActionChecks)
+      if (check.available === false && !check.pending) state.panelActionChecks.delete(key);
+    panelChecks = checkButtons();
+    state.panelChecksAgain += 1;
+    publishPanelWorkspace();
+  }
   /**
    * Follow the owner after the panels were drawn or their buttons checked, until it is free and nothing moved.
    * After a reply it can hold the campaign for work of its own, with every button off, for as long as that
@@ -3884,8 +3895,11 @@
       const now = selectedSessionIsWorking() ? null : await ownerChanges(campaignId, sessionId);
       if (now && open() && !selectedSessionIsWorking()) {
         if (now.count !== drawnAt) {
-          await drawRulesetPanels(campaignId, false, null, readRulesetPanels(campaignId));
+          const drawn = await drawRulesetPanels(campaignId, false, null, readRulesetPanels(campaignId));
           drawnAt = now.count;
+          // Work that began and ended since the last read leaves the panels as they were, but the checks of
+          // their buttons may have been refused meanwhile.
+          if (drawn === undefined && !now.busy && open()) checkRefusedButtonsAgain();
           await panelChecks;
         } else if (!now.busy) break;
       }
@@ -3906,7 +3920,8 @@
     const before = await ownerChanges(campaignId, sessionId);
     if (state.activeCampaignId !== campaignId || state.activeSessionId !== sessionId) return;
     const drawn = await drawRulesetPanels(campaignId, force, loadId);
-    drawnAt = before?.count;
+    // Panels that weren't drawn keep the older count, so what moved since then is still followed up.
+    if (drawn) drawnAt = before?.count;
     void followButtons(campaignId, sessionId);
     return drawn;
   }

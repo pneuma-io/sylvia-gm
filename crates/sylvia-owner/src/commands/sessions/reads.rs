@@ -26,9 +26,11 @@ params! { pub(crate) struct DisplayChanges { campaign_id: String, session_id: St
 /// holds the campaign's work, which turns the player's buttons off (`busy`), and the
 /// session loop's live parts of the history read, which the page takes from here.
 pub(crate) async fn handle_display_changes(ctx: &DispatchContext, p: DisplayChanges) -> CodedResult<Json> {
+    let work = &ctx.store.lanes().work;
+    // Before the counters: the end of a hold moves the count, so one that ends in between is still seen.
+    let busy = work.count(&p.campaign_id) != 0 || work.ensure_not_transitioning(&p.campaign_id).is_err();
     // Before the live parts: a change after this read shows at the next check.
     let changes = sylvia_store::display_changes::display_changes();
-    let work = &ctx.store.lanes().work;
     let session_loop = &ctx.campaign_loop;
     let live = serde_json::json!({
         "run": session_loop.run_state(&p.session_id),
@@ -42,7 +44,7 @@ pub(crate) async fn handle_display_changes(ctx: &DispatchContext, p: DisplayChan
         "campaign": changes.campaign,
         "gated": changes.gated,
         "held": ctx.store.narration().presentation(&p.campaign_id).is_some(),
-        "busy": work.count(&p.campaign_id) != 0 || work.ensure_not_transitioning(&p.campaign_id).is_err(),
+        "busy": busy,
         "live": live,
     }))
 }
