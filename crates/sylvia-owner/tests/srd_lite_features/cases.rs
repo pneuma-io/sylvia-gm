@@ -140,9 +140,10 @@ fn learn(class: &str, level: i64, data: &mut JsonMap, record: &J) {
     let tables = &record["participant_artifacts"][0]["initial_state_validation"]["definitions"];
     let sources = &tables["spell_grants"];
     let now = |table: &J| table[usize::try_from(level).unwrap() - 1].as_u64().unwrap();
+    let subclass = data.get("subclasses").map_or(J::Null, |chosen| chosen[class].clone());
     for source in sources[class]["automatic_sources"].as_array().into_iter().flatten() {
         let policy = &sources[source.as_str().unwrap()];
-        let ours = policy["subclass"] == "" || policy["subclass"] == data["subclasses"][class];
+        let ours = policy["subclass"] == "" || policy["subclass"] == subclass;
         if policy["minimum"].as_i64().unwrap() > level || !ours {
             continue;
         }
@@ -422,6 +423,11 @@ fn every_played_case_comes_out_as_the_book_says() {
                     not_played.push(id.to_owned());
                     continue;
                 };
+                // No rule reads what the case is about, so there is nothing to play.
+                if let Some(why) = one["told"].as_str() {
+                    not_played.push(format!("{id} (told, not played: {why})"));
+                    continue;
+                }
                 match played(class, case, one) {
                     Ok(None) => count.0 += 1,
                     Ok(Some(against)) => wrong.push(against),

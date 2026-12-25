@@ -120,6 +120,10 @@
       }
     ]
   },
+  "druid.archdruid/ageing": {
+    "told": "How a body ages is the story's. No rule of play counts years.",
+    "steps": []
+  },
   "druid.archdruid/evergreen": {
     "hero": {"level": 20, "pools": {"wild_shape": [0, 4]}},
     "fight": true,
