@@ -36,6 +36,7 @@
     wireBuilderQuestionForms,
   } = window.SylviaSessionView;
   const {
+    labelledEntryMarkup,
     groupedResultCardMarkup,
     packageActivityLabel,
     resultCardGroupMember,
@@ -260,6 +261,7 @@
       ].includes(name)
     )
       return 'Update campaign records';
+    if (name === 'gm_admin_override') return 'GM admin override';
     return null;
   }
   /**
@@ -1618,12 +1620,15 @@
         if (content.kind === 'action_sequence') {
           return actionOutcomeMarkup(sequenceOutcomes.get(messageIndex), key, activity.sessionId);
         }
+        if (content.kind === 'labelled_entry') return labelledEntryMarkup(content, key);
         cardContents[messageIndex] = content;
         return toolResultMarkup(content, key);
       }
       if (message.kind === 'canonical_reference') {
         const eventType = String(content.event_type || '');
         if (!['talk', 'think', 'tool_result'].includes(eventType)) return '';
+        // An admin override's labelled entry is its card; its saved action shows no tool card.
+        if (eventType === 'tool_result' && content.safe_payload?.result?.admin_override) return '';
         if (eventType === 'talk' && notDrawn.has(message.canonical_sequence)) return '';
         const canonicalProjection = projectionsBySequence.get(message.canonical_sequence);
         const projectedPayload =

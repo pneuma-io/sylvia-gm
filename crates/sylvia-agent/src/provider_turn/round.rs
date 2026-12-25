@@ -11,6 +11,7 @@ use crate::provider_session::tools::{
     guidance_value, provider_tools, ToolAliases, CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT,
 };
 use crate::refusals::rejected_with;
+use crate::stateless_mcp::listing::ADMIN_OVERRIDE_CATEGORY;
 use crate::stateless_mcp::{action_sequence_model_tools, ModelMechanicsTool};
 use indexmap::{IndexMap, IndexSet};
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
@@ -135,10 +136,9 @@ pub async fn prepare_round_catalog(
         }
     }
     if state.locals.participant_ooc_only {
-        state
-            .locals
-            .current_catalog
-            .retain(|tool| matches!(tool.category.as_str(), "reference" | "narrative_state"));
+        state.locals.current_catalog.retain(|tool| {
+            matches!(tool.category.as_str(), "reference" | "narrative_state" | ADMIN_OVERRIDE_CATEGORY)
+        });
     }
     if input.control.cancelled() {
         return Err(cancelled());
@@ -293,7 +293,7 @@ pub async fn prepare_provider_round(
             };
             let mut selected = Vec::new();
             for tool in &state.locals.current_catalog {
-                if matches!(tool.category.as_str(), "reference" | "narrative_state")
+                if matches!(tool.category.as_str(), "reference" | "narrative_state" | ADMIN_OVERRIDE_CATEGORY)
                     || (key("package_id")? == tool.package_id.as_str()
                         && key("intent")? == tool.name.as_str())
                 {
@@ -319,6 +319,7 @@ pub async fn prepare_provider_round(
                     // it before the GM is asked.
                     .filter(|tool| {
                         tool.category == "reference"
+                            || tool.category == ADMIN_OVERRIDE_CATEGORY
                             || is_campaign_file_update(tool)
                             || d::is_narrate(tool)
                             || matches!(

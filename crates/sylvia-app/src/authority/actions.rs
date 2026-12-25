@@ -83,7 +83,11 @@ fn locked_package(package_id: &str, lock: &PackageLock) -> Result<PackageLockEnt
     })
 }
 
-fn semantic_hash(command: &ActionCommand, parameters: &JsonMap, package: &PackageLockEntry) -> String {
+pub(super) fn semantic_hash(
+    command: &ActionCommand,
+    parameters: &JsonMap,
+    package: &PackageLockEntry,
+) -> String {
     let mut payload = JsonMap::new();
     payload.insert("campaign_id".into(), command.campaign_id.as_str().into());
     payload.insert("action_id".into(), command.action_id.as_str().into());

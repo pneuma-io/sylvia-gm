@@ -36,6 +36,8 @@ pub const NARRATE_TOOL_NAME: &str = "narrate";
 pub const NARRATE_CAPABILITY: &str = "narrative_state.narrate";
 /// The application's own tools' package.
 pub const REFERENCE_PACKAGE_ID: &str = "sylvia.application";
+/// The GM admin override's tool category, kept on every GM round's list.
+pub const ADMIN_OVERRIDE_CATEGORY: &str = "admin_override";
 
 fn texts() -> &'static Json {
     static TEXTS: OnceLock<Json> = OnceLock::new();
@@ -374,6 +376,18 @@ fn application_tool(
     tool
 }
 
+/// The GM admin override, on every GM session's list.
+fn admin_override_tool() -> ModelMechanicsTool {
+    let texts = exported(&["admin_override"]);
+    application_tool(
+        texts["name"].as_str().expect("an exported name"),
+        texts["description"].as_str().expect("an exported description"),
+        exported_map(&["admin_override", "input_schema"]),
+        "admin.override",
+        ADMIN_OVERRIDE_CATEGORY,
+    )
+}
+
 /// The `narrate` tool: its block list is the Campaign File update's response argument, which the
 /// provider tool list adds (`provider_session::tools::model_tool_schema`).
 pub(crate) fn narrate_tool() -> ModelMechanicsTool {
@@ -526,6 +540,9 @@ pub(crate) async fn server_list_tools_fixed(
             if has_ruleset && crate::context_ledger::offers_narrate() {
                 projected.push(narrate_tool());
             }
+        }
+        if owner.offers_admin_override() {
+            projected.push(admin_override_tool());
         }
     }
     if fixed {
