@@ -253,18 +253,22 @@ fn every_feature_is_used_by_its_control_and_what_it_leaves_is_there_after_reopen
     run(async {
         for (feature, label, _) in used() {
             let mut post = Post::new(&format!("feature-{feature}")).await;
-            let mut whose = Vec::new();
+            let (mut whose, mut others, mut picks) = (Vec::new(), Vec::new(), J::Null);
             for courier in ["ann", "bo"] {
                 let offered = post.offered(courier, &json!([])).await;
                 if let Some(option) = offered.iter().find(|option| option["label"] == label.as_str()) {
                     assert_eq!(option["available"], true, "{option:#}");
+                    picks = first_picks(option);
                     whose.push(courier);
                 } else {
-                    let refused = post.press(courier, &feature).await.unwrap_err();
-                    assert_eq!(refused, format!("You don't have {label}."));
+                    others.push(courier);
                 }
             }
             assert!(!whose.is_empty(), "somebody at the post has {feature}");
+            for courier in others {
+                let refused = post.press_with(courier, &feature, picks.clone()).await.unwrap_err();
+                assert_eq!(refused, format!("You don't have {label}."));
+            }
             for courier in whose {
                 let before = post.courier(courier).await;
                 post.press(courier, &feature).await.unwrap_or_else(|reason| panic!("{feature}: {reason}"));
