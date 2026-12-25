@@ -168,6 +168,8 @@ pub struct FinalizeConstruction<'a> {
     /// A No Ruleset Plan's world file, read beside the Plan; its records are seeded with the Plan's
     /// world and the party.
     pub world: Option<&'a JsonMap>,
+    /// The records of the lorebooks the player chose (`lorebook_library::campaign_lore`).
+    pub lore: &'a [(String, &'static str, JsonMap)],
 }
 
 /// The campaign's registered work, held while the operation runs.

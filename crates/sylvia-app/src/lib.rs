@@ -45,6 +45,8 @@ pub mod interview_content;
 pub mod knowledge_search;
 pub mod launch_compatibility;
 pub mod library_sources;
+pub mod lorebook;
+pub mod lorebook_library;
 pub mod map_segment_preview;
 pub mod network_graph;
 pub mod no_ruleset_party;

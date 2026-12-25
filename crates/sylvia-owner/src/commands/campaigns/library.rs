@@ -241,6 +241,12 @@ pub(crate) async fn handle_delete_reusable_library_entry(
             &expected_content_sha256,
             &confirmation,
         ),
+        "lorebook" => sylvia_app::lorebook_library::delete_lorebook(
+            &ctx.storage_root,
+            &artifact_id,
+            &expected_content_sha256,
+            &confirmation,
+        ),
         _ => {
             return Err(refused(
                 "reusable_library_kind_unsupported",
@@ -253,6 +259,28 @@ pub(crate) async fn handle_delete_reusable_library_entry(
     value.insert("artifact_id".into(), artifact_id.into());
     value.insert("deleted".into(), deleted.into());
     Ok(Json::Object(value))
+}
+
+params! {
+    pub(crate) struct SavedLorebook { artifact_id: String, content_sha256: String }
+}
+
+/// One saved lorebook with its entries, for the player to read.
+pub(crate) async fn handle_saved_lorebook(ctx: &DispatchContext, p: SavedLorebook) -> CodedResult<Json> {
+    let storage_root = ctx.storage_root.clone();
+    tokio::task::spawn_blocking(move || {
+        let saved = sylvia_app::lorebook_library::load_lorebook(
+            &storage_root,
+            &p.artifact_id,
+            Some(&p.content_sha256),
+        )?;
+        let mut payload = saved.catalog_payload();
+        payload["entries"] = serde_json::to_value(&saved.lorebook.entries).expect("texts and flags");
+        Ok(payload)
+    })
+    .await
+    .map_err(|error| sylvia_base::CodedError::new("internal_error", error.to_string()))?
+    .map_err(|error: sylvia_domain::DomainError| refused("lorebook_unavailable", error.message()))
 }
 
 /// The reply of the lifecycle commands: the result's fields in declaration order.

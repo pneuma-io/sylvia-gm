@@ -103,6 +103,7 @@ const SylviaGMFrontend = (() => {
     startImportRepair,
     updateRulesetCompareButton,
   } = window.SylviaRulesetBrowser;
+  const { initLorebookControls } = window.SylviaLorebooks;
   const { openBuilderChat, refreshCampaignIndex, refreshNavigationIndexes, showHome } = window.SylviaCampaignIndex;
   const { gamePanels, panelWindowBridge } = window.SylviaGamePanels;
   const { followStoryLatest, openCampaign } = window.SylviaSessionView;
@@ -128,6 +129,7 @@ const SylviaGMFrontend = (() => {
     saveReusableCampaignPlan,
     showConstructionPanel,
     startCreationSubflow,
+    updateCampaignLorebooks,
     updateCampaignPartyActionAvailability,
     updateCharacterProfileControls,
     updateConstructionCompatibility,
@@ -478,6 +480,7 @@ const SylviaGMFrontend = (() => {
       state.pendingCharacterCard = null;
       $('character-card-preview').hidden = true;
     });
+    initLorebookControls();
     $('repair-import-btn').addEventListener('click', () => {
       void startImportRepair();
     });
@@ -807,6 +810,7 @@ const SylviaGMFrontend = (() => {
       persistSelectedPendingParty();
       updateCampaignPartyActionAvailability();
       updateReusableLibraryDeleteControls();
+      updateCampaignLorebooks();
     });
     initStarterCharacterControls();
     initNoRulesetPartyControls();

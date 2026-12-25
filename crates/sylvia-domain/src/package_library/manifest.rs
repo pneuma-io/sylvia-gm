@@ -16,6 +16,7 @@ use crate::starting_state::{
     STARTING_STATE_FEATURE,
 };
 use serde_json::json;
+use std::collections::BTreeMap;
 use sylvia_base::text::{casefold, repr};
 use sylvia_base::{Json, JsonMap};
 
@@ -360,6 +361,20 @@ impl PackageManifest {
     /// The package's identity: id, version and content SHA-256.
     pub fn identity(&self) -> (&str, &str, &str) {
         (&self.package_id, &self.version, &self.content_sha256)
+    }
+
+    /// What the package calls each carried item, as its inventory panel declares it. A package may
+    /// declare none.
+    pub fn item_names(&self) -> BTreeMap<String, String> {
+        self.ui_surfaces
+            .iter()
+            .filter(|surface| surface.renderer_kind() == Some(Renderer::Inventory))
+            .filter_map(|surface| {
+                surface.source.as_ref()?.get("fields")?.pointer("/item_names/value")?.as_object()
+            })
+            .flatten()
+            .filter_map(|(item, name)| Some((item.clone(), name.as_str()?.to_owned())))
+            .collect()
     }
 }
 

@@ -199,7 +199,7 @@
         ? [characterSummary(card), card.has_greeting ? '' : 'This card has no greeting, so you speak first.']
             .filter(Boolean)
             .join(' ')
-        : 'No Universal character cards yet. Import one in Settings → Packages → Import Character Card.';
+        : 'No Universal character cards yet. Import one in Settings → Packages → Import Character or Lorebook.';
     }
 
     function renderSaved() {

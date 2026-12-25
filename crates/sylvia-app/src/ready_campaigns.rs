@@ -710,6 +710,7 @@ async fn start_held(
                     plan_artifact_text: &prepared.markdown,
                     structured_plan: Some(&prepared.payload),
                     world: None,
+                    lore: &[],
                 },
             )
             .await?;

@@ -15,8 +15,8 @@ use sylvia_domain::{DomainError, DomainResult};
 use crate::import_secrets::cleaned_text;
 
 /// The longest text in a character, and the longest short one (a tag, a creator's name).
-const LONG_TEXT: usize = 65_536;
-const SHORT_TEXT: usize = 500;
+pub(crate) const LONG_TEXT: usize = 65_536;
+pub(crate) const SHORT_TEXT: usize = 500;
 const MAX_NAME: usize = 160;
 const MAX_LIST: usize = 256;
 const MAX_ASSETS: usize = 64;
@@ -301,7 +301,7 @@ fn read_persona_backup(value: &mut Json) -> DomainResult<Vec<Card>> {
 }
 
 /// Why a value can't be used as a text of at most `longest` characters, if it can't.
-fn text_fault(value: &Json, longest: usize) -> Option<String> {
+pub(crate) fn text_fault(value: &Json, longest: usize) -> Option<String> {
     match value.as_str() {
         None => Some("not text".into()),
         Some(value) if value.contains('\0') => Some("holds characters that aren't text".into()),
@@ -474,7 +474,7 @@ fn entry_label(index: usize, entry: &JsonMap) -> String {
     }
 }
 
-fn shape_entry(index: usize, entry: Json, left_out: &mut Vec<String>) -> Option<JsonMap> {
+pub(crate) fn shape_entry(index: usize, entry: Json, left_out: &mut Vec<String>) -> Option<JsonMap> {
     let Json::Object(mut entry) = entry else {
         left_out.push(format!("Lorebook entry {} (not an entry)", index + 1));
         return None;

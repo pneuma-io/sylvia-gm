@@ -516,6 +516,10 @@ fn prepare(
             Err(failure) => return Err(failure),
         };
         let key = (kind.clone(), record_id.clone());
+        let payload = match current_records.get(&key) {
+            Some(current) => crate::lorebook::rewritten(current, payload),
+            None => payload,
+        };
         if !changed.insert(key.clone()) {
             return Err(rejected_with(
                 "Campaign File update changes one record more than once",

@@ -181,6 +181,7 @@ async fn run(store: &StoreHandle, step: &Json, campaigns: &Json) -> Result<Json,
                     plan_artifact_text: &text("plan_text"),
                     structured_plan: None,
                     world: None,
+                    lore: &[],
                 },
             )
             .await?;

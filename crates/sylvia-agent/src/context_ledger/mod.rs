@@ -125,8 +125,11 @@ const DEFAULT_REPLACE_DEPTH: usize = 2;
 const SUBTREE_REPLACE_DEPTH: [(&[&str], usize); 2] =
     [(&["campaign_state", "ruleset_owned_values"], 5), (&["campaign_state", "current_scene"], 3)];
 /// Relevance-ranked fact lists, upserted by record id.
-const FACT_LIST_PATHS: [&[&str]; 2] =
-    [&["PLAYER_KNOWN", "current_facts"], &["GM_PRIVATE_CURRENT", "current_facts"]];
+const FACT_LIST_PATHS: [&[&str]; 3] = [
+    &["PLAYER_KNOWN", "current_facts"],
+    &["GM_PRIVATE_CURRENT", "current_facts"],
+    &["IMPORTED_LORE", "entries"],
+];
 /// Selection-derived maps of lists, merged additively per key.
 const ADDITIVE_MAP_PATHS: [&[&str]; 1] = [&["GM_PRIVATE_CURRENT", "character_knowledge"]];
 

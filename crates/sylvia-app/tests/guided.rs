@@ -318,6 +318,7 @@ async fn finalize_step(
             plan_artifact_text: text(op, "plan_artifact_text"),
             structured_plan: op["structured_plan"].as_object(),
             world: None,
+            lore: &[],
         },
     )
     .await?;
@@ -466,6 +467,7 @@ async fn ruleset_step(
                     plan_artifact_text: text(op, "plan_artifact_text"),
                     structured_plan: op["structured_plan"].as_object(),
                     world: None,
+                    lore: &[],
                 },
             )
             .await?;

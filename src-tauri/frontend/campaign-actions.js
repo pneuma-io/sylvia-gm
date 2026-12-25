@@ -25,6 +25,7 @@
     selectedModelChoice,
     updateModelSwitchButtons,
   } = window.SylviaSettingsModels;
+  const { campaignLorebooks } = window.SylviaLorebooks;
   const { openBuilderChat, refreshBuilderChats, refreshCampaignIndex } = window.SylviaCampaignIndex;
   const { askInApp, gamePanels } = window.SylviaGamePanels;
   const { campaignDisplayPending, clearCampaignFrame, openCampaign, updateLifecycleControls } =
@@ -270,6 +271,7 @@
     const companionIds = hasRuleset
       ? [...$('rift-companions').querySelectorAll('input[type="checkbox"]:checked')].map((input) => input.value)
       : [];
+    const lorebooks = campaignLorebooks();
     const constructionIntent = {
       boundaries,
       preferences,
@@ -301,6 +303,7 @@
         plan_id: hasRuleset ? selectedCampaignPlan()?.id || null : null,
         player_character_id: playerCharacterId,
         companion_ids: companionIds,
+        ...(lorebooks ? { lorebooks } : {}),
         construction_intent: constructionIntent,
       });
       // A saved Interview is already open. Reloading it here would put the review

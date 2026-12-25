@@ -213,7 +213,13 @@
   /** @param {any} card */
   function cardLabel(card) {
     const name = escapeHtml(card?.name || 'Unnamed');
-    const line = card ? window.SylviaGamePanels.characterSummary(card) : '';
+    // A character's own lorebook comes into the campaign with them.
+    const line = [
+      card ? window.SylviaGamePanels.characterSummary(card) : '',
+      card?.lorebook_entry_count ? 'Comes with a lorebook.' : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
     const summary = line ? `<small>${escapeHtml(line)}</small>` : '';
     const face =
       card?.kind === 'character_profile' ? window.SylviaGamePanels.characterFace(card.name, card.portrait) : '';

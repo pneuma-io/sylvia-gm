@@ -13,7 +13,9 @@ use std::path::{Path, PathBuf};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
-use sylvia_owner::creation_catalog::{campaign_creation_catalog, migrate_legacy_builder_chats};
+use sylvia_owner::creation_catalog::{
+    campaign_creation_catalog, declared_item_names, migrate_legacy_builder_chats,
+};
 use sylvia_store::AuthorityStore;
 
 fn repository() -> PathBuf {
@@ -251,6 +253,31 @@ fn a_profile_without_legacy_chats_is_left_alone() {
     let bundled = BundledPackages::new(BundledSources::from_repository_root(&shipped_0_4_1()));
     let store = AuthorityStore::open_for_application_owner(&work.join("authority.sqlite3"), None).unwrap();
     assert_eq!(migrate_legacy_builder_chats(&store, &bundled, &work).unwrap(), Vec::<String>::new());
+    drop(store);
+    let _ = std::fs::remove_dir_all(&work);
+}
+
+/// A new player's first catalog, before any package is installed, already names everything the
+/// ready-made characters carry.
+#[test]
+fn a_ruleset_row_names_what_the_starters_carry() {
+    let work = fresh_work("catalog-item-names");
+    std::fs::create_dir_all(&work).unwrap();
+    let bundled = BundledPackages::new(BundledSources::from_repository_root(&repository()));
+    let store = AuthorityStore::open_for_application_owner(&work.join("authority.sqlite3"), None).unwrap();
+    let catalog = campaign_creation_catalog(&work, &store, &bundled, false).unwrap();
+    assert!(store.package_candidates().unwrap().is_empty());
+    let starters: Json = json::loads(
+        &std::fs::read_to_string(repository().join("app-data/campaign/srd-starters.json")).unwrap(),
+    )
+    .unwrap();
+    let named = |row| declared_item_names(&Json::Object(row), &store, &bundled).unwrap();
+    let names = catalog.into_iter().map(named).find(|names| !names.is_empty()).unwrap();
+    for starter in starters.as_array().unwrap() {
+        for item in starter["entity_state"]["inventory"].as_array().unwrap() {
+            assert!(names.contains_key(item.as_str().unwrap()), "{item} has no name");
+        }
+    }
     drop(store);
     let _ = std::fs::remove_dir_all(&work);
 }
