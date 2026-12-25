@@ -1,13 +1,15 @@
-# A move over the map's Difficult Terrain squares costs double
+# A move over the map's Difficult Terrain squares costs what the map says
 
 - Part: Playing
 - Why: a fight's map can say that a square costs more to enter. The map hatched such squares, but a move over
-  them cost no more than open ground. Only terrain laid down as an area,
-  such as a spell's, was counted.
-- Test: `a_move_over_the_maps_difficult_squares_costs_double` in
+  them cost no more than open ground. Only terrain laid down as an area, such as a spell's, was counted.
+- Test: `a_move_over_the_maps_difficult_squares_costs_double` and the tests beside it in
   `crates/sylvia-owner/tests/srd_lite_scenarios.rs`.
 
-Every foot a creature walks or swims inside such a square costs one extra foot, and terrain of both kinds
-in the same place counts once. The map shows the cost before the player commits, and a move that is too
-dear is refused because the creature does not have enough movement remaining. Flying and jumping creatures
-pay nothing extra for the ground below. A square on one floor does not count on another.
+Each foot a creature moves inside such a square costs the square's number: 2 is Difficult Terrain, and a map
+can say more. Ground that is difficult for two reasons is paid once, at the dearer price. Crawling, climbing
+and swimming add their own extra foot, as before. Flying and jumping creatures pay nothing extra for the
+ground below, and neither does one that is pushed, pulled or falling. A square on one floor does not count on
+another. The map shows the cost before the player commits, and it is what is taken.
+
+A move that is too dear is refused as before, and the refusal now ends "Choose a nearer place."
