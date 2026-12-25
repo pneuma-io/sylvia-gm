@@ -176,7 +176,8 @@ pub const RULES: &[Rule] = &[
     Rule {
         code: "control_per_feature_invalid",
         requires: "a control for every feature runs the tool that uses features, binds its holder to the \
-                   character, and leaves which feature and who has it to the features",
+                   character, and leaves which feature and who has it to the features; every feature that is \
+                   used has a control that stands for it",
     },
     Rule {
         code: "precondition_reason_missing",

@@ -29,6 +29,9 @@ const OWNER: &str = "post-owner";
 const PANEL: &str = "couriers";
 /// The panel's one control for every feature.
 const USE: &str = "use";
+/// The map, and its one control for every feature used on somebody chosen there.
+const MAP: &str = "street";
+const AIM: &str = "aim";
 
 /// A campaign in its own folder, deleted when the test ends.
 struct Post {
@@ -73,6 +76,7 @@ impl Post {
                 {"key": "entities", "value": {"ann": {"oil": 1, "knacks": [], "turns": 1},
                                               "bo": {"oil": 1, "knacks": [], "turns": 1}}},
                 {"key": "combat", "value": {"turns_running": true, "walking": "bo"}},
+                {"key": "street", "value": street()},
             ],
         });
         let (store, thread) = open(&folder).await;
@@ -103,8 +107,12 @@ impl Post {
     }
 
     async fn courier(&self, id: &str) -> J {
+        self.couriers().await[id].clone()
+    }
+
+    async fn couriers(&self) -> J {
         let state = snapshots::snapshot(&self.store, CAMPAIGN).await.unwrap().state.state;
-        state[&format!("{PACKAGE}.entities")][id].clone()
+        state[&format!("{PACKAGE}.entities")].clone()
     }
 
     /// The options of a courier for features, after the steps in `queued`.
@@ -112,7 +120,8 @@ impl Post {
         let options = json!(player_options(&self.store, &nothing_bundled(), CAMPAIGN, queued).await.unwrap());
         let of = options["characters"].as_array().unwrap().iter().find(|item| item["id"] == courier);
         let mut listed = of.and_then(|item| item["options"].as_array()).cloned().unwrap_or_default();
-        listed.retain(|option| option["action"].as_str().unwrap().starts_with(&format!("{USE}.")));
+        let used = [USE, AIM].map(|control| format!("{control}."));
+        listed.retain(|option| used.iter().any(|used| option["action"].as_str().unwrap().starts_with(used)));
         listed
     }
 
@@ -124,13 +133,17 @@ impl Post {
     }
 
     async fn press_with(&mut self, courier: &str, feature: &str, picks: J) -> Result<(), String> {
+        self.press_as(feature, selection(courier, feature, &picks)).await
+    }
+
+    async fn press_as(&mut self, feature: &str, selection: J) -> Result<(), String> {
         self.sequence += 1;
         let request = PlayerActionRequest {
             campaign_id: CAMPAIGN.into(),
             source: source(feature),
             operation_id: format!("press-{}", self.sequence),
             expected_revision: self.revision().await,
-            selection: selection(courier, &picks),
+            selection,
             session_id: None,
             confirmation: None,
             preview_only: false,
@@ -170,15 +183,51 @@ impl Post {
     }
 }
 
-fn source(feature: &str) -> J {
-    json!({"kind": "panel", "surface_id": PANEL, "action_id": format!("{USE}.{feature}")})
+/// The street the couriers stand in, on a map whose bodies carry the couriers' own ids.
+fn street() -> J {
+    let courier = |id: &str, x: i64| {
+        json!({"id": id, "map_id": "street", "position": [x, 5, 0],
+               "footprint": {"kind": "circle", "radius": 1}, "height": 6, "facing": [1, 0], "active": true,
+               "movement": "blocking", "visibility": "transparent",
+               "metadata": {"player": {"label": id, "kind": "courier"}}})
+    };
+    json!({
+        "format": 1,
+        "map": {"id": "street", "revision": 1, "bounds": {"min": [0, 0, 0], "max": [30, 10, 10]},
+                "grid": {"cell_size": 5, "unit": "ft", "origin": [0, 0]},
+                "layers": [{"id": "ground", "min_elevation": 0, "max_elevation": 10}]},
+        "geometry": [], "terrain": [], "entities": [courier("ann", 5), courier("bo", 15)], "zones": [],
+    })
 }
 
-fn selection(courier: &str, picks: &J) -> J {
-    match picks {
-        J::Null => json!({"actor": courier}),
-        picks => json!({"actor": courier, "choices": picks}),
+/// The ruleset's features, as its author wrote them.
+fn features() -> serde_json::Map<String, J> {
+    let options = sylvia_base::yaml::Options::default();
+    let source = sylvia_base::yaml::load(SOURCE, options).expect("the source reads").to_json().unwrap();
+    source["character_features"]["features"].as_object().unwrap().clone()
+}
+
+/// Whether a feature is used on somebody the player chooses on the map.
+fn aimed(feature: &str) -> bool {
+    features()[feature]["use"].get("chosen").is_some()
+}
+
+fn source(feature: &str) -> J {
+    let (surface, control) = if aimed(feature) { (MAP, AIM) } else { (PANEL, USE) };
+    json!({"kind": "panel", "surface_id": surface, "action_id": format!("{control}.{feature}")})
+}
+
+/// The courier chosen to use a feature, the other one as whom it is used on, and the picks.
+fn selection(courier: &str, feature: &str, picks: &J) -> J {
+    let mut selection = json!({"actor": courier});
+    if aimed(feature) {
+        selection["target"] = json!(if courier == "ann" { "bo" } else { "ann" });
+        selection["map_revision"] = json!(1);
     }
+    if !picks.is_null() {
+        selection["choices"] = picks.clone();
+    }
+    selection
 }
 
 /// The first value of each thing a control asks the player to pick; null when it asks nothing.
@@ -192,15 +241,12 @@ fn first_picks(option: &J) -> J {
 }
 
 fn step(courier: &str, feature: &str) -> J {
-    json!({"source": source(feature), "selection": {"actor": courier}})
+    json!({"source": source(feature), "selection": selection(courier, feature, &J::Null)})
 }
 
 /// The features of the ruleset that can be used: each id with its label and text, in its order.
 fn used() -> Vec<(String, String, String)> {
-    let options = sylvia_base::yaml::Options::default();
-    let source = sylvia_base::yaml::load(SOURCE, options).expect("the source reads").to_json().unwrap();
-    let features = source["character_features"]["features"].as_object().unwrap();
-    features
+    features()
         .iter()
         .filter(|(_, feature)| feature.get("use").is_some())
         .map(|(id, feature)| {
@@ -228,23 +274,29 @@ fn labels(options: &[J]) -> Vec<&str> {
 fn each_feature_has_its_own_control_and_only_who_has_it_is_offered_it() {
     run(async {
         let post = Post::new("features-offered").await;
-        assert_eq!(labels(&post.offered("ann", &json!([])).await), ["Flare", "Hooded Lamp"]);
+        assert_eq!(labels(&post.offered("ann", &json!([])).await), ["Flare", "Hooded Lamp", "Shine a Light"]);
         assert_eq!(
             labels(&post.offered("bo", &json!([])).await),
             ["Quick Step", "Deep Breath", "Dash", "Share Oil"]
         );
-        // The panel itself has every one, with its own words, and not the control for them all.
+        // The panels themselves have every one, with its own words, and not the control for them all:
+        // the map those that are used on somebody chosen there, the couriers' panel the others.
         let panels = J::from(campaign_panels(&post.store, CAMPAIGN, None).await.unwrap());
-        let panel = panels["surfaces"].as_array().unwrap().iter().find(|item| item["id"] == PANEL).unwrap();
-        let shown: Vec<(String, String, String)> = panel["actions"].as_array().unwrap()[1..]
-            .iter()
-            .map(|action| {
-                let text = |key: &str| action[key].as_str().unwrap().to_owned();
-                assert_eq!(action["id"], format!("{USE}.{}", text("feature")));
-                (text("feature"), text("label"), text("text"))
-            })
-            .collect();
-        assert_eq!(shown, used());
+        for (panel, control, others) in [(PANEL, USE, 1), (MAP, AIM, 0)] {
+            let panel =
+                panels["surfaces"].as_array().unwrap().iter().find(|item| item["id"] == panel).unwrap();
+            let shown: Vec<(String, String, String)> = panel["actions"].as_array().unwrap()[others..]
+                .iter()
+                .map(|action| {
+                    let text = |key: &str| action[key].as_str().unwrap().to_owned();
+                    assert_eq!(action["id"], format!("{control}.{}", text("feature")));
+                    (text("feature"), text("label"), text("text"))
+                })
+                .collect();
+            let mut used = used();
+            used.retain(|(feature, ..)| aimed(feature) == (control == AIM));
+            assert_eq!(shown, used);
+        }
     });
 }
 
@@ -270,13 +322,13 @@ fn every_feature_is_used_by_its_control_and_what_it_leaves_is_there_after_reopen
                 assert_eq!(refused, format!("You don't have {label}."));
             }
             for courier in whose {
-                let before = post.courier(courier).await;
+                let before = post.couriers().await;
                 post.press(courier, &feature).await.unwrap_or_else(|reason| panic!("{feature}: {reason}"));
-                let after = post.courier(courier).await;
+                let after = post.couriers().await;
                 assert_ne!(before, after, "{feature} leaves something");
                 let answers = post.offered(courier, &json!([])).await;
                 post.reopen().await;
-                assert_eq!(post.courier(courier).await, after, "{feature}");
+                assert_eq!(post.couriers().await, after, "{feature}");
                 assert_eq!(post.offered(courier, &json!([])).await, answers, "{feature}");
             }
         }
@@ -305,6 +357,21 @@ fn a_feature_that_needs_a_pick_asks_for_it_on_its_button() {
         post.press_with("bo", "share_oil", json!({"street": "quay", "measures": 1})).await.unwrap();
         post.reopen().await;
         assert_eq!(post.courier("bo").await["oil"], json!(oil.as_i64().unwrap() - 1));
+    });
+}
+
+#[test]
+fn a_feature_used_on_somebody_works_on_whoever_is_chosen_on_the_map() {
+    run(async {
+        let mut post = Post::new("features-aimed").await;
+        let mut oneself = selection("ann", "shine", &J::Null);
+        oneself["target"] = json!("ann");
+        assert_eq!(post.press_as("shine", oneself).await.unwrap_err(), "You can't dazzle yourself.");
+        post.press("ann", "shine").await.unwrap();
+        post.reopen().await;
+        let row = post.courier("bo").await["features_in_effect"][0].clone();
+        assert_eq!((&row["feature"], &row["from"]), (&json!("dazzled"), &json!("ann")));
+        assert!(post.courier("ann").await.get("features_in_effect").is_none());
     });
 }
 

@@ -612,6 +612,9 @@ A `use` holds any of these:
   `{range: {min, max}}`. Each is an optional input of the tool (`required: false`), needed by the
   features that pick it. `needs`, `spends` and `steps` read it by its name, and `needs` says which
   values are refused.
+- `chosen`: the tool's inputs that the panel gives from what the player chose on it, such as a
+  creature on a map, each with the player's words for when nothing is chosen yet:
+  `{friend: Choose who to shine it at first.}`. Like a pick, each is an optional input of the tool.
 - `needs`: what must be true, each a `condition` over the tool's inputs with the player's `reason`,
   and the Game Master's `error` where that differs.
 - `spends`: what it costs, written as a tool's `spends`. The one who uses it pays.
@@ -724,16 +727,24 @@ place of `granted_when`, runs the tool in `uses` and binds that tool's `holder` 
  "bindings": {"courier": "actor"}, "per_feature": true}
 ```
 
-The panel then has a control for each feature with a `use`, in their order: `use.flare` with the
-label "Flare". A character is shown the ones it has, each open or off with the reason, and a use
+A feature that takes something `chosen` has its button where that is chosen. A control on a map binds
+it beside the character, and stands for the features that take exactly what it binds:
+
+```json
+{"id": "aim", "label": "Use a feature on somebody", "intent": "use_knack", "params": {},
+ "bindings": {"courier": "actor", "friend": "target"}, "per_feature": true}
+```
+
+Each panel then has a control for each of its features with a `use`, in their order: `use.flare` with
+the label "Flare". A character is shown the ones it has, each open or off with the reason, and a use
 already in the player's queue counts as made. A feature added later has its button without a
 change to the panel. Such controls don't count towards the most a panel may declare.
 
 The ruleset check reads a use as part of the tool that runs it, and reports a mistake at the
 feature. It also reports a feature the tool's input leaves out, a limit whose period doesn't exist
 or never begins, a length of time the clock can't tell, a `while` that names a feature that never
-lasts, a feature that does nothing, a missing saved field, and a `per_feature` control that runs
-another tool or fills in what each feature fills itself.
+lasts, a feature that does nothing, a missing saved field, a `per_feature` control that runs another
+tool or fills in what each feature fills itself, and a used feature no such control stands for.
 
 ## Rich unbound profiles
 
