@@ -9018,3 +9018,180 @@ fn leaving_a_failed_response_outside_a_fight_ends_no_turn() {
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
+
+/// The wolf, 5 ft from the player's own bard, and the start of their fight. The bard goes first.
+fn the_players_fight_starts() -> Vec<J> {
+    vec![
+        wolf(),
+        hostile("wolf-1", "neri"),
+        tool(
+            "start_combat_encounter_entities",
+            json!({
+            "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+            "second_surprised": false, "tie_winner": "first",
+            "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                         body("wolf-1", [5.0, 0.0, 0.0], "beast")])]}),
+        ),
+    ]
+}
+
+/// The GM moves the player's own bard 20 ft out of the wolf's reach.
+fn the_players_bard_backs_away() -> J {
+    tool("move_srd_scene_creature", json!({"actor_state": "neri", "destination": [-20, 0, 0]}))
+}
+
+/// The wolf's Opportunity Attack on the bard, and the bard's move after it.
+fn the_wolf_snaps(goes_on: bool) -> Vec<J> {
+    vec![
+        tool(
+            "prepare_srd_coordinate_opportunity",
+            json!({
+            "reactor_state": "wolf-1", "actor_can_see_target": true, "target_can_see_actor": true,
+            "take_reaction": true, "attack_ability": "strength", "attack_modifier": 4,
+            "damage_dice_count": 2, "damage_die_size": "4", "damage_modifier": 2,
+            "damage_type": "piercing"}),
+        ),
+        tool(
+            "resolve_opportunity_attack",
+            json!({"target_is_charmer": false, "fear_source_in_sight": false, "advantage": false,
+                   "disadvantage": false}),
+        ),
+        tool("complete_srd_coordinate_movement", json!({"continue_movement": goes_on})),
+    ]
+}
+
+/// Each reply's own operation is offered when the GM gets to it.
+fn each_offered(replies: Vec<J>) -> impl Iterator<Item = J> {
+    replies.into_iter().map(|reply| {
+        let tool = reply["tool"].as_str().unwrap().to_owned();
+        offered(reply, &[&tool], &[])
+    })
+}
+
+/// The player's own bard, with `hp` Hit Points, plays `steps` against the wolf. `rolls` follow the
+/// two Initiative rolls. The saved move is gone at the end and the fight is over.
+fn the_player_backs_away(id: &str, hp: Option<i64>, steps: Vec<J>, rolls: Vec<J>) {
+    let (bard, mut bard_state) = rift_member(0, "neri", None);
+    if let Some(hp) = hp {
+        bard_state["hp"] = json!(hp);
+    }
+    let rolls = [rolled(20, &[15, 5]), rolls].concat();
+    let result = play(json!({
+        "id": id, "description": "The player's own character walks out of a wolf's reach.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": rolls,
+        "steps": steps
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The player's first words start the fight and walk the bard away, all in one response: the wolf
+/// attacks, the bard's move is settled, her turn ends and the wolf acts.
+fn the_player_backs_away_at_once(id: &str, hp: Option<i64>, goes_on: bool, rolls: Vec<J>, expect: J) {
+    let mut replies = the_players_fight_starts();
+    replies.push(the_players_bard_backs_away());
+    replies.extend(each_offered(the_wolf_snaps(goes_on)));
+    replies.extend([ends_the_turn(), wolf_takes("take_dodge_action", json!({})), ends_the_fight()]);
+    let mut wanted = vec![
+        committed(4),
+        committed(5),
+        committed(6),
+        committed(7),
+        committed(8),
+        json!({"subject": "state", "path": [LASTING, "pending_srd_movement"], "equals": null}),
+    ];
+    wanted.extend(expect.as_array().unwrap().iter().cloned());
+    the_player_backs_away(id, hp, vec![step("I back away from the wolf.", replies, json!(wanted))], rolls);
+}
+
+/// The rules hold the bard's move until the wolf's Opportunity Attack is settled, so the GM can
+/// settle it on the player's own turn, while what the player asked for is still being carried out.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_players_move_is_attacked_and_finished() {
+    the_player_backs_away_at_once("player-move-finished", None, true, rolled(20, &[1]), json!([]));
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_players_move_is_attacked_and_cancelled() {
+    the_player_backs_away_at_once("player-move-cancelled", None, false, rolled(20, &[1]), json!([]));
+}
+
+/// The bite takes the bard's last Hit Point as she walks away. The rest of her move is cancelled
+/// and her turn ends.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_player_dropped_on_the_move_ends_their_turn() {
+    let rolls = [rolled(20, &[18]), rolled(4, &[1, 1])].concat();
+    the_player_backs_away_at_once("player-move-dropped", Some(1), false, rolls, json!([neri_hp_is(0)]));
+}
+
+/// An Action Surge leaves the player's action open too. The player's fighter surges and walks out of
+/// the wolf's reach in one message, on a turn that began in an earlier one.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_players_move_after_an_action_surge_is_attacked_and_finished() {
+    let (fighter, fighter_state) = ready_member("last-cart-through", 0, "bram", None);
+    let fight = vec![
+        wolf(),
+        hostile("wolf-1", "bram"),
+        tool(
+            "start_combat_encounter_entities",
+            json!({
+            "first_actor": "bram", "second_actor": "wolf-1", "first_surprised": false,
+            "second_surprised": false, "tie_winner": "first",
+            "combat_scenes": [field(vec![body("bram", [0.0, 0.0, 0.0], "humanoid"),
+                                         body("wolf-1", [5.0, 0.0, 0.0], "beast")])]}),
+        ),
+    ];
+    let mut replies = vec![
+        tool("use_srd_action_surge", json!({"actor": "bram", "actor_state": "bram"})),
+        tool("move_srd_scene_creature", json!({"actor_state": "bram", "destination": [-20, 0, 0]})),
+    ];
+    replies.extend(each_offered(the_wolf_snaps(true)));
+    replies.extend([ends_the_turn(), wolf_takes("take_dodge_action", json!({})), ends_the_fight()]);
+    let result = play(json!({
+        "id": "player-surge-move", "description": "The player's fighter surges and walks away.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": fighter_state}}],
+        "participants": [fighter],
+        "rolls": rolled(20, &[15, 5, 1]),
+        "steps": [
+            step("I face the wolf.", fight, json!([committed(2)])),
+            step("I surge, and back away from the wolf.", replies, json!([
+                committed(0),
+                committed(1),
+                committed(2),
+                committed(3),
+                committed(4),
+                committed(5),
+                {"subject": "state", "path": [LASTING, "pending_srd_movement"], "equals": null}
+            ]))
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The fight started in an earlier message; the player then writes the move on their own turn.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_players_move_in_a_later_message_is_attacked_and_finished() {
+    let mut replies = vec![the_players_bard_backs_away()];
+    replies.extend(the_wolf_snaps(true));
+    replies.extend([ends_the_turn(), wolf_takes("take_dodge_action", json!({})), ends_the_fight()]);
+    let steps = vec![
+        step("I face the wolf.", the_players_fight_starts(), json!([committed(2)])),
+        step(
+            "I back away from the wolf.",
+            replies,
+            json!([
+                committed(3),
+                committed(4),
+                committed(5),
+                {"subject": "state", "path": [LASTING, "pending_srd_movement"], "equals": null}
+            ]),
+        ),
+    ];
+    the_player_backs_away("player-move-later", None, steps, rolled(20, &[1]));
+}

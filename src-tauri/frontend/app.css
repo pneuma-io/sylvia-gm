@@ -7215,6 +7215,59 @@ html[data-host-platform='linux']
 .character-card-preview[hidden] {
   display: none;
 }
+.lorebook-entry-titles,
+.lorebook-library ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lorebook-entry-titles {
+  max-height: 240px;
+  overflow-y: auto;
+  font-size: 0.85rem;
+}
+.lorebook-entry-titles li {
+  padding: 3px 0;
+  overflow-wrap: anywhere;
+}
+.lorebook-entry-titles small,
+.lorebook-library small {
+  color: var(--text-dim);
+}
+.lorebook-library h4 {
+  margin: 0 0 8px;
+}
+.lorebook-library li {
+  padding: 8px 0;
+  border-top: 1px solid var(--border-color);
+}
+.lorebook-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.lorebook-row > div {
+  flex: 1 1 180px;
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lorebook-entries {
+  max-height: 420px;
+  margin-top: 8px;
+  overflow-y: auto;
+}
+.lorebook-entries summary {
+  padding: 4px 0;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.lorebook-entries p {
+  margin: 4px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 
 .prepared-equipment {
   margin: 0 0 16px;
