@@ -4259,6 +4259,17 @@ html[data-host-platform='linux']
   position: absolute;
   box-sizing: border-box;
 }
+.tactical-link-overlay {
+  z-index: 5;
+}
+.tactical-link {
+  stroke: var(--accent-primary-bright);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+  stroke-linecap: round;
+  stroke-opacity: 0.8;
+  vector-effect: non-scaling-stroke;
+}
 .tactical-terrain {
   width: 32px;
   height: 32px;

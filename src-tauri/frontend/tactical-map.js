@@ -773,6 +773,42 @@
       `M${pathPoint(apex)} L${pathPoint(at(x, y))} ` + `A${minor},${radius} ${rotate} 1 0 ${pathPoint(at(x, -y))} Z`
     );
   }
+  // The public links of an entity that end at another token on this map.
+  /**
+   * @param {JsonRecord} entity @param {JsonRecord[]} entities
+   * @returns {{ link: JsonRecord, other: JsonRecord }[]}
+   */
+  function tacticalEntityLinks(entity, entities) {
+    const links = Array.isArray(entity.display?.links) ? entity.display.links : [];
+    return links.flatMap((/** @type {JsonRecord} */ link) => {
+      const other = link.to !== entity.id && entities.find((item) => item.id === link.to);
+      return other && Array.isArray(other.position) ? [{ link, other }] : [];
+    });
+  }
+  // Draw each link as a line between the two tokens' centres, under the tokens and pass-through.
+  /** @param {JsonRecord} data @param {Dimensions} dimensions */
+  function tacticalLinkMarkup(data, dimensions) {
+    /** @type {JsonRecord[]} */
+    const entities = Array.isArray(data.entities) ? data.entities : [];
+    /** @param {number[]} position @param {number} axis */
+    const at = (position, axis) => (((position[axis] - dimensions.lower[axis]) / dimensions.cellSize) * 32).toFixed(1);
+    const lines = entities.flatMap((entity) =>
+      Array.isArray(entity.position)
+        ? tacticalEntityLinks(entity, entities).map(
+            ({ link, other }) =>
+              `<line class="tactical-link" data-link-from="${escapeHtml(entity.id)}" ` +
+              `data-link-to="${escapeHtml(other.id)}" data-link-kind="${escapeHtml(link.kind)}"` +
+              (typeof link.state === 'string' ? ` data-link-state="${escapeHtml(link.state)}"` : '') +
+              ` x1="${at(entity.position, 0)}" y1="${at(entity.position, 1)}" ` +
+              `x2="${at(other.position, 0)}" y2="${at(other.position, 1)}"></line>`,
+          )
+        : [],
+    );
+    return lines.length
+      ? `<svg class="tactical-map-preview-overlay tactical-link-overlay" data-tactical-links ` +
+          `viewBox="0 0 ${dimensions.width * 32} ${dimensions.height * 32}" aria-hidden="true">${lines.join('')}</svg>`
+      : '';
+  }
   // Draw declared display geometry in the map's coordinate frame, clipped and pass-through.
   /** @param {JsonRecord} zone @param {Dimensions} dimensions */
   function tacticalZoneDisplayMarkup(zone, dimensions) {
@@ -1010,9 +1046,16 @@
               state.crossSurfaceFocus.entityId === item.id;
             const label = tacticalBodyName(item);
             const space = item.occupied_space;
+            const linked = tacticalEntityLinks(item, data.entities)
+              .map(
+                ({ link, other }) =>
+                  `${link.kind} with ${other.display?.label || other.id}${link.state ? ` (${link.state})` : ''}`,
+              )
+              .join(', ');
             const posture = [
               defeated ? 'defeated' : '',
               tacticalPostureText(item, data),
+              linked,
               continuous ? `at ${item.position.join(', ')} ${data.map.grid.unit}` : '',
               continuous && space
                 ? space.status === 'declared'
@@ -1188,6 +1231,7 @@
       zones +
       geometry +
       objectives +
+      tacticalLinkMarkup(data, dimensions) +
       entities +
       (continuous && Array.isArray(selection.aim_point)
         ? `<span class="coordinate-point-marker" ` +

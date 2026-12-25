@@ -436,9 +436,11 @@ pub fn project_tactical_grid(value: &Json) -> Result<JsonMap, TacticalGridError>
     let revision = &map["revision"];
     let rows = |category: &str| scene[category].as_array().expect("admitted rows");
 
+    // Active entities with a display: what a zone may anchor to and an entity may link to.
+    let anchors = visible_anchor_ids(scene)?;
     let mut geometry = Vec::new();
     for item in rows("geometry") {
-        if let Some(display) = public_display(&item["metadata"], None, None)? {
+        if let Some(display) = public_display(&item["metadata"], None, None, None)? {
             let fields =
                 ["id", "map_id", "volume", "active", "movement", "occupies_cells", "visibility", "destroyed"];
             geometry.push(displayed_row(item, &fields, display));
@@ -446,7 +448,7 @@ pub fn project_tactical_grid(value: &Json) -> Result<JsonMap, TacticalGridError>
     }
     let mut entities = Vec::new();
     for item in rows("entities") {
-        if let Some(display) = public_display(&item["metadata"], None, None)? {
+        if let Some(display) = public_display(&item["metadata"], None, None, Some(&anchors))? {
             let fields = [
                 "id",
                 "map_id",
@@ -461,10 +463,9 @@ pub fn project_tactical_grid(value: &Json) -> Result<JsonMap, TacticalGridError>
             entities.push(displayed_row(item, &fields, display));
         }
     }
-    let anchors = visible_anchor_ids(scene)?;
     let mut zones = Vec::new();
     for item in rows("zones") {
-        if let Some(display) = public_display(&item["metadata"], Some(&admitted), Some(&anchors))? {
+        if let Some(display) = public_display(&item["metadata"], Some(&admitted), Some(&anchors), None)? {
             zones.push(displayed_row(item, &["id", "map_id", "shape"], display));
         }
     }
