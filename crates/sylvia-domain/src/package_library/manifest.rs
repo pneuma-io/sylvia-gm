@@ -25,6 +25,10 @@ pub const PACKAGE_RUNTIME_FORMAT: i64 = 1;
 pub const ENGINE_FEATURE_SPATIAL_MUTATION: &str = "spatial_mutation.v1";
 pub const ENGINE_FEATURE_SPATIAL_PATH_MOVING_ENTITY: &str = "spatial_path_moving_entity.v1";
 pub const ENGINE_FEATURE_SPATIAL_CLEARANCE: &str = "spatial_clearance.v1";
+/// A `path` query that leads away from a point.
+pub const ENGINE_FEATURE_SPATIAL_PATH_AWAY: &str = "spatial_path_away.v1";
+/// The `dry_run` step.
+pub const ENGINE_FEATURE_DRY_RUN: &str = "dry_run.v1";
 pub const ENGINE_FEATURE_SHOT_EFFECTS: &str = "shot_effects.v1";
 pub const ENGINE_FEATURE_EFFECTS: &str = "effects.v1";
 pub const ENGINE_FEATURE_PANEL_WORKSPACES: &str = "panel_workspaces.v1";
@@ -42,6 +46,8 @@ pub const SUPPORTED_ENGINE_FEATURES: &[&str] = &[
     ENGINE_FEATURE_SPATIAL_MUTATION,
     ENGINE_FEATURE_SPATIAL_PATH_MOVING_ENTITY,
     ENGINE_FEATURE_SPATIAL_CLEARANCE,
+    ENGINE_FEATURE_SPATIAL_PATH_AWAY,
+    ENGINE_FEATURE_DRY_RUN,
     ENGINE_FEATURE_SHOT_EFFECTS,
     ENGINE_FEATURE_EFFECTS,
     ENGINE_FEATURE_PANEL_WORKSPACES,
