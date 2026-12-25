@@ -861,7 +861,7 @@ fn hold_preview(storage_root: &Path, digest: &str, source: &[u8]) -> DomainResul
 }
 
 /// The previewed lorebook saved under `name`, or a prior confirmation answered again.
-pub fn confirm_lorebook_preview(storage_root: &Path, digest: &str, name: &str) -> DomainResult<JsonMap> {
+pub fn confirm_lorebook_preview(storage_root: &Path, digest: &str, name: &str) -> DomainResult<Json> {
     if !is_hex64(digest) {
         return Err(value_error("Select the exact pending card preview"));
     }
@@ -887,7 +887,7 @@ pub(crate) fn save_named_lorebook(
     digest: &str,
     source: &[u8],
     name: &str,
-) -> DomainResult<JsonMap> {
+) -> DomainResult<Json> {
     let Some(mut preview) = preview_lorebook(source, name)? else {
         return Err(value_error("This file isn't a lorebook"));
     };
@@ -900,10 +900,7 @@ pub(crate) fn save_named_lorebook(
     }
     keep_original(storage_root, digest, source)?;
     let saved = save_lorebook(storage_root, digest, &preview.read.lorebook)?;
-    let mut reply = JsonMap::new();
-    reply.insert("status".into(), "imported".into());
-    reply.insert("lorebook".into(), saved.catalog_payload());
-    Ok(reply)
+    Ok(serde_json::json!({"status": "imported", "lorebook": saved.catalog_payload()}))
 }
 
 /// What the page shows of one character before it is saved.
