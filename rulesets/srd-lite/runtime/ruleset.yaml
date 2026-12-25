@@ -44182,6 +44182,18 @@ state_kinds:
       exhaustion_level: {type: integer, minimum: 0, maximum: 6}
       experience_points: {}
       expertise_skills: {type: array, maxItems: 18, uniqueItems: true}
+      feature_uses: {type: object, additionalProperties: {type: integer}}
+      features_in_effect:
+        type: array
+        items:
+          type: object
+          properties:
+            feature: {type: string}
+            from: {type: string}
+            through: {type: boolean}
+            turn_of: {type: string}
+            until: {type: integer}
+            until_turn: {type: integer}
       extended_casting:
         type: [object, 'null']
         properties:
@@ -45759,9 +45771,35 @@ character_features:
     initiative_roll:
       changes:
         advantage: any
+        bardic_inspiration: highest
+    turn_begins:
+      changes:
+        healing: sum
+        heroic_inspiration: any
+    death_save:
+      changes:
+        advantage: any
+        counts_as_20: lowest
+    short_rest:
+      changes:
+        exhaustion_off: sum
+    body:
+      changes:
+        invisible: any
+        fly_speed: highest
+  uses: {tool: use_srd_feature, holder: actor_state, feature: feature}
+  clock:
+    now: if(state.lasting_tick == null, 0, floor(state.lasting_tick))
+    minute: 20
+    round: 2
+    turns: turns_started
+    turn_of: if(combat.turn_active == true, combat.active_actor, null)
+  periods:
+    long_rest: {back: after a Long Rest}
   features:
     danger_sense:
       label: Danger Sense
+      text: You have Advantage on Dexterity saving throws unless you are Incapacitated.
       held_by: {class: barbarian, level: 2}
       answers:
         at: test
@@ -45771,12 +45809,14 @@ character_features:
         changes: {advantage: true}
     feral_instinct:
       label: Feral Instinct
+      text: You have Advantage on Initiative rolls.
       held_by: {class: barbarian, level: 7}
       answers:
         at: initiative_roll
         changes: {advantage: true}
     indomitable_might:
       label: Indomitable Might
+      text: A Strength check or saving throw of yours is never lower than your Strength score.
       held_by: {class: barbarian, level: 18}
       answers:
         at: test_total
@@ -45789,6 +45829,7 @@ character_features:
             actor.data.abilities.strength))
     remarkable_athlete:
       label: Remarkable Athlete
+      text: You have Advantage on Initiative rolls and Strength (Athletics) checks.
       held_by: {subclass: champion, level: 3}
       answers:
       - at: test
@@ -45798,11 +45839,186 @@ character_features:
         changes: {advantage: true}
     reliable_talent:
       label: Reliable Talent
+      text: On a check you are proficient in, a roll of 9 or lower counts as a 10.
       held_by: {class: rogue, level: 7}
       answers:
         at: test_die
         when: kind == 'ability_check' and proficient and die < 10
         changes: {least_die: 10}
+    superior_inspiration:
+      label: Superior Inspiration
+      text: When you roll Initiative with fewer than two uses of Bardic Inspiration left, you have two again.
+      held_by: {class: bard, level: 18}
+      answers:
+        at: initiative_roll
+        changes: {bardic_inspiration: 2}
+    heroic_warrior:
+      label: Heroic Warrior
+      text: In a fight you start each of your turns with Heroic Inspiration.
+      held_by: {subclass: champion, level: 10}
+      answers:
+        at: turn_begins
+        when: actor_state.heroic_inspiration != true
+        changes: {heroic_inspiration: true}
+    survivor:
+      label: Survivor
+      text: You have Advantage on Death Saving Throws, where an 18 or 19 counts as a 20. While Bloodied, you
+        regain Hit Points at the start of each of your turns.
+      held_by: {subclass: champion, level: 18}
+      answers:
+      - at: death_save
+        changes: {advantage: true, counts_as_20: 18}
+      - at: turn_begins
+        when: actor_state.hp >= 1 and actor_state.hp * 2 <= actor_state.max_hp
+        changes: {healing: max(0, 5 + actor_state.constitution_modifier)}
+    tireless:
+      label: Tireless
+      text: As a Magic action, give yourself 1d8 plus your Wisdom modifier Temporary Hit Points. Each Short
+        Rest also takes one level of Exhaustion off you.
+      held_by: {class: ranger, level: 10}
+      answers:
+        at: short_rest
+        changes: {exhaustion_off: 1}
+      use:
+        spends:
+        - {resource: action, amount: 1}
+        limit: {times: "max(1, (actor.data.abilities.wisdom - 10) // 2)", per: long_rest}
+        steps:
+        - dice:
+            expression: 1d8
+            modifier: (actor.data.abilities.wisdom - 10) // 2
+          store_as: _tireless_roll
+        - set:
+            field: _temporary_hit_points
+            value: max(1, _tireless_roll.total + _tireless_roll.modifier)
+        - set:
+            field: _more_temporary_hit_points
+            value: _temporary_hit_points > actor_state.temp_hp
+        - call: grant_temporary_hit_points
+          params:
+            target: '{_actor_state_id}'
+            amount: '{_temporary_hit_points}'
+            accept_new: '{_more_temporary_hit_points}'
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Rolled'", value: _temporary_hit_points}
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Temporary Hit Points'", value: actor_state.temp_hp}
+    natures_veil:
+      label: Nature's Veil
+      text: As a Bonus Action, turn Invisible until the end of your next turn.
+      held_by: {class: ranger, level: 14}
+      answers:
+        at: body
+        changes: {invisible: true}
+      use:
+        spends:
+        - {resource: bonus_action, amount: 1}
+        - {resource: action, amount: 1, when: actor_state.spell_slow == true}
+        limit: {times: "max(1, (actor.data.abilities.wisdom - 10) // 2)", per: long_rest}
+        lasts: {turn_ends: 1}
+    magical_cunning:
+      label: Magical Cunning
+      text: Spend a minute on a rite to regain up to half of your Pact Magic spell slots.
+      held_by: {class: warlock, level: 2}
+      use:
+        needs:
+        - condition: combat.encounter_active != true
+          reason: The rite takes a minute. Do it when the fight is over.
+        - condition: actor_state.resources['spell_slot_' + text(min(5, (_feature.level + 1) // 2))] < actor_state.resource_maxima['spell_slot_' + text(min(5, (_feature.level + 1) // 2))]
+          reason: You have all of your Pact Magic spell slots.
+        limit: {times: 1, per: long_rest}
+        steps:
+        - set:
+            field: _pact_slots
+            value: "'spell_slot_' + text(min(5, (_feature.level + 1) // 2))"
+        - set:
+            field: _pact_slots_back
+            value: min(actor_state.resource_maxima[_pact_slots] - actor_state.resources[_pact_slots], if(_feature.level
+              >= 11, 2, 1))
+        - call: advance_srd_lasting_time
+          params:
+            lasting_state: state
+            elapsed_rounds: 10
+        - call: restore_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: '{_pact_slots}'
+            amount: '{_pact_slots_back}'
+            hit_die_class: ''
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Spell slots regained'", value: _pact_slots_back}
+    sorcerous_restoration:
+      label: Sorcerous Restoration
+      text: As you finish a Short Rest, regain Sorcery Points, up to half your Sorcerer level.
+      held_by: {class: sorcerer, level: 5}
+      use:
+        needs:
+        - condition: combat.encounter_active != true and actor_state.short_rest_hit_dice_available == true and
+            actor_state.short_rest_hit_dice_tick == state.lasting_tick
+          reason: Use this right after a Short Rest.
+        - condition: actor_state.resources.sorcery_point < actor_state.resource_maxima.sorcery_point
+          reason: You have all of your Sorcery Points.
+        limit: {times: 1, per: long_rest}
+        steps:
+        - set:
+            field: _sorcery_points_back
+            value: min(actor_state.resource_maxima.sorcery_point - actor_state.resources.sorcery_point, _feature.level
+              // 2)
+        - call: restore_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: sorcery_point
+            amount: '{_sorcery_points_back}'
+            hit_die_class: ''
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Sorcery Points regained'", value: _sorcery_points_back}
+    dragon_wings:
+      label: Dragon Wings
+      text: As a Bonus Action, grow wings for an hour. You have a Fly Speed of 60 feet.
+      held_by: {subclass: draconic_sorcery, level: 14}
+      answers:
+        at: body
+        changes: {fly_speed: 60}
+      use:
+        spends:
+        - {resource: bonus_action, amount: 1}
+        - {resource: action, amount: 1, when: actor_state.spell_slow == true}
+        limit: {times: 1, per: long_rest}
+        lasts: {minutes: 60}
+    dismiss_dragon_wings:
+      label: Dismiss Dragon Wings
+      text: Let your wings vanish.
+      held_by: {while: dragon_wings}
+      use:
+        steps:
+        - feature: {action: end, holder: actor_state, feature: dragon_wings}
+        - call: refresh_srd_feature_effects
+          params:
+            target_state: '{_actor_state_id}'
+    restore_dragon_wings:
+      label: Restore Dragon Wings
+      text: Spend 3 Sorcery Points to use Dragon Wings again before a Long Rest.
+      held_by: {subclass: draconic_sorcery, level: 14}
+      use:
+        needs:
+        - condition: actor_state.feature_uses != null and 'dragon_wings' in actor_state.feature_uses
+          reason: You can still use Dragon Wings.
+        - condition: actor_state.resources.sorcery_point >= 3
+          reason: This takes 3 Sorcery Points.
+        steps:
+        - call: spend_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: sorcery_point
+            amount: 3
+        - feature: {action: give_back, holder: actor_state, feature: dragon_wings}
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Sorcery Points left'", value: actor_state.resources.sorcery_point}
 tools:
   prepare_srd_creature_space_route:
     pre_conditions:
@@ -54904,8 +55120,20 @@ tools:
                 value:
                   label: _rest_resource_label
                   value: _restore_amount
+    - period:
+        name: long_rest
+        holder: target_state
+      condition: kind == 'long'
     - condition: kind == 'short'
       on_true:
+      - moment:
+          name: short_rest
+          holder: target_state
+        store_as: _features
+      - set:
+          field: target_state.exhaustion_level
+          value: max(0, target_state.exhaustion_level - _features.exhaustion_off)
+        condition: _features.exhaustion_off > 0 and target_state.exhaustion_level > 0
       - call: read_srd_rest_clock
         params:
           lasting_state: state
@@ -59955,6 +60183,21 @@ tools:
           lasting_state: state
         export_context:
           _actor_modifier_death_advantage: _actor_modifier_death_advantage
+    - moment:
+        name: death_save
+        holder: target
+      store_as: _features
+    - set:
+        field: _actor_modifier_death_advantage
+        value: true
+      condition: _features.advantage == true
+    - set:
+        field: _death_save_twenty
+        value: 20
+    - set:
+        field: _death_save_twenty
+        value: _features.counts_as_20
+      condition: _features.counts_as_20 != null
     - set:
         field: _death_save_disadvantage
         value: target.resurrection_tax == true
@@ -60038,7 +60281,7 @@ tools:
           field: _death_save_adjusted_total
           value: _death_save.total + _death_save_modifier
     - condition: _disciplined_save_bonus > 0 and target.resources.focus_point >= 1 and (_death_save.total
-        == 1 or (_death_save.total != 20 and _death_save_adjusted_total < 10))
+        == 1 or (_death_save.total < _death_save_twenty and _death_save_adjusted_total < 10))
       on_true:
       - set:
           field: _reroll_dice
@@ -60080,22 +60323,29 @@ tools:
       - set:
           field: target.death_failures
           value: min(3, target.death_failures + (2))
-    - condition: _death_save.total != 1 and _death_save.total != 20 and _death_save_adjusted_total < 10
+    - condition: _death_save.total != 1 and _death_save.total < _death_save_twenty and _death_save_adjusted_total < 10
       on_true:
       - set:
           field: target.death_failures
           value: min(3, target.death_failures + (1))
-    - condition: _death_save.total != 1 and _death_save.total != 20 and _death_save_adjusted_total >= 10
+    - condition: _death_save.total != 1 and _death_save.total < _death_save_twenty and _death_save_adjusted_total >= 10
       on_true:
       - set:
           field: target.death_successes
           value: min(3, target.death_successes + (1))
-    - condition: _death_save.total == 20
+    - condition: _death_save.total >= _death_save_twenty
       on_true:
       - call: restore_hit_points
         params:
           target: '{_target_id}'
           amount: 1
+      - call: take_srd_turn_start_features
+        params:
+          actor_state: '{_target_id}'
+        export_context:
+          _feature_turn_rows: _feature_turn_rows
+        condition: target.hp >= 1 and combat.encounter_active == true and combat.turn_active == true and combat.active_actor
+          == _target_id
     - condition: target.death_failures >= 3 and target.is_alive == true
       on_true:
       - set:
@@ -60231,7 +60481,7 @@ tools:
       - set:
           field: _death_save_outcome
           value: '''Two failures'''
-    - condition: _death_save.total == 20 and _hp_after == 0
+    - condition: _death_save.total >= _death_save_twenty and _hp_after == 0
       on_true:
       - set:
           field: _death_save_outcome
@@ -62987,6 +63237,9 @@ tools:
     - set:
         field: creature.reaction_available
         value: true
+    - call: refresh_srd_feature_effects
+      params:
+        target_state: '{_creature_id}'
     - set:
         field: creature.jump_distance_multiplier
         value: 1
@@ -76344,6 +76597,143 @@ tools:
     - param_actor_5e96106fc5a7ed88
     - param_actor_state_b3140a3f561ff573
     - param_time_stop_state_ffde41c75687f2dd
+  use_srd_feature:
+    description: Use a class feature of the character's own, named by its id. Its cost is taken, its uses are
+      counted, and what it does is applied for as long as it lasts. On the character's own turn in a fight, at
+      any time outside one.
+    pre_conditions:
+    - condition: actor.validation_status == 'validated'
+      error: A quarantined Player Character cannot use a class feature.
+    - condition: actor_state.is_alive == true and actor_state.hp >= 1
+      error: A dead or dying character cannot use a class feature.
+      reason: You can't do that at 0 Hit Points.
+    - condition: not ('incapacitated' in actor_state.conditions or 'paralyzed' in actor_state.conditions
+        or 'petrified' in actor_state.conditions or 'stunned' in actor_state.conditions or 'unconscious'
+        in actor_state.conditions)
+      error: An Incapacitated creature cannot use a class feature.
+      reason: You can't act now.
+    - condition: actor_state.form_statistics_replaced != true
+      error: The replaced form's statistics do not retain this class feature.
+      reason: You can't do that in this form.
+    - condition: combat.encounter_active != true or (combat.turn_active == true and combat.active_actor ==
+        _actor_state_id)
+      error: In a fight a class feature is used on the character's own turn.
+      reason: Use this on your turn.
+    - condition: actor_state.control_confusion_active != true and actor_state.control_order_blocks_bonus !=
+        true
+      error: A spell keeps this character from choosing what to do this turn.
+      reason: A spell keeps you from choosing what to do this turn.
+    effects:
+    - set:
+        field: _feature_rows
+        value: []
+    - call: refresh_srd_feature_effects
+      params:
+        target_state: '{_actor_state_id}'
+    narrative:
+      on_success: The class feature is used.
+      on_failure: The class feature cannot be used now.
+    metadata:
+      category: combat
+      model_behavior: resolves_player_intent
+      result_card:
+        version: 1
+        footprint: compact
+        title:
+          path: context._feature.label
+        summary:
+        - label: Character
+          value:
+            path: context.actor.data.name
+        details:
+          path: context._feature_rows
+    parameters:
+    - param_actor_5e96106fc5a7ed88
+    - param_actor_state_b3140a3f561ff573
+    - name: feature
+      type: enum
+      enum_values:
+      - tireless
+      - natures_veil
+      - magical_cunning
+      - sorcerous_restoration
+      - dragon_wings
+      - dismiss_dragon_wings
+      - restore_dragon_wings
+  refresh_srd_feature_effects:
+    effects:
+    - condition: target_state.features_in_effect != null
+      on_true:
+      - call: register_srd_actor_spell_projection_target
+        params:
+          target_state: '{_target_state_id}'
+          lasting_state: state
+      - call: project_srd_timed_actor_mobility
+        params:
+          target_state: '{_target_state_id}'
+          lasting_state: state
+      - moment:
+          name: body
+          holder: target_state
+        store_as: _features
+      - condition: _features.invisible == true and target_state.illumination_invisible_managed != true
+        on_true:
+        - set:
+            field: target_state.illumination_invisible_native
+            value: '''invisible'' in target_state.conditions'
+        - set:
+            field: target_state.illumination_invisible_managed
+            value: true
+      - call: sync_srd_illumination_invisible
+        params:
+          actor_state: '{_target_state_id}'
+        condition: target_state.illumination_invisible_managed == true
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+  take_srd_turn_start_features:
+    effects:
+    - set:
+        field: _feature_turn_rows
+        value: []
+    - moment:
+        name: turn_begins
+        holder: actor_state
+      store_as: _features
+    - condition: _features.healing > 0
+      on_true:
+      - set:
+          field: _feature_healing
+          value: _features.healing
+      - set:
+          field: _feature_hp_before
+          value: actor_state.hp
+      - call: restore_hit_points
+        params:
+          target: '{_actor_state_id}'
+          amount: '{_feature_healing}'
+      - list_push:
+          list: _feature_turn_rows
+          value:
+            label: '''Hit Points regained'''
+            value: actor_state.hp - _feature_hp_before
+    - condition: _features.heroic_inspiration == true
+      on_true:
+      - set:
+          field: actor_state.heroic_inspiration
+          value: true
+      - list_push:
+          list: _feature_turn_rows
+          value:
+            label: '''Heroic Inspiration'''
+            value: '''Gained'''
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
   apply_srd_condition:
     description: Apply one official SRD condition to a mutable campaign creature.
     pre_conditions:
@@ -95082,6 +95472,21 @@ tools:
               - set:
                   field: _mobility_jump_cost
                   value: _mobility_effect.jump_cost
+    - set:
+        field: _mobility_hovers
+        value: _mobility_fly > 0
+    - moment:
+        name: body
+        holder: target_state
+      store_as: _features
+    - condition: _features.fly_speed != null
+      on_true:
+      - set:
+          field: _mobility_tracked
+          value: true
+      - set:
+          field: _mobility_fly
+          value: max(_mobility_fly, _features.fly_speed)
     - condition: _mobility_tracked == true
       on_true:
       - set:
@@ -95124,7 +95529,7 @@ tools:
           value: _mobility_fly
       - set:
           field: target_state.spell_can_hover
-          value: _mobility_fly > 0
+          value: _mobility_hovers
       - set:
           field: target_state.spell_spider_climb
           value: _mobility_spider
@@ -110571,6 +110976,9 @@ tools:
           params:
             target_state: '{_actor_projection_target}'
             lasting_state: '{_lasting_state_id}'
+        - call: refresh_srd_feature_effects
+          params:
+            target_state: '{_actor_projection_target}'
     metadata:
       category: internal
       visible_to_player: false
@@ -154988,6 +155396,14 @@ tools:
       - set:
           field: _illumination_invisible
           value: _illumination_invisible == true or _mask_sequestered == true
+    - moment:
+        name: body
+        holder: subject
+      store_as: _features
+    - set:
+        field: _illumination_invisible
+        value: true
+      condition: _features.invisible == true
     metadata:
       category: internal
       visible_to_player: false
@@ -155275,6 +155691,12 @@ tools:
         field: _illumination_initiative_advantage
         value: true
       condition: _features.advantage == true
+    - condition: _features.bardic_inspiration != null and actor_state.resources.bardic_inspiration < min(_features.bardic_inspiration,
+        actor_state.resource_maxima.bardic_inspiration)
+      on_true:
+      - set:
+          field: actor_state.resources.bardic_inspiration
+          value: min(_features.bardic_inspiration, actor_state.resource_maxima.bardic_inspiration)
     metadata:
       category: internal
       visible_to_player: false
@@ -325728,6 +326150,14 @@ tools:
       - set:
           field: _illumination_invisible
           value: _illumination_invisible == true or _mask_sequestered == true
+    - moment:
+        name: body
+        holder: subject
+      store_as: _features
+    - set:
+        field: _illumination_invisible
+        value: true
+      condition: _features.invisible == true
     metadata:
       category: internal
       visible_to_player: false
@@ -347213,6 +347643,15 @@ tools:
         _life_bond_restored: _life_bond_restored
         _life_bond_steed_name: _life_bond_steed_name
         _aura_life_healed: _aura_life_healed
+    - call: take_srd_turn_start_features
+      params:
+        actor_state: '{_actor_id}'
+      export_context:
+        _feature_turn_rows: _feature_turn_rows
+    - set:
+        field: _turn_effect_rows
+        value: _turn_effect_rows + _feature_turn_rows
+      condition: len(_feature_turn_rows) > 0
     - condition: actor.form_has_recharge == true
       on_true:
       - call: start_srd_form_recharge_turn
@@ -347914,6 +348353,9 @@ tools:
     - set:
         field: combat.turn_active
         value: false
+    - call: refresh_srd_feature_effects
+      params:
+        target_state: '{_actor_id}'
     - set:
         field: actor.routine_attacks
         value: 0

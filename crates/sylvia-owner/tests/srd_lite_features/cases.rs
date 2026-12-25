@@ -1,0 +1,309 @@
+//! The book's own numbers, played. `tests/book_numbers` says, case by case, what each class
+//! feature must come to; `plays/<class>.json` says how a case is played: the hero, what is done,
+//! and where in the saved campaign or on the card the answer is. The numbers are read from the
+//! book's file, so a play can't state its own.
+//!
+//! A case nobody wrote a play for is listed as not played, and so is one whose play doesn't look
+//! at everything the book expects. The campaign is closed and opened again between the steps of
+//! every play.
+//!
+//! A play:
+//!
+//! ```json
+//! "ranger.tireless/cost": {
+//!   "hero": {"level": 10, "abilities": {"wisdom": 16}},
+//!   "fight": true,
+//!   "rolls": [[8, 4]],
+//!   "steps": [{"do": [{"use": "tireless"}],
+//!              "shows": [{"at": "hero.action", "equals": 0, "book": "action_used"},
+//!                        {"at": "hero.feature_uses.tireless", "from": 3, "book": "uses_left"}]}]
+//! }
+//! ```
+//!
+//! `book` names what the book expects there. With `equals` it is what that looks like in the
+//! game (an action that is used is a count of 0); with `from` the game's value is that number
+//! less the book's (3 uses, 2 left: 1 spent), with `above` that number and the book's (82 Hit
+//! Points, 8 healed); with none of them it is the book's value itself. `counts` is for what the
+//! book counts: as many places must say it as the book says.
+//!
+//! A step may be `{"answer": "use", "shows": [...]}`, the player's answer to the question the
+//! step before ended on (`"asks": true`).
+
+use super::*;
+
+const CLASSES: [&str; 12] = [
+    "barbarian",
+    "bard",
+    "cleric",
+    "druid",
+    "fighter",
+    "monk",
+    "paladin",
+    "ranger",
+    "rogue",
+    "sorcerer",
+    "warlock",
+    "wizard",
+];
+const ABILITIES: [(&str, &str); 6] = [
+    ("str", "strength"),
+    ("dex", "dexterity"),
+    ("con", "constitution"),
+    ("int", "intelligence"),
+    ("wis", "wisdom"),
+    ("cha", "charisma"),
+];
+
+/// Which count a case belongs to: the class features the 0.5 table lists, what a class says of
+/// casting, and a feature that only comes again.
+fn group(feature: &J) -> &'static str {
+    if matches!(feature["ruleset_id"].as_str(), Some("spellcasting" | "pact_magic")) {
+        "casting"
+    } else if feature["repeated"].is_null() {
+        "features"
+    } else {
+        "repeated"
+    }
+}
+
+fn plays_of(class: &str) -> JsonMap {
+    let path = repository().join(format!("crates/sylvia-owner/tests/srd_lite_features/plays/{class}.json"));
+    match std::fs::read(path) {
+        Ok(plays) => serde_json::from_slice(&plays).unwrap(),
+        Err(_) => JsonMap::new(),
+    }
+}
+
+/// The hero of a play: the class's starter at a level, with what the play says of them.
+fn cast(class: &str, hero: &J) -> (J, J) {
+    let level = hero["level"].as_i64().expect("the hero's level");
+    let record = read_json("rulesets/srd-lite/package-record.json");
+    let subclass = record["participant_artifacts"][0]["schema"]["properties"]["subclasses"]["properties"]
+        [class]["enum"][0]
+        .clone();
+    let (character, mut state) = starter_with(class, HERO, |data, state| {
+        data.insert("level".into(), json!(level));
+        data.insert("classes".into(), json!([{"id": class, "level": level}]));
+        if level >= 3 {
+            data.insert("subclasses".into(), json!({class: subclass}));
+        }
+        for (ability, score) in hero["abilities"].as_object().into_iter().flatten() {
+            data["abilities"][ability] = score.clone();
+        }
+        for (pool, amounts) in hero["pools"].as_object().into_iter().flatten() {
+            state["resources"][pool] = amounts[0].clone();
+            state["resource_maxima"][pool] = amounts[1].clone();
+        }
+        if let Some(most) = hero.get("max_hp") {
+            state.insert("max_hp".into(), most.clone());
+        }
+    });
+    for (field, value) in hero["state"].as_object().into_iter().flatten() {
+        state[field] = value.clone();
+    }
+    (character, state)
+}
+
+/// The tool calls one thing done takes.
+fn calls(done: &J) -> Vec<J> {
+    let (what, with) = done.as_object().expect("a thing done").iter().next().expect("what is done");
+    match what.as_str() {
+        "use" => vec![tool("use_srd_feature", json!({"actor": HERO, "feature": with}))],
+        "rest" => rest(HERO, with.as_str().unwrap()),
+        "minutes" => {
+            vec![tool("advance_srd_lasting_time", json!({"elapsed_rounds": with.as_i64().unwrap() * 10}))]
+        }
+        "rounds" => vec![tool("advance_srd_lasting_time", json!({"elapsed_rounds": with}))],
+        "checks" => vec![skill_check(HERO, with[0].as_str().unwrap(), with[1].as_str().unwrap())],
+        "attacks" => vec![tool(
+            "resolve_combat_attack",
+            json!({"actor": HERO, "target": "wolf-1", "weapon": with["weapon"], "attack_sequence": "primary",
+                   "use_graze_on_miss": false, "attack_mode": with["mode"], "attack_ability": with["ability"],
+                   "circumstantial_modifier": 0, "advantage": false, "disadvantage": false,
+                   "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": true}),
+        )],
+        "ends_the_turn" => vec![ends_the_turn()],
+        "ends_the_fight" => vec![ends_the_fight()],
+        name => vec![tool(name, with.clone())],
+    }
+}
+
+/// `hero.hp`, `wolf.conditions`, `combat.turn_active`, or `did.0.card.details.1.value` for what
+/// came of the step's first thing done.
+fn place(at: &str, ends: &[usize]) -> (J, Vec<J>) {
+    let mut parts = at.split('.').map(|part| part.parse::<u64>().map_or_else(|_| json!(part), J::from));
+    let root = parts.next().unwrap();
+    let state = |of: &str| ("state".into(), vec![json!(ENTITIES), json!(of)]);
+    let (subject, mut path) = match root.as_str().unwrap() {
+        "hero" => state(HERO),
+        "wolf" => state("wolf-1"),
+        "combat" => ("state".into(), vec![json!(COMBAT)]),
+        "did" => {
+            let of = usize::try_from(parts.next().unwrap().as_u64().unwrap()).unwrap();
+            ("tool_results".into(), vec![json!(ends[of]), json!("result")])
+        }
+        "answered" => ("receipt".into(), vec![]),
+        other => panic!("a play looks at hero, wolf, combat, did or answered, not {other}"),
+    };
+    let mut parts = parts.peekable();
+    if parts.next_if(|part| part == "card").is_some() {
+        path.extend([json!("result"), json!("result_card")]);
+    } else if parts.peek().is_some_and(|part| part == "context") {
+        path.push(json!("result"));
+    }
+    path.extend(parts);
+    (subject, path)
+}
+
+/// One case played: what went against the book, and what of the book the play doesn't look at.
+fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, String> {
+    let id = case["id"].as_str().unwrap();
+    let hero = &play_of_it["hero"];
+    // The play is of the book's hero, not of one who makes the numbers come out.
+    if let Some(level) = case["inputs"].get(format!("{class}_level")) {
+        assert_eq!(&hero["level"], level, "{id}: the hero's level");
+    }
+    for (short, ability) in ABILITIES {
+        if let Some(score) = case["inputs"].get(short) {
+            assert_eq!(&hero["abilities"][ability], score, "{id}: the hero's {ability}");
+        }
+    }
+    let expected = match (case.get("srd_lite"), play_of_it["holds_to"].as_str()) {
+        (None, None) | (Some(_), Some("book")) => &case["expected"],
+        (Some(own), Some("srd_lite")) => own,
+        (Some(_), _) => panic!("{id}: say whether SRD Lite is held to the book or to its own ruling"),
+        (None, Some(_)) => panic!("{id}: the book has one answer"),
+    };
+    let mut unseen: Vec<&String> = expected.as_object().unwrap().keys().collect();
+    let (character, state) = cast(class, hero);
+    let mut rolls = Vec::new();
+    let mut before = Vec::new();
+    if play_of_it["fight"] == json!(true) {
+        rolls = [rolled(20, &[19]), rolled(20, &[1])].concat();
+        let place =
+            |x: f64| vec![body(HERO, [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [x, 0.0, 0.0], "beast")];
+        before = vec![
+            sturdy_wolf(),
+            tool(
+                "start_combat_encounter_entities",
+                json!({"first_actor": HERO, "second_actor": "wolf-1", "first_surprised": false,
+                       "second_surprised": false, "tie_winner": "first",
+                       "combat_scenes": [field(place(play_of_it["wolf_at"].as_f64().unwrap_or(5.0)))]}),
+            ),
+        ];
+        if play_of_it["initiative"].is_array() {
+            rolls =
+                rolled(20, &serde_json::from_value::<Vec<i64>>(play_of_it["initiative"].clone()).unwrap());
+        }
+    }
+    for roll in play_of_it["rolls"].as_array().into_iter().flatten() {
+        rolls.extend(rolled(roll[0].as_i64().unwrap(), &[roll[1].as_i64().unwrap()]));
+    }
+    let mut steps = Vec::new();
+    let mut counted = std::collections::BTreeMap::<&str, i64>::new();
+    for (index, one) in play_of_it["steps"].as_array().unwrap().iter().enumerate() {
+        if index > 0 {
+            steps.push(json!({"kind": "resume", "expect": []}));
+        }
+        let mut replies = std::mem::take(&mut before);
+        let mut ends = Vec::new();
+        for done in one["do"].as_array().into_iter().flatten() {
+            replies.extend(calls(done));
+            ends.push(replies.len() - 1);
+        }
+        let expect = one["shows"].as_array().into_iter().flatten().map(|shown| {
+            if let Some(key) = shown["counts"].as_str() {
+                *counted.entry(key).or_default() += 1;
+            }
+            let of_the_book = shown["book"].as_str().map(|key| {
+                unseen.retain(|unseen| *unseen != key);
+                expected.get(key).unwrap_or_else(|| panic!("{id}: the book expects no {key}"))
+            });
+            let number = |of: &str| shown[of].as_i64();
+            let value = match (shown.get("equals"), number("from"), number("above"), of_the_book) {
+                (Some(equals), None, None, _) => equals.clone(),
+                (None, Some(from), None, Some(book)) => json!(from - book.as_i64().unwrap()),
+                (None, None, Some(above), Some(book)) => json!(above + book.as_i64().unwrap()),
+                (None, None, None, Some(book)) => book.clone(),
+                _ => panic!("{id}: {shown} says no value"),
+            };
+            let (subject, path) = place(shown["at"].as_str().unwrap(), &ends);
+            json!({"subject": subject, "path": path, "equals": value})
+        });
+        let expect: Vec<J> = expect.collect();
+        steps.push(match one["answer"].as_str() {
+            Some(option) => json!({"kind": "resolve_choice", "option": option, "expect": expect}),
+            // Nothing is told after a question: the turn waits for the answer.
+            None if one["asks"] == json!(true) => {
+                json!({"kind": "gm_turn", "message": "I do it.", "replies": replies, "expect": expect})
+            }
+            None => step("I do it.", replies, J::Array(expect)),
+        });
+    }
+    for (key, count) in counted {
+        unseen.retain(|unseen| *unseen != key);
+        assert_eq!(expected.get(key), Some(&json!(count)), "{id}: how often the play shows {key}");
+    }
+    if !unseen.is_empty() {
+        return Err(format!("{id}: not looked at: {unseen:?}"));
+    }
+    let result = play(json!({
+        "id": id.replace(['.', '/', '_'], "-"), "description": case["situation"], "covers": [],
+        "initial_state": [{"key": "entities", "value": {HERO: state}}],
+        "participants": [character], "rolls": rolls, "steps": steps
+    }));
+    Ok((!passed(&result))
+        .then(|| format!("{id}: {}\n{}", case["situation"], serde_json::to_string_pretty(&result).unwrap())))
+}
+
+/// Every play is of a case the book has.
+#[test]
+fn every_play_is_of_a_case_in_the_book() {
+    for class in CLASSES {
+        let book = read_json(&format!("crates/sylvia-owner/tests/book_numbers/{class}.json"));
+        let ids: Vec<&str> = book["features"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|feature| feature["cases"].as_array().unwrap())
+            .map(|case| case["id"].as_str().unwrap())
+            .collect();
+        for id in plays_of(class).keys() {
+            assert!(ids.contains(&id.as_str()), "{class}: the book has no case {id}");
+        }
+    }
+}
+
+/// Every case with a play comes out as the book says. The cases without one are listed, with the
+/// three counts, by `--nocapture`.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn every_played_case_comes_out_as_the_book_says() {
+    let (mut wrong, mut not_played) = (Vec::new(), Vec::new());
+    let mut counts = std::collections::BTreeMap::<&str, (usize, usize)>::new();
+    for class in CLASSES {
+        let plays = plays_of(class);
+        let book = read_json(&format!("crates/sylvia-owner/tests/book_numbers/{class}.json"));
+        for feature in book["features"].as_array().unwrap() {
+            let count = counts.entry(group(feature)).or_default();
+            for case in feature["cases"].as_array().unwrap() {
+                let id = case["id"].as_str().unwrap();
+                count.1 += 1;
+                let Some(one) = plays.get(id) else {
+                    not_played.push(id.to_owned());
+                    continue;
+                };
+                match played(class, case, one) {
+                    Ok(None) => count.0 += 1,
+                    Ok(Some(against)) => wrong.push(against),
+                    Err(missing) => not_played.push(missing),
+                }
+            }
+        }
+    }
+    println!("not played yet:\n{}", not_played.join("\n"));
+    for (group, (played, of)) in counts {
+        println!("{group}: {played} of {of} cases played and right");
+    }
+    assert!(wrong.is_empty(), "{} cases went against the book:\n{}", wrong.len(), wrong.join("\n"));
+}

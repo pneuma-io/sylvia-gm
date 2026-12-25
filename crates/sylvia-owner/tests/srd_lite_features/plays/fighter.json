@@ -1,0 +1,136 @@
+{
+  "fighter.champion.heroic_warrior/gain": {
+    "hero": {"level": 10},
+    "fight": true,
+    "initiative": [19, 18, 1],
+    "steps": [{"shows": [{"at": "hero.heroic_inspiration", "equals": true, "book": "heroic_inspiration"}]}]
+  },
+  "fighter.champion.heroic_warrior/already-has": {
+    "hero": {"level": 10, "state": {"heroic_inspiration": true}},
+    "fight": true,
+    "initiative": [19, 18, 1],
+    "steps": [{"shows": [{"at": "hero.heroic_inspiration", "equals": true, "book": "heroic_inspiration"}]}]
+  },
+  "fighter.champion.heroic_warrior/no-combat": {
+    "hero": {"level": 10, "state": {"heroic_inspiration": false}},
+    "steps": [
+      {
+        "do": [{"minutes": 1}],
+        "shows": [{"at": "hero.heroic_inspiration", "equals": false, "book": "heroic_inspiration"}]
+      }
+    ]
+  },
+  "fighter.champion.heroic_warrior/every-turn": {
+    "hero": {"level": 10},
+    "fight": true,
+    "initiative": [19, 18, 1],
+    "rolls": [[20, 2], [20, 2], [20, 17], [20, 2], [20, 2], [20, 17], [20, 2], [20, 2], [20, 17]],
+    "steps": [
+      {
+        "do": [{"checks": ["intelligence", "arcana"]}],
+        "asks": true,
+        "shows": [{"at": "answered.choice.choice_id", "equals": "srd-heroic-inspiration"}]
+      },
+      {
+        "answer": "use",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.heroic_inspiration", "equals": false, "counts": "rerolls"}
+        ]
+      },
+      {
+        "do": [{"ends_the_turn": true}, {"ends_the_turn": true}, {"checks": ["intelligence", "arcana"]}],
+        "asks": true,
+        "shows": [{"at": "answered.choice.choice_id", "equals": "srd-heroic-inspiration"}]
+      },
+      {
+        "answer": "use",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.heroic_inspiration", "equals": false, "counts": "rerolls"}
+        ]
+      },
+      {
+        "do": [{"ends_the_turn": true}, {"ends_the_turn": true}, {"checks": ["intelligence", "arcana"]}],
+        "asks": true,
+        "shows": [{"at": "answered.choice.choice_id", "equals": "srd-heroic-inspiration"}]
+      },
+      {
+        "answer": "use",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.heroic_inspiration", "equals": false, "counts": "rerolls"}
+        ]
+      }
+    ]
+  },
+  "fighter.champion.survivor/death-save-18": {
+    "hero": {"level": 18, "state": {"hp": 0, "bloodied": true, "conditions": ["unconscious", "prone"]}},
+    "rolls": [[20, 18], [20, 5]],
+    "steps": [
+      {
+        "do": [{"death_saving_throw": {"target": "hero"}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.0.context._death_save.total", "book": "d20_used"},
+          {"at": "hero.hp", "above": 0, "book": "regained"},
+          {"at": "hero.conditions", "equals": ["prone"], "book": "conscious"}
+        ]
+      }
+    ]
+  },
+  "fighter.champion.survivor/death-save-17": {
+    "hero": {"level": 18, "state": {"hp": 0, "bloodied": true, "conditions": ["unconscious", "prone"]}},
+    "rolls": [[20, 17], [20, 5]],
+    "steps": [
+      {
+        "do": [{"death_saving_throw": {"target": "hero"}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.death_successes", "book": "successes"},
+          {"at": "hero.hp", "book": "hp"}
+        ]
+      }
+    ]
+  },
+  "fighter.champion.survivor/rally": {
+    "hero": {"level": 18, "abilities": {"constitution": 16}, "max_hp": 164, "state": {"hp": 82, "bloodied": true}},
+    "fight": true,
+    "initiative": [19, 18, 1],
+    "steps": [{"shows": [{"at": "hero.hp", "book": "hp"}, {"at": "hero.hp", "above": 82, "book": "healed"}]}]
+  },
+  "fighter.champion.survivor/not-bloodied": {
+    "hero": {"level": 18, "abilities": {"constitution": 16}, "max_hp": 164, "state": {"hp": 83, "bloodied": false}},
+    "fight": true,
+    "initiative": [19, 18, 1],
+    "steps": [{"shows": [{"at": "hero.hp", "above": 83, "book": "healed"}]}]
+  },
+  "fighter.champion.survivor/at-zero": {
+    "hero": {
+      "level": 18,
+      "abilities": {"constitution": 16},
+      "max_hp": 164,
+      "state": {"hp": 0, "bloodied": true, "conditions": ["unconscious", "prone"]}
+    },
+    "fight": true,
+    "initiative": [19, 18, 1],
+    "steps": [{"shows": [{"at": "hero.hp", "above": 0, "book": "healed"}]}]
+  },
+  "fighter.champion.survivor/save-then-rally": {
+    "hero": {
+      "level": 18,
+      "abilities": {"constitution": 16},
+      "max_hp": 164,
+      "state": {"hp": 0, "bloodied": true, "conditions": ["unconscious", "prone"]}
+    },
+    "fight": true,
+    "initiative": [19, 18, 1],
+    "rolls": [[20, 18], [20, 5]],
+    "steps": [
+      {
+        "do": [{"death_saving_throw": {"target": "hero"}}],
+        "shows": [{"at": "did.0.status", "equals": "action_committed"}, {"at": "hero.hp", "book": "hp"}]
+      }
+    ]
+  }
+}

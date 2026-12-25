@@ -1,0 +1,129 @@
+{
+  "sorcerer.sorcerous_restoration/level-5": {
+    "hero": {"level": 5, "pools": {"sorcery_point": [0, 5]}},
+    "steps": [
+      {
+        "do": [{"rest": "short"}, {"use": "sorcerous_restoration"}],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.resources.sorcery_point", "book": "points"}
+        ]
+      }
+    ]
+  },
+  "sorcerer.sorcerous_restoration/nearly-full": {
+    "hero": {"level": 10, "pools": {"sorcery_point": [9, 10]}},
+    "steps": [
+      {
+        "do": [{"rest": "short"}, {"use": "sorcerous_restoration"}],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.resources.sorcery_point", "book": "points"}
+        ]
+      }
+    ]
+  },
+  "sorcerer.sorcerous_restoration/again": {
+    "hero": {"level": 5, "pools": {"sorcery_point": [0, 5]}},
+    "steps": [
+      {
+        "do": [{"rest": "short"}, {"use": "sorcerous_restoration"}],
+        "shows": [{"at": "did.1.status", "equals": "action_committed"}]
+      },
+      {
+        "do": [{"rest": "short"}, {"use": "sorcerous_restoration"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "rejected", "book": "can_use"},
+          {"at": "hero.resources.sorcery_point", "equals": 2}
+        ]
+      }
+    ]
+  },
+  "sorcerer.draconic_sorcery.dragon_wings/fly": {
+    "hero": {"level": 14, "pools": {"sorcery_point": [14, 14]}},
+    "steps": [
+      {
+        "do": [{"use": "dragon_wings"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.spell_flying_speed", "book": "fly_speed"}
+        ]
+      },
+      {"do": [{"minutes": 59}], "shows": [{"at": "hero.spell_flying_speed", "equals": 60, "book": "hours"}]},
+      {"do": [{"minutes": 1}], "shows": [{"at": "hero.spell_flying_speed", "equals": 0}]}
+    ]
+  },
+  "sorcerer.draconic_sorcery.dragon_wings/restore": {
+    "hero": {"level": 14, "pools": {"sorcery_point": [14, 14]}},
+    "steps": [
+      {
+        "do": [{"use": "dragon_wings"}, {"use": "dragon_wings"}],
+        "shows": [{"at": "did.0.status", "equals": "action_committed"}, {"at": "did.1.status", "equals": "rejected"}]
+      },
+      {
+        "do": [{"use": "restore_dragon_wings"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.resources.sorcery_point", "book": "points"}
+        ]
+      },
+      {
+        "do": [{"use": "dragon_wings"}],
+        "shows": [{"at": "did.0.status", "equals": "action_committed", "book": "can_use"}]
+      }
+    ]
+  },
+  "sorcerer.draconic_sorcery.dragon_wings/two-points": {
+    "hero": {"level": 14, "pools": {"sorcery_point": [2, 14]}},
+    "steps": [
+      {
+        "do": [{"use": "dragon_wings"}, {"use": "restore_dragon_wings"}, {"use": "dragon_wings"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "rejected"},
+          {"at": "did.2.status", "equals": "rejected", "book": "can_use"},
+          {"at": "hero.resources.sorcery_point", "equals": 2}
+        ]
+      }
+    ]
+  },
+  "sorcerer.draconic_sorcery.dragon_wings/cost": {
+    "hero": {"level": 14, "pools": {"sorcery_point": [14, 14]}},
+    "fight": true,
+    "steps": [
+      {
+        "do": [{"use": "dragon_wings"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.action", "equals": 1, "book": "action_used"},
+          {"at": "hero.bonus_action", "equals": 0, "book": "bonus_action_used"},
+          {"at": "hero.reaction_available", "equals": true, "book": "reaction_used"}
+        ]
+      }
+    ]
+  },
+  "sorcerer.draconic_sorcery.dragon_wings/dismiss": {
+    "hero": {"level": 14, "pools": {"sorcery_point": [14, 14]}},
+    "fight": true,
+    "steps": [
+      {
+        "do": [{"take_dodge_action": {"actor": "hero"}}, {"use": "dragon_wings"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.action", "equals": 0},
+          {"at": "hero.bonus_action", "equals": 0},
+          {"at": "hero.spell_flying_speed", "equals": 60}
+        ]
+      },
+      {
+        "do": [{"use": "dismiss_dragon_wings"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed", "book": "allowed"},
+          {"at": "hero.spell_flying_speed", "equals": 0}
+        ]
+      }
+    ]
+  }
+}

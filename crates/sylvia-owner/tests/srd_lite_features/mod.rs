@@ -6,6 +6,8 @@
 
 use super::*;
 
+mod cases;
+
 /// What the d20s show: with Advantage both roll and the second counts, without it only the first.
 const LOW: i64 = 3;
 const HIGH: i64 = 17;

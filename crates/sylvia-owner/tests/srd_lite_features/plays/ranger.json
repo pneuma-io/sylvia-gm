@@ -1,0 +1,230 @@
+{
+  "ranger.tireless/temporary": {
+    "hero": {"level": 10, "abilities": {"wisdom": 16}},
+    "rolls": [[8, 5], [8, 1], [8, 1]],
+    "steps": [
+      {
+        "do": [{"use": "tireless"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.temp_hp", "book": "temporary_hit_points"}
+        ]
+      },
+      {
+        "do": [{"use": "tireless"}, {"use": "tireless"}, {"use": "tireless"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.2.status", "equals": "rejected"},
+          {"at": "hero.feature_uses.tireless", "book": "uses_total"}
+        ]
+      }
+    ]
+  },
+  "ranger.tireless/minimum": {
+    "hero": {"level": 10, "abilities": {"wisdom": 8}},
+    "rolls": [[8, 1]],
+    "steps": [
+      {
+        "do": [{"use": "tireless"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.temp_hp", "book": "temporary_hit_points"}
+        ]
+      },
+      {
+        "do": [{"use": "tireless"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "rejected"},
+          {"at": "hero.feature_uses.tireless", "book": "uses_total"}
+        ]
+      }
+    ]
+  },
+  "ranger.tireless/exhaustion": {
+    "hero": {"level": 10, "state": {"exhaustion_level": 3}},
+    "steps": [
+      {"do": [{"rest": "short"}], "shows": [{"at": "hero.exhaustion_level", "equals": 2}]},
+      {"do": [{"rest": "short"}], "shows": [{"at": "hero.exhaustion_level", "book": "exhaustion"}]}
+    ]
+  },
+  "ranger.tireless/already-has": {
+    "hero": {"level": 10, "abilities": {"wisdom": 16}, "state": {"temp_hp": 9}},
+    "rolls": [[8, 3]],
+    "steps": [
+      {
+        "do": [{"use": "tireless"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.0.card.details.0.value", "book": "rolled"},
+          {"at": "hero.temp_hp", "equals": 9, "book": "temporary_hit_points"}
+        ]
+      }
+    ]
+  },
+  "ranger.tireless/cost": {
+    "hero": {"level": 10, "abilities": {"wisdom": 16}},
+    "fight": true,
+    "rolls": [[8, 4]],
+    "steps": [
+      {
+        "do": [{"use": "tireless"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.action", "equals": 0, "book": "action_used"},
+          {"at": "hero.bonus_action", "equals": 1, "book": "bonus_action_used"},
+          {"at": "hero.reaction_available", "equals": true, "book": "reaction_used"},
+          {"at": "hero.feature_uses.tireless", "from": 3, "book": "uses_left"}
+        ]
+      }
+    ]
+  },
+  "ranger.tireless/long-rest": {
+    "hero": {"level": 10, "abilities": {"wisdom": 16}},
+    "rolls": [[8, 1], [8, 1], [8, 1], [8, 1], [8, 1], [8, 1]],
+    "steps": [
+      {
+        "do": [{"use": "tireless"}, {"use": "tireless"}, {"use": "tireless"}, {"use": "tireless"}],
+        "shows": [{"at": "did.2.status", "equals": "action_committed"}, {"at": "did.3.status", "equals": "rejected"}]
+      },
+      {"do": [{"rest": "long"}], "shows": [{"at": "did.0.status", "equals": "action_committed"}]},
+      {
+        "do": [{"use": "tireless"}, {"use": "tireless"}, {"use": "tireless"}, {"use": "tireless"}],
+        "shows": [
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "did.3.status", "equals": "rejected"},
+          {"at": "hero.feature_uses.tireless", "book": "uses_left"}
+        ]
+      }
+    ]
+  },
+  "ranger.natures_veil/attack": {
+    "hero": {"level": 14},
+    "fight": true,
+    "wolf_at": 30,
+    "rolls": [[20, 2], [20, 3], [20, 2], [20, 3], [20, 2], [20, 3], [20, 2], [20, 3]],
+    "steps": [
+      {
+        "do": [
+          {"use": "natures_veil"},
+          {"attacks": {"weapon": "longbow", "ability": "dexterity", "mode": "ranged"}},
+          {"attacks": {"weapon": "longbow", "ability": "dexterity", "mode": "ranged"}}
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.context._attack_roll.advantage", "equals": true, "counts": "attacks_with_advantage"},
+          {"at": "did.2.context._attack_roll.advantage", "equals": true, "counts": "attacks_with_advantage"}
+        ]
+      },
+      {
+        "do": [
+          {"ends_the_turn": true},
+          {"ends_the_turn": true},
+          {"attacks": {"weapon": "longbow", "ability": "dexterity", "mode": "ranged"}},
+          {"attacks": {"weapon": "longbow", "ability": "dexterity", "mode": "ranged"}}
+        ],
+        "shows": [
+          {"at": "hero.conditions", "equals": ["invisible"]},
+          {"at": "did.2.context._attack_roll.advantage", "equals": true, "counts": "attacks_with_advantage"},
+          {"at": "did.3.context._attack_roll.advantage", "equals": true, "counts": "attacks_with_advantage"}
+        ]
+      },
+      {"do": [{"ends_the_turn": true}], "shows": [{"at": "hero.conditions", "equals": []}]}
+    ]
+  },
+  "ranger.natures_veil/uses": {
+    "hero": {"level": 14, "abilities": {"wisdom": 18}},
+    "steps": [
+      {
+        "do": [
+          {"use": "natures_veil"},
+          {"use": "natures_veil"},
+          {"use": "natures_veil"},
+          {"use": "natures_veil"},
+          {"use": "natures_veil"}
+        ],
+        "shows": [
+          {"at": "did.3.status", "equals": "action_committed"},
+          {"at": "did.4.status", "equals": "rejected"},
+          {"at": "hero.feature_uses.natures_veil", "book": "uses_total"}
+        ]
+      }
+    ]
+  },
+  "ranger.natures_veil/minimum": {
+    "hero": {"level": 14, "abilities": {"wisdom": 10}},
+    "steps": [
+      {
+        "do": [{"use": "natures_veil"}, {"use": "natures_veil"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "rejected"},
+          {"at": "hero.feature_uses.natures_veil", "book": "uses_total"}
+        ]
+      }
+    ]
+  },
+  "ranger.natures_veil/cost": {
+    "hero": {"level": 14, "abilities": {"wisdom": 18}},
+    "fight": true,
+    "steps": [
+      {
+        "do": [{"use": "natures_veil"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.action", "equals": 1, "book": "action_used"},
+          {"at": "hero.bonus_action", "equals": 0, "book": "bonus_action_used"},
+          {"at": "hero.reaction_available", "equals": true, "book": "reaction_used"},
+          {"at": "hero.feature_uses.natures_veil", "from": 4, "book": "uses_left"}
+        ]
+      }
+    ]
+  },
+  "ranger.natures_veil/long-rest": {
+    "hero": {"level": 14, "abilities": {"wisdom": 18}},
+    "steps": [
+      {
+        "do": [
+          {"use": "natures_veil"},
+          {"use": "natures_veil"},
+          {"use": "natures_veil"},
+          {"use": "natures_veil"},
+          {"use": "natures_veil"}
+        ],
+        "shows": [{"at": "did.3.status", "equals": "action_committed"}, {"at": "did.4.status", "equals": "rejected"}]
+      },
+      {"do": [{"rest": "long"}], "shows": [{"at": "did.0.status", "equals": "action_committed"}]},
+      {
+        "do": [
+          {"use": "natures_veil"},
+          {"use": "natures_veil"},
+          {"use": "natures_veil"},
+          {"use": "natures_veil"},
+          {"use": "natures_veil"}
+        ],
+        "shows": [
+          {"at": "did.3.status", "equals": "action_committed"},
+          {"at": "did.4.status", "equals": "rejected"},
+          {"at": "hero.feature_uses.natures_veil", "book": "uses_left"}
+        ]
+      }
+    ]
+  },
+  "ranger.natures_veil/short-rest": {
+    "hero": {"level": 14, "abilities": {"wisdom": 18}},
+    "steps": [
+      {
+        "do": [{"use": "natures_veil"}, {"use": "natures_veil"}, {"use": "natures_veil"}, {"use": "natures_veil"}],
+        "shows": [{"at": "did.3.status", "equals": "action_committed"}]
+      },
+      {"do": [{"rest": "short"}], "shows": [{"at": "did.0.status", "equals": "action_committed"}]},
+      {
+        "do": [{"use": "natures_veil"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "rejected"},
+          {"at": "hero.feature_uses.natures_veil", "from": 4, "book": "uses_left"}
+        ]
+      }
+    ]
+  }
+}

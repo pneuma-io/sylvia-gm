@@ -56303,6 +56303,53 @@
       ]
     },
     {
+      "capability": "dnd.srd.5.2.1.resources",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "actor": {
+            "type": "string",
+            "x-sylvia-gm-model-required": true,
+            "x-sylvia-gm-reference": "participant",
+            "x-sylvia-gm-role": "choice"
+          },
+          "actor_state": {
+            "type": "string",
+            "x-sylvia-gm-derived": {
+              "kind": "copy",
+              "source": "actor"
+            },
+            "x-sylvia-gm-reference": "entity"
+          },
+          "feature": {
+            "enum": [
+              "tireless",
+              "natures_veil",
+              "magical_cunning",
+              "sorcerous_restoration",
+              "dragon_wings",
+              "dismiss_dragon_wings",
+              "restore_dragon_wings"
+            ],
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          }
+        },
+        "required": [
+          "feature"
+        ],
+        "type": "object"
+      },
+      "name": "use_srd_feature",
+      "state_predicates": [],
+      "turn_statuses": [
+        "open"
+      ],
+      "writers": [
+        "dm"
+      ]
+    },
+    {
       "capability": "dnd.srd.5.2.1.spells",
       "input_schema": {
         "additionalProperties": false,
@@ -60105,6 +60152,17 @@
           "id": "cunning-hide",
           "label": "Cunning Hide",
           "say": "I use Cunning Action to Hide."
+        },
+        {
+          "bindings": {
+            "actor": "actor",
+            "actor_state": "actor"
+          },
+          "id": "feature",
+          "intent": "use_srd_feature",
+          "label": "Use a feature",
+          "params": {},
+          "per_feature": true
         }
       ],
       "allowed_placements": [

@@ -1,0 +1,17 @@
+{
+  "bard.superior_inspiration/none": {
+    "hero": {"level": 18, "pools": {"bardic_inspiration": [0, 3]}},
+    "fight": true,
+    "steps": [{"shows": [{"at": "hero.resources.bardic_inspiration", "book": "uses_left"}]}]
+  },
+  "bard.superior_inspiration/one": {
+    "hero": {"level": 18, "pools": {"bardic_inspiration": [1, 3]}},
+    "fight": true,
+    "steps": [{"shows": [{"at": "hero.resources.bardic_inspiration", "book": "uses_left"}]}]
+  },
+  "bard.superior_inspiration/three": {
+    "hero": {"level": 18, "pools": {"bardic_inspiration": [3, 3]}},
+    "fight": true,
+    "steps": [{"shows": [{"at": "hero.resources.bardic_inspiration", "book": "uses_left"}]}]
+  }
+}
