@@ -11,8 +11,16 @@ use sylvia_agent::context_ledger::ledger::ContextLedger;
 use sylvia_agent::owner_port::OpeningReads;
 use sylvia_agent::provider_session::context::{ProviderSessionAdapter, SessionProviderInput};
 use sylvia_agent::provider_session::tagged::Tagged;
-use sylvia_agent::session_loop::ProviderControl;
-use sylvia_domain::session::{LabelledEntry, LabelledEntryContent};
+use sylvia_agent::session_loop::campaign::{
+    CampaignSessionLoop, LoopHooks, NarrationStream, RetryNarrator, RetryRequest,
+};
+use sylvia_agent::session_loop::{
+    ProviderControl, SessionEvents, SessionFailure, SessionProvider, SessionProviderError,
+};
+use sylvia_domain::authority::RetryNarrationInput;
+use sylvia_domain::session::{LabelledEntry, LabelledEntryContent, SessionMessage};
+use sylvia_provider::BoxFuture;
+use tokio::sync::mpsc;
 
 const LABEL: &str = "SYLVIA_GM_CHANGES_OUTSIDE_PLAY ";
 
@@ -52,7 +60,8 @@ async fn assembled(history: &[J]) -> Vec<Tagged> {
         "provider_id": "stand-in", "model_id": "stand-in"});
     let snapshot = json!({"campaign_id": "campaign", "display_name": "Repaired", "revision": 7,
         "package_lock": {"entries": []}, "state": {}, "participants": []});
-    let basis = history.last().unwrap()["message_id"].clone();
+    let answered = history.iter().rfind(|message| message["kind"] == "user").unwrap();
+    let basis = answered["message_id"].clone();
     let reads: Vec<J> = [
         ("model_context_owner", json!(["campaign"]), J::Null),
         ("player_action_context", json!(["campaign"]), json!([])),
@@ -156,6 +165,97 @@ async fn the_record_is_sent_once_and_again_only_when_a_change_is_added() {
     assert!(last.iter().all(|(role, text)| role == "user" && text.starts_with("[host-seal ")), "{last:?}");
     assert!(last[0].1.ends_with("[\"Repaired with Builder: unlocked the vault\"]"));
     assert!(last[1].1.ends_with(
+        "[\"Repaired with Builder: unlocked the vault\", \
+         \"Restored from the backup made before a Builder repair\"]"
+    ));
+}
+
+/// The provider a Retry runs: it hands over the history it was given, then stays busy.
+struct Asked(mpsc::UnboundedSender<Vec<SessionMessage>>);
+
+impl SessionProvider for Asked {
+    fn run<'a>(
+        &'a self,
+        input: SessionProviderInput,
+        _events: &'a mut dyn SessionEvents,
+    ) -> BoxFuture<'a, Result<(), SessionProviderError>> {
+        self.0.send(input.history.messages).unwrap();
+        Box::pin(std::future::pending())
+    }
+}
+
+/// The turn failed before the player's action was committed, so its Retry needs the full provider.
+struct NotNarration;
+
+impl RetryNarrator for NotNarration {
+    fn narrate<'a>(
+        &'a self,
+        _input: RetryNarrationInput,
+        _stream: &'a mut dyn NarrationStream,
+    ) -> BoxFuture<'a, Result<(), SessionFailure>> {
+        panic!("an uncommitted turn is not narrated from a receipt")
+    }
+}
+
+/// The history the Retry of attempt 1 gives its provider, when `saved` is the whole session.
+async fn retried(saved: &[J]) -> Vec<J> {
+    let session = json!({"session_id": "session-dm", "campaign_id": "campaign", "role": "dm",
+        "provider_id": "stand-in", "model_id": "stand-in"});
+    let snapshot = json!({"campaign_id": "campaign", "display_name": "Repaired", "revision": 7,
+        "last_event_sequence": 0, "package_lock": {"entries": []}, "state": {}, "participants": []});
+    let input = json!({"campaign_id": "campaign", "interruption_id": "interruption-1", "retry_id": "retry-1",
+        "failed_attempt_id": "attempt-1", "canonical_high_water": 0, "turn_id": "turn-1",
+        "action_receipt": null});
+    let interruption = json!({"campaign_id": "campaign", "interruption_id": "interruption-1",
+        "turn_id": "turn-1", "last_action_id": null, "failed_attempt_id": "attempt-1", "retryable": true,
+        "resolving_retry_id": null, "resolved_sequence": null});
+    let owner = Recorded::from_reads(vec![
+        json!({"name": "agent_session_work", "args": ["session-dm"],
+            "result": {"session": session, "messages": saved}}),
+        json!({"name": "snapshot", "args": ["campaign"], "result": snapshot}),
+        json!({"name": "narration_interruption", "args": ["campaign", "interruption-1"],
+            "result": interruption}),
+        json!({"name": "manual_retry", "args": ["campaign", "interruption-1", "retry-1"],
+            "inner": [{"step": "admit"}, {"step": "narrate", "input": input}]}),
+    ]);
+    let session_loop = CampaignSessionLoop::new(Arc::new(owner), LoopHooks::default());
+    let (asked, mut given) = mpsc::unbounded_channel();
+    let request = RetryRequest {
+        retry_id: "retry-1".into(),
+        interruption_id: Some("interruption-1".into()),
+        narrator: Arc::new(NotNarration),
+        provider_factory: Some(Arc::new(move |_: &str| {
+            Arc::new(Asked(asked.clone())) as Arc<dyn SessionProvider>
+        })),
+        cancel: Arc::new(|| {}),
+        control: None,
+    };
+    let history = tokio::select! {
+        ended = session_loop.retry("session-dm", request) => panic!("the Retry never asked: {ended:?}"),
+        history = given.recv() => history.unwrap(),
+    };
+    history
+        .iter()
+        .map(|saved| message(saved.sequence(), saved.kind().as_str(), J::Object(saved.content().clone())))
+        .collect()
+}
+
+#[tokio::test]
+async fn a_retry_of_a_turn_that_failed_before_the_repair_is_told_of_it() {
+    let failed = message(
+        2,
+        "evidence",
+        json!({"kind": "session_attempt_terminal", "attempt_id": "attempt-1", "message_id": "message-1",
+            "recovery_kind": "uncommitted_player_action"}),
+    );
+    let saved = [player(1, "I try the door."), failed, repair(3, "unlocked the vault"), restored(4)];
+    let history = retried(&saved).await;
+    // What failed is left out of the turn run again; what changed since is not.
+    assert_eq!(history, [saved[0].clone(), saved[2].clone(), saved[3].clone()]);
+    let messages = assembled(&history).await;
+    let found = records(messages.into_iter().map(|message| J::Object(message.message)));
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(found[0].1.ends_with(
         "[\"Repaired with Builder: unlocked the vault\", \
          \"Restored from the backup made before a Builder repair\"]"
     ));

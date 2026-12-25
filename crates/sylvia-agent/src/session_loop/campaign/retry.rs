@@ -2,6 +2,7 @@
 //! ([`LoopRetry`], its event sink [`RetryEvents`]); a failed Retry records its own terminal.
 
 use super::*;
+use sylvia_domain::session::LabelledEntryContent;
 
 /// What `retry`'s failure path reads of the attempt it got to.
 #[derive(Default)]
@@ -125,8 +126,11 @@ impl LoopRetry<'_> {
                 messages[index + 1..]
                     .iter()
                     .filter(|message| {
+                        // A change made to the campaign since the turn failed (a Builder repair)
+                        // is news to the turn run again now.
                         message.kind() == SessionMessageKind::Evidence
                             && (content_is(message, "kind", "gm_system_contract")
+                                || LabelledEntryContent::read(message).is_some()
                                 || (matches!(
                                     message.content().get("kind").and_then(Json::as_str),
                                     Some("provider_tool_calls" | "provider_tool_results")
