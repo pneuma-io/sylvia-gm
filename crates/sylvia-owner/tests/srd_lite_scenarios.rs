@@ -3700,6 +3700,81 @@ fn all_pass(results: Vec<JsonMap>) {
     }
 }
 
+/// Neri's Chromatic Orb hits the first wolf with `first` on its dice, then the Game Master makes
+/// `replies`. A leap to the second wolf rolls 1, 2 and 3 once its hit is completed.
+fn orb_fight(id: &str, second_wolf_at: f64, first: [i64; 3], replies: Vec<J>, expect: J) -> JsonMap {
+    let hit = |orb: [i64; 3]| [rolled(20, &[15]), rolled(8, &orb)].concat();
+    let fight = MarkFight {
+        hit_points: 40,
+        second_wolf_at,
+        carries: |neri| carries_material(neri, "diamond", "chromatic_orb.1", 5000),
+        ..MarkFight::new("chromatic_orb", &[])
+    };
+    let orb = tool(
+        "cast_spell",
+        json!({"spell": "chromatic_orb", "caster": "neri", "caster_state": "neri", "target": "wolf-1",
+               "slot_resource": "spell_slot_1", "selected_damage_type": "fire",
+               "verbal_component_available": true, "somatic_component_available": true,
+               "material_component_available": true, "material_item_ids": ["diamond"]}),
+    );
+    let leaps = expect[0]["equals"] == json!(5);
+    let dice = if leaps { [hit(first), hit([1, 2, 3])].concat() } else { hit(first) };
+    let thrown = step("I throw the Orb.", vec![orb], json!([wolf_hp_is(40 - first.iter().sum::<i64>())]));
+    fight.play(id, dice, vec![thrown, step("Can it reach the other wolf?", replies, expect)])
+}
+
+/// The Orb's earned leap goes to `target`, or is given up without one.
+fn orb_leaps(target: Option<&str>) -> J {
+    let mut choice = json!({"caster_state": "neri", "pending_action_id": "action-1"});
+    if let Some(target) = target {
+        choice["target"] = json!(target);
+    }
+    tool("choose_srd_chromatic_orb_leap", choice)
+}
+
+/// Chromatic Orb leaps when two of its dice match, to a creature within 30 feet of the one it hit.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_chromatic_orb_with_two_matching_dice_leaps_to_a_creature_within_reach() {
+    let other_wolf = |hit_points: i64| json!({"subject": "state", "path": [ENTITIES, "wolf-2", "hp"], "equals": hit_points});
+    let settled = json!({"subject": "state", "path": [LASTING, "pending_srd_action_stack"], "equals": []});
+    let reason =
+        |text: &str| json!({"subject": "tool_results", "path": [0, "result", "reason"], "equals": text});
+    all_pass(vec![
+        orb_fight(
+            "orb-leaps",
+            -20.0,
+            [3, 3, 2],
+            vec![
+                orb_leaps(Some("wolf-2")),
+                tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+            ],
+            json!([other_wolf(5), settled]),
+        ),
+        orb_fight(
+            "orb-out-of-reach",
+            -40.0,
+            [3, 3, 2],
+            vec![orb_leaps(Some("wolf-2")), orb_leaps(None)],
+            json!([
+                other_wolf(11),
+                settled,
+                reason("Record the actual hop distance (at most 30 feet) and caster distance.")
+            ]),
+        ),
+        orb_fight(
+            "orb-dice-differ",
+            -20.0,
+            [1, 4, 3],
+            vec![orb_leaps(Some("wolf-2"))],
+            json!([
+                other_wolf(11),
+                reason("Choose only the top original pending Orb action. Check input 'pending_action_id'.")
+            ]),
+        ),
+    ]);
+}
+
 const MARKS: [&str; 2] = ["hex", "hunters_mark"];
 
 /// What a hit's result says of a mark's `dice` d6s, each showing 1.

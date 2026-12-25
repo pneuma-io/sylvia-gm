@@ -97487,8 +97487,8 @@ tools:
               missing: actual_spell_level == null
               value: actual_spell_level
             - key: '''spell_cast_owner'''
-              missing: spell_cast_owner == null
-              value: spell_cast_owner
+              missing: _spell_cast_owner_id == null
+              value: _spell_cast_owner_id
         - for_each:
             collection: _retained_nullable_capture_rows
             as: _retained_nullable_capture_row
@@ -140724,8 +140724,8 @@ tools:
               missing: actual_spell_level == null
               value: actual_spell_level
             - key: '''spell_cast_owner'''
-              missing: spell_cast_owner == null
-              value: spell_cast_owner
+              missing: _spell_cast_owner_id == null
+              value: _spell_cast_owner_id
             - key: '''pending_action_id'''
               missing: pending_action_id == null
               value: pending_action_id
