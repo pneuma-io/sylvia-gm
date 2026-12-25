@@ -173,6 +173,7 @@ methods! {
     Catalog = "catalog" [webui diagnostics],
     ExecuteAction = "execute_action" [diagnostics writes],
     ResolveMechanicsChoice = "resolve_mechanics_choice" [webui diagnostics writes],
+    SetMechanicsChoiceAside = "set_mechanics_choice_aside" [webui diagnostics writes],
     OpenTurn = "open_turn" [diagnostics writes],
     CompleteTurn = "complete_turn" [diagnostics writes],
     StopAgentSession = "stop_agent_session" [webui diagnostics writes],

@@ -1,0 +1,12 @@
+# Issue #1291: an open question answered late and set aside in the real app, on SRD Lite, where the
+# scripted Game Master proposes a level for the player's character and for a companion.
+ruleset-names tests +28
+# Issue #1291: a cast on SRD Lite whose question is set aside, played at once and from the queue.
+ruleset-names crates/sylvia-owner +13
+# Issue #1291: what the saved result keeps of a question set aside is part of the action's result, which
+# is a JSON map, and is passed from the app to the store as one.
+json-maps crates/sylvia-app +6
+json-maps crates/sylvia-store +5
+# Issue #1291: the message that leaves an automatic step to the Game Master is a provider message, and the
+# scenario runner's new steps are read from the scenario's JSON.
+json-maps crates/sylvia-agent +6

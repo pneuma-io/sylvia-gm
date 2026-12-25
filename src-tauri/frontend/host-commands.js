@@ -126,6 +126,7 @@
       'sessionId?',
       'choiceSequence?',
     ],
+    set_mechanics_choice_aside: ['campaignId', 'actionId', 'requestId', 'choiceId', 'choiceSequence', 'sessionId?'],
     session_context: ['sessionId'],
     session_history_page: ['sessionId', 'beforeSequence?', 'limit?'],
     inspect_provider_thinking: ['sessionId', 'attemptId', 'responseId'],
@@ -1048,6 +1049,10 @@
        * @param {Record<string, unknown>} command
        */
       resolve_mechanics_choice: (command) => invoke('resolve_mechanics_choice', command),
+      /**
+       * @param {Record<string, unknown>} command
+       */
+      set_mechanics_choice_aside: (command) => invoke('set_mechanics_choice_aside', command),
       /**
        * @param {string} sessionId
        */

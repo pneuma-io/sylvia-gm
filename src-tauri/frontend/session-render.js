@@ -37,6 +37,7 @@
   } = window.SylviaSessionView;
   const {
     groupedResultCardMarkup,
+    labelledEntryMarkup,
     packageActivityLabel,
     resultCardGroupMember,
     supersededCheckFailures,
@@ -292,6 +293,7 @@
       ].includes(name)
     )
       return 'Update campaign records';
+    if (name === 'set_question_aside') return 'Set a question aside';
     return null;
   }
   /**
@@ -1650,6 +1652,7 @@
         if (content.kind === 'action_sequence') {
           return actionOutcomeMarkup(sequenceOutcomes.get(messageIndex), key, activity.sessionId);
         }
+        if (content.kind === 'labelled_entry') return labelledEntryMarkup(content, key);
         cardContents[messageIndex] = content;
         return toolResultMarkup(content, key);
       }
@@ -1944,40 +1947,47 @@
     );
     await renderRulesetPanels(campaignId);
   }
+  // The open question's card: an answer, or the question set aside instead of answered.
   /** @param {SessionElement} container */
   function wireMechanicsChoiceControls(container) {
-    container.querySelectorAll('[data-action="resolve-mechanics-choice"]').forEach((button) => {
+    const controls = '[data-action="resolve-mechanics-choice"], [data-action="set-mechanics-choice-aside"]';
+    container.querySelectorAll(controls).forEach((button) => {
       replaceClickHandler(button, async () => {
-        if (!state.bridge || !state.bridge.resolve_mechanics_choice || !state.activeCampaignId) {
-          return;
-        }
-        const command = {
+        const aside = button.dataset.action === 'set-mechanics-choice-aside';
+        const send = aside ? state.bridge?.set_mechanics_choice_aside : state.bridge?.resolve_mechanics_choice;
+        if (!send || !state.activeCampaignId) return;
+        const sequence = button.dataset.choiceSequence || '0';
+        const question = {
           campaignId: state.activeCampaignId,
           actionId: button.dataset.actionId,
-          resolutionId: `choice-${button.dataset.actionId}-${button.dataset.choiceSequence || '0'}-${button.dataset.optionId}`,
-          expectedRevision: Number(button.dataset.basisRevision),
           choiceId: button.dataset.choiceId,
-          choiceSequence: Number(button.dataset.choiceSequence || 0),
-          optionId: button.dataset.optionId,
+          choiceSequence: Number(sequence),
           sessionId: state.activeSessionId || null,
         };
+        const command = aside
+          ? { ...question, requestId: `aside-${question.actionId}-${sequence}` }
+          : {
+              ...question,
+              resolutionId: `choice-${question.actionId}-${sequence}-${button.dataset.optionId}`,
+              expectedRevision: Number(button.dataset.basisRevision),
+              optionId: button.dataset.optionId,
+            };
         // Held while the choice is sent. A redraw draws the card again only when the saved choice
         // changed it, so every way out lets go of the buttons still on screen.
-        const held = Array.from(container.querySelectorAll('[data-action="resolve-mechanics-choice"]')).filter(
-          (item) => !item.disabled,
-        );
+        const held = Array.from(container.querySelectorAll(controls)).filter((item) => !item.disabled);
         held.forEach((item) => {
           item.disabled = true;
         });
         const selected = () =>
           state.activeCampaignId === command.campaignId && state.activeSessionId === command.sessionId;
         try {
-          const resolved = await state.bridge.resolve_mechanics_choice(command);
+          const resolved = await send(command);
           if (selected()) {
             await readSavedQueue(command.sessionId);
             if (selected()) await renderPlayerProjection(command.campaignId, command.sessionId);
           }
-          if (resolved?.status !== 'awaiting_choice') {
+          // An action dropped with its question has no outcome to tell: the player goes on.
+          if (resolved?.status !== 'awaiting_choice' && resolved?.status !== 'failed') {
             await respondToPlayerAction(command.campaignId, command.sessionId, command.actionId);
           }
         } catch (/** @type {any} */ error) {
@@ -1988,10 +1998,11 @@
           await renderPlayerProjection(command.campaignId, command.sessionId);
           if (!selected()) return;
           // A lost reply does not prove the choice failed; only an owner rejection does. Nothing is resent.
+          const refused = aside ? 'The question was not set aside' : 'Your choice was not applied';
           setInlineStatus(
             error?.code === 'outcome_unknown'
-              ? 'Sylvia did not confirm your choice before the connection was lost. It was not sent again; the saved result is shown.'
-              : `${friendlyCommandError('Your choice was not applied', error)}. The saved result is shown.`,
+              ? `Sylvia did not confirm ${aside ? 'that the question was set aside' : 'your choice'} before the connection was lost. It was not sent again; the saved result is shown.`
+              : `${friendlyCommandError(refused, error)}. The saved result is shown.`,
           );
         } finally {
           held.forEach((item) => {
@@ -2116,6 +2127,16 @@
       });
     });
   }
+  /**
+   * What setting an open question aside does, said before the click. `goesOnWith` is the "no" an
+   * offer declares, which the action goes on with.
+   * @param {unknown} goesOnWith
+   */
+  function setAsideMeans(goesOnWith) {
+    return typeof goesOnWith === 'string' && goesOnWith
+      ? `Go on without this offer, as with “${goesOnWith}”.`
+      : 'Go on without answering. The action that asked does not happen, and nothing is spent.';
+  }
   /** @param {JsonRecord} p */
   function renderProjection(p, activity = selectedActivity()) {
     // p is a PlayerProjection-shaped object: {kind, sequence, text,
@@ -2158,14 +2179,15 @@
     }
     if (kind === 'mechanics_choice') {
       const options = Array.isArray(payload.options) ? payload.options : [];
+      const question =
+        `data-action-id="${escapeHtml(payload.action_id || p.action_id || '')}" ` +
+        `data-basis-revision="${escapeHtml(String(payload.basis_revision ?? ''))}" ` +
+        `data-choice-id="${escapeHtml(payload.choice_id || '')}" ` +
+        `data-choice-sequence="${escapeHtml(String(payload.choice_sequence ?? 0))}"`;
       const buttons = options
         .map(
           (/** @type {JsonRecord} */ option) =>
-            `<button class="btn btn-primary btn-sm" data-action="resolve-mechanics-choice" ` +
-            `data-action-id="${escapeHtml(payload.action_id || p.action_id || '')}" ` +
-            `data-basis-revision="${escapeHtml(String(payload.basis_revision ?? ''))}" ` +
-            `data-choice-id="${escapeHtml(payload.choice_id || '')}" ` +
-            `data-choice-sequence="${escapeHtml(String(payload.choice_sequence ?? 0))}" ` +
+            `<button class="btn btn-primary btn-sm" data-action="resolve-mechanics-choice" ${question} ` +
             `data-option-id="${escapeHtml(option.option_id || '')}">` +
             `${escapeHtml(option.label || option.option_id || '')}</button>`,
         )
@@ -2174,7 +2196,10 @@
         `<div class="story-card mechanics-choice-card"${key}>` +
         `<div class="story-header">Choice required</div>` +
         `<div class="story-text">${escapeHtml(payload.prompt || '')}</div>` +
-        `<div class="mechanics-choice-options">${buttons}</div></div>`
+        `<div class="mechanics-choice-options">${buttons}</div>` +
+        `<div class="mechanics-choice-aside">` +
+        `<button class="btn btn-secondary btn-sm" data-action="set-mechanics-choice-aside" ${question}>` +
+        `Set aside</button><span>${escapeHtml(setAsideMeans(payload.goes_on_with))}</span></div></div>`
       );
     }
     if (kind === 'retry') {

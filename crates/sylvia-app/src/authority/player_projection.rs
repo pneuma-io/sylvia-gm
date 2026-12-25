@@ -604,6 +604,15 @@ fn project(
                     .collect(),
             ),
         );
+        // The offer's own "no": setting the question aside goes on with it.
+        let declined = pending
+            .choice
+            .decline
+            .as_deref()
+            .and_then(|decline| pending.choice.options.iter().find(|option| option.option_id == decline));
+        if let Some(declined) = declined {
+            payload.insert("goes_on_with".into(), declined.label.as_str().into());
+        }
         projected.push(PlayerProjection {
             kind: PlayerProjectionKind::MechanicsChoice,
             sequence: None,

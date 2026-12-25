@@ -46,6 +46,7 @@ pub fn request(value: &Json) -> MechanicsChoiceRequest {
                 label: pair[1].as_str().unwrap().into(),
             })
             .collect(),
+        decline: None,
     }
 }
 
@@ -84,6 +85,7 @@ pub fn context(value: &Json, states: &Json) -> MechanicContext {
                     request: request(&answer["request"]),
                     option_id: answer["option_id"].as_str().unwrap().into(),
                     session_id: answer["session_id"].as_str().map(str::to_owned),
+                    set_aside: false,
                 })
                 .collect(),
         }),

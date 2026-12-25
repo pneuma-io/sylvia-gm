@@ -137,6 +137,15 @@ pub struct Dice {
     tool_frames: Vec<Option<DiceStream>>,
     /// One per `use_roll_source` in progress, innermost last.
     sources: Vec<Box<dyn RollSource>>,
+    /// Every die face drawn so far, in order.
+    rolled: Vec<RolledDie>,
+}
+
+/// One die as it landed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RolledDie {
+    pub sides: i128,
+    pub value: i128,
 }
 
 impl std::fmt::Debug for Dice {
@@ -163,7 +172,7 @@ impl Dice {
 
     /// Streams whose default is the given generator (for tests and replays).
     pub fn with_default(default: DiceStream) -> Self {
-        Self { default, current_seed: None, tool_frames: Vec::new(), sources: Vec::new() }
+        Self { default, current_seed: None, tool_frames: Vec::new(), sources: Vec::new(), rolled: Vec::new() }
     }
 
     /// Run `body` with `source` scripting every roll. Returns the body's result and the source,
@@ -226,13 +235,30 @@ impl Dice {
         let source: &mut dyn RollSource = if let Some(source) = self.sources.last_mut() {
             source.as_mut()
         } else if let Some(answer) = installed_randint(a, b) {
+            if let Ok(value) = &answer {
+                self.note(a, b, *value);
+            }
             return answer;
         } else if let Some(Some(tool)) = self.tool_frames.last_mut() {
             tool
         } else {
             &mut self.default
         };
-        source.randint(a, b)
+        let value = source.randint(a, b)?;
+        self.note(a, b, value);
+        Ok(value)
+    }
+
+    /// Dice count their faces from one; a draw from any other range picks a table row.
+    fn note(&mut self, a: i128, sides: i128, value: i128) {
+        if a == 1 {
+            self.rolled.push(RolledDie { sides, value });
+        }
+    }
+
+    /// Every die face drawn so far, in order.
+    pub fn rolled(&self) -> &[RolledDie] {
+        &self.rolled
     }
 }
 

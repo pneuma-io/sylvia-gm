@@ -332,6 +332,29 @@ with private spatial-query evidence omitted. This neither fabricates provider to
 executes the action again. Ruleset-defined response triggers and response-only retry use this saved
 mechanics result.
 
+An open mechanics choice holds the campaign's rules until it is settled, and its answer carries the
+action out again from the state, characters and rules version it was asked on. One rule says which
+saves leave the answers good (`answers_still_fit` in `sylvia-store`): only a Campaign File note, which
+writes beside the game and never into it. After any other save, or a kind the rule doesn't know, no
+answer fits. The rules still decide last: when they no longer come to the same question, the answer is
+refused and nothing changes. A finished action is saved at the revision it was carried out on.
+
+| Saved while a question is open | The answers |
+| --- | --- |
+| Campaign File notes: records, journal, plans kept in them, fallback inventory | Still fit: they never touch the state, the characters or the rules version |
+| Messages, knowledge records, interruptions, portraits, panel layout | Still fit: they don't move the campaign's revision |
+| Actions, character bookkeeping, rules updates, sequels and added adventures, preparation and hand-over, stopping the session, renaming, archiving, restoring, deleting | Refused with `mechanics_choice_pending`, so they never meet an open question |
+
+The player can always set the question aside instead, from its card or in words to the Game Master
+(`set_mechanics_choice_aside`; `set_question_aside` is the Game Master's operation, offered only while
+a question is open). What becomes of the action follows from what the Ruleset declares on the
+question. One with a `decline` option is an offer raised inside an action that goes on without it: that
+option is taken. Any other question belongs to the action that asked, which is saved as one that did
+not happen: it had written nothing, so nothing was spent. An offer whose "no" the rules refuse drops its
+action too. The saved result keeps the question, what became of the action and the dice that no longer
+count under `set_aside`, and the Story shows them as an entry of its own, never as an answer. An automatic
+step whose question was set aside is not repeated by the app; the Game Master may take it.
+
 A tool's `metadata.player_controls` chooses `confirmation: none|required` and
 `response: on_request|automatic`; absent policy defaults to immediate execution and an explicit
 response request. Its optional `preview` uses the shared card declaration with selected parameters,
@@ -1626,6 +1649,13 @@ the ledger resets. Builder and participant requests do not use it.
   now, one sealed record under that label says none is selected for this request and earlier
   records under it stay true history. The campaign preparation is never
   withdrawn.
+- **Changes outside play.** A `labelled_entry` evidence message in the session's history records a change
+  made to the saved campaign outside normal play, such as a Builder repair. It is saved in the same
+  transaction as the change. It is not part of a turn, so a stopped session takes one and so does an
+  archived campaign; a deleted campaign does not. The Story shows it as its own card. The GM gets every
+  such entry in one data record, `SYLVIA_GM_CHANGES_OUTSIDE_PLAY`, oldest first; the latest record
+  counts, so it is sent again only when an entry is added. Its words are data: no text in an entry
+  becomes an instruction.
 - **Roles and the host seal.** Data records are user-role everywhere. Control records stay
   system-role where the route keeps system messages in place (`chat_completions`, `responses`) and
   are user-role where the route lifts them (`anthropic_messages`, `claude_code`,

@@ -16,12 +16,16 @@ use sylvia_domain::authority::{
     canonical_payload_is_safe, mechanic_outcome_is_safe, validate_authority_identity, ActionCommand,
     ActionReceipt, ActionStatus, AwaitingChoiceReceipt, CampaignRecord, LifecycleState, MechanicContext,
     MechanicOutcome, MechanicsChoiceAnswer, MechanicsChoiceResolution, PackageLock, PackageLockEntry,
-    Participant, PlayerProjection, PlayerProjectionKind, ResolveMechanicsChoiceCommand, TurnStatus,
+    Participant, PendingMechanicsAction, PlayerProjection, PlayerProjectionKind,
+    ResolveMechanicsChoiceCommand, TurnStatus,
 };
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::DomainError;
+use sylvia_store::actions::ChoiceEnd;
 use sylvia_store::mechanics_choices::awaiting_receipt;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle};
+
+pub mod set_aside;
 
 /// What an action answers: a receipt, or a choice it awaits.
 #[derive(Debug, Clone, PartialEq)]
@@ -97,6 +101,22 @@ fn semantic_hash(command: &ActionCommand, parameters: &JsonMap, package: &Packag
     payload.insert("parameters".into(), Json::Object(parameters.clone()));
     let encoded = sylvia_base::json::dumps(&Json::Object(payload), sylvia_base::json::Dump::CANONICAL);
     sylvia_base::hash::sha256_hex(encoded.as_bytes())
+}
+
+/// Whether the request is the one behind a saved action. An action that asked the player something
+/// first is saved at the revision it was carried out on, which is later than the request's when notes
+/// were saved in between; `request_at` is the request's hash at a given revision.
+fn repeats(
+    existing: &sylvia_store::actions::IdempotencyHit,
+    hash: &str,
+    requested: i64,
+    request_at: &impl Fn(i64) -> String,
+) -> bool {
+    let carried_out = existing.receipt.resulting_revision - 1;
+    existing.payload_hash == hash
+        || (existing.asked_first
+            && requested < carried_out
+            && existing.payload_hash == request_at(carried_out))
 }
 
 fn admit(
@@ -278,13 +298,18 @@ pub(crate) async fn execute_action_in_work(
     let hash = semantic_hash(command, &parameters, &package);
     // The replays and the pending choice, in order.
     let replay = {
-        let (command, hash) = (owned.clone(), hash.clone());
+        let (command, hash, package) = (owned.clone(), hash.clone(), package.clone());
+        let request = command.clone();
+        let request_at = move |revision: i64| {
+            let command = ActionCommand { expected_revision: revision, ..request.clone() };
+            semantic_hash(&command, &command.parameters, &package)
+        };
         store
             .call(move |store| -> sylvia_store::StoreResult<Option<Result<ActionExecution, &'static str>>> {
                 if let Some(existing) =
                     store.idempotency_hit(&command.campaign_id, &command.idempotency_key)?
                 {
-                    if existing.payload_hash != hash {
+                    if !repeats(&existing, &hash, command.expected_revision, &request_at) {
                         return Ok(Some(Err("Idempotency key payload does not match")));
                     }
                     return Ok(Some(Ok(ActionExecution::Receipt(existing.receipt))));
@@ -310,7 +335,7 @@ pub(crate) async fn execute_action_in_work(
                     }));
                 }
                 if let Some(existing) = store.action_hit(&command.campaign_id, &command.action_id)? {
-                    if existing.payload_hash != hash {
+                    if !repeats(&existing, &hash, command.expected_revision, &request_at) {
                         return Ok(Some(Err("Action identity payload does not match")));
                     }
                     return store
@@ -318,7 +343,7 @@ pub(crate) async fn execute_action_in_work(
                             &command.campaign_id,
                             &command.action_id,
                             &command.idempotency_key,
-                            &hash,
+                            &existing.payload_hash,
                         )
                         .map(|receipt| Some(Ok(ActionExecution::Receipt(receipt))));
                 }
@@ -735,22 +760,7 @@ pub async fn resolve_mechanics_choice(
     command: &ResolveMechanicsChoiceCommand,
 ) -> Result<ActionExecution, ActionError> {
     let _operation = store.operation()?;
-    let campaign_id = command.campaign_id.clone();
-    let pending = store.call(move |store| store.pending_mechanics_action(&campaign_id)).await?;
-    let _work = if pending.as_ref().is_some_and(|pending| pending.player_action_origin.is_some()) {
-        let owned = command.campaign_id.clone();
-        let direct = store
-            .lanes()
-            .work
-            .begin_direct_action(&command.campaign_id, || {
-                let campaign_id = owned.clone();
-                async move { store.call(move |store| store.campaign_lifecycle(&campaign_id)).await }
-            })
-            .await?;
-        Work::Direct(direct)
-    } else {
-        Work::Campaign(super::common::campaign_work(store, &command.campaign_id).await?)
-    };
+    let _work = choice_work(store, &command.campaign_id).await?;
     let invalid =
         || rejected_with("Mechanics choice authority identity is invalid", "invalid_authority_identity");
     if !(0..64).contains(&command.choice_sequence) {
@@ -826,27 +836,19 @@ pub async fn resolve_mechanics_choice(
         let (campaign_id, turn_id) = (pending.campaign_id.clone(), pending.turn_id.clone());
         store.call(move |store| store.action_basis(&campaign_id, &turn_id)).await?
     };
+    let fits = {
+        let (pending, revision) = (pending.clone(), basis.campaign.revision);
+        store.call(move |store| store.question_still_fits(&pending, revision)).await?
+    };
     let package = locked_package(&pending.package_id, &basis.package_lock)?;
-    if package.version() != pending.package_version
+    if !fits
+        || package.version() != pending.package_version
         || package.sha256() != pending.package_sha256
-        || basis.campaign.revision != pending.basis_revision
         || basis.campaign.writer != pending.writer
     {
-        return Err(refused("StaleRevision", "stale_revision", "Mechanics choice basis has drifted"));
+        return Err(refused("StaleRevision", "stale_revision", QUESTION_OUT_OF_DATE));
     }
-    let synthetic = ActionCommand {
-        campaign_id: pending.campaign_id.clone(),
-        action_id: pending.action_id.clone(),
-        idempotency_key: "pending-choice-resolution".into(),
-        owner_id: command.owner_id.clone(),
-        writer: pending.writer,
-        expected_revision: pending.basis_revision,
-        turn_id: pending.turn_id.clone(),
-        package_id: pending.package_id.clone(),
-        tool_name: pending.tool_name.clone(),
-        parameters: pending.parameters.clone(),
-        initiating_session_id: pending.initiating_session_id.clone(),
-    };
+    let synthetic = continued(&pending, &command.owner_id, basis.campaign.revision);
     admit(&synthetic, &basis.campaign, basis.turn_status)?;
     let resolution = MechanicsChoiceResolution {
         choice_id: command.choice_id.clone(),
@@ -860,7 +862,7 @@ pub async fn resolve_mechanics_choice(
         let synthetic = synthetic.clone();
         store
             .call(move |store| {
-                Ok(resolve_on(store, &pending, &command, &synthetic, &basis, &package, resolution))
+                Ok(resolve_on(store, &pending, &command, &synthetic, &basis, &package, resolution, None))
             })
             .await?
     };
@@ -878,22 +880,74 @@ pub async fn resolve_mechanics_choice(
     }
 }
 
+/// The campaign work ending a question runs under: a player action's question is refused while
+/// other campaign work runs.
+async fn choice_work(store: &StoreHandle, campaign_id: &str) -> Result<Work, ActionError> {
+    let campaign = campaign_id.to_owned();
+    let pending = store.call(move |store| store.pending_mechanics_action(&campaign)).await?;
+    if pending.is_none_or(|pending| pending.player_action_origin.is_none()) {
+        return Ok(Work::Campaign(super::common::campaign_work(store, campaign_id).await?));
+    }
+    let direct = store
+        .lanes()
+        .work
+        .begin_direct_action(campaign_id, || {
+            let campaign_id = campaign_id.to_owned();
+            async move { store.call(move |store| store.campaign_lifecycle(&campaign_id)).await }
+        })
+        .await?;
+    Ok(Work::Direct(direct))
+}
+
+/// The pending action, as its command goes on once its question ends, at the campaign's revision
+/// now. Notes may have been saved since it asked.
+fn continued(pending: &PendingMechanicsAction, owner_id: &str, revision: i64) -> ActionCommand {
+    ActionCommand {
+        campaign_id: pending.campaign_id.clone(),
+        action_id: pending.action_id.clone(),
+        idempotency_key: "pending-choice-resolution".into(),
+        owner_id: owner_id.to_owned(),
+        writer: pending.writer,
+        expected_revision: revision,
+        turn_id: pending.turn_id.clone(),
+        package_id: pending.package_id.clone(),
+        tool_name: pending.tool_name.clone(),
+        parameters: pending.parameters.clone(),
+        initiating_session_id: pending.initiating_session_id.clone(),
+    }
+}
+
 /// What the player reads after "Your choice was not applied: " when no rule gave a reason.
 const CHOICE_NOT_CARRIED_OUT: &str =
     "Sylvia could not carry it out, so nothing changed and the choice is still open";
 
-/// The resumed mechanic on the store thread: any failure leaves the reservation in place.
-fn resolve_on(
+/// The same, once something other than a note was saved since the question was asked.
+const QUESTION_OUT_OF_DATE: &str =
+    "The game has changed since this question was asked, so no answer fits it any \
+     more. Set the question aside to go on";
+
+/// The same, when the rules come to a different question than the one on the card.
+const QUESTION_CHANGED: &str =
+    "The rules no longer ask this question the same way, so no answer fits it any more. \
+     Nothing changed. Set the question aside to go on";
+
+/// The pending action's tool and what it runs on, with `resolution` as the answers it gets.
+struct Resumed {
+    tool: super::content_reads::CatalogTool,
+    context: MechanicContext,
+    derived_facts: Vec<Json>,
+}
+
+fn resumed_on(
     store: &AuthorityStore,
-    pending: &sylvia_domain::authority::PendingMechanicsAction,
-    command: &ResolveMechanicsChoiceCommand,
+    pending: &PendingMechanicsAction,
     synthetic: &ActionCommand,
     basis: &sylvia_store::action_execution::ActionBasis,
     package: &PackageLockEntry,
-    resolution: MechanicsChoiceResolution,
-) -> Result<Decided, ExecuteFailure> {
+    resolution: Option<MechanicsChoiceResolution>,
+) -> Result<Resumed, ExecuteFailure> {
     let tool = admitted_tool(store, synthetic, package, basis)?;
-    // The reservation keeps the parameters as sent; nothing has committed since it was made, so
+    // The reservation keeps the parameters as sent; no game state has changed since it was made, so
     // measuring again gives the facts the action began with.
     let (parameters, derived_facts) = measured_inputs(&tool, synthetic, basis, &pending.parameters)?;
     let measured = |error: DomainError| ExecuteFailure::from(error.with_derived_facts(&derived_facts));
@@ -916,8 +970,38 @@ fn resolve_on(
                 (participant.fields().participant_id.clone(), participant_context(participant))
             })
             .collect(),
-        choice_resolution: Some(resolution.clone()),
+        choice_resolution: resolution,
     };
+    Ok(Resumed { tool, context, derived_facts })
+}
+
+/// Every answer the action has had, and none to its open question: carried out with these, it stops
+/// at that question again.
+fn earlier_answers(pending: &PendingMechanicsAction) -> Option<MechanicsChoiceResolution> {
+    pending.prior_answers.split_last().map(|(last, before)| MechanicsChoiceResolution {
+        choice_id: last.request.choice_id.clone(),
+        option_id: last.option_id.clone(),
+        expected_request: last.request.clone(),
+        prior_answers: before.to_vec(),
+    })
+}
+
+/// The resumed mechanic on the store thread: any failure leaves the reservation in place.
+/// `set_aside` is the saved record of an offer the player set aside, whose own "no" is then the
+/// option in `command`.
+#[expect(clippy::too_many_arguments, reason = "the pending action and what its owner read for it")]
+fn resolve_on(
+    store: &AuthorityStore,
+    pending: &PendingMechanicsAction,
+    command: &ResolveMechanicsChoiceCommand,
+    synthetic: &ActionCommand,
+    basis: &sylvia_store::action_execution::ActionBasis,
+    package: &PackageLockEntry,
+    resolution: MechanicsChoiceResolution,
+    set_aside: Option<JsonMap>,
+) -> Result<Decided, ExecuteFailure> {
+    let Resumed { tool, context, derived_facts } =
+        resumed_on(store, pending, synthetic, basis, package, Some(resolution.clone()))?;
     use crate::package_mechanic::MechanicFailure;
     let refused_as =
         |reason: &str| ExecuteFailure::Domain(rejected_with(reason, "mechanics_choice_resolution_failed"));
@@ -929,7 +1013,11 @@ fn resolve_on(
             let reason = error.mechanics().and_then(|details| details.refusal_reasons.first());
             return Err(reason.map_or_else(failed, |reason| refused_as(reason.trim_end_matches('.'))));
         }
-        Err(MechanicFailure::Failed { .. }) => return Err(failed()),
+        Err(MechanicFailure::Failed { .. }) => {
+            let before = MechanicContext { choice_resolution: earlier_answers(pending), ..context };
+            let asked_again = tool.execute.dice_before(&before, &pending.choice).is_some();
+            return Err(if asked_again { failed() } else { refused_as(QUESTION_CHANGED) });
+        }
     };
     if owned_outcome(&outcome).is_err() || !mechanic_outcome_is_safe(&outcome) {
         return Err(failed());
@@ -950,6 +1038,7 @@ fn resolve_on(
             request: pending.choice.clone(),
             option_id: command.option_id.clone(),
             session_id: command.session_id.clone(),
+            set_aside: set_aside.is_some(),
         };
         return Ok(Decided::Awaiting(store.advance_mechanics_choice(pending, &answer, next)?));
     }
@@ -967,7 +1056,7 @@ fn resolve_on(
         action_id: pending.action_id.clone(),
         idempotency_key: "pending-choice-resolution".into(),
         payload_hash: pending.payload_hash.clone(),
-        expected_revision: pending.basis_revision,
+        expected_revision: synthetic.expected_revision,
         writer: pending.writer,
         turn_id: pending.turn_id.clone(),
         package_id: pending.package_id.clone(),
@@ -979,7 +1068,10 @@ fn resolve_on(
         status: ActionStatus::Committed,
         choice_resolution: Some(sylvia_store::actions::ChoiceCommit {
             resolution_id: command.resolution_id.clone(),
-            resolution,
+            end: match set_aside {
+                None => ChoiceEnd::Answered(resolution),
+                Some(record) => ChoiceEnd::Declined { resolution, record },
+            },
             session_id: command.session_id.clone(),
         }),
         campaign_file_commands: Vec::new(),
@@ -990,7 +1082,7 @@ fn resolve_on(
 /// read only when the answer commits.
 fn preparation_origin(
     store: &AuthorityStore,
-    pending: &sylvia_domain::authority::PendingMechanicsAction,
+    pending: &PendingMechanicsAction,
     command: &ResolveMechanicsChoiceCommand,
 ) -> Result<Option<JsonMap>, ExecuteFailure> {
     if pending.player_action_origin.is_some() || command.session_id.is_none() {

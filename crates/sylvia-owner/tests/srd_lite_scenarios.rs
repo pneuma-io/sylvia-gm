@@ -3186,7 +3186,7 @@ impl NeriCast {
         let class = match spell {
             "eldritch_blast" | "hex" => ("warlock", 1, "charisma"),
             "hunters_mark" => ("ranger", 1, "wisdom"),
-            "true_strike" => ("sorcerer", 1, "charisma"),
+            "true_strike" | "false_life" => ("sorcerer", 1, "charisma"),
             "shillelagh" => ("druid", 1, "wisdom"),
             "revivify" => ("cleric", 5, "wisdom"),
             "mass_cure_wounds" | "flame_strike" => ("cleric", 9, "wisdom"),
@@ -3267,6 +3267,11 @@ impl NeriCast {
 
     /// Play `id`: the fight starts, then `cast`.
     fn play(&self, id: &str, cast: J) -> JsonMap {
+        self.play_steps(id, vec![cast])
+    }
+
+    /// Play `id`: the fight starts, then `then`, in order.
+    fn play_steps(&self, id: &str, then: Vec<J>) -> JsonMap {
         let (mut bard, mut bard_state) = rift_member(0, "neri", None);
         let (class, levels, ability) = self.class;
         bard["data"]["classes"].as_array_mut().unwrap().push(json!({"id": class, "level": levels}));
@@ -3299,14 +3304,16 @@ impl NeriCast {
         scene["geometry"] = J::Array(self.walls.clone());
         let mut participants = vec![bard];
         participants.extend(self.members.iter().cloned());
+        let mut steps = vec![json!({"kind":"gm_turn","message":"I face the wolf.","replies":[wolf(),
+            tool("start_combat_encounter_entities",json!({"first_actor":"neri","second_actor":"wolf-1",
+                "first_surprised":false,"second_surprised":false,"tie_winner":"first",
+                "combat_scenes":[scene]})),
+            {"kind":"narration","text":"The wolf snarls."}],
+            "expect":[{"subject":"receipt","path":["status"],"equals":"committed"}]})];
+        steps.extend(then);
         play(json!({"id":id,"description":"A bard casts from a Combat map spell card.","covers":[],
             "initial_state":[{"key":"entities","value":entities}],"participants":participants,"rolls":rolls,
-            "steps":[{"kind":"gm_turn","message":"I face the wolf.","replies":[wolf(),
-                tool("start_combat_encounter_entities",json!({"first_actor":"neri","second_actor":"wolf-1",
-                    "first_surprised":false,"second_surprised":false,"tie_winner":"first",
-                    "combat_scenes":[scene]})),
-                {"kind":"narration","text":"The wolf snarls."}],
-                "expect":[{"subject":"receipt","path":["status"],"equals":"committed"}]}, cast]}))
+            "steps":steps}))
     }
 
     /// Play `id` and require the cast to commit with `expect`.
@@ -3336,6 +3343,87 @@ impl NeriCast {
         let told = result["steps"][1]["failures"][0]["message"].as_str().unwrap_or_default();
         assert!(told.contains(code), "{told}");
     }
+}
+
+/// A question that could have been answered is set aside instead: the caster already has
+/// Temporary Hit Points, is asked which to keep, and takes the cast back. Nothing is spent, it is
+/// still her turn, and after the campaign is closed and opened again she casts it anew, answers,
+/// and the slot is spent once.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_cast_whose_question_is_set_aside_spends_nothing() {
+    let neri = |key: &str, equals: J| json!({"subject":"state","path":[ENTITIES,"neri",key],"equals":equals});
+    let slots = |left: i64| json!({"subject":"state","path":[ENTITIES,"neri","resources","spell_slot_1"],"equals":left});
+    let action = |free: bool| json!({"subject":"state","path":[COMBAT,"action_available"],"equals":free});
+    // The question's two d4s, each time the cast is asked about, looked at or answered.
+    let dice = [3, 2].into_iter().cycle().take(8).map(|value| json!({"sides":4,"value":value})).collect();
+    let cast = NeriCast::new("false_life", "cast-self", "spell_slot_1", json!({}))
+        .dice(dice)
+        .edit(|state| state["temp_hp"] = json!(3));
+    let asked = || {
+        cast.step(json!([
+            {"subject":"receipt","path":["choice","choice_id"],"equals":"temporary-hit-point-replacement"},
+            slots(2), action(true), neri("temp_hp", json!(3))
+        ]))
+    };
+    let result = cast.play_steps(
+        "question-set-aside-false-life",
+        vec![
+            asked(),
+            json!({"kind":"set_choice_aside","expect":[
+                {"subject":"receipt","path":["status"],"equals":"failed"},
+                slots(2), action(true), neri("temp_hp", json!(3))
+            ]}),
+            json!({"kind":"reopen","expect":[slots(2), action(true), neri("temp_hp", json!(3))]}),
+            asked(),
+            json!({"kind":"resolve_choice","option":"take_new","expect":[
+                {"subject":"receipt","path":["status"],"equals":"committed"},
+                slots(1), action(false), neri("temp_hp", json!(9))
+            ]}),
+        ],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The same cast, queued with a move behind it: the queue stops at the question, and once that is set
+/// aside it says the cast did not happen, however often it is read. The move behind it was not made.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_queued_cast_whose_question_is_set_aside_did_not_happen() {
+    let dice = [3, 2].into_iter().cycle().take(4).map(|value| json!({"sides":4,"value":value})).collect();
+    let cast = NeriCast::new("false_life", "cast-self", "spell_slot_1", json!({}))
+        .dice(dice)
+        .edit(|state| state["temp_hp"] = json!(3));
+    let queued =
+        |id: &str, step: J| json!({"step_id":id,"source":step["source"],"selection":step["selection"]});
+    let mut walk = cast.step(json!([]));
+    walk["source"]["action_id"] = json!("move-walk");
+    walk["selection"] = json!({"map_revision":1,"actor":"neri","aim_point":[5,0,0]});
+    let queue = |path: J, equals: J| json!({"subject":"receipt","path":path,"equals":equals});
+    let read = || {
+        json!({"kind":"saved_queue","expect":[
+            queue(json!(["status"]), json!("failed")),
+            queue(json!(["error"]), json!("You set its question aside, so this action did not happen")),
+            queue(json!(["steps",0,"receipt","status"]), json!("failed")),
+            queue(json!(["steps",1,"status"]), json!("pending")),
+            {"subject":"state","path":[ENTITIES,"neri","resources","spell_slot_1"],"equals":2}
+        ]})
+    };
+    let result = cast.play_steps(
+        "queued-question-set-aside",
+        vec![
+            json!({"kind":"action_sequence","steps":[queued("cast", cast.step(json!([]))), queued("walk", walk)],
+                "expect":[
+                    queue(json!(["status"]), json!("paused")),
+                    queue(json!(["steps",0,"status"]), json!("awaiting_choice"))]}),
+            json!({"kind":"set_choice_aside","expect":[queue(json!(["status"]), json!("failed"))]}),
+            read(),
+            read(),
+            json!({"kind":"reopen"}),
+            read(),
+        ],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
 fn wolf_hp_is(hp: i64) -> J {
