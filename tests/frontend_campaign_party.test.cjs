@@ -941,11 +941,13 @@ test('an unavailable required character offers Plan completion instead of anothe
     source_ref: { id: 'rola', path: 'characters/rola.json' } }];
   h.state.campaignCreationCatalog[0].starting_party = template.starting_party;
   h.node('complete-required-characters-btn').hidden = true;
+  h.node('complete-required-characters-btn').textContent = '\n Finish them in Builder\n ';
   h.state.bridge = { campaign_party_options: async () => template };
   await h.refreshCampaignPartyOptions();
   assert.equal(h.node('complete-required-characters-btn').hidden, false);
   h.node('rift-archetype').value = 'marek';
-  assert.equal(h.campaignPartySelectionProblem(), 'A companion who comes with this adventure isn’t ready to play. Go back and choose another adventure.');
+  assert.equal(h.campaignPartySelectionProblem(), 'A companion who comes with this adventure isn’t ready to play. '
+    + 'Press “Finish them in Builder”, or go back and choose another adventure.');
 
   template.companions[0].campaign_ready = true;
   await h.refreshCampaignPartyOptions();
