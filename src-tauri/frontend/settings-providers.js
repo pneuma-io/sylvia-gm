@@ -1631,6 +1631,7 @@
       authentication: {
         passed: 'API key accepted',
         failed: 'API key rejected',
+        needed: 'API key needed',
         not_required: 'No API key needed',
         unverified: 'API key not tested',
       },
@@ -1670,16 +1671,25 @@
       ['tool_calling', report.tool_calling],
     ];
     const connected = report.reachability === 'passed' && report.authentication !== 'failed';
-    const summary = report.agent_ready
-      ? 'Ready for Builder and Game Master. This model can stream replies and use agent tools.'
-      : connected
-        ? 'Limited compatibility. This model can chat, but it could not use agent tools or ' +
-          'stream replies as Sylvia requires. Builder and Game Master tasks may not work correctly.'
-        : 'Could not connect. Check that the service is running, then check its server address ' + 'and API key.';
+    // The service never let the model answer: its words say why, and nothing is said of the model.
+    const untested = report.untested;
+    const title = report.agent_ready
+      ? 'Ready for Sylvia'
+      : untested
+        ? untested.title
+        : connected
+          ? 'Limited compatibility'
+          : 'Connection problem';
+    const summary = untested
+      ? untested.says
+      : report.agent_ready
+        ? 'Ready for Builder and Game Master. This model can stream replies and use agent tools.'
+        : connected
+          ? 'Limited compatibility. This model can chat, but it could not use agent tools or ' +
+            'stream replies as Sylvia requires. Builder and Game Master tasks may not work correctly.'
+          : 'Could not connect. Check that the service is running, then check its server address ' + 'and API key.';
     panel.innerHTML =
-      `<h4>${
-        report.agent_ready ? 'Ready for Sylvia' : connected ? 'Limited compatibility' : 'Connection problem'
-      }</h4>` +
+      `<h4>${escapeHtml(title)}</h4>` +
       checks
         .map(
           ([key, value]) =>
@@ -1716,7 +1726,9 @@
       status.textContent =
         report && report.agent_ready
           ? 'Model test complete.'
-          : 'Model test complete. Review the warning above before using it for a chat.';
+          : report && report.untested
+            ? 'The model wasn’t tested. The reason is above.'
+            : 'Model test complete. Review the warning above before using it for a chat.';
     } catch {
       if (editor !== state.modelEditor) return;
       status.textContent = 'The model test could not run. Check that the service is available.';
