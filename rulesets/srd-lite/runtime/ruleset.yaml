@@ -291531,12 +291531,14 @@ tools:
   settle_srd_grapples:
     description: 'End each running grapple whose grappler can no longer act, or whose two creatures are farther
       apart on the Combat map than the 5 feet an Unarmed Strike reaches (SRD 5.2.1, Grappling). Off the map the
-      distance is the GM''s. A magical hand''s grip has its own rules.'
+      distance is the GM''s. A magical hand''s grip has its own rules. A move that stopped for a Reaction is
+      settled when it is over.'
     effects:
     - set:
         field: _grapple_ended_text
         value: null
-    - condition: lasting_state.srd_grappled_ids != null and len(lasting_state.srd_grappled_ids) > 0
+    - condition: lasting_state.pending_srd_movement == null and lasting_state.srd_grappled_ids != null and
+        len(lasting_state.srd_grappled_ids) > 0
       on_true:
       - set:
           field: _grapple_ids
@@ -291553,7 +291555,11 @@ tools:
               held_state: '{_grapple_id}'
             export_context:
               _grapple_running: _grapple_running
-              _grapple_ended_text: _grapple_ended_text
+              _grapple_one_ended_text: _grapple_ended_text
+          - set:
+              field: _grapple_ended_text
+              value: _grapple_one_ended_text
+            condition: _grapple_one_ended_text != null
           - list_push:
               list: _grapple_kept
               value: _grapple_id
@@ -291568,6 +291574,9 @@ tools:
     - param_lasting_state_7bff8d20c3cf7d0f
   settle_srd_creature_grapple:
     effects:
+    - set:
+        field: _grapple_ended_text
+        value: null
     - set:
         field: _grapple_running
         value: '''grappled'' in held_state.conditions and held_state.grappled_by != null and (held_state.arcane_hand_grapple_ids

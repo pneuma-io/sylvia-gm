@@ -8064,7 +8064,7 @@ fn a_known_item_is_worn_as_what_it_is() {
 
 /// Bram, the ready fighter (Strength 17, level 2: save DC 13), beside the sturdy wolf on his turn.
 /// `geometry` is the map's walls and `hp` his Hit Points; `replies` follow the start.
-fn bram_beside_the_wolf(
+fn bram_wrestles_the_wolf(
     id: &str,
     hp: i64,
     geometry: Vec<J>,
@@ -8138,11 +8138,11 @@ fn result_row(index: usize, row: usize, label: &str, value: &str) -> J {
            "equals": {"label": label, "value": value, "emphasis": false}})
 }
 
-/// A creature that fails its save against a shove moves 5 feet away on the map (#1355).
+/// A creature that fails its save against a shove moves 5 feet away on the map.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_shove_back_moves_the_creature() {
-    let result = bram_beside_the_wolf(
+    let result = bram_wrestles_the_wolf(
         "shove-moves",
         20,
         vec![],
@@ -8161,7 +8161,7 @@ fn a_shove_into_a_wall_moves_nobody() {
         "volume": {"kind": "box", "min": [7, -20, 0], "max": [8, 20, 10]},
         "active": true, "movement": "blocking", "visibility": "opaque",
         "destroyed": {"active": false, "movement": "passable", "visibility": "clear"}});
-    let result = bram_beside_the_wolf(
+    let result = bram_wrestles_the_wolf(
         "shove-wall",
         20,
         vec![wall],
@@ -8181,7 +8181,7 @@ fn a_shove_into_a_wall_moves_nobody() {
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_grapple_holds_while_the_grappler_is_in_reach() {
     let [conditions, by, running] = wolf_is_held(true);
-    let result = bram_beside_the_wolf(
+    let result = bram_wrestles_the_wolf(
         "grapple-in-reach",
         20,
         vec![],
@@ -8192,12 +8192,12 @@ fn a_grapple_holds_while_the_grappler_is_in_reach() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// It ends when the grappler walks out of reach (#1356), and the Move card says so.
+/// It ends when the grappler walks out of reach, and the Move card says so.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_grapple_ends_when_the_grappler_walks_away() {
     let [conditions, by, running] = wolf_is_held(false);
-    let result = bram_beside_the_wolf(
+    let result = bram_wrestles_the_wolf(
         "grapple-walked-away",
         20,
         vec![],
@@ -8220,7 +8220,7 @@ fn a_grapple_ends_when_the_grappler_walks_away() {
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_grapple_ends_when_the_held_creature_is_pushed_away() {
     let [conditions, by, running] = wolf_is_held(false);
-    let result = bram_beside_the_wolf(
+    let result = bram_wrestles_the_wolf(
         "grapple-pushed-away",
         20,
         vec![],
@@ -8241,7 +8241,7 @@ fn a_grapple_ends_when_the_held_creature_is_pushed_away() {
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_grapple_ends_when_the_grappler_is_knocked_out() {
     let [conditions, by, running] = wolf_is_held(false);
-    let result = bram_beside_the_wolf(
+    let result = bram_wrestles_the_wolf(
         "grapple-knocked-out",
         3,
         vec![],
@@ -8252,11 +8252,17 @@ fn a_grapple_ends_when_the_grappler_is_knocked_out() {
             tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
             ends_the_turn(),
         ],
-        vec![d20(2), d20(19), json!({"sides": 4, "value": 3}), json!({"sides": 4, "value": 2})],
+        vec![
+            d20(2),
+            d20(19),
+            json!({"sides": 4, "value": 3}),
+            json!({"sides": 4, "value": 2}),
+            d20(20), // the app's Death Saving Throw as his turn starts: 1 Hit Point
+        ],
         json!([
             committed(2),
             committed(5),
-            {"subject": "state", "path": [ENTITIES, "bram", "hp"], "equals": 0},
+            {"subject": "state", "path": [ENTITIES, "bram", "hp"], "equals": 1},
             conditions,
             by,
             running
