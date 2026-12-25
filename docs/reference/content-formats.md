@@ -108,7 +108,8 @@ closer to the point, even to get farther later. `moving_radius` and `circles` ar
 spaces of a `circle_route` query: the runner passes through a creature that is not `blocking`, but
 never stops inside one. `exclude_entity_ids` lists the bodies that don't fill their cells, so that a
 creature counts by its space alone. The cells of the answer are the places it may stop, in order.
-Its position in each is where it stands now, moved by whole cells.
+Its position in each is where it stands now, moved by whole cells. A package that asks with
+`away_from` names `spatial_path_away.v1` in `compatibility.requires`; a Builder draft does so by itself.
 
 A `dry_run` step asks whether the rules allow something and saves nothing, whatever the answer. It is a
 look partway through an action. When the answer is no, the rule does something else, so what a creature
@@ -136,7 +137,8 @@ tool that always runs one; a tool that runs one only sometimes fails the action 
 Nothing saved that the `do` steps change stays changed: when they are done, every creature, count and
 place is as it was, and the rule reads it so. The rule's own names they set, such as `_clear`, stay, and
 that is how the dry run hands on what it found. When a `require` or an opening condition refuses, those
-names go back too and the steps of `on_refusal` run. `on_refusal` is optional.
+names go back too and the steps of `on_refusal` run. `on_refusal` is optional. A package with the step
+names `dry_run.v1` in `compatibility.requires`; a Builder draft does so by itself.
 
 Hand on answers, not ids. A row the steps added to a saved list is gone after them, and so is the count
 its id was made from, so the next row may get the same id. A creature can't be added there at all.

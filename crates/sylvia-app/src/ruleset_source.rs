@@ -20,8 +20,9 @@ use sylvia_domain::effects_file::{parse_effects_file, EFFECTS_PATH};
 use sylvia_domain::error::{DomainError, DomainResult, RulesetDiagnostic};
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::package_library::{
-    ENGINE_FEATURE_CHARACTER_FEATURES, ENGINE_FEATURE_EFFECTS, ENGINE_FEATURE_PANEL_WORKSPACES,
-    ENGINE_FEATURE_SHOT_EFFECTS, ENGINE_FEATURE_SPATIAL_CLEARANCE, ENGINE_FEATURE_SPATIAL_MUTATION,
+    ENGINE_FEATURE_CHARACTER_FEATURES, ENGINE_FEATURE_DRY_RUN, ENGINE_FEATURE_EFFECTS,
+    ENGINE_FEATURE_PANEL_WORKSPACES, ENGINE_FEATURE_SHOT_EFFECTS, ENGINE_FEATURE_SPATIAL_CLEARANCE,
+    ENGINE_FEATURE_SPATIAL_MUTATION, ENGINE_FEATURE_SPATIAL_PATH_AWAY,
     ENGINE_FEATURE_SPATIAL_PATH_MOVING_ENTITY, ENGINE_FEATURE_TACTICAL_GRID,
 };
 use sylvia_domain::panel_layout::PANEL_LAYOUT_PATH;
@@ -707,6 +708,9 @@ fn required_engine_features(value: &Py) -> BTreeSet<String> {
                     add(ENGINE_FEATURE_EFFECTS);
                     add(ENGINE_FEATURE_TACTICAL_GRID);
                 }
+                if item.get("dry_run").is_some_and(|body| body.contains("do")) {
+                    add(ENGINE_FEATURE_DRY_RUN);
+                }
                 if item.contains("occupies_cells") {
                     add(ENGINE_FEATURE_SPATIAL_CLEARANCE);
                 }
@@ -724,6 +728,9 @@ fn required_engine_features(value: &Py) -> BTreeSet<String> {
                     if is_path && path_query.is_some_and(|path_query| path_query.contains("moving_entity_id"))
                     {
                         add(ENGINE_FEATURE_SPATIAL_PATH_MOVING_ENTITY);
+                    }
+                    if path_query.is_some_and(|path_query| path_query.contains("away_from")) {
+                        add(ENGINE_FEATURE_SPATIAL_PATH_AWAY);
                     }
                 }
                 for nested in item.values() {
