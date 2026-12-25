@@ -1428,7 +1428,7 @@ impl ChatGPTProvider {
                             ),
                             Some("unauthorized") => ProviderError::new(
                                 ErrorKind::Authentication,
-                                SignIn::refused(crate::types::transport::CODEX_APP_SERVER).after_a_reply(),
+                                SignIn::refused(crate::types::transport::CODEX_APP_SERVER).after_a_reply(false),
                             ),
                             Some("contextWindowExceeded") => ProviderError::new(
                                 ErrorKind::TokenLimit,

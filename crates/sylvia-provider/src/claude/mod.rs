@@ -2112,7 +2112,7 @@ pub fn runtime_failure(event: &JsonMap) -> ProviderError {
             Some(402) => RequestRefused::Spending,
             _ => RequestRefused::named_in(&text),
         };
-        return ProviderError::new(ErrorKind::Provider, why.after_a_reply()).refused_request(why);
+        return ProviderError::new(ErrorKind::Provider, why.after_a_reply(false)).refused_request(why);
     }
     if status_is(&[429]) || any(&["rate_limit", "rate limit", "usage limit", "quota"]) {
         return ProviderError::rate_limit(

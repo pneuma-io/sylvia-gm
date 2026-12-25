@@ -10,7 +10,7 @@
   `tests/frontend_stop_resume_journeys.browser.cjs`; "every kind of provider failure says why the turn ended
   and what to do" and "a used-up allowance says when it resets, on the player's clock" in
   `tests/frontend_saved_sessions.test.cjs`; `refused_requests`, `chatgpt_retry` and `claude_retry` in
-  `sylvia-provider`; `an_opening_stopped_by_a_content_check_is_never_told_to_be_reworded` in
+  `sylvia-provider`; `a_refused_opening_says_what_can_be_done_and_not_that_work_is_kept` in
   `crates/sylvia-owner/tests/failed_step.rs`.
 
 A failed Retry shows the provider's failure as a failed message does. The story's Retry card adds the reason
@@ -28,7 +28,8 @@ isn't offered. That turn says "The service refused this request" with the kind o
 `request_refused`; it has no **Open Settings** button, and nothing is marked in Settings. What the service
 wrote is never shown. A campaign's opening that the content check stops isn't told to be reworded, because
 the player wrote nothing: it says where another model is chosen and which button then tries again, or to start
-another campaign. `Refusal::of` in `sign_in.rs` tells the two apart:
+another campaign. No refusal of an opening says that saved work is kept, because the line before it says that
+the campaign is saved. `Refusal::of` in `sign_in.rs` tells the two apart:
 
 - a name the service gives the reason (`error.code`, `error.type`, Google's `reason`, OpenRouter's
   `metadata`) decides first;

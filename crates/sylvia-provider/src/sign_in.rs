@@ -52,14 +52,15 @@ impl SignIn {
         }
     }
 
-    /// For a reply that failed: what happened and how to go on.
-    pub fn after_a_reply(self) -> String {
+    /// For a reply that failed: what happened and how to go on. The page has said already that a campaign
+    /// is saved when its `opening` failed.
+    pub fn after_a_reply(self, opening: bool) -> String {
         let next = match self {
             Self::SignedOut(_) => "Sign in from Settings",
             Self::Refused(_) => "Sign in again in Settings",
             Self::KeyRefused => "Enter a new key in Settings",
         };
-        format!("{} {next}, then retry. Saved work is kept.", self.says())
+        format!("{} {next}, then retry.{}", self.says(), kept(opening))
     }
 
     /// For the connection's mark in Settings.
@@ -70,6 +71,15 @@ impl SignIn {
             Self::KeyRefused => "enter a new one",
         };
         format!("{} Its models can’t be used until you {until}.", self.says())
+    }
+}
+
+/// How the reason of a failed reply ends.
+fn kept(opening: bool) -> &'static str {
+    if opening {
+        ""
+    } else {
+        " Saved work is kept."
     }
 }
 
@@ -86,8 +96,6 @@ pub struct SignInNeeded {
 pub enum RequestRefused {
     /// The service's check of what is written.
     Content,
-    /// The same check, of a campaign's opening: the player has written nothing that could be reworded.
-    OpeningContent,
     /// The account or its key may not use this model or a feature of it.
     NotAllowed,
     /// The credits are used up, or a spending limit is reached.
@@ -102,7 +110,7 @@ impl RequestRefused {
     /// What follows "refused this request:".
     pub fn because(self) -> &'static str {
         match self {
-            Self::Content | Self::OpeningContent => "its content check stopped it",
+            Self::Content => "its content check stopped it",
             Self::NotAllowed => {
                 "this connection’s sign-in or key isn’t allowed to use this model or one of its features"
             }
@@ -112,17 +120,18 @@ impl RequestRefused {
         }
     }
 
-    /// For a reply that failed: what happened and how to go on.
-    pub fn after_a_reply(self) -> String {
+    /// For a reply that failed: what happened and how to go on. The page has said already that a campaign
+    /// is saved when its `opening` failed.
+    pub fn after_a_reply(self, opening: bool) -> String {
         let next = match self {
-            Self::Content => "Reword your message, or choose another model for this chat.",
-            // The whole of what is said: the player has written nothing yet that could be lost.
-            Self::OpeningContent => {
+            // The player has written nothing of an opening that could be reworded.
+            Self::Content if opening => {
                 return "The service’s content check stopped this request. Choose another model for this chat \
                         with the model button beside Send and press Manual Retry, or start a different \
                         campaign."
                     .into();
             }
+            Self::Content => "Reword your message, or choose another model for this chat.",
             Self::NotAllowed => {
                 "Choose another model for this chat, or allow this one on your account page with the service."
             }
@@ -136,7 +145,7 @@ impl RequestRefused {
                  connection in Settings."
             }
         };
-        format!("The service refused this request: {}. {next} Saved work is kept.", self.because())
+        format!("The service refused this request: {}. {next}{}", self.because(), kept(opening))
     }
 
     /// The kind of reason named in the words a runtime on this machine passes on.

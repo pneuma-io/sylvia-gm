@@ -357,11 +357,11 @@ fn terminal_detail(error: &SessionFailure) -> Option<(&'static str, Json)> {
         }
         SessionFailure::Turn(TurnFailure::Provider(error)) => {
             if let Some(needed) = &error.sign_in {
-                let says = needed.sign_in.after_a_reply();
+                let says = needed.sign_in.after_a_reply(error.opening);
                 return Some(("sign_in", json!({"provider_id": needed.provider_id, "says": says})));
             }
             if let Some(why) = error.request_refused {
-                return Some(("request_refused", json!({"says": why.after_a_reply()})));
+                return Some(("request_refused", json!({"says": why.after_a_reply(error.opening)})));
             }
             if error.may_be_credits {
                 return Some(("also_check", json!(sylvia_provider::sign_in::CHECK_CREDITS)));

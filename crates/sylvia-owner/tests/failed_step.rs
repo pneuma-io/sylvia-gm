@@ -137,71 +137,120 @@ async fn the_story_knows_the_players_failed_action_from_the_game_masters_step() 
     let _ = tokio::task::spawn_blocking(move || thread.join()).await;
 }
 
-/// The model service's content check stops a campaign's opening, then the player's Retry, then a second
-/// Retry. The player wrote nothing that could be reworded: the message line and the story both say what
-/// can be done instead, every time. Doing it tells the opening: the chat gets another model, and the next
-/// Retry arrives. A message of the player's own keeps its words.
+/// The model service refuses a campaign's opening, then the player's Retry, for every kind of reason. The
+/// message line and the story both say the same each time. They don't say that work is saved, because the
+/// page says of an opening that the campaign is; and a content check never asks the player to reword
+/// anything, because they wrote nothing. Doing what it says tells the opening: the chat gets another model,
+/// and the next Retry arrives. The same refusals of a message keep their words and say that work is kept.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn an_opening_stopped_by_a_content_check_is_never_told_to_be_reworded() {
-    const OPENING: &str =
-        "The service\u{2019}s content check stopped this request. Choose another model for \
-        this chat with the model button beside Send and press Manual Retry, or start a different campaign.";
+async fn a_refused_opening_says_what_can_be_done_and_not_that_work_is_kept() {
+    const CONTENT: &str = "misalignment_policy_violation";
     const TOLD: &str = "A full cart waits under the winch.";
-    const MESSAGE: &str = "The service refused this request: its content check stopped it. Reword your \
-        message, or choose another model for this chat. Saved work is kept.";
-    let refused = |mut step: J, told: &str| {
-        let more = json!({
-            "fails": true,
-            "replies": [{"kind": "refuse",
-                         "body": {"error": {"code": "misalignment_policy_violation", "message": "x"}}}],
-            "expect": [{"subject": "receipt", "path": ["said"], "equals": told},
-                       {"subject": "receipt", "path": ["retry_offered"], "equals": true}]
-        });
-        step.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
-        step
-    };
-    let retry = || json!({"kind": "gm_turn", "retry": true});
-    let opening = json!({"kind": "gm_turn", "opening": true});
-    let spoken = json!({"kind": "gm_turn", "message": "What does the winch do?"});
-    let another_model = json!({"kind": "gm_turn", "retry": true, "model": "another-service/another-model",
-        "replies": [{"kind": "narration", "text": TOLD}],
-        "expect": [{"subject": "receipt", "path": ["retried"], "equals": true}]});
-    let opening =
-        vec![refused(opening, OPENING), refused(retry(), OPENING), refused(retry(), OPENING), another_model];
-    let spoken = vec![refused(spoken, MESSAGE), refused(retry(), MESSAGE)];
-    for (name, steps, told, tries) in [("opening", opening, OPENING, 3), ("message", spoken, MESSAGE, 2)] {
-        let scratch = Scratch::new(&format!("refused-{name}"));
-        let scenario = json!({
-            "id": "refused", "description": "The model service's content check.", "covers": [],
-            "participants": [{"id": "ann", "kind": "hand", "schema_id": "example.winch.hand.v1",
-                              "data": {"name": "Ann", "control": "player"}}],
-            "rolls": [],
-            "initial_state": [{"key": "state", "value": {"load": "a full cart"}},
-                              {"key": "entities", "value": {"ann": {}}}],
-            "steps": steps
-        });
-        let result = J::Object(
-            run_scenario(&archive(), scenario.as_object().unwrap(), &scratch.0, &scenario_owner).await,
-        );
-        assert_eq!(result["status"], "passed", "{result:#}");
+    let refusals = [
+        (
+            CONTENT,
+            "The service\u{2019}s content check stopped this request. Choose another model for this chat with \
+             the model button beside Send and press Manual Retry, or start a different campaign.",
+            "The service refused this request: its content check stopped it. Reword your message, or choose \
+             another model for this chat.",
+        ),
+        same(
+            "credit_balance_exhausted",
+            "The service refused this request: this connection\u{2019}s credits are used up, or its spending \
+             limit is reached. Add credits or raise the limit on your account page with the service, or choose \
+             another model for this chat.",
+        ),
+        same(
+            "permission_error",
+            "The service refused this request: this connection\u{2019}s sign-in or key isn\u{2019}t allowed to \
+             use this model or one of its features. Choose another model for this chat, or allow this one on \
+             your account page with the service.",
+        ),
+        same(
+            "unsupported_country_region_territory",
+            "The service refused this request: it isn\u{2019}t available where you are. Choose another model \
+             for this chat.",
+        ),
+        same(
+            "a_reason_nobody_listed",
+            "The service refused this request: it gave no reason that Sylvia knows. Retry, or choose another \
+             model for this chat. If every request is refused, check this connection in Settings.",
+        ),
+        same(
+            "invalid_api_key",
+            "The service refused this connection\u{2019}s key. Enter a new key in Settings, then retry.",
+        ),
+    ];
+    for (code, opening_told, message_told) in refusals {
+        let refused = |mut step: J, told: &str| {
+            let more = json!({
+                "fails": true,
+                "replies": [{"kind": "refuse", "body": {"error": {"code": code, "message": "x"}}}],
+                "expect": [{"subject": "receipt", "path": ["said"], "equals": told},
+                           {"subject": "receipt", "path": ["retry_offered"], "equals": true}]
+            });
+            step.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+            step
+        };
+        let retry = || json!({"kind": "gm_turn", "retry": true});
+        let begin = json!({"kind": "gm_turn", "opening": true});
+        let mut opening = vec![refused(begin, opening_told), refused(retry(), opening_told)];
+        if code == CONTENT {
+            opening.push(json!({"kind": "gm_turn", "retry": true, "model": "another-service/another-model",
+                "replies": [{"kind": "narration", "text": TOLD}],
+                "expect": [{"subject": "receipt", "path": ["retried"], "equals": true}]}));
+        }
+        let message_told = format!("{message_told} Saved work is kept.");
+        let spoken = json!({"kind": "gm_turn", "message": "What does the winch do?"});
+        let spoken = vec![refused(spoken, &message_told), refused(retry(), &message_told)];
+        for (name, steps, told) in
+            [("opening", opening, opening_told), ("message", spoken, message_told.as_str())]
+        {
+            let scratch = Scratch::new(&format!("refused-{name}-{code}"));
+            let arrived = steps.len() == 3;
+            let scenario = json!({
+                "id": "refused", "description": "The model service refuses.", "covers": [],
+                "participants": [{"id": "ann", "kind": "hand", "schema_id": "example.winch.hand.v1",
+                                  "data": {"name": "Ann", "control": "player"}}],
+                "rolls": [],
+                "initial_state": [{"key": "state", "value": {"load": "a full cart"}},
+                                  {"key": "entities", "value": {"ann": {}}}],
+                "steps": steps
+            });
+            let result = J::Object(
+                run_scenario(&archive(), scenario.as_object().unwrap(), &scratch.0, &scenario_owner).await,
+            );
+            assert_eq!(result["status"], "passed", "{name} {code}: {result:#}");
 
-        let (store, thread) = reopened(&scratch).await;
-        let chat = store.session_context("scenario-session").await.unwrap();
-        let saved: Vec<J> = chat
-            .messages
-            .iter()
-            .map(|message| J::Object(message.content().clone()))
-            .filter(|content| content["kind"] == "session_attempt_terminal")
-            .map(|content| content["request_refused"]["says"].clone())
-            .collect();
-        assert_eq!(saved, vec![json!(told); tries], "{name}");
-        // The opening the other model told is the story, and nothing is left to retry.
-        let arrived = name == "opening";
-        assert_eq!(chat.session.fields().model_id == "another-service/another-model", arrived, "{name}");
-        let story = player_projection(&store, "scenario-campaign").await.unwrap();
-        assert_eq!(story.iter().any(|item| item.text.as_deref() == Some(TOLD)), arrived, "{story:?}");
-        assert_eq!(story.iter().any(|item| item.kind == PlayerProjectionKind::Retry), !arrived, "{story:?}");
-        drop(store);
-        let _ = tokio::task::spawn_blocking(move || thread.join()).await;
+            let (store, thread) = reopened(&scratch).await;
+            let chat = store.session_context("scenario-session").await.unwrap();
+            let saved: Vec<J> = chat
+                .messages
+                .iter()
+                .map(|message| J::Object(message.content().clone()))
+                .filter(|content| content["kind"] == "session_attempt_terminal")
+                .map(|content| {
+                    let kind = if code == "invalid_api_key" { "sign_in" } else { "request_refused" };
+                    content[kind]["says"].clone()
+                })
+                .collect();
+            assert_eq!(saved, [json!(told), json!(told)], "{name} {code}");
+            // The opening the other model told is the story, and nothing is left to retry.
+            let story = player_projection(&store, "scenario-campaign").await.unwrap();
+            assert_eq!(story.iter().any(|item| item.text.as_deref() == Some(TOLD)), arrived, "{story:?}");
+            assert_eq!(
+                story.iter().any(|item| item.kind == PlayerProjectionKind::Retry),
+                !arrived,
+                "{story:?}"
+            );
+            assert_eq!(chat.session.fields().model_id == "another-service/another-model", arrived, "{code}");
+            drop(store);
+            let _ = tokio::task::spawn_blocking(move || thread.join()).await;
+        }
     }
+}
+
+/// A refusal told in the same words of an opening and of a message.
+fn same(code: &'static str, told: &'static str) -> (&'static str, &'static str, &'static str) {
+    (code, told, told)
 }

@@ -256,6 +256,8 @@ pub struct ProviderError {
     /// Set when the service refused this one request and may still accept the sign-in or key, whatever
     /// the kind: the player is told so, and the connection is not marked.
     pub request_refused: Option<RequestRefused>,
+    /// Set when what failed was a campaign's opening, which the player wrote nothing of.
+    pub opening: bool,
 }
 
 /// An account allowance that is used up, with what the provider said of when it resets.
@@ -304,6 +306,7 @@ impl ProviderError {
             signed_out: false,
             sign_in: None,
             request_refused: None,
+            opening: false,
         }
     }
 
@@ -386,13 +389,9 @@ impl ProviderError {
         Self { request_refused: Some(why), ..self }
     }
 
-    /// The same error as the end of a campaign's opening, which the player wrote nothing of.
-    #[must_use]
-    pub fn in_an_opening(mut self) -> Self {
-        if self.request_refused == Some(RequestRefused::Content) {
-            self.request_refused = Some(RequestRefused::OpeningContent);
-        }
-        self
+    /// The same error as the end of a campaign's opening.
+    pub fn in_an_opening(self) -> Self {
+        Self { opening: true, ..self }
     }
 
     /// `ProviderContinuationRequiredError(message, continuation_token=..., native_parts=...)`.

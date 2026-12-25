@@ -93,9 +93,9 @@ pub fn provider_error_reply(error: &ProviderError, submitted_message_id: Option<
         BUSY_MESSAGE.into()
     } else if let Some(why) = error.request_refused {
         // Before the kinds it may have, which are for a refused key or a lost connection.
-        why.after_a_reply()
+        why.after_a_reply(error.opening)
     } else if let Some(needed) = &error.sign_in {
-        needed.sign_in.after_a_reply()
+        needed.sign_in.after_a_reply(error.opening)
     } else if is(ErrorKind::Authentication) {
         // Only an error that never passed through one of the owner's connections.
         "The provider rejected authentication. Sign in again or check the API key \
