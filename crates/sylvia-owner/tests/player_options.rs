@@ -10,6 +10,7 @@ use sylvia_agent::builder::ruleset_tests::prepare_campaign;
 use sylvia_app::authority::actions::{execute_action, ActionExecution};
 use sylvia_app::authority::campaign_creation::create_campaign;
 use sylvia_app::authority::campaign_panels::campaign_panels;
+use sylvia_app::authority::content_reads;
 use sylvia_app::authority::direct_actions::player_action_availability;
 use sylvia_app::authority::options::player_options;
 use sylvia_app::authority::snapshots;
@@ -18,6 +19,7 @@ use sylvia_app::package_materialization::materialize_package_archive;
 use sylvia_app::ruleset_source::compile_ruleset_source;
 use sylvia_base::JsonMap;
 use sylvia_domain::authority::{ActionCommand, ActionStatus, WriterRole};
+use sylvia_owner::owner_reads::model_tool;
 use sylvia_store::{AuthorityStore, StoreHandle, StoreThread};
 
 const CAMPAIGN: &str = "longboat";
@@ -700,6 +702,28 @@ fn a_caution_is_read_after_the_queued_steps_and_refuses_nothing() {
             assert_eq!(signal["cautions"], shown);
             assert_eq!(signal["available"], true, "{signal:#}");
             assert_eq!(signal["choices"]["flag"]["values"][0]["available"], true, "{signal:#}");
+        }
+        close(store, thread).await;
+    });
+}
+
+/// What a tool notes for the player stays with the player: neither the tool as a model is given it nor
+/// what the campaign saves of its use holds a word of it.
+#[test]
+fn no_model_reads_what_a_tool_notes_for_the_player() {
+    runtime().block_on(async {
+        let directory = scratch("options-notes");
+        let (store, thread) = crew(directory.path()).await;
+        let tools = content_reads::catalog(&store, CAMPAIGN, true).await.unwrap();
+        let signal = tools.into_iter().find(|tool| tool.name == "raise_signal").unwrap();
+        assert_eq!(signal.player_controls.cautions.len(), 4, "the notes are there to be left out");
+        call(&store, &mut 0, "raise_signal", json!({"rower": "ann", "flag": "blue"})).await;
+        let saved = format!("{:?}", snapshots::snapshot(&store, CAMPAIGN).await.unwrap());
+        for read in [format!("{:?}", model_tool(signal)), saved] {
+            assert!(read.contains("raise_signal") || read.contains("strokes"), "{read}");
+            for word in ["player_notes", "cautions", "steady hand", "left to turn the boat"] {
+                assert!(!read.contains(word), "{word}: {read}");
+            }
         }
         close(store, thread).await;
     });
