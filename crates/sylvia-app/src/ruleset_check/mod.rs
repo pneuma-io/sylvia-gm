@@ -19,6 +19,7 @@
 
 mod finding;
 pub mod locate;
+pub mod panel_characters;
 mod rules;
 pub mod rules_character_lines;
 pub mod rules_controls;

@@ -10,8 +10,8 @@
 use super::actions::{participant_context, ActionError};
 use super::content_reads::{catalog_on, CatalogTool};
 use crate::package_mechanic::{ControlNames, PlayerActionChecker};
+use crate::ruleset_check::panel_characters::{CHARACTER_ROOTS, CHOICE_ROOTS};
 use crate::ruleset_check::rules_character_lines::{declared_lines, LineGroup, CHARACTER_LINES};
-use crate::ruleset_check::rules_controls::{CHARACTER_ROOTS, CHOICE_ROOTS};
 use serde::Serialize;
 use std::collections::BTreeMap;
 use sylvia_base::{Json, JsonMap};

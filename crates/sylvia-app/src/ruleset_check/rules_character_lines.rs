@@ -3,7 +3,7 @@
 //! for. A line the owner can't work out is left out, so nothing else would tell the author.
 
 use super::finding::finding;
-use super::rules_controls::{entity_kinds, viewers, CHARACTER_ROOTS, CHOICE_ROOTS};
+use super::panel_characters::{entity_kinds, viewers, CHARACTER_ROOTS, CHOICE_ROOTS};
 use super::PACKAGE_RECORD_PATH;
 use std::collections::BTreeMap;
 use sylvia_base::Json;
