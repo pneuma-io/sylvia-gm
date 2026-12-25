@@ -1,0 +1,361 @@
+//! What characters have, speaking when the rules raise a moment (`sylvia_engine::exec::moments`),
+//! played through the package mechanic on Lantern Post (`tests/lantern_post`), a small made-up
+//! ruleset. Its tools and runtime are read from the archive its author's source compiles to, as
+//! the app reads an installed Ruleset's.
+
+use serde_json::{json, Value as Json};
+use std::collections::BTreeSet;
+use std::sync::OnceLock;
+use sylvia_app::package_materialization::materialize_package_archive;
+use sylvia_app::package_mechanic::{
+    materialize_package_mechanic, materialize_player_action_checker, MechanicFailure, PlayerDecision, Seen,
+};
+use sylvia_app::package_runtime::PACKAGE_RUNTIME_PATH;
+use sylvia_app::ruleset_source::compile_ruleset_source;
+use sylvia_base::JsonMap;
+use sylvia_domain::authority::{MechanicContext, MechanicOutcome};
+use sylvia_domain::package_archive::admit_package_archive;
+use sylvia_domain::package_library::ToolDeclaration;
+use sylvia_engine::ruleset::character_features;
+
+const NAMESPACE: &str = "example.lantern-post";
+const SOURCE: &str = include_str!("lantern_post/ruleset-source.yaml");
+
+struct Installed {
+    tools: Vec<ToolDeclaration>,
+    runtime: Vec<u8>,
+}
+
+fn installed() -> &'static Installed {
+    static INSTALLED: OnceLock<Installed> = OnceLock::new();
+    INSTALLED.get_or_init(|| install(SOURCE))
+}
+
+fn install(source: &str) -> Installed {
+    let draft = compile_ruleset_source(source.as_bytes()).expect("Lantern Post compiles").draft;
+    let archive = materialize_package_archive(&[draft]).expect("Lantern Post archives");
+    let admitted = admit_package_archive(&archive.archive).expect("the archive admits");
+    let file = admitted
+        .files
+        .iter()
+        .find(|file| file.member_name.ends_with(PACKAGE_RUNTIME_PATH))
+        .expect("the archive holds a runtime");
+    Installed {
+        tools: admitted.manifests[0].tools.clone(),
+        runtime: admitted.read_file(file).expect("the runtime reads"),
+    }
+}
+
+/// The campaign: its state, its couriers and their sheets.
+#[derive(Debug, Clone, PartialEq)]
+struct Night {
+    state: Json,
+    entities: Json,
+    sheets: Json,
+}
+
+impl Night {
+    /// One courier, Ann, with these trades and knacks and three measures of oil.
+    fn of(trades: &Json, knacks: &Json) -> Self {
+        Self {
+            state: json!({"dark": true}),
+            entities: json!({"ann": {"oil": 3, "knacks": knacks}, "crate": {}}),
+            sheets: json!({"ann": {"name": "Ann", "trades": trades}}),
+        }
+    }
+
+    fn by_day(mut self) -> Self {
+        self.state["dark"] = json!(false);
+        self
+    }
+
+    fn roots(&self) -> JsonMap {
+        let mut roots = JsonMap::new();
+        roots.insert(format!("{NAMESPACE}.state"), self.state.clone());
+        roots.insert(format!("{NAMESPACE}.entities"), self.entities.clone());
+        roots
+    }
+
+    fn participants(&self) -> JsonMap {
+        let sheets = self.sheets.as_object().expect("sheets");
+        sheets
+            .iter()
+            .map(|(id, sheet)| (id.clone(), json!({"participant_id": id, "kind": "courier", "data": sheet})))
+            .collect()
+    }
+
+    fn call(&self, tool: &str, parameters: &Json) -> Result<MechanicOutcome, MechanicFailure> {
+        self.call_in(installed(), tool, parameters)
+    }
+
+    fn call_in(
+        &self,
+        installed: &Installed,
+        tool: &str,
+        parameters: &Json,
+    ) -> Result<MechanicOutcome, MechanicFailure> {
+        let declaration = installed.tools.iter().find(|declared| declared.name == tool).expect("a tool");
+        materialize_package_mechanic(NAMESPACE, "1.0.0", &"a".repeat(64), declaration, &installed.runtime)
+            .unwrap_or_else(|error| panic!("{tool} materializes: {error:?}"))
+            .execute(&MechanicContext {
+                campaign_id: "campaign".into(),
+                turn_id: "turn".into(),
+                action_id: "action".into(),
+                state: self.roots(),
+                parameters: parameters.as_object().expect("inputs").clone(),
+                participants: self.participants(),
+                choice_resolution: None,
+            })
+    }
+
+    /// The night after a call that succeeds.
+    fn after(&self, tool: &str, parameters: &Json) -> Self {
+        let outcome = self.call(tool, parameters).unwrap_or_else(|error| panic!("{tool} runs: {error:?}"));
+        let mut next = self.clone();
+        for mutation in outcome.mutations {
+            match mutation.key.as_str() {
+                "state" => next.state = mutation.value,
+                "entities" => next.entities = mutation.value,
+                other => panic!("unexpected root {other}"),
+            }
+        }
+        next
+    }
+
+    /// What Ann's features did for an errand.
+    fn errand(&self, errand: &str) -> Json {
+        self.after("run_errand", &json!({"courier": "ann", "errand": errand})).state["errand"].clone()
+    }
+
+    /// The player's check of an action, before they take it.
+    fn check(&self, tool: &str, parameters: &Json) -> PlayerDecision {
+        let installed = installed();
+        let declaration = installed.tools.iter().find(|declared| declared.name == tool).expect("a tool");
+        materialize_player_action_checker(NAMESPACE, declaration, &installed.runtime)
+            .unwrap_or_else(|error| panic!("{tool}'s check materializes: {error:?}"))
+            .decide(
+                parameters.as_object().expect("inputs"),
+                &Seen { state: self.roots(), participants: self.participants() },
+                &BTreeSet::new(),
+            )
+    }
+}
+
+fn lampwright(rank: i64) -> Json {
+    json!([{"id": "lampwright", "rank": rank}])
+}
+
+fn runner(rank: i64) -> Json {
+    json!([{"id": "runner", "rank": rank}])
+}
+
+#[test]
+fn a_feature_speaks_from_the_level_that_gives_it_and_reads_that_level() {
+    let bonus = |rank: i64| {
+        let errand = Night::of(&lampwright(rank), &json!([])).errand("search");
+        (errand["bonus"].clone(), errand["because"].clone())
+    };
+    assert_eq!(bonus(2), (json!(0), json!([])));
+    assert_eq!(bonus(3), (json!(1), json!(["Night Eyes"])));
+    assert_eq!(bonus(6), (json!(2), json!(["Night Eyes", "Old Hand"])));
+}
+
+#[test]
+fn a_feature_is_silent_when_its_condition_does_not_hold() {
+    let night = Night::of(&lampwright(3), &json!([]));
+    assert_eq!(night.errand("search")["bonus"], 1);
+    assert_eq!(night.by_day().errand("search")["bonus"], 0);
+}
+
+#[test]
+fn a_moment_no_feature_speaks_at_changes_nothing() {
+    let errand = Night::of(&json!([]), &json!([])).errand("deliver");
+    assert_eq!(errand["total"], errand["roll"]);
+    let result = |key: &str| errand[key].clone();
+    assert_eq!(
+        ["bonus", "reroll_ones", "least", "oil", "help", "because"].map(result),
+        [json!(0), json!(false), json!(null), json!(null), json!([]), json!([])]
+    );
+}
+
+#[test]
+fn any_of_several_holders_gives_a_feature_once() {
+    let by_trade = Night::of(&runner(2), &json!([])).errand("sneak");
+    let by_knack = Night::of(&json!([]), &json!(["light_feet"])).errand("sneak");
+    let by_both = Night::of(&runner(2), &json!(["light_feet"])).errand("sneak");
+    for errand in [&by_trade, &by_knack, &by_both] {
+        assert_eq!((&errand["bonus"], &errand["reroll_ones"]), (&json!(1), &json!(true)), "{errand}");
+    }
+    let too_new = Night::of(&runner(1), &json!([])).errand("sneak");
+    assert_eq!((&too_new["bonus"], &too_new["reroll_ones"]), (&json!(0), &json!(false)));
+}
+
+#[test]
+fn several_features_changes_combine_as_the_moment_declares() {
+    let mut night = Night::of(
+        &json!([{"id": "lampwright", "rank": 6}, {"id": "runner", "rank": 2}]),
+        &json!(["steady_hand"]),
+    );
+    night.entities["ann"]["oil"] = json!(6);
+    let sneaking = night.errand("sneak");
+    assert_eq!(sneaking["bonus"], 3, "2 from Night Eyes and 1 from Light Feet");
+    assert_eq!(sneaking["least"], 3, "the highest of 2 and 3");
+    assert_eq!(sneaking["oil"], 1, "the lowest of 2 and 1");
+    let (roll, total) = (sneaking["roll"].as_i64().unwrap(), sneaking["total"].as_i64().unwrap());
+    assert_eq!(total, roll.max(3) + 3);
+    // In the order the author wrote them, whatever order the holder got them in.
+    let delivering = night.errand("deliver");
+    assert_eq!(delivering["help"], json!(["A short cut", "The baker", "The ferryman"]));
+    assert_eq!(
+        delivering["because"],
+        json!(["Night Eyes", "Light Feet", "Steady Hand", "Old Hand", "Friends in Town"])
+    );
+    // Old Hand's oil depends on Ann's own state, and says nothing when it gives null.
+    night.entities["ann"]["oil"] = json!(3);
+    assert_eq!(night.errand("sneak")["oil"], 2);
+}
+
+#[test]
+fn a_tool_whose_holder_is_nobody_hears_from_nobody() {
+    let night = Night::of(&json!([]), &json!(["light_feet"]));
+    let alone = night.after("go_together", &json!({"courier": "ann"})).state["errand"].clone();
+    assert_eq!(alone, json!({"bonus": 9, "because": []}));
+    let helped = night.after("go_together", &json!({"courier": "crate", "helper": "ann"}));
+    assert_eq!(helped.state["errand"], json!({"bonus": 10, "because": ["Light Feet"]}));
+}
+
+#[test]
+fn a_creature_without_a_record_or_the_lists_has_no_features() {
+    let night = Night::of(&runner(5), &json!(["light_feet"]));
+    let errand = night.after("run_errand", &json!({"courier": "crate", "errand": "sneak"}));
+    assert_eq!(errand.state["errand"]["because"], json!([]));
+}
+
+#[test]
+fn the_players_check_knows_what_the_features_decide() {
+    let climb = json!({"courier": "ann"});
+    let light = Night::of(&json!([]), &json!(["light_feet"]));
+    assert_eq!(light.check("climb_wall", &climb).reason, None);
+    assert_eq!(light.after("climb_wall", &climb).state["over_the_wall"], "ann");
+
+    let heavy = Night::of(&json!([]), &json!([]));
+    let refused = heavy.check("climb_wall", &climb).reason.expect("Ann can't climb");
+    assert!(refused.contains("Only a light-footed courier can climb the wall."), "{refused}");
+    assert!(matches!(heavy.call("climb_wall", &climb), Err(MechanicFailure::Rejected(_))));
+}
+
+#[test]
+fn features_come_from_the_saved_state_alone() {
+    let night = Night::of(&lampwright(3), &json!(["light_feet"]));
+    let played = night.after("run_errand", &json!({"courier": "ann", "errand": "sneak"}));
+    assert_eq!(played.entities, night.entities, "raising a moment writes nothing on the holder");
+    let reopened = Night {
+        state: serde_json::from_str(&played.state.to_string()).unwrap(),
+        entities: serde_json::from_str(&played.entities.to_string()).unwrap(),
+        sheets: serde_json::from_str(&played.sheets.to_string()).unwrap(),
+    };
+    assert_eq!(reopened.errand("sneak")["because"], json!(["Night Eyes", "Light Feet"]));
+    // A knack learned in play speaks at the next moment, with nothing else to update.
+    let learned = reopened.after("learn_knack", &json!({"courier": "ann", "knack": "steady_hand"}));
+    assert_eq!(learned.errand("sneak")["because"], json!(["Night Eyes", "Light Feet", "Steady Hand"]));
+}
+
+/// A value of the wrong type is the ruleset's mistake, and stops the action with the change's
+/// name instead of giving a wrong total.
+#[test]
+fn a_change_of_the_wrong_type_stops_the_action() {
+    let wrong = install(&SOURCE.replacen("changes: {bonus: level // 3}", "changes: {bonus: \"'three'\"}", 1));
+    let night = Night::of(&lampwright(3), &json!([]));
+    let failure = night
+        .call_in(&wrong, "run_errand", &json!({"courier": "ann", "errand": "search"}))
+        .expect_err("a text can't be added up");
+    let said = format!("{failure:?}");
+    assert!(said.contains("'bonus'") && said.contains("a number"), "{said}");
+}
+
+/// Every feature the ruleset declares speaks at least once in play, found from the declarations:
+/// a feature added to the ruleset is played by this test without a line written for it.
+#[test]
+fn every_declared_feature_speaks_when_its_holder_reaches_its_moment() {
+    let runtime = sylvia_base::yaml::safe_load(std::str::from_utf8(&installed().runtime).unwrap())
+        .unwrap()
+        .to_data()
+        .unwrap()
+        .unwrap();
+    let declared = character_features::declared(&runtime).expect("Lantern Post declares features");
+    assert!(!declared.features.is_empty());
+    for (name, feature) in &declared.features {
+        for by in &feature.held_by {
+            let (trades, knacks) = match by.source.as_str() {
+                "trade" => (json!([{"id": by.id, "rank": by.level.unwrap_or(1)}]), json!([])),
+                "knack" => (json!([]), json!([by.id])),
+                other => panic!("no holder is made through '{other}'"),
+            };
+            let night = Night::of(&trades, &knacks);
+            let heard = ["deliver", "search", "sneak"].iter().any(|errand| {
+                let because = night.errand(errand)["because"].clone();
+                because.as_array().unwrap().contains(&json!(feature.label))
+            });
+            assert!(heard, "{name} speaks when held by {by:?}");
+        }
+    }
+}
+
+/// What one raised moment costs, printed: 200 features answering at one moment, for a courier who
+/// has them all, one who has none, and the same tool without the step. It is run by hand, with
+/// `--ignored --nocapture` after the test's name.
+#[test]
+#[ignore = "a measurement, not a check"]
+fn what_a_raised_moment_costs() {
+    let features: String = (0..200)
+        .map(|index| {
+            format!(
+                "    trait_{index}:\n      label: Trait {index}\n      held_by: {{trade: lampwright, level: {}}}\n      \
+                 answers: {{at: errand_roll, when: errand == 'sneak' and actor_state.oil > 0, changes: {{bonus: 1}}}}\n",
+                index % 20 + 1
+            )
+        })
+        .collect();
+    let many = SOURCE.replacen("  features:\n", &format!("  features:\n{features}"), 1);
+    let (before, rest) =
+        many.split_once("    - moment: {name: errand_roll, holder: courier, gives: {errand: errand").unwrap();
+    let (_, after) = rest.split_once("store_as: _features\n").unwrap();
+    let silent = "    - set: {field: _features, value: {bonus: 0, reroll_ones: false, least: null, oil: null, help: null, said: null}}\n";
+    let without = format!("{before}{silent}{after}");
+    let inputs = json!({"courier": "ann", "errand": "sneak"});
+    let time = |source: &str, night: &Night| {
+        let installed = install(source);
+        let declaration = installed.tools.iter().find(|tool| tool.name == "run_errand").unwrap();
+        let mechanic = materialize_package_mechanic(
+            NAMESPACE,
+            "1.0.0",
+            &"a".repeat(64),
+            declaration,
+            &installed.runtime,
+        )
+        .unwrap();
+        let context = MechanicContext {
+            campaign_id: "campaign".into(),
+            turn_id: "turn".into(),
+            action_id: "action".into(),
+            state: night.roots(),
+            parameters: inputs.as_object().unwrap().clone(),
+            participants: night.participants(),
+            choice_resolution: None,
+        };
+        let runs = 500;
+        let started = std::time::Instant::now();
+        for _ in 0..runs {
+            mechanic.execute(&context).expect("the errand runs");
+        }
+        started.elapsed().as_secs_f64() * 1e6 / f64::from(runs)
+    };
+    let all = Night::of(&lampwright(20), &json!([]));
+    let none = Night::of(&runner(1), &json!([]));
+    println!(
+        "one errand, in microseconds: without the step {:.0}, holding none of 200 features {:.0}, holding all {:.0}",
+        time(&without, &all),
+        time(&many, &none),
+        time(&many, &all)
+    );
+}

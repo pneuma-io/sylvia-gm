@@ -18,6 +18,7 @@ use sylvia_domain::package_library::{canonical_json_bytes, ToolDeclaration};
 use sylvia_engine::dice::Dice;
 use sylvia_engine::exec::bridge::{json_safe, mutable_json, nested_get};
 use sylvia_engine::exec::context::{deep_copy, ChoiceControl, NestedMode, ProcedureExecutor};
+use sylvia_engine::exec::moments::Features;
 use sylvia_engine::exec::procedures::ExecProcedure;
 use sylvia_engine::exec::spending::{Cost, Ledger};
 use sylvia_engine::exec::tool::{prepare_tool_context, reads_open, Prepared, ToolResult};
@@ -72,6 +73,7 @@ pub(crate) struct PackageHost {
     definitions: Value,
     procedures: Vec<ExecProcedure>,
     ledger: Option<Ledger>,
+    features: Option<Features>,
 }
 
 impl PackageHost {
@@ -104,6 +106,7 @@ impl PackageHost {
                 })
                 .collect(),
             ledger: Ledger::read(runtime),
+            features: Features::read(runtime),
         }
     }
 
@@ -144,6 +147,9 @@ impl ToolHost for PackageHost {
     }
     fn ledger(&self) -> Option<&Ledger> {
         self.ledger.as_ref()
+    }
+    fn features(&self) -> Option<&Features> {
+        self.features.as_ref()
     }
     /// Nested calls: a declared tool's state-bound parameters are bound, keeping the arguments the
     /// Ruleset passed explicitly.

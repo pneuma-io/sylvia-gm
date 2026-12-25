@@ -27,6 +27,7 @@ fn runs_in_preflight(kind: EffectKind) -> bool {
             | E::ListPop
             | E::TableLookup
             | E::SpatialQuery
+            | E::Moment
     )
 }
 
@@ -114,6 +115,7 @@ pub(crate) fn execute_effect(
         E::Require => handle_require(&body, ctx),
         E::Condition => handle_conditional(&body, ctx, host),
         E::Log => handle_log(&body, ctx),
+        E::Moment => super::moments::handle_moment(&body, effect_map, ctx, host.features()),
         E::Narrate => handle_narrate(&body, effect_map, ctx),
         E::Publish => handle_publish(&body, ctx),
         E::CreateEntity => handle_create_entity(&body, ctx),
