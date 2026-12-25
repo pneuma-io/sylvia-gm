@@ -1520,7 +1520,34 @@ fn witnesses_are_every_other_creature_that_sees_the_target() {
 /// The bard's dagger attack on the wolf's body `wolf_body`, its distance and sight measured from
 /// the map.
 fn bard_attacks_wolf_at(id: &str, bard_at: [f64; 3], wolf_body: J, mode: &str, rolls: Vec<J>) -> JsonMap {
+    let bodies = vec![body("neri", bard_at, "humanoid"), wolf_body];
+    bard_attacks_across(id, bodies, 2, mode, rolls, true)
+}
+
+/// The same attack with both bodies given and a wolf of size `rank`; whether it `reaches`, or is
+/// refused as out of reach before anything is rolled.
+fn bard_attacks_across(
+    id: &str,
+    bodies: Vec<J>,
+    rank: i64,
+    mode: &str,
+    rolls: Vec<J>,
+    reaches: bool,
+) -> JsonMap {
     let (bard, bard_state) = rift_member(0, "neri", None);
+    let mut wolf = wolf();
+    wolf["arguments"]["size_rank"] = json!(rank);
+    let expect = if reaches {
+        json!([
+            {"subject": "tool_results", "path": [2, "result", "status"], "equals": "action_committed"},
+            {"subject": "tool_results", "path": [2, "result", "result", "result_card", "summary", 4],
+             "equals": {"label": "Attack", "value": if mode == "thrown" { "Thrown" } else { "Melee" }, "emphasis": false}}
+        ])
+    } else {
+        json!([{"subject": "tool_results", "path": [2, "result", "reason"],
+                "equals": format!("The target is beyond this melee weapon's reach. {}",
+                                  OUT_OF_REACH_ROUTES.replacen("35 ft away", "10 ft away", 1))}])
+    };
     let mut all_rolls = vec![json!({"sides": 20, "value": 15}), json!({"sides": 20, "value": 5})];
     all_rolls.extend(rolls);
     play(json!({
@@ -1528,11 +1555,11 @@ fn bard_attacks_wolf_at(id: &str, bard_at: [f64; 3], wolf_body: J, mode: &str, r
         "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
         "participants": [bard], "rolls": all_rolls,
         "steps": [{"kind": "gm_turn", "message": "I go for the wolf with my dagger.", "replies": [
-            wolf(),
+            wolf,
             tool("start_combat_encounter_entities", json!({
                 "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
                 "second_surprised": false, "tie_winner": "first",
-                "combat_scenes": [field(vec![body("neri", bard_at, "humanoid"), wolf_body])]})),
+                "combat_scenes": [field(bodies)]})),
             tool("resolve_combat_attack", json!({
                 "actor": "neri", "target": "wolf-1", "attack_sequence": "primary", "use_graze_on_miss": false,
                 "attack_mode": mode, "attack_ability": "dexterity", "mounted": false,
@@ -1540,11 +1567,7 @@ fn bard_attacks_wolf_at(id: &str, bard_at: [f64; 3], wolf_body: J, mode: &str, r
                 "target_is_charmer": false, "fear_source_in_sight": false})),
             ends_the_fight(),
             {"kind": "narration", "text": "The dagger flashes."}
-        ], "expect": [
-            {"subject": "tool_results", "path": [2, "result", "status"], "equals": "action_committed"},
-            {"subject": "tool_results", "path": [2, "result", "result", "result_card", "summary", 4],
-             "equals": {"label": "Attack", "value": if mode == "thrown" { "Thrown" } else { "Melee" }, "emphasis": false}}
-        ]}]
+        ], "expect": expect}]
     }))
 }
 
@@ -1564,9 +1587,9 @@ fn a_dagger_reaches_a_diagonal_neighbour() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// A circle footprint's radius bounds its space. The wolf's body is a 5-ft circle (radius
-/// 2.5 ft) centred 7.5 ft from the bard, so its space's edge is 5 ft away on the grid and the
-/// dagger reaches it. Measured from the circle's centre (10 ft on the grid) it was refused.
+/// In a fight set up between the squares, 7.5 ft is as near as two Medium creatures may come when
+/// one stands on a corner and the other in the middle of a square. No whole square fits between
+/// them, so the dagger reaches, whatever the shape of the wolf's body.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_dagger_reaches_the_edge_of_a_circle_footprint() {
@@ -1579,6 +1602,37 @@ fn a_dagger_reaches_the_edge_of_a_circle_footprint() {
         "melee",
         vec![json!({"sides": 20, "value": 15}), json!({"sides": 4, "value": 3})],
     );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A creature fills the squares of its size, however small the Game Master drew it: a Large wolf
+/// whose square touches the bard's is within her dagger's reach. Measured between the drawn bodies
+/// it was 10 ft away.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_dagger_reaches_a_large_creature_drawn_small() {
+    let result = bard_attacks_across(
+        "dagger-large",
+        vec![body("neri", [2.5, 2.5, 0.0], "humanoid"), body("wolf-1", [10.0, 5.0, 0.0], "beast")],
+        3,
+        "melee",
+        vec![json!({"sides": 20, "value": 15}), json!({"sides": 4, "value": 3})],
+        true,
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Two creatures drawn as wide as their squares, with an empty square between them, are 10 ft
+/// apart. Measured between the drawn bodies they were 5 ft apart, and the dagger struck.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_dagger_does_not_reach_across_an_empty_square() {
+    let mut bodies =
+        vec![body("neri", [2.5, 2.5, 0.0], "humanoid"), body("wolf-1", [12.5, 2.5, 0.0], "beast")];
+    for body in &mut bodies {
+        body["footprint"]["half_extents"] = json!([2.5, 2.5]);
+    }
+    let result = bard_attacks_across("dagger-gap", bodies, 2, "melee", vec![], false);
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
@@ -6099,14 +6153,13 @@ fn bard_position(directory: &Path) -> [f64; 3] {
 }
 
 /// The bard steps diagonally out of the wolf's reach; the wolf's Opportunity Attack misses, and
-/// she stops where she left its reach. The move is cut at the reach query's own exit point, so
-/// she stands on the boundary (5 ft between the two 0.8 ft boxes) to within a trillionth of a
-/// foot. Start + move × the 12-decimal exit fraction could miss it by over ten times that.
+/// she stops where she left its reach: on her way, half a square before the first square out of it,
+/// to within a trillionth of a foot.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn an_opportunity_move_stops_on_the_reach_boundary() {
     let (bard, bard_state) = rift_member(0, "neri", Some("companion"));
-    let destination = [-7.0, -27.5, 0.0];
+    let destination = [-2.5, -22.5, 0.0];
     let mut stop = None;
     let result = play_then(
         json!({
@@ -6121,8 +6174,8 @@ fn an_opportunity_move_stops_on_the_reach_boundary() {
                 tool("start_combat_encounter_entities", json!({
                     "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
                     "second_surprised": false, "tie_winner": "first",
-                    "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
-                                                 body("wolf-1", [5.0, 0.0, 0.0], "beast")])]})),
+                    "combat_scenes": [field(vec![body("neri", [2.5, 2.5, 0.0], "humanoid"),
+                                                 body("wolf-1", [7.5, 2.5, 0.0], "beast")])]})),
                 hostile("wolf-1", "neri"),
                 tool("move_srd_scene_creature", json!({"actor_state": "neri", "destination": destination})),
                 tool("prepare_srd_coordinate_opportunity", json!({
@@ -6146,11 +6199,9 @@ fn an_opportunity_move_stops_on_the_reach_boundary() {
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
     let Some([x, y, z]) = stop else { return };
-    // The gap between the two boxes (half-extents 0.4 each) is the wolf's 5 ft reach.
-    let gap = (((x - 5.0).abs() - 0.8).max(0.0)).hypot((y.abs() - 0.8).max(0.0));
-    assert!((gap - 5.0).abs() <= 1e-12, "the bard stopped {gap} ft from the wolf, at {x}, {y}, {z}");
-    // On the move's own line, short of its end.
-    assert!((x * destination[1] - y * destination[0]).abs() <= 1e-9 && z == 0.0 && x > destination[0]);
+    // Three tenths of the way: the squares below y = -5 are 10 ft from the wolf.
+    let near = |is: f64, expected: f64| (is - expected).abs() <= 1e-12;
+    assert!(near(x, 1.0) && near(y, -5.0) && z == 0.0, "the bard stopped at {x}, {y}, {z}");
 }
 
 /// The player's bard asks what a walk to `to` would do (`preview_only`), or takes it.

@@ -12312,6 +12312,15 @@ definition_row_schemas:
     - creature_type
     additionalProperties: false
 definitions:
+  # The width in feet of the squares a creature counts from, by size rank. A Tiny creature counts from
+  # the whole square it stands in.
+  srd_counted_spaces:
+  - 5
+  - 5
+  - 5
+  - 10
+  - 15
+  - 20
   srd_level_save_proficiencies:
     rogue:
     - level: 15
@@ -122629,17 +122638,105 @@ tools:
     - param_actor_state_d3c054b169a46c77
     - param_target_state_cb03a83d0b3e524f
     - param_lasting_state_f791c68f01bb49c8
-  measure_srd_body_grid_distance:
-    description: The distance between two scene bodies' spaces by the SRD's grid rule (SRD 5.2.1; issue
-      736). A diagonal square counts as 5 ft, so it is the largest per-axis gap between the two spaces, in
-      whole grid squares. A box footprint's half-extents and a circle footprint's radius bound each space.
+  read_srd_body_space:
+    description: The squares a scene body fills (SRD 5.2.1, Creature Size). A creature's space comes from its
+      size, whatever body was drawn; a Tiny creature counts from the whole square it stands in. Anything
+      else keeps its drawn outline. Exports _space_middle and _space_half, each for the map's two axes.
     effects:
     - set:
-        field: _grid_first
-        value: bodies[0]
+        field: _space_middle
+        value: body.position
     - set:
-        field: _grid_second
-        value: bodies[1]
+        field: _space_half
+        value:
+        - 0
+        - 0
+    - set:
+        field: _space_half
+        value: body.footprint.half_extents
+      condition: body.footprint.kind == 'box'
+    - set:
+        field: _space_half
+        value:
+        - body.footprint.radius
+        - body.footprint.radius
+      condition: body.footprint.kind == 'circle'
+    - condition: body.metadata != null and body.metadata.participant_ref != null and body.metadata.is_object
+        != true
+      on_true:
+      - call: read_srd_creature_counted_space
+        params:
+          creature: '{body.metadata.participant_ref}'
+          position: '{body.position}'
+          half: '{_space_half}'
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _space_middle: _space_middle
+          _space_half: _space_half
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: body
+      type: object
+      description: A scene body, with a position and a footprint.
+    - param_lasting_state_f791c68f01bb49c8
+  read_srd_creature_counted_space:
+    description: A creature's space by its size, around `position`; `half` when it has no size. Exports
+      _space_middle and _space_half.
+    effects:
+    - set:
+        field: _space_middle
+        value: position
+    - set:
+        field: _space_half
+        value: half
+    - condition: creature.size_rank != null
+      on_true:
+      - set:
+          field: _space_half
+          value:
+          - definitions.srd_counted_spaces[creature.size_rank] * 0.5
+          - definitions.srd_counted_spaces[creature.size_rank] * 0.5
+    - condition: creature.size_rank == 0 and lasting_state.spatial_scene != null
+      on_true:
+      - set:
+          field: _space_grid
+          value: lasting_state.spatial_scene.map.grid
+      - set:
+          field: _space_middle
+          value:
+          - _space_grid.origin[0] + _space_grid.cell_size * (floor((position[0] - _space_grid.origin[0]) *
+            _space_grid.cell_size ** -1) + 0.5)
+          - _space_grid.origin[1] + _space_grid.cell_size * (floor((position[1] - _space_grid.origin[1]) *
+            _space_grid.cell_size ** -1) + 0.5)
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: creature
+      kind: creature
+      resolve: entity
+    - name: position
+      type: array
+      items:
+        type: number
+      min_items: 3
+      max_items: 3
+    - name: half
+      type: array
+      items:
+        type: number
+      min_items: 2
+      max_items: 2
+    - param_lasting_state_f791c68f01bb49c8
+  measure_srd_body_grid_distance:
+    description: The distance between two scene bodies' spaces by the SRD's grid rule (SRD 5.2.1, Playing
+      on a Grid; issues 736 and 1555). Count squares from one beside the first and stop in the space of the
+      other, so touching spaces are 5 ft apart, and each empty square between adds 5 ft. A diagonal square
+      counts as 5 ft. Spaces that overlap are 0 ft apart. A point is no square to stop in, so the way to one
+      is rounded up to whole squares, as the way up or down is.
+    effects:
     - set:
         field: _grid_cell
         value: lasting_state.spatial_scene.map.grid.cell_size
@@ -122647,49 +122744,38 @@ tools:
         field: _grid_cell
         value: 5
       condition: _grid_cell == null or _grid_cell <= 0
+    - call: read_srd_body_space
+      params:
+        body: '{bodies[0]}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _grid_first_middle: _space_middle
+        _grid_first_half: _space_half
+    - call: read_srd_body_space
+      params:
+        body: '{bodies[1]}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _grid_second_middle: _space_middle
+        _grid_second_half: _space_half
     - set:
-        field: _grid_half_first
-        value:
-        - 0
-        - 0
+        field: _grid_apart
+        value: max(abs(_grid_first_middle[0] - _grid_second_middle[0]) - _grid_first_half[0] - _grid_second_half[0],
+          abs(_grid_first_middle[1] - _grid_second_middle[1]) - _grid_first_half[1] - _grid_second_half[1])
     - set:
-        field: _grid_half_first
-        value: _grid_first.footprint.half_extents
-      condition: _grid_first.footprint.kind == 'box'
+        field: _grid_squares
+        value: max(0, ceil(_grid_apart * _grid_cell ** -1 - 0.000001))
     - set:
-        field: _grid_half_first
-        value:
-        - _grid_first.footprint.radius
-        - _grid_first.footprint.radius
-      condition: _grid_first.footprint.kind == 'circle'
+        field: _grid_squares
+        value: floor(_grid_apart * _grid_cell ** -1 + 0.000001) + 1
+      condition: bodies[1].is_point != true and _grid_apart > -0.000001
     - set:
-        field: _grid_half_second
-        value:
-        - 0
-        - 0
-    - set:
-        field: _grid_half_second
-        value: _grid_second.footprint.half_extents
-      condition: _grid_second.footprint.kind == 'box'
-    - set:
-        field: _grid_half_second
-        value:
-        - _grid_second.footprint.radius
-        - _grid_second.footprint.radius
-      condition: _grid_second.footprint.kind == 'circle'
-    - set:
-        field: _grid_gap_0
-        value: max(0, abs(_grid_first.position[0] - _grid_second.position[0]) - _grid_half_first[0] - _grid_half_second[0])
-    - set:
-        field: _grid_gap_1
-        value: max(0, abs(_grid_first.position[1] - _grid_second.position[1]) - _grid_half_first[1] - _grid_half_second[1])
-    - set:
-        field: _grid_gap_2
-        value: max(0, _grid_first.position[2] - (_grid_second.position[2] + _grid_second.height), _grid_second.position[2]
-          - (_grid_first.position[2] + _grid_first.height))
+        field: _grid_height_gap
+        value: max(0, bodies[0].position[2] - (bodies[1].position[2] + bodies[1].height), bodies[1].position[2]
+          - (bodies[0].position[2] + bodies[0].height))
     - set:
         field: _grid_distance
-        value: _grid_cell * max(0, ceil(max(_grid_gap_0, _grid_gap_1, _grid_gap_2) * _grid_cell ** -1 - 0.000001))
+        value: _grid_cell * max(_grid_squares, ceil(_grid_height_gap * _grid_cell ** -1 - 0.000001))
     metadata:
       category: internal
       visible_to_player: false
@@ -122704,8 +122790,7 @@ tools:
     - param_lasting_state_f791c68f01bb49c8
   measure_srd_point_grid_distance:
     description: The distance from a scene body, or the point `start`, to the point `point` by the
-      SRD's grid rule (SRD 5.2.1; issue 736). A point is a body with no size, so a body's space
-      counts and a point counts as its own square.
+      SRD's grid rule (SRD 5.2.1; issue 736). A point is a body with no size.
     effects:
     - set:
         field: _grid_ends
@@ -122718,6 +122803,7 @@ tools:
             - 0
           height: 0
         - position: point
+          is_point: true
           footprint:
             kind: '''box'''
             half_extents:
@@ -369277,13 +369363,19 @@ tools:
         value: null
     - set:
         field: _coordinate_reactor_reach
-        value: reactor_state.melee_reach + if(bodies[0].footprint.kind == 'circle', bodies[0].footprint.radius,
-          bodies[0].footprint.half_extents[0] + bodies[0].footprint.half_extents[1]) + if(bodies[1].footprint.kind
-          == 'circle', bodies[1].footprint.radius, bodies[1].footprint.half_extents[0] + bodies[1].footprint.half_extents[1])
-      condition: reactor_state.melee_reach != null
+        value: null
+    - set:
+        field: _coordinate_spaces
+        value: definitions.srd_counted_spaces
+    - set:
+        field: _coordinate_reactor_reach
+        value: reactor_state.melee_reach + (_coordinate_spaces[mover_state.size_rank] + _coordinate_spaces[reactor_state.size_rank]
+          + 5) * 0.5
+      condition: reactor_state.melee_reach != null and mover_state.size_rank != null and reactor_state.size_rank
+        != null
     - set:
         field: _coordinate_reactor_near
-        value: reactor_state.melee_reach != null and min(destination[0], bodies[0].position[0]) <= bodies[1].position[0]
+        value: _coordinate_reactor_reach != null and min(destination[0], bodies[0].position[0]) <= bodies[1].position[0]
           + _coordinate_reactor_reach and max(destination[0], bodies[0].position[0]) >= bodies[1].position[0]
           - _coordinate_reactor_reach and min(destination[1], bodies[0].position[1]) <= bodies[1].position[1]
           + _coordinate_reactor_reach and max(destination[1], bodies[0].position[1]) >= bodies[1].position[1]
@@ -369318,24 +369410,16 @@ tools:
         on_true:
         - condition: bodies[0].metadata.plane == bodies[1].metadata.plane
           on_true:
-          - set:
-              field: _coordinate_pair
-              value:
-                mover: bodies[0].id
-                from: bodies[0].position
-                reactor: bodies[1].id
-          - spatial_query:
-              scene: state.spatial_scene
-              operation: body_proximity
-              query:
-                map_id: '{lasting_state.spatial_scene.map.id}'
-                moving_entity_id: '{_coordinate_pair.mover}'
-                fixed_entity_id: '{_coordinate_pair.reactor}'
-                start: '{_coordinate_pair.from}'
-                destination: '{destination}'
-                radius: '{reactor_state.melee_reach}'
-                points: true
-            store_as: _coordinate_reach
+          - call: find_srd_space_reach_exit
+            params:
+              mover_state: '{_mover_state_id}'
+              reactor_state: '{_reactor_state_id}'
+              start: '{bodies[0].position}'
+              destination: '{destination}'
+              bodies: '{bodies}'
+              lasting_state: '{_lasting_state_id}'
+            export_context:
+              _coordinate_reach: _space_reach_exit
           - condition: _coordinate_reach.hit == true and _coordinate_reach.exit < 1
             on_true:
             - call: resolve_srd_opportunity_perception
@@ -369359,6 +369443,180 @@ tools:
       category: internal
       visible_to_player: false
       costs_action: false
+  find_srd_space_reach_exit:
+    description: Where a straight way takes a mover out of a creature's melee reach, counted between spaces as
+      measure_srd_body_grid_distance counts. The mover leaves where its nearest whole square stops being
+      within reach, half a square before that square, so it's still within reach there. A mover that starts
+      within reach off the squares leaves where it starts. Exports _space_reach_exit with hit, exit (the share
+      of the way) and exit_point.
+    effects:
+    - call: read_srd_body_space
+      params:
+        body: '{bodies[1]}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _exit_middle: _space_middle
+        _exit_half: _space_half
+    - set:
+        field: _exit_grid
+        value: lasting_state.spatial_scene.map.grid
+    - set:
+        field: _exit_cell
+        value: _exit_grid.cell_size
+    - set:
+        field: _exit_width
+        value: definitions.srd_counted_spaces[mover_state.size_rank] * 0.5
+    - set:
+        field: _exit_from
+        value: start
+    - set:
+        field: _exit_to
+        value: destination
+    - condition: mover_state.size_rank == 0
+      on_true:
+      - set:
+          field: _exit_from
+          value:
+          - _exit_grid.origin[0] + _exit_cell * (floor((start[0] - _exit_grid.origin[0]) * _exit_cell ** -1)
+            + 0.5)
+          - _exit_grid.origin[1] + _exit_cell * (floor((start[1] - _exit_grid.origin[1]) * _exit_cell ** -1)
+            + 0.5)
+      - set:
+          field: _exit_to
+          value:
+          - _exit_grid.origin[0] + _exit_cell * (floor((destination[0] - _exit_grid.origin[0]) * _exit_cell
+            ** -1) + 0.5)
+          - _exit_grid.origin[1] + _exit_cell * (floor((destination[1] - _exit_grid.origin[1]) * _exit_cell
+            ** -1) + 0.5)
+    - set:
+        field: _exit_reach
+        value:
+        - reactor_state.melee_reach + _exit_width + _exit_half[0]
+        - reactor_state.melee_reach + _exit_width + _exit_half[1]
+    - set:
+        field: _exit_low
+        value: bodies[1].position[2] - bodies[0].height - reactor_state.melee_reach
+    - set:
+        field: _exit_high
+        value: bodies[1].position[2] + bodies[1].height + reactor_state.melee_reach
+    - set:
+        field: _exit_starts_within
+        value: abs(_exit_from[0] - _exit_middle[0]) < _exit_reach[0] - 0.000001 and abs(_exit_from[1] - _exit_middle[1])
+          < _exit_reach[1] - 0.000001 and start[2] >= _exit_low and start[2] <= _exit_high
+    - set:
+        field: _exit_ends_within
+        value: abs(_exit_to[0] - _exit_middle[0]) < _exit_reach[0] - 0.000001 and abs(_exit_to[1] - _exit_middle[1])
+          < _exit_reach[1] - 0.000001 and destination[2] >= _exit_low and destination[2] <= _exit_high
+    - set:
+        field: _exit_enters
+        value: 0
+    - set:
+        field: _exit_leaves
+        value: 1
+    - set:
+        field: _exit_missed
+        value: false
+    - set:
+        field: _exit_axes
+        value:
+        - 0
+        - 1
+        - 2
+    - for_each:
+        collection: _exit_axes
+        as: _exit_axis
+        do:
+        - condition: _exit_axis < 2
+          on_true:
+          - set:
+              field: _exit_first
+              value: _exit_grid.origin[_exit_axis] + _exit_width
+          - set:
+              field: _exit_upper
+              value: min(_exit_first + _exit_cell * (ceil((_exit_middle[_exit_axis] + _exit_reach[_exit_axis] -
+                _exit_first) * _exit_cell ** -1 - 0.000001) - 0.5), _exit_middle[_exit_axis] + _exit_reach[_exit_axis]
+                - _exit_cell * 0.25)
+          - set:
+              field: _exit_lower
+              value: max(_exit_first + _exit_cell * (floor((_exit_middle[_exit_axis] - _exit_reach[_exit_axis] -
+                _exit_first) * _exit_cell ** -1 + 0.000001) + 0.5), _exit_middle[_exit_axis] - _exit_reach[_exit_axis]
+                + _exit_cell * 0.25)
+          - condition: _exit_starts_within == true
+            on_true:
+            - set:
+                field: _exit_upper
+                value: max(_exit_upper, start[_exit_axis])
+            - set:
+                field: _exit_lower
+                value: min(_exit_lower, start[_exit_axis])
+          on_false:
+          - set:
+              field: _exit_upper
+              value: _exit_high
+          - set:
+              field: _exit_lower
+              value: _exit_low
+        - set:
+            field: _exit_step
+            value: destination[_exit_axis] - start[_exit_axis]
+        - condition: _exit_step == 0
+          on_true:
+          - set:
+              field: _exit_missed
+              value: true
+            condition: start[_exit_axis] < _exit_lower or start[_exit_axis] > _exit_upper
+          on_false:
+          - set:
+              field: _exit_enters
+              value: max(_exit_enters, min((_exit_lower - start[_exit_axis]) * _exit_step ** -1, (_exit_upper -
+                start[_exit_axis]) * _exit_step ** -1))
+          - set:
+              field: _exit_leaves
+              value: min(_exit_leaves, max((_exit_lower - start[_exit_axis]) * _exit_step ** -1, (_exit_upper -
+                start[_exit_axis]) * _exit_step ** -1))
+    - set:
+        field: _exit_leaves
+        value: max(0, _exit_leaves)
+      condition: _exit_starts_within == true
+    - set:
+        field: _exit_leaves
+        value: 1
+      condition: _exit_ends_within == true
+    - set:
+        field: _space_reach_exit
+        value:
+          hit: _exit_starts_within == true or (_exit_missed != true and _exit_enters < _exit_leaves - 0.000001)
+          exit: _exit_leaves
+          exit_point:
+          - start[0] + (destination[0] - start[0]) * _exit_leaves
+          - start[1] + (destination[1] - start[1]) * _exit_leaves
+          - start[2] + (destination[2] - start[2]) * _exit_leaves
+    metadata:
+      category: internal
+      visible_to_player: false
+      costs_action: false
+    parameters:
+    - name: mover_state
+      kind: creature
+      resolve: entity
+    - name: reactor_state
+      kind: creature
+      resolve: entity
+    - name: start
+      type: array
+      items:
+        type: number
+      min_items: 3
+      max_items: 3
+    - param_destination_897e99fd4c074a9d
+    - name: bodies
+      description: The mover's and the reactor's scene bodies.
+      type: array
+      items:
+        type: object
+      min_items: 2
+      max_items: 2
+    - param_lasting_state_f791c68f01bb49c8
   qualify_srd_coordinate_opportunity_move:
     description: Find the first supported hostile reach boundary in this actual coordinate segment.
     parameters:
