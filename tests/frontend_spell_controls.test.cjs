@@ -926,7 +926,7 @@ test('Fly and a ranged attack are off when the acting creature has no Fly Speed 
 test('a ranged attack is off while another weapon set is in hand, unless a switch to it is queued', () => {
   const { api, map, projection } = setup();
   const ranged = map.actions.find((/** @type {any} */ item) => item.id === 'attack-ranged-dexterity');
-  const reason = 'Your ranged set isn’t in hand. Use it from Inventory first.';
+  const reason = 'Shortbow isn’t in hand. Use its weapon set first.';
   const hero = (/** @type {Record<string, unknown>} */ fields) =>
     projection.surfaces
       .filter((/** @type {any} */ surface) => surface.data?.entities?.hero && !Array.isArray(surface.data.entities))
@@ -942,7 +942,7 @@ test('a ranged attack is off while another weapon set is in hand, unless a switc
   assert.equal(api.panelActionBlockedReason(map, ranged), reason);
   assert.match(
     api.panelMarkup(map),
-    /data-tactical-action="attack-ranged-dexterity"[^>]* disabled aria-description="Your ranged set isn’t in hand\. Use it from Inventory first\."/,
+    /data-tactical-action="attack-ranged-dexterity"[^>]* disabled aria-description="Shortbow isn’t in hand\. Use its weapon set first\."/,
   );
   // With the ranged set in hand it is a choice again.
   hero({ weapon_sets: sets('ranged') });
