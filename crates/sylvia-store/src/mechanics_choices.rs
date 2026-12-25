@@ -103,7 +103,10 @@ pub(crate) fn table_exists(connection: &Connection, name: &str) -> StoreResult<b
         .is_empty())
 }
 
-fn pending_on(connection: &Connection, campaign_id: &str) -> StoreResult<Option<PendingMechanicsAction>> {
+pub(crate) fn pending_on(
+    connection: &Connection,
+    campaign_id: &str,
+) -> StoreResult<Option<PendingMechanicsAction>> {
     let (columns, rows) = named_rows(
         connection,
         "SELECT * FROM pending_mechanics_actions WHERE campaign_id = ?",
@@ -112,8 +115,15 @@ fn pending_on(connection: &Connection, campaign_id: &str) -> StoreResult<Option<
     rows.into_iter().next().map(|values| pending_from_row(&Named { columns: &columns, values })).transpose()
 }
 
-/// What the player reads when something has to wait for the question the rules left open.
-pub const QUESTION_FIRST: &str = "Answer or set aside the open question first.";
+/// What the player reads when something has to wait for the question the rules left open: what its card
+/// offers them.
+pub fn question_first(pending: &PendingMechanicsAction) -> &'static str {
+    if pending.roll_stands() {
+        "Answer the open question first."
+    } else {
+        "Answer or set aside the open question first."
+    }
+}
 
 /// Whether a question asked at `basis` may still be answered at `revision`: the one rule for a
 /// campaign that is saved while a question is open.

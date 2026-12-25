@@ -17,7 +17,8 @@ set it aside as before, also when you closed Sylvia in between.
 
 A campaign with a question open can also be renamed, archived, moved to Trash, restored or deleted for
 good. Restoring it brings the question back as it was. Updating its rules or adding another adventure
-still waits for the question, and says "Answer or set aside the open question first."
+still waits for the question, and says "Answer or set aside the open question first." When the dice are
+already rolled, its card offers no "Set aside", and the sentence is "Answer the open question first."
 
 A campaign in which you had answered such a question could not be deleted for good either: the deletion
 was undone each time and the campaign stayed in Trash. It is deleted now.

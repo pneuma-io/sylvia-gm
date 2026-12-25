@@ -769,24 +769,46 @@ async fn a_question_outlives_a_rename_the_archive_and_the_trash() {
 }
 
 /// The rules are not updated under a question they asked: the review names the question, and not Stop
-/// Session, which the player has already pressed.
+/// Session, which the player has already pressed. It names the ways on that the question's card offers:
+/// setting it aside only where that takes back no roll.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_rules_update_waits_for_the_open_question() {
     use sylvia_app::authority::campaign_rules_update::preview_campaign_rules_update;
-    let scratch = Scratch::new("update-waits");
-    let four = json!({"sides": 6, "value": 4});
-    let steps = json!([a_bet_is_asked_about(), {"kind": "stop_session", "expect": [coins(3)]}]);
-    let result = play_in(&scratch, "update-waits", json!([four]), steps).await;
-    assert_eq!(result["status"], "passed", "{result:#}");
-    let (store, thread) = saved_store(&scratch);
-    let candidates = store.call(|store| store.package_candidates()).await.unwrap();
-    let candidate = candidates.first().expect("the campaign's own rules").candidate_id().to_owned();
-    let preview = preview_campaign_rules_update(&store, "scenario-campaign", &candidate).await.unwrap();
-    let said = serde_json::to_string(&preview).unwrap();
-    assert!(said.contains("Answer or set aside the open question first."), "{said}");
-    assert!(!said.contains("Stop Session"), "{said}");
-    drop(store);
-    tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
+    use sylvia_app::authority::player_projection::player_projection;
+    use sylvia_domain::authority::PlayerProjectionKind;
+    let throw = json!({"kind": "gm_turn", "message": "I throw the die.",
+        "replies": [{"kind": "tool", "tool": "throw_die", "arguments": {}}],
+        "expect": [receipt(json!(["choice", "choice_id"]), json!("throw-again"))]});
+    let (answer, either) =
+        ("Answer the open question first.", "Answer or set aside the open question first.");
+    for (name, asked, dice, says, roll_stands) in [
+        ("after-a-roll", a_bet_is_asked_about(), json!([{"sides": 6, "value": 4}]), answer, true),
+        ("before-any-roll", a_seat_is_asked_about(), json!([]), either, false),
+        // An offer's own "no" keeps the roll.
+        ("offer-after-a-roll", throw, json!([{"sides": 6, "value": 2}]), either, false),
+    ] {
+        let scratch = Scratch::new(name);
+        let result =
+            play_in(&scratch, name, dice, json!([asked, {"kind": "stop_session", "expect": [coins(3)]}]))
+                .await;
+        assert_eq!(result["status"], "passed", "{name}: {result:#}");
+        let (store, thread) = saved_store(&scratch);
+        let shown = player_projection(&store, "scenario-campaign").await.unwrap();
+        let card = shown.iter().find(|item| item.kind == PlayerProjectionKind::MechanicsChoice).expect(name);
+        assert_eq!(
+            card.safe_payload.get("roll_stands") == Some(&json!(true)),
+            roll_stands,
+            "{name}: the card"
+        );
+        let candidates = store.call(|store| store.package_candidates()).await.unwrap();
+        let candidate = candidates.first().expect("the campaign's own rules").candidate_id().to_owned();
+        let preview = preview_campaign_rules_update(&store, "scenario-campaign", &candidate).await.unwrap();
+        let said = serde_json::to_string(&preview).unwrap();
+        assert!(said.contains(says), "{name}: {said}");
+        assert!(!said.contains("Stop Session"), "{name}: {said}");
+        drop(store);
+        tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
+    }
 }
 
 /// A campaign with a question open, and one answered before it, is deleted for good: nothing of either
