@@ -45873,7 +45873,7 @@ character_features:
         changes: {advantage: true, counts_as_20: 18}
       - at: turn_begins
         when: actor_state.hp >= 1 and actor_state.hp * 2 <= actor_state.max_hp
-        changes: {healing: max(0, 5 + actor_state.constitution_modifier)}
+        changes: {healing: "max(0, 5 + actor_state.constitution_modifier)"}
     tireless:
       label: Tireless
       text: As a Magic action, give yourself 1d8 plus your Wisdom modifier Temporary Hit Points. Each Short
