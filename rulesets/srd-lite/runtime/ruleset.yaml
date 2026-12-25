@@ -46417,7 +46417,9 @@ tools:
       model_hidden: true
   qualify_srd_creature_space_route:
     description: Select an affordable route using actual movement prices without spending or revealing hidden
-      facts.
+      facts. The first leg is looked at once, inside a loop over the route's points, because only such a
+      loop may spend the operations the route's legs bring; _detour_settled makes the loop's other rounds do
+      nothing.
     parameters:
     - name: actor_state
       kind: creature
@@ -46673,7 +46675,7 @@ tools:
                   error: There is no way there that Sylvia can work out. Choose a nearer place.
       - require:
           condition: _detour_affordable == true
-          error: "Not enough movement: the way round the creatures in between is longer than the movement left."
+          error: Not enough movement to go round the creatures in between.
       - call: qualify_srd_coordinate_departure_budget
         params:
           actor: '{_actor_state_id}'
@@ -46909,6 +46911,7 @@ tools:
         rank: '{actor_state.size_rank}'
       export_context:
         _space_width: _space_width
+        _space_widths: _space_widths
     - set:
         field: _space_route_radius
         value: _space_width * 0.5
@@ -46950,7 +46953,7 @@ tools:
         value: if(len(start) > 0, start, _space_mover.position)
     - set:
         field: _space_near
-        value: _space_route_radius + 10
+        value: _space_route_radius + max(_space_widths) * 0.5
     - for_each:
         collection: _space_scene_entities
         as: _space_body

@@ -77,8 +77,9 @@ pub const OPERATIONS_PER_ZONE: u64 = 260;
 /// The most a route's legs and the zones they are priced over bring together.
 pub const MAX_ROUTE_OPERATIONS: u64 = MAX_ROUTE_LEGS * OPERATIONS_PER_LEG;
 
-/// What walking a leg may take besides its zones: the dearest measured, 1,380, and 9% more.
-pub const OPERATIONS_TO_WALK_A_LEG: u64 = 1_500;
+/// What walking a leg may take besides its zones: the dearest measured, 1,380, and 30% more, so that a
+/// rule can ask something new of every leg.
+pub const OPERATIONS_TO_WALK_A_LEG: u64 = 1_800;
 
 /// The most that may be spent on a route of `legs` legs before anything on the map has moved, that is
 /// on pricing it. Walking takes [`OPERATIONS_TO_WALK_A_LEG`] and, for the zones, at most a third more
@@ -196,6 +197,8 @@ pub struct ExecutionBudget {
     /// check on the pick. Empty for every run that does something.
     pub open_inputs: std::collections::BTreeSet<String>,
     pub route: RouteAllowance,
+    /// Whether the action has asked for an operation it didn't have.
+    pub ran_out: Cell<bool>,
 }
 
 impl Default for ExecutionBudget {
@@ -209,6 +212,7 @@ impl Default for ExecutionBudget {
             preflight_only: false,
             open_inputs: std::collections::BTreeSet::new(),
             route: RouteAllowance::default(),
+            ran_out: Cell::new(false),
         }
     }
 }
@@ -221,6 +225,7 @@ impl ExecutionBudget {
         }
         self.operations.set(self.operations.get() + 1);
         if too_dear || self.operations.get() > self.max_operations {
+            self.ran_out.set(true);
             return Err(EngineError::of(
                 ErrorKind::RuntimeError,
                 "Package runtime operation budget exceeded",

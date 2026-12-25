@@ -62,12 +62,13 @@ A route found brings its action more to work with. Each leg, for up to 48 legs, 
 records and 3,000 operations, and 260 operations more for each zone on the map; all legs together
 bring at most 48 x 3,000 = 144,000. The operations can only be spent in a `for_each` over that
 route's `points`. Until something on the map has moved, such loops may take at most three sevenths of
-what 1,500 operations a leg leave of the 144,000 (35,357 for 41 legs): a route priced within that can
+what 1,800 operations a leg leave of the 144,000 (30,085 for 41 legs): a route priced within that can
 be walked with the rest, so a check answers as the move does. A straight way with nothing in it is a route of one leg. So one action runs at
 most 20,000 + 144,000 = 164,000 operations and stores at most 128 + 48 x 8 = 512 records, and one
 that never asked for a route 20,000 and 128 as ever. An action that asked for a route and goes past
 either limit is refused with "There is no way there that Sylvia can work out. Choose a nearer
-place." A Ruleset can't set any of these.
+place." A Ruleset can't set any of these. The numbers were measured on SRD Lite's move rules, and nothing
+else in them is SRD Lite's: a Ruleset whose legs cost more gets that refusal sooner.
 For elevation changes, polygon supports use both endpoint elevations and include blockers
 whose body heights overlap the intervening elevation range. Every sloped leg uses the
 same continuous three-dimensional clearance checks and Euclidean distance as direct moves.

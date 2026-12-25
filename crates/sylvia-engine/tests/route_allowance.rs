@@ -1,10 +1,14 @@
 //! The operations a found route's legs bring to an action, and what may spend them.
 
+use serde_json::{json, Value as Json};
+use sylvia_engine::exec::context::NestedMode;
+use sylvia_engine::exec::{execute_tool, Combat, ExecTool, ToolHost};
 use sylvia_engine::expr::eval::{
     operations_to_price, ExecutionBudget, MAX_ROUTE_LEGS, MAX_ROUTE_OPERATIONS, OPERATIONS_PER_LEG,
     OPERATIONS_PER_ZONE, OPERATIONS_TO_WALK_A_LEG,
 };
-use sylvia_engine::expr::value::Value;
+use sylvia_engine::expr::value::{Dict, Value};
+use sylvia_engine::Dice;
 
 /// The points of a route with so many legs.
 fn route(legs: u64) -> Value {
@@ -117,4 +121,80 @@ fn a_whole_number_and_the_same_decimal_are_one_place() {
     let budget = ExecutionBudget::default();
     budget.route.found(&Value::list(vec![Value::Float(1.0), Value::Float(2.0)]), 0);
     assert!(budget.route.set_out(&Value::list(vec![Value::Int(1), Value::Int(2)])));
+}
+
+struct OneTool(ExecTool);
+
+impl ToolHost for OneTool {
+    fn tool(&self, _name: &str) -> Option<&ExecTool> {
+        Some(&self.0)
+    }
+    fn ruleset_config(&self) -> &Value {
+        &Value::None
+    }
+    fn definitions(&self) -> &Value {
+        &Value::None
+    }
+}
+
+/// What the action says when `effects` take more than the ten operations it has.
+fn refusal(sought: bool, effects: Json) -> String {
+    let budget = ExecutionBudget { max_operations: 10, ..ExecutionBudget::default() };
+    if sought {
+        budget.route.seek();
+    }
+    let host = OneTool(ExecTool {
+        name: "probe".into(),
+        parameters: Vec::new(),
+        pre_conditions: Value::None,
+        effects: Value::from_json(&effects),
+        range: Value::None,
+        spends: None,
+    });
+    let result = execute_tool(
+        "probe",
+        &Dict::new(),
+        &host,
+        None,
+        Combat::own(Dict::new()),
+        Some(&budget),
+        &mut Dice::new(),
+        None,
+        None,
+        NestedMode::Package,
+    )
+    .unwrap();
+    assert!(!result.success, "{result:?}");
+    assert!(budget.ran_out.get());
+    result.error.unwrap()
+}
+
+/// The search for patterns takes an operation for each try, inside one expression. Whether the last
+/// operation goes there or on a step, a move says the same plain words, and any other action what it
+/// always said.
+#[test]
+fn a_move_that_runs_out_inside_an_expression_says_the_same_as_between_steps() {
+    let pieces = json!([1, 1, 2, 2, 3, 3, 4, 4]);
+    let search = "partitions(_pieces, _patterns, _sizes)";
+    let prepared = |last: Json| {
+        json!([
+            {"set": {"field": "_pieces", "value": pieces}},
+            {"set": {"field": "_patterns", "value": [[1], [2], [3], [4]]}},
+            {"set": {"field": "_sizes", "value": [1, 1, 1, 1, 1, 1, 1, 1]}},
+            last
+        ])
+    };
+    let inside = [
+        json!({"set": {"field": "_found", "value": search}}),
+        json!({"set": {"field": "_found", "value": 1}, "condition": format!("len({search}) > 0")}),
+        json!({"require": {"condition": format!("len({search}) > 0"), "error": "Nothing fits."}}),
+        json!({"for_each": {"collection": search, "as": "_row", "do": []}}),
+    ];
+    let between = Json::Array(vec![json!({"set": {"field": "_step", "value": 1}}); 11]);
+    let told = "There is no way there that Sylvia can work out. Choose a nearer place.";
+    for effects in inside.into_iter().map(prepared).chain([between]) {
+        assert_eq!(refusal(true, effects.clone()), told, "{effects}");
+        let other = refusal(false, effects.clone());
+        assert!(other.contains("operation budget exceeded"), "{other}: {effects}");
+    }
 }

@@ -56,18 +56,22 @@ fn get<'v>(map: &'v Dict, key: &str) -> Option<&'v Value> {
     map.get(key)
 }
 
+/// Runs one effect. An action that looked for a route and has run out of operations, before an effect
+/// or inside one of its expressions, is refused in plain words.
 pub(crate) fn execute_effect(
     effect: &Value,
     ctx: &mut ExecutionContext<'_>,
     host: &dyn ToolHost,
 ) -> Result<(), ExecError> {
-    ctx.budget.consume_operation().map_err(|error| {
-        if ctx.budget.route.is_sought() {
-            ExecError::no_way()
-        } else {
-            ExecError::effect("budget", error.message)
-        }
-    })?;
+    let result = run_effect(effect, ctx, host);
+    if ctx.budget.ran_out.get() && ctx.budget.route.is_sought() {
+        return Err(ExecError::no_way());
+    }
+    result
+}
+
+fn run_effect(effect: &Value, ctx: &mut ExecutionContext<'_>, host: &dyn ToolHost) -> Result<(), ExecError> {
+    ctx.budget.consume_operation().map_err(|error| ExecError::effect("budget", error.message))?;
     let Value::Dict(effect_map) = effect else {
         return Err(ExecError::Python {
             class: "AttributeError",
