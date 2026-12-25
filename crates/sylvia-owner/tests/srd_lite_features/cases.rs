@@ -39,7 +39,8 @@
 //! A feature used on somebody is given them as `"target_state": "wolf-1"`, or, beside `press`,
 //! `"on": "wolf-1"`: the player chooses them on the map. A play's fight is with a wolf, `at` so many
 //! feet, whose stat block `wolf` changes; `others` are more creatures, each with its `creature_id` and
-//! where it stands (`"at": [0, 20]`). `"ally": {"class": "fighter", "level": 1, ...}`, said as the
+//! where it stands (`"at": [0, 20]`), and with `"others_fight": true` they have turns too, in the order
+//! `initiative` rolls. `"ally": {"class": "fighter", "level": 1, ...}`, said as the
 //! hero is, is a second character, `ally`, who then stands where the wolf would.
 //!
 //! What every caster's class has alike is in `plays/every_class.json`: a play for each case by the
@@ -508,11 +509,18 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
                    "destroyed": {"active": false, "movement": "passable", "visibility": "clear"}})
         });
         scene["geometry"] = walls.chain(water).collect();
-        before.push(tool(
-            "start_combat_encounter_entities",
-            json!({"first_actor": HERO, "second_actor": other, "first_surprised": false,
-                   "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]}),
-        ));
+        before.push(if play_of_it["others_fight"] == json!(true) {
+            let others =
+                play_of_it["others"].as_array().unwrap().iter().map(|one| one["creature_id"].clone());
+            let combatants: Vec<J> = [json!(HERO), json!(other)].into_iter().chain(others).collect();
+            tool("start_group_combat_encounter", json!({"combatants": combatants, "combat_scenes": [scene]}))
+        } else {
+            tool(
+                "start_combat_encounter_entities",
+                json!({"first_actor": HERO, "second_actor": other, "first_surprised": false,
+                       "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]}),
+            )
+        });
         if play_of_it["initiative"].is_array() {
             rolls =
                 rolled(20, &serde_json::from_value::<Vec<i64>>(play_of_it["initiative"].clone()).unwrap());

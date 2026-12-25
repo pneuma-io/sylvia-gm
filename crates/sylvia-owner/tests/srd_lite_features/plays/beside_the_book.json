@@ -747,5 +747,161 @@
     ]
    }
   ]
+ },
+ "turn_undead/in-each-others-way": {
+  "situation": "Two turned Zombies in a passage with one way out of it: the first runs past the second to the far end, and the second stops beside it.",
+  "class": "cleric",
+  "hero": {
+   "level": 2,
+   "abilities": {
+    "wisdom": 16
+   },
+   "pools": {
+    "channel_divinity": [
+     2,
+     2
+    ]
+   }
+  },
+  "fight": true,
+  "initiative": [
+   19,
+   10,
+   1
+  ],
+  "others_fight": true,
+  "wolf": {
+   "name": "Zombie",
+   "creature_type": "undead",
+   "wisdom_save": 0
+  },
+  "at": 10,
+  "others": [
+   {
+    "creature_id": "zombie-2",
+    "at": [
+     20,
+     0
+    ],
+    "name": "Zombie",
+    "creature_type": "undead",
+    "wisdom_save": 0
+   }
+  ],
+  "field": {
+   "min": [
+    -10,
+    -2.5,
+    0
+   ],
+   "max": [
+    32.5,
+    2.5,
+    20
+   ]
+  },
+  "rolls": [
+   [
+    20,
+    2
+   ],
+   [
+    20,
+    2
+   ]
+  ],
+  "steps": [
+   {
+    "do": [
+     {
+      "use": "turn_undead"
+     },
+     {
+      "ends_the_turn": true
+     }
+    ],
+    "shows": [
+     {
+      "at": "did.0.status",
+      "equals": "action_committed"
+     },
+     {
+      "at": "did.1.status",
+      "equals": "action_committed"
+     },
+     {
+      "at": "wolf.conditions",
+      "equals": [
+       "frightened",
+       "incapacitated"
+      ]
+     },
+     {
+      "at": "zombie-2.conditions",
+      "equals": [
+       "frightened",
+       "incapacitated"
+      ]
+     },
+     {
+      "at": "map.entities.1.position",
+      "equals": [
+       30.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "at": "map.entities.2.position",
+      "equals": [
+       20.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "at": "combat.active_actor",
+      "equals": "wolf-1"
+     }
+    ]
+   },
+   {
+    "do": [
+     {
+      "ends_the_turn": true
+     }
+    ],
+    "shows": [
+     {
+      "at": "did.0.status",
+      "equals": "action_committed"
+     },
+     {
+      "at": "map.entities.1.position",
+      "equals": [
+       30.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "at": "map.entities.2.position",
+      "equals": [
+       25.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "at": "zombie-2.movement_remaining",
+      "equals": 0
+     },
+     {
+      "at": "combat.active_actor",
+      "equals": "zombie-2"
+     }
+    ]
+   }
+  ]
  }
 }

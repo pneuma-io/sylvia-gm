@@ -78274,21 +78274,60 @@ tools:
         == null and (state.pending_srd_action_stack == null or len(state.pending_srd_action_stack) ==
         0)
       on_true:
-      - call: run_srd_turned_creature
+      - set:
+          field: _away_free
+          value: false
+      - set:
+          field: _away_distance
+          value: 0
+      - set:
+          field: _away_stopped
+          value: false
+      - call: run_srd_creature_away
         params:
           target_state: '{_target_state_id}'
           source_state: '{_turner}'
         export_context:
-          _flee_row: _flee_row
+          _away_free: _away_free
+          _away_distance: _away_distance
+          _away_stopped: _away_stopped
+        condition: target_state.control_dancing != true and target_state.control_fear_active != true and
+          (target_state.control_confusion_active != true or target_state.control_confusion_mode == 'free')
+          and target_state.control_order_movement_pending != true and target_state.affliction_movement_pending
+          != true
+      - call: read_srd_turner
+        params:
+          target_state: '{_target_state_id}'
+        export_context:
+          _turner: _turner
+      - condition: _turner != null and state.pending_srd_movement == null and target_state.movement_remaining
+          != null and target_state.movement_remaining > 0
+        on_true:
+        - set:
+            field: target_state.movement_spent
+            value: if(target_state.movement_spent == null, 0, target_state.movement_spent) + target_state.movement_remaining
+        - set:
+            field: target_state.movement_remaining
+            value: 0
+      - set:
+          field: _flee_row
+          value:
+            label: "'Turned'"
+            value: if(_away_free != true, 'It tries to run, but can’t move.', if(_away_distance > 0, 'It runs
+              ' + text(floor(_away_distance + 0.5)) + ' feet away.', if(state.pending_srd_movement != null,
+              'It starts to run.', if(_away_stopped == true, 'It tries to run, but something in its way
+              stops it.', 'It has nowhere farther to run.'))))
     metadata:
       category: internal
       visible_to_player: false
     parameters:
     - param_target_state_cb03a83d0b3e524f
-  run_srd_turned_creature:
-    description: The run of flee_srd_turned_creature. The way is the farthest the map allows, never nearer
-      while the creature is Frightened, on foot or flying, whichever is faster, or swimming when it is in
-      water. It takes no Dash. What is left of its movement is spent, so nothing brings it back this turn.
+  run_srd_creature_away:
+    description: Moves a creature as far from another as the movement it has left allows, by a way the rules
+      pick. It is never nearer on the way while the creature is Frightened, and goes on foot or flying, whichever
+      is faster, or swimming when it is in water. It takes no Dash; a rule that gives one calls apply_srd_dash
+      first. Exports _away_free (false when it can't move at all), _away_distance in feet, and _away_stopped
+      (whether something refused part of the way).
     effects:
     - set:
         field: _flee_body
@@ -78322,9 +78361,7 @@ tools:
           == null and _flee_body.metadata.telekinesis_source_id == null and target_state.meld_stone_source_id
           == null and target_state.binding_waiting_at_origin != true and target_state.earthquake_buried
           != true and target_state.form_cloud != true and target_state.spell_flight_fall_pending != true
-          and target_state.control_dancing != true and target_state.control_fear_active != true and (target_state.control_confusion_active
-          != true or target_state.control_confusion_mode == 'free') and target_state.control_order_movement_pending
-          != true and target_state.affliction_movement_pending != true and (target_state.timed_control_speed_zero
+          and (target_state.timed_control_speed_zero
           != true or target_state.spell_freedom_of_movement == true) and not ('grappled' in target_state.conditions
           or 'paralyzed' in target_state.conditions or 'petrified' in target_state.conditions or 'restrained'
           in target_state.conditions or 'stunned' in target_state.conditions or 'unconscious' in target_state.conditions)
@@ -78474,28 +78511,15 @@ tools:
                       field: _flee_refused_at
                       value: _flight_leg_at
                 condition: _flee_running == true
-    - call: read_srd_turner
-      params:
-        target_state: '{_target_state_id}'
-      export_context:
-        _turner: _turner
-    - condition: _turner != null and state.pending_srd_movement == null and target_state.movement_remaining
-        != null and target_state.movement_remaining > 0
-      on_true:
-      - set:
-          field: target_state.movement_spent
-          value: if(target_state.movement_spent == null, 0, target_state.movement_spent) + target_state.movement_remaining
-      - set:
-          field: target_state.movement_remaining
-          value: 0
     - set:
-        field: _flee_row
-        value:
-          label: "'Turned'"
-          value: if(_flee_free != true, 'It tries to run, but can’t move.', if(_flee_distance > 0, 'It runs
-            ' + text(floor(_flee_distance + 0.5)) + ' feet away.', if(state.pending_srd_movement != null,
-            'It starts to run.', if(_flee_refused_at != null, 'It tries to run, but something in its way
-            stops it.', 'It has nowhere farther to run.'))))
+        field: _away_free
+        value: _flee_free
+    - set:
+        field: _away_distance
+        value: _flee_distance
+    - set:
+        field: _away_stopped
+        value: _flee_refused_at != null
     metadata:
       category: internal
       visible_to_player: false
