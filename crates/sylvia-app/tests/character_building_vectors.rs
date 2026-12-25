@@ -241,9 +241,8 @@ fn hand_checked_levels_give_the_printed_rules_character() {
 }
 
 /// `character` one level higher in `class`, every other choice answered by its first options.
-fn raised(table: &Table, mut character: Character, class: &str) -> Character {
-    let offer = table.rules.offer(Stage::Advancement, &character, &json!({}), &table.campaign);
-    character.state[&table.level_due] = json!(offer.next_level);
+fn raised(table: &Table, character: Character, class: &str) -> Character {
+    let character = table.rules.earn(&character, &table.campaign).expect("the level is earned");
     let picks = table.complete(&character, &json!({"class": class}));
     let applied = table.rules.apply(Stage::Advancement, &character, &picks, &table.campaign, "slots");
     applied.unwrap_or_else(|refusal| panic!("{class}: {:#?}", refusal.findings)).character
