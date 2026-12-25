@@ -5,6 +5,7 @@
 //! Each staged value is read into the value SQLite stores for it at the boundary ([`sql_value`])
 //! and compared with stored rows as SQLite compares values ([`same`]).
 
+use crate::activation::ensure_corrections_extension;
 use crate::authority_store::AuthorityStore;
 use crate::campaign_archive::{FORMAT_ID, FORMAT_VERSION, PRODUCT_GENERATION, PRODUCT_ID, TABLES};
 use crate::error::{rejected, schema_identity, StoreError, StoreResult};
@@ -655,6 +656,7 @@ impl<'a> Recovery<'a> {
             connection.execute(&sql, rusqlite::params_from_iter(values.iter()))?;
             inserted += 1;
         }
+        ensure_corrections_extension(connection, &self.staged.campaign_id)?;
         Ok((inserted, reused))
     }
 

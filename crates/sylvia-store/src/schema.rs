@@ -44,6 +44,11 @@ pub const CAMPAIGN_IDENTITY_EXTENSION_NAME: &str = "f5_probe_01_stable_campaign_
 pub const LIFECYCLE_EXTENSION_NAME: &str = "f5_reversible_lifecycle_v3";
 pub const RECOVERY_EXTENSION_NAME: &str = "f5_portable_campaign_recovery_v1";
 pub const PURGE_EXTENSION_NAME: &str = "f5_campaign_purge_v1";
+/// Recorded with the first saved value a rules update corrects. It adds no table: it keeps a build
+/// that can't replay a correction from reading the saved data as damaged.
+pub const CORRECTIONS_EXTENSION_NAME: &str = "saved_value_corrections_v1";
+const CORRECTIONS_FORMAT: &str =
+    "package_activations.result_json may list corrections, each with its record, path, was and now";
 
 /// Every SHA-256 the schema identity names.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -54,6 +59,7 @@ pub struct Digests {
     pub lifecycle_extension: String,
     pub recovery_extension: String,
     pub purge_extension: String,
+    pub corrections_extension: String,
 }
 
 /// The digests, computed once.
@@ -81,6 +87,7 @@ pub fn digests() -> &'static Digests {
             lifecycle_extension: raw(sql::LIFECYCLE_EXTENSION),
             recovery_extension: stripped(sql::RECOVERY_EXTENSION),
             purge_extension: raw(sql::PURGE_EXTENSION),
+            corrections_extension: raw(CORRECTIONS_FORMAT),
         }
     })
 }
@@ -147,6 +154,16 @@ pub fn purge_extension_row() -> ExtensionRow {
     extension_row(
         PURGE_EXTENSION_NAME,
         &digests().purge_extension,
+        RECOVERY_EXTENSION_NAME,
+        &digests().recovery_extension,
+    )
+}
+
+/// The corrections extension row, after the recovery extension.
+pub fn corrections_extension_row() -> ExtensionRow {
+    extension_row(
+        CORRECTIONS_EXTENSION_NAME,
+        &digests().corrections_extension,
         RECOVERY_EXTENSION_NAME,
         &digests().recovery_extension,
     )
