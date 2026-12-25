@@ -1056,6 +1056,99 @@ test('a blocked pending party choice survives restart only for the exact Intervi
   assert.equal(afterAcceptedAnswer.node('rift-archetype').value, '');
 });
 
+// Keep for later, from any step: what differs from the saved answers comes back, and only that.
+test('a changed party and an unsaved adventure are kept from every step, and changed content still warns', async () => {
+  const values = new Map();
+  const storage = { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, value),
+    removeItem: (key) => values.delete(key) };
+  const ruleset = { id: 'example.ruleset', version: '1.0.0', content_sha256: 'r'.repeat(64) };
+  const setting = { id: 'setting', version: '1.0.0', content_sha256: 's'.repeat(64) };
+  const plans = ['plan-a', 'plan-b'].map((id) => ({ kind: 'campaign_plan', id, title: `Adventure ${id}`,
+    content_sha256: 'a'.repeat(64), ruleset, campaign_setting: setting,
+    starting_party: partyOptions(id, []).starting_party }));
+  const catalog = (hash = 'a'.repeat(64)) => [
+    { kind: 'ruleset', ...ruleset, selection_id: 'rules', title: 'Rules',
+      compatible_settings: [{ ...setting, candidate_id: 'setting-copy', ruleset }] },
+    { kind: 'campaign_setting', ...setting, title: 'Setting' },
+    ...plans.map((plan) => ({ ...plan, content_sha256: hash })),
+  ];
+  const steps = ['ruleset', 'setting', 'plan', 'name', 'participants', 'boundaries_preferences'];
+  // The saved answers as the store gives them back: keys in alphabetical order.
+  const open = async (current, saved, revision, hash) => {
+    const h = harness(steps, storage);
+    const messages = Object.entries(saved).map(([step, value], index) => ({ message_id: `${step}-answer`,
+      sequence: index + 1, kind: 'user', content: { text: step, interview_value: value } }));
+    messages.push({ message_id: 'state', sequence: 99, kind: 'evidence', content: { kind: 'campaign_interview_state',
+      construction_revision: revision, current_step: current, subflows: [],
+      answers: Object.fromEntries(Object.keys(saved).map((step) => [step, `${step}-answer`])) } });
+    h.state.campaignCreationCatalog = catalog(hash);
+    h.state.bridge = {
+      campaign_creation_catalog: async () => catalog(hash),
+      campaign_party_options: async ({ plan_id }) => partyOptions(plan_id, ['pc', 'other'], ['vela', 'oren']),
+      session_context: async () => ({ messages }),
+    };
+    h.node('chronology').appendChild = (panel) => { panel.parentElement = h.node('chronology'); };
+    await h.resumeGuidedCampaignDraft('campaign-a', 'interview-a');
+    await h.flush();
+    h.form = () => ({ plan: h.node('construction-template').value, name: h.node('construction-name').value,
+      player: h.node('rift-archetype').value, companions: h.node('rift-companions').querySelectorAll('input')
+        .filter((input) => input.checked).map((input) => input.value),
+      warned: !h.node('construction-party-repair').hidden });
+    h.keep = () => {
+      h.node('one-prompt-panel').hidden = true;
+      assert.equal(h.window.SylviaCampaignConstruction.keepUnsavedConstruction(), true);
+      return Object.keys(h.window.SylviaCampaignConstruction.unsavedConstructions()['campaign-a'].answers);
+    };
+    return h;
+  };
+  const target = (h) => h.constructionStepAnswer('plan').value.target_identity;
+  const first = { ruleset: { candidate_id: 'rules' }, setting: { candidate_id: 'setting-copy', setting_id: 'setting' } };
+
+  // Chosen on step 2, left from step 1.
+  let h = await open('ruleset', first, 3);
+  h.node('construction-template').value = 'plan-a';
+  h.updateConstructionPlans();
+  await h.flush();
+  h.state.constructionNameSuggested = false;
+  h.node('construction-name').value = 'The long road';
+  const chosen = h.keep();
+  assert.ok(chosen.includes('plan') && chosen.includes('name') && !chosen.includes('participants'), chosen.join());
+  h = await open('ruleset', first, 3);
+  assert.deepEqual(h.form(), { plan: 'plan-a', name: 'The long road', player: '', companions: [], warned: false });
+
+  // A saved party, changed and left from its own step, and from an earlier one after it came back.
+  const saved = { ...first, plan: { plan_id: 'plan-a', target_identity: target(h) }, name: { display_name: 'The long road' },
+    participants: { archetype_id: 'pc', companion_ids: ['vela'], target_identity: target(h) } };
+  h = await open('participants', saved, 9);
+  assert.deepEqual(h.keep().filter((step) => step !== 'boundaries_preferences'), [], 'nothing was changed');
+  h.node('rift-archetype').value = 'other';
+  for (const input of h.node('rift-companions').querySelectorAll('input')) input.checked = input.value === 'oren';
+  const changed = { plan: 'plan-a', name: 'The long road', player: 'other', companions: ['oren'], warned: false };
+  assert.deepEqual(h.keep().filter((step) => step !== 'boundaries_preferences'), ['participants']);
+  for (const step of ['participants', 'ruleset']) {
+    h = await open(step, saved, 9);
+    assert.deepEqual(h.form(), changed, step);
+    h.keep();
+  }
+  // Another adventure on top of it: no warning, since the player chose it.
+  h.node('construction-template').value = 'plan-b';
+  h.updateConstructionPlans();
+  await h.flush();
+  h.keep();
+  h = await open('ruleset', saved, 9);
+  assert.deepEqual(h.form(), { ...changed, plan: 'plan-b' });
+
+  // Negative: Continue saved something since, so nothing kept before it comes back.
+  h = await open('participants', saved, 10);
+  assert.deepEqual(h.form(), { ...changed, player: 'pc', companions: ['vela'] });
+  // Negative: the same choices over changed content are no choice of the player's, and the warning stays.
+  for (let opened = 0; opened < 2; opened += 1) {
+    h = await open('participants', saved, 10, 'b'.repeat(64));
+    assert.equal(h.form().warned, true);
+    assert.deepEqual(h.keep().filter((step) => step !== 'boundaries_preferences'), []);
+  }
+});
+
 test('package import reports its outcome inside Settings', async () => {
   const h = harness();
   const draft = { campaign_id: 'package-draft', builder_session_id: 'package-builder' };

@@ -49,6 +49,10 @@ function partyOptions(planId) {
       starter_player_character_id: `starter-${row.id}` })) };
 }
 
+// A saved lorebook, which the party step offers beside the characters.
+const ROADS = { kind: 'lorebook', id: 'lorebook-roads', name: 'Roads of the vale', entry_count: 3, always_on_count: 1,
+  off_count: 0, content_sha256: 'e'.repeat(64) };
+
 // The character the Builder chat saves: the player's own, which the owner lists after the starters.
 const WREN = {
   id: 'builder-participant-wren', name: 'Wren', label: 'Wren', kind: 'player_character', reusable: true,
@@ -61,7 +65,7 @@ const WREN = {
 };
 
 async function openHome(browser, viewport = { width: 1920, height: 1032 },
-  options = { [CART]: partyOptions(CART) }) {
+  options = { [CART]: partyOptions(CART) }, books = []) {
   const page = await browser.newPage({ viewport });
   loadTolerant(page);
   const errors = [];
@@ -235,7 +239,7 @@ async function openHome(browser, viewport = { width: 1920, height: 1032 },
     model.value = '0';
     wireControls();
     showHome();
-  }, { catalog: catalog(), wren: WREN,
+  }, { catalog: [...catalog(), ...books], wren: WREN,
     partyOptions: options });
   return { page, errors };
 }
@@ -638,6 +642,99 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 1366, height: 76
       }
     });
 
+for (const viewport of [{ width: 1920, height: 1080 }, { width: 1366, height: 768 }, { width: 390, height: 844 }])
+  test(`Keep for later keeps every step's choices, from whichever step it is pressed, at ${viewport.width}x${viewport.height}`,
+    { timeout: TEST_TIMEOUT_MS }, async () => {
+      const browser = await launch();
+      try {
+        const THIEF = 'the-honest-thief';
+        const { page, errors } = await openHome(browser, viewport,
+          { [CART]: partyOptions(CART), [THIEF]: partyOptions(THIEF) }, [ROADS]);
+        const step = (number) => page.waitForFunction((text) =>
+          document.getElementById('construction-progress').textContent === text, `Step ${number} of 5`);
+        const back = async (number) => {
+          await page.locator('#construction-back-btn').click();
+          await step(number);
+        };
+        const keepAndReopen = async (number) => {
+          await page.getByRole('button', { name: 'Keep for later', exact: true }).click();
+          await page.locator('#home-view').waitFor();
+          await page.locator('#campaign-shelves [data-home-campaign-id="draft-1"]').click();
+          await page.locator('#construction-panel:not([hidden])').waitFor();
+          await step(number);
+        };
+        const adventure = async () => [await page.locator('#construction-template').inputValue(),
+          await page.locator('#construction-name').inputValue()];
+        const party = () => page.evaluate(() => [document.getElementById('rift-archetype').value,
+          ...[...document.querySelectorAll('#rift-companions input:checked, #campaign-lorebook-choices input:checked')]
+            .map((input) => input.value)]);
+        const listed = () => page.waitForFunction(() => document.getElementById('rift-archetype').options.length > 1);
+        const companion = (id) => page.locator(`#rift-companions input[value="starter-companion-${id}"]`);
+        const lorebook = page.locator('#campaign-lorebook-choices input');
+        const warned = () => visible(page, REPAIR);
+        await page.locator('#home-new-campaign-btn').click();
+        await page.locator('#construction-panel:not([hidden])').waitFor();
+        await page.waitForFunction(() => document.getElementById('construction-package').value !== '');
+        await next(page);
+
+        // An adventure and a name chosen on step 2, and the draft left from step 1.
+        await page.locator(`[data-plan-choice="${CART}"]`).click();
+        await page.locator('#construction-name').fill('The long road');
+        await back(1);
+        await keepAndReopen(1);
+        await next(page);
+        assert.deepEqual(await adventure(), [CART, 'The long road']);
+
+        // A party saved once and then changed: the change comes back, from its own step and from an earlier one.
+        await next(page);
+        await listed();
+        await page.locator('#rift-archetype').selectOption('starter-ranger');
+        await companion('wizard').check();
+        await next(page);
+        await back(3);
+        await page.locator('#rift-archetype').selectOption('starter-bard');
+        await companion('wizard').uncheck();
+        await companion('cleric').check();
+        await lorebook.check();
+        const changed = ['starter-bard', 'starter-companion-cleric', 'book:lorebook-roads'];
+        await keepAndReopen(3);
+        await listed();
+        assert.deepEqual(await party(), changed);
+        assert.equal(await warned(), false);
+        await shot(page, `changed-party-kept-${viewport.width}x${viewport.height}`);
+        await back(2);
+        await keepAndReopen(2);
+        await next(page);
+        await listed();
+        assert.deepEqual(await party(), changed);
+        await next(page);
+        await step(4);
+        await back(3);
+
+        // Another adventure after the party was saved: it comes back with its name and that party, and no warning.
+        await back(2);
+        await page.locator(`[data-plan-choice="${THIEF}"]`).click();
+        await page.locator('#construction-name').fill('The other road');
+        await page.waitForFunction((id) => {
+          const { state } = window.newCampaignTest;
+          return state.campaignPartyOptionsStatus === 'ready' && state.campaignPartyOptions?.template_id === id;
+        }, THIEF);
+        await back(1);
+        await keepAndReopen(1);
+        await next(page);
+        assert.deepEqual(await adventure(), [THIEF, 'The other road']);
+        assert.deepEqual(await party(), changed);
+        assert.equal(await page.evaluate(() => window.newCampaignTest.state.campaignPartyRepair), null);
+
+        // Negative: the saved answers are still what the draft has until Continue.
+        assert.equal(await page.evaluate(() =>
+          window.newCampaignTest.state.constructionAnswers.plan.value.plan_id), CART);
+        assert.deepEqual(errors, []);
+      } finally {
+        await browser.close();
+      }
+    });
+
 test('what was kept of a draft goes when the draft is deleted for good, and an archived or trashed draft keeps it',
   { timeout: TEST_TIMEOUT_MS }, async () => {
     const browser = await launch();
@@ -727,13 +824,10 @@ test('a pick low on the party step leaves the page where the player scrolled it,
   { timeout: TEST_TIMEOUT_MS }, async () => {
     const browser = await launch();
     try {
-      const { page, errors } = await openHome(browser, { width: 390, height: 844 });
+      const { page, errors } = await openHome(browser, { width: 390, height: 844 }, { [CART]: partyOptions(CART) }, [ROADS]);
       await page.locator('#home-new-campaign-btn').click();
       await page.locator('#construction-panel:not([hidden])').waitFor();
       await page.waitForFunction(() => document.getElementById('construction-package').value !== '');
-      await page.evaluate(() => window.newCampaignTest.state.campaignCreationCatalog.push({ kind: 'lorebook',
-        id: 'lorebook-roads', name: 'Roads of the vale', entry_count: 3, always_on_count: 1, off_count: 0,
-        content_sha256: 'e'.repeat(64) }));
       await next(page);
       await page.locator(`[data-plan-choice="${CART}"]`).click();
       await next(page);

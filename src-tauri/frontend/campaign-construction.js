@@ -1232,8 +1232,6 @@
   // Continue saves a page to the campaign. Leaving the form any other way keeps what the player typed or chose
   // here, for the next time this draft is opened. Anything the campaign saves after that takes its place.
   const UNSAVED_ANSWERS_KEY = 'sylvia-gm-unsaved-construction-v1';
-  // Typed on one page and still to come back when the draft was left from another.
-  const TYPED_STEPS = ['boundaries_preferences', 'specific_requests'];
   /** @returns {Record<string, { revision: number, answers: JsonRecord, prompt: string }>} */
   function unsavedConstructions() {
     try {
@@ -1243,17 +1241,63 @@
       return {};
     }
   }
-  /** The form's answers that differ from the campaign's saved ones, by step. */
+  /** The steps that choose the rules and the adventure. A change in one gives the later ones another meaning. */
+  const SOURCE_STEPS = ['ruleset', 'setting', 'plan'];
+  /**
+   * Whether the player chose something else than what is saved. Changed content of the same choice isn't that.
+   * @param {string} stepId @param {JsonRecord} value
+   */
+  function answerDiffers(stepId, value) {
+    const saved = state.constructionAnswers[stepId]?.value;
+    if (!saved) return true;
+    if (stepId === 'ruleset') {
+      const { rulesetChoice } = resolveCampaignCreationOptions(state.campaignCreationCatalog, saved.candidate_id);
+      return (rulesetChoice?.selection_id || saved.candidate_id || null) !== value.candidate_id;
+    }
+    if (stepId === 'setting') return (saved.setting_id || null) !== value.setting_id;
+    /** @param {JsonRecord} answer */
+    const plain = (answer) =>
+      JSON.stringify(answer, (key, item) => {
+        if (key === 'target_identity') return undefined;
+        if (!item || typeof item !== 'object' || Array.isArray(item)) return item;
+        const names = Object.keys(item).sort();
+        return Object.fromEntries(names.map((name) => [name, item[name]]));
+      });
+    return plain(saved) !== plain(value);
+  }
+  /**
+   * Whether the step holds a choice of the player's, not what the form shows before one.
+   * @param {string} stepId @param {JsonRecord} value
+   */
+  function answerIsChosen(stepId, value) {
+    if (stepId === 'plan') return Boolean($('construction-template').value);
+    if (stepId === 'name') return !state.constructionNameSuggested;
+    if (stepId.endsWith('_contribution')) return Object.keys(value.answers).length > 0;
+    if (stepId !== 'participants') return true;
+    return Object.entries(value).some(
+      ([key, item]) => key !== 'target_identity' && (Array.isArray(item) ? item.length > 0 : Boolean(item)),
+    );
+  }
+  /** The form's answers on every step that differ from the campaign's saved ones, by step. */
   function unsavedAnswers() {
-    const page = constructionPageStepIds().filter((stepId) => stepId !== 'review');
+    const steps = constructionPages().flatMap((_, page) => constructionPageStepIds(page));
     /** @type {JsonRecord} */
     const answers = {};
-    for (const stepId of new Set([...page, ...TYPED_STEPS])) {
-      // Nothing is chosen yet, or the name is still the one the adventure suggests.
-      if (stepId === 'plan' && !$('construction-template').value) continue;
-      if (stepId === 'name' && state.constructionNameSuggested) continue;
+    let moved = false;
+    for (const stepId of steps.filter((id) => id !== 'review')) {
+      // Another adventure asks its own questions.
+      if (moved && stepId.endsWith('_contribution')) continue;
+      // Characters still loading, or in need of repair, aren't the player's choice of a party.
+      const partyUnready = !campaignPartyOptionsReady() || currentCampaignPartyRepair();
+      if (stepId === 'participants' && !isNoRuleset() && partyUnready) continue;
       const { value } = constructionStepAnswer(stepId);
-      if (JSON.stringify(state.constructionAnswers[stepId]?.value) !== JSON.stringify(value)) answers[stepId] = value;
+      // An answer that was saved can also be taken back. A list with no adventure chosen is only not filled in.
+      const emptied = state.constructionAnswers[stepId] && stepId !== 'plan';
+      if (!emptied && !answerIsChosen(stepId, value)) continue;
+      const source = SOURCE_STEPS.includes(stepId);
+      if (!(moved && source) && !answerDiffers(stepId, value)) continue;
+      answers[stepId] = value;
+      if (source) moved = true;
     }
     return answers;
   }
@@ -1288,13 +1332,13 @@
       // Storage that can't be written is tried again when the campaigns are next read.
     }
   }
-  /** Put them back in the form. They stay unsaved until Continue. @param {JsonRecord} answers */
+  /** Put them back in the form over the saved ones. They stay unsaved until Continue. @param {JsonRecord} answers */
   function restoreUnsavedAnswers(answers) {
     for (const stepId of constructionStepIds.filter((id) => answers[id])) {
       const value = answers[stepId];
       const installed = resolveCampaignCreationOptions(state.campaignCreationCatalog, value.candidate_id).rulesetChoice;
       if (stepId === 'ruleset' && value.candidate_id && !installed) continue;
-      // A party for a Ruleset's adventure comes back with that adventure's characters; only its lorebooks are here.
+      // The characters of a Ruleset's adventure aren't listed yet; its party is chosen when they are.
       if (stepId === 'participants' && !isNoRuleset()) {
         restoreCampaignLorebooks(value);
         continue;
@@ -1304,12 +1348,6 @@
       if (saved) state.constructionAnswers[stepId] = saved;
       else delete state.constructionAnswers[stepId];
     }
-    if (answers.ruleset) {
-      showConstructionStepId('ruleset');
-      renderSidebarState();
-    }
-    updateCampaignLorebooks();
-    updateCampaignPartyActionAvailability();
   }
   // Continue saves the page's answers in step order. An unchanged answer is saved again only when
   // an earlier answer on the page changed, because the owner detaches the answers after a change.
@@ -2436,6 +2474,7 @@
     // Kept on leaving, and only while the campaign has saved nothing since.
     const left = unsavedConstructions()[campaignId];
     const unsaved = left?.revision === state.constructionRevision ? left : null;
+    const keptAnswers = unsaved?.answers || {};
     if (interviewState.active_subflow && interviewState.active_subflow.child_session_id !== sessionId) {
       await refreshCampaignIndex();
       if (!stillSelected()) return;
@@ -2444,6 +2483,7 @@
     }
     const byId = new Map(messages.map((/** @type {JsonRecord} */ message) => [message.message_id, message]));
     state.constructionAnswers = {};
+    state.constructionContributions = {};
     state.campaignPartyRepair = null;
     const restoration = {};
     state.constructionRestoreInProgress = restoration;
@@ -2468,7 +2508,7 @@
             subflow && subflow.used && ['plan', 'campaign_customization'].includes(subflow.purpose),
         );
       for (const stepId of constructionStepIds.filter((id) => id.endsWith('_contribution'))) {
-        if ((interviewState.answers || {})[stepId] || interviewState.current_step === stepId) {
+        if ((interviewState.answers || {})[stepId] || interviewState.current_step === stepId || keptAnswers[stepId]) {
           await loadContribution(stepId);
           if (!stillSelected()) return;
         }
@@ -2488,6 +2528,7 @@
         setting.innerHTML = '<option value="">Choose a Campaign Setting</option>' + setting.innerHTML;
         setting.value = '';
       }
+      restoreUnsavedAnswers(keptAnswers);
     } finally {
       if (state.constructionRestoreInProgress === restoration) {
         state.constructionRestoreInProgress = false;
@@ -2503,17 +2544,20 @@
     const pendingRecord = participantValue
       ? null
       : pendingPartySelections(localStorage)[pendingPartyStorageId(campaignId, sessionId)];
-    const savedTarget =
-      participantValue?.target_identity ||
-      pendingRecord?.source ||
-      state.constructionAnswers.plan?.value?.target_identity ||
-      null;
+    // An adventure chosen and not saved isn't the saved one with changed content.
+    const savedTarget = SOURCE_STEPS.some((stepId) => keptAnswers[stepId])
+      ? null
+      : participantValue?.target_identity ||
+        pendingRecord?.source ||
+        state.constructionAnswers.plan?.value?.target_identity ||
+        null;
+    const party = keptAnswers.participants || participantValue;
     await refreshCampaignPartyOptions({
       savedTarget,
-      preserveSelection: participantValue
+      preserveSelection: party
         ? {
-            archetype_id: participantValue.archetype_id || '',
-            companion_ids: Array.isArray(participantValue.companion_ids) ? participantValue.companion_ids : [],
+            archetype_id: party.archetype_id || '',
+            companion_ids: Array.isArray(party.companion_ids) ? party.companion_ids : [],
           }
         : pendingParty,
     });
@@ -2534,8 +2578,8 @@
         );
       }
     }
-    showConstructionStepId(resumeStep);
-    if (unsaved) restoreUnsavedAnswers(unsaved.answers);
+    if (keptAnswers.ruleset) renderSidebarState();
+    showConstructionStepId(keptAnswers.ruleset ? 'ruleset' : resumeStep);
     $('construction-panel').hidden = false;
     setInlineStatus(partyChoiceNotice || 'Campaign Draft resumed', 'construction');
     partyChoiceNotice = '';
