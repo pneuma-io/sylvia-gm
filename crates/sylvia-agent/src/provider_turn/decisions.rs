@@ -1,10 +1,10 @@
 //! The questions the GM turn asks at its decision points, each a plain read of the turn state.
 
-use super::state::ProviderTurnState;
+use super::state::{ProviderTurnState, ShownRefusal};
 use crate::provider_session::context::{splitlines, SessionProviderInput};
 use crate::stateless_mcp::listing::NARRATE_CAPABILITY;
 use crate::stateless_mcp::ModelMechanicsTool;
-use sylvia_base::{text, Json};
+use sylvia_base::{text, Json, JsonMap};
 use sylvia_domain::authority::{ModelToolBehavior, WriterRole};
 
 pub fn buffered_narration_is_settled(state: &ProviderTurnState) -> bool {
@@ -161,6 +161,88 @@ pub fn round_requires_tool_call(
         || atomic_campaign_file_completion_required
 }
 
+/// Whether a response block answers the player out of character.
+pub fn is_ooc(block: &JsonMap) -> bool {
+    block.get("kind").and_then(Json::as_str) == Some("ooc")
+}
+
+/// The player wrote out of character, and nothing shown in this turn has answered it.
+pub fn ooc_answer_is_owed(state: &ProviderTurnState) -> bool {
+    state.locals.ooc_ack_required && !state.locals.ooc_answer_shown
+}
+
+/// The words a Campaign File disposition gives the player.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Words {
+    None,
+    Scene,
+    SceneWithAnswer,
+    /// Only an out-of-character answer.
+    Answer,
+}
+
+impl Words {
+    /// The words of a disposition's selected blocks. Words that can't be read count as a scene.
+    fn of(supplied: bool, blocks: Option<&[JsonMap]>) -> Self {
+        let Some(blocks) = blocks.filter(|blocks| !blocks.is_empty()) else {
+            return if supplied { Self::Scene } else { Self::None };
+        };
+        match blocks.iter().filter(|block| is_ooc(block)).count() {
+            0 => Self::Scene,
+            answers if answers == blocks.len() => Self::Answer,
+            _ => Self::SceneWithAnswer,
+        }
+    }
+}
+
+/// What a disposition's words come to. There is one answer for each case, so a reply is never told
+/// both to give words and not to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WordsCheck {
+    Accepted,
+    /// The response answers nothing the player wrote out of character: it is refused until it does.
+    AnswerMissing,
+    /// The player has read the closing scene: nothing replaces it, and what may follow it isn't this.
+    SceneShown,
+}
+
+/// Before the closing scene is shown, the response has to answer the player's out-of-character
+/// message. After it, the disposition may always come without words; words are taken only when
+/// something is left to say: a passage about a change the rules refused, or an answer still owed.
+pub fn words_check(
+    closing_shown: bool,
+    refusal: ShownRefusal,
+    answer_owed: bool,
+    words: Words,
+) -> WordsCheck {
+    let answers = matches!(words, Words::Answer | Words::SceneWithAnswer);
+    if !closing_shown {
+        return if answer_owed && !answers { WordsCheck::AnswerMissing } else { WordsCheck::Accepted };
+    }
+    let may_follow = match words {
+        Words::None => true,
+        Words::Answer if answer_owed => true,
+        _ => refusal == ShownRefusal::Untold,
+    };
+    if may_follow {
+        WordsCheck::Accepted
+    } else {
+        WordsCheck::SceneShown
+    }
+}
+
+/// [`words_check`] of the disposition the turn is carrying out.
+pub fn disposition_words_check(state: &ProviderTurnState) -> WordsCheck {
+    let locals = &state.locals;
+    // After the closing scene only the call's own words count: a draft held before it was shown.
+    let words = if locals.closing_words_shown && !locals.revised_narration_supplied {
+        Words::None
+    } else {
+        Words::of(locals.revised_narration_supplied, locals.selected_raw_blocks.as_deref())
+    };
+    words_check(locals.closing_words_shown, locals.shown_refusal, ooc_answer_is_owed(state), words)
+}
+
 pub fn settled_disposition_still_owes_ooc_acknowledgement(state: &ProviderTurnState) -> bool {
     state.locals.ooc_ack_required
         && state.progress.campaign_file_disposition_in_exchange
@@ -236,4 +318,46 @@ pub fn round_is_at_player_boundary(state: &ProviderTurnState) -> bool {
 
 pub fn provisional_tool_prose_needs_review(state: &ProviderTurnState) -> bool {
     state.obligations.provisional_tool_prose_pending
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{words_check, ShownRefusal, Words, WordsCheck};
+    use crate::provider_turn::round::ResponseArgument;
+
+    /// No reply is left with every disposition refused, what each refusal asks for is accepted, and
+    /// the update's schema offers words exactly when some are accepted.
+    #[test]
+    fn a_disposition_is_never_refused_both_with_and_without_words() {
+        let all = [Words::None, Words::Scene, Words::SceneWithAnswer, Words::Answer];
+        for closing_shown in [false, true] {
+            for refusal in [ShownRefusal::None, ShownRefusal::Untold, ShownRefusal::Told] {
+                for answer_owed in [false, true] {
+                    let case = format!("shown {closing_shown}, {refusal:?}, owed {answer_owed}");
+                    let check = |words| words_check(closing_shown, refusal, answer_owed, words);
+                    let accepted = |words| check(words) == WordsCheck::Accepted;
+                    for words in all {
+                        match check(words) {
+                            WordsCheck::Accepted => {}
+                            WordsCheck::AnswerMissing => {
+                                assert!(!closing_shown && answer_owed, "{case}: {words:?}");
+                                assert!(
+                                    accepted(Words::Answer) && accepted(Words::SceneWithAnswer),
+                                    "{case}"
+                                );
+                            }
+                            WordsCheck::SceneShown => assert!(accepted(Words::None), "{case}: {words:?}"),
+                        }
+                    }
+                    assert!(all.into_iter().any(accepted), "{case}: nothing is accepted");
+                    let offered = ResponseArgument::after_the_scene(refusal, answer_owed);
+                    if closing_shown {
+                        assert!(accepted(Words::None), "{case}: the scene is told, so words are optional");
+                        assert_eq!(offered == ResponseArgument::FollowOn, accepted(Words::Scene), "{case}");
+                        assert_eq!(offered == ResponseArgument::Withheld, !accepted(Words::Answer), "{case}");
+                    }
+                }
+            }
+        }
+    }
 }

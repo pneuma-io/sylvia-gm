@@ -13,6 +13,13 @@ pub const HISTORY_REPAIRED: &str = "provider_history_repaired";
 /// Where coded warnings go: the owner's runtime log, set once at start-up.
 pub type WarningSink = Arc<dyn Fn(&str) + Send + Sync>;
 
+/// The runtime log's code for a reply told to its end that the owner refused to record as ended.
+pub const REPLY_NOT_ENDED: &str = "reply_not_ended";
+
+/// The runtime log's code for a reply that ended without an answer to the player's
+/// out-of-character message, asked for after its closing scene.
+pub const ANSWER_NOT_GIVEN: &str = "ooc_answer_not_given";
+
 static WARNING_SINK: OnceLock<WarningSink> = OnceLock::new();
 
 /// `logger.warning(message)` with no handler configured.
