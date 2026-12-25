@@ -83,8 +83,8 @@ member, byte and per-action execution limits are unchanged.
 
 `player_controls.preflight` may name up to four deterministic private tools, in order,
 under `player_action_preflight.v1`. They receive the action's matching parameters and
-run on disposable owner memory with the existing shared operation/depth budget. Context
-and derived state projections may refresh there; dice, spatial mutation, participant
+run on disposable owner memory with the existing shared operation/depth budget. Context,
+derived state projections and conditions may refresh there; dice, spatial mutation, participant
 mutation, publication and choice effects are rejected before execution. No preflight
 mutations reach campaign persistence. Availability and preview cards use player-known
 spatial facts and selected scalar results. SRD reuses its actual

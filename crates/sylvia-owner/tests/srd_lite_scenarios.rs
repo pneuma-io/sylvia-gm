@@ -3193,7 +3193,7 @@ impl NeriCast {
             "fog_cloud" => ("sorcerer", 1, "charisma"),
             "web" | "cloud_of_daggers" | "scorching_ray" => ("sorcerer", 3, "charisma"),
             "lightning_bolt" | "fireball" => ("sorcerer", 5, "charisma"),
-            "fly" | "vitriolic_sphere" | "ice_storm" => ("sorcerer", 7, "charisma"),
+            "fly" | "vitriolic_sphere" | "ice_storm" | "fire_shield" => ("sorcerer", 7, "charisma"),
             "freezing_sphere" => ("sorcerer", 11, "charisma"),
             "sunburst" => ("sorcerer", 15, "charisma"),
             _ => panic!("no class grants {spell} here"),
@@ -3536,6 +3536,27 @@ fn map_shillelagh_empowers_the_held_staff() {
     NeriCast::new("shillelagh", "cast-self", "cantrip", json!({}))
         .edit(holds_a_quarterstaff)
         .passes("map-cast-shillelagh", json!([card_row(3, "Neri Vale", json!("shillelagh: active"))]));
+}
+
+/// Neri casts on herself, then walks 10 feet on the map. The map's look at the route refused every
+/// step while such a spell lasted.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_caster_under_her_own_spell_walks_on_the_map() {
+    for (spell, slot, aim, edit) in [
+        ("shillelagh", "cantrip", json!({}), holds_a_quarterstaff as fn(&mut J)),
+        ("fire_shield", "spell_slot_4", json!({"actor_spell_choice": "warm"}), |_: &mut J| {}),
+    ] {
+        let neri = NeriCast::new(spell, "cast-self", slot, aim).edit(edit);
+        let walk = json!({"kind": "player_action", "confirm": true,
+            "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "move-walk"},
+            "selection": {"actor": "neri", "aim_point": [-10, 0, 0], "map_revision": 1},
+            "expect": [{"subject": "receipt", "path": ["status"], "equals": "committed"},
+                       {"subject": "state", "path": [LASTING, "spatial_scene", "entities", 0, "position"],
+                        "equals": [-10, 0, 0]}]});
+        let result = neri.play_steps(&format!("walks-under-{spell}"), vec![neri.commits(json!([])), walk]);
+        assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    }
 }
 
 /// Shillelagh needs a Club or Quarterstaff in hand; a dagger won't do.
