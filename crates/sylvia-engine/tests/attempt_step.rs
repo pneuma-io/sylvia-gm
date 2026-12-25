@@ -131,6 +131,8 @@ fn run_all(effects: Json, looks: Json, budget: &ExecutionBudget) -> (Option<Stri
         .expect("a cost");
     let mut dawn = tool("dawn", ring.clone());
     dawn.parameters = vec![input("who", "string")];
+    let mut wakes = tool("wakes", json!([{"call": "dawn", "params": {"who": "who"}}]));
+    wakes.parameters = vec![input("who", "string")];
     let mut doubtful = tool("doubtful", ring);
     doubtful.pre_conditions = Value::from_json(&json!([
         {"condition": "false", "error": "The gate is shut."},
@@ -153,7 +155,7 @@ fn run_all(effects: Json, looks: Json, budget: &ExecutionBudget) -> (Option<Stri
     let host = Host {
         tools: rules
             .into_iter()
-            .chain([counts, costs, dawn, doubtful, tires, tells, of_who("looks", looks)])
+            .chain([counts, costs, dawn, wakes, doubtful, tires, tells, of_who("looks", looks)])
             .map(|tool| (tool.name.clone(), tool))
             .collect(),
         ledger,
@@ -356,13 +358,47 @@ fn a_called_rules_cost_is_not_paid() {
     }
 }
 
-/// A turn begins for good, and what comes back with it can't be looked at first.
+/// A turn begins for good, and what comes back with it can't be looked at first: however deep the rule
+/// that begins it, the action fails, and nothing takes it for a refusal.
 #[test]
 fn no_turn_begins_inside() {
-    let (error, bridge) =
-        run(json!([{"attempt": {"do": [{"call": "dawn", "params": {"who": "'runner'"}}]}}]));
-    assert!(error.is_some_and(|error| error.contains("unavailable inside an attempt")));
-    assert!(changed(&bridge).is_empty());
+    let who = json!({"who": "'runner'"});
+    for rule in ["dawn", "wakes"] {
+        let (error, bridge) = run(json!([{"attempt": {
+            "do": [{"call": rule, "params": who}],
+            "on_refusal": [{"set": {"field": "state.bell", "value": "99"}}],
+        }}]));
+        assert!(error.is_some_and(|error| error.contains("unavailable inside an attempt")), "{rule}");
+        assert!(changed(&bridge).is_empty(), "{rule}: {:?}", changed(&bridge));
+    }
+}
+
+/// An action keeps the answers of 128 map questions, those of its attempts among them. One more fails it.
+#[test]
+fn an_action_asks_the_map_so_many_questions() {
+    for (questions, fails) in [(128, false), (129, true)] {
+        let places: Vec<f64> = (0..questions).map(|place| 3.0 + f64::from(place) / 10.0).collect();
+        let sweep = json!({
+            "spatial_query": {
+                "scene": "state.scene", "operation": "sweep",
+                "query": {"map_id": "field", "moving_entity_id": "runner", "destination": "{_there}"},
+            },
+            "store_as": "_way",
+        });
+        let (error, bridge) = run(json!([
+            {"set": {"field": "_places", "value": places}},
+            {"for_each": {"collection": "_places", "as": "_place", "do": [
+                {"set": {"field": "_there", "value": ["_place", 2.5, 0.0]}},
+                {"attempt": {"do": [sweep], "on_refusal": [{"set": {"field": "state.bell", "value": "99"}}]}},
+            ]}},
+        ]));
+        assert_eq!(bridge.spatial().evidence().len(), 128);
+        match error {
+            Some(error) => assert!(fails && error.contains("exceeds the action limit"), "{error}"),
+            None => assert!(!fails),
+        }
+        assert!(changed(&bridge).is_empty(), "no refusal");
+    }
 }
 
 #[test]

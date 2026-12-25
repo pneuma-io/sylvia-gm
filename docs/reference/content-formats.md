@@ -140,8 +140,9 @@ the steps of `on_refusal` run. `on_refusal` is optional.
 A mistake in the ruleset, a wrong input among them, fails the action as anywhere else, and so does a
 rule whose one condition refuses while another couldn't be worked out. A called rule's cost is neither
 checked nor paid, as in any call, and a rule that begins a turn or ends a fight can't be called there.
-The steps and their map questions count towards the action's limits all the same, so try a fixed,
-small number of times.
+The steps and their map questions count towards the action's limits all the same, and an action that
+goes past one fails: an action keeps the answers of 128 map questions. So try a fixed, small number of
+times.
 
 The runtime admission and Lite builder limits are 501,000 structural nodes. The additional
 1,000 nodes accommodate route declarations above the retained 499,980-node package; depth,
