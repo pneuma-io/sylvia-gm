@@ -119,6 +119,7 @@ fn spatial_query_fields(operation: &str) -> Option<&'static [&'static str]> {
             "max_steps",
         ],
         "crossed_zones" => &["map_id", "path", "max_crossings"],
+        "crossed_terrain" => &["map_id", "start", "end"],
         "area" => &["map_id", "shape", "include", "max_results"],
         _ => return None,
     })
@@ -373,6 +374,13 @@ pub(super) fn validate_spatial_query_effect(
                     });
                 if !ok {
                     errors.push(format!("{label} {name} must be a finite valid radius or a template"));
+                }
+            }
+        }
+        "crossed_terrain" => {
+            for name in ["start", "end"] {
+                if !coordinate(q(name), 3, false) {
+                    errors.push(format!("{label} {name} must contain three coordinates"));
                 }
             }
         }

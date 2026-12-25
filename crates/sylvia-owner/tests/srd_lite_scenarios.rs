@@ -3777,12 +3777,17 @@ fn a_move_over_the_maps_difficult_squares_costs_double() {
             ], json!([committed(1)])),
             walk(17.5, true, json!([
                 {"subject": "receipt", "path": ["map_preview", "path_cost"], "equals": 27.5}])),
+            json!({"kind": "action_sequence",
+                   "steps": [{"step_id": "too-far",
+                              "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "move-walk"},
+                              "selection": {"map_revision": 1, "actor": "neri", "aim_point": [22.5, 2.5, 0]}}],
+                   "expect": [{"subject": "receipt", "path": ["steps", 0, "error"], "equals":
+                               "The creature does not have enough movement remaining."}]}),
             walk(17.5, false, json!([
                 {"subject": "receipt", "path": ["status"], "equals": "committed"},
                 {"subject": "state", "path": [ENTITIES, "neri", "movement_remaining"], "equals": 2.5}]))
         ]
     }));
-    println!("RUBBLE {}", serde_json::to_string(&result).unwrap());
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 

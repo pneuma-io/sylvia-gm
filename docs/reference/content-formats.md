@@ -33,6 +33,11 @@ body-face contact are clear. Vertical relevance uses the existing physical base 
 height. It uses the shared engine's 1e-12 numerical tolerance, not a sampled physics loop.
 Packages require `spatial_circle_overlap.v1` to consume it.
 An optional `origin` prices or checks a later segment without relocating the mover.
+The neutral `crossed_terrain` query takes a `start` and an `end` and returns the `pieces` of that line in
+squares with a cost of their own (the scene's `terrain`), in order: `entry` and `exit` as shares of the
+line, and the `cost`. A square counts on its own layer only. Its edge belongs to it, and where two squares
+share the line the dearer counts. SRD Lite takes a cost above 1 as Difficult Terrain for a creature that
+walks or swims there.
 Within an action, an identical explicit-origin overlap can reuse its first proof when
 the fixed position and both body heights are unchanged. Current body admission runs
 before reuse, and the result retains the original snapshot identity. Default-origin

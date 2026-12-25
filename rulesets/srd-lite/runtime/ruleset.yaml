@@ -130529,6 +130529,45 @@ tools:
                   t: _segment_exit
                   turn: -1
                   counts: _route_zone_counts
+    - condition: lasting_state.spatial_scene.terrain != null and len(lasting_state.spatial_scene.terrain) >
+        0 and (movement_mode == 'walk' or movement_mode == 'swim' or movement_mode == 'liquid_surface') and
+        plane != 'ethereal' and ignore_ground_environments != true
+      on_true:
+      - spatial_query:
+          scene: state.spatial_scene
+          operation: crossed_terrain
+          query:
+            map_id: '{lasting_state.spatial_scene.map.id}'
+            start: '{start}'
+            end: '{end}'
+        store_as: _route_ground
+      - set:
+          field: _route_ground_pieces
+          value: _route_ground.pieces
+      - set:
+          field: _route_zone_counts
+          value:
+            plants: 0
+            growth: 0
+            other: 1
+      - for_each:
+          collection: _route_ground_pieces
+          as: _route_ground_piece
+          do:
+          - condition: _route_ground_piece.cost > 1
+            on_true:
+            - list_push:
+                list: _route_cuts
+                value:
+                  t: _route_ground_piece.entry
+                  turn: 1
+                  counts: _route_zone_counts
+            - list_push:
+                list: _route_cuts
+                value:
+                  t: _route_ground_piece.exit
+                  turn: -1
+                  counts: _route_zone_counts
     - set:
         field: _route_minor_intervals
         value: []
