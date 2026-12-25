@@ -288,6 +288,21 @@ test('a control a queued step brings back is open, stays in its place and can be
   assert.deepEqual(JSON.parse(JSON.stringify(composed)), [['hoist', 'reload']]);
 });
 
+test('while a reply runs, the panels say whose turn is being played, not that the press is still being sent', () => {
+  const { api, sheet, answer, action, projection } = setup();
+  const reason = () => api.panelActionBlockedReason(sheet, action('vent'), 'hero');
+  answer([{ action: 'vent' }]);
+  Object.assign(api.state, { view: 'session', panelIntentPending: { campaignId: projection.campaign_id, sessionId: 'gm' } });
+  const activity = api.ensureSessionActivity({ sessionId: 'gm', sessionRole: 'dm', campaignId: projection.campaign_id });
+  assert.equal(reason(), 'Sending your last action…', 'until it is saved');
+  activity.phase = 'working';
+  assert.equal(reason(), 'Sylvia is responding. Actions return when the reply ends.');
+  const encounter = projection.surfaces.find((/** @type {any} */ item) => item.renderer === 'encounter').data;
+  Object.assign(encounter.combat, { encounter_active: true, current_actor: 'stoker', active_actor: 'stoker' });
+  encounter.participants = [{ id: 'stoker', data: { name: 'The Stoker' } }];
+  assert.equal(reason(), 'It’s The Stoker’s turn. Your actions return on your turn.');
+});
+
 test('a panel window opens the controls the main window opens while steps are queued', () => {
   const main = setup();
   MAP_ID = main.map.id;

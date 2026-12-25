@@ -544,7 +544,8 @@
       }</div>
       ${fightOver ? '<p class="sequence-stale" role="status">The fight is over, so these queued actions can’t run.</p>' : ''}
       <ol class="sequence-cards" aria-label="Actions in execution order" ${rows ? 'tabindex="0"' : ''}>${rows}</ol>
-      ${explanation(showQueueReason ? queueReason : '', gmDecision ? 'Waiting for the GM' : queue?.status === 'paused' ? 'Resolve the decision to continue' : 'Review the stopped queue')}
+      ${showQueueReason && gmDecision ? `<p class="sequence-waiting" role="status">${escapeHtml(queueReason)}</p>` : ''}
+      ${explanation(showQueueReason && !gmDecision ? queueReason : '', queue?.status === 'paused' ? 'Resolve the decision to continue' : 'Review the stopped queue')}
       ${
         steps.some((step) => step.status === 'pending') && ['failed', 'paused', 'stale'].includes(queue?.status)
           ? `<button type="button" class="sequence-review btn btn-secondary btn-sm" data-sequence-reconfirm ${busy ? 'disabled' : ''}>Review remaining actions</button>`
@@ -1114,6 +1115,7 @@
   // ---- Public API ----
   window.SylviaActionQueue = {
     appendQueuedAction,
+    decisionPause,
     nativePanelProjection,
     queueOperation,
     queueProjection,
