@@ -124,7 +124,12 @@ fn catalogue_matches_python_bytes() {
     let hashes = catalogue["definition_sha256"].as_object().unwrap();
     assert_eq!(hashes.len(), 24);
     // Definitions changed on purpose since Python recorded them (docs/rust-port/differences.md).
-    const CHANGED: [(&str, &str, &str); 6] = [
+    const CHANGED: [(&str, &str, &str); 7] = [
+        (
+            "result_card",
+            "88f20e4c2bdf8a6d1c10b27f141edcf11dc0fb512b07920ec8192616ddf4605f",
+            "a card holds 24 summary rows (docs/rust-port/differences/a-card-holds-24-rows.md)",
+        ),
         (
             "character_profile_v2",
             "3f6a516b24eefc1f312a24008d53cb1a73ab208175ea9085753bcde73cf20c93",

@@ -4,6 +4,7 @@
 //! error type stands for them. The inputs are JSON (the mechanic's parameters and its JSON-safe
 //! public context), where no type errors can arise.
 
+use crate::result_card_admission::row_limit;
 use sylvia_base::text::strip;
 use sylvia_base::{json, Json, JsonMap};
 use sylvia_domain::authority::canonical_payload_is_safe;
@@ -289,11 +290,11 @@ pub fn project_result_card(
         card.insert("version".into(), Json::from(1));
         card.insert(
             "summary".into(),
-            Json::Array(rows(declaration.get("summary").unwrap_or(&empty), &values, 16)?),
+            Json::Array(rows(declaration.get("summary").unwrap_or(&empty), &values, row_limit("summary"))?),
         );
         card.insert(
             "details".into(),
-            Json::Array(rows(declaration.get("details").unwrap_or(&empty), &values, 128)?),
+            Json::Array(rows(declaration.get("details").unwrap_or(&empty), &values, row_limit("details"))?),
         );
         for key in ["title", "subtitle"] {
             if let Some(source) = declaration.get(key) {
@@ -306,7 +307,7 @@ pub fn project_result_card(
             }
         }
         if let Some(raw) = declaration.get("equations") {
-            let featured = rows(raw, &values, 16)?;
+            let featured = rows(raw, &values, row_limit("equations"))?;
             if featured.iter().any(|row| !matches!(row, Json::Object(row) if row.contains_key("equation"))) {
                 return Err(Invalid);
             }

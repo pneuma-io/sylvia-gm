@@ -58,7 +58,7 @@
     "oneOf": [
      {
       "type": "array",
-      "maxItems": 16,
+      "maxItems": 24,
       "items": {
        "$ref": "#/$defs/row"
       }
@@ -334,7 +334,7 @@
   ]
  },
  "notes": [
-  "summary and details may be authored row lists or one public path to recorded rows (at most 16 summary or 128 detail rows). Recorded rows contain literal scalar/list values, never further value references. Labels, length limits and escaping are unchanged, and the resolved rows are saved with the result. A row may include a recorded equation for a named recipient or damage component; equations in referenced rows contain literal numbers, never new references.",
+  "summary and details may be authored row lists or one public path to recorded rows (at most 24 summary or 128 detail rows). Recorded rows contain literal scalar/list values, never further value references. Labels, length limits and escaping are unchanged, and the resolved rows are saved with the result. A row may include a recorded equation for a named recipient or damage component; equations in referenced rows contain literal numbers, never new references.",
   "title may be text or a public value reference; subtitle is optional resolved text. An optional equation declares die_sides (a literal or recorded public value reference) plus recorded numeric roll, modifier and total values. The renderer does not calculate them. An equation marked optional is absent when its values are unavailable, such as an automatic outcome without a roll. Optional rolls holds one to 64 recorded die faces for a pool; roll remains its recorded subtotal and total remains authoritative, without frontend arithmetic. Optional equations declares at most 16 labelled equation rows shown initially; summary and details still select their own content independently.",
   "footprint selects inline or compact presentation; omitted footprint uses compact. details_label optionally names the closed detail expander. A row with omit_zero true is omitted only when its resolved value is numeric zero, not false or a string. These presentation choices and resolved values are saved with the result.",
   "At least one of title, resolved summary rows, resolved detail rows or actions must be nonempty. An empty or invalid declaration produces the generic operation card and never changes the mechanic's committed outcome.",
