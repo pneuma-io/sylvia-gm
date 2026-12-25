@@ -707,6 +707,18 @@ the record, any field counts. A list with one such item counts as a whole. A nam
 since, by any step, is good, and so is a list that a loop's own body has emptied before anything reads it. A `{name}` with no value in a log line, a narration, a question or
 an error's words is told but refuses nothing.
 
+A call may ask the rule it calls for one of that rule's names (`export_context`). When the called rule
+went a way that never set the name, it comes back empty, and that is a value that couldn't be worked out
+like any other: recorded with both rules' names, and it refuses a `failed_values: refuse` action once
+something reads it. When a name may rightly be left unset, set it to `null` at the start of the called
+rule. The Ruleset check warns when nothing in the called rule ever sets the name. Here a crossing asks
+for the toll, which `take_toll` sets only for a passenger who pays:
+
+```yaml
+call: take_toll
+export_context: {_paid: _toll}
+```
+
 A character's creation rules can't declare it. A value they can't work out is null, and the character is
 refused only if a `require` then fails. The player reads that requirement's own sentence, and the
 refusal's diagnostic names the value in `actual`. When no `require` fails the character is made. A

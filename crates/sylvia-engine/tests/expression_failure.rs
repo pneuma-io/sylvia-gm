@@ -279,6 +279,38 @@ fn a_gap_nothing_reads_refuses_no_action() {
     refused(json!({"hail": strict(json!([call, set("state.berth", "_theirs")])), "moor": moor}), read);
 }
 
+/// A called rule that goes a way which never sets a name its caller asks for hands back nothing. The
+/// action goes on, the record names both rules, and a strict action is refused once a step reads it.
+#[test]
+fn a_name_handed_back_but_never_set_is_empty_and_recorded() {
+    let moor = json!({"parameters": [{"name": "ship"}], "effects": [
+        {"condition": "ship == 'Heron'", "on_true": [set("_berth", "3")]},
+    ]});
+    let harbour = |ship: &str, declared: &str, read: &str| {
+        let call = json!({"call": "moor", "params": {"ship": ship}, "export_context": {"_theirs": "_berth"}});
+        json!({
+            "hail": {"failed_values": declared, "parameters": [{"name": "mood"}],
+                "effects": [call, set("state.berth", read), set("_out", "mood")]},
+            "moor": moor,
+        })
+    };
+    let recorded = |(result, failed): (ToolResult, Vec<FailedValue>)| {
+        assert_eq!(out(&result), Value::str("calm"));
+        let [only] = &failed[..] else { panic!("one gap, not {failed:?}") };
+        assert_eq!((only.rule.as_str(), only.value.as_str()), ("hail", "_berth"));
+        assert_eq!(only.reason, "'moor' never set it");
+        assert!(!only.felt, "it went into one of the action's own names");
+    };
+    recorded(run_all(harbour("Gull", "", "_theirs")));
+    // The name was set on the way this ship takes.
+    let (result, failed) = run_all(harbour("Heron", "refuse", "_theirs"));
+    assert_eq!((out(&result), failed), (Value::str("calm"), Vec::new()));
+    // A strict action goes ahead while nothing reads the name, or the reader says what stands in for it.
+    recorded(run_all(harbour("Gull", "refuse", "mood")));
+    recorded(run_all(harbour("Gull", "refuse", "value_or(_theirs, 0)")));
+    refused(harbour("Gull", "refuse", "_theirs"), "_berth");
+}
+
 /// Whatever step or formula reads a failed value, a strict action saves nothing made of it.
 #[test]
 fn every_kind_of_read_refuses_a_strict_action() {

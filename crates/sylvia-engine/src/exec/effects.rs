@@ -869,14 +869,13 @@ fn handle_nested_call(
                         "Nested context exports require private context-variable names",
                     ));
                 }
-                let Some(value) = result.context.get(&**source) else {
-                    return Err(ExecError::effect(
-                        "call",
-                        format!("Nested tool context does not contain '{source}'"),
-                    ));
-                };
-                ctx.give(destination.clone(), super::context::deep_copy(value));
-                ctx.hand_over(&left_empty, source, destination);
+                match result.context.get(&**source) {
+                    Some(value) => {
+                        ctx.give(destination.clone(), super::context::deep_copy(value));
+                        ctx.hand_over(&left_empty, source, destination);
+                    }
+                    None => ctx.give_unset(destination, source, &tool_name),
+                }
             }
         }
     }
