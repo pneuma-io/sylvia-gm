@@ -311,6 +311,90 @@ fn a_bet_is_asked_about() -> J {
     a_bet_is_asked_about_with(3)
 }
 
+/// The player types instead of clicking, and the Game Master only answers.
+fn typed_and_nothing_saved() -> J {
+    json!({"kind": "gm_turn", "message": "OOC: what happens if I double it?",
+     "replies": [says("The stake is doubled.")], "expect": [coins(3)]})
+}
+
+/// The bet's answer is accepted: its coin is spent once, and the die the player saw is the one kept.
+fn answer_accepted(option: &str) -> J {
+    json!({"kind": "resolve_choice", "option": option, "expect": [
+        receipt(json!(["status"]), json!("committed")), coins(2), state("shown", 4)]})
+}
+
+/// The player types before answering and the Game Master saves notes, twice in a row. The question is
+/// still open, on its own page card, after Sylvia is closed and opened again too, and either answer
+/// is accepted and paid for once. With the old check (nothing at all may have been saved since the
+/// question) every answer here is refused with `stale_revision`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_question_can_still_be_answered_after_typed_messages_and_notes() {
+    let four = json!({"sides": 6, "value": 4});
+    for option in ["keep", "double"] {
+        let result = play(
+            &format!("typed-then-{option}"),
+            json!([four, four, four, four]),
+            json!([
+                a_bet_is_asked_about(),
+                typed_beside_the_question("a table", json!([coins(3),
+                    {"subject": "tool_results", "path": [0, "result", "status"], "equals": "campaign_file_updated"}])),
+                typed_and_nothing_saved(),
+                typed_beside_the_question("a door", json!([coins(3)])),
+                {"kind": "reopen"},
+                answer_accepted(option),
+                {"kind": "reopen"},
+                a_bet_is_asked_about_with(2),
+                {"kind": "resolve_choice", "option": "keep", "expect": [coins(1)]},
+            ]),
+        )
+        .await;
+        assert_eq!(result["status"], "passed", "{option}: {result:#}");
+    }
+}
+
+/// An offer in the middle of an action, answered after a note: the next question comes, a note is
+/// saved beside that one too, and the whole action is settled once.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_note_beside_each_of_two_questions_loses_neither() {
+    let note = |sees| typed_beside_the_question(sees, json!([state("health", 10)]));
+    let result = play(
+        "note-beside-each",
+        json!([]),
+        json!([
+            a_blow_is_asked_about("enemy_strikes"),
+            note("a chair"),
+            {"kind": "resolve_choice", "option": "guard",
+             "expect": [receipt(json!(["choice", "choice_id"]), json!("hit-back"))]},
+            note("a lamp"),
+            {"kind": "resolve_choice", "option": "throw",
+             "expect": [state("health", 9), state("guards", 0), state("stones", 0)]},
+        ]),
+    )
+    .await;
+    assert_eq!(result["status"], "passed", "{result:#}");
+}
+
+/// The rules come to a different question than the one on the card (here the die they roll again is
+/// not the one the player saw). Every answer is refused, nothing is spent, and setting the question
+/// aside is the way out. No dice are shown as dropped, because these are not the ones asked about.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_answer_to_a_question_the_rules_no_longer_ask_is_refused() {
+    let (four, five) = (json!({"sides": 6, "value": 4}), json!({"sides": 6, "value": 5}));
+    let result = play(
+        "question-changed",
+        json!([four, five, five, five]),
+        json!([
+            a_bet_is_asked_about(),
+            typed_beside_the_question("a table", json!([coins(3)])),
+            answer_refused("keep", "mechanics_choice_resolution_failed"),
+            {"kind": "set_choice_aside", "expect": [
+                coins(3), receipt(json!(["result", "set_aside", "action"]), json!("dropped"))]},
+        ]),
+    )
+    .await;
+    assert_eq!(result["status"], "passed", "{result:#}");
+}
+
 /// The receipt of the action whose question was set aside.
 fn receipt(path: J, value: J) -> J {
     json!({"subject": "receipt", "path": path, "equals": value})

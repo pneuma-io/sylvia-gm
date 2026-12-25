@@ -216,8 +216,12 @@ fn resolution_on(
         return Ok(Resolution::Replay(receipt_from(campaign_id, &action)?));
     }
     let stored = reserved_on(connection, command)?;
-    let matches = stored.basis_revision == command.expected_revision
-        && same_action(&stored, command)
+    let matches = crate::mechanics_choices::answers_still_fit(
+        connection,
+        campaign_id,
+        stored.basis_revision,
+        command.expected_revision,
+    )? && same_action(&stored, command)
         && stored.choice == resolution.expected_request
         && stored.prior_answers == resolution.prior_answers
         && stored.choice.choice_id == resolution.choice_id

@@ -204,7 +204,7 @@ fn declined(
         let package = locked_package(&pending.package_id, &basis.package_lock)?;
         if package.version() != pending.package_version
             || package.sha256() != pending.package_sha256
-            || basis.campaign.revision != pending.basis_revision
+            || !store.question_still_fits(pending, basis.campaign.revision)?
         {
             return Err(refused::<sylvia_domain::DomainError>(
                 "StaleRevision",

@@ -836,13 +836,17 @@ pub async fn resolve_mechanics_choice(
         let (campaign_id, turn_id) = (pending.campaign_id.clone(), pending.turn_id.clone());
         store.call(move |store| store.action_basis(&campaign_id, &turn_id)).await?
     };
+    let fits = {
+        let (pending, revision) = (pending.clone(), basis.campaign.revision);
+        store.call(move |store| store.question_still_fits(&pending, revision)).await?
+    };
     let package = locked_package(&pending.package_id, &basis.package_lock)?;
-    if package.version() != pending.package_version
+    if !fits
+        || package.version() != pending.package_version
         || package.sha256() != pending.package_sha256
-        || basis.campaign.revision != pending.basis_revision
         || basis.campaign.writer != pending.writer
     {
-        return Err(refused("StaleRevision", "stale_revision", "Mechanics choice basis has drifted"));
+        return Err(refused("StaleRevision", "stale_revision", QUESTION_OUT_OF_DATE));
     }
     let synthetic = continued(&pending, &command.owner_id, basis.campaign.revision);
     admit(&synthetic, &basis.campaign, basis.turn_status)?;
@@ -916,6 +920,16 @@ fn continued(pending: &PendingMechanicsAction, owner_id: &str, revision: i64) ->
 /// What the player reads after "Your choice was not applied: " when no rule gave a reason.
 const CHOICE_NOT_CARRIED_OUT: &str =
     "Sylvia could not carry it out, so nothing changed and the choice is still open";
+
+/// The same, once something other than a note was saved since the question was asked.
+const QUESTION_OUT_OF_DATE: &str =
+    "The game has changed since this question was asked, so no answer fits it any \
+     more. Set the question aside to go on";
+
+/// The same, when the rules come to a different question than the one on the card.
+const QUESTION_CHANGED: &str =
+    "The rules no longer ask this question the same way, so no answer fits it any more. \
+     Nothing changed. Set the question aside to go on";
 
 /// The pending action's tool and what it runs on, with `resolution` as the answers it gets.
 struct Resumed {
@@ -999,7 +1013,11 @@ fn resolve_on(
             let reason = error.mechanics().and_then(|details| details.refusal_reasons.first());
             return Err(reason.map_or_else(failed, |reason| refused_as(reason.trim_end_matches('.'))));
         }
-        Err(MechanicFailure::Failed { .. }) => return Err(failed()),
+        Err(MechanicFailure::Failed { .. }) => {
+            let before = MechanicContext { choice_resolution: earlier_answers(pending), ..context };
+            let asked_again = tool.execute.dice_before(&before, &pending.choice).is_some();
+            return Err(if asked_again { failed() } else { refused_as(QUESTION_CHANGED) });
+        }
     };
     if owned_outcome(&outcome).is_err() || !mechanic_outcome_is_safe(&outcome) {
         return Err(failed());
