@@ -187,6 +187,17 @@ test('detached and main selections share one queue; moved panels cannot submit',
   assert.equal(h.executions.length,0);assert.equal(h.responses.length,0);
   await assert.rejects(h.api.dispatchPanelWindowRequest('queue_panel_action',{...command,surface_id:'foreign'},scope),/panel|moved/i);
 });
+test('an action answered in its own detached window runs from the main window without a second question',async()=>{
+  const h=harness(),scope={campaign_id:'campaign',session_id:'gm',current:()=>true,owns:id=>id==='map'};
+  h.api.state.panelProjection.surfaces[0].actions.push({id:'rest',label:'Long Rest',available:true,response_policy:'automatic',cost:{when:'outside_combat'}});
+  const command={campaign_id:'campaign',session_id:'gm',surface_id:'map',panel_action_id:'rest',operation_id:'detached',selection:null};
+  // This page has no dialog to open, so a question here would fail the request.
+  await assert.rejects(h.api.dispatchPanelWindowRequest('queue_panel_action',{...command,operation_id:'unanswered'},scope));
+  assert.equal(h.executions.length,0,'nothing runs unanswered');
+  h.setSaved(null);
+  await h.api.dispatchPanelWindowRequest('queue_panel_action',{...command,asked:true},scope);
+  assert.equal(h.executions.length,1);
+});
 test('detached ownership is rechecked when an accepted request reaches the lane',async()=>{
   const h=harness(),gate=defer(),snapshot=h.api.state.bridge.snapshot;let owned=true;
   h.api.state.bridge.snapshot=async()=>{await gate.promise;return snapshot();};

@@ -15,6 +15,7 @@
   } = window.SylviaSessionActivity;
   const {
     ACTION_QUEUE_PANEL_ID,
+    askInApp,
     existingPanelHost,
     gamePanels,
     panelActionAvailable,
@@ -720,6 +721,82 @@
     refreshQueuePresentation();
     return result;
   }
+  // The steps the player has said yes to: a run the rules paused carries on without asking again.
+  /** @type {Set<string>} */
+  const askedSteps = new Set();
+  // How every control's operation id (queueOperation) begins.
+  const QUEUE_CONTROL = '["queue-control"';
+  /**
+   * An action the rules offer only outside a fight that also runs the moment it is pressed changes the story for
+   * everyone with no way back, such as hours that pass. It asks first. An End turn runs at once too, in a fight.
+   * @param {PanelAction | null | undefined} action
+   */
+  function actionAsksFirst(action) {
+    return action?.response_policy === 'automatic' && action.cost?.when === 'outside_combat';
+  }
+  /**
+   * The question before such an action, in the rules' own words where they have some. An action whose rules need no
+   * confirmation runs without it.
+   * @param {PanelAction} action @param {JsonRecord | null} proposal  what the rules answered about it
+   * @returns {Promise<boolean>}
+   */
+  async function askAboutAction(action, proposal) {
+    if (proposal?.confirmation_required === false) return true;
+    const effect = proposal?.preview?.subtitle;
+    const name = action.label || panelIdentifierLabel(action.id);
+    const message =
+      typeof effect === 'string' && effect
+        ? `${effect} This can’t be undone.`
+        : 'This happens at once for the whole party and can’t be undone.';
+    return Boolean(await askInApp({ title: name, message, confirmLabel: name }));
+  }
+  /**
+   * The same question, once the rules have answered about the action where it stands.
+   * @param {PanelAction} action
+   * @param {{ campaignId: string, sessionId: string, surfaceId: string, operationId: string, selection: unknown }} request
+   * @returns {Promise<boolean>}
+   */
+  async function askBeforeAction(action, { campaignId, sessionId, surfaceId, operationId, selection }) {
+    /** @type {JsonRecord | null} */
+    let proposal = null;
+    try {
+      const { revision } = await state.bridge.snapshot(campaignId);
+      proposal = await state.bridge.preview_panel_action({
+        campaign_id: campaignId,
+        session_id: sessionId,
+        surface_id: surfaceId,
+        panel_action_id: action.id,
+        operation_id: operationId,
+        expected_revision: revision,
+        selection,
+      });
+    } catch {
+      // The question matters more than its details: it is asked without them.
+    }
+    return askAboutAction(action, proposal);
+  }
+  /** Whether the player said yes to every waiting step that asks first. @param {QueueContext} context @param {ActionQueue} queue */
+  async function waitingStepsAnswered(context, queue) {
+    for (const step of queue.steps) {
+      if (step.status !== 'pending' || step.source?.kind !== 'panel' || askedSteps.has(step.step_id)) continue;
+      const surface = state.panelProjection?.surfaces?.find(
+        (/** @type {PanelSurface} */ entry) => entry.id === step.source.surface_id,
+      );
+      const action = surface?.actions?.find((/** @type {PanelAction} */ entry) => entry.id === step.source.action_id);
+      if (!actionAsksFirst(action)) continue;
+      const { campaignId, sessionId } = context;
+      const request = {
+        campaignId,
+        sessionId,
+        surfaceId: surface.id,
+        operationId: step.step_id,
+        selection: step.selection,
+      };
+      if (!(await askBeforeAction(action, request))) return false;
+      askedSteps.add(step.step_id);
+    }
+    return true;
+  }
   /** @param {QueueContext} context @param {ActionQueue | null} queue @returns {Promise<ActionQueue | null>} */
   async function executeQueuedActions(
     context,
@@ -730,6 +807,13 @@
     const committedBefore = queue.steps.filter((step) => step.status === 'committed').length;
     if (!['ready', 'running'].includes(queue.status))
       throw new Error('Review the stopped sequence and resolve its saved decision before executing.');
+    context.check();
+    if (!(await waitingStepsAnswered(context, queue))) {
+      // Nothing changed, so the next Execute is a new press, not this one repeated.
+      const { operations } = sequenceLane(context);
+      for (const id of operations.keys()) if (id.startsWith(QUEUE_CONTROL)) operations.delete(id);
+      return queue;
+    }
     context.check();
     /** @type {ActionQueue} */
     const result = await state.bridge.execute_action_sequence({
@@ -932,9 +1016,13 @@
     }
     return finished;
   }
-  /** @param {{ operation_id: string, source: unknown, selection: unknown }} command */
-  async function appendQueuedAction(command, { flush = false, current = () => true } = {}) {
+  /**
+   * `asked`: the player has already said yes to this action where they pressed it.
+   * @param {{ operation_id: string, source: unknown, selection: unknown }} command
+   */
+  async function appendQueuedAction(command, { flush = false, current = () => true, asked = false } = {}) {
     const context = queueContext(current);
+    if (asked) askedSteps.add(command.operation_id);
     return inSequenceLane(
       context,
       async () => {
@@ -1113,7 +1201,10 @@
 
   // ---- Public API ----
   window.SylviaActionQueue = {
+    actionAsksFirst,
     appendQueuedAction,
+    askAboutAction,
+    askBeforeAction,
     nativePanelProjection,
     queueOperation,
     queueProjection,

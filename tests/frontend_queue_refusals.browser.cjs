@@ -15,8 +15,9 @@ const SHEET = 'dnd-character';
 
 // refuse: { [action_id]: reason } for the owner's run; unavailable: { [action_id]: reason } for its checks;
 // options: its answers for the hero's controls, the map's unless they name a surface; note: why this host has no Game Master;
-// closed: why its answers say no control can be used at this moment; actor: who the map acts for.
-async function open(browser, { queued = [], refuse = {}, unavailable = {}, options = null, projection = fixture, note = null, closed = null, actor = 'hero' } = {}) {
+// closed: why its answers say no control can be used at this moment; actor: who the map acts for;
+// proposal: what the owner answers about an action before it runs, null when it can't; queueOff: a session with no queue.
+async function open(browser, { queued = [], refuse = {}, unavailable = {}, options = null, projection = fixture, note = null, closed = null, actor = 'hero', proposal = null, queueOff = false } = {}) {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   loadTolerant(page);
   const errors = [];
@@ -32,14 +33,14 @@ async function open(browser, { queued = [], refuse = {}, unavailable = {}, optio
       : name.endsWith('.png') ? 'image/png' : name.endsWith('.svg') ? 'image/svg+xml' : 'text/html' });
   });
   await page.goto('https://sylvia-refusals.test/app.html');
-  await page.evaluate(({ projection, queued, refuse, unavailable, options, note, closed, actor, MAP }) => {
+  await page.evaluate(({ projection, queued, refuse, unavailable, options, note, closed, actor, MAP, proposal, queueOff }) => {
     const api = window.refusalQA;
     const plain = (value) => JSON.parse(JSON.stringify(value));
-    const calls = window.refusalCalls = { compose: [], execute: [], submitted: [] };
+    const calls = window.refusalCalls = { compose: [], execute: [], submitted: [], previews: [], direct: [] };
     document.getElementById('connecting-overlay').classList.add('hidden');
     document.getElementById('session-frame').style.display = 'flex';
-    const map = projection.surfaces.find((item) => item.id === MAP);
-    const actionOf = (step) => map.actions.find((action) => action.id === step.source.action_id);
+    const actionOf = (step) => projection.surfaces.flatMap((item) => item.actions || [])
+      .find((action) => action.id === step.source.action_id);
     const shape = (step) => ({ ...plain(step), label: actionOf(step)?.label || step.source.action_id, status: 'pending',
       actor: 'hero', actor_name: 'Lite caster', response_policy: actionOf(step)?.response_policy || 'on_request' });
     let saved = { campaign_id: projection.campaign_id, session_id: 'refusal-gm', sequence_id: 'q', version: 1, status: 'ready',
@@ -76,7 +77,14 @@ async function open(browser, { queued = [], refuse = {}, unavailable = {}, optio
         player_action_availability: async (command) => ({ campaign_id: projection.campaign_id, revision: command.expected_revision,
           results: command.requests.map((request) => unavailable[request.source.action_id]
             ? { available: false, reason: unavailable[request.source.action_id] } : { available: true }) }),
+        preview_panel_action: async (command) => {
+          calls.previews.push(plain(command));
+          if (!proposal) throw new Error('synthetic refusal');
+          return { confirmation: 'consent', confirmation_required: true, ...proposal };
+        },
+        execute_panel_action: async (command) => { calls.direct.push(plain(command)); return { status: 'committed' }; },
       } });
+    if (queueOff) delete api.state.bridge.compose_action_sequence;
     if (note) api.state.applicationInfo = { ...api.state.applicationInfo, no_game_master_note: note };
     const answers = (options || []).map((item) => ({ surface: MAP, granted: true, asks_gm: false, cost_declared: true, available: true, ...item }));
     // The owner answers a control no character is bound to once, for all of them.
@@ -91,12 +99,12 @@ async function open(browser, { queued = [], refuse = {}, unavailable = {}, optio
     api.updateTacticalSelection(api.state.panelProjection.surfaces.find((item) => item.id === MAP), { actor });
     api.renderRulesetPanelProjection(api.state.panelProjection);
     api.renderSidebarState();
-  }, { projection, queued, refuse, unavailable, options, note, closed, actor, MAP });
+  }, { projection, queued, refuse, unavailable, options, note, closed, actor, MAP, proposal, queueOff });
   return { page, errors };
 }
 const launch = () => chromium.launch({ headless: true, args: ['--disable-gpu'],
   channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
-const step = (id, action, selection = {}) => ({ step_id: id, source: { kind: 'panel', surface_id: MAP, action_id: action },
+const step = (id, action, selection = {}, surface = MAP) => ({ step_id: id, source: { kind: 'panel', surface_id: surface, action_id: action },
   selection: { actor: 'hero', ...selection } });
 // The queue is a tab in the panel suite: open it as a player does.
 const queuePanel = (page) => page.locator('.action-sequence').first();
@@ -280,6 +288,100 @@ for (const [whose, options, words] of [
     assert.match(await reason.innerText(), words);
     assert.equal(await map.locator('.map-commit-strip .ruleset-panel-action').isDisabled(), true);
     assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+// The two rests as SRD Lite declares them, the owner's policy beside them: they need the player's yes and run at once.
+const record = JSON.parse(fs.readFileSync(path.join(__dirname, '../rulesets/srd-lite/package-record.json'), 'utf8'));
+const isRest = (action) => / Rest$/.test(action.label);
+const CHARACTER = record.ui_surfaces.find((item) => item.actions?.some(isRest)).id;
+const RESTS = record.ui_surfaces.find((item) => item.id === CHARACTER).actions.filter(isRest);
+const restId = (label) => RESTS.find((action) => action.label === label).id;
+function restingProjection() {
+  const projection = structuredClone(fixture);
+  projection.surfaces.find((item) => item.id === CHARACTER).actions = RESTS.map((action) => ({ ...action, available: true,
+    actor_parameter: null, response_policy: 'automatic', checks_required: false, map_preview_enabled: false }));
+  for (const surface of projection.surfaces) if (surface.data?.combat) surface.data.combat.encounter_active = false;
+  return projection;
+}
+const restStep = step('kept', restId('Long Rest'), {}, CHARACTER);
+const PASSES = { preview: { version: 1, title: 'Long Rest', subtitle: '8 hours pass for the whole party.', summary: [], details: [], actions: [] } };
+const question = (page) => page.locator('dialog.ask-dialog');
+const pressRest = async (page, label = 'Long Rest') => {
+  await page.getByRole('tab', { name: /^Character/ }).first().click();
+  await page.locator(`[data-panel-id="${CHARACTER}"] [data-panel-action-id="${restId(label)}"]`).first().click();
+};
+const ran = (page) => page.evaluate(() => ({ composed: window.refusalCalls.compose.length, run: window.refusalCalls.execute.length,
+  direct: window.refusalCalls.direct.length }));
+
+for (const queueOff of [false, true])
+  test(`a rest asks before any time passes, with the queue ${queueOff ? 'off' : 'on'}`, { timeout: TEST_TIMEOUT_MS }, async () => {
+    const browser = await launch();
+    try {
+      const { page, errors } = await open(browser, { projection: restingProjection(), proposal: PASSES, queueOff });
+      for (const answer of ['Cancel', 'Escape']) {
+        await pressRest(page);
+        await question(page).waitFor();
+        assert.equal(await question(page).locator('h2').innerText(), 'Long Rest');
+        assert.equal(await question(page).locator('.ask-dialog-message').innerText(), '8 hours pass for the whole party. This can’t be undone.');
+        if (process.env.SYLVIA_REST_SHOTS && answer === 'Cancel' && !queueOff) await page.screenshot({ path: path.join(process.env.SYLVIA_REST_SHOTS, 'rest.png') });
+        if (answer === 'Escape') await page.keyboard.press('Escape');
+        else await question(page).getByRole('button', { name: answer }).click();
+        await question(page).waitFor({ state: 'detached' });
+        assert.deepEqual(await ran(page), { composed: 0, run: 0, direct: 0 }, `${answer} passes no time and queues nothing`);
+      }
+      // Yes: it runs once, and the queue doesn't ask a second time.
+      await pressRest(page);
+      await question(page).locator('button[value="confirm"]').click();
+      await page.waitForFunction(() => window.refusalCalls.execute.length + window.refusalCalls.direct.length === 1);
+      assert.equal(await question(page).count(), 0);
+      assert.deepEqual(await ran(page), queueOff ? { composed: 0, run: 0, direct: 1 } : { composed: 1, run: 1, direct: 0 });
+      assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+  });
+
+test('a rest still asks when the rules have no words for it, and does not when they need no answer', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await launch();
+  try {
+    for (const proposal of [null, { preview: null }]) {
+      const { page } = await open(browser, { projection: restingProjection(), proposal });
+      await pressRest(page, 'Short Rest');
+      await question(page).waitFor();
+      assert.equal(await question(page).locator('h2').innerText(), 'Short Rest');
+      assert.equal(await question(page).locator('.ask-dialog-message').innerText(), 'This happens at once for the whole party and can’t be undone.');
+      assert.deepEqual(await ran(page), { composed: 0, run: 0, direct: 0 });
+      await page.close();
+    }
+    const { page } = await open(browser, { projection: restingProjection(), proposal: { ...PASSES, confirmation_required: false } });
+    await pressRest(page);
+    await page.waitForFunction(() => window.refusalCalls.execute.length === 1);
+    assert.equal(await question(page).count(), 0);
+  } finally { await browser.close(); }
+});
+
+test('Execute stops at the question when a rest waits in the queue, and End turn asks nothing', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await launch();
+  try {
+    const { page, errors } = await open(browser, { projection: restingProjection(), proposal: PASSES,
+      queued: [step('walk', 'move-walk', { destination: [1, 1, 0] }), restStep] });
+    await openQueue(page);
+    const execute = queuePanel(page).locator('[data-sequence-run]');
+    await execute.click();
+    await question(page).getByRole('button', { name: 'Cancel' }).click();
+    await question(page).waitFor({ state: 'detached' });
+    assert.deepEqual(await ran(page), { composed: 0, run: 0, direct: 0 }, 'nothing in the queue ran');
+    assert.equal(await queuePanel(page).locator('[data-sequence-remove]').count(), 2, 'both steps still wait');
+    await execute.click();
+    await question(page).locator('button[value="confirm"]').click();
+    await page.waitForFunction(() => window.refusalCalls.execute.length === 1);
+    assert.deepEqual(errors, []);
+    await page.close();
+    const fight = await open(browser, { queued: [step('end', 'end-turn')], proposal: PASSES });
+    await openQueue(fight.page);
+    await queuePanel(fight.page).locator('[data-sequence-run]').click();
+    await fight.page.waitForFunction(() => window.refusalCalls.execute.length === 1);
+    assert.equal(await question(fight.page).count(), 0, 'End turn stays one press');
+    assert.deepEqual(await fight.page.evaluate(() => window.refusalCalls.previews), []);
   } finally { await browser.close(); }
 });
 

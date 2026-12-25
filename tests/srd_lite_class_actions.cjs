@@ -209,6 +209,15 @@ async function confirmAndRun(page) {
   if (reopen) await page.locator('.ruleset-panel-tab[data-workspace-panel="dnd-character"]').first().click();
 }
 
+/** Answers the question a rest asks before it runs. @param {import('playwright').Page} page @param {string} name */
+async function takeRest(page, name) {
+  const dialog = page.locator('dialog.ask-dialog');
+  await dialog.waitFor({ state: 'visible' });
+  assert.equal(await dialog.locator('h2').innerText(), name);
+  assert.match(await dialog.locator('.ask-dialog-message').innerText(), /can’t be undone\.$/);
+  await dialog.locator('button[value="confirm"]').click();
+}
+
 /** Opens a ready campaign in the Balanced view. @param {import('playwright').Page} page @param {string} campaignId */
 async function open(page, campaignId) {
   await page.goto(origin + '/app.html');
@@ -386,7 +395,7 @@ test("a fighter's features, the rests, the standard actions and a companion's fe
 
     // A Short Rest brings one use back, for the whole party in one step.
     await feature(page, 'short-rest').click();
-    await confirmAndRun(page);
+    await takeRest(page, 'Short Rest');
     await untilPanels(page, cartId, (p) => entityOf(p, fighter).resources?.second_wind === 1, 'the Short Rest');
     await settled(page);
     await page.getByText('Short rest', { exact: false }).first().waitFor({ state: 'visible' });
@@ -400,7 +409,7 @@ test("a fighter's features, the rests, the standard actions and a companion's fe
     // A Long Rest brings both uses back.
     await inspect(page, fighter);
     await feature(page, 'long-rest').click();
-    await confirmAndRun(page);
+    await takeRest(page, 'Long Rest');
     await untilPanels(page, cartId, (p) => entityOf(p, fighter).resources?.second_wind === 2, 'the Long Rest');
     await settled(page);
 

@@ -93,7 +93,10 @@
     'wireNetworkGraph',
   ]);
   const {
+    actionAsksFirst,
     appendQueuedAction,
+    askAboutAction,
+    askBeforeAction,
     nativePanelProjection,
     queueOperation,
     queueProjection,
@@ -104,7 +107,10 @@
     sequenceModeActive,
     wireSequence,
   } = lateBound('SylviaActionQueue', [
+    'actionAsksFirst',
     'appendQueuedAction',
+    'askAboutAction',
+    'askBeforeAction',
     'nativePanelProjection',
     'queueOperation',
     'queueProjection',
@@ -499,7 +505,11 @@
           source: { kind: 'panel', surface_id: args.surface_id, action_id: args.panel_action_id },
           selection: args.selection,
         },
-        { flush: action.response_policy === 'automatic', current: () => current() && scope.owns(args.surface_id) },
+        {
+          flush: action.response_policy === 'automatic',
+          current: () => current() && scope.owns(args.surface_id),
+          asked: args.asked === true,
+        },
       );
     }
     if (method === 'player_action_availability') {
@@ -3677,7 +3687,13 @@
               operation_id: `panel-${crypto.randomUUID()}`,
               selection,
             };
-            if (window.__sylviaPanelContext) await state.bridge.queue_panel_action(command);
+            const asked = actionAsksFirst(action);
+            if (asked) {
+              const request = { campaignId, sessionId, surfaceId: surface.id, operationId: command.operation_id };
+              if (!(await askBeforeAction(action, { ...request, selection })) || !selectedActivityMatches(activity))
+                return;
+            }
+            if (window.__sylviaPanelContext) await state.bridge.queue_panel_action({ ...command, asked });
             else
               await appendQueuedAction(
                 {
@@ -3685,7 +3701,7 @@
                   source: { kind: 'panel', surface_id: surface.id, action_id: action.id },
                   selection,
                 },
-                { flush: action.response_policy === 'automatic' },
+                { flush: action.response_policy === 'automatic', asked },
               );
             // A feature tile is named by its name alone, not with the uses left beside it.
             const named = button.querySelector?.('.feature-name')?.textContent?.trim() || button.textContent?.trim();
@@ -3715,7 +3731,7 @@
           if (
             !selectedActivityMatches(activity) ||
             !panelActionStillCurrent(command, projectionRevision) ||
-            !(await confirmPlayerAction(proposal))
+            !(await (actionAsksFirst(action) ? askAboutAction(action, proposal) : confirmPlayerAction(proposal)))
           )
             return;
           if (
