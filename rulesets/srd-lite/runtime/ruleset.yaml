@@ -62762,11 +62762,13 @@ tools:
     - condition: self_restoration == null or self_restoration == 'none' or combat.turn_active == true
       error: Self-Restoration can be selected only when this operation ends an active turn.
     effects:
-    - call: end_srd_halted_saved_movement
-      params:
-        lasting_state: '{_lasting_state_id}'
-      export_context:
-        _halted_movement_note: _halted_movement_note
+    - condition: lasting_state.pending_srd_movement != null
+      on_true:
+      - call: end_srd_halted_saved_movement
+        params:
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _halted_movement_note: _halted_movement_note
     - require:
         condition: lasting_state.pending_srd_movement == null
         error: 'A move is waiting: the GM settles its Opportunity Attack, then finishes or cancels it.'
@@ -74403,11 +74405,13 @@ tools:
       error: Finish the forced Dissonant Whispers retreat (begin_srd_reaction_retreat, then finish_srd_reaction_retreat)
         before ending the turn.
     effects:
-    - call: end_srd_halted_saved_movement
-      params:
-        lasting_state: '{_lasting_state_id}'
-      export_context:
-        _halted_movement_note: _halted_movement_note
+    - condition: lasting_state.pending_srd_movement != null
+      on_true:
+      - call: end_srd_halted_saved_movement
+        params:
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _halted_movement_note: _halted_movement_note
     - require:
         condition: lasting_state.pending_srd_movement == null
         error: 'A move is waiting: the GM settles its Opportunity Attack, then finishes or cancels it.'

@@ -11572,20 +11572,17 @@ fn the_player_backs_away(id: &str, hp: Option<i64>, steps: Vec<J>, rolls: Vec<J>
 }
 
 /// The player's first words start the fight and walk the bard away, all in one response: the wolf
-/// attacks, the bard's move is settled, her turn ends and the wolf acts.
-fn the_player_backs_away_at_once(id: &str, hp: Option<i64>, goes_on: bool, rolls: Vec<J>, expect: J) {
+/// attacks, the bard's move is settled, her turn ends and the wolf acts. With no `goes_on` nobody
+/// settles her move: the attack has ended it.
+fn the_player_backs_away_at_once(id: &str, hp: Option<i64>, goes_on: Option<bool>, rolls: Vec<J>, expect: J) {
     let mut replies = the_players_fight_starts();
     replies.push(the_players_bard_backs_away());
-    replies.extend(each_offered(the_wolf_snaps(goes_on)));
+    let snaps = the_wolf_snaps(goes_on == Some(true));
+    let settled = if goes_on.is_some() { snaps.len() } else { snaps.len() - 1 };
+    replies.extend(each_offered(snaps.into_iter().take(settled).collect()));
     replies.extend([ends_the_turn(), wolf_takes("take_dodge_action", json!({})), ends_the_fight()]);
-    let mut wanted = vec![
-        committed(4),
-        committed(5),
-        committed(6),
-        committed(7),
-        committed(8),
-        json!({"subject": "state", "path": [LASTING, "pending_srd_movement"], "equals": null}),
-    ];
+    let mut wanted: Vec<J> = (4..replies.len() - 1).map(committed).collect();
+    wanted.push(json!({"subject": "state", "path": [LASTING, "pending_srd_movement"], "equals": null}));
     wanted.extend(expect.as_array().unwrap().iter().cloned());
     the_player_backs_away(id, hp, vec![step("I back away from the wolf.", replies, json!(wanted))], rolls);
 }
@@ -11595,22 +11592,22 @@ fn the_player_backs_away_at_once(id: &str, hp: Option<i64>, goes_on: bool, rolls
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_players_move_is_attacked_and_finished() {
-    the_player_backs_away_at_once("player-move-finished", None, true, rolled(20, &[1]), json!([]));
+    the_player_backs_away_at_once("player-move-finished", None, Some(true), rolled(20, &[1]), json!([]));
 }
 
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_players_move_is_attacked_and_cancelled() {
-    the_player_backs_away_at_once("player-move-cancelled", None, false, rolled(20, &[1]), json!([]));
+    the_player_backs_away_at_once("player-move-cancelled", None, Some(false), rolled(20, &[1]), json!([]));
 }
 
-/// The bite takes the bard's last Hit Point as she walks away. The rest of her move is cancelled
-/// and her turn ends.
+/// The bite takes the bard's last Hit Point as she walks away. The rules end the rest of her move, and
+/// her turn ends.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_player_dropped_on_the_move_ends_their_turn() {
     let rolls = [rolled(20, &[18]), rolled(4, &[1, 1])].concat();
-    the_player_backs_away_at_once("player-move-dropped", Some(1), false, rolls, json!([neri_hp_is(0)]));
+    the_player_backs_away_at_once("player-move-dropped", Some(1), None, rolls, json!([neri_hp_is(0)]));
 }
 
 /// An Action Surge leaves the player's action open too. The player's fighter surges and walks out of
