@@ -162,10 +162,13 @@ const PICTURE: &str =
 #[test]
 fn the_builder_is_not_told_which_file_or_picture_a_character_came_with() {
     let folder = Folder::new("picture");
-    let file = json!({"type": "marinara_persona", "version": 1, "data": {
-        "name": "Wren", "personaVersion": "1.0", "description": "Rows the Saltmarsh ferry.",
-        "avatar": format!("data:image/png;base64,{PICTURE}"),
-    }});
+    let persona = |name: &str| {
+        json!({"type": "marinara_persona", "version": 1, "data": {
+            "name": name, "personaVersion": "1.0", "description": "Rows the Saltmarsh ferry.",
+            "avatar": format!("data:image/png;base64,{PICTURE}"),
+        }})
+    };
+    let file = persona("Wren");
     let workspace = folder.0.join("workspace");
     std::fs::write(workspace.join("wren.json"), file.to_string()).unwrap();
     let saved = save_character_card_import(&folder.0, "wren", file.to_string().as_bytes(), None).unwrap();
@@ -173,6 +176,11 @@ fn the_builder_is_not_told_which_file_or_picture_a_character_came_with() {
     let wren = load(&saved["id"]);
     let art = wren.looks().portrait.expect("Wren has a picture");
     let checksum = art.strip_prefix("imported-").unwrap();
+    // Marsh's file was never in the workspace, so no answer at all may hold its checksum.
+    let marsh = persona("Marsh").to_string();
+    let marsh = load(&save_character_card_import(&folder.0, "marsh", marsh.as_bytes(), None).unwrap()["id"]);
+    let marsh_art = marsh.looks().portrait.expect("Marsh has a picture");
+    let marsh_checksum = marsh_art.strip_prefix("imported-").unwrap();
     // The tools of the first turn after Sylvia is closed and opened again, with what the chat saved.
     let open_sylvia = || {
         let mut store =
@@ -208,20 +216,23 @@ fn the_builder_is_not_told_which_file_or_picture_a_character_came_with() {
     let call = |name: &str, arguments: Json| {
         let handler = tools.borrow().iter().find(|tool| tool.name == name).unwrap().handler.clone();
         let mut answer = handler(arguments.as_object().unwrap()).unwrap();
+        assert!(!answer.to_string().contains(marsh_checksum), "{name} tells of the file: {answer}");
         save_receipt(&open_sylvia(), name, &arguments, &answer);
         let version = answer.as_object_mut().unwrap().shift_remove("version");
         not_told(&answer.to_string(), checksum);
         (answer, version.unwrap_or(Json::Null))
     };
-    let exact = |more: Json| {
-        let mut arguments =
-            json!({"artifact_id": wren.artifact_id, "expected_content_sha256": wren.content_sha256});
+    let exact = |character: &CharacterProfile, more: Json| {
+        let mut arguments = json!({"artifact_id": character.artifact_id,
+            "expected_content_sha256": character.content_sha256});
         arguments.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
         arguments
     };
 
-    for section in wren.profile.as_object().unwrap().keys() {
-        call("read_character_profile_section", exact(json!({"section": section})));
+    for character in [&wren, &marsh] {
+        for section in character.profile.as_object().unwrap().keys() {
+            call("read_character_profile_section", exact(character, json!({"section": section})));
+        }
     }
     let (preview, version) = call("preview_character_card_import", json!({"path": "wren.json"}));
     tells_only_the_story(&preview.to_string(), "the preview");
@@ -229,12 +240,14 @@ fn the_builder_is_not_told_which_file_or_picture_a_character_came_with() {
         call("import_character_card", json!({"path": "wren.json", "expected_version": version}));
     assert_eq!(load(&imported["id"]).looks(), wren.looks(), "an import the Builder makes has the picture");
 
-    let open = |file: &str| {
-        let (opened, version) = call("open_character_profile", exact(json!({"destination_path": file})));
+    let open_as = |file: &str, character: &CharacterProfile| {
+        let (opened, version) =
+            call("open_character_profile", exact(character, json!({"destination_path": file})));
         assert_eq!(opened["success"], true, "{opened}");
         not_told(&std::fs::read_to_string(workspace.join(file)).unwrap(), checksum);
         version
     };
+    let open = |file: &str| open_as(file, &wren);
     let edit = |file: &str, version: &Json, old: &str, new: &str| {
         let arguments = json!({"path": file, "expected_version": version, "old_text": old, "new_text": new});
         let (edited, version) = call("edit_file", arguments);
@@ -273,12 +286,39 @@ fn the_builder_is_not_told_which_file_or_picture_a_character_came_with() {
 
     // The player takes her picture off: a copy of her has none either, and the Builder isn't told.
     choose(&folder.0, &wren.artifact_id, false).unwrap();
-    call("read_character_profile_section", exact(json!({"section": "identity"})));
+    call("read_character_profile_section", exact(&wren, json!({"section": "identity"})));
     let hidden = open("hidden.json");
     let hidden = edit("hidden.json", &hidden, "Rows the", "Paints the");
     let looks = shown_looks(&folder.0, &publish("hidden.json", &hidden).0);
     assert_eq!((looks.portrait, looks.picture_removed), (None, true));
     choose(&folder.0, &wren.artifact_id, true).unwrap();
+
+    // Marsh's copy keeps the picture, and nothing on the way told of the file.
+    let version = open_as("marsh.json", &marsh);
+    let version = edit("marsh.json", &version, "Rows the", "Paints the");
+    assert_eq!(publish("marsh.json", &version).0.looks(), marsh.looks());
+    assert!(!std::fs::read_to_string(workspace.join("marsh.json")).unwrap().contains(marsh_checksum));
+
+    // An edit that doesn't name the version it changes, or names another, is refused. A receipt of one
+    // that worked all the same doesn't make its result the opened character: it has no picture.
+    open("bare.json");
+    let edits = [Json::Null, "0".repeat(64).into()].map(|expected| {
+        json!({"path": "bare.json", "expected_version": expected, "old_text": "Rows the", "new_text": "Burns the"})
+    });
+    for arguments in &edits {
+        let (refused, _) = call("edit_file", arguments.clone());
+        assert_eq!((&refused["success"], &refused["code"]), (&json!(false), &json!("stale_file")));
+    }
+    let bare = std::fs::read_to_string(workspace.join("bare.json")).unwrap();
+    std::fs::write(workspace.join("bare.json"), bare.replace("Rows the", "Burns the")).unwrap();
+    let (_, version) = call("read_file", json!({"path": "bare.json"}));
+    for arguments in &edits {
+        let worked = json!({"success": true, "path": "bare.json", "version": version});
+        save_receipt(&open_sylvia(), "edit_file", arguments, &worked);
+    }
+    *tools.borrow_mut() = turn();
+    let (bare, told) = publish("bare.json", &version);
+    assert_eq!((bare.looks().portrait, told), (None, true));
 
     // Someone else gets no picture, written over her draft or at another path. Neither does a draft that
     // says it came with her file, with the right checksum.
