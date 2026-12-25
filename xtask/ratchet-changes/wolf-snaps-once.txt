@@ -1,0 +1,2 @@
+# The test that walks a hero away from a wolf plays the wolves' fight, which is SRD Lite's, by its own tool names (#1373).
+ruleset-names crates/sylvia-lab +6

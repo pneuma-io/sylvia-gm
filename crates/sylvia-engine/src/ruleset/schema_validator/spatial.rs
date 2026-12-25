@@ -85,7 +85,7 @@ fn spatial_query_fields(operation: &str) -> Option<&'static [&'static str]> {
             "origin",
         ],
         "body_proximity" => {
-            &["map_id", "moving_entity_id", "fixed_entity_id", "destination", "radius", "points"]
+            &["map_id", "moving_entity_id", "fixed_entity_id", "destination", "radius", "points", "start"]
         }
         "sweep" => &[
             "map_id",
@@ -223,8 +223,12 @@ pub(super) fn validate_spatial_query_effect(
     if operation == "circle_overlap" && !contains(query_pairs, "origin") {
         drop(&mut expected, "origin");
     }
-    if operation == "body_proximity" && !contains(query_pairs, "points") {
-        drop(&mut expected, "points");
+    if operation == "body_proximity" {
+        for name in ["points", "start"] {
+            if !contains(query_pairs, name) {
+                drop(&mut expected, name);
+            }
+        }
     }
     if operation == "circle_route" {
         for name in ["edge_costs", "thorough"] {
@@ -339,8 +343,10 @@ pub(super) fn validate_spatial_query_effect(
             }
         }
         "body_proximity" | "circle_overlap" => {
-            if contains(query_pairs, "origin") && !coordinate(q("origin"), 3, false) {
-                errors.push(format!("{label} origin must contain three coordinates"));
+            for name in ["origin", "start"] {
+                if contains(query_pairs, name) && !coordinate(q(name), 3, false) {
+                    errors.push(format!("{label} {name} must contain three coordinates"));
+                }
             }
             if !coordinate(q("destination"), 3, false) {
                 errors.push(format!("{label} destination must contain three coordinates"));

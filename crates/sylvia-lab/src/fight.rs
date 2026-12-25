@@ -238,7 +238,7 @@ impl Fight {
 }
 
 /// `{name}` as a whole string is a name; anything else is itself.
-fn name_in(text: &str) -> Option<&str> {
+pub(crate) fn name_in(text: &str) -> Option<&str> {
     text.strip_prefix('{')?.strip_suffix('}').filter(|name| !name.contains('{'))
 }
 
