@@ -153,7 +153,8 @@ fn repeats_an_exchange(entries: &[JsonMap], keys: &HashSet<&String>) -> bool {
             .iter()
             .filter_map(|entry| entry_text(entry, "k"))
             .filter(move |key| keys.contains(&(*key).to_owned()) == current)
-            .filter_map(|key| key.starts_with("calls:").then(|| key.split('@').next().unwrap_or(key)))
+            .filter(|key| key.starts_with("calls:"))
+            .map(|key| key.split('@').next().unwrap_or(key))
     };
     let current: HashSet<&str> = calls(true).collect();
     calls(false).any(|key| current.contains(key))
