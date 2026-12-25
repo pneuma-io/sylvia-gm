@@ -13,7 +13,7 @@ use sylvia_base::Json;
 use sylvia_domain::error::RulesetDiagnostic;
 use sylvia_domain::package_library::PackageManifest;
 use sylvia_engine::expr::parse_expression;
-use sylvia_engine::ruleset::expression_names::{fields_read, reading_run, ReadingRun};
+use sylvia_engine::ruleset::expression_names::{fields_read, placeholders, reading_run, ReadingRun};
 use sylvia_engine::ruleset::state_kinds::{Declarations, Root};
 
 const INVALID: &str = "character_lines_invalid";
@@ -221,6 +221,12 @@ impl Reads<'_> {
         let what = format!("character lines '{}': {key} {text:?}", name);
         if parse_expression(text).is_err() {
             return vec![invalid(self.id, at.into(), format!("{what} doesn't parse"), advice)];
+        }
+        if let Some(path) = placeholders(text).first() {
+            let message = format!("{what} shows '{{{path}}}' to the player as it is written");
+            let advice =
+                "Only a tool's text fills a placeholder: set the sentence in worked_out_by and read it here.";
+            return vec![invalid(self.id, at.into(), message, advice)];
         }
         let (fields, outside) = self.read.reads(text, at, &scope);
         let outside = outside.into_iter().map(|root| {

@@ -125,6 +125,7 @@ fn a_line_that_can_never_be_worked_out_is_found() {
         ("in actor.data.trained", "in actor.data.trianed", ".drills.marked", "trianed"),
         ("ends: value.id", "lasts: value.id", "", "lasts"),
         ("for: creatures", "for: everyone", "", "everyone"),
+        ("ends: value.id", "ends: \"'{found._watch} hours left'\"", ".watch.ends", "shows '{found._watch}'"),
         ("ends: value.id", "ends: actor.name", ".watch.ends", "reads 'actor'"),
         ("marked: value.id in", "marked: found._watch in", ".drills.marked", "reads 'found'"),
         ("found._watch", "found.watch", ".watch.number", "never sets"),
