@@ -31,21 +31,81 @@ pub type ProfileRead = Arc<dyn Fn(&str, &str) -> Result<CharacterProfile, Domain
 /// `import_source(data)`: store an imported card ([`card_import`]).
 pub type ProfileImport = Arc<dyn Fn(&[u8]) -> Result<JsonMap, DomainError> + Send + Sync>;
 
-/// Which saved character each draft was opened from: its id and checksum, by the draft's path. Sylvia
-/// writes it when it opens a draft; no draft or argument says it.
-pub type OpenedDrafts = BTreeMap<String, (String, String)>;
+/// A draft as Sylvia knows it: its path and the checksum of its content.
+type Draft = (String, String);
 
-/// The drafts opened earlier in a chat, by the `receipts` Sylvia saved of its tools' results.
-pub fn opened_drafts<'a>(receipts: impl Iterator<Item = &'a JsonMap>) -> OpenedDrafts {
-    receipts
-        .filter(|receipt| receipt.get("tool_name").is_some_and(|name| name == "open_character_profile"))
-        .filter_map(|receipt| {
-            let result = receipt.get("result")?;
-            let field = |key: &str| Some(result.get(key)?.as_str()?.to_owned());
-            Some((field("path")?, (field("source_artifact_id")?, field("source_content_sha256")?)))
-        })
-        .collect()
+/// The drafts that are a saved character being edited, each with that character's id and checksum.
+///
+/// Only what Sylvia did to a draft counts: `open_character_profile` wrote it from the saved character, and
+/// each `edit_file` made the next version of a version already here. A file written anew isn't here, even
+/// at the path of an opened draft, and nothing a draft says puts it here.
+#[derive(Clone, Default)]
+pub struct OpenedDrafts(Arc<Mutex<BTreeMap<Draft, (String, String)>>>);
+
+impl OpenedDrafts {
+    /// The drafts of a chat's earlier turns, by the `receipts` Sylvia saved of its tools' results.
+    pub fn from_receipts<'a>(receipts: impl Iterator<Item = &'a JsonMap>) -> Self {
+        let drafts = Self::default();
+        for receipt in receipts {
+            let tool = text(receipt, "tool_name");
+            if let Ok(Json::Object(arguments)) = json::loads(text(receipt, "arguments")) {
+                drafts.record(tool, &arguments, receipt.get("result").unwrap_or(&Json::Null));
+            }
+        }
+        drafts
+    }
+
+    /// Note what `tool` did, by its `arguments` and its `result`.
+    fn record(&self, tool: &str, arguments: &JsonMap, result: &Json) {
+        let Some(result) =
+            result.as_object().filter(|result| result.get("success") == Some(&Json::Bool(true)))
+        else {
+            return;
+        };
+        let path = text(result, "path");
+        let character = match tool {
+            "open_character_profile" => Some((
+                text(result, "source_artifact_id").into(),
+                text(result, "source_content_sha256").into(),
+            )),
+            "edit_file" => self.character(path, text(arguments, "expected_version")),
+            _ => None,
+        };
+        if let Some(character) = character {
+            let draft = (path.to_owned(), text(result, "version").to_owned());
+            self.0.lock().unwrap_or_else(PoisonError::into_inner).insert(draft, character);
+        }
+    }
+
+    /// The saved character that version of the draft at `path` is.
+    fn character(&self, path: &str, version: &str) -> Option<(String, String)> {
+        let drafts = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        drafts.get(&(path.to_owned(), version.to_owned())).cloned()
+    }
+
+    /// Whether a saved character was opened at `path`, whatever has happened to the file since.
+    fn opened_at(&self, path: &str) -> bool {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).keys().any(|(opened, _)| opened == path)
+    }
+
+    /// `tool`, its results noted when it is `edit_file`.
+    pub fn following(&self, mut tool: ToolSpec) -> ToolSpec {
+        if tool.name == "edit_file" {
+            let (drafts, edit) = (self.clone(), Arc::clone(&tool.handler));
+            tool.handler = Arc::new(move |params: &JsonMap| {
+                let result = edit(params)?;
+                drafts.record("edit_file", params, &result);
+                Ok(result)
+            });
+        }
+        tool
+    }
 }
+
+/// What the Builder is told of a draft written anew where it had opened a saved character.
+const WRITTEN_ANEW: &str = "This file was written anew after open_character_profile, so Sylvia saves it as \
+                            another character. If it is still the character you opened, open it again and \
+                            change it with edit_file.";
 
 /// The import of a Builder session: `save_character_card_import`, its answer without the file's checksum,
 /// which is the id of the character's picture.
@@ -134,7 +194,7 @@ struct Owner {
     save: ProfileSave,
     read: ProfileRead,
     import_source: Option<ProfileImport>,
-    opened: Arc<Mutex<OpenedDrafts>>,
+    opened: OpenedDrafts,
 }
 
 /// `preview_character_card_import` and `import_character_card`: the guarded workspace card,
@@ -239,23 +299,20 @@ fn open_profile(owner: &Owner, params: &JsonMap) -> Result<Json, Stop> {
     content.push('\n');
     let expected = params.get("expected_version").and_then(Json::as_str);
     let version = write_text(&path, &content, expected)?;
-    let path = workspace_path(&owner.guardrail, &path);
-    let origin = (source.artifact_id.clone(), source.content_sha256.clone());
-    owner.opened.lock().unwrap_or_else(PoisonError::into_inner).insert(path.clone(), origin);
-    Ok(Json::from(Reply::done(vec![
+    let answer = Json::from(Reply::done(vec![
         ("published", Json::Bool(false)),
-        ("path", path.into()),
+        ("path", workspace_path(&owner.guardrail, &path).into()),
         ("version", version.into()),
         ("source_artifact_id", source.artifact_id.into()),
         ("source_content_sha256", source.content_sha256.into()),
-    ])))
+    ]));
+    owner.opened.record("open_character_profile", params, &answer);
+    Ok(answer)
 }
 
-/// The saved character the draft at `path` was opened from, unless it is no longer in the library.
-fn opened_from(owner: &Owner, path: &Path) -> Result<Option<CharacterProfile>, Stop> {
-    let path = workspace_path(&owner.guardrail, path);
-    let origin = owner.opened.lock().unwrap_or_else(PoisonError::into_inner).get(&path).cloned();
-    let Some((artifact_id, content_sha256)) = origin else { return Ok(None) };
+/// The saved character that this version of the draft is, unless it is no longer in the library.
+fn edited_character(owner: &Owner, path: &str, version: &str) -> Result<Option<CharacterProfile>, Stop> {
+    let Some((artifact_id, content_sha256)) = owner.opened.character(path, version) else { return Ok(None) };
     match (owner.read)(&artifact_id, &content_sha256) {
         Ok(source) => Ok(Some(source)),
         Err(error) if py_family(&error) == PyFamily::CommandRejected => Ok(None),
@@ -271,15 +328,19 @@ fn profile_draft(owner: &Owner, params: &JsonMap, publishing: bool) -> Result<Js
     if publishing && text(params, "expected_version") != version {
         return Err(Stop::Stale);
     }
-    let data = draft_to_save(&data, opened_from(owner, &path)?.as_ref());
+    let path = workspace_path(&owner.guardrail, &path);
+    let data = draft_to_save(&data, edited_character(owner, &path, &version)?.as_ref());
     validate_character_profile(&data)?;
     if !publishing {
-        return Ok(Json::from(Reply::done(vec![
+        let anew = owner.opened.opened_at(&path) && owner.opened.character(&path, &version).is_none();
+        let mut answer = vec![
             ("valid", Json::Bool(true)),
             ("published", Json::Bool(false)),
             ("version", version.into()),
             ("validation_errors", Json::Array(Vec::new())),
-        ])));
+        ];
+        answer.extend(anew.then(|| ("message", WRITTEN_ANEW.into())));
+        return Ok(Json::from(Reply::done(answer)));
     }
     let mut answer = Reply::done(vec![("published", Json::Bool(true))]).into_map();
     answer.extend((owner.save)(&data)?);
@@ -401,7 +462,7 @@ pub fn character_profile_tools(
     opened: OpenedDrafts,
 ) -> CodedResult<Vec<ToolSpec>> {
     let guardrail = Arc::new(PathGuardrail::new(workspace));
-    let owner = Owner { guardrail, save, read, import_source, opened: Arc::new(Mutex::new(opened)) };
+    let owner = Owner { guardrail, save, read, import_source, opened };
     Ok(vec![
         tool(
             "get_character_card_import_contract",
