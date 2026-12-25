@@ -3222,7 +3222,7 @@ impl NeriCast {
             "shillelagh" => ("druid", 1, "wisdom"),
             "revivify" => ("cleric", 5, "wisdom"),
             "mass_cure_wounds" | "flame_strike" => ("cleric", 9, "wisdom"),
-            "fog_cloud" | "fire_bolt" | "shield" => ("sorcerer", 1, "charisma"),
+            "fog_cloud" | "fire_bolt" | "shield" | "chromatic_orb" => ("sorcerer", 1, "charisma"),
             "web" | "cloud_of_daggers" | "scorching_ray" => ("sorcerer", 3, "charisma"),
             "lightning_bolt" | "fireball" => ("sorcerer", 5, "charisma"),
             "fly" | "vitriolic_sphere" | "ice_storm" => ("sorcerer", 7, "charisma"),
@@ -3574,6 +3574,302 @@ fn a_first_hunters_mark_lasts_its_hour() {
     a_first_mark_lasts_its_hour("hunters_mark");
 }
 
+/// A spell a multiclass Neri knows beside the one a test is about, her levels in the class it comes
+/// from, its ability and that class.
+type Known = (&'static str, i64, &'static str, &'static str);
+
+const ELDRITCH_BLAST: Known = ("eldritch_blast", 1, "charisma", "warlock");
+const FIREBALL: Known = ("fireball", 5, "charisma", "sorcerer");
+const DIVINE_SMITE: Known = ("divine_smite", 1, "charisma", "paladin");
+
+fn learns(bard: &mut J, state: &mut J, (spell, levels, ability, class): Known) {
+    let data = &mut bard["data"];
+    let grants = data["spellcasting_grants"].as_array_mut().unwrap();
+    if let Some(grant) = grants.iter_mut().find(|grant| grant["source"] == class) {
+        grant["spells"].as_array_mut().unwrap().push(json!(spell));
+    } else {
+        grants.push(json!({"ability": ability, "source": class, "spells": [spell]}));
+        data["classes"].as_array_mut().unwrap().push(json!({"id": class, "level": levels}));
+        data["level"] = json!(data["level"].as_i64().unwrap() + levels);
+    }
+    state["prepared_spells"].as_array_mut().unwrap().push(json!(spell));
+}
+
+/// Neri, with `mark` and the `also` spells, and Bram fight two wolves on the map, Neri first and the
+/// wolf beside them, `wolf-1`, last. It has `hit_points`; the other stands 20 ft behind them.
+struct MarkFight {
+    mark: &'static str,
+    also: &'static [Known],
+    hit_points: i64,
+    /// Neri's levels in the class that grants the mark, beside one as a Bard.
+    levels: i64,
+    bram_hit_points: Option<i64>,
+    /// Where the second wolf stands on the line through Neri and the first.
+    second_wolf_at: f64,
+    /// What else Neri has with them.
+    carries: fn(&mut J),
+}
+
+/// The spell cast `srd_cast:1` is on `creature`.
+fn is_marked(creature: &str) -> J {
+    json!({"subject":"state","path":[LASTING,"attack_rider_sources","srd_cast:1","target"],"equals":creature})
+}
+
+fn moves_the_mark() -> J {
+    tool(
+        "transfer_srd_attack_mark",
+        json!({"caster_state":"neri","target_state":"wolf-2","source_id":"srd_cast:1"}),
+    )
+}
+
+/// The rest of the round after Neri's turn: the other wolf's turn, then Bram's.
+fn the_others_act() -> Vec<J> {
+    vec![ends_the_turn(), ends_the_turn(), ends_the_turn()]
+}
+
+impl MarkFight {
+    fn new(mark: &'static str, also: &'static [Known]) -> Self {
+        Self {
+            mark,
+            also,
+            hit_points: 1,
+            levels: 1,
+            bram_hit_points: None,
+            second_wolf_at: -20.0,
+            carries: |_| {},
+        }
+    }
+
+    fn cast(&self, target: &str) -> NeriCast {
+        let mut cast = NeriCast::new(self.mark, "cast-spell", "spell_slot_1", json!({"target":target}));
+        cast.class.1 = self.levels;
+        cast
+    }
+
+    /// The step in which Neri casts the mark on `target`.
+    fn marks(&self, target: &str) -> J {
+        self.cast(target).commits(json!([is_marked(target)]))
+    }
+
+    /// The step in which Neri casts `spell` from the map.
+    fn blasts(&self, spell: &'static str, slot: &'static str, action: &'static str, aim: J, expect: J) -> J {
+        NeriCast::new(spell, action, slot, aim).commits(expect)
+    }
+
+    fn play(&self, id: &str, dice: Vec<J>, steps: Vec<J>) -> JsonMap {
+        let (mut bard, mut state) = self.cast("wolf-1").caster(None);
+        for spell in self.also {
+            learns(&mut bard, &mut state, *spell);
+        }
+        (self.carries)(&mut state);
+        state["resources"]["spell_slot_3"] = json!(2);
+        state["resource_maxima"]["spell_slot_3"] = json!(2);
+        let (bram, mut bram_state) = rift_member(1, "bram", Some("companion"));
+        if let Some(hit_points) = self.bram_hit_points {
+            bram_state["hp"] = json!(hit_points);
+        }
+        let a_wolf = |id: &str, hit_points: i64| {
+            let mut wolf = wolf();
+            wolf["arguments"]["creature_id"] = json!(id);
+            wolf["arguments"]["hit_points"] = json!(hit_points);
+            wolf
+        };
+        let start = tool(
+            "start_group_combat_encounter",
+            json!({"combatants": ["neri", "wolf-2", "bram", "wolf-1"],
+                   "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                                body("bram", [0.0, 5.0, 0.0], "humanoid"),
+                                                body("wolf-1", [5.0, 0.0, 0.0], "beast"),
+                                                body("wolf-2", [self.second_wolf_at, 0.0, 0.0], "beast")])]}),
+        );
+        let opening = vec![a_wolf("wolf-1", self.hit_points), a_wolf("wolf-2", 11), start];
+        let steps = [vec![step("Two wolves. I'm ready.", opening, json!([committed(2)]))], steps].concat();
+        let dice = [rolled(20, &[18, 14, 9, 2]), dice].concat();
+        play(json!({
+            "id": id, "covers": [], "description": "A mark on one of two wolves.",
+            "initial_state": [{"key": "entities", "value": {"neri": state, "bram": bram_state}}],
+            "participants": [bard, bram], "steps": steps,
+            "rolls": dice,
+        }))
+    }
+}
+
+fn all_pass(results: Vec<JsonMap>) {
+    for result in results {
+        assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    }
+}
+
+const MARKS: [&str; 2] = ["hex", "hunters_mark"];
+
+/// What a hit's result says of a mark's `dice` d6s, each showing 1.
+fn mark_line(mark: &str, dice: usize) -> String {
+    let (name, kind) = if mark == "hex" { ("Hex", "necrotic") } else { ("Hunter’s Mark", "force") };
+    format!("{name} dice {}; {dice} {kind}.", vec!["1"; dice].join(", "))
+}
+
+/// The last result's detail rows hold `value` at `row`.
+fn detail_says(row: usize, value: String) -> J {
+    json!({"subject": "tool_results", "path": [0, "result", "result", "result_card", "details", row, "value"],
+           "equals": value})
+}
+
+/// A mark adds its die to the Attack button's hit, and two dice to a critical hit. 1 + 2 Dexterity
+/// and 1 from the mark; then 1 + 1 + 2 Dexterity and 1 + 1.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_mark_adds_its_die_to_the_attack_button() {
+    for mark in MARKS {
+        let fight = MarkFight { hit_points: 11, ..MarkFight::new(mark, &[]) };
+        let stab = |hp: i64, dice: usize| {
+            let attack = bard_dagger_attack("resolve_combat_attack", "melee", false);
+            let says = detail_says(5, mark_line(mark, dice));
+            step("I stab it.", vec![attack], json!([committed(0), wolf_hp_is(hp), says]))
+        };
+        let hit = [rolled(20, &[15]), rolled(4, &[1]), rolled(6, &[1])].concat();
+        let critical = [rolled(20, &[20]), rolled(4, &[1, 1]), rolled(6, &[1, 1])].concat();
+        all_pass(vec![
+            fight.play(&format!("{mark}-attack-button"), hit, vec![fight.marks("wolf-1"), stab(7, 1)]),
+            fight.play(&format!("{mark}-critical-hit"), critical, vec![fight.marks("wolf-1"), stab(5, 2)]),
+        ]);
+    }
+}
+
+/// A mark adds its die to each beam of Eldritch Blast that hits: one at level 2, two at level 5.
+/// 1 Force and 1 from the mark, each time.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_mark_adds_its_die_to_each_beam_of_eldritch_blast() {
+    for mark in MARKS {
+        for (levels, beams, hp) in [(1, 1, 9), (4, 2, 7)] {
+            let fight = MarkFight { hit_points: 11, levels, ..MarkFight::new(mark, &[ELDRITCH_BLAST]) };
+            let beam = [rolled(20, &[15]), rolled(10, &[1]), rolled(6, &[1])].concat();
+            let mut expect = vec![wolf_hp_is(hp)];
+            // Each beam has three rows: what it did, its attack roll and its own dice.
+            expect.extend((0..beams).map(|beam| {
+                let bonus = 4 + beams;
+                let says = format!(
+                    "Hit. D20 15; selected 15 + ({bonus}) = {}. Damage 2 (HP 2; temporary HP 0). Damage dice 1; \
+                     rolled 1. {}",
+                    15 + bonus,
+                    mark_line(mark, 1)
+                );
+                json!({"subject": "receipt", "path": ["result", "result_card", "details", 3 * beam, "value"],
+                       "equals": says})
+            }));
+            let aim = json!({"target":"wolf-1"});
+            let blast = fight.blasts("eldritch_blast", "cantrip", "cast-spell", aim, J::Array(expect));
+            let id = format!("{mark}-eldritch-blast-{beams}");
+            all_pass(vec![fight.play(&id, vec![beam; beams].concat(), vec![fight.marks("wolf-1"), blast])]);
+        }
+    }
+}
+
+/// The marked wolf dies to `kill`, and on Neri's next turn the mark moves to the other wolf.
+fn the_mark_moves_after(id: &str, fight: &MarkFight, dice: Vec<J>, kill: Vec<J>) -> JsonMap {
+    let steps = [
+        vec![fight.marks("wolf-1")],
+        kill,
+        vec![step("Now the other one.", vec![moves_the_mark()], json!([committed(0), is_marked("wolf-2")]))],
+    ];
+    fight.play(id, dice, steps.concat())
+}
+
+/// A mark moves after its wolf dies to the Attack button or to Eldritch Blast.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_mark_moves_after_its_casters_kill() {
+    for mark in MARKS {
+        let stab = bard_dagger_attack("resolve_combat_attack", "melee", false);
+        let fight = MarkFight::new(mark, &[ELDRITCH_BLAST]);
+        let dies = json!([wolf_hp_is(0)]);
+        let blast =
+            fight.blasts("eldritch_blast", "cantrip", "cast-spell", json!({"target":"wolf-1"}), dies.clone());
+        let round = || step("I wait for my moment.", the_others_act(), json!([committed(2)]));
+        all_pass(vec![
+            the_mark_moves_after(
+                &format!("{mark}-moves-after-attack-button"),
+                &fight,
+                [rolled(20, &[15]), rolled(4, &[1]), rolled(6, &[1])].concat(),
+                vec![step("I stab it.", vec![stab], dies), round()],
+            ),
+            the_mark_moves_after(
+                &format!("{mark}-moves-after-eldritch-blast"),
+                &fight,
+                [rolled(20, &[15]), rolled(10, &[1]), rolled(6, &[1])].concat(),
+                vec![blast, round()],
+            ),
+        ]);
+    }
+}
+
+/// A mark moves after someone else's hit, or an area spell, drops its wolf.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_mark_moves_after_a_companions_kill_or_an_area_spells() {
+    let fight = MarkFight::new("hex", &[FIREBALL]);
+    let bram_kills = vec![step(
+        "Bram, now!",
+        vec![ends_the_turn(), ends_the_turn(), bram_swings_at_wolf(), ends_the_turn()],
+        json!([committed(2), wolf_hp_is(0)]),
+    )];
+    let a_round = [the_others_act(), vec![ends_the_turn()]].concat();
+    let burns = fight.blasts(
+        "fireball",
+        "spell_slot_3",
+        "cast-point",
+        json!({"aim_point":[24,0,0]}),
+        json!([wolf_hp_is(0)]),
+    );
+    all_pass(vec![
+        the_mark_moves_after("mark-moves-after-companion", &fight, vec![d20(15), d6(1), d6(1)], bram_kills),
+        the_mark_moves_after(
+            "mark-moves-after-fireball",
+            &fight,
+            [rolled(6, &[1; 8]), rolled(20, &[1])].concat(),
+            vec![
+                step("I hold.", a_round, json!([committed(3)])),
+                burns,
+                step("I wait.", the_others_act(), json!([committed(2)])),
+            ],
+        ),
+    ]);
+}
+
+/// A mark moves once its creature has dropped to 0 Hit Points, though it lives: Bram, marked by
+/// Neri, falls to the wolf's Bite and lies dying when the mark goes to the other wolf.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_mark_moves_after_its_creature_drops_and_lives() {
+    for mark in MARKS {
+        let fight = MarkFight { hit_points: 11, bram_hit_points: Some(3), ..MarkFight::new(mark, &[]) };
+        let bite = wolf_attacks(json!({"target": "bram"}));
+        let falls = json!([
+            committed(3),
+            holds("bram", "hp", json!(0)),
+            holds("bram", "is_alive", json!(true)),
+            is_marked("bram")
+        ]);
+        all_pass(vec![fight.play(
+            &format!("{mark}-moves-after-a-fall"),
+            [rolled(20, &[15]), rolled(4, &[1, 1])].concat(),
+            vec![
+                fight.marks("bram"),
+                step(
+                    "I wait.",
+                    vec![ends_the_turn(), ends_the_turn(), ends_the_turn(), bite, ends_the_turn()],
+                    falls,
+                ),
+                step(
+                    "The other wolf, then.",
+                    vec![moves_the_mark()],
+                    json!([committed(0), is_marked("wolf-2")]),
+                ),
+            ],
+        )]);
+    }
+}
+
 /// A campaign saved by 0.4.2 in the turn its first action cast Hex. The end time it saved is text.
 /// The campaign loads on these rules and plays on. That one Hex adds no die and ends with the turn, as
 /// it does on 0.4.2; the next one adds its die and lasts.
@@ -3621,6 +3917,63 @@ fn a_first_hex_saved_by_0_4_2_ends_with_its_turn_and_the_next_one_lasts() {
             step("I wait again.", vec![
                 ends_the_turn(), tool("take_dodge_action", json!({"actor":"wolf-1"})), ends_the_turn(),
             ], json!([committed(0), up(json!("hex")), marks_the_wolf("srd_cast:2")]))
+        ]
+    });
+    let live = |_: &Path| BundledSources::from_repository_root(&repository());
+    let result = play_updating("shipped-0.4.2", scenario, live, passes_startup_check);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// An attack saved half-way on 0.4.2, its hit made and Hex's die already rolled as 5, waits for
+/// Neri's word on Divine Smite. After the update it finishes with that die and rolls no other:
+/// 1 + 2 Dexterity and 5.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_attack_saved_half_way_by_0_4_2_keeps_the_marks_die() {
+    let neri = NeriCast::new("hex", "cast-spell", "spell_slot_1", json!({"target":"wolf-1"}));
+    let (mut bard, mut bard_state) = neri.caster(None);
+    learns(&mut bard, &mut bard_state, DIVINE_SMITE);
+    let hex = tool(
+        "cast_spell",
+        json!({"spell": "hex", "caster": "neri", "caster_state": "neri", "slot_resource": "spell_slot_1",
+               "target": "wolf-1", "rider_ability": "strength", "verbal_component_available": true,
+               "somatic_component_available": true, "material_component_available": true}),
+    );
+    let mut attack = bard_dagger_attack("begin_srd_character_attack", "melee", false);
+    attack["arguments"]["request_after_hit_smite"] = json!(true);
+    let finish = || tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"}));
+    let rolls = [rolled(20, &[15, 5, 15]), rolled(6, &[5]), rolled(4, &[1])].concat();
+    let [update, resume] = takes_the_update();
+    let scenario = json!({
+        "id": "half-way-attack-saved-by-0-4-2", "covers": [],
+        "description": "A 0.4.2 campaign takes the rules update between a marked hit and its damage.",
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}},
+                          {"key": "state", "value": rift_state("shipped-0.4.2")}],
+        "participants": [bard],
+        "rolls": rolls,
+        "steps": [
+            step("I circle the wolf, curse it and stab it.", vec![
+                wolf(),
+                tool("start_combat_encounter_entities", json!({
+                    "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                    "second_surprised": false, "tie_winner": "first",
+                    "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                                 body("wolf-1", [5.0, 0.0, 0.0], "beast")])]})),
+                ends_the_turn(),
+                ends_the_turn(),
+                hex,
+                attack,
+                finish(),
+            ], json!([
+                committed(6),
+                wolf_hp_is(11),
+                {"subject":"state","path":[LASTING,"pending_srd_actions","action-1","rider_mark_components",0,"amount"],
+                 "equals":5}
+            ])),
+            update,
+            resume,
+            step("No smite. Just the knife.", vec![finish()],
+                 json!([committed(0), wolf_hp_is(3), detail_says(2, "Hex dice 5; 5 necrotic.".into())]))
         ]
     });
     let live = |_: &Path| BundledSources::from_repository_root(&repository());
