@@ -182,7 +182,7 @@ fn recommended_on(tool: &CatalogTool, state: &CampaignState, character: &str) ->
 fn recommended_level(tool: &CatalogTool, copy: &MechanicContext, character: &str) -> Option<Recommendation> {
     let rules: &Rules = tool.execute.level_rules()?;
     let held = rules.character_of(character, &copy.state, &copy.participants).ok()?;
-    Some(rules.recommend(Stage::Advancement, &held, &campaign_of(&tool.package_id, &copy.state)))
+    Some(rules.recommend(Stage::Advancement, &held, &json!({}), &campaign_of(&tool.package_id, &copy.state)))
 }
 
 /// Whether the rules give this character a level now, or once what holds it is over.

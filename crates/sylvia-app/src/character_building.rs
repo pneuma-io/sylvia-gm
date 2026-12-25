@@ -20,9 +20,9 @@
 //! answer in one more call. [`card`] is the same choices as the player's card shows them.
 
 pub(crate) mod action;
-pub(crate) mod card;
+pub mod card;
 mod guide;
-pub(crate) mod recommend;
+pub mod recommend;
 
 use crate::package_mechanic::{runtime_parameters, PackageHost};
 use crate::package_runtime::{parse_runtime, PackageRuntimeFailure, RuntimeBytes};

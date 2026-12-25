@@ -135,7 +135,7 @@ fn recommending(oaths: &str, boons: &str) -> Rules {
 /// Each answered choice as `[label, options, from]`, the choices left open, and whether the level
 /// could be taken.
 fn recommended(rules: &Rules, character: &Character) -> (Vec<Json>, Vec<String>, bool) {
-    let level = rules.recommend(Stage::Advancement, character, &campaign());
+    let level = rules.recommend(Stage::Advancement, character, &json!({}), &campaign());
     let choices = level.choices.iter().map(|choice| json!([choice.label, choice.options, choice.from]));
     (choices.collect(), level.open, level.card.ready)
 }
@@ -161,7 +161,7 @@ fn a_recommendation_keeps_the_default_and_takes_the_only_option_left() {
     let both = format!("      default: \"'ward'\"\n      recommended: definitions.boons\n{when}");
     let rules = declared_rules(&changed(RUNTIME, when, &both));
     // A list that can't be read is the author's mistake, and the level goes on without it.
-    let level = rules.recommend(Stage::Advancement, &created(), &campaign());
+    let level = rules.recommend(Stage::Advancement, &created(), &json!({}), &campaign());
     assert_eq!(codes(&level.card.offer.findings), ["ruleset_recommended"]);
     let ward = json!(["Oath sworn at this rank", ["Warding oath"], "default"]);
     assert_eq!(recommended(&rules, &created()), (vec![ward], Vec::new(), true));

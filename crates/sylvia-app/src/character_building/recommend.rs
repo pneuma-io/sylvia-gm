@@ -51,9 +51,15 @@ impl Rules {
         self.declaration().advancement.as_ref().is_some_and(|advancement| any(&advancement.flow.choices))
     }
 
-    /// The card for `character` with the recommended answers.
-    pub fn recommend(&self, stage: Stage, character: &Character, campaign: &Json) -> Recommendation {
-        let mut card = self.card(stage, character, &json!({}), campaign);
+    /// The card for `character` with `picks`, and the recommended answers to everything they leave out.
+    pub fn recommend(
+        &self,
+        stage: Stage,
+        character: &Character,
+        picks: &Json,
+        campaign: &Json,
+    ) -> Recommendation {
+        let mut card = self.card(stage, character, picks, campaign);
         // Each answer can open, close or narrow the choices after it, so they are given one at a time.
         let mut given = BTreeMap::new();
         loop {
