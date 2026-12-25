@@ -7,7 +7,8 @@
 //! gives no list, no bounds or no length for a value asks nothing there.
 //!
 //! The options ([`super::options`]) offer what is worked out here, and a press ([`filled`]) is held
-//! to the same: only an input the control declares is taken, with a value it offers.
+//! to the same: only an input the control declares is taken, with a value it offers, and none it offers
+//! something for may be left out.
 
 use super::direct_actions::Failure;
 use crate::common::rejected_with;
@@ -113,38 +114,57 @@ pub(super) fn taken(selection: &Json) -> Result<(Json, JsonMap), Failure> {
     Ok((rest, picks))
 }
 
-/// Puts the picks in a control's `parameters`, and gives what each is called. A pick for an input the
-/// control declares no choice for is refused, and so is a value it doesn't offer.
+/// Puts the picks in a control's `parameters`, and gives what each is called, in the order the control
+/// declares them. A pick for an input the control declares no choice for is refused, and so is a value
+/// it doesn't offer, or a missing pick where it offers something.
 pub(super) fn filled(
     action: &JsonMap,
     checker: Option<&PlayerActionChecker>,
     names: &ControlNames,
-    picks: JsonMap,
+    mut picks: JsonMap,
     parameters: &mut JsonMap,
 ) -> Result<Vec<String>, Failure> {
     let declared = action.get("choices").and_then(Json::as_object);
+    if picks.keys().any(|input| declared.is_none_or(|declared| !declared.contains_key(input))) {
+        return Err(invalid());
+    }
     // What a pick depends on is known first, whether it is a pick itself or the panel's.
-    let (first, then): (Vec<_>, Vec<_>) = picks
-        .into_iter()
-        .map(|(input, value)| Some((declared?.get(&input)?, input, value)))
-        .collect::<Option<Vec<_>>>()
-        .ok_or_else(invalid)?
-        .into_iter()
-        .partition(|(declared, _, _)| depends_on(declared).is_none());
+    let (first, then): (Vec<_>, Vec<_>) =
+        declared.into_iter().flatten().partition(|(_, declared)| depends_on(declared).is_none());
     let mut called = Vec::new();
-    for (declared, input, value) in first.into_iter().chain(then) {
+    for (input, declared) in first.into_iter().chain(then) {
         let known = match depends_on(declared) {
             None => Some(names.clone()),
             Some(other) => parameters.get(other).map(|chosen| with_value(names, other, chosen)),
         };
         let offers = checker.zip(known).map(|(checker, names)| offered(checker, declared, &names));
+        let Some(value) = picks.shift_remove(input) else {
+            if offers.is_some_and(|offers| !offers.is_nothing()) {
+                return Err(missing(input));
+            }
+            continue;
+        };
         let name = offers.and_then(|offer| offer.named(&value)).ok_or_else(invalid)?;
-        if parameters.insert(input, value).is_some() {
+        if parameters.insert(input.clone(), value).is_some() {
             return Err(invalid());
         }
         called.push(name);
     }
     Ok(called)
+}
+
+/// The key a value has among the values of the input another choice depends on, as the page writes it.
+pub(super) fn value_key(value: &Json) -> String {
+    match value {
+        Json::Bool(value) => value.to_string(),
+        value => python_text(value),
+    }
+}
+
+/// The page says the same beside the button (`control-picks.js`).
+fn missing(input: &str) -> Failure {
+    let named = input.replace(['_', '-'], " ").to_lowercase();
+    rejected_with(format!("Choose the {named} first."), "panel_action_invalid")
 }
 
 fn invalid() -> Failure {

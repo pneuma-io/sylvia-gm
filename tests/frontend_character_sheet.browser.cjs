@@ -362,41 +362,44 @@ const STRAPS = {
   },
 };
 
+// In the page: the owner offers the picks, says yes to every check, and each press is kept in `sent`.
+async function answerPicks({ bells, straps }) {
+  const { state, renderPlayerProjection } = window.sheetQA;
+  const answered = { granted: true, asks_gm: false, cost_declared: true, available: true };
+  const option = (surface, action, choices) => ({ surface, action, choices, ...answered });
+  state.bridge.player_options = async () => ({
+    campaign_id: state.activeCampaignId,
+    revision: state.activeSnapshot.revision,
+    closed: null,
+    characters: [
+      {
+        id: 'hero',
+        turn: [],
+        options: [option('dnd-character', 'toll', bells), option('dnd-inventory', 'wear-shield', straps)],
+      },
+    ],
+    shared: [],
+  });
+  state.bridge.player_action_availability = async (command) => ({
+    campaign_id: command.campaign_id,
+    revision: command.expected_revision,
+    results: command.requests.map(() => ({ available: true, reason: null })),
+  });
+  state.bridge.execute_panel_action = async () => ({});
+  state.bridge.preview_panel_action = async (command) => {
+    (window.sent ||= []).push(command);
+    throw new Error('Nothing runs in this test');
+  };
+  await renderPlayerProjection(state.activeCampaignId, 'sheet-gm');
+}
+
 test('a button asks beside itself for what it needs picked, and sends it', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
     const { page, errors } = await open(
       browser,
       tollingProjection(),
-      async ({ bells, straps }) => {
-        const { state, renderPlayerProjection } = window.sheetQA;
-        const answered = { granted: true, asks_gm: false, cost_declared: true, available: true };
-        const option = (surface, action, choices) => ({ surface, action, choices, ...answered });
-        state.bridge.player_options = async () => ({
-          campaign_id: state.activeCampaignId,
-          revision: state.activeSnapshot.revision,
-          closed: null,
-          characters: [
-            {
-              id: 'hero',
-              turn: [],
-              options: [option('dnd-character', 'toll', bells), option('dnd-inventory', 'wear-shield', straps)],
-            },
-          ],
-          shared: [],
-        });
-        state.bridge.player_action_availability = async (command) => ({
-          campaign_id: command.campaign_id,
-          revision: command.expected_revision,
-          results: command.requests.map(() => ({ available: true, reason: null })),
-        });
-        state.bridge.execute_panel_action = async () => ({});
-        state.bridge.preview_panel_action = async (command) => {
-          (window.sent ||= []).push(command);
-          throw new Error('Nothing runs in this test');
-        };
-        await renderPlayerProjection(state.activeCampaignId, 'sheet-gm');
-      },
+      answerPicks,
       { bells: BELLS, straps: STRAPS },
     );
     const sent = () => page.evaluate(() => (window.sent || []).map((command) => command.selection));
@@ -453,6 +456,39 @@ test('a button asks beside itself for what it needs picked, and sends it', { tim
     await wear.locator('button').click();
     await page.waitForFunction(() => window.sent?.length === 3);
     assert.deepEqual((await sent())[2], { actor: 'hero', choices: { strap: 'left' } });
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('what is typed is checked while the player is still in the field', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await launch();
+  try {
+    const projection = tollingProjection();
+    for (const surface of projection.surfaces)
+      for (const action of surface.actions || []) if (action.id === 'toll') action.checks_required = true;
+    const { page, errors } = await open(browser, projection, answerPicks, { bells: BELLS, straps: STRAPS });
+    await page.locator('[role="tab"][data-workspace-panel="dnd-character"]').first().click();
+    const toll = page.locator('.control-with-picks', { has: page.locator('[data-panel-action-id="toll"]') });
+    await toll.locator('select').selectOption({ label: 'The Alarm' });
+    const typeInto = async (selector, words) => {
+      const field = toll.locator(selector);
+      await field.click();
+      await page.keyboard.press('Control+A');
+      await page.keyboard.type(words);
+      await toll.locator('button:enabled').waitFor();
+      assert.equal(await field.evaluate((element) => element === document.activeElement), true);
+    };
+    await typeInto('input[type="text"]', 'Fog');
+    await typeInto('input[type="number"]', '3');
+    // One click is enough.
+    await toll.locator('button').click();
+    await page.waitForFunction(() => window.sent?.length === 1);
+    assert.deepEqual(await page.evaluate(() => window.sent[0].selection), {
+      actor: 'hero',
+      choices: { bell: 'alarm', times: 3, cry: 'Fog' },
+    });
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

@@ -402,6 +402,15 @@ impl Control<'_> {
         let mut found = Vec::new();
         let per = choice.per.as_deref();
         if let Some(other) = per {
+            if CHARACTER_ROOTS.contains(&other) || CHOICE_ROOTS.contains(&other) {
+                found.push(invalid(
+                    format!(
+                        "{label}: the choice for '{input}' depends on '{other}', which every choice reads as something else"
+                    ),
+                    "Give the tool's input another name: a choice already reads actor, actor_state, state, combat, \
+                     definitions and value.",
+                ));
+            }
             let bound = self.action.bindings.contains_key(other);
             let first = self.action.choices.get(other);
             if !bound && !first.is_some_and(|first| first.per.is_none() && first.from.is_some()) {

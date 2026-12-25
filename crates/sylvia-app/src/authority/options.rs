@@ -554,7 +554,25 @@ fn option(
     Ok(option)
 }
 
-/// Each spell and slot of the map's `castable_spells` the character can cast with this control.
+/// The entries of the map's `castable_spells` the character casts with this control; a spell aimed
+/// another way has a control of its own.
+fn castable(reads: &Reads<'_>, control: &Control<'_>, character: &str) -> Result<Vec<Json>, Failure> {
+    let campaign = reads.moment.campaign;
+    let data = crate::tactical_grid::resolve_surface_source(
+        control.source,
+        &campaign.state,
+        &campaign.participants,
+    )?;
+    let id = control.action.get("id");
+    let mut choices = crate::tactical_grid::cast_choices(&data, character);
+    let choices = choices.as_array_mut().map(std::mem::take).unwrap_or_default();
+    Ok(choices
+        .into_iter()
+        .filter(|choice| choice.get("targeting").is_none_or(|aim| Some(&aim["action"]) == id))
+        .collect())
+}
+
+/// Each spell and slot the character can cast with this control.
 fn casts(
     reads: &Reads<'_>,
     control: &Control<'_>,
@@ -562,20 +580,8 @@ fn casts(
     (spell_input, slot_input): (&str, &str),
     character: &str,
 ) -> Result<Vec<Cast>, Failure> {
-    let campaign = reads.moment.campaign;
-    let data = crate::tactical_grid::resolve_surface_source(
-        control.source,
-        &campaign.state,
-        &campaign.participants,
-    )?;
-    let castable = crate::tactical_grid::cast_choices(&data, character);
     let mut casts = Vec::new();
-    for choice in castable.as_array().into_iter().flatten() {
-        let elsewhere =
-            choice.get("targeting").is_some_and(|aim| Some(&aim["action"]) != control.action.get("id"));
-        if elsewhere {
-            continue;
-        }
+    for choice in castable(reads, control, character)? {
         for slot in choice["slots"].as_array().into_iter().flatten() {
             let mut picked = unpicked.clone();
             for (input, value) in [(spell_input, &choice["spell"]), (slot_input, slot)] {
@@ -622,7 +628,7 @@ fn choice(
         let offered = picks::offered(checker, declared, &picks::with_value(&names, other, &value));
         if !offered.is_nothing() {
             let known = with_input(unpicked, other, &value);
-            each.insert(python_text(&value), offer(reads, &known, input, offered)?);
+            each.insert(picks::value_key(&value), offer(reads, &known, input, offered)?);
         }
     }
     Ok(Choice::Per { input: other.to_owned(), values: each })
@@ -638,14 +644,7 @@ fn spells(
     let (true, Some(character)) = (control.input_from(SPELL_SOURCE) == Some(input), character) else {
         return Ok(Vec::new());
     };
-    let campaign = reads.moment.campaign;
-    let data = crate::tactical_grid::resolve_surface_source(
-        control.source,
-        &campaign.state,
-        &campaign.participants,
-    )?;
-    let castable = crate::tactical_grid::cast_choices(&data, character);
-    Ok(castable.as_array().into_iter().flatten().map(|choice| choice["spell"].clone()).collect())
+    Ok(castable(reads, control, character)?.into_iter().map(|choice| choice["spell"].clone()).collect())
 }
 
 /// `unpicked` with one input picked, and its copies with it.

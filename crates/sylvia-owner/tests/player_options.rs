@@ -756,9 +756,7 @@ fn a_press_takes_only_what_the_choices_offer() {
             json!({"peal": "vesper", "times": 1, "words": "Amen"}),
             json!({"peal": "alarm", "times": 1, "words": "Thirteen long"}),
             json!({"peal": "alarm", "times": 1, "words": "  "}),
-            // One that depends on a pick that isn't sent, one the panel gives, and one that isn't the
-            // control's at all.
-            json!({"times": 1}),
+            // One the panel gives, and one that isn't the control's at all.
             json!({"peal": "alarm", "times": 1, "rower": "bo"}),
             json!({"peal": "alarm", "times": 1, "loudness": 11}),
         ] {
@@ -769,6 +767,14 @@ fn a_press_takes_only_what_the_choices_offer() {
             Some("The bell is cracked."),
             "one that is offered and off is refused with its reason"
         );
+        for (without, reason) in [
+            (json!({}), "Choose the peal first."),
+            (json!({"times": 1}), "Choose the peal first."),
+            (json!({"peal": "vesper"}), "Choose the times first."),
+            (json!({"peal": "alarm", "times": 1}), "Choose the words first."),
+        ] {
+            assert_eq!(press(without.clone()).await.as_deref(), Some(reason), "{without}");
+        }
         close(store, thread).await;
     });
 }

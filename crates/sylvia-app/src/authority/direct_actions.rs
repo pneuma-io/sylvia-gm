@@ -748,13 +748,15 @@ pub(super) fn bind_panel_control(
         _ => None,
     };
     let mut label = sylvia_domain::json_read::python_text(action.get("label").unwrap_or(&panel_action_id));
-    if !picked.is_empty() {
+    if action.contains_key("choices") || !picked.is_empty() {
         let character = binding_actor.as_ref().and_then(|input| parameters.get(input)).and_then(Json::as_str);
         let names = super::options::character_names(&snapshot.state, &tool.package_id, character);
         let called =
             picks::filled(action, tool.check_player_action.as_ref(), &names, picked, &mut parameters)?;
         // Two presses that differ only in a pick read differently in the queue.
-        label = format!("{label}: {}", called.join(", "));
+        if !called.is_empty() {
+            label = format!("{label}: {}", called.join(", "));
+        }
     }
     let actor_parameter = tool.player_controls.actor_parameter.clone().or(binding_actor);
     let mut control = ResolvedControl { tool, parameters, label, actor_parameter };

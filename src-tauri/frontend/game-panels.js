@@ -1826,6 +1826,9 @@
     button.classList.toggle('is-off', Boolean(reason));
     return true;
   }
+  // How long typing in a pick rests before the owner is asked about it.
+  const TYPING_PAUSE_MS = 300;
+
   /**
    * Puts what each control asks the player to pick beside its button, wherever a panel draws it.
    * @param {JsonRecord | null} projection @param {PanelElement} container
@@ -1851,10 +1854,16 @@
       holder.querySelectorAll('[data-control-pick]').forEach((element) => {
         const field = /** @type {any} */ (element);
         const [, input] = JSON.parse(field.dataset.controlPick);
+        /** @type {ReturnType<typeof setTimeout> | undefined} */
+        let typing;
         field.addEventListener('input', () => {
           const now = asked();
           if (now) keepPick(now, input, field.value);
           showActionReason(button, panelActionBlockedReason(surface, action, panelActorId, panelPieceId));
+          // The button waits for the answer on what is typed, so it is asked without leaving the field.
+          clearTimeout(typing);
+          if (field.tagName !== 'SELECT')
+            typing = setTimeout(() => void refreshPanelActionChecks(projection, container), TYPING_PAUSE_MS);
         });
         // Another input can follow a list's value, so its rows are drawn again; the rest are only checked.
         field.addEventListener('change', () => {

@@ -288,11 +288,13 @@ A choice reads the character, `state`, `combat` and `definitions`. One that depe
 input of the same control names it with `per`: its expressions then read that input by its name,
 and are worked out for each of its values. `per` names an input a map gives (`spell`), or one
 with a list of its own and no `per`. For a value where the choice gives no list, no bounds or no
-length, nothing is asked. A point or direction picked on a map stays a binding.
+length, nothing is asked. That input can't be called `actor`, `actor_state`, `state`, `combat`,
+`definitions` or `value`, which every choice reads as something else. A point or direction picked on a map stays a binding.
 
 The panel asks beside the control's button, in any panel. An input with a single value is sent
 without asking, and a control whose inputs aren't all picked is off and says what is missing. The
-owner takes only picks the control declares and offers at that moment, whoever sends them. In the
+owner takes only picks the control declares and offers at that moment, and all of them, whoever
+sends them. In the
 queue a step is named with its picks ("Toll: The Alarm, 2").
 
 Before the player picks, a control is decided on what is already known: a precondition, check
