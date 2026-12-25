@@ -1,6 +1,6 @@
 {
   "name": "webui-stop-stuck",
-  "description": "Stop when the owner answers shutdown and never exits (test_webui_shutdown.py, acknowledged-stuck): after the host's exit timeout it ends the owner; Stop is owner_close_failed (timed out) and replays. The exit code a forced end reports differs by platform, so only the code and status are pinned. Python's WebUI host cannot start another owner, so the expected values are Python's tests'.",
+  "description": "Stop when the owner answers shutdown and never exits: the host does not end an owner that may still be saving. Stop answers closing, every later Stop joins the same close, and the host goes on answering. These are Sylvia's own values: Python's host ended the owner after 15 seconds.",
   "webui": true,
   "scripted_owner": {
     "rules": [
@@ -63,9 +63,9 @@
       },
       "timeout_s": 120,
       "expect": {
-        "/status": 400,
-        "/json/ok": false,
-        "/json/error/code": "owner_close_failed"
+        "/status": 200,
+        "/json/ok": true,
+        "/json/result/status": "closing"
       }
     },
     {

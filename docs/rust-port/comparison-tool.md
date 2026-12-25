@@ -432,11 +432,11 @@ that answers the launch handshake, then each request by the first rule naming it
 | `hang` | never replies to that request |
 
 `"times": N` limits a rule to the first N requests for its method; `"then_exit": N` and
-`"then_hang": true` end, or stall, the owner after an answer. An unmatched `shutdown` closes
+`"then_hang": true` end, or stall, the owner after an answer (a stalled one leaves after two minutes). An unmatched `shutdown` closes
 cleanly. Every request line is logged, and `{"owner_log": {"method": m, "count": n}}` checks how
 many requests for `m` the owner received. Python's WebUI host always starts its own owner, so
-these sessions have no recording: their `expect` values are those of Python's tests, cited in
-each session's description. `record` and `check` refuse them. The scripted owner is part of the
+these sessions have no recording: their `expect` values are those of Python's tests, or Sylvia's own
+where the description says so. `record` and `check` refuse them. The scripted owner is part of the
 comparison tool, which never ships.
 
 ## The stand-in model service

@@ -87,7 +87,9 @@ first") is also on this list. Claude Code and Codex queue the message instead (#
 | `TIMEOUT`, `MAX_REDIRECTIONS`, `MAX_REPEATS` | `sylvia-owner` `desktop_update/https.rs`, `dictation/download.rs` | 20 s; 5 or 10; 2 or 4 | Update and dictation-model downloads |
 | `MAX_RELEASE_URL`, `MANIFEST_LIMIT`, `ARTIFACT_LIMIT`, `EXPANDED_LIMIT`, `MAX_RECOVERY_STARTS` | `sylvia-owner` `desktop_update/` | (see files) | Update manifest, download and recovery bounds |
 | `MAX_SECONDS`, `MAX_LENGTH` | `sylvia-owner` `dictation/` | 120 s, 448 tokens | One dictation recording and its transcript |
-| `MAX_BYTES`, `MAX_UPLOAD_BYTES`, `MAX_UPLOAD_PARAMS_BYTES`, `OWNER_EXIT_TIMEOUT` | `sylvia-owner` `webui/mod.rs` | 64 MB, 48 MB, 16 KB, 15 s | Remote WebUI request sizes and shutdown |
+| `MAX_BYTES`, `MAX_UPLOAD_BYTES`, `MAX_UPLOAD_PARAMS_BYTES` | `sylvia-owner` `webui/mod.rs` | 64 MB, 48 MB, 16 KB | Remote WebUI request sizes |
+| `STOP_ANSWER_SECONDS` | `sylvia-owner` `webui/mod.rs` | 5 s | How long one Stop request in the browser version waits before it answers that Sylvia is still saving and the page asks again. Nothing is ended when it passes: Stop waits for the save however long it takes. Also how long the host stays for a page that has not heard the outcome yet |
+| `UNUSED_OWNER_EXIT_SECONDS` | `sylvia-owner` `webui/mod.rs` | 15 s | How long an owner that never became ready, or was never served, may take to leave before it is ended |
 | `EFFECTS_READY_TIMEOUT_MS` | page `panel-host.js` | 2 s | Waiting for panel effects before showing a panel |
 
 The WebUI's login rate limit (5 a minute) and its 32 remote sessions are security bounds in

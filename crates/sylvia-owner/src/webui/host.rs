@@ -4,11 +4,11 @@
 //! `Host`), the guard middleware and its security headers, routing (`405` with `Allow`) and the
 //! default error texts the browser journeys pin.
 
-use super::owner::OwnerProcess;
+use super::owner::{Closed, OwnerProcess};
 use super::{
     browser_command, host_platform, is_identity, is_valid_upload_name, is_webui_command, token_urlsafe,
     RemoteAccess, WebUIError, COOKIE, EXPORTS, MAX_BYTES, MAX_UPLOAD_BYTES, MAX_UPLOAD_PARAMS_BYTES,
-    REMOTE_COOKIE, REMOTE_SESSION_SECONDS,
+    REMOTE_COOKIE, REMOTE_SESSION_SECONDS, STOP_ANSWER_SECONDS,
 };
 use crate::diagnostics::VERSION;
 use bytes::Bytes;
@@ -295,6 +295,9 @@ struct State {
     download_directory: Option<PathBuf>,
 }
 
+/// The outcome of the one close every Stop shares: `None` while the owner is still finishing.
+type Closing = tokio::sync::watch::Receiver<Option<Closed>>;
+
 /// The WebUI host for one data root.
 pub struct LocalWebUI {
     owner: Arc<OwnerProcess>,
@@ -306,7 +309,11 @@ pub struct LocalWebUI {
     session: String,
     state: Mutex<State>,
     export_lock: tokio::sync::Mutex<()>,
-    shutdown: tokio::sync::Mutex<Option<Result<(), WebUIError>>>,
+    closing: Mutex<Option<Closing>>,
+    /// Ends the owner before it has finished: a second Ctrl+C.
+    end_now: tokio::sync::Notify,
+    /// A page has been answered how the close went.
+    told: tokio::sync::Notify,
     stopped: tokio::sync::watch::Sender<bool>,
 }
 
@@ -345,7 +352,9 @@ impl LocalWebUI {
             session: token_urlsafe(32),
             state: Mutex::new(State::default()),
             export_lock: tokio::sync::Mutex::new(()),
-            shutdown: tokio::sync::Mutex::new(None),
+            closing: Mutex::new(None),
+            end_now: tokio::sync::Notify::new(),
+            told: tokio::sync::Notify::new(),
             stopped,
         }))
     }
@@ -1060,30 +1069,84 @@ impl LocalWebUI {
             .unwrap_or_else(|_| Err(WebUIError::unavailable("The command stopped before it finished.")))
     }
 
-    /// `stop`: close the owner once, then stop serving.
-    async fn stop(self: &Arc<Self>) -> Handled {
-        let outcome = {
-            let mut shutdown = self.shutdown.lock().await;
-            if shutdown.is_none() {
-                *shutdown = Some(self.owner.close().await);
+    /// The one close of the owner, started by the first Stop and joined by every later one. An owner
+    /// that refused to close is asked again. The host stops serving once the owner has ended,
+    /// however it ended: there is nothing left for a page to ask.
+    fn close_owner(self: &Arc<Self>) -> Closing {
+        let mut closing = self.closing.lock().expect("closing lock");
+        if let Some(running) = closing.as_ref() {
+            if !matches!(*running.borrow(), Some(Closed::Refused(_))) {
+                return running.clone();
             }
-            shutdown.clone().expect("set above")
-        };
-        outcome?;
-        let stopped = self.stopped.clone();
+        }
+        let (outcome, receiver) = tokio::sync::watch::channel(None);
+        *closing = Some(receiver.clone());
+        let ui = Arc::clone(self);
         tokio::spawn(async move {
-            tokio::time::sleep(Duration::from_millis(100)).await;
-            let _ = stopped.send(true);
+            let closed = ui.owner.close(&ui.end_now).await;
+            let ended = !matches!(closed, Closed::Refused(_));
+            let _ = outcome.send(Some(closed));
+            if ended {
+                // A page between two asks still hears how it went. With no page left, nobody asks.
+                let _ =
+                    tokio::time::timeout(Duration::from_secs(STOP_ANSWER_SECONDS), ui.told.notified()).await;
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                let _ = ui.stopped.send(true);
+            }
         });
+        receiver
+    }
+
+    /// `/api/stop`: `closed` once the owner has ended, with what went wrong if something did, or
+    /// `closing` while it is still finishing a save, for the page to ask again.
+    async fn stop(self: &Arc<Self>) -> Handled {
+        let mut closing = self.close_owner();
+        let limit = Duration::from_secs(STOP_ANSWER_SECONDS);
+        let closed = match tokio::time::timeout(limit, closing.wait_for(Option::is_some)).await {
+            Ok(Ok(closed)) => closed.clone(),
+            Ok(Err(_)) => {
+                return Err(WebUIError::unavailable("The command stopped before it finished.").into())
+            }
+            Err(_) => None,
+        };
         let mut result = JsonMap::new();
-        result.insert("status".into(), "closed".into());
+        let status = if closed.is_some() { "closed" } else { "closing" };
+        result.insert("status".into(), status.into());
+        match closed {
+            Some(Closed::Refused(error)) => return Err(error.into()),
+            Some(Closed::Uncleanly(error)) => {
+                result.insert("clean".into(), false.into());
+                result.insert("message".into(), error.message.into());
+                self.told.notify_one();
+            }
+            Some(Closed::Cleanly) => self.told.notify_one(),
+            None => {}
+        }
         Ok(ok_result(Json::Object(result)))
     }
 
-    /// `cleanup`: close the owner and remove download copies.
-    pub async fn cleanup(&self) -> Result<(), WebUIError> {
+    /// Close the owner and remove the download copies, when the host stops serving. After Ctrl+C the
+    /// owner may still be saving: a second one ends it.
+    pub async fn cleanup(self: &Arc<Self>) -> Result<(), WebUIError> {
         self.state.lock().expect("webui state").remote_sessions.clear();
-        let closed = self.owner.close().await;
+        let mut closing = self.close_owner();
+        let mut finished = async move {
+            match closing.wait_for(Option::is_some).await.map(|closed| closed.clone()) {
+                Ok(Some(Closed::Refused(_))) => {
+                    self.owner.hang_up().await;
+                    self.owner.close(&self.end_now).await
+                }
+                Ok(Some(closed)) => closed,
+                Ok(None) | Err(_) => self.owner.close(&self.end_now).await,
+            }
+        }
+        .boxed();
+        let closed = loop {
+            tokio::select! {
+                closed = &mut finished => break closed,
+                _ = tokio::signal::ctrl_c() => self.end_now.notify_one(),
+            }
+        };
         let directory = {
             let mut state = self.state.lock().expect("webui state");
             state.downloads.clear();
@@ -1092,7 +1155,10 @@ impl LocalWebUI {
         if let Some(directory) = directory {
             let _ = std::fs::remove_dir_all(directory);
         }
-        closed
+        match closed {
+            Closed::Cleanly => Ok(()),
+            Closed::Uncleanly(error) | Closed::Refused(error) => Err(error),
+        }
     }
 }
 
@@ -1143,14 +1209,14 @@ async fn read_body(mut body: Incoming, limit: usize) -> Result<Vec<u8>, HttpErro
 }
 
 /// `serve(data_root, port, remote=)`: start explicitly, print the real address, stop on Stop
-/// or Ctrl+C.
+/// or Ctrl+C. The error is why it could not start; the value is how closing went.
 pub async fn serve(
     data_root: &Path,
     port: u16,
     remote: Option<RemoteAccess>,
     owner_program: PathBuf,
     frontend: PathBuf,
-) -> Result<(), WebUIError> {
+) -> Result<Result<(), WebUIError>, WebUIError> {
     if remote.is_some() && port == 0 {
         return Err(WebUIError::unavailable(
             "Private HTTPS mode requires an explicit nonzero --port for the proxy.",
@@ -1173,7 +1239,7 @@ pub async fn serve(
     let ui = match LocalWebUI::new(Arc::clone(&owner), &frontend, &origin, remote.clone()) {
         Ok(ui) => ui,
         Err(error) => {
-            let _ = owner.close().await;
+            owner.close_unused().await;
             return Err(error);
         }
     };
@@ -1190,26 +1256,40 @@ pub async fn serve(
     println!("Stop from the WebUI or press Ctrl+C. Closing a tab keeps saved sessions available.");
     let mut stopped = ui.stopped();
     let mut connections = tokio::task::JoinSet::new();
+    let (ending, _) = tokio::sync::watch::channel(());
     loop {
         tokio::select! {
             accepted = listener.accept() => {
                 let Ok((stream, _)) = accepted else { continue };
                 let ui = Arc::clone(&ui);
+                let mut ending = ending.subscribe();
                 connections.spawn(async move {
                     let service = hyper::service::service_fn(move |request| Arc::clone(&ui).handle(request));
-                    let _ = hyper::server::conn::http1::Builder::new()
-                        .serve_connection(hyper_util::rt::TokioIo::new(stream), service)
-                        .await;
+                    let mut connection = std::pin::pin!(hyper::server::conn::http1::Builder::new()
+                        .serve_connection(hyper_util::rt::TokioIo::new(stream), service));
+                    tokio::select! {
+                        _ = connection.as_mut() => return,
+                        _ = ending.changed() => connection.as_mut().graceful_shutdown(),
+                    }
+                    let _ = connection.await;
                 });
             }
             changed = stopped.changed() => {
                 if changed.is_err() || *stopped.borrow() { break; }
             }
-            _ = tokio::signal::ctrl_c() => break,
+            _ = tokio::signal::ctrl_c() => {
+                println!("Sylvia is saving and closing. Press Ctrl+C again to end it without waiting.");
+                break;
+            }
         }
     }
-    connections.abort_all();
-    ui.cleanup().await
+    let closed = ui.cleanup().await;
+    // The owner has ended, so every request has its answer: let the pages have them. Only a page that
+    // has stopped reading its answer is still here after that.
+    ending.send_replace(());
+    let answered = async { while connections.join_next().await.is_some() {} };
+    let _ = tokio::time::timeout(Duration::from_secs(STOP_ANSWER_SECONDS), answered).await;
+    Ok(closed)
 }
 
 #[cfg(test)]

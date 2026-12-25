@@ -1,6 +1,6 @@
 {
   "name": "webui-stop-exited",
-  "description": "Stop after the owner already exited 23 (test_webui_shutdown.py, already-exited-23): the request it died on is outcome_unknown; Stop is owner_close_failed without a shutdown request, and replays. Python's WebUI host cannot start another owner, so the expected values are Python's tests'.",
+  "description": "Stop after the owner already exited 23: the request it died on is outcome_unknown; Stop asks nothing of it, answers closed, not clean, with what went wrong, and the host ends. These are Sylvia's own values: Python's host answered an error and went on serving with no owner behind it.",
   "webui": true,
   "scripted_owner": {
     "rules": [
@@ -94,38 +94,12 @@
         "json": {}
       },
       "expect": {
-        "/status": 400,
-        "/json/ok": false,
-        "/json/error/code": "owner_close_failed",
-        "/json/error/message": "Sylvia owner did not close cleanly (exit 23). Saved work is retained; launch again to inspect it."
+        "/status": 200,
+        "/json/ok": true,
+        "/json/result/status": "closed",
+        "/json/result/clean": false,
+        "/json/result/message": "Sylvia owner did not close cleanly (exit 23). Saved work is retained; launch again to inspect it."
       }
-    },
-    {
-      "id": "stop-again",
-      "http": {
-        "method": "POST",
-        "path": "/api/stop",
-        "headers": [
-          [
-            "Origin",
-            "${origin}"
-          ],
-          [
-            "X-Sylvia-WebUI",
-            "1"
-          ],
-          [
-            "Content-Type",
-            "application/json"
-          ],
-          [
-            "Cookie",
-            "${cookie}"
-          ]
-        ],
-        "json": {}
-      },
-      "expect_same_as": "stop"
     },
     {
       "owner_log": {
@@ -133,6 +107,5 @@
         "count": 0
       }
     }
-  ],
-  "host_stays_up": true
+  ]
 }

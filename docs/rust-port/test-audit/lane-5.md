@@ -470,7 +470,7 @@ that allows a non-archive only under `tests/vectors/`.
 
 | Group | Classification | Evidence |
 | --- | --- | --- |
-| Stop needs a clean exit and replays its result (×n) | gap closed (G-WEB-5) | Closed by browser sessions webui-owner-replies (a clean Stop, replayed), webui-stop-exit-23, webui-stop-exited and webui-stop-stuck (owner_close_failed with Python's texts, replayed without asking the owner again, and the host still serving) |
+| Stop needs a clean exit and replays its result (×n) | gap closed (G-WEB-5) | Closed by browser sessions webui-owner-replies (a clean Stop, replayed), webui-stop-exit-23 and webui-stop-exited (closed, not clean, with Python's text; the host ends with its owner), webui-stop-stuck (closing, for every Stop while the owner is still there) and the host test `webui_stop` |
 | cleanup releases receipts and downloads after an abnormal exit | gap open (G-WEB-16) | the host's own clean-up of pending receipts and its download folder is not observable from outside; webui-stop-exited covers the abnormal exit itself |
 
 ### test_webui_upload_bounds.py
