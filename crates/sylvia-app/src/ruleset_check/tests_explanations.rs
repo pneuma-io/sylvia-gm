@@ -29,6 +29,7 @@ public_actions:
    state_predicates: [], turn_statuses: [open], writers: [dm], reference_availability: included,
    gameplay_resolution: engine_family, deterministic_part: null, gm_part: null}
 private_mechanics: []
+definitions: {}
 participant_artifacts:
 - kind: sailor
   schema_id: example.flag-rules.sailor.v1
@@ -68,7 +69,7 @@ ui_surfaces:
   - {id: ring, label: Ring the bell, intent: ring_bell, params: {}, bindings: {}, granted_when: actor_state.rank >= 1}
 operating_guide: null
 ";
-const AT: &str = "$.ui_surfaces[0].source.fields.explanations";
+const AT: &str = "$.ui_surfaces[0].source.fields.explanations.value";
 
 /// The findings of the two rules after `find` is written as `replace`.
 fn findings_with(find: &str, replace: &str) -> Vec<RulesetDiagnostic> {
@@ -121,11 +122,11 @@ fn a_ruleset_that_explains_nothing_is_told_of_each_thing_and_still_installs() {
 #[test]
 fn a_text_no_panel_can_show_is_found() {
     for (find, replace, path, says) in [
-        ("controls: {ring:", "controls: {rang: The bell., ring:", ".value.controls.rang", "no control"),
-        ("rope: Holds", "rum: Warms., rope: Holds", ".value.items.rum", "no item"),
-        ("asleep: Hears", "drowsy: Yawns., asleep: Hears", ".value.conditions.drowsy", "no condition"),
-        ("Rowing is harder.", "'Rowing is {much} harder.'", ".value.conditions.seasick", "{much}"),
-        ("Rowing is harder.", "' '", ".value.conditions.seasick", "can't be shown"),
+        ("controls: {ring:", "controls: {rang: The bell., ring:", ".controls.rang", "no control"),
+        ("rope: Holds", "rum: Warms., rope: Holds", ".items.rum", "no item"),
+        ("asleep: Hears", "drowsy: Yawns., asleep: Hears", ".conditions.drowsy", "no condition"),
+        ("Rowing is harder.", "'Rowing is {much} harder.'", ".conditions.seasick", "{much}"),
+        ("Rowing is harder.", "' '", ".conditions.seasick", "can't be shown"),
         ("controls: {ring:", "drills: {ring:", "", "drills"),
     ] {
         let found = findings_with(find, replace);

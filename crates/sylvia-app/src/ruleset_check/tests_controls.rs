@@ -82,7 +82,7 @@ operating_guide: null
 ";
 
 /// The flag ruleset's findings after `edit` changes its source text, without the findings of
-/// rules these tests aren't about (it declares no state kinds or action guarantees).
+/// rules these tests aren't about (it declares no state kinds, action guarantees or explanations).
 fn findings_after(edit: impl FnOnce(&str) -> String) -> Vec<RulesetDiagnostic> {
     findings_after_both(edit, str::to_owned)
 }
@@ -109,7 +109,10 @@ fn findings_after_both(
     found
         .into_iter()
         .filter(|finding| {
-            !matches!(finding.code.as_str(), "action_guarantees_missing" | "state_kinds_missing")
+            !matches!(
+                finding.code.as_str(),
+                "action_guarantees_missing" | "state_kinds_missing" | "explanation_missing"
+            )
         })
         .collect()
 }

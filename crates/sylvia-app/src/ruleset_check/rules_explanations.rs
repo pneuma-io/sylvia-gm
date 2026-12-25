@@ -52,8 +52,8 @@ pub(super) fn explanations(
     let mut explained: BTreeSet<(&str, String)> = BTreeSet::new();
     for (index, surface) in manifest.ui_surfaces.iter().enumerate() {
         let source = surface.source.clone().map_or(Json::Null, Json::from);
-        let Some(field) = source.get("fields").and_then(|fields| fields.get(EXPLANATIONS)) else { continue };
-        let at = format!("$.ui_surfaces[{index}].source.fields.{EXPLANATIONS}");
+        let Some((at, texts)) = declared(&source) else { continue };
+        let at = format!("$.ui_surfaces[{index}].source{at}");
         let invalid = |at: String, message: String, guidance: &str| {
             finding(INVALID, id, PACKAGE_RECORD_PATH, Some(at), message, guidance)
         };
@@ -66,10 +66,11 @@ pub(super) fn explanations(
             ));
             continue;
         }
-        let read = match field["kind"].as_str() {
-            Some("literal") => serde_json::from_value::<Explanations>(field["value"].clone())
-                .map_err(|error| error.to_string()),
-            _ => Err("they aren't a literal".to_owned()),
+        let read = match texts {
+            Some(texts) => {
+                serde_json::from_value::<Explanations>(texts.clone()).map_err(|error| error.to_string())
+            }
+            None => Err("they aren't a literal".to_owned()),
         };
         let texts = match read {
             Ok(texts) => texts,
@@ -86,7 +87,7 @@ pub(super) fn explanations(
         let texts = [texts.controls, texts.conditions, texts.items];
         for ((group, noun, things), texts) in groups.iter().zip(texts) {
             for (name, text) in texts {
-                let at = format!("{at}.value.{group}.{name}");
+                let at = format!("{at}.{group}.{name}");
                 // Without a list of its own a ruleset may hold any condition or item, so none is unknown.
                 if !things.is_empty() && !things.iter().any(|thing| thing.id == name) {
                     found.push(invalid(
@@ -124,6 +125,19 @@ pub(super) fn explanations(
         }
     }
     found
+}
+
+/// Where a panel's source declares its texts, and the texts when they are a literal: a field of an
+/// object source, or part of one literal.
+fn declared(source: &Json) -> Option<(String, Option<&Json>)> {
+    if source["kind"] == "literal" {
+        return source["value"]
+            .get(EXPLANATIONS)
+            .map(|texts| (format!(".value.{EXPLANATIONS}"), Some(texts)));
+    }
+    let field = source.get("fields")?.get(EXPLANATIONS)?;
+    let texts = (field["kind"] == "literal").then(|| &field["value"]);
+    Some((format!(".fields.{EXPLANATIONS}{}", if texts.is_some() { ".value" } else { "" }), texts))
 }
 
 /// Whether the host gives this renderer's page a picture of the data in place of the data.
