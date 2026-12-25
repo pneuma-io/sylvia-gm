@@ -286,3 +286,113 @@ fn a_choice_that_is_neither_on_nor_off_is_refused() {
     drop(guard);
     assert!(refusal.contains(text(&case["says"])), "{refusal}");
 }
+
+/// Put another creature beside the one attacked: it's prepared, joins the fight and stands on the
+/// map as that one does, at `at`. `toward` is its attitude to the hero, if it's known.
+fn joined_by(opening: &J, first: &str, id: &str, at: &J, toward: Option<&str>) -> J {
+    let mut steps = opening.as_array().expect("steps").clone();
+    let mut prepared = steps.iter().find(|step| step["inputs"]["creature_id"] == first).expect("one").clone();
+    prepared["inputs"]["creature_id"] = json!(id);
+    prepared["inputs"]["name"] = json!(id);
+    let starts = steps.iter_mut().find(|step| step["inputs"]["combatants"].is_array()).expect("a fight");
+    starts["inputs"]["combatants"].as_array_mut().expect("combatants").push(json!(id));
+    let bodies = starts["inputs"]["combat_scenes"][0]["entities"].as_array_mut().expect("bodies");
+    let mut body = bodies.iter().find(|body| body["id"] == first).expect("on the map").clone();
+    body["id"] = json!(id);
+    body["position"] = at.clone();
+    body["metadata"]["participant_ref"] = json!(id);
+    bodies.push(body);
+    if let Some(attitude) = toward {
+        let known =
+            steps.iter().position(|step| step["inputs"]["actor_state"] == first).expect("an attitude");
+        let mut feels = steps[known].clone();
+        feels["inputs"]["actor_state"] = json!(id);
+        feels["inputs"]["attitude"] = json!(attitude);
+        steps.insert(known, feels);
+    }
+    steps.insert(0, prepared);
+    J::Array(steps)
+}
+
+/// Play `case` by `route`: after each attack, exactly the creatures it names are hurt, by exactly
+/// what the table says, and every d20 it gives is rolled.
+fn goes_on(game: &mut Game, used: &Use, route: &J, case: &J) -> Result<(), String> {
+    let rule = game.table["goes_on"].clone();
+    let (first, beside) = (text(&game.table["target"]).to_owned(), text(&rule["beside"]).to_owned());
+    let at = if case["beside_at"].is_null() { &rule["beside_at"] } else { &case["beside_at"] };
+    let toward =
+        if case["unknown"] == true { None } else { Some(case["toward"].as_str().unwrap_or("hostile")) };
+    let plain = game.table["opening"].clone();
+    game.table["opening"] = joined_by(&plain, &first, &beside, at, toward);
+    let mut fight = opening(game, &used.weapon, &used.info, &used.with, true);
+    game.table["opening"] = plain;
+    if fight.at(&game.table["whose_turn"]) != route["turn"] {
+        to_the_turn_of(game, &mut fight, &route["turn"])?;
+    }
+    for (index, attack) in rows(&case["attacks"]).iter().enumerate() {
+        if !attack["turn"].is_null() {
+            to_the_turn_of(game, &mut fight, &attack["turn"])?;
+        }
+        let mut steps = filled(&route["steps"], &used.with);
+        if attack["with"].is_object() {
+            extend(&mut steps[0]["inputs"], &attack["with"]);
+        }
+        let had = [&first, &beside].map(|who| fight.hit_points(who));
+        shows(&rows(&attack["d20"]).iter().collect::<Vec<_>>());
+        let taken = take(game, &mut fight, &steps);
+        if let Some(says) = attack["refuses"].as_str() {
+            let refusal = taken.err().ok_or(format!("attack {index} wasn't refused"))?;
+            if !refusal.contains(says) {
+                return Err(format!("attack {index}: {refusal}"));
+            }
+            continue;
+        }
+        taken?;
+        let left_over = D20S.lock().unwrap().len();
+        if left_over != 0 {
+            return Err(format!("attack {index} left {left_over} d20s unrolled"));
+        }
+        for (who, had) in [&first, &beside].into_iter().zip(had) {
+            let hurt = rows(&attack["hurt"]).iter().any(|named| named == who);
+            let expected = if hurt { rule["lost"][who].as_i64().expect("what it loses") } else { 0 };
+            let lost = had - fight.hit_points(who);
+            if lost != expected {
+                return Err(format!("attack {index}: {who} lost {lost}, not {expected}"));
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_hit_goes_on_to_a_second_creature_when_the_weapon_lets_it() {
+    let _turn = TURNS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let guard = sylvia_engine::dice::install_roll_source(Box::new(Dice)).expect("no other roll source");
+    let mut game = game();
+    let rule = game.table["goes_on"].clone();
+    let (mut wrong, mut played) = (Vec::new(), 0);
+    for used in uses(&game) {
+        if used.info[text(&game.table["mastery"])] != rule["mastery"] {
+            continue;
+        }
+        for route in rows(&game.table["routes"].clone()) {
+            if !rows(&route["modes"]).contains(&used.with["$mode"]) || !route["property"].is_null() {
+                continue;
+            }
+            for case in rows(&rule["cases"]) {
+                // An attack that asks for something of its own, or follows another in the turn, is
+                // one the wielder takes on their turn.
+                if case["asks"] == true && route["turn"] != game.table["hero"] {
+                    continue;
+                }
+                played += 1;
+                if let Err(why) = goes_on(&mut game, &used, route, case) {
+                    wrong.push(format!("{}, {}, {}: {why}", used.weapon, route["name"], case["name"]));
+                }
+            }
+        }
+    }
+    drop(guard);
+    assert!(wrong.is_empty(), "{} of {played}:\n{}", wrong.len(), wrong.join("\n"));
+    assert!(played > 0, "no weapon of the package goes on to a second creature");
+}

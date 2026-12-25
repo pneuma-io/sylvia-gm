@@ -1251,5 +1251,268 @@
    }
   },
   "says": "weapon_mastery_choice"
+ },
+ "goes_on": {
+  "mastery": "cleave",
+  "beside": "second",
+  "beside_at": [
+   "$distance",
+   -5,
+   0
+  ],
+  "lost": {
+   "brute": 4,
+   "second": 1
+  },
+  "cases": [
+   {
+    "name": "a hit goes on to the enemy beside, without the ability modifier",
+    "attacks": [
+     {
+      "d20": [
+       15,
+       15
+      ],
+      "hurt": [
+       "brute",
+       "second"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "a hit whose second attack misses",
+    "attacks": [
+     {
+      "d20": [
+       15,
+       2
+      ],
+      "hurt": [
+       "brute"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "a miss goes nowhere",
+    "attacks": [
+     {
+      "d20": [
+       2
+      ],
+      "hurt": []
+     }
+    ]
+   },
+   {
+    "name": "a creature that isn't known as an enemy is left alone",
+    "unknown": true,
+    "attacks": [
+     {
+      "d20": [
+       15
+      ],
+      "hurt": [
+       "brute"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "a friendly creature is left alone",
+    "toward": "friendly",
+    "attacks": [
+     {
+      "d20": [
+       15
+      ],
+      "hurt": [
+       "brute"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "too far from the first",
+    "beside_at": [
+     "$distance",
+     -15,
+     0
+    ],
+    "attacks": [
+     {
+      "d20": [
+       15
+      ],
+      "hurt": [
+       "brute"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "once a turn, and again on the next",
+    "asks": true,
+    "attacks": [
+     {
+      "d20": [
+       15,
+       15
+      ],
+      "hurt": [
+       "brute",
+       "second"
+      ]
+     },
+     {
+      "d20": [
+       15
+      ],
+      "hurt": [
+       "brute"
+      ]
+     },
+     {
+      "turn": "hero",
+      "d20": [
+       15,
+       15
+      ],
+      "hurt": [
+       "brute",
+       "second"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "a second attack that misses still uses it up",
+    "asks": true,
+    "attacks": [
+     {
+      "d20": [
+       15,
+       2
+      ],
+      "hurt": [
+       "brute"
+      ]
+     },
+     {
+      "d20": [
+       15
+      ],
+      "hurt": [
+       "brute"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "turned off, it stays off until it's turned on",
+    "asks": true,
+    "attacks": [
+     {
+      "with": {
+       "weapon_mastery_choice": "off"
+      },
+      "d20": [
+       15
+      ],
+      "hurt": [
+       "brute"
+      ]
+     },
+     {
+      "d20": [
+       15
+      ],
+      "hurt": [
+       "brute"
+      ]
+     },
+     {
+      "turn": "hero",
+      "with": {
+       "weapon_mastery_choice": "on"
+      },
+      "d20": [
+       15,
+       15
+      ],
+      "hurt": [
+       "brute",
+       "second"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "a creature named with the attack is the one attacked",
+    "asks": true,
+    "unknown": true,
+    "attacks": [
+     {
+      "with": {
+       "weapon_mastery_choice": "second"
+      },
+      "d20": [
+       15,
+       15
+      ],
+      "hurt": [
+       "brute",
+       "second"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "naming one out of place is refused, and nothing is spent",
+    "asks": true,
+    "beside_at": [
+     "$distance",
+     -15,
+     0
+    ],
+    "attacks": [
+     {
+      "with": {
+       "weapon_mastery_choice": "second"
+      },
+      "refuses": "close enough to the first"
+     },
+     {
+      "d20": [
+       15
+      ],
+      "hurt": [
+       "brute"
+      ]
+     },
+     {
+      "d20": [
+       15
+      ],
+      "hurt": [
+       "brute"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "naming nobody in the fight is refused",
+    "asks": true,
+    "attacks": [
+     {
+      "with": {
+       "weapon_mastery_choice": "nobody"
+      },
+      "refuses": "one in this fight"
+     }
+    ]
+   }
+  ]
  }
 }

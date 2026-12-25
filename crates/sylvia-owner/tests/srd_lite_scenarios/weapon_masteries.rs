@@ -168,3 +168,56 @@ fn a_companion_and_the_player_each_have_their_own_mastery_choice() {
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
+
+/// Bram's greataxe hits a wolf from the attack tile, and goes on to the second wolf of the pack
+/// beside it, which hasn't acted yet. The card says so. His next hit in the same turn stays where
+/// it lands.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_greataxe_tile_goes_on_to_the_second_wolf_once_a_turn() {
+    let (mut bram, mut state) = wields("bram", "Bram Alder", "greataxe", [true, true]);
+    bram["data"]["level"] = json!(5);
+    bram["data"]["classes"] = json!([{"id": "fighter", "level": 5}]);
+    state["fighter_level"] = json!(5);
+    let mut other = sturdy_wolf();
+    other["arguments"]["creature_id"] = json!("wolf-2");
+    other["arguments"]["name"] = json!("Grey Wolf");
+    let hates = |wolf: &str| {
+        tool(
+            "record_srd_creature_relationship",
+            json!({"actor_state": wolf, "toward_state": "bram", "attitude": "hostile"}),
+        )
+    };
+    let start = tool(
+        "start_group_combat_encounter",
+        json!({"combatants": ["bram", "wolf-1", "wolf-2"],
+               "combat_scenes": [field(vec![body("bram", [0.0, 0.0, 0.0], "humanoid"),
+                                            body("wolf-1", [5.0, 0.0, 0.0], "beast"),
+                                            body("wolf-2", [5.0, 5.0, 0.0], "beast")])]}),
+    );
+    let axe = |value: i64| json!({"sides": 12, "value": value});
+    let other_hp = |hp: i64| holds("wolf-2", "hp", json!(hp));
+    let card = |index: usize, label: &str, value: &str| {
+        json!({"subject": "receipt", "path": ["result", "result_card", "summary", index],
+               "equals": row(label, json!(value), false)})
+    };
+    let result = play(json!({
+        "id": "mastery-cleave-tile", "description": "One swing, two wolves.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": state}}],
+        "participants": [bram],
+        "rolls": [d20(18), d20(5), d20(2), d20(15), axe(6), d20(14), axe(4), d20(15), axe(2)],
+        "steps": [
+            step("Two wolves block the path.",
+                 vec![sturdy_wolf(), other, hates("wolf-1"), hates("wolf-2"), start],
+                 json!([committed(4), wolf_hp(40), other_hp(40)])),
+            shoots("attack-melee-strength", json!([
+                {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                card(7, "Extra attack", "Cleave hits Grey Wolf, 4 damage"),
+                wolf_hp(31),
+                other_hp(36)
+            ])),
+            shoots("attack-melee-strength", json!([wolf_hp(26), other_hp(36)]))
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}

@@ -21509,7 +21509,7 @@
             "x-sylvia-gm-role": "choice"
           },
           "weapon_mastery_choice": {
-            "description": "For a weapon whose mastery is Push or Topple, 'on' uses it when the attack hits and 'off' doesn't. Leave it out unless the player chose for this attack; it then follows their last choice, which starts on.",
+            "description": "For a weapon whose mastery is Push, Topple or Cleave, 'on' uses it when the attack hits and 'off' doesn't. For Cleave, the id of a second creature within 5 feet of the target attacks that one; 'on' takes the nearest enemy the attacker can see. Leave it out unless the player chose for this attack; it then follows their last choice, which starts on.",
             "type": "string",
             "x-sylvia-gm-role": "choice"
           },
@@ -51746,7 +51746,7 @@
             "x-sylvia-gm-role": "choice"
           },
           "weapon_mastery_choice": {
-            "description": "For a weapon whose mastery is Push or Topple, 'on' uses it when the attack hits and 'off' doesn't. Leave it out unless the player chose for this attack; it then follows their last choice, which starts on.",
+            "description": "For a weapon whose mastery is Push, Topple or Cleave, 'on' uses it when the attack hits and 'off' doesn't. For Cleave, the id of a second creature within 5 feet of the target attacks that one; 'on' takes the nearest enemy the attacker can see. Leave it out unless the player chose for this attack; it then follows their last choice, which starts on.",
             "type": "string",
             "x-sylvia-gm-role": "choice"
           },
@@ -52035,7 +52035,7 @@
             "x-sylvia-gm-role": "choice"
           },
           "weapon_mastery_choice": {
-            "description": "For a weapon whose mastery is Push or Topple, 'on' uses it when the attack hits and 'off' doesn't. Leave it out unless the player chose for this attack; it then follows their last choice, which starts on.",
+            "description": "For a weapon whose mastery is Push, Topple or Cleave, 'on' uses it when the attack hits and 'off' doesn't. For Cleave, the id of a second creature within 5 feet of the target attacks that one; 'on' takes the nearest enemy the attacker can see. Leave it out unless the player chose for this attack; it then follows their last choice, which starts on.",
             "type": "string",
             "x-sylvia-gm-role": "choice"
           },
