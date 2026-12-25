@@ -215,7 +215,8 @@ async function stripReady(page, off = false) {
       if (!button) return false;
       const reason = button.getAttribute('aria-description') || '';
       const passing =
-        /Sylvia is responding|Sending your last action|Finishing queued actions|campaign is still loading/.test(reason);
+        /Sylvia is responding|Sending your last action|Finishing queued actions|campaign is still loading/.test(reason) ||
+        reason === 'Not available right now.';
       return off ? button.disabled && Boolean(reason) && !passing : !button.disabled;
     },
     off,
