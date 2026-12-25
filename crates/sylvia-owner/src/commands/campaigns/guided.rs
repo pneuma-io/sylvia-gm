@@ -665,6 +665,10 @@ fn guided_start_selection_input(payload: &JsonMap) -> Json {
             .map(|member| match member {
                 Json::Object(mut member) => {
                     member.remove("participant_id");
+                    // A start interrupted before pictures were recorded resumes too.
+                    if let Some(file) = member.get_mut("character_file").and_then(Json::as_object_mut) {
+                        file.shift_remove(sylvia_app::portraits::PICTURE_INPUT_KEY);
+                    }
                     Json::Object(member)
                 }
                 other => other,
@@ -1324,27 +1328,29 @@ fn saved_plan_start(
         Ok(id) => id,
         Err(error) => return Ok(Err(error)),
     };
-    let (participants, initial_state, selected_party, selected_plan) = if selection.party_template.is_some() {
-        library::materialize_template_party(
-            store,
-            bundled,
-            &selection,
-            operation_id,
-            &player_character_id,
-            &companion_ids,
-            &intent,
-        )?
-    } else {
-        let (participants, initial_state, selected_party) = library::materialize_library_party(
-            store,
-            &selection,
-            operation_id,
-            &player_character_id,
-            &companion_ids,
-        )?;
-        let plan = library::plan_with_interview_intent(&selection, &intent, None)?;
-        (participants, initial_state, selected_party, plan)
-    };
+    let (participants, initial_state, mut selected_party, selected_plan) =
+        if selection.party_template.is_some() {
+            library::materialize_template_party(
+                store,
+                bundled,
+                &selection,
+                operation_id,
+                &player_character_id,
+                &companion_ids,
+                &intent,
+            )?
+        } else {
+            let (participants, initial_state, selected_party) = library::materialize_library_party(
+                store,
+                &selection,
+                operation_id,
+                &player_character_id,
+                &companion_ids,
+            )?;
+            let plan = library::plan_with_interview_intent(&selection, &intent, None)?;
+            (participants, initial_state, selected_party, plan)
+        };
+    sylvia_app::portraits::record_pictures(storage_root, &mut selected_party);
     Ok(Ok(SavedPlanStart {
         candidate_id,
         package_lock,

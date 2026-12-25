@@ -68,17 +68,28 @@ pub async fn execute_action_sequence(window: WebviewWindow, command: Value) -> R
 }
 
 #[tauri::command]
+pub async fn player_options(
+    window: WebviewWindow,
+    campaign_id: String,
+    queued: Value,
+) -> Result<Value, String> {
+    let params = json!({"campaign_id": campaign_id, "queued": queued});
+    owner_call_async(window, "player_options", params).await
+}
+
+#[tauri::command]
 pub async fn player_action_availability(
     window: WebviewWindow,
     campaign_id: String,
     expected_revision: u64,
     requests: Value,
+    queued: Value,
 ) -> Result<Value, String> {
     owner_call_async(
         window,
         "player_action_availability",
         json!({"campaign_id": campaign_id, "expected_revision": expected_revision,
-            "requests": requests}),
+            "requests": requests, "queued": queued}),
     )
     .await
 }
@@ -262,6 +273,31 @@ pub async fn resolve_mechanics_choice(
             "option_id": option_id,
             "session_id": session_id,
             "choice_sequence": choice_sequence.unwrap_or(0),
+        }),
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn set_mechanics_choice_aside(
+    window: WebviewWindow,
+    campaign_id: String,
+    action_id: String,
+    request_id: String,
+    choice_id: String,
+    session_id: Option<String>,
+    choice_sequence: u32,
+) -> Result<Value, String> {
+    owner_call_async(
+        window.clone(),
+        "set_mechanics_choice_aside",
+        json!({
+            "campaign_id": campaign_id,
+            "action_id": action_id,
+            "request_id": request_id,
+            "choice_id": choice_id,
+            "session_id": session_id,
+            "choice_sequence": choice_sequence,
         }),
     )
     .await
