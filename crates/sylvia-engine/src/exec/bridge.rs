@@ -24,6 +24,11 @@ pub trait StateBridge {
     }
     /// A detached copy; `KeyError` for an unknown ID.
     fn get_entity(&self, entity_id: &str) -> Result<Value, ExecError>;
+    /// The entity as it is saved, to read and to copy from; never to keep or change. `KeyError`
+    /// for an unknown ID.
+    fn view_entity(&self, entity_id: &str) -> Result<Value, ExecError> {
+        self.get_entity(entity_id)
+    }
     fn participant_exists(&self, participant_id: &str) -> bool;
     /// A detached copy; `KeyError` for an unknown ID.
     fn get_participant(&self, participant_id: &str) -> Result<Value, ExecError>;
@@ -386,7 +391,11 @@ impl StateBridge for MemoryStateBridge {
     }
 
     fn get_entity(&self, entity_id: &str) -> Result<Value, ExecError> {
-        Ok(super::context::deep_copy(&Value::dict(self.entity(entity_id)?.clone())))
+        Ok(super::context::deep_copy(&self.view_entity(entity_id)?))
+    }
+
+    fn view_entity(&self, entity_id: &str) -> Result<Value, ExecError> {
+        Ok(Value::dict(self.entity(entity_id)?.clone()))
     }
 
     fn participant_exists(&self, participant_id: &str) -> bool {

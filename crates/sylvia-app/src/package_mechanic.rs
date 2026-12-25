@@ -18,7 +18,7 @@ use sylvia_domain::error::DomainError;
 use sylvia_domain::package_library::{canonical_json_bytes, ToolDeclaration};
 use sylvia_engine::dice::Dice;
 use sylvia_engine::exec::bridge::{json_safe, mutable_json, nested_get};
-use sylvia_engine::exec::context::{deep_copy, ChoiceControl, NestedMode, ProcedureExecutor};
+use sylvia_engine::exec::context::{deep_copy, is_scene, ChoiceControl, NestedMode, ProcedureExecutor};
 use sylvia_engine::exec::procedures::ExecProcedure;
 use sylvia_engine::exec::spending::{Cost, Ledger};
 use sylvia_engine::exec::tool::{prepare_tool_context, reads_open, Prepared, ToolResult};
@@ -679,16 +679,7 @@ struct PlayerViewBridge {
 fn player_known(value: &Value) -> Result<Value, ExecError> {
     Ok(match value {
         Value::Dict(map) => {
-            let format_is_one = match map.get("format") {
-                Some(Value::Int(1) | Value::Bool(true)) => true,
-                Some(Value::Float(number)) => *number == 1.0,
-                _ => false,
-            };
-            if format_is_one
-                && ["map", "entities", "geometry", "zones", "terrain"]
-                    .iter()
-                    .all(|key| map.contains_key(*key))
-            {
+            if is_scene(map) {
                 let scene = crate::tactical_grid::player_known_spatial_scene(&json_safe(value)?, true)
                     .map_err(|error| {
                         let class = match &error {
@@ -764,6 +755,9 @@ impl StateBridge for PlayerViewBridge {
     }
     fn get_entity(&self, entity_id: &str) -> Result<Value, ExecError> {
         Ok(deep_copy(&self.known_entity(entity_id)?))
+    }
+    fn view_entity(&self, entity_id: &str) -> Result<Value, ExecError> {
+        self.known_entity(entity_id)
     }
     fn participant_exists(&self, participant_id: &str) -> bool {
         self.inner.participant_exists(participant_id)
@@ -1507,7 +1501,7 @@ mod tests {
     }
 
     /// A fight's map with a wolf at `x` the player sees and a lurker they don't.
-    fn view(x: f64) -> PlayerViewBridge {
+    fn view(x: f64, revision: i64) -> PlayerViewBridge {
         let unit = |id: &str, x: f64, seen: bool| {
             let metadata = if seen {
                 serde_json::json!({"participant_ref": id, "player": {"label": id, "kind": "unit"}})
@@ -1524,7 +1518,7 @@ mod tests {
             "t.state": {"round": 1, "scene": {
                 "format": 1,
                 "map": {
-                    "id": "field", "revision": 0, "bounds": {"min": [0, 0, 0], "max": [40, 20, 10]},
+                    "id": "field", "revision": revision, "bounds": {"min": [0, 0, 0], "max": [40, 20, 10]},
                     "grid": {"cell_size": 1, "unit": "m", "origin": [0, 0]},
                     "layers": [{"id": "floor", "min_elevation": 0, "max_elevation": 10}],
                 },
@@ -1546,12 +1540,12 @@ mod tests {
 
     #[test]
     fn what_the_player_knows_follows_every_write() {
-        let mut bridge = view(2.0);
+        let mut bridge = view(2.0, 0);
         assert_eq!(seen(&bridge), [("wolf".to_owned(), Json::from(2.0))]);
         let before = json_safe(&bridge.spatial_snapshot("state.scene").unwrap()).unwrap();
 
-        // A scene written whole, then one creature moved by the map's own change.
-        let moved = view(6.0).inner.read_field("state", "scene").unwrap();
+        // A scene written whole, as a rule that moves a creature writes it.
+        let moved = view(6.0, 1).inner.read_field("state", "scene").unwrap();
         bridge.write_field("state", "scene", moved).unwrap();
         assert_eq!(seen(&bridge), [("wolf".to_owned(), Json::from(6.0))]);
         let after = json_safe(&bridge.spatial_snapshot("state.scene").unwrap()).unwrap();
@@ -1568,7 +1562,7 @@ mod tests {
 
     #[test]
     fn a_readers_copy_is_its_own() {
-        let bridge = view(2.0);
+        let bridge = view(2.0, 0);
         let (Value::Dict(one), Value::Dict(other)) =
             (bridge.get_entity("wolf").unwrap(), bridge.get_entity("wolf").unwrap())
         else {

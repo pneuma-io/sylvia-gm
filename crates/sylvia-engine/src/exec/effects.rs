@@ -283,7 +283,7 @@ pub(crate) fn refresh_entity_snapshots(ctx: &mut ExecutionContext<'_>) -> Result
         if !bridge.entity_exists(&id) {
             continue;
         }
-        let snapshot = bridge.get_entity(&id)?;
+        let snapshot = ctx.own_snapshot(&id, &bridge.view_entity(&id)?);
         ctx.entities.insert(id.clone(), snapshot.clone());
         let names: Vec<String> = ctx
             .params

@@ -486,7 +486,8 @@ fn build_context<'a>(
     };
     if let Some(bridge) = ctx.state_bridge.as_deref() {
         if bridge.entity_exists("state") {
-            if let Ok(snapshot) = bridge.get_entity("state") {
+            if let Ok(saved) = bridge.view_entity("state") {
+                let snapshot = ctx.own_snapshot("state", &saved);
                 ctx.entities.insert("state".into(), snapshot);
             }
         }
