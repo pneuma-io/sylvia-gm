@@ -103,6 +103,28 @@ impl EffectKind {
     pub fn parse(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|kind| kind.name() == name)
     }
+
+    /// Whether a look may run the step: a check before an action (a deterministic preflight), or the
+    /// `do` steps of an `attempt`.
+    pub fn only_looks(self) -> bool {
+        matches!(
+            self,
+            Self::Set
+                | Self::Require
+                | Self::Call
+                | Self::Condition
+                | Self::Attempt
+                | Self::ForEach
+                | Self::Sort
+                | Self::ListPush
+                | Self::ListPop
+                | Self::TableLookup
+                | Self::SpatialQuery
+                | Self::Moment
+                | Self::Feature
+                | Self::Period
+        )
+    }
 }
 
 const EFFECT_NAMES: [&str; EffectKind::ALL.len()] = {

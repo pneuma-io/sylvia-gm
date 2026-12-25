@@ -4,14 +4,17 @@
 //! which writes nothing.
 
 use super::context::{holds, ExecutionContext};
+use crate::expr::eval::within;
 pub use crate::expr::eval::FailedValue;
-use crate::expr::eval::{within, RECORDED};
 use crate::expr::parser::Node;
 use crate::expr::ExecutionBudget;
 use crate::expr::Value;
 use crate::ruleset::expression_names::{engine_gives, field_roots, hyphenated_parts, TABLES};
 use std::collections::BTreeSet;
 use std::sync::Arc;
+
+/// How many different ones an action records.
+const RECORDED: usize = 64;
 
 /// The whole run's refusal, when its tool declares `failed_values: refuse` (`refuses`) and `budget`
 /// has met a value it couldn't work out since it had met `before` of them.

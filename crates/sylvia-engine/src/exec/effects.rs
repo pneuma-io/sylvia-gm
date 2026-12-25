@@ -14,27 +14,6 @@ use crate::expr::EvalError;
 use crate::ruleset::authoring_shape::UNSET_NAMES;
 use crate::ruleset::schema_validator::EffectKind;
 
-/// Whether a deterministic preflight may run the effect.
-fn runs_in_preflight(kind: EffectKind) -> bool {
-    use EffectKind as E;
-    matches!(
-        kind,
-        E::Set
-            | E::Require
-            | E::Call
-            | E::Condition
-            | E::ForEach
-            | E::Sort
-            | E::ListPush
-            | E::ListPop
-            | E::TableLookup
-            | E::SpatialQuery
-            | E::Moment
-            | E::Feature
-            | E::Period
-    )
-}
-
 /// Runs each effect in turn.
 pub fn execute_effects(
     effects: &Value,
@@ -108,11 +87,18 @@ pub(crate) fn execute_effect(
             Err(error) => return Err(ExecError::from(error).in_effect(name)),
         }
     }
-    if ctx.budget.preflight_only && !runs_in_preflight(effect_type) {
-        return Err(ExecError::effect(name, "This effect is unavailable during a deterministic preflight"));
+    if !effect_type.only_looks() {
+        if ctx.budget.preflight_only {
+            return Err(ExecError::effect(
+                name,
+                "This effect is unavailable during a deterministic preflight",
+            ));
+        }
+        if ctx.budget.attempting.get() {
+            return Err(ExecError::effect(name, "This effect is unavailable inside an attempt"));
+        }
     }
     let failed_before = ctx.budget.failed_values.borrow().len();
-    let failures = ctx.budget.failures.get();
     use EffectKind as E;
     let result = match effect_type {
         E::Set => handle_set(&body, ctx),
@@ -168,10 +154,6 @@ pub(crate) fn execute_effect(
         ctx.budget.failed_values.borrow_mut()[failed_before..]
             .iter_mut()
             .for_each(|failed| failed.felt = false);
-    }
-    // The innermost refused step says it for the steps around it.
-    if matches!(result, Err(ExecError::PreCondition { .. })) && ctx.budget.refused_on_a_gap.get().is_none() {
-        ctx.budget.refused_on_a_gap.set(Some(ctx.budget.failures.get() != failures));
     }
     result.map_err(|error| error.in_effect(name))
 }
@@ -391,8 +373,9 @@ fn handle_conditional(
     Ok(())
 }
 
-/// Runs `do`. When a rule refuses one of its steps, nothing they did stands and `on_refusal` runs
-/// instead. A question to the player and a mistake in the ruleset pass through.
+/// A look partway through an action: runs `do`, which may use only what a look may. When a rule
+/// refuses one of its steps, nothing they did stands and `on_refusal` runs instead. A mistake in the
+/// ruleset passes through.
 fn handle_attempt(
     body: &Value,
     ctx: &mut ExecutionContext<'_>,
@@ -403,7 +386,10 @@ fn handle_attempt(
     let Some(held) = ctx.hold() else {
         return Err(ExecError::effect("attempt", "This run can't take a step back"));
     };
-    match execute_effects(&steps("do"), ctx, host) {
+    let around = ctx.budget.attempting.replace(true);
+    let done = execute_effects(&steps("do"), ctx, host);
+    ctx.budget.attempting.set(around);
+    match done {
         Err(ExecError::PreCondition { .. }) => {
             ctx.put_back(held);
             execute_effects(&steps("on_refusal"), ctx, host)
@@ -753,9 +739,10 @@ fn handle_nested_call(
     let result = result?;
     if !result.success {
         let kind = result.failure_kind.as_deref();
-        if matches!(kind, Some("precondition" | "parameter_validation"))
-            && result.error.as_deref().is_some_and(|e| !e.is_empty())
-        {
+        // Inside an attempt only a rule's own refusal is one: a wrong input is the ruleset's mistake.
+        let refused = kind == Some("precondition")
+            || kind == Some("parameter_validation") && !ctx.budget.attempting.get();
+        if refused && result.error.as_deref().is_some_and(|e| !e.is_empty()) {
             return Err(ExecError::precondition(tool_name, result.error.unwrap()));
         }
         let message = result

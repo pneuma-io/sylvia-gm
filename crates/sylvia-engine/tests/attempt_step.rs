@@ -1,11 +1,13 @@
-//! An `attempt` step runs its steps; when a rule refuses one, nothing they did stands and its
-//! `on_refusal` steps run instead.
+//! An `attempt` step is a look partway through an action: its steps may only look, and when a rule
+//! refuses one, nothing they did stands and its `on_refusal` steps run instead.
 
 use serde_json::{json, Value as Json};
 use std::collections::HashMap;
 use sylvia_engine::exec::context::NestedMode;
+use sylvia_engine::exec::tool::ExecParameter;
 use sylvia_engine::exec::{execute_tool, Combat, ExecTool, MemoryStateBridge, ToolHost};
 use sylvia_engine::expr::value::{Dict, Value};
+use sylvia_engine::expr::ExecutionBudget;
 use sylvia_engine::ruleset::schema_validator::validate_ruleset;
 use sylvia_engine::Dice;
 
@@ -37,20 +39,24 @@ fn runner() -> Json {
     })
 }
 
+/// The field with the runner `x` along it, after so many changes.
+fn scene(revision: u32, x: f64) -> Json {
+    let mut runner = runner();
+    runner["position"] = json!([x, 2.5, 0.0]);
+    json!({
+        "format": 1,
+        "map": {
+            "id": "field", "revision": revision, "bounds": {"min": [0, 0, 0], "max": [20, 20, 10]},
+            "grid": {"cell_size": 1, "unit": "m", "origin": [0, 0]},
+            "layers": [{"id": "ground", "min_elevation": 0, "max_elevation": 10}],
+        },
+        "geometry": [], "entities": [runner], "zones": [], "terrain": [],
+    })
+}
+
 fn state() -> Json {
     json!({
-        "state": {
-            "bell": 0,
-            "scene": {
-                "format": 1,
-                "map": {
-                    "id": "field", "revision": 0, "bounds": {"min": [0, 0, 0], "max": [20, 20, 10]},
-                    "grid": {"cell_size": 1, "unit": "m", "origin": [0, 0]},
-                    "layers": [{"id": "ground", "min_elevation": 0, "max_elevation": 10}],
-                },
-                "geometry": [], "entities": [runner()], "zones": [], "terrain": [],
-            },
-        },
+        "state": {"bell": 0, "scene": scene(0, 2.5), "scene_ahead": scene(1, 8.5)},
         "entities": {"runner": {"name": "Runner", "stamina": 5, "marks": ["old"]}},
         "combat": {"round": 1},
     })
@@ -68,14 +74,43 @@ fn tool(name: &str, effects: Json) -> ExecTool {
     }
 }
 
-/// Runs `effects` with a rule `refuses` to call; the error, if any, and the bridge after it.
+/// A required input that is a whole number.
+fn whole_number(name: &str) -> ExecParameter {
+    ExecParameter {
+        name: Value::str(name),
+        kind: Value::str("integer"),
+        resolve: Value::None,
+        required: Value::Bool(true),
+        default: Value::None,
+        enum_values: Value::None,
+        minimum: Value::None,
+        maximum: Value::None,
+        min_items: Value::None,
+        max_items: Value::None,
+        unique_items: Value::None,
+        from_state: Value::None,
+    }
+}
+
+/// Runs `effects` with rules to call that refuse, roll or take a number; the error, if any, and the
+/// bridge after it.
 fn run(effects: Json) -> (Option<String>, MemoryStateBridge) {
+    run_as(effects, &ExecutionBudget::default())
+}
+
+fn run_as(effects: Json, budget: &ExecutionBudget) -> (Option<String>, MemoryStateBridge) {
     let refuses = json!([
         {"set": {"field": "state.bell", "value": "state.bell + 10"}},
         {"require": {"condition": "false", "error": "The gate is shut."}},
     ]);
+    let rolls = json!([
+        {"condition": "state.bell == 0", "set": {"field": "_quiet", "value": "true"}},
+        {"dice": {"expression": "1d6"}, "store_as": "_die"},
+    ]);
+    let mut counts = tool("counts", json!([{"set": {"field": "state.bell", "value": "steps"}}]));
+    counts.parameters = vec![whole_number("steps")];
     let host = Host {
-        tools: [tool("main", effects), tool("refuses", refuses)]
+        tools: [tool("main", effects), tool("refuses", refuses), tool("rolls", rolls), counts]
             .into_iter()
             .map(|tool| (tool.name.clone(), tool))
             .collect(),
@@ -95,7 +130,7 @@ fn run(effects: Json) -> (Option<String>, MemoryStateBridge) {
         &host,
         Some(&mut bridge),
         Combat::Bridge,
-        None,
+        Some(budget),
         &mut Dice::new(),
         None,
         None,
@@ -119,6 +154,11 @@ fn steps_away() -> Json {
         "scene": "state.scene", "map_id": "field", "expected_revision": "{state.scene.map.revision}",
         "target": {"kind": "entity", "id": "runner"}, "patch": {"position": [8.5, 2.5, 0.0]},
     }})
+}
+
+/// The field as it will be when the runner has gone on.
+fn a_later_field() -> Json {
+    json!({"set": {"field": "state.scene", "value": "state.scene_ahead"}})
 }
 
 #[test]
@@ -182,14 +222,14 @@ fn the_map_goes_back_and_answers_as_it_did() {
     };
     let (error, bridge) = run(json!([
         far_end("_first"),
-        {"attempt": {"do": [steps_away(), far_end("_there"), refusal()]}},
+        {"attempt": {"do": [a_later_field(), far_end("_there"), refusal()]}},
         far_end("_last"),
         {"set": {"field": "state.told", "value": "_last.distance == _first.distance"}},
     ]));
     assert_eq!(error, None);
     let changed = changed(&bridge);
     assert_eq!(changed["state"]["told"], json!(true));
-    assert_eq!(changed["state"]["scene"], state()["state"]["scene"], "the runner never left");
+    assert_eq!(changed["state"]["scene"], scene(0, 2.5), "the runner never left");
     let proved: Vec<&Json> = bridge.spatial().evidence().iter().map(|row| &row["operation"]).collect();
     assert_eq!(proved, [&json!("sweep")], "nothing proves a step that was taken back");
 }
@@ -197,7 +237,7 @@ fn the_map_goes_back_and_answers_as_it_did() {
 #[test]
 fn a_step_after_a_refusal_can_move_the_same_body() {
     let (error, bridge) = run(json!([
-        {"attempt": {"do": [steps_away(), refusal()], "on_refusal": [steps_away()]}},
+        {"attempt": {"do": [a_later_field(), refusal()], "on_refusal": [steps_away()]}},
     ]));
     assert_eq!(error, None);
     let changed = changed(&bridge);
@@ -207,29 +247,126 @@ fn a_step_after_a_refusal_can_move_the_same_body() {
 
 #[test]
 fn a_mistake_in_the_ruleset_still_fails_the_action() {
-    let (error, _) = run(json!([
-        {"attempt": {
-            "do": [{"call": "nothing_by_this_name"}],
-            "on_refusal": [{"set": {"field": "state.bell", "value": "99"}}],
-        }},
+    let attempt = |step: Json| {
+        run(json!([
+            {"attempt": {"do": [step], "on_refusal": [{"set": {"field": "state.bell", "value": "99"}}]}},
+        ]))
+        .0
+        .expect("the action fails")
+    };
+    let missing = attempt(json!({"call": "nothing_by_this_name"}));
+    assert!(missing.contains("nothing_by_this_name"), "{missing}");
+    let wrong = attempt(json!({"call": "counts", "params": {"steps": "many"}}));
+    assert!(wrong.contains("Parameter validation failed"), "{wrong}");
+}
+
+/// Otherwise a refused try could be rolled again, and a blow struck on the way would be taken back.
+#[test]
+fn the_steps_may_only_look() {
+    for step in [
+        json!({"dice": {"expression": "1d6"}, "store_as": "_die"}),
+        json!({"save_throw": {}}),
+        json!({"apply_damage": {}}),
+        json!({"heal": {}}),
+        json!({"request_choice": {}}),
+        json!({"advance_time": {}}),
+        json!({"publish": {}}),
+        json!({"narrate": "Something happens."}),
+        json!({"call": "rolls"}),
+        steps_away(),
+    ] {
+        let (error, bridge) = run(json!([
+            {"attempt": {
+                "do": [{"set": {"field": "_way", "value": "1"}}, step],
+                "on_refusal": [{"set": {"field": "state.bell", "value": "99"}}],
+            }},
+        ]));
+        let error = error.unwrap_or_default();
+        assert!(error.contains("unavailable inside an attempt"), "{step}: {error}");
+        assert!(!changed(&bridge).contains_key("state"), "{step}: a mistake is no refusal");
+    }
+}
+
+#[test]
+fn the_same_steps_run_after_it() {
+    let (error, bridge) = run(json!([
+        {"attempt": {"do": [{"call": "refuses"}], "on_refusal": [{"call": "rolls"}, steps_away()]}},
+        {"attempt": {"do": [{"set": {"field": "_clear", "value": "true"}}]}},
+        {"condition": "_clear == true", "call": "rolls"},
     ]));
-    assert!(error.is_some_and(|error| error.contains("nothing_by_this_name")));
+    assert_eq!(error, None);
+    assert_eq!(changed(&bridge)["state"]["scene"]["entities"][0]["position"], json!([8.5, 2.5, 0.0]));
+}
+
+#[test]
+fn a_check_before_an_action_may_make_an_attempt() {
+    let budget = ExecutionBudget { preflight_only: true, ..ExecutionBudget::default() };
+    let steps = json!([
+        {"attempt": {"do": [{"call": "refuses"}], "on_refusal": [{"set": {"field": "state.told", "value": "1"}}]}},
+    ]);
+    let (error, bridge) = run_as(steps, &budget);
+    assert_eq!(error, None);
+    let changed = changed(&bridge);
+    assert_eq!((&changed["state"]["told"], &changed["state"]["bell"]), (&json!(1), &json!(0)));
+    let (error, _) =
+        run_as(json!([{"attempt": {"do": [refusal()], "on_refusal": [{"call": "rolls"}]}}]), &budget);
+    assert!(error.is_some_and(|error| error.contains("during a deterministic preflight")));
+}
+
+/// What the ruleset check says about a ruleset whose bell is rung by `steps`.
+fn problems(steps: Json) -> Vec<String> {
+    let ruleset = json!({
+        "ruleset": {"name": "Bells", "version": "1.0.0"},
+        "tools": {
+            "ring": {"description": "Ring the bell.", "parameters": [], "effects": steps},
+            "swing": {"description": "Swing it.", "parameters": [], "effects": [
+                {"set": {"field": "_far", "value": "2"}}, {"call": "swing_harder"},
+            ]},
+            "swing_harder": {"description": "Swing it hard.", "parameters": [], "effects": [
+                {"dice": {"expression": "1d6"}, "store_as": "_die"}, {"call": "swing"},
+            ]},
+            "listen": {"description": "Listen to it.", "parameters": [], "effects": [
+                {"condition": "state.bell > 3", "call": "swing"},
+            ]},
+        },
+    });
+    validate_ruleset(&ruleset.to_string()).expect("it loads")
 }
 
 #[test]
 fn a_ruleset_check_reads_the_steps_inside() {
-    let ruleset = |inner: Json| {
-        json!({
-            "ruleset": {"name": "Bells", "version": "1.0.0"},
-            "tools": {"ring": {
-                "description": "Ring the bell.", "parameters": [],
-                "effects": [{"attempt": {"do": [inner], "on_refusal": [{"log": {"message": "Quiet."}}]}}],
-            }},
-        })
-        .to_string()
+    let attempt = |inner: Json| {
+        problems(json!([{"attempt": {"do": [inner], "on_refusal": [{"log": {"message": "Quiet."}}]}}]))
     };
-    let problems = |inner: Json| validate_ruleset(&ruleset(inner)).expect("it loads");
-    let right = problems(json!({"set": {"field": "state.bell", "value": "1"}}));
-    let wrong = problems(json!({"set": {"field": "state.bell", "value": "1"}, "log": {"message": "Two."}}));
+    let right = attempt(json!({"set": {"field": "state.bell", "value": "1"}}));
+    let wrong =
+        attempt(json!({"set": {"field": "state.bell", "value": "1"}, "sort": {"collection": "state.bells"}}));
     assert_eq!(wrong.len(), right.len() + 1, "right: {right:?}, wrong: {wrong:?}");
+}
+
+#[test]
+fn a_ruleset_check_names_a_step_that_does_more_than_look() {
+    let new = |inner: Json| {
+        let known = problems(json!([{"set": {"field": "_way", "value": "1"}}]));
+        let attempt = json!([
+            {"condition": "true", "on_true": [{"attempt": {"do": [inner]}}], "on_false": []},
+        ]);
+        let found: Vec<String> =
+            problems(attempt).into_iter().filter(|problem| !known.contains(problem)).collect();
+        found
+    };
+    let rolls = "Tool 'ring': an attempt can't run 'dice'. Its 'do' steps may only look; do it after the \
+                 attempt";
+    let die = json!({"dice": {"expression": "1d6"}, "store_as": "_die"});
+    assert_eq!(new(die.clone()), [rolls]);
+    assert_eq!(
+        new(json!({"for_each": {"collection": "state.bells", "as": "_bell", "do": [die]}})),
+        [rolls],
+        "however deep it is written"
+    );
+    let calls = "Tool 'ring': an attempt can't call 'swing', because 'swing_harder' always runs 'dice'. \
+                 Its 'do' steps may only look; call it after the attempt";
+    assert_eq!(new(json!({"call": "swing"})), [calls]);
+    let none: [&str; 0] = [];
+    assert_eq!(new(json!({"call": "listen"})), none, "a roll it may never reach is refused as it runs");
 }

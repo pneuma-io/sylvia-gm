@@ -110,23 +110,32 @@ never stops inside one. `exclude_entity_ids` lists the bodies that don't fill th
 creature counts by its space alone. The cells of the answer are the places it may stop, in order.
 Its position in each is where it stands now, moved by whole cells.
 
-An `attempt` step runs steps that a rule may refuse. When one is refused, by a `require` or by a rule
-the steps call, nothing they did stands and the steps of `on_refusal` run instead, so what
-happens by itself on a creature's turn can't stop the turn:
+An `attempt` step is a look partway through an action. It asks whether the rules allow something and
+does something else when they don't, so what a creature does by itself can't stop its turn:
 
 ```yaml
 - attempt:
     do:
-    - call: move_creature
+    - call: check_the_way
       params: {creature_id: '{_runner_id}', destination: '{_place}'}
+    - set: {field: _clear, value: true}
     on_refusal:
-    - set: {field: _ran, value: false}
+    - set: {field: _clear, value: false}
+- call: move_creature
+  params: {creature_id: '{_runner_id}', destination: '{_place}'}
+  condition: _clear == true
 ```
 
-`on_refusal` is optional. The steps of `do` go back whole: saved fields, the map, what the player
-would have been shown, and every name they set. Dice stay rolled. A question to the player waits for
-its answer as anywhere else, and a mistake in the ruleset still fails the action. The steps count
-towards the action's limit whether or not they stand.
+The `do` steps, and those of every tool they call, may use only what a check before an action may
+use: `set`, `require`, `call`, `condition`, `for_each`, `sort`, `list_push`, `list_pop`,
+`table_lookup`, `spatial_query`, `moment`, `feature`, `period` and another `attempt`. Rolls, damage, questions, clocks and moves
+come after the attempt. The ruleset check reports any other step written in `do`, and a call to a
+tool that always runs one; a tool that runs one only sometimes fails the action when it does.
+
+When a `require` or an opening condition refuses, everything the `do` steps set goes back and the
+steps of `on_refusal` run. `on_refusal` is optional. When nothing refuses, what they set stands. A
+mistake in the ruleset, a wrong input among them, fails the action as anywhere else. The steps count
+towards the action's limit whether or not they stand, so try a fixed, small number of times.
 
 The runtime admission and Lite builder limits are 501,000 structural nodes. The additional
 1,000 nodes accommodate route declarations above the retained 499,980-node package; depth,

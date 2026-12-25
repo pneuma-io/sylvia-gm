@@ -80,10 +80,6 @@ pub struct HeldSpatial {
     query_results: HashMap<(String, String, bool, Vec<u8>), JsonMap>,
     state_parameters: IndexMap<String, String>,
     aggregates: IndexMap<String, Vec<String>>,
-    shots: usize,
-    shots_unavailable: bool,
-    effects: usize,
-    effects_unavailable: bool,
 }
 
 impl std::fmt::Debug for SpatialBridge {
@@ -124,15 +120,10 @@ impl SpatialBridge {
             query_results: self.query_results.clone(),
             state_parameters: self.state_parameters.clone(),
             aggregates: self.aggregates.clone(),
-            shots: self.shots.len(),
-            shots_unavailable: self.shots_unavailable,
-            effects: self.effects.len(),
-            effects_unavailable: self.effects_unavailable,
         }
     }
 
-    /// Goes back to what it held then: what was shown and proved since is gone with the steps that
-    /// asked for it.
+    /// Goes back to what it held then: what was proved since is gone with the steps that asked for it.
     pub(super) fn put_back(&mut self, held: HeldSpatial) {
         self.engines.clear();
         self.recorded = held.recorded;
@@ -141,10 +132,6 @@ impl SpatialBridge {
         self.query_results = held.query_results;
         self.state_parameters = held.state_parameters;
         self.aggregates = held.aggregates;
-        self.shots.truncate(held.shots);
-        self.shots_unavailable = held.shots_unavailable;
-        self.effects.truncate(held.effects);
-        self.effects_unavailable = held.effects_unavailable;
     }
 
     fn record_evidence(&mut self, operation: &str, query: &Json, result: &JsonMap) -> Result<(), ExecError> {

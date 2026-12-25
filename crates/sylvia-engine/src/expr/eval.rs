@@ -76,6 +76,8 @@ pub struct ExecutionBudget {
     pub call_depth: Cell<u64>,
     pub private_random_sampled: Cell<bool>,
     pub preflight_only: bool,
+    /// Whether an `attempt` step's `do` is running, at any depth: it may only look.
+    pub attempting: Cell<bool>,
     /// An option's check, before the player picks every input: the inputs still to pick. A
     /// missing one isn't refused, and a precondition or cost that reads one is left to the
     /// check on the pick. Empty for every run that does something.
@@ -93,11 +95,6 @@ pub struct ExecutionBudget {
     pub empty_names: RefCell<BTreeSet<String>>,
     /// Whether a tool that declares `failed_values: refuse` refused the run.
     pub refused_failed_value: Cell<bool>,
-    /// The values the steps an `attempt` took back couldn't work out: for whoever writes the ruleset.
-    pub undone_values: RefCell<Vec<FailedValue>>,
-    /// Whether the step a rule refused read a value that couldn't be worked out; `None` until a step is
-    /// refused.
-    pub(crate) refused_on_a_gap: Cell<Option<bool>>,
 }
 
 /// Whether `path` is `whole` or a part of it.
@@ -107,9 +104,6 @@ pub(crate) fn within(path: &str, whole: &str) -> bool {
 
 /// The answers of values that can't be worked out, by rule and by the value as its rule writes it.
 pub type StandsAs = BTreeMap<String, BTreeMap<String, bool>>;
-
-/// How many different failed values an action records.
-pub(crate) const RECORDED: usize = 64;
 
 /// One value a rule couldn't work out.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -139,8 +133,7 @@ impl Default for ExecutionBudget {
             failures: Cell::new(0),
             empty_names: RefCell::default(),
             refused_failed_value: Cell::new(false),
-            undone_values: RefCell::default(),
-            refused_on_a_gap: Cell::new(None),
+            attempting: Cell::new(false),
         }
     }
 }
@@ -155,30 +148,6 @@ impl ExecutionBudget {
             ));
         }
         Ok(())
-    }
-
-    /// Every value the action couldn't work out, those of steps taken back last.
-    pub fn every_failed_value(&self) -> Vec<FailedValue> {
-        let mut all = self.failed_values.borrow().clone();
-        for undone in self.undone_values.borrow().iter() {
-            if !all.iter().any(|known| known.rule == undone.rule && known.value == undone.value) {
-                all.push(undone.clone());
-            }
-        }
-        all
-    }
-
-    /// Steps are taken back: what they couldn't work out since there were `known` values and `failures`
-    /// changed nothing, so it no longer counts. It does when it is why they were refused.
-    pub(crate) fn undo_failures(&self, known: usize, failures: u64) {
-        if self.refused_on_a_gap.take() == Some(true) {
-            return;
-        }
-        self.failures.set(failures);
-        let undone = self.failed_values.borrow_mut().split_off(known);
-        let mut kept = self.undone_values.borrow_mut();
-        kept.extend(undone.into_iter().map(|value| FailedValue { felt: false, ..value }));
-        kept.truncate(RECORDED);
     }
 
     /// Whether the value at `path` (`name`, `name.field`) is, holds or is part of one that couldn't be
