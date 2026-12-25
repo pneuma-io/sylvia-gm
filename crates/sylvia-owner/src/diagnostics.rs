@@ -317,13 +317,7 @@ impl LocalDiagnostics {
         });
         let diagnostics = Self { shared, finished: Mutex::new(None) };
         diagnostics.load();
-        let previous_event = {
-            let inner = diagnostics.lock();
-            inner
-                .records
-                .last()
-                .and_then(|(_, row)| row.get("event").and_then(Json::as_str).map(str::to_owned))
-        };
+        let previous_event = last_event(&diagnostics.lock().records);
         if previous_event.is_some_and(|event| event != "owner_stopped") {
             diagnostics.record("owner_interrupted", Fields::default());
         }
@@ -348,57 +342,14 @@ impl LocalDiagnostics {
         self.shared.inner.lock().expect("diagnostics lock")
     }
 
-    /// Reads a bounded current-format snapshot. Legacy or raw objects are never kept.
+    /// Loads the last snapshot. A closing owner whose last write outlasted [`CLOSE_WAIT`] leaves it
+    /// finished but not yet published; its `owner_stopped` line says so, and it is loaded instead.
     fn load(&self) {
-        let path = &self.shared.path;
-        let Ok(metadata) = std::fs::metadata(path) else { return };
-        if metadata.len() > MAX_SNAPSHOT_BYTES as u64 {
-            return;
-        }
-        let Ok(data) = std::fs::read(path) else { return };
-        if data.len() > MAX_SNAPSHOT_BYTES {
-            return;
-        }
         let now = (self.shared.clock)();
-        let lines = bytes_splitlines(&data);
-        let start = lines.len().saturating_sub(MAX_RECORDS);
-        let mut inner = self.lock();
-        for line in &lines[start..] {
-            // `json.loads` raising ValueError skips the line; so does text that is not UTF-8.
-            let Ok(text) = std::str::from_utf8(line) else { continue };
-            let Ok(Json::Object(row)) = json::loads(text) else { continue };
-            if !is_format_one(row.get("format"))
-                || row.get("app_version").and_then(Json::as_str) != Some(VERSION)
-            {
-                continue;
-            }
-            let (Some(first), Some(last)) =
-                (plain_number(row.get("first_seen")), plain_number(row.get("last_seen")))
-            else {
-                continue;
-            };
-            if !(now - MAX_AGE_SECONDS <= first && first <= last && last <= now) {
-                continue;
-            }
-            if !is_identity(row.get("id")) || !is_identity(row.get("session")) {
-                continue;
-            }
-            let identity = row["id"].as_str().expect("checked").to_owned();
-            let mut projected = project(&row);
-            projected.insert("id".into(), identity.clone().into());
-            projected.insert("session".into(), row["session"].clone());
-            projected.insert("first_seen".into(), row["first_seen"].clone());
-            projected.insert("last_seen".into(), row["last_seen"].clone());
-            // `max(1, int(_number(count, 2**31 - 1)))`: int() truncates the rounded value.
-            let count = (number(row.get("count"), MAX_COUNT as f64).trunc() as i64).max(1);
-            projected.insert("count".into(), count.into());
-            let key = Key::Loaded(identity);
-            match inner.records.iter_mut().find(|(existing, _)| *existing == key) {
-                // A repeated identity replaces the row in its first position, as a dict does.
-                Some((_, slot)) => *slot = projected,
-                None => inner.records.push((key, projected)),
-            }
-        }
+        let unpublished = read_snapshot(&self.shared.pending_path, now)
+            .filter(|records| last_event(records).as_deref() == Some("owner_stopped"));
+        let records = unpublished.or_else(|| read_snapshot(&self.shared.path, now));
+        self.lock().records = records.unwrap_or_default();
     }
 
     /// `record(event, ...)`: aggregate one minute of matching outcomes. Returns the record's
@@ -605,8 +556,9 @@ impl LocalDiagnostics {
     }
 
     /// `close()`: one final write, which holds shutdown until it ends, for [`CLOSE_WAIT`] at most.
-    /// Past that the log is left without its last lines, and since `owner_stopped` is one of them,
-    /// the next start records `owner_interrupted`.
+    /// Past that the next start takes the lines from the unpublished snapshot (see `load`). If the
+    /// disk never took that either, it can't tell the stop from a crash and records
+    /// `owner_interrupted`.
     pub fn close(&self) {
         self.record("owner_stopped", Fields::default());
         {
@@ -680,6 +632,61 @@ fn bytes_splitlines(data: &[u8]) -> Vec<&[u8]> {
         lines.push(&data[start..]);
     }
     lines
+}
+
+/// Reads a bounded current-format snapshot. Legacy or raw objects are never kept.
+fn read_snapshot(path: &Path, now: f64) -> Option<Vec<(Key, JsonMap)>> {
+    if std::fs::metadata(path).ok()?.len() > MAX_SNAPSHOT_BYTES as u64 {
+        return None;
+    }
+    let data = std::fs::read(path).ok()?;
+    if data.len() > MAX_SNAPSHOT_BYTES {
+        return None;
+    }
+    let lines = bytes_splitlines(&data);
+    let start = lines.len().saturating_sub(MAX_RECORDS);
+    let mut records: Vec<(Key, JsonMap)> = Vec::new();
+    for line in &lines[start..] {
+        // `json.loads` raising ValueError skips the line; so does text that is not UTF-8.
+        let Ok(text) = std::str::from_utf8(line) else { continue };
+        let Ok(Json::Object(row)) = json::loads(text) else { continue };
+        if !is_format_one(row.get("format")) || row.get("app_version").and_then(Json::as_str) != Some(VERSION)
+        {
+            continue;
+        }
+        let (Some(first), Some(last)) =
+            (plain_number(row.get("first_seen")), plain_number(row.get("last_seen")))
+        else {
+            continue;
+        };
+        if !(now - MAX_AGE_SECONDS <= first && first <= last && last <= now) {
+            continue;
+        }
+        if !is_identity(row.get("id")) || !is_identity(row.get("session")) {
+            continue;
+        }
+        let identity = row["id"].as_str().expect("checked").to_owned();
+        let mut projected = project(&row);
+        projected.insert("id".into(), identity.clone().into());
+        projected.insert("session".into(), row["session"].clone());
+        projected.insert("first_seen".into(), row["first_seen"].clone());
+        projected.insert("last_seen".into(), row["last_seen"].clone());
+        // `max(1, int(_number(count, 2**31 - 1)))`: int() truncates the rounded value.
+        let count = (number(row.get("count"), MAX_COUNT as f64).trunc() as i64).max(1);
+        projected.insert("count".into(), count.into());
+        let key = Key::Loaded(identity);
+        match records.iter_mut().find(|(existing, _)| *existing == key) {
+            // A repeated identity replaces the row in its first position, as a dict does.
+            Some((_, slot)) => *slot = projected,
+            None => records.push((key, projected)),
+        }
+    }
+    Some(records)
+}
+
+/// The last record's event.
+fn last_event(records: &[(Key, JsonMap)]) -> Option<String> {
+    records.last().and_then(|(_, row)| row.get("event").and_then(Json::as_str).map(str::to_owned))
 }
 
 /// Drops expired records, then copies the rest.
@@ -901,6 +908,38 @@ mod tests {
         let text = std::fs::read_to_string(root.join("diagnostics/runtime.jsonl")).unwrap();
         assert_eq!(events_in(&text), ["owner_started", "command_completed", "owner_stopped"]);
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_last_write_never_published_is_read_at_the_next_start_unless_the_owner_was_still_running() {
+        let clock = 1_800_000_000.0;
+        // What the owner leaves when the wait ran out: the published snapshot is an earlier one.
+        let left_behind = |name: &str, last: &str| {
+            let root = folder(name);
+            let diagnostics = LocalDiagnostics::with_clock(&root, fixed_clock(clock));
+            let published = written(&root, "owner_started");
+            diagnostics.record("command_completed", Fields::default());
+            diagnostics.close();
+            let whole = written(&root, "owner_stopped");
+            let end = whole.lines().position(|line| line.contains(last)).unwrap() + 1;
+            let pending: String = whole.lines().take(end).map(|line| format!("{line}\n")).collect();
+            std::fs::write(root.join("diagnostics/runtime.pending.jsonl"), pending).unwrap();
+            std::fs::write(root.join("diagnostics/runtime.jsonl"), published).unwrap();
+            let next = LocalDiagnostics::with_clock(&root, fixed_clock(clock + 100.0));
+            next.close();
+            let text = std::fs::read_to_string(root.join("diagnostics/runtime.jsonl")).unwrap();
+            let _ = std::fs::remove_dir_all(root);
+            events_in(&text)
+        };
+        assert_eq!(
+            left_behind("slow-disk", "owner_stopped"),
+            ["owner_started", "command_completed", "owner_stopped", "owner_started", "owner_stopped"]
+        );
+        // The last write of a running owner that was killed: a real interruption stays one.
+        assert_eq!(
+            left_behind("killed", "command_completed"),
+            ["owner_started", "owner_interrupted", "owner_started", "owner_stopped"]
+        );
     }
 
     /// The `event` of each snapshot row, in order.
