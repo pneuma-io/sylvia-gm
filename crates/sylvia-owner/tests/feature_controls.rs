@@ -288,7 +288,8 @@ fn a_feature_already_queued_counts_as_used() {
         assert_eq!(answer("ann", "hooded_lamp", json!([lamp()])).await, J::Null);
         assert_eq!(
             answer("ann", "hooded_lamp", json!([lamp(), lamp()])).await,
-            "Every use of Hooded Lamp is spent. They come back when the next night falls."
+            "After the steps already queued: Every use of Hooded Lamp is spent. They come back when the next night \
+             falls."
         );
         // A measure of oil burnt by one flare isn't there for a second.
         assert_ne!(answer("ann", "flare", json!([step("ann", "flare")])).await, J::Null);
