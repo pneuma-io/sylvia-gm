@@ -1,6 +1,8 @@
 //! What the player reads when a model's context window is too small for what Sylvia has to send.
 //!
 //! The figures are the model's own window and the size of the real request, never fixed numbers.
+//! Each sentence is one literal, because a problem report finds an error's words by the literals in
+//! the source.
 
 use crate::context_fit::grouped;
 
@@ -21,18 +23,25 @@ pub fn before_start(window: i64, needed: i64) -> String {
 
 /// The server refused the campaign's opening as too large, and nothing in it can be shortened.
 pub fn opening_refused(window: Option<i64>, needed: i64) -> String {
-    let sizes = match window {
-        Some(window) if needed > window => {
-            format!("It holds {} tokens, and Sylvia needs about {}.", grouped(window), about(needed))
-        }
+    let about = about(needed);
+    match window.map(|window| (grouped(window), needed > window)) {
+        Some((window, true)) => format!(
+            "This model's context window is too small to start the campaign. It holds {window} tokens, and Sylvia \
+             needs about {about}. Your campaign is saved. Load the model with a larger context window or choose \
+             another model, then press Retry."
+        ),
         // The server counts more tokens than Sylvia expected, so no figure here would be true.
-        Some(window) => format!("It holds {} tokens, and Sylvia needs more than that.", grouped(window)),
-        None => format!("Sylvia needs about {} tokens.", about(needed)),
-    };
-    format!(
-        "This model's context window is too small to start the campaign. {sizes} Your campaign is saved. Load the \
-         model with a larger context window or choose another model, then press Retry."
-    )
+        Some((window, false)) => format!(
+            "This model's context window is too small to start the campaign. It holds {window} tokens, and Sylvia \
+             needs more than that. Your campaign is saved. Load the model with a larger context window or choose \
+             another model, then press Retry."
+        ),
+        None => format!(
+            "This model's context window is too small to start the campaign. Sylvia needs about {about} tokens. Your \
+             campaign is saved. Load the model with a larger context window or choose another model, then press \
+             Retry."
+        ),
+    }
 }
 
 /// `/compact` on a chat with nothing that can be shortened.
@@ -53,11 +62,16 @@ pub fn reply_refused(window: Option<i64>, next: AfterRefusal) -> String {
         AfterRefusal::Retry => "press Retry",
         AfterRefusal::SendAgain => "send your message again",
     };
-    let size = window.map_or_else(String::new, |window| format!(" ({} tokens)", grouped(window)));
-    format!(
-        "This reply has outgrown this model's context window{size}. Everything up to here is saved. Load the model \
-         with a larger context window or choose another model, then {next}."
-    )
+    match window.map(grouped) {
+        Some(window) => format!(
+            "This reply has outgrown this model's context window ({window} tokens). Everything up to here is saved. \
+             Load the model with a larger context window or choose another model, then {next}."
+        ),
+        None => format!(
+            "This reply has outgrown this model's context window. Everything up to here is saved. Load the model \
+             with a larger context window or choose another model, then {next}."
+        ),
+    }
 }
 
 #[cfg(test)]
