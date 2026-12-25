@@ -328,6 +328,15 @@ part_sessions() {
   if [ "${#different[@]}" -ne 0 ]; then
     echo "sessions that differ or could not run: ${different[*]}"
     status=1
+    # What changed, across every session that ran to a recording.
+    local -a candidates=()
+    for result in "$work"/rust-*/candidate.recording.json; do
+      if [ -f "$result" ]; then candidates+=("$result"); fi
+    done
+    if [ "${#candidates[@]}" -ne 0 ]; then
+      "$compare" groups --session crates/sylvia-compare/sessions --reference "$recordings" "${candidates[@]}" ||
+        echo "the changes could not be grouped"
+    fi
   fi
   return "$status"
 }

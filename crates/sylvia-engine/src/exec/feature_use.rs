@@ -18,7 +18,7 @@ use super::bridge::StateBridge;
 use super::context::{Combat, ExecutionContext, NestedMode};
 use super::effects::{refresh_entity_snapshots, resolve_value};
 use super::error::ExecError;
-use super::moments::{as_holder, level_held, Features, HeldBySource};
+use super::moments::{as_holder, level_held, not_worked_out, Features, HeldBySource};
 use super::spending;
 use super::template::resolve_template;
 use super::tool::{build_context, ToolHost};
@@ -377,7 +377,7 @@ fn turn_of(declared: &CharacterFeatures, ctx: &ExecutionContext<'_>) -> Result<O
     let Some(expression) = declared.clock.as_ref().and_then(|clock| clock.turn_of.as_deref()) else {
         return Ok(None);
     };
-    Ok(match ctx.with_eval(|eval| crate::expr::evaluate_expression(expression, eval))? {
+    Ok(match clock_reads(expression, ctx)? {
         Value::Str(id) if !id.is_empty() => Some(id.to_string()),
         _ => None,
     })
@@ -388,14 +388,25 @@ fn now(declared: &CharacterFeatures, ctx: &ExecutionContext<'_>) -> Result<Optio
     let Some(expression) = declared.clock.as_ref().and_then(|clock| clock.now.as_deref()) else {
         return Ok(None);
     };
-    match ctx.with_eval(|eval| crate::expr::evaluate_expression(expression, eval))? {
+    let before = ctx.budget.failures.get();
+    match clock_reads(expression, ctx)? {
         Value::Int(now) => Ok(Some(now)),
         // A clock nothing has moved yet.
-        Value::None => Ok(Some(0)),
-        other => Err(ExecError::effect(
-            FEATURE_STEP,
-            format!("the clock '{expression}' is no whole number but {}", other.type_name()),
-        )),
+        Value::None => Ok((ctx.budget.failures.get() == before).then_some(0)),
+        other => {
+            let reason = format!("the clock is no whole number but {}", other.type_name());
+            ctx.record_failed_value(expression, reason);
+            Ok(None)
+        }
+    }
+}
+
+/// What one of the clock's expressions gives. One that can't be worked out is recorded and says no
+/// time, so nothing timed by it is in effect, and an attack that asks goes on.
+fn clock_reads(expression: &str, ctx: &ExecutionContext<'_>) -> Result<Value, ExecError> {
+    match ctx.with_eval(|eval| crate::expr::evaluate_expression(expression, eval)) {
+        Ok(value) => Ok(value),
+        Err(error) => not_worked_out(expression, error, ctx).map(|()| Value::None),
     }
 }
 

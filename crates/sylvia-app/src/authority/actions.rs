@@ -188,6 +188,10 @@ fn safe_tool_failure_outcome() -> MechanicOutcome {
     }
 }
 
+/// Why an action that declares `failed_values: refuse` was refused, for the player and the Game
+/// Master. A kept diagnostic names the value.
+const NOTHING_CHANGED: &str = "This rule couldn't be worked out, so nothing has changed.";
+
 fn clipped(text: &str) -> String {
     text.chars().take(2000).collect()
 }
@@ -672,7 +676,8 @@ fn holder(command: &ActionCommand, path: &str) -> Option<(String, String)> {
     }
 }
 
-/// The mechanic run: a `RulesetPreconditionRejected` is raised; any other failure, an unsafe
+/// The mechanic run: a `RulesetPreconditionRejected` is raised, and so is a refusal for a value that
+/// couldn't be worked out, with a kept diagnostic for each; any other failure, an unsafe
 /// outcome or one that writes outside the package's state is a Ruleset defect, recorded in the
 /// admin audit, and commits the safe failure outcome.
 fn run_mechanic(
@@ -683,7 +688,7 @@ fn run_mechanic(
     tool: &super::content_reads::CatalogTool,
     context: &MechanicContext,
 ) -> Result<(MechanicOutcome, ActionStatus), ExecuteFailure> {
-    use crate::package_mechanic::MechanicFailure;
+    use crate::package_mechanic::{not_worked_out, MechanicFailure};
     let defect =
         |error: String, cause: Option<String>| -> Result<(MechanicOutcome, ActionStatus), ExecuteFailure> {
             let mut audit = JsonMap::new();
@@ -698,6 +703,12 @@ fn run_mechanic(
     let outcome = match tool.execute.execute(context) {
         Ok(outcome) => outcome,
         Err(MechanicFailure::Rejected(error)) => return Err(error.into()),
+        Err(MechanicFailure::NotWorkedOut(failed)) => {
+            for failed in failed {
+                narration.record_mechanics_diagnostic(not_worked_out(failed, true));
+            }
+            return Err(DomainError::ruleset_precondition_rejected(NOTHING_CHANGED, &[])?.into());
+        }
         Err(MechanicFailure::Failed { message, cause, .. }) => {
             if let Some(refusal) = input_refusal(&message, cause.as_deref(), command) {
                 return Err(refusal.into());
@@ -929,7 +940,7 @@ fn resolve_on(
             let reason = error.mechanics().and_then(|details| details.refusal_reasons.first());
             return Err(reason.map_or_else(failed, |reason| refused_as(reason.trim_end_matches('.'))));
         }
-        Err(MechanicFailure::Failed { .. }) => return Err(failed()),
+        Err(MechanicFailure::NotWorkedOut(_) | MechanicFailure::Failed { .. }) => return Err(failed()),
     };
     if owned_outcome(&outcome).is_err() || !mechanic_outcome_is_safe(&outcome) {
         return Err(failed());

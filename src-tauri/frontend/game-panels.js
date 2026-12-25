@@ -59,6 +59,7 @@
     tacticalPreviewState,
     tacticalSelection,
     tacticalSelectionGuidance,
+    lostTargetNote,
     tacticalWorldPoint,
     updateTacticalPreviewDisplay,
     wireTacticalGrid,
@@ -76,6 +77,7 @@
     'tacticalPreviewState',
     'tacticalSelection',
     'tacticalSelectionGuidance',
+    'lostTargetNote',
     'tacticalWorldPoint',
     'updateTacticalPreviewDisplay',
     'wireTacticalGrid',
@@ -1219,9 +1221,13 @@
   /** @param {JsonRecord} surface @param {JsonRecord} action */
   function mapSelectionNeeded(surface, action) {
     const sources = Object.values(action.bindings || {});
-    if (sources.includes('spell')) return tacticalSelectionGuidance(surface, action) || '';
     const selection = tacticalSelection(surface);
-    if (sources.includes('target') && !selection.target) return 'Choose a target on the map.';
+    const lost = sources.includes('target') ? lostTargetNote(surface) : '';
+    if (sources.includes('spell')) {
+      const guidance = tacticalSelectionGuidance(surface, action);
+      return guidance ? `${lost}${guidance}` : '';
+    }
+    if (sources.includes('target') && !selection.target) return `${lost}Choose a target on the map.`;
     if (sources.includes('aim_point') && !Array.isArray(selection.aim_point))
       return mapActionGroup(action) === 'move' ? 'Choose a destination on the map.' : 'Choose a point on the map.';
     return '';

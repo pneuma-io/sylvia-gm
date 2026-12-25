@@ -503,7 +503,7 @@ combines what they do; a tool never lists them, and a new feature needs no chang
 - `kind` is the state kind of the characters and creatures that hold features.
 - `sources` names the lists that say what they have. `from` reads the list, over `actor` (the
   participant's record) and `actor_state` (their entity); null is an empty list. `id` reads one
-  row's id and `level` how far the holder is in it, both over `row` as well. A lookup by the row that
+  row's id, a text, and `level` how far the holder is in it, a whole number, both over `row` as well. A lookup by the row that
   finds nothing (`actor.data.guilds[row.id]`, for a holder without a guild) is no id. `names` is optional: the
   `definitions` table whose keys are the ids that exist, so a misspelt one is found.
 - `moments` names the points in the rules where features may speak. `gives` says what the tool that
@@ -552,10 +552,27 @@ tools:
 An answer's `when` and its changes read what the moment gives, `actor`, `actor_state`, `level` (the
 holder's in the source that gives them the feature, 0 where the source has none), `definitions`,
 `state` and `combat`. They don't see the tool's own variables, so a feature works the same from
-every tool that reaches its moment. A change is a literal or an expression; text of its own is
-quoted, and one that works out to nothing is null. Null says nothing, and neither does false for `any`, 0 for `sum` or an empty list for
-`list`: such a feature isn't in `said`. When no feature speaks, `any` is false, `sum` is 0,
-`highest` and `lowest` are null and `list` is empty.
+every tool that reaches its moment. A change's text is a formula or plain text by the rule for any
+value: it is a formula when it reads one of those names, and the text itself otherwise. The check
+asks for quotes round a text it can't tell from a mistyped name. The step's own `gives` are values
+of the tool, and read the tool's names.
+
+`actor` is null for a creature that has no participant record, and a given value may be null too.
+A comparison with null is safe (`actor == null`); a sum, `len()` or a lookup in it can't be worked out.
+Where a tool has no value to give, give one of the declared type that says so (0, false, a text the
+moment lists) rather than null.
+
+Null says nothing, and neither does false for `any`, 0 for `sum` or an empty list for `list`: such a
+feature isn't in `said`. When no feature speaks, `any` is false, `sum` is 0, `highest` and `lowest`
+are null and `list` is empty. `said` holds the labels as the package's author wrote them, so a page
+shows them as text and never as markup.
+
+When an answer's `when` or one of its changes can't be worked out, or a change isn't what the moment
+takes (a text for a `sum`), that answer says nothing at all and the other features still speak. The
+action goes ahead, and the gap is told like any value a rule can't work out: on the player's card, in
+the Game Master's result, and in the private record, which names the feature. A source that can't be
+read gives no features and is told the same way. A tool that says `failed_values: refuse` is refused
+for a feature's gap as for its own, once one of its steps reads the result.
 
 The step rolls nothing and changes nothing, so a control's `preflight` may reach a moment too: the
 control then greys out for a character whose features don't allow it.
@@ -564,10 +581,12 @@ A package with the section names `character_features.v1` in `compatibility.requi
 source gets it by itself. A Sylvia from before the section then refuses the package by naming that,
 instead of calling its runtime invalid.
 
-The ruleset check reports a feature held through a source or an id that doesn't exist, an answer at
-a moment or with a change that doesn't exist, a comparison with a text the moment never gives, a
-read of a field no kind declares, a step whose holder can't hold features or that gives more or less
-than the moment says, a moment no tool reaches, and a tool that reads something from the result that
+The ruleset check reports a feature held through a source or an id that doesn't exist or through
+two sources in one entry, a source that reads no list or a level that is no number, an answer at
+a moment or with a change that doesn't exist, a change of another type than the moment takes, a
+comparison with a text the moment never gives, a read of a field no kind declares, a step whose
+holder can't hold features, that gives more or less than the moment says or a value it says it never
+is, a moment no tool reaches, and a tool that reads something from the result that
 the moment doesn't give back.
 
 ### Features that are used
@@ -877,6 +896,61 @@ to the second rank, where a sailor's training is a list of `{id, rank}`:
 
 ```yaml
 granted_when: lookup(actor_state.training, 'id', 'pilot', 'rank', 0) >= 2
+```
+
+A value a tool, a procedure or a character's creation rules writes is a formula or plain text.
+**Text is a formula when it reads a name its rule has**; anything else is the text itself. A rule
+has the inputs it declares or is passed, the names its steps set, the names it compares with
+something (`mood == null`), and the names the engine gives every rule (`state`, `combat`,
+`definitions`...). So with a `mood` input, `mood` gives what the caller chose, while `hostile` and
+`fire-bolt` are text. A word with hyphens is a subtraction only when each of its parts is a number or
+a value the rule has, so `mood-ring` and `combat-medic` are text too. If the rule has both a `damage`
+and a `bonus`, `damage-bonus` is a subtraction: write `'damage-bonus'` if you mean the word, and
+`damage - bonus` if you don't. The Ruleset check warns about each one. Quotes make anything text:
+`'mood'` is the word. The names are read from the rule as it is written, so the same text means the
+same thing each time the rule runs.
+
+A formula that can't be worked out gives nothing (null), and so does a name the rule has but hasn't
+set. (A `.field` that isn't there is null too, and no mistake: `state.weather` before anyone sets it.
+A `[key]` that isn't there is a mistake.) The action goes on. It is never the formula's own text, and
+never silent: the action's private record names the rule, the value and the reason, the player's card
+and the Game Master's result say that part of the rule couldn't be worked out, and a Ruleset test that
+meets one fails and names it.
+(When the value only goes into one of the action's own `_` names, the card doesn't mention it; the
+record and the test still do.) A `{name}` with no value leaves nothing in the text, the same way.
+
+An action that must be right or not happen at all, such as one that writes a character's new level,
+says `failed_values: refuse` beside its `effects`. Then a value that can't be worked out, in that tool
+or in anything it calls, refuses the whole action. Nothing is saved, the player and the Game Master are
+told that the rule couldn't be worked out and nothing has changed, and the private record names the
+value. A value kept in one of the action's own `_` names counts once something reads that name: one
+that nothing reads refuses nothing. A `{name}` with no value in a log line, a narration, a question or
+an error's words is told but refuses nothing.
+
+A character's creation rules can't declare it. A value they can't work out is null, and the character is
+refused only if a `require` then fails; the refusal's diagnostic names the value.
+
+A condition, a requirement or a cost that can't be worked out has always refused the whole action, in
+every tool, because the engine can't know which way to go on.
+
+Where a value may rightly be missing, say so with `value_or(value, otherwise)`: it gives `value`, or
+`otherwise` when the value is null, was never set, or is under a key or position that isn't there.
+`otherwise` is worked out only then. Any other mistake in `value` is still a mistake. For example, a
+sailor's home port, when the ship's papers list one:
+
+```yaml
+set: {field: _home, value: "value_or(definitions.home_ports[actor_state.ship], null)"}
+```
+
+Where a rule keeps many of its names at once, to go on after a choice, and only some routes set them
+all, one `unset_names: empty` on the step says so for every name its value reads by itself. A formula
+in it that can't be worked out is still a mistake. Here a crossing keeps what it knows so far:
+
+```yaml
+set:
+  field: _kept
+  value: {ferry: _ferry, tide: _tide, passenger: _passenger}
+  unset_names: empty
 ```
 
 `collection_mechanics.v1` provides bounded pure value operations (`indices`, `portion`,
