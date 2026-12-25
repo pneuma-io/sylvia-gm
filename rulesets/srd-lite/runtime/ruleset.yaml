@@ -63963,15 +63963,10 @@ tools:
     - set:
         field: _success
         value: _d20_outcome == 'success'
-    - condition: _success == true and actor_state.hidden != true
-      on_true:
-      - set:
-          field: actor_state.invisible_before_hiding
-          value: '''invisible'' in actor_state.conditions'
-      - set:
-          field: actor_state.invisible_before_hiding
-          value: actor_state.illumination_invisible_native == true
-        condition: actor_state.illumination_invisible_managed == true
+    - set:
+        field: actor_state.invisible_before_hiding
+        value: '''invisible'' in actor_state.conditions'
+      condition: _success == true and actor_state.hidden != true
     - call: apply_srd_condition
       params:
         target: '{_actor_state_id}'
@@ -68545,23 +68540,17 @@ tools:
     - condition: actor_state.hidden == true
       error: The creature is not Hidden.
     effects:
+    - call: remove_srd_condition
+      params:
+        target: '{_actor_state_id}'
+        condition: invisible
+      condition: actor_state.invisible_before_hiding != true
     - set:
         field: actor_state.hidden
         value: false
     - set:
         field: actor_state.hidden_check_total
         value: null
-    - condition: actor_state.illumination_invisible_managed == true
-      on_true:
-      - call: sync_srd_illumination_invisible
-        params:
-          actor_state: '{_actor_state_id}'
-      on_false:
-      - call: remove_srd_condition
-        params:
-          target: '{_actor_state_id}'
-          condition: invisible
-        condition: actor_state.invisible_before_hiding != true
     - set:
         field: actor_state.invisible_before_hiding
         value: false
@@ -154860,7 +154849,6 @@ tools:
     - condition: actor_state.illumination_invisible_managed == true
       on_true:
       - condition: _illumination_invisible == true or actor_state.illumination_invisible_native == true
-          or actor_state.hidden == true
         on_true:
         - apply_condition:
             target: actor_state
@@ -155300,7 +155288,7 @@ tools:
         field: _illumination_carrier_invisible
         value: _illumination_invisible
       condition: actor_state.illumination_invisible_managed == true and actor_state.illumination_invisible_native
-        != true and actor_state.hidden != true
+        != true
     - set:
         field: _illumination_carrier_invisible
         value: false
@@ -155553,8 +155541,7 @@ tools:
       on_true:
       - set:
           field: target_state.illumination_invisible_native
-          value: '''invisible'' in target_state.conditions and (target_state.hidden != true or target_state.invisible_before_hiding
-            == true)'
+          value: '''invisible'' in target_state.conditions'
       - set:
           field: target_state.illumination_invisible_managed
           value: true
@@ -245298,8 +245285,7 @@ tools:
       on_true:
       - set:
           field: target_state.illumination_invisible_native
-          value: '''invisible'' in target_state.conditions and (target_state.hidden != true or target_state.invisible_before_hiding
-            == true)'
+          value: '''invisible'' in target_state.conditions'
       - set:
           field: target_state.illumination_invisible_managed
           value: true
@@ -325407,7 +325393,7 @@ tools:
         field: _illumination_carrier_invisible
         value: _illumination_invisible
       condition: actor_state.illumination_invisible_managed == true and actor_state.illumination_invisible_native
-        != true and actor_state.hidden != true
+        != true
     - set:
         field: _illumination_carrier_invisible
         value: false
@@ -344256,7 +344242,6 @@ tools:
     - condition: actor_state.illumination_invisible_managed == true
       on_true:
       - condition: _illumination_invisible == true or actor_state.illumination_invisible_native == true
-          or actor_state.hidden == true
         on_true:
         - apply_condition:
             target: actor_state
