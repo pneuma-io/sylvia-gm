@@ -1,0 +1,2 @@
+# One played scenario: a caster under Shillelagh walks on the map.
+ruleset-names crates/sylvia-owner +8
