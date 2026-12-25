@@ -382,6 +382,8 @@ instead of a second copy of the rule:
 
 - `worked_out_by` runs that tool of the ruleset's first, with the creature's id as its input
   `creature`, the only one it may require. It runs once for a creature, however many groups name it.
+  It may declare `shown` as well, a list of the creatures the panel shows, to read what one of them
+  does to another.
 - The group's expressions read what it set, under its own name with the `_`, as `found`.
 - It only reads. It may use `set`, `require`, `condition`, `for_each`, `sort`, `list_push`,
   `list_pop`, `table_lookup`, `spatial_query` and calls to tools like it, and writes only names that

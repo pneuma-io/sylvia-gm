@@ -451,6 +451,7 @@ fn bay_source() -> String {
         "  guard:
     parameters:
     - {name: creature, type: entity_id, source: choice, resolve: entity, kind: rower}
+    - {name: shown, type: array, items: {type: string}, required: false, default: []}
     pre_conditions: []
     effects:
     - set: {field: _guard, value: 10 + creature.rank}
@@ -458,6 +459,13 @@ fn bay_source() -> String {
       on_true:
       - set: {field: _guard, value: _guard + 2}
       - list_push: {list: _lasting, value: {label: \"'Steady'\", left: creature.nerve}}
+    - for_each:
+        collection: shown
+        as: _other
+        do:
+        - condition: _other != _creature_id
+          on_true:
+          - list_push: {list: _beside, value: _other}
     narrative: {}
   raise:
     parameters:
@@ -489,6 +497,12 @@ fn bay_source() -> String {
             from: found._lasting
             text: value.label
             ends: \"'{value.left} strokes left'\"
+          beside:
+            label: Beside
+            for: creatures
+            worked_out_by: work_out_guard
+            from: found._beside
+            text: value
           raised:
             label: Raised
             for: creatures
@@ -574,7 +588,13 @@ fn a_panel_shows_lines_for_each_creature_the_player_is_shown() {
         assert!(lines["ann"].get("drills").is_some(), "a character keeps its own groups");
         assert_eq!(lines["bo"]["guard"], guard(11));
         assert_eq!(lines["bo"].get("lasting"), None);
-        assert_eq!(lines["raider"], json!({"guard": guard(16), "lasting": steady("3 strokes left")}));
+        let beside = json!({"label": "Beside", "creatures": true,
+                            "rows": [{"text": "ann", "marked": false}, {"text": "bo", "marked": false}]});
+        assert_eq!(
+            lines["raider"],
+            json!({"guard": guard(16), "lasting": steady("3 strokes left"), "beside": beside}),
+            "a procedure is told who else is shown, and the hidden one isn't among them"
+        );
         assert_eq!(lines.get("lurker"), None, "{lines:#}");
         assert_eq!(lines["ann"].get("raised"), None, "a procedure that writes is refused");
         assert_eq!(json!(before), json!(snapshots::snapshot(&store, CAMPAIGN).await.unwrap().state.state));

@@ -1108,6 +1108,9 @@ pub struct Seen {
 
 /// The input that names the creature a line's procedure works out.
 pub const CREATURE_INPUT: &str = "creature";
+/// The input that names every creature the panel shows, for a procedure that reads what one of them
+/// does to another. A procedure needn't declare it.
+pub const SHOWN_INPUT: &str = "shown";
 
 /// The names a control's own declaration reads, with their values. They are kept as the evaluator
 /// reads them: a character's whole record is converted once, not for every expression over it.
@@ -1183,10 +1186,21 @@ impl PlayerActionChecker {
     }
 
     /// What the Ruleset's procedure `name` sets for `creature`, on the player's copy: it rolls,
-    /// spends and saves nothing. `None` when it can't be worked out.
-    pub fn work_out(&self, name: &str, creature: &str, copy: &mut PlayersCopy) -> Option<Found> {
+    /// spends and saves nothing. `shown` are the creatures the panel shows. `None` when it can't be
+    /// worked out.
+    pub fn work_out(
+        &self,
+        name: &str,
+        creature: &str,
+        shown: &[String],
+        copy: &mut PlayersCopy,
+    ) -> Option<Found> {
         let host = self.0.host();
-        let values = Dict::from_iter([(CREATURE_INPUT.to_owned(), Value::str(creature))]);
+        let shown = shown.iter().map(|id| Value::str(id.as_str())).collect();
+        let values = Dict::from_iter([
+            (CREATURE_INPUT.to_owned(), Value::str(creature)),
+            (SHOWN_INPUT.to_owned(), Value::list(shown)),
+        ]);
         let budget = ExecutionBudget { preflight_only: true, ..ExecutionBudget::default() };
         let combat = Combat::own(copy.0.combat().clone());
         let bridge: &mut (dyn StateBridge + 'static) = &mut copy.0;

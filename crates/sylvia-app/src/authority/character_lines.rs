@@ -65,21 +65,26 @@ pub(super) fn fill(
         let groups: BTreeMap<String, LineGroup> =
             serde_json::from_value(declared.clone()).unwrap_or_default();
         let Some(data) = surface.get_mut("data").and_then(Json::as_object_mut) else { continue };
-        let mut creatures = shown(data);
+        let mut creatures = listed(data);
         if groups.values().any(|group| group.who == Who::Creatures) {
             creatures.extend(on_maps.iter().cloned());
         }
         let mut lines: BTreeMap<String, BTreeMap<&str, Group>> = BTreeMap::new();
+        let participant_of =
+            |creature: &str| campaign.participants.iter().find(|item| item.participant_id() == creature);
+        let mut shown: BTreeMap<&str, Vec<String>> = BTreeMap::new();
         for creature in creatures {
-            let participant = campaign.participants.iter().find(|item| item.participant_id() == creature);
-            let package = match participant {
-                Some(participant) => participant.fields().package_id.as_str(),
-                None if on_maps.contains(&creature) => match owner_of(campaign, &creature) {
-                    Some(package) => package,
-                    None => continue,
-                },
-                None => continue,
+            let package = match participant_of(&creature) {
+                Some(participant) => Some(participant.fields().package_id.as_str()),
+                None => owner_of(campaign, &creature).filter(|_| on_maps.contains(&creature)),
             };
+            if let Some(package) = package {
+                shown.entry(package).or_default().push(creature);
+            }
+        }
+        let each = shown.iter().flat_map(|(package, all)| all.iter().map(move |one| (*package, all, one)));
+        for (package, all, creature) in each {
+            let participant = participant_of(creature);
             let mut checker = checker_of(tools, package);
             if checker.is_none() {
                 if every.is_none() {
@@ -88,8 +93,7 @@ pub(super) fn fill(
                 checker = checker_of(every.as_deref().unwrap_or_default(), package);
             }
             let Some(checker) = checker else { continue };
-            let entity =
-                campaign.state.get(&format!("{package}.entities")).and_then(|all| all.get(&creature));
+            let entity = campaign.state.get(&format!("{package}.entities")).and_then(|all| all.get(creature));
             let [record, entity_name] = CHARACTER_ROOTS;
             let mut names = ControlNames::from([]);
             names.insert(entity_name, entity.unwrap_or(&Json::Null));
@@ -112,7 +116,7 @@ pub(super) fn fill(
                             let copy = copies.entry(package.to_owned()).or_insert_with(|| {
                                 checker.players_copy(&campaign.state, &participants(campaign))
                             });
-                            checker.work_out(by, &creature, copy.as_mut()?)
+                            checker.work_out(by, creature, all, copy.as_mut()?)
                         });
                         let Some(found) = found else { continue };
                         names.insert_found(FOUND_ROOT, found);
@@ -123,7 +127,7 @@ pub(super) fn fill(
                 }
             }
             if participant.is_some() || !finished.is_empty() {
-                lines.insert(creature, finished);
+                lines.insert(creature.clone(), finished);
             }
         }
         data.insert(CHARACTER_LINES.into(), serde_json::to_value(lines).unwrap_or(Json::Null));
@@ -146,7 +150,7 @@ fn owner_of<'a>(campaign: &'a CampaignState, creature: &str) -> Option<&'a str> 
 }
 
 /// The characters a panel may show: every id in the lists of its data. Only a participant's is used.
-fn shown(data: &JsonMap) -> BTreeSet<String> {
+fn listed(data: &JsonMap) -> BTreeSet<String> {
     let lists = data.values().filter_map(Json::as_array);
     lists.flatten().filter_map(|item| item["id"].as_str().map(str::to_owned)).collect()
 }
