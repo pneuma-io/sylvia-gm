@@ -12450,6 +12450,13 @@ fn a_move_that_cannot_be_worked_out_is_refused_in_plain_words() {
     neri_walks("beyond-working-out", 140, 200, false, &[([-20, 15], refusal), ([50, -30], walks)]);
     let crowd = Crowd { mud: 100, ..Crowd::new(&OPEN_GROUND) };
     crowd.goes_to("beyond-working-out-crowd", [40.0, 0.0], json!([refused(1, told), committed(2)]), |_| ());
+    // The same words where there is no way at all: fifteen of them stand in a ring round the place.
+    let ring: [[f64; 2]; 15] = std::array::from_fn(|index| {
+        let turn = index as f64 * std::f64::consts::TAU / 15.0;
+        [40.0 + 10.5 * turn.cos(), 10.5 * turn.sin()]
+    });
+    let shut_in = Crowd::new(&ring);
+    shut_in.goes_to("no-way-at-all", [40.0, 0.0], json!([refused(1, told), committed(2)]), |_| ());
 }
 
 /// Before anyone moves, a quarter of what a way may take is for pricing it. The dearest way there is

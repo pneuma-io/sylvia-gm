@@ -16,5 +16,7 @@ on the map, up to a ceiling (`RouteAllowance` in `crates/sylvia-engine/src/expr/
 way is one with a single leg; every other action keeps the limits it had. A search for a way that runs out is tried once more with fewer corners, and a place the
 creatures alone shut in is known at once (`thorough` in `docs/reference/content-formats.md`). A move
 that is still too much is refused with "There is no way there that Sylvia can work out. Choose a nearer
-place.", and the turn goes on. One whose way round is only longer than the movement
+place.", and the turn goes on; the same words answer where there is no way at all. The player's map
+and the move itself refuse the same ones: pricing a way may take a quarter of that ceiling, and
+what is priced within that can be walked with the rest. One whose way round is only longer than the movement
 left says "Not enough movement: the way round the creatures in between is longer than the movement left."
