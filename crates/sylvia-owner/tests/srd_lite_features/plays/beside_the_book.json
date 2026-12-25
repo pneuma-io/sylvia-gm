@@ -664,5 +664,88 @@
     ]
    }
   ]
+ },
+ "turn_undead/in-water": {
+  "situation": "A turned Zombie standing in still water swims away. It has no Swim Speed, so each foot costs two.",
+  "class": "cleric",
+  "hero": {
+   "level": 2,
+   "abilities": {
+    "wisdom": 16
+   },
+   "pools": {
+    "channel_divinity": [
+     2,
+     2
+    ]
+   }
+  },
+  "fight": true,
+  "wolf": {
+   "name": "Zombie",
+   "creature_type": "undead",
+   "wisdom_save": 0
+  },
+  "at": 10,
+  "field": {
+   "water": [
+    {
+     "min": [
+      5,
+      -100,
+      0
+     ],
+     "max": [
+      100,
+      100,
+      5
+     ]
+    }
+   ]
+  },
+  "rolls": [
+   [
+    20,
+    2
+   ]
+  ],
+  "steps": [
+   {
+    "do": [
+     {
+      "use": "turn_undead"
+     },
+     {
+      "ends_the_turn": true
+     }
+    ],
+    "shows": [
+     {
+      "at": "did.0.status",
+      "equals": "action_committed"
+     },
+     {
+      "at": "did.1.status",
+      "equals": "action_committed"
+     },
+     {
+      "at": "map.entities.1.position",
+      "equals": [
+       30.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "at": "wolf.movement_remaining",
+      "equals": 0
+     },
+     {
+      "at": "combat.active_actor",
+      "equals": "wolf-1"
+     }
+    ]
+   }
+  ]
  }
 }

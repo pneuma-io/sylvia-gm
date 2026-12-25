@@ -51,8 +51,8 @@
 //! chosen and always prepared.
 //!
 //! `plays/beside_the_book.json` holds plays of what the book has no number for, each with its
-//! `class` and `situation`. `"field"` there is the map: its size, `min` to `max`, its `walls`, and the
-//! `hard` ground a spell leaves, each a box of the same two corners.
+//! `class` and `situation`. `"field"` there is the map: its size, `min` to `max`, its `walls`, its
+//! still `water` and the `hard` ground a spell leaves, each a box of the same two corners.
 
 use super::*;
 
@@ -499,7 +499,15 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
                    "movement": "blocking", "visibility": "opaque", "metadata": {"plane": "material"},
                    "destroyed": {"active": false, "movement": "passable", "visibility": "clear"}})
         });
-        scene["geometry"] = walls.collect();
+        let water = boxes("water").into_iter().enumerate().map(|(index, at)| {
+            json!({"id": format!("water-{index}"), "map_id": "field", "volume": shape(&at), "active": true,
+                   "movement": "passable", "occupies_cells": false, "visibility": "clear",
+                   "metadata": {"plane": "material", "srd_water": {
+                       "kind": "water_body", "flow": "standing", "body_category": "bounded",
+                       "terrain_flow_direction": [0, 0, 0]}},
+                   "destroyed": {"active": false, "movement": "passable", "visibility": "clear"}})
+        });
+        scene["geometry"] = walls.chain(water).collect();
         before.push(tool(
             "start_combat_encounter_entities",
             json!({"first_actor": HERO, "second_actor": other, "first_surprised": false,
@@ -585,9 +593,13 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
     if !unseen.is_empty() {
         return Err(format!("{id}: not looked at: {unseen:?}"));
     }
+    let mut initial = vec![json!({"key": "entities", "value": entities})];
+    if play_of_it["field"]["water"].is_array() {
+        initial.push(json!({"key": "state", "value": {"has_srd_water_body": true}}));
+    }
     let result = play(json!({
         "id": id.replace(['.', '/', '_'], "-"), "description": case["situation"], "covers": [],
-        "initial_state": [{"key": "entities", "value": entities}],
+        "initial_state": initial,
         "participants": participants, "rolls": rolls, "steps": steps
     }));
     Ok((!passed(&result))

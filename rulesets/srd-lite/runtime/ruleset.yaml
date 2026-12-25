@@ -78287,8 +78287,8 @@ tools:
     - param_target_state_cb03a83d0b3e524f
   run_srd_turned_creature:
     description: The run of flee_srd_turned_creature. The way is the farthest the map allows, never nearer
-      while the creature is Frightened, on foot or flying, whichever is faster. It takes no Dash. What is
-      left of its movement is spent, so nothing brings it back this turn.
+      while the creature is Frightened, on foot or flying, whichever is faster, or swimming when it is in
+      water. It takes no Dash. What is left of its movement is spent, so nothing brings it back this turn.
     effects:
     - set:
         field: _flee_body
@@ -78361,9 +78361,23 @@ tools:
           field: _flee_mode
           value: if('prone' not in target_state.conditions and _flee_wings > 0 and (_flee_wings > target_state.speed
             or target_state.flying_aloft == true), 'fly', 'walk')
+      - attempt:
+          do:
+          - call: resolve_srd_water_point
+            params:
+              point: '{_flee_body.position}'
+              plane: '{_flee_plane}'
+            export_context:
+              _water_present: _water_present
+          - set:
+              field: _flee_mode
+              value: '''swim'''
+            condition: _water_present == true
+        condition: _flee_mode == 'walk' and state.has_srd_water_body == true
       - set:
           field: combat.movement_mode
-          value: _flee_mode
+          value: if(_flee_mode == 'swim' and (target_state.swim_speed == null or target_state.swim_speed <= 0)
+            and target_state.spell_freedom_of_movement != true, 'walk', _flee_mode)
       - call: refresh_srd_movement_budget
         params:
           actor_state: '{_target_state_id}'
@@ -78590,7 +78604,8 @@ tools:
           - set:
               field: _flight_spent
               value: _flight_spent + _route_cost + if('prone' in target_state.conditions, _route_distance,
-                0)
+                0) + if(mode == 'swim' and (target_state.swim_speed == null or target_state.swim_speed <= 0)
+                and target_state.spell_freedom_of_movement != true, _route_distance, 0)
           - set:
               field: _flight_going
               value: _flight_spent <= target_state.movement_remaining + 0.000000001
