@@ -39,6 +39,8 @@ fn playable() -> String {
     assert_ne!(runtime, RUNTIME);
     format!(
         "{runtime}{ACTION}model_decision_boundary:
+  active_actor: {{namespace: {NAMESPACE}, key: combat.active_actor}}
+  actor_entities: {{namespace: {NAMESPACE}, key: entities}}
   participant_control: {{field: role, player_values: [hero]}}
   default_owner: gm
 "
