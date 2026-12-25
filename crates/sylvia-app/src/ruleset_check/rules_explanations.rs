@@ -10,7 +10,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use sylvia_base::Json;
 use sylvia_domain::error::RulesetDiagnostic;
 use sylvia_domain::package_library::{PackageManifest, Renderer};
-use sylvia_engine::ruleset::state_kinds::{Declarations, ELEMENT};
+use sylvia_engine::ruleset::state_draft::ELEMENT;
+use sylvia_engine::ruleset::state_kinds::Declarations;
 
 const MISSING: &str = "explanation_missing";
 const INVALID: &str = "explanation_invalid";
