@@ -569,7 +569,9 @@ async fn on_the_desktop(play: &Play) -> Vec<String> {
                 // Between turns the app sees to its model's history, and nothing is offered while it
                 // does. The page reads what it offers again after; so does this.
                 let settles = !ended && ["campaign_panels", "player_action_availability"].contains(&name);
-                for _ in 0..40 {
+                // It takes as long as the computer takes: a minute, before it counts as a difference.
+                let read = std::time::Instant::now();
+                while read.elapsed().as_secs() < 60 {
                     if !settles || comparable(expected) == comparable(&found) {
                         break;
                     }
