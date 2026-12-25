@@ -17,6 +17,8 @@ pub mod make;
 #[cfg(target_family = "wasm")]
 mod page;
 mod page_reads;
+#[cfg(not(target_family = "wasm"))]
+mod reads;
 pub mod rules_file;
 
 use fight::Fight;
@@ -108,6 +110,18 @@ impl Lab {
         let ruleset = sylvia_app::package_runtime::prepared_rules(&package.0, &bytes)
             .map_err(|error| format!("{error:?}"))?;
         rules_file::write(&rules_file::Rules { package, ruleset })
+    }
+
+    /// What the Ruleset of one of the fight's packages declares it keeps, if it declares it.
+    #[cfg(not(target_family = "wasm"))]
+    fn declared(
+        &self,
+        package: &(String, String, String),
+    ) -> Result<Option<sylvia_engine::ruleset::state_kinds::Declarations>, String> {
+        let rules = sylvia_app::package_runtime::prepared_rules(&package.0, &self.runtime_bytes(package)?)
+            .map_err(|error| format!("{error:?}"))?;
+        let rules = sylvia_base::yaml::Data::Dict(rules);
+        Ok(sylvia_engine::ruleset::state_kinds::Declarations::read(&rules, &Default::default()))
     }
 
     fn runtime_bytes(&self, package: &(String, String, String)) -> Result<Arc<Vec<u8>>, String> {
