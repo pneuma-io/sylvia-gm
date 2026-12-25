@@ -350,6 +350,7 @@ runtime, and the build-time check then keeps it complete.
   that can't resolve any more is ended by its abandon exit; one with no abandon exit refuses the
   boundary with its reason, and one that would need a player's choice refuses it too. The
   boundary call's result lists each resolution (`resolved_first`, with its card).
+  The story shows those cards before the call's own, and the `resolved_after` ones below after it.
 - **Resolve after (PR 3g).** A boundary call can itself open a turn-bound state: SRD Lite's
   `end_combat_turn` hands off an Earthquake fissure, a Telekinesis release or a Mirage support
   loss as a `scene_fall`. The host resolves each such state in the same call, by the same exit,

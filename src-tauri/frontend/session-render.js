@@ -36,6 +36,7 @@
     wireBuilderQuestionForms,
   } = window.SylviaSessionView;
   const {
+    finishedStepCards,
     groupedResultCardMarkup,
     packageActivityLabel,
     resultCardGroupMember,
@@ -501,7 +502,9 @@
         if (stage && status === 'Done') group.lastStage = stage;
         if (label) {
           group.entries.push({ key: message.message_id, label, status, order: correlation?.source_order ?? index });
-          if (routine && !failed && result.result_card == null) hidden.add(index);
+          const steps = finishedStepCards(content);
+          const shows = result.result_card != null || steps.before.length > 0 || steps.after.length > 0;
+          if (routine && !failed && !shows) hidden.add(index);
         }
       }
     });
