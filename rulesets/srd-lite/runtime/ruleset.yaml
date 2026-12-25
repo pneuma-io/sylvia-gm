@@ -47401,8 +47401,8 @@ tools:
   read_srd_advancement_options:
     description: The choices of a Player Character's next earned level, for the level-up card, from the
       class-level, feat and spell tables apply_srd_level_build applies. It changes nothing. Exports _advancement_options;
-      its blocked is empty when the level can be chosen, combat while a fight runs, and otherwise not_earned,
-      queued, maximum or policy, when the card has nothing to offer.
+      its blocked is empty when the level can be chosen, a queued starting level in its turn included, combat
+      while a fight runs, and otherwise not_earned, queued, maximum or policy, when the card has nothing to offer.
     pre_conditions:
     - condition: _character_id == _character_state_id
       error: Character profile and mechanical state must identify the same character.
@@ -47428,10 +47428,13 @@ tools:
         value: '''not_earned'''
       condition: _ao_state.advancement_target == null or _ao_state.advancement_target < _ao_next_level
     - set:
+        field: _ao_starting
+        value: _ao_state.initial_advancement_queue != null and len(_ao_state.initial_advancement_queue) > 0
+    - set:
         field: _ao_blocked
         value: '''queued'''
-      condition: _ao_state.initial_advancement_queue != null and len(_ao_state.initial_advancement_queue)
-        > 0
+      condition: _ao_starting and (_ao_state.initial_advancement_queue[0].from_level != _ao_character.level or
+        _ao_state.initial_advancement_queue[0].target_level != _ao_next_level)
     - set:
         field: _ao_blocked
         value: '''maximum'''
@@ -47440,7 +47443,8 @@ tools:
     - set:
         field: _ao_blocked
         value: '''policy'''
-      condition: policy == null or not (policy.method == 'milestone' or policy.method == 'xp')
+      condition: not _ao_starting and (policy == null or not (policy.method == 'milestone' or policy.method ==
+        'xp'))
     - set:
         field: _ao_classes
         value: []
@@ -48553,8 +48557,7 @@ tools:
     description: 'Take one earned or queued starting level for a character. Give the choices as picks: each choice''s
       id with its answer. Call it with the picks the player has made. If one is missing or not allowed, nothing
       changes, and the refusal lists every choice still open and what each allows. The engine works out the rest:
-      proficiencies, spell slots, Hit Points, Armor Class and Speed. The player confirms a level for a character
-      they play.'
+      proficiencies, spell slots, Hit Points, Armor Class and Speed. The player confirms each level you propose.'
     effects:
     - call: advance_srd_character
       params:

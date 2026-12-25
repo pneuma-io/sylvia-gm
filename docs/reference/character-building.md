@@ -175,9 +175,9 @@ A result that fails either check is refused, and the character is unchanged.
 
 ## The action that takes a level
 
-`advancement.action` names the public tool that takes a level in play. The Game Master calls it for a
-companion, or with the choices a player gives in the story, and there is no other way in: a level is
-always built from the choices. It has exactly these parameters, all required:
+`advancement.action` names the public tool that takes a level in play. The Game Master calls it to
+propose a companion's level, or with the choices a player gives in the story, and there is no other way
+in: a level is always built from the choices. It has exactly these parameters, all required:
 
 ```yaml
 take_rank:
@@ -212,9 +212,9 @@ the choices on offer.
   refusal says what is wrong, then lists every choice still open: its id, how many it takes, its
   options, and which answer opens it. A caller that sends `{}` can answer everything in its next call.
 - **While it runs,** the tool has the checked `picks` and two more inputs the engine gives it, which you
-  don't declare: `chosen`, and `confirm`. `confirm` is true when the Game Master takes a level for a
-  character the player plays, by the `participant_control` of your `model_decision_boundary`. Ask the
-  player then. Without that declaration it is true for every level the player didn't take themselves.
+  don't declare: `chosen`, and `confirm`. `confirm` is true when the Game Master proposes a level,
+  for a companion as for the character the player plays. Ask the player then: no level is taken
+  without their word.
 - **After it,** the engine finishes the character as it does after every `apply`: text answers, `derive`,
   and the checks below. A saved value the rules compute differently is kept and told with the result,
   as the consequence `character_disagreement`. A tool that leaves the character as it was, because the

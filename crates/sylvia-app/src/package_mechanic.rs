@@ -376,26 +376,6 @@ pub fn materialize_package_mechanic(
     })))
 }
 
-impl Inner {
-    /// Whether the player must agree to what is done to `character`: they play it, and didn't ask
-    /// for this themselves. A Ruleset that doesn't say whose characters are whose asks for all.
-    fn asks_player(&self, context: &MechanicContext, character: &str) -> bool {
-        let control = self
-            .runtime
-            .section("model_decision_boundary")
-            .and_then(|boundary| boundary.get_str("participant_control"))
-            .and_then(|control| control.to_loaded().to_json().ok());
-        let data = context.participants.get(character).and_then(|participant| participant.get("data"));
-        !context.by_player
-            && match (&control, data) {
-                (Some(Json::Object(control)), Some(Json::Object(data))) => {
-                    crate::decision_scope::player_controls(data, control)
-                }
-                _ => true,
-            }
-    }
-}
-
 /// Whether `tool` is the runtime's `character_building.advancement.action`.
 fn takes_levels(runtime: &RuntimeTables, tool: &str) -> bool {
     use sylvia_engine::ruleset::character_building::SECTION;
@@ -514,7 +494,7 @@ impl PackageMechanic {
             }
         };
         let parameters = match &level {
-            Some(level) => level.inputs(&parameters, inner.asks_player(context, level.character())),
+            Some(level) => level.inputs(&parameters, !context.by_player),
             None => parameters,
         };
         let mut dice = Dice::new();

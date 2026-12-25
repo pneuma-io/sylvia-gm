@@ -1118,8 +1118,8 @@ pub const ACTION_PARAMETERS: [&str; 3] = ["character", "character_state", PICKS]
 pub const PICKS: &str = "picks";
 
 /// What the engine gives the action besides its parameters: `chosen`, the option rows the picks
-/// chose, and `confirm`, true when the Game Master asks for a level of a character the player
-/// plays, so that the tool asks the player first.
+/// chose, and `confirm`, true when the Game Master proposes the level, so that the tool asks the
+/// player first, and false when the player took it themselves.
 pub const ACTION_INPUTS: [&str; 2] = ["chosen", "confirm"];
 
 /// The tool a Ruleset's `character_building.advancement` names as its `action`, as written.
