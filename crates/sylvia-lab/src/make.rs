@@ -3,6 +3,7 @@
 
 use crate::fight::{CharacterEntry, Fight};
 use crate::host::{set_up, Response};
+use crate::reads::problems;
 use crate::{Lab, OWNER};
 use serde_json::json;
 use std::path::Path;
@@ -33,7 +34,7 @@ pub fn make(fight: &Fight, folder: &Path, archive: &[u8], output: &Path) -> Resu
     let scenario = scenario(fight, folder, archive)?;
     let mut lab = Lab::open(&saved, fight.clone(), folder, Some(i128::from(fight.dice)))?;
     let host = lab.host.clone();
-    let package = lab.runtime.block_on(async {
+    let (package, turn_id) = lab.runtime.block_on(async {
         let mut create = prepare_campaign(&host.store, archive, &scenario)
             .await
             .map_err(|error| format!("the campaign couldn't be prepared: {error:?}"))?;
@@ -49,14 +50,26 @@ pub fn make(fight: &Fight, folder: &Path, archive: &[u8], output: &Path) -> Resu
         create_agent_session(&host.store, CAMPAIGN, WriterRole::Dm, OWNER, OWNER, Some(SESSION), None, None)
             .await
             .map_err(|error| error.to_string())?;
-        set_up(&host, fight, Response::of_setup(CAMPAIGN, SESSION, &turn_id))
-            .await
-            .map_err(|error| error.message)?;
-        Ok::<_, String>(package)
+        Ok::<_, String>((package, turn_id))
     })?;
     if package.0 != fight.package {
         return Err(format!("the fight is for {}, and the archive holds {}", fight.package, package.0));
     }
+    match lab.declared(&package)?.map(|declared| problems(fight, &declared)) {
+        Some(found) if !found.is_empty() => {
+            return Err(format!(
+                "the fight's file doesn't fit the state its Ruleset keeps:\n  {}",
+                found.join("\n  ")
+            ))
+        }
+        Some(_) => {}
+        None => {
+            eprintln!("lab: {} declares no state_kinds, so what the fight reads isn't checked", package.0)
+        }
+    }
+    lab.runtime
+        .block_on(set_up(&host, fight, Response::of_setup(CAMPAIGN, SESSION, &turn_id)))
+        .map_err(|error| error.message)?;
     let rules = lab.rules_file(package)?;
     drop(host);
     drop(lab);

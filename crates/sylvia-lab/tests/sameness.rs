@@ -174,17 +174,21 @@ fn is_enemy_action(text: &str) -> bool {
 /// desktop's Game Master answers.
 const OFFERS: [&str; 5] = ["available", "direct_actions_available", "map_preview", "preview", "reason"];
 
-/// Panels and controls without their [`OFFERS`].
-fn unoffered(reply: &Json) -> Json {
+/// What an answer about one control has only when the control may be used now. In the panels the
+/// same name is what the ruleset declares, which both have always, so there it stays.
+const ANSWERED: [&str; 1] = ["cost"];
+
+/// Panels and controls without their [`OFFERS`] and without `also`.
+fn unoffered(reply: &Json, also: &[&str]) -> Json {
     match reply {
         Json::Object(fields) => Json::Object(
             fields
                 .iter()
-                .filter(|(name, _)| !OFFERS.contains(&name.as_str()))
-                .map(|(name, value)| (name.clone(), unoffered(value)))
+                .filter(|(name, _)| !OFFERS.contains(&name.as_str()) && !also.contains(&name.as_str()))
+                .map(|(name, value)| (name.clone(), unoffered(value, also)))
                 .collect(),
         ),
-        Json::Array(items) => Json::Array(items.iter().map(unoffered).collect()),
+        Json::Array(items) => Json::Array(items.iter().map(|item| unoffered(item, also)).collect()),
         other => other.clone(),
     }
 }
@@ -570,7 +574,8 @@ async fn on_the_desktop(play: &Play) -> Vec<String> {
             let whole = whole_story(&context, raw).await;
             history_difference(raw["beforeSequence"].is_null(), expected, &found, &whole)
         } else if ended && ["campaign_panels", "player_action_availability"].contains(&name) {
-            json_difference(&unoffered(&comparable(expected)), &unoffered(&comparable(&found)))
+            let also: &[&str] = if name == "player_action_availability" { &ANSWERED } else { &[] };
+            json_difference(&unoffered(&comparable(expected), also), &unoffered(&comparable(&found), also))
         } else {
             json_difference(&comparable(expected), &comparable(&found))
         };
