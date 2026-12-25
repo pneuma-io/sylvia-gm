@@ -218,11 +218,11 @@ fn area_of(spell: &Json) -> Option<(String, f64)> {
 /// named with its reason, and a name that no longer differs has to go.
 #[test]
 fn the_map_draws_each_spells_area_as_its_rule_has_it() {
-    // Being decided: the map draws a 5 ft cube, the rule uses a 7 ft radius.
+    // Until #1556 is decided.
     let undecided = ["cloud_of_daggers"];
     // Its rule holds its size: `map_web_fills_the_chosen_point` plays it.
     let sized_by_its_rule = ["web"];
-    // It grows with the slot, and the map draws the smallest.
+    // It grows with the slot, and the map draws the smallest (#1578).
     let grows = ["fog_cloud"];
     let definitions = runtime()["definitions"].clone();
     let (mut differs, mut unsized_, mut growing, mut drawn) = (vec![], vec![], vec![], 0);
