@@ -154049,7 +154049,11 @@ tools:
         value: spell_cast_id
     - set:
         field: lasting_state.timed_condition_sources.{_allocated_timed_condition_source_id}.source_caster_id
+        value: null
+    - set:
+        field: lasting_state.timed_condition_sources.{_allocated_timed_condition_source_id}.source_caster_id
         value: _spell_cast_owner_id
+      condition: spell_cast_owner != null
     - set:
         field: lasting_state.timed_condition_sources.{_allocated_timed_condition_source_id}.ongoing_duration
         value: true
@@ -160851,7 +160855,11 @@ tools:
         value: spell_cast_id
     - set:
         field: lasting_state.timed_condition_sources.{_allocated_timed_condition_source_id}.source_caster_id
+        value: null
+    - set:
+        field: lasting_state.timed_condition_sources.{_allocated_timed_condition_source_id}.source_caster_id
         value: _spell_cast_owner_id
+      condition: spell_cast_owner != null
     - set:
         field: lasting_state.timed_condition_sources.{_allocated_timed_condition_source_id}.ongoing_duration
         value: true
@@ -329952,7 +329960,11 @@ tools:
         value: spell_cast_id
     - set:
         field: lasting_state.timed_condition_sources.{_allocated_timed_condition_source_id}.source_caster_id
+        value: null
+    - set:
+        field: lasting_state.timed_condition_sources.{_allocated_timed_condition_source_id}.source_caster_id
         value: _spell_cast_owner_id
+      condition: spell_cast_owner != null
     - set:
         field: lasting_state.timed_condition_sources.{_allocated_timed_condition_source_id}.ongoing_duration
         value: true
