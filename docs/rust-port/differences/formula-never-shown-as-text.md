@@ -12,6 +12,12 @@ worked out. The action went ahead.", the Game Master's result says the same with
 result shows.", and the action's private record names the rule, the value and the reason. A Ruleset test
 that meets one fails and names it.
 
+The rules 0.4.1 and 0.4.2 shipped can't be corrected, and a campaign may keep them. When one of its casts
+is begun, six of that rule's own working names are never set. They only reach other working names, so the
+card says nothing about them and the cast goes on as it did; only the private record is added.
+`crates/sylvia-owner/tests/vectors/shipped_rules_failed_values.json` lists the six, and
+`only_a_listed_gap_is_let_through` fails for a seventh.
+
 `value_or(value, otherwise)` says that a value may rightly be missing: it gives `otherwise` when the value
 is null, was never set, or is under a key that isn't there.
 
