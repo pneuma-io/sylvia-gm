@@ -231,10 +231,8 @@ pub(crate) fn may_be_credits(status: u16, body: &[u8]) -> bool {
     let read = sylvia_base::json::loads(&String::from_utf8_lossy(body)).ok();
     let Some(body) = read.filter(|_| status == 429) else { return false };
     let error = body.get("error").unwrap_or(&body);
-    [error.get("code"), error.get("type"), body.get("code")]
-        .into_iter()
-        .flatten()
-        .any(|name| name.as_str() == Some(CREDITS_OR_PACE))
+    let named = |value: Option<&Json>| value.and_then(Json::as_str) == Some(CREDITS_OR_PACE);
+    named(error.get("code")) || named(error.get("type")) || named(body.get("code"))
 }
 
 impl Refusal {
