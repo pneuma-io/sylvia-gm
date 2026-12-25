@@ -81,6 +81,11 @@ fn moves(tool: &str, words: &str) -> J {
     json!({"kind": "tool", "tool": tool, "arguments": {}, "narrate": [{"kind": "narration", "text": words}]})
 }
 
+/// A call of `tool` through Sylvia's loader, with `words` inside the call itself.
+fn moves_with_words_inside(tool: &str, words: &str) -> J {
+    json!({"kind": "tool", "tool": tool, "arguments": {}, "words_in_call": words})
+}
+
 /// `reply`, whose request must carry `told` and find the player's story showing `shown`.
 fn when(mut reply: J, told: &str, shown: J) -> J {
     reply["expect_request"] = json!({"contains": [told], "shown": shown});
@@ -165,6 +170,22 @@ async fn words_beside_a_refused_call_are_said_to_be_unshown() {
             moves("strike", COMING),
             when(moves("come_closer", COMING), "Not shown to the player: another call", json!([])),
             when(says("What do you do?"), "Shown to the player.", json!([COMING, "card: come_closer"])),
+        ]}]),
+    )
+    .await;
+}
+
+/// Words sent inside a game action's own call have no result of their own, so the action's result says it:
+/// the refused strike's words are not shown, and those of the move that is carried out are.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_actions_result_says_whether_the_words_inside_its_call_were_shown() {
+    play(
+        "words-inside",
+        json!([{"kind": "gm_turn", "message": "I hold still.", "expect": [], "replies": [
+            moves_with_words_inside("strike", COMING),
+            when(moves_with_words_inside("come_closer", COMING), r#""narrate":"not shown""#, json!([])),
+            when(says("What do you do?"), r#""narrate":"shown to the player""#,
+                 json!([COMING, "card: come_closer"])),
         ]}]),
     )
     .await;
