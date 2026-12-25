@@ -41,6 +41,7 @@ use sylvia_domain::authority::{CampaignHead, CampaignSnapshot, CampaignState};
 use sylvia_domain::json_read::python_text;
 use sylvia_domain::package_library::Renderer;
 use sylvia_engine::exec::spending::TurnCount;
+use sylvia_store::catalog_reads::CatalogBasis;
 use sylvia_store::{AuthorityStore, StoreHandle};
 
 /// The selection source a panel fills with the character itself.
@@ -163,17 +164,17 @@ pub async fn player_options(
 struct Reads<'a> {
     store: &'a AuthorityStore,
     moment: Moment<'a>,
-    exposed: Vec<CatalogTool>,
-    unexposed: Option<Vec<CatalogTool>>,
+    basis: CatalogBasis,
+    exposed: Vec<Arc<CatalogTool>>,
+    unexposed: Option<Vec<Arc<CatalogTool>>>,
     newer: NewerRules<'a>,
 }
 
 impl Reads<'_> {
     /// Every tool, those the player can't call now included; read once, when first needed.
-    fn unexposed(&mut self) -> Result<&[CatalogTool], Failure> {
+    fn unexposed(&mut self) -> Result<&[Arc<CatalogTool>], Failure> {
         if self.unexposed.is_none() {
-            let campaign_id = &self.moment.campaign.campaign_id;
-            self.unexposed = Some(super::content_reads::catalog_on(self.store, campaign_id, false, true)?);
+            self.unexposed = Some(super::content_reads::catalog_tools(self.store, &self.basis, false, true)?);
         }
         Ok(self.unexposed.as_deref().unwrap_or_default())
     }
@@ -246,10 +247,12 @@ fn options_on(
         characters = moment.actors();
     }
     let surfaces = direct_actions::player_surfaces(store, campaign_id)?;
+    let basis = store.package_catalog_basis(campaign_id)?;
     let mut reads = Reads {
         store,
         moment,
-        exposed: super::content_reads::catalog_on(store, campaign_id, false, false)?,
+        exposed: super::content_reads::catalog_tools(store, &basis, false, false)?,
+        basis,
         unexposed: None,
         newer: NewerRules::new(bundled),
     };
@@ -321,8 +324,8 @@ fn current_only(head: &CampaignHead) -> CampaignSnapshot {
 
 /// The tool a control runs, and whether the player may call it now; `None` when the Ruleset has
 /// no one tool for it.
-fn tool_for(reads: &mut Reads<'_>, intent: &str) -> Result<Option<(CatalogTool, bool)>, Failure> {
-    let named = |tools: &[CatalogTool]| -> Vec<CatalogTool> {
+fn tool_for(reads: &mut Reads<'_>, intent: &str) -> Result<Option<(Arc<CatalogTool>, bool)>, Failure> {
+    let named = |tools: &[Arc<CatalogTool>]| -> Vec<Arc<CatalogTool>> {
         tools.iter().filter(|tool| tool.name == intent).cloned().collect()
     };
     if let Ok([tool]) = <[_; 1]>::try_from(named(&reads.exposed)) {
@@ -357,7 +360,7 @@ fn evaluating_tool(
     reads: &mut Reads<'_>,
     control: &Control<'_>,
     character: &str,
-) -> Result<Option<CatalogTool>, Failure> {
+) -> Result<Option<Arc<CatalogTool>>, Failure> {
     if let Some(intent) = control.intent {
         return Ok(tool_for(reads, intent)?.map(|(tool, _)| tool));
     }
@@ -365,11 +368,11 @@ fn evaluating_tool(
     let Some(own) = participants.iter().find(|item| item.participant_id() == character) else {
         return Ok(None);
     };
-    let of_own_ruleset = |tool: &&CatalogTool| {
+    let of_own_ruleset = |tool: &&Arc<CatalogTool>| {
         tool.package_id == own.fields().package_id && tool.check_player_action.is_some()
     };
     if let Some(tool) = reads.exposed.iter().find(of_own_ruleset) {
-        return Ok(Some(tool.clone()));
+        return Ok(Some(Arc::clone(tool)));
     }
     Ok(reads.unexposed()?.iter().find(of_own_ruleset).cloned())
 }
@@ -406,7 +409,7 @@ fn unpicked(
     campaign: &CampaignState,
     control: &Control<'_>,
     character: Option<&str>,
-    tool: CatalogTool,
+    tool: Arc<CatalogTool>,
     callable: bool,
 ) -> Result<Unpicked, Failure> {
     let invalid =
@@ -480,7 +483,8 @@ fn decide(reads: &Reads<'_>, unpicked: Unpicked) -> Result<Answer, Failure> {
     let decided = if callable {
         direct_actions::decide_after_queue(&control, &reads.moment, &open)
     } else {
-        Err(direct_actions::not_callable_reason(reads.store, reads.moment.campaign, &control, &open)?)
+        let (moment, basis) = (&reads.moment, &reads.basis);
+        Err(direct_actions::not_callable_reason(basis, moment.campaign, moment.seen(), &control, &open)?)
     };
     Ok(match decided {
         Ok(cost) => Answer::yes(ShownCost::of(cost)),

@@ -11,6 +11,7 @@ use crate::package_library::{declaration_admitted, dependency_only_manifest_rebi
 use crate::player_actions::PlayerControls;
 use crate::ruleless_play::ruleless_gm_guide_for;
 use std::collections::BTreeMap;
+use std::sync::Arc;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
     owned_payload, validate_authority_identity, ModelToolBehavior, PackageRole, WriterRole,
@@ -22,6 +23,7 @@ use sylvia_domain::package_library::{
 };
 use sylvia_domain::session::{SessionContext, SessionRecord, SessionStatus};
 use sylvia_domain::DomainError;
+use sylvia_store::catalog_reads::CatalogBasis;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle, StoreResult};
 
 pub const RULESET_GM_OPERATING_GUIDE_PATH: &str = "prompts/gm-operating-guide.md";
@@ -119,6 +121,17 @@ pub(super) fn catalog_on(
     include_unexposed: bool,
 ) -> StoreResult<Vec<CatalogTool>> {
     let basis = store.package_catalog_basis(campaign_id)?;
+    let tools = catalog_tools(store, &basis, include_character_updates, include_unexposed)?;
+    Ok(tools.into_iter().map(Arc::unwrap_or_clone).collect())
+}
+
+/// The catalog of a basis already read, its tools shared with the owner's cache.
+pub(super) fn catalog_tools(
+    store: &AuthorityStore,
+    basis: &CatalogBasis,
+    include_character_updates: bool,
+    include_unexposed: bool,
+) -> StoreResult<Vec<Arc<CatalogTool>>> {
     if basis.lifecycle != "active" {
         return Ok(Vec::new());
     }
@@ -147,7 +160,7 @@ pub(super) fn catalog_on(
         {
             continue;
         }
-        let Some(tool) = package_tool(store, entry, declaration)? else { continue };
+        let Some(mut tool) = shared_tool(store, entry, declaration)? else { continue };
         if !tool.permanently_refused
             && tool.capability == declaration.capability
             && entry.capabilities().contains(&tool.capability)
@@ -161,7 +174,10 @@ pub(super) fn catalog_on(
             } else {
                 ModelToolBehavior::Optional
             };
-            available.push(CatalogTool { model_behavior: behavior, ..tool });
+            if tool.model_behavior != behavior {
+                Arc::make_mut(&mut tool).model_behavior = behavior;
+            }
+            available.push(tool);
         }
     }
     available.sort_by(|left, right| {
@@ -192,12 +208,22 @@ pub(super) fn package_tool(
     entry: &sylvia_domain::authority::PackageLockEntry,
     declaration: &sylvia_domain::package_library::ToolDeclaration,
 ) -> StoreResult<Option<CatalogTool>> {
+    Ok(shared_tool(store, entry, declaration)?.map(Arc::unwrap_or_clone))
+}
+
+/// [`package_tool`], shared with the cache instead of copied out of it.
+fn shared_tool(
+    store: &AuthorityStore,
+    entry: &sylvia_domain::authority::PackageLockEntry,
+    declaration: &sylvia_domain::package_library::ToolDeclaration,
+) -> StoreResult<Option<Arc<CatalogTool>>> {
     let package = (entry.package_id().to_owned(), entry.version().to_owned(), entry.sha256().to_owned());
     let identity = (package.0.clone(), package.1.clone(), package.2.clone(), declaration.name.clone());
     store.tool_cache().with(|cache| {
-        if let Some(existing) = cache.tools.get(&identity).and_then(|tool| tool.downcast_ref::<CatalogTool>())
+        if let Some(existing) =
+            cache.tools.get(&identity).and_then(|tool| Arc::clone(tool).downcast::<CatalogTool>().ok())
         {
-            return Ok(Some(existing.clone()));
+            return Ok(Some(existing));
         }
         let runtime = match cache.runtime_payload(&package) {
             Some(runtime) => runtime,
@@ -219,7 +245,8 @@ pub(super) fn package_tool(
             }
         };
         let Some(tool) = materialize_tool(entry, declaration, &runtime)? else { return Ok(None) };
-        cache.tools.insert(identity, std::sync::Arc::new(tool.clone()));
+        let tool = Arc::new(tool);
+        cache.tools.insert(identity, Arc::<CatalogTool>::clone(&tool));
         Ok(Some(tool))
     })
 }

@@ -234,6 +234,7 @@ use crate::authority::actions::ActionError;
 use crate::authority::content_reads::CatalogTool;
 use std::future::Future;
 use std::pin::Pin;
+use std::sync::Arc;
 use sylvia_domain::authority::{ActionReceipt, AwaitingChoiceReceipt, CampaignSnapshot, CanonicalEventType};
 use sylvia_domain::session::SessionStatus;
 use sylvia_domain::DomainError;
@@ -246,7 +247,7 @@ pub type SequenceResult<T> = Result<T, ActionError>;
 /// actor parameter.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedControl {
-    pub tool: CatalogTool,
+    pub tool: Arc<CatalogTool>,
     pub parameters: JsonMap,
     pub label: String,
     pub actor_parameter: Option<String>,

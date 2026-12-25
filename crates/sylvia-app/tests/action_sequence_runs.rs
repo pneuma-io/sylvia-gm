@@ -645,7 +645,7 @@ impl Scripted {
     ) -> SequenceResult<ResolvedControl> {
         let record = self.call(name, json!([snapshot_args(snapshot), source, selection]))?;
         Ok(ResolvedControl {
-            tool: tool(&self.base, &record["tool"]),
+            tool: std::sync::Arc::new(tool(&self.base, &record["tool"])),
             parameters: object(&record["parameters"]),
             label: text(&record["label"]),
             actor_parameter: optional_text(&record["actor_parameter"]),

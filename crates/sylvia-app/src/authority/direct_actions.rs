@@ -14,7 +14,9 @@ use crate::common::{rejected, rejected_with};
 use crate::package_mechanic::{PlayerActionChecker, Seen};
 use crate::player_actions::{Confirmation, ResponsePolicy};
 use serde_json::json;
+use std::borrow::Cow;
 use std::collections::BTreeSet;
+use std::sync::Arc;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
@@ -26,6 +28,7 @@ use sylvia_domain::package_library::Renderer;
 use sylvia_domain::player_actions::{control_kind, ControlKind};
 use sylvia_domain::DomainError;
 use sylvia_engine::exec::spending::{Cost, TurnCount};
+use sylvia_store::catalog_reads::CatalogBasis;
 use sylvia_store::mechanics_choices::awaiting_receipt;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle};
 
@@ -363,8 +366,9 @@ pub(super) fn resolve_card_control(
     let Some(Json::Object(action)) = actions.get(index) else { return Err(unavailable()) };
     let Some(Json::Object(parameters)) = action.get("parameters") else { return Err(unavailable()) };
     let original = original.expect("a card came from a saved action");
-    let tools: Vec<super::content_reads::CatalogTool> =
-        super::content_reads::catalog_on(store, &snapshot.state.campaign_id, false, false)?
+    let basis = store.package_catalog_basis(&snapshot.state.campaign_id)?;
+    let tools: Vec<Arc<super::content_reads::CatalogTool>> =
+        super::content_reads::catalog_tools(store, &basis, false, false)?
             .into_iter()
             .filter(|tool| {
                 same_value(&Json::from(tool.name.as_str()), action.get("tool").unwrap_or(&Json::Null))
@@ -593,8 +597,9 @@ pub(super) fn resolve_panel_control(
         return Err(unavailable());
     };
     let Some(Json::String(intent)) = action.get("intent") else { return Err(invalid()) };
-    let named = |include_unexposed: bool| -> Result<Vec<super::content_reads::CatalogTool>, Failure> {
-        Ok(super::content_reads::catalog_on(store, campaign_id, false, include_unexposed)?
+    let basis = store.package_catalog_basis(campaign_id)?;
+    let named = |include_unexposed: bool| -> Result<Vec<Arc<super::content_reads::CatalogTool>>, Failure> {
+        Ok(super::content_reads::catalog_tools(store, &basis, false, include_unexposed)?
             .into_iter()
             .filter(|tool| tool.name == *intent)
             .collect())
@@ -733,7 +738,7 @@ pub(super) fn resolve_panel_control(
     let mut control = ResolvedControl { tool, parameters, label, actor_parameter };
     fill_copied_inputs(&mut control);
     if !callable_now {
-        return Err(not_callable_reason(store, &snapshot.state, &control, &BTreeSet::new())?);
+        return Err(not_callable_reason(&basis, &snapshot.state, None, &control, &BTreeSet::new())?);
     }
     Ok(control)
 }
@@ -770,15 +775,17 @@ pub(super) fn no_rule() -> Failure {
 
 /// Why a panel action's rule can't be used now, in the player's words: the game isn't in play,
 /// the Ruleset's feature is off, or the Ruleset's own check of the action names what is missing.
+///
+/// `seen` is the player's view of the campaign where the read already has it.
 pub(super) fn not_callable_reason(
-    store: &AuthorityStore,
+    basis: &CatalogBasis,
     campaign: &sylvia_domain::authority::CampaignState,
+    seen: Option<&Seen>,
     control: &ResolvedControl,
     open: &BTreeSet<String>,
 ) -> Result<Failure, Failure> {
     let (tool, parameters) = (&control.tool, &control.parameters);
     let refuse = |reason: &str| -> Failure { rejected_with(reason, "panel_action_unavailable") };
-    let basis = store.package_catalog_basis(&campaign.campaign_id)?;
     let Some(declaration) =
         basis.declarations.iter().map(|(_, declaration)| declaration).find(|item| item.name == tool.name)
     else {
@@ -811,7 +818,11 @@ pub(super) fn not_callable_reason(
         open.extend(open_facts(control));
         parameters.clone()
     };
-    match decide_player_action(tool, &measured, &seen_of(campaign, true)?, &open) {
+    let decided = match seen {
+        Some(seen) => decide_player_action(tool, &measured, seen, &open),
+        None => decide_player_action(tool, &measured, &seen_of(campaign, true)?, &open),
+    };
+    match decided {
         Err(reason) => Ok(reason),
         Ok(_) => Ok(refuse("This action isn't available right now")),
     }
@@ -1068,9 +1079,11 @@ pub(super) fn decide_resolved(
     if !control.tool.player_controls.available {
         return Err(rejected("This Ruleset's player controls are unavailable"));
     }
-    let mut schema = control.tool.input_schema.clone();
-    if let Some(Json::Array(required)) = schema.get_mut("required") {
-        required.retain(|name| name.as_str().is_none_or(|name| !open.contains(name)));
+    let mut schema = Cow::Borrowed(&control.tool.input_schema);
+    if !open.is_empty() {
+        if let Some(Json::Array(required)) = schema.to_mut().get_mut("required") {
+            required.retain(|name| name.as_str().is_none_or(|name| !open.contains(name)));
+        }
     }
     sylvia_domain::schema_admission::validate_parameters(&control.parameters, &schema)?;
     let participant_ids: Vec<&str> = campaign.participants.iter().map(|item| item.participant_id()).collect();
@@ -1286,6 +1299,11 @@ impl<'a> Moment<'a> {
             self.queued = Some(queued(store, snapshot, now, steps)?);
         }
         Ok(self)
+    }
+
+    /// The player's view of the campaign, unless no control can be used now.
+    pub(super) fn seen(&self) -> Option<&Seen> {
+        self.seen.as_ref().ok()
     }
 
     /// Why no control can be used now, if none can.
