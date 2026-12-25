@@ -332,6 +332,32 @@ with private spatial-query evidence omitted. This neither fabricates provider to
 executes the action again. Ruleset-defined response triggers and response-only retry use this saved
 mechanics result.
 
+An open mechanics choice holds the campaign's rules until it is settled, and its answer carries the
+action out again from the state, characters and rules version it was asked on. One rule says which
+saves leave the answers good (`answers_still_fit` in `sylvia-store`): only a Campaign File note, which
+writes beside the game and never into it. After any other save, or a kind the rule doesn't know, no
+answer fits. The rules still decide last: when they no longer come to the same question, the answer is
+refused and nothing changes. A finished action is saved at the revision it was carried out on.
+
+| Saved while a question is open | The answers |
+| --- | --- |
+| Campaign File notes: records, journal, plans kept in them, fallback inventory | Still fit: they never touch the state, the characters or the rules version |
+| Messages, knowledge records, interruptions, portraits, panel layout | Still fit: they don't move the campaign's revision |
+| Actions, character bookkeeping, rules updates, sequels and added adventures, preparation and hand-over, renaming, archiving, restoring, deleting | Refused with `mechanics_choice_pending`, so they never meet an open question |
+| Stopping the session | Still fit: a player can always stop, and the question is there on return. Not built yet: Stop Session is still refused with `mechanics_choice_pending`, because stopping completes the TURN the question was asked on and an answer needs that TURN open |
+
+The player can always set the question aside instead, from its card or in words to the Game Master
+(`set_mechanics_choice_aside`; `set_question_aside` is the Game Master's operation, offered only while
+a question is open). What becomes of the action follows from what the Ruleset declares on the
+question. One with a `decline` option is an offer raised inside an action that goes on without it: that
+option is taken. Any other question belongs to the action that asked, which is saved as one that did
+not happen: it had written nothing, so nothing was spent. An offer whose "no" the rules refuse drops its
+action too. A roll the player has seen is never taken back this way: an action that had rolled dice when it
+asked is dropped only when the rules take none of the question's answers, and is otherwise refused with
+`roll_stands`. That is read from the action itself, carried out again up to its question. The saved result keeps the question, what became of the action and the dice that no longer
+count under `set_aside`, and the Story shows them as an entry of its own, never as an answer. An automatic
+step whose question was set aside is not repeated by the app; the Game Master may take it.
+
 A tool's `metadata.player_controls` chooses `confirmation: none|required` and
 `response: on_request|automatic`; absent policy defaults to immediate execution and an explicit
 response request. Its optional `preview` uses the shared card declaration with selected parameters,

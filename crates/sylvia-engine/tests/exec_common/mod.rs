@@ -94,6 +94,7 @@ fn request_of(json: &Json) -> MechanicsChoiceRequest {
                 label: o["label"].as_str().unwrap().into(),
             })
             .collect(),
+        decline: None,
     }
 }
 
