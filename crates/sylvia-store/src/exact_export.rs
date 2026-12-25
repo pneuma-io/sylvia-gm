@@ -27,7 +27,7 @@ use crate::export_writer::fixed_zip_info;
 use crate::json_text::object;
 use crate::private_records;
 use rusqlite::types::ValueRef;
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension};
 use std::fs::File;
 use std::path::Path;
 use sylvia_base::hash::sha256_hex;
@@ -242,6 +242,27 @@ fn write_exact(connection: &Connection, campaign_id: &str, target: &Path) -> Sto
     }
     archive.zip.finish()?.sync_all()?;
     Ok(ExactExport { captured_revision, missing_blobs, unreadable_values })
+}
+
+impl AuthorityStore {
+    /// The package file `sha256` from this library, or `None` when it isn't here whole.
+    pub fn whole_package_file(&self, sha256: &str) -> StoreResult<Option<Vec<u8>>> {
+        match crate::packages::verify_blob(&self.connect_read_only()?, sha256) {
+            Ok(chunks) => Ok(Some(chunks.concat())),
+            Err(error) if error.rejection().is_some() => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Whether a campaign with this id is saved here, archived ones included, whatever state its
+    /// rows are in.
+    pub fn holds_campaign(&self, campaign_id: &str) -> StoreResult<bool> {
+        let connection = self.connect_read_only()?;
+        let found = connection
+            .query_row("SELECT 1 FROM campaigns WHERE campaign_id = ?", [campaign_id], |_| Ok(()))
+            .optional()?;
+        Ok(found.is_some())
+    }
 }
 
 /// The GM's private records of the campaign's sessions, a line each, unchecked.

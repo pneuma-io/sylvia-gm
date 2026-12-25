@@ -43,10 +43,10 @@ use sylvia_app::campaign_library_selection::{
 use sylvia_app::campaign_plan_sources::{
     campaign_plan_sources, read_installed_setting, validate_retained_campaign_plan, CampaignPlanToolAuthority,
 };
-use sylvia_app::campaign_repair::{check_repair_folder, drop_private_records, repair_changes};
+use sylvia_app::campaign_repair::{drop_private_records, repair_changes, DropRefused, RepairCopyError};
 use sylvia_app::campaign_repair_apply::write_proposal;
 use sylvia_app::campaign_repair_sessions::{
-    check_scratch, repair_folder, RepairContext, ORIGINAL, PRIVATE_RECORDS,
+    check_open_repair, check_scratch, RepairContext, ORIGINAL, PRIVATE_RECORDS,
 };
 use sylvia_app::library_sources::{LibraryOwner, LibrarySourceReader};
 use sylvia_app::reusable_participants::ReusableParticipant;
@@ -433,8 +433,8 @@ impl LibrarySources for LibraryReader {
 /// A campaign repair chat's `check_campaign_repair`, `propose_campaign_repair` and
 /// `drop_private_records`, run on its workspace against the repair's original export and its copy
 /// of the GM's private records, with a passing proposal saved beside the backup; none for any
-/// other chat. One check runs at a
-/// time, since each uses the repair's scratch folder.
+/// other chat. One check runs at a time, since each uses the repair's scratch folder. A chat whose
+/// repair is over keeps the tools, and each says so.
 fn campaign_repair_tools_for(
     turn: &Arc<TurnOwner>,
     context: &SessionContext,
@@ -445,19 +445,28 @@ fn campaign_repair_tools_for(
     else {
         return Ok(Vec::new());
     };
-    let folder = Arc::new(repair_folder(&turn.storage_root, &repair.campaign_id, &repair.repair_id));
+    let folder = Arc::new(repair.folder(&turn.storage_root));
+    let still_open = {
+        let (root, repair) = (turn.storage_root.clone(), repair.clone());
+        Arc::new(move || {
+            if repair.is_open(&root) {
+                Ok(())
+            } else {
+                Err("This repair is over: it was applied or cancelled, so there is no copy left to \
+                     check. Fix with Builder starts a new one"
+                    .to_owned())
+            }
+        })
+    };
     let scratch = check_scratch(&turn.storage_root, &repair.repair_id, "chat");
     let checking: CheckRun = {
         let (turn, folder, running) = (Arc::clone(turn), Arc::clone(&folder), Arc::new(Mutex::new(())));
+        let still_open = Arc::clone(&still_open);
         Arc::new(move || {
+            still_open()?;
             let _one = running.lock().unwrap_or_else(PoisonError::into_inner);
-            turn.block_on(check_repair_folder(
-                &turn.workspace,
-                &folder.join(ORIGINAL),
-                &folder.join(PRIVATE_RECORDS),
-                &scratch,
-            ))
-            .map_err(|error| error.to_string())
+            turn.block_on(check_open_repair(turn.handle(), &turn.workspace, &folder, &scratch))
+                .map_err(|error| error.to_string())
         })
     };
     let changes: ChangesRun = {
@@ -468,10 +477,16 @@ fn campaign_repair_tools_for(
         })
     };
     let propose: ProposeRun = {
-        let folder = Arc::clone(&folder);
-        Arc::new(move |proposal| write_proposal(&folder, proposal).map_err(|error| error.to_string()))
+        let (folder, still_open) = (Arc::clone(&folder), Arc::clone(&still_open));
+        Arc::new(move |proposal| {
+            still_open()?;
+            write_proposal(&folder, proposal).map_err(|error| error.to_string())
+        })
     };
-    let drop: DropRun = Arc::new(move |lines| drop_private_records(&folder.join(PRIVATE_RECORDS), lines));
+    let drop: DropRun = Arc::new(move |lines| {
+        still_open().map_err(|over| DropRefused::Copy(RepairCopyError::Over(over)))?;
+        drop_private_records(&folder.join(PRIVATE_RECORDS), lines)
+    });
     campaign_repair_tools(RepairRuns { check: checking, changes, drop, propose })
         .map_err(|error| DomainError::uncaught("RuntimeError", error.message))
 }

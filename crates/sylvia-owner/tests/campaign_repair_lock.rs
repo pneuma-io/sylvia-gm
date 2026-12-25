@@ -9,6 +9,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
+use sylvia_app::campaign_repair_apply::finish_applied_repairs;
 use sylvia_app::campaign_repair_sessions::{is_repairing, start_campaign_repair, RepairEntry, REPAIRING};
 use sylvia_base::{Json, JsonMap};
 use sylvia_owner::dispatch::{dispatch, DispatchContext, Failure};
@@ -164,6 +165,152 @@ async fn an_open_repair_locks_its_campaign_against_play() {
         "the purge removes the campaign's backups"
     );
     assert!(other.exists(), "another campaign's repairs stay");
+}
+
+/// A profile with the story campaign and an owner over it.
+async fn story_owner(name: &str) -> (PathBuf, StoreHandle, String, DispatchContext) {
+    let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+    if root.exists() {
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+    std::fs::create_dir_all(&root).unwrap();
+    let source = root.join("story.sylvia-gm-campaign");
+    std::fs::write(&source, story_archive()).unwrap();
+    let database = root.join("authority.sqlite3");
+    let (store, _thread) =
+        StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&database, None)).unwrap();
+    let campaign_id = sylvia_app::authority::portable::recover_campaign(&store, "recovery-story", &source)
+        .await
+        .unwrap()
+        .campaign_id;
+    let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let bundled = Arc::new(BundledPackages::new(BundledSources::from_repository_root(&repository)));
+    let context = DispatchContext::new(format!("owner-{name}"), root.clone(), store.clone(), bundled);
+    (root, store, campaign_id, context)
+}
+
+/// The player has three ways out of a repair besides applying it: Cancel, archiving its chat and
+/// deleting its chat. Each unlocks the campaign, unchanged, and leaves no copy; restoring the
+/// archived chat doesn't lock it again. A restart that cut one short after the chat was archived
+/// ends the repair at start-up.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn archiving_or_deleting_the_repair_chat_ends_the_repair() {
+    let (root, store, campaign_id, context) = story_owner("campaign-repair-ends").await;
+    let before = dispatch(&context, Method::Snapshot, &params(json!({"campaign_id": campaign_id})))
+        .await
+        .unwrap()
+        .to_string();
+    let start = |nonce: &'static str| {
+        start_campaign_repair(&store, &root, &campaign_id, RepairEntry::OpenFailed, nonce, "fixture", "model")
+    };
+    let folder = |repair_id: &str| root.join("campaign-repairs").join(&campaign_id).join(repair_id);
+
+    let archived = start("operation-archive").await.unwrap();
+    let chat = json!({"session_id": archived.session_id});
+    dispatch(&context, Method::ArchiveBuilderChat, &params(chat.clone())).await.unwrap();
+    assert!(!is_repairing(&root, &campaign_id), "archiving the chat unlocks the campaign");
+    assert!(!folder(&archived.repair_id).exists());
+    dispatch(&context, Method::RestoreBuilderChat, &params(chat)).await.unwrap();
+    assert!(!is_repairing(&root, &campaign_id), "the restored chat is a record of what was done");
+
+    let deleted = start("operation-delete").await.unwrap();
+    assert_ne!(deleted.repair_id, archived.repair_id, "a repair that ended doesn't stop a new one");
+    let request = json!({"session_id": deleted.session_id,
+        "confirmation": format!("permanently delete {}", deleted.session_id)});
+    dispatch(&context, Method::DeleteBuilderChat, &params(request)).await.unwrap();
+    assert!(!is_repairing(&root, &campaign_id), "deleting the chat unlocks the campaign");
+    assert!(!folder(&deleted.repair_id).exists());
+
+    let cut_short = start("operation-cut-short").await.unwrap();
+    store.set_builder_chat_archived(&cut_short.session_id, true).await.unwrap();
+    assert!(is_repairing(&root, &campaign_id));
+    let finished = finish_applied_repairs(&store, &root).await.unwrap();
+    assert_eq!(finished, std::slice::from_ref(&campaign_id));
+    assert!(!is_repairing(&root, &campaign_id));
+
+    // A repair whose chat went without it can still be cancelled.
+    let lost = start("operation-lost").await.unwrap();
+    let chat = lost.session_id.clone();
+    store.call(move |store| store.delete_builder_chat(&chat)).await.unwrap();
+    let request = params(json!({"campaign_id": campaign_id}));
+    let cancelled = dispatch(&context, Method::CancelCampaignRepair, &request).await.unwrap();
+    assert_eq!(cancelled["repair"]["repair_id"], json!(lost.repair_id));
+    assert!(!is_repairing(&root, &campaign_id));
+
+    let after = dispatch(&context, Method::Snapshot, &request).await.unwrap().to_string();
+    assert_eq!(after, before);
+}
+
+/// A campaign file the owner refuses to import: the reply is the import's own refusal, the page
+/// can ask whether Builder can work on the file, and the repaired copy is imported through the
+/// owner. Archiving the chat instead ends the repair.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_refused_campaign_file_is_offered_repaired_and_imported() {
+    use sylvia_app::campaign_file_repair::start_campaign_file_repair;
+    use sylvia_app::campaign_repair::{check_repair_folder, pack_repair_folder, unpack_campaign_archive};
+    use sylvia_app::campaign_repair_apply::{write_proposal, RepairProposal};
+    use sylvia_app::campaign_repair_sessions::{workspace, ORIGINAL, PRIVATE_RECORDS};
+
+    // The file is damaged while the campaign is only in the file.
+    let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join("campaign-file-repair");
+    if root.exists() {
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+    std::fs::create_dir_all(&root).unwrap();
+    let database = root.join("authority.sqlite3");
+    let (store, _thread) =
+        StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&database, None)).unwrap();
+    let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let bundled = Arc::new(BundledPackages::new(BundledSources::from_repository_root(&repository)));
+    let context = DispatchContext::new("owner-file-repair".into(), root.clone(), store.clone(), bundled);
+    let (whole, folder, private) = (root.join("whole"), root.join("folder"), root.join("private"));
+    std::fs::write(&whole, story_archive()).unwrap();
+    unpack_campaign_archive(&whole, &folder, &private).unwrap();
+    let state = Path::new("authority/campaign_state.jsonl");
+    let healthy = std::fs::read(folder.join(state)).unwrap();
+    std::fs::remove_file(folder.join(state)).unwrap();
+    let source = root.join("Lost state.sylvia-gm-campaign");
+    pack_repair_folder(&folder, &whole, &private, &source).unwrap();
+
+    let import = json!({"source_path": source, "recovery_id": "recovery-file"});
+    let refusal = dispatch(&context, Method::RecoverCampaignFile, &params(import.clone())).await;
+    assert!(matches!(&refusal, Err(Failure::Rejected(error)) if error.code.starts_with("portable_")));
+    let asked = params(json!({"recovery_id": "recovery-file"}));
+    let offer = dispatch(&context, Method::CampaignFileRepairOffer, &asked).await.unwrap();
+    assert_eq!(offer["file_name"], json!("Lost state.sylvia-gm-campaign"));
+
+    let start = |nonce: &'static str| {
+        start_campaign_file_repair(&store, &root, "recovery-file", nonce, "fixture", "model")
+    };
+    let (ended, chat) = start("operation-ended").await.unwrap();
+    assert_eq!(dispatch(&context, Method::CampaignFileRepairOffer, &asked).await.unwrap(), Json::Null);
+    let request = params(json!({"session_id": chat}));
+    dispatch(&context, Method::ArchiveBuilderChat, &request).await.unwrap();
+    assert!(!ended.is_open(&root), "archiving the chat ends the repair");
+    let over = dispatch(&context, Method::ApplyCampaignFileRepair, &request).await;
+    assert!(
+        matches!(&over, Err(Failure::Rejected(error)) if error.code == "campaign_repair_not_open"),
+        "{over:?}"
+    );
+
+    let _ = dispatch(&context, Method::RecoverCampaignFile, &params(import)).await;
+    let (repair, chat) = start("operation-applied").await.unwrap();
+    let copy = workspace(&root, &chat);
+    std::fs::write(copy.join(state), healthy).unwrap();
+    let files = repair.folder(&root);
+    let (original, records) = (files.join(ORIGINAL), files.join(PRIVATE_RECORDS));
+    let check = check_repair_folder(&copy, &original, &records, &root.join("check")).await.unwrap();
+    assert!(check.passes(), "{check:#?}");
+    let proposal = RepairProposal {
+        summary: "Put the state back".into(),
+        archive_sha256: check.archive_sha256.unwrap(),
+    };
+    write_proposal(&files, &proposal).unwrap();
+    let request = params(json!({"session_id": chat}));
+    let applied = dispatch(&context, Method::ApplyCampaignFileRepair, &request).await.unwrap();
+    assert_eq!(applied["summary"], json!("Put the state back"));
+    let opened = params(json!({"campaign_id": applied["campaign_id"]}));
+    dispatch(&context, Method::Snapshot, &opened).await.unwrap();
 }
 
 #[test]

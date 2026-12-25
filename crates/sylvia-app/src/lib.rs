@@ -17,6 +17,7 @@ pub mod bundled;
 pub mod bundled_campaign_plans;
 pub mod bundled_packages;
 pub mod bundled_starter_characters;
+pub mod campaign_file_repair;
 pub mod campaign_inventory;
 pub mod campaign_library_selection;
 pub mod campaign_plan_materializer;

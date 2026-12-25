@@ -76,6 +76,8 @@ struct CampaignRepairProposal {
     /// That count in one plain line for the player, when there are any.
     #[serde(skip_serializing_if = "Option::is_none")]
     rewritten_note: Option<String>,
+    /// The original's private records can't be read, so the GM's saved thinking is lost.
+    private_records_unreadable: bool,
 }
 
 /// A reply as the model reads it: `success`, then the reply's own fields.
@@ -153,6 +155,7 @@ pub fn campaign_repair_tools(runs: RepairRuns) -> CodedResult<Vec<ToolSpec>> {
                 changes: changes.rows,
                 rewritten_in_standard_form: changes.rewritten,
                 rewritten_note,
+                private_records_unreadable: changes.private_records_unreadable,
             },
         )
     };
@@ -204,6 +207,7 @@ mod tests {
     ) -> Vec<ToolSpec> {
         let changes: ChangesRun = Arc::new(|| {
             Ok(RepairChanges {
+                private_records_unreadable: false,
                 rewritten: 2,
                 rows: vec![RepairChange {
                     table: "campaign_state",

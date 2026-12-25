@@ -598,6 +598,12 @@ async fn serve(
         &owner.context.storage_root,
     )
     .await;
+    // The same for repairs of campaign files. A failure leaves folders the next start clears.
+    let _ = sylvia_app::campaign_file_repair::clear_ended_file_repairs(
+        &owner.context.store,
+        &owner.context.storage_root,
+    )
+    .await;
     let mut ready = JsonMap::new();
     ready.insert("ok".into(), Json::Bool(true));
     ready.insert("type".into(), Json::String("ready".into()));

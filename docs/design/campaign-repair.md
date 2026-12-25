@@ -93,8 +93,21 @@ The lock is not what keeps the repair safe, though. The swap also refuses if the
 revision has moved since the copy was taken. A campaign can have one open repair at a time. Fix
 with Builder on a locked campaign reopens the existing repair chat.
 
-For an import that failed there's no campaign yet, so there's no lock and no swap. A copy that
-passes is recovered as a new campaign, and the file the player chose stays untouched.
+For an import that failed there's no campaign yet, so there's no lock and no swap. Sylvia keeps its
+own copy of the last file it refused under `campaign-file-repairs/refused/`, because a file picked in
+a browser is gone once its import ends. It offers the repair (`campaign_file_repair_offer`) only when
+Builder could do something with it: the file opens and its saved rows read, a newer Sylvia didn't
+write it, and its campaign isn't already here. The next import replaces the copy and start-up clears
+it. An open repair has its own folder, `campaign-file-repairs/<repair_id>/`, laid out like any
+other. A copy that passes is imported as a new campaign (`apply_campaign_file_repair`), under the
+repair's own identity so that a second Apply finishes a first that was cut short. The file the player
+chose is never touched. The campaign gets no history entry: the GM's context starts fresh with every
+import, so nothing the GM remembers can disagree with the repaired rows.
+
+Parts of a file whose bytes no longer read are left out, not refused: a package file is named by the
+check, and private records that are lost are reported in the proposal (`private_records_unreadable`).
+Any repair may use a package file that Sylvia's own library holds whole in place of one its original
+copy lacks, since a package file is fixed by its hash.
 
 ### Builder's tools
 
@@ -270,9 +283,14 @@ campaign.
 
 ### What an abandoned or failed repair leaves
 
-- **Cancel repair** (on the campaign or in the chat), or archiving the repair chat, deletes the
-  repair record and the unused original export. The campaign unlocks unchanged. The chat and its
-  edited files remain as an ordinary archived Builder chat.
+- **Cancel repair** (on the campaign or in the chat), or archiving or deleting the repair chat,
+  deletes the repair record and the unused original export. The campaign unlocks unchanged. An
+  archived chat and its edited files remain as an ordinary Builder chat, whose repair tools say the
+  repair is over if it is restored. While Builder is working in the chat, Cancel, Archive and Apply
+  change nothing and say to stop it first. If Sylvia closes between the two steps, start-up ends any
+  repair whose chat is archived or gone.
+- A start that fails part-way, on a full disk for example, removes its copy and its chat and leaves
+  the campaign unlocked.
 - A check that never passes changes nothing. The player can cancel at any time.
 - A swap that fails rolls back. The campaign stays locked with the repair still open, so the player
   can try again or cancel.
