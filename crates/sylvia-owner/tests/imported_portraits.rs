@@ -8,6 +8,7 @@ use std::sync::Arc;
 use sylvia_app::authority::guided::{
     create_guided_campaign_draft, finalize_campaign_construction, FinalizeConstruction,
 };
+use sylvia_app::authority::knowledge::{read_campaign_reference, search_campaign_knowledge, KnowledgeSearch};
 use sylvia_app::authority::snapshots::snapshot;
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_app::reusable_participants::save_reusable_participant;
@@ -90,6 +91,21 @@ async fn delete(context: &DispatchContext, kind: &str, id: &str, content_sha256:
         "confirmation": format!("permanently delete {id}")});
     let answer = call(context, "delete_reusable_library_entry", asked).await;
     assert_eq!(answer["deleted"], true, "{id}");
+}
+
+/// What the Game Master reads about the party member at `source` and `path`, which must say nothing of the
+/// picture `art`; nor may a search find it.
+async fn gm_reads(store: &StoreHandle, campaign: &str, source: &str, path: &str, art: &str) -> String {
+    let read = read_campaign_reference(store, campaign, &json!(source), &json!(path), None).await.unwrap();
+    let digest = art.strip_prefix("imported-").expect("an imported picture");
+    let text = Json::Object(read).to_string();
+    for picture in [digest, r#"picture\""#, "card://"] {
+        assert!(!text.contains(picture), "{path} tells the Game Master of the picture: {text}");
+    }
+    let search = KnowledgeSearch { query: json!(digest), sources: None, limit: json!(8), offset: json!(0) };
+    let found = search_campaign_knowledge(store, campaign, &search).await.unwrap();
+    assert_eq!(found["matches"], json!([]));
+    text
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -180,6 +196,9 @@ async fn an_imported_party_shows_its_pictures_in_a_no_ruleset_campaign() {
     assert!(!shown.to_string().contains("base64"), "ids only: {shown}");
     let image = call(&context, "portrait_image", json!({"art_id": art})).await;
     assert_eq!(image["image"], json!(avatar));
+    let card =
+        gm_reads(&store, &draft.campaign_id, "campaign_state", "pc-wren/card", art.as_str().unwrap()).await;
+    assert!(card.contains("A courier with a limp."), "{card}");
 
     // Both are deleted from the library: the campaign still shows her, until it is deleted too.
     for character in [&wren, &bram] {
@@ -260,6 +279,9 @@ async fn a_campaign_with_a_ruleset_keeps_its_picture_whatever_leaves_the_library
     let shown = look().await;
     let art = shown["art"].as_object().unwrap().keys().find(|art| art.starts_with("imported-"));
     let art = art.unwrap_or_else(|| panic!("the campaign shows her picture: {shown}")).clone();
+    let state = snapshot(&store, &campaign).await.unwrap().state;
+    let read = gm_reads(&store, &campaign, "participant", state.participants[0].participant_id(), &art).await;
+    assert!(read.contains(&file.artifact_id), "her Character File: {read}");
 
     delete(&context, "player_character", &file.artifact_id, &file.content_sha256).await;
     assert_eq!(look().await, shown, "her Character File is gone");
