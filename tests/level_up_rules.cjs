@@ -120,6 +120,7 @@ function cardFor(picks = {}, extra = {}) {
     maximum_level: 20,
     character: 'neri',
     name: 'Neri Vale',
+    played: true,
     campaign_revision: 7,
     awarded_by: ['award_srd_advancement'],
     choices: choicesFor(kept),
@@ -169,6 +170,7 @@ const waitingOffer = (extra = {}) => ({
 const oldRulesOffer = (extra = {}) => ({
   character: 'neri',
   name: 'Neri Vale',
+  played: true,
   campaign_revision: 7,
   level: 1,
   next_level: 2,

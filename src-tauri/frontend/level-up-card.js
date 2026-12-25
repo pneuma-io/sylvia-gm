@@ -1,5 +1,5 @@
 // @ts-check
-/* Sylvia GM — the level-up card: a player character's earned level, chosen in the story
+/* Sylvia GM — the level-up card: a party member's earned level, chosen in the story
    (window.SylviaLevelUpCard). */
 (() => {
   'use strict';
@@ -299,6 +299,19 @@
         '<button type="button" class="btn btn-secondary" data-level-up-update>Update campaign rules</button></div>',
     );
   }
+  /** Whether a level is for a character the player plays, and not a companion's. @param {JsonRecord} offer */
+  function ownLevel(offer) {
+    return offer.played !== false;
+  }
+  /** A companion's card stays folded until the player opens it. @param {JsonRecord} offer @param {string} body */
+  function folded(offer, body) {
+    if (ownLevel(offer)) return body;
+    const key = escapeHtml(`level-up-choose-${offer.character}-${offer.next_level}`);
+    return (
+      `<details class="lu-companion" data-disclosure-key="${key}">` +
+      `<summary>Choose what level ${escapeHtml(offer.next_level)} gives ${escapeHtml(offer.name)}</summary>${body}</details>`
+    );
+  }
   /**
    * One card: the choices open now, what the level gives, and the button that takes it.
    * @param {string} sessionId @param {JsonRecord} offer
@@ -327,8 +340,8 @@
         : draft.taking
           ? 'Taking the level…'
           : card.ready === true || draft.waiting
-            ? starting
-              ? 'This applies at once. The adventure starts after the last starting level.'
+            ? starting && ownLevel(offer)
+              ? 'This applies at once. The adventure starts after your last starting level.'
               : 'This applies at once.'
             : card.refused || card.reason || 'Make each needed choice first.';
     const closed = busy || choicePending || draft.taking || !ready;
@@ -337,14 +350,19 @@
       card,
       kicker,
       String(led?.label || ''),
-      choices
-        .map((choice) => choiceMarkup(card, choice, answerOf(draft.picks, choice), missing.includes(choiceKey(choice))))
-        .join('') +
-        givesMarkup(card) +
-        (draft.error ? `<p class="lu-error" role="alert">${escapeHtml(draft.error)}</p>` : '') +
-        `<div class="lu-footer"><p>${escapeHtml(reason)}</p>` +
-        `<button type="button" class="btn btn-primary" data-level-up-take data-busy="${busy}" ` +
-        `data-choice-pending="${choicePending}"${closed ? ' disabled' : ''}>Level up to ${escapeHtml(target)}</button></div>`,
+      folded(
+        offer,
+        choices
+          .map((choice) =>
+            choiceMarkup(card, choice, answerOf(draft.picks, choice), missing.includes(choiceKey(choice))),
+          )
+          .join('') +
+          givesMarkup(card) +
+          (draft.error ? `<p class="lu-error" role="alert">${escapeHtml(draft.error)}</p>` : '') +
+          `<div class="lu-footer"><p>${escapeHtml(reason)}</p>` +
+          `<button type="button" class="btn btn-primary" data-level-up-take data-busy="${busy}" ` +
+          `data-choice-pending="${choicePending}"${closed ? ' disabled' : ''}>Level up to ${escapeHtml(target)}</button></div>`,
+      ),
     );
   }
 
@@ -385,11 +403,14 @@
         `✦ ${escapeHtml(name)}'s level ${escapeHtml(sent.level ?? match?.[2] ?? '')} choices sent</div>` +
         (result[index] || '');
     });
-    // Before the opening the story is empty, and the start waits on one level at a time.
-    const first = pendingCampaignStart(sessionId) ? list.find((offer) => offer.open) : null;
+    // Before the opening the story is empty, and the start waits on the player's own levels, one at a time.
+    // The player's own cards come first, then the companions'.
+    const own = list.filter(ownLevel);
+    const first = pendingCampaignStart(sessionId) ? own.find((offer) => offer.open) : null;
+    const shown = [...(first ? [first] : own), ...list.filter((offer) => !ownLevel(offer))];
     /** @type {string[]} */
     const atEnd = [];
-    for (const offer of first ? [first] : list) {
+    for (const offer of shown) {
       const awards = Array.isArray(offer.awarded_by) ? offer.awarded_by : [];
       const anchor = messages.map((message) => awards.includes(resultTool(message))).lastIndexOf(true);
       const markup = levelUpCardMarkup(sessionId, offer, { busy, choicePending });

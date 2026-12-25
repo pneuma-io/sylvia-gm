@@ -1905,7 +1905,7 @@ html[data-host-platform='linux']
   }
 }
 
-/* The level-up card: a player character's earned level, chosen in the story. Its whole look
+/* The level-up card: a party member's earned level, chosen in the story. Its whole look
    is this block; the custom properties at the top restyle it. */
 .level-up-card {
   --lu-accent: var(--intent);
@@ -2027,6 +2027,12 @@ html[data-host-platform='linux']
 }
 .level-up-card .lu-locked summary {
   color: var(--accent-primary-bright);
+  cursor: pointer;
+}
+.level-up-card .lu-companion > summary {
+  margin-top: 6px;
+  color: var(--accent-primary-bright);
+  font-size: 13px;
   cursor: pointer;
 }
 .level-up-card .lu-locked ul {

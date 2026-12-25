@@ -7976,26 +7976,22 @@ fn a_refused_press_on_the_level_up_card_says_why_and_changes_nothing() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// The card is the player's, for a character the player plays: a companion has none, and a press for
-/// one is refused.
+/// A companion's level waits on a card of its own, marked as a companion's, and the player's one press
+/// takes it without the Game Master proposing anything.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn a_companion_has_no_level_up_card() {
+fn the_player_takes_a_companions_level_on_its_card() {
     let bard = [NERI_BARD.as_slice(), &["bane"]].concat();
-    let mut press = on_neris_card(
-        neri_bard_2_picks(&bard),
-        json!([
-            {"subject": "receipt", "path": ["refused"], "equals": "This level-up card is unavailable"},
-            {"subject": "level_up_offers", "path": [], "equals": []},
-            {"subject": "state", "path": [ENTITIES, "neri", "max_hp"], "equals": 9}
-        ]),
-    );
-    press["refused"] = json!(true);
-    let result = play(with_a_companion(
+    let mut scenario = with_a_companion(
         "level-up-companion-card",
-        "A companion's level is not on a card.",
-        vec![press],
-    ));
+        "The player takes a companion's level on its own card.",
+        vec![neri_takes_bard_2(&bard)],
+    );
+    scenario["steps"][0]["expect"].as_array_mut().unwrap().extend(
+        [("character", json!("neri")), ("played", json!(false)), ("open", json!(true))]
+            .map(|(key, equals)| json!({"subject": "level_up_offers", "path": [0, key], "equals": equals})),
+    );
+    let result = play(scenario);
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
@@ -12648,8 +12644,8 @@ fn at_the_start((participant, state): (J, J), campaign: &J) -> (J, J) {
     (participant, J::Object(state))
 }
 
-/// An adventure that begins at level 3: the player takes both levels for their bard on her card,
-/// and Sylvia proposes the companion's, before it starts.
+/// An adventure that begins at level 3: the player takes both levels for their bard on her card. The
+/// companion's wait on his: Sylvia proposes one, and the player takes the other.
 fn begins_at_level_3(method: &str) {
     let plan = read_json("campaign-plans/last-cart-through/plan.json");
     let mut campaign = plan["initial_state"]["mechanics"][0]["value"].clone();
@@ -12674,6 +12670,7 @@ fn begins_at_level_3(method: &str) {
     let applies = |expect: J| json!({"kind": "resolve_choice", "option": "apply", "expect": expect});
     let offers = |next: J| json!({"subject": "level_up_offers", "path": [0, "next_level"], "equals": next});
     let offers_nothing = json!({"subject": "level_up_offers", "path": [], "equals": []});
+    let bram_name = bram["data"]["name"].clone();
     let result = play(json!({
         "id": format!("level-up-start-{method}"), "covers": [],
         "description": "An adventure that begins at level 3 asks for each starting level.",
@@ -12685,17 +12682,20 @@ fn begins_at_level_3(method: &str) {
              "replies": [asks_out_of_character("Neri and Bram each take levels 2 and 3. What does Neri choose?")],
              "expect": [offers(json!(2)),
                         {"subject": "level_up_offers", "path": [0, "name"], "equals": "Neri Vale"},
+                        {"subject": "level_up_offers", "path": [0, "played"], "equals": true},
                         {"subject": "level_up_offers", "path": [0, "open"], "equals": true},
                         {"subject": "level_up_offers", "path": [0, "choices", 0, "options", 1, "id"], "equals": "bard"},
                         {"subject": "level_up_offers", "path": [0, "choices", 0, "options", 1, "available"], "equals": true}]},
             on_neris_card(neri_bard_2_picks(&bard), json!([level("neri", 2), offers(json!(3))])),
-            on_neris_card(neri_bard_3_picks(), json!([level("neri", 3), offers_nothing])),
+            on_neris_card(neri_bard_3_picks(), json!([level("neri", 3), offers(json!(2)),
+                {"subject": "level_up_offers", "path": [0, "name"], "equals": bram_name},
+                {"subject": "level_up_offers", "path": [0, "played"], "equals": false}])),
             proposes("(OOC: And Bram.)", brams(json!({"class": "fighter", "hit_points": "fixed"})), level("bram", 1)),
-            applies(json!([level("bram", 2)])),
-            proposes("(OOC: Go on.)",
-                     brams(json!({"class": "fighter", "hit_points": "fixed", "subclass": "champion"})),
-                     level("bram", 2)),
-            applies(json!([level("bram", 3), offers_nothing])),
+            applies(json!([level("bram", 2), offers(json!(3))])),
+            {"kind": "player_action", "source": {"kind": "level_up"},
+             "selection": {"character": "bram",
+                           "picks": {"class": "fighter", "hit_points": "fixed", "subclass": "champion"}},
+             "expect": [level("bram", 3), offers_nothing]},
             step("We walk up to the stalled wagon.", vec![wolf()], json!([committed(0)]))
         ]
     }));

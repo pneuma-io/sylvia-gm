@@ -459,9 +459,14 @@
     const start = sessionId ? pendingCampaignStarts()[sessionId] : null;
     return start && start.campaignId && start.turnId && start.attemptId ? start : null;
   }
+  /** The offers a start waits for: the levels of the characters the player plays. @param {unknown} offers @returns {JsonRecord[]} */
+  function startingOffers(offers) {
+    return Array.isArray(offers) ? offers.filter((offer) => offer?.open === true && offer.played !== false) : [];
+  }
   /**
    * The level-up offer this start waits for, saving the start, or null: the rules offer a level for
    * a player character now, as at a Plan's starting level. The card then shows in the empty story.
+   * A companion's level waits on its own card, before or after the opening.
    * @param {PendingStart} start @returns {Promise<JsonRecord | null>}
    */
   async function startWaitsForLevelUp(start) {
@@ -469,9 +474,7 @@
     let offers;
     try {
       const page = await state.bridge.session_history_page(start.sessionId, null, 1);
-      offers = (Array.isArray(page?.level_up_offers) ? page.level_up_offers : []).filter(
-        (/** @type {JsonRecord} */ offer) => offer?.open === true,
-      );
+      offers = startingOffers(page?.level_up_offers);
     } catch {
       return null;
     }
@@ -517,7 +520,7 @@
     }
     const offers = context?.level_up_offers;
     if (!Array.isArray(offers)) return;
-    if (offers.some((offer) => offer?.open === true)) return;
+    if (startingOffers(offers).length) return;
     void startPendingCampaign(start.sessionId);
   }
   /**
