@@ -1,3 +1,3 @@
-# Nine new scenarios (Search, Hide, worn armor) and the audit of the armor rule's items name the ruleset's own tools and fields.
+# Eleven new scenarios (Search, Hide, worn armor, spells SRD Lite lacks) and the audit of the armor rule's items name the ruleset's own tools and fields.
 ruleset-names crates/sylvia-app +3
-ruleset-names crates/sylvia-owner +37
+ruleset-names crates/sylvia-owner +69

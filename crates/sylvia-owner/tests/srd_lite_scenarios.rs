@@ -8479,6 +8479,129 @@ fn being_found_leaves_an_invisible_creature_invisible() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// The call at `index` names a spell SRD Lite doesn't have.
+fn no_such_spell(index: usize) -> J {
+    json!({"subject": "tool_results", "path": [index, "result", "code"], "equals": "spell_unavailable"})
+}
+
+/// One turn for each of `spells`, in which `call` with it is refused, a Contingency holding Invisibility.
+/// Then a turn in which the same call with `cast` goes through.
+fn only_one_is_cast(spells: &[&str], cast: &str, refusal: J, call: impl Fn(&str) -> J) -> Vec<J> {
+    let mut steps: Vec<J> = spells
+        .iter()
+        .map(|spell| {
+            let mut refused = call(spell);
+            if *spell == "contingency" && refused["arguments"]["spell"] == "contingency" {
+                refused["arguments"]["contingent_spell"] = json!("invisibility");
+            }
+            step("I try a spell.", vec![refused], json!([refusal]))
+        })
+        .collect();
+    steps.push(step("I try another.", vec![call(cast)], json!([committed(0)])));
+    steps
+}
+
+/// No character casts any of `spells`, in a fight or out of one, even with them saved as prepared.
+/// The same call casts Mage Armor.
+fn no_character_casts(id: &str, spells: &[&str]) {
+    let (bard, mut bard_state) = mage_armor_bard();
+    bard_state["prepared_spells"].as_array_mut().unwrap().extend(spells.iter().map(|spell| json!(spell)));
+    let starts = tool(
+        "start_combat_encounter_entities",
+        json!({"first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+               "second_surprised": false, "tie_winner": "first",
+               "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                            body("wolf-1", [30.0, 0.0, 0.0], "beast")])]}),
+    );
+    let mut steps = only_one_is_cast(spells, "mage_armor", no_such_spell(0), |spell| {
+        mage_armor_call("cast_spell_outside_combat", spell)
+    });
+    steps.push(step("A wolf!", vec![wolf(), starts], json!([committed(1)])));
+    steps.extend(only_one_is_cast(spells, "mage_armor", no_such_spell(0), |spell| {
+        mage_armor_call("begin_srd_spell_action", spell)
+    }));
+    let result = play(json!({
+        "id": id, "description": "A bard tries spells SRD Lite doesn't have.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard], "rolls": rolled(20, &[15, 5]), "steps": steps
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// No creature brings any of `spells` from its stat block, or casts one in a fight. The same stat block
+/// with Fire Bolt is taken, and so is that spell.
+fn no_stat_block_brings(id: &str, spells: &[&str]) {
+    let mage = |spell: &str| {
+        let mut mage = wolf();
+        let more = json!({
+            "creature_id": "mage-1", "name": "Mage", "source": "SRD 5.2.1 Mage stat block.",
+            "creature_type": "humanoid", "spellcasting_ability": "charisma", "spellcasting_modifier": 3,
+            "spell_attack_bonus": 5, "spell_save_dc": 13, "cantrip_scaling_level": 1,
+            "spells": [{"spell": spell, "uses_per_day": 0}]});
+        mage["arguments"].as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        mage
+    };
+    let casts = |spell: &str| {
+        tool(
+            "begin_srd_spell_action",
+            json!({"spell": spell, "caster_state": "mage-1", "target": "bram",
+                   "verbal_component_available": true, "somatic_component_available": true,
+                   "material_component_available": true, "caster_can_see_target": true}),
+        )
+    };
+    let (fighter, fighter_state) =
+        ready_member("the-cartographers-wake", 1, "bram", Some("player_character"));
+    let starts = tool(
+        "start_combat_encounter_entities",
+        json!({"first_actor": "mage-1", "second_actor": "bram", "first_surprised": false,
+               "second_surprised": false, "tie_winner": "first",
+               "combat_scenes": [field(vec![body("bram", [0.0, 0.0, 0.0], "humanoid"),
+                                            body("mage-1", [30.0, 0.0, 0.0], "humanoid")])]}),
+    );
+    let mut steps = only_one_is_cast(
+        spells,
+        "fire_bolt",
+        refused(0, "This spell is excluded from the SRD Lite normal-player catalogue."),
+        mage,
+    );
+    let mut begins = starts;
+    for spell in spells {
+        steps.push(step(
+            "I hold my ground.",
+            vec![begins, casts(spell), ends_the_turn()],
+            json!([no_such_spell(1)]),
+        ));
+        begins = ends_the_turn();
+    }
+    let completes = tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"}));
+    steps.push(step(
+        "I hold my ground.",
+        vec![begins, casts("fire_bolt"), completes, ends_the_turn()],
+        json!([committed(1), committed(2)]),
+    ));
+    let result = play(json!({
+        "id": id, "description": "A mage's stat block lists spells SRD Lite doesn't have.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": fighter_state}}],
+        "participants": [fighter], "rolls": rolled(20, &[15, 5, 2]), "steps": steps
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The spells that would make a creature Invisible, or hold one that does. SRD Lite has none of them.
+const INVISIBILITY_SPELLS: [&str; 4] = ["invisibility", "greater_invisibility", "sequester", "contingency"];
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn no_character_casts_an_invisibility_spell() {
+    no_character_casts("no-invisibility-character", &INVISIBILITY_SPELLS);
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn no_stat_block_brings_an_invisibility_spell() {
+    no_stat_block_brings("no-invisibility-stat-block", &INVISIBILITY_SPELLS);
+}
+
 /// Hide as a Bonus Action doesn't ask how close the enemies are.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
