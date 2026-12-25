@@ -521,7 +521,10 @@
     });
     node('close').addEventListener('click', () => node('dialog').close());
     node('done-close').addEventListener('click', () => node('dialog').close());
-    node('dialog').addEventListener('close', closeReview);
+    node('dialog').addEventListener('close', () => {
+      // Saving goes on, and its answer waits with the list for when the player is back.
+      if (!work || node('review').hidden) closeReview();
+    });
   }
 
   // ---- Public API ----
