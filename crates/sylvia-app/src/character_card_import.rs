@@ -19,8 +19,8 @@ use crate::character_profiles::{
     validate_character_profile, PlayerLooks, IMPORTED_ART, LINKED_LOREBOOK, LOREBOOK_ENTRIES,
     MAX_PROFILE_BYTES, PORTRAIT_URI,
 };
-use crate::lorebook::is_lorebook;
-use crate::lorebook_library::{is_saved_from, preview_lorebook, save_lorebook};
+use crate::lorebook::{entries_with_text, is_lorebook, MAX_ENTRIES};
+use crate::lorebook_library::{is_saved_from, preview_lorebook, save_lorebook, MAX_LOREBOOK_BYTES};
 use crate::reusable_library_deletion::{is_link_or_reparse, validate_owned_files};
 use crate::workspace_files::os_error;
 use std::borrow::Cow;
@@ -347,10 +347,17 @@ fn convert(
             );
         } else {
             let count = book["entries"].as_array().map_or(0, Vec::len);
-            p_map["import_source"][LOREBOOK_ENTRIES] = count.into();
-            report.left_out.push(format!(
-                "Lorebook ({count} entries, too large to save with the character; the kept original has it)"
-            ));
+            if count > MAX_ENTRIES || canonical_json_bytes(&book["entries"]).len() > MAX_LOREBOOK_BYTES {
+                report.left_out.push(format!(
+                    "Lorebook ({count} entries, more than a campaign can use; split it into smaller lorebooks in \
+                     its app, then export and import those)"
+                ));
+            } else {
+                p_map["import_source"][LOREBOOK_ENTRIES] = entries_with_text(&book["entries"]).into();
+                report.left_out.push(format!(
+                    "Lorebook ({count} entries, too large to save with the character; the kept original has it)"
+                ));
+            }
         }
     }
     if let Some(Json::Array(assets)) = data.get("assets") {

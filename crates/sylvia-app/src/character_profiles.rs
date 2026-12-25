@@ -6,6 +6,7 @@
 //! surrogate with the malformed-JSON one (`docs/rust-port/differences.md`).
 
 use crate::card_shape::{MARINARA_PERSONA, SILLYTAVERN_PERSONA};
+use crate::lorebook::entries_with_text;
 use crate::reusable_library_deletion::{
     is_link_or_reparse, lexists, validate_owned_files, validated_library_entry,
 };
@@ -354,13 +355,13 @@ impl CharacterProfile {
     }
 
     /// What New Campaign offers with this character: the name of the lorebook its app linked to it,
-    /// and how many entries came inside it. Each only when there is something to say.
+    /// and how many entries with a text came inside it. Each only when there is something to say.
     pub fn add_lorebooks_to(&self, item: &mut Json) {
         let Some(source) = self.profile.get("import_source") else { return };
         if let Some(name) = source[LINKED_LOREBOOK].as_str() {
             item[LINKED_LOREBOOK] = name.into();
         }
-        let saved = || self.profile["lore"]["entries"].as_array().map_or(0, |entries| entries.len() as u64);
+        let saved = || entries_with_text(&self.profile["lore"]["entries"]) as u64;
         let entries = source[LOREBOOK_ENTRIES].as_u64().unwrap_or_else(saved);
         if entries > 0 {
             item[LOREBOOK_ENTRIES] = entries.into();
