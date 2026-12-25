@@ -20381,13 +20381,13 @@ definitions:
   # The options a companion's level card starts with, best first: each class's, by the id of the choice.
   srd_recommended_choices:
     barbarian:
-      feat: [boon_of_irresistible_offense, ability_score_improvement]
+      feat: [ability_score_improvement]
       increase: [strength, constitution, dexterity, wisdom, charisma, intelligence]
       primal_knowledge: [perception, athletics, persuasion, stealth, insight, survival, investigation,
         intimidation, deception, acrobatics, history, arcana, medicine, nature, religion, animal_handling,
         sleight_of_hand, performance]
     bard:
-      feat: [boon_of_spell_recall, ability_score_improvement]
+      feat: [ability_score_improvement]
       increase: [charisma, constitution, dexterity, wisdom, intelligence, strength]
       spells: [vicious_mockery, starry_wisp, light, true_strike, foresight, meteor_swarm, power_word_kill,
         power_word_heal, power_word_stun, sunburst, befuddlement, finger_of_death, fire_storm, heal,
@@ -20408,7 +20408,7 @@ definitions:
       multiclass_instrument: [musical_instrument_lute, musical_instrument_flute, musical_instrument_drum,
         musical_instrument_lyre]
     cleric:
-      feat: [boon_of_fate, ability_score_improvement]
+      feat: [ability_score_improvement]
       increase: [wisdom, constitution, dexterity, charisma, intelligence, strength]
       spells: [sacred_flame, guidance, spare_the_dying, light, power_word_heal, sunburst, fire_storm, heal,
         harm, flame_strike, mass_cure_wounds, insect_plague, guardian_of_faith, death_ward,
@@ -20419,7 +20419,7 @@ definitions:
       spells_left: [thaumaturgy]
       divine_order: [protector]
     druid:
-      feat: [boon_of_dimensional_travel, ability_score_improvement]
+      feat: [ability_score_improvement]
       increase: [wisdom, constitution, dexterity, charisma, intelligence, strength]
       spells: [starry_wisp, poison_spray, guidance, spare_the_dying, shillelagh, foresight, sunburst,
         befuddlement, fire_storm, heal, cone_of_cold, mass_cure_wounds, insect_plague, wall_of_stone,
@@ -20430,16 +20430,16 @@ definitions:
       primal_order: [warden]
       land: [arid, polar, tropical, temperate]
     fighter:
-      feat: [boon_of_combat_prowess, ability_score_improvement]
+      feat: [ability_score_improvement]
       increase: [strength, constitution, wisdom, dexterity, charisma, intelligence]
       increase_by_dexterity: [dexterity, constitution, wisdom, charisma, intelligence, strength]
       fighting_style: [defense, great_weapon_fighting, two_weapon_fighting]
       fighting_style_by_dexterity: [defense, archery, two_weapon_fighting]
     monk:
-      feat: [boon_of_irresistible_offense, ability_score_improvement]
+      feat: [ability_score_improvement]
       increase: [dexterity, wisdom, constitution, charisma, intelligence, strength]
     paladin:
-      feat: [boon_of_truesight, ability_score_improvement]
+      feat: [ability_score_improvement]
       increase: [strength, charisma, constitution, wisdom, dexterity, intelligence]
       fighting_style: [defense, great_weapon_fighting, two_weapon_fighting]
       fighting_style_by_dexterity: [defense, archery, two_weapon_fighting]
@@ -20447,7 +20447,7 @@ definitions:
         cure_wounds, shield_of_faith, divine_smite, greater_restoration, revivify, daylight,
         protection_from_evil_and_good]
     ranger:
-      feat: [boon_of_dimensional_travel, ability_score_improvement]
+      feat: [ability_score_improvement]
       increase: [dexterity, wisdom, constitution, charisma, intelligence, strength]
       fighting_style: [defense, great_weapon_fighting, two_weapon_fighting]
       fighting_style_by_dexterity: [defense, archery, two_weapon_fighting]
@@ -20462,7 +20462,7 @@ definitions:
         intimidation, deception, acrobatics, history, arcana, medicine, nature, religion, animal_handling,
         sleight_of_hand, performance]
     rogue:
-      feat: [boon_of_the_night_spirit, ability_score_improvement]
+      feat: [ability_score_improvement]
       increase: [dexterity, constitution, wisdom, charisma, intelligence, strength]
       expertise: [sleight_of_hand, stealth, perception, acrobatics, investigation, deception, athletics,
         persuasion, insight, survival, intimidation, history, arcana, medicine, nature, religion,
@@ -20472,7 +20472,7 @@ definitions:
         intimidation, deception, acrobatics, history, arcana, medicine, nature, religion, animal_handling,
         sleight_of_hand, performance]
     sorcerer:
-      feat: [boon_of_dimensional_travel, ability_score_improvement]
+      feat: [ability_score_improvement]
       increase: [charisma, constitution, dexterity, wisdom, intelligence, strength]
       spells: [light, shocking_grasp, fire_bolt, ray_of_frost, chill_touch, acid_splash, poison_spray,
         true_strike, meteor_swarm, power_word_kill, sunburst, power_word_stun, finger_of_death, fire_storm,
@@ -20484,7 +20484,7 @@ definitions:
         ice_knife, ray_of_sickness, mage_armor, circle_of_death, stoneskin, polymorph, charm_monster,
         daylight, darkvision, alter_self, chromatic_orb, fog_cloud]
     warlock:
-      feat: [boon_of_fate, ability_score_improvement]
+      feat: [ability_score_improvement]
       increase: [charisma, constitution, dexterity, wisdom, intelligence, strength]
       spells: [eldritch_blast, chill_touch, poison_spray, true_strike, power_word_kill, foresight,
         power_word_stun, befuddlement, finger_of_death, hold_monster, blight, counterspell, fly, fear,
@@ -20498,7 +20498,7 @@ definitions:
         performance]
       spell_list: [wizard]
     wizard:
-      feat: [boon_of_spell_recall, ability_score_improvement]
+      feat: [ability_score_improvement]
       increase: [intelligence, constitution, dexterity, wisdom, charisma, strength]
       spells: [light, ray_of_frost, fire_bolt, shocking_grasp, chill_touch, acid_splash, poison_spray,
         true_strike, meteor_swarm, power_word_kill, foresight, sunburst, power_word_stun, befuddlement,
