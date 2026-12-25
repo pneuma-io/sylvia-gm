@@ -57617,8 +57617,8 @@ tools:
     - condition: actor == null or (actor.data.level >= 1 and actor.data.level <= 20)
       error: This traced proficiency mapping supports official character levels 1 through 20.
     - condition: actor == null or (actor.data.abilities[ability] >= 3 and actor.data.abilities[ability]
-        <= 20)
-      error: This traced character-creation modifier mapping supports ability scores 3 through 20.
+        <= 30)
+      error: This traced character-creation modifier mapping supports ability scores 3 through 30.
     - condition: actor_state == null or actor_state.memory_unaware != true or kind != 'ability_check'
         or skill != 'perception'
       error: Modify Memory leaves this subject unaware of surrounding stimuli.
@@ -61461,10 +61461,10 @@ tools:
         and second_actor.participant_id not in state.srd_summon_caster_ids)
       error: Use group Initiative to include an active summoned creature with its caster.
     - condition: first_actor.data.abilities.dexterity >= 3 and first_actor.data.abilities.dexterity <=
-        20
+        30
       error: The first Player Character requires an official-range Dexterity score.
     - condition: second_actor.data.abilities.dexterity >= 3 and second_actor.data.abilities.dexterity
-        <= 20
+        <= 30
       error: The second Player Character requires an official-range Dexterity score.
     effects:
     - call: read_srd_actor_foresight
@@ -86221,7 +86221,7 @@ tools:
           error: Ritual Adept requires reading the selected Wizard spell from its spellbook.
       - require:
           condition: _casting_character_data.abilities[_casting_ability] >= 3 and _casting_character_data.abilities[_casting_ability]
-            <= 20
+            <= 30
           error: The character needs a valid spellcasting ability score.
       - set:
           field: _casting_modifier
@@ -106698,7 +106698,7 @@ tools:
           error: Ritual Adept requires reading the selected Wizard spell from its spellbook.
       - require:
           condition: _casting_character_data.abilities[_casting_ability] >= 3 and _casting_character_data.abilities[_casting_ability]
-            <= 20
+            <= 30
           error: The character needs a valid spellcasting ability score.
       - set:
           field: _casting_modifier
@@ -118544,7 +118544,7 @@ tools:
           error: Ritual Adept requires reading the selected Wizard spell from its spellbook.
       - require:
           condition: _casting_character_data.abilities[_casting_ability] >= 3 and _casting_character_data.abilities[_casting_ability]
-            <= 20
+            <= 30
           error: The character needs a valid spellcasting ability score.
       - set:
           field: _casting_modifier
@@ -193296,7 +193296,7 @@ tools:
           error: Ritual Adept requires reading the selected Wizard spell from its spellbook.
       - require:
           condition: caster.data.abilities[_casting_ability] >= 3 and caster.data.abilities[_casting_ability]
-            <= 20
+            <= 30
           error: The character needs a valid spellcasting ability score.
       - set:
           field: _casting_modifier
@@ -302440,7 +302440,7 @@ tools:
           error: Ritual Adept requires reading the selected Wizard spell from its spellbook.
       - require:
           condition: _casting_character_data.abilities[_casting_ability] >= 3 and _casting_character_data.abilities[_casting_ability]
-            <= 20
+            <= 30
           error: The character needs a valid spellcasting ability score.
       - set:
           field: _casting_modifier
@@ -320314,7 +320314,7 @@ tools:
         error: The character steed needs its actual original casting ability; recast an older steed.
     - require:
         condition: caster_character.data.level >= 1 and caster_character.data.level <= 20 and caster_character.data.abilities[steed_state.created_casting_ability]
-          >= 3 and caster_character.data.abilities[steed_state.created_casting_ability] <= 20
+          >= 3 and caster_character.data.abilities[steed_state.created_casting_ability] <= 30
         error: The summoner needs its authoritative current level and casting ability score.
     - set:
         field: _steed_casting_modifier
@@ -327149,8 +327149,8 @@ tools:
     - condition: actor == null or (actor.data.level >= 1 and actor.data.level <= 20)
       error: This traced proficiency mapping supports official character levels 1 through 20.
     - condition: actor == null or (actor.data.abilities[ability] >= 3 and actor.data.abilities[ability]
-        <= 20)
-      error: This traced character-creation modifier mapping supports ability scores 3 through 20.
+        <= 30)
+      error: This traced character-creation modifier mapping supports ability scores 3 through 30.
     - condition: actor_state == null or actor_state.memory_unaware != true or kind != 'ability_check'
         or skill != 'perception'
       error: Modify Memory leaves this subject unaware of surrounding stimuli.

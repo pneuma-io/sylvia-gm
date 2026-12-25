@@ -9997,6 +9997,79 @@ fn fighter_of_level(level: i64) -> (J, J) {
     (fighter, state)
 }
 
+/// A level 20 Barbarian has Strength 24 from Primal Champion: a check with it adds 7. The rules
+/// refused every check with a score above 20.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_strength_of_24_makes_a_check() {
+    let (mut barbarian, state) = starter("barbarian", "mara");
+    barbarian["data"]["level"] = json!(20);
+    barbarian["data"]["classes"] = json!([{"id": "barbarian", "level": 20}]);
+    barbarian["data"]["abilities"]["strength"] = json!(24);
+    let result = play(json!({
+        "id": "strength-24-check", "covers": [],
+        "description": "A level 20 Barbarian forces a door.",
+        "initial_state": [{"key": "entities", "value": {"mara": state}}],
+        "participants": [barbarian], "rolls": rolled(20, &[10]),
+        "steps": [step("I force the door.", vec![skill_check("mara", "strength", "athletics")], json!([
+            committed(0),
+            {"subject": "tool_results", "path": [0, "result", "result", "context", "_ability_modifier"], "equals": 7}
+        ]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A level 19 Bard whose Epic Boon raised Charisma to 21 casts, by `cast`. The save is against 19
+/// (8 + 6 + 5): the wolf's 17 + 1 fails. The rules refused every spell with a score above 20.
+fn a_charisma_of_21_casts(id: &str, cast: Vec<J>) {
+    let (mut bard, bard_state) = rift_member(0, "neri", None);
+    bard["data"]["level"] = json!(19);
+    bard["data"]["classes"] = json!([{"id": "bard", "level": 19}]);
+    bard["data"]["abilities"]["charisma"] = json!(21);
+    let mut replies = vec![
+        wolf(),
+        tool(
+            "start_combat_encounter_entities",
+            json!({
+            "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+            "second_surprised": false, "tie_winner": "first",
+            "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                         body("wolf-1", [10.0, 0.0, 0.0], "beast")])]}),
+        ),
+    ];
+    let last = replies.len() + cast.len() - 1;
+    replies.extend(cast);
+    let result = play(json!({
+        "id": id, "covers": [],
+        "description": "A level 19 Bard with Charisma 21 casts Dissonant Whispers.",
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [rolled(20, &[15, 5, 17]), rolled(6, &[2, 3, 4])].concat(),
+        "steps": [step("I whisper the wolf's doom at it.", replies, json!([
+            committed(last),
+            {"subject": "state", "path": [ENTITIES, "wolf-1", "hp"], "equals": 2}
+        ]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_charisma_of_21_casts_in_two_steps() {
+    a_charisma_of_21_casts("charisma-21-begins", whispers_cast());
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_charisma_of_21_casts_in_one_step() {
+    let cast = tool(
+        "cast_spell",
+        json!({"spell": "dissonant_whispers", "caster": "neri", "caster_state": "neri",
+               "slot_resource": "spell_slot_1", "verbal_component_available": true, "target": "wolf-1"}),
+    );
+    a_charisma_of_21_casts("charisma-21-one-step", vec![cast]);
+}
+
 /// Bram, his turn first, 5 ft from the sturdy wolf.
 fn bram_meets_the_wolf() -> Vec<J> {
     vec![
