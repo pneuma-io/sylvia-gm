@@ -99,6 +99,24 @@ impl EffectKind {
     pub fn parse(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|kind| kind.name() == name)
     }
+
+    /// Whether a run that only reads (a deterministic preflight) may run it.
+    pub fn runs_in_preflight(self) -> bool {
+        use EffectKind as E;
+        matches!(
+            self,
+            E::Set
+                | E::Require
+                | E::Call
+                | E::Condition
+                | E::ForEach
+                | E::Sort
+                | E::ListPush
+                | E::ListPop
+                | E::TableLookup
+                | E::SpatialQuery
+        )
+    }
 }
 
 const EFFECT_NAMES: [&str; EffectKind::ALL.len()] = {

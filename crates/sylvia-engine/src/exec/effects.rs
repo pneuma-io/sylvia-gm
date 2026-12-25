@@ -12,24 +12,6 @@ use crate::expr::value::{Dict, Value};
 use crate::expr::EvalError;
 use crate::ruleset::schema_validator::EffectKind;
 
-/// Whether a deterministic preflight may run the effect.
-fn runs_in_preflight(kind: EffectKind) -> bool {
-    use EffectKind as E;
-    matches!(
-        kind,
-        E::Set
-            | E::Require
-            | E::Call
-            | E::Condition
-            | E::ForEach
-            | E::Sort
-            | E::ListPush
-            | E::ListPop
-            | E::TableLookup
-            | E::SpatialQuery
-    )
-}
-
 /// Runs each effect in turn.
 pub fn execute_effects(
     effects: &Value,
@@ -103,7 +85,7 @@ pub(crate) fn execute_effect(
             Err(error) => return Err(ExecError::from(error).in_effect(name)),
         }
     }
-    if ctx.budget.preflight_only && !runs_in_preflight(effect_type) {
+    if ctx.budget.preflight_only && !effect_type.runs_in_preflight() {
         return Err(ExecError::effect(name, "This effect is unavailable during a deterministic preflight"));
     }
     use EffectKind as E;
