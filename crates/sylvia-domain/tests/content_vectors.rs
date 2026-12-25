@@ -132,12 +132,13 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "package_runtime",
-            "be830784d93887c6944dcdf12ef821ebe53fa36d7f2c29a439f36121c23a2785",
+            "9f89c5e849c444f7552e9aca2dd85534625ab7bdb400e1fe6b89ca9de76141c6",
             "VD11: a runtime may declare action_guarantees (#291); VD16: the play_effect step (#917); \
              VD18: a runtime may declare character_building (#1158); VD19: state kinds and a parameter's kind (#1152); \
              VD20: a precondition's reason (#1152); \
              VD21: resources and what a tool spends (#1152); VD22: when a payment applies, a list of refills (#1152); \
-             VD23: the turn starts (#1152); VD24: a tool may say it costs nothing (#1152)",
+             VD23: the turn starts (#1152); VD24: a tool may say it costs nothing (#1152); \
+             a rule asked first (docs/rust-port/differences/a-rule-can-be-asked-first.md)",
         ),
         (
             "package_archive",
@@ -159,14 +160,15 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "ruleset_source",
-            "fa1e5aab6f6fea4006d4e2f532d09b123722247d58c33b1a74a45887b6f74e61",
+            "ffa0407e411311d5266da7185a2879eafd8be328eeff2315bc28ec77338edec3",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
              VD16: the play_effect step (#917); VD17: the effects section (#917); VD19: state kinds and a parameter's kind (#1152); \
              VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
              VD21: resources and what a tool spends (#1152); VD22: when a payment applies, a list of refills (#1152); \
              VD23: a source may declare the action guarantees, among them the turn starts (#1152); \
              VD24: a tool may say it costs nothing (#1152); \
-             what a version changes for the player (docs/rust-port/differences/update-says-what-changes.md)",
+             what a version changes for the player (docs/rust-port/differences/update-says-what-changes.md); \
+             a rule asked first (docs/rust-port/differences/a-rule-can-be-asked-first.md)",
         ),
     ];
     for (name, expected) in hashes {
