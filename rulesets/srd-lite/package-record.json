@@ -57916,15 +57916,9 @@
       "name": "prepare_srd_coordinate_opportunity",
       "state_predicates": [
         {
-          "equals": true,
-          "key": "state.pending_srd_movement.full_intent_validated",
-          "namespace": "sylvia.srd-lite.bg3"
-        },
-        {
-          "equals": "resume",
+          "equals": "selection",
           "key": "state.pending_srd_movement.stage",
-          "namespace": "sylvia.srd-lite.bg3",
-          "negated": true
+          "namespace": "sylvia.srd-lite.bg3"
         }
       ],
       "turn_statuses": [

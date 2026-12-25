@@ -64842,8 +64842,9 @@ tools:
     - condition: actor_state.form_statistics_replaced != true and actor_state.form_cloud != true
       error: Use the actual transformed form's source-defined attacks and anatomy.
     effects:
-    - condition: lasting_state.pending_srd_movement != null and lasting_state.pending_srd_movement.stage
-        == 'attack' and lasting_state.pending_srd_movement.selected_reactor == _actor_state_id
+    - condition: lasting_state.pending_srd_movement != null and (lasting_state.pending_srd_movement.stage
+        == 'selection' or lasting_state.pending_srd_movement.stage == 'attack') and lasting_state.pending_srd_movement.selected_reactor
+        == _actor_state_id
       on_true:
       - set:
           field: lasting_state.pending_srd_movement.stage
@@ -67160,8 +67161,9 @@ tools:
         combat.disengaged_actor != _target_state_id
       error: The creature cannot make this Opportunity Attack.
     effects:
-    - condition: lasting_state.pending_srd_movement != null and lasting_state.pending_srd_movement.stage
-        == 'attack' and lasting_state.pending_srd_movement.selected_reactor == _actor_state_id
+    - condition: lasting_state.pending_srd_movement != null and (lasting_state.pending_srd_movement.stage
+        == 'selection' or lasting_state.pending_srd_movement.stage == 'attack') and lasting_state.pending_srd_movement.selected_reactor
+        == _actor_state_id
       on_true:
       - set:
           field: lasting_state.pending_srd_movement.stage
@@ -369123,8 +369125,8 @@ tools:
       rolled, call it again to choose another weapon or to decline.
     effects:
     - require:
-        condition: lasting_state.pending_srd_movement != null and (lasting_state.pending_srd_movement.stage
-          == 'selection' or lasting_state.pending_srd_movement.stage == 'attack')
+        condition: lasting_state.pending_srd_movement != null and lasting_state.pending_srd_movement.stage
+          == 'selection'
         error: No coordinate movement Reaction choice is pending.
     - require:
         condition: lasting_state.pending_srd_movement.actor == _provoking_state_id and lasting_state.pending_srd_movement.turn_sequence
@@ -369189,7 +369191,7 @@ tools:
         export_context: '*'
       - set:
           field: lasting_state.pending_srd_movement.stage
-          value: '''attack'''
+          value: '''selection'''
       - set:
           field: _opportunity_status
           value: '''Native Opportunity Attack prepared'''
