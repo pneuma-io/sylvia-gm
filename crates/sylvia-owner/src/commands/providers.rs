@@ -3,9 +3,9 @@
 //! parameters, which it checks.
 
 use super::provider_config::{
-    catalog_model_info, config_error, config_path, explicit_effort, explicit_speed, with_sources,
+    catalog_model_info, config_error, config_path, explicit_effort, explicit_speed, setting, with_sources,
 };
-use crate::commands::params::{field, params, protocol, rejected, resolve_strict};
+use crate::commands::params::{params, protocol, rejected, resolve_strict};
 use crate::dispatch_types::DispatchContext;
 use std::path::PathBuf;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
@@ -51,20 +51,20 @@ pub(crate) async fn handle_discover_provider_models(
     let env = Environment::current();
     let sources = ConfigSources { default_config: &default_config, seal: &PlatformSeal, env: &env };
     let mut request = Discover {
-        provider_id: field(params, "provider_id")?,
-        preset_id: field(params, "preset_id")?,
-        base_url: field(params, "base_url")?,
-        credential: field(params, "credential")?,
-        headers: field(params, "headers")?,
-        query: field(params, "query")?,
+        provider_id: setting(params, "provider_id")?,
+        preset_id: setting(params, "preset_id")?,
+        base_url: setting(params, "base_url")?,
+        credential: setting(params, "credential")?,
+        headers: setting(params, "headers")?,
+        query: setting(params, "query")?,
         ..Discover::default()
     };
     // Only a missing key takes the default offset and limit.
     if params.contains_key("offset") {
-        request.offset = field(params, "offset")?;
+        request.offset = setting(params, "offset")?;
     }
     if params.contains_key("limit") {
-        request.limit = field(params, "limit")?;
+        request.limit = setting(params, "limit")?;
     }
     let path = config_path(ctx);
     let found =
@@ -83,13 +83,13 @@ pub(crate) async fn handle_validate_provider_model(
     let env = Environment::current();
     let sources = ConfigSources { default_config: &default_config, seal: &PlatformSeal, env: &env };
     let request = Validate {
-        provider_id: field(params, "provider_id")?,
-        preset_id: field(params, "preset_id")?,
-        base_url: field(params, "base_url")?,
-        credential: field(params, "credential")?,
-        model_id: field(params, "model_id")?,
-        transport: field(params, "transport")?,
-        headers: field(params, "headers")?,
+        provider_id: setting(params, "provider_id")?,
+        preset_id: setting(params, "preset_id")?,
+        base_url: setting(params, "base_url")?,
+        credential: setting(params, "credential")?,
+        model_id: setting(params, "model_id")?,
+        transport: setting(params, "transport")?,
+        headers: setting(params, "headers")?,
     };
     let path = config_path(ctx);
     let report = validate_provider_model(sources, &path, &request, network_clients().as_ref())
@@ -105,30 +105,30 @@ pub(crate) async fn handle_save_provider_settings(
 ) -> CodedResult<Json> {
     let providers = &ctx.providers;
     let request = SaveProvider {
-        provider_id: field(params, "provider_id")?,
-        preset_id: field(params, "preset_id")?,
-        display_name: field(params, "display_name")?,
-        base_url: field(params, "base_url")?,
-        credential: field(params, "credential")?,
-        model_id: field(params, "model_id")?,
-        model_name: field(params, "model_name")?,
-        context_window: field(params, "context_window")?,
-        max_output_tokens: field(params, "max_output_tokens")?,
-        declared_max_output_tokens: field(params, "declared_max_output_tokens")?,
-        builder_output_tokens: field(params, "builder_output_tokens")?,
-        declared_context_window: field(params, "declared_context_window")?,
-        declared_context_source: field(params, "declared_context_source")?,
-        runtime_context_window: field(params, "runtime_context_window")?,
-        runtime_context_source: field(params, "runtime_context_source")?,
-        configured_context_window: field(params, "configured_context_window")?,
-        context_observed_at: field(params, "context_observed_at")?,
-        declared_context_observed_at: field(params, "declared_context_observed_at")?,
-        runtime_context_observed_at: field(params, "runtime_context_observed_at")?,
-        configured_context_observed_at: field(params, "configured_context_observed_at")?,
-        transport: field(params, "transport")?,
-        headers: field(params, "headers")?,
-        supports_streaming: field(params, "supports_streaming")?,
-        supports_tools: field(params, "supports_tools")?,
+        provider_id: setting(params, "provider_id")?,
+        preset_id: setting(params, "preset_id")?,
+        display_name: setting(params, "display_name")?,
+        base_url: setting(params, "base_url")?,
+        credential: setting(params, "credential")?,
+        model_id: setting(params, "model_id")?,
+        model_name: setting(params, "model_name")?,
+        context_window: setting(params, "context_window")?,
+        max_output_tokens: setting(params, "max_output_tokens")?,
+        declared_max_output_tokens: setting(params, "declared_max_output_tokens")?,
+        builder_output_tokens: setting(params, "builder_output_tokens")?,
+        declared_context_window: setting(params, "declared_context_window")?,
+        declared_context_source: setting(params, "declared_context_source")?,
+        runtime_context_window: setting(params, "runtime_context_window")?,
+        runtime_context_source: setting(params, "runtime_context_source")?,
+        configured_context_window: setting(params, "configured_context_window")?,
+        context_observed_at: setting(params, "context_observed_at")?,
+        declared_context_observed_at: setting(params, "declared_context_observed_at")?,
+        runtime_context_observed_at: setting(params, "runtime_context_observed_at")?,
+        configured_context_observed_at: setting(params, "configured_context_observed_at")?,
+        transport: setting(params, "transport")?,
+        headers: setting(params, "headers")?,
+        supports_streaming: setting(params, "supports_streaming")?,
+        supports_tools: setting(params, "supports_tools")?,
         ..SaveProvider::default()
     };
     let path = config_path(ctx);
@@ -143,7 +143,7 @@ pub(crate) async fn handle_remove_provider_settings(
     params: &JsonMap,
 ) -> CodedResult<Json> {
     let providers = &ctx.providers;
-    let provider_id = field(params, "provider_id")?;
+    let provider_id = setting(params, "provider_id")?;
     let path = config_path(ctx);
     with_sources(|sources| remove_provider_settings(sources, &path, &provider_id))?;
     providers.reload().await?;
@@ -153,7 +153,7 @@ pub(crate) async fn handle_remove_provider_settings(
 }
 
 pub(crate) async fn handle_set_default_model(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let (provider_id, model_id) = (field(params, "provider_id")?, field(params, "model_id")?);
+    let (provider_id, model_id) = (setting(params, "provider_id")?, setting(params, "model_id")?);
     let path = config_path(ctx);
     reply(&with_sources(|sources| set_default_model_settings(sources, &path, &provider_id, &model_id))?)
 }
@@ -162,7 +162,7 @@ pub(crate) async fn handle_set_default_model(ctx: &DispatchContext, params: &Jso
 /// chats are untouched.
 pub(crate) async fn handle_set_chat_defaults(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
     let path = config_path(ctx);
-    let (provider_id, model_id) = (field(params, "provider_id")?, field(params, "model_id")?);
+    let (provider_id, model_id) = (setting(params, "provider_id")?, setting(params, "model_id")?);
     let selection =
         with_sources(|sources| require_configured_model(sources, &path, &provider_id, &model_id))?;
     let text = |key: &str| selection.get_str(key).and_then(Data::as_str).unwrap_or_default().to_owned();
@@ -304,7 +304,7 @@ pub(crate) async fn handle_open_provider_setup(
     _ctx: &DispatchContext,
     params: &JsonMap,
 ) -> CodedResult<Json> {
-    let preset_id = field(params, "preset_id")?;
+    let preset_id = setting(params, "preset_id")?;
     let opened = tokio::task::spawn_blocking(move || {
         sylvia_provider::config::provider_settings::open_provider_setup(&preset_id)
     })

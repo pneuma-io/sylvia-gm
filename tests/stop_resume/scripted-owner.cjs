@@ -258,6 +258,15 @@ class ScriptedOwner {
           allowed_placements: ['docked', 'floating', 'window'], actions: [], data: { characters: [] } }] };
     },
     action_sequence: () => null,
+    // No campaign here has a ready-made portrait.
+    campaign_portraits: ({ campaignId }) => ({ campaign_id: campaignId, actors: {}, speakers: {}, art: {} }),
+    portrait_image: ({ artId }) => ({ art_id: artId, image: null }),
+    // Every check reports a change, so the page reads everything on every poll; these journeys
+    // are about stopping and retrying, not about which reads a change reaches.
+    display_changes: function () {
+      this.changeChecks = (this.changeChecks || 0) + 1;
+      return { epoch: 1, messages: this.changeChecks, campaign: this.changeChecks, gated: 0, held: false, live: {} };
+    },
     session_history_page: function ({ sessionId }) {
       const c = this.#session(sessionId);
       const messages = c.messages.map((message, index) => ({ session_id: c.session_id, sequence: index + 1,
@@ -284,6 +293,16 @@ class ScriptedOwner {
       // The owner withdraws the Retry offer while a reply for the interrupted turn is running.
       const offered = c.interruption && c.attempt?.status !== 'working';
       return offered ? [...talk, this.#retryProjection(c)] : talk;
+    },
+    // The page read for a page that keeps what it has. These campaigns have no tool cards
+    // and no speaker labels, so a kept page is never stale and has no buttons to check again.
+    player_projection_update: function ({ campaignId, afterSequence }) {
+      const c = this.#byCampaign(campaignId);
+      const items = this.#handlers.player_projection_page.call(this, { campaignId, afterSequence });
+      const newest = c.canonical.reduce((top, event) => Math.max(top, event.sequence), 0);
+      const shown = items.filter(item => Number.isInteger(item.sequence)).map(item => item.sequence);
+      const through = afterSequence == null ? newest : Math.max(afterSequence, ...shown);
+      return { items, through, key: 'scripted', cards: [] };
     },
     submit_session_input: async function (args) {
       const c = this.#session(args.sessionId);

@@ -8,6 +8,7 @@
 use serde_json::{json, Value};
 use std::io::{BufRead, Write};
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::Mutex;
 use sylvia_base::json::{self, Dump};
 use sylvia_base::Json;
@@ -18,7 +19,7 @@ use sylvia_provider::context_mode::{set_ledger_request, with_ledger_request_scop
 use sylvia_provider::hooks::{HookContext, ProviderHook};
 use sylvia_provider::provider::BoxFuture;
 use sylvia_provider::runtime_process::resolve_path;
-use sylvia_provider::types::{transport, ModelInfo, ProviderResponse, ProviderStreamChunk};
+use sylvia_provider::types::{transport, ModelInfo, ProviderResponse, ProviderStreamChunk, RetryConfig};
 use sylvia_provider::{Provider, ProviderRequest};
 
 fn vectors() -> Value {
@@ -265,7 +266,14 @@ async fn play(case: &Value, now: &str) -> Played {
     let environment = Environment::of(&[("SYLVIA_CHATGPT_THREAD", case["thread"].as_str().unwrap())]);
     let clock = now.to_owned();
     let provider = ChatGPTProvider::new(&home, model, Some(&executable), &environment)
-        .with_clock(Box::new(move || clock.clone()));
+        .with_clock(Box::new(move || clock.clone()))
+        // These vectors pin one attempt per request; the retries of a fresh runtime are
+        // `chatgpt_retry`'s.
+        .with_retries(
+            RetryConfig { max_retries: 0, ..RetryConfig::default() },
+            Arc::new(|| Box::pin(async { false })),
+            Arc::new(|_| Box::pin(async {})),
+        );
     let recorder = std::sync::Arc::new(Recorder::default());
     provider.hooks().unwrap().register(recorder.clone());
     let tools: Vec<Json> = serde_json::from_value(json!([
@@ -451,6 +459,84 @@ async fn prose_cases(now: &str) {
     println!("case prose-differs-is-fresh ... ok");
 }
 
+fn warnings() -> &'static Mutex<Vec<String>> {
+    static WARNINGS: std::sync::OnceLock<Mutex<Vec<String>>> = std::sync::OnceLock::new();
+    WARNINGS.get_or_init(|| {
+        sylvia_provider::log::set_warning_sink(std::sync::Arc::new(|code: &str| {
+            warnings().lock().unwrap().push(code.to_owned());
+        }));
+        Mutex::default()
+    })
+}
+
+/// A tool result Codex would still cut is sent whole, and the Audit and the runtime log record
+/// it once, on the request that first sends it; one Codex keeps is not recorded.
+async fn large_results(now: &str) {
+    for (bytes, recorded) in [(600_000_usize, false), (600_001, true)] {
+        let name = format!("large-result-{bytes}");
+        let before = warnings().lock().unwrap().len();
+        let answered = json!([
+            {"role": "system", "content": "You are the GM."},
+            {"role": "user", "content": "I roll."},
+            {"role": "assistant", "content": null, "tool_calls": [
+                {"id": "call_1", "type": "function", "function": {"name": "roll", "arguments": "{\"n\": 1}"}}]},
+            {"role": "tool", "tool_call_id": "call_1", "content": "x".repeat(bytes)},
+        ]);
+        // The player's next request carries the same result again, after the GM's narration.
+        let mut next = answered.as_array().unwrap().clone();
+        next.push(json!({"role": "assistant", "content": "The die lands."}));
+        next.push(json!({"role": "user", "content": "Again."}));
+        let fresh_turn = |turn: &str| {
+            vec![
+                json!({"method": "account/read", "result": {"account": {"type": "chatgpt", "planType": "plus"}}}),
+                json!({"method": "thread/start", "result": {"thread": {"id": "th1"}, "model": "gpt-6-sol"}}),
+                json!({"method": "thread/inject_items", "result": {}}),
+                prose_turn(turn, "The die lands.", 0),
+            ]
+        };
+        let steps = [fresh_turn("tu1"), fresh_turn("tu2")].concat();
+        let case = json!({
+            "name": name, "thread": "fresh",
+            "steps": steps,
+            "requests": [
+                {"marked": null, "timeout": 20, "options": {}, "messages": answered},
+                {"marked": null, "timeout": 20, "options": {}, "messages": next},
+            ],
+        });
+        let played = play(&case, now).await;
+        for result in &played.results {
+            assert_eq!(result["error"], Value::Null, "{name}");
+        }
+        let sent: Vec<usize> = played
+            .log
+            .iter()
+            .filter(|line| line["method"] == json!("thread/inject_items"))
+            .flat_map(|line| line["params"]["items"].as_array().cloned().unwrap_or_default())
+            .filter(|item| item["type"] == json!("function_call_output"))
+            .map(|item| item["output"].as_str().map_or(0, str::len))
+            .collect();
+        assert_eq!(sent, [bytes, bytes], "{name}: the result is sent whole, with each request");
+        let records: Vec<Value> = played
+            .audits
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|event| event.pointer("/request/method") == Some(&json!("codex/result_over_limit")))
+            .map(|event| event["request"]["params"].clone())
+            .collect();
+        let expected = if recorded {
+            vec![json!({"tool": "roll", "bytes": bytes, "limit_tokens": 125_000})]
+        } else {
+            Vec::new()
+        };
+        assert_eq!(records, expected, "{name}");
+        let logged = warnings().lock().unwrap()[before..].to_vec();
+        let expected: Vec<&str> = if recorded { vec!["provider_result_over_limit"] } else { Vec::new() };
+        assert_eq!(logged, expected, "{name}: runtime log");
+        println!("case {name} ... ok");
+    }
+}
+
 fn main() {
     let arguments: Vec<String> = std::env::args().collect();
     if arguments.get(1).map(String::as_str) == Some("app-server") {
@@ -472,6 +558,7 @@ fn main() {
     }
     if only.is_none() {
         runtime.block_on(prose_cases(&now));
+        runtime.block_on(large_results(&now));
     }
     println!("\ntest result: ok. ChatGPTProvider matches Python");
 }

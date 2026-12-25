@@ -8,7 +8,7 @@ use crate::package_runtime::{parse_runtime, validate_runtime_declaration, Packag
 use crate::player_actions::{PlayerControls, SpatialOperation};
 use crate::result_cards::{project_activity_label, project_result_card};
 use std::cell::Cell;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, OnceLock};
 use sylvia_base::yaml::Data;
 use sylvia_base::{Json, JsonMap};
@@ -19,7 +19,8 @@ use sylvia_engine::dice::Dice;
 use sylvia_engine::exec::bridge::{json_safe, mutable_json, nested_get};
 use sylvia_engine::exec::context::{deep_copy, ChoiceControl, NestedMode, ProcedureExecutor};
 use sylvia_engine::exec::procedures::ExecProcedure;
-use sylvia_engine::exec::tool::{prepare_tool_context, Prepared};
+use sylvia_engine::exec::spending::{Cost, Ledger};
+use sylvia_engine::exec::tool::{prepare_tool_context, reads_open, Prepared, ToolResult};
 use sylvia_engine::exec::ExecutionContext;
 use sylvia_engine::exec::{
     execute_tool, Combat, ExecError, ExecTool, MemoryStateBridge, StateBridge, ToolHost,
@@ -70,6 +71,7 @@ pub(crate) struct PackageHost {
     ruleset_config: Value,
     definitions: Value,
     procedures: Vec<ExecProcedure>,
+    ledger: Option<Ledger>,
 }
 
 impl PackageHost {
@@ -101,12 +103,13 @@ impl PackageHost {
                     _ => None,
                 })
                 .collect(),
+            ledger: Ledger::read(runtime),
         }
     }
 
     /// One host per parsed runtime, for the 16 most recently used runtimes. The host is
     /// immutable, so sharing it cannot change a result.
-    fn shared(runtime: &Arc<RuntimeTables>) -> Arc<Self> {
+    pub(crate) fn shared(runtime: &Arc<RuntimeTables>) -> Arc<Self> {
         type Entries = Vec<(Arc<RuntimeTables>, Arc<PackageHost>)>;
         static HOSTS: OnceLock<Mutex<Entries>> = OnceLock::new();
         let hosts = HOSTS.get_or_init(|| Mutex::new(Vec::new()));
@@ -138,6 +141,9 @@ impl ToolHost for PackageHost {
     }
     fn procedures(&self) -> &[ExecProcedure] {
         &self.procedures
+    }
+    fn ledger(&self) -> Option<&Ledger> {
+        self.ledger.as_ref()
     }
     /// Nested calls: a declared tool's state-bound parameters are bound, keeping the arguments the
     /// Ruleset passed explicitly.
@@ -199,25 +205,80 @@ pub(crate) fn runtime_parameters(
     Ok(bound)
 }
 
-/// Bounded model-safe text saying a chosen ID has no saved game state.
-fn unknown_reference_reason(references: &[String]) -> String {
-    // A match of `[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}`, whole.
-    let safe = |reference: &str| {
-        let mut chars = reference.chars();
-        chars.next().is_some_and(|c| c.is_ascii_alphanumeric())
-            && reference.chars().count() <= 64
-            && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | ':' | '-'))
-    };
-    let named: Vec<&str> = references.iter().map(String::as_str).filter(|r| safe(r)).take(3).collect();
+/// Whether `text` may be repeated to the model: a match of `[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}`,
+/// whole.
+fn model_safe(text: &str) -> bool {
+    let mut chars = text.chars();
+    chars.next().is_some_and(|c| c.is_ascii_alphanumeric())
+        && text.chars().count() <= 64
+        && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | ':' | '-'))
+}
+
+/// Bounded model-safe text saying a chosen ID has no saved game state, naming the model's own
+/// inputs that chose it (`inputs`).
+fn unknown_reference_reason(references: &[String], inputs: &[String]) -> String {
+    let named: Vec<&str> = references.iter().map(String::as_str).filter(|r| model_safe(r)).take(3).collect();
     let opening = if !named.is_empty() && named.len() == references.len() {
         let subject = named.iter().map(|r| format!("'{r}'")).collect::<Vec<_>>().join(", ");
         format!("This campaign has no saved game statistics for {subject}.")
     } else {
         "This campaign has no saved game statistics for a chosen target.".to_owned()
     };
-    format!(
+    let mut reason = format!(
         "{opening} This action only works on creatures and objects in the campaign's game state. Choose one that is listed there, add the missing one first if a tool for that is offered, or narrate the outcome without this action."
-    )
+    );
+    let fields: Vec<String> = inputs.iter().map(|input| format!("input '{input}'")).collect();
+    match fields.as_slice() {
+        [] => {}
+        [one] => reason.push_str(&format!(" Check {one}.")),
+        [rest @ .., last] => reason.push_str(&format!(" Check {} and {last}.", rest.join(", "))),
+    }
+    reason
+}
+
+/// The tool's own parameters, in order, whose argument from the model (`argument` gives it by
+/// name) is one of `references` or is a list holding one: at most three, each model-safe. An input
+/// the model does not choose (`model_inputs` leaves out derived and hidden ones) is never named.
+fn unknown_reference_inputs<'a>(
+    tool: &ExecTool,
+    model_inputs: &[String],
+    argument: impl Fn(&str) -> Option<&'a Json>,
+    references: &[String],
+) -> Vec<String> {
+    let unknown = |value: &Json| value.as_str().is_some_and(|id| references.iter().any(|r| r == id));
+    let mut inputs: Vec<String> = Vec::new();
+    for parameter in &tool.parameters {
+        let name = parameter.name.to_str();
+        if inputs.len() == 3 || inputs.contains(&name) || !model_safe(&name) || !model_inputs.contains(&name)
+        {
+            continue;
+        }
+        let chose = match argument(&name) {
+            Some(Json::Array(items)) => items.iter().any(unknown),
+            Some(value) => unknown(value),
+            None => false,
+        };
+        if chose {
+            inputs.push(name);
+        }
+    }
+    inputs
+}
+
+/// The inputs `declaration` has the model choose: its schema's properties that are neither
+/// derived nor hidden from the model.
+fn model_chosen_inputs(declaration: &ToolDeclaration) -> Vec<String> {
+    let Some(properties) = declaration.input_schema.get("properties").and_then(Json::as_object) else {
+        return Vec::new();
+    };
+    properties
+        .iter()
+        .filter(|(_, schema)| {
+            schema.get("x-sylvia-gm-derived").is_none_or(Json::is_null)
+                && schema.get("x-sylvia-gm-model-hidden") != Some(&Json::Bool(true))
+        })
+        .map(|(name, _)| name.clone())
+        .collect()
 }
 
 fn dict_of(map: &JsonMap) -> Dict {
@@ -239,6 +300,8 @@ struct Inner {
     package_version: String,
     package_sha256: String,
     tool_name: String,
+    /// The declaration's inputs the model chooses (`model_chosen_inputs`).
+    model_inputs: Vec<String>,
     runtime: Arc<RuntimeTables>,
     host: OnceLock<Arc<PackageHost>>,
     /// The runtime's `action_guarantees`, read on first use.
@@ -286,10 +349,18 @@ pub fn materialize_package_mechanic(
         package_version: package_version.to_owned(),
         package_sha256: package_sha256.to_owned(),
         tool_name: declaration.name.clone(),
+        model_inputs: model_chosen_inputs(declaration),
         runtime,
         host: OnceLock::new(),
         guarantees: OnceLock::new(),
     })))
+}
+
+/// A runtime's `action_guarantees`, if it declares any. Package admission validated the section,
+/// so a section that doesn't parse is treated as absent.
+pub(crate) fn runtime_guarantees(runtime: &RuntimeTables) -> Option<ActionGuarantees> {
+    let section = runtime.section("action_guarantees").filter(|section| !matches!(section, Data::None))?;
+    ActionGuarantees::parse(section, runtime.authored_tools()).ok()
 }
 
 impl PackageMechanic {
@@ -311,19 +382,7 @@ impl PackageMechanic {
     /// section, so a section that doesn't parse is treated as absent.
     pub(crate) fn guarantees(&self) -> Option<Arc<ActionGuarantees>> {
         let inner = &*self.0;
-        inner
-            .guarantees
-            .get_or_init(|| {
-                let ruleset = Data::Dict(inner.runtime.ruleset.clone());
-                let section =
-                    ruleset.get_str("action_guarantees").filter(|section| !matches!(section, Data::None))?;
-                let tools = match ruleset.get_str("tools") {
-                    Some(Data::Dict(pairs)) => pairs.clone(),
-                    _ => Vec::new(),
-                };
-                ActionGuarantees::parse(section, &tools).ok().map(Arc::new)
-            })
-            .clone()
+        inner.guarantees.get_or_init(|| runtime_guarantees(&inner.runtime).map(Arc::new)).clone()
     }
 
     /// Run one tool of this runtime once against `context`. `name` is the declared tool for an
@@ -428,7 +487,13 @@ impl PackageMechanic {
             if kind == Some("parameter_validation") && !result.unknown_references.is_empty() {
                 // The model chose a target the campaign holds no game state for: a refusal it
                 // can act on, not a Ruleset defect.
-                return Err(rejected(&unknown_reference_reason(&result.unknown_references), &[]));
+                let inputs = unknown_reference_inputs(
+                    tool,
+                    &inner.model_inputs,
+                    |name| context.parameters.get(name),
+                    &result.unknown_references,
+                );
+                return Err(rejected(&unknown_reference_reason(&result.unknown_references, &inputs), &[]));
             }
             let cause = result.error.clone().filter(|e| !e.is_empty());
             return Err(MechanicFailure::package_runtime(
@@ -493,6 +558,9 @@ impl PackageMechanic {
         }
         if let Some(presentation) = bridge.spatial().shot_presentation() {
             safe_result.insert("shot_effects".into(), Json::Object(presentation));
+        }
+        if let Some(presentation) = bridge.spatial().effect_presentation(&safe_result["context"]) {
+            safe_result.insert("effects".into(), serde_json::to_value(presentation).expect("plain data"));
         }
         let metadata = match crate::package_runtime::tool_metadata_of(&inner.runtime, name) {
             Ok(metadata) => metadata,
@@ -649,6 +717,9 @@ impl StateBridge for PlayerViewBridge {
     fn entity_exists(&self, entity_id: &str) -> bool {
         self.inner.entity_exists(entity_id)
     }
+    fn entity_ids(&self) -> Vec<String> {
+        self.inner.entity_ids()
+    }
     fn get_entity(&self, entity_id: &str) -> Result<Value, ExecError> {
         player_known(&self.inner.get_entity(entity_id)?)
     }
@@ -771,6 +842,13 @@ impl StateBridge for PlayerViewBridge {
         *self.inner.spatial_mut() = spatial;
         result
     }
+
+    fn record_effect(&mut self, request: &Value, params: &[(String, String)]) -> Result<(), ExecError> {
+        let mut spatial = std::mem::take(self.inner.spatial_mut());
+        let result = spatial.record_effect(request, params, |path| self.player_scene(path));
+        *self.inner.spatial_mut() = spatial;
+        result
+    }
 }
 
 impl PlayerViewBridge {
@@ -865,6 +943,7 @@ fn player_preflight(
     parameters: &Dict,
     bridge: &mut (dyn StateBridge + 'static),
     player_view: bool,
+    open: &BTreeSet<String>,
 ) -> Control<(Dict, Value)> {
     let budget = ExecutionBudget { preflight_only: true, ..ExecutionBudget::default() };
     let mut dice = Dice::new();
@@ -874,6 +953,10 @@ fn player_preflight(
     for name in &policy.preflight {
         let target = host.tool(name).ok_or(ControlError::Other)?;
         let names: Vec<String> = target.parameters.iter().map(|parameter| parameter.name.to_str()).collect();
+        // A preflight that takes an input still to pick runs on the pick.
+        if names.iter().any(|name| open.contains(name) && !parameters.contains_key(name)) {
+            continue;
+        }
         let values: Dict = parameters
             .iter()
             .filter(|(key, _)| names.contains(key))
@@ -1007,28 +1090,84 @@ pub fn materialize_player_action_previewer(
     Ok(PlayerActionPreviewer(Arc::new(ControlInner::new(package_id, declaration, runtime_bytes)?)))
 }
 
+/// The owner's answer for one control and the inputs given: why it can't be done now, if it
+/// can't, and its declared cost as the player is told it (empty when the tool declares none).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PlayerDecision {
+    pub reason: Option<String>,
+    pub cost: Vec<Cost>,
+}
+
+/// The campaign as one check reads it: its state roots and its participants' records, whole or
+/// as the player's view knows them.
+#[derive(Debug, Clone)]
+pub struct Seen {
+    pub state: JsonMap,
+    pub participants: JsonMap,
+}
+
+/// The names a control's own declaration reads, with their values.
+pub type ControlNames = BTreeMap<&'static str, Json>;
+
 impl PlayerActionChecker {
-    /// `None` when the action is available, or the reason it is not.
-    pub fn check(&self, parameters: &JsonMap, state: &JsonMap, participants: &JsonMap) -> Option<String> {
+    /// An expression of the control's own declaration (who has it, where a choice's values come
+    /// from) over `names`, with the Ruleset's definitions and configuration. `None` when it
+    /// doesn't evaluate: such an expression can't grant a control or offer a value.
+    pub fn evaluate(&self, expression: &str, names: &ControlNames) -> Option<Json> {
+        let host = self.0.host();
+        let vars = dict_of(&names.iter().map(|(name, value)| ((*name).to_owned(), value.clone())).collect());
+        let combat = vars.get("combat").cloned().unwrap_or_else(|| Value::dict(Dict::new()));
+        let empty = Dict::new();
+        let eval = sylvia_engine::expr::eval::EvalContext {
+            params: &empty,
+            vars: &vars,
+            entities: &empty,
+            combat_state: &combat,
+            ruleset_config: host.ruleset_config(),
+            definitions: host.definitions(),
+            budget: None,
+            required_inputs: false,
+        };
+        let value = sylvia_engine::expr::eval::evaluate_expression(expression, &eval).ok()?;
+        json_safe(&value).ok()
+    }
+
+    /// The decision for these inputs. `open` names the inputs the player hasn't picked yet (an
+    /// option's check): what reads one of them is left to the check on the pick.
+    pub fn decide(&self, parameters: &JsonMap, seen: &Seen, open: &BTreeSet<String>) -> PlayerDecision {
         if !self.0.policy.available {
-            return Some("This Ruleset's player controls are unavailable".into());
+            return PlayerDecision {
+                reason: Some("This Ruleset's player controls are unavailable".into()),
+                cost: Vec::new(),
+            };
         }
-        match self.run(parameters, state, participants) {
+        let mut cost = Vec::new();
+        let reason = match self.run(parameters, seen, open, &mut cost) {
             Ok(reason) => reason,
             Err(ControlError::Rejected(reason)) => Some(reason),
             // An invalid expression or missing state cannot enable a control or expose its inputs.
             Err(ControlError::Other) => Some("This action's availability could not be determined".into()),
-        }
+        };
+        PlayerDecision { reason, cost }
     }
 
-    fn run(&self, parameters: &JsonMap, state: &JsonMap, participants: &JsonMap) -> Control<Option<String>> {
+    fn run(
+        &self,
+        parameters: &JsonMap,
+        seen: &Seen,
+        open: &BTreeSet<String>,
+        cost: &mut Vec<Cost>,
+    ) -> Control<Option<String>> {
         let inner = &*self.0;
         let host = inner.host();
         let tool = host.tool(&inner.tool_name).ok_or(ControlError::Other)?;
-        let mut bridge =
-            MemoryStateBridge::new(&inner.package_id, &dict_of(state), Some(&dict_of(participants)))?;
+        let mut bridge = MemoryStateBridge::new(
+            &inner.package_id,
+            &dict_of(&seen.state),
+            Some(&dict_of(&seen.participants)),
+        )?;
         let bound = runtime_parameters(tool, &dict_of(parameters), &bridge, false)?;
-        let budget = ExecutionBudget::default();
+        let budget = ExecutionBudget { open_inputs: open.clone(), ..ExecutionBudget::default() };
         let mut dice = Dice::new();
         {
             let prepared = prepare_tool_context(
@@ -1044,22 +1183,82 @@ impl PlayerActionChecker {
                 NestedMode::Preflight,
             )?;
             let mut ctx = match prepared {
-                Prepared::Result(_) => {
-                    return Ok(Some("This action's prerequisites are not currently met".into()))
+                Prepared::Result(result) => {
+                    cost.clone_from(&result.cost);
+                    return Ok(Some(unmet_reason(&result, &tool.pre_conditions)));
                 }
                 Prepared::Context(ctx) => ctx,
             };
+            cost.clone_from(&ctx.extras.cost);
             prepare_player_control_values(&inner.policy, &mut ctx)?;
             for check in &inner.policy.checks {
+                if reads_open(&check.condition, open) {
+                    continue;
+                }
                 if !condition_holds(&check.condition, &ctx)? {
                     return Ok(Some(check.reason.clone()));
                 }
             }
         }
         let bound = runtime_parameters(tool, &dict_of(parameters), &bridge, false)?;
-        player_preflight(&host, &inner.policy, &bound, &mut bridge, false)?;
+        player_preflight(&host, &inner.policy, &bound, &mut bridge, false, open)?;
         Ok(None)
     }
+}
+
+/// Why a control is off when its tool refuses before running: the first failed pre-condition's
+/// `reason`, the words its author wrote for the player, when it declares one; a cost that can't be
+/// paid in the engine's words; otherwise its `error` without the hint that names the GM's input.
+/// Of an `error`, only a rule's fixed words reach the player; one filled in from state, any text
+/// naming an id, and any other failure (an input the player didn't choose, an unavailable tool)
+/// give general words instead, since those can carry what the player isn't meant to see.
+fn unmet_reason(result: &ToolResult, conditions: &Value) -> String {
+    const GENERAL: &str = "This action's prerequisites are not currently met";
+    let reason = match (result.failure_kind.as_deref(), result.error.as_deref()) {
+        // A cost the holder can't pay: the engine's own words, made from the cost's labels.
+        (Some("precondition"), Some(reason)) if !result.cost.is_empty() => return reason.into(),
+        // The precondition's own words for the player, unless they name an internal id.
+        (Some("precondition"), Some(_)) if result.player_reason.is_some() => {
+            let reason = result.player_reason.as_deref().unwrap_or_default().trim();
+            return if reason.is_empty() || names_an_internal_id(reason) {
+                GENERAL.into()
+            } else {
+                reason.into()
+            };
+        }
+        (Some("precondition"), Some(reason)) => without_input_hint(reason),
+        _ => return GENERAL.into(),
+    };
+    let fixed = match conditions {
+        Value::List(items) | Value::Tuple(items) => items.iter().any(|condition| match condition {
+            Value::Dict(map) => map.get("error").map(Value::to_str).is_some_and(|template| {
+                !template.contains(['{', '}']) && without_input_hint(&template) == reason
+            }),
+            _ => false,
+        }),
+        _ => false,
+    };
+    if !fixed || reason.is_empty() || names_an_internal_id(reason) {
+        GENERAL.into()
+    } else {
+        reason.into()
+    }
+}
+
+fn without_input_hint(reason: &str) -> &str {
+    let reason = match reason.rfind(" Check input '") {
+        Some(at) if reason[at..].ends_with("'.") => &reason[..at],
+        _ if reason.starts_with("Check input '") && reason.ends_with("'.") => "",
+        _ => reason,
+    };
+    reason.trim()
+}
+
+/// Whether text carries a snake_case name (`begin_srd_reaction_retreat`), which a player's
+/// reason shouldn't show.
+fn names_an_internal_id(text: &str) -> bool {
+    text.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+        .any(|word| word.trim_matches('_').contains('_'))
 }
 
 /// A preview's public value as card JSON. Preflight scalars may be non-finite floats, which
@@ -1074,9 +1273,7 @@ impl PlayerActionPreviewer {
     /// selection cannot be previewed.
     pub fn preview(&self, parameters: &JsonMap, state: &JsonMap, participants: &JsonMap) -> Option<JsonMap> {
         let policy = &self.0.policy;
-        if !policy.available
-            || (policy.map_preview.is_none() && policy.preview.is_none() && policy.preflight_path.is_none())
-        {
+        if !policy.available || !policy.has_own_preview() {
             return None;
         }
         // Selection changes and unsupported declarations cannot expose a private exception.
@@ -1128,7 +1325,8 @@ impl PlayerActionPreviewer {
         };
         let (calculated, queries, results) = calculated;
         let bound = runtime_parameters(tool, &dict_of(parameters), &bridge, false)?;
-        let (preflight, selected_route) = player_preflight(&host, policy, &bound, &mut bridge, true)?;
+        let (preflight, selected_route) =
+            player_preflight(&host, policy, &bound, &mut bridge, true, &BTreeSet::new())?;
         let mut map_preview = Json::Null;
         if let Some(path) = &policy.preflight_path {
             // The preflight path, projected through its scene's engine.
@@ -1174,5 +1372,87 @@ impl PlayerActionPreviewer {
         preview.insert("preview".into(), card.map_or(Json::Null, Json::Object));
         preview.insert("map_preview".into(), map_preview);
         Ok(Some(preview))
+    }
+}
+
+/// The narrative directive style a Ruleset gives a line written for the player, to be shown as
+/// written: `narrate: {text: ..., style: player_facing}`.
+pub const PLAYER_FACING_STYLE: &str = "player_facing";
+
+/// Take a committed result's lines for the player out of its `narrative_directives`, in order,
+/// leaving its other directives. A result without them is left as it was.
+pub fn take_player_facing_lines(result: &mut Json) -> Vec<String> {
+    let Some(Json::Array(directives)) = result.get_mut("narrative_directives") else { return Vec::new() };
+    let player_facing =
+        |directive: &Json| directive.get("style").and_then(Json::as_str) == Some(PLAYER_FACING_STYLE);
+    if !directives.iter().any(player_facing) {
+        return Vec::new();
+    }
+    let (lines, kept): (Vec<Json>, Vec<Json>) =
+        std::mem::take(directives).into_iter().partition(player_facing);
+    *directives = kept;
+    lines
+        .iter()
+        .filter_map(|directive| directive.get("text").and_then(Json::as_str))
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+
+    const GENERAL: &str = "This action's prerequisites are not currently met";
+
+    fn rules(errors: &[&str]) -> Value {
+        Value::List(Arc::new(
+            errors
+                .iter()
+                .map(|error| {
+                    let mut map = Dict::new();
+                    map.insert("condition".into(), Value::Str("false".into()));
+                    map.insert("error".into(), Value::Str((*error).into()));
+                    Value::Dict(Arc::new(map))
+                })
+                .collect(),
+        ))
+    }
+
+    fn refused(kind: Option<&str>, error: &str, templates: &[&str]) -> String {
+        let result = ToolResult {
+            success: false,
+            error: Some(error.into()),
+            failure_kind: kind.map(Into::into),
+            ..ToolResult::default()
+        };
+        unmet_reason(&result, &rules(templates))
+    }
+
+    #[test]
+    fn a_rules_fixed_words_reach_the_player_without_the_input_hint() {
+        let stabilize = "Only a dying creature at 0 Hit Points can be stabilized. Check input 'target'.";
+        assert_eq!(
+            refused(Some("precondition"), stabilize, &["Action used.", stabilize]),
+            "Only a dying creature at 0 Hit Points can be stabilized."
+        );
+        assert_eq!(refused(Some("precondition"), "Action used.", &["Action used."]), "Action used.");
+    }
+
+    #[test]
+    fn filled_in_reasons_ids_and_other_failures_give_general_words() {
+        assert_eq!(refused(Some("validation"), "Missing input 'target'.", &[]), GENERAL);
+        assert_eq!(
+            refused(Some("precondition"), "Check input 'target'.", &["Check input 'target'."]),
+            GENERAL
+        );
+        assert_eq!(
+            refused(Some("precondition"), "Grey Wolf is out of reach.", &["{target_name} is out of reach."]),
+            GENERAL
+        );
+        let retreat = "Finish the forced retreat (begin_srd_reaction_retreat) before ending the turn.";
+        assert_eq!(refused(Some("precondition"), retreat, &[retreat]), GENERAL);
     }
 }

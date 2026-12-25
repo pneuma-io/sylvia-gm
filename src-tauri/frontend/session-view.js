@@ -17,8 +17,7 @@
   } = window.SylviaSessionActivity;
   const { renderChatModelPicker, renderReasoningPicker, updateModelSwitchButtons } = window.SylviaSettingsModels;
   const { renderBuilderChatRail, showSessionView, updateCampaignSetupControl } = window.SylviaCampaignIndex;
-  const { gamePanels, panelIdentifierLabel, renderRulesetPanelProjection, renderRulesetPanels } =
-    window.SylviaGamePanels;
+  const { gamePanels, renderRulesetPanelProjection, renderRulesetPanels } = window.SylviaGamePanels;
   // Defined in scripts that load after this one: looked up when called.
   const { applicationResultMarkup } = lateBound('SylviaResultCards', ['applicationResultMarkup']);
   const { renderPlayerProjection, wireThinkingInspection } = lateBound('SylviaSessionRender', [
@@ -46,7 +45,9 @@
    * @typedef {{ session_id: string, role?: string }} ViewSession
    * @typedef {{ campaign_id: string, session_id?: string, writer?: string, display_name?: string,
    *   availability?: string, sessions?: ViewSession[] }} ViewIndexEntry
-   * @typedef {{ latest: boolean, top: number, width: number, height: number, sameBox: () => boolean }} ChronologyFollow
+   * @typedef {{ latest: boolean, anchor: { card: HTMLElement, key: string, offset: number } | null,
+   *   written: number | null, gestureUntil: number, pointerDown: boolean, width: number, height: number,
+   *   content: number, resize?: ResizeObserver }} ChronologyFollow
    * @typedef {{ value: string, label: string }} QuestionOption
    * @typedef {{ id: string, question: string, type: string, options: QuestionOption[], awaiting: boolean, key: string,
    *   toolCallId?: string, index: number, answer?: { label: string } }} BuilderQuestion
@@ -94,7 +95,6 @@
   // ---- Open a campaign session and render its authoritative projection ----
   /** @param {string} campaignId @param {string | null} [sessionId] */
   async function openCampaign(campaignId, sessionId = null, { restoreOnly = false } = {}) {
-    state.displayHistory = null;
     const retryDisplay = campaignDisplayPending();
     cancelCampaignOpening();
     const previousView = state.view;
@@ -129,6 +129,17 @@
     }
     const openingSelection =
       previousView !== 'session' || previousCampaignId !== campaignId || previousSessionId !== state.activeSessionId;
+    // A map action refreshes this same chat. Invalidate any pending read but keep the
+    // loaded pages, or replies falling off the newest page vanish until loaded again.
+    const history = state.displayHistory;
+    if (
+      openingSelection ||
+      retryDisplay ||
+      state.activeSessionRole !== 'dm' ||
+      history?.sessionId !== state.activeSessionId
+    )
+      state.displayHistory = null;
+    else if (history) history.generation++;
     /** @type {CampaignOpening | null} */
     const opening =
       openingSelection || retryDisplay
@@ -383,15 +394,25 @@
     while (trail.children.length > desired.length) /** @type {Element} */ (trail.lastElementChild).remove();
     return true;
   }
-  // Whether the player is following the newest Story reply. Geometry alone can't tell after a
-  // layout change: a narrower Story rewraps taller under the same scrollTop, and a folded or hidden
-  // Story loses its scroll position. So the player's intent is kept from their own scrolling in the
-  // same box, carried through box changes, and the newest reply is pinned again when the box changes.
+  // Whether the player is following the newest Story reply, and where they are reading if not.
+  //
+  // Following is the player's choice, so only the player's own scrolling changes it: never a
+  // measurement taken while Story changes, since text growing below the view (a portrait loading, a
+  // beat arriving, a column rewrapping) is not the player scrolling away. Only a deliberate Send or
+  // "Jump to latest" brings a reader who scrolled back down.
+  //
+  // A reader who is not following keeps the card at the top of their view where it is on screen.
+  // The browser's own scroll anchoring is off (it moved Story only sometimes), and a bare scroll
+  // position isn't enough: a narrower column rewraps the text above the view taller, which slides
+  // the view up to older text.
   /** @type {WeakMap<Element, ChronologyFollow>} */
   const chronologyFollowState = new WeakMap();
+  const STORY_LATEST_SLACK = 48;
+  // How long after a wheel, key, touch or pointer release a scroll still counts as the player's.
+  const STORY_GESTURE_MS = 800;
   /** @param {Element} container */
   function chronologyAtLatest(container) {
-    return container.scrollHeight - container.scrollTop - container.clientHeight <= 48;
+    return container.scrollHeight - container.scrollTop - container.clientHeight <= STORY_LATEST_SLACK;
   }
   /** @param {Element} container */
   function chronologyFollow(container) {
@@ -399,39 +420,199 @@
     if (follow) return follow;
     follow = /** @type {ChronologyFollow} */ ({
       latest: chronologyAtLatest(container),
-      top: container.scrollTop,
+      anchor: null,
+      written: null,
+      gestureUntil: 0,
+      pointerDown: false,
       width: container.clientWidth,
       height: container.clientHeight,
+      content: container.scrollHeight,
     });
     chronologyFollowState.set(container, follow);
-    // Measured in the box the player scrolled in. A scroll caused by the box changing is the layout's.
-    // Without a resize observer the box can't be tracked, so geometry decides as it always did.
-    const observed = typeof ResizeObserver === 'function';
-    const sameBox = () =>
-      container.clientHeight > 0 &&
-      (!observed || (follow.width === container.clientWidth && follow.height === container.clientHeight));
-    follow.sameBox = sameBox;
+    const gesture = () => {
+      follow.gestureUntil = Date.now() + STORY_GESTURE_MS;
+    };
     container.addEventListener?.(
-      'scroll',
-      () => {
-        if (!sameBox()) return;
-        follow.latest = chronologyAtLatest(container);
-        follow.top = container.scrollTop;
+      'wheel',
+      (/** @type {Event} */ event) => {
+        gesture();
+        // Upward wheel at the bottom: the player is leaving, even before the scroll lands.
+        if (/** @type {WheelEvent} */ (event).deltaY < 0 && container.scrollTop > 0) follow.latest = false;
       },
       { passive: true },
     );
-    if (observed) {
-      new ResizeObserver(() => {
-        const wasHidden = !follow.height;
-        const changed = follow.width !== container.clientWidth || follow.height !== container.clientHeight;
+    container.addEventListener?.('touchmove', gesture, { passive: true });
+    container.addEventListener?.('keydown', gesture);
+    container.addEventListener?.('pointerdown', () => {
+      follow.pointerDown = true;
+      gesture();
+    });
+    const release = () => {
+      if (!follow.pointerDown) return;
+      follow.pointerDown = false;
+      gesture();
+      settleChronology(container);
+    };
+    container.ownerDocument?.defaultView?.addEventListener('pointerup', release);
+    container.ownerDocument?.defaultView?.addEventListener('pointercancel', release);
+    container.ownerDocument?.addEventListener?.('selectionchange', () => updateStoryJump(container));
+    container.addEventListener?.(
+      'scroll',
+      () => {
+        if (!container.clientHeight) return;
+        // Story's own writes (pinning to the newest reply, keeping a reader's card in place) are
+        // not the player's choice, and neither is the browser clamping the view when Story's box
+        // changes size. In a steady box, a scroll is the player's; while the text grows or
+        // shrinks, only one during the player's own gesture is.
+        const ours = follow.written !== null && Math.abs(container.scrollTop - follow.written) < 1;
+        follow.written = null;
+        const sameBox = follow.width === container.clientWidth && follow.height === container.clientHeight;
+        const sameText = follow.content === container.scrollHeight;
+        follow.content = container.scrollHeight;
+        if (ours || !sameBox || (!sameText && !follow.pointerDown && Date.now() >= follow.gestureUntil)) {
+          // The layout moved the view: put the reader's card back, or keep following.
+          settleChronology(container);
+          return;
+        }
+        follow.latest = chronologyAtLatest(container);
+        if (!follow.latest) captureStoryAnchor(container, follow);
+        updateStoryJump(container);
+      },
+      { passive: true },
+    );
+    if (typeof ResizeObserver === 'function') {
+      // Story's box or any card in it changing size: a layout switch, the composer growing, a
+      // portrait loading or a card opening. Follow the newest reply, or keep the reader's card.
+      follow.resize = new ResizeObserver(() => {
         follow.width = container.clientWidth;
         follow.height = container.clientHeight;
-        if (!changed || !container.clientHeight) return;
-        if (follow.latest) container.scrollTop = container.scrollHeight;
-        else if (wasHidden) container.scrollTop = follow.top;
-      }).observe(container);
+        follow.content = container.scrollHeight;
+        settleChronology(container);
+      });
+      follow.resize.observe(container);
     }
     return follow;
+  }
+  // Whether the player is selecting text in Story: Story never moves under a selection.
+  /** @param {Element} container @param {ChronologyFollow} follow */
+  function storySelecting(container, follow) {
+    if (follow.pointerDown) return true;
+    const selection = container.ownerDocument?.getSelection?.();
+    return Boolean(
+      selection && !selection.isCollapsed && selection.anchorNode && container.contains(selection.anchorNode),
+    );
+  }
+  // Where a card sits in the view, from the layout rather than from where it is drawn: a card's
+  // entrance animation slides it a few pixels on screen, and replays when Story is shown again,
+  // so a drawn position taken mid-animation would leave the reader off by that slide.
+  /** @param {Element} container @param {HTMLElement} card @returns {{ top: number, bottom: number }} */
+  function storyCardPlace(container, card) {
+    const box = /** @type {HTMLElement} */ (container);
+    if (typeof card.offsetTop === 'number' && typeof box.offsetTop === 'number') {
+      // offsetTop counts from the nearest positioned ancestor: Story itself, or the one they share.
+      const base = card.offsetParent === box ? 0 : box.offsetTop + box.clientTop;
+      const top = card.offsetTop - base - box.scrollTop;
+      return { top, bottom: top + card.offsetHeight };
+    }
+    const view = container.getBoundingClientRect();
+    const rect = card.getBoundingClientRect();
+    return { top: rect.top - view.top, bottom: rect.bottom - view.top };
+  }
+  // The card the reader's view is held by, and how far it sits from the view's top edge: the
+  // first card that starts in view, so the text on screen stays put when a card above it rewraps
+  // to a new height. A card shown only in part above it keeps its visible end where it was. When
+  // one card fills the whole view, it holds the view itself.
+  /** @param {Element} container @param {ChronologyFollow} follow */
+  function captureStoryAnchor(container, follow) {
+    if (!container.clientHeight || typeof container.getBoundingClientRect !== 'function') return;
+    const cards = /** @type {HTMLElement[]} */ (Array.from(container.children));
+    for (let index = 0; index < cards.length; index += 1) {
+      const place = storyCardPlace(container, cards[index]);
+      if (place.bottom <= 1) continue;
+      const next = place.top < 0 ? cards[index + 1] : undefined;
+      const nextPlace = next ? storyCardPlace(container, next) : null;
+      const [card, top] =
+        next && nextPlace && nextPlace.top < container.clientHeight ? [next, nextPlace.top] : [cards[index], place.top];
+      follow.anchor = { card, key: card.dataset?.chronologyKey || '', offset: top };
+      return;
+    }
+    follow.anchor = null;
+  }
+  /** @param {Element} container @param {number} top */
+  function writeStoryScroll(container, top) {
+    const follow = chronologyFollow(container);
+    const before = container.scrollTop;
+    container.scrollTop = top;
+    if (Math.abs(container.scrollTop - before) >= 1) follow.written = container.scrollTop;
+  }
+  // Put Story where the player wants it: at the newest reply when following, otherwise with the
+  // reader's card where it was on screen. Writes only when something moved, so a scroll under way
+  // is never cut short.
+  /** @param {Element} container */
+  function settleChronology(container) {
+    const follow = chronologyFollow(container);
+    if (!container.clientHeight) return;
+    follow.resize?.observe(container);
+    for (const card of Array.from(container.children)) follow.resize?.observe(card);
+    if (follow.latest && !storySelecting(container, follow)) {
+      if (container.scrollHeight - container.scrollTop - container.clientHeight > 0)
+        writeStoryScroll(container, container.scrollHeight);
+    } else if (follow.anchor && typeof container.getBoundingClientRect === 'function') {
+      const { key, offset } = follow.anchor;
+      const card = follow.anchor.card.isConnected
+        ? follow.anchor.card
+        : key
+          ? /** @type {HTMLElement | undefined} */ (
+              Array.from(container.children).find(
+                (child) => /** @type {HTMLElement} */ (child).dataset?.chronologyKey === key,
+              )
+            )
+          : null;
+      if (card) {
+        const moved = storyCardPlace(container, card).top - offset;
+        if (Math.abs(moved) >= 1) writeStoryScroll(container, container.scrollTop + moved);
+        follow.anchor = { card, key, offset };
+      }
+    }
+    follow.content = container.scrollHeight;
+    updateStoryJump(container);
+  }
+  // "Jump to latest" shows while the newest reply is out of view and Story isn't following it.
+  /** @param {Element} container */
+  function updateStoryJump(container) {
+    const jump = container.id === 'chronology' ? $('story-jump-btn') : null;
+    if (!jump) return;
+    const follow = chronologyFollowState.get(container);
+    const away = Boolean(
+      follow &&
+      container.clientHeight &&
+      (!follow.latest || storySelecting(container, follow)) &&
+      container.scrollHeight - container.scrollTop - container.clientHeight > STORY_LATEST_SLACK,
+    );
+    if (jump.hidden === away) jump.hidden = !away;
+  }
+  // A deliberate Send or "Jump to latest": follow the newest reply again.
+  function followStoryLatest(container = $('chronology')) {
+    if (!container) return;
+    const follow = chronologyFollow(container);
+    follow.latest = true;
+    follow.anchor = null;
+    const selection = container.ownerDocument?.getSelection?.();
+    if (selection && !selection.isCollapsed && selection.anchorNode && container.contains(selection.anchorNode))
+      selection.removeAllRanges();
+    settleChronology(container);
+  }
+  // The markup each Story card was last drawn from. A card is drawn again only when its markup
+  // changes, not when its page differs from it: a speaker's portrait filled in, a section the
+  // player opened or a button a click is waiting on are not changes. Drawing such a card again
+  // took its portraits off and put them back, and the Story, shorter for that moment, pulled a
+  // reader at the bottom up by their height on every poll while the GM worked.
+  /** @type {WeakMap<Element, string>} */
+  const drawnFrom = new WeakMap();
+  // A card whose contents were written outside updateChronology: compare its page next time.
+  /** @param {Element} card */
+  function forgetDrawnMarkup(card) {
+    drawnFrom.delete(card);
   }
   // Update only chronology cards whose authoritative projection changed.
   // Keeping stable card elements prevents streaming polls from replaying every
@@ -440,12 +621,9 @@
   function updateChronology(container, html, wireControls) {
     if (container.dataset.chronologyHtml === html || container.innerHTML === html) return false;
 
-    const previousScrollTop = container.scrollTop;
     const follow = chronologyFollow(container);
-    const distanceFromBottom = container.scrollHeight - container.scrollTop - container.clientHeight;
-    // In the box the player last scrolled in, where they are now is what they chose. After a
-    // layout change, or while Story is hidden, keep what they chose before it.
-    const followLatest = follow.sameBox() ? distanceFromBottom <= 48 : follow.latest;
+    // The reader's card as it is on screen now, before the redraw moves anything.
+    if (!follow.latest || storySelecting(container, follow)) captureStoryAnchor(container, follow);
     const expandedKeys = new Set(
       Array.from(container.querySelectorAll('.story-card.expanded[data-chronology-key]'))
         .map((card) => card.dataset.chronologyKey)
@@ -460,23 +638,52 @@
     template.innerHTML = html;
     const nextCards = Array.from(template.content.children);
 
+    // A history page or a GM activity row can change the index of every reply below it.
+    // Remove departed rows first and insert new rows around the retained cards. Replacing
+    // those cards would replay their entrance animation, blanking the visible story.
+    const nextKeys = new Set(nextCards.map((card) => card.dataset.chronologyKey));
+    const retained = new Map();
+    for (const card of Array.from(container.children)) {
+      const key = card.dataset.chronologyKey;
+      if (!key) continue;
+      if (!nextKeys.has(key)) card.remove();
+      else {
+        // Multiple narration beats can share an attempt key. Match them in story order.
+        if (!retained.has(key)) retained.set(key, []);
+        retained.get(key).push(card);
+      }
+    }
     nextCards.forEach((nextCard, index) => {
-      const currentCard = container.children[index];
+      const nextKey = nextCard.dataset.chronologyKey;
+      const atIndex = container.children[index];
+      const currentCard = nextKey ? retained.get(nextKey)?.shift() : atIndex;
       if (!currentCard) {
-        container.appendChild(nextCard);
+        drawnFrom.set(nextCard, nextKey ? nextCard.innerHTML : nextCard.outerHTML);
+        if (atIndex) container.insertBefore(nextCard, atIndex);
+        else container.appendChild(nextCard);
         return;
       }
-      const currentKey = currentCard.dataset.chronologyKey || '';
-      const nextKey = nextCard.dataset.chronologyKey || '';
-      if (currentKey && currentKey === nextKey) {
-        if (currentCard.classList.contains('agent-activity') && syncActivityRow(currentCard, nextCard)) return;
-        if (currentCard.innerHTML !== nextCard.innerHTML) {
-          currentCard.className = nextCard.className;
+      if (currentCard !== atIndex) {
+        if (container.moveBefore) container.moveBefore(currentCard, atIndex);
+        else container.insertBefore(currentCard, atIndex);
+      }
+      if (nextKey) {
+        if (currentCard.classList.contains('agent-activity')) {
+          // The activity row is kept current in place, by its timer and syncActivityRow.
+          forgetDrawnMarkup(currentCard);
+          if (syncActivityRow(currentCard, nextCard)) return;
+        }
+        if (currentCard.className !== nextCard.className) currentCard.className = nextCard.className;
+        if ((drawnFrom.get(currentCard) ?? currentCard.innerHTML) !== nextCard.innerHTML) {
           currentCard.innerHTML = nextCard.innerHTML;
         }
+        drawnFrom.set(currentCard, nextCard.innerHTML);
         return;
       }
-      if (currentCard.outerHTML !== nextCard.outerHTML) currentCard.replaceWith(nextCard);
+      if ((drawnFrom.get(currentCard) ?? currentCard.outerHTML) !== nextCard.outerHTML) {
+        drawnFrom.set(nextCard, nextCard.outerHTML);
+        currentCard.replaceWith(nextCard);
+      }
     });
     while (container.children.length > nextCards.length) {
       container.lastElementChild.remove();
@@ -490,12 +697,10 @@
     });
     wireControls();
     wireThinkingInspection(container);
-    if (followLatest) container.scrollTop = container.scrollHeight;
-    else container.scrollTop = previousScrollTop;
-    if (container.clientHeight > 0) {
-      follow.latest = followLatest;
-      follow.top = container.scrollTop;
-    }
+    // Move the reader only when they need moving. The browser scrolls off the page's thread, so a
+    // position read here trails a scroll under way, and any write cuts that scroll short: writing a
+    // read position back would pull a reader up while the GM's beats arrive.
+    settleChronology(container);
     return true;
   }
   /** @param {unknown} key */
@@ -517,30 +722,34 @@
       .replaceAll('_', ' ')
       .replace(/\b\w/g, (letter) => letter.toUpperCase());
   }
-  // Show bounded validator guidance, never submitted values, source text or tool arguments.
-  /** @param {JsonRecord} result */
+  // A refusal by one of the Ruleset's own character rules: its message is the rule's sentence.
+  const RULE_REFUSAL = 'character_initial_state_rule_rejected';
+  /**
+   * Why the character was refused, as the player sees it: the sentences of the Ruleset's character
+   * rules that refused it, without field paths or the guidance written for the Builder, which keeps
+   * the whole refusal in its context. Any other refusal reads as one plain line. Never submitted
+   * values, source text or tool arguments.
+   * @param {JsonRecord} result
+   */
   function participantRejectionDetail(result) {
     const text = (/** @type {unknown} */ value) => (typeof value === 'string' ? value.trim().slice(0, 500) : '');
     const diagnostics = Array.isArray(result.validation_errors) ? result.validation_errors : [];
-    const issues = Array.isArray(result.validation_issues) ? result.validation_issues : [];
-    const lines = [...diagnostics, ...issues]
-      .slice(0, 4)
-      .map((issue) => {
-        if (!issue || typeof issue !== 'object') return '';
-        const reason = text(issue.message) || panelIdentifierLabel(text(issue.kind));
-        const guidance =
-          text(issue.guidance) ||
-          text(issue.correction) ||
-          (text(issue.expected_type) ? `Expected ${text(issue.expected_type)}.` : '');
-        const description = [reason, guidance].filter(Boolean).join(' ');
-        return description ? [text(issue.path), description].filter(Boolean).join(': ') : '';
-      })
-      .filter(Boolean);
-    if (diagnostics.length + issues.length > 4) lines.push('Further fields also need correction.');
-    return (
-      [text(result.message), ...lines].filter(Boolean).join('\n') ||
-      'This operation did not complete. Builder can check the draft and try again.'
-    );
+    const reasons = [
+      result.code === RULE_REFUSAL ? text(result.message) : '',
+      ...diagnostics.map((issue) => (issue && issue.code === RULE_REFUSAL ? text(issue.message) : '')),
+    ].filter(Boolean);
+    /** @type {string[]} */
+    const lines = [];
+    const seen = new Set();
+    for (const reason of reasons) {
+      const key = reason.replace(/[.\s]+$/, '').toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      lines.push(reason);
+    }
+    if (!lines.length) return "Some of this character's details don't fit the rules yet. Sylvia is fixing them.";
+    if (lines.length > 3) return [...lines.slice(0, 3), 'Other choices need fixing too.'].join('\n');
+    return lines.join('\n');
   }
   // Read only the bounded display fields from a saved ask_question result.
   /** @param {any} content @param {unknown} messageKey @param {number} messageIndex @returns {BuilderQuestion | null} */
@@ -787,16 +996,24 @@
           });
         }
         if (!answers.length) return;
-        if (submitButton) submitButton.disabled = true;
-        formControls.forEach((control) => {
+        // Held while the answers are sent. Answered questions are drawn again without the form; a
+        // form still on screen afterwards wasn't answered and gets its controls back.
+        const held = [submitButton, ...formControls].filter((control) => control && !control.disabled);
+        held.forEach((control) => {
           control.disabled = true;
         });
-        void submitInput(builderQuestionAnswerMessage(answers), {
-          builderQuestionAnswers: answers.map(({ question_message_id, value, custom }) => ({
-            question_message_id,
-            value,
-            custom,
-          })),
+        void Promise.resolve(
+          submitInput(builderQuestionAnswerMessage(answers), {
+            builderQuestionAnswers: answers.map(({ question_message_id, value, custom }) => ({
+              question_message_id,
+              value,
+              custom,
+            })),
+          }),
+        ).finally(() => {
+          held.forEach((control) => {
+            control.disabled = false;
+          });
         });
       };
       if (form.sylviaQuestionSubmitHandler) {
@@ -835,6 +1052,8 @@
     cancelCampaignOpening,
     chronologyKeyAttribute,
     clearCampaignFrame,
+    followStoryLatest,
+    forgetDrawnMarkup,
     openCampaign,
     participantRejectionDetail,
     readableToolName,

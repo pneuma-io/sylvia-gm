@@ -220,7 +220,8 @@ pub struct ProviderError {
     pub kind: ErrorKind,
     /// `str(error)`.
     pub message: String,
-    /// `retry_after` for `RateLimitError` and `ProviderConnectionError`; `None` elsewhere.
+    /// `retry_after` for `RateLimitError`, `ProviderConnectionError` and a busy service
+    /// ([`Self::busy`]); `None` elsewhere.
     pub retry_after: Option<f64>,
     /// Set by the session loop once the player's message was durably accepted.
     pub accepted_message_id: Option<String>,
@@ -233,6 +234,34 @@ pub struct ProviderError {
     /// A connection failure because the network or the server's name was unreachable
     /// (a transport's `Unreachable` failure).
     pub unreachable: bool,
+    /// Set by a provider whose runtime runs on this machine (Claude Code) when that runtime could
+    /// not be found, checked or started, so the player reads the error's own sentence instead of
+    /// a network one.
+    pub local_runtime: bool,
+    /// The service said it is busy or overloaded ([`BUSY_STATUSES`], [`reports_busy`]), whatever
+    /// the kind: it is waited for as a rate limit is, and the player is told it is busy.
+    pub busy: bool,
+}
+
+/// HTTP statuses that say the service is busy, overloaded or down for the moment: a gateway
+/// without a working server behind it, "Service Unavailable", and Anthropic's "Overloaded".
+pub const BUSY_STATUSES: [u16; 3] = [502, 503, 529];
+
+/// Names for the same in an error body's `code` or `type`: Anthropic's, and OpenAI's Responses.
+const BUSY_NAMES: [&str; 2] = ["overloaded_error", "server_is_overloaded"];
+
+/// Whether an error body's `error` object says the service is busy, for an error that arrives
+/// inside a reply already answered with 200: its `code` is a busy status (OpenRouter sends the
+/// status there), or its `code` or `type` is a busy name.
+pub fn reports_busy(error: &Json) -> bool {
+    let busy = |value: &Json| match value {
+        Json::Number(status) => {
+            status.as_u64().is_some_and(|status| BUSY_STATUSES.iter().any(|busy| u64::from(*busy) == status))
+        }
+        Json::String(name) => BUSY_NAMES.contains(&name.as_str()),
+        _ => false,
+    };
+    ["code", "type"].iter().filter_map(|key| error.get(*key)).any(busy)
 }
 
 impl ProviderError {
@@ -246,12 +275,24 @@ impl ProviderError {
             continuation: None,
             local_server: false,
             unreachable: false,
+            local_runtime: false,
+            busy: false,
         }
+    }
+
+    /// The same error, marked as a busy service's, with the wait it asked for.
+    pub fn at_busy_service(self, retry_after: Option<f64>) -> Self {
+        Self { busy: true, retry_after, ..self }
     }
 
     /// The same error, marked as raised by a provider on a local model server.
     pub fn at_local_server(self) -> Self {
         Self { local_server: true, ..self }
+    }
+
+    /// The same error, marked as a failure of a runtime on this machine to start.
+    pub fn at_local_runtime(self) -> Self {
+        Self { local_runtime: true, ..self }
     }
 
     /// `isinstance(error, kind)`.
@@ -272,6 +313,17 @@ impl ProviderError {
     /// `ProviderConnectionError(message, retry_after=...)`.
     pub fn connection(message: impl Into<String>, retry_after: Option<f64>) -> Self {
         Self { retry_after, ..Self::new(ErrorKind::Connection, message) }
+    }
+
+    /// The same error for a request answered with HTTP `status`: marked as a busy service's
+    /// ([`BUSY_STATUSES`]) when it is one, with the wait its `Retry-After` header asks for
+    /// ([`retry_after_seconds`](crate::retry::retry_after_seconds)).
+    pub fn answered_with(self, status: u16, retry_after: Option<f64>) -> Self {
+        if BUSY_STATUSES.contains(&status) {
+            self.at_busy_service(retry_after)
+        } else {
+            self
+        }
     }
 
     /// `ProviderContinuationRequiredError(message, continuation_token=..., native_parts=...)`.
@@ -340,5 +392,28 @@ mod tests {
         assert!(ErrorKind::ContextCompaction.is_a(ErrorKind::InvalidResponse));
         assert!(ErrorKind::ModelCapacity.is_a(ErrorKind::Unavailable));
         assert!(!ErrorKind::TokenLimit.is_a(ErrorKind::InvalidResponse));
+    }
+
+    #[test]
+    fn an_error_body_says_busy_by_status_or_name() {
+        use serde_json::json;
+        for busy in [
+            json!({"code": 502, "message": "Provider disconnected"}),
+            json!({"code": 503}),
+            json!({"code": "server_is_overloaded"}),
+            json!({"type": "overloaded_error", "message": "Overloaded"}),
+        ] {
+            assert!(reports_busy(&busy), "{busy}");
+        }
+        for other in [
+            json!({"code": 500}),
+            json!({"code": 400, "message": "503 overloaded_error"}),
+            json!({"code": "server_error", "type": "api_error"}),
+            json!({"message": "Overloaded"}),
+            json!("overloaded_error"),
+            Json::Null,
+        ] {
+            assert!(!reports_busy(&other), "{other}");
+        }
     }
 }

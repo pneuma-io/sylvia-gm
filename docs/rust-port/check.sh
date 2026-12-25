@@ -18,8 +18,10 @@
 #   lint                 rustfmt and clippy on every crate and on the desktop host (src-tauri),
 #                        the import-cycle guard (`cargo xtask cycles`), the ratchet (`cargo xtask
 #                        ratchet`), the shipped owner's feature gates (`cargo xtask
-#                        owner-features`) and the allowed dependencies between workspace crates
-#                        (`cargo xtask deps`)
+#                        owner-features`), the allowed dependencies between workspace crates
+#                        (`cargo xtask deps`), the crates a browser page runs compiled for it
+#                        (`cargo xtask browser-check`, no C compiler needed) and SRD Lite's
+#                        record and Plan bindings (`cargo xtask srd-lite check`)
 #   release-inputs       `cargo xtask check-release source`: versions, notices, the WebUI
 #                        inventory, the bundle's resources (docs/rust-port/release-build.md)
 #   tests-<crate>        `cargo test` of one workspace crate (a run without --share or --part
@@ -33,6 +35,13 @@
 #                        docs/design/engine-actions.md. `cargo test` skips the sweep (#[ignore]);
 #                        these parts run it, a third of the tools each
 #                        (SYLVIA_ACTION_GUARANTEE_SHARD=i/3)
+#   try-everything-sample   the try-everything check (crates/sylvia-owner/tests/try_everything):
+#                        every offered control of a seeded sample of each bundled ruleset's
+#                        characters, in each situation the ruleset's roles allow, through the
+#                        real owner; failures named and held by its ratchet (about ten minutes).
+#                        The seed comes from the commit (printed; TRY_EVERYTHING_SEED overrides)
+#   try-everything-complete the same check on everything: every character, situation, pair and
+#                        seeded sequence (the only run that records the ratchet)
 #   update-vectors       the desktop update's fault-plan vectors (target/faults)
 #   desktop              the desktop host's tests (src-tauri, its own target folder), against
 #                        the Rust owner and the scripted owner of src-tauri/examples
@@ -42,8 +51,17 @@
 #                        (tests/eslint.config.mjs), the strict type check of every page script
 #                        (src-tauri/frontend/jsconfig.json), and the
 #                        frontend tests (tests/frontend_*.cjs, node --test)
+#   lab                  the Combat Lab (docs/architecture/combat-lab.md): the page built for the
+#                        browser, whole fights played on it in a browser (tests/lab_play.cjs), and
+#                        every reply and what the page draws compared with the desktop app's. The
+#                        one part that needs a C compiler for the browser, which the build fetches
+#                        (`cargo xtask lab`)
 #
 # Every part's failure fails the script, a session that differs from its recording included.
+# A failing test file never stops the ones after it: every test run goes on to its end, and the
+# files that failed are listed at the end of the script, with the part each belongs to.
+# A part that fails keeps its work folder (logs, screenshots, databases) and prints where it is:
+# delete it once you have read it. A part that passes leaves nothing behind.
 # The last line is "PASS" or "FAIL: <parts>".
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -56,20 +74,22 @@ command -v cargo >/dev/null 2>&1 || . "$HOME/.cargo/env"
 
 # Each part with a rough weight in minutes (a 4-vCPU Linux machine, warm cache), which --share
 # uses to balance machines.
-CRATES=(sylvia-base sylvia-domain sylvia-engine sylvia-store sylvia-app sylvia-provider
-  sylvia-agent sylvia-owner sylvia-compare sylvia-update-signing xtask)
+CRATES=(sylvia-base sylvia-domain sylvia-engine sylvia-store sylvia-app sylvia-commands
+  sylvia-provider sylvia-agent sylvia-owner sylvia-lab sylvia-compare sylvia-update-signing xtask)
 declare -A WEIGHT=(
-  [lint]=14 [release-inputs]=3 [update-vectors]=6 [desktop]=12 [sessions]=25 [browser]=10 [frontend]=8
+  [lint]=14 [release-inputs]=3 [update-vectors]=6 [desktop]=12 [sessions]=25 [browser]=10 [frontend]=8 [lab]=15
   [tests-sylvia-base]=3 [tests-sylvia-domain]=6 [tests-sylvia-engine]=6 [tests-sylvia-store]=6
-  [tests-sylvia-app]=20 [tests-sylvia-provider]=10 [tests-sylvia-agent]=12 [tests-sylvia-owner]=14
+  [tests-sylvia-app]=20 [tests-sylvia-commands]=1 [tests-sylvia-provider]=10 [tests-sylvia-agent]=12 [tests-sylvia-owner]=14 [tests-sylvia-lab]=2
   [tests-sylvia-compare]=3 [tests-sylvia-update-signing]=1 [tests-xtask]=8
   [srd-scenarios-1]=8 [srd-scenarios-2]=8 [srd-scenarios-3]=8
   [action-guarantee-1]=5 [action-guarantee-2]=5 [action-guarantee-3]=5
+  [try-everything-sample]=10 [try-everything-complete]=60
 )
 PARTS=(lint release-inputs)
 for crate in "${CRATES[@]}"; do PARTS+=("tests-$crate"); done
 PARTS+=(srd-scenarios-1 srd-scenarios-2 srd-scenarios-3 action-guarantee-1 action-guarantee-2 action-guarantee-3)
-PARTS+=(update-vectors desktop sessions browser frontend)
+PARTS+=(try-everything-sample try-everything-complete)
+PARTS+=(update-vectors desktop sessions browser frontend lab)
 
 # Greedy balancing: the heaviest part first, each to the share with the least so far.
 share_of() {
@@ -128,8 +148,8 @@ case "${1:-}" in
   *) echo "usage: docs/rust-port/check.sh [--share I/N | --part NAME... | --list [N]]" >&2; exit 2 ;;
 esac
 
-work="$(mktemp -d)"
-trap 'rm -rf "${work:?}"' EXIT
+failed_tests="$(mktemp)"
+trap 'rm -f "$failed_tests"' EXIT
 compare="target/debug/sylvia-compare$exe"
 owner="target/debug/sylvia-gm-owner$exe"
 # WebUI host sessions ("webui": true) run the host instead of the owner.
@@ -159,6 +179,12 @@ part_lint() {
   cargo xtask owner-features || return 1
   # Every dependency between workspace crates is in xtask/crate-deps.txt (xtask/src/deps.rs).
   cargo xtask deps || return 1
+  # The crates a browser page runs still compile for it (xtask/src/browser_check.rs).
+  cargo xtask browser-check || return 1
+  # SRD Lite's record, contracts and refusal inputs match its sources, and every bundled Lite Plan
+  # is bound to the bundled SRD Lite: a ready campaign starts on the snapshot its Plan retains, so
+  # a Plan left behind would start new campaigns on older rules (xtask/src/srd_lite/mod.rs).
+  cargo xtask srd-lite check || return 1
 }
 
 # What a release ships, checked from the source: versions, notices, the WebUI inventory, the
@@ -170,23 +196,60 @@ part_release_inputs() {
   cargo xtask check-release source
 }
 
+# Every `cargo test` of a check run. A failing test file doesn't stop the ones after it, and the
+# failed ones are noted for the list at the end. Cargo names them on stderr, after the last one:
+#   error: 1 target failed:
+#       `-p sylvia-owner --test runtime_warmup`
+# A run that fails without that list didn't get as far as its tests.
+cargo_test() {
+  local log status names
+  log="$(mktemp "$work/cargo-test.XXXXXX")"
+  {
+    cargo test --no-fail-fast "$@" 2>&1 >&3 3>&- | tee "$log" >&2 3>&-
+    status=${PIPESTATUS[0]}
+  } 3>&1
+  if [ "$status" != 0 ]; then
+    names="$(sed -n 's/^    `\(.*\)`\r\{0,1\}$/\1/p' "$log")"
+    [ -n "$names" ] || names="did not build or start: cargo test $*"
+    sed "s/^/$part: /" <<<"$names" >>"$failed_tests"
+  fi
+  return "$status"
+}
+
 part_tests() {
-  cargo test -p "$1"
+  cargo_test -p "$1"
 }
 
 part_srd_scenarios() {
-  SYLVIA_SRD_SCENARIO_SHARD="$1/3" cargo test -p sylvia-owner --test srd_lite_scenarios -- --ignored
+  SYLVIA_SRD_SCENARIO_SHARD="$1/3" cargo_test -p sylvia-owner --test srd_lite_scenarios -- --ignored
 }
 
 part_action_guarantee() {
-  SYLVIA_ACTION_GUARANTEE_SHARD="$1/3" cargo test -p sylvia-owner --test action_guarantee -- --ignored
+  SYLVIA_ACTION_GUARANTEE_SHARD="$1/3" cargo_test -p sylvia-owner --test action_guarantee -- --ignored
+}
+
+part_try_everything() {
+  # The sample's seed comes from the commit under test, so the sample moves across characters
+  # from one commit to the next; a sample fails only on a cause the ratchet doesn't know, so any
+  # seed is safe. The complete run keeps the test's own seed: its sequences are recorded.
+  local seed="${TRY_EVERYTHING_SEED:-}"
+  if [ "$1" = sample ] && [ -z "$seed" ]; then
+    local commit
+    commit=$(git rev-parse --short=8 HEAD 2>/dev/null) && seed=$((16#$commit))
+  fi
+  if [ -n "$seed" ]; then
+    echo "try-everything $1: seed $seed (TRY_EVERYTHING_SEED=$seed runs it again)"
+    TRY_EVERYTHING_SEED="$seed" cargo_test -p sylvia-owner --test try_everything -- --ignored --exact "try_everything_$1" --nocapture
+  else
+    cargo_test -p sylvia-owner --test try_everything -- --ignored --exact "try_everything_$1" --nocapture
+  fi
 }
 
 # The fault scenarios in the preparation and helper vectors run only in their own build, in
 # target/faults, which also pins the update's running version to the reference's for the vectors
 # recorded from it.
 part_update_vectors() {
-  cargo test -p sylvia-owner --features fault-plan,reference-version --target-dir target/faults \
+  cargo_test -p sylvia-owner --features fault-plan,reference-version --target-dir target/faults \
     --test preparation_vectors --test helper_vectors --test small_vectors \
     --test update_vectors --test controller_vectors --test diagnostics_vectors
 }
@@ -208,12 +271,14 @@ host_placeholders() {
 # workspace's debug owner.
 part_desktop() {
   cargo build -p sylvia-owner || return 1
-  local root
+  local root status=0
   root="$(pwd -W 2>/dev/null || pwd)"
   host_placeholders
-  cargo test --manifest-path src-tauri/Cargo.toml || return 1
-  cargo test --manifest-path src-tauri/Cargo.toml --lib a_development_build_starts_the_rust_owner     -- --ignored || return 1
-  SYLVIA_GM_TEST_OWNER_EXECUTABLE="$root/target/debug/sylvia-gm-owner$exe"     cargo test --manifest-path src-tauri/Cargo.toml --test release_sidecar -- --ignored
+  cargo_test --manifest-path src-tauri/Cargo.toml || status=1
+  cargo_test --manifest-path src-tauri/Cargo.toml --lib a_development_build_starts_the_rust_owner -- --ignored || status=1
+  SYLVIA_GM_TEST_OWNER_EXECUTABLE="$root/target/debug/sylvia-gm-owner$exe" \
+    cargo_test --manifest-path src-tauri/Cargo.toml --test release_sidecar -- --ignored || status=1
+  return "$status"
 }
 
 # The Rust owner against every session recorded for this platform (comparison-tool.md). Sessions
@@ -252,7 +317,12 @@ part_sessions() {
     result=0
     "$compare" check --session "$session" --reference "$reference" --owner "$program" \
       --work "$work/rust-$name" --limit 20 || result=$?
-    if [ "$result" = 0 ]; then same=$((same + 1)); else different+=("$name"); fi
+    if [ "$result" = 0 ]; then
+      same=$((same + 1))
+      rm -rf "$work/rust-$name" || true
+    else
+      different+=("$name")
+    fi
   done
   echo "sessions: $same same, ${#different[@]} different or not run, $skipped slow ones skipped"
   if [ "${#different[@]}" -ne 0 ]; then
@@ -281,7 +351,11 @@ part_browser() {
     name="$(basename "$session" .session.json)"
     program="$host"
     case " $hooked " in *" $name "*) program="target/browser/debug/sylvia-gm$exe" ;; esac
-    "$compare" browse --session "$session" --owner "$program" --work "$work/browse-$name" || status=1
+    if "$compare" browse --session "$session" --owner "$program" --work "$work/browse-$name"; then
+      rm -rf "$work/browse-$name" || true
+    else
+      status=1
+    fi
   done
   return "$status"
 }
@@ -296,46 +370,71 @@ part_frontend() {
     echo "no tests/node_modules/typescript: run npm ci in tests/"
     return 1
   fi
-  node tests/node_modules/prettier/bin/prettier.cjs --check --log-level warn "src-tauri/frontend/*.{js,css,html}" || return 1
-  node tests/node_modules/eslint/bin/eslint.js -c tests/eslint.config.mjs "src-tauri/frontend/*.js" || return 1
+  node tests/node_modules/prettier/bin/prettier.cjs --check --log-level warn "src-tauri/frontend/*.{js,css,html}" "lab/page/*.{js,css}" || return 1
+  node tests/node_modules/eslint/bin/eslint.js -c tests/eslint.config.mjs "src-tauri/frontend/*.js" "lab/page/*.js" || return 1
   node tests/node_modules/typescript/bin/tsc -p src-tauri/frontend/jsconfig.json || return 1
+  node tests/node_modules/typescript/bin/tsc -p lab/page/jsconfig.json || return 1
   node --test --test-concurrency=2 tests/frontend_*.cjs
 }
 
+# The Combat Lab: build its page, play whole fights on it in a browser, then give every call the page
+# made to the desktop app and compare the replies.
+part_lab() {
+  need_playwright || return 1
+  local target="${CARGO_TARGET_DIR:-$PWD/target}"
+  local page="$target/lab-page" plays="$target/lab-plays"
+  rm -rf "$page" "$plays"
+  cargo xtask lab --output "$page" || return 1
+  node tests/lab_play.cjs "$page" "$plays" || return 1
+  cargo build -p sylvia-owner || return 1
+  cargo_test -p sylvia-lab --test sameness --no-run || return 1
+  # Three comparisons that share nothing but the fights, and what the page says to a visitor the
+  # fight can't be played for, at the same time.
+  local status=0 test job jobs=()
+  node tests/lab_page.cjs "$page" "$plays" "$target/debug/sylvia-gm$exe" & jobs+=($!)
+  node tests/lab_visit.cjs "$page" & jobs+=($!)
+  for test in the_page_answers the_desktop_app; do
+    LAB_PAGE="$page" LAB_PLAYS="$plays" cargo_test -p sylvia-lab --test sameness -- --ignored "$test" & jobs+=($!)
+  done
+  for job in "${jobs[@]}"; do wait "$job" || status=1; done
+  [ "$status" -eq 0 ] || return 1
+  rm -rf "$page" "$plays"
+}
+
 run_part() {
-  local part=$1 started=$SECONDS status=0
+  local part=$1 started=$SECONDS status=0 work
+  work="$(mktemp -d)"
   echo
   echo "== $part"
   case "$part" in
     lint) part_lint || status=$? ;;
     release-inputs) part_release_inputs || status=$? ;;
+    tests) cargo_test --workspace || status=$? ;;
     tests-*) part_tests "${part#tests-}" || status=$? ;;
     srd-scenarios-*) part_srd_scenarios "${part#srd-scenarios-}" || status=$? ;;
     action-guarantee-*) part_action_guarantee "${part#action-guarantee-}" || status=$? ;;
+    try-everything-*) part_try_everything "${part#try-everything-}" || status=$? ;;
     update-vectors) part_update_vectors || status=$? ;;
     desktop) part_desktop || status=$? ;;
     sessions) part_sessions || status=$? ;;
     browser) part_browser || status=$? ;;
     frontend) part_frontend || status=$? ;;
+    lab) part_lab || status=$? ;;
   esac
+  if [ "$status" = 0 ]; then
+    rm -rf "${work:?}" || true
+  else
+    failed+=("$part")
+    # Nothing in it, nothing to keep.
+    rmdir "$work" 2>/dev/null || echo "$part: its work folder is kept in $work"
+  fi
   echo "== $part: $([ "$status" = 0 ] && echo passed || echo FAILED) in $((SECONDS - started)) s"
-  [ "$status" = 0 ] || failed+=("$part")
 }
 
 if [ "$whole" = 1 ]; then
-  run_part lint
-  run_part release-inputs
-  echo
-  echo "== tests (the whole workspace)"
-  started=$SECONDS
-  if cargo test --workspace; then
-    echo "== tests: passed in $((SECONDS - started)) s"
-  else
-    echo "== tests: FAILED in $((SECONDS - started)) s"
-    failed+=(tests)
-  fi
-  for part in srd-scenarios-1 srd-scenarios-2 srd-scenarios-3 action-guarantee-1 action-guarantee-2 \
-    action-guarantee-3 update-vectors desktop sessions browser frontend; do
+  for part in lint release-inputs tests srd-scenarios-1 srd-scenarios-2 srd-scenarios-3 action-guarantee-1 action-guarantee-2 \
+    action-guarantee-3 try-everything-sample try-everything-complete update-vectors desktop sessions browser \
+    frontend lab; do
     run_part "$part"
   done
 else
@@ -344,6 +443,10 @@ else
 fi
 
 echo
+if [ -s "$failed_tests" ]; then
+  echo "test files that failed:"
+  sed 's/^/  /' "$failed_tests"
+fi
 if [ "${#failed[@]}" -eq 0 ]; then
   echo "PASS"
 else

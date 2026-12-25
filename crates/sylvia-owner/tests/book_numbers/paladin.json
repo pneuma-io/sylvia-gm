@@ -1,0 +1,3237 @@
+{
+ "format": "book-numbers/1",
+ "source": {
+  "title": "System Reference Document 5.2.1",
+  "sha256": "8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87",
+  "page_numbers": "printed page = PDF page",
+  "attribution": "This work includes material from the System Reference Document 5.2.1 (\"SRD 5.2.1\") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode."
+ },
+ "class": "paladin",
+ "counts": {
+  "headings": 22,
+  "cases": 140,
+  "stated": 97,
+  "derived": 43,
+  "ruled": 0,
+  "assumed": 0,
+  "points_the_book_leaves_open": 0,
+  "of_those_ruled": 0
+ },
+ "core_traits": {
+  "primary_ability": "Strength and Charisma",
+  "hit_die": "d10",
+  "saving_throws": [
+   "Wisdom",
+   "Charisma"
+  ],
+  "skills_chosen": 2,
+  "weapons": "Simple and Martial",
+  "armor": "Light, Medium, Heavy, Shields",
+  "page": 53
+ },
+ "tables": {
+  "prepared_spells": [
+   2,
+   3,
+   4,
+   5,
+   6,
+   6,
+   7,
+   7,
+   9,
+   9,
+   10,
+   10,
+   11,
+   11,
+   12,
+   12,
+   14,
+   14,
+   15,
+   15
+  ],
+  "spell_slots": [
+   [
+    2
+   ],
+   [
+    2
+   ],
+   [
+    3
+   ],
+   [
+    3
+   ],
+   [
+    4,
+    2
+   ],
+   [
+    4,
+    2
+   ],
+   [
+    4,
+    3
+   ],
+   [
+    4,
+    3
+   ],
+   [
+    4,
+    3,
+    2
+   ],
+   [
+    4,
+    3,
+    2
+   ],
+   [
+    4,
+    3,
+    3
+   ],
+   [
+    4,
+    3,
+    3
+   ],
+   [
+    4,
+    3,
+    3,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    2
+   ],
+   [
+    4,
+    3,
+    3,
+    2
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    1
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    2
+   ],
+   [
+    4,
+    3,
+    3,
+    3,
+    2
+   ]
+  ],
+  "channel_divinity": [
+   0,
+   0,
+   2,
+   2,
+   2,
+   2,
+   2,
+   2,
+   2,
+   2,
+   3,
+   3,
+   3,
+   3,
+   3,
+   3,
+   3,
+   3,
+   3,
+   3
+  ]
+ },
+ "features": [
+  {
+   "name": "Lay On Hands",
+   "ruleset_id": "lay_on_hands",
+   "subclass": null,
+   "level": 1,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 1: Lay On Hands",
+    "pages": [
+     53,
+     54
+    ],
+    "quotes": [
+     "You have a pool of healing power that replenishes when you finish a Long Rest. With that pool, you can restore a total number of Hit Points equal to five times your Paladin level.",
+     "As a Bonus Action, you can touch a creature (which could be yourself) and draw power from the pool of healing to restore a number of Hit Points to that creature, up to the maximum amount remaining in the pool.",
+     "You can also expend 5 Hit Points from the pool of healing power to remove the Poisoned condition from the creature; those points don’t also restore Hit Points to the creature."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "cost": "Bonus Action",
+    "range": "touch, yourself included",
+    "pool": "5 x Paladin level",
+    "refill": "Long Rest",
+    "poisoned": "5 points remove it, without healing"
+   },
+   "cases": [
+    {
+     "id": "paladin.lay_on_hands/heal",
+     "situation": "Level 3 with a full pool gives an ally 10.",
+     "inputs": {
+      "paladin_level": 3,
+      "given": 10,
+      "hp": 4,
+      "hp_max": 30
+     },
+     "expected": {
+      "pool": 5,
+      "hp": 14
+     },
+     "basis": "stated",
+     "why": "15 less 10.",
+     "math": [
+      "5*paladin_level-given==x['pool']",
+      "hp+given==x['hp']"
+     ]
+    },
+    {
+     "id": "paladin.lay_on_hands/poisoned",
+     "situation": "Level 3 with a full pool removes Poisoned and heals 10 with the same touch.",
+     "inputs": {
+      "paladin_level": 3
+     },
+     "expected": {
+      "pool": 0,
+      "healed": 10,
+      "poisoned": false
+     },
+     "basis": "stated",
+     "why": "5 for the condition, 10 for healing.",
+     "math": [
+      "5*paladin_level-5-10==x['pool']"
+     ]
+    },
+    {
+     "id": "paladin.lay_on_hands/too-much",
+     "situation": "3 points left; tries to heal 5.",
+     "inputs": {
+      "paladin_level": 1,
+      "pool": 3
+     },
+     "expected": {
+      "most_healed": 3
+     },
+     "basis": "stated",
+     "why": "No more than is left.",
+     "math": []
+    },
+    {
+     "id": "paladin.lay_on_hands/poisoned-too-few",
+     "situation": "3 points left; tries to remove Poisoned.",
+     "inputs": {
+      "paladin_level": 1,
+      "pool": 3
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "It takes 5.",
+     "math": []
+    },
+    {
+     "id": "paladin.lay_on_hands/short-rest",
+     "situation": "Pool empty; finishes a Short Rest.",
+     "inputs": {
+      "paladin_level": 1
+     },
+     "expected": {
+      "pool": 0
+     },
+     "basis": "stated",
+     "why": "Long Rest.",
+     "math": []
+    },
+    {
+     "id": "paladin.lay_on_hands/two-classes",
+     "situation": "Paladin 2 / Fighter 3.",
+     "inputs": {
+      "paladin_level": 2,
+      "fighter_level": 3
+     },
+     "expected": {
+      "pool": 10
+     },
+     "basis": "stated",
+     "why": "Paladin level.",
+     "math": [
+      "5*paladin_level==x['pool']"
+     ]
+    },
+    {
+     "id": "paladin.lay_on_hands/cost",
+     "situation": "Uses Lay on Hands.",
+     "inputs": {
+      "paladin_level": 1
+     },
+     "expected": {
+      "action_used": false,
+      "bonus_action_used": true,
+      "reaction_used": false
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "paladin.lay_on_hands/self",
+     "situation": "Level 3 with a full pool, at 4 of 30 Hit Points; heals themselves for 10.",
+     "inputs": {
+      "paladin_level": 3,
+      "hp": 4,
+      "given": 10
+     },
+     "expected": {
+      "hp": 14,
+      "pool": 5
+     },
+     "basis": "stated",
+     "why": "It can be yourself.",
+     "math": [
+      "hp+given==x['hp']",
+      "5*paladin_level-given==x['pool']"
+     ]
+    },
+    {
+     "id": "paladin.lay_on_hands/out-of-reach",
+     "situation": "Tries to heal an ally 10 ft away.",
+     "inputs": {
+      "paladin_level": 1
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "derived",
+     "why": "The Paladin must touch the creature.",
+     "math": []
+    },
+    {
+     "id": "paladin.lay_on_hands/long-rest",
+     "situation": "Pool empty at level 3; finishes a Long Rest.",
+     "inputs": {
+      "paladin_level": 3
+     },
+     "expected": {
+      "pool": 15
+     },
+     "basis": "stated",
+     "why": "The whole pool.",
+     "math": [
+      "5*paladin_level==x['pool']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "paladin.lay_on_hands"
+  },
+  {
+   "name": "Spellcasting",
+   "ruleset_id": "spellcasting",
+   "subclass": null,
+   "level": 1,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 1: Spellcasting",
+    "pages": [
+     53,
+     54
+    ],
+    "quotes": [
+     "You regain all expended slots when you finish a Long Rest.",
+     "choose two level 1 Paladin spells",
+     "The chosen spells must be of a level for which you have spell slots.",
+     "Whenever you finish a Long Rest, you can replace one spell on your list with another Paladin spell for which you have spell slots.",
+     "Charisma is your spellcasting ability for your Paladin spells.",
+     "You can use a Holy Symbol as a Spellcasting Focus for your Paladin spells.",
+     "If another Paladin feature gives you spells that you always have prepared, those spells don’t count against the number of spells you can prepare with this feature"
+    ],
+    "related": [
+     {
+      "page": 106,
+      "quote": "Spell save DC = 8 + your spellcasting ability modifier + your Proficiency Bonus"
+     },
+     {
+      "page": 106,
+      "quote": "Spell attack modifier = your spellcasting ability modifier + your Proficiency Bonus"
+     },
+     {
+      "page": 105,
+      "quote": "On a turn, you can expend only one spell slot to cast a spell."
+     },
+     {
+      "page": 188,
+      "quote": "A Spellcasting Focus is an object that certain creatures can use in place of a spell’s Material components if those materials aren’t consumed by the spell and don’t have a cost specified."
+     },
+     {
+      "page": 54,
+      "quote": "always have the Divine Smite spell prepared"
+     }
+    ]
+   },
+   "numbers": {
+    "ability": "Charisma",
+    "save_dc": "8 + Charisma modifier + Proficiency Bonus",
+    "attack": "Charisma modifier + Proficiency Bonus",
+    "cantrips": "none",
+    "prepared_spells": "from the table",
+    "slots": "from the table",
+    "refill": "all slots on a Long Rest",
+    "change_prepared": "one after a Long Rest",
+    "focus": "Holy Symbol",
+    "highest_spell_level": "the highest level with slots",
+    "always_prepared": "don't count against prepared_spells"
+   },
+   "cases": [
+    {
+     "id": "paladin.spellcasting/dc-and-attack",
+     "situation": "Charisma 17.",
+     "inputs": {
+      "paladin_level": 1,
+      "cha": 17
+     },
+     "expected": {
+      "save_dc": 13,
+      "attack_bonus": 5
+     },
+     "basis": "derived",
+     "why": "8 + 3 + 2, and 3 + 2.",
+     "math": [
+      "8+mod(cha)+pb(level)==x['save_dc']",
+      "mod(cha)+pb(level)==x['attack_bonus']"
+     ]
+    },
+    {
+     "id": "paladin.spellcasting/dc-level-9",
+     "situation": "Charisma 20 at level 9.",
+     "inputs": {
+      "paladin_level": 9,
+      "cha": 20
+     },
+     "expected": {
+      "save_dc": 17,
+      "attack_bonus": 9
+     },
+     "basis": "derived",
+     "why": "8 + 5 + 4.",
+     "math": [
+      "8+mod(cha)+pb(level)==x['save_dc']",
+      "mod(cha)+pb(level)==x['attack_bonus']"
+     ]
+    },
+    {
+     "id": "paladin.spellcasting/level-1",
+     "situation": "What level 1 has.",
+     "inputs": {
+      "paladin_level": 1
+     },
+     "expected": {
+      "prepared": 2,
+      "slots": [
+       2
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_prepared_spells[1-1]==x['prepared']",
+      "T_spell_slots[1-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "paladin.spellcasting/level-3",
+     "situation": "What level 3 has.",
+     "inputs": {
+      "paladin_level": 3
+     },
+     "expected": {
+      "prepared": 4,
+      "slots": [
+       3
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_prepared_spells[3-1]==x['prepared']",
+      "T_spell_slots[3-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "paladin.spellcasting/level-5",
+     "situation": "What level 5 has.",
+     "inputs": {
+      "paladin_level": 5
+     },
+     "expected": {
+      "prepared": 6,
+      "slots": [
+       4,
+       2
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_prepared_spells[5-1]==x['prepared']",
+      "T_spell_slots[5-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "paladin.spellcasting/level-9",
+     "situation": "What level 9 has.",
+     "inputs": {
+      "paladin_level": 9
+     },
+     "expected": {
+      "prepared": 9,
+      "slots": [
+       4,
+       3,
+       2
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_prepared_spells[9-1]==x['prepared']",
+      "T_spell_slots[9-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "paladin.spellcasting/level-11",
+     "situation": "What level 11 has.",
+     "inputs": {
+      "paladin_level": 11
+     },
+     "expected": {
+      "prepared": 10,
+      "slots": [
+       4,
+       3,
+       3
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_prepared_spells[11-1]==x['prepared']",
+      "T_spell_slots[11-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "paladin.spellcasting/level-17",
+     "situation": "What level 17 has.",
+     "inputs": {
+      "paladin_level": 17
+     },
+     "expected": {
+      "prepared": 14,
+      "slots": [
+       4,
+       3,
+       3,
+       3,
+       1
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_prepared_spells[17-1]==x['prepared']",
+      "T_spell_slots[17-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "paladin.spellcasting/level-20",
+     "situation": "What level 20 has.",
+     "inputs": {
+      "paladin_level": 20
+     },
+     "expected": {
+      "prepared": 15,
+      "slots": [
+       4,
+       3,
+       3,
+       3,
+       2
+      ]
+     },
+     "basis": "stated",
+     "why": "Table; slots are listed from level 1 up.",
+     "math": [
+      "T_prepared_spells[20-1]==x['prepared']",
+      "T_spell_slots[20-1]==x['slots']"
+     ]
+    },
+    {
+     "id": "paladin.spellcasting/long-rest",
+     "situation": "All slots spent at level 3; finishes a Long Rest.",
+     "inputs": {
+      "paladin_level": 3
+     },
+     "expected": {
+      "slots": [
+       3
+      ]
+     },
+     "basis": "stated",
+     "why": "All come back.",
+     "math": [
+      "T_spell_slots[2]==x['slots']"
+     ]
+    },
+    {
+     "id": "paladin.spellcasting/short-rest",
+     "situation": "All slots spent at level 3; finishes a Short Rest.",
+     "inputs": {
+      "paladin_level": 3
+     },
+     "expected": {
+      "slots_regained": 0
+     },
+     "basis": "stated",
+     "why": "Long Rest only.",
+     "math": []
+    },
+    {
+     "id": "paladin.spellcasting/higher-slot",
+     "situation": "Casts a level 1 spell with a level 2 slot.",
+     "inputs": {
+      "paladin_level": 5
+     },
+     "expected": {
+      "spell_counts_as_level": 2,
+      "level_2_slots_left": 1
+     },
+     "basis": "derived",
+     "why": "The spell takes the slot's level.",
+     "math": [
+      "T_spell_slots[4][1]-1==x['level_2_slots_left']"
+     ]
+    },
+    {
+     "id": "paladin.spellcasting/two-slots-one-turn",
+     "situation": "Casts one spell with a slot as an action, then tries another with a slot as a Bonus Action.",
+     "inputs": {
+      "paladin_level": 5
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "derived",
+     "why": "One spell slot per turn.",
+     "math": []
+    },
+    {
+     "id": "paladin.spellcasting/change-two",
+     "situation": "Tries to replace two spells after one Long Rest.",
+     "inputs": {
+      "paladin_level": 3
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "One spell.",
+     "math": []
+    },
+    {
+     "id": "paladin.spellcasting/two-classes",
+     "situation": "Paladin 3 / Cleric 2: slots.",
+     "inputs": {
+      "paladin_level": 3,
+      "cleric_level": 2
+     },
+     "expected": {
+      "caster_level": 4,
+      "slots": [
+       4,
+       3
+      ]
+     },
+     "basis": "derived",
+     "why": "Half of 3, rounded up, plus 2 is 4 on the Multiclass Spellcaster table.",
+     "math": [
+      "half(paladin_level+1)+cleric_level==x['caster_level']"
+     ]
+    },
+    {
+     "id": "paladin.spellcasting/prepare-too-high",
+     "situation": "Level 4 tries to prepare a level 2 spell.",
+     "inputs": {
+      "paladin_level": 4
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "The highest slots at level 4 are level 1.",
+     "math": [
+      "len(T_spell_slots[4-1])==1"
+     ]
+    },
+    {
+     "id": "paladin.spellcasting/always-prepared",
+     "situation": "Spells ready at level 2: chosen ones, and Divine Smite from Paladin's Smite.",
+     "inputs": {
+      "paladin_level": 2
+     },
+     "expected": {
+      "chosen": 3,
+      "always_prepared": 1,
+      "total": 4
+     },
+     "basis": "derived",
+     "why": "Spells another feature of the class keeps prepared don't count against the number.",
+     "math": [
+      "T_prepared_spells[2-1]==x['chosen']",
+      "x['chosen']+x['always_prepared']==x['total']"
+     ]
+    },
+    {
+     "id": "paladin.spellcasting/change-one",
+     "situation": "Finishes a Long Rest and replaces one prepared spell.",
+     "inputs": {
+      "paladin_level": 3
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "One each Long Rest.",
+     "math": []
+    },
+    {
+     "id": "paladin.spellcasting/focus",
+     "situation": "Holds a Holy Symbol and has no Component Pouch; casts a Paladin spell whose Material component has no cost and isn't consumed.",
+     "inputs": {
+      "paladin_level": 1
+     },
+     "expected": {
+      "can_cast": true
+     },
+     "basis": "derived",
+     "why": "A Holy Symbol stands in for the Material component.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "paladin.spellcasting"
+  },
+  {
+   "name": "Weapon Mastery",
+   "ruleset_id": "weapon_mastery",
+   "subclass": null,
+   "level": 1,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 1: Weapon Mastery",
+    "pages": [
+     54
+    ],
+    "quotes": [
+     "use the mastery properties of two kinds of weapons of your choice with which you have proficiency, such as Longswords and Javelins.",
+     "Whenever you finish a Long Rest, you can change the kinds of weapons you chose."
+    ],
+    "related": [
+     {
+      "page": 90,
+      "quote": "that creature has Disadvantage on its next attack roll before the start of your next turn"
+     }
+    ]
+   },
+   "numbers": {
+    "kinds": 2,
+    "change": "any of them after a Long Rest",
+    "growth": "none for a Paladin"
+   },
+   "cases": [
+    {
+     "id": "paladin.weapon_mastery/sap",
+     "situation": "Longsword is chosen; it hits.",
+     "inputs": {
+      "paladin_level": 1
+     },
+     "expected": {
+      "mastery": "Sap",
+      "effect": "Disadvantage on the target's next attack roll before the start of the Paladin's next turn"
+     },
+     "basis": "derived",
+     "why": "Longsword's mastery is Sap.",
+     "math": []
+    },
+    {
+     "id": "paladin.weapon_mastery/change-both",
+     "situation": "Swaps both kinds after a Long Rest.",
+     "inputs": {
+      "paladin_level": 1
+     },
+     "expected": {
+      "allowed": true,
+      "kinds": 2
+     },
+     "basis": "stated",
+     "why": "The kinds can change.",
+     "math": []
+    },
+    {
+     "id": "paladin.weapon_mastery/level-20",
+     "situation": "Kinds at level 20.",
+     "inputs": {
+      "paladin_level": 20
+     },
+     "expected": {
+      "kinds": 2
+     },
+     "basis": "stated",
+     "why": "No growth.",
+     "math": []
+    },
+    {
+     "id": "paladin.weapon_mastery/not-proficient",
+     "situation": "Tries to choose a kind of weapon without having proficiency with it.",
+     "inputs": {
+      "paladin_level": 1
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Weapons with which you have proficiency.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "paladin.weapon_mastery"
+  },
+  {
+   "name": "Fighting Style",
+   "ruleset_id": "fighting_style",
+   "subclass": null,
+   "level": 2,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 2: Fighting Style",
+    "pages": [
+     54
+    ],
+    "quotes": [
+     "You gain a Fighting Style feat of your choice",
+     "Blessed Warrior. You learn two Cleric cantrips of your choice",
+     "The chosen cantrips count as Paladin spells for you, and Charisma is your spellcasting ability for them. Whenever you gain a Paladin level, you can replace one of these cantrips with another Cleric cantrip."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "gain": "one Fighting Style feat, or Blessed Warrior",
+    "blessed_warrior": "two Cleric cantrips using Charisma; one can change on each Paladin level"
+   },
+   "cases": [
+    {
+     "id": "paladin.fighting_style/defense",
+     "situation": "Defense, wearing Chain Mail (AC 16) with a Shield.",
+     "inputs": {
+      "paladin_level": 2,
+      "armor_ac": 16
+     },
+     "expected": {
+      "ac": 19
+     },
+     "basis": "derived",
+     "why": "16 + 2 + 1.",
+     "math": [
+      "armor_ac+2+1==x['ac']"
+     ]
+    },
+    {
+     "id": "paladin.fighting_style/blessed-warrior",
+     "situation": "Blessed Warrior casts Sacred Flame.",
+     "inputs": {
+      "paladin_level": 2,
+      "cha": 16,
+      "wis": 10
+     },
+     "expected": {
+      "cantrips": 2,
+      "save_dc": 13
+     },
+     "basis": "stated",
+     "why": "8 + 3 + 2 with Charisma, not Wisdom.",
+     "math": [
+      "8+mod(cha)+pb(level)==x['save_dc']"
+     ]
+    },
+    {
+     "id": "paladin.fighting_style/blessed-and-feat",
+     "situation": "Tries to take Blessed Warrior and Defense.",
+     "inputs": {
+      "paladin_level": 2
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Instead of one of the feats.",
+     "math": []
+    },
+    {
+     "id": "paladin.fighting_style/swap-cantrip",
+     "situation": "Reaches Paladin 3 and replaces one cantrip.",
+     "inputs": {
+      "paladin_level": 3
+     },
+     "expected": {
+      "allowed": true,
+      "replaced": 1
+     },
+     "basis": "stated",
+     "why": "One on each Paladin level.",
+     "math": []
+    },
+    {
+     "id": "paladin.fighting_style/blessed-counts",
+     "situation": "Blessed Warrior; the class the two Cleric cantrips count for.",
+     "inputs": {
+      "paladin_level": 2
+     },
+     "expected": {
+      "counts_as": "Paladin spells"
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "paladin.fighting_style"
+  },
+  {
+   "name": "Paladin’s Smite",
+   "ruleset_id": "paladins_smite",
+   "subclass": null,
+   "level": 2,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 2: Paladin’s Smite",
+    "pages": [
+     54
+    ],
+    "quotes": [
+     "You always have the Divine Smite spell prepared. In addition, you can cast it without expending a spell slot, but you must finish a Long Rest before you can cast it in this way again."
+    ],
+    "related": [
+     {
+      "page": 125,
+      "quote": "The target takes an extra 2d8 Radiant damage from the attack"
+     },
+     {
+      "page": 125,
+      "quote": "The damage increases by 1d8 if the target is a Fiend or an Undead"
+     },
+     {
+      "page": 16,
+      "quote": "Roll the attack’s damage dice twice, add them together, and add any relevant modifiers as normal."
+     }
+    ]
+   },
+   "numbers": {
+    "always_prepared": [
+     "Divine Smite"
+    ],
+    "free_casts": 1,
+    "refill": "Long Rest",
+    "spell": "Bonus Action after hitting with a Melee weapon or Unarmed Strike; 2d8 Radiant, +1d8 against a Fiend or Undead, +1d8 for each slot level above 1"
+   },
+   "cases": [
+    {
+     "id": "paladin.paladins_smite/free",
+     "situation": "Hits with a Melee weapon and casts it free; the d8s show 3 and 7.",
+     "inputs": {
+      "paladin_level": 2,
+      "d8": [
+       3,
+       7
+      ]
+     },
+     "expected": {
+      "extra_damage": 10,
+      "slots_spent": 0,
+      "bonus_action_left": false
+     },
+     "basis": "derived",
+     "why": "2d8 Radiant from the spell's text.",
+     "math": [
+      "sum(d8)==x['extra_damage']"
+     ]
+    },
+    {
+     "id": "paladin.paladins_smite/free-again",
+     "situation": "Tries the free cast again after a Short Rest.",
+     "inputs": {
+      "paladin_level": 2
+     },
+     "expected": {
+      "allowed": false,
+      "can_cast_with_slot": true
+     },
+     "basis": "stated",
+     "why": "Long Rest; a slot still works.",
+     "math": []
+    },
+    {
+     "id": "paladin.paladins_smite/undead",
+     "situation": "The target is Undead.",
+     "inputs": {
+      "paladin_level": 2
+     },
+     "expected": {
+      "dice": "3d8"
+     },
+     "basis": "derived",
+     "why": "One more d8 against a Fiend or an Undead.",
+     "math": []
+    },
+    {
+     "id": "paladin.paladins_smite/level-2-slot",
+     "situation": "Cast with a level 2 slot.",
+     "inputs": {
+      "paladin_level": 5
+     },
+     "expected": {
+      "dice": "3d8"
+     },
+     "basis": "derived",
+     "why": "One more d8 for each slot level above 1.",
+     "math": []
+    },
+    {
+     "id": "paladin.paladins_smite/critical-hit",
+     "situation": "The attack was a Critical Hit; cast free on a living Humanoid.",
+     "inputs": {
+      "paladin_level": 2
+     },
+     "expected": {
+      "dice": "4d8"
+     },
+     "basis": "derived",
+     "why": "The spell's damage is extra damage from the attack, so its dice are rolled twice.",
+     "math": []
+    },
+    {
+     "id": "paladin.paladins_smite/against-the-list",
+     "situation": "Spells ready at level 2.",
+     "inputs": {
+      "paladin_level": 2
+     },
+     "expected": {
+      "chosen": 3,
+      "always_prepared": 1
+     },
+     "basis": "derived",
+     "why": "It doesn't count against the number.",
+     "math": [
+      "T_prepared_spells[1]==x['chosen']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [
+    "Divine Smite"
+   ],
+   "spells_not_in_srd_lite": [],
+   "key": "paladin.paladins_smite"
+  },
+  {
+   "name": "Channel Divinity",
+   "ruleset_id": "channel_divinity",
+   "subclass": null,
+   "level": 3,
+   "repeated": null,
+   "changes": [
+    {
+     "level": 9,
+     "what": "Abjure Foes"
+    },
+    {
+     "level": 11,
+     "what": "3 uses"
+    }
+   ],
+   "book": {
+    "heading": "Level 3: Channel Divinity",
+    "pages": [
+     54,
+     55
+    ],
+    "quotes": [
+     "You can use this class’s Channel Divinity twice. You regain one of its expended uses when you finish a Short Rest, and you regain all expended uses when you finish a Long Rest. You gain an additional use when you reach Paladin level 11.",
+     "If a Channel Divinity effect requires a saving throw, the DC equals the spell save DC from this class’s Spellcasting feature.",
+     "Divine Sense. As a Bonus Action, you can open your awareness to detect Celestials, Fiends, and Undead. For the next 10 minutes or until you have the Incapacitated condition, you know the location of any creature of those types within 60 feet of yourself, and you know its creature type.",
+     "Within the same radius, you also detect the presence of any place or object that has been consecrated or desecrated"
+    ],
+    "related": []
+   },
+   "numbers": {
+    "uses_total": 2,
+    "refill": "one use on a Short Rest, all on a Long Rest",
+    "dc": "the Paladin spell save DC",
+    "divine_sense": {
+     "cost": "Bonus Action and one use",
+     "detects": [
+      "Celestial",
+      "Fiend",
+      "Undead"
+     ],
+     "range": 60,
+     "duration": "10 minutes",
+     "ends_early": "Incapacitated"
+    },
+    "also_detects": "consecrated or desecrated places and objects within 60 ft"
+   },
+   "cases": [
+    {
+     "id": "paladin.channel_divinity/sense",
+     "situation": "A hidden Zombie at 50 ft and a hidden bandit at 20 ft.",
+     "inputs": {
+      "paladin_level": 3
+     },
+     "expected": {
+      "finds": [
+       "Zombie"
+      ],
+      "knows_type": "Undead",
+      "uses_left": 1
+     },
+     "basis": "stated",
+     "why": "Three creature types only.",
+     "math": []
+    },
+    {
+     "id": "paladin.channel_divinity/sense-far",
+     "situation": "A Fiend at 65 ft.",
+     "inputs": {
+      "paladin_level": 3
+     },
+     "expected": {
+      "finds": []
+     },
+     "basis": "stated",
+     "why": "60 ft.",
+     "math": []
+    },
+    {
+     "id": "paladin.channel_divinity/short-rest",
+     "situation": "Both uses spent; finishes a Short Rest.",
+     "inputs": {
+      "paladin_level": 3,
+      "uses_left": 0
+     },
+     "expected": {
+      "uses_left": 1
+     },
+     "basis": "stated",
+     "why": "One use.",
+     "math": []
+    },
+    {
+     "id": "paladin.channel_divinity/level-10",
+     "situation": "Uses at level 10.",
+     "inputs": {
+      "paladin_level": 10
+     },
+     "expected": {
+      "uses_total": 2
+     },
+     "basis": "stated",
+     "why": "Table.",
+     "math": [
+      "T_channel_divinity[9]==2"
+     ]
+    },
+    {
+     "id": "paladin.channel_divinity/level-11",
+     "situation": "Uses at level 11.",
+     "inputs": {
+      "paladin_level": 11
+     },
+     "expected": {
+      "uses_total": 3
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": [
+      "T_channel_divinity[10]==3"
+     ]
+    },
+    {
+     "id": "paladin.channel_divinity/sense-cost",
+     "situation": "Uses Divine Sense with both uses left.",
+     "inputs": {
+      "paladin_level": 3,
+      "uses_left": 2
+     },
+     "expected": {
+      "action_used": false,
+      "bonus_action_used": true,
+      "reaction_used": false,
+      "uses_left": 1
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "paladin.channel_divinity/sense-place",
+     "situation": "Divine Sense is active; a desecrated altar is 40 ft away.",
+     "inputs": {
+      "paladin_level": 3
+     },
+     "expected": {
+      "detected": true
+     },
+     "basis": "stated",
+     "why": "Places and objects that have been consecrated or desecrated, within the same 60 feet.",
+     "math": []
+    },
+    {
+     "id": "paladin.channel_divinity/sense-over",
+     "situation": "Used Divine Sense 10 minutes ago; a Zombie hides 20 ft away.",
+     "inputs": {
+      "paladin_level": 3
+     },
+     "expected": {
+      "detected": false
+     },
+     "basis": "stated",
+     "why": "10 minutes.",
+     "math": []
+    },
+    {
+     "id": "paladin.channel_divinity/sense-incapacitated",
+     "situation": "The Paladin is Stunned while Divine Sense is active.",
+     "inputs": {
+      "paladin_level": 3
+     },
+     "expected": {
+      "active": false
+     },
+     "basis": "derived",
+     "why": "It ends if you're Incapacitated, and Stunned includes that.",
+     "math": []
+    },
+    {
+     "id": "paladin.channel_divinity/long-rest",
+     "situation": "Both uses spent; finishes a Long Rest.",
+     "inputs": {
+      "paladin_level": 3,
+      "uses_left": 0
+     },
+     "expected": {
+      "uses_left": 2
+     },
+     "basis": "stated",
+     "why": "All of them.",
+     "math": [
+      "T_channel_divinity[2]==x['uses_left']"
+     ]
+    },
+    {
+     "id": "paladin.channel_divinity/dc",
+     "situation": "The DC of a Channel Divinity effect that calls for a save; Charisma 16.",
+     "inputs": {
+      "paladin_level": 9,
+      "cha": 16
+     },
+     "expected": {
+      "dc": 15
+     },
+     "basis": "derived",
+     "why": "The spell save DC: 8 + 3 + 4.",
+     "math": [
+      "8+mod(cha)+pb(level)==x['dc']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "paladin.channel_divinity"
+  },
+  {
+   "name": "Paladin Subclass",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": 3,
+   "repeated": "every class has one",
+   "changes": [
+    {
+     "level": 7,
+     "what": "subclass feature"
+    },
+    {
+     "level": 15,
+     "what": "subclass feature"
+    },
+    {
+     "level": 20,
+     "what": "subclass feature"
+    }
+   ],
+   "book": {
+    "heading": "Level 3: Paladin Subclass",
+    "pages": [
+     55,
+     54
+    ],
+    "quotes": [
+     "You gain a Paladin subclass of your choice. The Oath of Devotion subclass is detailed after this class’s description.",
+     "For the rest of your career, you gain each of your subclass’s features that are of your Paladin level or lower."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "choose": 1,
+    "options": [
+     "Oath of Devotion"
+    ],
+    "feature_levels": [
+     3,
+     7,
+     15,
+     20
+    ]
+   },
+   "cases": [
+    {
+     "id": "paladin.paladin_subclass/choose-at-3",
+     "situation": "Reaches Paladin 3 and chooses Oath of Devotion.",
+     "inputs": {
+      "paladin_level": 3
+     },
+     "expected": {
+      "gains": [
+       "Oath of Devotion Spells",
+       "Sacred Weapon"
+      ]
+     },
+     "basis": "stated",
+     "why": "The subclass's level 3 features.",
+     "math": []
+    },
+    {
+     "id": "paladin.paladin_subclass/level-2",
+     "situation": "Tries to choose at Paladin 2.",
+     "inputs": {
+      "paladin_level": 2
+     },
+     "expected": {
+      "can_choose": false
+     },
+     "basis": "stated",
+     "why": "Level 3.",
+     "math": []
+    },
+    {
+     "id": "paladin.paladin_subclass/two-classes",
+     "situation": "Paladin 3 with 6 levels in another class.",
+     "inputs": {
+      "paladin_level": 3,
+      "character_level": 9
+     },
+     "expected": {
+      "highest_subclass_feature_level": 3
+     },
+     "basis": "stated",
+     "why": "The Paladin level counts, not the character level.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [
+    {
+     "text": "If your Paladin unrepentantly violates their oath, talk to your GM. Your Paladin should probably take a more appropriate subclass or even abandon the class and adopt another one.",
+     "kind": "judgement",
+     "reason": "from the “Breaking Your Oath” sidebar on page 54"
+    }
+   ],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "paladin.paladin_subclass"
+  },
+  {
+   "name": "Ability Score Improvement",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": 4,
+   "repeated": "every class has one",
+   "changes": [
+    {
+     "level": 8,
+     "what": "another feat"
+    },
+    {
+     "level": 12,
+     "what": "another feat"
+    },
+    {
+     "level": 16,
+     "what": "another feat"
+    }
+   ],
+   "book": {
+    "heading": "Level 4: Ability Score Improvement",
+    "pages": [
+     55
+    ],
+    "quotes": [
+     "You gain the Ability Score Improvement feat (see “Feats”) or another feat of your choice for which you qualify. You gain this feature again at Paladin levels 8, 12, and 16."
+    ],
+    "related": [
+     {
+      "page": 87,
+      "quote": "This feat can’t increase an ability score above 20."
+     },
+     {
+      "page": 23,
+      "quote": "When your Constitution modifier increases by 1, your Hit Point maximum increases by 1 for each level you have attained."
+     }
+    ]
+   },
+   "numbers": {
+    "gain": "one feat",
+    "feat": "+2 to one score or +1 to two",
+    "maximum": 20,
+    "levels": [
+     4,
+     8,
+     12,
+     16
+    ]
+   },
+   "cases": [
+    {
+     "id": "paladin.ability_score_improvement/two-to-one",
+     "situation": "Charisma 16, +2 to Charisma.",
+     "inputs": {
+      "paladin_level": 4,
+      "cha": 16
+     },
+     "expected": {
+      "cha": 18,
+      "modifier": 4
+     },
+     "basis": "derived",
+     "why": "A score of 18 gives +4.",
+     "math": [
+      "cha+2==x['cha']",
+      "mod(x['cha'])==x['modifier']"
+     ]
+    },
+    {
+     "id": "paladin.ability_score_improvement/one-to-two",
+     "situation": "Charisma 17 and Constitution 13, +1 to each.",
+     "inputs": {
+      "paladin_level": 4,
+      "cha": 17,
+      "con": 13
+     },
+     "expected": {
+      "cha": 18,
+      "con": 14,
+      "hit_point_maximum_gain": 4
+     },
+     "basis": "derived",
+     "why": "The Constitution modifier rises from +1 to +2, worth 1 Hit Point for each of 4 levels.",
+     "math": [
+      "(mod(x['con'])-mod(con))*level==x['hit_point_maximum_gain']"
+     ]
+    },
+    {
+     "id": "paladin.ability_score_improvement/maximum",
+     "situation": "Charisma 19; puts +2 into Charisma.",
+     "inputs": {
+      "paladin_level": 4,
+      "cha": 19
+     },
+     "expected": {
+      "cha": 20
+     },
+     "basis": "derived",
+     "why": "This feat can't raise a score above 20.",
+     "math": [
+      "min(cha+2,20)==x['cha']"
+     ]
+    },
+    {
+     "id": "paladin.ability_score_improvement/count",
+     "situation": "Feats from this feature by Paladin 16.",
+     "inputs": {
+      "paladin_level": 16
+     },
+     "expected": {
+      "count": 4
+     },
+     "basis": "stated",
+     "why": "Levels 4, 8, 12, and 16.",
+     "math": []
+    },
+    {
+     "id": "paladin.ability_score_improvement/between",
+     "situation": "Feats from this feature at Paladin 7, the level before the second.",
+     "inputs": {
+      "paladin_level": 7
+     },
+     "expected": {
+      "count": 1
+     },
+     "basis": "stated",
+     "why": "The second comes at level 8.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "paladin.ability_score_improvement"
+  },
+  {
+   "name": "Extra Attack",
+   "ruleset_id": "extra_attack",
+   "subclass": null,
+   "level": 5,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 5: Extra Attack",
+    "pages": [
+     55
+    ],
+    "quotes": [
+     "You can attack twice instead of once whenever you take the Attack action on your turn."
+    ],
+    "related": [
+     {
+      "page": 177,
+      "quote": "you can use some or all of that movement to move between those attacks"
+     }
+    ]
+   },
+   "numbers": {
+    "attacks": 2,
+    "applies_to": "the Attack action on your own turn",
+    "cost": "part of the action"
+   },
+   "cases": [
+    {
+     "id": "paladin.extra_attack/attack-action",
+     "situation": "Takes the Attack action.",
+     "inputs": {
+      "paladin_level": 5
+     },
+     "expected": {
+      "attacks": 2
+     },
+     "basis": "stated",
+     "why": "Stated number.",
+     "math": []
+    },
+    {
+     "id": "paladin.extra_attack/opportunity-attack",
+     "situation": "Makes an Opportunity Attack on another creature's turn.",
+     "inputs": {
+      "paladin_level": 5
+     },
+     "expected": {
+      "attacks": 1
+     },
+     "basis": "derived",
+     "why": "That is a Reaction, not the Attack action.",
+     "math": []
+    },
+    {
+     "id": "paladin.extra_attack/readied",
+     "situation": "Readies the Attack action and it triggers on another creature's turn.",
+     "inputs": {
+      "paladin_level": 5
+     },
+     "expected": {
+      "attacks": 1
+     },
+     "basis": "stated",
+     "why": "It isn't the Attack action on your turn.",
+     "math": []
+    },
+    {
+     "id": "paladin.extra_attack/move-between",
+     "situation": "Speed 30; moves 10 ft, attacks, and moves again before the next attack.",
+     "inputs": {
+      "paladin_level": 5,
+      "speed": 30,
+      "moved": 10
+     },
+     "expected": {
+      "movement_left": 20
+     },
+     "basis": "derived",
+     "why": "Movement can be split between the attacks.",
+     "math": [
+      "speed-moved==x['movement_left']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "paladin.extra_attack"
+  },
+  {
+   "name": "Faithful Steed",
+   "ruleset_id": "faithful_steed",
+   "subclass": null,
+   "level": 5,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 5: Faithful Steed",
+    "pages": [
+     55
+    ],
+    "quotes": [
+     "You always have the Find Steed spell prepared.",
+     "You can also cast the spell once without expending a spell slot, and you regain the ability to do so when you finish a Long Rest."
+    ],
+    "related": [
+     {
+      "page": 130,
+      "quote": "Find Steed Level 2 Conjuration"
+     }
+    ]
+   },
+   "numbers": {
+    "always_prepared": [
+     "Find Steed"
+    ],
+    "free_casts": 1,
+    "refill": "Long Rest"
+   },
+   "cases": [
+    {
+     "id": "paladin.faithful_steed/free",
+     "situation": "Casts it free.",
+     "inputs": {
+      "paladin_level": 5
+     },
+     "expected": {
+      "slots_spent": 0,
+      "free_casts_left": 0
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": []
+    },
+    {
+     "id": "paladin.faithful_steed/again",
+     "situation": "Casts it again the same day.",
+     "inputs": {
+      "paladin_level": 5
+     },
+     "expected": {
+      "slot_needed": 2
+     },
+     "basis": "derived",
+     "why": "Find Steed is a level 2 spell.",
+     "math": []
+    },
+    {
+     "id": "paladin.faithful_steed/long-rest",
+     "situation": "Finishes a Long Rest.",
+     "inputs": {
+      "paladin_level": 5
+     },
+     "expected": {
+      "free_casts_left": 1
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [
+    "Find Steed"
+   ],
+   "spells_not_in_srd_lite": [],
+   "key": "paladin.faithful_steed"
+  },
+  {
+   "name": "Aura of Protection",
+   "ruleset_id": "aura_of_protection",
+   "subclass": null,
+   "level": 6,
+   "repeated": null,
+   "changes": [
+    {
+     "level": 18,
+     "what": "30-foot Emanation"
+    }
+   ],
+   "book": {
+    "heading": "Level 6: Aura of Protection",
+    "pages": [
+     55
+    ],
+    "quotes": [
+     "a protective, unseeable aura in a 10-foot Emanation that originates from you. The aura is inactive while you have the Incapacitated condition.",
+     "You and your allies in the aura gain a bonus to saving throws equal to your Charisma modifier (minimum bonus of +1).",
+     "If another Paladin is present, a creature can benefit from only one Aura of Protection at a time; the creature chooses which aura while in them."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "area": "10-foot Emanation",
+    "bonus": "Charisma modifier, at least +1, on saving throws",
+    "who": "you and allies in it",
+    "not_while": "you are Incapacitated",
+    "stacking": "one aura at a time"
+   },
+   "cases": [
+    {
+     "id": "paladin.aura_of_protection/ally",
+     "situation": "An ally 10 ft away with +2 makes a save; the d20 shows 9.",
+     "inputs": {
+      "paladin_level": 6,
+      "cha": 18,
+      "save": 2,
+      "d20": 9
+     },
+     "expected": {
+      "total": 15
+     },
+     "basis": "stated",
+     "why": "9 + 2 + 4.",
+     "math": [
+      "d20+save+mod(cha)==x['total']"
+     ]
+    },
+    {
+     "id": "paladin.aura_of_protection/self",
+     "situation": "The Paladin's Charisma save; the d20 shows 9.",
+     "inputs": {
+      "paladin_level": 6,
+      "cha": 18,
+      "d20": 9
+     },
+     "expected": {
+      "total": 20
+     },
+     "basis": "derived",
+     "why": "9 + 4 + 3 + 4.",
+     "math": [
+      "d20+mod(cha)+pb(level)+mod(cha)==x['total']"
+     ]
+    },
+    {
+     "id": "paladin.aura_of_protection/minimum",
+     "situation": "Charisma 10.",
+     "inputs": {
+      "paladin_level": 6,
+      "cha": 10
+     },
+     "expected": {
+      "bonus": 1
+     },
+     "basis": "stated",
+     "why": "At least +1.",
+     "math": [
+      "max(mod(cha),1)==x['bonus']"
+     ]
+    },
+    {
+     "id": "paladin.aura_of_protection/outside",
+     "situation": "An ally 15 ft away.",
+     "inputs": {
+      "paladin_level": 6
+     },
+     "expected": {
+      "bonus": 0
+     },
+     "basis": "stated",
+     "why": "10 ft.",
+     "math": []
+    },
+    {
+     "id": "paladin.aura_of_protection/stunned",
+     "situation": "The Paladin is Stunned.",
+     "inputs": {
+      "paladin_level": 6
+     },
+     "expected": {
+      "bonus": 0
+     },
+     "basis": "derived",
+     "why": "Stunned brings Incapacitated.",
+     "math": []
+    },
+    {
+     "id": "paladin.aura_of_protection/two-paladins",
+     "situation": "An ally stands in two auras, +4 and +3.",
+     "inputs": {
+      "paladin_level": 6
+     },
+     "expected": {
+      "bonus": 4
+     },
+     "basis": "derived",
+     "why": "One at a time, by choice; the better is 4.",
+     "math": []
+    },
+    {
+     "id": "paladin.aura_of_protection/death-save",
+     "situation": "An ally at 0 Hit Points in the aura rolls 7 on a Death Saving Throw.",
+     "inputs": {
+      "paladin_level": 6,
+      "cha": 18,
+      "d20": 7
+     },
+     "expected": {
+      "total": 11,
+      "success": true
+     },
+     "basis": "derived",
+     "why": "A Death Saving Throw is a saving throw; 7 + 4 reaches 10.",
+     "math": [
+      "d20+mod(cha)==x['total']",
+      "x['total']>=10"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "paladin.aura_of_protection"
+  },
+  {
+   "name": "Abjure Foes",
+   "ruleset_id": "abjure_foes",
+   "subclass": null,
+   "level": 9,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 9: Abjure Foes",
+    "pages": [
+     55
+    ],
+    "quotes": [
+     "As a Magic action, you can expend one use of this class’s Channel Divinity to overwhelm foes with awe. As you present your Holy Symbol or weapon, you can target a number of creatures equal to your … Charisma modifier (minimum of one creature) that you can see within 60 feet of yourself. Each target must succeed on a Wisdom saving throw or have the Frightened condition for 1 minute or until it takes any damage. While Frightened in this way, a target can do only one of the following on its turns: move, take an action, or take a Bonus Action."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "cost": [
+     "Magic action",
+     "one use of Channel Divinity"
+    ],
+    "targets": "creatures you can see within 60 ft, up to the Charisma modifier, at least 1",
+    "save": "Wisdom",
+    "dc": "spell save DC",
+    "effect": "Frightened, and only one of move, action or Bonus Action on its turns",
+    "duration": "1 minute or until it takes any damage"
+   },
+   "cases": [
+    {
+     "id": "paladin.abjure_foes/dc-and-targets",
+     "situation": "Four enemies within 60 ft; Charisma 16.",
+     "inputs": {
+      "paladin_level": 9,
+      "cha": 16
+     },
+     "expected": {
+      "targets": 3,
+      "dc": 15,
+      "uses_left": 1
+     },
+     "basis": "stated",
+     "why": "+3 targets; 8 + 3 + 4.",
+     "math": [
+      "mod(cha)==x['targets']",
+      "8+mod(cha)+pb(level)==x['dc']"
+     ]
+    },
+    {
+     "id": "paladin.abjure_foes/minimum",
+     "situation": "Charisma 10.",
+     "inputs": {
+      "paladin_level": 9,
+      "cha": 10
+     },
+     "expected": {
+      "targets": 1
+     },
+     "basis": "stated",
+     "why": "At least one.",
+     "math": [
+      "max(mod(cha),1)==x['targets']"
+     ]
+    },
+    {
+     "id": "paladin.abjure_foes/damaged",
+     "situation": "A Frightened target takes 1 damage.",
+     "inputs": {
+      "paladin_level": 9
+     },
+     "expected": {
+      "frightened": false
+     },
+     "basis": "stated",
+     "why": "Any damage ends it.",
+     "math": []
+    },
+    {
+     "id": "paladin.abjure_foes/its-turn",
+     "situation": "A Frightened target moves on its turn.",
+     "inputs": {
+      "paladin_level": 9
+     },
+     "expected": {
+      "can_take_action": false,
+      "can_take_bonus_action": false
+     },
+     "basis": "stated",
+     "why": "Only one of the three.",
+     "math": []
+    },
+    {
+     "id": "paladin.abjure_foes/repeat-save",
+     "situation": "The end of a Frightened target's turn.",
+     "inputs": {
+      "paladin_level": 9
+     },
+     "expected": {
+      "repeats_save": false
+     },
+     "basis": "stated",
+     "why": "The feature gives no repeat save.",
+     "math": []
+    },
+    {
+     "id": "paladin.abjure_foes/no-uses",
+     "situation": "No uses of Channel Divinity left.",
+     "inputs": {
+      "paladin_level": 9
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "stated",
+     "why": "It spends one.",
+     "math": []
+    },
+    {
+     "id": "paladin.abjure_foes/cost",
+     "situation": "Uses Abjure Foes with 2 uses of Channel Divinity left.",
+     "inputs": {
+      "paladin_level": 9,
+      "uses_left": 2
+     },
+     "expected": {
+      "action_used": true,
+      "bonus_action_used": false,
+      "reaction_used": false,
+      "uses_left": 1
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "paladin.abjure_foes/far",
+     "situation": "Tries to target an enemy 65 ft away.",
+     "inputs": {
+      "paladin_level": 9
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Within 60 feet.",
+     "math": []
+    },
+    {
+     "id": "paladin.abjure_foes/unseen",
+     "situation": "Tries to target an Invisible enemy 20 ft away.",
+     "inputs": {
+      "paladin_level": 9
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "derived",
+     "why": "A creature you can see.",
+     "math": []
+    },
+    {
+     "id": "paladin.abjure_foes/save",
+     "situation": "A target with +0 on Wisdom saves and +8 on Constitution saves; its d20 shows 10.",
+     "inputs": {
+      "paladin_level": 9,
+      "cha": 16,
+      "wis_save": 0,
+      "d20": 10
+     },
+     "expected": {
+      "dc": 15,
+      "save_total": 10,
+      "frightened": true
+     },
+     "basis": "stated",
+     "why": "A Wisdom save: 10 + 0.",
+     "math": [
+      "8+mod(cha)+pb(level)==x['dc']",
+      "d20+wis_save==x['save_total']",
+      "x['save_total']<x['dc']"
+     ]
+    },
+    {
+     "id": "paladin.abjure_foes/one-minute",
+     "situation": "A target was Frightened 1 minute ago and has taken no damage.",
+     "inputs": {
+      "paladin_level": 9
+     },
+     "expected": {
+      "frightened": false
+     },
+     "basis": "stated",
+     "why": "1 minute.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "paladin.abjure_foes"
+  },
+  {
+   "name": "Aura of Courage",
+   "ruleset_id": "aura_of_courage",
+   "subclass": null,
+   "level": 10,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 10: Aura of Courage",
+    "pages": [
+     55
+    ],
+    "quotes": [
+     "You and your allies have Immunity to the Frightened condition while in your Aura of Protection. If a Frightened ally enters the aura, that condition has no effect on that ally while there."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "immunity": "Frightened",
+    "where": "the Aura of Protection"
+   },
+   "cases": [
+    {
+     "id": "paladin.aura_of_courage/inside",
+     "situation": "An ally in the aura fails a save against being Frightened.",
+     "inputs": {
+      "paladin_level": 10
+     },
+     "expected": {
+      "frightened": false
+     },
+     "basis": "stated",
+     "why": "Immune.",
+     "math": []
+    },
+    {
+     "id": "paladin.aura_of_courage/enters-and-leaves",
+     "situation": "A Frightened ally walks in, then out, before the condition ends.",
+     "inputs": {
+      "paladin_level": 10
+     },
+     "expected": {
+      "affected_inside": false,
+      "affected_after_leaving": true
+     },
+     "basis": "stated",
+     "why": "It only has no effect while there.",
+     "math": []
+    },
+    {
+     "id": "paladin.aura_of_courage/incapacitated",
+     "situation": "The Paladin is Stunned.",
+     "inputs": {
+      "paladin_level": 10
+     },
+     "expected": {
+      "immunity": false
+     },
+     "basis": "derived",
+     "why": "The aura is inactive.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "paladin.aura_of_courage"
+  },
+  {
+   "name": "Radiant Strikes",
+   "ruleset_id": "radiant_strikes",
+   "subclass": null,
+   "level": 11,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 11: Radiant Strikes",
+    "pages": [
+     55
+    ],
+    "quotes": [
+     "When you hit a target with an attack roll using a Melee weapon or an Unarmed Strike, the target takes an extra 1d8 Radiant damage."
+    ],
+    "related": [
+     {
+      "page": 16,
+      "quote": "Roll the attack’s damage dice twice, add them together, and add any relevant modifiers as normal."
+     },
+     {
+      "page": 191,
+      "quote": "If you have Vulnerability to a damage type, damage of that type is doubled against you."
+     },
+     {
+      "page": 322,
+      "quote": "Vulnerabilities Radiant"
+     }
+    ]
+   },
+   "numbers": {
+    "extra": "1d8 Radiant",
+    "on": "every hit with a Melee weapon or Unarmed Strike"
+   },
+   "cases": [
+    {
+     "id": "paladin.radiant_strikes/two-hits",
+     "situation": "Two Longsword hits in one turn.",
+     "inputs": {
+      "paladin_level": 11
+     },
+     "expected": {
+      "extra_each": "1d8"
+     },
+     "basis": "stated",
+     "why": "Every hit; there is no once-per-turn limit.",
+     "math": []
+    },
+    {
+     "id": "paladin.radiant_strikes/critical-hit",
+     "situation": "A Critical Hit.",
+     "inputs": {
+      "paladin_level": 11
+     },
+     "expected": {
+      "extra_dice": "2d8"
+     },
+     "basis": "derived",
+     "why": "Rolled twice.",
+     "math": []
+    },
+    {
+     "id": "paladin.radiant_strikes/bow",
+     "situation": "Hits with a Longbow.",
+     "inputs": {
+      "paladin_level": 11
+     },
+     "expected": {
+      "extra": 0
+     },
+     "basis": "stated",
+     "why": "Melee weapons and Unarmed Strikes.",
+     "math": []
+    },
+    {
+     "id": "paladin.radiant_strikes/thrown",
+     "situation": "Throws a Javelin and hits.",
+     "inputs": {
+      "paladin_level": 11
+     },
+     "expected": {
+      "extra_dice": "1d8"
+     },
+     "basis": "derived",
+     "why": "A Javelin is a Melee weapon even when thrown.",
+     "math": []
+    },
+    {
+     "id": "paladin.radiant_strikes/unarmed-strike",
+     "situation": "Hits with an Unarmed Strike.",
+     "inputs": {
+      "paladin_level": 11
+     },
+     "expected": {
+      "extra_dice": "1d8"
+     },
+     "basis": "stated",
+     "why": "Unarmed Strikes count.",
+     "math": []
+    },
+    {
+     "id": "paladin.radiant_strikes/radiant",
+     "situation": "A Longsword hits a Shadow, which has Vulnerability to Radiant; the extra d8 shows 5.",
+     "inputs": {
+      "paladin_level": 11,
+      "d8": 5
+     },
+     "expected": {
+      "type": "Radiant",
+      "extra_taken": 10
+     },
+     "basis": "derived",
+     "why": "5 Radiant, doubled.",
+     "math": [
+      "2*d8==x['extra_taken']"
+     ]
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "paladin.radiant_strikes"
+  },
+  {
+   "name": "Restoring Touch",
+   "ruleset_id": "restoring_touch",
+   "subclass": null,
+   "level": 14,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 14: Restoring Touch",
+    "pages": [
+     55
+    ],
+    "quotes": [
+     "When you use Lay On Hands on a creature, you can also remove one or more of the following conditions from the creature: Blinded, Charmed, Deafened, Frightened, Paralyzed, or Stunned. You must expend 5 Hit Points from the healing pool of Lay On Hands for each of these conditions you remove; those points don’t also restore Hit Points to the creature."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "removes": [
+     "Blinded",
+     "Charmed",
+     "Deafened",
+     "Frightened",
+     "Paralyzed",
+     "Stunned"
+    ],
+    "price": "5 points of the pool for each",
+    "when": "using Lay On Hands"
+   },
+   "cases": [
+    {
+     "id": "paladin.restoring_touch/two-conditions",
+     "situation": "A full pool at level 14; removes Blinded and Frightened and heals 20.",
+     "inputs": {
+      "paladin_level": 14
+     },
+     "expected": {
+      "pool": 40
+     },
+     "basis": "stated",
+     "why": "70 less 10 and 20.",
+     "math": [
+      "5*paladin_level-2*5-20==x['pool']"
+     ]
+    },
+    {
+     "id": "paladin.restoring_touch/restrained",
+     "situation": "Tries to remove Restrained.",
+     "inputs": {
+      "paladin_level": 14
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Not on the list.",
+     "math": []
+    },
+    {
+     "id": "paladin.restoring_touch/four-points",
+     "situation": "4 points left; tries to remove Stunned.",
+     "inputs": {
+      "paladin_level": 14
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "It takes 5.",
+     "math": []
+    },
+    {
+     "id": "paladin.restoring_touch/stunned-self",
+     "situation": "The Paladin is Stunned.",
+     "inputs": {
+      "paladin_level": 14
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "derived",
+     "why": "Lay On Hands is a Bonus Action, and Stunned allows none.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "paladin.restoring_touch"
+  },
+  {
+   "name": "Aura Expansion",
+   "ruleset_id": "aura_expansion",
+   "subclass": null,
+   "level": 18,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 18: Aura Expansion",
+    "pages": [
+     55
+    ],
+    "quotes": [
+     "Your Aura of Protection is now a 30-foot Emanation."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "area": "30-foot Emanation"
+   },
+   "cases": [
+    {
+     "id": "paladin.aura_expansion/ally-25",
+     "situation": "An ally 25 ft away makes a save.",
+     "inputs": {
+      "paladin_level": 18,
+      "cha": 20
+     },
+     "expected": {
+      "bonus": 5,
+      "frightened_immunity": true
+     },
+     "basis": "derived",
+     "why": "In the aura; Aura of Courage works where the aura does.",
+     "math": [
+      "mod(cha)==x['bonus']"
+     ]
+    },
+    {
+     "id": "paladin.aura_expansion/level-17",
+     "situation": "Level 17: an ally 25 ft away makes a save.",
+     "inputs": {
+      "paladin_level": 17
+     },
+     "expected": {
+      "bonus": 0
+     },
+     "basis": "derived",
+     "why": "10 ft until level 18.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "paladin.aura_expansion"
+  },
+  {
+   "name": "Epic Boon",
+   "ruleset_id": null,
+   "subclass": null,
+   "level": 19,
+   "repeated": "every class has one",
+   "changes": [],
+   "book": {
+    "heading": "Level 19: Epic Boon",
+    "pages": [
+     55
+    ],
+    "quotes": [
+     "You gain an Epic Boon feat (see “Feats”) or another feat of your choice for which you qualify. Boon of Truesight is recommended."
+    ],
+    "related": [
+     {
+      "page": 88,
+      "quote": "You have Truesight with a range of 60"
+     }
+    ]
+   },
+   "numbers": {
+    "gain": "one feat",
+    "recommended": "Boon of Truesight",
+    "boon_score": "+1 to one score the feat allows, to a maximum of 30"
+   },
+   "cases": [
+    {
+     "id": "paladin.epic_boon/truesight",
+     "situation": "An Invisible creature stands 50 ft away.",
+     "inputs": {
+      "paladin_level": 19
+     },
+     "expected": {
+      "can_see": true
+     },
+     "basis": "derived",
+     "why": "Truesight 60 ft sees Invisible creatures.",
+     "math": []
+    },
+    {
+     "id": "paladin.epic_boon/level-18",
+     "situation": "Tries to take an Epic Boon feat at level 18.",
+     "inputs": {
+      "paladin_level": 18
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "derived",
+     "why": "Epic Boon feats need level 19.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "paladin.epic_boon"
+  },
+  {
+   "name": "Oath of Devotion Spells",
+   "ruleset_id": null,
+   "subclass": "oath_of_devotion",
+   "level": 3,
+   "repeated": null,
+   "changes": [
+    {
+     "level": 5,
+     "what": "Aid, Zone of Truth"
+    },
+    {
+     "level": 9,
+     "what": "Beacon of Hope, Dispel Magic"
+    },
+    {
+     "level": 13,
+     "what": "Freedom of Movement, Guardian of Faith"
+    },
+    {
+     "level": 17,
+     "what": "Commune, Flame Strike"
+    }
+   ],
+   "book": {
+    "heading": "Level 3: Oath of Devotion Spells",
+    "pages": [
+     56
+    ],
+    "quotes": [
+     "when you reach a Paladin level specified in the Oath of Devotion Spells table, you thereafter always have the listed spells prepared",
+     "Protection from Evil and Good, Shield of Faith",
+     "Aid, Zone of Truth",
+     "Beacon of Hope, Dispel Magic",
+     "Freedom of Movement, Guardian of Faith",
+     "Commune, Flame Strike"
+    ],
+    "related": []
+   },
+   "numbers": {
+    "always_prepared": {
+     "level_3": [
+      "Protection from Evil and Good",
+      "Shield of Faith"
+     ],
+     "level_5": [
+      "Aid",
+      "Zone of Truth"
+     ],
+     "level_9": [
+      "Beacon of Hope",
+      "Dispel Magic"
+     ],
+     "level_13": [
+      "Freedom of Movement",
+      "Guardian of Faith"
+     ],
+     "level_17": [
+      "Commune",
+      "Flame Strike"
+     ]
+    }
+   },
+   "cases": [
+    {
+     "id": "paladin.oath_of_devotion.oath_of_devotion_spells/level-3",
+     "situation": "At level 3.",
+     "inputs": {
+      "paladin_level": 3
+     },
+     "expected": {
+      "spells": [
+       "Protection from Evil and Good",
+       "Shield of Faith"
+      ]
+     },
+     "basis": "stated",
+     "why": "Table.",
+     "math": []
+    },
+    {
+     "id": "paladin.oath_of_devotion.oath_of_devotion_spells/level-8",
+     "situation": "At level 8.",
+     "inputs": {
+      "paladin_level": 8
+     },
+     "expected": {
+      "count": 4
+     },
+     "basis": "stated",
+     "why": "The next row is level 9.",
+     "math": []
+    },
+    {
+     "id": "paladin.oath_of_devotion.oath_of_devotion_spells/level-17",
+     "situation": "At level 17.",
+     "inputs": {
+      "paladin_level": 17
+     },
+     "expected": {
+      "count": 10
+     },
+     "basis": "stated",
+     "why": "Five rows of two.",
+     "math": [
+      "5*2==x['count']"
+     ]
+    },
+    {
+     "id": "paladin.oath_of_devotion.oath_of_devotion_spells/list-5",
+     "situation": "Always prepared at level 5.",
+     "inputs": {
+      "paladin_level": 5
+     },
+     "expected": {
+      "spells": [
+       "Protection from Evil and Good",
+       "Shield of Faith",
+       "Aid",
+       "Zone of Truth"
+      ]
+     },
+     "basis": "stated",
+     "why": "The table, up to that level.",
+     "math": []
+    },
+    {
+     "id": "paladin.oath_of_devotion.oath_of_devotion_spells/list-9",
+     "situation": "Always prepared at level 9.",
+     "inputs": {
+      "paladin_level": 9
+     },
+     "expected": {
+      "spells": [
+       "Protection from Evil and Good",
+       "Shield of Faith",
+       "Aid",
+       "Zone of Truth",
+       "Beacon of Hope",
+       "Dispel Magic"
+      ]
+     },
+     "basis": "stated",
+     "why": "The table, up to that level.",
+     "math": []
+    },
+    {
+     "id": "paladin.oath_of_devotion.oath_of_devotion_spells/list-13",
+     "situation": "Always prepared at level 13.",
+     "inputs": {
+      "paladin_level": 13
+     },
+     "expected": {
+      "spells": [
+       "Protection from Evil and Good",
+       "Shield of Faith",
+       "Aid",
+       "Zone of Truth",
+       "Beacon of Hope",
+       "Dispel Magic",
+       "Freedom of Movement",
+       "Guardian of Faith"
+      ]
+     },
+     "basis": "stated",
+     "why": "The table, up to that level.",
+     "math": []
+    },
+    {
+     "id": "paladin.oath_of_devotion.oath_of_devotion_spells/list-17",
+     "situation": "Always prepared at level 17.",
+     "inputs": {
+      "paladin_level": 17
+     },
+     "expected": {
+      "spells": [
+       "Protection from Evil and Good",
+       "Shield of Faith",
+       "Aid",
+       "Zone of Truth",
+       "Beacon of Hope",
+       "Dispel Magic",
+       "Freedom of Movement",
+       "Guardian of Faith",
+       "Commune",
+       "Flame Strike"
+      ]
+     },
+     "basis": "stated",
+     "why": "The table, up to that level.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [
+    "Protection from Evil and Good",
+    "Shield of Faith",
+    "Aid",
+    "Zone of Truth",
+    "Beacon of Hope",
+    "Dispel Magic",
+    "Freedom of Movement",
+    "Guardian of Faith",
+    "Commune",
+    "Flame Strike"
+   ],
+   "spells_not_in_srd_lite": [],
+   "key": "paladin.oath_of_devotion.oath_of_devotion_spells"
+  },
+  {
+   "name": "Sacred Weapon",
+   "ruleset_id": null,
+   "subclass": "oath_of_devotion",
+   "level": 3,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 3: Sacred Weapon",
+    "pages": [
+     56
+    ],
+    "quotes": [
+     "When you take the Attack action, you can expend one use of your Channel Divinity to imbue one Melee weapon that you are holding with positive energy. For 10 minutes or until you use this feature again, you add your Charisma modifier to attack rolls you make with that weapon (minimum bonus of +1), and each time you hit with it, you cause it to deal its normal damage type or Radiant damage.",
+     "Bright Light in a 20-foot radius and Dim Light 20 feet beyond that",
+     "This effect also ends if you aren’t carrying the weapon."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "cost": "one use of Channel Divinity, as part of the Attack action",
+    "bonus": "Charisma modifier, at least +1, on attack rolls with the weapon",
+    "damage_type": "normal or Radiant, chosen on each hit",
+    "duration": "10 minutes",
+    "ends_early": [
+     "using it again",
+     "no longer carrying the weapon",
+     "by choice"
+    ],
+    "light": "Bright Light 20 ft, Dim Light 20 ft beyond"
+   },
+   "cases": [
+    {
+     "id": "paladin.oath_of_devotion.sacred_weapon/attack",
+     "situation": "Imbues a Longsword and attacks.",
+     "inputs": {
+      "paladin_level": 3,
+      "str": 16,
+      "cha": 16
+     },
+     "expected": {
+      "attack_bonus": 8,
+      "damage_bonus": 3,
+      "uses_left": 1
+     },
+     "basis": "stated",
+     "why": "3 + 2 + 3 to hit; damage isn't raised.",
+     "math": [
+      "mod(str)+pb(level)+mod(cha)==x['attack_bonus']",
+      "mod(str)==x['damage_bonus']"
+     ]
+    },
+    {
+     "id": "paladin.oath_of_devotion.sacred_weapon/minimum",
+     "situation": "Charisma 10.",
+     "inputs": {
+      "paladin_level": 3,
+      "str": 16,
+      "cha": 10
+     },
+     "expected": {
+      "attack_bonus": 6
+     },
+     "basis": "stated",
+     "why": "At least +1.",
+     "math": [
+      "mod(str)+pb(level)+max(mod(cha),1)==x['attack_bonus']"
+     ]
+    },
+    {
+     "id": "paladin.oath_of_devotion.sacred_weapon/radiant",
+     "situation": "Hits a creature with Resistance to Slashing and chooses Radiant; 11 damage.",
+     "inputs": {
+      "paladin_level": 3
+     },
+     "expected": {
+      "damage_taken": 11
+     },
+     "basis": "derived",
+     "why": "Radiant isn't resisted.",
+     "math": []
+    },
+    {
+     "id": "paladin.oath_of_devotion.sacred_weapon/bow",
+     "situation": "Tries Sacred Weapon on a Longbow.",
+     "inputs": {
+      "paladin_level": 3
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "A Melee weapon.",
+     "math": []
+    },
+    {
+     "id": "paladin.oath_of_devotion.sacred_weapon/dropped",
+     "situation": "The weapon is dropped.",
+     "inputs": {
+      "paladin_level": 3
+     },
+     "expected": {
+      "active": false
+     },
+     "basis": "stated",
+     "why": "It ends when not carried.",
+     "math": []
+    },
+    {
+     "id": "paladin.oath_of_devotion.sacred_weapon/bonus-action",
+     "situation": "The Bonus Action is already spent.",
+     "inputs": {
+      "paladin_level": 3
+     },
+     "expected": {
+      "can_use": true
+     },
+     "basis": "stated",
+     "why": "It is part of the Attack action.",
+     "math": []
+    },
+    {
+     "id": "paladin.oath_of_devotion.sacred_weapon/light",
+     "situation": "The light the weapon gives off.",
+     "inputs": {
+      "paladin_level": 3
+     },
+     "expected": {
+      "bright_light": 20,
+      "dim_light_beyond": 20
+     },
+     "basis": "stated",
+     "why": "Bright Light 20 ft, and Dim Light 20 ft beyond that.",
+     "math": []
+    },
+    {
+     "id": "paladin.oath_of_devotion.sacred_weapon/ten-minutes",
+     "situation": "Imbued a weapon 10 minutes ago.",
+     "inputs": {
+      "paladin_level": 3
+     },
+     "expected": {
+      "active": false
+     },
+     "basis": "stated",
+     "why": "10 minutes.",
+     "math": []
+    },
+    {
+     "id": "paladin.oath_of_devotion.sacred_weapon/again",
+     "situation": "Imbues a second weapon while the first is still imbued.",
+     "inputs": {
+      "paladin_level": 3
+     },
+     "expected": {
+      "first_active": false,
+      "second_active": true
+     },
+     "basis": "stated",
+     "why": "Using it again ends the first.",
+     "math": []
+    },
+    {
+     "id": "paladin.oath_of_devotion.sacred_weapon/end-early",
+     "situation": "Has taken an action and a Bonus Action this turn; ends the effect.",
+     "inputs": {
+      "paladin_level": 3
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "No action required.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "paladin.oath_of_devotion.sacred_weapon"
+  },
+  {
+   "name": "Aura of Devotion",
+   "ruleset_id": null,
+   "subclass": "oath_of_devotion",
+   "level": 7,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 7: Aura of Devotion",
+    "pages": [
+     56
+    ],
+    "quotes": [
+     "You and your allies have Immunity to the Charmed condition while in your Aura of Protection. If a Charmed ally enters the aura, that condition has no effect on that ally while there."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "immunity": "Charmed",
+    "where": "the Aura of Protection"
+   },
+   "cases": [
+    {
+     "id": "paladin.oath_of_devotion.aura_of_devotion/inside",
+     "situation": "An ally in the aura fails a save against being Charmed.",
+     "inputs": {
+      "paladin_level": 7
+     },
+     "expected": {
+      "charmed": false
+     },
+     "basis": "stated",
+     "why": "Immune.",
+     "math": []
+    },
+    {
+     "id": "paladin.oath_of_devotion.aura_of_devotion/outside",
+     "situation": "An ally 15 ft away fails it.",
+     "inputs": {
+      "paladin_level": 7
+     },
+     "expected": {
+      "charmed": true
+     },
+     "basis": "derived",
+     "why": "The aura is 10 ft.",
+     "math": []
+    },
+    {
+     "id": "paladin.oath_of_devotion.aura_of_devotion/enters-and-leaves",
+     "situation": "A Charmed ally walks in, then out.",
+     "inputs": {
+      "paladin_level": 7
+     },
+     "expected": {
+      "affected_inside": false,
+      "affected_after_leaving": true
+     },
+     "basis": "stated",
+     "why": "Only while there.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "paladin.oath_of_devotion.aura_of_devotion"
+  },
+  {
+   "name": "Smite of Protection",
+   "ruleset_id": null,
+   "subclass": "oath_of_devotion",
+   "level": 15,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 15: Smite of Protection",
+    "pages": [
+     57
+    ],
+    "quotes": [
+     "Whenever you cast Divine Smite, you and your allies have Half Cover while in your Aura of Protection. The aura has this benefit until the start of your next turn."
+    ],
+    "related": []
+   },
+   "numbers": {
+    "trigger": "casting Divine Smite",
+    "effect": "Half Cover in the Aura of Protection",
+    "until": "the start of your next turn"
+   },
+   "cases": [
+    {
+     "id": "paladin.oath_of_devotion.smite_of_protection/cover",
+     "situation": "Casts Divine Smite; an ally with AC 17 in the aura is then attacked.",
+     "inputs": {
+      "paladin_level": 15,
+      "cha": 20,
+      "ac": 17
+     },
+     "expected": {
+      "ac": 19,
+      "dexterity_save_bonus": 7
+     },
+     "basis": "derived",
+     "why": "Half Cover is +2 to both; the Dexterity save also has the aura's +5 (Charisma 20).",
+     "math": [
+      "ac+2==x['ac']",
+      "2+mod(cha)==x['dexterity_save_bonus']"
+     ]
+    },
+    {
+     "id": "paladin.oath_of_devotion.smite_of_protection/next-turn",
+     "situation": "The Paladin's next turn starts.",
+     "inputs": {
+      "paladin_level": 15
+     },
+     "expected": {
+      "cover_bonus": 0
+     },
+     "basis": "stated",
+     "why": "It has ended.",
+     "math": []
+    },
+    {
+     "id": "paladin.oath_of_devotion.smite_of_protection/better-cover",
+     "situation": "The ally already has Three-Quarters Cover.",
+     "inputs": {
+      "paladin_level": 15,
+      "ac": 17
+     },
+     "expected": {
+      "ac": 22
+     },
+     "basis": "derived",
+     "why": "Only the most protective cover counts.",
+     "math": [
+      "ac+5==x['ac']"
+     ]
+    },
+    {
+     "id": "paladin.oath_of_devotion.smite_of_protection/self",
+     "situation": "Casts Divine Smite with AC 18; is attacked before their next turn.",
+     "inputs": {
+      "paladin_level": 15,
+      "ac": 18
+     },
+     "expected": {
+      "ac": 20
+     },
+     "basis": "derived",
+     "why": "Half Cover for the Paladin too, worth 2.",
+     "math": [
+      "ac+2==x['ac']"
+     ]
+    },
+    {
+     "id": "paladin.oath_of_devotion.smite_of_protection/ally-outside",
+     "situation": "Casts Divine Smite; an ally with AC 17 outside the aura is attacked.",
+     "inputs": {
+      "paladin_level": 15,
+      "ac": 17
+     },
+     "expected": {
+      "ac": 17
+     },
+     "basis": "stated",
+     "why": "Only while in the aura.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "paladin.oath_of_devotion.smite_of_protection"
+  },
+  {
+   "name": "Holy Nimbus",
+   "ruleset_id": null,
+   "subclass": "oath_of_devotion",
+   "level": 20,
+   "repeated": null,
+   "changes": [],
+   "book": {
+    "heading": "Level 20: Holy Nimbus",
+    "pages": [
+     57
+    ],
+    "quotes": [
+     "As a Bonus Action, you can imbue your Aura of Protection with holy power, granting the benefits below for 10 minutes or until you end them (no action required). Once you use this feature, you can’t use it again until you finish a Long Rest. You can also restore your use of it by expending a level 5 spell slot (no action required).",
+     "Holy Ward. You have Advantage on any saving throw you are forced to make by a Fiend or an Undead.",
+     "Radiant Damage. Whenever an enemy starts its turn in the aura, that creature takes Radiant damage equal to your Charisma modifier plus your Proficiency Bonus.",
+     "Sunlight. The aura is filled with Bright Light that is sunlight."
+    ],
+    "related": [
+     {
+      "page": 322,
+      "quote": "While in sunlight, the shadow has Disadvantage on D20 Tests."
+     }
+    ]
+   },
+   "numbers": {
+    "cost": "Bonus Action",
+    "duration": "10 minutes",
+    "uses_total": 1,
+    "refill": "Long Rest, or expend a level 5 slot",
+    "holy_ward": "Advantage on saves forced by a Fiend or Undead",
+    "radiant_damage": "Charisma modifier + Proficiency Bonus to an enemy starting its turn in the aura",
+    "light": "sunlight"
+   },
+   "cases": [
+    {
+     "id": "paladin.oath_of_devotion.holy_nimbus/damage",
+     "situation": "An enemy starts its turn 20 ft away.",
+     "inputs": {
+      "paladin_level": 20,
+      "cha": 20
+     },
+     "expected": {
+      "damage": 11,
+      "type": "Radiant"
+     },
+     "basis": "stated",
+     "why": "5 + 6; the aura is 30 ft at this level.",
+     "math": [
+      "mod(cha)+pb(level)==x['damage']"
+     ]
+    },
+    {
+     "id": "paladin.oath_of_devotion.holy_nimbus/walks-in",
+     "situation": "An enemy walks into the aura on its turn and out again.",
+     "inputs": {
+      "paladin_level": 20
+     },
+     "expected": {
+      "damage": 0
+     },
+     "basis": "stated",
+     "why": "Only when it starts its turn there.",
+     "math": []
+    },
+    {
+     "id": "paladin.oath_of_devotion.holy_nimbus/ward",
+     "situation": "A Fiend's spell forces a save on the Paladin.",
+     "inputs": {
+      "paladin_level": 20
+     },
+     "expected": {
+      "paladin_has_advantage": true,
+      "ally_has_advantage": false
+     },
+     "basis": "stated",
+     "why": "“You”: the Paladin only.",
+     "math": []
+    },
+    {
+     "id": "paladin.oath_of_devotion.holy_nimbus/restore",
+     "situation": "Used once; expends a level 5 slot.",
+     "inputs": {
+      "paladin_level": 20,
+      "level_5_slots": 2
+     },
+     "expected": {
+      "can_use": true,
+      "level_5_slots": 1
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": [
+      "level_5_slots-1==x['level_5_slots']"
+     ]
+    },
+    {
+     "id": "paladin.oath_of_devotion.holy_nimbus/cost",
+     "situation": "Uses Holy Nimbus.",
+     "inputs": {
+      "paladin_level": 20
+     },
+     "expected": {
+      "action_used": false,
+      "bonus_action_used": true,
+      "reaction_used": false
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "paladin.oath_of_devotion.holy_nimbus/ten-minutes",
+     "situation": "Used it 10 minutes ago.",
+     "inputs": {
+      "paladin_level": 20
+     },
+     "expected": {
+      "active": false
+     },
+     "basis": "stated",
+     "why": "10 minutes.",
+     "math": []
+    },
+    {
+     "id": "paladin.oath_of_devotion.holy_nimbus/sunlight",
+     "situation": "A Shadow, which has Disadvantage on D20 Tests in sunlight, attacks from inside the aura.",
+     "inputs": {
+      "paladin_level": 20
+     },
+     "expected": {
+      "light": "Bright Light, and it is sunlight",
+      "shadow_has_disadvantage": true
+     },
+     "basis": "derived",
+     "why": "The aura's light is sunlight.",
+     "math": []
+    },
+    {
+     "id": "paladin.oath_of_devotion.holy_nimbus/short-rest",
+     "situation": "Used once; finishes a Short Rest.",
+     "inputs": {
+      "paladin_level": 20
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "stated",
+     "why": "Long Rest, or a level 5 slot.",
+     "math": []
+    },
+    {
+     "id": "paladin.oath_of_devotion.holy_nimbus/long-rest",
+     "situation": "Used once; finishes a Long Rest.",
+     "inputs": {
+      "paladin_level": 20
+     },
+     "expected": {
+      "can_use": true
+     },
+     "basis": "stated",
+     "why": "Long Rest.",
+     "math": []
+    },
+    {
+     "id": "paladin.oath_of_devotion.holy_nimbus/end-early",
+     "situation": "Has taken an action and a Bonus Action this turn; ends the effect.",
+     "inputs": {
+      "paladin_level": 20
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "No action required.",
+     "math": []
+    }
+   ],
+   "unsettled": [],
+   "not_rules": [],
+   "spells": [],
+   "spells_not_in_srd_lite": [],
+   "key": "paladin.oath_of_devotion.holy_nimbus"
+  }
+ ]
+}

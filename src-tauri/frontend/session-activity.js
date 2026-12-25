@@ -7,12 +7,18 @@
  * @property {string} [failed_attempt_id]
  * @property {string | null} [resolving_retry_id]
  * @property {boolean} [can_redirect]
+ * @property {boolean} [needs_player] the model's mistakes ended the turn and the player chooses: keep trying or stop
  */
 /**
  * The player's answer to an interrupted turn: a message held until they choose, or the turn they left.
  * @typedef {null | { kind: 'held', text: string } | { kind: 'left', interruptionId: string }} InterruptChoice
  */
-/** @typedef {{ sessionId: string, campaignId: string | null, text: string, oocText: string }} QueuedSend */
+/**
+ * A message waiting to be sent; `interruptionId` names the interrupted turn whose card was already on
+ * screen when it was queued, or is null when it was queued before any interruption.
+ * @typedef {{ sessionId: string, campaignId: string | null, text: string, oocText: string,
+ *   interruptionId: string | null }} QueuedSend
+ */
 /**
  * One session's model turn. A `stopping` turn is still working: its Stop request is in flight.
  * @typedef {object} SessionActivity
@@ -22,6 +28,7 @@
  * @property {string | null} ownerId
  * @property {'idle' | 'working' | 'stopping' | 'completed' | 'stopped' | 'interrupted'} phase
  * @property {string | null} attemptId
+ * @property {number | null} [startedAt] when the player sent this turn (`Date.now()`); none when restored
  * @property {string} [activityPhase]
  * @property {string | null} [terminalLabel]
  * @property {number} acknowledgedSequence
@@ -127,6 +134,7 @@
     const activity = {
       ...previous,
       attemptId,
+      startedAt: Date.now(),
       phase: 'working',
       activityPhase: 'queued',
       attachmentGeneration: null,
@@ -152,6 +160,19 @@
   /** @param {SessionActivity | null | undefined} activity */
   function selectedActivityMatches(activity) {
     return currentActivity(activity) && state.view === 'session' && state.activeSessionId === activity.sessionId;
+  }
+  /**
+   * Whether the play view still shows this campaign session. Work that ran the GM's turn (a queued
+   * action, an end of turn) began a new activity, so its closing redraw asks this, not the activity.
+   * @param {string | null | undefined} campaignId @param {string | null | undefined} sessionId
+   */
+  function sessionStillOpen(campaignId, sessionId) {
+    return (
+      Boolean(campaignId && sessionId) &&
+      state.view === 'session' &&
+      state.activeCampaignId === campaignId &&
+      state.activeSessionId === sessionId
+    );
   }
   /** @param {SessionActivity | null | undefined} activity */
   function activityIsWorking(activity) {
@@ -280,6 +301,7 @@
     selectedActivityMatches,
     selectedSessionIsWorking,
     selectedStatus,
+    sessionStillOpen,
     setInlineStatus,
     setWebResearchPermission,
     webResearchPermission,

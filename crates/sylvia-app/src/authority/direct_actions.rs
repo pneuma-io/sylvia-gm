@@ -10,8 +10,10 @@
 
 use super::actions::{execute_action_in_work, ActionError, ActionExecution, ExecuteOptions};
 use crate::common::{rejected, rejected_with};
+use crate::package_mechanic::Seen;
 use crate::player_actions::{Confirmation, ResponsePolicy};
 use serde_json::json;
+use std::collections::BTreeSet;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
@@ -22,6 +24,7 @@ use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::package_library::Renderer;
 use sylvia_domain::player_actions::{control_kind, ControlKind};
 use sylvia_domain::DomainError;
+use sylvia_engine::exec::spending::Cost;
 use sylvia_store::mechanics_choices::awaiting_receipt;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle};
 
@@ -456,9 +459,16 @@ pub(super) fn check_player_action(
     campaign: &sylvia_domain::authority::CampaignState,
     player_view: bool,
 ) -> Result<(), Failure> {
-    let Some(checker) = &tool.check_player_action else { return Ok(()) };
-    let mut state = campaign.state.clone();
-    let mut participants = participants(campaign);
+    if tool.check_player_action.is_none() {
+        return Ok(());
+    }
+    decide_player_action(tool, parameters, &seen_of(campaign, player_view)?, &BTreeSet::new()).map(drop)
+}
+
+/// The campaign's state and participants as a package check reads them: whole, or as the
+/// player's view, which sees only known geometry. Made once for every check of one read.
+fn seen_of(campaign: &sylvia_domain::authority::CampaignState, player_view: bool) -> Result<Seen, Failure> {
+    let mut seen = Seen { state: campaign.state.clone(), participants: participants(campaign) };
     if player_view {
         let known = |value: JsonMap| -> Result<JsonMap, Failure> {
             match sylvia_engine::spatial::player_known::player_known_spatial_value(&Json::Object(value)) {
@@ -473,17 +483,30 @@ pub(super) fn check_player_action(
                 }
             }
         };
-        state = known(state)?;
-        participants = known(participants)?;
+        seen.state = known(seen.state)?;
+        seen.participants = known(seen.participants)?;
     }
-    match checker.check(parameters, &state, &participants) {
-        None => Ok(()),
+    Ok(seen)
+}
+
+/// [`check_player_action`] on state already seen, with the inputs the player hasn't picked yet
+/// (`open`, an option's check), giving the tool's declared cost as the player is told it.
+pub(super) fn decide_player_action(
+    tool: &super::content_reads::CatalogTool,
+    parameters: &JsonMap,
+    seen: &Seen,
+    open: &BTreeSet<String>,
+) -> Result<Vec<Cost>, Failure> {
+    let Some(checker) = &tool.check_player_action else { return Ok(Vec::new()) };
+    let decision = checker.decide(parameters, seen, open);
+    match decision.reason {
+        None => Ok(decision.cost),
         Some(reason) => Err(rejected_with(&reason, "player_action_unavailable")),
     }
 }
 
 /// The current lock's player UI surfaces, projected with the lock's capabilities.
-fn player_surfaces(store: &AuthorityStore, campaign_id: &str) -> Result<Vec<JsonMap>, Failure> {
+pub(super) fn player_surfaces(store: &AuthorityStore, campaign_id: &str) -> Result<Vec<JsonMap>, Failure> {
     let lock = store.current_package_lock(campaign_id)?.package_lock;
     let capabilities: Vec<String> =
         lock.entries().iter().flat_map(|entry| entry.capabilities().iter().cloned()).collect();
@@ -543,7 +566,6 @@ pub(super) fn resolve_panel_control(
     selection: &Json,
     known_map: bool,
 ) -> Result<ResolvedControl, Failure> {
-    use std::collections::BTreeSet;
     let campaign_id = snapshot.state.campaign_id.as_str();
     let surface_id = source.get("surface_id").cloned().unwrap_or(Json::Null);
     let panel_action_id = source.get("action_id").cloned().unwrap_or(Json::Null);
@@ -560,14 +582,21 @@ pub(super) fn resolve_panel_control(
         return Err(unavailable());
     };
     let Some(Json::String(intent)) = action.get("intent") else { return Err(invalid()) };
-    let matching: Vec<super::content_reads::CatalogTool> =
-        super::content_reads::catalog_on(store, campaign_id, false, false)?
+    let named = |include_unexposed: bool| -> Result<Vec<super::content_reads::CatalogTool>, Failure> {
+        Ok(super::content_reads::catalog_on(store, campaign_id, false, include_unexposed)?
             .into_iter()
             .filter(|tool| tool.name == *intent)
-            .collect();
-    let [tool] = <[_; 1]>::try_from(matching).map_err(|_| {
-        rejected_with::<DomainError>("Panel mechanic is unavailable", "panel_action_unavailable")
-    })?;
+            .collect())
+    };
+    // A rule the game can't use right now still binds the selection, so the refusal can name why.
+    let (tool, callable_now) = match <[_; 1]>::try_from(named(false)?) {
+        Ok([tool]) => (tool, true),
+        Err(admitted) if admitted.is_empty() => {
+            let [tool] = <[_; 1]>::try_from(named(true)?).map_err(|_| no_rule())?;
+            (tool, false)
+        }
+        Err(_) => return Err(no_rule()),
+    };
     let Some(Json::Object(fixed)) = action.get("params") else { return Err(invalid()) };
     let renderer = Renderer::named(surface.get("renderer"));
     let surface_source = surface.get("source").unwrap_or(&Json::Null);
@@ -690,7 +719,88 @@ pub(super) fn resolve_panel_control(
     };
     let label = sylvia_domain::json_read::python_text(action.get("label").unwrap_or(&panel_action_id));
     let actor_parameter = tool.player_controls.actor_parameter.clone().or(binding_actor);
-    Ok(ResolvedControl { tool, parameters, label, actor_parameter })
+    let mut control = ResolvedControl { tool, parameters, label, actor_parameter };
+    fill_copied_inputs(&mut control);
+    if !callable_now {
+        return Err(not_callable_reason(store, &snapshot.state, &control, &BTreeSet::new())?);
+    }
+    Ok(control)
+}
+
+/// The inputs a tool declares as a copy of another one (`x-sylvia-gm-derived`), each with the
+/// input it copies.
+pub(super) fn copied_inputs(tool: &super::content_reads::CatalogTool) -> Vec<(String, String)> {
+    let properties = tool.input_schema.get("properties").and_then(Json::as_object);
+    let copy = |(input, schema): (&String, &Json)| {
+        let derived = schema.get("x-sylvia-gm-derived")?;
+        (derived.get("kind")?.as_str()? == "copy")
+            .then(|| Some((input.clone(), derived.get("source")?.as_str()?.to_owned())))
+            .flatten()
+    };
+    properties.into_iter().flatten().filter_map(copy).collect()
+}
+
+/// Fill in the control's copied inputs, as they are for the Game Master's call, so a control binds
+/// only what the player chooses. An input the control gives itself stays.
+pub(super) fn fill_copied_inputs(control: &mut ResolvedControl) {
+    for (input, source) in copied_inputs(&control.tool) {
+        if !control.parameters.contains_key(&input) {
+            if let Some(value) = control.parameters.get(&source).cloned() {
+                control.parameters.insert(input, value);
+            }
+        }
+    }
+}
+
+/// A panel action whose package has no tool for its intent.
+pub(super) fn no_rule() -> Failure {
+    rejected_with("This Ruleset has no rule for this action", "panel_action_unavailable")
+}
+
+/// Why a panel action's rule can't be used now, in the player's words: the game isn't in play,
+/// the Ruleset's feature is off, or the Ruleset's own check of the action names what is missing.
+pub(super) fn not_callable_reason(
+    store: &AuthorityStore,
+    campaign: &sylvia_domain::authority::CampaignState,
+    control: &ResolvedControl,
+    open: &BTreeSet<String>,
+) -> Result<Failure, Failure> {
+    let (tool, parameters) = (&control.tool, &control.parameters);
+    let refuse = |reason: &str| -> Failure { rejected_with(reason, "panel_action_unavailable") };
+    let basis = store.package_catalog_basis(&campaign.campaign_id)?;
+    let Some(declaration) =
+        basis.declarations.iter().map(|(_, declaration)| declaration).find(|item| item.name == tool.name)
+    else {
+        return Ok(no_rule());
+    };
+    if basis.lifecycle != "active"
+        || !declaration.writers.contains(&basis.writer)
+        || !declaration.turn_statuses.contains(&basis.turn_status)
+    {
+        return Ok(refuse("Gameplay is unavailable in this session"));
+    }
+    let feature_on = basis
+        .lock
+        .package_lock
+        .entries()
+        .iter()
+        .any(|entry| entry.capabilities().contains(&declaration.capability));
+    if !feature_on {
+        return Ok(refuse("This Ruleset feature is off in this campaign"));
+    }
+    // Measured as a callable action's check is, so the check meets the inputs execution would use.
+    let measured = if open.is_empty() {
+        match measured_parameters(tool, parameters, campaign) {
+            Ok(measured) => measured,
+            Err(reason) => return Ok(reason),
+        }
+    } else {
+        parameters.clone()
+    };
+    match decide_player_action(tool, &measured, &seen_of(campaign, true)?, open) {
+        Err(reason) => Ok(reason),
+        Ok(_) => Ok(refuse("This action isn't available right now")),
+    }
 }
 
 /// Display-only paths bound to the known geometry (a panel's segment preview), then the package's
@@ -731,7 +841,7 @@ pub(super) fn player_action_preview(
                 segment =
                     crate::map_segment_preview::segment_preview(&with_action, &Json::Object(data), selection)
                         .map_err(segment_failure)?;
-                if tool.player_controls.preflight.is_empty() {
+                if tool.player_controls.preflight.is_empty() || !tool.player_controls.has_own_preview() {
                     return Ok(segment);
                 }
             }
@@ -887,7 +997,7 @@ fn receipt_on(
 
 /// A refusal's reason is its message; a type, value or key error gives "Choose the required
 /// action selections"; anything else propagates.
-fn availability_reason(failure: Failure) -> Result<String, Failure> {
+pub(super) fn availability_reason(failure: Failure) -> Result<String, Failure> {
     const SELECTIONS: &str = "Choose the required action selections";
     match failure {
         Failure::Domain(error) => match &error {
@@ -923,15 +1033,78 @@ fn availability_reason(failure: Failure) -> Result<String, Failure> {
     }
 }
 
-/// One request's control checks: the presentation it shows, or the failure that becomes its
-/// reason.
+/// The owner's one decision on a resolved control: whether it can be done now with the inputs
+/// given, and its cost. The availability check runs it on the player's whole selection; the
+/// options projection runs it on each option before the player picks, with the inputs still to
+/// pick in `open`. Measured facts are measured only on a whole selection; on an option they are
+/// open too.
+pub(super) fn decide_resolved(
+    control: ResolvedControl,
+    moment: &Moment<'_>,
+    open: &BTreeSet<String>,
+) -> Result<Vec<Cost>, Failure> {
+    let campaign = moment.campaign;
+    let seen = moment.seen.as_ref().map_err(|reason| -> Failure { rejected(*reason) })?;
+    let mut open = open.clone();
+    let control = if open.is_empty() {
+        with_measured_facts(control, campaign)?
+    } else {
+        open.extend(fact_inputs(&control.tool).filter(|name| !control.parameters.contains_key(name)));
+        control
+    };
+    if !control.tool.player_controls.available {
+        return Err(rejected("This Ruleset's player controls are unavailable"));
+    }
+    let mut schema = control.tool.input_schema.clone();
+    if let Some(Json::Array(required)) = schema.get_mut("required") {
+        required.retain(|name| name.as_str().is_none_or(|name| !open.contains(name)));
+    }
+    sylvia_domain::schema_admission::validate_parameters(&control.parameters, &schema)?;
+    let participant_ids: Vec<&str> = campaign.participants.iter().map(|item| item.participant_id()).collect();
+    sylvia_domain::schema_admission::validate_references(&control.parameters, &schema, &participant_ids)?;
+    crate::player_actions::validate_player_control(
+        moment.scope.as_ref(),
+        &control.parameters,
+        control.actor_parameter.as_deref(),
+    )?;
+    decide_player_action(&control.tool, &control.parameters, seen, &open)
+}
+
+/// The inputs a tool's schema says the engine measures (`x-sylvia-gm-fact`).
+fn fact_inputs(tool: &super::content_reads::CatalogTool) -> impl Iterator<Item = String> + '_ {
+    tool.input_schema
+        .get("properties")
+        .and_then(Json::as_object)
+        .into_iter()
+        .flatten()
+        .filter(|(_, property)| property.get("x-sylvia-gm-fact").is_some())
+        .map(|(name, _)| name.clone())
+}
+
+/// A cost as data and in the player's words.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct ShownCost {
+    pub text: String,
+    pub spends: Vec<Cost>,
+}
+
+impl ShownCost {
+    /// `None` when the tool declares no cost.
+    pub(super) fn of(spends: Vec<Cost>) -> Option<Self> {
+        let text = sylvia_engine::exec::spending::cost_text(&spends);
+        (!spends.is_empty()).then_some(Self { text, spends })
+    }
+}
+
+/// One request's control checks: the presentation it shows and its cost, or the failure that
+/// becomes its reason.
 fn check_one(
     store: &AuthorityStore,
     snapshot: &CampaignSnapshot,
-    scope: Option<&JsonMap>,
+    moment: &Moment<'_>,
     expected_revision: i64,
     request: &JsonMap,
-) -> Result<JsonMap, Failure> {
+) -> Result<(JsonMap, Vec<Cost>), Failure> {
     let (source, selection) = (&request["source"], &request["selection"]);
     sylvia_domain::player_actions::player_control_origin(source, expected_revision, selection, None)?;
     let kind = sylvia_domain::json_read::member(source, "kind")?;
@@ -942,37 +1115,11 @@ fn check_one(
     };
     // A preview shows the player's own selection, never a measured value (see `prepare`).
     let shown_parameters = control.parameters.clone();
-    let control = with_measured_facts(control, &snapshot.state)?;
-    let controls = &control.tool.player_controls;
-    if !controls.available {
-        return Err(rejected("This Ruleset's player controls are unavailable"));
-    }
-    sylvia_domain::schema_admission::validate_parameters(&control.parameters, &control.tool.input_schema)?;
-    let participant_ids: Vec<&str> =
-        snapshot.state.participants.iter().map(|item| item.participant_id()).collect();
-    sylvia_domain::schema_admission::validate_references(
-        &control.parameters,
-        &control.tool.input_schema,
-        &participant_ids,
-    )?;
-    crate::player_actions::validate_player_control(
-        scope,
-        &control.parameters,
-        control.actor_parameter.as_deref(),
-    )?;
-    let mut presentation = JsonMap::new();
-    if controls.map_preview.is_some() {
-        presentation =
-            player_action_preview(store, &control.tool, &shown_parameters, snapshot, source, selection)?
-                .unwrap_or_default();
-    }
-    check_player_action(&control.tool, &control.parameters, &snapshot.state, true)?;
-    if controls.map_preview.is_none() {
-        presentation =
-            player_action_preview(store, &control.tool, &shown_parameters, snapshot, source, selection)?
-                .unwrap_or_default();
-    }
-    Ok(presentation)
+    let tool = control.tool.clone();
+    let cost = decide_resolved(control, moment, &BTreeSet::new())?;
+    let presentation = player_action_preview(store, &tool, &shown_parameters, snapshot, source, selection)?
+        .unwrap_or_default();
+    Ok((presentation, cost))
 }
 
 /// Each control's checks, without reserving actions, rolling dice or changing state. `requests` is
@@ -1006,6 +1153,72 @@ pub async fn player_action_availability(
         .call(move |store| Ok(availability_on(store, &campaign_id, expected_revision, &requests, busy)))
         .await?
         .map_err(ActionError::from)
+}
+
+/// Why no control can be used now, whichever it is: the GM is responding, the game isn't in play
+/// (no open turn), a mechanics choice waits, or the Ruleset's decision scope says the decision
+/// isn't the player's now (another creature's turn).
+fn base_reason(
+    store: &AuthorityStore,
+    state: &sylvia_domain::authority::CampaignState,
+    players_decision: bool,
+    busy: bool,
+) -> Result<Option<&'static str>, Failure> {
+    Ok(if busy {
+        Some("Sylvia is responding")
+    } else if state.writer != WriterRole::Dm
+        || state.lifecycle != sylvia_domain::authority::LifecycleState::Active
+        || store.current_open_turn(&state.campaign_id)?.is_none()
+    {
+        Some("Gameplay is unavailable in this session")
+    } else if store.pending_mechanics_action(&state.campaign_id)?.is_some() {
+        Some("Resolve the pending mechanics choice first")
+    } else if !players_decision {
+        Some("Waiting for the Game Master")
+    } else {
+        None
+    })
+}
+
+/// What every decision of one read is made with: the campaign, the Ruleset's decision scope, and
+/// the player's view of the campaign, or why no control can be used now.
+pub(super) struct Moment<'a> {
+    pub(super) campaign: &'a sylvia_domain::authority::CampaignState,
+    scope: Option<JsonMap>,
+    seen: Result<Seen, &'static str>,
+}
+
+impl<'a> Moment<'a> {
+    pub(super) fn of(
+        store: &AuthorityStore,
+        campaign: &'a sylvia_domain::authority::CampaignState,
+        busy: bool,
+    ) -> Result<Self, Failure> {
+        let scope = player_control_scope(store, campaign)?;
+        let players_decision =
+            scope.as_ref().is_none_or(|scope| scope.get("available") == Some(&Json::Bool(true)));
+        let seen = match base_reason(store, campaign, players_decision, busy)? {
+            Some(reason) => Err(reason),
+            None => Ok(seen_of(campaign, true)?),
+        };
+        Ok(Self { campaign, scope, seen })
+    }
+
+    /// Why no control can be used now, if none can.
+    pub(super) fn closed(&self) -> Option<&'static str> {
+        self.seen.as_ref().err().copied()
+    }
+
+    /// The scope's actor identities.
+    pub(super) fn actors(&self) -> Vec<String> {
+        self.scope
+            .as_ref()
+            .and_then(|scope| scope.get("actors")?.as_array())
+            .into_iter()
+            .flatten()
+            .filter_map(|actor| actor.get("id").map(sylvia_domain::json_read::python_text))
+            .collect()
+    }
 }
 
 fn availability_on(
@@ -1047,38 +1260,32 @@ fn availability_on(
         turns: display.turns,
         continuity: display.continuity,
     };
-    let scope = player_control_scope(store, &snapshot.state)?;
-    let base_reason = if busy {
-        Some("Sylvia is responding")
-    } else if snapshot.state.writer != WriterRole::Dm
-        || snapshot.state.lifecycle != sylvia_domain::authority::LifecycleState::Active
-        || store.current_open_turn(campaign_id)?.is_none()
-    {
-        Some("Gameplay is unavailable in this session")
-    } else if store.pending_mechanics_action(campaign_id)?.is_some() {
-        Some("Resolve the pending mechanics choice first")
-    } else {
-        None
-    };
+    let moment = Moment::of(store, &snapshot.state, busy)?;
     let mut results = Vec::new();
     for request in requests {
-        let mut reason = base_reason.map(str::to_owned);
+        let mut reason = moment.closed().map(str::to_owned);
         let mut presentation = JsonMap::new();
+        let mut cost = Vec::new();
         if reason.is_none() {
             match check_one(
                 store,
                 &snapshot,
-                scope.as_ref(),
+                &moment,
                 expected_revision,
                 request.as_object().expect("validated"),
             ) {
-                Ok(shown) => presentation = shown,
+                Ok((shown, paid)) => (presentation, cost) = (shown, paid),
                 Err(failure) => reason = Some(availability_reason(failure)?),
             }
         }
         let mut result = JsonMap::new();
         result.insert("available".into(), reason.is_none().into());
         result.insert("reason".into(), reason.map_or(Json::Null, Json::from));
+        // Only a tool that declares a cost has one to show; a package without `spends` answers
+        // as it always did.
+        if let Some(cost) = ShownCost::of(cost) {
+            result.insert("cost".into(), json!(cost));
+        }
         // A key already present takes the presentation's value in place.
         for (key, value) in presentation {
             result.insert(key, value);

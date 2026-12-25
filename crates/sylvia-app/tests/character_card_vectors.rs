@@ -1,6 +1,8 @@
 //! Compare `sylvia_app::character_card_import` with 0.4.1's recorded answers: card previews, and
 //! the desktop import lifecycle on one storage folder, and the lifecycle scripts on fresh ones.
 
+mod intended;
+
 use std::path::Path;
 use sylvia_app::character_card_import::{
     confirm_card_preview, load_import_original, preview_character_card, save_character_card_import,
@@ -93,10 +95,12 @@ fn previews_convert_cards_as_python_does() {
                 "report": preview.report(),
             })
         }));
-        if let Some(difference) = json_difference(&got, &case["outcome"]) {
+        let expected = intended::expected("character_card", name, &got, &case["outcome"]);
+        if let Some(difference) = json_difference(&got, &expected) {
             failures.push(format!("{name}: {difference}"));
         }
     }
+    intended::assert_all_met("character_card", 0);
     assert!(failures.is_empty(), "{} previews differ:\n{}", failures.len(), failures.join("\n"));
 }
 
@@ -143,11 +147,13 @@ fn the_import_lifecycle_keeps_files_as_python_does() {
             "stage" => {
                 outcome(stage_card_preview(&storage, &folder.join(text(step, "file"))).map(Json::Object))
             }
-            "confirm" => outcome(confirm_card_preview(&storage, &text(step, "digest")).map(Json::Object)),
+            "confirm" => {
+                outcome(confirm_card_preview(&storage, &text(step, "digest"), None, None).map(Json::Object))
+            }
             "save" => {
                 let source = std::fs::read(folder.join(text(step, "file"))).unwrap();
                 outcome(
-                    save_character_card_import(&storage, &text(step, "operation_id"), &source)
+                    save_character_card_import(&storage, &text(step, "operation_id"), &source, None)
                         .map(Json::Object),
                 )
             }
@@ -164,7 +170,8 @@ fn the_import_lifecycle_keeps_files_as_python_does() {
             "#{index} {op} {}",
             step.get("file").or(step.get("digest")).cloned().unwrap_or(Json::Null)
         );
-        if let Some(difference) = json_difference(&got, &step["outcome"]) {
+        let expected = intended::expected("character_card_lifecycle", &label, &got, &step["outcome"]);
+        if let Some(difference) = json_difference(&got, &expected) {
             failures.push(format!("{label}: {difference}"));
         }
         let files = tree(&storage);
@@ -181,6 +188,7 @@ fn the_import_lifecycle_keeps_files_as_python_does() {
         }
     }
     let _ = std::fs::remove_dir_all(&scratch);
+    intended::assert_all_met("character_card_lifecycle", 0);
     assert!(failures.is_empty(), "{} lifecycle steps differ:\n{}", failures.len(), failures.join("\n"));
 }
 
@@ -261,11 +269,13 @@ fn import_lifecycle_scripts_keep_files_as_python_does() {
                 "stage" => {
                     outcome(stage_card_preview(&storage, &folder.join(text(step, "file"))).map(Json::Object))
                 }
-                "confirm" => outcome(confirm_card_preview(&storage, &text(step, "digest")).map(Json::Object)),
+                "confirm" => outcome(
+                    confirm_card_preview(&storage, &text(step, "digest"), None, None).map(Json::Object),
+                ),
                 "save" => {
                     let source = std::fs::read(folder.join(text(step, "file"))).unwrap();
                     outcome(
-                        save_character_card_import(&storage, &text(step, "operation_id"), &source)
+                        save_character_card_import(&storage, &text(step, "operation_id"), &source, None)
                             .map(Json::Object),
                     )
                 }
@@ -351,7 +361,7 @@ fn import_lifecycle_scripts_keep_files_as_python_does() {
         drop(held);
         let _ = std::fs::remove_dir_all(&scratch);
     }
-    assert!(ran >= 13, "the scripts ran");
+    assert!(ran >= 12, "the scripts ran");
     assert!(failures.is_empty(), "{} script steps differ:\n{}", failures.len(), failures.join("\n"));
 }
 

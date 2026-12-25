@@ -121,3 +121,78 @@ for (const width of [1280, 640]) for (const paged of [false, true]) {
     }
   });
 }
+
+// Story draws a question card again only when the saved questions change, so a form still on screen
+// after a failed send keeps these very controls: the send gives them back, refused or thrown.
+for (const [label, failure] of [
+  ['refused', 'command_rejected: Builder answers are not accepted right now'],
+  ['thrown', 'The local connection was interrupted.'],
+]) {
+  test(`a ${label} answer send gives the Builder form back`, async () => {
+    const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
+      channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 850 } });
+      loadTolerant(page);
+      const errors = [];
+      page.on('pageerror', error => errors.push(error.message));
+      await page.route('https://sylvia-question.test/**', async route => {
+        const name = new URL(route.request().url()).pathname.slice(1) || 'app.html';
+        const file = path.resolve(frontend, name);
+        if (!file.startsWith(frontend + path.sep) || !fs.existsSync(file)) return route.abort();
+        let body = fs.readFileSync(file);
+        if (APP_PARTS.includes(name)) body = frontendFile(name, { init: false, expose: {
+          questionQA: ['state', 'renderBuilderHistory', 'ensureSessionActivity'] } });
+        await route.fulfill({ body, contentType: name.endsWith('.js') ? 'text/javascript' :
+          name.endsWith('.css') ? 'text/css' : name.endsWith('.png') ? 'image/png' : 'text/html' });
+      });
+      await page.goto('https://sylvia-question.test/');
+      await page.evaluate((failure) => {
+        const { state, renderBuilderHistory, ensureSessionActivity } = window.questionQA;
+        document.getElementById('connecting-overlay').style.display = 'none';
+        document.getElementById('session-frame').style.display = 'flex';
+        state.view = 'session'; state.activeSessionId = 'question-chat'; state.activeSessionRole = 'builder';
+        state.activeCampaignId = null;
+        const chat = { display_name: 'Question fixture', session: {
+          session_id: 'question-chat', role: 'builder', status: 'active', provider_id: 'test', model_id: 'test',
+        } };
+        state.builderChats = [chat];
+        const messages = [{ message_id: 'question', sequence: 1, kind: 'evidence', content: {
+          kind: 'builder_tool_result', tool_name: 'ask_question', tool_call_id: 'question-call',
+          result: { success: true, status: 'awaiting_answer', widget: { type: 'text', data: {
+            id: 'concept', question: 'Who would you like to play?',
+          } } },
+        } }];
+        window.questionSubmissions = [];
+        state.bridge = {
+          session_context: async () => ({ messages }),
+          builder_chat_index: async () => [chat],
+          submit_session_input: async command => {
+            window.questionSubmissions.push(command);
+            throw new Error(failure);
+          },
+        };
+        const activity = ensureSessionActivity({ sessionId: 'question-chat', sessionRole: 'builder', campaignId: null });
+        renderBuilderHistory(activity, { messages });
+      }, failure);
+      const input = page.getByRole('textbox', { name: 'Who would you like to play?', exact: true });
+      const submit = page.getByRole('button', { name: 'Submit answers', exact: true });
+      await input.fill('Rowan');
+      await submit.click();
+      await page.waitForFunction(() => window.questionSubmissions.length === 1);
+      // The form stays, with what was typed, and both controls take input again.
+      await page.waitForFunction(() => {
+        const button = Array.from(document.querySelectorAll('#chronology button[type="submit"]'))
+          .find((element) => element.textContent.includes('Submit answers'));
+        const box = document.querySelector('#chronology [data-builder-question-control]');
+        return button && box && !button.disabled && !box.disabled;
+      }, null, { timeout: 10000 });
+      assert.equal(await input.inputValue(), 'Rowan');
+      assert.equal(await input.isEnabled(), true);
+      assert.equal(await submit.isEnabled(), true);
+      assert.deepEqual(errors, []);
+    } finally {
+      await browser.close();
+    }
+  });
+}

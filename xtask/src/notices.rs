@@ -25,13 +25,18 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// The shipped programs: (platform, target triple, manifest, package, features).
-const SHIPPED: [(&str, &str, &str, &str, &[&str]); 4] = [
+/// A program: (platform, target triple, manifest, package, features).
+type Program = (&'static str, &'static str, &'static str, &'static str, &'static [&'static str]);
+
+/// The shipped programs.
+const SHIPPED: [Program; 4] = [
     ("windows", "x86_64-pc-windows-msvc", "Cargo.toml", "sylvia-owner", &["dictation"]),
     ("linux", "x86_64-unknown-linux-gnu", "Cargo.toml", "sylvia-owner", &[]),
     ("windows", "x86_64-pc-windows-msvc", "src-tauri/Cargo.toml", "sylvia-gm", &[]),
     ("linux", "x86_64-unknown-linux-gnu", "src-tauri/Cargo.toml", "sylvia-gm", &[]),
 ];
+/// The Combat Lab's engine, which its page downloads.
+const LAB: [Program; 1] = [("browser", "wasm32-wasip1", "Cargo.toml", "sylvia-lab", &[])];
 /// Crates that compile C sources they carry: the licence of that vendored code, inside the crate.
 const VENDORED: [(&str, &str); 3] = [
     ("libz-sys", "src/zlib/LICENSE"),
@@ -104,13 +109,18 @@ fn compare_versions(left: &str, right: &str) -> Ordering {
     left.len().cmp(&right.len())
 }
 
-/// Third-party crates linked into the shipped programs: their normal dependency graphs without
+/// Third-party crates linked into the shipped programs.
+pub(crate) fn shipped_crates(root: &Path) -> Result<Vec<Crate>> {
+    crates_of(root, &SHIPPED)
+}
+
+/// Third-party crates linked into `programs`: their normal dependency graphs without
 /// build, dev or proc-macro dependencies. Proc-macros run only while compiling, and cargo
 /// resolves their dependencies for the build machine, so including them would make the list
 /// depend on where it was written.
-pub(crate) fn shipped_crates(root: &Path) -> Result<Vec<Crate>> {
+fn crates_of(root: &Path, programs: &[Program]) -> Result<Vec<Crate>> {
     let mut packages: HashMap<(String, String), Value> = HashMap::new();
-    let manifests: BTreeSet<&str> = SHIPPED.iter().map(|row| row.2).collect();
+    let manifests: BTreeSet<&str> = programs.iter().map(|row| row.2).collect();
     for manifest in manifests {
         let metadata: Value = serde_json::from_str(&cargo(
             root,
@@ -127,7 +137,7 @@ pub(crate) fn shipped_crates(root: &Path) -> Result<Vec<Crate>> {
         }
     }
     let mut crates: BTreeMap<(String, String), Crate> = BTreeMap::new();
-    for (platform, target, manifest, package, features) in SHIPPED {
+    for (platform, target, manifest, package, features) in programs.iter().copied() {
         let mut arguments =
             vec!["tree", "--locked", "-e", "normal,no-proc-macro", "--target", target, "-p", package];
         arguments.extend(["--prefix", "none", "--format", "{p}"]);
@@ -263,10 +273,9 @@ fn section(title: &str) -> String {
     format!("{RULE}\n{title}\n{RULE}\n")
 }
 
-pub(crate) fn render_notices(root: &Path, crates: &[Crate]) -> Result<String> {
+/// The crates' table and every licence text it names, and how many texts there are.
+fn crate_notices(root: &Path, crates: &[Crate]) -> Result<(String, usize)> {
     let fallbacks = read_json(&root.join("licenses/third-party/crate-licences.json"))?["crates"].clone();
-    let extras = read_json(&root.join("licenses/third-party/components.json"))?;
-    let components = extras["components"].as_array().cloned().unwrap_or_default();
     let mut texts: HashMap<String, usize> = HashMap::new();
     let mut bodies: Vec<(usize, String, Vec<String>)> = Vec::new();
     let mut table = Vec::new();
@@ -287,21 +296,7 @@ pub(crate) fn render_notices(root: &Path, crates: &[Crate]) -> Result<String> {
         let licence = if krate.licence.is_empty() { "licence file only" } else { &krate.licence };
         table.push(format!("{} | {licence} | {} | {}", krate.key(), platforms.join(", "), refs.join(" ")));
     }
-    let mut out = String::new();
-    out.push_str("Sylvia GM: third-party notices\n\n");
-    out.push_str(&format!(
-        "Sylvia GM's own terms are in LICENSE. This file covers the third-party software in the\n\
-desktop program and the owner program that Sylvia GM ships for Windows x86_64 and Linux\n\
-x86_64. A Linux AppImage also carries libraries copied from the system it was built on;\n\
-LINUX-BUNDLED-LIBRARIES.txt beside it lists them with their own notices. The Rust standard\n\
-library's notices are in the licenses folder (RUST-STDLIB-*), and the source of the\n\
-MPL-2.0 crates is in licenses/COVERED-SOURCE.zip.\n\n\
-Parts:\n  1. Rust crates ({} crates, {} distinct licence texts)\n  2. Other components ({} entries): code translated from other\n     projects, the native libraries the Windows speech runtime loads, and the Microsoft\n     WebView2 loader\n\n",
-        crates.len(),
-        bodies.len(),
-        components.len()
-    ));
-    out.push_str(&section("1. Rust crates"));
+    let mut out = section("1. Rust crates");
     out.push_str(
         "\nEach crate: name and version | licence as the crate declares it | platforms it ships on |\n\
 the licence texts below that it carries (T<n>). Each distinct text is printed once.\n\n",
@@ -312,7 +307,13 @@ the licence texts below that it carries (T<n>). Each distinct text is printed on
         out.push_str(&(util::fill(&format!("Carried by: {}", users.join("; ")), 96) + "\n\n"));
         out.push_str(&(body.clone() + "\n"));
     }
-    out.push_str(&section("2. Other components"));
+    Ok((out, bodies.len()))
+}
+
+/// Each component `list` names, with its licence texts, and how many there are.
+fn component_notices(root: &Path, list: &str) -> Result<(String, usize)> {
+    let components = read_json(&root.join(list))?["components"].as_array().cloned().unwrap_or_default();
+    let mut out = section("2. Other components");
     out.push('\n');
     for component in &components {
         let heading = format!(
@@ -333,7 +334,34 @@ the licence texts below that it carries (T<n>). Each distinct text is printed on
             out.push_str(&(text(&read(&root.join(relative))?, relative)? + "\n"));
         }
     }
+    Ok((out, components.len()))
+}
+
+pub(crate) fn render_notices(root: &Path, crates: &[Crate]) -> Result<String> {
+    let (crate_part, texts) = crate_notices(root, crates)?;
+    let (component_part, components) = component_notices(root, "licenses/third-party/components.json")?;
+    let mut out = String::new();
+    out.push_str("Sylvia GM: third-party notices\n\n");
+    out.push_str(&format!(
+        "Sylvia GM's own terms are in LICENSE. This file covers the third-party software in the\n\
+desktop program and the owner program that Sylvia GM ships for Windows x86_64 and Linux\n\
+x86_64. A Linux AppImage also carries libraries copied from the system it was built on;\n\
+LINUX-BUNDLED-LIBRARIES.txt beside it lists them with their own notices. The Rust standard\n\
+library's notices are in the licenses folder (RUST-STDLIB-*), and the source of the\n\
+MPL-2.0 crates is in licenses/COVERED-SOURCE.zip.\n\n\
+Parts:\n  1. Rust crates ({} crates, {texts} distinct licence texts)\n  2. Other components ({components} entries): code translated from other\n     projects, the native libraries the Windows speech runtime loads, and the Microsoft\n     WebView2 loader\n\n",
+        crates.len(),
+    ));
+    out.push_str(&crate_part);
+    out.push_str(&component_part);
     Ok(out)
+}
+
+/// The third-party software in the Combat Lab's page.
+pub(crate) fn lab_notices(root: &Path) -> Result<String> {
+    let crates = crates_of(root, &LAB)?;
+    Ok(crate_notices(root, &crates)?.0
+        + &component_notices(root, "licenses/third-party/lab-components.json")?.0)
 }
 
 /// COVERED-SOURCE.zip, its map and its README: each MPL-2.0 crate's published archive.

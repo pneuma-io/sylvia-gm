@@ -31,13 +31,30 @@ fn network_unavailable() -> CodedError {
 
 /// The updater's HTTPS transport.
 pub struct HttpsTransport {
-    runtime: tokio::runtime::Runtime,
+    /// Always present until the transport is dropped.
+    runtime: Option<tokio::runtime::Runtime>,
     trust: Trust,
     /// The proxies, read again for each request.
     proxies: Box<dyn Fn() -> ProxySettings + Send + Sync>,
 }
 
+/// The owner lets go of its update service on its own async runtime when it closes, and an
+/// ordinary drop of a runtime there panics (it would wait for the runtime's threads). This one
+/// is shut down without waiting, which is allowed anywhere; no request is running by then,
+/// since a response borrows the transport.
+impl Drop for HttpsTransport {
+    fn drop(&mut self) {
+        if let Some(runtime) = self.runtime.take() {
+            runtime.shutdown_background();
+        }
+    }
+}
+
 impl HttpsTransport {
+    fn runtime(&self) -> &tokio::runtime::Runtime {
+        self.runtime.as_ref().expect("the runtime lives until the transport is dropped")
+    }
+
     /// The transport with this machine's trust and proxies.
     pub fn new() -> Self {
         Self::with_settings(Trust::System, Box::new(ProxySettings::system))
@@ -51,7 +68,7 @@ impl HttpsTransport {
             .enable_all()
             .build()
             .expect("the update transport's runtime starts");
-        Self { runtime, trust, proxies }
+        Self { runtime: Some(runtime), trust, proxies }
     }
 }
 
@@ -117,11 +134,11 @@ impl Transport for HttpsTransport {
             proxies: (self.proxies)(),
         };
         let interrupt = Interrupt(cancel.flag());
-        match self.runtime.block_on(download::open(&settings, url, &interrupt)) {
+        match self.runtime().block_on(download::open(&settings, url, &interrupt)) {
             Ok(response) => {
                 check_final_location(&response.url)?;
                 let headers = response.headers.clone();
-                Ok(Box::new(HttpsResponse { runtime: &self.runtime, response, headers }))
+                Ok(Box::new(HttpsResponse { runtime: self.runtime(), response, headers }))
             }
             Err(Failure::Http { code, headers }) => {
                 check_cancelled(cancel)?;

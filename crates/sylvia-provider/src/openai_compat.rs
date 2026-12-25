@@ -18,7 +18,7 @@ use crate::http::{HttpRequest, HttpResponse, HttpTransport, TransportError};
 use crate::json_value::Malformed;
 use crate::provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
 use crate::responses::{self, ResponsesStreamState};
-use crate::sse::{stream_item, Decoded, DoneTracker, SseDecoder, StreamItem};
+use crate::sse::{stream_busy, stream_item, Decoded, DoneTracker, SseDecoder, StreamItem};
 use crate::types::{
     ModelInfo, ProviderResponse, ProviderStreamChunk, RetryConfig, TimeoutConfig, TokenUsage,
 };
@@ -1027,9 +1027,13 @@ impl<'a> StreamRun<'a> {
             }
             if let Some(event) = self.events.pop_front() {
                 let event = event.map_err(|error| StreamFailure::Chat(ChatError::Malformed(error)))?;
-                return match stream_item(&event)
-                    .map_err(|error| StreamFailure::Chat(ChatError::Malformed(error)))?
-                {
+                return match stream_item(&event).map_err(|error| {
+                    StreamFailure::Chat(if stream_busy(&event) {
+                        ChatError::Malformed(error).into_provider_error().at_busy_service(None).into()
+                    } else {
+                        ChatError::Malformed(error)
+                    })
+                })? {
                     StreamItem::Done => {
                         self.sdk_done = true;
                         Ok(None)

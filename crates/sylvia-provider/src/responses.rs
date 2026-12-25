@@ -13,7 +13,7 @@
 //! dumped as `model_dump(mode="json", exclude_none=True)` dumps the constructed models.
 
 use crate::chat::{ChatError, SdkRequest};
-use crate::error::{ErrorKind, ProviderError};
+use crate::error::{reports_busy, ErrorKind, ProviderError};
 use crate::json_value::is_set;
 use crate::json_value::text_of;
 use crate::json_value::Malformed;
@@ -26,6 +26,12 @@ type ResponsesResult<T> = Result<T, ChatError>;
 
 fn invalid(message: &str) -> ChatError {
     ChatError::Provider(ProviderError::new(ErrorKind::InvalidResponse, message))
+}
+
+/// A result or stream the service failed, marked when `error` says the service is busy.
+fn unavailable(message: &str, error: Option<&Json>) -> ChatError {
+    let failure = ProviderError::new(ErrorKind::Unavailable, message);
+    ChatError::Provider(if error.is_some_and(reports_busy) { failure.at_busy_service(None) } else { failure })
 }
 
 fn get<'a>(value: &'a Json, key: &str) -> Option<&'a Json> {
@@ -361,10 +367,10 @@ fn finish_of(response: Option<Node<'_>>) -> ResponsesResult<String> {
                 Err(invalid("Responses output is incomplete for a reason other than its output limit"))
             }
         }
-        Some(Json::String(status)) if status == "failed" => Err(ChatError::Provider(ProviderError::new(
-            ErrorKind::Unavailable,
+        Some(Json::String(status)) if status == "failed" => Err(unavailable(
             "Provider returned a failed Responses result",
-        ))),
+            response.and_then(|response| get(response.value, "error")),
+        )),
         _ => Err(invalid("Responses result has no valid terminal status")),
     }
 }
@@ -626,10 +632,7 @@ fn parse_event(event: Node<'_>) -> ResponsesResult<Option<ProviderStreamChunk>> 
             delta.insert("function".into(), Json::Object(function));
             Ok(Some(ProviderStreamChunk::tool_call(Json::Object(delta))))
         }
-        "error" => Err(ChatError::Provider(ProviderError::new(
-            ErrorKind::Unavailable,
-            "Provider returned a Responses stream error",
-        ))),
+        "error" => Err(unavailable("Provider returned a Responses stream error", Some(event.value))),
         "response.completed" | "response.incomplete" | "response.failed" => {
             let response = event.attr("response").filter(|node| !node.is_none());
             let finish = finish_of(response)?;

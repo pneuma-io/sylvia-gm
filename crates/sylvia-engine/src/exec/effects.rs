@@ -2,7 +2,7 @@
 //! branches, logs, narration, the public result, entities, participants, nested calls and
 //! spatial effects.
 
-use super::context::{Combat, ExecutionContext, NestedMode};
+use super::context::{Combat, ExecutionContext, ExpressionFailure, NestedMode};
 use super::error::{float_to_int, ExecError};
 use super::handlers;
 use super::template::{resolve_params, resolve_template};
@@ -150,16 +150,18 @@ pub(crate) fn execute_effect(
         E::SpatialQuery => handle_spatial_query(&body, effect_map, ctx),
         E::SpatialMutation => handle_spatial_mutation(&body, effect_map, ctx),
         E::ShotEffect => handle_shot_effect(&body, ctx),
+        E::PlayEffect => handle_play_effect(&body, ctx),
         E::Aoe => super::aoe::handle_aoe(&body, effect_map, ctx, host),
     };
-    result.map_err(|error| error.in_effect(name))
+    result.and_then(|()| ctx.take_unfilled_placeholders()).map_err(|error| error.in_effect(name))
 }
 
 // ── Value resolution ──────────────────────────────────────────────────────────────────────
 
-/// Mappings and lists recursively, `"true"`/`"false"`/`"null"`, other text evaluated (a
-/// failed evaluation is the literal text; `None` stays `None` only for a declared name or a
-/// scoped path), and typed YAML literals as they are.
+/// Mappings and lists recursively, `"true"`/`"false"`/`"null"`, other text evaluated, and typed
+/// YAML literals as they are. Text that doesn't parse, or whose value is `None` without its
+/// first name being a parameter, a variable, an entity or a scoped path, is a failure: the text
+/// itself under [`ExpressionFailure::KeepText`], an error under [`ExpressionFailure::Refuse`].
 pub fn resolve_value(expr: &Value, ctx: &ExecutionContext<'_>) -> Result<Value, ExecError> {
     match expr {
         Value::Dict(map) => {
@@ -179,7 +181,12 @@ pub fn resolve_value(expr: &Value, ctx: &ExecutionContext<'_>) -> Result<Value, 
                 "null" => return Ok(Value::None),
                 _ => {}
             }
+            let refuse = ctx.expression_failure == ExpressionFailure::Refuse;
             match ctx.with_eval(|eval| crate::expr::evaluate_expression(text, eval)) {
+                Err(EvalError::Expression(error)) if refuse => Err(ExecError::ruleset_expression(format!(
+                    "{text:?} doesn't parse as an expression ({})",
+                    error.message
+                ))),
                 Err(EvalError::Expression(_)) => Ok(expr.clone()),
                 Err(error) => Err(error.into()),
                 Ok(Value::None) => {
@@ -198,7 +205,16 @@ pub fn resolve_value(expr: &Value, ctx: &ExecutionContext<'_>) -> Result<Value, 
                             || ctx.entities.contains_key(&root));
                     let scoped = matches!(root.as_str(), "state" | "combat" | "ruleset" | "definitions")
                         && (text.contains('.') || text.contains('['));
-                    Ok(if declared || scoped { Value::None } else { expr.clone() })
+                    if declared || scoped {
+                        Ok(Value::None)
+                    } else if refuse {
+                        Err(ExecError::ruleset_expression(format!(
+                            "{text:?} names nothing this call has: '{root}' is no parameter, variable or entity \
+                             (literal text is a quoted string)"
+                        )))
+                    } else {
+                        Ok(expr.clone())
+                    }
                 }
                 Ok(value) => Ok(value),
             }
@@ -391,7 +407,8 @@ fn handle_modify_field(
     Ok(())
 }
 
-/// Refuses the mechanic when the condition is false.
+/// Refuses the mechanic when the condition is false. The error is a template, so a refusal can
+/// name the values that decided it.
 fn handle_require(body: &Value, ctx: &mut ExecutionContext<'_>) -> Result<(), ExecError> {
     let condition = match body {
         Value::Dict(map) => match map.get("condition") {
@@ -402,7 +419,9 @@ fn handle_require(body: &Value, ctx: &mut ExecutionContext<'_>) -> Result<(), Ex
     };
     if !ctx.with_eval(|eval| crate::expr::evaluate_condition(&condition, eval))? {
         let Value::Dict(map) = body else { unreachable!() };
-        let message = map.get("error").map_or_else(|| "Requirement not met".to_owned(), Value::to_str);
+        let message = map
+            .get("error")
+            .map_or_else(|| "Requirement not met".to_owned(), |error| resolve_template(&error.to_str(), ctx));
         return Err(ExecError::precondition(condition, message));
     }
     Ok(())
@@ -638,6 +657,32 @@ fn handle_shot_effect(body: &Value, ctx: &mut ExecutionContext<'_>) -> Result<()
     }
     let resolved = resolve_spatial_input(body, ctx);
     ctx.state_bridge.as_deref_mut().expect("checked above").record_shot_effect(&resolved)
+}
+
+/// A cosmetic effect event, which never undoes mechanics when its presentation fails. Its
+/// `params` name published fields and are read at commit, so they are taken unresolved.
+fn handle_play_effect(body: &Value, ctx: &mut ExecutionContext<'_>) -> Result<(), ExecError> {
+    if !ctx.state_bridge.as_deref().is_some_and(|bridge| bridge.supports_spatial()) {
+        return Ok(());
+    }
+    let Value::Dict(map) = body else {
+        return Err(ExecError::effect("play_effect", "body must be an object"));
+    };
+    let params: Vec<(String, String)> = match map.get("params") {
+        Some(Value::Dict(params)) => params
+            .iter()
+            .filter_map(|(name, field)| match field {
+                Value::Str(field) => Some((name.clone(), field.to_string())),
+                _ => None,
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
+    let request = Value::dict(
+        map.iter().filter(|(key, _)| *key != "params").map(|(k, v)| (k.clone(), v.clone())).collect(),
+    );
+    let resolved = resolve_spatial_input(&request, ctx);
+    ctx.state_bridge.as_deref_mut().expect("checked above").record_effect(&resolved, &params)
 }
 
 /// One neutral exact-object patch through the package-local bridge.

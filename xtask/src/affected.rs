@@ -17,7 +17,7 @@ use crate::deps::{workspace, Edge, Kind, Workspace};
 use crate::util::{git, Result};
 
 /// check.sh's parts, in the order it runs them.
-const PARTS: [&str; 24] = [
+const PARTS: [&str; 29] = [
     "lint",
     "release-inputs",
     "tests-sylvia-base",
@@ -25,9 +25,11 @@ const PARTS: [&str; 24] = [
     "tests-sylvia-engine",
     "tests-sylvia-store",
     "tests-sylvia-app",
+    "tests-sylvia-commands",
     "tests-sylvia-provider",
     "tests-sylvia-agent",
     "tests-sylvia-owner",
+    "tests-sylvia-lab",
     "tests-sylvia-compare",
     "tests-sylvia-update-signing",
     "tests-xtask",
@@ -37,23 +39,35 @@ const PARTS: [&str; 24] = [
     "action-guarantee-1",
     "action-guarantee-2",
     "action-guarantee-3",
+    "try-everything-sample",
+    "try-everything-complete",
     "update-vectors",
     "desktop",
     "sessions",
     "browser",
     "frontend",
+    "lab",
 ];
 
 /// The owner's own tests beyond `cargo test`: they run whenever its tests would.
-const OWNER_TESTS: [&str; 7] = [
+const OWNER_TESTS: [&str; 8] = [
     "srd-scenarios-1",
     "srd-scenarios-2",
     "srd-scenarios-3",
     "action-guarantee-1",
     "action-guarantee-2",
     "action-guarantee-3",
+    "try-everything-sample",
     "update-vectors",
 ];
+
+/// Parts only the whole run (or a hand) asks for: no change selects them, but for the Lab's own
+/// files, which select `lab`. That part needs a C compiler for the browser, so a change to a crate
+/// the page runs doesn't select it.
+const WHOLE_RUN_ONLY: [&str; 2] = ["try-everything-complete", "lab"];
+
+/// The Combat Lab's own files.
+const LAB_FILES: [&str; 4] = ["lab/", "crates/sylvia-lab/", "xtask/src/lab.rs", "tests/lab_"];
 
 /// The parts that run the built owner, host or comparison tool.
 const RUNS_BINARIES: [&str; 4] = ["release-inputs", "desktop", "sessions", "browser"];
@@ -156,6 +170,10 @@ fn select(workspace: &Workspace, files: &BTreeSet<String>) -> Selection {
     if unknown.is_some() {
         parts.extend(PARTS);
     }
+    parts.retain(|part| !WHOLE_RUN_ONLY.contains(part));
+    if files.iter().any(|file| LAB_FILES.iter().any(|place| file.starts_with(place))) {
+        parts.extend(["lab", "frontend"]);
+    }
     let parts = PARTS.iter().filter(|part| parts.contains(*part)).map(|part| (*part).to_owned()).collect();
     Selection { built, unknown, parts }
 }
@@ -177,6 +195,7 @@ fn outside_crates(file: &str) -> Option<Vec<&'static str>> {
         "src-tauri" if rest.starts_with("frontend/") => {
             Some(vec!["release-inputs", "desktop", "sessions", "browser", "frontend"])
         }
+        "lab" => Some(vec![]),
         "src-tauri" => Some(vec!["release-inputs", "desktop", "sessions", "browser"]),
         // Node tests and their packages; the fixtures under tests/ feed crate tests and are unknown.
         "tests" if !rest.contains('/') => Some(vec!["browser", "frontend"]),
@@ -257,6 +276,7 @@ mod tests {
                 "action-guarantee-1",
                 "action-guarantee-2",
                 "action-guarantee-3",
+                "try-everything-sample",
                 "update-vectors",
             ]
         );
@@ -281,9 +301,11 @@ mod tests {
             ["lint", "release-inputs", "desktop", "sessions", "browser", "frontend"]
         );
         assert_eq!(parts(&["tests/frontend_settings.test.cjs"]), ["lint", "browser", "frontend"]);
-        assert_eq!(parts(&["tests/fixtures/one.json"]), PARTS);
-        assert_eq!(parts(&["docs/rust-port/check.sh"]), PARTS);
-        assert_eq!(parts(&["Cargo.lock"]), PARTS);
+        assert_eq!(parts(&["lab/page/lab.js"]), ["lint", "frontend", "lab"]);
+        let selectable: Vec<&str> = PARTS.into_iter().filter(|part| !WHOLE_RUN_ONLY.contains(part)).collect();
+        assert_eq!(parts(&["tests/fixtures/one.json"]), selectable);
+        assert_eq!(parts(&["docs/rust-port/check.sh"]), selectable);
+        assert_eq!(parts(&["Cargo.lock"]), selectable);
     }
 
     /// Every part check.sh weighs is one this mapping can name, and no other.

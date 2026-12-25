@@ -39,12 +39,16 @@ Silero VAD), checks every SHA-256, and makes the ct2 import libraries the build 
 
 | Path | From | Read by |
 | --- | --- | --- |
-| `rulesets/srd-lite/...`, `rulesets/riichi-mahjong/...`, `campaign-settings/severed-lands/...`, `app-data/campaign/*.json` | `src-tauri/sidecar-data-files.json` (the Builder skill documents in it are compiled in and not staged) | the owner's bundled packages (`util::bundled_root`) |
+| `rulesets/srd-lite/...`, `rulesets/riichi-mahjong/...`, `campaign-settings/severed-lands/...`, `app-data/campaign/*.json`, `app-data/portraits/*` | `src-tauri/sidecar-data-files.json` (the Builder skill documents in it are compiled in and not staged) | the owner's bundled packages (`util::bundled_root`) |
 | `campaign-plans/...` | `bundled_plan_files`: the catalogue, each listed Plan, its Setting snapshot, contribution and declared Character Files | the bundled Campaign Plans |
 | `config/config.yaml` | the repository's shipped defaults | `sylvia-provider`'s `default_config_path` |
 | `webui/...` | `src-tauri/webui-data-files.json` | `sylvia-gm-owner --webui` |
 | `native/...` (Windows) | the eight speech libraries | `dictation::speech::SpeechRuntime::natives` |
 | `sylvia-gm-resources.json` | written by the stage | the marker |
+
+A bundled package gains or loses a file only together with its line in
+`src-tauri/sidecar-data-files.json`: `every_file_of_a_bundled_package_is_declared_and_no_other` in
+`xtask/src/stage.rs` fails on a file the installed app would lack, and on one no package reads.
 
 ## Where it is installed, and how the owner finds it
 

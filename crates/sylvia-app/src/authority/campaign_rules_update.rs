@@ -13,8 +13,8 @@ use crate::bundled_packages::BundledPackages;
 use crate::common::rejected_with;
 use crate::interview_content::ARCHIVED_RULESET_IDS;
 use crate::package_runtime::{
-    load_bounded_runtime_yaml, package_tool_permanently_refused, PackageRuntimeFailure,
-    PACKAGE_RUNTIME_BYTE_LIMIT, PACKAGE_RUNTIME_PATH,
+    load_bounded_runtime_yaml, package_tool_model_behavior, package_tool_permanently_refused,
+    PackageRuntimeFailure, PACKAGE_RUNTIME_BYTE_LIMIT, PACKAGE_RUNTIME_PATH,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -22,23 +22,27 @@ use sylvia_base::hash::sha256_hex;
 use sylvia_base::yaml::{data_key_eq, Data};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
-    owned_payload, LifecycleState, MechanicOutcome, PackageLock, PackageRole, ParticipantMutation,
-    TurnStatus, WriterRole,
+    owned_payload, LifecycleState, MechanicOutcome, ModelToolBehavior, PackageLock, PackageRole,
+    ParticipantMutation, TurnStatus, WriterRole,
 };
-use sylvia_domain::json_read::same_value;
+use sylvia_domain::json_read::{same_optional_object, same_value};
 use sylvia_domain::package_library::Renderer;
 use sylvia_domain::package_library::{
     campaign_setting_entries, canonical_json_bytes, ActivationCommand, ActivationResult, PackageManifest,
-    SurfaceDeclaration, ToolDeclaration,
+    StatePredicate, SurfaceDeclaration, ToolDeclaration,
 };
 use sylvia_domain::package_library::{
     parse_campaign_setting_knowledge_bytes, parse_content_declarations_bytes, parse_gameplay_support_bytes,
-    CAMPAIGN_SETTING_KNOWLEDGE_BYTE_LIMIT, CAMPAIGN_SETTING_KNOWLEDGE_PATH, CONTENT_DECLARATION_BYTE_LIMIT,
-    GAMEPLAY_SUPPORT_PATH,
+    ContentSourceAuthority, CAMPAIGN_SETTING_KNOWLEDGE_BYTE_LIMIT, CAMPAIGN_SETTING_KNOWLEDGE_PATH,
+    CONTENT_DECLARATION_BYTE_LIMIT, GAMEPLAY_SUPPORT_PATH,
+};
+use sylvia_domain::player_changes::{
+    changes_since, parse_player_changes, VersionChanges, PLAYER_CHANGES_BYTE_LIMIT, PLAYER_CHANGES_PATH,
 };
 use sylvia_domain::session::ContentKind;
 use sylvia_domain::session::SessionMessageKind;
 use sylvia_domain::DomainError;
+use sylvia_engine::ruleset::state_kinds::STATE_KINDS;
 use sylvia_store::{AuthorityStore, StoreHandle};
 
 type Outcome<T> = Result<T, ActionError>;
@@ -346,6 +350,49 @@ fn hashable_set(items: &[Data]) -> Outcome<Vec<&Data>> {
     Ok(items.iter().collect())
 }
 
+/// The runtime sections that hold no saved campaign's data and no name one can hold: declarations
+/// shared between tools, and what each kind of state may hold.
+const UNSAVED_SECTIONS: [&str; 2] = ["parameter_declarations", STATE_KINDS];
+
+/// The runtime records and fields the incoming runtime removes that a saved campaign can hold or
+/// name.
+///
+/// A tool's own rules are what a rules update changes, so nothing inside a tool is compared here:
+/// a campaign saves what a tool did, never its steps, conditions, costs or presentation. A saved
+/// campaign names a tool only as an action the package declares (a story card's button, a queued
+/// step, a pending decision), so a tool `declared` doesn't name goes unreported, and [`compare`]
+/// reviews a declared one's inputs. Every other section's records and fields are compared in full.
+fn runtime_removals(
+    mut previous: Data,
+    incoming: &Data,
+    path: &str,
+    declared: &BTreeSet<&str>,
+    retired: &BTreeSet<String>,
+    report: &mut Conflicts,
+) -> Outcome<()> {
+    if let Data::Dict(sections) = &mut previous {
+        sections.retain(|(name, _)| name.as_str().is_none_or(|name| !UNSAVED_SECTIONS.contains(&name)));
+        for (name, section) in sections.iter_mut() {
+            if let (Some("tools"), Data::Dict(tools)) = (name.as_str(), section) {
+                tools.retain(|(name, _)| {
+                    name.as_str().is_none_or(|name| declared.contains(name) && !retired.contains(name))
+                });
+                for (_, tool) in tools.iter_mut() {
+                    *tool = Data::None;
+                }
+            }
+        }
+    }
+    let empty = BTreeSet::new();
+    removed_keys(
+        &previous,
+        incoming,
+        path,
+        report,
+        Removal { retain_references: false, retired_tools: &empty },
+    )
+}
+
 #[derive(Clone, Copy)]
 struct Removal<'a> {
     retain_references: bool,
@@ -400,6 +447,9 @@ fn removed_keys(
         references.dedup();
         if path.ends_with(".links.tools") {
             references.retain(|reference| !options.retired_tools.contains(*reference));
+        }
+        if path.ends_with(".links.artifacts") {
+            references.retain(|reference| *reference != PLAYER_CHANGES_PATH);
         }
         if options.retain_references && all_strings && !references.is_empty() {
             // A string is a sequence too, of its characters.
@@ -560,7 +610,7 @@ fn compare_structured(
                     fn subset<T: PartialEq>(a: &[T], b: &[T]) -> bool {
                         a.iter().all(|item| b.contains(item))
                     }
-                    if !subset(&prior.source_authorities, &incoming.source_authorities)
+                    if !keeps_source_documents(&prior.source_authorities, &incoming.source_authorities)
                         || !subset(&prior.source_boundary_refs, &incoming.source_boundary_refs)
                     {
                         report.report(
@@ -609,72 +659,153 @@ fn compare_structured(
     Ok(())
 }
 
+/// A tool's runtime model behavior in the campaign's package and in the selected one, when both
+/// runtimes declare it.
+type ToolBehaviors = Option<[ModelToolBehavior; 2]>;
+
+/// The reviewed change to a tool's state predicates, compared as whole predicates with the prior
+/// declaration's: `Some(None)` when they are the same, `None` when the change is not reviewed. A
+/// tool the model may call, before and after, may only lose some (`relaxed_state_predicates`):
+/// it is offered in more states, and each call is still checked by the tool's own preconditions.
+/// A required engine transition, before and after, with no required inputs may change them
+/// (`engine_transition_predicates`): the engine runs it in other states, the model never supplies
+/// its inputs, and each run is still checked by the tool's own preconditions. Any other change, or
+/// a tool whose runtimes do not both say how it runs, is not reviewed.
+fn state_predicate_change(
+    prior: &ToolDeclaration,
+    incoming: &ToolDeclaration,
+    behaviors: ToolBehaviors,
+) -> Option<Option<&'static str>> {
+    let (old, new) = (&prior.state_predicates, &incoming.state_predicates);
+    if old == new {
+        return Some(None);
+    }
+    let within = |some: &[StatePredicate], all: &[StatePredicate]| some.iter().all(|item| all.contains(item));
+    let transition = ModelToolBehavior::RequiredEngineTransition;
+    let no_required = |tool: &ToolDeclaration| {
+        tool.input_schema.get("required").is_none_or(|names| names.as_array().is_some_and(Vec::is_empty))
+    };
+    match behaviors? {
+        [before, after] if before != transition && after != transition => {
+            (within(new, old) && !within(old, new)).then_some(Some("relaxed_state_predicates"))
+        }
+        [before, after] if before == transition && after == transition => {
+            (no_required(prior) && no_required(incoming)).then_some(Some("engine_transition_predicates"))
+        }
+        _ => None,
+    }
+}
+
 /// The reviewed changes to a tool's inputs, or `None` when anything else changed. Reviewed: model
 /// guidance (descriptions and Sylvia's annotations, `x-sylvia-gm-fact` and `x-sylvia-gm-role` among
 /// them, and an optional or defaulted input hidden from the model, `x-sylvia-gm-model-hidden`),
-/// narrowed or widened string choices, an input that stops being required and a new optional
-/// input, which every earlier call still satisfies, and a bare object (or a list of them) given
-/// its typed shape, which may refuse an earlier call. No saved data holds such a call: the preview
-/// already requires a completed turn, no pending rules decision and no unfinished action
-/// sequence, so no saved tool arguments are checked or replayed against the new schema.
-fn tool_input_change(prior: &ToolDeclaration, incoming: &ToolDeclaration) -> Option<Vec<&'static str>> {
-    if (
-        &incoming.name,
-        &incoming.capability,
-        &incoming.state_predicates,
-        &incoming.turn_statuses,
-        &incoming.writers,
-    ) != (&prior.name, &prior.capability, &prior.state_predicates, &prior.turn_statuses, &prior.writers)
+/// what `ease_inside` takes out. Every call that was valid before is still valid, with two
+/// exceptions: a dropped optional input, and a value typed for the first time. Also reviewed, each
+/// checked against the prior declaration: the state predicate changes `state_predicate_change`
+/// accepts; an input the host derived (`x-sylvia-gm-derived`) that is dropped
+/// (`dropped_host_input`), since the model never supplied it; an optional input that is dropped
+/// (`dropped_optional_inputs`); and a participant reference widened to an entity reference
+/// (`widened_actor_reference`), since every participant's ID is its entity's ID, together with an
+/// entity reference input the host now copies from it. No saved data holds such a call: the preview
+/// already requires a completed turn, no pending rules decision and no unfinished action sequence,
+/// so no saved tool arguments are checked or replayed against the new schema.
+fn tool_input_change(
+    prior: &ToolDeclaration,
+    incoming: &ToolDeclaration,
+    behaviors: ToolBehaviors,
+) -> Option<Vec<&'static str>> {
+    if (&incoming.name, &incoming.capability, &incoming.turn_statuses, &incoming.writers)
+        != (&prior.name, &prior.capability, &prior.turn_statuses, &prior.writers)
     {
         return None;
     }
+    let mut classes: Vec<&'static str> = Vec::new();
+    classes.extend(state_predicate_change(prior, incoming, behaviors)?);
     let (mut before, mut after) = (prior.input_schema.clone(), incoming.input_schema.clone());
     const METADATA: [&str; 3] =
         ["x-sylvia-gm-model-required", "x-sylvia-gm-castable-spells", "x-sylvia-gm-value-aliases"];
-    let mut classes: Vec<&'static str> = Vec::new();
-    // Required inputs may only be dropped: an existing call still supplies every one left.
-    let required = |schema: &JsonMap| -> Option<BTreeSet<String>> {
-        match schema.get("required") {
-            None => Some(BTreeSet::new()),
-            Some(Json::Array(names)) => names.iter().map(|name| name.as_str().map(str::to_owned)).collect(),
-            Some(_) => None,
-        }
-    };
-    let (was_required, now_required) = (required(&before)?, required(&after)?);
-    if !now_required.is_subset(&was_required) {
+    const REFERENCE: &str = "x-sylvia-gm-reference";
+    const DERIVED: &str = "x-sylvia-gm-derived";
+    let derived = |child: &Json| child.get(DERIVED).is_some_and(|value| !value.is_null());
+    // `ease_inputs` keeps every old input; a tool's own optional input is the one exception. An
+    // input the host derived may be dropped, since the model never supplied it, and so may an
+    // optional one: a call the rules finish from saved state names each input it passes, and one
+    // its tool doesn't declare is ignored (`tests/nested_call_inputs.rs`). A dropped required input
+    // still stops the update: the tool did its work from that input, so without it the same name
+    // does something else. A removed choice has no such exception (`ease_choices`): the engine
+    // ignores a dropped input and refuses a removed choice.
+    let (Some(old), Some(new)) = (
+        before.get("properties").and_then(Json::as_object),
+        after.get("properties").and_then(Json::as_object),
+    ) else {
         return None;
-    }
-    if now_required != was_required {
-        classes.push("relaxed_required_inputs");
-    }
-    before.shift_remove("required");
-    after.shift_remove("required");
-    let names: Vec<String> = match (before.get("properties"), after.get("properties")) {
-        (Some(Json::Object(old)), Some(Json::Object(new)))
-            if old.keys().all(|name| new.contains_key(name)) =>
-        {
-            old.keys().cloned().collect()
-        }
-        _ => return None,
     };
-    // A new input is accepted only when it is optional.
-    if let Some(Json::Object(properties)) = after.get_mut("properties") {
-        let added: Vec<String> = properties.keys().filter(|name| !names.contains(name)).cloned().collect();
-        if added.iter().any(|name| now_required.contains(name)) {
+    let dropped: Vec<String> = old.keys().filter(|name| !new.contains_key(*name)).cloned().collect();
+    if !dropped.is_empty() {
+        let needed = |name: &String| match before.get("required") {
+            None => false,
+            Some(Json::Array(names)) => names.iter().any(|other| other.as_str() == Some(name)),
+            Some(_) => true,
+        };
+        let (host, model): (Vec<&String>, Vec<&String>) =
+            dropped.iter().partition(|name| derived(&before["properties"][*name]));
+        if model.iter().any(|name| needed(name)) {
             return None;
         }
-        if !added.is_empty() {
-            classes.push("added_optional_inputs");
-            properties.retain(|name, _| !added.contains(name));
+        if !host.is_empty() {
+            classes.push("dropped_host_input");
+        }
+        if !model.is_empty() {
+            classes.push("dropped_optional_inputs");
+        }
+        if let Some(properties) = before.get_mut("properties").and_then(Json::as_object_mut) {
+            properties.retain(|name, _| !dropped.contains(name));
+        }
+        if let Some(names) = before.get_mut("required").and_then(Json::as_array_mut) {
+            names.retain(|name| !dropped.iter().any(|gone| name.as_str() == Some(gone)));
         }
     }
-    let mut choices_changed = false;
+    // A tool never takes an input it doesn't declare, whatever its schema says.
+    let now_required = ease_inputs(&mut before, &mut after, true, &mut classes)?;
+    let names: Vec<String> = before.get("properties")?.as_object()?.keys().cloned().collect();
+    // A participant reference may widen to an entity reference, and an entity reference input
+    // the model gave may instead be copied by the host from a widened one.
+    let reference = |properties: &Json, name: &str| {
+        properties.get(name).and_then(|child| child.get(REFERENCE)).and_then(Json::as_str).map(str::to_owned)
+    };
+    let widened: Vec<String> = names
+        .iter()
+        .filter(|name| {
+            reference(&before["properties"], name).as_deref() == Some("participant")
+                && reference(&after["properties"], name).as_deref() == Some("entity")
+        })
+        .cloned()
+        .collect();
+    if !widened.is_empty() {
+        classes.push("widened_actor_reference");
+    }
     for name in &names {
         let (Some(Json::Object(mut left)), Some(Json::Object(mut right))) =
             (before["properties"].get(name).cloned(), after["properties"].get(name).cloned())
         else {
             return None;
         };
+        if widened.contains(name) {
+            right.insert(REFERENCE.into(), "participant".into());
+        }
+        let entity = Some(&Json::from("entity"));
+        let copies_widened = |value: &Json| {
+            widened
+                .iter()
+                .any(|source| same_value(value, &serde_json::json!({"kind": "copy", "source": source})))
+        };
+        if right.get(DERIVED).is_some_and(copies_widened)
+            && !left.contains_key(DERIVED)
+            && left.get(REFERENCE) == entity
+            && right.get(REFERENCE) == entity
+        {
+            right.shift_remove(DERIVED);
+        }
         // An input now hidden from the model is guidance, as long as an earlier call that left it
         // out is still complete: it is optional, or it has a default the host fills.
         let hidden = |child: &JsonMap| child.get("x-sylvia-gm-model-hidden") == Some(&Json::Bool(true));
@@ -686,11 +817,6 @@ fn tool_input_change(prior: &ToolDeclaration, incoming: &ToolDeclaration) -> Opt
                 child.shift_remove("x-sylvia-gm-model-hidden").filter(|value| !value.is_null())
             {
                 if !flag.is_boolean() {
-                    return None;
-                }
-            }
-            if let Some(description) = child.shift_remove("description") {
-                if !description.is_string() {
                     return None;
                 }
             }
@@ -725,41 +851,7 @@ fn tool_input_change(prior: &ToolDeclaration, incoming: &ToolDeclaration) -> Opt
                 }
             }
         }
-        if let Some(typed) = typed_shape(&left, &right) {
-            right = typed;
-            if !classes.contains(&"typed_object_inputs") {
-                classes.push("typed_object_inputs");
-            }
-        }
-        let (left_enum, right_enum) = (left.get("enum").cloned(), right.get("enum").cloned());
-        let enums_equal = match (&left_enum, &right_enum) {
-            (None, None) => true,
-            (Some(a), Some(b)) => same_value(a, b),
-            _ => false,
-        };
-        if !enums_equal {
-            let string = Json::from("string");
-            if left.get("type") != Some(&string) || right.get("type") != Some(&string) {
-                return None;
-            }
-            let mut choices: Vec<Option<BTreeSet<String>>> = Vec::new();
-            for child in [&mut left, &mut right] {
-                match child.shift_remove("enum") {
-                    None | Some(Json::Null) => choices.push(None),
-                    Some(Json::Array(values)) if !values.is_empty() && values.iter().all(Json::is_string) => {
-                        choices
-                            .push(Some(values.iter().filter_map(Json::as_str).map(str::to_owned).collect()));
-                    }
-                    Some(_) => return None,
-                }
-            }
-            if let (Some(first), Some(second)) = (&choices[0], &choices[1]) {
-                if !(first.is_subset(second) || second.is_subset(first)) {
-                    return None;
-                }
-            }
-            choices_changed = true;
-        }
+        ease_inside(&mut left, &mut right, &mut classes)?;
         let write = |schema: &mut JsonMap, value: JsonMap| {
             if let Some(Json::Object(properties)) = schema.get_mut("properties") {
                 properties.insert(name.clone(), Json::Object(value));
@@ -785,37 +877,154 @@ fn tool_input_change(prior: &ToolDeclaration, incoming: &ToolDeclaration) -> Opt
     if !same_value(&Json::Object(before), &Json::Object(after)) {
         return None;
     }
-    if choices_changed {
-        classes.push("changed_input_choices");
-    } else if classes.is_empty() {
+    if classes.is_empty() {
         classes.push("changed_model_guidance");
     }
     Some(classes)
 }
 
-/// When `right` gives a bare object input (or a list of bare objects) in `left` its typed shape,
-/// `right` with that shape put back to the bare one, so the rest must still match exactly.
-fn typed_shape(left: &JsonMap, right: &JsonMap) -> Option<JsonMap> {
-    let object = Json::from("object");
-    let bare = |schema: &JsonMap| schema.len() == 1 && schema.get("type") == Some(&object);
-    let typed = |schema: &JsonMap| schema.get("type") == Some(&object) && !bare(schema);
-    if bare(left) && typed(right) {
-        return Some(left.clone());
-    }
-    let (Some(Json::Object(left_items)), Some(Json::Object(right_items))) =
-        (left.get("items"), right.get("items"))
-    else {
-        return None;
+/// The one question the review asks of a set of inputs, a tool's own or the fields of an object
+/// inside one: is every call that was valid before still valid? Every old input is still there, no
+/// input becomes required, and a new one is optional. `None` when that fails. Otherwise what
+/// changed is taken out of both schemas and named in `classes`, so the rest can be compared whole,
+/// and the names still required are returned. `closed` says an undeclared input was refused
+/// before: where one was let through, an earlier call may hold anything under a new input's name.
+fn ease_inputs(
+    before: &mut JsonMap,
+    after: &mut JsonMap,
+    closed: bool,
+    classes: &mut Vec<&'static str>,
+) -> Option<BTreeSet<String>> {
+    let mut note = |class| {
+        if !classes.contains(&class) {
+            classes.push(class);
+        }
     };
-    if left.get("type") == Some(&Json::from("array")) && bare(left_items) && typed(right_items) {
-        let mut restored = right.clone();
-        restored.insert("items".into(), Json::Object(left_items.clone()));
-        return Some(restored);
+    let required = |schema: &mut JsonMap| -> Option<BTreeSet<String>> {
+        match schema.shift_remove("required") {
+            None => Some(BTreeSet::new()),
+            Some(Json::Array(names)) => names.iter().map(|name| name.as_str().map(str::to_owned)).collect(),
+            Some(_) => None,
+        }
+    };
+    let (was_required, now_required) = (required(before)?, required(after)?);
+    if !now_required.is_subset(&was_required) {
+        return None;
     }
-    None
+    if now_required != was_required {
+        note("relaxed_required_inputs");
+    }
+    let old = before.get("properties")?.as_object()?;
+    let new = after.get_mut("properties")?.as_object_mut()?;
+    // A field dropped inside an input stops the update: the rules pass a saved object on whole, so
+    // the field still reaches the tool, where a dropped input stays behind
+    // (`tests/nested_call_inputs.rs`).
+    if !old.keys().all(|name| new.contains_key(name)) {
+        return None;
+    }
+    if new.len() > old.len() {
+        if !closed || new.keys().any(|name| !old.contains_key(name) && now_required.contains(name)) {
+            return None;
+        }
+        note("added_optional_inputs");
+        new.retain(|name, _| old.contains_key(name));
+    }
+    Some(now_required)
 }
 
-/// An object source that keeps every earlier field exactly and only adds fields.
+/// The second exception to "every call that was valid before is still valid": a value typed for the
+/// first time, here a bare object given its shape and in `ease_choices` any text given a list. The
+/// old rules never said what they took and the new ones write it down. The risk is a value a save
+/// still holds that the new type leaves out: a call the rules finish with it is refused
+/// (`tests/nested_call_inputs.rs`).
+fn ease_first_type(before: &JsonMap, after: &mut JsonMap, classes: &mut Vec<&'static str>) {
+    let object = Some(&Json::from("object"));
+    if before.get("type") == object && after.get("type") == object && before.len() == 1 && after.len() > 1 {
+        *after = before.clone();
+        if !classes.contains(&"typed_object_inputs") {
+            classes.push("typed_object_inputs");
+        }
+    }
+}
+
+/// The same question for the text an input or a field takes: it may gain choices, take any text
+/// where it took a list, or get its first list (`ease_first_type`). A dropped input is ignored by
+/// the engine; a removed choice is refused by it, so losing one stops the update: the rules may
+/// still pass on a choice a save holds. Inside an input the engine doesn't check a choice, and the
+/// tool would run with one it doesn't know.
+fn ease_choices(before: &mut JsonMap, after: &mut JsonMap, classes: &mut Vec<&'static str>) -> Option<()> {
+    let choices = |schema: &JsonMap| match schema.get("enum") {
+        None | Some(Json::Null) => Some(None),
+        Some(Json::Array(values)) if !values.is_empty() => values
+            .iter()
+            .map(|value| value.as_str().map(str::to_owned))
+            .collect::<Option<BTreeSet<String>>>()
+            .map(Some),
+        Some(_) => None,
+    };
+    let string = Some(&Json::from("string"));
+    if before.get("type") != string || after.get("type") != string || before.get("enum") == after.get("enum")
+    {
+        return Some(());
+    }
+    let (old, new) = (choices(before)?, choices(after)?);
+    if old.zip(new).is_some_and(|(old, new)| !old.is_subset(&new)) {
+        return None;
+    }
+    if !classes.contains(&"changed_input_choices") {
+        classes.push("changed_input_choices");
+    }
+    before.shift_remove("enum");
+    after.shift_remove("enum");
+    Some(())
+}
+
+/// Whether every source document stays: its id, its document, its media type and its licence. Its
+/// version and hash say which text of the document a version was made from, and a Ruleset compiled
+/// from `ruleset-source.yaml` names that file here and a Setting names its own files, so both change
+/// with every revision. No campaign saves them.
+fn keeps_source_documents(before: &[ContentSourceAuthority], after: &[ContentSourceAuthority]) -> bool {
+    fn document(source: &ContentSourceAuthority) -> [&str; 4] {
+        [&source.identity, &source.document_id, &source.media_type, &source.license_id]
+    }
+    before.iter().all(|source| after.iter().any(|other| document(other) == document(source)))
+}
+
+/// Takes out of an input what the review accepts, at every depth: its description, which tells the
+/// model what to pass and never decides whether a call is valid, its first type, its choices, and
+/// `ease_inputs` for every object inside it. It goes through an object's `properties` and an
+/// array's `items`, and nowhere else. Whatever it leaves is compared whole.
+fn ease_inside(before: &mut JsonMap, after: &mut JsonMap, classes: &mut Vec<&'static str>) -> Option<()> {
+    for schema in [&mut *before, &mut *after] {
+        if schema.get("description").is_some_and(Json::is_string) {
+            schema.shift_remove("description");
+        }
+    }
+    ease_first_type(before, after, classes);
+    ease_choices(before, after, classes)?;
+    if [&*before, &*after].iter().all(|schema| schema.get("properties").and_then(Json::as_object).is_some()) {
+        let closed = before.get("additionalProperties") == Some(&Json::Bool(false))
+            && !before.contains_key("patternProperties");
+        ease_inputs(before, after, closed, classes)?;
+        let (old, new) =
+            (before.get_mut("properties")?.as_object_mut()?, after.get_mut("properties")?.as_object_mut()?);
+        for (name, field) in old.iter_mut() {
+            if let (Some(field), Some(other)) =
+                (field.as_object_mut(), new.get_mut(name).and_then(Json::as_object_mut))
+            {
+                ease_inside(field, other, classes)?;
+            }
+        }
+    }
+    let items = before.get_mut("items").and_then(Json::as_object_mut);
+    if let (Some(items), Some(other)) = (items, after.get_mut("items").and_then(Json::as_object_mut)) {
+        ease_inside(items, other, classes)?;
+    }
+    Some(())
+}
+
+/// An object source that keeps every earlier field and only adds fields. A fixed (`literal`) field
+/// may change its value: it is display text the panel shows, never a saved view or binding.
 fn panel_source_adds_fields(prior: &Option<JsonMap>, incoming: &Option<JsonMap>) -> bool {
     let (Some(before), Some(after)) = (prior, incoming) else { return false };
     let without = |map: &JsonMap| -> Json {
@@ -828,16 +1037,79 @@ fn panel_source_adds_fields(prior: &Option<JsonMap>, incoming: &Option<JsonMap>)
     }
     match (before.get("fields"), after.get("fields")) {
         (Some(Json::Object(old)), Some(Json::Object(new))) => {
-            old.iter().all(|(name, value)| new.get(name).is_some_and(|other| same_value(other, value)))
+            let literal = |field: &Json| field.get("kind").and_then(Json::as_str) == Some("literal");
+            old.iter().all(|(name, value)| {
+                new.get(name)
+                    .is_some_and(|other| same_value(other, value) || (literal(value) && literal(other)))
+            })
         }
         _ => false,
+    }
+}
+
+/// Compare saved actions against the single-recipient template as before. Sibling cast
+/// modes with fresh IDs cannot be referenced by an old pin or queue. A sibling keeps every
+/// fixed input of the single-recipient action and may fix more of its own. Never filter an
+/// existing ID, a different tool, or an action that drops or changes one of those fixed inputs.
+fn without_added_cast_modes(
+    old: &SurfaceDeclaration,
+    new: &SurfaceDeclaration,
+) -> Option<SurfaceDeclaration> {
+    if new.renderer.as_deref() != Some("coordinate_map") {
+        return None;
+    }
+    let anchor = new.actions.iter().find(|action| {
+        action.get("bindings").and_then(Json::as_object).is_some_and(|bindings| {
+            ["actor", "spell", "slot", "target"]
+                .iter()
+                .all(|key| bindings.values().any(|v| v.as_str() == Some(*key)))
+        })
+    })?;
+    let original = anchor.get("bindings")?.as_object()?;
+    let mut comparable = new.clone();
+    comparable.actions.retain(|action| {
+        if old.actions.iter().any(|saved| saved.get("id") == action.get("id"))
+            || ["intent", "actor_reference"].iter().any(|field| action.get(*field) != anchor.get(*field))
+            || !keeps_fixed_inputs(anchor.get("params"), action.get("params"))
+        {
+            return true;
+        }
+        let Some(bindings) = action.get("bindings").and_then(Json::as_object) else { return true };
+        let mut aim = 0;
+        for (param, source) in bindings {
+            match source.as_str() {
+                Some("actor" | "spell" | "slot") if original.get(param) == Some(source) => (),
+                Some("targets" | "aim_point" | "orientation") => aim += 1,
+                _ => return true,
+            }
+        }
+        aim > 1
+            || original
+                .iter()
+                .any(|(param, source)| source != "target" && bindings.get(param) != Some(source))
+    });
+    (comparable.actions.len() < new.actions.len()).then_some(comparable)
+}
+
+/// Every fixed input of `anchor` appears in `action` with the same value; `action` may add more.
+fn keeps_fixed_inputs(anchor: Option<&Json>, action: Option<&Json>) -> bool {
+    let Some(anchor) = anchor else {
+        return true;
+    };
+    match (anchor.as_object(), action.map(Json::as_object)) {
+        (Some(fixed), Some(Some(action))) => {
+            fixed.iter().all(|(name, value)| action.get(name) == Some(value))
+        }
+        (Some(fixed), None) => fixed.is_empty(),
+        _ => Some(anchor) == action,
     }
 }
 
 /// The old panel with its fixed casts replaced by the new panel's cast template, when that is the
 /// change: every action that cast a fixed spell (`params.spell`) is gone, and in the first one's
 /// place is an action with the same intent that binds the spell and slot from the player's choice.
-/// The other actions are then compared as before (equal, or leaving out measured inputs). A saved
+/// The other actions are then compared as before (equal, leaving out measured inputs, or with
+/// actions added). A saved
 /// button, pin or queued step that named a fixed cast finds no such action and is dropped as the
 /// panel's own missing actions are; the preview already requires a finished action sequence.
 fn casts_become_template(a: &SurfaceDeclaration, b: &SurfaceDeclaration) -> Option<SurfaceDeclaration> {
@@ -861,7 +1133,7 @@ fn casts_become_template(a: &SurfaceDeclaration, b: &SurfaceDeclaration) -> Opti
         .filter(|(_, fixed)| **fixed)
         .all(|(action, _)| action.get("intent") == intent);
     if !same_intent
-        || b.actions.len() != a.actions.len() + 1 - casts
+        || b.actions.len() < a.actions.len() + 1 - casts
         || template.get("intent") != intent
         || fixed_spell(template.get("params"))
         || !binds("spell")
@@ -887,66 +1159,110 @@ fn tool_equal(a: &ToolDeclaration, b: &ToolDeclaration) -> bool {
         && same_value(&Json::Object(a.input_schema.clone()), &Json::Object(b.input_schema.clone()))
 }
 
-fn surface_presentation_equal(a: &SurfaceDeclaration, b: &SurfaceDeclaration) -> bool {
-    let actions = |surface: &SurfaceDeclaration| {
-        Json::Array(surface.actions.iter().cloned().map(Json::Object).collect())
-    };
-    (&a.title, &a.renderer, &a.capability) == (&b.title, &b.renderer, &b.capability)
-        && same_value(&actions(a), &actions(b))
+/// A surface's actions as saved buttons, pins and queued steps depend on them: each without its
+/// declared cost, which only words the reason the panels give when it can't be taken.
+fn action_contracts(surface: &SurfaceDeclaration) -> Vec<Json> {
+    surface
+        .actions
+        .iter()
+        .map(|action| {
+            let mut contract = action.clone();
+            contract.shift_remove("cost");
+            Json::from(contract)
+        })
+        .collect()
 }
 
-/// The same panel whose actions now leave out fixed inputs their tool measures: each
-/// action unchanged but for its `params`, which keep every value they still give, and every input
-/// left out is a measured fact (`x-sylvia-gm-fact`) of the action's tool in the new package. A
-/// saved button, pin or queued step names the action and re-resolves its inputs from the current
-/// panel, and the measured value replaces any fixed one, so nothing saved depends on the value.
-fn actions_leave_out_measured_inputs(
+fn surface_presentation_equal(a: &SurfaceDeclaration, b: &SurfaceDeclaration) -> bool {
+    (&a.title, &a.renderer, &a.capability) == (&b.title, &b.renderer, &b.capability)
+        && same_value(&Json::Array(action_contracts(a)), &Json::Array(action_contracts(b)))
+}
+
+/// The same panel, its old actions kept: each still there in the same order, unchanged but for
+/// its cost or for fixed inputs its tool now measures, with any new actions between or after
+/// them. Returns whether an action leaves out a measured input and whether actions were added, or
+/// `None` when an old action is gone, moved or changed otherwise. A saved button, pin or queued
+/// step names an old action and re-resolves its inputs from the current panel, so each still
+/// finds the same one, and a measured value replaces any fixed one it gave.
+fn actions_kept(
     a: &SurfaceDeclaration,
     b: &SurfaceDeclaration,
     tools: &[ToolDeclaration],
-) -> bool {
-    if (&a.title, &a.renderer, &a.capability) != (&b.title, &b.renderer, &b.capability)
-        || a.actions.len() != b.actions.len()
-    {
-        return false;
+) -> Option<(bool, bool)> {
+    if (&a.title, &a.renderer, &a.capability) != (&b.title, &b.renderer, &b.capability) {
+        return None;
     }
-    a.actions.iter().zip(&b.actions).all(|(old, new)| {
-        let rest = |action: &JsonMap| {
-            let mut rest = action.clone();
-            rest.shift_remove("params");
-            Json::Object(rest)
-        };
-        if !same_value(&rest(old), &rest(new)) {
-            return false;
+    let mut kept = action_contracts(b).into_iter();
+    let mut measured = false;
+    for old in action_contracts(a) {
+        loop {
+            let new = kept.next()?;
+            if same_value(&old, &new) {
+                break;
+            }
+            if leaves_out_measured_inputs(&old, &new, tools) {
+                measured = true;
+                break;
+            }
         }
-        let (Some(Json::Object(before)), Some(Json::Object(after))) = (old.get("params"), new.get("params"))
-        else {
-            return same_value(
-                old.get("params").unwrap_or(&Json::Null),
-                new.get("params").unwrap_or(&Json::Null),
-            );
-        };
-        let intent = old.get("intent").and_then(Json::as_str).unwrap_or_default();
-        let measured = |input: &str| {
-            tools.iter().any(|tool| {
-                tool.name == intent
-                    && tool
-                        .input_schema
-                        .get("properties")
-                        .and_then(|properties| properties.get(input))
-                        .is_some_and(|property| property.get("x-sylvia-gm-fact").is_some_and(Json::is_object))
-            })
-        };
-        after.iter().all(|(key, value)| before.get(key).is_some_and(|old| same_value(old, value)))
-            && before.keys().filter(|key| !after.contains_key(*key)).all(|key| measured(key))
-    })
+    }
+    Some((measured, b.actions.len() > a.actions.len()))
 }
 
-fn source_equal(a: &Option<JsonMap>, b: &Option<JsonMap>) -> bool {
-    match (a, b) {
-        (None, None) => true,
-        (Some(a), Some(b)) => same_value(&Json::Object(a.clone()), &Json::Object(b.clone())),
-        _ => false,
+/// The same action but for its `params`, which keep every value they still give, and every input
+/// left out is a measured fact (`x-sylvia-gm-fact`) of the action's tool in the new package.
+fn leaves_out_measured_inputs(old: &Json, new: &Json, tools: &[ToolDeclaration]) -> bool {
+    let rest = |action: &Json| {
+        let mut rest = action.clone();
+        if let Some(fields) = rest.as_object_mut() {
+            fields.shift_remove("params");
+        }
+        rest
+    };
+    if !same_value(&rest(old), &rest(new)) {
+        return false;
+    }
+    let (Some(before), Some(after)) =
+        (old.get("params").and_then(Json::as_object), new.get("params").and_then(Json::as_object))
+    else {
+        return false;
+    };
+    let intent = old.get("intent").and_then(Json::as_str).unwrap_or_default();
+    let measured = |input: &str| {
+        tools.iter().any(|tool| {
+            tool.name == intent
+                && tool
+                    .input_schema
+                    .get("properties")
+                    .and_then(|properties| properties.get(input))
+                    .is_some_and(|property| property.get("x-sylvia-gm-fact").is_some_and(Json::is_object))
+        })
+    };
+    after.iter().all(|(key, value)| before.get(key).is_some_and(|old| same_value(old, value)))
+        && before.keys().filter(|key| !after.contains_key(*key)).all(|key| measured(key))
+}
+
+/// An added character field in plain words: its name with spaces, capitalised.
+fn state_field_label(name: &str) -> String {
+    let words = name.replace('_', " ");
+    let mut chars = words.chars();
+    chars.next().map(|first| first.to_uppercase().chain(chars).collect()).unwrap_or_default()
+}
+
+/// The preview's line for character fields an update adds, or nothing when it adds none.
+fn added_fields_notice(labels: &[String]) -> String {
+    if labels.is_empty() {
+        return String::new();
+    }
+    format!("Characters can now record {}. ", plain_list(labels))
+}
+
+/// Names as a sentence would list them: "A", "A and B", "A, B and C".
+fn plain_list(names: &[String]) -> String {
+    match names {
+        [] => String::new(),
+        [only] => only.clone(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
     }
 }
 
@@ -957,6 +1273,7 @@ fn compare(
     new: &PackageManifest,
     report: &mut Conflicts,
     retired: &BTreeSet<String>,
+    behaviors: &BTreeMap<String, [ModelToolBehavior; 2]>,
 ) -> Vec<&'static str> {
     let path = &old.package_id;
     let mut reviewed = Vec::new();
@@ -983,7 +1300,8 @@ fn compare(
             reviewed.push("retired_unavailable_actions");
             continue;
         }
-        if let Some(changes) = other.and_then(|other| tool_input_change(prior, other)) {
+        let known = behaviors.get(&prior.name).copied();
+        if let Some(changes) = other.and_then(|other| tool_input_change(prior, other, known)) {
             reviewed.extend(changes);
             continue;
         }
@@ -995,8 +1313,18 @@ fn compare(
         }
     }
     for prior in &old.participant_artifacts {
-        if new.participant_artifacts.iter().rev().find(|item| item.kind == prior.kind) != Some(prior) {
+        let other = new.participant_artifacts.iter().rev().find(|item| item.kind == prior.kind);
+        let Some((other, added)) = other.and_then(|other| Some((other, prior.fields_added_by(other)?)))
+        else {
             report.report(&format!("{path}.participant_artifacts.{}", prior.kind), contract_changed);
+            continue;
+        };
+        if !added.is_empty() {
+            reviewed.push("added_character_fields");
+        }
+        let checks = (&prior.initial_state_validation, &other.initial_state_validation);
+        if !same_optional_object(checks.0.as_ref(), checks.1.as_ref()) {
+            reviewed.push("changed_character_creation");
         }
     }
     let subset = |a: Vec<&str>, b: Vec<&str>| a.iter().all(|item| b.contains(item));
@@ -1012,30 +1340,41 @@ fn compare(
     ) {
         report.report(&format!("{path}.prompt_fragments"), "Existing content is removed.");
     }
-    if !subset(old.files.iter().map(|x| x.path()).collect(), new.files.iter().map(|x| x.path()).collect()) {
+    // The lines about what a version changes are read before an update. No campaign holds or names
+    // them, so a version may drop the file, and its link in the content declarations.
+    let kept = old.files.iter().map(|x| x.path()).filter(|path| *path != PLAYER_CHANGES_PATH).collect();
+    if !subset(kept, new.files.iter().map(|x| x.path()).collect()) {
         report.report(&format!("{path}.files"), "Existing content is removed.");
     }
     for surface in &old.ui_surfaces {
         let other = new.ui_surfaces.iter().rev().find(|item| item.identity == surface.identity);
         if let Some(other) = other {
+            let comparable = without_added_cast_modes(surface, other);
+            if comparable.is_some() {
+                reviewed.push("additional_cast_modes");
+            }
+            let other = comparable.as_ref().unwrap_or(other);
             // Fixed casts that became one cast template are compared as that template.
             let templated = casts_become_template(surface, other);
             if templated.is_some() {
                 reviewed.push("cast_template_replaces_fixed_casts");
             }
             let surface = templated.as_ref().unwrap_or(surface);
-            let measured = !surface_presentation_equal(surface, other)
-                && actions_leave_out_measured_inputs(surface, other, &new.tools);
-            if measured {
+            let equal = surface_presentation_equal(surface, other);
+            let kept = if equal { None } else { actions_kept(surface, other, &new.tools) };
+            if kept.is_some_and(|(measured, _)| measured) {
                 reviewed.push("panel_inputs_measured");
             }
-            if (measured || surface_presentation_equal(surface, other))
+            if kept.is_some_and(|(_, added)| added) {
+                reviewed.push("added_panel_actions");
+            }
+            if (equal || kept.is_some())
                 && surface
                     .allowed_placements
                     .iter()
                     .all(|placement| other.allowed_placements.contains(placement))
             {
-                if source_equal(&surface.source, &other.source) {
+                if same_optional_object(surface.source.as_ref(), other.source.as_ref()) {
                     continue;
                 }
                 if panel_source_adds_fields(&surface.source, &other.source) {
@@ -1070,6 +1409,23 @@ fn compare(
         }
     }
     reviewed
+}
+
+/// What `incoming` changes for the player since `prior`, in its author's words. A file that is
+/// missing, unreadable or over its limits says nothing: the lines never stop an update.
+fn player_changes(
+    store: &AuthorityStore,
+    prior: &PackageManifest,
+    incoming: &PackageManifest,
+) -> Vec<VersionChanges> {
+    let lines = |manifest: &PackageManifest| -> Vec<VersionChanges> {
+        let (id, version, sha256) = manifest.identity();
+        let limit = PLAYER_CHANGES_BYTE_LIMIT as i64;
+        let bytes = store.package_file_bytes(id, version, sha256, PLAYER_CHANGES_PATH, limit);
+        let bytes = bytes.ok().flatten().unwrap_or_default();
+        parse_player_changes(&bytes, version).unwrap_or_default()
+    };
+    changes_since(&lines(incoming), &prior.version, &lines(prior)).to_vec()
 }
 
 /// The preview, under the caller's lane.
@@ -1122,6 +1478,9 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
     let mut changes = Vec::new();
     let mut tool_changes = Vec::new();
     let mut added_panels: Vec<Json> = Vec::new();
+    let mut added_fields: Vec<String> = Vec::new();
+    let ruleset = ownership(&current.package_lock).0;
+    let mut told: Vec<VersionChanges> = Vec::new();
     let runtime_of = |manifest: &PackageManifest| -> Outcome<Option<Vec<u8>>> {
         let (a, b, c) = manifest.identity();
         Ok(store.package_file_bytes(a, b, c, PACKAGE_RUNTIME_PATH, PACKAGE_RUNTIME_BYTE_LIMIT as i64)?)
@@ -1147,7 +1506,31 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
                 }
             }
         }
-        let reviewed = compare(prior, incoming, &mut report, &retired);
+        // How each tool whose state predicates change runs, before and after. A runtime that
+        // cannot say leaves the tool out, so its change is not reviewed.
+        let new_raw = if incoming.files.iter().any(|file| file.path() == PACKAGE_RUNTIME_PATH) {
+            runtime_of(incoming)?
+        } else {
+            None
+        };
+        let mut behaviors: BTreeMap<String, [ModelToolBehavior; 2]> = BTreeMap::new();
+        if let (Some(old_raw), Some(new_raw)) = (&old_raw, &new_raw) {
+            for tool in &prior.tools {
+                let Some(other) = incoming.tools.iter().rev().find(|other| other.name == tool.name) else {
+                    continue;
+                };
+                if other.state_predicates == tool.state_predicates {
+                    continue;
+                }
+                if let (Ok((before, _)), Ok((after, _))) = (
+                    package_tool_model_behavior(package_id, tool, old_raw),
+                    package_tool_model_behavior(package_id, other, new_raw),
+                ) {
+                    behaviors.insert(tool.name.clone(), [before, after]);
+                }
+            }
+        }
+        let reviewed = compare(prior, incoming, &mut report, &retired, &behaviors);
         if !reviewed.is_empty() {
             // The package, then a count of each kind in first-seen order.
             let mut item = JsonMap::new();
@@ -1157,6 +1540,15 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
                 item.entry(*kind).or_insert_with(|| count.into());
             }
             tool_changes.push(item);
+        }
+        for artifact in &prior.participant_artifacts {
+            let other = incoming.participant_artifacts.iter().rev().find(|item| item.kind == artifact.kind);
+            for name in other.and_then(|other| artifact.fields_added_by(other)).unwrap_or_default() {
+                let label = state_field_label(name);
+                if !added_fields.contains(&label) {
+                    added_fields.push(label);
+                }
+            }
         }
         compare_structured(store, prior, incoming, &mut report, &retired)?;
         let before: BTreeMap<&str, &str> = prior.files.iter().map(|f| (f.path(), f.sha256())).collect();
@@ -1174,6 +1566,9 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
             change.insert("to_version".into(), incoming.version.as_str().into());
             change.insert("changed_files".into(), Json::Array(changed));
             changes.push(Json::Object(change));
+        }
+        if ruleset.as_ref() == Some(package_id) {
+            told = player_changes(store, prior, incoming);
         }
         for surface in &incoming.ui_surfaces {
             if surface.renderer.is_some() && !prior.ui_surfaces.iter().any(|x| x.identity == surface.identity)
@@ -1193,24 +1588,14 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
                     _ => Ok(Data::Dict(Vec::new())),
                 }
             };
-            let mut previous = runtime(prior)?;
-            if let Data::Dict(items) = &mut previous {
-                for (key, value) in items.iter_mut() {
-                    if key.as_str() == Some("tools") {
-                        if let Data::Dict(tools) = value {
-                            tools
-                                .retain(|(name, _)| name.as_str().is_none_or(|name| !retired.contains(name)));
-                        }
-                    }
-                }
-            }
-            let empty = BTreeSet::new();
-            removed_keys(
-                &previous,
+            let declared = prior.tools.iter().map(|tool| tool.name.as_str()).collect();
+            runtime_removals(
+                runtime(prior)?,
                 &runtime(incoming)?,
                 &format!("{package_id}.runtime"),
+                &declared,
+                &retired,
                 &mut report,
-                Removal { retain_references: false, retired_tools: &empty },
             )?;
         }
     }
@@ -1348,11 +1733,38 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
     if flag("retired_unavailable_actions") {
         notice.push_str("Actions that always refused are removed. ");
     }
+    if flag("relaxed_state_predicates") {
+        notice.push_str("Some actions are offered in more situations. ");
+    }
+    if flag("widened_actor_reference") {
+        notice.push_str("Some actions can be taken by any creature, not only a character. ");
+    }
+    if flag("engine_transition_predicates") {
+        notice.push_str("Some automatic steps happen in different situations. ");
+    }
+    if flag("dropped_host_input") {
+        notice.push_str("Some actions stop taking a value Sylvia worked out for them. ");
+    }
+    if flag("dropped_optional_inputs") {
+        notice.push_str("Some actions stop taking an optional detail. ");
+    }
     if flag("added_panel_data") {
         notice.push_str("Panels show additional information. ");
     }
+    if flag("additional_cast_modes") {
+        notice.push_str("The combat map offers more ways to aim spells. ");
+    }
     if flag("panel_inputs_measured") {
         notice.push_str("Panel actions leave inputs that Sylvia now measures for itself. ");
+    }
+    if flag("added_panel_actions") {
+        notice.push_str("Panels offer more actions. ");
+    }
+    notice.push_str(&added_fields_notice(&added_fields));
+    if flag("changed_character_creation") {
+        notice.push_str(
+            "The rules for making a character change. Characters already in this campaign stay as they are. ",
+        );
     }
     let compatible = report.0.is_empty();
     let mut result = JsonMap::new();
@@ -1365,6 +1777,9 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
     result.insert("selected_label".into(), label(&new).into());
     result.insert("closure_sha256".into(), candidate.closure_sha256().into());
     result.insert("changes".into(), Json::Array(changes));
+    if !told.is_empty() {
+        result.insert("player_changes".into(), serde_json::json!(told));
+    }
     result.insert("tool_changes".into(), Json::Array(tool_changes.into_iter().map(Json::Object).collect()));
     result.insert("added_panels".into(), Json::Array(added_panels));
     result.insert("conflicts".into(), Json::Array(report.0.into_iter().map(Json::Object).collect()));
@@ -1451,8 +1866,14 @@ pub async fn adopt_campaign_rules_update(
 
 #[cfg(test)]
 mod tests {
-    use super::{actions_leave_out_measured_inputs, tool_input_change, SurfaceDeclaration, ToolDeclaration};
+    use super::{
+        actions_kept, added_fields_notice, casts_become_template, keeps_source_documents,
+        panel_source_adds_fields, plain_list, runtime_removals, state_field_label,
+        surface_presentation_equal, tool_input_change, Conflicts, ContentSourceAuthority, ModelToolBehavior,
+        StatePredicate, SurfaceDeclaration, ToolBehaviors, ToolDeclaration,
+    };
     use serde_json::json;
+    use std::collections::BTreeSet;
 
     fn tool(schema: serde_json::Value) -> ToolDeclaration {
         ToolDeclaration {
@@ -1489,34 +1910,281 @@ mod tests {
             &["target"],
         );
         assert_eq!(
-            tool_input_change(&before, &after).unwrap(),
+            tool_input_change(&before, &after, None).unwrap(),
             ["relaxed_required_inputs", "added_optional_inputs", "typed_object_inputs"]
         );
         let only_guidance =
             schema(json!({"target": {"type": "string", "x-sylvia-gm-role": "ruling"}}), &["target"]);
         let plain = schema(json!({"target": {"type": "string"}}), &["target"]);
-        assert_eq!(tool_input_change(&plain, &only_guidance).unwrap(), ["changed_model_guidance"]);
+        assert_eq!(tool_input_change(&plain, &only_guidance, None).unwrap(), ["changed_model_guidance"]);
     }
 
-    /// A call that satisfied the old schema must satisfy the new one: a newly required input, a
-    /// new required input, a removed input, or a changed typed shape is not reviewed.
+    /// A newly required input, a new required input, a removed required input, or a changed typed
+    /// shape is not reviewed.
     #[test]
     fn changes_an_existing_call_could_fail_are_not() {
         let base = schema(json!({"target": {"type": "string"}, "range": {"type": "number"}}), &["target"]);
         let newly_required =
             schema(json!({"target": {"type": "string"}, "range": {"type": "number"}}), &["target", "range"]);
-        assert!(tool_input_change(&base, &newly_required).is_none());
+        assert!(tool_input_change(&base, &newly_required, None).is_none());
         let new_required = schema(
             json!({"target": {"type": "string"}, "range": {"type": "number"}, "extra": {"type": "string"}}),
             &["target", "extra"],
         );
-        assert!(tool_input_change(&base, &new_required).is_none());
-        let removed = schema(json!({"target": {"type": "string"}}), &["target"]);
-        assert!(tool_input_change(&base, &removed).is_none());
+        assert!(tool_input_change(&base, &new_required, None).is_none());
+        let removed = schema(json!({"range": {"type": "number"}}), &[]);
+        assert!(tool_input_change(&base, &removed, None).is_none());
         let typed = schema(json!({"spot": {"type": "object", "properties": {"x": {"type": "number"}}}}), &[]);
         let retyped =
             schema(json!({"spot": {"type": "object", "properties": {"y": {"type": "number"}}}}), &[]);
-        assert!(tool_input_change(&typed, &retyped).is_none());
+        assert!(tool_input_change(&typed, &retyped, None).is_none());
+    }
+
+    /// `fields` as the fields of an object inside an input, and inside the items of a list there.
+    fn inside(fields: serde_json::Value, required: Option<&[&str]>) -> [ToolDeclaration; 2] {
+        let mut object = json!({"type": "object", "properties": fields, "additionalProperties": false});
+        if let Some(names) = required {
+            object["required"] = json!(names);
+        }
+        let entry = |fields: serde_json::Value| {
+            json!({"type": "object", "properties": {"crew": {"type": "string"}, "cargo": fields},
+                   "required": ["crew", "cargo"], "additionalProperties": false})
+        };
+        let list = json!({"type": "array", "items": entry(object.clone())});
+        [
+            schema(json!({"voyage": entry(object)}), &["voyage"]),
+            schema(json!({"voyages": list}), &["voyages"]),
+        ]
+    }
+
+    /// The same question is asked inside an input as of the input itself, in an object and in the
+    /// items of a list: a field may stop being required, also when the whole list of required names
+    /// goes, and an optional field may be added.
+    #[test]
+    fn a_field_inside_an_input_may_be_relaxed_or_added() {
+        let before = inside(json!({"hold": {"type": "string"}, "deck": {"type": "string"}}), Some(&["hold"]));
+        let relaxed = inside(json!({"hold": {"type": "string"}, "deck": {"type": "string"}}), None);
+        let added = inside(
+            json!({"hold": {"type": "string"}, "deck": {"type": "string"},
+                   "loaded": {"type": "array", "items": {"type": "string"}}}),
+            Some(&["hold"]),
+        );
+        let both = inside(
+            json!({"hold": {"type": "string"}, "deck": {"type": "string"}, "loaded": {"type": "string"}}),
+            None,
+        );
+        for at in 0..2 {
+            let change = |after: &[ToolDeclaration; 2]| tool_input_change(&before[at], &after[at], None);
+            assert_eq!(change(&relaxed).unwrap(), ["relaxed_required_inputs"]);
+            assert_eq!(change(&added).unwrap(), ["added_optional_inputs"]);
+            assert_eq!(change(&both).unwrap(), ["relaxed_required_inputs", "added_optional_inputs"]);
+        }
+    }
+
+    /// The shape of an action that writes on characters: a list of updates, each with a character
+    /// and the fields to write. Its one required field may become optional beside two new ones.
+    #[test]
+    fn a_character_update_may_take_new_fields() {
+        let count = json!({"type": "integer", "minimum": 0, "maximum": 100});
+        let list = json!({"type": "array", "items": {
+            "type": "object", "properties": {"item": {"type": "string"}, "count": count},
+            "required": ["item", "count"], "additionalProperties": false}});
+        let update = |fields: serde_json::Value| {
+            let mut declared = schema(
+                json!({"updates": {"type": "array", "minItems": 1, "items": {
+                    "type": "object", "properties": {"participant_id": {"type": "string"}, "fields": fields},
+                    "required": ["participant_id", "fields"], "additionalProperties": false}}}),
+                &["updates"],
+            );
+            let key = json!({"namespace": "test", "key": "character"});
+            declared.input_schema.insert("x-sylvia-gm-character-update".into(), key);
+            declared
+        };
+        let before = update(json!({"type": "object", "properties": {"pack": list}, "required": ["pack"],
+                                   "additionalProperties": false}));
+        let fields = json!({"pack": list, "gave": list, "received": list});
+        let after = update(json!({"type": "object", "properties": fields, "additionalProperties": false}));
+        assert_eq!(
+            tool_input_change(&before, &after, None).unwrap(),
+            ["relaxed_required_inputs", "added_optional_inputs"]
+        );
+        assert!(tool_input_change(&after, &before, None).is_none());
+    }
+
+    /// Text may gain choices, take any text where it took a list, or get its first list, in an input
+    /// and inside one. Losing a choice or swapping one stops the update.
+    #[test]
+    fn text_may_gain_choices_and_never_lose_one() {
+        let shapes = |text: serde_json::Value| {
+            let [object, list] = inside(json!({"hold": text}), None);
+            [schema(json!({"hold": text}), &["hold"]), object, list]
+        };
+        let text = |choices: &[&str]| json!({"type": "string", "enum": choices});
+        let any = json!({"type": "string"});
+        let before = shapes(text(&["fore", "aft"]));
+        let (more, fewer) = (shapes(text(&["aft", "fore", "deck"])), shapes(text(&["fore"])));
+        let (other, open) = (shapes(text(&["fore", "deck"])), shapes(any));
+        for at in 0..3 {
+            for after in [&more, &open] {
+                let change = tool_input_change(&before[at], &after[at], None);
+                assert_eq!(change.unwrap(), ["changed_input_choices"], "{at}");
+            }
+            for after in [&fewer, &other] {
+                assert!(tool_input_change(&before[at], &after[at], None).is_none(), "{at}");
+            }
+            let first_list = tool_input_change(&open[at], &before[at], None);
+            assert_eq!(first_list.unwrap(), ["changed_input_choices"], "{at}");
+        }
+    }
+
+    /// A bare object may get its shape, in an input and inside one. One that already has a shape, or
+    /// says anything else about itself, isn't typed for the first time.
+    #[test]
+    fn a_bare_object_may_be_typed_at_any_depth() {
+        let shapes = |object: serde_json::Value| {
+            let [inner, list] = inside(json!({"hold": object}), None);
+            [schema(json!({"hold": object}), &["hold"]), inner, list]
+        };
+        let bare = shapes(json!({"type": "object"}));
+        let closed = shapes(json!({"type": "object", "additionalProperties": false}));
+        let typed = shapes(json!({"type": "object", "properties": {"deck": {"type": "string"}},
+                                  "required": ["deck"], "additionalProperties": false}));
+        for at in 0..3 {
+            let change = tool_input_change(&bare[at], &typed[at], None);
+            assert_eq!(change.unwrap(), ["typed_object_inputs"], "{at}");
+            assert!(tool_input_change(&closed[at], &typed[at], None).is_none(), "{at}");
+            assert!(tool_input_change(&typed[at], &bare[at], None).is_none(), "{at}");
+        }
+    }
+
+    /// A description may change, come or go, in an input and inside one, and one on a bare object
+    /// doesn't keep it from getting its shape. A Sylvia annotation inside an input may not change.
+    #[test]
+    fn a_description_may_change_at_any_depth() {
+        let shapes = |hold: serde_json::Value| {
+            let [object, list] = inside(json!({"hold": hold}), None);
+            [schema(json!({"hold": hold}), &["hold"]), object, list]
+        };
+        let plain = shapes(json!({"type": "string"}));
+        let short = shapes(json!({"type": "string", "description": "Where it goes."}));
+        let long = shapes(json!({"type": "string", "description": "Where the cargo goes: fore or aft."}));
+        let bare = shapes(json!({"type": "object", "description": "The hold."}));
+        let typed = shapes(json!({"type": "object", "description": "The hold and its deck.",
+                                  "properties": {"deck": {"type": "string"}}}));
+        for at in 0..3 {
+            for (before, after) in [(&short, &long), (&plain, &short), (&short, &plain)] {
+                let change = tool_input_change(&before[at], &after[at], None);
+                assert_eq!(change.unwrap(), ["changed_model_guidance"], "{at}");
+            }
+            let shape = tool_input_change(&bare[at], &typed[at], None);
+            assert_eq!(shape.unwrap(), ["typed_object_inputs"], "{at}");
+        }
+        let marked = shapes(json!({"type": "string", "x-sylvia-gm-role": "actor"}));
+        for at in 1..3 {
+            assert!(tool_input_change(&plain[at], &marked[at], None).is_none(), "{at}");
+        }
+    }
+
+    /// Anything else inside an input stops the update, in an object and in the items of a list.
+    #[test]
+    fn other_changes_inside_an_input_are_not() {
+        let fields = json!({"hold": {"type": "string", "enum": ["fore", "aft"]},
+                            "tons": {"type": "integer", "maximum": 10}, "deck": {"type": "string"}});
+        let before = inside(fields.clone(), Some(&["hold"]));
+        let with = |name: &str, value: serde_json::Value| {
+            let mut changed = fields.clone();
+            changed[name] = value;
+            changed
+        };
+        let mut dropped = fields.clone();
+        dropped.as_object_mut().unwrap().remove("deck");
+        let text = json!({"type": "string"});
+        for (what, after) in [
+            ("a new required field", inside(with("loaded", text.clone()), Some(&["hold", "loaded"]))),
+            ("a newly required field", inside(fields.clone(), Some(&["hold", "deck"]))),
+            ("a changed type", inside(with("deck", json!({"type": "integer"})), Some(&["hold"]))),
+            (
+                "fewer choices",
+                inside(with("hold", json!({"type": "string", "enum": ["aft"]})), Some(&["hold"])),
+            ),
+            (
+                "a higher limit",
+                inside(with("tons", json!({"type": "integer", "maximum": 20})), Some(&["hold"])),
+            ),
+            (
+                "a lower limit",
+                inside(with("tons", json!({"type": "integer", "maximum": 5})), Some(&["hold"])),
+            ),
+            ("a dropped optional field", inside(dropped, Some(&["hold"]))),
+            ("alternatives", inside(with("deck", json!({"oneOf": [text]})), Some(&["hold"]))),
+        ] {
+            for at in 0..2 {
+                assert!(tool_input_change(&before[at], &after[at], None).is_none(), "{what}, {at}");
+            }
+        }
+    }
+
+    /// An object that takes fields it doesn't declare can't gain one: an earlier call may already
+    /// hold something else under that name. Opening or closing an object stops the update too.
+    #[test]
+    fn an_open_object_inside_an_input_gains_no_field() {
+        let cargo = |fields: serde_json::Value, rest: serde_json::Value| {
+            let mut object = json!({"type": "object", "properties": fields});
+            object.as_object_mut().unwrap().extend(rest.as_object().unwrap().clone());
+            schema(json!({"cargo": object}), &["cargo"])
+        };
+        let (one, two) = (
+            json!({"hold": {"type": "string"}}),
+            json!({"hold": {"type": "string"}, "deck": {"type": "string"}}),
+        );
+        let named = json!({"additionalProperties": false, "patternProperties": {"^d": {"type": "integer"}}});
+        let labelled = json!({"cargo": {"hold": "aft", "deck": 3}});
+        let valid = |tool: &ToolDeclaration| {
+            sylvia_domain::schema_admission::validate_parameters(
+                labelled.as_object().unwrap(),
+                &tool.input_schema,
+            )
+            .is_ok()
+        };
+        assert!(valid(&cargo(one.clone(), json!({}))), "an open object takes any field");
+        assert!(!valid(&cargo(two.clone(), json!({}))), "and refuses it once it means something else");
+        for open in [json!({}), json!({"additionalProperties": true}), named] {
+            assert!(tool_input_change(&cargo(one.clone(), open.clone()), &cargo(two.clone(), open), None)
+                .is_none());
+        }
+        let (open, closed) =
+            (cargo(one.clone(), json!({})), cargo(one, json!({"additionalProperties": false})));
+        assert!(tool_input_change(&open, &closed, None).is_none());
+        assert!(tool_input_change(&closed, &open, None).is_none());
+    }
+
+    /// A source document may have a new text; it may not become another document, change its licence
+    /// or go.
+    #[test]
+    fn a_source_document_may_be_revised_but_not_replaced() {
+        let source = |document: &str, version: &str, license: &str| ContentSourceAuthority {
+            identity: "bell.source".into(),
+            document_id: document.into(),
+            version: version.into(),
+            media_type: "application-yaml".into(),
+            content_sha256: format!("hash of {version}"),
+            license_id: license.into(),
+        };
+        let first = [source("bell", "1.0.0", "NOASSERTION")];
+        assert!(keeps_source_documents(&first, &[source("bell", "1.0.1", "NOASSERTION")]));
+        assert!(keeps_source_documents(&[], &first));
+        assert!(!keeps_source_documents(&first, &[source("whistle", "1.0.1", "NOASSERTION")]));
+        assert!(!keeps_source_documents(&first, &[source("bell", "1.0.1", "CC-BY-4.0")]));
+        assert!(!keeps_source_documents(&first, &[]));
+    }
+
+    /// An optional input may be dropped: the update waits for the turn to finish, so no call that
+    /// gave it is still to run.
+    #[test]
+    fn an_optional_input_may_be_dropped() {
+        let before = schema(json!({"target": {"type": "string"}, "range": {"type": "number"}}), &["target"]);
+        let after = schema(json!({"target": {"type": "string"}}), &["target"]);
+        assert_eq!(tool_input_change(&before, &after, None).unwrap(), ["dropped_optional_inputs"]);
     }
 
     /// An optional or defaulted input hidden from the model is guidance; a required one with no
@@ -1528,14 +2196,14 @@ mod tests {
             json!({"target": {"type": "string"}, "state": {"type": "string", "x-sylvia-gm-model-hidden": true}}),
             &["target"],
         );
-        assert_eq!(tool_input_change(&shown, &hidden).unwrap(), ["changed_model_guidance"]);
+        assert_eq!(tool_input_change(&shown, &hidden, None).unwrap(), ["changed_model_guidance"]);
         let required =
             schema(json!({"target": {"type": "string"}, "state": {"type": "string"}}), &["target", "state"]);
         let required_hidden = schema(
             json!({"target": {"type": "string"}, "state": {"type": "string", "x-sylvia-gm-model-hidden": true}}),
             &["target", "state"],
         );
-        assert!(tool_input_change(&required, &required_hidden).is_none());
+        assert!(tool_input_change(&required, &required_hidden, None).is_none());
         let defaulted = schema(
             json!({"target": {"type": "string"},
                    "state": {"type": "string", "default": "state", "x-sylvia-gm-model-hidden": true}}),
@@ -1545,7 +2213,118 @@ mod tests {
             json!({"target": {"type": "string"}, "state": {"type": "string", "default": "state"}}),
             &["target", "state"],
         );
-        assert_eq!(tool_input_change(&defaulted_shown, &defaulted).unwrap(), ["changed_model_guidance"]);
+        assert_eq!(
+            tool_input_change(&defaulted_shown, &defaulted, None).unwrap(),
+            ["changed_model_guidance"]
+        );
+    }
+
+    const MODEL: ToolBehaviors = Some([ModelToolBehavior::Optional, ModelToolBehavior::Optional]);
+    const TRANSITION: ToolBehaviors =
+        Some([ModelToolBehavior::RequiredEngineTransition, ModelToolBehavior::RequiredEngineTransition]);
+    const BECOMES_TRANSITION: ToolBehaviors =
+        Some([ModelToolBehavior::Optional, ModelToolBehavior::RequiredEngineTransition]);
+
+    fn predicate(key: &str, equals: serde_json::Value) -> StatePredicate {
+        StatePredicate { namespace: "test".into(), key: key.into(), equals, negated: false }
+    }
+
+    fn guarded(tool: &ToolDeclaration, predicates: &[&StatePredicate]) -> ToolDeclaration {
+        ToolDeclaration {
+            state_predicates: predicates.iter().map(|item| (*item).clone()).collect(),
+            ..tool.clone()
+        }
+    }
+
+    /// A tool the model may call, before and after, may lose whole state predicates. Gaining one,
+    /// changing one, or a tool whose runtimes do not both say it is model-callable is not reviewed.
+    #[test]
+    fn a_model_callable_tool_may_lose_state_predicates() {
+        let tool = schema(json!({"actor": {"type": "string"}}), &["actor"]);
+        let phase = predicate("combat.phase", json!("turn_active"));
+        let kind = predicate("combat.active_actor_kind", json!("character"));
+        let (before, after) = (guarded(&tool, &[&phase, &kind]), guarded(&tool, &[&phase]));
+        assert_eq!(tool_input_change(&before, &after, MODEL).unwrap(), ["relaxed_state_predicates"]);
+        assert!(tool_input_change(&after, &before, MODEL).is_none());
+        let monster = predicate("combat.active_actor_kind", json!("monster"));
+        assert!(tool_input_change(&before, &guarded(&tool, &[&phase, &monster]), MODEL).is_none());
+        let not_character = StatePredicate { negated: true, ..kind.clone() };
+        assert!(tool_input_change(&before, &guarded(&tool, &[&phase, &not_character]), MODEL).is_none());
+        assert!(tool_input_change(&before, &after, None).is_none());
+        assert!(tool_input_change(&before, &after, BECOMES_TRANSITION).is_none());
+        assert!(tool_input_change(&before, &after, TRANSITION).is_none());
+    }
+
+    /// A required engine transition, before and after, with no required inputs may gain or replace
+    /// whole state predicates. The same predicates added to a tool the model may call, to a transition with a
+    /// required input or to a tool that becomes a transition are not reviewed.
+    #[test]
+    fn a_required_engine_transition_may_change_state_predicates() {
+        let tool = schema(json!({"witness_state_ids": {"type": "array", "items": {"type": "string"}}}), &[]);
+        let phase = predicate("combat.phase", json!("turn_active"));
+        let still = predicate("combat.movement_remaining", json!(0));
+        let (before, after) = (guarded(&tool, &[&phase]), guarded(&tool, &[&phase, &still]));
+        assert_eq!(tool_input_change(&before, &after, TRANSITION).unwrap(), ["engine_transition_predicates"]);
+        let own = guarded(&tool, &[&phase, &predicate("combat.active_actor.movement_remaining", json!(0))]);
+        assert_eq!(tool_input_change(&after, &own, TRANSITION).unwrap(), ["engine_transition_predicates"]);
+        assert!(tool_input_change(&after, &own, MODEL).is_none());
+        assert!(tool_input_change(&before, &after, MODEL).is_none());
+        assert!(tool_input_change(&before, &after, BECOMES_TRANSITION).is_none());
+        assert!(tool_input_change(&before, &after, None).is_none());
+        let needs = schema(json!({"target": {"type": "string"}}), &["target"]);
+        assert!(tool_input_change(
+            &guarded(&needs, &[&phase]),
+            &guarded(&needs, &[&phase, &still]),
+            TRANSITION
+        )
+        .is_none());
+    }
+
+    /// A participant reference may widen to an entity reference, and an entity reference the model
+    /// gave may become a host copy of it. An entity reference narrowed to a participant, or a copy
+    /// from an input that did not widen, is not reviewed.
+    #[test]
+    fn a_participant_reference_may_widen_to_an_entity_reference() {
+        let participant = json!({"type": "string", "x-sylvia-gm-reference": "participant"});
+        let entity = json!({"type": "string", "x-sylvia-gm-reference": "entity"});
+        let copy = json!({"type": "string", "x-sylvia-gm-reference": "entity",
+                          "x-sylvia-gm-derived": {"kind": "copy", "source": "actor"}});
+        let tool = |actor: &serde_json::Value, state: &serde_json::Value| {
+            schema(json!({"actor": actor, "actor_state": state}), &["actor", "actor_state"])
+        };
+        let before = tool(&participant, &entity);
+        assert_eq!(
+            tool_input_change(&before, &tool(&entity, &copy), None).unwrap(),
+            ["widened_actor_reference"]
+        );
+        assert_eq!(
+            tool_input_change(&before, &tool(&entity, &entity), None).unwrap(),
+            ["widened_actor_reference"]
+        );
+        assert!(tool_input_change(&tool(&entity, &entity), &before, None).is_none());
+        assert!(tool_input_change(&before, &tool(&participant, &copy), None).is_none());
+        let other = json!({"type": "string", "x-sylvia-gm-reference": "entity",
+                           "x-sylvia-gm-derived": {"kind": "copy", "source": "target"}});
+        assert!(tool_input_change(&before, &tool(&entity, &other), None).is_none());
+    }
+
+    /// An input the host derived may be dropped, since the model never supplied it; dropping one
+    /// the model supplied is not reviewed.
+    #[test]
+    fn an_input_the_host_derived_may_be_dropped() {
+        let skill = json!({"type": "string", "enum": ["insight", "perception"]});
+        let derived = json!({"type": "string", "enum": ["none", "normal"],
+            "x-sylvia-gm-derived": {"kind": "participant_membership", "participant": "actor",
+                                    "field": "skill_proficiencies", "source": "skill",
+                                    "present": "normal", "absent": "none"}});
+        let after = schema(json!({"skill": skill}), &["skill"]);
+        let before = schema(json!({"skill": skill, "factor": derived}), &["skill", "factor"]);
+        assert_eq!(tool_input_change(&before, &after, None).unwrap(), ["dropped_host_input"]);
+        let given = schema(
+            json!({"skill": skill, "factor": {"type": "string", "enum": ["none", "normal"]}}),
+            &["skill", "factor"],
+        );
+        assert!(tool_input_change(&given, &after, None).is_none());
     }
 
     fn panel(params: serde_json::Value) -> SurfaceDeclaration {
@@ -1569,6 +2348,35 @@ mod tests {
         }
     }
 
+    #[test]
+    fn only_new_cast_modes_can_be_set_aside_when_comparing_saved_buttons() {
+        let mut old = panel(json!({}));
+        let mut single = json!({"id":"cast","intent":"cast_spell","params":{},
+            "bindings":{"caster":"actor","spell":"spell","resource":"slot","target":"target"}});
+        old.actions.push(single.as_object().unwrap().clone());
+        let mut new = old.clone();
+        single["id"] = json!("group");
+        single["bindings"].as_object_mut().unwrap().shift_remove("target");
+        single["bindings"]["targets"] = json!("targets");
+        new.actions.push(single.as_object().unwrap().clone());
+        let comparable = super::without_added_cast_modes(&old, &new).unwrap();
+        assert!(super::surface_presentation_equal(&old, &comparable));
+        assert!(super::without_added_cast_modes(&new, &new).is_none());
+        let added = new.actions.last_mut().unwrap();
+        added.insert("intent".into(), json!("other"));
+        assert!(super::without_added_cast_modes(&old, &new).is_none());
+        new.actions.last_mut().unwrap().insert("intent".into(), json!("cast_spell"));
+        new.actions.last_mut().unwrap().insert("params".into(), json!({"changed":true}));
+        assert!(super::without_added_cast_modes(&old, &new).is_some());
+        old.actions[1].insert("params".into(), json!({"changed":false}));
+        new.actions[1].insert("params".into(), json!({"changed":false}));
+        assert!(super::without_added_cast_modes(&old, &new).is_none());
+        new.actions.last_mut().unwrap().insert("params".into(), json!({"changed":false,"more":1}));
+        assert!(super::without_added_cast_modes(&old, &new).is_some());
+        new.actions.last_mut().unwrap().insert("params".into(), json!({"more":1}));
+        assert!(super::without_added_cast_modes(&old, &new).is_none());
+    }
+
     /// A panel action may leave out fixed inputs its tool now measures; leaving out any
     /// other input, or changing a value it still gives, is not reviewed.
     #[test]
@@ -1579,8 +2387,194 @@ mod tests {
             &["target", "distance", "mode"],
         )];
         let before = panel(json!({"distance": 0, "mode": "melee"}));
-        assert!(actions_leave_out_measured_inputs(&before, &panel(json!({"mode": "melee"})), &tools));
-        assert!(!actions_leave_out_measured_inputs(&before, &panel(json!({"distance": 0})), &tools));
-        assert!(!actions_leave_out_measured_inputs(&before, &panel(json!({"mode": "ranged"})), &tools));
+        assert_eq!(actions_kept(&before, &panel(json!({"mode": "melee"})), &tools), Some((true, false)));
+        assert_eq!(actions_kept(&before, &panel(json!({"distance": 0})), &tools), None);
+        assert_eq!(actions_kept(&before, &panel(json!({"mode": "ranged"})), &tools), None);
+    }
+
+    fn source(fields: serde_json::Value) -> Option<sylvia_base::JsonMap> {
+        json!({"kind": "object", "fields": fields}).as_object().cloned()
+    }
+
+    /// A fixed field's value may change, as display text; a bound field may not change, and no
+    /// field may be dropped.
+    #[test]
+    fn a_panel_may_change_its_fixed_text() {
+        let before = source(json!({"names": {"kind": "literal", "value": {"a": "A"}},
+                                   "hp": {"kind": "state", "path": "hp"}}));
+        let relabelled = source(json!({"names": {"kind": "literal", "value": {"a": "A", "b": "B"}},
+                                       "hp": {"kind": "state", "path": "hp"}}));
+        assert!(panel_source_adds_fields(&before, &relabelled));
+        let rebound = source(json!({"names": {"kind": "literal", "value": {"a": "A"}},
+                                    "hp": {"kind": "state", "path": "hit_points"}}));
+        assert!(!panel_source_adds_fields(&before, &rebound));
+        let unfixed = source(json!({"names": {"kind": "state", "path": "names"},
+                                    "hp": {"kind": "state", "path": "hp"}}));
+        assert!(!panel_source_adds_fields(&before, &unfixed));
+        let dropped = source(json!({"hp": {"kind": "state", "path": "hp"}}));
+        assert!(!panel_source_adds_fields(&before, &dropped));
+    }
+
+    /// The paths a runtime update reports as removed, from YAML text. The package declares `rest`
+    /// and `look`; any other tool is its own.
+    fn removals(before: &str, after: &str) -> Vec<String> {
+        let load = |text: &str| {
+            crate::package_runtime::load_bounded_runtime_yaml(text.as_bytes())
+                .unwrap_or_else(|_| panic!("test YAML"))
+        };
+        let mut report = Conflicts(Vec::new());
+        let declared = BTreeSet::from(["rest", "look"]);
+        runtime_removals(load(before), &load(after), "pkg.runtime", &declared, &BTreeSet::new(), &mut report)
+            .unwrap();
+        report.0.iter().map(|conflict| conflict["path"].as_str().unwrap().to_owned()).collect()
+    }
+
+    /// The runtime every removal below starts from: two declared tools, one of its own, and a record
+    /// of each other kind.
+    const TAVERN: &str = "tools:
+  rest:
+    parameters:
+    - {name: guest, kind: patron}
+    pre_conditions:
+    - {condition: guest.tired, error: Not tired.}
+    effects:
+    - call: settle
+    metadata:
+      player_controls: {}
+      result_card: {version: 1, title: Rest}
+  look: {effects: []}
+  settle: {effects: []}
+parameter_declarations:
+  shared_guest: {name: guest, kind: patron}
+state_kinds:
+  patron: {properties: {tired: {type: boolean}, mood: {type: string}}}
+definitions:
+  rooms:
+    attic: {beds: 2, view: moor}
+procedures:
+  closing: {trigger: night, steps: []}
+";
+
+    /// A saved campaign holds nothing of a tool's own rules, and can't name a tool the package
+    /// doesn't declare, so a rules update may change or drop either.
+    #[test]
+    fn a_tools_own_rules_and_undeclared_tools_may_change_or_go() {
+        let after = "tools:
+  rest: {effects: []}
+  look: {effects: []}
+state_kinds:
+  patron: {properties: {tired: {type: boolean}}}
+definitions:
+  rooms:
+    attic: {beds: 2, view: moor}
+procedures:
+  closing: {trigger: night, steps: []}
+";
+        assert_eq!(removals(TAVERN, after), [""; 0]);
+        let undeclared =
+            after.replace("state_kinds:\n  patron: {properties: {tired: {type: boolean}}}\n", "");
+        assert_eq!(removals(TAVERN, &undeclared), [""; 0]);
+    }
+
+    /// A declared tool, a definition or one of its fields, and any other record are what a saved
+    /// campaign can name or depend on.
+    #[test]
+    fn a_declared_tool_or_any_other_record_going_is_a_removal() {
+        for (gone, path) in [
+            ("  look: {effects: []}\n", "pkg.runtime.tools.look"),
+            (", view: moor", "pkg.runtime.definitions.rooms.attic.view"),
+            ("    attic: {beds: 2, view: moor}\n", "pkg.runtime.definitions.rooms"),
+            ("  closing: {trigger: night, steps: []}\n", "pkg.runtime.procedures"),
+        ] {
+            assert!(TAVERN.contains(gone));
+            assert_eq!(removals(TAVERN, &TAVERN.replace(gone, "")), [path]);
+        }
+    }
+
+    /// A panel's actions as a list of `(id, cost)`.
+    fn costed(actions: &[(&str, Option<serde_json::Value>)]) -> SurfaceDeclaration {
+        let mut surface = panel(json!({}));
+        surface.actions = actions
+            .iter()
+            .map(|(id, cost)| {
+                let mut action = json!({"id": id, "intent": "cast", "label": id, "params": {}});
+                if let Some(cost) = cost {
+                    action["cost"] = cost.clone();
+                }
+                action.as_object().unwrap().clone()
+            })
+            .collect();
+        surface
+    }
+
+    /// A declared cost only words a refusal, so adding or changing one leaves the panel as it was;
+    /// new actions after or between the old ones are a reviewed change. Removing, renaming or
+    /// reordering an old action is not.
+    #[test]
+    fn a_panel_may_gain_actions_and_costs() {
+        let before = costed(&[("attack", None), ("end", None)]);
+        let costs = costed(&[("attack", Some(json!({"economy": "action"}))), ("end", None)]);
+        assert!(surface_presentation_equal(&before, &costs));
+        let more = costed(&[("attack", None), ("dodge", Some(json!({"economy": "action"}))), ("end", None)]);
+        assert!(!surface_presentation_equal(&before, &more));
+        assert_eq!(actions_kept(&before, &more, &[]), Some((false, true)));
+        assert_eq!(actions_kept(&more, &before, &[]), None);
+        let reordered = costed(&[("end", None), ("attack", None), ("dodge", None)]);
+        assert_eq!(actions_kept(&before, &reordered, &[]), None);
+        let renamed = costed(&[("strike", None), ("dodge", None), ("end", None)]);
+        assert_eq!(actions_kept(&before, &renamed, &[]), None);
+    }
+
+    /// The reviewed panel changes combine: fixed casts become one template while another action
+    /// leaves out a measured input and new actions with costs arrive after them.
+    #[test]
+    fn a_panel_may_take_a_cast_template_measured_inputs_and_new_actions_together() {
+        let tools = [schema(
+            json!({"target": {"type": "string"}, "distance": {"type": "number", "x-sylvia-gm-fact": {"fact": "distance"}},
+                   "spell": {"type": "string"}}),
+            &["target"],
+        )];
+        let action = |id: &str, params: serde_json::Value, bindings: serde_json::Value| {
+            json!({"id": id, "intent": "cast", "label": id, "params": params, "bindings": bindings})
+                .as_object()
+                .unwrap()
+                .clone()
+        };
+        let mut before = panel(json!({}));
+        before.actions = vec![
+            action("attack", json!({"distance": 0}), json!({"target": "target"})),
+            action("cast-a", json!({"spell": "a"}), json!({"target": "target"})),
+            action("cast-b", json!({"spell": "b"}), json!({"target": "target"})),
+            action("end", json!({}), json!({})),
+        ];
+        let mut after = panel(json!({}));
+        let mut end = action("end", json!({}), json!({}));
+        end.insert("cost".into(), json!({"economy": "free"}));
+        after.actions = vec![
+            action("attack", json!({}), json!({"target": "target"})),
+            action("cast", json!({}), json!({"target": "target", "spell": "spell", "slot": "slot"})),
+            action("dodge", json!({}), json!({})),
+            end,
+        ];
+        let templated = casts_become_template(&before, &after).expect("the casts become one template");
+        assert_eq!(actions_kept(&templated, &after, &tools), Some((true, true)));
+        let mut dropped = after.clone();
+        dropped.actions.remove(0);
+        let templated = casts_become_template(&before, &dropped);
+        assert!(templated.is_none_or(|surface| actions_kept(&surface, &dropped, &tools).is_none()));
+    }
+
+    #[test]
+    fn added_fields_read_as_a_sentence_list() {
+        let names = |items: &[&str]| items.iter().map(|item| (*item).to_owned()).collect::<Vec<_>>();
+        assert_eq!(state_field_label("expertise_skills"), "Expertise skills");
+        assert_eq!(plain_list(&names(&["Expertise"])), "Expertise");
+        assert_eq!(plain_list(&names(&["Expertise", "Weapon Mastery"])), "Expertise and Weapon Mastery");
+        assert_eq!(plain_list(&names(&["A", "B", "C"])), "A, B and C");
+        assert_eq!(added_fields_notice(&[]), "");
+        assert_eq!(
+            added_fields_notice(&names(&["Expertise skills"])),
+            "Characters can now record Expertise skills. "
+        );
     }
 }

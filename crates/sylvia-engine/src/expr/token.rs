@@ -12,9 +12,9 @@ use sylvia_base::text::repr;
 #[path = "word_table.rs"]
 mod table;
 
-pub const MAX_EXPRESSION_LENGTH: usize = 500;
+// An expression and its string literals have no length limit: a long expression is the author's
+// to write. Nesting stays bounded, since the parser recurses.
 pub const MAX_NESTING_DEPTH: usize = 20;
-pub const MAX_STRING_LENGTH: usize = 200;
 
 pub const FORBIDDEN_IDENTIFIERS: &[&str] = &[
     "__import__",
@@ -225,12 +225,6 @@ fn starts_with(chars: &[char], at: usize, text: &str) -> bool {
 
 pub fn tokenize(expr: &str) -> Result<Vec<Token>, ExpressionError> {
     let chars: Vec<char> = expr.chars().collect();
-    if chars.len() > MAX_EXPRESSION_LENGTH {
-        return Err(ExpressionError::in_expression(
-            format!("Expression exceeds {MAX_EXPRESSION_LENGTH} character limit ({} chars).", chars.len()),
-            expr,
-        ));
-    }
     let mut tokens = Vec::new();
     let mut pos = 0;
     let text_of = |start: usize, end: usize| chars[start..end].iter().collect::<String>();
@@ -276,14 +270,6 @@ pub fn tokenize(expr: &str) -> Result<Vec<Token>, ExpressionError> {
             if let Some(offset) = chars[pos + 1..].iter().position(|other| *other == c) {
                 let end = pos + 1 + offset;
                 let value = text_of(pos + 1, end);
-                let length = end - pos - 1;
-                if length > MAX_STRING_LENGTH {
-                    return Err(ExpressionError::at(
-                        format!("String literal exceeds {MAX_STRING_LENGTH} char limit ({length} chars)."),
-                        expr,
-                        start,
-                    ));
-                }
                 pos = end + 1;
                 tokens.push(Token {
                     kind: TokenType::String,

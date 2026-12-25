@@ -580,6 +580,206 @@
     ],
     "title": "TurnSystemConfig",
     "type": "object"
+   },
+   "RulesetResource": {
+    "type": "object",
+    "description": "A counted resource a tool spends: the field of a state kind that holds the count. The engine spends it, refreshes it and states its cost; a tool writes the field only through spends, granted_by or the refresh. The Ruleset check validates its contents.",
+    "required": [
+     "label",
+     "kind",
+     "field"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "label": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "description": "The resource's name in the player's words."
+     },
+     "kind": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "The state kind (state_kinds) of the entity that holds the resource."
+     },
+     "field": {
+      "type": "string",
+      "maxLength": 200,
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$",
+      "description": "The kind's field that holds the count: an integer, or a map of integers when keyed."
+     },
+     "keyed": {
+      "type": "boolean",
+      "description": "One count per key (a map of integers); a spend names the tool input that picks the key."
+     },
+     "refresh": {
+      "type": "object",
+      "required": [
+       "at",
+       "to"
+      ],
+      "additionalProperties": false,
+      "description": "When the engine sets the count, and to what.",
+      "properties": {
+       "at": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$",
+        "description": "When: turn_start, the holder's own turn start."
+       },
+       "to": {
+        "description": "The count: a number, or an expression over actor_state (the holder's entity).",
+        "anyOf": [
+         {
+          "type": "integer",
+          "minimum": 0
+         },
+         {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+         }
+        ]
+       }
+      }
+     },
+     "refill": {
+      "description": "Paying with none left first converts another resource of the same holder. A list is tried in the author's order: the first source that can pay is the one converted.",
+      "anyOf": [
+       {
+        "$ref": "#/$defs/RulesetRefill"
+       },
+       {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 8,
+        "items": {
+         "$ref": "#/$defs/RulesetRefill"
+        }
+       }
+      ]
+     },
+     "granted_by": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9_]*$"
+      },
+      "description": "The tools that may give the resource back (a rest, a feature): each must write the field."
+     }
+    }
+   },
+   "RulesetRefill": {
+    "type": "object",
+    "required": [
+     "from",
+     "spend",
+     "gives"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "from": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "The resource converted."
+     },
+     "spend": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "How much of it one refill takes."
+     },
+     "gives": {
+      "description": "How many one refill gives: a number, or an expression over actor_state.",
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 0
+       },
+       {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+       }
+      ]
+     }
+    },
+    "description": "One source: spend of it gives this many."
+   },
+   "RulesetPayment": {
+    "type": "object",
+    "required": [
+     "resource",
+     "amount",
+     "holder"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "resource": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "The resource paid."
+     },
+     "amount": {
+      "description": "How much: a positive number, or the name of an integer input of the tool or an integer measured fact it declares.",
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 1
+       },
+       {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$"
+       }
+      ]
+     },
+     "holder": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "The tool input that holds the resource; its kind is the resource's."
+     },
+     "key": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "For a keyed resource: the tool input that picks the count."
+     },
+     "when": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "description": "The condition under which this payment is part of the cost, over the tool's inputs and definitions. When it is false the payment isn't charged or stated, and one_of passes over it. Without one it always applies."
+     }
+    }
+   },
+   "RulesetSpends": {
+    "type": "array",
+    "maxItems": 8,
+    "description": "What the tool costs. The engine checks it after the preconditions, spends it before the effects and undoes it if the tool is refused. An empty list says the tool costs nothing, though it may run one that has a cost.",
+    "items": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/RulesetPayment"
+      },
+      {
+       "type": "object",
+       "required": [
+        "one_of"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "one_of": {
+         "type": "array",
+         "minItems": 2,
+         "maxItems": 8,
+         "items": {
+          "$ref": "#/$defs/RulesetPayment"
+         },
+         "description": "Alternatives in the author's order: the first the holder can pay pays. The player doesn't choose."
+        }
+       }
+      }
+     ]
+    }
    }
   },
   "type": "object",
@@ -722,6 +922,10 @@
             "type": "string"
            },
            "default": {},
+           "kind": {
+            "type": "string",
+            "minLength": 1
+           },
            "resolve": {
             "enum": [
              "entity",
@@ -803,11 +1007,21 @@
           "type": "string"
          },
          "error": {
-          "type": "string"
+          "type": "string",
+          "description": "The words the Game Master reads when the condition fails, with any hint about which input to change."
+         },
+         "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "description": "The words a player reads when the condition fails: why the action can't be taken now, in the game's own terms."
          }
         },
         "additionalProperties": false
        }
+      },
+      "spends": {
+       "$ref": "#/$defs/RulesetSpends"
       },
       "effects": {
        "type": "array",
@@ -933,6 +1147,10 @@
        "type": "string"
       },
       "default": {},
+      "kind": {
+       "type": "string",
+       "minLength": 1
+      },
       "resolve": {
        "enum": [
         "entity",
@@ -1041,6 +1259,24 @@
      }
     ]
    },
+   "state_kinds": {
+    "type": "object",
+    "additionalProperties": {
+     "type": "object"
+    }
+   },
+   "resources": {
+    "type": "object",
+    "maxProperties": 64,
+    "description": "The counted resources the tools spend (docs/reference/content-formats.md). The Ruleset check validates them against state_kinds.",
+    "propertyNames": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "additionalProperties": {
+     "$ref": "#/$defs/RulesetResource"
+    }
+   },
    "definition_row_schemas": {
     "type": "object",
     "additionalProperties": true
@@ -1068,7 +1304,12 @@
    "action_guarantees": {
     "type": "object",
     "additionalProperties": true,
-    "description": "The host's action guarantees (docs/design/engine-actions.md): pending kinds with their exits and lifetimes, boundary tools and the facts tool. The Ruleset check validates its contents."
+    "description": "The host's action guarantees (docs/design/engine-actions.md): pending kinds with their exits and lifetimes, the boundary tools that begin a turn (each with the input whose turn it is), end one and end a fight, and the facts tool. The Ruleset check validates its contents."
+   },
+   "character_building": {
+    "type": "object",
+    "additionalProperties": true,
+    "description": "How the Ruleset turns a player's choices into a character (sylvia-engine ruleset/character_building.rs): the creation and advancement choices, the tools that apply them, and derived state. The character-building check validates its contents."
    }
   },
   "additionalProperties": false

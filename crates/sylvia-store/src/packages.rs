@@ -1314,8 +1314,9 @@ fn verify_packages(connection: &Connection) -> Checked<()> {
 }
 
 impl AuthorityStore {
-    /// The manifest set, then each file's chunks, each in its own committed transaction, so an
-    /// interrupted import keeps a retryable prefix.
+    /// The manifest set in its own committed transaction, then every chunk in one more. A retry
+    /// clears an unfinished install's chunks, so committing each chunk alone would only add a disk
+    /// sync per chunk: hundreds for a Ruleset, seconds on the player's path.
     pub fn stage_package_archive(
         &self,
         admitted: &AdmittedPackageArchive,
@@ -1336,11 +1337,11 @@ impl AuthorityStore {
             connection.execute_batch("BEGIN IMMEDIATE")?;
             begin_staging(&connection, install_id, &manifest_json)?;
             connection.execute_batch("COMMIT")?;
+            connection.execute_batch("BEGIN IMMEDIATE")?;
             for file_order in 0..admitted.files.len() {
                 let archive_file = &admitted.files[file_order];
                 let manifest = &admitted.manifests[archive_file.manifest];
                 for (chunk_order, chunk) in file_chunks(admitted, file_order)?.iter().enumerate() {
-                    connection.execute_batch("BEGIN IMMEDIATE")?;
                     connection.execute(
                         "INSERT INTO package_staging_chunks VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                         params![
@@ -1355,9 +1356,9 @@ impl AuthorityStore {
                             chunk
                         ],
                     )?;
-                    connection.execute_batch("COMMIT")?;
                 }
             }
+            connection.execute_batch("COMMIT")?;
             Ok(())
         })();
         if result.is_err() && !connection.is_autocommit() {
@@ -1389,16 +1390,31 @@ impl AuthorityStore {
     }
 
     pub fn package_candidate(&self, candidate_id: &str) -> StoreResult<PackageCandidate> {
-        read_candidate(&self.connect()?, candidate_id)
+        read_candidate(&*self.connect()?, candidate_id)
     }
 
     /// Newest first.
     pub fn package_candidates(&self) -> StoreResult<Vec<PackageCandidate>> {
-        list_candidates(&self.connect()?)
+        list_candidates(&*self.connect()?)
+    }
+
+    /// Whether a published candidate holds this exact package.
+    pub fn holds_published_package(&self, identity: (&str, &str, &str)) -> StoreResult<bool> {
+        let (package_id, version, content_sha256) = identity;
+        Ok(self
+            .connect()?
+            .query_row(
+                "SELECT 1 FROM package_candidate_memberships \
+                 WHERE package_id = ? AND version = ? AND content_sha256 = ? LIMIT 1",
+                [package_id, version, content_sha256],
+                |_| Ok(()),
+            )
+            .optional()?
+            .is_some())
     }
 
     pub fn package_staging(&self, install_id: &str) -> StoreResult<PackageStagingRecord> {
-        read_staging(&self.connect()?, install_id)
+        read_staging(&*self.connect()?, install_id)
     }
 
     /// One exact installed manifest.
@@ -1408,14 +1424,32 @@ impl AuthorityStore {
         version: &str,
         content_sha256: &str,
     ) -> StoreResult<PackageManifest> {
-        exact_manifest(&self.connect()?, (package_id, version, content_sha256))
+        exact_manifest(&*self.connect()?, (package_id, version, content_sha256))
+    }
+
+    /// The exact manifest, shared with the owner's kept reads ([`crate::tool_cache`]): a package
+    /// identity's stored manifest never changes.
+    pub fn exact_package_manifest_shared(
+        &self,
+        package_id: &str,
+        version: &str,
+        content_sha256: &str,
+    ) -> StoreResult<std::sync::Arc<PackageManifest>> {
+        let identity = (package_id.to_owned(), version.to_owned(), content_sha256.to_owned());
+        if let Some(kept) = self.tool_cache().with(|inner| inner.kept_manifest(&identity)) {
+            return Ok(kept);
+        }
+        let manifest =
+            std::sync::Arc::new(exact_manifest(&*self.connect()?, (package_id, version, content_sha256))?);
+        self.tool_cache().with(|inner| inner.keep_manifest(identity, std::sync::Arc::clone(&manifest)));
+        Ok(manifest)
     }
 
     pub fn package_participant_declarations(
         &self,
         candidate_id: &str,
     ) -> StoreResult<Vec<ParticipantArtifactDeclaration>> {
-        candidate_participant_declarations(&self.connect()?, candidate_id)
+        candidate_participant_declarations(&*self.connect()?, candidate_id)
     }
 
     pub fn exact_participant_declarations(
@@ -1424,7 +1458,7 @@ impl AuthorityStore {
         version: &str,
         content_sha256: &str,
     ) -> StoreResult<Vec<ParticipantArtifactDeclaration>> {
-        exact_participant_declarations(&self.connect()?, (package_id, version, content_sha256))
+        exact_participant_declarations(&*self.connect()?, (package_id, version, content_sha256))
     }
 }
 

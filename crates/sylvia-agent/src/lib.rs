@@ -38,6 +38,7 @@ mod refusals;
 pub mod request_data;
 pub mod session_loop;
 pub mod stateless_mcp;
+mod tool_args;
 pub mod tool_exposure;
 pub mod tool_loader;
 mod tool_reply;

@@ -11,6 +11,19 @@ use sylvia_base::yaml::Data;
 
 pub(super) type Errors = Vec<String>;
 
+/// One problem validation found: its message, and the runtime path of the part it is about
+/// (`$.tools.<name>`, `$.procedures.<name>`, or the section, such as `$.definition_row_schemas`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RulesetProblem {
+    pub path: String,
+    pub message: String,
+}
+
+/// `errors`, each about the part at `path`.
+pub(super) fn at(path: String, errors: Errors) -> impl Iterator<Item = RulesetProblem> {
+    errors.into_iter().map(move |message| RulesetProblem { path: path.clone(), message })
+}
+
 pub const VALID_PARAM_TYPES: &[&str] =
     &["entity_id", "string", "integer", "number", "boolean", "array", "object", "enum", "entity_id_list"];
 
@@ -60,6 +73,7 @@ effect_kinds! {
     ListPush = "list_push",
     Log = "log",
     Narrate = "narrate",
+    PlayEffect = "play_effect",
     Publish = "publish",
     RandomTable = "random_table",
     RegisterInitiativeTrigger = "register_initiative_trigger",

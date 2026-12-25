@@ -55,9 +55,9 @@ levels, there are 2 main "modes" for the User's chosen LLM to be operating in wi
 
 Please enjoy your time in my Repo
 
-On 16 October 2026, Daniel Young, operating under the Pneuma IO brand, adopted standard
-PolyForm Noncommercial 1.0.0 with Sylvia Additional Permissions revision 3 for material he is
-authorised to license, with the stated scope and exclusions. See [licensing status](LICENSING-STATUS.md).
+From Sylvia GM 0.4.2, Daniel Young, operating under the Pneuma IO brand, licenses the material he
+is authorised to license under AGPL-3.0-only, with one section 7 additional permission and the
+stated scope and exclusions. See [licensing status](LICENSING-STATUS.md).
 Prior grants and third-party terms remain preserved. Official publication and release acceptance
 remain separate project decisions.
 
@@ -124,6 +124,8 @@ a source link, in [`docs/architecture/harness-limits.md`](docs/architecture/harn
   allowed moves next to it; store its stable string form.
 - Parse external data into types where it enters (owner protocol, provider wire, package files),
   and trust the types inside.
+- A GM or Builder tool parses its arguments into a struct where they enter, and builds its reply
+  from one: [`docs/architecture/tool-arguments.md`](docs/architecture/tool-arguments.md).
 - Prefer deleting to adding. Inline a wrapper with one caller and a trait with one
   implementation; add no abstraction, compatibility layer or extension point without a current
   need.
@@ -131,8 +133,8 @@ a source link, in [`docs/architecture/harness-limits.md`](docs/architecture/harn
 - Suppress a lint only with `#[expect(lint, reason = "…")]`.
 - Sylvia's behaviour is its own, with 0.4.1's recordings as the compatibility net: do not copy
   Python's or another library's internals to match an accident of their implementation, and
-  prefer a maintained crate to a translation. A change players or authors could notice goes in
-  `docs/rust-port/differences.md` with its reason and test; the rules are in
+  prefer a maintained crate to a translation. A change players or authors could notice gets its
+  own file in `docs/rust-port/differences/` with its reason and test; the rules are in
   `docs/rust-port/README.md`.
 
 ## Comments
@@ -158,10 +160,11 @@ write the type, lint, test or `cargo xtask ratchet` entry, then delete the comme
 | Lints, including no boolean-flag parameters, no `todo!`/`unimplemented!`/`dbg!`, and `#[expect(..., reason = "...")]` in place of `#[allow]` | `[workspace.lints]` in `Cargo.toml`, `cargo clippy --workspace --all-targets -- -D warnings`, the same clippy on `src-tauri/Cargo.toml` and on the owner's `fault-plan` build |
 | No new import cycle of more than three files | `cargo xtask cycles` |
 | The shipped owner has no test-only features or crates | `cargo xtask owner-features` |
+| `sylvia-commands` and the crates below it compile for a browser page | `cargo xtask browser-check` (needs no C compiler) |
 | No new dependency between workspace crates without its line in `xtask/crate-deps.txt` | `cargo xtask deps` |
-| No new Python or history comments, name-only docs, untyped JSON maps or Python exception names | `cargo xtask ratchet` (`xtask/ratchet.txt`) |
+| No new Python or history comments, name-only docs, untyped JSON maps or Python exception names | `cargo xtask ratchet` (`xtask/ratchet.txt`, which no pull request edits; a rise is a file in `xtask/ratchet-changes/`) |
 | Every harness limit registered with its reason and leading harness | `cargo xtask ratchet` and `docs/architecture/harness-limits.md` |
-| Each row id in `docs/rust-port/differences.md` and the port's ledger used once | `cargo xtask ratchet` |
+| Each difference players or authors notice is a file in `docs/rust-port/differences/`; its older tables take no new rows | `cargo xtask ratchet` |
 | Page scripts type-check under strict mode | `tsc --checkJs` with `src-tauri/frontend/jsconfig.json` (`check.sh --part frontend`) |
 | Players see the same thing | the recorded sessions and vectors (`check.sh --part sessions`) |
 

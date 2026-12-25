@@ -5,6 +5,7 @@
 //! declared limit with the walk's own depth correction; an integer beyond 64 bits or a lone
 //! surrogate with the malformed-JSON one (`docs/rust-port/differences.md`).
 
+use crate::card_shape::{MARINARA_PERSONA, SILLYTAVERN_PERSONA};
 use crate::reusable_library_deletion::{
     is_link_or_reparse, lexists, validate_owned_files, validated_library_entry,
 };
@@ -22,6 +23,8 @@ use sylvia_domain::error::{DomainError, DomainResult, RulesetDiagnostic};
 use sylvia_domain::package_library::canonical_json_bytes;
 
 pub const MAX_PROFILE_BYTES: usize = 256 * 1024;
+/// The most characters the library saves. Reading it has no limit: whatever is there is listed.
+pub const MAX_SAVED_CHARACTERS: usize = 2_000;
 const LIBRARY: &str = "character-profiles";
 const FILES: [&str; 2] = ["profile.json", "record.json"];
 const RECORD_FORMAT_ID: &str = "sylvia-gm-character-profile-record";
@@ -32,11 +35,16 @@ fn lower_hex(text: &str, length: usize) -> bool {
     text.len() == length && text.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// Whether `text` is `character-profile-`, 24 lowercase hex digits, `-` and 16 more.
-pub fn is_profile_id(text: &str) -> bool {
-    text.strip_prefix("character-profile-")
+/// Whether `text` is `prefix`, 24 lowercase hex digits, `-` and 16 more.
+pub(crate) fn is_library_id(prefix: &str, text: &str) -> bool {
+    text.strip_prefix(prefix)
         .and_then(|rest| rest.split_once('-'))
         .is_some_and(|(operation, digest)| lower_hex(operation, 24) && lower_hex(digest, 16))
+}
+
+/// Whether `text` is a saved character's id.
+pub fn is_profile_id(text: &str) -> bool {
+    is_library_id("character-profile-", text)
 }
 
 fn is_sha256(text: &str) -> bool {
@@ -56,8 +64,39 @@ fn profile_error(code: &str, message: &str, path: &str) -> DomainError {
     .into()
 }
 
-fn depth_error() -> DomainError {
-    profile_error("profile_depth_invalid", "Use at most 32 nesting levels.", "$")
+/// Why JSON from a file isn't read. Each reader says it in its own words.
+pub(crate) enum JsonRefusal {
+    /// Empty, or over the reader's limit.
+    Size,
+    At {
+        line: usize,
+        column: usize,
+    },
+    TooDeep,
+    NotFinite,
+    /// Not UTF-8, a member named twice, or a number JSON doesn't have.
+    Malformed,
+}
+
+impl From<JsonRefusal> for DomainError {
+    fn from(refusal: JsonRefusal) -> Self {
+        let (code, message) = match refusal {
+            JsonRefusal::Size => (
+                "profile_bytes_invalid",
+                "Supply a nonempty profile of at most 256 KiB; do not truncate.".to_owned(),
+            ),
+            JsonRefusal::At { line, column } => {
+                ("profile_json_invalid", format!("Correct malformed JSON at line {line}, column {column}."))
+            }
+            JsonRefusal::TooDeep => ("profile_depth_invalid", "Use at most 32 nesting levels.".into()),
+            JsonRefusal::NotFinite => ("profile_number_invalid", "Use finite JSON numbers.".into()),
+            JsonRefusal::Malformed => (
+                "profile_json_invalid",
+                "Use unique-member UTF-8 JSON, finite numbers and at most 32 nesting levels.".into(),
+            ),
+        };
+        profile_error(code, &message, "$")
+    }
 }
 
 /// The shape of a read document for the walk: containers in member order, and where a number
@@ -136,16 +175,14 @@ fn shape(text: &[u8], index: &mut usize) -> Shape {
 
 /// The shape walk: a stack popped from the end, children pushed in order; depth is checked
 /// before finiteness on each item.
-fn walk_shape(root: &Shape) -> DomainResult<()> {
+fn walk_shape(root: &Shape) -> Result<(), JsonRefusal> {
     let mut pending = vec![(root, 0usize)];
     while let Some((item, depth)) = pending.pop() {
         if depth > 32 {
-            return Err(depth_error());
+            return Err(JsonRefusal::TooDeep);
         }
         match item {
-            Shape::Infinite => {
-                return Err(profile_error("profile_number_invalid", "Use finite JSON numbers.", "$"));
-            }
+            Shape::Infinite => return Err(JsonRefusal::NotFinite),
             Shape::Container(children) => pending.extend(children.iter().map(|child| (child, depth + 1))),
             Shape::Other => {}
         }
@@ -169,48 +206,33 @@ fn deeper_than_32(value: &Json) -> bool {
     false
 }
 
-/// The same bounded, unique-member JSON read, for `character_card_import`.
-pub(crate) fn parse_profile_json(data: &[u8]) -> DomainResult<Json> {
-    parse(data)
-}
-
 /// Bound both decoding and recursive JSON before structural validation.
 fn parse(data: &[u8]) -> DomainResult<Json> {
-    if data.is_empty() || data.len() > MAX_PROFILE_BYTES {
-        return Err(profile_error(
-            "profile_bytes_invalid",
-            "Supply a nonempty profile of at most 256 KiB; do not truncate.",
-            "$",
-        ));
+    Ok(parse_json_within(data, MAX_PROFILE_BYTES)?)
+}
+
+/// The same unique-member, bounded-depth JSON read for a file of at most `limit` bytes.
+pub(crate) fn parse_json_within(data: &[u8], limit: usize) -> Result<Json, JsonRefusal> {
+    if data.is_empty() || data.len() > limit {
+        return Err(JsonRefusal::Size);
     }
-    let malformed = || {
-        profile_error(
-            "profile_json_invalid",
-            "Use unique-member UTF-8 JSON, finite numbers and at most 32 nesting levels.",
-            "$",
-        )
-    };
-    let Ok(text) = std::str::from_utf8(data) else { return Err(malformed()) };
+    let Ok(text) = std::str::from_utf8(data) else { return Err(JsonRefusal::Malformed) };
     let hooked = match loads_hooked(text, HookPolicy { refuse_duplicates: true, refuse_constants: true }) {
         Ok(hooked) => hooked,
         Err(HookFailure::Decode(error)) => {
-            return Err(profile_error(
-                "profile_json_invalid",
-                &format!("Correct malformed JSON at line {}, column {}.", error.lineno, error.colno),
-                "$",
-            ))
+            return Err(JsonRefusal::At { line: error.lineno, column: error.colno })
         }
-        Err(HookFailure::Constant(_) | HookFailure::Duplicate(_)) => return Err(malformed()),
+        Err(HookFailure::Constant(_) | HookFailure::Duplicate(_)) => return Err(JsonRefusal::Malformed),
         // Too deep: the walk's own depth refusal.
         Err(HookFailure::Unsupported(error)) if error.message == "Invalid JSON: recursion limit exceeded" => {
-            return Err(depth_error())
+            return Err(JsonRefusal::TooDeep)
         }
-        Err(HookFailure::Unsupported(_)) => return Err(malformed()),
+        Err(HookFailure::Unsupported(_)) => return Err(JsonRefusal::Malformed),
     };
     if hooked.non_finite {
         walk_shape(&shape(text.as_bytes(), &mut 0))?;
     } else if deeper_than_32(&hooked.value) {
-        return Err(depth_error());
+        return Err(JsonRefusal::TooDeep);
     }
     Ok(hooked.value)
 }
@@ -327,6 +349,24 @@ impl CharacterProfile {
         })
     }
 
+    pub fn looks(&self) -> PlayerLooks {
+        PlayerLooks::of(|key| self.profile.get(key))
+    }
+
+    /// What New Campaign offers with this character: the name of the lorebook its app linked to it,
+    /// and how many entries came inside it. Each only when there is something to say.
+    pub fn add_lorebooks_to(&self, item: &mut Json) {
+        let Some(source) = self.profile.get("import_source") else { return };
+        if let Some(name) = source[LINKED_LOREBOOK].as_str() {
+            item[LINKED_LOREBOOK] = name.into();
+        }
+        let saved = || self.profile["lore"]["entries"].as_array().map_or(0, |entries| entries.len() as u64);
+        let entries = source[LOREBOOK_ENTRIES].as_u64().unwrap_or_else(saved);
+        if entries > 0 {
+            item[LOREBOOK_ENTRIES] = entries.into();
+        }
+    }
+
     pub fn catalog_payload(&self) -> Json {
         serde_json::json!({
             "kind": "character_profile",
@@ -340,6 +380,72 @@ impl CharacterProfile {
             "adaptation_required": true,
         })
     }
+}
+
+/// The asset that says a character's picture is in its kept original.
+pub(crate) const PORTRAIT_URI: &str = "card://portrait";
+/// An imported picture's art id: this, then its kept original's checksum.
+pub(crate) const IMPORTED_ART: &str = "imported-";
+
+/// In `import_source`: the name of the lorebook the other app linked to the character. Only New
+/// Campaign reads it, to offer a lorebook the player has.
+pub(crate) const LINKED_LOREBOOK: &str = "linked_lorebook";
+/// In `import_source`: how many entries the character's own lorebook has, when it was too large to
+/// save with the character.
+pub(crate) const LOREBOOK_ENTRIES: &str = "lorebook_entry_count";
+
+/// How a saved character is shown to the player. None of it is ever sent to a model.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PlayerLooks {
+    /// The art id of its picture, if it has one.
+    pub portrait: Option<String>,
+    /// Whether it came in as the player's own persona.
+    pub persona: bool,
+}
+
+impl PlayerLooks {
+    /// The looks of the profile whose fields `field` gives, from what it says about its file.
+    pub fn of<'a>(field: impl Fn(&str) -> Option<&'a Json>) -> Self {
+        let Some(source) = field("import_source") else { return Self::default() };
+        let pictured = field("assets")
+            .and_then(Json::as_array)
+            .is_some_and(|assets| assets.iter().any(|asset| asset["uri"] == PORTRAIT_URI));
+        Self {
+            portrait: source["sha256"]
+                .as_str()
+                .filter(|_| pictured)
+                .map(|digest| format!("{IMPORTED_ART}{digest}")),
+            persona: matches!(source["format"].as_str(), Some(MARINARA_PERSONA | SILLYTAVERN_PERSONA)),
+        }
+    }
+
+    /// `portrait` and `persona`, each only when there is something to say.
+    pub fn add_to(self, item: &mut Json) {
+        if let Some(portrait) = self.portrait {
+            item["portrait"] = portrait.into();
+        }
+        if self.persona {
+            item["persona"] = true.into();
+        }
+    }
+}
+
+/// `value` without the settings of another app a profile keeps for the player (on the profile, its
+/// lore and each lore entry) and without the name of the lorebook that app linked to it. A model, a
+/// campaign and anything else a profile is copied to gets this form; only the library holds them.
+pub fn without_kept_settings(value: &Json) -> Json {
+    fn remove(value: &mut Json) {
+        if let Some(members) = value.as_object_mut() {
+            members.shift_remove("foreign_configuration");
+            members.shift_remove(LINKED_LOREBOOK);
+            members.values_mut().for_each(remove);
+        } else if let Some(items) = value.as_array_mut() {
+            items.iter_mut().for_each(remove);
+        }
+    }
+    let mut value = value.clone();
+    remove(&mut value);
+    value
 }
 
 /// `set(value) == expected` for a mapping.
@@ -487,17 +593,18 @@ fn write_synced(path: &Path, data: &[u8]) -> std::io::Result<()> {
     handle.sync_all()
 }
 
-/// Stage the entry in a fresh `TemporaryDirectory(prefix=".character-profile-save-",
-/// dir=storage_root)`, rename it into place, and remove the temporary directory either way.
-fn publish(
+/// Stage the entry in a fresh temporary folder in `storage_root`, rename it into place, and remove the
+/// temporary folder either way.
+pub(crate) fn publish(
     storage_root: &Path,
+    prefix: &str,
     target: &Path,
     artifact_id: &str,
     files: [(&str, &[u8]); 2],
 ) -> DomainResult<()> {
     let mut attempt = 0;
     let temporary = loop {
-        let candidate = storage_root.join(temporary_name(".character-profile-save-", attempt));
+        let candidate = storage_root.join(temporary_name(prefix, attempt));
         match std::fs::create_dir(&candidate) {
             Ok(()) => break candidate,
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists && attempt < 100 => attempt += 1,
@@ -538,9 +645,10 @@ pub fn save_character_profile(
         return load_character_profile(storage_root, &artifact_id, Some(&digest));
     }
     std::fs::create_dir_all(&root).map_err(|error| os_error(&error, &root))?;
-    let entries = std::fs::read_dir(&root).map_err(|error| os_error(&error, &root))?.count();
-    if entries >= 256 {
-        return Err(DomainError::value("Character profile library has reached its 256-entry limit"));
+    if library_names(&root)?.iter().filter(|name| is_profile_id(name)).count() >= MAX_SAVED_CHARACTERS {
+        return Err(DomainError::value(
+            "Your character library is full. It holds 2,000 characters, the most Sylvia can save.",
+        ));
     }
     let record = canonical_json_bytes(&serde_json::json!({
         "format_id": RECORD_FORMAT_ID,
@@ -548,13 +656,36 @@ pub fn save_character_profile(
         "artifact_id": artifact_id,
         "content_sha256": digest,
     }));
-    publish(storage_root, &target, &artifact_id, [("profile.json", &encoded), ("record.json", &record)])?;
+    publish(
+        storage_root,
+        ".character-profile-save-",
+        &target,
+        &artifact_id,
+        [("profile.json", &encoded), ("record.json", &record)],
+    )?;
     load_character_profile(storage_root, &artifact_id, Some(&digest))
+}
+
+/// Whether a character that `operation_id` saved is still in the library, whole.
+pub(crate) fn is_saved_by(storage_root: &Path, operation_id: &str) -> DomainResult<bool> {
+    let root = library_root(storage_root)?;
+    if !root.exists() {
+        return Ok(false);
+    }
+    let start = format!("character-profile-{}-", &sha256_hex(operation_id.as_bytes())[..24]);
+    for entry in std::fs::read_dir(&root).map_err(|error| os_error(&error, &root))? {
+        let name = entry.map_err(|error| os_error(&error, &root))?.file_name();
+        let name = name.to_string_lossy();
+        if name.starts_with(&start) && load_character_profile(storage_root, &name, None).is_ok() {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// The classes `character_profile_catalog` reports and skips: `OSError` (and its subclasses),
 /// `UnicodeError`, `ValueError` (and its subclasses) and `CommandRejected`.
-fn reported_in_catalog(error: &DomainError) -> bool {
+pub(crate) fn reported_in_catalog(error: &DomainError) -> bool {
     error.is_value_error()
         || matches!(
             error.python_class(),
@@ -569,6 +700,19 @@ fn reported_in_catalog(error: &DomainError) -> bool {
         )
 }
 
+/// The names in the library folder, in order: saved characters, and anything else put there.
+fn library_names(root: &Path) -> DomainResult<Vec<String>> {
+    let mut names = std::fs::read_dir(root)
+        .and_then(|entries| {
+            entries
+                .map(|entry| Ok(entry?.file_name().to_string_lossy().into_owned()))
+                .collect::<std::io::Result<Vec<_>>>()
+        })
+        .map_err(|error| os_error(&error, root))?;
+    names.sort();
+    Ok(names)
+}
+
 /// Keep good entries discoverable while reporting unsafe or malformed sources.
 pub fn character_profile_catalog(
     storage_root: &Path,
@@ -578,17 +722,8 @@ pub fn character_profile_catalog(
     if !root.exists() {
         return Ok(Vec::new());
     }
-    let mut names = Vec::new();
-    for entry in std::fs::read_dir(&root).map_err(|error| os_error(&error, &root))? {
-        let entry = entry.map_err(|error| os_error(&error, &root))?;
-        names.push(entry.file_name().to_string_lossy().into_owned());
-    }
-    names.sort();
-    if names.len() > 256 {
-        return Err(DomainError::value("Character profile library exceeds its 256-entry limit"));
-    }
     let mut result = Vec::new();
-    for name in names {
+    for name in library_names(&root)? {
         match load_character_profile(storage_root, &name, None) {
             Ok(profile) => result.push(profile),
             Err(error) if reported_in_catalog(&error) => {
@@ -615,6 +750,7 @@ mod tests {
         let target = root.join("missing-parent").join("character-profile-failed");
         let result = publish(
             &storage,
+            ".character-profile-save-",
             &target,
             "character-profile-failed",
             [("profile.json", b"{}"), ("record.json", b"{}")],

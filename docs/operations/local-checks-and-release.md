@@ -24,6 +24,11 @@ browser sessions and the frontend tests. A change to frontend files needs the `f
 `browser` parts; a change to an owner command needs its crate's tests and the `sessions` part;
 documentation-only changes need none.
 
+A failing test file doesn't stop the ones after it. The script goes on to the end and lists every
+test file that failed, with its part, above the last line. When one failure is expected, read the
+list for others. Running `cargo test` yourself stops at the first failing file: add
+`--no-fail-fast` to see them all.
+
 Some tests run on one platform only (`#[cfg(windows)]` or `#[cfg(target_os = "linux")]`). They
 are not compiled elsewhere, so a complete run on each platform is what covers them: Windows
 (DPAPI, the registry, the installer and update helper, the desktop host's owner-shutdown tests)

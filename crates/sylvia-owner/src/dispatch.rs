@@ -1,14 +1,16 @@
 //! Command dispatch: each method's handler.
 
 use crate::commands::params::parse;
-use crate::commands::{actions, builder, campaigns, character_chat, packages, providers, sessions};
+use crate::commands::{builder, campaigns, character_chat, packages, providers, sessions};
 pub use crate::dispatch_types::{DispatchContext, DispatchResult, Failure};
 use crate::method::Method;
 use sylvia_base::{CodedResult, Json, JsonMap};
+use sylvia_commands::{answer, PlayerCommand};
 
 /// Answer one command. The run loop answers its own methods before this.
 pub async fn dispatch(context: &DispatchContext, method: Method, params: &JsonMap) -> DispatchResult {
     use Method as M;
+    use PlayerCommand as C;
     if method.writes() {
         builder::refuse_while_repairing(context, params.get("campaign_id"), params.get("session_id")).await?;
     }
@@ -31,7 +33,12 @@ pub async fn dispatch(context: &DispatchContext, method: Method, params: &JsonMa
             return character_chat::handle_send_character_chat_message(context, parse(params)?).await
         }
         M::StartDmSession => {
-            return sessions::run_control::handle_start_dm_session(context, parse(params)?).await
+            return sessions::run_control::handle_start_dm_session(
+                context,
+                parse(params)?,
+                sessions::run_control::level_up_choice(params)?.map(Json::from),
+            )
+            .await
         }
         M::ManualRetrySession => {
             return sessions::run_control::handle_manual_retry_session(context, parse(params)?).await
@@ -41,34 +48,28 @@ pub async fn dispatch(context: &DispatchContext, method: Method, params: &JsonMa
             builder::handle_start_campaign_repair(context, parse(params)?, parse(params)?).await
         }
         M::CancelCampaignRepair => builder::handle_cancel_campaign_repair(context, parse(params)?).await,
-        M::CampaignIndex => campaigns::library::handle_campaign_index(context).await,
-        M::PlayerProjectionPage => {
-            campaigns::opening::handle_player_projection_page(context, parse(params)?).await
-        }
+        M::CampaignIndex => answer(context, C::CampaignIndex, params).await,
+        M::PlayerProjectionPage => answer(context, C::PlayerProjectionPage, params).await,
+        M::PlayerProjectionUpdate => answer(context, C::PlayerProjectionUpdate, params).await,
         M::Catalog => campaigns::opening::handle_catalog(context, parse(params)?).await,
-        M::ExecuteAction => actions::handle_execute_action(context, parse(params)?).await,
-        M::ResolveMechanicsChoice => actions::handle_resolve_mechanics_choice(context, parse(params)?).await,
-        M::ExecutePlayerAction => actions::handle_execute_player_action(context, parse(params)?, false).await,
-        M::PreviewPlayerAction => actions::handle_execute_player_action(context, parse(params)?, true).await,
-        M::CampaignPanels => actions::handle_campaign_panels(context, parse(params)?).await,
-        M::ActionSequence => actions::handle_action_sequence(context, parse(params)?).await,
-        M::ComposeActionSequence => actions::handle_compose_action_sequence(context, parse(params)?).await,
-        M::ExecuteActionSequence => actions::handle_execute_action_sequence(context, parse(params)?).await,
-        M::PreviewPanelAction => {
-            actions::handle_panel_action(context, parse(params)?, actions::PanelMode::Preview).await
-        }
-        M::ExecutePanelAction => {
-            let action = parse(params)?;
-            let confirmation = parse(params)?;
-            actions::handle_panel_action(context, action, actions::PanelMode::Execute(confirmation)).await
-        }
-        M::PanelActionReceipt => actions::handle_panel_action_receipt(context, parse(params)?).await,
-        M::PlayerActionAvailability => {
-            actions::handle_player_action_availability(context, parse(params)?).await
-        }
-        M::OpenTurn => actions::handle_open_turn(context, parse(params)?).await,
-        M::CompleteTurn => actions::handle_complete_turn(context, parse(params)?).await,
-        M::RetryableInterruption => actions::handle_retryable_interruption(context, parse(params)?).await,
+        M::ExecuteAction => answer(context, C::ExecuteAction, params).await,
+        M::ResolveMechanicsChoice => answer(context, C::ResolveMechanicsChoice, params).await,
+        M::ExecutePlayerAction => answer(context, C::ExecutePlayerAction, params).await,
+        M::PreviewPlayerAction => answer(context, C::PreviewPlayerAction, params).await,
+        M::CampaignPanels => answer(context, C::CampaignPanels, params).await,
+        M::CampaignPortraits => answer(context, C::CampaignPortraits, params).await,
+        M::PortraitImage => answer(context, C::PortraitImage, params).await,
+        M::DisplayChanges => sessions::reads::handle_display_changes(context, parse(params)?).await,
+        M::ActionSequence => answer(context, C::ActionSequence, params).await,
+        M::ComposeActionSequence => answer(context, C::ComposeActionSequence, params).await,
+        M::ExecuteActionSequence => answer(context, C::ExecuteActionSequence, params).await,
+        M::PreviewPanelAction => answer(context, C::PreviewPanelAction, params).await,
+        M::ExecutePanelAction => answer(context, C::ExecutePanelAction, params).await,
+        M::PanelActionReceipt => answer(context, C::PanelActionReceipt, params).await,
+        M::PlayerActionAvailability => answer(context, C::PlayerActionAvailability, params).await,
+        M::OpenTurn => answer(context, C::OpenTurn, params).await,
+        M::CompleteTurn => answer(context, C::CompleteTurn, params).await,
+        M::RetryableInterruption => answer(context, C::RetryableInterruption, params).await,
         M::ConfirmNewCampaign => {
             campaigns::construction::handle_confirm_new_campaign(context, parse(params)?, parse(params)?)
                 .await
@@ -79,8 +80,8 @@ pub async fn dispatch(context: &DispatchContext, method: Method, params: &JsonMa
         M::BeginCampaignConstruction => {
             campaigns::construction::handle_begin_campaign_construction(context, parse(params)?).await
         }
-        M::Snapshot => campaigns::opening::handle_snapshot(context, parse(params)?, false).await,
-        M::DisplaySnapshot => campaigns::opening::handle_snapshot(context, parse(params)?, true).await,
+        M::Snapshot => answer(context, C::Snapshot, params).await,
+        M::DisplaySnapshot => answer(context, C::DisplaySnapshot, params).await,
         M::BackupDatabase => campaigns::opening::handle_backup_database(context, parse(params)?).await,
         M::CampaignCreationCatalog => {
             campaigns::guided::handle_campaign_creation_catalog(context, parse(params)?).await
@@ -217,7 +218,7 @@ pub async fn dispatch(context: &DispatchContext, method: Method, params: &JsonMa
         M::NavigateGuidedCampaignDraft => {
             campaigns::guided::handle_navigate_guided_campaign_draft(context, parse(params)?).await
         }
-        M::PlayerProjection => campaigns::opening::handle_player_projection(context, parse(params)?).await,
+        M::PlayerProjection => answer(context, C::PlayerProjection, params).await,
         M::CampaignSequelContext => {
             campaigns::ready::handle_campaign_sequel_context(context, parse(params)?).await
         }
@@ -243,6 +244,7 @@ pub async fn dispatch(context: &DispatchContext, method: Method, params: &JsonMa
         M::DeleteReusableLibraryEntry => {
             campaigns::library::handle_delete_reusable_library_entry(context, parse(params)?).await
         }
+        M::SavedLorebook => campaigns::library::handle_saved_lorebook(context, parse(params)?).await,
         M::InspectProviderThinking => {
             providers::handle_inspect_provider_thinking(context, parse(params)?).await
         }

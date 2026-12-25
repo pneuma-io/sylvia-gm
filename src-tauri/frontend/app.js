@@ -96,16 +96,19 @@ const SylviaGMFrontend = (() => {
     installSelectedPackage,
     previewRulesetFile,
     previewSelectedCharacterCard,
+    editCharacterNote,
+    renderCharacterCardPreview,
     refreshRulesetBrowser,
     selectRulesetPackage,
     startImportRepair,
     updateRulesetCompareButton,
   } = window.SylviaRulesetBrowser;
+  const { initLorebookControls } = window.SylviaLorebooks;
   const { openBuilderChat, refreshCampaignIndex, refreshNavigationIndexes, showHome } = window.SylviaCampaignIndex;
   const { gamePanels, panelWindowBridge } = window.SylviaGamePanels;
-  const { openCampaign } = window.SylviaSessionView;
+  const { followStoryLatest, openCampaign } = window.SylviaSessionView;
   const { toolResultMarkup } = window.SylviaResultCards;
-  const { groupedAgentActivity, renderPlayerProjection, withActMarkers, withCampaignEnding } =
+  const { groupedAgentActivity, renderPlayerProjection, withActMarkers, withCampaignEnding, withLevelUpCards } =
     window.SylviaSessionRender;
   const {
     adaptSelectedCharacterProfile,
@@ -122,9 +125,11 @@ const SylviaGMFrontend = (() => {
     reselectCampaignParty,
     resolveCampaignCreationOptions,
     retreatConstructionInterview,
+    returnToCampaignSetup,
     saveReusableCampaignPlan,
     showConstructionPanel,
     startCreationSubflow,
+    updateCampaignLorebooks,
     updateCampaignPartyActionAvailability,
     updateCharacterProfileControls,
     updateConstructionCompatibility,
@@ -392,10 +397,12 @@ const SylviaGMFrontend = (() => {
   }
 
   function wireControls() {
+    window.SylviaPortraits?.configure(() => state.bridge);
     if (state.controlsWired) return;
     state.controlsWired = true;
     initComposerResize();
     wirePlayFocus();
+    $('story-jump-btn')?.addEventListener('click', () => followStoryLatest());
 
     document.querySelectorAll('.theme-btn').forEach((button) => {
       button.addEventListener('click', () => setTheme(button.dataset.theme));
@@ -463,6 +470,8 @@ const SylviaGMFrontend = (() => {
     $('import-character-card-btn').addEventListener('click', () => {
       void previewSelectedCharacterCard();
     });
+    $('character-card-preview-item').addEventListener('change', renderCharacterCardPreview);
+    $('character-card-preview-note-text').addEventListener('input', editCharacterNote);
     $('confirm-character-card-btn').addEventListener('click', () => {
       void confirmSelectedCharacterCard();
     });
@@ -471,6 +480,7 @@ const SylviaGMFrontend = (() => {
       state.pendingCharacterCard = null;
       $('character-card-preview').hidden = true;
     });
+    initLorebookControls();
     $('repair-import-btn').addEventListener('click', () => {
       void startImportRepair();
     });
@@ -781,6 +791,9 @@ const SylviaGMFrontend = (() => {
     $('open-campaign-setup-btn').addEventListener('click', () => {
       void showConstructionPanel();
     });
+    $('back-to-campaign-setup-btn').addEventListener('click', () => {
+      void returnToCampaignSetup();
+    });
     $('construction-template').addEventListener('change', updateConstructionMode);
     $('construction-reselect-party-btn').addEventListener('click', reselectCampaignParty);
     $('delete-reusable-plan-btn').addEventListener('click', () => {
@@ -797,6 +810,7 @@ const SylviaGMFrontend = (() => {
       persistSelectedPendingParty();
       updateCampaignPartyActionAvailability();
       updateReusableLibraryDeleteControls();
+      updateCampaignLorebooks();
     });
     initStarterCharacterControls();
     initNoRulesetPartyControls();
@@ -964,6 +978,24 @@ const SylviaGMFrontend = (() => {
       $('session-menu').open = false;
       void submitInput('/compact');
     });
+    // Keep the open session menu inside the window at any size: shift it back from either edge.
+    const placeSessionMenu = () => {
+      const menu = $('session-menu');
+      const popover = menu.querySelector('.session-menu-popover');
+      if (!menu.open || !(popover instanceof HTMLElement)) return;
+      popover.style.translate = '';
+      const box = popover.getBoundingClientRect();
+      const margin = 8;
+      const shift =
+        box.right > window.innerWidth - margin
+          ? window.innerWidth - margin - box.right
+          : box.left < margin
+            ? margin - box.left
+            : 0;
+      if (shift) popover.style.translate = `${Math.max(shift, margin - box.left)}px 0`;
+    };
+    $('session-menu').addEventListener('toggle', placeSessionMenu);
+    window.addEventListener('resize', placeSessionMenu);
     document.addEventListener('click', (event) => {
       if (!$('session-menu').contains(event.target)) $('session-menu').open = false;
       // Dismiss the OOC note for clicks elsewhere in the session only; navigating away keeps its saved state.
@@ -1042,7 +1074,8 @@ const SylviaGMFrontend = (() => {
         };
       },
       navigate: async (/** @type {string} */ route) => {
-        if ($('ready-campaign-dialog').open) $('ready-campaign-dialog').close();
+        // The guide's own route keeps an open Ready dialog and the player's choices in it.
+        if (route !== 'ready') controllers.readyCampaigns?.close();
         if (route === 'home') {
           closeSettings();
           showHome();
@@ -1096,6 +1129,7 @@ const SylviaGMFrontend = (() => {
     groupedAgentActivity,
     withActMarkers,
     withCampaignEnding,
+    withLevelUpCards,
     renderNarrationMarkdown,
     renderResponseBlocks,
     narrationProjectionIdentity,

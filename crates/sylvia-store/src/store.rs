@@ -30,6 +30,10 @@ use rusqlite::{Connection, OpenFlags, OptionalExtension};
 use std::path::{Path, PathBuf};
 use sylvia_base::CodedError;
 
+/// WAL needs memory shared between connections, which a browser page's SQLite doesn't have. Its
+/// database is in the page's memory, so its journal is too.
+const JOURNAL_MODE: &str = if cfg!(target_family = "wasm") { "memory" } else { "wal" };
+
 /// Run before migrations, under the ownership lock.
 pub type BeforeMigration = Box<dyn FnOnce() -> Result<(), CodedError> + Send>;
 
@@ -60,12 +64,16 @@ impl AuthorityStore {
             closed: false,
             faults,
             tool_cache: std::sync::Arc::default(),
+            session_schema_ready: std::sync::atomic::AtomicBool::new(false),
         };
         // Startup admission stays under the ownership lock through migrations.
         if let Some(before_migration) = before_migration {
             before_migration()?;
         }
         store.migrate()?;
+        // The migrations' own connection is not watched, and a page may hold another store's
+        // reads.
+        crate::display_changes::bump_campaign();
         Ok(store)
     }
 
@@ -224,10 +232,11 @@ impl AuthorityStore {
                 [],
             )?;
         }
-        let journal_mode: Option<Value> =
-            connection.query_row("PRAGMA journal_mode = WAL", [], |row| row.get(0)).optional()?;
+        let journal_mode: Option<Value> = connection
+            .query_row(&format!("PRAGMA journal_mode = {JOURNAL_MODE}"), [], |row| row.get(0))
+            .optional()?;
         match journal_mode {
-            Some(mode) if schema::casefold_equals(&stored_text(&mode)?, "wal") => Ok(()),
+            Some(mode) if schema::casefold_equals(&stored_text(&mode)?, JOURNAL_MODE) => Ok(()),
             _ => Err(schema_identity("Authority schema identity could not be verified")),
         }
     }
@@ -357,6 +366,12 @@ impl AuthorityStore {
 
     /// Additive migration 4 when the session surface is first used.
     pub fn ensure_session_schema(&self) -> StoreResult<()> {
+        use std::sync::atomic::Ordering;
+        // Checked once per open store: the version only moves forward, and only through here or
+        // the startup chain.
+        if self.session_schema_ready.load(Ordering::SeqCst) {
+            return Ok(());
+        }
         let connection = self.connect()?;
         let result = (|| -> StoreResult<()> {
             connection.execute_batch("BEGIN IMMEDIATE;")?;
@@ -383,6 +398,9 @@ impl AuthorityStore {
             Ok(())
         })();
         rollback_if_open(&connection);
+        if result.is_ok() {
+            self.session_schema_ready.store(true, Ordering::SeqCst);
+        }
         result
     }
 

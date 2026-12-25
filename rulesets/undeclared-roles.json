@@ -1,0 +1,447 @@
+{
+  "format": 1,
+  "about": "What the try-everything check (crates/sylvia-owner/tests/try_everything) needs to know about a ruleset that the ruleset format does not yet declare. Every entry names the role, the situation or step that needs it, what the format must declare instead, and the increment or issue that retires it. The check counts the entries per package, and the count can only go down (tests/try_everything/ratchet.json). This is the only file of its kind, and the only place outside a ruleset's own folder that may name a ruleset's tools, controls or content. Values are templates: a whole string \"{name}\" is replaced by the harness's value of that name, nothing else.",
+  "packages": [
+    {
+      "id": "sylvia.srd-lite.bg3",
+      "source": "bundled"
+    },
+    {
+      "id": "pneuma.riichi-mahjong",
+      "source": "bundled"
+    }
+  ],
+  "entries": [
+    {
+      "id": "srd-lite.characters",
+      "package": "sylvia.srd-lite.bg3",
+      "role": "characters",
+      "needed_by": "characters: every situation needs a character",
+      "value": {
+        "file": "app-data/campaign/srd-starters.json",
+        "label": "id",
+        "participant": "participant",
+        "state": "entity_state",
+        "participant_fields": {
+          "party_role": "player_character"
+        },
+        "declaration": {
+          "file": "rulesets/srd-lite/package-record.json",
+          "path": [
+            "participant_artifacts",
+            0
+          ]
+        },
+        "level_cap": [
+          "entity_state_schema",
+          "properties",
+          "advancement_target",
+          "maximum"
+        ],
+        "campaign": {
+          "advancement": {
+            "method": "milestone",
+            "starting_level": 1,
+            "maximum_level": 20,
+            "recipients": "per_character"
+          }
+        },
+        "level_due": {
+          "advancement_target": "{next_level}"
+        }
+      },
+      "declare_as": "creation and advancement that take choices and compute the character, so a character of any class at any level comes from the rules alone; and the campaign settings a character levels up under, with what makes a level due (the Game Master's award)",
+      "retired_by": "#1158"
+    },
+    {
+      "id": "srd-lite.enemy",
+      "package": "sylvia.srd-lite.bg3",
+      "role": "prepare_enemy",
+      "needed_by": "fight situations: an enemy to fight",
+      "value": {
+        "tool": "prepare_srd_creature",
+        "parameters": {
+          "creature_id": "{enemy}",
+          "name": "Wolf",
+          "source": "SRD 5.2.1 Wolf stat block.",
+          "armor_class": 12,
+          "hit_points": 11,
+          "speed": 40,
+          "size_rank": 2,
+          "initiative_modifier": 2,
+          "creature_type": "beast",
+          "strength_score": 14,
+          "dexterity_score": 15,
+          "constitution_score": 12,
+          "intelligence_score": 3,
+          "wisdom_score": 12,
+          "charisma_score": 6
+        },
+        "body_kind": "beast"
+      },
+      "declare_as": "a creature catalogue the check can draw enemies from, and the tool role that places a creature",
+      "retired_by": "increment 2"
+    },
+    {
+      "id": "srd-lite.hostility",
+      "package": "sylvia.srd-lite.bg3",
+      "role": "record_hostility",
+      "needed_by": "fight situations: an enemy's Reaction needs the two sides recorded as enemies",
+      "value": {
+        "tool": "record_srd_creature_relationship",
+        "parameters": {
+          "actor_state": "{from}",
+          "toward_state": "{to}",
+          "attitude": "hostile"
+        }
+      },
+      "declare_as": "the tool role that records which creatures are enemies",
+      "retired_by": "increment 2"
+    },
+    {
+      "id": "srd-lite.start-fight",
+      "package": "sylvia.srd-lite.bg3",
+      "role": "start_fight",
+      "needed_by": "fight situations with two creatures",
+      "value": {
+        "tool": "start_combat_encounter_entities",
+        "parameters": {
+          "first_actor": "{actor}",
+          "second_actor": "{enemy}",
+          "first_surprised": false,
+          "second_surprised": false,
+          "tie_winner": "first",
+          "combat_scenes": "{scenes}"
+        }
+      },
+      "declare_as": "the tool role that starts a fight between named creatures on a scene",
+      "retired_by": "increment 2"
+    },
+    {
+      "id": "srd-lite.start-group-fight",
+      "package": "sylvia.srd-lite.bg3",
+      "role": "start_group_fight",
+      "needed_by": "fight situations with an ally",
+      "value": {
+        "tool": "start_group_combat_encounter",
+        "parameters": {
+          "combatants": "{combatants}",
+          "combat_scenes": "{scenes}"
+        }
+      },
+      "declare_as": "the tool role that starts a fight between named creatures on a scene",
+      "retired_by": "increment 2"
+    },
+    {
+      "id": "srd-lite.begin-turn",
+      "package": "sylvia.srd-lite.bg3",
+      "role": "begin_turn",
+      "needed_by": "fight situations: open the first turn",
+      "value": {
+        "tool": "begin_combat_turn",
+        "parameters": {}
+      },
+      "declare_as": "the turn roles (begin, end, advance) the engine's turn state uses",
+      "retired_by": "increment 5"
+    },
+    {
+      "id": "srd-lite.next-turn",
+      "package": "sylvia.srd-lite.bg3",
+      "role": "next_turn",
+      "needed_by": "fight situations: move to the next creature's turn, as the GM does",
+      "value": {
+        "two": [
+          {
+            "tool": "end_combat_turn",
+            "parameters": {}
+          },
+          {
+            "tool": "advance_combat_encounter_turn",
+            "parameters": {}
+          },
+          {
+            "tool": "begin_combat_turn",
+            "parameters": {}
+          }
+        ],
+        "group": [
+          {
+            "tool": "end_combat_turn",
+            "parameters": {}
+          },
+          {
+            "tool": "advance_group_combat_encounter_turn",
+            "parameters": {}
+          },
+          {
+            "tool": "begin_combat_turn",
+            "parameters": {}
+          }
+        ]
+      },
+      "declare_as": "the turn roles (begin, end, advance) the engine's turn state uses",
+      "retired_by": "increment 5"
+    },
+    {
+      "id": "srd-lite.end-fight",
+      "package": "sylvia.srd-lite.bg3",
+      "role": "end_fight",
+      "needed_by": "the after-the-fight situation",
+      "value": {
+        "tool": "end_combat_encounter",
+        "parameters": {
+          "end_reason": "fighting_stopped"
+        }
+      },
+      "declare_as": "the tool role that ends a fight",
+      "retired_by": "increment 2"
+    },
+    {
+      "id": "srd-lite.turn-open",
+      "package": "sylvia.srd-lite.bg3",
+      "role": "turn_open",
+      "needed_by": "fight situations and the way out: whether a creature's turn is open for actions",
+      "value": {
+        "key": "combat",
+        "field": "phase",
+        "equals": "turn_active"
+      },
+      "declare_as": "the engine's turn state, with its phases and their exits",
+      "retired_by": "increment 5"
+    },
+    {
+      "id": "srd-lite.scene",
+      "package": "sylvia.srd-lite.bg3",
+      "role": "scene",
+      "needed_by": "fight situations: the map the fight is on, and where creatures stand",
+      "value": {
+        "scene": {
+          "format": 1,
+          "map": {
+            "id": "field",
+            "revision": 1,
+            "bounds": {
+              "min": [
+                -60,
+                -60,
+                0
+              ],
+              "max": [
+                60,
+                60,
+                20
+              ]
+            },
+            "grid": {
+              "cell_size": 5,
+              "unit": "ft",
+              "origin": [
+                -60,
+                -60
+              ]
+            },
+            "layers": [
+              {
+                "id": "ground",
+                "min_elevation": 0,
+                "max_elevation": 20
+              }
+            ]
+          },
+          "entities": "{bodies}",
+          "geometry": [],
+          "zones": [],
+          "terrain": []
+        },
+        "body": {
+          "id": "{id}",
+          "map_id": "field",
+          "position": "{position}",
+          "footprint": {
+            "kind": "box",
+            "half_extents": [
+              0.4,
+              0.4
+            ]
+          },
+          "height": 6,
+          "facing": [
+            1,
+            0
+          ],
+          "active": true,
+          "movement": "blocking",
+          "visibility": "opaque",
+          "metadata": {
+            "participant_ref": "{id}",
+            "plane": "material",
+            "lighting": "bright",
+            "creature_type": "{kind}",
+            "player": {
+              "label": "{id}",
+              "kind": "creature"
+            }
+          }
+        },
+        "body_kind": "humanoid",
+        "near": [
+          5,
+          0,
+          0
+        ],
+        "far": [
+          30,
+          0,
+          0
+        ],
+        "ally": [
+          0,
+          5,
+          0
+        ],
+        "away": [
+          -15,
+          0,
+          0
+        ]
+      },
+      "declare_as": "a scene the check can lay out from the grid declaration, with reach and movement in the ruleset's own units",
+      "retired_by": "increment 3"
+    },
+    {
+      "id": "srd-lite.end-turn-control",
+      "package": "sylvia.srd-lite.bg3",
+      "role": "end_turn_control",
+      "needed_by": "every fight run ends with End turn, and the way out queues it",
+      "value": {
+        "surface": "srd-coordinate-map",
+        "action": "end-turn"
+      },
+      "declare_as": "the turn state's exits, each with the control that takes it",
+      "retired_by": "increment 5"
+    },
+    {
+      "id": "srd-lite.selection.actor",
+      "package": "sylvia.srd-lite.bg3",
+      "role": "selection.actor",
+      "needed_by": "offers: what the page puts in a control's actor binding",
+      "value": {
+        "source": "actor",
+        "value": "{actor}"
+      },
+      "declare_as": "value sources on every control choice",
+      "retired_by": "increment 4"
+    },
+    {
+      "id": "srd-lite.selection.target",
+      "package": "sylvia.srd-lite.bg3",
+      "role": "selection.target",
+      "needed_by": "offers: what the page puts in a control's target binding (an enemy, or an ally for a parameter that names one)",
+      "value": {
+        "source": "target",
+        "value": "{target}",
+        "ally_parameter_word": "ally"
+      },
+      "declare_as": "value sources on every control choice, saying whether a choice takes an ally or an enemy",
+      "retired_by": "increment 4"
+    },
+    {
+      "id": "srd-lite.selection.targets",
+      "package": "sylvia.srd-lite.bg3",
+      "role": "selection.targets",
+      "needed_by": "offers: what the page puts in a control's several-targets binding",
+      "value": {
+        "source": "targets",
+        "value": [
+          "{target}"
+        ]
+      },
+      "declare_as": "value sources on every control choice",
+      "retired_by": "increment 4"
+    },
+    {
+      "id": "srd-lite.selection.aim-point",
+      "package": "sylvia.srd-lite.bg3",
+      "role": "selection.aim_point",
+      "needed_by": "offers: what the page puts in a control's point binding (a move goes away from the enemy, anything else aims at it)",
+      "value": {
+        "source": "aim_point",
+        "move_intents": [
+          "move_srd_scene_creature"
+        ],
+        "move": "{away}",
+        "other": "{target_position}"
+      },
+      "declare_as": "value sources on every control choice, saying which choices are destinations",
+      "retired_by": "increment 4"
+    },
+    {
+      "id": "srd-lite.selection.orientation",
+      "package": "sylvia.srd-lite.bg3",
+      "role": "selection.orientation",
+      "needed_by": "offers: what the page puts in a control's direction binding",
+      "value": {
+        "source": "orientation",
+        "value": "{direction}"
+      },
+      "declare_as": "value sources on every control choice",
+      "retired_by": "increment 4"
+    },
+    {
+      "id": "srd-lite.selection.spell",
+      "package": "sylvia.srd-lite.bg3",
+      "role": "selection.spell",
+      "needed_by": "offers: the page's spell and slot choices for a cast control",
+      "value": {
+        "sources": [
+          "spell",
+          "slot"
+        ],
+        "surface": "srd-coordinate-map",
+        "entities": [
+          "data",
+          "entities"
+        ],
+        "entity_field": "castable_spells",
+        "spell": "spell",
+        "slots": "slots",
+        "targeting_action": [
+          "targeting",
+          "action"
+        ]
+      },
+      "declare_as": "value sources on every control choice, with the choice list in the owner's options",
+      "retired_by": "increment 4"
+    },
+    {
+      "id": "srd-lite.selection.map-revision",
+      "package": "sylvia.srd-lite.bg3",
+      "role": "selection.map_revision",
+      "needed_by": "offers: the map revision the page sends with a map control",
+      "value": {
+        "surface": "srd-coordinate-map",
+        "field": [
+          "data",
+          "map_revision"
+        ]
+      },
+      "declare_as": "the owner's options carrying their own basis",
+      "retired_by": "increment 4"
+    },
+    {
+      "id": "riichi.start",
+      "package": "pneuma.riichi-mahjong",
+      "role": "start_play",
+      "needed_by": "play situations: a match for the player's character to play in",
+      "value": {
+        "tool": "start_game",
+        "parameters": {
+          "player": "{actor}",
+          "match_format": "east_only"
+        }
+      },
+      "declare_as": "the tool role that starts play for the player's character, with its ordinary values",
+      "retired_by": "increment 2"
+    }
+  ]
+}

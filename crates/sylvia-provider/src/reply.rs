@@ -24,6 +24,11 @@ pub const LOCAL_CONNECTION_MESSAGE: &str = "Sylvia could not connect to the prov
      connection address, network, and whether your local model server is running, then retry. \
      Saved work is kept.";
 
+/// The sentence once a busy service is still busy after the retries, or says so partway through
+/// a reply. A model at capacity has its own.
+pub const BUSY_MESSAGE: &str = "The provider's service is busy. Saved work is kept. \
+     Try again later or choose another model for this chat.";
+
 /// The `code` and `message` of the owner's error reply for a provider error. For
 /// `internal_error` the owner's reply has no `diagnostics` member.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -83,6 +88,9 @@ pub fn provider_error_reply(error: &ProviderError, submitted_message_id: Option<
         "The selected model is at capacity. Saved work is kept. \
          Try again later or choose another model for this chat."
             .into()
+    } else if error.busy {
+        // Before the kinds a busy service's error may have: a connection, a rate limit.
+        BUSY_MESSAGE.into()
     } else if is(ErrorKind::Authentication) {
         "The provider rejected authentication. Sign in again or check the API key \
          for this connection in Settings. Saved work is kept."
@@ -102,6 +110,10 @@ pub fn provider_error_reply(error: &ProviderError, submitted_message_id: Option<
         "The selected model was not found or is unavailable to this connection. \
          Check the model selection in Settings. Saved work is kept."
             .into()
+    } else if is(ErrorKind::Connection) && error.local_runtime {
+        // A runtime on this machine (Claude Code) that could not be found, checked or started:
+        // its own sentence says what happened and what to do; it is not a network problem.
+        format!("{} Saved work is kept.", error.message.trim_end())
     } else if is(ErrorKind::Connection) && error.local_server {
         // Only a connection to a model server on this machine or its network (#261).
         LOCAL_CONNECTION_MESSAGE.into()

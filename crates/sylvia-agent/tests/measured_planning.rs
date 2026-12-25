@@ -144,6 +144,36 @@ async fn before_the_first_report_the_estimate_plans() {
     assert!(after.history_tokens > 0);
 }
 
+#[test]
+fn a_runtime_count_calibrates_plans_but_not_the_shared_estimate() {
+    let server = server(8_000, Vec::new());
+    let context = working(&server);
+    let messages = conversation(6, 1_800);
+    let hook = token_estimator(server.as_ref());
+    let before = context.budget_terms(&messages, None, &JsonMap::new()).unwrap();
+    let small = hook.estimate_size(400, Some(&server.model));
+    // A runtime that adds its own instructions counts a small request at many more tokens
+    // than its bytes suggest. With no planned request, that count changes nothing.
+    hook.hook().record_runtime_prompt_tokens(20_000, &server.model);
+    assert!(hook.hook().calibration(Some(&server.model)).is_none());
+    assert_eq!(hook.estimate_size(400, Some(&server.model)), small);
+    // The count of a planned request scales later plans toward it, within the calibration
+    // range, while the shared estimate other callers use stays where it was.
+    hook.hook().record_planned(size(&messages), &server.model);
+    let estimated = hook.estimate_size(size(&messages), Some(&server.model));
+    hook.hook().record_runtime_prompt_tokens(estimated * 3 / 4, &server.model);
+    let measured = hook.hook().calibration(Some(&server.model)).expect("a planned request was counted");
+    assert!((0.74..0.76).contains(&measured), "{measured}");
+    assert_eq!(hook.estimate_size(400, Some(&server.model)), small);
+    let after = context.budget_terms(&messages, None, &JsonMap::new()).unwrap();
+    assert!(
+        after.history_tokens < before.history_tokens,
+        "{} >= {}",
+        after.history_tokens,
+        before.history_tokens
+    );
+}
+
 #[tokio::test]
 async fn a_server_overflow_compacts_and_retries() {
     let overflow = ProviderError::token_limit_rejection();

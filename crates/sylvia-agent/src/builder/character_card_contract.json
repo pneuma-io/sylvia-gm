@@ -4,8 +4,9 @@
   "success": true,
   "supported": [
    "flat V1 JSON/PNG chara",
-   "V2 2.0 JSON/PNG chara",
-   "V3 3.0 JSON/PNG ccv3"
+   "V2 JSON/PNG chara",
+   "V3 JSON/PNG ccv3 or chara",
+   "Marinara Engine character JSON"
   ],
   "unsupported": [
    "CHARX/ZIP",
@@ -13,10 +14,11 @@
    "asset fetching"
   ],
   "limits": {
-   "source_bytes": 16777216,
-   "json_bytes": 262144,
+   "source_bytes": 50331648,
+   "png_metadata_chars": 12000000,
+   "saved_profile_bytes": 262144,
    "nesting": 32,
-   "png_pixels": 16777216
+   "portrait_pixels": 16777216
   },
   "native_definition": "character_profile_v2",
   "official_specifications": [
@@ -29,58 +31,40 @@
     "v1": "Flat JSON object",
     "v2": {
      "spec": "chara_card_v2",
-     "spec_version": "2.0",
      "data": "object"
     },
     "v3": {
      "spec": "chara_card_v3",
-     "spec_version": "3.0",
      "data": "object"
     }
    },
-   "required_v1_strings": [
-    "name",
+   "required": [
+    "name"
+   ],
+   "optional_strings": [
     "description",
     "personality",
     "scenario",
     "first_mes",
-    "mes_example"
-   ],
-   "required_v2_additional_strings": [
+    "mes_example",
     "creator_notes",
-    "system_prompt",
-    "post_history_instructions",
     "creator",
-    "character_version"
+    "character_version",
+    "nickname"
    ],
-   "required_v2_arrays_of_strings": [
+   "optional_arrays_of_strings": [
     "alternate_greetings",
-    "tags"
-   ],
-   "required_v2_objects": [
-    "extensions"
-   ],
-   "required_v3_additional_arrays_of_strings": [
-    "group_only_greetings"
+    "tags",
+    "group_only_greetings",
+    "source"
    ],
    "optional_book_fields": [
     "name",
     "description",
-    "scan_depth",
-    "token_budget",
-    "recursive_scanning",
-    "extensions",
     "entries"
    ],
    "required_lore_fields": [
-    "keys",
-    "content",
-    "extensions",
-    "enabled",
-    "insertion_order"
-   ],
-   "required_v3_additional_lore_fields": [
-    "use_regex"
+    "content"
    ],
    "declared_lore_fields": [
     "keys",
@@ -99,11 +83,9 @@
     "position",
     "use_regex"
    ],
-   "optional_v3_fields": [
+   "other_optional_fields": [
     "assets",
-    "nickname",
     "creator_notes_multilingual",
-    "source",
     "creation_date",
     "modification_date"
    ],
@@ -113,7 +95,9 @@
     "name",
     "ext"
    ],
-   "unknown_members": "Preserved only within bounded typed native JSON and retained original; never activated."
+   "unusable_members": "A missing field is listed under missing. One of the wrong type or size is left out, listed under left_out, and the rest imports.",
+   "unknown_members": "Preserved only within bounded typed native JSON and retained original; never activated. Kept for the player: no tool returns them, and a draft opened from the character is without them.",
+   "keys_and_tokens": "Anything that looks like a key or password is removed before anything is saved, with the settings block it is in, and warnings says so."
   },
   "mapping": "Description/personality -> biography; scenario -> portrayal; first_mes/alternatives -> greetings; mes_example -> dialogue example; book -> addressable lore; creator/tags/version/languages -> metadata. Unsupported settings/extensions are preserved_only.",
   "requires": "Preview then import exact observed file version. Target adaptation and character validation remain mandatory."

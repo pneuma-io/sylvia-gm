@@ -3601,6 +3601,7 @@ dependencies = [
  "scraper",
  "serde",
  "serde_json",
+ "sylvia-agent",
  "sylvia-app",
  "sylvia-base",
  "sylvia-domain",
@@ -3618,6 +3619,7 @@ version = "0.4.2"
 dependencies = [
  "fancy-regex",
  "flate2",
+ "regex",
  "rusqlite",
  "serde",
  "serde_json",
@@ -3647,6 +3649,18 @@ dependencies = [
  "unicode-ident",
  "url",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "sylvia-commands"
+version = "0.4.2"
+dependencies = [
+ "serde_json",
+ "sylvia-app",
+ "sylvia-base",
+ "sylvia-domain",
+ "sylvia-store",
+ "tokio",
 ]
 
 [[package]]
@@ -3702,6 +3716,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "sylvia-lab"
+version = "0.4.2"
+dependencies = [
+ "flate2",
+ "futures-util",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sylvia-agent",
+ "sylvia-app",
+ "sylvia-base",
+ "sylvia-commands",
+ "sylvia-domain",
+ "sylvia-engine",
+ "sylvia-owner",
+ "sylvia-provider",
+ "sylvia-store",
+ "tokio",
+]
+
+[[package]]
 name = "sylvia-owner"
 version = "0.4.2"
 dependencies = [
@@ -3730,6 +3765,7 @@ dependencies = [
  "sylvia-agent",
  "sylvia-app",
  "sylvia-base",
+ "sylvia-commands",
  "sylvia-domain",
  "sylvia-provider",
  "sylvia-store",
@@ -4772,6 +4808,7 @@ dependencies = [
  "sylvia-app",
  "sylvia-base",
  "sylvia-domain",
+ "sylvia-lab",
  "sylvia-owner",
  "sylvia-store",
  "sylvia-update-signing",

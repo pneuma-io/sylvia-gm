@@ -363,6 +363,21 @@ pub const D43_OWNER_ALLOWANCES: [&str; 6] = [
     "round-list journal",
 ];
 
+/// Departure D51: the GM runs on 0.4.1's fixed texts (`tests/frozen/gm_texts_0.4.1.json`), so
+/// a replay of 0.4.1's recordings still compares its requests byte for byte. Call it before
+/// anything reads a GM text; every test in the binary then runs on the frozen texts. It also
+/// builds 0.4.1's request shape ([`use_041_request_shape`], D52).
+pub fn use_041_gm_texts() {
+    sylvia_agent::provider_session::texts::use_frozen_gm_texts(include_str!("../frozen/gm_texts_0.4.1.json"));
+    use_041_request_shape();
+}
+
+/// Departure D52: the request keeps 0.4.1's shape (each part sent whole every time), for a
+/// replay of a traced 0.4.1 vector that runs on the current GM texts.
+pub fn use_041_request_shape() {
+    sylvia_agent::context_ledger::use_041_request_shape();
+}
+
 thread_local! {
     /// Departure D43: the case being replayed ran an assembly 0.4.2 dropped, as its owner
     /// was told ([`Recorded::with_assembly`]); the state comparison's tag allowances read it.
@@ -1774,6 +1789,20 @@ impl TurnOwner for Recorded {
     ) -> BoxFuture<'a, Result<(), AuthorityFailure>> {
         let outcome = self.outcome("flush_narration", serde_json::json!([campaign_id, attempt_id]));
         Box::pin(async move { outcome.map(|_| ()) })
+    }
+    fn present_narration<'a>(
+        &'a self,
+        campaign_id: &'a str,
+        attempt_id: &'a str,
+        session_id: &'a str,
+    ) -> BoxFuture<'a, Result<Vec<CanonicalEvent>, AuthorityFailure>> {
+        let outcome =
+            self.outcome("present_narration", serde_json::json!([campaign_id, attempt_id, session_id]));
+        Box::pin(async move {
+            outcome.map(|value| {
+                value.as_array().map_or_else(Vec::new, |items| items.iter().map(canonical_event).collect())
+            })
+        })
     }
     fn bind_narration_action<'a>(
         &'a self,

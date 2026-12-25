@@ -9,7 +9,7 @@
 //! `anthropic-version`, `anthropic-beta`) are sent as Python sends them.
 
 use crate::chat::{ChatError, SdkRequest};
-use crate::error::{is_context_rejection, ErrorKind, ProviderError, ProviderResult};
+use crate::error::{is_context_rejection, reports_busy, ErrorKind, ProviderError, ProviderResult};
 use crate::hooks::{utc_now_isoformat, HookContext, HookManager};
 use crate::http::{HttpRequest, HttpResponse, HttpTransport, TransportError};
 use crate::json_value::is_set;
@@ -1123,8 +1123,9 @@ enum SdkEvent {
     Event(Json),
     /// Not passed on.
     Skip,
-    /// An `error` event: `APIStatusError` with the stream's status and this message.
-    Error(String),
+    /// An `error` event: `APIStatusError` with the stream's status and this message, and whether
+    /// it says the service is busy.
+    Error { message: String, busy: bool },
 }
 
 /// `AsyncStream.__stream__` for one event. Data that is not JSON raises `JSONDecodeError`.
@@ -1144,12 +1145,12 @@ fn sdk_event(event: &ServerSentEvent, status: u16) -> Result<SdkEvent, Malformed
         return Ok(SdkEvent::Event(data));
     }
     if name == "error" {
-        let message = match sylvia_base::json::loads(&event.data) {
-            Ok(body) => json_text(&body),
-            Err(_) if !event.data.is_empty() => event.data.clone(),
-            Err(_) => format!("Error code: {status}"),
+        let (message, busy) = match sylvia_base::json::loads(&event.data) {
+            Ok(body) => (json_text(&body), body.get("error").is_some_and(reports_busy)),
+            Err(_) if !event.data.is_empty() => (event.data.clone(), false),
+            Err(_) => (format!("Error code: {status}"), false),
         };
-        return Ok(SdkEvent::Error(message));
+        return Ok(SdkEvent::Error { message, busy });
     }
     Ok(SdkEvent::Skip)
 }
@@ -1157,8 +1158,19 @@ fn sdk_event(event: &ServerSentEvent, status: u16) -> Result<SdkEvent, Malformed
 // ── Errors ────────────────────────────────────────────────────────────────────────────────
 
 /// `_raise_from_anthropic_error(exc, retryable_statuses)`; Sylvia always passes the retry
-/// configuration's statuses.
+/// configuration's statuses. A busy service's error ([`crate::error::BUSY_STATUSES`]) is marked
+/// as one.
 pub fn status_error(
+    status: u16,
+    message: &str,
+    retry_after_header: Option<&str>,
+    retryable: &std::collections::BTreeSet<u16>,
+) -> ProviderError {
+    status_failure(status, message, retry_after_header, retryable)
+        .answered_with(status, crate::retry::retry_after_seconds(retry_after_header))
+}
+
+fn status_failure(
     status: u16,
     message: &str,
     retry_after_header: Option<&str>,
@@ -1926,13 +1938,17 @@ impl<'a> StreamRun<'a> {
         let data = match sdk_event(event, self.status) {
             Ok(SdkEvent::Skip) => return,
             Ok(SdkEvent::Event(data)) => data,
-            Ok(SdkEvent::Error(message)) => {
-                let error = status_error(
+            Ok(SdkEvent::Error { message, busy }) => {
+                let mut error = status_error(
                     self.status,
                     &message,
                     self.retry_after.as_deref(),
                     &self.provider.retry_config.retryable_statuses,
                 );
+                if busy {
+                    let delay = crate::retry::retry_after_seconds(self.retry_after.as_deref());
+                    error = error.at_busy_service(delay);
+                }
                 self.fail(error).await;
                 return;
             }

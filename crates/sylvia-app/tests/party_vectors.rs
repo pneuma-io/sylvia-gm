@@ -3,7 +3,9 @@
 //! storage root, then materializes a party from it (`materialize_library_party`, or
 //! `materialize_template_party` for the Rift party-template setup).
 //!
-//! The cases share one `BundledPackages`, as the selection vectors do.
+//! The cases share one `BundledPackages`, as the selection vectors do. Every party made also shows
+//! that each participant's ID is its entity's ID, which the rules update's widened actor
+//! references rely on.
 
 mod selection_owner;
 
@@ -40,6 +42,27 @@ fn participant_payload(participant: &Participant) -> Json {
     })
 }
 
+/// Each participant's ID is its entity's ID: the starting state holds one entity map with every
+/// participant under its own participant ID, so a participant reference also names an entity.
+/// The party roles, player character and companion, that it held, read from the selected party.
+/// A monster is never a participant: it is only a prepared entity.
+fn participants_are_entities(
+    participants: &[Participant],
+    state: &[StateValue],
+    party: &[Json],
+) -> Vec<String> {
+    let held = state.iter().any(|value| {
+        value.value().as_object().is_some_and(|entities| {
+            participants
+                .iter()
+                .all(|participant| entities.get(participant.participant_id()).is_some_and(Json::is_object))
+        })
+    });
+    assert!(held, "a participant is not its own entity: {:?}", participants);
+    assert_eq!(party.len(), participants.len());
+    party.iter().map(|member| member["party_role"].to_string()).collect()
+}
+
 fn state_payload(state: &[StateValue]) -> Json {
     Json::Array(
         state
@@ -59,11 +82,13 @@ fn party_matches_python() {
     let archives = selection_owner::archives(&bundled, &root, vectors["riichi"].as_str().unwrap());
     let work = fresh_work("party-vectors");
     let storage = work.join("storage");
-    let (sibling, saved) = selection_owner::storage(&bundled, &root, &storage, &archives["cart"]);
+    let (sibling, saved) =
+        selection_owner::storage(&bundled, &root.join(SHIPPED_0_4_1), &storage, &archives["cart"]);
     assert_eq!(sibling, vectors["sibling"]);
     assert_eq!(json!(saved), vectors["saved"]);
     let names: Vec<String> = ["cart", "debt", "retained", "current", "riichi"].map(str::to_owned).to_vec();
     let mut failures = Vec::new();
+    let mut roles = std::collections::BTreeSet::new();
     let cases = vectors["cases"].as_array().unwrap();
     for (index, case) in cases.iter().enumerate() {
         let owner = Owner::new(&archives, &names, &case["variant"]);
@@ -87,11 +112,14 @@ fn party_matches_python() {
                 text("player"),
                 &companions,
             ) {
-                Ok((participants, state, party)) => json!(["ok", {
+                Ok((participants, state, party)) => {
+                    roles.extend(participants_are_entities(&participants, &state, &party));
+                    json!(["ok", {
                     "participants": participants.iter().map(participant_payload).collect::<Vec<_>>(),
                     "state": state_payload(&state),
                     "selected_party": party,
-                }]),
+                    }])
+                }
                 Err(error) => error_of(&error, &work),
             }
         } else {
@@ -106,6 +134,7 @@ fn party_matches_python() {
                 intent,
             ) {
                 Ok((participants, state, party, plan)) => {
+                    roles.extend(participants_are_entities(&participants, &state, &party));
                     let base = &selection.plan.plan.readable_markdown;
                     let tail = plan.readable_markdown.strip_prefix(base.as_str()).map(str::to_owned);
                     json!(["ok", {
@@ -130,6 +159,7 @@ fn party_matches_python() {
         }
     }
     let _ = std::fs::remove_dir_all(&work);
+    assert_eq!(roles, ["\"companion\"", "\"player_character\""].map(str::to_owned).into());
     assert!(
         failures.is_empty(),
         "{} of {} differ: {:#?}",

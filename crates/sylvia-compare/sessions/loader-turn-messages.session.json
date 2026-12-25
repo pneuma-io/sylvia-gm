@@ -346,7 +346,7 @@
   "header_name_case_row_40": true,
   "ignore_pointers": [
    "/model_requests/6/headers/5/1",
-   "/database/tables/agent_session_messages/rows/51/content_json/$json/entries/2/h"
+   "/database/tables/agent_session_messages/rows/55/content_json/$json/entries/2/h"
   ]
  }
 }

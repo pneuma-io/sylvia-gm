@@ -4,7 +4,9 @@
 
 pub mod aoe;
 pub mod bridge;
+pub mod charges;
 pub mod context;
+pub mod effect_events;
 pub mod effects;
 pub mod error;
 pub mod handlers;
@@ -12,11 +14,12 @@ pub mod procedures;
 pub mod shape;
 pub mod shot_effects;
 pub mod spatial_bridge;
+pub mod spending;
 pub mod template;
 pub mod time;
 pub mod tool;
 
 pub use bridge::{MemoryStateBridge, StateBridge};
-pub use context::{Combat, ExecutionContext};
+pub use context::{Combat, ExecutionContext, ExpressionFailure};
 pub use error::ExecError;
 pub use tool::{execute_tool, ExecTool, ToolHost, ToolResult};

@@ -10,6 +10,7 @@ use crate::campaign_archive::{
     self, canonical_authority_record, canonical_authority_record_size, checked_archive_ledger, limit,
     CapturedRows, TABLES,
 };
+use crate::display_changes::WatchedConnection;
 use crate::error::{StoreError, StoreResult};
 use crate::json_text::json_string;
 use crate::rows::{named_rows, stored_text, value_int};
@@ -434,7 +435,7 @@ impl AuthorityStore {
         include_thinking: bool,
     ) -> Result<ExportCapture, ExportFailure> {
         let mut stage = "capture_open";
-        let mut connection: Option<Connection> = None;
+        let mut connection: Option<WatchedConnection> = None;
         let outcome = self.capture_stages(campaign_id, include_thinking, &mut stage, &mut connection);
         let mut failure = outcome.as_ref().err().cloned();
         let capture = outcome.ok();
@@ -469,7 +470,7 @@ impl AuthorityStore {
         campaign_id: &str,
         include_thinking: bool,
         stage: &mut &'static str,
-        slot: &mut Option<Connection>,
+        slot: &mut Option<WatchedConnection>,
     ) -> Result<ExportCapture, ExportFailure> {
         self.export_stage(stage).map_err(fail(stage))?;
         let connection = self.connect().map_err(fail(stage))?;

@@ -81,6 +81,7 @@
   },
   "description": "One complete ordered response. Put scene prose in narration blocks, each NPC's spoken words only in npc_utterance.spoken_words, and any OOC reply in a separate ooc block. NPC dialogue uses an exact current Campaign Entity or visible non-player participant speaker_id, an entity_id this same update records, or the anonymous sentinel with a speaker_name. Use one narration block for a response without dialogue. Sylvia holds the response until this Campaign File disposition succeeds. The collections and response must describe the same post-action truth. If an earlier response is already held, return its complete corrected replacement or an exact copy when it is already right; never return an edit note."
  },
+ "campaign_file_follow_on_description": "A short passage shown after the closing scene the player has already read. That scene stays as shown: continue from its last words without repeating or retelling it, and make clear in the story that the change the rules refused didn't happen. Use the same blocks as any response. Leave it out when the corrected update records everything the scene tells.",
  "arguments_tool": {
   "type": "function",
   "function": {
@@ -105,5 +106,9 @@
     "additionalProperties": false
    }
   }
+ },
+ "narrate_blocks": {
+  "description": "This beat's words in order: scene prose in narration blocks, each NPC's spoken words only in npc_utterance.spoken_words, any OOC note in an ooc block. Write only what this beat adds; never repeat words already shown.",
+  "speaker_id": "Exact current Campaign Entity or visible non-player participant ID. A named NPC not yet in the Campaign File speaks as anonymous with speaker_name set to what the player calls them."
  }
 }

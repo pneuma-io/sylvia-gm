@@ -37,6 +37,7 @@ fn descriptor_schema() -> &'static Json {
                 "from_state": {"type": "string"},
                 "default": {},
                 "resolve": {"enum": ["entity", "participant", "entity_list"]},
+                "kind": {"type": "string", "minLength": 1},
                 "model_derive": {
                     "oneOf": [
                         {"type": "boolean"},
@@ -80,6 +81,7 @@ pub const PARAMETER_DESCRIPTOR_FIELDS: &[&str] = &[
     "from_state",
     "default",
     "resolve",
+    "kind",
     "model_derive",
     "model_hidden",
     "model_required",
@@ -101,6 +103,7 @@ const TYPED_FIELDS: &[&str] = &[
     "items",
     "from_state",
     "resolve",
+    "kind",
     "model_derive",
     "model_hidden",
     "model_required",

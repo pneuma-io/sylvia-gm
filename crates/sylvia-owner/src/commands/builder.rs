@@ -5,29 +5,11 @@ use crate::commands::params::{params, protocol, store_error, ArtifactId, Later, 
 use crate::dispatch_types::DispatchContext;
 use sylvia_app::campaign_repair_sessions::{RepairEntry, RepairRecord};
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
-use sylvia_domain::session::{BuilderChatRecord, SessionRecord};
-
-/// A session record's reply: its fields in declaration order, enums by value.
-pub(crate) fn session_record_value(record: &SessionRecord) -> Json {
-    let fields = record.fields();
-    let mut value = JsonMap::new();
-    value.insert("session_id".into(), fields.session_id.clone().into());
-    value.insert("campaign_id".into(), fields.campaign_id.clone().into());
-    value.insert("role".into(), fields.role.as_str().into());
-    value.insert("provider_id".into(), fields.provider_id.clone().into());
-    value.insert("model_id".into(), fields.model_id.clone().into());
-    value.insert("status".into(), fields.status.as_str().into());
-    value.insert("parent_session_id".into(), fields.parent_session_id.clone().into());
-    value.insert("selected_skill".into(), fields.selected_skill.clone().into());
-    value.insert("scope".into(), Json::Array(fields.scope.iter().cloned().map(Json::from).collect()));
-    value.insert("reasoning_effort".into(), fields.reasoning_effort.clone().into());
-    value.insert("reasoning_effort_once".into(), fields.reasoning_effort_once.clone().into());
-    Json::Object(value)
-}
+use sylvia_domain::session::BuilderChatRecord;
 
 pub(crate) fn builder_chat_value(chat: &BuilderChatRecord) -> Json {
     let mut value = JsonMap::new();
-    value.insert("session".into(), session_record_value(chat.session()));
+    value.insert("session".into(), crate::owner_json::session_record_value(chat.session()));
     value.insert("display_name".into(), chat.display_name().into());
     value.insert("created_ordinal".into(), chat.created_ordinal().into());
     Json::Object(value)
@@ -288,17 +270,21 @@ pub(crate) async fn handle_ingest_builder_sources(
     Ok(Json::Object(reply))
 }
 
-impl Param for RepairEntry {
+/// Where the player asked for the repair.
+pub(crate) struct EntryPoint(RepairEntry);
+
+impl Param for EntryPoint {
     fn read(value: Option<&Json>, key: &str) -> CodedResult<Self> {
         value
             .and_then(|value| serde_json::from_value(value.clone()).ok())
+            .map(Self)
             .ok_or_else(|| CodedError::rejected(format!("{key} must be a campaign repair entry")))
     }
 }
 
 params! {
     pub(crate) struct StartCampaignRepair {
-        campaign_id: String, operation_id: String, entry: RepairEntry, provider_id: Option<String>,
+        campaign_id: String, operation_id: String, entry: EntryPoint, provider_id: Option<String>,
         model_id: Option<String>,
     }
 }
@@ -317,7 +303,7 @@ pub(crate) async fn handle_start_campaign_repair(
         &ctx.store,
         &ctx.storage_root,
         &p.campaign_id,
-        p.entry,
+        p.entry.0,
         &p.operation_id,
         &provider_id,
         &model_id,

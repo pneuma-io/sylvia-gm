@@ -1,9 +1,7 @@
 //! The campaign library: the campaign rail, rename, archive, trash, restore and purge, exports and
 //! recovery imports, and the reusable library entries.
 
-use super::common::{
-    campaign_plan_payload, campaign_plan_text, domain_failure, model_guidance_value, os_failure,
-};
+use super::common::{campaign_plan_payload, campaign_plan_text, domain_failure, os_failure};
 use crate::commands::params::{
     params, protocol, refused, rejected, resolve_strict, store_error, ArtifactId, Later,
 };
@@ -243,6 +241,12 @@ pub(crate) async fn handle_delete_reusable_library_entry(
             &expected_content_sha256,
             &confirmation,
         ),
+        "lorebook" => sylvia_app::lorebook_library::delete_lorebook(
+            &ctx.storage_root,
+            &artifact_id,
+            &expected_content_sha256,
+            &confirmation,
+        ),
         _ => {
             return Err(refused(
                 "reusable_library_kind_unsupported",
@@ -255,6 +259,28 @@ pub(crate) async fn handle_delete_reusable_library_entry(
     value.insert("artifact_id".into(), artifact_id.into());
     value.insert("deleted".into(), deleted.into());
     Ok(Json::Object(value))
+}
+
+params! {
+    pub(crate) struct SavedLorebook { artifact_id: String, content_sha256: String }
+}
+
+/// One saved lorebook with its entries, for the player to read.
+pub(crate) async fn handle_saved_lorebook(ctx: &DispatchContext, p: SavedLorebook) -> CodedResult<Json> {
+    let storage_root = ctx.storage_root.clone();
+    tokio::task::spawn_blocking(move || {
+        let saved = sylvia_app::lorebook_library::load_lorebook(
+            &storage_root,
+            &p.artifact_id,
+            Some(&p.content_sha256),
+        )?;
+        let mut payload = saved.catalog_payload();
+        payload["entries"] = serde_json::to_value(&saved.lorebook.entries).expect("texts and flags");
+        Ok(payload)
+    })
+    .await
+    .map_err(|error| sylvia_base::CodedError::new("internal_error", error.to_string()))?
+    .map_err(|error: sylvia_domain::DomainError| refused("lorebook_unavailable", error.message()))
 }
 
 /// The reply of the lifecycle commands: the result's fields in declaration order.
@@ -680,54 +706,4 @@ async fn recover_campaign(
     value.insert("archive_sha256".into(), result.archive_sha256.into());
     value.insert("byte_count".into(), result.byte_count.into());
     Ok(Json::Object(value))
-}
-
-fn session_entry_value(entry: &sylvia_store::authority::CampaignSessionIndexEntry) -> Json {
-    let mut value = JsonMap::new();
-    value.insert("session_id".into(), entry.session_id.clone().into());
-    value.insert("role".into(), entry.role.clone().into());
-    value.insert("status".into(), entry.status.clone().into());
-    value.insert("provider_id".into(), entry.provider_id.clone().into());
-    value.insert("model_id".into(), entry.model_id.clone().into());
-    value.insert("selected_skill".into(), entry.selected_skill.clone().into());
-    value.insert(
-        "model_guidance".into(),
-        entry.model_guidance.as_ref().map_or(Json::Null, model_guidance_value),
-    );
-    Json::Object(value)
-}
-
-/// A campaign rail entry: its fields in declaration order.
-pub(super) fn campaign_entry_value(entry: &sylvia_store::authority::CampaignIndexEntry) -> Json {
-    let mut value = JsonMap::new();
-    value.insert("campaign_id".into(), entry.campaign_id.clone().into());
-    value.insert("display_name".into(), entry.display_name.clone().into());
-    value.insert("lifecycle".into(), entry.lifecycle.clone().into());
-    value.insert("writer".into(), entry.writer.clone().into());
-    value.insert("revision".into(), entry.revision.into());
-    value.insert("ruleset_summary".into(), entry.ruleset_summary.clone().into());
-    value.insert("package_summary".into(), entry.package_summary.clone().into());
-    value.insert("package_count".into(), entry.package_count.into());
-    value.insert("playable".into(), entry.playable.into());
-    value.insert("availability".into(), entry.availability.clone().into());
-    value.insert("ruleset_id".into(), entry.ruleset_id.clone().into());
-    value.insert("ruleset_label".into(), entry.ruleset_label.clone().into());
-    value.insert("campaign_setting_id".into(), entry.campaign_setting_id.clone().into());
-    value.insert("campaign_setting_label".into(), entry.campaign_setting_label.clone().into());
-    value.insert("session_activity_ordinal".into(), entry.session_activity_ordinal.into());
-    value.insert("turn_id".into(), entry.turn_id.clone().into());
-    value.insert("turn_status".into(), entry.turn_status.clone().into());
-    value.insert("session_id".into(), entry.session_id.clone().into());
-    value.insert("session_status".into(), entry.session_status.clone().into());
-    value.insert("provider_id".into(), entry.provider_id.clone().into());
-    value.insert("model_id".into(), entry.model_id.clone().into());
-    value.insert("sessions".into(), Json::Array(entry.sessions.iter().map(session_entry_value).collect()));
-    Json::Object(value)
-}
-
-/// The campaign rail.
-pub(crate) async fn handle_campaign_index(ctx: &DispatchContext) -> CodedResult<Json> {
-    let _operation = crate::commands::operation(ctx)?;
-    let entries = ctx.store.call(|store| store.campaign_index_entries()).await.map_err(store_error)?;
-    Ok(Json::Array(entries.iter().map(campaign_entry_value).collect()))
 }

@@ -52,6 +52,10 @@ pub fn campaign_preparation_message(boundary: &ModelDecisionBoundary) -> JsonMap
 }
 
 /// One GM-owned decision, without fabricated player speech.
+///
+/// Each actor's state is sent once, in `eligible_actors` (the instruction asks the GM to choose
+/// which eligible actor acts). The top-level `actor_state` is sent only when no eligible actor
+/// already carries that actor's same state.
 pub fn gm_decision_control_message(boundary: &ModelDecisionBoundary) -> JsonMap {
     let eligible: Vec<Json> = boundary
         .eligible_actors
@@ -60,7 +64,12 @@ pub fn gm_decision_control_message(boundary: &ModelDecisionBoundary) -> JsonMap 
             json!({"actor_id": actor.actor_id, "actor_name": actor.actor_name, "actor_state": actor.actor_state})
         })
         .collect();
-    let data = json!({
+    let carried = crate::context_ledger::sends_once()
+        && boundary.eligible_actors.iter().any(|actor| {
+            boundary.actor_id.as_deref() == Some(actor.actor_id.as_str())
+                && actor.actor_state == boundary.actor_state
+        });
+    let mut data = json!({
         "decision_owner": boundary.owner.as_str(),
         "actor_id": text_or_null(boundary.actor_id.as_deref()),
         "actor_name": text_or_null(boundary.actor_name.as_deref()),
@@ -70,6 +79,11 @@ pub fn gm_decision_control_message(boundary: &ModelDecisionBoundary) -> JsonMap 
         "eligible_actors": eligible,
         "campaign_revision": boundary.campaign_revision,
     });
+    if carried {
+        if let Some(data) = data.as_object_mut() {
+            data.shift_remove("actor_state");
+        }
+    }
     control("gm_decision", &compact(&data))
 }
 

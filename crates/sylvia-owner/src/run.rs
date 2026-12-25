@@ -42,11 +42,14 @@ fn is_display_read(method: Method) -> bool {
         Method::DisplaySnapshot
             | Method::PlayerProjection
             | Method::PlayerProjectionPage
+            | Method::PlayerProjectionUpdate
             | Method::CampaignPanels
+            | Method::CampaignPortraits
     )
 }
 
-/// Commands that may wait on a model: each runs as its own task and answers when it finishes.
+/// Commands that may wait on a model, and the portrait image read (one file, off the loop): each
+/// runs as its own task and answers when it finishes.
 fn is_worker(method: Method) -> bool {
     matches!(
         method,
@@ -57,6 +60,7 @@ fn is_worker(method: Method) -> bool {
             | Method::StartReadyCampaign
             | Method::CustomizeReadyCampaign
             | Method::SendCharacterChatMessage
+            | Method::PortraitImage
     )
 }
 
@@ -76,7 +80,10 @@ fn answered_unconfirmed(method: Method) -> bool {
             | Method::DisplaySnapshot
             | Method::PlayerProjection
             | Method::PlayerProjectionPage
+            | Method::PlayerProjectionUpdate
             | Method::CampaignPanels
+            | Method::CampaignPortraits
+            | Method::PortraitImage
             | Method::CancelDisplayLoad
             | Method::RecordLocalFault
     )
@@ -369,6 +376,7 @@ fn warm_package_runtimes(
     store: &sylvia_store::StoreHandle,
     bundled: &Arc<sylvia_app::bundled_packages::BundledPackages>,
 ) {
+    use sylvia_app::package_runtime::WarmupPriority;
     use sylvia_app::runtime_warmup::{read_runtime, runtimes_to_warm, warm};
     let (store, bundled) = (store.clone(), Arc::clone(bundled));
     tokio::spawn(async move {
@@ -384,10 +392,33 @@ fn warm_package_runtimes(
         }
         if !runtimes.is_empty() {
             let _ = std::thread::Builder::new().name("runtime-warmup".into()).spawn(move || {
-                crate::background_priority::lower_current_thread();
-                warm(&runtimes);
+                let priority = crate::background_priority::lower_current_thread()
+                    .map(|lowered| Arc::new(lowered) as Arc<dyn WarmupPriority>);
+                warm(&runtimes, priority.as_ref());
             });
         }
+    });
+}
+
+impl sylvia_app::package_runtime::WarmupPriority for crate::background_priority::Lowered {
+    fn raise(&self) -> bool {
+        crate::background_priority::Lowered::raise(self)
+    }
+
+    fn lower(&self) {
+        crate::background_priority::Lowered::lower(self);
+    }
+}
+
+/// After `ready`, read the bundled Rulesets, Setting and Plans New Campaign lists, so the
+/// Interview's first catalog doesn't wait for them. Pure reads into the bundle's own caches, on an
+/// idle-priority thread of their own, with no store work; a catalog asked for meanwhile reads them
+/// itself and replies the same.
+fn warm_bundled_content(bundled: &Arc<sylvia_app::bundled_packages::BundledPackages>) {
+    let bundled = Arc::clone(bundled);
+    let _ = std::thread::Builder::new().name("bundled-content-warmup".into()).spawn(move || {
+        crate::background_priority::lower_current_thread();
+        let _ = bundled.bundled_campaign_content_catalog();
     });
 }
 
@@ -426,6 +457,14 @@ async fn serve(
                         .get("database_path")
                         .and_then(Json::as_str)
                         .and_then(|text| resolve_database_path(Path::new(text)));
+                    // Saved data a newer Sylvia GM wrote is refused by the store's identity
+                    // check; say that, so the player updates instead of suspecting damage.
+                    if database.as_deref().is_some_and(sylvia_store::saved_data_is_newer) {
+                        let code = crate::startup_refusal::SAVED_DATA_NEWER_VERSION;
+                        replies.send(crate::startup_refusal::newer_version_reply());
+                        eprintln!("Sylvia GM owner startup refused: {code}");
+                        return EXIT_STARTUP_FAILED;
+                    }
                     if let Some((code, filesystem)) =
                         database.and_then(|database| crate::startup_refusal::for_database(&database))
                     {
@@ -443,6 +482,11 @@ async fn serve(
     let Launched { context, response_hex, store_thread, installation, startup, opened } = launched;
     let diagnostics = Arc::new(LocalDiagnostics::new(&context.storage_root));
     diagnostics.record_startup_step("startup_open_store", opened);
+    // A provider's coded warnings, such as a tool result Claude Code would not show the GM.
+    let warned = Arc::clone(&diagnostics);
+    sylvia_provider::log::set_warning_sink(Arc::new(move |code: &str| {
+        warned.record("provider_warning", Fields { error_code: Some(code), ..Fields::default() });
+    }));
     let owner = Arc::new(Owner {
         diagnostics,
         context,
@@ -552,8 +596,11 @@ async fn serve(
     ready.insert("type".into(), Json::String("ready".into()));
     ready.insert("response_hex".into(), Json::String(response_hex));
     owner.diagnostics.record_startup_step("startup_total", launching.elapsed());
+    // Before any command can parse: the bundled SRD runtime's hash from the compiled-in pin.
+    crate::preinstall::trust_pinned_srd_runtime(crate::preinstall::srd_pin().as_ref());
     replies.send(Json::Object(ready));
     warm_package_runtimes(&owner.context.store, &owner.context.bundled);
+    warm_bundled_content(&owner.context.bundled);
 
     let display_reads = {
         let written = replies.clone();

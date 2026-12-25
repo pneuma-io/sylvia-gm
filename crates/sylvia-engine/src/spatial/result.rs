@@ -148,7 +148,12 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialRes
     let Some(kind) = payload.get("kind").and_then(Json::as_str).and_then(QueryKind::parse) else {
         return reject("Spatial result kind is invalid", code, "$.kind");
     };
-    let expected: Vec<&str> = PROVENANCE.iter().chain(result_keys(kind)).copied().collect();
+    let mut expected: Vec<&str> = PROVENANCE.iter().chain(result_keys(kind)).copied().collect();
+    // A body_proximity query that asked for `points` carries them too.
+    let points = kind == QueryKind::BodyProximity && payload.contains_key("exit_point");
+    if points {
+        expected.extend(["entry_point", "exit_point"]);
+    }
     let root = Json::Object(payload.clone());
     let item = object(&root, &expected, code, "$")?;
     if item["map_id"].as_str() != Some(scene.map_id.as_str()) {
@@ -309,6 +314,23 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialRes
                     "minimum_distance",
                     number(&item["minimum_distance"], Some(0.0), code, "$.minimum_distance")?,
                 );
+                if points {
+                    for name in ["entry_point", "exit_point"] {
+                        let path = format!("$.{name}");
+                        let value = &item[name];
+                        if hit {
+                            let point = coordinate(value, 3, code, &path)?;
+                            if !bounds.inside(&floats(&point)) {
+                                return reject("Proximity point is outside map bounds", code, path);
+                            }
+                            put(name, json!(point));
+                        } else if value.is_null() {
+                            put(name, Json::Null);
+                        } else {
+                            return reject("Missed proximity point must be null", code, path);
+                        }
+                    }
+                }
             } else {
                 for name in ["starts_inside", "ends_inside"] {
                     let flag = boolean(&item[name], code, &format!("$.{name}"))?;

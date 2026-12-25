@@ -129,3 +129,68 @@ fn the_shipped_spell_catalogue_names_the_lite_version_that_ships_it() {
     .unwrap();
     assert_eq!(catalogue["variant_version"], row["version"]);
 }
+
+/// On a player character's turn, while the player's intent is pending, the GM is offered only
+/// tools whose `model_behavior` resolves, supports or leaves pending that intent. A tool the player
+/// can use on their own turn must carry one, or the GM can never carry out the player's request:
+/// a tool with player controls, a tool the record offers only on a turn (`combat.phase` is
+/// `turn_active`) that takes the acting creature and isn't only a monster's, and the class
+/// features, actions and steps named below.
+#[test]
+fn every_tool_a_player_uses_on_their_turn_is_offered_on_it() {
+    let tools = runtime_tools();
+    let record = record();
+    let behavior = |name: &str| {
+        let declared = &tools[name]["metadata"]["model_behavior"];
+        declared.get("kind").unwrap_or(declared).as_str().unwrap_or("").to_owned()
+    };
+    let offered = |name: &str| {
+        matches!(
+            behavior(name).as_str(),
+            "resolves_player_intent"
+                | "supports_player_intent"
+                | "leaves_player_intent_pending"
+                | "required_ruleset_decision"
+        )
+    };
+    let mut players: Vec<String> = [
+        "use_srd_second_wind",
+        "use_srd_rage",
+        "use_srd_lay_on_hands",
+        "use_srd_action_surge",
+        "use_monk_wholeness_of_body",
+        "use_srd_dragon_breath",
+        "stabilize_character",
+        "stabilize_srd_creature",
+        "escape_srd_web",
+        "escape_srd_nonmagical_restraint",
+        "shake_srd_sleeping_creature",
+        "attack_srd_altered_natural_weapon",
+        "attack_srd_transformed_form",
+        "continue_srd_spell_cast",
+        "change_srd_equipment",
+        "end_concentration",
+        "dismiss_srd_spell",
+        "command_srd_summoned_creature",
+        "traverse_srd_tree_stride",
+        "begin_srd_after_hit_smite",
+        "take_srd_short_rest_hit_die",
+    ]
+    .map(str::to_owned)
+    .to_vec();
+    for tool in record["tools"].as_array().unwrap() {
+        let name = tool["name"].as_str().unwrap();
+        let predicates = tool["state_predicates"].as_array().cloned().unwrap_or_default();
+        let says = |key: &str, value: &str| {
+            predicates.iter().any(|p| p["key"] == key && p["equals"] == value && p["negated"] != true)
+        };
+        let on_a_turn = says("combat.phase", "turn_active")
+            && !says("combat.active_actor_kind", "monster")
+            && tool["input_schema"]["properties"].get("actor").is_some();
+        if tools[name]["metadata"].get("player_controls").is_some() || on_a_turn {
+            players.push(name.to_owned());
+        }
+    }
+    let missing: Vec<&String> = players.iter().filter(|name| !offered(name)).collect();
+    assert!(missing.is_empty(), "no player-intent model_behavior: {missing:?}");
+}

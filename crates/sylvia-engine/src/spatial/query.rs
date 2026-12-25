@@ -40,7 +40,7 @@ impl QueryKind {
                 "origin",
             ],
             Self::BodyProximity => {
-                &["kind", "map_id", "moving_entity_id", "fixed_entity_id", "destination", "radius"]
+                &["kind", "map_id", "moving_entity_id", "fixed_entity_id", "destination", "radius", "points"]
             }
             Self::Sweep => &[
                 "kind",
@@ -92,7 +92,8 @@ impl QueryKind {
             Self::Exposure => &["metadata_filter"],
             Self::Sweep => &["metadata_filter", "exclude_entity_ids"],
             Self::Placement => &["containing_zone_id", "reference_face"],
-            Self::Ray | Self::CrossedZones | Self::Area | Self::BodyProximity => &[],
+            Self::BodyProximity => &["points"],
+            Self::Ray | Self::CrossedZones | Self::Area => &[],
         }
     }
 }
@@ -295,6 +296,12 @@ fn exclusions(value: &Json, active: &[String], message: &'static str) -> Admit<V
     Ok(names)
 }
 
+/// An effect's area against one admitted scene, admitted and normalized as a query's area is:
+/// a sphere, cone, prism, box or cylinder inside the map; `None` for any other value.
+pub fn admit_effect_area(scene: &AdmittedSpatialScene, value: &Json) -> Option<Json> {
+    area_shape(value, &scene_bounds(scene.payload()), QUERY_INVALID, "$.area").ok()
+}
+
 /// Validates a bounded query against one admitted scene.
 pub fn admit_spatial_query(
     scene: &AdmittedSpatialScene,
@@ -456,6 +463,10 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialQue
             }
             if kind == QueryKind::BodyProximity {
                 put("radius", number(&item["radius"], Some(0.0), code, "$.radius")?);
+                // `points: true` asks for the entry and exit points as well; false is the default.
+                if item.contains_key("points") && boolean(&item["points"], code, "$.points")? {
+                    put("points", json!(true));
+                }
             } else {
                 if names[0] == names[1] {
                     return reject("Overlap requires two distinct entities", code, "$");

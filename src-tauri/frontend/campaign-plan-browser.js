@@ -44,7 +44,7 @@
 
   /** @param {CampaignPlan} plan */
   function characterLabel(plan) {
-    if (plan.starting_party?.player_character?.mode !== 'fixed') return 'Compatible character';
+    if (plan.starting_party?.player_character?.mode !== 'fixed') return 'Your own character';
     return plan.browsing?.protagonist ? `Play as ${plan.browsing.protagonist}` : 'Fixed protagonist';
   }
 
