@@ -78713,25 +78713,31 @@ tools:
       type: integer
   walk_srd_flight_leg:
     description: One leg of a turned creature's run, by the ordinary rules of movement. Refused when a rule
-      stops it or its way round others brings a Frightened creature nearer to the threat. Exports _flight_walked,
+      stops it or its way round others brings a Frightened creature nearer to the threat; both are known
+      before it sets out, so no blow struck on the way is taken back. Exports _flight_walked,
       the feet it went, _flight_here, where it is, and _flight_arrived, whether it may go on from there.
     effects:
-    - call: move_srd_scene_creature
-      params:
-        actor_state: '{_target_state_id}'
-        destination: '{destination}'
-        mode: '{mode}'
-      export_context:
-        _flight_walked: _scene_movement_distance
-        _flight_here: _scene_actor_position
-        _flight_points: _detour_walk_points
     - condition: '''frightened'' in target_state.conditions'
       on_true:
+      - call: plan_srd_creature_space_route
+        params:
+          actor_state: '{_target_state_id}'
+          destination: '{destination}'
+        export_context:
+          _flight_route: _detour_route
+      - call: qualify_srd_creature_space_route
+        params:
+          actor_state: '{_target_state_id}'
+          destination: '{destination}'
+          mode: '{mode}'
+        export_context:
+          _flight_route: _detour_route
+        condition: len(_flight_route.points) > 2
       - set:
           field: _flight_from
-          value: _flight_points[0]
+          value: _flight_route.points[0]
       - for_each:
-          collection: _flight_points
+          collection: _flight_route.points
           as: _flight_point
           do:
           - require:
@@ -78741,6 +78747,14 @@ tools:
           - set:
               field: _flight_from
               value: _flight_point
+    - call: move_srd_scene_creature
+      params:
+        actor_state: '{_target_state_id}'
+        destination: '{destination}'
+        mode: '{mode}'
+      export_context:
+        _flight_walked: _scene_movement_distance
+        _flight_here: _scene_actor_position
     - call: read_srd_turner
       params:
         target_state: '{_target_state_id}'
