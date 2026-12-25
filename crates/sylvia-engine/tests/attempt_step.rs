@@ -2,8 +2,9 @@
 //! refuses one, nothing they did stands and its `on_refusal` steps run instead.
 
 use serde_json::{json, Value as Json};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use sylvia_engine::exec::context::NestedMode;
+use sylvia_engine::exec::spending::{Ledger, TurnHolder};
 use sylvia_engine::exec::tool::ExecParameter;
 use sylvia_engine::exec::{execute_tool, Combat, ExecTool, MemoryStateBridge, ToolHost};
 use sylvia_engine::expr::value::{Dict, Value};
@@ -15,6 +16,7 @@ const NAMESPACE: &str = "attempt-test";
 
 struct Host {
     tools: HashMap<String, ExecTool>,
+    ledger: Ledger,
     nothing: Value,
 }
 
@@ -27,6 +29,9 @@ impl ToolHost for Host {
     }
     fn definitions(&self) -> &Value {
         &self.nothing
+    }
+    fn ledger(&self) -> Option<&Ledger> {
+        Some(&self.ledger)
     }
 }
 
@@ -56,7 +61,7 @@ fn scene(revision: u32, x: f64) -> Json {
 
 fn state() -> Json {
     json!({
-        "state": {"bell": 0, "scene": scene(0, 2.5), "scene_ahead": scene(1, 8.5)},
+        "state": {"bell": 0, "names": ["one", "two"], "scene": scene(0, 2.5), "scene_ahead": scene(1, 8.5)},
         "entities": {"runner": {"name": "Runner", "stamina": 5, "marks": ["old"]}},
         "combat": {"round": 1},
     })
@@ -74,11 +79,11 @@ fn tool(name: &str, effects: Json) -> ExecTool {
     }
 }
 
-/// A required input that is a whole number.
-fn whole_number(name: &str) -> ExecParameter {
+/// A required input of a kind.
+fn input(name: &str, kind: &str) -> ExecParameter {
     ExecParameter {
         name: Value::str(name),
-        kind: Value::str("integer"),
+        kind: Value::str(kind),
         resolve: Value::None,
         required: Value::Bool(true),
         default: Value::None,
@@ -92,8 +97,8 @@ fn whole_number(name: &str) -> ExecParameter {
     }
 }
 
-/// Runs `effects` with rules to call that refuse, roll or take a number; the error, if any, and the
-/// bridge after it.
+/// Runs `effects` with rules to call that refuse, roll, take a number, cost stamina, begin a turn or
+/// can't tell whether they may run; the error, if any, and the bridge after it.
 fn run(effects: Json) -> (Option<String>, MemoryStateBridge) {
     run_as(effects, &ExecutionBudget::default())
 }
@@ -108,12 +113,33 @@ fn run_as(effects: Json, budget: &ExecutionBudget) -> (Option<String>, MemorySta
         {"dice": {"expression": "1d6"}, "store_as": "_die"},
     ]);
     let mut counts = tool("counts", json!([{"set": {"field": "state.bell", "value": "steps"}}]));
-    counts.parameters = vec![whole_number("steps")];
+    counts.parameters = vec![input("steps", "integer")];
+    let ring = json!([{"set": {"field": "state.bell", "value": "state.bell + 1"}}]);
+    let mut costs = tool("costs", ring.clone());
+    costs.parameters = vec![input("who", "string")];
+    costs.spends = serde_json::from_value(json!([{"resource": "stamina", "amount": 1, "holder": "who"}]))
+        .expect("a cost");
+    let mut dawn = tool("dawn", ring.clone());
+    dawn.parameters = vec![input("who", "string")];
+    let mut doubtful = tool("doubtful", ring);
+    doubtful.pre_conditions = Value::from_json(&json!([
+        {"condition": "false", "error": "The gate is shut."},
+        {"condition": "1 // 0 == 1", "error": "Nobody can tell."},
+    ]));
+    let stamina = json!({"stamina": {"label": "Stamina", "kind": "runner", "field": "stamina"}});
+    let ledger = Ledger {
+        resources: serde_json::from_value(stamina).expect("a resource"),
+        turn_start: BTreeMap::from([("dawn".into(), TurnHolder { holder: "who".into(), kind: None })]),
+        fight_end: Vec::new(),
+    };
+    let rules = [tool("main", effects), tool("refuses", refuses), tool("rolls", rolls)];
     let host = Host {
-        tools: [tool("main", effects), tool("refuses", refuses), tool("rolls", rolls), counts]
+        tools: rules
             .into_iter()
+            .chain([counts, costs, dawn, doubtful])
             .map(|tool| (tool.name.clone(), tool))
             .collect(),
+        ledger,
         nothing: Value::None,
     };
     let roots = state();
@@ -230,8 +256,8 @@ fn the_map_goes_back_and_answers_as_it_did() {
     let changed = changed(&bridge);
     assert_eq!(changed["state"]["told"], json!(true));
     assert_eq!(changed["state"]["scene"], scene(0, 2.5), "the runner never left");
-    let proved: Vec<&Json> = bridge.spatial().evidence().iter().map(|row| &row["operation"]).collect();
-    assert_eq!(proved, [&json!("sweep")], "nothing proves a step that was taken back");
+    let asked: Vec<&Json> = bridge.spatial().evidence().iter().map(|row| &row["operation"]).collect();
+    assert_eq!(asked, [&json!("sweep"), &json!("sweep")], "the question asked inside stays on record");
 }
 
 #[test]
@@ -258,6 +284,70 @@ fn a_mistake_in_the_ruleset_still_fails_the_action() {
     assert!(missing.contains("nothing_by_this_name"), "{missing}");
     let wrong = attempt(json!({"call": "counts", "params": {"steps": "many"}}));
     assert!(wrong.contains("Parameter validation failed"), "{wrong}");
+    // One condition says no, and nobody can tell what the other says.
+    let doubtful = attempt(json!({"call": "doubtful"}));
+    assert!(doubtful.contains("Pre-condition evaluation error"), "{doubtful}");
+    let outside = run(json!([{"call": "doubtful"}])).0.expect("it refuses");
+    assert_eq!(outside, "The gate is shut.", "outside an attempt it is told as before");
+}
+
+/// A rule called from another never pays its own cost, in an attempt or out of one.
+#[test]
+fn a_called_rules_cost_is_not_paid() {
+    for (ending, bell) in [(json!({"set": {"field": "_way", "value": "1"}}), 1), (refusal(), 0)] {
+        let call = json!({"call": "costs", "params": {"who": "'runner'"}});
+        let (error, bridge) = run(json!([
+            {"attempt": {"do": [call, ending]}},
+            {"set": {"field": "state.told", "value": "state.bell"}},
+        ]));
+        assert_eq!(error, None);
+        let changed = changed(&bridge);
+        assert_eq!(changed["state"]["told"], json!(bell));
+        assert!(!changed.contains_key("entities"), "the runner's stamina is as it was: {changed:?}");
+    }
+}
+
+/// A turn begins for good, and what comes back with it can't be looked at first.
+#[test]
+fn no_turn_begins_inside() {
+    let (error, bridge) =
+        run(json!([{"attempt": {"do": [{"call": "dawn", "params": {"who": "'runner'"}}]}}]));
+    assert!(error.is_some_and(|error| error.contains("unavailable inside an attempt")));
+    assert!(changed(&bridge).is_empty());
+}
+
+#[test]
+fn a_list_that_grew_inside_is_as_long_as_it_was() {
+    let more = json!({"list_push": {"list": "_rows", "value": "'more'"}});
+    let (error, bridge) = run(json!([
+        {"set": {"field": "_rows", "value": "state.names"}},
+        {"for_each": {"collection": "_rows", "as": "_row", "do": [
+            {"attempt": {"do": [more, refusal()]}},
+            {"set": {"field": "state.bell", "value": "state.bell + 1"}},
+        ]}},
+    ]));
+    assert_eq!(error, None);
+    assert_eq!(changed(&bridge)["state"]["bell"], json!(2), "one for each name there was");
+}
+
+#[test]
+fn an_attempt_inside_another_leaves_its_limits_on() {
+    let inner = |on_refusal: Json| json!({"attempt": {"do": [refusal()], "on_refusal": [on_refusal]}});
+    let told = json!({"set": {"field": "state.told", "value": "'inner'"}});
+    let (error, bridge) = run(json!([{"attempt": {"do": [inner(told.clone())]}}]));
+    assert_eq!(error, None);
+    assert_eq!(changed(&bridge)["state"]["told"], json!("inner"), "only the inner one was refused");
+    let (error, bridge) = run(json!([{"attempt": {"do": [inner(told.clone()), refusal()]}}]));
+    assert_eq!(error, None);
+    assert!(changed(&bridge).is_empty(), "the outer one takes back both");
+
+    let rolls = json!({"call": "rolls"});
+    for steps in [json!([inner(told), rolls]), json!([inner(rolls.clone())])] {
+        let budget = ExecutionBudget::default();
+        let (error, _) = run_as(json!([{"attempt": {"do": steps}}]), &budget);
+        assert!(error.is_some_and(|error| error.contains("unavailable inside an attempt")));
+        assert!(!budget.attempting.get(), "a mistake ends the limits too");
+    }
 }
 
 /// Otherwise a refused try could be rolled again, and a blow struck on the way would be taken back.

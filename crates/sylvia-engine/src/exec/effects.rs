@@ -383,9 +383,7 @@ fn handle_attempt(
 ) -> Result<(), ExecError> {
     let map = body_dict(body, "attempt", "body must be a dict")?;
     let steps = |name: &str| map.get(name).cloned().unwrap_or_else(|| Value::list(Vec::new()));
-    let Some(held) = ctx.hold() else {
-        return Err(ExecError::effect("attempt", "This run can't take a step back"));
-    };
+    let held = ctx.hold();
     let around = ctx.budget.attempting.replace(true);
     let done = execute_effects(&steps("do"), ctx, host);
     ctx.budget.attempting.set(around);

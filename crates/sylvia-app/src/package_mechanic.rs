@@ -937,10 +937,10 @@ impl StateBridge for PlayerViewBridge {
         Ok(Value::from_json(&result))
     }
 
-    fn hold(&self) -> Option<Held> {
-        let mut held = self.inner.hold()?;
+    fn hold(&self) -> Held {
+        let mut held = self.inner.hold();
         held.shown_combat = Some(self.combat.clone());
-        Some(held)
+        held
     }
 
     fn put_back(&mut self, mut held: Held) {
@@ -1864,7 +1864,7 @@ mod tests {
         };
 
         let first = clear_way(&mut view);
-        let held = view.hold().expect("it can go back");
+        let held = view.hold();
         view.spatial_mutation("state.scene", &step(8.5)).expect("a step");
         view.combat_mut().insert("round".into(), Value::Int(7));
         assert_ne!(clear_way(&mut view), first, "the step counts until it is taken back");
