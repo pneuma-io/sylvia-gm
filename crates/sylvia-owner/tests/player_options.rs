@@ -451,7 +451,7 @@ fn bay_source() -> String {
         "  guard:
     parameters:
     - {name: creature, type: entity_id, source: choice, resolve: entity, kind: rower}
-    - {name: shown, type: array, items: {type: string}, required: false, default: []}
+    - {name: shown, type: array, items: {type: string}, required: false, default: [], source: choice}
     pre_conditions: []
     effects:
     - set: {field: _guard, value: 10 + creature.rank}
@@ -461,11 +461,9 @@ fn bay_source() -> String {
       - list_push: {list: _lasting, value: {label: \"'Steady'\", left: creature.nerve}}
     - for_each:
         collection: shown
-        as: _other
+        as: _one
         do:
-        - condition: _other != _creature_id
-          on_true:
-          - list_push: {list: _beside, value: _other}
+        - list_push: {list: _in_the_bay, value: _one}
     narrative: {}
   raise:
     parameters:
@@ -497,11 +495,11 @@ fn bay_source() -> String {
             from: found._lasting
             text: value.label
             ends: \"'{value.left} strokes left'\"
-          beside:
-            label: Beside
+          in_the_bay:
+            label: In the bay
             for: creatures
             worked_out_by: work_out_guard
-            from: found._beside
+            from: found._in_the_bay
             text: value
           raised:
             label: Raised
@@ -588,11 +586,12 @@ fn a_panel_shows_lines_for_each_creature_the_player_is_shown() {
         assert!(lines["ann"].get("drills").is_some(), "a character keeps its own groups");
         assert_eq!(lines["bo"]["guard"], guard(11));
         assert_eq!(lines["bo"].get("lasting"), None);
-        let beside = json!({"label": "Beside", "creatures": true,
-                            "rows": [{"text": "ann", "marked": false}, {"text": "bo", "marked": false}]});
+        let row = |name: &str| json!({"text": name, "marked": false});
+        let in_the_bay = json!({"label": "In the bay", "creatures": true,
+                                "rows": [row("ann"), row("bo"), row("raider")]});
         assert_eq!(
             lines["raider"],
-            json!({"guard": guard(16), "lasting": steady("3 strokes left"), "beside": beside}),
+            json!({"guard": guard(16), "lasting": steady("3 strokes left"), "in_the_bay": in_the_bay}),
             "a procedure is told who else is shown, and the hidden one isn't among them"
         );
         assert_eq!(lines.get("lurker"), None, "{lines:#}");
