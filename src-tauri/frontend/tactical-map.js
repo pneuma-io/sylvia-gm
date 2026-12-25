@@ -1239,7 +1239,7 @@
     return bodies
       .filter((body) => body.dead || creatureDownText(body.id))
       .map((body) => {
-        const [x, y] = [body.x + body.half - 1, body.y + body.half - 5];
+        const [x, y] = [body.x + body.half * 0.9, body.y + body.half * 0.66];
         const beneath = bodies.some(
           (other) =>
             other !== body &&
@@ -1250,7 +1250,7 @@
         return (
           `<svg class="map-body-mark${beneath ? ' beneath' : ''}" data-body-mark="${kind}" ` +
           `data-mark-of="${escapeHtml(body.id)}" viewBox="0 0 16 16" aria-hidden="true" ` +
-          `style="left:${x}px;top:${y}px">${BODY_MARKS[kind]}</svg>`
+          `style="left:${x}px;top:${y}px;--mark-size:${(body.half * 2) / 3}px">${BODY_MARKS[kind]}</svg>`
         );
       })
       .join('');

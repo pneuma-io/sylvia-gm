@@ -12068,17 +12068,23 @@ dialog.app-dialog .tutorial-entry {
 .tactical-entity[data-down] > .map-token-facing {
   display: none;
 }
+/* A third of its figure, and never too small on the screen to make out, however far out the map is. */
 .map-body-mark {
+  --mark-least: 12px;
   position: absolute;
   z-index: 9;
+  width: max(var(--mark-size), calc(var(--mark-least) / var(--tactical-zoom, 1)));
+  aspect-ratio: 1;
   transform: translate(-50%, -50%);
-  width: 16px;
-  height: 16px;
+  box-sizing: border-box;
   border: 1px solid var(--text-bright);
-  border-radius: 4px;
+  border-radius: 25%;
   background: #000;
   color: var(--text-bright);
   pointer-events: none;
+}
+.map-body-mark[data-body-mark='down'] {
+  --mark-least: 16px;
 }
 .map-body-mark.beneath {
   z-index: 5;

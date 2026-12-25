@@ -147,22 +147,29 @@ test('a dead creature can be told and a living one picked where they stand close
     people.standing = ['Standing', { creature_kind: 'character' }, [0, 20, 0]];
     const { page, errors, map } = await open(browser, fight(people));
     await map.locator('[data-tactical-entity="standing"]').scrollIntoViewIfNeeded();
-    if (shots) await map.screenshot({ path: path.join(shots, 'dead-crowd.png') });
-    // What the page draws on top at the middle and near the corners of each mark, once marks can be pointed at.
-    const over = await map.evaluate((panel) => {
+    // What the page draws on top at the middle and near the corners of each mark, once marks can be pointed at,
+    // and how wide the mark is on the screen.
+    const marks = () => map.evaluate((panel) => {
       const style = document.createElement('style');
       style.textContent = '.map-body-mark, .map-name-label { pointer-events: auto !important }';
       document.head.append(style);
       const found = Object.fromEntries(['hero', 'beaten'].map((id) => {
         const mark = panel.querySelector(`[data-mark-of="${id}"]`);
         const box = mark.getBoundingClientRect();
-        return [id, [[0.5, 0.5], [0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]].every(([x, y]) =>
-          mark.contains(document.elementFromPoint(box.left + box.width * x, box.top + box.height * y)))];
+        const clear = [[0.5, 0.5], [0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]].every(([x, y]) =>
+          mark.contains(document.elementFromPoint(box.left + box.width * x, box.top + box.height * y)));
+        return [id, { clear, seen: box.width > 11, strength: getComputedStyle(mark).opacity }];
       }));
       style.remove();
       return found;
     });
-    assert.deepEqual(over, { hero: true, beaten: true });
+    const whole = { clear: true, seen: true, strength: '1' };
+    assert.deepEqual(await marks(), { hero: whole, beaten: whole });
+    if (shots) await map.screenshot({ path: path.join(shots, 'dead-crowd.png') });
+    for (const _ of [1, 2]) await map.locator('[data-tactical-zoom="out"]').click();
+    assert.deepEqual(await marks(), { hero: whole, beaten: whole });
+    if (shots) await map.screenshot({ path: path.join(shots, 'dead-crowd-far.png') });
+    for (const _ of [1, 2]) await map.locator('[data-tactical-zoom="in"]').click();
 
     // The living one is on top, and stays there once the dead one had the pointer or the keyboard.
     const picked = async () => map.evaluate((panel) => {
