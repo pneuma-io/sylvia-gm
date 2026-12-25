@@ -34,6 +34,7 @@
     'resolve_mechanics_choice',
     'retryable_interruption',
     'session_history_page',
+    'set_mechanics_choice_aside',
     'snapshot',
     'submit_session_input',
   ];
