@@ -31,6 +31,7 @@ use sylvia_engine::exec::{
 use sylvia_engine::expr::value::{Dict, Value};
 use sylvia_engine::expr::ExecutionBudget;
 use sylvia_engine::ruleset::action_guarantees::ActionGuarantees;
+use sylvia_engine::ruleset::character_features::Feature;
 use sylvia_engine::ruleset::expression_names::{roots_read, step_names, tool_names};
 use sylvia_engine::ruleset::runtime_tables::RuntimeTables;
 
@@ -1380,8 +1381,19 @@ impl PlayerActionChecker {
 
     /// The features `character` has and can use, by id; none when the Ruleset can't work it out.
     pub fn features_held(&self, character: &str, seen: &Seen) -> BTreeSet<String> {
+        self.held(character, seen, |feature| feature.used.is_some())
+    }
+
+    /// Whether `character` has a feature that answers at `moment` with `change`; not when the Ruleset
+    /// can't work it out.
+    pub fn has_answer(&self, character: &str, seen: &Seen, moment: &str, change: &str) -> bool {
+        !self.held(character, seen, |feature| feature.answers_with(moment, change)).is_empty()
+    }
+
+    fn held(&self, character: &str, seen: &Seen, kind: impl Fn(&Feature) -> bool) -> BTreeSet<String> {
+        let (host, tool) = (self.0.host(), &self.0.tool_name);
         let held = |mut bridge| {
-            sylvia_engine::exec::features_held::held(&*self.0.host(), &mut bridge, character).ok()
+            sylvia_engine::exec::features_held::held(&*host, &mut bridge, tool, character, kind).ok()
         };
         seen.bridge(&self.0.package_id).ok().and_then(held).unwrap_or_default()
     }

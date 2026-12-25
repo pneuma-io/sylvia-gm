@@ -673,9 +673,38 @@
          "description": "One control for each feature the ruleset lets a character use (character_features), named by the feature and shown to who has it. Its tool is the one that uses features."
         },
         "granted_when": {
-         "type": "string",
-         "minLength": 1,
-         "maxLength": 2000,
+         "oneOf": [
+          {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 2000
+          },
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "answers"
+           ],
+           "properties": {
+            "answers": {
+             "type": "object",
+             "minProperties": 1,
+             "maxProperties": 1,
+             "propertyNames": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[a-z][a-z0-9_]*$"
+             },
+             "additionalProperties": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[a-z][a-z0-9_]*$"
+             },
+             "description": "A moment and a change it takes: whoever has a feature (character_features) that answers there with that change has the control."
+            }
+           }
+          }
+         ],
          "description": "Who has this control at all: an expression over the character (actor, the participant's record, and actor_state, its entity). A character for whom it is false isn't shown the control."
         },
         "choices": {

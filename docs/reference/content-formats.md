@@ -276,6 +276,13 @@ A character for whom it is false isn't offered the control; write `"true"` when 
 character has it. It answers "who has this", never "can it be done now": that is the
 tool's own preconditions.
 
+A control for whoever has a feature of some sort names what the feature does instead:
+`"granted_when": {"answers": {"errand_roll": "oil"}}` is true for a character with any feature
+(`character_features`) that answers at that moment with that change, whatever its `when` says. A
+feature added later shows the control without a change to the panel. Whether it can be done now is
+again another question: a tool of the control's `player_controls.preflight` may reach the moment and
+`require` what it says, with the reason the player reads.
+
 Each tool input the player picks gets a `choices` entry, one of:
 
 - `from`, an expression giving the list of values, with `label` giving each value's player

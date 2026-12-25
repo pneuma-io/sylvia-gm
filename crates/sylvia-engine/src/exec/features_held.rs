@@ -1,4 +1,4 @@
-//! The features a character can use now, for the buttons a page shows.
+//! The features a character has now, for the buttons a page shows.
 
 use super::bridge::StateBridge;
 use super::context::{Combat, NestedMode};
@@ -8,17 +8,19 @@ use super::tool::{build_context, ToolHost};
 use crate::dice::Dice;
 use crate::expr::value::Dict;
 use crate::expr::ExecutionBudget;
+use crate::ruleset::character_features::Feature;
 use std::collections::BTreeSet;
 
-/// The ids of the features `holder` has and can use, as the records stand.
+/// The ids of the features of `kind` that `holder` has, as the records stand, asked for `tool`.
 pub fn held(
     host: &dyn ToolHost,
     bridge: &mut (dyn StateBridge + 'static),
+    tool: &str,
     holder: &str,
+    kind: impl Fn(&Feature) -> bool,
 ) -> Result<BTreeSet<String>, ExecError> {
     let Some(declared) = host.features().map(Features::declared) else { return Ok(BTreeSet::new()) };
-    let tool = declared.uses.as_ref().and_then(|uses| host.tool(&uses.tool));
-    let Some(tool) = tool else { return Ok(BTreeSet::new()) };
+    let Some(tool) = host.tool(tool) else { return Ok(BTreeSet::new()) };
     let (budget, mut dice) = (ExecutionBudget::default(), Dice::new());
     let mut ctx = build_context(
         tool,
@@ -34,7 +36,7 @@ pub fn held(
     );
     as_holder(holder, Dict::new(), &mut ctx, |ctx| {
         let (mut by_source, mut ids) = (HeldBySource::new(), BTreeSet::new());
-        for (id, feature) in declared.features.iter().filter(|(_, feature)| feature.used.is_some()) {
+        for (id, feature) in declared.features.iter().filter(|(_, feature)| kind(feature)) {
             if level_held(declared, feature, &mut by_source, ctx)?.is_some() {
                 ids.insert(id.clone());
             }
