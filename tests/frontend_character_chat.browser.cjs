@@ -130,6 +130,35 @@ test('closing and reopening during a reply keeps its selection and draft locked 
  }finally{await browser.close();}
 });
 
+test('without a character it says how to get one, opens the import, and offers what came in',async()=>{
+ const browser=await chromium.launch({headless:true,channel:process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined),args:['--disable-gpu']});
+ const shots=process.env.SYLVIA_QA_SCREENSHOTS;if(shots)fs.mkdirSync(shots,{recursive:true});
+ try{
+  const {page,errors}=await openApp(browser,{width:1280,height:860});
+  const [vela]=await page.evaluate(async()=>{
+   const {cards}=await window.chatTest.state.bridge.character_chat({action:'catalog'});
+   cards.forEach(card=>window.cardsGone.add(card.artifact_id));return cards.map(card=>card.artifact_id);});
+  await page.locator('#home-character-chat-btn').click();
+  await page.getByText('No characters yet. Bring one in from SillyTavern, Marinara Engine or any character card file.').waitFor();
+  assert.equal(await page.locator('#character-chat-empty').innerText(),'Bring in a character to start a chat.');
+  assert.equal(await page.locator('#character-chat-card').isDisabled(),true);
+  assert.equal(await page.locator('#character-chat-start').isDisabled(),true);
+  if(shots)await page.screenshot({path:path.join(shots,'character-chat-none.png')});
+  await page.locator('#character-chat-bring-in').click();
+  await page.locator('#world-import-choose').waitFor();
+  await page.evaluate(id=>window.cardsGone.delete(id),vela);
+  await page.locator('#world-import-close').click();
+  await page.waitForFunction(()=>!document.getElementById('character-chat-start').disabled);
+  assert.deepEqual(await page.locator('#character-chat-card option').allInnerTexts(),['Vela']);
+  assert.equal(await page.locator('#character-chat-empty').innerText(),'Choose a character to start a chat, or open a saved one.');
+  // Leaving the import for a campaign leaves the chat as well.
+  await page.locator('#character-chat-bring-in').click();
+  await page.evaluate(()=>document.getElementById('world-import-campaign').click());
+  await page.waitForFunction(()=>!document.getElementById('character-chat-dialog').open);
+  assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});
+
 test('pick a card, talk in character, survive a failed send, then reopen the saved chat',async()=>{
  const browser=await chromium.launch({headless:true,channel:process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined),args:['--disable-gpu']});
  const shots=process.env.SYLVIA_QA_SCREENSHOTS;if(shots)fs.mkdirSync(shots,{recursive:true});

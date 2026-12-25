@@ -102,7 +102,7 @@ const SylviaGMFrontend = (() => {
   const { initSavedCharacterControls } = window.SylviaSavedCharacters;
   const { initLorebookControls } = window.SylviaLorebooks;
   const { initStoryControls } = window.SylviaStories;
-  const { initWorldImport } = window.SylviaWorldImport;
+  const { initWorldImport, openWorldImport } = window.SylviaWorldImport;
   const { openBuilderChat, refreshCampaignIndex, refreshNavigationIndexes, showHome } = window.SylviaCampaignIndex;
   const { gamePanels, panelWindowBridge } = window.SylviaGamePanels;
   const { followStoryLatest, openCampaign } = window.SylviaSessionView;
@@ -208,6 +208,7 @@ const SylviaGMFrontend = (() => {
     },
     { capture: true },
   );
+  /** @type {ReturnType<typeof window.SylviaCharacterChat.create> | null} */
   let characterChat = null;
 
   // The main window's bridge to the desktop host (or the local WebUI): host-commands.js.
@@ -738,12 +739,14 @@ const SylviaGMFrontend = (() => {
           models: () => state.modelChoices,
           defaultModel: defaultModelChoice,
           error: friendlyCommandError,
+          bringIn: openWorldImport,
         }) || null;
       void characterChat?.open(characterId);
     };
     $('home-character-chat-btn')?.addEventListener('click', () => openCharacterChat());
     initWorldImport({
       startCampaign: () => {
+        characterChat?.close();
         closeSettings();
         void startCampaignBuilder();
       },

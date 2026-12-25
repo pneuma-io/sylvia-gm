@@ -120,7 +120,12 @@ test('characters and a persona from other apps are brought in and played with th
       extensions: { depth_prompt: { prompt: 'Tamsin never swims.', depth: 4, role: 'system' } },
     });
 
-    await page.locator('#home-world-import-btn').click();
+    // Character chat has nobody yet, and leads to the import.
+    const chat = page.locator('#character-chat-dialog');
+    await page.locator('#home-character-chat-btn').click();
+    await page.getByText('No characters yet. Bring one in from').waitFor();
+    await shot(page, '0-nobody-yet');
+    await page.locator('#character-chat-bring-in').click();
     await shot(page, '1-choose');
     const [chooser] = await Promise.all([
       page.waitForEvent('filechooser'),
@@ -201,10 +206,8 @@ test('characters and a persona from other apps are brought in and played with th
     await page.locator('#world-import-back').click();
     await page.locator('#world-import-close').click();
 
-    // Character chat offers her, and knows who the player is.
-    await page.locator('#home-character-chat-btn').click();
-    const chat = page.locator('#character-chat-dialog');
-    await chat.waitFor({ state: 'visible' });
+    // Character chat, still open below, offers her, and knows who the player is.
+    await page.locator('#character-chat-card option', { hasText: 'Tamsin Rook' }).waitFor({ state: 'attached' });
     await page.locator('#character-chat-card').selectOption({ label: 'Tamsin Rook' });
     await pictured(page, '#character-chat-dialog .character-face');
     assert.equal(await page.locator('#character-chat-user-name').inputValue(), 'Wren');
