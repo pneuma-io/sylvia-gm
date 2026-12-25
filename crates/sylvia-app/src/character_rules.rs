@@ -305,18 +305,19 @@ impl PreparedCharacterRules {
             nested_mode: NestedMode::Package,
             names: Some(self.names.clone()),
         };
+        // A gap refuses nobody by itself: only a requirement does. The refusal then names it, for the
+        // ruleset's author.
+        let refused = |code: &str, message: &str| match &budget.failed_values.borrow()[..] {
+            [] => reject(code, message),
+            failed => reject_for(code, message, &format!("{message} {}", described(failed))),
+        };
         match execute_effects(&effects, &mut context, &host) {
             Ok(()) => {}
             Err(ExecError::PreCondition { message, .. }) => {
-                return Err(reject("character_initial_state_rule_rejected", &message))
+                return Err(refused("character_initial_state_rule_rejected", &message))
             }
-            Err(ExecError::Effect { .. }) => return Err(reject(FAILED, NOT_VALIDATED)),
+            Err(ExecError::Effect { .. }) => return Err(refused(FAILED, NOT_VALIDATED)),
             Err(other) => return Err(DomainError::uncaught(other.class_name(), other.message())),
-        }
-        // A check with a gap in it hasn't checked the character.
-        let failed = budget.failed_values.borrow();
-        if !failed.is_empty() {
-            return Err(reject_for(FAILED, NOT_VALIDATED, &described(&failed)));
         }
         let vars = runtime_json(&Value::dict(context.vars))?;
         Ok(read_back(canonical_json_bytes(&vars)))

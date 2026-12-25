@@ -59,6 +59,10 @@ pub const ENGINE_NAMES: &[&str] = &[
     "_popped",
 ];
 
+/// The engine's names that hold a whole table or list, so nothing can be subtracted from one.
+pub(crate) const TABLES: &[&str] =
+    &["state", "combat", "ruleset", "definitions", "combatants", "party_members"];
+
 /// Prefixes of names the executor gives a tool: `set_flag`'s flags and the clocks.
 pub const ENGINE_PREFIXES: &[&str] = &["_flag_", "_clock_"];
 
@@ -68,7 +72,7 @@ const ANY_PRIVATE: &str = "_*";
 /// One name read that nothing provides.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UnknownName {
-    /// `runtime_expression_name_unknown` or `runtime_placeholder_name_unknown`.
+    /// The ruleset check's rule for it, one of the three below.
     pub code: &'static str,
     /// The runtime path of the text that reads it.
     pub path: String,
@@ -78,6 +82,8 @@ pub struct UnknownName {
 
 /// The rule for a name an expression reads.
 pub const EXPRESSION_NAME_UNKNOWN: &str = "runtime_expression_name_unknown";
+/// The rule for a word with hyphens that reads as a subtraction because each part is a name.
+pub const HYPHENATED_WORD_READS_NAMES: &str = "runtime_hyphenated_word_reads_names";
 /// The rule for a name a `{placeholder}` reads.
 pub const PLACEHOLDER_NAME_UNKNOWN: &str = "runtime_placeholder_name_unknown";
 
@@ -381,6 +387,14 @@ fn names_unknown(ruleset: &Data, any_private: bool) -> Vec<UnknownName> {
         reads.effects(tool.get_str("effects"), &format!("$.tools.{name}.effects"), &[]);
     }
     found
+}
+
+/// The parts of a word with hyphens (`fire-bolt`), which parses as a subtraction too; `None` for any
+/// other text.
+pub(crate) fn hyphenated_parts(text: &str) -> Option<Vec<&str>> {
+    let word = |part: &&str| !part.is_empty() && part.chars().all(|c| c.is_alphanumeric() || c == '_');
+    let parts: Vec<&str> = text.split('-').collect();
+    (parts.len() > 1 && parts.iter().all(word)).then_some(parts)
 }
 
 /// Whether the executor gives every tool this name.
@@ -698,15 +712,39 @@ impl Reads<'_> {
     /// unparsed-expression rule's.
     fn expression_in(&mut self, text: &str, path: &str, kind: Kind, loops: &[String]) {
         let Ok(node) = parse_expression(text) else { return };
+        let parts = hyphenated_parts(text);
+        if let (Kind::Value, Some(parts)) = (kind, &parts) {
+            let value =
+                |part: &&str| !part.starts_with('_') && !TABLES.contains(part) && self.provided(part, loops);
+            if parts.iter().all(value) {
+                self.found.push(UnknownName {
+                    code: HYPHENATED_WORD_READS_NAMES,
+                    path: path.to_owned(),
+                    name: text.to_owned(),
+                    message: format!(
+                        "{text:?} is a subtraction here, because this tool has a value for each of its parts: \
+                         put quotes round it ('{text}') if you mean the word, or spaces round the minus sign \
+                         if you mean the subtraction"
+                    ),
+                });
+            }
+        }
         let mut roots = BTreeSet::new();
         field_roots(&node, &mut roots);
-        let unknown: Vec<String> = roots.into_iter().filter(|name| !self.provided(name, loops)).collect();
+        let (known, unknown): (Vec<String>, Vec<String>) =
+            roots.into_iter().partition(|name| self.provided(name, loops));
+        // Text that reads no name the tool has is itself, and so is a word with hyphens.
+        let gives = if known.is_empty() || parts.is_some() {
+            format!("it plays as the text {text:?} itself")
+        } else {
+            "the value comes out wrong or empty".to_owned()
+        };
         for name in unknown {
             let message = match kind {
                 Kind::Value => format!(
                     "{text:?} reads '{name}', which this tool has no parameter, variable or engine value \
-                     for, so it plays as the text {text:?} itself (and is refused in strict mode): write \
-                     literal text as a quoted string ('{text}'), or declare or set '{name}'"
+                     for, so {gives}: write literal text as a quoted string ('{text}'), or declare or set \
+                     '{name}'"
                 ),
                 Kind::Condition => format!(
                     "{text:?} reads '{name}', which this tool has no parameter, variable or engine value \
@@ -731,8 +769,8 @@ impl Reads<'_> {
             }
             let message = format!(
                 "the placeholder {{{placeholder}}} reads '{name}', which this tool has no parameter, variable \
-                 or engine value for, so the text shows {{{placeholder}}} as it is: declare or set '{name}', \
-                 or correct the name"
+                 or engine value for, so the text has a gap there: declare or set '{name}', or correct the \
+                 name"
             );
             self.found.push(UnknownName {
                 code: PLACEHOLDER_NAME_UNKNOWN,
@@ -846,6 +884,24 @@ mod tests {
                 "hostile".into()
             )]
         );
+    }
+
+    #[test]
+    fn a_word_with_hyphens_that_is_all_names_is_found() {
+        let tool = |value: &str| {
+            names(&format!(
+                "tools:\n  hit:\n    parameters:\n    - {{name: damage}}\n    - {{name: bonus}}\n    \
+                 effects:\n    - set:\n        field: _out\n        value: \"{value}\"\n"
+            ))
+        };
+        let [(code, path, name)] = &tool("damage-bonus")[..] else { panic!("one finding") };
+        assert_eq!(
+            [code.as_str(), path, name],
+            [HYPHENATED_WORD_READS_NAMES, "$.tools.hit.effects[0].set.value", "damage-bonus"]
+        );
+        for clear in ["damage - bonus", "'damage-bonus'", "damage-1", "damage-_out"] {
+            assert_eq!(tool(clear), [], "{clear}");
+        }
     }
 
     #[test]

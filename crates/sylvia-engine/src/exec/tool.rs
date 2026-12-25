@@ -6,7 +6,7 @@ use super::effects::{execute_effects, refresh_entity_snapshots};
 use super::error::ExecError;
 use super::failed_values;
 use super::spending::{self, BridgeCounts, Ledger, Plan};
-use super::template::resolve_template;
+use super::template::resolve_wording;
 use crate::dice::Dice;
 use crate::expr::eval::{evaluate_expression, EvalContext};
 use crate::expr::value::{py_eq, Dict, Object, Value};
@@ -717,9 +717,9 @@ pub fn prepare_tool_context<'a>(
         match ctx.with_eval(|eval| crate::expr::evaluate_condition(&expression, eval)) {
             Ok(true) => {}
             Ok(false) => {
-                let message = resolve_template(&template, &ctx);
+                let message = resolve_wording(&template, &ctx);
                 if failures.is_empty() {
-                    player_reason = reason.map(|reason| resolve_template(&reason, &ctx));
+                    player_reason = reason.map(|reason| resolve_wording(&reason, &ctx));
                 }
                 if !failures.contains(&message) && failures.len() < 64 {
                     failures.push(message);

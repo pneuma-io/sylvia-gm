@@ -7,6 +7,7 @@
 use crate::package_runtime::{parse_runtime, validate_runtime_declaration, PackageRuntimeFailure};
 use crate::player_actions::{PlayerControls, SpatialOperation};
 use crate::result_cards::{project_activity_label, project_result_card};
+use crate::shipped_rules;
 use serde_json::json;
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -70,7 +71,8 @@ impl From<ExecError> for MechanicFailure {
 }
 
 /// The private record of one value a rule couldn't work out: a consequence of the action it left
-/// empty, or a kept diagnostic when the action was refused for it.
+/// empty, or a kept diagnostic when the action was refused for it. The player is told when it is
+/// `felt`, and of every refusal.
 pub(crate) fn not_worked_out(failed: FailedValue, refused: bool) -> JsonMap {
     object(json!({
         "kind": VALUE_NOT_WORKED_OUT,
@@ -486,7 +488,10 @@ impl PackageMechanic {
         let digest = sylvia_base::hash::sha256(canonical_json_bytes(&Json::Object(basis)));
         let seed = u64::from_be_bytes(digest[..8].try_into().expect("eight bytes"));
         let mut dice = Dice::new();
-        let budget = ExecutionBudget::default();
+        let shipped =
+            shipped_rules::is_shipped(&inner.package_id, &inner.package_version, &inner.package_sha256);
+        let stands_as = if shipped { shipped_rules::stand_as().clone() } else { Default::default() };
+        let budget = ExecutionBudget { stands_as, ..ExecutionBudget::default() };
         let mut execute = |dice: &mut Dice| {
             dice.seeded_rolls(Some(i128::from(seed)), |dice| {
                 execute_tool(
@@ -679,7 +684,12 @@ impl PackageMechanic {
             }
             consequences.push(object(json_safe(&Value::dict(consequence))?));
         }
-        let failed = budget.failed_values.into_inner();
+        let mut failed = budget.failed_values.into_inner();
+        if shipped {
+            for failed in &mut failed {
+                failed.felt &= !shipped_rules::is_listed(&failed.rule, &failed.value);
+            }
+        }
         if failed.iter().any(|failed| failed.felt) {
             safe_result.insert(PART_NOT_WORKED_OUT.into(), Json::from(NOT_WORKED_OUT_FOR_THE_GM));
         }

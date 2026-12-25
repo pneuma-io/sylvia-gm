@@ -1,34 +1,41 @@
-//! A character's creation check with a value it can't work out refuses the character: the player
-//! reads a plain sentence, and the diagnostic names the value for the ruleset's author.
+//! A character's creation check with a value it can't work out: only a requirement refuses the
+//! character, and the diagnostic then names the value for the ruleset's author.
 
 use serde_json::json;
 use sylvia_app::character_rules::verify_character_rules;
 use sylvia_domain::DomainError;
 
-fn program(value: &str) -> serde_json::Value {
+const BERTH: &str = "definitions.harbours[participant.port]";
+
+/// A sailor's papers name a home port, and `condition` is all that is required.
+fn program(condition: &str) -> serde_json::Value {
     json!({
         "description": "A sailor's papers name a home port.",
         "definitions": {"harbours": {"Gull": 3}},
         "effects": [
-            {"set": {"field": "_berth", "value": value}},
-            {"require": {"condition": "_berth == null or _berth > 0", "error": "No berth is left."}},
+            {"set": {"field": "_berth", "value": BERTH}},
+            {"require": {"condition": condition, "error": "No berth is left."}},
         ],
     })
 }
 
-#[test]
-fn a_check_with_a_gap_in_it_refuses_the_character_and_names_the_value() {
-    let sailor = json!({"port": "Heron"});
-    let state = json!({});
-    let read = "definitions.harbours[participant.port]";
-    let refused = verify_character_rules(&sailor, &state, Some(&program(read)), None, None);
-    let Err(DomainError::Rejected { code, message, diagnostics, .. }) = refused else {
-        panic!("refused, not {refused:?}")
-    };
-    assert_eq!(code, "character_initial_state_validation_failed");
-    assert_eq!(message, "The Ruleset could not validate the character's declared choices.");
-    assert!(diagnostics[0].message.contains(read), "{:?}", diagnostics[0].message);
+fn check(condition: &str) -> Result<(), DomainError> {
+    let sailor = json!({"port": "Heron", "age": 30});
+    verify_character_rules(&sailor, &json!({}), Some(&program(condition)), None, None).map(|_| ())
+}
 
-    let may_be_missing = program(&format!("value_or({read}, null)"));
-    assert!(verify_character_rules(&sailor, &state, Some(&may_be_missing), None, None).is_ok());
+#[test]
+fn a_gap_no_requirement_needs_refuses_nobody() {
+    check("participant.age >= 16").expect("a grown sailor");
+    check("_berth == null or _berth > 0").expect("a sailor with no berth");
+}
+
+#[test]
+fn a_requirement_that_needs_the_gap_refuses_and_names_it() {
+    let Err(DomainError::Rejected { code, message, diagnostics, .. }) = check("_berth > 0") else {
+        panic!("a sailor with no berth is refused")
+    };
+    assert_eq!(code, "character_initial_state_rule_rejected");
+    assert_eq!(message, "No berth is left.");
+    assert!(diagnostics[0].message.contains(BERTH), "{:?}", diagnostics[0].message);
 }

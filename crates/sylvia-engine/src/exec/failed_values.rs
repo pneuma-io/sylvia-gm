@@ -7,14 +7,12 @@ use super::context::ExecutionContext;
 pub use crate::expr::eval::FailedValue;
 use crate::expr::parser::Node;
 use crate::expr::ExecutionBudget;
-use crate::ruleset::expression_names::{engine_gives, field_roots};
+use crate::expr::Value;
+use crate::ruleset::expression_names::{engine_gives, field_roots, hyphenated_parts, TABLES};
 use std::collections::BTreeSet;
 
 /// How many different ones an action records.
 const RECORDED: usize = 64;
-
-/// The names the engine gives that hold a whole table or list, so nothing can be subtracted from one.
-const TABLES: [&str; 6] = ["state", "combat", "ruleset", "definitions", "combatants", "party_members"];
 
 /// The whole run's refusal, when its tool declares `failed_values: refuse` (`refuses`) and `budget`
 /// has met a value it couldn't work out since it had met `before` of them.
@@ -48,6 +46,12 @@ impl ExecutionContext<'_> {
         }
     }
 
+    /// What a value that couldn't be worked out stands as: empty, unless the run says otherwise.
+    pub(crate) fn stands_as(&self, value: &str) -> Value {
+        let rule = self.budget.stands_as.get(&self.current_tool);
+        rule.and_then(|values| values.get(value)).map_or(Value::None, |answer| Value::Bool(*answer))
+    }
+
     /// Whether the action has this name: its rule declares it, is passed it, sets it or compares
     /// it, the engine gives it, or the action holds it now.
     fn has_name(&self, name: &str) -> bool {
@@ -64,14 +68,13 @@ impl ExecutionContext<'_> {
     /// word with hyphens (`fire-bolt`, `combat-medic`) also parses as a subtraction, and is one only
     /// when each part is a number or a value the action has.
     pub(crate) fn is_plain_text(&self, text: &str, node: &Node) -> bool {
-        let word = |part: &str| !part.is_empty() && part.chars().all(|c| c.is_alphanumeric() || c == '_');
-        if text.contains('-') && text.split('-').all(word) {
-            let subtracts = |part: &str| {
+        if let Some(parts) = hyphenated_parts(text) {
+            let subtracts = |part: &&str| {
                 part.starts_with('_')
                     || part.bytes().all(|digit| digit.is_ascii_digit())
-                    || (self.has_name(part) && !TABLES.contains(&part))
+                    || (self.has_name(part) && !TABLES.contains(part))
             };
-            return !text.split('-').all(subtracts);
+            return !parts.iter().all(subtracts);
         }
         let mut names = BTreeSet::new();
         field_roots(node, &mut names);
