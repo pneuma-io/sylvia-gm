@@ -1,5 +1,5 @@
-//! The rule about a panel's character lines, against a small ruleset made up for these tests: a
-//! crew panel that lists each sailor's drills, with one mistake at a time.
+//! The rules about a panel's character lines and a map's sides, against a small ruleset made up for
+//! these tests: a crew panel that lists each sailor's drills, with one mistake at a time.
 
 use super::*;
 use crate::package_materialization::materialize_package_archive;
@@ -62,10 +62,14 @@ ui_surfaces:
             text: value.label
             number: actor_state.rank
             marked: value.id in actor.data.trained
+      sides:
+        kind: literal
+        value: {rule: ring_bell, ally: _ours, hostile: _theirs}
   actions: []
 operating_guide: null
 ";
 const AT: &str = "$.ui_surfaces[0].source.fields.character_lines.value";
+const SIDES: &str = "$.ui_surfaces[0].source.fields.sides.value";
 
 /// The findings on the panel's lines after `find` is written as `replace`.
 fn findings_with(find: &str, replace: &str) -> Vec<RulesetDiagnostic> {
@@ -75,7 +79,8 @@ fn findings_with(find: &str, replace: &str) -> Vec<RulesetDiagnostic> {
     let archive = materialize_package_archive(&[compiled.draft]).expect("it archives");
     let mut found = check_package(&admit_package_archive(&archive.archive).expect("it admits"));
     locate_record_lines(&mut found, "example.drill-rules", &record);
-    found.retain(|finding| finding.path.as_deref().is_some_and(|path| path.starts_with(AT)));
+    let ours = |path: &str| path.starts_with(AT) || path.starts_with(SIDES);
+    found.retain(|finding| finding.path.as_deref().is_some_and(ours));
     found
 }
 
@@ -100,5 +105,19 @@ fn a_line_that_can_never_be_worked_out_is_found() {
         assert_eq!(finding.path.as_deref(), Some(format!("{AT}{path}").as_str()));
         assert!(finding.message.contains(says), "{finding:?}");
         assert!(finding.line.is_some() && finding.guidance.is_some(), "{finding:?}");
+    }
+}
+
+#[test]
+fn a_rule_for_a_maps_sides_that_cant_run_is_found() {
+    for (find, replace, says) in [
+        ("rule: ring_bell", "rule: ring_bells", "which the runtime doesn't have"),
+        ("ally: _ours", "allies: _ours", "can't be read"),
+        ("parameters: []", "parameters: [{name: rope, type: string}]", "needs the input 'rope'"),
+    ] {
+        let found = findings_with(find, replace);
+        assert_eq!(found.len(), 1, "one finding for {replace:?}: {found:#?}");
+        assert_eq!(found[0].path.as_deref(), Some(SIDES));
+        assert!(found[0].message.contains(says) && found[0].line.is_some(), "{:?}", found[0]);
     }
 }

@@ -116,6 +116,22 @@ mechanic_families:
     effects:
     - log: {message: The bell rings.}
     narrative: {}
+  boats:
+    parameters: []
+    pre_conditions: []
+    effects:
+    - set: {field: _ours, value: []}
+    - set: {field: _theirs, value: []}
+    - set: {field: _boats, value: state.boats}
+    - for_each:
+        collection: _boats
+        as: _boat
+        do:
+        - list_push: {list: _ours, value: _boat.rower}
+          condition: _boat.ours == true
+        - list_push: {list: _theirs, value: _boat.rower}
+          condition: _boat.ours == false
+    narrative: {}
 public_actions:
 - {name: pull_oar, family: pull, description: Pull the oar., configure: {}, capability: example.rowing.crew,
    state_predicates: [], turn_statuses: [open], writers: [dm], reference_availability: included,
@@ -143,7 +159,8 @@ public_actions:
 - {name: ring_bell, family: bell, description: Ring the bell., configure: {}, capability: example.rowing.crew,
    state_predicates: [], turn_statuses: [open], writers: [dm], reference_availability: included,
    gameplay_resolution: engine_family, deterministic_part: null, gm_part: null}
-private_mechanics: []
+private_mechanics:
+- {name: tell_the_boats_apart, family: boats, description: Who rows for whom., configure: {}}
 definitions:
   flags: [blue, black]
   drills:
@@ -174,6 +191,23 @@ model_decision_boundary:
   participant_control: {field: control, player_values: [player]}
   default_owner: gm
 ui_surfaces:
+- id: water
+  capability: example.rowing.crew
+  renderer: coordinate_map
+  source:
+    kind: object
+    fields:
+      scene: {kind: state, namespace: example.rowing, key: state.water}
+      sides:
+        kind: literal
+        value: {rule: tell_the_boats_apart, ally: _ours, hostile: _theirs}
+  actions:
+  - id: wave
+    label: Wave
+    intent: hail_the_shore
+    params: {}
+    actor_reference: rower
+    bindings: {rower: actor}
 - id: crew
   capability: example.rowing.crew
   renderer: unit_list
@@ -268,6 +302,22 @@ fn declare_copy(record: &mut JsonMap, tool: &str, input: &str, source: &str) {
         json!({"kind": "copy", "source": source});
 }
 
+/// The water, with who each body is and the side it was drawn with.
+fn water() -> J {
+    let body = |id: &str, x: f64, side: &str| {
+        json!({"id": format!("boat-{id}"), "map_id": "bay", "position": [x, 0, 0],
+               "footprint": {"kind": "circle", "radius": 1}, "height": 2, "facing": [1, 0], "active": true,
+               "movement": "blocking", "visibility": "clear",
+               "metadata": {"rower": id, "player": {"label": id, "kind": "boat", "side": side}}})
+    };
+    json!({"format": 1,
+           "map": {"id": "bay", "revision": 1, "bounds": {"min": [-20, -20, 0], "max": [20, 20, 5]},
+                   "grid": {"cell_size": 5, "unit": "ft", "origin": [-20, -20]},
+                   "layers": [{"id": "sea", "min_elevation": 0, "max_elevation": 5}]},
+           "entities": [body("ann", 0.0, "hostile"), body("cy", 5.0, "ally"), body("di", 10.0, "hostile")],
+           "geometry": [], "zones": [], "terrain": []})
+}
+
 /// The crew's campaign: Ann, a mate (rank 2, steady), and Bo, a hand (rank 1, shaken).
 async fn crew(directory: &Path) -> (StoreHandle, StoreThread) {
     let mut compiled = compile_ruleset_source(SOURCE.as_bytes()).expect("the crew's ruleset compiles");
@@ -281,7 +331,9 @@ async fn crew(directory: &Path) -> (StoreHandle, StoreThread) {
             "ann": {"strokes": 1, "max_strokes": 2, "rank": 2, "nerve": 1,
                     "songs": ["The Long Haul"]},
             "bo": {"strokes": 0, "max_strokes": 2, "rank": 1, "nerve": 0},
-        }}],
+        }}, {"key": "state", "value": {"water": water(), "boats": [
+            {"rower": "ann", "ours": true}, {"rower": "cy", "ours": false}, {"rower": "di", "ours": null},
+        ]}}],
     });
     let (store, thread) = open(&directory.join("crew.sqlite3")).await;
     let mut create =
@@ -416,6 +468,29 @@ fn a_panel_shows_each_characters_lines_worked_out() {
         assert_eq!(
             crew.unwrap()["data"]["character_lines"],
             json!({"ann": {"drills": drills(4, 6, true), "songs": songs}, "bo": {"drills": drills(2, 3, false)}})
+        );
+        close(store, thread).await;
+    });
+}
+
+/// A map shows the side the ruleset's own rule gives a creature, whatever side its body was drawn with.
+/// One the rule puts on neither side is neutral.
+#[test]
+fn a_map_shows_the_sides_the_rules_work_out() {
+    runtime().block_on(async {
+        let directory = scratch("options-sides");
+        let (store, thread) = crew(directory.path()).await;
+        let panels = json!(campaign_panels(&store, CAMPAIGN, None).await.unwrap());
+        let map = panels["surfaces"].as_array().unwrap().iter().find(|surface| surface["id"] == "water");
+        let shown: Vec<(J, J)> = map.unwrap()["data"]["entities"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|body| (body["actor_ref"].clone(), body["display"]["side"].clone()))
+            .collect();
+        assert_eq!(
+            shown,
+            [("ann", "ally"), ("cy", "hostile"), ("di", "neutral")].map(|(id, side)| (json!(id), json!(side)))
         );
         close(store, thread).await;
     });

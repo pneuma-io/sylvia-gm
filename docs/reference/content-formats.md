@@ -368,6 +368,26 @@ expression that doesn't parse, one that reads another name and one that reads a 
 character's kind doesn't declare, each with its line. A group whose id is the name of a list in
 the character's record stands in for that list on the character sheet.
 
+## Whose side a creature on a map is on
+
+A creature on a map can carry a side in `metadata.player.side`, and the map colours its token by it:
+`ally`, `hostile` or `neutral`. A ruleset whose rules work sides out themselves names the rule in the
+map's source, so the token shows the side the rules use:
+
+```json
+"sides": {"kind": "literal", "value": {
+  "rule": "tell_the_boats_apart", "ally": "_ours", "hostile": "_theirs"}}
+```
+
+- `rule` is a tool of the runtime that needs no input. It runs on a copy of the campaign each time
+  the panels are read, so it changes nothing. A roll, a question or any other effect that would
+  change something makes it fail.
+- `ally` and `hostile` name the two values it sets, each a list of creature ids: those on the player
+  characters' side, and those against them. A creature on the map in neither list is neutral.
+
+The rule's answer replaces what the body says. When the rule can't run, the map shows what is saved.
+The ruleset check reports a rule the runtime doesn't have and one that needs an input.
+
 ## What a tool costs: resources and spends
 
 A runtime's `resources` names each counted resource a tool can spend. A resource is a field
