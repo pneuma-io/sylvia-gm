@@ -139,8 +139,7 @@
       const value = node('character-chat-model').value;
       return value === '' ? null : models()[Number(value)] || null;
     };
-    const { characterFace, characterSummary } = root.SylviaGamePanels;
-    const { pictureButton } = root.SylviaPortraits;
+    const { characterFace, characterSummary, pictureButton } = root.SylviaGamePanels;
     const narrow = () => dialog.classList.contains('cc-narrow');
 
     function lock() {

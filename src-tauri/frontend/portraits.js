@@ -17,7 +17,7 @@
    data-portrait-art="<art id>" (characterFace in game-panels.js) shows it in the character lists, the import
    preview and Character chat. A long list (offerFinder) and the import's list can hold thousands: there each waits until it is in view.
 
-   The player can take a saved character's picture off and put it back (pictureButton). Everything that shows
+   The player can take a saved character's picture off and put it back (pictureButton in game-panels.js). Everything that shows
    the character is told by the event 'sylvia-character-picture', and other windows by the channel of that name.
    ============================================================ */
 
@@ -279,21 +279,6 @@
   const otherWindows = typeof BroadcastChannel === 'function' ? new BroadcastChannel(CHANGED) : null;
   if (otherWindows) otherWindows.onmessage = readAgain;
 
-  /**
-   * The button that takes a saved character's picture off, or puts it back. Nothing for one that came without.
-   * @param {{ name?: string, portrait?: string, picture_removed?: boolean } | null | undefined} card
-   * @param {string} id
-   */
-  function pictureButton(card, id) {
-    if (!card?.portrait && !card?.picture_removed) return '';
-    const { escapeHtml } = window.SylviaDom;
-    const label = card.portrait ? 'Remove picture' : 'Put the picture back';
-    return (
-      `<span class="picture-choice"><button type="button" class="btn btn-secondary btn-sm" ` +
-      `data-picture-of="${escapeHtml(id)}" data-picture-shown="${card.portrait ? '' : 'yes'}" ` +
-      `aria-label="${escapeHtml(`${label}: ${card.name || ''}`)}">${label}</button></span>`
-    );
-  }
   /** @param {HTMLButtonElement} button */
   async function choosePicture(button) {
     const id = button.dataset.pictureOf || '';
@@ -326,7 +311,6 @@
     configure,
     update,
     fill,
-    pictureButton,
     artFor,
     artForSpeaker,
     castIds,

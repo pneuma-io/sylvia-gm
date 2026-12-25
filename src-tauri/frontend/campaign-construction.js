@@ -12,7 +12,7 @@
   const { campaignLorebookAnswer, campaignLorebookNames, renderCampaignLorebooks, restoreCampaignLorebooks } =
     window.SylviaLorebooks;
   const { openBuilderChat, refreshBuilderChats, refreshCampaignIndex, showHome } = window.SylviaCampaignIndex;
-  const { askInApp, characterFace, characterSummary, offerFinder } = window.SylviaGamePanels;
+  const { askInApp, characterFace, characterSummary, offerFinder, pictureButton } = window.SylviaGamePanels;
   const { carriedItemText, inventoryItemLabel } = window.SylviaPanelCards;
   const { openCampaign } = window.SylviaSessionView;
   // Defined in scripts that load after this one: looked up when called.
@@ -453,7 +453,7 @@
     button.disabled = !allowed || busy || !profile;
     $('rift-create-companion').disabled = busy;
     if (face) face.innerHTML = profile ? characterFace(profile.name, profile.portrait) : '';
-    $('character-profile-picture').innerHTML = profile ? window.SylviaPortraits.pictureButton(profile, profile.id) : '';
+    $('character-profile-picture').innerHTML = profile ? pictureButton(profile, profile.id) : '';
     summary.textContent = profile
       ? `${characterSummary(profile)} Builder gives them game stats for this adventure; the card stays as it is.`.trim()
       : profiles.length
@@ -1925,7 +1925,7 @@
     row.hidden = !own;
     row.innerHTML = own
       ? `${characterFace(own.name, own.portrait)}<p class="construction-summary">${escapeHtml(characterSummary(own) || own.name)}</p>` +
-        window.SylviaPortraits.pictureButton(own, own.id)
+        pictureButton(own, own.id)
       : '';
     const inputs = noRulesetCompanionInputs();
     inputs.forEach((input) => {

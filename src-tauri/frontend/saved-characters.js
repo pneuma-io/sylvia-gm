@@ -6,10 +6,11 @@
   const { lateBound, state } = window.SylviaState;
   const { $, escapeHtml, friendlyCommandError } = window.SylviaDom;
   // Defined in scripts that load after this one: looked up when called.
-  const { askInApp, characterFace, characterSummary, offerFinder } = lateBound('SylviaGamePanels', [
+  const { askInApp, characterFace, characterSummary, offerFinder, pictureButton } = lateBound('SylviaGamePanels', [
     'askInApp',
     'characterFace',
     'characterSummary',
+    'pictureButton',
     'offerFinder',
   ]);
   const { checkPartyIsSaved, renderCharacterProfiles, updateCampaignLorebooks } = lateBound(
@@ -37,7 +38,7 @@
           characterFace(card.name, card.portrait) +
           `<strong>${escapeHtml(card.name)}${card.persona ? ' (you)' : ''}</strong>` +
           (summary ? `<small>${escapeHtml(summary)}</small>` : '') +
-          `<div class="saved-character-actions">${window.SylviaPortraits.pictureButton(card, card.id)}` +
+          `<div class="saved-character-actions">${pictureButton(card, card.id)}` +
           `<button type="button" class="btn btn-secondary btn-sm" data-delete-character ` +
           `aria-label="Delete ${escapeHtml(card.name)}">Delete</button></div></li>`
         );
