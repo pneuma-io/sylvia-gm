@@ -3223,7 +3223,7 @@ impl NeriCast {
             "revivify" => ("cleric", 5, "wisdom"),
             "mass_cure_wounds" | "flame_strike" => ("cleric", 9, "wisdom"),
             "fog_cloud" | "fire_bolt" | "shield" => ("sorcerer", 1, "charisma"),
-            "web" | "cloud_of_daggers" | "scorching_ray" => ("sorcerer", 3, "charisma"),
+            "web" | "cloud_of_daggers" | "scorching_ray" | "magic_weapon" => ("sorcerer", 3, "charisma"),
             "lightning_bolt" | "fireball" => ("sorcerer", 5, "charisma"),
             "fly" | "vitriolic_sphere" | "ice_storm" => ("sorcerer", 7, "charisma"),
             "freezing_sphere" => ("sorcerer", 11, "charisma"),
@@ -3329,6 +3329,11 @@ impl NeriCast {
 
     /// Play `id`: the fight starts, then `cast`.
     fn play(&self, id: &str, cast: J) -> JsonMap {
+        self.play_on(id, vec![cast])
+    }
+
+    /// Play `id`: the fight starts, then `steps`.
+    fn play_on(&self, id: &str, mut steps: Vec<J>) -> JsonMap {
         let (bard, bard_state) = self.caster(None);
         let mut entities = json!({"neri": bard_state});
         let mut bodies =
@@ -3344,14 +3349,18 @@ impl NeriCast {
         (self.stage)(&mut scene);
         let mut participants = vec![bard];
         participants.extend(self.members.iter().cloned());
-        play(json!({"id":id,"description":"A bard casts from a Combat map spell card.","covers":[],
-            "initial_state":[{"key":"entities","value":entities}],"participants":participants,"rolls":rolls,
-            "steps":[{"kind":"gm_turn","message":"I face the wolf.","replies":[wolf(),
+        steps.insert(
+            0,
+            json!({"kind":"gm_turn","message":"I face the wolf.","replies":[wolf(),
                 tool("start_combat_encounter_entities",json!({"first_actor":"neri","second_actor":"wolf-1",
                     "first_surprised":false,"second_surprised":false,"tie_winner":"first",
                     "combat_scenes":[scene]})),
                 {"kind":"narration","text":"The wolf snarls."}],
-                "expect":[{"subject":"receipt","path":["status"],"equals":"committed"}]}, cast]}))
+                "expect":[{"subject":"receipt","path":["status"],"equals":"committed"}]}),
+        );
+        play(json!({"id":id,"description":"A bard casts from a Combat map spell card.","covers":[],
+            "initial_state":[{"key":"entities","value":entities}],"participants":participants,"rolls":rolls,
+            "steps":steps}))
     }
 
     /// Play `id` and require the cast to commit with `expect`.
@@ -4029,22 +4038,10 @@ fn shield_answers_before_the_mages_first_turn() {
 }
 
 /// Bram strikes the wolf as it leaves him.
-fn bram_strikes_as_it_leaves() -> [J; 3] {
-    [
-        tool(
-            "prepare_srd_coordinate_opportunity",
-            json!({
-            "reactor_state": "bram", "actor_can_see_target": true, "target_can_see_actor": true,
-            "take_reaction": true, "weapon": "greatsword"}),
-        ),
-        tool(
-            "resolve_opportunity_attack",
-            json!({
-            "target_is_charmer": false, "fear_source_in_sight": false, "advantage": false,
-            "disadvantage": false}),
-        ),
-        tool("complete_srd_coordinate_movement", json!({"continue_movement": true})),
-    ]
+fn bram_strikes_as_it_leaves() -> Vec<J> {
+    let mut replies = vec![answers_the_leaving_wolf("bram", true, json!({"weapon": "greatsword"}))];
+    replies.extend(strikes_and_the_wolf_goes_on());
+    replies
 }
 
 /// In Bram's first fight the wolf goes first and walks away from him twice: he strikes it once
@@ -4067,16 +4064,13 @@ fn bram_has_one_reaction_a_round(id: &str, role: &str) {
             hostile("bram", "wolf-1"),
             wolf_moves_to(12.0),
         ],
-        bram_strikes_as_it_leaves().to_vec(),
+        bram_strikes_as_it_leaves(),
         vec![wolf_moves_to(5.0), wolf_moves_to(12.0), wolf_moves_to(5.0), ends_the_turn()],
     ]
     .concat();
-    let second = [
-        vec![ends_the_turn(), wolf_moves_to(12.0)],
-        bram_strikes_as_it_leaves().to_vec(),
-        vec![ends_the_fight()],
-    ]
-    .concat();
+    let second =
+        [vec![ends_the_turn(), wolf_moves_to(12.0)], bram_strikes_as_it_leaves(), vec![ends_the_fight()]]
+            .concat();
     let result = play(json!({
         "id": id, "description": "Bram strikes a wolf that leaves him, once a round.", "covers": [],
         "initial_state": [{"key": "entities", "value": {"bram": state}}],
@@ -4122,8 +4116,7 @@ fn every_rule_that_takes_a_reaction_asks_whether_it_is_there() {
             _ => false,
         }
     }
-    let text =
-        std::fs::read_to_string(repository().join("rulesets/srd-lite/runtime/ruleset.yaml")).unwrap();
+    let text = std::fs::read_to_string(repository().join("rulesets/srd-lite/runtime/ruleset.yaml")).unwrap();
     let rules = sylvia_base::yaml::safe_load(&text).unwrap().to_json().unwrap();
     let taking: Vec<(&String, &J)> =
         rules["tools"].as_object().unwrap().iter().filter(|(_, rule)| takes_it(rule)).collect();
@@ -4183,6 +4176,174 @@ fn everyone_in_a_new_fight_has_their_reaction() {
         }));
         assert!(passed(&result), "{id}: {}", serde_json::to_string_pretty(&result).unwrap());
     }
+}
+
+/// `reactor`'s choice as the wolf leaves them; `extra` adds the weapon and any numbers.
+fn answers_the_leaving_wolf(reactor: &str, strikes: bool, extra: J) -> J {
+    let mut arguments = json!({"reactor_state": reactor, "actor_can_see_target": true,
+        "target_can_see_actor": true, "take_reaction": strikes});
+    arguments.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+    tool("prepare_srd_coordinate_opportunity", arguments)
+}
+
+/// The prepared strike, then the wolf goes on its way.
+fn strikes_and_the_wolf_goes_on() -> [J; 2] {
+    [
+        tool(
+            "resolve_opportunity_attack",
+            json!({"target_is_charmer": false, "fear_source_in_sight": false, "advantage": false,
+                   "disadvantage": false}),
+        ),
+        tool("complete_srd_coordinate_movement", json!({"continue_movement": true})),
+    ]
+}
+
+/// The wolf stands 5 ft from Neri as she casts Shillelagh on her quarterstaff and ends her turn.
+fn beside_the_wolf_with_shillelagh(id: &str, dice: Vec<J>, then: Vec<J>, expect: J) {
+    let neri = NeriCast::new("shillelagh", "cast-self", "cantrip", json!({}))
+        .edit(holds_a_quarterstaff)
+        .wolf_at(5.0)
+        .dice(dice);
+    let replies = [vec![hostile("neri", "wolf-1"), ends_the_turn(), wolf_moves_to(30.0)], then].concat();
+    let steps = vec![neri.commits(json!([])), step("I keep my guard up.", replies, expect)];
+    let result = neri.play_on(id, steps);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Shillelagh's staff strikes a creature that walks away with Neri's Wisdom and a d8: 9 + 1 + 2
+/// meets AC 12, where her Strength (-1) would miss, and deals 5 + 1.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_shillelagh_staff_strikes_a_creature_that_leaves() {
+    beside_the_wolf_with_shillelagh(
+        "reaction-shillelagh",
+        [rolled(20, &[9]), rolled(8, &[5])].concat(),
+        [
+            vec![answers_the_leaving_wolf("neri", true, json!({"weapon": "quarterstaff"}))],
+            strikes_and_the_wolf_goes_on().to_vec(),
+            vec![ends_the_turn(), ends_the_fight()],
+        ]
+        .concat(),
+        json!([committed(3), committed(4), committed(5), committed(6), wolf_hp_is(5)]),
+    );
+}
+
+/// Neri chooses to strike, then lets the wolf go: her Reaction is still hers, the wolf finishes its
+/// move and its turn ends.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_chosen_reaction_can_be_let_go_before_the_roll() {
+    beside_the_wolf_with_shillelagh(
+        "reaction-let-go",
+        vec![],
+        vec![
+            answers_the_leaving_wolf("neri", true, json!({"weapon": "quarterstaff"})),
+            answers_the_leaving_wolf("neri", false, json!({})),
+            tool("complete_srd_coordinate_movement", json!({"continue_movement": true})),
+            tool("end_combat_turn", json!({})),
+        ],
+        json!([
+            committed(3),
+            committed(4),
+            committed(5),
+            committed(6),
+            wolf_hp_is(11),
+            holds("neri", "reaction_available", json!(true)),
+            {"subject": "state", "path": [LASTING, "pending_srd_movement"], "equals": null}
+        ]),
+    );
+}
+
+/// Neri puts Magic Weapon on `holder`'s `weapon` before the fight. The wolf goes first and leaves
+/// them, and they strike it for one more than the weapon deals.
+fn magic_weapon_strikes_a_creature_that_leaves(
+    id: &str,
+    holder: &str,
+    prepared: Vec<J>,
+    choice: J,
+    dice: Vec<J>,
+    hp: i64,
+) {
+    let (neri, neri_state) =
+        NeriCast::new("magic_weapon", "cast-spell", "spell_slot_2", json!({})).caster(None);
+    let (bram, bram_state) = ready_member("the-cartographers-wake", 1, "bram", Some("companion"));
+    let cast = tool(
+        "cast_spell_outside_combat",
+        json!({"spell": "magic_weapon", "caster": "neri", "caster_state": "neri", "target": holder,
+               "slot_resource": "spell_slot_2", "actor_spell_weapon": choice["weapon"],
+               "verbal_component_available": true, "somatic_component_available": true,
+               "caster_can_touch_target": true, "target_distance": 5}),
+    );
+    let at = prepared.len();
+    let replies = [
+        prepared,
+        vec![
+            cast,
+            sturdy_wolf(),
+            tool(
+                "start_combat_encounter_entities",
+                json!({"first_actor": holder, "second_actor": "wolf-1", "first_surprised": false,
+                       "second_surprised": false, "tie_winner": "first",
+                       "combat_scenes": [field(vec![body(holder, [0.0, 0.0, 0.0], "humanoid"),
+                                                    body("wolf-1", [5.0, 0.0, 0.0], "beast")])]}),
+            ),
+            hostile(holder, "wolf-1"),
+            wolf_moves_to(30.0),
+            answers_the_leaving_wolf(holder, true, choice),
+        ],
+        strikes_and_the_wolf_goes_on().to_vec(),
+        vec![ends_the_turn(), ends_the_fight()],
+    ]
+    .concat();
+    let result = play(json!({
+        "id": id, "description": "A weapon under Magic Weapon strikes a wolf that leaves.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": neri_state, "bram": bram_state}}],
+        "participants": [neri, bram], "rolls": [rolled(20, &[5, 15]), dice].concat(),
+        "steps": [step("I bless the blade with my magic.", replies, json!([
+            committed(at), committed(at + 5), committed(at + 6), committed(at + 7), committed(at + 8),
+            wolf_hp(hp)]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Bram's greatsword deals 4 + 4 + 3 Strength + 1, and 6 + 3 + 2 + 1 meets AC 12.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_companions_magic_weapon_strikes_a_creature_that_leaves() {
+    magic_weapon_strikes_a_creature_that_leaves(
+        "reaction-magic-weapon",
+        "bram",
+        vec![],
+        json!({"weapon": "greatsword"}),
+        vec![d20(6), d6(4), d6(4)],
+        28,
+    );
+}
+
+/// A guard has the numbers of their stat block: 8 + 3 + 1 meets AC 12, and the spear deals 4 + 1 + 1.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_guards_magic_weapon_strikes_a_creature_that_leaves() {
+    let mut guard = wolf();
+    let numbers = guard["arguments"].as_object_mut().unwrap();
+    for (name, value) in [
+        ("creature_id", json!("guard-1")),
+        ("name", json!("Guard")),
+        ("source", json!("SRD 5.2.1 Guard stat block.")),
+        ("creature_type", json!("humanoid")),
+        ("inventory", json!(["spear"])),
+    ] {
+        numbers.insert(name.to_owned(), value);
+    }
+    magic_weapon_strikes_a_creature_that_leaves(
+        "reaction-magic-weapon-guard",
+        "guard-1",
+        vec![guard],
+        json!({"weapon": "spear", "attack_modifier": 3, "damage_dice_count": 1, "damage_die_size": "6",
+               "damage_modifier": 1, "damage_type": "piercing"}),
+        vec![d20(8), d6(4)],
+        34,
+    );
 }
 
 /// Neri wins Initiative and looses three rays at Bram, who has never been in a fight.
